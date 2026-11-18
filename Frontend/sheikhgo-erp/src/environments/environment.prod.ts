@@ -1,5 +1,7 @@
 export const environment = {
   production: true,
+  /** SG-22: MCP Console is a developer surface — keep out of production ERP. */
+  enableMcpConsole: false,
   /**
    * Production API host.
    * Preferred after DNS: https://api.sheikhgo.com/api
