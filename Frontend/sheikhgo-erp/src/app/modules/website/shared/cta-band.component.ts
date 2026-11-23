@@ -31,9 +31,9 @@ import { RouterLink } from '@angular/router';
       position: absolute;
       inset: 0;
       background:
-        linear-gradient(105deg, rgba(6, 47, 50, 0.94) 0%, rgba(8, 43, 56, 0.82) 48%, rgba(8, 201, 151, 0.35) 100%),
-        radial-gradient(circle at 85% 40%, rgba(8, 201, 151, 0.22), transparent 42%),
-        linear-gradient(135deg, #062f32, #082b38 55%, #005f49);
+        linear-gradient(105deg, rgba(6, 24, 50, 0.94) 0%, rgba(8, 27, 56, 0.82) 48%, rgba(8, 85, 201, 0.35) 100%),
+        radial-gradient(circle at 85% 40%, rgba(8, 85, 201, 0.22), transparent 42%),
+        linear-gradient(135deg, #061832, #081b38 55%, #00265f);
     }
     .inner {
       position: relative;

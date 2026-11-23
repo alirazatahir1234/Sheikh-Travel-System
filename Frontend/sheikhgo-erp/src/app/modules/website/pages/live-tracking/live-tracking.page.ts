@@ -34,7 +34,7 @@ interface FeatureGroup {
     <section class="page-hero page-hero-cinematic" [style.--hero-image]="heroImageCss">
       <div class="container hero-layout">
         <div class="hero-copy">
-          <span class="section-kicker" style="color:#99f6e4">{{ 'pages.liveTracking.kicker' | wsTranslate }}</span>
+          <span class="section-kicker" style="color:#99bef6">{{ 'pages.liveTracking.kicker' | wsTranslate }}</span>
           <h1>{{ 'pages.liveTracking.title' | wsTranslate }}</h1>
           <p class="hero-tagline">{{ 'pages.liveTracking.tagline' | wsTranslate }}</p>
           <p class="hero-lead">{{ 'pages.liveTracking.lead' | wsTranslate }}</p>
@@ -207,7 +207,7 @@ interface FeatureGroup {
     }
     .hero-tagline {
       font-size: 1.15rem;
-      color: #99f6e4;
+      color: #99bef6;
       margin: 0.75rem 0 1rem;
       font-weight: 600;
     }
@@ -238,7 +238,7 @@ interface FeatureGroup {
       inset: -20% -10% auto auto;
       width: 160px;
       height: 160px;
-      background: radial-gradient(circle, rgba(24, 201, 135, 0.35), transparent 70%);
+      background: radial-gradient(circle, rgba(24, 95, 201, 0.35), transparent 70%);
       pointer-events: none;
     }
     .stat-chip {
@@ -248,8 +248,8 @@ interface FeatureGroup {
       gap: 0.15rem;
       padding: 0.95rem 1.1rem;
       border-radius: 14px;
-      background: rgba(2, 47, 50, 0.35);
-      border: 1px solid rgba(153, 246, 228, 0.18);
+      background: rgba(2, 21, 50, 0.35);
+      border: 1px solid rgba(153, 190, 246, 0.18);
     }
     .stat-chip.wide {
       flex-direction: row;
@@ -257,7 +257,7 @@ interface FeatureGroup {
       gap: 0.65rem;
     }
     .stat-chip.wide mat-icon {
-      color: var(--sg-primary-strong, #00d97e);
+      color: var(--sg-primary-strong, #0057d9);
       font-size: 1.35rem;
       width: 1.35rem;
       height: 1.35rem;
@@ -266,7 +266,7 @@ interface FeatureGroup {
       font-family: var(--font-display);
       font-size: 1.85rem;
       font-weight: 800;
-      color: var(--sg-primary-strong, #00d97e);
+      color: var(--sg-primary-strong, #0057d9);
       line-height: 1;
     }
     .stat-label {
@@ -303,7 +303,7 @@ interface FeatureGroup {
     }
     .dot.danger { background: #fb7185; box-shadow: 0 0 0 4px rgba(251, 113, 133, 0.2); }
     .dot.warn { background: #fbbf24; box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.2); }
-    .dot.ok { background: var(--sg-primary-strong, #00d97e); box-shadow: 0 0 0 4px rgba(0, 217, 126, 0.2); }
+    .dot.ok { background: var(--sg-primary-strong, #0057d9); box-shadow: 0 0 0 4px rgba(0, 87, 217, 0.2); }
 
     .categories { background: #fff; }
     .section-head { margin-bottom: 2rem; max-width: 40rem; }
@@ -323,14 +323,14 @@ interface FeatureGroup {
       padding: 1.35rem 1.25rem;
       border-radius: var(--sg-radius, 16px);
       border: 1px solid var(--sg-line);
-      background: var(--sg-page, #f5fbf9);
+      background: var(--sg-page, #f5f7fb);
       transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
       min-height: 100%;
     }
     .cat-card:hover {
       transform: translateY(-4px);
-      box-shadow: 0 16px 40px rgba(15, 118, 110, 0.12);
-      border-color: rgba(24, 201, 135, 0.4);
+      box-shadow: 0 16px 40px rgba(15, 56, 118, 0.12);
+      border-color: rgba(24, 95, 201, 0.4);
     }
     .cat-icon {
       display: inline-flex;
@@ -339,20 +339,20 @@ interface FeatureGroup {
       width: 3rem;
       height: 3rem;
       border-radius: 14px;
-      background: var(--sg-mist, #e9faf4);
-      color: var(--sg-teal, #0f766e);
+      background: var(--sg-mist, #e9f0fa);
+      color: var(--sg-teal, #0f3876);
     }
     .cat-card[data-accent='map'] .cat-icon {
-      background: rgba(15, 118, 110, 0.12);
-      color: var(--sg-teal, #0f766e);
+      background: rgba(15, 56, 118, 0.12);
+      color: var(--sg-teal, #0f3876);
     }
     .cat-card[data-accent='status'] .cat-icon {
-      background: rgba(24, 201, 135, 0.15);
-      color: #0b8f6a;
+      background: rgba(24, 95, 201, 0.15);
+      color: #0b408f;
     }
     .cat-card[data-accent='review'] .cat-icon {
-      background: rgba(6, 37, 45, 0.08);
-      color: var(--sg-navy, #06252d);
+      background: rgba(6, 22, 45, 0.08);
+      color: var(--sg-navy, #06162d);
     }
     .cat-icon mat-icon { font-size: 1.5rem; width: 1.5rem; height: 1.5rem; }
     .cat-count {
@@ -361,13 +361,13 @@ interface FeatureGroup {
       font-weight: 700;
       letter-spacing: 0.08em;
       text-transform: uppercase;
-      color: var(--sg-teal, #0f766e);
+      color: var(--sg-teal, #0f3876);
       margin-bottom: 0.35rem;
     }
     .cat-meta h3 {
       font-size: 1.15rem;
       margin-bottom: 0.4rem;
-      color: var(--sg-ink, #022f32);
+      color: var(--sg-ink, #021532);
     }
     .cat-meta p {
       color: var(--sg-muted);
@@ -377,7 +377,7 @@ interface FeatureGroup {
     .cat-arrow {
       font-size: 1.15rem;
       font-weight: 700;
-      color: var(--sg-primary, #18c987);
+      color: var(--sg-primary, #185fc9);
       margin-top: 0.2rem;
       transition: transform 0.2s ease;
     }
@@ -395,15 +395,15 @@ interface FeatureGroup {
       display: flex;
       align-items: flex-start;
       gap: 0.65rem;
-      background: var(--sg-mist, #e9faf4);
+      background: var(--sg-mist, #e9f0fa);
       border-radius: 12px;
       padding: 0.9rem 1rem;
       font-weight: 600;
-      color: var(--sg-ink, #022f32);
+      color: var(--sg-ink, #021532);
       font-size: 0.95rem;
     }
     .intro-points mat-icon {
-      color: var(--sg-teal, #0f766e);
+      color: var(--sg-teal, #0f3876);
       font-size: 1.2rem;
       width: 1.2rem;
       height: 1.2rem;
@@ -413,7 +413,7 @@ interface FeatureGroup {
 
     .jump-wrap {
       padding: 1.1rem 0;
-      background: var(--sg-page, #f5fbf9);
+      background: var(--sg-page, #f5f7fb);
       border-block: 1px solid var(--sg-line);
       position: sticky;
       top: var(--header-h, 72px);
@@ -433,8 +433,8 @@ interface FeatureGroup {
       border-radius: 999px;
       font-size: 0.85rem;
       font-weight: 600;
-      background: rgba(15, 118, 110, 0.08);
-      color: var(--sg-teal, #0f766e);
+      background: rgba(15, 56, 118, 0.08);
+      color: var(--sg-teal, #0f3876);
       transition: background 0.18s ease, transform 0.18s ease;
     }
     .jump a mat-icon {
@@ -443,14 +443,14 @@ interface FeatureGroup {
       height: 1.05rem;
     }
     .jump a:hover {
-      background: var(--sg-mist, #e9faf4);
+      background: var(--sg-mist, #e9f0fa);
       transform: translateY(-1px);
     }
 
     .group {
       scroll-margin-top: calc(var(--header-h, 72px) + 64px);
       border-bottom: 1px solid var(--sg-line);
-      background: var(--sg-page, #f5fbf9);
+      background: var(--sg-page, #f5f7fb);
     }
     .group:nth-of-type(even) { background: #fff; }
     .group-head {
@@ -467,10 +467,10 @@ interface FeatureGroup {
       width: 3.25rem;
       height: 3.25rem;
       border-radius: 16px;
-      background: linear-gradient(145deg, var(--sg-primary, #18c987), var(--sg-teal, #0f766e));
+      background: linear-gradient(145deg, var(--sg-primary, #185fc9), var(--sg-teal, #0f3876));
       color: #fff;
       flex-shrink: 0;
-      box-shadow: 0 10px 24px rgba(15, 118, 110, 0.25);
+      box-shadow: 0 10px 24px rgba(15, 56, 118, 0.25);
     }
     .group-badge mat-icon { font-size: 1.55rem; width: 1.55rem; height: 1.55rem; }
 
@@ -487,12 +487,12 @@ interface FeatureGroup {
       transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
     }
     .group:nth-of-type(even) .alert-card {
-      background: var(--sg-page, #f5fbf9);
+      background: var(--sg-page, #f5f7fb);
     }
     .alert-card:hover {
       transform: translateY(-3px);
-      box-shadow: 0 16px 36px rgba(15, 118, 110, 0.1);
-      border-color: rgba(24, 201, 135, 0.4);
+      box-shadow: 0 16px 36px rgba(15, 56, 118, 0.1);
+      border-color: rgba(24, 95, 201, 0.4);
     }
     .alert-top {
       display: flex;
@@ -507,22 +507,22 @@ interface FeatureGroup {
       width: 2.5rem;
       height: 2.5rem;
       border-radius: 12px;
-      background: var(--sg-mist, #e9faf4);
-      color: var(--sg-teal, #0f766e);
+      background: var(--sg-mist, #e9f0fa);
+      color: var(--sg-teal, #0f3876);
       flex-shrink: 0;
     }
     .group[data-accent='status'] .alert-icon {
-      background: rgba(24, 201, 135, 0.14);
-      color: #0b8f6a;
+      background: rgba(24, 95, 201, 0.14);
+      color: #0b408f;
     }
     .group[data-accent='review'] .alert-icon {
-      background: rgba(6, 37, 45, 0.08);
-      color: var(--sg-navy, #06252d);
+      background: rgba(6, 22, 45, 0.08);
+      color: var(--sg-navy, #06162d);
     }
     .alert-icon mat-icon { font-size: 1.25rem; width: 1.25rem; height: 1.25rem; }
     .alert-card h3 {
       font-size: 1.08rem;
-      color: var(--sg-ink, #022f32);
+      color: var(--sg-ink, #021532);
     }
     .alert-body { display: grid; gap: 0.7rem; }
     .what, .why {
@@ -537,14 +537,14 @@ interface FeatureGroup {
       font-weight: 700;
       letter-spacing: 0.08em;
       text-transform: uppercase;
-      color: var(--sg-teal, #0f766e);
+      color: var(--sg-teal, #0f3876);
       margin-bottom: 0.25rem;
     }
 
     .highlight {
       background:
-        radial-gradient(ellipse 50% 60% at 10% 20%, rgba(24, 201, 135, 0.12), transparent 55%),
-        linear-gradient(135deg, #e9faf4 0%, #f5fbf9 55%, #fff 100%);
+        radial-gradient(ellipse 50% 60% at 10% 20%, rgba(24, 95, 201, 0.12), transparent 55%),
+        linear-gradient(135deg, #e9f0fa 0%, #f5f7fb 55%, #fff 100%);
     }
     .highlight-grid {
       display: grid;
@@ -564,7 +564,7 @@ interface FeatureGroup {
       border-radius: 16px;
       background: #fff;
       border: 1px solid var(--sg-line);
-      box-shadow: 0 12px 28px rgba(2, 47, 50, 0.06);
+      box-shadow: 0 12px 28px rgba(2, 21, 50, 0.06);
       animation: fadeUp 0.8s ease both;
     }
     .road-card.dim {
@@ -572,7 +572,7 @@ interface FeatureGroup {
       animation-delay: 0.12s;
     }
     .road-card mat-icon {
-      color: var(--sg-teal, #0f766e);
+      color: var(--sg-teal, #0f3876);
       font-size: 1.6rem;
       width: 1.6rem;
       height: 1.6rem;
@@ -583,7 +583,7 @@ interface FeatureGroup {
       flex: 1;
     }
     .road-meta strong {
-      color: var(--sg-ink, #022f32);
+      color: var(--sg-ink, #021532);
       font-size: 0.98rem;
     }
     .road-meta span {
@@ -595,8 +595,8 @@ interface FeatureGroup {
       font-weight: 700;
       letter-spacing: 0.04em;
       text-transform: uppercase;
-      color: var(--sg-ink, #022f32);
-      background: linear-gradient(135deg, var(--sg-primary, #18c987), var(--sg-primary-strong, #00d97e));
+      color: var(--sg-ink, #021532);
+      background: linear-gradient(135deg, var(--sg-primary, #185fc9), var(--sg-primary-strong, #0057d9));
       padding: 0.35rem 0.65rem;
       border-radius: 999px;
     }
@@ -605,7 +605,7 @@ interface FeatureGroup {
       margin-top: 0.75rem;
       max-width: 46rem;
     }
-    .highlight-copy strong { color: var(--sg-ink, #022f32); }
+    .highlight-copy strong { color: var(--sg-ink, #021532); }
 
     @keyframes fadeUp {
       from { opacity: 0; transform: translateY(12px); }

@@ -547,9 +547,9 @@ export const MESSAGES_DE: WebsiteMessageDictionary = {
   'pages.pricing.tracker.kicker': 'Einzeltracker · Pakistan',
   'pages.pricing.tracker.title': 'Jährliche GPS-Plattform (ein Gerät)',
   'pages.pricing.tracker.lead':
-    'Nur Software auf SheikhGo Nexus — an GoTrack- und Sky-Track-AMC (PKR 8.000–10.000/Jahr) angeglichen. Gerät und Installation separat.',
+    'Reines Software-Jahresabo auf SheikhGo Nexus pro GPS-Gerät. Gerät und Installation separat.',
   'pages.pricing.tracker.note':
-    'Marktreferenz: überwachtes AMC in Pakistan typisch PKR 8.000–10.000/Jahr; Self-Monitoring ab ~PKR 4.600/Jahr.',
+    'Preise ohne Steuern. Hohe SMS-Volumen werden separat angeboten.',
   'pages.pricing.trackerEssential.name': 'Essential',
   'pages.pricing.trackerEssential.subtitle': 'Live-Karte, Geofence, Standardalarme',
   'pages.pricing.trackerEssential.feature1': 'Live-Tracking Web + Mobil, Routen-Playback',

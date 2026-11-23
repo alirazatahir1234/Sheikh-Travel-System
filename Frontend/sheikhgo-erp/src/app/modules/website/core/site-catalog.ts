@@ -55,8 +55,8 @@ export const NEXUS_PORTFOLIO_ITEMS: readonly NexusPortfolioItem[] = [
       'The NEXUS dashboard is the centerpiece: live fleet map, recent GPS alerts, geofences, trip playback, fleet health signals, and an assistant panel that answers from connected tools — the same experience highlighted on the home page.',
     highlights: ['Live map & trip state', 'Alert inbox & geofences', 'Fleet health at a glance', 'AI panel beside operations'],
     exploreLink: '/',
-    exploreFragment: 'see-the-platform',
-    exploreLabel: 'See home showcase',
+    exploreFragment: 'fleet-intelligence',
+    exploreLabel: 'See product tour',
   },
   {
     slug: 'gps-tracking-suite',
@@ -108,11 +108,11 @@ export const NEXUS_PORTFOLIO_ITEMS: readonly NexusPortfolioItem[] = [
     text: 'Fourteen modules captured from the live app.',
     icon: 'view_module',
     detail:
-      'Screenshots below are from the Nexus workspace your team signs into — the same module set showcased on the home page under Platform modules.',
+      'Screenshots below are from the Nexus workspace your team signs into — the same module set shown in the product tour on the home page.',
     highlights: ['Dashboard & live map', 'Alerts, geofences & history', 'Fuel, maintenance & trips', 'AI assistant & notifications'],
     exploreLink: '/',
-    exploreFragment: 'platform-modules',
-    exploreLabel: 'See on homepage',
+    exploreFragment: 'fleet-intelligence',
+    exploreLabel: 'See product tour',
   },
 ];
 
@@ -131,108 +131,6 @@ const nexusModuleSrc = (file: string) =>
   websiteAssetUrl(`/website/nexus/modules/${file}?v=${NEXUS_MODULE_SHOTS_VERSION}`);
 
 /** Product UI captures from SheikhGo Nexus (demo tenant). Shared by home and /services. */
-/** Homepage feature modules — image + in-page fragment or route (pill nav + jump cards). */
-export interface HomeModuleJump {
-  labelKey: string;
-  fragment?: string;
-  link?: string;
-  image: string;
-  alt: string;
-}
-
-export const HOME_MODULE_JUMPS: readonly HomeModuleJump[] = [
-  {
-    labelKey: 'home.pill.modules',
-    fragment: 'platform-modules',
-    image: nexusModuleSrc('dashboard.png'),
-    alt: 'Platform modules gallery in SheikhGo Nexus',
-  },
-  {
-    labelKey: 'home.pill.subscriptionPlans',
-    fragment: 'subscription-plans',
-    image: nexusModuleSrc('reports.png'),
-    alt: 'Subscription plans in SheikhGo Nexus',
-  },
-  {
-    labelKey: 'home.pill.clientBilling',
-    fragment: 'client-billing',
-    image: nexusModuleSrc('customers.png'),
-    alt: 'Client billing and customer records in SheikhGo Nexus',
-  },
-  {
-    labelKey: 'home.pill.driverPayments',
-    fragment: 'driver-payments',
-    image: nexusModuleSrc('drivers.png'),
-    alt: 'Driver payments and wallet in SheikhGo Nexus',
-  },
-  {
-    labelKey: 'home.pill.smartAssignment',
-    fragment: 'smart-assignment',
-    image: nexusModuleSrc('trips.png'),
-    alt: 'Smart trip assignment in SheikhGo Nexus',
-  },
-  {
-    labelKey: 'home.pill.liveTraffic',
-    fragment: 'live-traffic',
-    image: nexusModuleSrc('live-tracking.png'),
-    alt: 'Live traffic and fleet map in SheikhGo Nexus',
-  },
-  {
-    labelKey: 'home.pill.driverVerification',
-    fragment: 'driver-verification',
-    image: nexusModuleSrc('vehicles.png'),
-    alt: 'Driver verification workflow in SheikhGo Nexus',
-  },
-  {
-    labelKey: 'home.pill.driverVoice',
-    fragment: 'driver-voice',
-    image: nexusModuleSrc('ai-assistant.png'),
-    alt: 'Driver voice commands in SheikhGo Nexus',
-  },
-  {
-    labelKey: 'home.pill.fatigueDetection',
-    fragment: 'fatigue-detection',
-    image: nexusModuleSrc('gps-alerts.png'),
-    alt: 'Fatigue and safety alerts in SheikhGo Nexus',
-  },
-  {
-    labelKey: 'home.pill.driverOffline',
-    fragment: 'driver-offline-sync',
-    image: nexusModuleSrc('trip-history.png'),
-    alt: 'Offline sync and trip history in SheikhGo Nexus',
-  },
-  {
-    labelKey: 'home.pill.capabilities',
-    fragment: 'platform-features',
-    image: nexusModuleSrc('geofencing.png'),
-    alt: 'Platform capabilities in SheikhGo Nexus',
-  },
-  {
-    labelKey: 'home.pill.ai',
-    link: '/ai-solutions',
-    image: nexusModuleSrc('ai-assistant.png'),
-    alt: 'SheikhGo AI solutions',
-  },
-  {
-    labelKey: 'home.pill.pricing',
-    link: '/pricing',
-    image: nexusModuleSrc('fuel.png'),
-    alt: 'SheikhGo Nexus pricing',
-  },
-  {
-    labelKey: 'home.pill.nexus',
-    link: '/services',
-    image: NEXUS_DASHBOARD_IMAGE.src,
-    alt: NEXUS_DASHBOARD_IMAGE.alt,
-  },
-  {
-    labelKey: 'home.pill.demo',
-    fragment: 'cta',
-    image: websiteAssetUrl('/website/gps-alerts/scene-tracking.jpg'),
-    alt: 'Request a SheikhGo Nexus demo',
-  },
-] as const;
-
 /** Software consultancy offerings — About + Services pages (company services, distinct from Nexus portfolio). */
 export interface SoftwareConsultancyService {
   id: string;
@@ -241,38 +139,48 @@ export interface SoftwareConsultancyService {
   textKey: string;
 }
 
-export const SOFTWARE_CONSULTANCY_SERVICES: readonly SoftwareConsultancyService[] = [
-  {
-    id: 'website',
-    icon: 'language',
-    titleKey: 'consultancy.service.website.title',
-    textKey: 'consultancy.service.website.text',
-  },
-  {
-    id: 'web-apps',
-    icon: 'web',
-    titleKey: 'consultancy.service.webApps.title',
-    textKey: 'consultancy.service.webApps.text',
-  },
-  {
-    id: 'erp',
-    icon: 'account_tree',
-    titleKey: 'consultancy.service.erp.title',
-    textKey: 'consultancy.service.erp.text',
-  },
-  {
-    id: 'ecommerce',
-    icon: 'storefront',
-    titleKey: 'consultancy.service.ecommerce.title',
-    textKey: 'consultancy.service.ecommerce.text',
-  },
-  {
-    id: 'mobile',
-    icon: 'smartphone',
-    titleKey: 'consultancy.service.mobile.title',
-    textKey: 'consultancy.service.mobile.text',
-  },
+/**
+ * Division link — header mega menu, footer column and home cards.
+ * `link` + `fragment` must resolve to an existing route/anchor (no placeholder pages).
+ */
+export interface DivisionLink {
+  id: string;
+  icon: string;
+  titleKey: string;
+  textKey: string;
+  link: string;
+  fragment: string | null;
+}
+
+/**
+ * Division A — Software Consulting & Development.
+ * Until the dedicated service pages ship (Phase 4) each item anchors to its card on /services (`#svc-{id}`).
+ */
+export const SOFTWARE_SOLUTIONS: readonly DivisionLink[] = [
+  { id: 'consulting', icon: 'architecture', titleKey: 'software.consulting.title', textKey: 'software.consulting.text', link: '/services', fragment: 'svc-consulting' },
+  { id: 'custom-software', icon: 'account_tree', titleKey: 'software.custom.title', textKey: 'software.custom.text', link: '/services', fragment: 'svc-custom-software' },
+  { id: 'web', icon: 'language', titleKey: 'software.web.title', textKey: 'software.web.text', link: '/services', fragment: 'svc-web' },
+  { id: 'mobile', icon: 'smartphone', titleKey: 'software.mobile.title', textKey: 'software.mobile.text', link: '/services', fragment: 'svc-mobile' },
+  { id: 'ecommerce', icon: 'storefront', titleKey: 'software.ecommerce.title', textKey: 'software.ecommerce.text', link: '/services', fragment: 'svc-ecommerce' },
+  { id: 'ai-automation', icon: 'auto_awesome', titleKey: 'software.ai.title', textKey: 'software.ai.text', link: '/services', fragment: 'svc-ai-automation' },
+  { id: 'maintenance', icon: 'build', titleKey: 'software.maintenance.title', textKey: 'software.maintenance.text', link: '/services', fragment: 'svc-maintenance' },
 ] as const;
+
+/**
+ * Division B — Fleet Intelligence (SheikhGo Nexus). Existing product routes only.
+ * Claims on these pages must match docs/website/feature-truth-matrix.md.
+ */
+export const FLEET_SOLUTIONS: readonly DivisionLink[] = [
+  { id: 'fleet-management', icon: 'local_shipping', titleKey: 'fleetNav.fleetManagement.title', textKey: 'fleetNav.fleetManagement.text', link: '/fleet-management', fragment: null },
+  { id: 'gps-tracking', icon: 'gps_fixed', titleKey: 'fleetNav.gpsTracking.title', textKey: 'fleetNav.gpsTracking.text', link: '/gps-tracking', fragment: null },
+  { id: 'live-monitoring', icon: 'map', titleKey: 'fleetNav.liveMonitoring.title', textKey: 'fleetNav.liveMonitoring.text', link: '/live-tracking', fragment: null },
+  { id: 'hardware', icon: 'router', titleKey: 'fleetNav.hardware.title', textKey: 'fleetNav.hardware.text', link: '/gps-tracking', fragment: null },
+  { id: 'vehicle-rental', icon: 'car_rental', titleKey: 'fleetNav.vehicleRental.title', textKey: 'fleetNav.vehicleRental.text', link: '/vehicle-rental', fragment: null },
+  { id: 'mobile-app', icon: 'phone_iphone', titleKey: 'fleetNav.mobileApp.title', textKey: 'fleetNav.mobileApp.text', link: '/', fragment: 'mobile-app' },
+] as const;
+
+/** Software services cards on /services and /about — one card per Division A service, anchored `svc-{id}`. */
+export const SOFTWARE_CONSULTANCY_SERVICES: readonly SoftwareConsultancyService[] = SOFTWARE_SOLUTIONS;
 
 export const NEXUS_MODULE_SHOTS = [
   { caption: 'Dashboard', src: nexusModuleSrc('dashboard.png'), alt: 'SheikhGo Nexus operations dashboard' },
@@ -534,60 +442,29 @@ export const BUSINESS_BENEFITS_VISUAL = {
   },
 } as const;
 
+/** Industries mega menu — the six industries both divisions serve. Items without a page link to /contact. */
 export const INDUSTRY_ITEMS: readonly IndustryItem[] = [
   {
     i18nKey: 'logistics-fleet',
-    title: 'Logistics & Fleet',
-    text: 'Vehicles, drivers, GPS, fuel, maintenance and compliance in one ops platform.',
+    title: 'Transportation & Logistics',
+    text: 'Fleet visibility, dispatch, fuel, maintenance and compliance in one platform.',
     icon: 'local_shipping',
     link: '/logistics-fleet',
     fragment: null,
   },
   {
-    i18nKey: 'travel-tourism',
-    title: 'Travel & Tourism',
-    text: 'Bookings, vehicles and passenger operations end to end.',
-    icon: 'flight_takeoff',
-    link: '/transportation-operations',
-    fragment: null,
-  },
-  {
-    i18nKey: 'healthcare',
-    title: 'Healthcare',
-    text: 'Patient transport, scheduling and compliant record keeping.',
-    icon: 'local_hospital',
-    link: '/contact',
+    i18nKey: 'vehicle-rental',
+    title: 'Vehicle Rental',
+    text: 'Rates, bookings, availability and GPS-tracked rental fleets.',
+    icon: 'car_rental',
+    link: '/vehicle-rental',
     fragment: null,
   },
   {
     i18nKey: 'retail-ecommerce',
-    title: 'Retail & E-Commerce',
-    text: 'Storefronts, delivery tracking and inventory integrations.',
+    title: 'Ecommerce & Retail',
+    text: 'Online stores, inventory and delivery operations.',
     icon: 'shopping_cart',
-    link: '/contact',
-    fragment: null,
-  },
-  {
-    i18nKey: 'finance',
-    title: 'Finance',
-    text: 'Secure portals, reporting and process automation.',
-    icon: 'account_balance',
-    link: '/contact',
-    fragment: null,
-  },
-  {
-    i18nKey: 'education',
-    title: 'Education',
-    text: 'Student transport, campus systems and learning portals.',
-    icon: 'school',
-    link: '/contact',
-    fragment: null,
-  },
-  {
-    i18nKey: 'real-estate',
-    title: 'Real Estate',
-    text: 'Listing platforms, CRM integration and field operations.',
-    icon: 'apartment',
     link: '/contact',
     fragment: null,
   },
@@ -600,10 +477,18 @@ export const INDUSTRY_ITEMS: readonly IndustryItem[] = [
     fragment: null,
   },
   {
-    i18nKey: 'enterprise-operations',
-    title: 'Enterprise & Operations',
-    text: 'Cross-department workflows, dashboards and custom integrations.',
+    i18nKey: 'professional-services',
+    title: 'Professional Services',
+    text: 'Client portals, workflow automation and business systems.',
     icon: 'business_center',
+    link: '/contact',
+    fragment: null,
+  },
+  {
+    i18nKey: 'education',
+    title: 'Education',
+    text: 'Student transport, campus systems and learning portals.',
+    icon: 'school',
     link: '/contact',
     fragment: null,
   },

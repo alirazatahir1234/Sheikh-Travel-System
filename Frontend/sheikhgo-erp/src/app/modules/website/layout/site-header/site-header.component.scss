@@ -36,8 +36,8 @@
 
     .nav-link:hover,
     .nav-link.active {
-      color: #0d9488;
-      background: rgba(13, 148, 136, 0.08);
+      color: #0d4394;
+      background: rgba(13, 67, 148, 0.08);
     }
 
     .login {
@@ -69,7 +69,7 @@
 
   &.light.open .nav-link,
   &.light.open .dropdown-panel a {
-    color: var(--sg-ink, #022f32);
+    color: var(--sg-ink, #021532);
   }
 
   .bar {
@@ -127,7 +127,7 @@
   }
 
   .nav-link {
-    color: var(--sg-ink, #022f32);
+    color: var(--sg-ink, #021532);
     font-weight: 600;
     font-size: var(--type-nav, 0.875rem);
     padding: 0.55rem 0.55rem;
@@ -147,15 +147,15 @@
 
   .nav-link:hover,
   .nav-link.active {
-    color: var(--sg-teal, #0f766e);
-    background: rgba(15, 118, 110, 0.08);
+    color: var(--sg-teal, #0f3876);
+    background: rgba(15, 56, 118, 0.08);
   }
 
   .nav-link:focus-visible,
   .login:focus-visible,
   .burger:focus-visible,
   .dropdown-panel a:focus-visible {
-    outline: 2px solid var(--sg-primary, #18c987);
+    outline: 2px solid var(--sg-primary, #185fc9);
     outline-offset: 2px;
   }
 
@@ -198,8 +198,8 @@
     padding: 0.75rem;
     background: #fff;
     border-radius: 16px;
-    box-shadow: 0 20px 48px rgba(4, 31, 36, 0.18);
-    border: 1px solid var(--sg-border, rgba(2, 47, 50, 0.12));
+    box-shadow: 0 20px 48px rgba(4, 17, 36, 0.18);
+    border: 1px solid var(--sg-border, rgba(2, 21, 50, 0.12));
     z-index: 50;
     overflow: hidden;
   }
@@ -231,7 +231,7 @@
 
   .mega-item:hover,
   .mega-item.active {
-    background: var(--sg-mint, #e9faf4);
+    background: var(--sg-mint, #e9f0fa);
   }
 
   /* Non-navigating industry labels (e.g. Logistics & Fleet) */
@@ -253,8 +253,8 @@
     height: 34px;
     padding: 0;
     border-radius: 9px;
-    background: rgba(15, 118, 110, 0.1);
-    color: var(--sg-teal, #0f766e);
+    background: rgba(15, 56, 118, 0.1);
+    color: var(--sg-teal, #0f3876);
   }
 
   .mega-icon mat-icon {
@@ -270,13 +270,13 @@
   }
 
   .mega-title {
-    color: var(--sg-ink, #022f32);
+    color: var(--sg-ink, #021532);
     font-weight: 700;
     font-size: 0.925rem;
   }
 
   .mega-item:hover .mega-title {
-    color: var(--sg-teal, #0f766e);
+    color: var(--sg-teal, #0f3876);
   }
 
   .mega-text {
@@ -293,7 +293,7 @@
     gap: 0.75rem;
     margin-top: 0.5rem;
     padding: 0.75rem 0.75rem 0.25rem;
-    border-top: 1px solid var(--sg-border, rgba(2, 47, 50, 0.1));
+    border-top: 1px solid var(--sg-border, rgba(2, 21, 50, 0.1));
   }
 
   .mega-foot--links {
@@ -313,13 +313,13 @@
       color: #64748b;
 
       &:hover {
-        color: #0d9488;
+        color: #0d4394;
       }
     }
   }
 
   .mega-all {
-    color: #0d9488;
+    color: #0d4394;
     font-weight: 700;
     font-size: 0.875rem;
   }
@@ -358,14 +358,14 @@
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-    background: #0d9488 !important;
-    border-color: #0d9488 !important;
+    background: #0d4394 !important;
+    border-color: #0d4394 !important;
     color: #fff !important;
     font-size: 0.875rem;
     font-weight: 700;
     padding: 0.65rem 1.1rem;
     border-radius: 8px;
-    box-shadow: 0 8px 20px rgba(13, 148, 136, 0.22);
+    box-shadow: 0 8px 20px rgba(13, 67, 148, 0.22);
 
     mat-icon {
       font-size: 1rem;
@@ -374,8 +374,8 @@
     }
 
     &:hover {
-      background: #0f766e !important;
-      border-color: #0f766e !important;
+      background: #0f3876 !important;
+      border-color: #0f3876 !important;
     }
   }
 
@@ -395,8 +395,8 @@
       align-items: center;
       justify-content: center;
       gap: 0.35rem;
-      background: #0d9488;
-      border-color: #0d9488;
+      background: #0d4394;
+      border-color: #0d4394;
 
       mat-icon {
         font-size: 1rem;
@@ -435,7 +435,7 @@
     width: 44px;
     height: 44px;
     border: 0;
-    background: rgba(15, 118, 110, 0.1);
+    background: rgba(15, 56, 118, 0.1);
     border-radius: 10px;
     padding: 11px;
     flex-direction: column;
@@ -445,7 +445,7 @@
   .burger span {
     display: block;
     height: 2px;
-    background: var(--sg-ink, #022f32);
+    background: var(--sg-ink, #021532);
     border-radius: 2px;
   }
 

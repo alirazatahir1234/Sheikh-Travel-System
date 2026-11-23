@@ -13,7 +13,7 @@ import { WebsitePublicContentService } from '../../core/website-public-content.s
   template: `
     <section class="page-hero">
       <div class="container">
-        <span class="section-kicker" style="color:#99f6e4">Company</span>
+        <span class="section-kicker" style="color:#99bef6">Company</span>
         <h1>{{ pageTitle }}</h1>
         <p>{{ pageLead }}</p>
       </div>

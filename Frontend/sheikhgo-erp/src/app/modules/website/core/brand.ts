@@ -66,12 +66,16 @@ export const WEBSITE_BRAND = {
   nexusProductName: 'SheikhGo Nexus',
   erpProductName: 'SheikhGo Nexus',
   signInToProductLabel: 'Sign in to Nexus',
-  tagline: 'Technology Today. A Smarter Tomorrow.',
-  positioning: 'Your Technology Partner for a Smarter Future',
+  tagline: 'Your Technology Partner. From Idea to Innovation.',
+  positioning: 'Software Consulting, Development & Fleet Intelligence Solutions',
   mission:
-    'SheikhGo Technologies delivers innovative IT, AI and software solutions that help businesses grow, streamline operations and succeed in the digital world.',
+    'To empower businesses with reliable, scalable and intelligent technology solutions that simplify operations and accelerate growth.',
+  vision:
+    'To become a trusted international technology partner for software innovation, digital transformation and intelligent fleet management.',
   footerBlurb:
-    'SheikhGo Technologies delivers innovative IT, software and AI solutions for modern businesses.',
+    'SheikhGo builds custom software and runs SheikhGo Nexus — a GPS fleet management platform — for businesses in Pakistan and international markets.',
+  /** Division B product line (product name stays SheikhGo Nexus). */
+  fleetDivisionName: 'SheikhGo Fleet Intelligence',
   /** Same asset as login hero / form card */
   logo: APP_LOGO_PATH,
   logoWhite: APP_LOGO_PATH,

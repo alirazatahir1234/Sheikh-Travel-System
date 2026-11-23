@@ -36,8 +36,8 @@ import { WEBSITE_LANGUAGES, WebsiteLanguage } from '../../core/i18n/website-lang
       gap: 0.15rem;
       padding: 0.2rem;
       border-radius: 999px;
-      background: rgba(15, 118, 110, 0.08);
-      border: 1px solid rgba(15, 118, 110, 0.14);
+      background: rgba(15, 56, 118, 0.08);
+      border: 1px solid rgba(15, 56, 118, 0.14);
     }
     .lang-btn {
       font: inherit;
@@ -49,15 +49,15 @@ import { WEBSITE_LANGUAGES, WebsiteLanguage } from '../../core/i18n/website-lang
       border: none;
       border-radius: 999px;
       cursor: pointer;
-      color: var(--sg-ink, #022f32);
+      color: var(--sg-ink, #021532);
       background: transparent;
       transition: background 0.15s ease, color 0.15s ease;
     }
     .lang-btn:hover {
-      background: rgba(15, 118, 110, 0.12);
+      background: rgba(15, 56, 118, 0.12);
     }
     .lang-btn.active {
-      background: var(--sg-teal, #0f766e);
+      background: var(--sg-teal, #0f3876);
       color: #fff;
     }
     :host-context([dir='rtl']) .lang-switch {

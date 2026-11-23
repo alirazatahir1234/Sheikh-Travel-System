@@ -36,7 +36,7 @@ import { websiteCssUrl } from '../../core/website-media';
   styles: [`
     .feature-grid { display: grid; gap: 1.5rem; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
     article { padding: 1.25rem; border-radius: 12px; background: #f8fafc; }
-    mat-icon { color: #0f766e; margin-bottom: 0.5rem; }
+    mat-icon { color: #0f3876; margin-bottom: 0.5rem; }
   `],
 })
 export class ElectricFleetPage implements OnInit {

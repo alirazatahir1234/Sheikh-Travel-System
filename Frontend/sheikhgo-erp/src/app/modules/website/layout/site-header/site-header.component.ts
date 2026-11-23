@@ -4,7 +4,20 @@ import { DOCUMENT, NgClass } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { filter } from 'rxjs/operators';
 import { WEBSITE_BRAND } from '../../core/brand';
-import { INDUSTRY_ITEMS, SERVICE_ITEMS } from '../../core/site-catalog';
+import { DivisionLink, FLEET_SOLUTIONS, INDUSTRY_ITEMS, SOFTWARE_SOLUTIONS } from '../../core/site-catalog';
+
+type HeaderMenuId = 'software' | 'fleet' | 'industries';
+
+interface DivisionMenu {
+  id: HeaderMenuId;
+  labelKey: string;
+  items: readonly DivisionLink[];
+  allLink: string;
+  allKey: string;
+  secondary: readonly { link: string; labelKey: string }[];
+  ctaLink: string;
+  ctaKey: string;
+}
 import { WebsitePublicContentService } from '../../core/website-public-content.service';
 import { WebsiteI18nService } from '../../core/website-i18n.service';
 import { WebsiteLanguageSwitcherComponent } from '../../shared/website-language-switcher/website-language-switcher.component';
@@ -46,14 +59,41 @@ export class SiteHeaderComponent implements OnInit, OnDestroy {
   }
 
   readonly menuOpen = signal(false);
-  readonly servicesOpen = signal(false);
-  readonly industriesOpen = signal(false);
+  /** Which mega menu is open — at most one. */
+  readonly openMenu = signal<HeaderMenuId | null>(null);
   scrolled = false;
   /** Always light/white sticky header on marketing pages. */
   readonly light = true;
 
-  readonly serviceLinks = SERVICE_ITEMS;
   readonly industryLinks = INDUSTRY_ITEMS;
+
+  /** Two divisions with equal weight: Software Solutions and Fleet Intelligence. */
+  readonly divisionMenus: readonly DivisionMenu[] = [
+    {
+      id: 'software',
+      labelKey: 'nav.software',
+      items: SOFTWARE_SOLUTIONS,
+      allLink: '/services',
+      allKey: 'nav.allSoftware',
+      secondary: [],
+      ctaLink: '/contact',
+      ctaKey: 'cta.freeConsultation',
+    },
+    {
+      id: 'fleet',
+      labelKey: 'nav.fleet',
+      items: FLEET_SOLUTIONS,
+      allLink: '/features',
+      allKey: 'nav.allFleet',
+      secondary: [
+        { link: '/ai-solutions', labelKey: 'nav.aiSolutions' },
+        { link: '/pricing', labelKey: 'nav.pricing' },
+        { link: '/news', labelKey: 'nav.news' },
+      ],
+      ctaLink: '/request-demo',
+      ctaKey: 'cta.fleetDemo',
+    },
+  ];
 
   private scrollHandler?: () => void;
 
@@ -100,10 +140,9 @@ export class SiteHeaderComponent implements OnInit, OnDestroy {
 
   @HostListener('document:click', ['$event'])
   onDocumentClick(event: MouseEvent): void {
-    if (!this.servicesOpen() && !this.industriesOpen()) return;
+    if (!this.openMenu()) return;
     if (this.host.nativeElement.contains(event.target as Node)) return;
-    this.servicesOpen.set(false);
-    this.industriesOpen.set(false);
+    this.openMenu.set(null);
   }
 
   toggleMenu(): void {
@@ -112,19 +151,11 @@ export class SiteHeaderComponent implements OnInit, OnDestroy {
 
   closeMenu(): void {
     this.menuOpen.set(false);
-    this.servicesOpen.set(false);
-    this.industriesOpen.set(false);
+    this.openMenu.set(null);
   }
 
-  toggleServices(event: MouseEvent): void {
+  toggle(id: HeaderMenuId, event: MouseEvent): void {
     event.stopPropagation();
-    this.servicesOpen.update(v => !v);
-    this.industriesOpen.set(false);
-  }
-
-  toggleIndustries(event: MouseEvent): void {
-    event.stopPropagation();
-    this.industriesOpen.update(v => !v);
-    this.servicesOpen.set(false);
+    this.openMenu.update(current => (current === id ? null : id));
   }
 }

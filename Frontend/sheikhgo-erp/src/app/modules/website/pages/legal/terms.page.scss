@@ -79,8 +79,8 @@
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  background: rgba(0, 223, 130, 0.16);
-  color: #047857;
+  background: rgba(0, 89, 223, 0.16);
+  color: #043278;
   font-size: 0.875rem;
   font-weight: 800;
 }
@@ -119,7 +119,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.55rem;
-  color: #0f766e;
+  color: #0f3876;
   font-weight: 700;
   font-size: 0.975rem;
   text-decoration: none;
@@ -135,8 +135,8 @@
   border-radius: 8px;
   display: grid;
   place-items: center;
-  background: rgba(15, 118, 110, 0.1);
-  color: #0f766e;
+  background: rgba(15, 56, 118, 0.1);
+  color: #0f3876;
 }
 
 .legal-contact-ico svg {
@@ -151,8 +151,8 @@
   gap: 1rem;
   flex-wrap: wrap;
   padding: 1rem 1.5rem;
-  background: #ecfdf5;
-  border-top: 1px solid rgba(15, 118, 110, 0.12);
+  background: #ecf3fd;
+  border-top: 1px solid rgba(15, 56, 118, 0.12);
 }
 
 .legal-card-foot p {
@@ -172,8 +172,8 @@
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: rgba(15, 118, 110, 0.15);
-  color: #0f766e;
+  background: rgba(15, 56, 118, 0.15);
+  color: #0f3876;
   font-size: 0.75rem;
   font-weight: 800;
   flex-shrink: 0;

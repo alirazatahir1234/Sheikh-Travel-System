@@ -12,7 +12,7 @@ import {
 } from '../../core/brand';
 import { PublicWebsiteSettings, WebsitePublicContentService } from '../../core/website-public-content.service';
 import { CookieConsentService } from '../../core/cookie-consent.service';
-import { SERVICE_ITEMS } from '../../core/site-catalog';
+import { SOFTWARE_SOLUTIONS } from '../../core/site-catalog';
 import { WebsiteI18nService } from '../../core/website-i18n.service';
 import { WebsiteTranslatePipe } from '../../shared/website-translate.pipe';
 import { SgLogoComponent } from '../../../../shared/components/logo/sg-logo.component';
@@ -27,7 +27,7 @@ import { SgLogoComponent } from '../../../../shared/components/logo/sg-logo.comp
 export class SiteFooterComponent implements OnInit {
   readonly brand = WEBSITE_BRAND;
   readonly i18n = inject(WebsiteI18nService);
-  readonly serviceLinks = SERVICE_ITEMS;
+  readonly softwareLinks = SOFTWARE_SOLUTIONS;
   private readonly content = inject(WebsitePublicContentService);
   private readonly cookies = inject(CookieConsentService);
 

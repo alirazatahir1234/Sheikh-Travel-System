@@ -70,14 +70,14 @@
     width: 2.25rem;
     height: 2.25rem;
     border-radius: 999px;
-    background: rgba(24, 201, 135, 0.16);
-    color: var(--sg-primary, #18c987);
+    background: rgba(24, 95, 201, 0.16);
+    color: var(--sg-primary, #185fc9);
     text-decoration: none;
   }
 
   .office-pin:hover {
-    background: rgba(24, 201, 135, 0.28);
-    color: #6ee7b7;
+    background: rgba(24, 95, 201, 0.28);
+    color: #6e9ee7;
   }
 
   .office-pin mat-icon {
@@ -125,7 +125,7 @@
   a:focus-visible,
   .footer-text-btn:focus-visible,
   .socials a:focus-visible {
-    outline: 2px solid var(--sg-primary, #18c987);
+    outline: 2px solid var(--sg-primary, #185fc9);
     outline-offset: 2px;
     border-radius: 4px;
   }

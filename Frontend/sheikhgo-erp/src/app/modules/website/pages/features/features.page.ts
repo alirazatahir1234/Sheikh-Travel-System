@@ -11,7 +11,7 @@ import { PublicWebsiteFeature, WebsitePublicContentService } from '../../core/we
   template: `
     <section class="page-hero">
       <div class="container">
-        <span class="section-kicker" style="color:#99f6e4">Platform</span>
+        <span class="section-kicker" style="color:#99bef6">Platform</span>
         <h1>{{ pageTitle }}</h1>
         <p>{{ pageLead }}</p>
         <div class="hero-actions">

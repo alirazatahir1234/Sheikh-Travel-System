@@ -542,9 +542,9 @@ export const MESSAGES_AR: WebsiteMessageDictionary = {
   'pages.pricing.tracker.kicker': 'جهاز واحد · باكستان',
   'pages.pricing.tracker.title': 'منصة GPS سنوية (جهاز واحد)',
   'pages.pricing.tracker.lead':
-    'اشتراك برمجيات فقط على SheikhGo Nexus — متوافق مع AMC محلي (~8,000–10,000 PKR/سنة). شراء الجهاز والتركيب منفصلان.',
+    'اشتراك سنوي للبرمجيات فقط على SheikhGo Nexus لكل جهاز GPS. شراء الجهاز والتركيب منفصلان.',
   'pages.pricing.tracker.note':
-    'مرجع السوق: AMC المراقب في باكستان عادة 8,000–10,000 PKR/سنة (GoTrack، Sky Track)؛ المراقبة الذاتية من ~4,600 PKR/سنة.',
+    'الأسعار لا تشمل الضرائب. تُسعَّر أحجام الرسائل النصية الكبيرة بشكل منفصل.',
   'pages.pricing.trackerEssential.name': 'Essential',
   'pages.pricing.trackerEssential.subtitle': 'خريطة مباشرة، سياج، تنبيهات قياسية',
   'pages.pricing.trackerEssential.feature1': 'تتبع مباشر عبر الويب والجوال وتشغيل المسار',

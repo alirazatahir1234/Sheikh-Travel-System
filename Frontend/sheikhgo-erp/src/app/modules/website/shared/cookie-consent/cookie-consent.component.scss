@@ -17,9 +17,9 @@
   gap: 1.25rem;
   padding: 1.15rem 1.35rem;
   background: #fff;
-  border: 1px solid rgba(15, 118, 110, 0.18);
+  border: 1px solid rgba(15, 56, 118, 0.18);
   border-radius: 16px;
-  box-shadow: 0 18px 48px rgba(4, 31, 36, 0.16);
+  box-shadow: 0 18px 48px rgba(4, 17, 36, 0.16);
 }
 
 .cc-banner-copy {
@@ -45,8 +45,8 @@
   border-radius: 8px;
   display: grid;
   place-items: center;
-  background: rgba(0, 223, 130, 0.14);
-  color: #0f766e;
+  background: rgba(0, 89, 223, 0.14);
+  color: #0f3876;
   flex-shrink: 0;
 }
 
@@ -64,7 +64,7 @@
 }
 
 .cc-banner-copy a {
-  color: #0f766e;
+  color: #0f3876;
   font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -93,9 +93,9 @@
 }
 
 .cc-btn-primary {
-  background: linear-gradient(135deg, #00c973, #00df82);
-  color: #042f2e;
-  box-shadow: 0 8px 20px rgba(0, 223, 130, 0.25);
+  background: linear-gradient(135deg, #0050c9, #0059df);
+  color: #04152f;
+  box-shadow: 0 8px 20px rgba(0, 89, 223, 0.25);
 }
 
 .cc-btn-outline {
@@ -106,8 +106,8 @@
 
 .cc-btn-ghost {
   background: transparent;
-  color: #0f766e;
-  border-color: rgba(15, 118, 110, 0.28);
+  color: #0f3876;
+  border-color: rgba(15, 56, 118, 0.28);
 }
 
 .cc-btn:hover {
@@ -204,8 +204,8 @@
   border-radius: 10px;
   display: grid;
   place-items: center;
-  background: rgba(0, 223, 130, 0.12);
-  color: #0f766e;
+  background: rgba(0, 89, 223, 0.12);
+  color: #0f3876;
 }
 
 .cc-cat-ico svg {
@@ -230,8 +230,8 @@
 .cc-always {
   font-size: 0.75rem;
   font-weight: 800;
-  color: #059669;
-  background: rgba(0, 223, 130, 0.14);
+  color: #053f96;
+  background: rgba(0, 89, 223, 0.14);
   border-radius: 999px;
   padding: 0.35rem 0.65rem;
   white-space: nowrap;
@@ -265,7 +265,7 @@
 }
 
 .cc-switch.on {
-  background: #00df82;
+  background: #0059df;
 }
 
 .cc-switch.on span {
@@ -283,7 +283,7 @@
 }
 
 .cc-modal-foot > a {
-  color: #0f766e;
+  color: #0f3876;
   font-weight: 700;
   font-size: 0.9rem;
   text-decoration: underline;

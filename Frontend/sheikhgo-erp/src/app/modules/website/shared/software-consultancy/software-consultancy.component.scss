@@ -1,7 +1,7 @@
 .consultancy-section {
   padding: clamp(2.75rem, 5vw, 3.75rem) 0;
-  background: linear-gradient(180deg, #f2faf7 0%, #fff 55%);
-  border-bottom: 1px solid var(--sg-line, rgba(2, 47, 50, 0.1));
+  background: linear-gradient(180deg, #f2f5fa 0%, #fff 55%);
+  border-bottom: 1px solid var(--sg-line, rgba(2, 21, 50, 0.1));
   scroll-margin-top: calc(var(--header-h, 72px) + 1rem);
 }
 
@@ -19,16 +19,16 @@
 .consultancy-card {
   grid-column: span 2;
   background: #fff;
-  border: 1px solid var(--sg-border-soft, #e1eee9);
+  border: 1px solid var(--sg-border-soft, #e1e6ee);
   border-radius: calc(var(--sg-radius, 14px) + 2px);
   padding: 1.35rem 1.25rem;
-  box-shadow: 0 6px 24px rgba(6, 47, 50, 0.05);
+  box-shadow: 0 6px 24px rgba(6, 24, 50, 0.05);
   transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
 
   &:hover {
     transform: translateY(-3px);
-    border-color: rgba(8, 201, 151, 0.4);
-    box-shadow: var(--sg-shadow-card-hover, 0 12px 40px rgba(6, 47, 50, 0.1));
+    border-color: rgba(8, 85, 201, 0.4);
+    box-shadow: var(--sg-shadow-card-hover, 0 12px 40px rgba(6, 24, 50, 0.1));
   }
 
   /* Bottom row: two wider cards so five items balance cleanly */
@@ -45,8 +45,8 @@
   width: 44px;
   height: 44px;
   border-radius: 12px;
-  background: var(--sg-mint, #e9faf4);
-  color: var(--sg-teal, #0f766e);
+  background: var(--sg-mint, #e9f0fa);
+  color: var(--sg-teal, #0f3876);
   margin-bottom: 0.85rem;
 
   mat-icon {
@@ -59,7 +59,7 @@
 .consultancy-card h3 {
   font-size: 1.05rem;
   margin: 0 0 0.45rem;
-  color: var(--sg-ink, #022f32);
+  color: var(--sg-ink, #021532);
 }
 
 .consultancy-card p {

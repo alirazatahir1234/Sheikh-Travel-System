@@ -27,7 +27,7 @@
 }
 
 .aside a {
-  color: #99f6e4;
+  color: #99bef6;
 }
 
 .contact-block {
@@ -69,15 +69,15 @@
   width: 2.5rem;
   height: 2.5rem;
   border-radius: 999px;
-  background: rgba(153, 246, 228, 0.14);
-  color: #99f6e4;
+  background: rgba(153, 190, 246, 0.14);
+  color: #99bef6;
   margin-top: 0.15rem;
   text-decoration: none;
 }
 
 .office-pin:hover {
-  background: rgba(153, 246, 228, 0.22);
-  color: #ccfbf1;
+  background: rgba(153, 190, 246, 0.22);
+  color: #ccdffb;
 }
 
 .office-pin mat-icon {
@@ -92,7 +92,7 @@
   line-height: 1.55;
   color: rgba(255, 255, 255, 0.85);
   text-decoration: underline;
-  text-decoration-color: rgba(153, 246, 228, 0.45);
+  text-decoration-color: rgba(153, 190, 246, 0.45);
   text-underline-offset: 0.15em;
 }
 
@@ -129,7 +129,7 @@
 }
 
 .office-map-link a {
-  color: var(--sg-primary, #0d9488);
+  color: var(--sg-primary, #0d4394);
   font-weight: 600;
 }
 

@@ -23,8 +23,8 @@
   inset: 0;
   pointer-events: none;
   background:
-    linear-gradient(105deg, rgba(6, 47, 50, 0.92) 0%, rgba(6, 47, 50, 0.72) 42%, rgba(6, 47, 50, 0.35) 100%),
-    radial-gradient(ellipse 50% 60% at 85% 30%, rgba(8, 201, 151, 0.2), transparent 55%);
+    linear-gradient(105deg, rgba(6, 24, 50, 0.92) 0%, rgba(6, 24, 50, 0.72) 42%, rgba(6, 24, 50, 0.35) 100%),
+    radial-gradient(ellipse 50% 60% at 85% 30%, rgba(8, 85, 201, 0.2), transparent 55%);
 }
 
 .hero-inner {
@@ -37,12 +37,12 @@
 }
 
 .hero-copy .section-kicker {
-  color: #99f6e4;
+  color: #99bef6;
 }
 
 .hero-tagline {
   font-size: clamp(1.05rem, 2vw, 1.2rem);
-  color: #99f6e4;
+  color: #99bef6;
   font-weight: 600;
   margin: 0.65rem 0 1rem;
 }
@@ -71,7 +71,7 @@
     color: rgba(255, 255, 255, 0.9);
 
     mat-icon {
-      color: var(--sg-green-accent, #08c997);
+      color: var(--sg-green-accent, #0855c9);
       font-size: 1.15rem;
       width: 1.15rem;
       height: 1.15rem;
@@ -88,7 +88,7 @@
 .hero-glow {
   position: absolute;
   inset: 5% 0;
-  background: radial-gradient(circle, rgba(8, 201, 151, 0.25), transparent 65%);
+  background: radial-gradient(circle, rgba(8, 85, 201, 0.25), transparent 65%);
   filter: blur(20px);
   pointer-events: none;
 }
@@ -111,7 +111,7 @@
   strong {
     display: block;
     font-size: 0.88rem;
-    color: var(--sg-text-primary, #102f3c);
+    color: var(--sg-text-primary, #10223c);
   }
 
   span {
@@ -161,7 +161,7 @@
   position: relative;
   height: 100%;
   border-radius: 24px;
-  background: linear-gradient(180deg, #1e3a3f, #0d2228);
+  background: linear-gradient(180deg, #1e2b3f, #0d1828);
   overflow: hidden;
 }
 
@@ -186,7 +186,7 @@
   background: rgba(255, 255, 255, 0.95);
   font-size: 0.78rem;
   font-weight: 700;
-  color: var(--sg-text-primary, #102f3c);
+  color: var(--sg-text-primary, #10223c);
 
   span {
     display: block;
@@ -212,15 +212,15 @@
 }
 
 .platform-card {
-  background: var(--sg-mint-soft, #effaf6);
-  border: 1px solid var(--sg-border-soft, #e2eeea);
+  background: var(--sg-mint-soft, #eff3fa);
+  border: 1px solid var(--sg-border-soft, #e2e7ee);
   border-radius: var(--sg-radius, 16px);
   padding: 1.35rem 1.25rem;
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 
   &:hover {
     transform: translateY(-4px);
-    box-shadow: var(--sg-shadow-card, 0 18px 48px rgba(6, 47, 50, 0.08));
+    box-shadow: var(--sg-shadow-card, 0 18px 48px rgba(6, 24, 50, 0.08));
   }
 
   h3 {
@@ -242,7 +242,7 @@
   align-items: center;
   justify-content: center;
   border-radius: 14px;
-  background: rgba(8, 201, 151, 0.15);
+  background: rgba(8, 85, 201, 0.15);
   color: var(--sg-teal);
   margin-bottom: 0.85rem;
 }
@@ -256,7 +256,7 @@
 }
 
 .coverage {
-  background: var(--sg-page, #f5fbf9);
+  background: var(--sg-page, #f5f7fb);
 }
 
 .coverage-split {
@@ -277,7 +277,7 @@
   padding: 1rem 1.1rem;
   border-radius: 14px;
   background: #fff;
-  border: 1px solid var(--sg-border-soft, #e2eeea);
+  border: 1px solid var(--sg-border-soft, #e2e7ee);
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 
   &:hover {
@@ -293,7 +293,7 @@
   strong {
     display: block;
     font-size: 0.95rem;
-    color: var(--sg-text-primary, #102f3c);
+    color: var(--sg-text-primary, #10223c);
   }
 
   span {
@@ -363,7 +363,7 @@
   top: var(--header-h);
   z-index: 6;
   padding: 1rem 0;
-  background: rgba(239, 250, 246, 0.94);
+  background: rgba(239, 243, 250, 0.94);
   border-block: 1px solid var(--sg-border-soft);
   backdrop-filter: blur(12px);
 }
@@ -389,9 +389,9 @@
     &.active,
     &:hover {
       background: linear-gradient(135deg, var(--sg-green-accent), var(--sg-primary-strong));
-      color: var(--sg-deep-teal, #062f32);
+      color: var(--sg-deep-teal, #061832);
       border-color: transparent;
-      box-shadow: 0 10px 24px rgba(8, 201, 151, 0.28);
+      box-shadow: 0 10px 24px rgba(8, 85, 201, 0.28);
       transform: translateY(-1px);
     }
   }
@@ -433,7 +433,7 @@
   border-radius: 16px;
   background: linear-gradient(145deg, var(--sg-green-accent), var(--sg-teal));
   color: #fff;
-  box-shadow: 0 12px 28px rgba(8, 201, 151, 0.3);
+  box-shadow: 0 12px 28px rgba(8, 85, 201, 0.3);
 }
 
 .scene {

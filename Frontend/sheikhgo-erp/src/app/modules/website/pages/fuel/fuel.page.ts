@@ -13,7 +13,7 @@ import { websiteCssUrl } from '../../core/website-media';
   template: `
     <section class="page-hero page-hero-cinematic" [style.--hero-image]="heroImageCss">
       <div class="container">
-        <span class="section-kicker" style="color:#99f6e4">{{ 'pages.fuel.kicker' | wsTranslate }}</span>
+        <span class="section-kicker" style="color:#99bef6">{{ 'pages.fuel.kicker' | wsTranslate }}</span>
         <h1>{{ 'pages.fuel.title' | wsTranslate }}</h1>
         <p class="hero-lead">{{ 'pages.fuel.lead' | wsTranslate }}</p>
         <div class="hero-actions">
@@ -62,10 +62,10 @@ import { websiteCssUrl } from '../../core/website-media';
       border: 1px solid var(--sg-line);
       border-radius: 16px;
       padding: 1.25rem;
-      box-shadow: 0 12px 32px rgba(4, 31, 36, 0.06);
+      box-shadow: 0 12px 32px rgba(4, 17, 36, 0.06);
     }
     .feature-card mat-icon {
-      color: var(--sg-teal, #0f766e);
+      color: var(--sg-teal, #0f3876);
       font-size: 28px;
       width: 28px;
       height: 28px;

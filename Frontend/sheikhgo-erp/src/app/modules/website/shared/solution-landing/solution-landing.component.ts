@@ -16,7 +16,7 @@ import { WebsitePlausibleAnalyticsService } from '../../core/website-plausible-a
   template: `
     <section class="page-hero page-hero-cinematic" [style.--hero-image]="'url(' + page.heroImage + ')'">
       <div class="container">
-        <span class="section-kicker" style="color:#99f6e4">{{ page.kicker }}</span>
+        <span class="section-kicker" style="color:#99bef6">{{ page.kicker }}</span>
         <h1>{{ page.title }}</h1>
         <p class="hero-lead">{{ page.lead }}</p>
         <div class="hero-actions">
@@ -221,13 +221,13 @@ import { WebsitePlausibleAnalyticsService } from '../../core/website-plausible-a
       display: flex;
       gap: 0.85rem;
       align-items: flex-start;
-      background: #f0fdfa;
-      border: 1px solid #99f6e4;
+      background: #f0f5fd;
+      border: 1px solid #99bef6;
       border-radius: 14px;
       padding: 1rem 1.15rem;
-      color: var(--sg-ink, #022f32);
+      color: var(--sg-ink, #021532);
     }
-    .honesty-note mat-icon { color: #0f766e; flex-shrink: 0; margin-top: 0.1rem; }
+    .honesty-note mat-icon { color: #0f3876; flex-shrink: 0; margin-top: 0.1rem; }
     .honesty-note p { margin: 0; font-size: 0.95rem; line-height: 1.55; color: var(--sg-muted, #475569); }
 
     .split {
@@ -255,24 +255,24 @@ import { WebsitePlausibleAnalyticsService } from '../../core/website-plausible-a
       border-radius: 14px;
       padding: 1.25rem;
     }
-    .feature-card mat-icon { color: #0f766e; margin-bottom: 0.45rem; }
+    .feature-card mat-icon { color: #0f3876; margin-bottom: 0.45rem; }
     .feature-card h3 { font-size: 1.05rem; margin: 0 0 0.35rem; }
     .feature-card p { margin: 0; color: var(--sg-muted); font-size: 0.925rem; line-height: 1.5; }
 
     .related { display: flex; flex-wrap: wrap; gap: 0.65rem; margin-top: 1.5rem; }
 
-    .tour { background: var(--sg-page, #f5fbf9); }
+    .tour { background: var(--sg-page, #f5f7fb); }
     .shot {
       margin: 0;
       background: #fff;
       border: 1px solid var(--sg-line, #e2e8f0);
       border-radius: 16px;
       overflow: hidden;
-      box-shadow: 0 14px 34px rgba(4, 31, 36, 0.08);
+      box-shadow: 0 14px 34px rgba(4, 17, 36, 0.08);
     }
     .shot img { display: block; width: 100%; height: auto; border-bottom: 1px solid var(--sg-line, #e2e8f0); }
     .shot figcaption { display: grid; gap: 0.2rem; padding: 0.95rem 1.1rem; }
-    .shot figcaption strong { color: var(--sg-ink, #022f32); font-size: 0.975rem; }
+    .shot figcaption strong { color: var(--sg-ink, #021532); font-size: 0.975rem; }
     .shot figcaption span { color: var(--sg-muted); font-size: 0.875rem; }
     .shot-lead { margin-bottom: 1.25rem; }
     .shot-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }

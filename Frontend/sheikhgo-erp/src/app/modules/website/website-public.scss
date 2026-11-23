@@ -1,26 +1,26 @@
 /* DM Sans + Syne are loaded via <link> in index.html (avoids build-time Google Fonts fetch). */
 
 .website-shell {
-  --sg-ink: #032f32;
-  --sg-ink-2: #05272c;
-  --sg-navy: #05272c;
-  --sg-teal: #0faf9b;
-  --sg-teal-bright: #00d49a;
-  --sg-emerald: #00d49a;
-  --sg-primary: #00d49a;
-  --sg-primary-strong: #00d49a;
-  --sg-fleet: #005f49;
-  --sg-green: #18c987;
-  --sg-green-2: #42d991;
-  --sg-mist: #f2faf7;
-  --sg-mint: #f2faf7;
-  --sg-sand: #f2faf7;
-  --sg-page: #f2faf7;
-  --sg-text: #102b36;
+  --sg-ink: #031632;
+  --sg-ink-2: #05152c;
+  --sg-navy: #05152c;
+  --sg-teal: #0f4faf;
+  --sg-teal-bright: #0055d4;
+  --sg-emerald: #0055d4;
+  --sg-primary: #0055d4;
+  --sg-primary-strong: #0055d4;
+  --sg-fleet: #00265f;
+  --sg-green: #185fc9;
+  --sg-green-2: #427ed9;
+  --sg-mist: #f2f5fa;
+  --sg-mint: #f2f5fa;
+  --sg-sand: #f2f5fa;
+  --sg-page: #f2f5fa;
+  --sg-text: #101f36;
   --sg-muted: #637780;
-  --sg-line: #e1eee9;
-  --sg-border: #e1eee9;
-  --sg-border-soft: #e1eee9;
+  --sg-line: #e1e6ee;
+  --sg-border: #e1e6ee;
+  --sg-border-soft: #e1e6ee;
   --sg-white: #ffffff;
   --sg-gold: #c4a574;
   --sg-radius: 16px;
@@ -165,13 +165,13 @@
   .btn-primary,
   .sg-btn-primary {
     background: linear-gradient(135deg, var(--sg-primary), var(--sg-primary-strong));
-    color: var(--sg-ink);
-    box-shadow: 0 12px 32px rgba(24, 201, 135, 0.28);
+    color: var(--sg-white);
+    box-shadow: 0 12px 32px rgba(24, 95, 201, 0.28);
   }
 
   .btn-primary:hover,
   .sg-btn-primary:hover {
-    background: linear-gradient(135deg, var(--sg-primary-strong), var(--sg-green-2));
+    background: linear-gradient(135deg, var(--sg-primary-strong), #0044aa);
   }
 
   .btn-ghost,
@@ -190,7 +190,7 @@
   .sg-btn-outline {
     background: transparent;
     color: var(--sg-teal);
-    border-color: rgba(15, 118, 110, 0.4);
+    border-color: rgba(15, 56, 118, 0.4);
   }
 
   .btn-outline:hover,
@@ -251,8 +251,8 @@
   .sg-card:hover,
   .sg-card-hover:hover {
     transform: translateY(-3px);
-    box-shadow: 0 16px 40px rgba(2, 47, 50, 0.08);
-    border-color: rgba(24, 201, 135, 0.35);
+    box-shadow: 0 16px 40px rgba(2, 21, 50, 0.08);
+    border-color: rgba(24, 95, 201, 0.35);
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -401,7 +401,7 @@
   .field input:focus,
   .field select:focus,
   .field textarea:focus {
-    outline: 2px solid rgba(15, 118, 110, 0.35);
+    outline: 2px solid rgba(15, 56, 118, 0.35);
     border-color: var(--sg-teal);
   }
 
@@ -422,8 +422,8 @@
   }
 
   .form-status.ok {
-    background: #ecfdf5;
-    color: #065f46;
+    background: #ecf3fd;
+    color: #062a5f;
   }
 
   .form-status.err {

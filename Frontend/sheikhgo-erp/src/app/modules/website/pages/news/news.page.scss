@@ -5,13 +5,13 @@
 .news-hero {
   color: #fff;
   background:
-    radial-gradient(ellipse 70% 55% at 50% 0%, rgba(0, 212, 154, 0.18), transparent 55%),
-    linear-gradient(155deg, #032f32, #05272c 60%, #041a20);
+    radial-gradient(ellipse 70% 55% at 50% 0%, rgba(0, 85, 212, 0.18), transparent 55%),
+    linear-gradient(155deg, #031632, #05152c 60%, #040f20);
   padding: calc(var(--header-h) + 3rem) 0 3rem;
 }
 
 .news-hero .section-kicker {
-  color: #99f6e4;
+  color: #99bef6;
 }
 
 .news-hero h1 {
@@ -71,8 +71,8 @@
   align-items: center;
   padding: 0.2rem 0.55rem;
   border-radius: 999px;
-  background: rgba(0, 212, 154, 0.12);
-  color: #047857;
+  background: rgba(0, 85, 212, 0.12);
+  color: #043278;
   font-weight: 600;
   letter-spacing: 0.02em;
   text-transform: uppercase;
@@ -97,7 +97,7 @@
 .news-card-link {
   margin-top: 0.35rem;
   font-weight: 600;
-  color: #047857;
+  color: #043278;
   text-decoration: none;
 }
 

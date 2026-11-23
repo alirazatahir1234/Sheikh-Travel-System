@@ -62,7 +62,7 @@ import { WebsiteI18nService } from '../../core/website-i18n.service';
   styles: [`
     .rate-shell { min-height: 70vh; display: flex; align-items: center; justify-content: center; padding: 2rem 1rem; background: #f8fafc; }
     .rate-card { max-width: 480px; width: 100%; background: #fff; border-radius: 16px; padding: 1.75rem; box-shadow: 0 8px 30px rgba(15,23,42,.08); }
-    .kicker { font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: #0f766e; font-weight: 600; }
+    .kicker { font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: #0f3876; font-weight: 600; }
     h1 { font-size: 1.35rem; margin: .5rem 0; }
     .hint, .comment-label { color: #64748b; font-size: .9rem; }
     .dim { margin: 1rem 0; }

@@ -62,7 +62,7 @@ const WHATSAPP_PREFILL = 'DEMO';
       }
 
       .wa-fab:focus-visible {
-        outline: 3px solid #18c987;
+        outline: 3px solid #185fc9;
         outline-offset: 3px;
       }
 

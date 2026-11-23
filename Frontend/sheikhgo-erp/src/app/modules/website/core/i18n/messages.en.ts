@@ -114,15 +114,19 @@ export const MESSAGES_EN: WebsiteMessageDictionary = {
   'catalog.platform-modules.title': 'Product UI gallery',
   'catalog.platform-modules.text': 'Fourteen modules captured from the live app.',
 
-  'industry.logistics-fleet.title': 'Logistics & Fleet',
+  'industry.logistics-fleet.title': 'Transportation & Logistics',
   'industry.logistics-fleet.text':
-    'Vehicles, drivers, GPS, fuel, maintenance and compliance in one ops platform.',
+    'Fleet visibility, dispatch, fuel, maintenance and compliance in one platform.',
+  'industry.vehicle-rental.title': 'Vehicle Rental',
+  'industry.vehicle-rental.text': 'Rates, bookings, availability and GPS-tracked rental fleets.',
+  'industry.professional-services.title': 'Professional Services',
+  'industry.professional-services.text': 'Client portals, workflow automation and business systems.',
   'industry.travel-tourism.title': 'Travel & Tourism',
   'industry.travel-tourism.text': 'Bookings, vehicles and passenger operations end to end.',
   'industry.healthcare.title': 'Healthcare',
   'industry.healthcare.text': 'Patient transport, scheduling and compliant record keeping.',
-  'industry.retail-ecommerce.title': 'Retail & E-Commerce',
-  'industry.retail-ecommerce.text': 'Storefronts, delivery tracking and inventory integrations.',
+  'industry.retail-ecommerce.title': 'Ecommerce & Retail',
+  'industry.retail-ecommerce.text': 'Online stores, inventory and delivery operations.',
   'industry.finance.title': 'Finance',
   'industry.finance.text': 'Secure portals, reporting and process automation.',
   'industry.education.title': 'Education',
@@ -506,7 +510,7 @@ export const MESSAGES_EN: WebsiteMessageDictionary = {
     'A client-facing portfolio of the platform Ali delivers — fleet intelligence, operational depth, and honest AI — not a generic agency services list.',
 
   'consultancy.kicker': 'Custom development',
-  'consultancy.title': 'Software Consultancy',
+  'consultancy.title': 'Software Consulting & Development',
   'consultancy.lead':
     'Beyond SheikhGo Nexus, SheikhGo Technologies provides software consultancy and custom software development. We plan, design, and build digital products — from marketing websites and web platforms to ERP systems, e-commerce stores, and mobile apps — tailored to how your business actually operates.',
   'consultancy.service.website.title': 'Website development',
@@ -610,9 +614,9 @@ export const MESSAGES_EN: WebsiteMessageDictionary = {
   'pages.pricing.tracker.kicker': 'Single tracker · Pakistan',
   'pages.pricing.tracker.title': 'Annual GPS platform (one device)',
   'pages.pricing.tracker.lead':
-    'Software-only subscription on SheikhGo Nexus — aligned with GoTrack and Sky Track AMC tiers (PKR 8,000–10,000/year locally). Device purchase and installation are separate.',
+    'Software-only annual subscription on SheikhGo Nexus, per GPS device. Device purchase and installation are separate.',
   'pages.pricing.tracker.note':
-    'Market reference: monitored AMC in Pakistan is typically PKR 8,000–10,000/year per vehicle (GoTrack, Sky Track); self-monitoring from ~PKR 4,600/year. Taxes and high SMS volume quoted separately.',
+    'Prices exclude taxes. High SMS volumes are quoted separately.',
   'pages.pricing.trackerEssential.name': 'Essential',
   'pages.pricing.trackerEssential.subtitle': 'Live map, geofence, standard alerts',
   'pages.pricing.trackerEssential.feature1': 'Web + mobile live tracking and route playback',
@@ -780,4 +784,183 @@ export const MESSAGES_EN: WebsiteMessageDictionary = {
   'pages.anomalyDetection.f2.text': 'Sharp deceleration from highway speeds — possible incident signal.',
   'pages.anomalyDetection.f3.title': 'Off-route',
   'pages.anomalyDetection.f3.text': 'Active trip deviates far from pickup–destination corridor.',
+
+  // ---- Two-division redesign (EN source; AR/DE fall back to EN until the translation pass) ----
+  'cta.freeConsultation': 'Get Free Consultation',
+  'cta.fleetDemo': 'Request Fleet Demo',
+  'cta.liveDemo': 'Request a Live Demo',
+  'cta.fleetRequirements': 'Discuss Your Fleet Requirements',
+  'cta.exploreSoftware': 'Explore Software Solutions',
+  'cta.exploreFleet': 'Explore Fleet Intelligence',
+  'cta.whatsapp': 'Chat on WhatsApp',
+
+  'nav.software': 'Software Solutions',
+  'nav.fleet': 'Fleet Intelligence',
+  'nav.allSoftware': 'All software services →',
+  'nav.allFleet': 'Explore SheikhGo Nexus →',
+  'footer.software': 'Software Solutions',
+  'footer.fleet': 'Fleet Intelligence',
+
+  'software.consulting.title': 'Software Consulting',
+  'software.consulting.text': 'Architecture, technology strategy, feasibility and modernization planning.',
+  'software.custom.title': 'Custom Software Development',
+  'software.custom.text': 'ERP, CRM, inventory, booking and workflow systems built around your business.',
+  'software.web.title': 'Web Development',
+  'software.web.text': 'Corporate websites, web applications, portals and REST APIs.',
+  'software.mobile.title': 'Mobile App Development',
+  'software.mobile.text': 'Android and iOS apps with Flutter or React Native, connected to your backend.',
+  'software.ecommerce.title': 'Ecommerce Development',
+  'software.ecommerce.text': 'Shopify and custom online stores, catalog management and payment integration.',
+  'software.ai.title': 'AI & Business Automation',
+  'software.ai.text': 'AI assistants, OpenAI / LLM integration, automated workflows and reporting.',
+  'software.maintenance.title': 'Software Maintenance',
+  'software.maintenance.text': 'Bug fixing, performance tuning, upgrades and legacy modernization.',
+
+  'fleetNav.fleetManagement.title': 'Fleet Management Software',
+  'fleetNav.fleetManagement.text': 'Vehicles, drivers, trips, fuel, maintenance and documents in one platform.',
+  'fleetNav.gpsTracking.title': 'GPS Vehicle Tracking',
+  'fleetNav.gpsTracking.text': 'Live positions, trip history, geofences and alerts.',
+  'fleetNav.liveMonitoring.title': 'Real-Time Fleet Monitoring',
+  'fleetNav.liveMonitoring.text': 'Follow every vehicle on a live map with speed and ignition status.',
+  'fleetNav.hardware.title': 'GPS Hardware Integration',
+  'fleetNav.hardware.text': 'Teltonika, Queclink, Jimi IoT and Concox trackers through Traccar.',
+  'fleetNav.vehicleRental.title': 'Vehicle Rental Management',
+  'fleetNav.vehicleRental.text': 'Rental rates, bookings and availability for rental fleets.',
+  'fleetNav.mobileApp.title': 'Fleet Mobile Application',
+  'fleetNav.mobileApp.text': 'Driver app for trips, location sharing and alerts.',
+
+  'home2.hero.kicker': 'Software consulting · Development · Fleet intelligence',
+  'home2.hero.titleLine1': 'Technology That Moves',
+  'home2.hero.titleLine2': 'Your Business Forward.',
+  'home2.hero.lead':
+    'From custom software development to intelligent GPS fleet management, SheikhGo delivers technology solutions that help businesses operate smarter and grow faster.',
+  'home2.hero.perkSoftware': 'Custom software, web & mobile',
+  'home2.hero.perkFleet': 'GPS fleet management platform',
+  'home2.hero.perkConsult': 'Direct technical consultation',
+  'home2.hero.chipSoftwareTitle': 'Custom software',
+  'home2.hero.chipSoftwareSub': 'Web, mobile & ERP',
+
+  'home2.divisions.kicker': 'Two divisions. One technology partner.',
+  'home2.divisions.title': 'What We Do',
+  'home2.divisions.lead':
+    'We build the software your business runs on, and we give fleet operators complete visibility of their vehicles — from the same engineering team.',
+  'home2.divisions.software.label': 'Software',
+  'home2.divisions.software.title': 'Software Consulting & Development',
+  'home2.divisions.software.text': 'Transform your business ideas into scalable digital solutions.',
+  'home2.divisions.software.b1': 'Software consulting & architecture',
+  'home2.divisions.software.b2': 'ERP, CRM & business management systems',
+  'home2.divisions.software.b3': 'Web, mobile & ecommerce development',
+  'home2.divisions.software.b4': 'AI integration & business automation',
+  'home2.divisions.fleet.label': 'Fleet',
+  'home2.divisions.fleet.title': 'Fleet Management & GPS Tracking',
+  'home2.divisions.fleet.text':
+    'Monitor your vehicles, manage drivers and gain complete visibility into your fleet operations.',
+  'home2.divisions.fleet.b1': 'Live GPS tracking & trip history',
+  'home2.divisions.fleet.b2': 'Vehicle, driver & trip management',
+  'home2.divisions.fleet.b3': 'Fuel, maintenance & document tracking',
+  'home2.divisions.fleet.b4': 'Driver mobile app & alerts',
+
+  'home2.services.kicker': 'Our services',
+  'home2.services.title': 'Services Across Both Divisions',
+  'home2.services.lead':
+    'Pick a starting point — every engagement begins with a conversation about your goals.',
+
+  'home2.fleet.title': 'Take Complete Control of Your Fleet with Intelligent GPS Tracking.',
+  'home2.fleet.lead':
+    "Monitor vehicles, manage drivers, track trips and improve transportation operations through SheikhGo Nexus — SheikhGo's GPS-powered fleet management platform.",
+  'home2.fleet.hardware':
+    'GPS hardware: devices connect through a Traccar server — we have integrated Teltonika, Queclink, Jimi IoT and Concox trackers. Already have trackers? Send us the model and we will check compatibility.',
+
+  'home2.why.kicker': 'Why SheikhGo',
+  'home2.why.title': 'Why Businesses Choose SheikhGo',
+  'home2.why.endToEnd.title': 'End-to-end delivery',
+  'home2.why.endToEnd.text':
+    'Consultation, design, development, deployment and maintenance — one team owns the whole project.',
+  'home2.why.direct.title': 'Direct technical consultation',
+  'home2.why.direct.text': 'You talk to the engineers who design and build your system.',
+  'home2.why.custom.title': 'Custom-built software',
+  'home2.why.custom.text': 'Systems shaped around your workflow, not a template your team has to work around.',
+  'home2.why.iot.title': 'GPS & IoT expertise',
+  'home2.why.iot.text':
+    'We build and operate our own GPS fleet platform, SheikhGo Nexus, connected to real tracking hardware.',
+  'home2.why.scalable.title': 'Scalable architecture',
+  'home2.why.scalable.text': 'Multi-tenant cloud architecture on .NET and SQL Server, designed to grow with you.',
+  'home2.why.support.title': 'Ongoing support',
+  'home2.why.support.text': 'Maintenance, upgrades and improvements after launch, on terms agreed up front.',
+
+  'home2.industries.kicker': 'Industries',
+  'home2.industries.title': 'Industries We Serve',
+  'home2.industries.lead': 'Software and fleet solutions for the sectors we work with.',
+  'home2.industries.discuss': 'Discuss your project',
+
+  'home2.stack.kicker': 'Technology',
+  'home2.stack.title': 'Our Technology Stack',
+  'home2.stack.lead': 'Mainstream, well-supported technologies — so your system stays maintainable long after launch.',
+  'home2.stack.backend': 'Backend',
+  'home2.stack.frontend': 'Frontend',
+  'home2.stack.mobile': 'Mobile',
+  'home2.stack.database': 'Database',
+  'home2.stack.cloud': 'Cloud',
+  'home2.stack.iot': 'GPS & IoT',
+  'home2.stack.ai': 'AI',
+
+  'home2.portfolio.kicker': 'Featured work',
+  'home2.portfolio.title': 'Products We Build and Run',
+  'home2.portfolio.lead':
+    "Our own platforms, in use today. Client case studies are published only with each client's permission.",
+  'home2.portfolio.nexus.title': 'SheikhGo Nexus fleet platform',
+  'home2.portfolio.nexus.text':
+    'Multi-tenant fleet management: vehicles, drivers, trips, fuel, maintenance and live GPS tracking for fleet operators.',
+  'home2.portfolio.driverApp.title': 'Driver mobile app',
+  'home2.portfolio.driverApp.text':
+    'Flutter app for drivers: trips, live location sharing, fatigue alerts and an offline mode that syncs when the connection returns.',
+  'home2.portfolio.gps.title': 'GPS & Traccar integration',
+  'home2.portfolio.gps.text':
+    'Positions from Traccar-connected trackers feed live maps, alerts and trip history — kept separate for every customer.',
+
+  'home2.process.kicker': 'How we work',
+  'home2.process.title': 'Our Development Process',
+  'home2.process.discovery.title': 'Discovery',
+  'home2.process.discovery.text': 'We learn your business, users and goals.',
+  'home2.process.consultation.title': 'Consultation',
+  'home2.process.consultation.text': 'We recommend an approach and technology that fit.',
+  'home2.process.planning.title': 'Planning',
+  'home2.process.planning.text': 'Scope, phases and timeline agreed in writing.',
+  'home2.process.design.title': 'Design',
+  'home2.process.design.text': 'Architecture, data model and user interface.',
+  'home2.process.development.title': 'Development',
+  'home2.process.development.text': 'Built in short iterations you can review.',
+  'home2.process.testing.title': 'Testing',
+  'home2.process.testing.text': 'Automated and hands-on testing before release.',
+  'home2.process.deployment.title': 'Deployment',
+  'home2.process.deployment.text': 'Launch on cloud infrastructure with monitoring.',
+  'home2.process.maintenance.title': 'Maintenance',
+  'home2.process.maintenance.text': 'Fixes, upgrades and new features after launch.',
+
+  'home2.faq.kicker': 'FAQ',
+  'home2.faq.title': 'Frequently Asked Questions',
+  'home2.faq.software.q': 'What kind of software do you build?',
+  'home2.faq.software.a':
+    'Custom business applications — ERP, CRM, inventory and booking systems, web portals, mobile apps and ecommerce stores. We start from your workflow, not from a template.',
+  'home2.faq.timeline.q': 'How long does a project take?',
+  'home2.faq.timeline.a':
+    'It depends on scope. After a discovery call we send a written plan with phases and a timeline estimate before any work starts. Larger systems are delivered in phases so you can use each part as it is finished.',
+  'home2.faq.pricing.q': 'How is pricing calculated?',
+  'home2.faq.pricing.a':
+    'Software projects are quoted after discovery — a fixed price for a defined scope, or monthly for ongoing work. SheikhGo Nexus is a subscription priced per vehicle; GPS hardware and installation are quoted separately.',
+  'home2.faq.gpsInstall.q': 'Do you supply and install GPS devices?',
+  'home2.faq.gpsInstall.a':
+    'We help you choose compatible GPS devices and connect them to SheikhGo Nexus. Device supply and installation are quoted separately and depend on your location and fleet — tell us about your vehicles and we will confirm what we can arrange.',
+  'home2.faq.hardware.q': 'Which GPS devices are compatible?',
+  'home2.faq.hardware.a':
+    'SheikhGo Nexus receives positions through a Traccar server, so it works with devices Traccar supports. We have integrated Teltonika, Queclink, Jimi IoT and Concox trackers. If you already have trackers, send us the model and we will check.',
+  'home2.faq.api.q': 'Can you integrate with our existing systems?',
+  'home2.faq.api.a':
+    'Yes. We build and consume REST APIs and connect new software to the systems you already use. Tell us what you run today and we will confirm what is possible.',
+  'home2.faq.support.q': 'Do you provide support after launch?',
+  'home2.faq.support.a':
+    'Yes — ongoing maintenance covering bug fixes, upgrades, performance work and new features, plus support for SheikhGo Nexus customers. Support terms are agreed in your proposal or subscription.',
+
+  'home2.final.title': 'Ready to Transform Your Business?',
+  'home2.final.lead': "Tell us about your project or your fleet — we'll come back with a clear next step.",
 };

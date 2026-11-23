@@ -53,7 +53,7 @@ import { websiteCssUrl } from '../../core/website-media';
   styles: [`
     .leaderboard { list-style: none; padding: 0; margin: 0; display: grid; gap: .75rem; }
     li { display: grid; grid-template-columns: 2rem 1fr auto; gap: 1rem; align-items: center; padding: 1rem; border-radius: 12px; background: #f8fafc; }
-    .rank { font-weight: 700; color: #0f766e; }
+    .rank { font-weight: 700; color: #0f3876; }
     .meta { display: flex; flex-direction: column; gap: .15rem; }
     .stars { display: flex; align-items: center; gap: .1rem; color: #f59e0b; }
     .avg { margin-left: .35rem; font-weight: 600; color: #0f172a; }
