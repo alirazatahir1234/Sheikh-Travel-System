@@ -151,6 +151,32 @@
     background: rgba(15, 118, 110, 0.08);
   }
 
+  .nav .nav-nexus-link,
+  &.light .nav .nav-nexus-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.28rem;
+    padding-inline: 0.7rem;
+    border: 1px solid #0b2440;
+    background: #0b2440;
+    color: #fff;
+    font-weight: 750;
+  }
+
+  .nav .nav-nexus-link:hover,
+  .nav .nav-nexus-link.active,
+  &.light.open .nav .nav-nexus-link {
+    border-color: #173d65;
+    background: #173d65;
+    color: #fff;
+  }
+
+  .nav-nexus-link mat-icon {
+    width: 17px;
+    height: 17px;
+    font-size: 17px;
+  }
+
   .nav-link:focus-visible,
   .login:focus-visible,
   .burger:focus-visible,
@@ -477,15 +503,38 @@
     border-radius: 2px;
   }
 
-  @media (min-width: 1101px) {
+  @media (min-width: 1351px) {
     .actions .header-cta {
-      padding: 0.65rem 1.05rem;
-      font-size: 0.875rem;
+      padding: 0.6rem 0.8rem;
+      font-size: 0.8rem;
     }
   }
 
-  /* Collapse — streamlined primary nav fits earlier than the old crowded bar */
-  @media (max-width: 1100px) {
+  @media (min-width: 1351px) {
+    .nav {
+      gap: 0;
+    }
+
+    .nav-link {
+      padding-inline: 0.38rem;
+      font-size: 0.77rem;
+    }
+
+    .nav .nav-nexus-link {
+      padding-inline: 0.55rem;
+    }
+
+    .actions {
+      gap: 0.45rem;
+    }
+
+    .market-chip {
+      padding-inline: 0.38rem;
+      font-size: 0.65rem;
+    }
+  }
+
+  @media (max-width: 1350px) {
     .nav {
       display: none;
       position: absolute;
@@ -552,6 +601,13 @@
 
     .dropdown-panel a {
       color: #071d2e;
+    }
+
+    .nav .nav-nexus-link,
+    &.light.open .nav .nav-nexus-link {
+      justify-content: center;
+      margin-top: 0.35rem;
+      color: #fff;
     }
 
     .actions .login,

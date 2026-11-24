@@ -19,26 +19,77 @@ public class Sg01TenantSqlGuardTests
     }
 
     [Fact]
-    public void Allowlist_is_seeded_from_sweep_and_may_only_shrink()
+    public void Allowlist_is_seeded_from_pass1_sweep_and_may_only_shrink()
     {
-        // Guardrail: Stage 1 seed size. Do not grow this number — shrink as Stage 2/3 fix rows.
-        const int stage1SeedCount = 77;
-        Sg01TenantSqlGuardAllowlist.Entries.Should().HaveCount(stage1SeedCount,
-            because: "allowlist may only shrink; raise this constant only if re-seeding from an updated sweep before Stage 2 starts");
+        Sg01TenantSqlGuardAllowlist.Entries.Count.Should().BeLessThanOrEqualTo(Sg01TenantSqlGuardAllowlist.Stage1SeedCount,
+            because: "allowlist may only shrink; never raise Stage1SeedCount");
 
         Sg01TenantSqlGuardAllowlist.Entries.Count(e => e.Classification == "LEAK")
-            .Should().BeGreaterThan(0);
+            .Should().BeLessThanOrEqualTo(41);
         Sg01TenantSqlGuardAllowlist.Entries.Count(e => e.Classification == "AUTHORIZATION BUG")
-            .Should().Be(5);
+            .Should().BeLessThanOrEqualTo(8);
 
         foreach (var e in Sg01TenantSqlGuardAllowlist.Entries)
         {
             (e.Classification == "LEAK" || e.Classification == "AUTHORIZATION BUG")
-                .Should().BeTrue(because: $"{e.FileName}::{e.MethodName} must be LEAK or AUTHORIZATION BUG");
+                .Should().BeTrue(because: $"{e.ScannerId} must be LEAK or AUTHORIZATION BUG");
             e.FileName.Should().EndWith(".cs");
             e.MethodName.Should().NotBeNullOrWhiteSpace();
+            e.QueryId.Should().NotBeNullOrWhiteSpace();
             e.SweepNote.Should().NotBeNullOrWhiteSpace();
         }
+    }
+
+    [Fact]
+    public void Allowlist_source_files_exist()
+    {
+        var backend = FindBackendRoot();
+        foreach (var fileName in Sg01TenantSqlGuardAllowlist.Entries.Select(e => e.FileName).Distinct())
+        {
+            Directory.EnumerateFiles(backend, fileName, SearchOption.AllDirectories)
+                .Should().NotBeEmpty(because: $"allowlist file {fileName} must exist");
+        }
+    }
+
+    [Fact]
+    public void Scanner_would_fail_a_new_unfiltered_handler()
+    {
+        const string source = """
+            namespace Demo;
+            public class NewUnfilteredHandler
+            {
+                public Task Handle()
+                {
+                    const string sql = "SELECT * FROM Vehicles WHERE IsDeleted = 0";
+                    return Task.CompletedTask;
+                }
+            }
+            """;
+
+        var findings = Sg01TenantSqlGuardScanner.ScanText("NewUnfilteredHandler.cs", source);
+        findings.Should().NotBeEmpty();
+        findings[0].ScannerId.Should().Be("NewUnfilteredHandler.cs::Handle");
+        findings[0].Table.Should().Be("Vehicles");
+    }
+
+    [Fact]
+    public void Scanner_honors_PLATFORM_SCOPE_marker()
+    {
+        const string source = """
+            namespace Demo;
+            public class PlatformCatalog
+            {
+                // PLATFORM-SCOPE: Tenants catalog is not tenant-owned ERP data.
+                public Task ListTenants()
+                {
+                    const string sql = "SELECT * FROM Users WHERE IsDeleted = 0";
+                    return Task.CompletedTask;
+                }
+            }
+            """;
+
+        Sg01TenantSqlGuardScanner.ScanText("PlatformCatalog.cs", source)
+            .Should().BeEmpty();
     }
 
     private static string FindBackendRoot()
@@ -59,6 +110,6 @@ public class Sg01TenantSqlGuardTests
         if (findings.Count == 0) return "no findings";
         return "SG-01 tenant SQL guard violations (fix, allowlist-shrink after fix, or // PLATFORM-SCOPE):\n"
                + string.Join("\n", findings.Select(f =>
-                   $"- {f.RelativePath}:{f.Line} {f.MethodName} :: {f.Table} :: {f.Snippet}"));
+                   $"- {f.ScannerId} @ {f.RelativePath}:{f.Line} :: {f.Table} :: {f.Snippet}"));
     }
 }

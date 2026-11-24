@@ -208,8 +208,50 @@ const routes: Routes = [
         loadComponent: () => import('./modules/website/pages/features/features.page').then(m => m.FeaturesPage),
       },
       {
-        path: 'services',
+        path: 'nexus',
         loadComponent: () => import('./modules/website/pages/services/services.page').then(m => m.ServicesPage),
+      },
+      {
+        path: 'services/:slug',
+        loadComponent: () =>
+          import('./modules/website/pages/service-detail/service-detail.page').then(m => m.ServiceDetailPage),
+      },
+      {
+        path: 'services',
+        loadComponent: () =>
+          import('./modules/website/pages/corporate-directory/corporate-directory.page').then(
+            m => m.CorporateDirectoryPageComponent,
+          ),
+        data: { directory: 'services' },
+      },
+      {
+        path: 'products/sheikhgo-nexus',
+        redirectTo: 'nexus',
+        pathMatch: 'full',
+      },
+      {
+        path: 'products',
+        loadComponent: () =>
+          import('./modules/website/pages/corporate-directory/corporate-directory.page').then(
+            m => m.CorporateDirectoryPageComponent,
+          ),
+        data: { directory: 'products' },
+      },
+      {
+        path: 'industries',
+        loadComponent: () =>
+          import('./modules/website/pages/corporate-directory/corporate-directory.page').then(
+            m => m.CorporateDirectoryPageComponent,
+          ),
+        data: { directory: 'industries' },
+      },
+      {
+        path: 'portfolio',
+        loadComponent: () =>
+          import('./modules/website/pages/corporate-directory/corporate-directory.page').then(
+            m => m.CorporateDirectoryPageComponent,
+          ),
+        data: { directory: 'portfolio' },
       },
       // Guest-only marketing aliases (ERP `/platform` remains auth-protected)
       { path: 'platform', redirectTo: 'features', pathMatch: 'full' },
@@ -219,9 +261,10 @@ const routes: Routes = [
         loadComponent: () => import('./modules/website/pages/about/about.page').then(m => m.AboutPage),
       },
       {
-        path: 'news',
+        path: 'insights',
         loadComponent: () => import('./modules/website/pages/news/news.page').then(m => m.NewsPage),
       },
+      { path: 'news', redirectTo: 'insights', pathMatch: 'full' },
       {
         path: 'pricing',
         loadComponent: () => import('./modules/website/pages/pricing/pricing.page').then(m => m.PricingPage),
@@ -242,7 +285,11 @@ const routes: Routes = [
           import('./modules/website/pages/request-demo/request-demo.page').then(m => m.RequestDemoPage),
         data: { intent: 'assessment' },
       },
-      { path: 'request-a-quote', redirectTo: 'request-demo', pathMatch: 'full' },
+      {
+        path: 'request-a-quote',
+        loadComponent: () => import('./modules/website/pages/contact/contact.page').then(m => m.ContactPage),
+        data: { intent: 'quote' },
+      },
       { path: 'book-a-demo', redirectTo: 'request-demo', pathMatch: 'full' },
     ],
   },

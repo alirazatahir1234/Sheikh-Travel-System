@@ -1,0 +1,135 @@
+@if (service(); as currentService) {
+  <section class="service-detail-hero">
+    <div class="service-detail-container">
+      <a routerLink="/services" class="service-breadcrumb">Services</a>
+      <span class="service-detail-kicker">SheikhGo Technologies · Software engineering</span>
+      <h1>{{ currentService.title }}</h1>
+      <p>{{ currentService.introduction }}</p>
+      <div class="service-detail-actions">
+        <a routerLink="/contact" [queryParams]="{ intent: 'consultation', service: currentService.slug }" class="btn btn-primary">Request a consultation</a>
+        <a routerLink="/request-a-quote" [queryParams]="{ service: currentService.slug }" class="btn btn-outline">Request a quote</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="service-detail-section" aria-labelledby="service-problems-heading">
+    <div class="service-detail-container service-detail-two-column">
+      <header class="service-section-heading">
+        <span class="service-detail-kicker">Business problems</span>
+        <h2 id="service-problems-heading">Solve the friction behind the brief.</h2>
+        <p>Every engagement starts with the people, processes and systems involved—not a preselected technology.</p>
+      </header>
+      <ul class="service-detail-list">
+        @for (problem of currentService.problems; track problem) {
+          <li><mat-icon aria-hidden="true">priority_high</mat-icon><span>{{ problem }}</span></li>
+        }
+      </ul>
+    </div>
+  </section>
+
+  <section class="service-detail-section service-detail-tint" aria-labelledby="service-solutions-heading">
+    <div class="service-detail-container">
+      <header class="service-section-heading">
+        <span class="service-detail-kicker">Our approach</span>
+        <h2 id="service-solutions-heading">A solution aligned to your operating reality.</h2>
+      </header>
+      <div class="service-solution-grid">
+        @for (solution of currentService.solutions; track solution; let i = $index) {
+          <article class="service-solution-card">
+            <span class="service-step-number">0{{ i + 1 }}</span>
+            <p>{{ solution }}</p>
+          </article>
+        }
+      </div>
+    </div>
+  </section>
+
+  <section class="service-detail-section" aria-labelledby="service-capabilities-heading">
+    <div class="service-detail-container">
+      <header class="service-section-heading">
+        <span class="service-detail-kicker">Capabilities</span>
+        <h2 id="service-capabilities-heading">What we can deliver.</h2>
+      </header>
+      <ul class="service-capability-grid">
+        @for (capability of currentService.capabilities; track capability) {
+          <li><mat-icon aria-hidden="true">check_circle</mat-icon>{{ capability }}</li>
+        }
+      </ul>
+    </div>
+  </section>
+
+  <section class="service-detail-section service-detail-tech" aria-labelledby="service-tech-heading">
+    <div class="service-detail-container service-detail-two-column">
+      <header class="service-section-heading">
+        <span class="service-detail-kicker">Technology choices</span>
+        <h2 id="service-tech-heading">Choose the stack for the job.</h2>
+      </header>
+      <p>{{ currentService.technologyFocus }}</p>
+    </div>
+  </section>
+
+  <section class="service-detail-section" aria-labelledby="service-process-heading">
+    <div class="service-detail-container">
+      <header class="service-section-heading">
+        <span class="service-detail-kicker">Development process</span>
+        <h2 id="service-process-heading">A clear path from discovery to delivery.</h2>
+      </header>
+      <ol class="service-process-list">
+        <li><strong>Discover</strong><span>Understand users, workflows, data and constraints.</span></li>
+        <li><strong>Define</strong><span>Agree scope, architecture, milestones and acceptance criteria.</span></li>
+        <li><strong>Design</strong><span>Validate the experience and integration boundaries.</span></li>
+        <li><strong>Build & validate</strong><span>Deliver reviewable increments and test agreed behaviors.</span></li>
+        <li><strong>Launch & support</strong><span>Plan release, ownership, handover and ongoing care.</span></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="service-detail-section service-detail-tint" aria-labelledby="service-use-cases-heading">
+    <div class="service-detail-container">
+      <header class="service-section-heading">
+        <span class="service-detail-kicker">Relevant use cases</span>
+        <h2 id="service-use-cases-heading">Where this service can help.</h2>
+      </header>
+      <ul class="service-use-case-list">
+        @for (useCase of currentService.useCases; track useCase) {
+          <li><mat-icon aria-hidden="true">arrow_outward</mat-icon>{{ useCase }}</li>
+        }
+      </ul>
+    </div>
+  </section>
+
+  <section class="service-detail-section" aria-labelledby="service-faq-heading">
+    <div class="service-detail-container service-faq-container">
+      <header class="service-section-heading">
+        <span class="service-detail-kicker">Frequently asked questions</span>
+        <h2 id="service-faq-heading">Questions about {{ currentService.title.toLowerCase() }}.</h2>
+      </header>
+      @for (faq of currentService.faqs; track faq.question) {
+        <details class="service-faq">
+          <summary>{{ faq.question }}</summary>
+          <p>{{ faq.answer }}</p>
+        </details>
+      }
+    </div>
+  </section>
+
+  <section class="service-detail-cta">
+    <div class="service-detail-container service-cta-inner">
+      <div>
+        <span class="service-detail-kicker">Let’s talk about your project</span>
+        <h2>Request a consultation with our team.</h2>
+        <p>Share your goals and constraints. We will help identify the next useful step.</p>
+      </div>
+      <a routerLink="/contact" [queryParams]="{ intent: 'consultation', service: currentService.slug }" class="btn btn-primary">Request a consultation</a>
+    </div>
+  </section>
+} @else {
+  <section class="service-detail-hero">
+    <div class="service-detail-container">
+      <span class="service-detail-kicker">SheikhGo Technologies</span>
+      <h1>Service not found</h1>
+      <p>That service page is unavailable. Browse our services or contact us to discuss your requirements.</p>
+      <a routerLink="/services" class="btn btn-primary">Browse services</a>
+    </div>
+  </section>
+}

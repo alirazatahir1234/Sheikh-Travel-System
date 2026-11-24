@@ -435,6 +435,7 @@ public sealed partial class PlatformRepository
         }, cancellationToken: cancellationToken));
     }
 
+    // SELF-SCOPE: caller's own row; only GetMySecuritySummaryQuery calls it, with ICurrentUserService.UserId.
     public async Task<DateTime?> GetUserPasswordChangedAtAsync(int userId, CancellationToken cancellationToken = default)
     {
         using var connection = dbFactory.CreateConnection();

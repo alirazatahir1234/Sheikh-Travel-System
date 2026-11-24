@@ -3,25 +3,24 @@ import { RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { CtaBandComponent } from '../../shared/cta-band.component';
 import { WebsiteSeoService } from '../../core/seo.service';
-import { NEWS_ANNOUNCEMENTS } from '../../core/news-items';
-import { WebsiteTranslatePipe } from '../../shared/website-translate.pipe';
+import { INSIGHT_ARTICLES } from '../../core/news-items';
 
 @Component({
   selector: 'app-news-page',
   standalone: true,
-  imports: [RouterLink, MatIconModule, CtaBandComponent, WebsiteTranslatePipe],
+  imports: [RouterLink, MatIconModule, CtaBandComponent],
   templateUrl: './news.page.html',
   styleUrl: './news.page.scss',
 })
 export class NewsPage implements OnInit {
   private readonly seo = inject(WebsiteSeoService);
-  readonly items = NEWS_ANNOUNCEMENTS;
+  readonly items = INSIGHT_ARTICLES;
 
   ngOnInit(): void {
     this.seo.set(
-      'News & announcements',
-      'Product updates, new Nexus features, and company news from SheikhGo Technologies.',
-      '/news',
+      'Insights & Engineering Notes',
+      'Practical guidance from SheikhGo Technologies on software delivery, API integrations and responsible AI.',
+      '/insights',
     );
   }
 }

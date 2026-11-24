@@ -1,0 +1,357 @@
+.service-detail-container {
+  width: min(100% - 2.5rem, 1120px);
+  margin-inline: auto;
+}
+
+.service-detail-hero {
+  padding: clamp(7rem, 12vw, 10rem) 0 5rem;
+  color: #fff;
+  background:
+    radial-gradient(ellipse at 86% 20%, rgba(47, 119, 231, 0.28), transparent 32rem),
+    linear-gradient(128deg, #071b32, #0b2d50 72%, #103e65);
+}
+
+.service-detail-hero h1 {
+  max-width: 880px;
+  margin: 0;
+  font-size: clamp(2.55rem, 6vw, 4.8rem);
+  line-height: 1.03;
+  letter-spacing: -0.055em;
+}
+
+.service-detail-hero > .service-detail-container > p {
+  max-width: 790px;
+  margin: 1.25rem 0 0;
+  color: rgba(235, 244, 255, 0.83);
+  font-size: clamp(1.05rem, 1.8vw, 1.2rem);
+  line-height: 1.75;
+}
+
+.service-breadcrumb {
+  display: inline-block;
+  margin-bottom: 1.3rem;
+  color: #b6d5ff;
+  text-decoration: none;
+}
+
+.service-detail-kicker {
+  display: block;
+  margin-bottom: 0.75rem;
+  color: #4a82d1;
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+
+.service-detail-hero .service-detail-kicker {
+  color: #8bc4ff;
+}
+
+.service-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  margin-top: 1.8rem;
+}
+
+.service-detail-actions .btn,
+.service-detail-hero > .service-detail-container > .btn,
+.service-cta-inner .btn {
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.75rem 1.2rem;
+  border-radius: 9px;
+  font-weight: 750;
+  text-decoration: none;
+}
+
+.service-detail-actions .btn-primary,
+.service-detail-hero > .service-detail-container > .btn,
+.service-cta-inner .btn {
+  border: 1px solid #347de5;
+  background: #347de5;
+  color: #fff;
+}
+
+.service-detail-actions .btn-outline {
+  border: 1px solid rgba(255, 255, 255, 0.38);
+  color: #fff;
+}
+
+.service-detail-section {
+  padding: clamp(3rem, 6vw, 5rem) 0;
+  background: #fff;
+}
+
+.service-detail-tint {
+  background: #f5f8fc;
+}
+
+.service-detail-two-column {
+  display: grid;
+  grid-template-columns: 0.9fr 1.1fr;
+  gap: clamp(2rem, 5vw, 5rem);
+  align-items: start;
+}
+
+.service-section-heading h2 {
+  max-width: 700px;
+  margin: 0;
+  color: #0c2340;
+  font-size: clamp(1.7rem, 3.4vw, 2.7rem);
+  line-height: 1.12;
+  letter-spacing: -0.04em;
+}
+
+.service-section-heading > p,
+.service-detail-tech > .service-detail-container > p {
+  color: #52657b;
+  line-height: 1.75;
+}
+
+.service-detail-list,
+.service-capability-grid,
+.service-use-case-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.service-detail-list {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.service-detail-list li,
+.service-capability-grid li,
+.service-use-case-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  color: #344a62;
+  line-height: 1.6;
+}
+
+.service-detail-list mat-icon,
+.service-capability-grid mat-icon,
+.service-use-case-list mat-icon {
+  flex: 0 0 auto;
+  color: #347de5;
+}
+
+.service-solution-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  margin-top: 1.7rem;
+}
+
+.service-solution-card {
+  min-height: 170px;
+  padding: 1.3rem;
+  border: 1px solid #dce5ef;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.service-step-number {
+  color: #347de5;
+  font-weight: 850;
+  letter-spacing: 0.08em;
+}
+
+.service-solution-card p {
+  margin: 1rem 0 0;
+  color: #344a62;
+  line-height: 1.65;
+}
+
+.service-capability-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin-top: 1.7rem;
+}
+
+.service-capability-grid li {
+  padding: 1rem;
+  border: 1px solid #dce5ef;
+  border-radius: 12px;
+  background: #f8fafd;
+}
+
+.service-detail-tech {
+  background: #0b2440;
+}
+
+.service-detail-tech .service-section-heading h2 {
+  color: #fff;
+}
+
+.service-detail-tech .service-detail-kicker {
+  color: #8bc4ff;
+}
+
+.service-detail-tech > .service-detail-container > p {
+  margin: 0;
+  color: rgba(235, 244, 255, 0.83);
+}
+
+.service-process-list {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.8rem;
+  margin: 1.7rem 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: process;
+}
+
+.service-process-list li {
+  min-height: 145px;
+  padding: 1rem;
+  border-top: 2px solid #347de5;
+  background: #f5f8fc;
+  counter-increment: process;
+}
+
+.service-process-list li::before {
+  content: "0" counter(process);
+  display: block;
+  margin-bottom: 0.8rem;
+  color: #347de5;
+  font-size: 0.8rem;
+  font-weight: 850;
+}
+
+.service-process-list strong,
+.service-process-list span {
+  display: block;
+}
+
+.service-process-list strong {
+  margin-bottom: 0.35rem;
+  color: #0c2340;
+}
+
+.service-process-list span {
+  color: #52657b;
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.service-use-case-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.85rem;
+  margin-top: 1.5rem;
+}
+
+.service-use-case-list li {
+  min-height: 90px;
+  padding: 1rem;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 5px 20px rgba(13, 36, 61, 0.05);
+}
+
+.service-faq-container {
+  max-width: 900px;
+}
+
+.service-faq-container .service-section-heading {
+  margin-bottom: 1.5rem;
+}
+
+.service-faq {
+  border-top: 1px solid #dce5ef;
+}
+
+.service-faq:last-child {
+  border-bottom: 1px solid #dce5ef;
+}
+
+.service-faq summary {
+  padding: 1.1rem 2rem 1.1rem 0;
+  color: #0c2340;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.service-faq p {
+  max-width: 780px;
+  margin: 0 0 1.2rem;
+  color: #52657b;
+  line-height: 1.7;
+}
+
+.service-detail-cta {
+  padding: 3.5rem 0;
+  background: #f5f8fc;
+}
+
+.service-cta-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2rem;
+  padding: clamp(1.5rem, 4vw, 2.5rem);
+  border: 1px solid #dce5ef;
+  border-radius: 18px;
+  background: #fff;
+}
+
+.service-cta-inner h2 {
+  margin: 0;
+  color: #0c2340;
+  font-size: clamp(1.55rem, 3vw, 2.3rem);
+  letter-spacing: -0.035em;
+}
+
+.service-cta-inner p {
+  margin: 0.55rem 0 0;
+  color: #52657b;
+  line-height: 1.65;
+}
+
+@media (max-width: 820px) {
+  .service-detail-two-column {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+  }
+
+  .service-process-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .service-detail-container {
+    width: min(100% - 2rem, 1120px);
+  }
+
+  .service-detail-hero {
+    padding-top: 6.5rem;
+  }
+
+  .service-solution-grid,
+  .service-capability-grid,
+  .service-use-case-list,
+  .service-process-list {
+    grid-template-columns: 1fr;
+  }
+
+  .service-solution-card,
+  .service-process-list li,
+  .service-use-case-list li {
+    min-height: 0;
+  }
+
+  .service-cta-inner {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

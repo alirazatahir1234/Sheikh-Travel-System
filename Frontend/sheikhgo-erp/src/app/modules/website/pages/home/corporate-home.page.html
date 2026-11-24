@@ -1,0 +1,265 @@
+<div class="corporate-home">
+  <section class="corporate-hero" id="top">
+    <div class="corporate-home-container corporate-hero-grid">
+      <div class="corporate-hero-copy">
+        <span class="corporate-eyebrow">SheikhGo Technologies · Software Engineering · AI · Digital Transformation</span>
+        <h1>We Engineer Digital Solutions <span>That Transform Businesses.</span></h1>
+        <p>
+          From custom software and enterprise ERP systems to AI-powered applications and intelligent fleet management,
+          we build technology that helps businesses grow.
+        </p>
+        <div class="corporate-hero-actions">
+          <a routerLink="/request-a-quote" class="corporate-button corporate-button-primary">Start a project</a>
+          <a routerLink="/services" class="corporate-button corporate-button-outline">Explore our services</a>
+        </div>
+        <p class="corporate-hero-footnote">Software engineering and technology consulting for connected business operations.</p>
+      </div>
+      <div class="corporate-hero-product">
+        <div class="corporate-product-frame">
+          <div class="corporate-product-frame-bar">
+            <span class="corporate-window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span>SheikhGo Nexus · Product interface</span>
+          </div>
+          <img
+            [src]="nexusDashboardSrc"
+            [alt]="nexusDashboardAlt"
+            width="1920"
+            height="1080"
+            fetchpriority="high"
+            decoding="async" />
+        </div>
+        <div class="corporate-product-caption">
+          <mat-icon aria-hidden="true">hub</mat-icon>
+          <span><strong>SheikhGo Nexus</strong><small>Our independent fleet and GPS product division</small></span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="corporate-intro" aria-labelledby="corporate-intro-heading">
+    <div class="corporate-home-container corporate-intro-grid">
+      <div>
+        <span class="corporate-section-kicker">About SheikhGo Technologies</span>
+        <h2 id="corporate-intro-heading">Engineering that starts with your business.</h2>
+      </div>
+      <div class="corporate-intro-copy">
+        <p>
+          We are a software engineering and IT consultancy company building digital products, enterprise workflows,
+          mobile applications and AI-enabled solutions. Our team brings product thinking and practical delivery together
+          to help organizations modernize how work gets done.
+        </p>
+        <a routerLink="/about" class="corporate-text-link">Meet SheikhGo Technologies <mat-icon aria-hidden="true">arrow_forward</mat-icon></a>
+      </div>
+    </div>
+  </section>
+
+  <section class="corporate-section corporate-services" id="corporate-services" aria-labelledby="corporate-services-heading">
+    <div class="corporate-home-container">
+      <header class="corporate-section-heading">
+        <span class="corporate-section-kicker">What we do</span>
+        <h2 id="corporate-services-heading">Technology services for every stage of your digital journey.</h2>
+        <p>From early technical direction to production delivery and long-term support.</p>
+      </header>
+      <div class="corporate-service-grid">
+        @for (service of corporateServices; track service.slug) {
+          <a class="corporate-service-card" [routerLink]="['/services', service.slug]">
+            <span class="corporate-card-icon" aria-hidden="true"><mat-icon>{{ service.icon }}</mat-icon></span>
+            <h3>{{ service.title }}</h3>
+            <p>{{ service.summary }}</p>
+            <span class="corporate-card-link">Explore service <mat-icon aria-hidden="true">arrow_forward</mat-icon></span>
+          </a>
+        }
+      </div>
+      <div class="corporate-section-link">
+        <a routerLink="/services" class="corporate-text-link">View all services <mat-icon aria-hidden="true">arrow_forward</mat-icon></a>
+      </div>
+    </div>
+  </section>
+
+  <section class="corporate-section corporate-products" aria-labelledby="corporate-products-heading">
+    <div class="corporate-home-container">
+      <header class="corporate-section-heading corporate-section-heading-row">
+        <div>
+          <span class="corporate-section-kicker">Products & solutions</span>
+          <h2 id="corporate-products-heading">Software that supports connected operations.</h2>
+        </div>
+        <a routerLink="/products" class="corporate-text-link">Explore products & solutions <mat-icon aria-hidden="true">arrow_forward</mat-icon></a>
+      </header>
+      <div class="corporate-product-grid">
+        @for (product of corporateProducts; track product.title) {
+          <a class="corporate-product-card" [routerLink]="product.link">
+            <span class="corporate-card-icon" aria-hidden="true"><mat-icon>{{ product.icon }}</mat-icon></span>
+            <h3>{{ product.title }}</h3>
+            <p>{{ product.description }}</p>
+            <span class="corporate-card-link">{{ product.label }} <mat-icon aria-hidden="true">arrow_forward</mat-icon></span>
+          </a>
+        }
+      </div>
+    </div>
+  </section>
+
+  <section class="corporate-nexus" id="nexus-overview" aria-labelledby="corporate-nexus-heading">
+    <div class="corporate-home-container corporate-nexus-grid">
+      <div class="corporate-nexus-copy">
+        <span class="corporate-section-kicker">Independent product division · SheikhGo Technologies</span>
+        <h2 id="corporate-nexus-heading">Meet SheikhGo Nexus.</h2>
+        <p>
+          A GPS tracking and fleet management product for teams coordinating vehicles, drivers, trips and
+          transportation operations. Nexus has its own operational workspace, separate from this corporate website.
+        </p>
+        <ul>
+          <li><mat-icon aria-hidden="true">check_circle</mat-icon>Live fleet visibility and trip history</li>
+          <li><mat-icon aria-hidden="true">check_circle</mat-icon>Vehicle, driver and operational workflows</li>
+          <li><mat-icon aria-hidden="true">check_circle</mat-icon>Mobile experiences and configurable reporting</li>
+        </ul>
+        <div class="corporate-hero-actions">
+          <a routerLink="/nexus" class="corporate-button corporate-button-primary">Explore SheikhGo Nexus</a>
+          <a routerLink="/request-demo" class="corporate-button corporate-button-light">Request a product demo</a>
+          <button type="button" class="corporate-button corporate-button-quiet" (click)="openDemoModal()">
+            <mat-icon aria-hidden="true">play_circle</mat-icon> Watch a product walkthrough
+          </button>
+          <button type="button" class="corporate-button corporate-button-quiet" (click)="openPromoModal()">
+            <mat-icon aria-hidden="true">play_circle</mat-icon> Watch product overview
+          </button>
+        </div>
+      </div>
+      <figure class="corporate-nexus-figure">
+        <img [src]="nexusDashboardSrc" [alt]="nexusDashboardAlt" loading="lazy" decoding="async" width="1920" height="1080" />
+        <figcaption>SheikhGo Nexus product interface. Displayed sample metrics are not customer results.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="corporate-section corporate-industries" aria-labelledby="corporate-industries-heading">
+    <div class="corporate-home-container">
+      <header class="corporate-section-heading">
+        <span class="corporate-section-kicker">Industries we serve</span>
+        <h2 id="corporate-industries-heading">Solutions grounded in the way your industry works.</h2>
+        <p>We start with your operating context and tailor the technology to the people and systems involved.</p>
+      </header>
+      <div class="corporate-industry-grid">
+        @for (industry of industries; track industry.title) {
+          <a [routerLink]="industry.link" class="corporate-industry-card">
+            <mat-icon aria-hidden="true">{{ industry.icon }}</mat-icon>
+            <span>{{ industry.title }}</span>
+          </a>
+        }
+      </div>
+      <div class="corporate-section-link">
+        <a routerLink="/industries" class="corporate-text-link">See industries and use cases <mat-icon aria-hidden="true">arrow_forward</mat-icon></a>
+      </div>
+    </div>
+  </section>
+
+  <section class="corporate-tech" aria-labelledby="corporate-tech-heading">
+    <div class="corporate-home-container corporate-tech-grid">
+      <header class="corporate-section-heading">
+        <span class="corporate-section-kicker">Technology stack</span>
+        <h2 id="corporate-tech-heading">The right tools for a maintainable solution.</h2>
+        <p>Our current product engineering spans web, mobile and application services. We confirm project-specific choices during discovery.</p>
+      </header>
+      <div class="corporate-tech-list">
+        @for (item of technologyStack; track item.title) {
+          <div class="corporate-tech-item">
+            <span class="corporate-card-icon" aria-hidden="true"><mat-icon>{{ item.icon }}</mat-icon></span>
+            <span><strong>{{ item.title }}</strong><small>{{ item.detail }}</small></span>
+          </div>
+        }
+      </div>
+    </div>
+  </section>
+
+  <section class="corporate-section corporate-why" aria-labelledby="corporate-why-heading">
+    <div class="corporate-home-container">
+      <header class="corporate-section-heading">
+        <span class="corporate-section-kicker">Why choose SheikhGo</span>
+        <h2 id="corporate-why-heading">A delivery partner focused on clarity and long-term value.</h2>
+      </header>
+      <div class="corporate-why-grid">
+        @for (reason of whySheikhGo; track reason.title) {
+          <article class="corporate-why-card">
+            <mat-icon aria-hidden="true">{{ reason.icon }}</mat-icon>
+            <h3>{{ reason.title }}</h3>
+            <p>{{ reason.detail }}</p>
+          </article>
+        }
+      </div>
+    </div>
+  </section>
+
+  <section class="corporate-process" aria-labelledby="corporate-process-heading">
+    <div class="corporate-home-container">
+      <header class="corporate-section-heading">
+        <span class="corporate-section-kicker">Our development process</span>
+        <h2 id="corporate-process-heading">A transparent path from idea to reliable software.</h2>
+      </header>
+      <ol class="corporate-process-grid">
+        @for (step of deliveryProcess; track step.title; let i = $index) {
+          <li>
+            <span class="corporate-process-number">0{{ i + 1 }}</span>
+            <h3>{{ step.title }}</h3>
+            <p>{{ step.detail }}</p>
+          </li>
+        }
+      </ol>
+    </div>
+  </section>
+
+  <section class="corporate-section corporate-portfolio" aria-labelledby="corporate-portfolio-heading">
+    <div class="corporate-home-container">
+      <header class="corporate-section-heading corporate-section-heading-row">
+        <div>
+          <span class="corporate-section-kicker">Featured products</span>
+          <h2 id="corporate-portfolio-heading">Work from the SheikhGo product ecosystem.</h2>
+        </div>
+        <a routerLink="/portfolio" class="corporate-text-link">View portfolio <mat-icon aria-hidden="true">arrow_forward</mat-icon></a>
+      </header>
+      <div class="corporate-portfolio-grid">
+        @for (item of portfolio; track item.title) {
+          <article class="corporate-portfolio-card">
+            @if (item.image) {
+              <a [routerLink]="item.link" class="corporate-portfolio-image">
+                <img [src]="item.image" [alt]="item.imageAlt ?? ''" loading="lazy" decoding="async" />
+              </a>
+            }
+            <div class="corporate-portfolio-copy">
+              <span class="corporate-card-icon" aria-hidden="true"><mat-icon>{{ item.icon }}</mat-icon></span>
+              <h3>{{ item.title }}</h3>
+              <p>{{ item.description }}</p>
+              <a [routerLink]="item.link" class="corporate-text-link">{{ item.label }} <mat-icon aria-hidden="true">arrow_forward</mat-icon></a>
+            </div>
+          </article>
+        }
+      </div>
+      <p class="corporate-portfolio-note">We publish product work we can verify; we do not invent customer names, outcome statistics or testimonials.</p>
+    </div>
+  </section>
+
+  <section id="mobile-app" class="corporate-mobile-promo" aria-label="SheikhGo mobile applications">
+    <app-mobile-app-promo variant="section" analyticsSource="home" />
+    <div class="corporate-home-container">
+      <button type="button" class="corporate-button corporate-mobile-video" (click)="openMobilePromoModal()">
+        <mat-icon aria-hidden="true">play_circle</mat-icon> Watch the mobile app overview
+      </button>
+    </div>
+  </section>
+
+  <section class="corporate-contact-cta" aria-labelledby="corporate-contact-heading">
+    <div class="corporate-home-container corporate-contact-inner">
+      <div>
+        <span class="corporate-section-kicker">Let’s build what’s next</span>
+        <h2 id="corporate-contact-heading">Have a software project in mind?</h2>
+        <p>Tell us what you want to improve. We will help you define a practical next step.</p>
+      </div>
+      <div class="corporate-hero-actions">
+        <a routerLink="/contact" [queryParams]="{ intent: 'consultation' }" class="corporate-button corporate-button-primary">Request a consultation</a>
+        <a routerLink="/request-a-quote" class="corporate-button corporate-button-light">Request a quote</a>
+        <a routerLink="/contact" class="corporate-contact-email">Contact SheikhGo Technologies</a>
+      </div>
+    </div>
+  </section>
+</div>
+
+@if (demoModalOpen()) {
+  <app-nexus-demo-modal [initialMode]="demoModalMode()" (closed)="closeDemoModal()" />
+}

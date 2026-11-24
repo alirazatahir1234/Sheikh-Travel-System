@@ -5,6 +5,7 @@ import { CtaBandComponent } from '../../shared/cta-band.component';
 import { SoftwareConsultancyComponent } from '../../shared/software-consultancy/software-consultancy.component';
 import { WebsiteSeoService } from '../../core/seo.service';
 import { WEBSITE_BRAND } from '../../core/brand';
+import { NEXUS_CAPABILITIES, NEXUS_INTEGRATIONS } from '../../core/corporate-content';
 import {
   NEXUS_DASHBOARD_IMAGE,
   NEXUS_MODULE_SHOTS,
@@ -37,6 +38,8 @@ export class ServicesPage implements OnInit, AfterViewInit {
   readonly valuePillars = NEXUS_VALUE_PILLARS;
   readonly moduleShots = NEXUS_MODULE_SHOTS;
   readonly dashboardImage = NEXUS_DASHBOARD_IMAGE;
+  readonly capabilities = NEXUS_CAPABILITIES;
+  readonly integrations = NEXUS_INTEGRATIONS;
 
   readonly pageTitle = computed(() => {
     this.i18n.lang();
@@ -61,9 +64,9 @@ export class ServicesPage implements OnInit, AfterViewInit {
 
   ngOnInit(): void {
     this.seo.set(
-      this.pageTitle(),
-      'SheikhGo Nexus portfolio plus software consultancy — websites, web apps, ERP systems, e-commerce stores, and mobile apps.',
-      '/services',
+      'SheikhGo Nexus | GPS Tracking & Fleet Management',
+      'Explore SheikhGo Nexus, an independent GPS tracking and fleet management product division under SheikhGo Technologies.',
+      '/nexus',
     );
   }
 

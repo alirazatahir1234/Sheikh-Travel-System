@@ -2,7 +2,6 @@ import { DOCUMENT } from '@angular/common';
 import { Injectable, inject } from '@angular/core';
 import { Meta, Title } from '@angular/platform-browser';
 import { WEBSITE_BRAND } from './brand';
-import { websiteAssetUrl } from './website-media';
 
 /** Canonical marketing origin for Open Graph URLs (production site). */
 export const WEBSITE_PUBLIC_ORIGIN = 'https://www.sheikhgo.com';
@@ -16,6 +15,18 @@ export class WebsiteSeoService {
   /** Object form used by newer marketing pages (accident-risk, etc.). */
   setPage(opts: { title: string; description: string; path?: string }): void {
     this.set(opts.title, opts.description, opts.path);
+  }
+
+  setService(opts: { name: string; description: string; path: string }): void {
+    this.set(opts.name, opts.description, opts.path);
+    this.updateStructuredData(`${WEBSITE_PUBLIC_ORIGIN}${opts.path}`, {
+      '@type': 'Service',
+      name: opts.name,
+      description: opts.description,
+      url: `${WEBSITE_PUBLIC_ORIGIN}${opts.path}`,
+      provider: { '@id': `${WEBSITE_PUBLIC_ORIGIN}/#organization` },
+      areaServed: ['United Arab Emirates', 'Saudi Arabia', 'Qatar', 'United Kingdom', 'United States', 'Europe', 'Pakistan'],
+    });
   }
 
   set(pageTitle: string, description: string, path?: string): void {
@@ -37,9 +48,10 @@ export class WebsiteSeoService {
     this.upsertMeta({ name: 'twitter:card' }, { name: 'twitter:card', content: 'summary_large_image' });
     this.upsertMeta({ name: 'twitter:title' }, { name: 'twitter:title', content: full });
     this.upsertMeta({ name: 'twitter:description' }, { name: 'twitter:description', content: description });
-    const ogImage = websiteAssetUrl('/website/brand/sheikhgo-logo.png');
+    const ogImage = `${WEBSITE_PUBLIC_ORIGIN}/brand/sheikhgo-logo.png`;
     this.upsertMeta({ property: 'og:image' }, { property: 'og:image', content: ogImage });
     this.setCanonical(pageUrl);
+    this.updateStructuredData(pageUrl);
   }
 
   private setCanonical(pageUrl: string): void {
@@ -50,6 +62,42 @@ export class WebsiteSeoService {
       this.document.head.appendChild(link);
     }
     link.setAttribute('href', pageUrl);
+  }
+
+  private updateStructuredData(pageUrl: string, service?: Record<string, unknown>): void {
+    const graph: Record<string, unknown>[] = [
+      {
+        '@type': 'Organization',
+        '@id': `${WEBSITE_PUBLIC_ORIGIN}/#organization`,
+        name: WEBSITE_BRAND.companyName,
+        url: WEBSITE_PUBLIC_ORIGIN,
+        logo: `${WEBSITE_PUBLIC_ORIGIN}/brand/sheikhgo-logo.png`,
+        email: WEBSITE_BRAND.salesEmail,
+      },
+      {
+        '@type': 'WebSite',
+        '@id': `${WEBSITE_PUBLIC_ORIGIN}/#website`,
+        name: WEBSITE_BRAND.companyName,
+        url: WEBSITE_PUBLIC_ORIGIN,
+        publisher: { '@id': `${WEBSITE_PUBLIC_ORIGIN}/#organization` },
+      },
+      {
+        '@type': 'WebPage',
+        name: this.title.getTitle(),
+        url: pageUrl,
+        isPartOf: { '@id': `${WEBSITE_PUBLIC_ORIGIN}/#website` },
+      },
+    ];
+    if (service) graph.push(service);
+
+    let script = this.document.querySelector<HTMLScriptElement>('script[data-sheikhgo-structured-data]');
+    if (!script) {
+      script = this.document.createElement('script');
+      script.type = 'application/ld+json';
+      script.dataset['sheikhgoStructuredData'] = 'true';
+      this.document.head.appendChild(script);
+    }
+    script.textContent = JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replace(/</g, '\\u003c');
   }
 
   private upsertMeta(

@@ -138,3 +138,10 @@
     grid-template-columns: 1fr;
   }
 }
+.field-error {
+  display: block;
+  margin-top: 0.3rem;
+  color: #b42318;
+  font-size: 0.82rem;
+  line-height: 1.4;
+}

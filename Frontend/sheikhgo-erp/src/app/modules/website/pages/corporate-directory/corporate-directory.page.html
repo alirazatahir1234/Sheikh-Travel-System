@@ -1,0 +1,63 @@
+@if (page(); as currentPage) {
+  <section class="corporate-directory-hero">
+    <div class="container">
+      <span class="directory-kicker">{{ currentPage.kicker }}</span>
+      <h1>{{ currentPage.title }}</h1>
+      <p>{{ currentPage.description }}</p>
+      <div class="directory-actions">
+        <a routerLink="/contact" [queryParams]="{ intent: 'consultation' }" class="btn btn-primary">Talk to our team</a>
+        <a routerLink="/request-a-quote" class="btn btn-outline">Request a quote</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="corporate-directory-content" aria-label="Page content">
+    <div class="container">
+      @if (currentPage.note) {
+        <p class="directory-note">{{ currentPage.note }}</p>
+      }
+      <div class="directory-grid">
+        @for (card of currentPage.cards; track card.title) {
+          <article class="directory-card">
+            @if (card.image) {
+              <a class="directory-card-image" [routerLink]="card.link" [attr.aria-label]="card.label">
+                <img [src]="card.image" [alt]="card.imageAlt ?? ''" loading="lazy" decoding="async" />
+              </a>
+            }
+            <div class="directory-card-copy">
+              <span class="directory-card-icon" aria-hidden="true"><mat-icon>{{ card.icon }}</mat-icon></span>
+              <h2>{{ card.title }}</h2>
+              <p>{{ card.description }}</p>
+              <a class="directory-card-link" [routerLink]="card.link">
+                {{ card.label }} <mat-icon aria-hidden="true">arrow_forward</mat-icon>
+              </a>
+            </div>
+          </article>
+        }
+      </div>
+    </div>
+  </section>
+
+  <section class="directory-cta">
+    <div class="container directory-cta-inner">
+      <div>
+        <span class="directory-kicker">Start with the business need</span>
+        <h2>Let’s discuss what your team needs to achieve.</h2>
+        <p>We will review your goals, current systems and constraints before recommending a delivery approach.</p>
+      </div>
+      <a routerLink="/contact" [queryParams]="{ intent: 'consultation' }" class="btn btn-primary">Request a consultation</a>
+    </div>
+  </section>
+} @else {
+  <section class="corporate-directory-hero">
+    <div class="container">
+      <span class="directory-kicker">SheikhGo Technologies</span>
+      <h1>Page not found</h1>
+      <p>We could not find the page you requested. Visit our services or contact us for help.</p>
+      <div class="directory-actions">
+        <a routerLink="/services" class="btn btn-primary">Explore services</a>
+        <a routerLink="/" class="btn btn-outline">Go to home</a>
+      </div>
+    </div>
+  </section>
+}

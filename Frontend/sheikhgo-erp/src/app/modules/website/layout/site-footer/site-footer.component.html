@@ -31,28 +31,32 @@
     </div>
 
     <div>
-      <h3>{{ 'footer.nexus' | wsTranslate }}</h3>
+      <h3>{{ 'footer.services' | wsTranslate }}</h3>
       @for (s of serviceLinks; track s.slug) {
-        <a routerLink="/services" [fragment]="s.slug">{{ i18n.catalogField(s.slug, 'title') }}</a>
+        <a [routerLink]="['/services', s.slug]">{{ s.title }}</a>
       }
     </div>
 
     <div>
       <h3>{{ 'footer.industries' | wsTranslate }}</h3>
-      <a routerLink="/logistics-fleet">{{ 'footer.ind.logistics' | wsTranslate }}</a>
-      <a routerLink="/contact">{{ 'footer.ind.retail' | wsTranslate }}</a>
-      <a routerLink="/contact">{{ 'footer.ind.healthcare' | wsTranslate }}</a>
-      <a routerLink="/contact">{{ 'footer.ind.education' | wsTranslate }}</a>
-      <a routerLink="/contact">{{ 'footer.ind.finance' | wsTranslate }}</a>
-      <a routerLink="/transportation-operations">{{ 'footer.ind.travel' | wsTranslate }}</a>
-      <a routerLink="/contact">{{ 'footer.ind.manufacturing' | wsTranslate }}</a>
-      <a routerLink="/request-demo">{{ 'footer.ind.more' | wsTranslate }}</a>
+      <a routerLink="/industries">{{ 'footer.ind.logistics' | wsTranslate }}</a>
+      <a routerLink="/industries">{{ 'footer.ind.retail' | wsTranslate }}</a>
+      <a routerLink="/industries">{{ 'footer.ind.healthcare' | wsTranslate }}</a>
+      <a routerLink="/industries">{{ 'footer.ind.education' | wsTranslate }}</a>
+      <a routerLink="/industries">{{ 'footer.ind.finance' | wsTranslate }}</a>
+      <a routerLink="/industries">{{ 'footer.ind.travel' | wsTranslate }}</a>
+      <a routerLink="/industries">{{ 'footer.ind.manufacturing' | wsTranslate }}</a>
+      <a routerLink="/industries">Real Estate</a>
     </div>
 
     <div>
       <h3>{{ 'footer.company' | wsTranslate }}</h3>
       <a routerLink="/about">{{ 'footer.aboutUs' | wsTranslate }}</a>
-      <a routerLink="/news">{{ 'footer.news' | wsTranslate }}</a>
+      <a routerLink="/products">{{ 'footer.products' | wsTranslate }}</a>
+      <a routerLink="/nexus">{{ brand.nexusProductName }}</a>
+      <a routerLink="/portfolio">{{ 'nav.portfolio' | wsTranslate }}</a>
+      <a routerLink="/insights">{{ 'footer.news' | wsTranslate }}</a>
+      <a routerLink="/services">{{ 'footer.services' | wsTranslate }}</a>
       <a routerLink="/fleet-management">{{ 'footer.fleetManagement' | wsTranslate }}</a>
       <a routerLink="/gps-tracking">{{ 'footer.gpsTracking' | wsTranslate }}</a>
       <a routerLink="/vehicle-rental">{{ 'footer.vehicleRental' | wsTranslate }}</a>
@@ -62,6 +66,8 @@
       <a routerLink="/gps-alerts">{{ 'footer.gpsAlerts' | wsTranslate }}</a>
       <a routerLink="/ai-solutions">{{ 'footer.aiSolutions' | wsTranslate }}</a>
       <a routerLink="/features">{{ 'footer.platformFeatures' | wsTranslate }}</a>
+      <a routerLink="/pricing">{{ 'nav.pricing' | wsTranslate }}</a>
+      <a routerLink="/request-a-quote">Request a Quote</a>
       <a routerLink="/request-demo">{{ 'nav.bookDemo' | wsTranslate }}</a>
       <a routerLink="/fleet-assessment">{{ 'footer.fleetAssessment' | wsTranslate }}</a>
       <a routerLink="/contact">{{ 'nav.contact' | wsTranslate }}</a>

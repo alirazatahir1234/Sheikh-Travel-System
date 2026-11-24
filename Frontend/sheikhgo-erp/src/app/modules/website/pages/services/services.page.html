@@ -3,6 +3,10 @@
     <span class="section-kicker" style="color:#99f6e4">{{ 'pages.services.kicker' | wsTranslate }}</span>
     <h1>{{ pageTitle() }}</h1>
     <p>{{ pageLead() }}</p>
+    <p class="nexus-division-intro">
+      SheikhGo Nexus is an independent GPS tracking and fleet management product division under SheikhGo Technologies.
+      Its operational application is separate from this corporate website.
+    </p>
     <div class="hero-actions">
       <a routerLink="/request-demo" class="btn btn-primary">{{ 'common.requestDemoArrow' | wsTranslate }}</a>
       <a [routerLink]="brand.loginPath" class="btn btn-ghost">{{ brand.signInToProductLabel }}</a>
@@ -29,6 +33,27 @@
           <span class="pillar-icon" aria-hidden="true"><mat-icon>{{ p.icon }}</mat-icon></span>
           <h3>{{ p.title }}</h3>
           <p>{{ p.text }}</p>
+        </article>
+      }
+    </div>
+  </div>
+</section>
+
+<section class="nexus-capabilities-section" id="nexus-capabilities" aria-labelledby="nexus-capabilities-heading">
+  <div class="container">
+    <header class="section-head">
+      <span class="section-kicker">SheikhGo Nexus · Product capabilities</span>
+      <h2 id="nexus-capabilities-heading" class="section-title">Fleet visibility and operational workflows.</h2>
+      <p class="section-lead">
+        Available capabilities depend on the enabled product modules, connected devices and the data available to your deployment.
+      </p>
+    </header>
+    <div class="nexus-capabilities-grid">
+      @for (capability of capabilities; track capability.title) {
+        <article class="nexus-capability-card">
+          <span class="nexus-capability-icon" aria-hidden="true"><mat-icon>{{ capability.icon }}</mat-icon></span>
+          <h3>{{ capability.title }}</h3>
+          <p>{{ capability.detail }}</p>
         </article>
       }
     </div>
@@ -121,6 +146,33 @@
       Bookings and other modules appear when enabled for your tenant.
       <a routerLink="/request-demo">Request a demo</a> to walk through your workflow, or
       <a routerLink="/" fragment="platform-modules">view on the homepage</a>.
+    </p>
+  </div>
+</section>
+
+<section class="nexus-integrations-section" id="device-integrations" aria-labelledby="nexus-integrations-heading">
+  <div class="container">
+    <header class="section-head">
+      <span class="section-kicker">Devices & integrations</span>
+      <h2 id="nexus-integrations-heading" class="section-title">Compatibility is validated for the device and deployment.</h2>
+      <p class="section-lead">
+        GPS protocols, model, firmware, configuration and required data fields affect compatibility. We verify those details before confirming a device integration.
+      </p>
+    </header>
+    <div class="nexus-integrations-grid">
+      @for (integration of integrations; track integration.name) {
+        <article class="nexus-integration-card" [class.nexus-integration-verified]="integration.verified">
+          <div class="nexus-integration-heading">
+            <h3>{{ integration.name }}</h3>
+            <span>{{ integration.status }}</span>
+          </div>
+          <p>{{ integration.detail }}</p>
+        </article>
+      }
+    </div>
+    <p class="nexus-integration-note">
+      No blanket hardware compatibility or certification is implied. Include your device model and firmware when
+      <a routerLink="/request-demo">requesting a demo</a> so the team can review the integration requirements.
     </p>
   </div>
 </section>

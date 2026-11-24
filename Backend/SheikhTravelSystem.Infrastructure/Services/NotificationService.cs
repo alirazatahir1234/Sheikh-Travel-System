@@ -667,6 +667,7 @@ public class NotificationService : INotificationService
         return "#0F766E";
     }
 
+    // SELF-SCOPE: the recipient's own preference row; NotificationPreferences is unique per UserId, so the user id alone identifies it.
     private async Task<bool> IsChannelAllowedAsync(int userId, string channel, string? templateKey, CancellationToken ct)
     {
         if (channel is NotificationChannels.InApp)

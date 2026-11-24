@@ -542,6 +542,7 @@ public sealed class UserRepository(IDbConnectionFactory dbFactory) : IUserReposi
         if (affected == 0) throw new NotFoundException("User", id);
     }
 
+    // SELF-SCOPE: caller's own row; userId is the JWT userId (ProfileController overwrites the body). Users.Id is global, and the active tenant may differ from a platform operator's home tenant.
     public async Task UpdateProfileAsync(
         int userId,
         string fullName,
@@ -598,6 +599,7 @@ public sealed class UserRepository(IDbConnectionFactory dbFactory) : IUserReposi
         }
     }
 
+    // SELF-SCOPE: caller's own row; userId is the JWT userId (ProfileController overwrites the body) and the current password is verified first.
     public async Task ChangePasswordAsync(
         int userId,
         string passwordHash,

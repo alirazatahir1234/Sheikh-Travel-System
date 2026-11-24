@@ -1,5 +1,5 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { WebsiteSeoService } from '../../core/seo.service';
 import { WebsiteLeadsService } from '../../core/leads.service';
@@ -71,15 +71,15 @@ export class RequestDemoPage implements OnInit {
   ];
 
   readonly form = this.fb.nonNullable.group({
-    firstName: ['', Validators.required],
-    lastName: ['', Validators.required],
-    company: ['', Validators.required],
-    email: ['', [Validators.required, Validators.email]],
-    phone: [''],
-    country: [''],
-    vehicleCount: [''],
+    firstName: ['', [Validators.required, Validators.maxLength(59)]],
+    lastName: ['', [Validators.required, Validators.maxLength(59)]],
+    company: ['', [Validators.required, Validators.maxLength(160)]],
+    email: ['', [Validators.required, Validators.email, Validators.maxLength(200)]],
+    phone: ['', Validators.maxLength(40)],
+    country: ['', Validators.maxLength(80)],
+    vehicleCount: ['', Validators.maxLength(40)],
     interests: this.fb.nonNullable.control<string[]>([]),
-    message: [''],
+    message: ['', Validators.maxLength(4000)],
     website: [''],
   });
 
@@ -123,10 +123,18 @@ export class RequestDemoPage implements OnInit {
     return this.form.controls.interests.value.includes(value);
   }
 
+  validationMessage(control: AbstractControl): string | null {
+    if (!control.touched) return null;
+    if (control.hasError('required')) return 'This field is required.';
+    if (control.hasError('email')) return 'Enter a valid email address.';
+    const maxLength = control.getError('maxlength')?.requiredLength;
+    return maxLength ? `Use no more than ${maxLength} characters.` : null;
+  }
+
   submit(): void {
     this.form.markAllAsTouched();
     if (this.form.invalid) {
-      this.status.set({ type: 'err', text: 'Please complete the required fields.' });
+      this.status.set({ type: 'err', text: 'Please correct the highlighted fields before submitting.' });
       return;
     }
 

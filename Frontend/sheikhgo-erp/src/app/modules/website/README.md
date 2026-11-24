@@ -1,14 +1,31 @@
-# SheikhGo public website (inside ERP)
+# SheikhGo public website
 
-Marketing pages live in this module and are registered in `app-routing.module.ts`.
+Marketing pages live in this Angular website module and are registered in `app-routing.module.ts`.
+The corporate website and the authenticated Nexus operations area retain distinct route shells in the
+current shared Angular/Vercel deployment. Public marketing routes use `WebsiteShellComponent`; sign-in
+and operational routes remain behind the existing ERP/auth guards.
 
 | Audience | URL |
 |----------|-----|
-| Guests | `/`, `/fleet-management`, `/gps-tracking`, `/vehicle-rental`, `/transportation-operations`, `/ai-fleet-insights`, `/features`, `/about`, `/contact`, `/request-demo`, `/fleet-assessment` |
+| Guests | `/`, `/about`, `/services`, `/services/:slug`, `/products`, `/industries`, `/portfolio`, `/insights`, `/contact`, `/request-a-quote`, `/request-demo`, `/fleet-assessment` |
+| Nexus product pages | `/nexus`, `/fleet-management`, `/gps-tracking`, `/vehicle-rental`, `/transportation-operations`, `/ai-fleet-insights`, `/features`, `/pricing` |
 | Everyone | `/live-tracking`, `/gps-alerts`, `/ai-solutions`, `/privacy-policy`, `/delete-account`, `/terms-and-conditions`, `/cookie-policy` |
 | Auth | `/auth/login`, `/auth/forgot-password`, `/auth/reset-password` |
 
 Signed-in users hitting `/` are redirected to `/dashboard`. Signed-in users get the ERP `/gps-tracking` module; guests get the marketing GPS page.
+
+`/nexus` is the SheikhGo Nexus product landing page. `/services` is the corporate services directory;
+`/services/:slug` provides service-specific content and consultation/quote links. `/services#<legacy-nexus-anchor>`
+continues to forward to the corresponding Nexus section for older links.
+
+The public lead forms keep the existing `/public/contact` and `/public/request-demo` API contracts.
+Contact, consultation, project and quote requests use the contact endpoint; request-a-demo and fleet
+assessment use the existing demo endpoint. Intent and selected service are carried in the existing
+CRM fields rather than introducing an API contract change.
+
+`core/corporate-content.ts` is the source for service, product, industry, portfolio and Nexus compatibility
+copy. Compatibility with third-party GPS devices is validated per model and deployment; the website does
+not make blanket hardware or certification claims.
 
 ## Channel C — solution pages
 
@@ -27,6 +44,9 @@ Buyer-facing pages (target customer → problem → features → next step). Pri
 Copy source: `core/channel-c-solutions.ts`. Shared layout: `shared/solution-landing/`.
 
 Rental page messaging is honest: ERP Vehicle Rental (rates/bookings/availability) plus fleet GPS — operator workspace, not a consumer marketplace.
+
+The `/insights` route contains original software-delivery, integration-planning and responsible-AI guidance.
+It replaces the previous placeholder announcement cards. `/news` remains a redirect for older links.
 
 ## SEO
 

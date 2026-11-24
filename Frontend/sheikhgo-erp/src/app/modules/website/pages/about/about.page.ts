@@ -23,25 +23,25 @@ import { WebsitePublicContentService } from '../../core/website-public-content.s
         @if (bodyHtml) {
           <div [innerHTML]="bodyHtml"></div>
         } @else {
-          <h2>About SheikhGo</h2>
+          <h2>About SheikhGo Technologies</h2>
           <p>
-            SheikhGo is an intelligent fleet and travel management platform from {{ brand.companyName }}.
-            It brings vehicles, drivers, trips, GPS tracking, maintenance, fuel and operations together
-            so teams can move smarter and travel further.
+            {{ brand.companyName }} is a software engineering and IT consultancy company focused on custom software,
+            web and mobile applications, enterprise platforms, AI innovation and digital transformation.
+            SheikhGo Nexus is our independent GPS tracking and fleet management product division.
           </p>
           <h2>Mission</h2>
           <p>
-            To simplify transportation and fleet operations through intelligent technology, real-time data and automation.
+            To help organizations solve practical business problems with thoughtful software, reliable engineering and
+            responsible use of emerging technology.
           </p>
           <h2>Vision</h2>
           <p>
-            A single platform where fleet operators, travel businesses and enterprise teams run day-to-day operations
-            with clarity, control and trustworthy location intelligence.
+            Build digital products and business systems that make complex work clearer, more connected and easier to improve.
           </p>
           <h2>Technology</h2>
           <p>
-            SheikhGo connects GPS devices through Traccar into a dedicated GPS engine, then surfaces live tracking,
-            history, alerts and operational workflows in SheikhGo Nexus and mobile apps — with role-based access and tenant isolation.
+            Our current product engineering includes .NET services, Angular web applications and Flutter mobile apps.
+            We confirm project-specific architecture, integrations and hosting requirements during discovery.
           </p>
         }
         <a routerLink="/contact" class="btn btn-primary" style="margin-top:1.5rem">Contact us</a>
@@ -62,13 +62,13 @@ export class AboutPage implements OnInit {
   private readonly content = inject(WebsitePublicContentService);
 
   pageTitle = `About ${WEBSITE_BRAND.companyName}`;
-  pageLead = 'Building intelligent technology for transportation and fleet operations.';
+  pageLead = 'Software engineering, AI innovation and digital transformation for growing businesses.';
   bodyHtml: string | null = null;
 
   ngOnInit(): void {
     this.seo.set(
-      'About',
-      `About ${WEBSITE_BRAND.companyName} — fleet software and software consultancy for websites, web apps, ERP, e-commerce, and mobile.`,
+      `About ${WEBSITE_BRAND.companyName}`,
+      `Meet ${WEBSITE_BRAND.companyName}, a software engineering and IT consultancy company building custom software, enterprise platforms and AI-enabled solutions.`,
       '/about',
     );
 

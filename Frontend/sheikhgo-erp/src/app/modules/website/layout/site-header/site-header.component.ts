@@ -4,7 +4,7 @@ import { DOCUMENT, NgClass } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { filter } from 'rxjs/operators';
 import { WEBSITE_BRAND } from '../../core/brand';
-import { INDUSTRY_ITEMS, SERVICE_ITEMS } from '../../core/site-catalog';
+import { CORPORATE_PRODUCTS, CORPORATE_SERVICES } from '../../core/corporate-content';
 import { WebsitePublicContentService } from '../../core/website-public-content.service';
 import { WebsiteI18nService } from '../../core/website-i18n.service';
 import { WebsiteMarketService } from '../../core/website-market.service';
@@ -49,13 +49,13 @@ export class SiteHeaderComponent implements OnInit, OnDestroy {
 
   readonly menuOpen = signal(false);
   readonly servicesOpen = signal(false);
-  readonly industriesOpen = signal(false);
+  readonly productsOpen = signal(false);
   scrolled = false;
   /** Always light/white sticky header on marketing pages. */
   readonly light = true;
 
-  readonly serviceLinks = SERVICE_ITEMS;
-  readonly industryLinks = INDUSTRY_ITEMS;
+  readonly serviceLinks = CORPORATE_SERVICES;
+  readonly productLinks = CORPORATE_PRODUCTS;
 
   private scrollHandler?: () => void;
 
@@ -102,10 +102,10 @@ export class SiteHeaderComponent implements OnInit, OnDestroy {
 
   @HostListener('document:click', ['$event'])
   onDocumentClick(event: MouseEvent): void {
-    if (!this.servicesOpen() && !this.industriesOpen()) return;
+    if (!this.servicesOpen() && !this.productsOpen()) return;
     if (this.host.nativeElement.contains(event.target as Node)) return;
     this.servicesOpen.set(false);
-    this.industriesOpen.set(false);
+    this.productsOpen.set(false);
   }
 
   toggleMenu(): void {
@@ -115,18 +115,18 @@ export class SiteHeaderComponent implements OnInit, OnDestroy {
   closeMenu(): void {
     this.menuOpen.set(false);
     this.servicesOpen.set(false);
-    this.industriesOpen.set(false);
+    this.productsOpen.set(false);
   }
 
   toggleServices(event: MouseEvent): void {
     event.stopPropagation();
     this.servicesOpen.update(v => !v);
-    this.industriesOpen.set(false);
+    this.productsOpen.set(false);
   }
 
-  toggleIndustries(event: MouseEvent): void {
+  toggleProducts(event: MouseEvent): void {
     event.stopPropagation();
-    this.industriesOpen.update(v => !v);
+    this.productsOpen.update(v => !v);
     this.servicesOpen.set(false);
   }
 }

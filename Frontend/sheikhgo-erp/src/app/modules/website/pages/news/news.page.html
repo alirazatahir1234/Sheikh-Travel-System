@@ -1,8 +1,8 @@
 <section class="page-hero news-hero">
   <div class="container">
-    <span class="section-kicker">{{ 'news.kicker' | wsTranslate }}</span>
-    <h1>{{ 'news.title' | wsTranslate }}</h1>
-    <p>{{ 'news.lead' | wsTranslate }}</p>
+    <span class="section-kicker">Insights / Blog</span>
+    <h1>Engineering notes for better technology decisions.</h1>
+    <p>Practical guidance on software delivery, integrations and AI—without invented client stories or outcome claims.</p>
   </div>
 </section>
 
@@ -13,11 +13,19 @@
         <article class="news-card">
           <div class="news-card-meta">
             <span class="news-tag">{{ item.category }}</span>
-            <time>{{ item.date }}</time>
           </div>
           <h2>{{ item.title }}</h2>
           <p>{{ item.excerpt }}</p>
-          <a routerLink="/request-demo" class="news-card-link">{{ 'news.readCta' | wsTranslate }}</a>
+          <details class="insight-article">
+            <summary>Read article</summary>
+            @for (section of item.sections; track section.heading) {
+              <section>
+                <h3>{{ section.heading }}</h3>
+                <p>{{ section.body }}</p>
+              </section>
+            }
+          </details>
+          <a routerLink="/contact" [queryParams]="{ intent: 'consultation' }" class="news-card-link">Discuss a related project</a>
         </article>
       }
     </div>

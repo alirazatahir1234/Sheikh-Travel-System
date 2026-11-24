@@ -4,13 +4,17 @@ namespace SheikhTravelSystem.Tests.Security.Sg01;
 
 /// <summary>
 /// SG-01 Stage 1 source scanner: SQL touching a tenant-owned table in a method that
-/// never mentions TenantId fails unless allowlisted or marked <c>// PLATFORM-SCOPE</c>.
+/// never mentions TenantId fails unless allowlisted, marked <c>// PLATFORM-SCOPE</c>, or
+/// carries a valid <c>// SELF-SCOPE: &lt;reason&gt;</c> marker (see <see cref="SelfScopeTables"/>).
 /// </summary>
 public static class Sg01TenantSqlGuardScanner
 {
     /// <summary>
     /// Tables that carry TenantId (CLAUDE.md + TenantSchemaMigration / sweep).
     /// Child tables without TenantId are out of scope for this Stage 1 heuristic.
+    /// </summary>
+    /// <summary>
+    /// CLAUDE.md tenant-owned tables plus names the pass-1 sweep classified.
     /// </summary>
     public static readonly IReadOnlyList<string> TenantOwnedTables =
     [
@@ -20,19 +24,46 @@ public static class Sg01TenantSqlGuardScanner
         "Branches", "Departments", "Users", "GpsDevices", "Alerts", "Notifications",
         "RentalBookings", "RentalRates", "AllowanceRules", "DriverAllowanceRules",
         "Routes", "Geofences", "GpsAlertRules", "GpsAlertEvents", "GpsDeviceCommands",
-        "GpsPositions", "GpsTrips", "AuditLogs", "PromoCodes",
-        "WebsiteContactRequests", "WebsiteDemoRequests"
+        "GpsPositions", "GpsTrips", "Roles", "UserRoles",
+        "NotificationDeliveryLogs", "NotificationPreferences", "NotificationRecipients",
+        "TripPassengers", "TripDocuments", "TripExpenses", "TripStops", "TripStatusHistory",
+        "VehicleCurrentLocation", "VehicleDocuments"
     ];
 
     private static readonly Regex SqlTableTouch = BuildTableTouchRegex();
 
     private static readonly Regex MethodSignature = new(
-        @"^(?<indent>[ \t]*)(?:public|private|protected|internal)\s+(?:(?:static|async|virtual|override|sealed|partial|new)\s+)+(?<ret>[\w.<>,\[\]\s\?]+?)\s+(?<name>[A-Za-z_][A-Za-z0-9_]*)\s*\(",
+        @"^(?<indent>[ \t]*)(?:public|private|protected|internal)\s+(?:(?:static|async|virtual|override|sealed|partial|new)\s+)*(?<ret>[\w.<>,\[\]\s\?]+?)\s+(?<name>[A-Za-z_][A-Za-z0-9_]*)\s*\(",
         RegexOptions.Compiled | RegexOptions.Multiline);
 
     private static readonly Regex PlatformScope = new(
         @"//\s*PLATFORM-SCOPE\b",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+    /// <summary>
+    /// SELF-SCOPE: the statement acts only on the caller's own account row, keyed by a user id that is
+    /// globally unique, so a tenant predicate adds nothing (and the active tenant may differ from the
+    /// user's home tenant for platform operators). Accepted only when ALL of these hold:
+    /// the marker sits in the comment/attribute block directly above the method, it carries a reason
+    /// of at least <see cref="SelfScopeMinReasonLength"/> characters, every tenant-owned table the method
+    /// touches is in <see cref="SelfScopeTables"/>, and the SQL is keyed on <c>Id/UserId = @Id/@UserId</c>.
+    /// A marker that fails any rule is reported as a finding, never silently honoured.
+    /// </summary>
+    public static readonly IReadOnlyCollection<string> SelfScopeTables = ["Users", "NotificationPreferences"];
+
+    public const int SelfScopeMinReasonLength = 20;
+
+    private static readonly Regex SelfScopeLine = new(
+        @"^\s*//\s*SELF-SCOPE\b(?<rest>.*)$",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+    private static readonly Regex SelfScopeReason = new(
+        @"^\s*:\s*(?<reason>\S.*?)\s*$",
+        RegexOptions.Compiled);
+
+    private static readonly Regex SelfScopeKey = new(
+        @"\b(?:UserId|Id)\s*=\s*@(?:UserId|Id)\b",
+        RegexOptions.Compiled);
 
     private static readonly HashSet<string> SkipFileNames = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -50,7 +81,44 @@ public static class Sg01TenantSqlGuardScanner
         string MethodName,
         string Table,
         int Line,
-        string Snippet);
+        string Snippet,
+        string? Note = null)
+    {
+        public string ScannerId => $"{FileName}::{MethodName}";
+    }
+
+    /// <summary>Every method carrying a SELF-SCOPE marker, with whether the scanner accepted it.</summary>
+    public sealed record SelfScopeUse(string FileName, string MethodName, bool Accepted, string Detail)
+    {
+        public string ScannerId => $"{FileName}::{MethodName}";
+    }
+
+    public static IReadOnlyList<SelfScopeUse> FindSelfScopeUses(string backendRoot)
+    {
+        var uses = new List<SelfScopeUse>();
+        foreach (var root in new[]
+                 {
+                     Path.Combine(backendRoot, "SheikhTravelSystem.Infrastructure"),
+                     Path.Combine(backendRoot, "SheikhTravelSystem.Application")
+                 })
+        {
+            if (!Directory.Exists(root))
+                continue;
+            foreach (var path in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
+            {
+                if (!ShouldScan(path))
+                    continue;
+                var text = File.ReadAllText(path);
+                foreach (var method in EnumerateMethods(text))
+                {
+                    var verdict = EvaluateSelfScope(text, method);
+                    if (verdict is not null)
+                        uses.Add(new SelfScopeUse(Path.GetFileName(path), method.Name, verdict.Value.Accepted, verdict.Value.Detail));
+                }
+            }
+        }
+        return uses;
+    }
 
     public static IReadOnlyList<Finding> Scan(string backendRoot)
     {
@@ -75,6 +143,16 @@ public static class Sg01TenantSqlGuardScanner
             }
         }
 
+        return findings;
+    }
+
+    /// <summary>
+    /// Scan a single source blob (used to prove a new unfiltered handler would fail).
+    /// </summary>
+    public static IReadOnlyList<Finding> ScanText(string relativePath, string text)
+    {
+        var findings = new List<Finding>();
+        ScanSource(relativePath, Path.GetFileName(relativePath), text, findings, applyAllowlist: false);
         return findings;
     }
 
@@ -106,7 +184,16 @@ public static class Sg01TenantSqlGuardScanner
     {
         var text = File.ReadAllText(path);
         var relative = Path.GetRelativePath(backendRoot, path).Replace('\\', '/');
-        var fileName = Path.GetFileName(path);
+        ScanSource(relative, Path.GetFileName(path), text, findings, applyAllowlist: true);
+    }
+
+    private static void ScanSource(
+        string relativePath,
+        string fileName,
+        string text,
+        List<Finding> findings,
+        bool applyAllowlist)
+    {
         var lineStarts = BuildLineStarts(text);
 
         foreach (var method in EnumerateMethods(text))
@@ -120,19 +207,25 @@ public static class Sg01TenantSqlGuardScanner
             if (PlatformScope.IsMatch(header) || PlatformScope.IsMatch(method.Body))
                 continue;
 
-            if (Sg01TenantSqlGuardAllowlist.IsAllowed(fileName, method.Name))
+            var selfScope = EvaluateSelfScope(text, method);
+            if (selfScope is { Accepted: true })
+                continue;
+            var note = selfScope is { Accepted: false } ? $"SELF-SCOPE rejected: {selfScope.Value.Detail}" : null;
+
+            if (applyAllowlist && Sg01TenantSqlGuardAllowlist.IsAllowed(fileName, method.Name))
                 continue;
 
             foreach (Match m in SqlTableTouch.Matches(method.Body))
             {
                 var absIndex = method.BodyStart + m.Index;
                 findings.Add(new Finding(
-                    relative,
+                    relativePath,
                     fileName,
                     method.Name,
                     m.Groups["table"].Value,
                     LineNumberAt(lineStarts, absIndex),
-                    Truncate(m.Value)));
+                    Truncate(m.Value),
+                    note));
             }
         }
     }
@@ -183,6 +276,48 @@ public static class Sg01TenantSqlGuardScanner
             var body = text[bodyStart..bodyEnd];
             yield return new MethodSpan(name, sig.Index, bodyStart, body);
         }
+    }
+
+    /// <summary>
+    /// Null when the method has no SELF-SCOPE marker directly above it; otherwise whether it is
+    /// accepted and why (reason text when accepted, the failed rule when rejected).
+    /// </summary>
+    private static (bool Accepted, string Detail)? EvaluateSelfScope(string text, MethodSpan method)
+    {
+        string? markerRest = null;
+        var lineEnd = method.SignatureIndex - 1; // the '\n' ending the line above the signature
+        while (lineEnd > 0)
+        {
+            var lineStart = text.LastIndexOf('\n', lineEnd - 1) + 1;
+            var line = text[lineStart..lineEnd].TrimEnd('\r');
+            var trimmed = line.Trim();
+            if (!(trimmed.StartsWith("//", StringComparison.Ordinal) || trimmed.StartsWith('[')))
+                break;
+            var marker = SelfScopeLine.Match(line);
+            if (marker.Success)
+            {
+                markerRest = marker.Groups["rest"].Value;
+                break;
+            }
+            lineEnd = lineStart - 1;
+        }
+
+        if (markerRest is null)
+            return null;
+
+        var reason = SelfScopeReason.Match(markerRest);
+        if (!reason.Success || reason.Groups["reason"].Value.Length < SelfScopeMinReasonLength)
+            return (false, $"marker must read '// SELF-SCOPE: <reason>' with a reason of at least {SelfScopeMinReasonLength} characters");
+
+        var tables = SqlTableTouch.Matches(method.Body).Select(m => m.Groups["table"].Value).Distinct().ToList();
+        var foreign = tables.Where(t => !SelfScopeTables.Contains(t)).ToList();
+        if (foreign.Count > 0)
+            return (false, $"touches {string.Join(", ", foreign)}; SELF-SCOPE allows only {string.Join(", ", SelfScopeTables)}");
+
+        if (!SelfScopeKey.IsMatch(method.Body))
+            return (false, "SQL is not keyed on Id/UserId = @Id/@UserId");
+
+        return (true, reason.Groups["reason"].Value);
     }
 
     private static int SkipBalanced(string text, int openIndex, char open, char close)

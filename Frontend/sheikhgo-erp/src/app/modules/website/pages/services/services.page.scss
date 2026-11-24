@@ -306,12 +306,129 @@
   }
 }
 
+.nexus-division-intro {
+  max-width: 760px;
+  margin: 0.85rem 0 0;
+  color: rgba(255, 255, 255, 0.78);
+  line-height: 1.65;
+}
+
+.nexus-capabilities-section,
+.nexus-integrations-section {
+  padding: clamp(3rem, 6vw, 5rem) 0;
+  background: #f5f8fc;
+}
+
+.nexus-capabilities-section {
+  background: #fff;
+}
+
+.nexus-capabilities-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.9rem;
+  margin-top: 1.6rem;
+}
+
+.nexus-capability-card {
+  padding: 1.1rem;
+  border: 1px solid #dce5ef;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.nexus-capability-icon {
+  display: inline-grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 11px;
+  background: #eaf2ff;
+  color: #2869c5;
+}
+
+.nexus-capability-card h3 {
+  margin: 0.85rem 0 0.35rem;
+  color: #102b49;
+  font-size: 1rem;
+}
+
+.nexus-capability-card p,
+.nexus-integration-card p {
+  margin: 0;
+  color: #53677e;
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+
+.nexus-integrations-section {
+  background: #f5f8fc;
+}
+
+.nexus-integrations-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+.nexus-integration-card {
+  padding: 1.2rem;
+  border: 1px solid #dce5ef;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.nexus-integration-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.nexus-integration-heading h3 {
+  margin: 0;
+  color: #102b49;
+  font-size: 1.1rem;
+}
+
+.nexus-integration-heading span {
+  max-width: 220px;
+  padding: 0.25rem 0.55rem;
+  border-radius: 999px;
+  background: #f1f4f8;
+  color: #53677e;
+  font-size: 0.72rem;
+  font-weight: 750;
+  text-align: center;
+}
+
+.nexus-integration-verified .nexus-integration-heading span {
+  background: #e7f2ff;
+  color: #225eb5;
+}
+
+.nexus-integration-note {
+  max-width: 900px;
+  margin: 1.2rem auto 0;
+  color: #53677e;
+  font-size: 0.9rem;
+  line-height: 1.65;
+  text-align: center;
+}
+
+.nexus-integration-note a {
+  color: #225eb5;
+  font-weight: 750;
+}
+
 @media (max-width: 1024px) {
   .value-pillar-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .modules-grid {
+  .modules-grid,
+  .nexus-capabilities-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -325,7 +442,13 @@
 
 @media (max-width: 640px) {
   .value-pillar-grid,
-  .modules-grid {
+  .modules-grid,
+  .nexus-capabilities-grid,
+  .nexus-integrations-grid {
     grid-template-columns: 1fr;
+  }
+
+  .nexus-integration-heading {
+    flex-direction: column;
   }
 }

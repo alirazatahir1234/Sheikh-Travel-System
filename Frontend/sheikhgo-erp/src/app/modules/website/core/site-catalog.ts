@@ -1,6 +1,6 @@
 import { websiteAssetUrl } from './website-media';
 
-/** Anchor targets on /services — SheikhGo Nexus portfolio navigation. */
+/** Anchor targets on /nexus — SheikhGo Nexus product navigation. */
 export interface NexusPortfolioItem {
   slug: string;
   title: string;
@@ -28,7 +28,7 @@ export interface IndustryItem {
 /** @deprecated Use NEXUS_PORTFOLIO_ITEMS — kept as alias for header/footer imports. */
 export type ServiceItem = NexusPortfolioItem;
 
-/** Header mega-menu, footer column, and /services jump links. */
+/** SheikhGo Nexus product navigation and /nexus jump links. */
 export const NEXUS_PORTFOLIO_ITEMS: readonly NexusPortfolioItem[] = [
   {
     slug: 'nexus-overview',
@@ -54,8 +54,8 @@ export const NEXUS_PORTFOLIO_ITEMS: readonly NexusPortfolioItem[] = [
     detail:
       'The NEXUS dashboard is the centerpiece: live fleet map, recent GPS alerts, geofences, trip playback, fleet health signals, and an assistant panel that answers from connected tools — the same experience highlighted on the home page.',
     highlights: ['Live map & trip state', 'Alert inbox & geofences', 'Fleet health at a glance', 'AI panel beside operations'],
-    exploreLink: '/',
-    exploreFragment: 'see-the-platform',
+    exploreLink: '/nexus',
+    exploreFragment: 'fleet-intelligence',
     exploreLabel: 'See home showcase',
   },
   {
@@ -110,7 +110,7 @@ export const NEXUS_PORTFOLIO_ITEMS: readonly NexusPortfolioItem[] = [
     detail:
       'Screenshots below are from the Nexus workspace your team signs into — the same module set showcased on the home page under Platform modules.',
     highlights: ['Dashboard & live map', 'Alerts, geofences & history', 'Fuel, maintenance & trips', 'AI assistant & notifications'],
-    exploreLink: '/',
+    exploreLink: '/nexus',
     exploreFragment: 'platform-modules',
     exploreLabel: 'See on homepage',
   },
@@ -130,7 +130,7 @@ export const NEXUS_MODULE_SHOTS_VERSION = '20261027';
 const nexusModuleSrc = (file: string) =>
   websiteAssetUrl(`/website/nexus/modules/${file}?v=${NEXUS_MODULE_SHOTS_VERSION}`);
 
-/** Product UI captures from SheikhGo Nexus (demo tenant). Shared by home and /services. */
+/** Product UI captures from SheikhGo Nexus (demo tenant). Shared by home and /nexus. */
 /** Homepage feature modules — image + in-page fragment or route (pill nav + jump cards). */
 export interface HomeModuleJump {
   labelKey: string;
@@ -221,7 +221,7 @@ export const HOME_MODULE_JUMPS: readonly HomeModuleJump[] = [
   },
   {
     labelKey: 'home.pill.nexus',
-    link: '/services',
+    link: '/nexus',
     image: NEXUS_DASHBOARD_IMAGE.src,
     alt: NEXUS_DASHBOARD_IMAGE.alt,
   },

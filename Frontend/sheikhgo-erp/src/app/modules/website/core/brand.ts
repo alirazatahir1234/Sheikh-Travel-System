@@ -66,12 +66,12 @@ export const WEBSITE_BRAND = {
   nexusProductName: 'SheikhGo Nexus',
   erpProductName: 'SheikhGo Nexus',
   signInToProductLabel: 'Sign in to Nexus',
-  tagline: 'Technology Today. A Smarter Tomorrow.',
-  positioning: 'Your Technology Partner for a Smarter Future',
+  tagline: 'Software Engineering, AI Innovation & Digital Transformation.',
+  positioning: 'Software engineering and technology consulting for growing businesses.',
   mission:
     'SheikhGo Technologies delivers innovative IT, AI and software solutions that help businesses grow, streamline operations and succeed in the digital world.',
   footerBlurb:
-    'SheikhGo Technologies delivers innovative IT, software and AI solutions for modern businesses.',
+    'SheikhGo Technologies engineers custom software, enterprise platforms, mobile applications and AI-enabled solutions for modern businesses.',
   /** Same asset as login hero / form card */
   logo: APP_LOGO_PATH,
   logoWhite: APP_LOGO_PATH,
