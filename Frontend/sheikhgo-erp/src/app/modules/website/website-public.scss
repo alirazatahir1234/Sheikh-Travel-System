@@ -436,7 +436,8 @@
     border-color: #b42318;
   }
 
-  .field-error {
+  /* .field prefix outranks card paragraph colours such as `.premium-card p`. */
+  .field .field-error {
     margin: 0.4rem 0 0;
     font-size: 0.875rem;
     font-weight: 600;
