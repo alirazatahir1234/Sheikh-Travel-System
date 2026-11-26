@@ -101,6 +101,14 @@ export const MESSAGES_EN: WebsiteMessageDictionary = {
   'footer.ind.manufacturing': 'Manufacturing',
   'footer.ind.more': 'More Industries',
 
+  'notFound.metaTitle': 'Page not found',
+  'notFound.metaDescription':
+    'The page you are looking for does not exist or has moved. Go back to the SheikhGo home page or try one of the popular pages.',
+  'notFound.title': 'We can’t find that page',
+  'notFound.lead': 'The link may be broken, or the page may have moved. Check the address, or use one of the links below.',
+  'notFound.home': 'Back to home',
+  'notFound.linksLabel': 'Popular pages',
+
   'catalog.nexus-overview.title': 'SheikhGo Nexus',
   'catalog.nexus-overview.text': 'Flagship fleet & travel operations platform.',
   'catalog.fleet-intelligence.title': 'Fleet intelligence dashboard',

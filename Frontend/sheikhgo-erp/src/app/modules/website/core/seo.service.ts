@@ -14,11 +14,12 @@ export class WebsiteSeoService {
   private readonly document = inject(DOCUMENT);
 
   /** Object form used by newer marketing pages (accident-risk, etc.). */
-  setPage(opts: { title: string; description: string; path?: string }): void {
-    this.set(opts.title, opts.description, opts.path);
+  setPage(opts: { title: string; description: string; path?: string; noindex?: boolean }): void {
+    this.set(opts.title, opts.description, opts.path, { noindex: opts.noindex });
   }
 
-  set(pageTitle: string, description: string, path?: string): void {
+  /** `noindex` keeps the page out of search results (404, tokenised links); links on it are still followed. */
+  set(pageTitle: string, description: string, path?: string, opts?: { noindex?: boolean }): void {
     // If caller already supplies a full "Brand | Topic" title, use it as-is.
     const full = pageTitle.includes('|')
       ? pageTitle
@@ -33,7 +34,7 @@ export class WebsiteSeoService {
     this.upsertMeta({ property: 'og:type' }, { property: 'og:type', content: 'website' });
     this.upsertMeta({ property: 'og:site_name' }, { property: 'og:site_name', content: WEBSITE_BRAND.companyName });
     this.upsertMeta({ property: 'og:url' }, { property: 'og:url', content: pageUrl });
-    this.upsertMeta({ name: 'robots' }, { name: 'robots', content: 'index,follow' });
+    this.upsertMeta({ name: 'robots' }, { name: 'robots', content: opts?.noindex ? 'noindex,follow' : 'index,follow' });
     this.upsertMeta({ name: 'twitter:card' }, { name: 'twitter:card', content: 'summary_large_image' });
     this.upsertMeta({ name: 'twitter:title' }, { name: 'twitter:title', content: full });
     this.upsertMeta({ name: 'twitter:description' }, { name: 'twitter:description', content: description });
