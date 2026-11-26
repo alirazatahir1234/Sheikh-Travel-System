@@ -1,0 +1,381 @@
+// Pakistan GPS packages. Self-contained on purpose: it uses its own pk-* classes instead of the
+// pricing page's card styles, so the section looks the same on whichever pricing page hosts it.
+
+:host {
+  display: block;
+}
+
+.pk-head {
+  margin-bottom: 2.5rem;
+  text-align: center;
+
+  .section-title,
+  .section-lead {
+    margin-inline: auto;
+  }
+}
+
+.pk-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.25rem;
+  align-items: stretch;
+}
+
+.pk-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 2rem 1.5rem 1.5rem;
+  text-align: center;
+  background: #fff;
+  border: 1px solid var(--sg-border-soft, #e2eeea);
+  border-radius: 1.15rem;
+  box-shadow: 0 4px 20px rgba(6, 47, 50, 0.05);
+}
+
+.pk-badge {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.4rem 0.95rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--sg-ink, #032f32);
+  background: linear-gradient(135deg, var(--sg-primary, #00d49a), var(--sg-green-2, #42d991));
+  box-shadow: 0 6px 16px rgba(0, 212, 154, 0.3);
+
+  mat-icon {
+    font-size: 0.9rem;
+    width: 0.9rem;
+    height: 0.9rem;
+  }
+}
+
+.pk-name {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--sg-fleet, #005f49);
+}
+
+.pk-price {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: 0.4rem;
+  margin: 0 0 0.9rem;
+}
+
+.pk-currency {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--sg-fleet, #005f49);
+}
+
+.pk-amount {
+  font-size: clamp(2rem, 3.2vw, 2.5rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  color: var(--sg-text-primary, #102f3c);
+}
+
+.pk-yearly {
+  align-self: center;
+  margin: 0 0 0.65rem;
+  padding: 0.45rem 1.1rem;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--sg-fleet, #005f49);
+  background: var(--sg-mint-soft, #effaf6);
+  border: 1px solid var(--sg-border-soft, #e2eeea);
+}
+
+.pk-hardware {
+  margin: 0 0 1.1rem;
+  padding-bottom: 1.1rem;
+  border-bottom: 1px solid var(--sg-border-soft, #e2eeea);
+  font-size: 0.82rem;
+  color: var(--sg-text-muted, #617782);
+}
+
+.pk-inherits {
+  margin: 0 0 0.75rem;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--sg-fleet, #005f49);
+}
+
+.pk-features {
+  flex: 1;
+  display: grid;
+  align-content: start;
+  gap: 0.6rem;
+  margin: 0 0 1.5rem;
+  padding: 0;
+  list-style: none;
+  text-align: start;
+
+  li {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    font-size: 0.92rem;
+    line-height: 1.45;
+    color: var(--sg-text-primary, #102f3c);
+  }
+
+  mat-icon {
+    flex-shrink: 0;
+    margin-top: 0.1rem;
+    font-size: 1.1rem;
+    width: 1.1rem;
+    height: 1.1rem;
+    color: var(--sg-teal, #0faf9b);
+  }
+}
+
+.pk-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin-top: auto;
+
+  .btn {
+    width: 100%;
+    justify-content: center;
+    text-align: center;
+  }
+}
+
+// "Most popular" package: dark card, as on the flyer.
+.pk-card--featured {
+  color: #fff;
+  background: linear-gradient(165deg, var(--sg-deep-teal, #062f32) 0%, var(--sg-navy-deep, #082b38) 100%);
+  border-color: rgba(8, 201, 151, 0.55);
+  box-shadow: 0 18px 48px rgba(6, 47, 50, 0.24);
+
+  .pk-name,
+  .pk-currency,
+  .pk-inherits {
+    color: var(--sg-green-2, #42d991);
+  }
+
+  .pk-amount {
+    color: #fff;
+  }
+
+  .pk-yearly {
+    color: var(--sg-green-2, #42d991);
+    background: rgba(8, 201, 151, 0.14);
+    border-color: rgba(8, 201, 151, 0.32);
+  }
+
+  .pk-hardware {
+    color: rgba(255, 255, 255, 0.74);
+    border-bottom-color: rgba(255, 255, 255, 0.16);
+  }
+
+  .pk-features li {
+    color: #fff;
+  }
+
+  .pk-features mat-icon {
+    color: var(--sg-green-2, #42d991);
+  }
+
+  .pk-actions .btn-outline {
+    color: #fff;
+    border-color: rgba(255, 255, 255, 0.4);
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.1);
+    }
+  }
+}
+
+.pk-x3 {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1.5rem;
+  padding: 1.15rem 1.4rem;
+  border-radius: 1.15rem;
+  color: #fff;
+  // Darker than the flyer's teal so white text stays readable on screen.
+  background: linear-gradient(120deg, var(--sg-fleet, #005f49), #0a7f6e);
+  box-shadow: 0 12px 32px rgba(0, 95, 73, 0.2);
+}
+
+.pk-x3-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 0.85rem;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+
+  mat-icon {
+    font-size: 1.6rem;
+    width: 1.6rem;
+    height: 1.6rem;
+  }
+}
+
+.pk-x3-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0 0 0.2rem;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #fff;
+}
+
+.pk-x3-badge {
+  padding: 0.15rem 0.5rem;
+  border-radius: 0.4rem;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sg-fleet, #005f49);
+  background: #fff;
+}
+
+.pk-x3-text {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.95);
+}
+
+.pk-audience {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: fit-content;
+  max-width: 100%;
+  margin: 1.25rem auto 0;
+  padding: 0.55rem 1.25rem;
+  border: 1.5px dashed rgba(15, 175, 155, 0.65);
+  border-radius: 999px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--sg-text-primary, #102f3c);
+  background: #fff;
+
+  mat-icon {
+    flex-shrink: 0;
+    font-size: 1.15rem;
+    width: 1.15rem;
+    height: 1.15rem;
+    color: var(--sg-teal, #0faf9b);
+  }
+}
+
+.pk-contact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.85rem 1.75rem;
+  margin-top: 1.5rem;
+  padding: 1.1rem 1.4rem;
+  border-radius: 1.15rem;
+  color: #fff;
+  background: var(--sg-deep-teal, #062f32);
+}
+
+.pk-contact-cta {
+  padding: 0.6rem 1.3rem;
+  border-radius: 999px;
+  font-weight: 800;
+  color: var(--sg-ink, #032f32);
+  background: linear-gradient(135deg, var(--sg-primary, #00d49a), var(--sg-green-2, #42d991));
+  text-decoration: none;
+  transition: transform 0.18s ease;
+
+  &:hover {
+    transform: translateY(-1px);
+  }
+
+  &:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 3px;
+  }
+}
+
+.pk-contact-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-weight: 700;
+  color: #fff;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--sg-green-2, #42d991);
+    outline-offset: 3px;
+  }
+
+  mat-icon {
+    flex-shrink: 0;
+    font-size: 1.15rem;
+    width: 1.15rem;
+    height: 1.15rem;
+    color: var(--sg-green-2, #42d991);
+  }
+}
+
+// Letter-spacing breaks the joins between Arabic letters.
+:host-context([dir='rtl']) {
+  .pk-badge,
+  .pk-name,
+  .pk-x3-badge {
+    letter-spacing: 0;
+  }
+}
+
+@media (max-width: 960px) {
+  .pk-grid {
+    grid-template-columns: 1fr;
+    gap: 1.75rem;
+    max-width: 26rem;
+    margin-inline: auto;
+  }
+}
+
+@media (max-width: 640px) {
+  .pk-x3 {
+    align-items: flex-start;
+  }
+
+  .pk-audience {
+    border-radius: 1.25rem;
+  }
+
+  .pk-contact {
+    flex-direction: column;
+  }
+}

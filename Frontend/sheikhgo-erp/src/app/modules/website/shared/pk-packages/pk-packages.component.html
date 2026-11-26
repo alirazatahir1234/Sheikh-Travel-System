@@ -1,0 +1,78 @@
+<section class="section section-band-alt pk-packages" aria-labelledby="pk-packages-heading">
+  <div class="container">
+    <header class="section-head pk-head">
+      <span class="section-kicker">{{ 'pages.pricing.pk.kicker' | wsTranslate }}</span>
+      <h2 id="pk-packages-heading" class="section-title">{{ 'pages.pricing.pk.title' | wsTranslate }}</h2>
+      <p class="section-lead">{{ 'pages.pricing.pk.lead' | wsTranslate }}</p>
+    </header>
+
+    <div class="pk-grid">
+      @for (pkg of packages(); track pkg.id) {
+        <article class="pk-card" [class.pk-card--featured]="pkg.featured" [attr.data-package]="pkg.id">
+          @if (pkg.badge) {
+            <span class="pk-badge">
+              <mat-icon aria-hidden="true">star</mat-icon>
+              {{ pkg.badge }}
+            </span>
+          }
+          <h3 class="pk-name">{{ pkg.name }}</h3>
+          <p class="pk-price" dir="ltr">
+            <span class="pk-currency">{{ currency }}</span>&ngsp;<span class="pk-amount">{{ pkg.price }}</span>
+          </p>
+          <p class="pk-yearly">
+            {{ 'pages.pricing.pk.yearlyFee' | wsTranslate }}
+            <span dir="ltr">{{ currency }} {{ pkg.yearlyFee }}</span>
+          </p>
+          <p class="pk-hardware">{{ pkg.hardware }}</p>
+          @if (pkg.inherits) {
+            <p class="pk-inherits">{{ pkg.inherits }}</p>
+          }
+          <ul class="pk-features">
+            @for (feature of pkg.features; track feature) {
+              <li>
+                <mat-icon aria-hidden="true">check_circle</mat-icon>
+                {{ feature }}
+              </li>
+            }
+          </ul>
+          <div class="pk-actions">
+            <a routerLink="/request-demo" class="btn btn-primary">{{ 'nav.bookDemo' | wsTranslate }}</a>
+            <a routerLink="/contact" class="btn btn-outline">{{ 'nav.contact' | wsTranslate }}</a>
+          </div>
+        </article>
+      }
+    </div>
+
+    <div class="pk-x3">
+      <span class="pk-x3-icon" aria-hidden="true">
+        <mat-icon>local_gas_station</mat-icon>
+      </span>
+      <div class="pk-x3-copy">
+        <p class="pk-x3-title">
+          <span class="pk-x3-badge">{{ 'pages.pricing.pk.x3.badge' | wsTranslate }}</span>
+          {{ 'pages.pricing.pk.x3.title' | wsTranslate }}
+        </p>
+        <p class="pk-x3-text">{{ 'pages.pricing.pk.x3.text' | wsTranslate }}</p>
+      </div>
+    </div>
+
+    <p class="pk-audience">
+      <mat-icon aria-hidden="true">directions_car</mat-icon>
+      {{ 'pages.pricing.pk.audience' | wsTranslate }}
+    </p>
+
+    <div class="pk-contact">
+      <a routerLink="/request-demo" class="pk-contact-cta">{{ 'pages.pricing.pk.contact' | wsTranslate }}</a>
+      @for (phone of contactPhones; track phone.tel) {
+        <a class="pk-contact-link" [href]="'tel:' + phone.tel">
+          <mat-icon aria-hidden="true">call</mat-icon>
+          <span dir="ltr">{{ phone.display }}</span>
+        </a>
+      }
+      <a class="pk-contact-link" [href]="'mailto:' + contactEmail">
+        <mat-icon aria-hidden="true">mail</mat-icon>
+        <span dir="ltr">{{ contactEmail }}</span>
+      </a>
+    </div>
+  </div>
+</section>
