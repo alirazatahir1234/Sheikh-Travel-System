@@ -28,7 +28,7 @@ export const WEBSITE_OFFICE_LOCATION_LABEL = WEBSITE_DEMO_MAP_ADDRESS_SHORT;
 export const WEBSITE_OFFICE_MAP_COORDINATES = WEBSITE_DEMO_MAP_COORDINATES;
 
 const WEBSITE_OFFICE_MAPS_QUERY =
-  'Park View City, 2nd Floor 08 Rose Commercial, Opposite Soneri Bank, Main Boulevard, Multan Rd, Lahore, 54000, Pakistan';
+  'Park View City, 1st Floor 08 Rose Commercial, Opposite Soneri Bank, Main Boulevard, Multan Rd, Lahore, 54000, Pakistan';
 
 /** Prefer verified office address when CMS holds invalid, hidden-service, or stale HQ values. */
 export function resolveWebsiteOfficeAddress(cmsValue: string | null | undefined): string {
