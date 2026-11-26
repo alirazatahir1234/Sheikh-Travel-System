@@ -49,9 +49,9 @@
 <section class="section section-band-alt pricing-tracker-annual" aria-labelledby="pricing-tracker-heading">
   <div class="container">
     <header class="section-head">
-      <span class="section-kicker">{{ 'pages.pricing.tracker.kicker' | wsTranslate }}</span>
-      <h2 id="pricing-tracker-heading" class="section-title">{{ 'pages.pricing.tracker.title' | wsTranslate }}</h2>
-      <p class="section-lead">{{ 'pages.pricing.tracker.lead' | wsTranslate }}</p>
+      <span class="section-kicker">{{ 'pages.pricing.gpsPlan.kicker' | wsTranslate }}</span>
+      <h2 id="pricing-tracker-heading" class="section-title">{{ 'pages.pricing.gpsPlan.title' | wsTranslate }}</h2>
+      <p class="section-lead">{{ 'pages.pricing.gpsPlan.lead' | wsTranslate }}</p>
     </header>
     <div class="pricing-grid">
       @for (tier of trackerAnnualTiers(); track tier.id) {
@@ -61,13 +61,20 @@
           }
           <header class="pricing-card-head">
             <h3>{{ tier.name }}</h3>
-            <p class="pricing-fleet">{{ tier.subtitle }}</p>
           </header>
           <div class="pricing-amount">
             <span class="pricing-currency">{{ 'pages.pricing.currency' | wsTranslate }}</span>
             <span class="pricing-value">{{ tier.price }}</span>
-            <span class="pricing-period">{{ 'pages.pricing.perYear' | wsTranslate }}</span>
           </div>
+          <p class="pricing-note">{{ 'pages.pricing.gpsPlan.oneTime' | wsTranslate }}</p>
+          <p class="yearly-fee-pill">
+            {{ 'pages.pricing.gpsPlan.yearlyFee' | wsTranslate }}
+            <strong>{{ 'pages.pricing.currency' | wsTranslate }} {{ tier.yearlyFee }}</strong>
+          </p>
+          <p class="hardware-note">{{ tier.hardware }}</p>
+          @if (tier.featuresLabel) {
+            <p class="features-label">{{ tier.featuresLabel }}</p>
+          }
           <ul class="pricing-features">
             @for (f of tier.features; track f) {
               <li>
@@ -83,7 +90,22 @@
         </article>
       }
     </div>
-    <p class="pricing-enterprise-note">{{ 'pages.pricing.tracker.note' | wsTranslate }}</p>
+
+    <div class="x3-band">
+      <span class="x3-icon" aria-hidden="true"><mat-icon>local_gas_station</mat-icon></span>
+      <div>
+        <p class="x3-title">
+          <span class="x3-new">{{ 'pages.pricing.gpsPlan.x3.new' | wsTranslate }}</span>
+          {{ 'pages.pricing.gpsPlan.x3.title' | wsTranslate }}
+        </p>
+        <p class="x3-text">{{ 'pages.pricing.gpsPlan.x3.text' | wsTranslate }}</p>
+      </div>
+    </div>
+
+    <p class="audience-tag">
+      <mat-icon aria-hidden="true">directions_car</mat-icon>
+      {{ 'pages.pricing.gpsPlan.audience' | wsTranslate }}
+    </p>
   </div>
 </section>
 

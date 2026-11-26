@@ -17,48 +17,31 @@ export class PricingPage implements OnInit {
   private readonly seo = inject(WebsiteSeoService);
   readonly i18n = inject(WebsiteI18nService);
 
+  /** GPS tracking & fleet plans (Pakistan): one-time price incl. tracker + yearly fee. */
   readonly trackerAnnualTiers = computed(() => {
     this.i18n.lang();
+    const t = (key: string) => this.i18n.t(`pages.pricing.gpsPlan.${key}`);
+    const plan = (
+      id: 'basic' | 'premium' | 'pro',
+      price: string,
+      yearlyFee: string,
+      featured: boolean,
+      featuresLabel: string | undefined,
+    ) => ({
+      id,
+      name: t(`${id}.name`),
+      hardware: t(`${id}.hardware`),
+      price,
+      yearlyFee,
+      featured,
+      badge: featured ? t('badge') : undefined,
+      featuresLabel,
+      features: [1, 2, 3, 4, 5].map(n => t(`${id}.feature${n}`)),
+    });
     return [
-      {
-        id: 'essential',
-        name: this.i18n.t('pages.pricing.trackerEssential.name'),
-        subtitle: this.i18n.t('pages.pricing.trackerEssential.subtitle'),
-        price: '8,000',
-        featured: false,
-        badge: undefined as string | undefined,
-        features: [
-          this.i18n.t('pages.pricing.trackerEssential.feature1'),
-          this.i18n.t('pages.pricing.trackerEssential.feature2'),
-          this.i18n.t('pages.pricing.trackerEssential.feature3'),
-        ],
-      },
-      {
-        id: 'plus',
-        name: this.i18n.t('pages.pricing.trackerPlus.name'),
-        subtitle: this.i18n.t('pages.pricing.trackerPlus.subtitle'),
-        price: '9,000',
-        featured: true,
-        badge: this.i18n.t('pages.pricing.trackerPlus.badge'),
-        features: [
-          this.i18n.t('pages.pricing.trackerPlus.feature1'),
-          this.i18n.t('pages.pricing.trackerPlus.feature2'),
-          this.i18n.t('pages.pricing.trackerPlus.feature3'),
-        ],
-      },
-      {
-        id: 'premium',
-        name: this.i18n.t('pages.pricing.trackerPremium.name'),
-        subtitle: this.i18n.t('pages.pricing.trackerPremium.subtitle'),
-        price: '10,000',
-        featured: false,
-        badge: undefined as string | undefined,
-        features: [
-          this.i18n.t('pages.pricing.trackerPremium.feature1'),
-          this.i18n.t('pages.pricing.trackerPremium.feature2'),
-          this.i18n.t('pages.pricing.trackerPremium.feature3'),
-        ],
-      },
+      plan('basic', '15,000', '10,000', false, undefined),
+      plan('premium', '40,000', '20,000', true, t('includesBasicPlus')),
+      plan('pro', '50,000', '25,000', false, t('includesPremiumPlus')),
     ] as const;
   });
 

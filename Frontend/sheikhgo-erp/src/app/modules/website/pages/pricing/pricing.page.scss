@@ -189,6 +189,104 @@
   border: 0;
 }
 
+.yearly-fee-pill {
+  margin: 0 0 0.5rem;
+  padding: 0.5rem 0.85rem;
+  border-radius: 999px;
+  text-align: center;
+  font-size: 0.88rem;
+  color: var(--sg-text-primary);
+  background: rgba(8, 201, 151, 0.1);
+
+  strong {
+    font-weight: 800;
+  }
+}
+
+.hardware-note {
+  margin: 0 0 1rem;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid var(--sg-border-soft);
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--sg-text-muted);
+}
+
+.features-label {
+  margin: 0 0 0.6rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--sg-teal);
+}
+
+.x3-band {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 2rem;
+  padding: 1.15rem 1.35rem;
+  border-radius: 1rem;
+  color: #fff;
+  background: linear-gradient(135deg, #0aa37f, var(--sg-teal));
+
+  .x3-icon {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 0.75rem;
+    background: rgba(255, 255, 255, 0.18);
+  }
+
+  .x3-title {
+    margin: 0 0 0.2rem;
+    font-size: 1.1rem;
+    font-weight: 800;
+  }
+
+  .x3-new {
+    display: inline-block;
+    margin-inline-end: 0.4rem;
+    padding: 0.1rem 0.5rem;
+    border-radius: 0.35rem;
+    font-size: 0.7rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    vertical-align: middle;
+    color: var(--sg-teal);
+    background: #fff;
+  }
+
+  .x3-text {
+    margin: 0;
+    font-size: 0.9rem;
+    line-height: 1.45;
+  }
+}
+
+.audience-tag {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  width: fit-content;
+  max-width: 100%;
+  margin: 1.5rem auto 0;
+  padding: 0.6rem 1.25rem;
+  border: 1px dashed rgba(8, 201, 151, 0.55);
+  border-radius: 999px;
+  text-align: center;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--sg-text-primary);
+
+  mat-icon {
+    flex-shrink: 0;
+    color: var(--sg-teal);
+  }
+}
+
 @media (max-width: 960px) {
   .pricing-grid {
     grid-template-columns: 1fr;
