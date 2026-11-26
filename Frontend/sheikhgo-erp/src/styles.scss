@@ -1,3 +1,4 @@
+@use 'fonts/fonts';
 @use 'app/shared/styles/stb-form-fields';
 @use 'app/shared/styles/responsive';
 @use 'app/shared/styles/notification-popup';
@@ -281,7 +282,7 @@
   z-index: 200;
 }
 
-/* Inter is loaded via <link> in index.html (avoids build-time Google Fonts fetch). */
+/* Inter is self-hosted: src/fonts/fonts.scss. */
 
 /* ======================================================================
    SheikhGo ERP – Design Tokens
