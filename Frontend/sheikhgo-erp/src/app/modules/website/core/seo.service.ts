@@ -7,11 +7,16 @@ import { websiteAssetUrl } from './website-media';
 /** Canonical marketing origin for Open Graph URLs (production site). */
 export const WEBSITE_PUBLIC_ORIGIN = 'https://www.sheikhgo.com';
 
+/** Marks the JSON-LD <script> tags this service owns. */
+const JSON_LD_ATTR = 'data-ws-json-ld';
+
 @Injectable({ providedIn: 'root' })
 export class WebsiteSeoService {
   private readonly title = inject(Title);
   private readonly meta = inject(Meta);
   private readonly document = inject(DOCUMENT);
+  /** Path the current JSON-LD belongs to; pages call set() again when CMS meta arrives. */
+  private jsonLdPath: string | null = null;
 
   /** Object form used by newer marketing pages (accident-risk, etc.). */
   setPage(opts: { title: string; description: string; path?: string; noindex?: boolean }): void {
@@ -41,6 +46,41 @@ export class WebsiteSeoService {
     const ogImage = websiteAssetUrl('/website/brand/sheikhgo-logo.png');
     this.upsertMeta({ property: 'og:image' }, { property: 'og:image', content: ogImage });
     this.setCanonical(pageUrl);
+
+    // Structured data belongs to one page: drop the previous page's, keep this page's on a repeat call.
+    if (pagePath !== this.jsonLdPath) {
+      this.document.head.querySelectorAll(`script[${JSON_LD_ATTR}]`).forEach(el => el.remove());
+      this.jsonLdPath = pagePath;
+    }
+    const crumb = pageTitle.split('|')[0].trim();
+    this.setJsonLd(
+      'breadcrumb',
+      pagePath === '/' || opts?.noindex
+        ? null
+        : {
+            '@context': 'https://schema.org',
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'Home', item: `${WEBSITE_PUBLIC_ORIGIN}/` },
+              { '@type': 'ListItem', position: 2, name: crumb, item: pageUrl },
+            ],
+          },
+    );
+  }
+
+  /** Adds or replaces one JSON-LD block for the current page; `null` removes it. Call after set(). */
+  setJsonLd(id: string, data: Record<string, unknown> | null): void {
+    const existing = this.document.head.querySelector(`script[${JSON_LD_ATTR}="${id}"]`);
+    if (!data) {
+      existing?.remove();
+      return;
+    }
+    const script = existing ?? this.document.createElement('script');
+    script.setAttribute('type', 'application/ld+json');
+    script.setAttribute(JSON_LD_ATTR, id);
+    // Escape "<" so CMS text can never close the script element if the HTML is ever serialized.
+    script.textContent = JSON.stringify(data).replace(/</g, '\\u003c');
+    if (!existing) this.document.head.appendChild(script);
   }
 
   private setCanonical(pageUrl: string): void {

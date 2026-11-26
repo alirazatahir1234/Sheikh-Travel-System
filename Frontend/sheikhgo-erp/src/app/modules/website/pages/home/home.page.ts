@@ -4,6 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { MatIconModule } from '@angular/material/icon';
 import { WebsiteSeoService } from '../../core/seo.service';
+import { organizationJsonLd, webSiteJsonLd } from '../../core/structured-data';
 import { WEBSITE_BRAND } from '../../core/brand';
 import { WebsitePublicContentService } from '../../core/website-public-content.service';
 import { WebsiteI18nService } from '../../core/website-i18n.service';
@@ -339,6 +340,8 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
 
   ngOnInit(): void {
     this.seo.set(HomePage.HOME_SEO_TITLE, HomePage.HOME_SEO_DESCRIPTION, '/');
+    this.seo.setJsonLd('organization', organizationJsonLd());
+    this.seo.setJsonLd('website', webSiteJsonLd());
 
     this.content.getHome().subscribe(home => {
       if (!home?.settings) return;
