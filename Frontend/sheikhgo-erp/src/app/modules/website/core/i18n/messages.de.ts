@@ -109,6 +109,8 @@ export const MESSAGES_DE: WebsiteMessageDictionary = {
   'catalog.gps-tracking-suite.text': 'Live-Tracking, Geofencing, Wiedergabe und Alarme.',
   'catalog.operations-modules.title': 'Betriebsmodule',
   'catalog.operations-modules.text': 'Fahrzeuge, Fahrer, Fahrten, Kraftstoff und Wartung.',
+  'catalog.vehicle-rental.title': 'Fahrzeugvermietung',
+  'catalog.vehicle-rental.text': 'Tarife, Buchungen, Verfügbarkeit und Flotten-GPS.',
   'catalog.sheikhgo-ai.title': 'SheikhGo AI',
   'catalog.sheikhgo-ai.text': 'Tool-first Assistenten, Digests und Copilots.',
   'catalog.platform-modules.title': 'Produkt-UI-Galerie',
@@ -718,6 +720,23 @@ export const MESSAGES_DE: WebsiteMessageDictionary = {
   'pages.anomalyDetection.f3.title': 'Off-Route',
   'pages.anomalyDetection.f3.text': 'Aktive Fahrt weit vom Abhol–Ziel-Korridor.',
 
+  'home.pill.driverPayments': 'Fahrerzahlungen',
+  'home.driverPayments.kicker': 'Fahrereinnahmen',
+  'home.driverPayments.title': 'Erst ins Wallet, Auszahlung nach Ihrem Zeitplan',
+  'home.driverPayments.lead':
+    'Fahrteinnahmen werden in SheikhGo Nexus einem In-App-Wallet gutgeschrieben. Fahrer beantragen Auszahlungen, wenn sie bereit sind – die Buchhaltung genehmigt sie gesammelt, mit voller Gebührentransparenz.',
+  'home.driverPayments.walletTitle': 'In-App-Wallet',
+  'home.driverPayments.walletText':
+    'Tägliche Einnahmen aus abgeschlossenen Fahrten sammeln sich in einem mandantenbezogenen Wallet-Guthaben, das Fahrer im ERP und in der Fahrer-App sehen.',
+  'home.driverPayments.cadenceTitle': 'Wöchentlich oder monatlich',
+  'home.driverPayments.cadenceText':
+    'Wählen Sie einen Auszahlungsrhythmus, der zu Ihrer Lohnabrechnung passt – Banküberweisung, JazzCash oder Easypaisa.',
+  'home.driverPayments.cashOutTitle': 'Klare Auszahlungsgebühren',
+  'home.driverPayments.cashOutText':
+    'Vor dem Absenden sehen Fahrer Bruttobetrag, Bearbeitungsgebühr und Nettoauszahlung.',
+  'home.driverPayments.feeMin': 'Mindestauszahlung: 500 PKR',
+  'home.driverPayments.feePercent': 'Bearbeitungsgebühr: 2 % (vom Bruttobetrag abgezogen)',
+  'home.driverPayments.feeBreakdown': 'Nettoauszahlung = Brutto − 2 % Gebühr',
   'home.pill.smartAssignment': 'Smarte Zuweisung',
   'home.pill.driverVerification': 'Fahrer-Verifizierung',
   'home.driverVerification.kicker': 'Compliance · NADRA & UAE KYC',

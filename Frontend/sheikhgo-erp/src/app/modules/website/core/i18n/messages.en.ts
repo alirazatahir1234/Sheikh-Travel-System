@@ -109,6 +109,8 @@ export const MESSAGES_EN: WebsiteMessageDictionary = {
   'catalog.gps-tracking-suite.text': 'Live tracking, geofencing, playback, and alerts.',
   'catalog.operations-modules.title': 'Operations modules',
   'catalog.operations-modules.text': 'Vehicles, drivers, trips, fuel, and maintenance.',
+  'catalog.vehicle-rental.title': 'Vehicle rental',
+  'catalog.vehicle-rental.text': 'Rates, bookings, availability, and fleet GPS.',
   'catalog.sheikhgo-ai.title': 'SheikhGo AI',
   'catalog.sheikhgo-ai.text': 'Tool-first assistants, digests, and copilots.',
   'catalog.platform-modules.title': 'Product UI gallery',

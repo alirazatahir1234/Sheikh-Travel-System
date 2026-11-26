@@ -110,6 +110,8 @@ export const MESSAGES_AR: WebsiteMessageDictionary = {
   'catalog.gps-tracking-suite.text': 'تتبع مباشر، سياج جغرافي، تشغيل و تنبيهات.',
   'catalog.operations-modules.title': 'وحدات التشغيل',
   'catalog.operations-modules.text': 'مركبات، سائقون، رحلات، وقود وصيانة.',
+  'catalog.vehicle-rental.title': 'تأجير المركبات',
+  'catalog.vehicle-rental.text': 'أسعار وحجوزات وتوفّر المركبات وتتبّع GPS للأسطول.',
   'catalog.sheikhgo-ai.title': 'SheikhGo AI',
   'catalog.sheikhgo-ai.text': 'مساعدون وتلخيصات مبنية على الأدوات.',
   'catalog.platform-modules.title': 'معرض واجهة المنتج',
@@ -713,6 +715,23 @@ export const MESSAGES_AR: WebsiteMessageDictionary = {
   'pages.anomalyDetection.f3.title': 'خارج المسار',
   'pages.anomalyDetection.f3.text': 'انحراف كبير عن خط الالتقاط–الوجهة.',
 
+  'home.pill.driverPayments': 'مدفوعات السائقين',
+  'home.driverPayments.kicker': 'أرباح السائقين',
+  'home.driverPayments.title': 'الدفع إلى المحفظة أولاً، والسحب وفق جدولك',
+  'home.driverPayments.lead':
+    'تُضاف تحصيلات الرحلات إلى محفظة داخل التطبيق في SheikhGo Nexus. يطلب السائقون السحب متى أرادوا، ويعتمد قسم المالية الطلبات دفعة واحدة مع شفافية كاملة في الرسوم.',
+  'home.driverPayments.walletTitle': 'محفظة داخل التطبيق',
+  'home.driverPayments.walletText':
+    'تتراكم التحصيلات اليومية من الرحلات المكتملة في رصيد محفظة خاص بكل شركة، يراه السائقون في نظام ERP وتطبيق السائق.',
+  'home.driverPayments.cadenceTitle': 'أسبوعياً أو شهرياً',
+  'home.driverPayments.cadenceText':
+    'اختر موعد سحب يناسب دورة الرواتب لديك — تحويل بنكي أو JazzCash أو Easypaisa.',
+  'home.driverPayments.cashOutTitle': 'رسوم سحب واضحة',
+  'home.driverPayments.cashOutText':
+    'قبل إرسال الطلب، يرى السائقون المبلغ الإجمالي ورسوم المعالجة وصافي المبلغ المستحق.',
+  'home.driverPayments.feeMin': 'الحد الأدنى للسحب: 500 PKR',
+  'home.driverPayments.feePercent': 'رسوم المعالجة: 2% (تُخصم من المبلغ الإجمالي)',
+  'home.driverPayments.feeBreakdown': 'صافي المبلغ = الإجمالي − رسوم 2%',
   'home.pill.smartAssignment': 'تعيين ذكي',
   'home.smartAssignment.kicker': 'عمليات الأسطول · أوزان ذكية',
   'home.smartAssignment.title': 'تعيين الرحلات بذكاء مع تفسير النتائج',
