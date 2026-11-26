@@ -46,6 +46,12 @@ export const MESSAGES_DE: WebsiteMessageDictionary = {
   'form.message': 'Nachricht *',
   'form.messagePlaceholder': 'Erzählen Sie uns von Ihrer Flotte oder Ihrem Projekt',
   'form.privacyNote': 'Wir verwenden Ihre Angaben nur zur Beantwortung dieser Anfrage.',
+  'form.error.summary': 'Bitte korrigieren Sie die Fehler unter den Feldern.',
+  'form.error.required': 'Dieses Feld ist erforderlich.',
+  'form.error.email': 'Bitte geben Sie eine gültige E-Mail-Adresse ein.',
+  'form.error.minLength': 'Bitte geben Sie mindestens {min} Zeichen ein.',
+  'form.error.confirm': 'Bitte setzen Sie dieses Häkchen, um fortzufahren.',
+  'form.error.invalid': 'Bitte prüfen Sie diesen Wert.',
 
   'nav.home': 'Start',
   'nav.platform': 'Plattform',

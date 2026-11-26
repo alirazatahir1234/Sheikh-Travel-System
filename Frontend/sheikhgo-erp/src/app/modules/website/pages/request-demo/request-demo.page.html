@@ -29,25 +29,29 @@
       <div class="form-grid two">
         <div class="field">
           <label for="firstName">{{ 'form.firstName' | wsTranslate }}</label>
-          <input id="firstName" formControlName="firstName" autocomplete="given-name" />
+          <input id="firstName" formControlName="firstName" appFieldErrorId="firstName-error" autocomplete="given-name" />
+          <app-field-error [control]="form.controls.firstName" errorId="firstName-error" />
         </div>
         <div class="field">
           <label for="lastName">{{ 'form.lastName' | wsTranslate }}</label>
-          <input id="lastName" formControlName="lastName" autocomplete="family-name" />
+          <input id="lastName" formControlName="lastName" appFieldErrorId="lastName-error" autocomplete="family-name" />
+          <app-field-error [control]="form.controls.lastName" errorId="lastName-error" />
         </div>
       </div>
       <div class="field">
         <label for="company">{{ 'form.company' | wsTranslate }}</label>
-        <input id="company" formControlName="company" autocomplete="organization" />
+        <input id="company" formControlName="company" appFieldErrorId="company-error" autocomplete="organization" />
+        <app-field-error [control]="form.controls.company" errorId="company-error" />
       </div>
       <div class="form-grid two">
         <div class="field">
           <label for="email">{{ 'form.email' | wsTranslate }}</label>
-          <input id="email" type="email" formControlName="email" autocomplete="email" />
+          <input id="email" type="email" formControlName="email" appFieldErrorId="email-error" autocomplete="email" />
+          <app-field-error [control]="form.controls.email" errorId="email-error" />
         </div>
         <div class="field">
           <label for="phone">{{ 'form.phone' | wsTranslate }}</label>
-          <input id="phone" formControlName="phone" autocomplete="tel" />
+          <input id="phone" type="tel" formControlName="phone" autocomplete="tel" />
         </div>
       </div>
       <div class="form-grid two">

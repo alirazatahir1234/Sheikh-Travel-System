@@ -431,6 +431,18 @@
     color: #991b1b;
   }
 
+  /* Inline validation (shared/field-error): shown once a field is touched. */
+  .field [aria-invalid='true'] {
+    border-color: #b42318;
+  }
+
+  .field-error {
+    margin: 0.4rem 0 0;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #b42318;
+  }
+
 }
 
 @import 'website-premium';

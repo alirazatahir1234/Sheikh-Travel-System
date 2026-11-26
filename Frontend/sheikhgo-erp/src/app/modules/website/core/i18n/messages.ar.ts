@@ -47,6 +47,12 @@ export const MESSAGES_AR: WebsiteMessageDictionary = {
   'form.message': 'الرسالة *',
   'form.messagePlaceholder': 'أخبرنا عن أسطولك أو مشروعك',
   'form.privacyNote': 'نستخدم بياناتك فقط للرد على هذا الاستفسار.',
+  'form.error.summary': 'يرجى تصحيح الأخطاء الظاهرة أسفل الحقول.',
+  'form.error.required': 'هذا الحقل مطلوب.',
+  'form.error.email': 'أدخل عنوان بريد إلكتروني صحيحاً.',
+  'form.error.minLength': 'أدخل {min} أحرف على الأقل.',
+  'form.error.confirm': 'يرجى تحديد هذا المربع للمتابعة.',
+  'form.error.invalid': 'تحقّق من هذه القيمة.',
 
   'nav.home': 'الرئيسية',
   'nav.platform': 'المنصة',

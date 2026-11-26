@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
@@ -15,12 +15,14 @@ import {
   resolveWebsiteOfficeAddress,
 } from '../../core/brand';
 import { PublicWebsiteSettings, WebsitePublicContentService } from '../../core/website-public-content.service';
+import { WebsiteI18nService } from '../../core/website-i18n.service';
 import { WebsiteTranslatePipe } from '../../shared/website-translate.pipe';
+import { FieldErrorComponent, FieldErrorIdDirective, focusFirstInvalidField } from '../../shared/field-error/field-error';
 
 @Component({
   selector: 'app-contact-page',
   standalone: true,
-  imports: [ReactiveFormsModule, MatIconModule, WebsiteTranslatePipe],
+  imports: [ReactiveFormsModule, MatIconModule, WebsiteTranslatePipe, FieldErrorComponent, FieldErrorIdDirective],
   templateUrl: './contact.page.html',
   styleUrl: './contact.page.scss',
 })
@@ -40,6 +42,8 @@ export class ContactPage implements OnInit {
   private readonly leads = inject(WebsiteLeadsService);
   private readonly content = inject(WebsitePublicContentService);
   private readonly fb = inject(FormBuilder);
+  private readonly i18n = inject(WebsiteI18nService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly submitting = signal(false);
   readonly status = signal<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -80,7 +84,8 @@ export class ContactPage implements OnInit {
   submit(): void {
     this.form.markAllAsTouched();
     if (this.form.invalid) {
-      this.status.set({ type: 'err', text: 'Please complete the required fields.' });
+      this.status.set({ type: 'err', text: this.i18n.t('form.error.summary') });
+      focusFirstInvalidField(this.form, this.host.nativeElement);
       return;
     }
     this.submitting.set(true);

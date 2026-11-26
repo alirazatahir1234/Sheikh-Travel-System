@@ -46,6 +46,12 @@ export const MESSAGES_EN: WebsiteMessageDictionary = {
   'form.message': 'Message *',
   'form.messagePlaceholder': 'Tell us about your fleet or project',
   'form.privacyNote': 'We use your details only to respond to this enquiry.',
+  'form.error.summary': 'Please fix the errors shown under the fields.',
+  'form.error.required': 'This field is required.',
+  'form.error.email': 'Enter a valid email address.',
+  'form.error.minLength': 'Enter at least {min} characters.',
+  'form.error.confirm': 'Tick this box to continue.',
+  'form.error.invalid': 'Check this value.',
 
   'nav.home': 'Home',
   'nav.platform': 'Platform',

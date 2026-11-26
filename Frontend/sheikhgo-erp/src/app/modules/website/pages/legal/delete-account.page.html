@@ -21,18 +21,20 @@
       <div class="form-grid two">
         <div class="field">
           <label for="fullName">Full name *</label>
-          <input id="fullName" formControlName="fullName" autocomplete="name" />
+          <input id="fullName" formControlName="fullName" appFieldErrorId="fullName-error" autocomplete="name" />
+          <app-field-error [control]="form.controls.fullName" errorId="fullName-error" />
         </div>
         <div class="field">
           <label for="email">Account email *</label>
-          <input id="email" type="email" formControlName="email" autocomplete="email" />
+          <input id="email" type="email" formControlName="email" appFieldErrorId="email-error" autocomplete="email" />
+          <app-field-error [control]="form.controls.email" errorId="email-error" />
         </div>
       </div>
 
       <div class="form-grid two">
         <div class="field">
           <label for="phone">Phone (optional)</label>
-          <input id="phone" formControlName="phone" autocomplete="tel" />
+          <input id="phone" type="tel" formControlName="phone" autocomplete="tel" />
         </div>
         <div class="field">
           <label for="organization">Organization / fleet (optional)</label>
@@ -51,10 +53,11 @@
 
       <div class="field check">
         <label>
-          <input type="checkbox" formControlName="confirm" />
+          <input type="checkbox" formControlName="confirm" appFieldErrorId="confirm-error" />
           I understand that deleting my account may remove access to SheikhGo Fleet and associated
           personal data, except where retention is required by law.
         </label>
+        <app-field-error [control]="form.controls.confirm" errorId="confirm-error" requiredKey="form.error.confirm" />
       </div>
 
       <div class="hp" aria-hidden="true">
