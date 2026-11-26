@@ -70,7 +70,11 @@ export class FeaturesPage implements OnInit {
   ];
 
   ngOnInit(): void {
-    this.seo.set('Features', 'Explore SheikhGo fleet, GPS, trips, maintenance, fuel, alerts, analytics and AI capabilities.', '/features');
+    this.seo.set(
+      'Fleet Management Features',
+      'Explore SheikhGo Nexus features: live GPS tracking, geofences, trips, fuel and maintenance, alerts, reports and AI fleet insights in one platform.',
+      '/features',
+    );
 
     this.content.getPage('features').subscribe(page => {
       if (!page?.page) return;
