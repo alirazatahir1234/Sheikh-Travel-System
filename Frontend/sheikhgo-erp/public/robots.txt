@@ -3,7 +3,8 @@ User-agent: *
 Allow: /
 
 # Prefer indexing public marketing URLs; ERP app routes are auth-gated.
-Disallow: /auth/
+# /auth/ stays crawlable on purpose: its pages send noindex, and a crawler
+# that is blocked here never fetches the page, so it never sees the noindex.
 Disallow: /dashboard
 Disallow: /fleet/
 Disallow: /gps-tracking/live

@@ -3,6 +3,7 @@ import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
+import { noIndexThisPage } from '../no-index-page';
 
 @Component({
   standalone: false,
@@ -24,6 +25,7 @@ export class ResetPasswordComponent implements OnInit {
     private auth: AuthService,
     private toast: UiToastService
   ) {
+    noIndexThisPage();
     this.form = this.fb.group({
       password: ['', [Validators.required, Validators.minLength(6)]],
       confirm: ['', Validators.required]
