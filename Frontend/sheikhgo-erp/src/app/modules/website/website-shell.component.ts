@@ -11,6 +11,7 @@ import { SiteHeaderComponent } from './layout/site-header/site-header.component'
 import { SiteFooterComponent } from './layout/site-footer/site-footer.component';
 import { CookieConsentComponent } from './shared/cookie-consent/cookie-consent.component';
 import { WebsiteWhatsAppFabComponent } from './shared/website-whatsapp-fab/website-whatsapp-fab.component';
+import { WebsiteTranslatePipe } from './shared/website-translate.pipe';
 
 /** Document class for marketing scrollport reset (styles.scss). */
 const WEBSITE_SCROLL_CLASS = 'sg-website-public';
@@ -24,11 +25,16 @@ const WEBSITE_SCROLL_CLASS = 'sg-website-public';
     SiteFooterComponent,
     CookieConsentComponent,
     WebsiteWhatsAppFabComponent,
+    WebsiteTranslatePipe,
   ],
   template: `
     <div class="website-shell">
+      <!-- First focusable element (WCAG 2.4.1): hidden until a keyboard user tabs to it. -->
+      <a class="skip-link" href="#main-content" (click)="skipToContent($event)">
+        {{ 'a11y.skipToContent' | wsTranslate }}
+      </a>
       <app-site-header />
-      <main class="website-main">
+      <main id="main-content" class="website-main" tabindex="-1">
         <router-outlet />
       </main>
       <app-site-footer />
@@ -68,6 +74,12 @@ export class WebsiteShellComponent implements OnInit, OnDestroy {
     this.navSub = this.router.events
       .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
       .subscribe(e => this.analytics.trackPageView(e.urlAfterRedirects));
+  }
+
+  /** Moves focus past the header without a URL change (a plain #hash would go through the router). */
+  skipToContent(event: Event): void {
+    event.preventDefault();
+    this.doc.getElementById('main-content')?.focus();
   }
 
   ngOnDestroy(): void {
