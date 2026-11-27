@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sheikh_go_driver/l10n/generated/app_localizations.dart';
 import '../constants/app_theme.dart';
+import '../providers/app_lifecycle_provider.dart';
 import '../providers/locale_provider.dart';
 import 'biometric_auth_service.dart';
 import '../../features/auth/data/auth_repository.dart';
@@ -129,6 +130,10 @@ class _AppLockLifecycleState extends ConsumerState<AppLockLifecycle>
     with WidgetsBindingObserver {
   DateTime? _pausedAt;
 
+  /// Covers the UI while the app is leaving the foreground so the
+  /// app-switcher snapshot does not show live fleet data (lock enabled only).
+  bool _obscured = false;
+
   @override
   void initState() {
     super.initState();
@@ -143,8 +148,17 @@ class _AppLockLifecycleState extends ConsumerState<AppLockLifecycle>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    final foreground = state == AppLifecycleState.resumed;
+    if (ref.read(appForegroundProvider) != foreground) {
+      ref.read(appForegroundProvider.notifier).state = foreground;
+    }
+
     final enabled = ref.read(biometricLockEnabledProvider);
     final session = ref.read(fleetSessionProvider);
+    final shouldObscure = enabled && session != null && !foreground;
+    if (shouldObscure != _obscured && mounted) {
+      setState(() => _obscured = shouldObscure);
+    }
     if (!enabled || session == null) return;
 
     // Only treat true backgrounding as a lock trigger. Biometric / system
@@ -168,5 +182,19 @@ class _AppLockLifecycleState extends ConsumerState<AppLockLifecycle>
   }
 
   @override
-  Widget build(BuildContext context) => widget.child;
+  Widget build(BuildContext context) {
+    // Always the same Stack shape so toggling the cover never reparents (and
+    // resets) the app below it.
+    return Stack(
+      textDirection: TextDirection.ltr,
+      fit: StackFit.expand,
+      children: [
+        widget.child,
+        if (_obscured)
+          const Positioned.fill(
+            child: ColoredBox(color: AppColors.splashNavyTop),
+          ),
+      ],
+    );
+  }
 }

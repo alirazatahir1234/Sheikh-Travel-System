@@ -11,7 +11,7 @@ class AiAssistantFab extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       // Clear section CTAs (Open Map / View All) while scrolling.
-      padding: const EdgeInsets.only(bottom: 20, right: 2),
+      padding: const EdgeInsetsDirectional.only(bottom: 20, end: 2),
       child: FloatingActionButton(
         heroTag: 'ai_assistant_fab',
         backgroundColor: AiAssistantColors.userBubble,

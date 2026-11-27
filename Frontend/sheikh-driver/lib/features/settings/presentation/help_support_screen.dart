@@ -506,7 +506,7 @@ class _FaqTile extends StatelessWidget {
         ),
         children: [
           Align(
-            alignment: Alignment.centerLeft,
+            alignment: AlignmentDirectional.centerStart,
             child: Text(
               answer,
               style: TextStyle(

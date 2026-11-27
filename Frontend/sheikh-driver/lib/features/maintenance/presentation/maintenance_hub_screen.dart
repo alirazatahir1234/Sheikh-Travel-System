@@ -943,7 +943,7 @@ class _SchedulesTab extends ConsumerWidget {
                         if (canManageWo) ...[
                           const SizedBox(height: 8),
                           Align(
-                            alignment: Alignment.centerRight,
+                            alignment: AlignmentDirectional.centerEnd,
                             child: TextButton.icon(
                               onPressed: () => _createWoFromSchedule(
                                 context,

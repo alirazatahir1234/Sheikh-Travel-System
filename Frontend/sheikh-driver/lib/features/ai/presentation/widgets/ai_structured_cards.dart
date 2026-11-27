@@ -266,7 +266,7 @@ class _MetricTile extends StatelessWidget {
         ),
         Text(
           label,
-          style: TextStyle(fontSize: 10, color: p.textSecondary),
+          style: TextStyle(fontSize: 11, color: p.textSecondary),
         ),
       ],
     );

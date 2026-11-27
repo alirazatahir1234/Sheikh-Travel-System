@@ -24,6 +24,7 @@ import '../../gps/services/background_gps_tracker.dart';
 import '../../notifications/services/push_registration_service.dart';
 import '../domain/settings_access.dart';
 import '../services/app_version_service.dart';
+import '../../auth/presentation/sign_out_warning.dart';
 
 AppLocalizations _l10n(BuildContext context) =>
     Localizations.of<AppLocalizations>(context, AppLocalizations) ??
@@ -55,7 +56,8 @@ class SettingsScreen extends ConsumerWidget {
     final unread = unreadAsync.valueOrNull ?? 0;
     final bodyBg = isDark ? _settingsBodyBgDark : _settingsBodyBg;
     final tracking = BackgroundGpsTracker.instance.isTracking;
-    final languageLabel = localeCode == 'ar' ? 'العربية' : 'English';
+    final languageLabel =
+        normalizeLocaleCode(localeCode) == 'ar' ? 'العربية' : 'English';
 
     return Scaffold(
       backgroundColor: bodyBg,
@@ -298,7 +300,7 @@ class SettingsScreen extends ConsumerWidget {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) {
-        final current = localeCode == 'ar' ? 'ar' : 'en';
+        final current = normalizeLocaleCode(localeCode);
         return SafeArea(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -316,19 +318,20 @@ class SettingsScreen extends ConsumerWidget {
                   Navigator.pop(ctx);
                 },
               ),
-              ListTile(
-                leading: Icon(
-                  current == 'ar'
-                      ? Icons.radio_button_checked
-                      : Icons.radio_button_off,
-                  color: AppColors.primary,
+              if (kArabicEnabled)
+                ListTile(
+                  leading: Icon(
+                    current == 'ar'
+                        ? Icons.radio_button_checked
+                        : Icons.radio_button_off,
+                    color: AppColors.primary,
+                  ),
+                  title: Text(l10n.languageArabic),
+                  onTap: () {
+                    setAppLocale(ref, 'ar');
+                    Navigator.pop(ctx);
+                  },
                 ),
-                title: Text(l10n.languageArabic),
-                onTap: () {
-                  setAppLocale(ref, 'ar');
-                  Navigator.pop(ctx);
-                },
-              ),
               const SizedBox(height: 8),
             ],
           ),
@@ -386,11 +389,16 @@ class SettingsScreen extends ConsumerWidget {
 
   Future<void> _confirmLogout(BuildContext context, WidgetRef ref) async {
     final l10n = _l10n(context);
+    final unsynced = unsyncedSignOutWarning();
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(l10n.signOutConfirmTitle),
-        content: Text(l10n.signOutConfirmBody),
+        content: Text(
+          unsynced == null
+              ? l10n.signOutConfirmBody
+              : '${l10n.signOutConfirmBody}\n\n$unsynced',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -469,7 +477,7 @@ class _SettingsHeader extends StatelessWidget {
             ],
           ),
           Padding(
-            padding: EdgeInsets.only(left: canPop ? 12 : 0, top: 4),
+            padding: EdgeInsetsDirectional.only(start: canPop ? 12 : 0, top: 4),
             child: const Text(
               'Manage your account, app and tracking preferences.',
               style: TextStyle(
@@ -1128,7 +1136,7 @@ class _TrackingSyncCard extends StatelessWidget {
                         ),
                         const SizedBox(height: 6),
                         Align(
-                          alignment: Alignment.centerLeft,
+                          alignment: AlignmentDirectional.centerStart,
                           child: Text(
                             isSyncing
                                 ? 'Syncing…'

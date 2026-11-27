@@ -53,7 +53,7 @@ class _DriversListScreenState extends ConsumerState<DriversListScreen> {
         actions: [
           if (softLoading)
             const Padding(
-              padding: EdgeInsets.only(right: 4),
+              padding: EdgeInsetsDirectional.only(end: 4),
               child: Center(
                 child: SizedBox(
                   width: 18,
@@ -198,7 +198,7 @@ class _DriversListBody extends ConsumerWidget {
                     'Suspended',
                   ])
                     Padding(
-                      padding: const EdgeInsets.only(right: 8),
+                      padding: const EdgeInsetsDirectional.only(end: 8),
                       child: FilterChip(
                         visualDensity: VisualDensity.compact,
                         label: Text(_statusLabel(s)),

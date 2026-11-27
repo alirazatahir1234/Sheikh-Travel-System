@@ -73,7 +73,7 @@ class _OpsTripsScreenState extends ConsumerState<OpsTripsScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       children: [
                         Padding(
-                          padding: const EdgeInsets.only(right: 8),
+                          padding: const EdgeInsetsDirectional.only(end: 8),
                           child: FilterChip(
                             label: const Text('All'),
                             selected:
@@ -84,7 +84,7 @@ class _OpsTripsScreenState extends ConsumerState<OpsTripsScreen> {
                           ),
                         ),
                         Padding(
-                          padding: const EdgeInsets.only(right: 8),
+                          padding: const EdgeInsetsDirectional.only(end: 8),
                           child: FilterChip(
                             label: const Text('Live board'),
                             selected: state.liveOnly,
@@ -102,7 +102,7 @@ class _OpsTripsScreenState extends ConsumerState<OpsTripsScreen> {
                           'Cancelled',
                         ])
                           Padding(
-                            padding: const EdgeInsets.only(right: 8),
+                            padding: const EdgeInsetsDirectional.only(end: 8),
                             child: FilterChip(
                               label: Text(s),
                               selected:

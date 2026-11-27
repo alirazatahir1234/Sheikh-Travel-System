@@ -630,7 +630,7 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
         padding: const EdgeInsets.fromLTRB(24, 36, 24, 16),
         children: [
           Align(
-            alignment: Alignment.centerLeft,
+            alignment: AlignmentDirectional.centerStart,
             child: Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(

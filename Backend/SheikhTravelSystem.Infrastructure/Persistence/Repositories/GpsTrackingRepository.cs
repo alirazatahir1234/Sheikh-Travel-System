@@ -3667,7 +3667,11 @@ public sealed partial class GpsTrackingRepository(
         var timeZoneId = await timeZoneResolver.GetVehicleTimeZoneIdAsync(vehicleId, tenantId, cancellationToken);
         var timeZone = TenantTimeZoneHelper.Resolve(timeZoneId, timeZoneResolver.DefaultTimeZoneId);
 
-        var cacheKey = $"gps:history-replay:{tenantId}:{vehicleId}:{fromDate:O}:{toDate:O}:{routeMaxPoints?.ToString() ?? "default"}:{playbackMaxPoints?.ToString() ?? "default"}:{includeRaw}:{timeZoneId}";
+        // "Last 7 days" ends at the app's clock, so the exact instant differs on every tap and the
+        // cache never hit, not even on a retry. Keyed to the minute, a retry reuses the bundle.
+        static DateTime ToCacheMinute(DateTime d) =>
+            new(d.Ticks - d.Ticks % TimeSpan.TicksPerMinute, DateTimeKind.Utc);
+        var cacheKey = $"gps:history-replay:{tenantId}:{vehicleId}:{ToCacheMinute(fromDate):O}:{ToCacheMinute(toDate):O}:{routeMaxPoints?.ToString() ?? "default"}:{playbackMaxPoints?.ToString() ?? "default"}:{includeRaw}:{timeZoneId}";
 
         var response = await cache.GetOrCreateAsync(
             cacheKey,

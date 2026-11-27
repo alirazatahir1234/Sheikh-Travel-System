@@ -64,12 +64,20 @@ public record DriverEarningsDto(
 
 public record DriverEarningsDayDto(DateTime Date, decimal Amount, int TripCount);
 
+/// <summary>
+/// One phone GPS fix. <see cref="RecordedAtUtc"/> is the device fix time so
+/// points queued offline keep their real timeline (older apps omit it and the
+/// server falls back to receive time).
+/// </summary>
 public record DriverLocationDto(
     int VehicleId,
     double Latitude,
     double Longitude,
     decimal Speed,
-    int? BookingId);
+    int? BookingId,
+    DateTime? RecordedAtUtc = null,
+    double? Heading = null,
+    double? Accuracy = null);
 
 public record DriverLocationBatchDto(List<DriverLocationDto> Positions);
 
@@ -112,8 +120,8 @@ public record DriverAttendanceRecordDto(
     double? Longitude,
     string? Notes);
 
-public record DriverCheckInRequest(double? Latitude, double? Longitude);
-public record DriverCheckOutRequest(double? Latitude, double? Longitude);
+public record DriverCheckInRequest(double? Latitude, double? Longitude, DateTime? OccurredAtUtc = null);
+public record DriverCheckOutRequest(double? Latitude, double? Longitude, DateTime? OccurredAtUtc = null);
 public record DriverAttendanceCorrectionRequest(
     DateTime AttendanceDate,
     string Notes,

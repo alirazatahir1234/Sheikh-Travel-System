@@ -39,8 +39,10 @@ public static class HistoryTimelineBuilder
     /// Most uncached address lookups for one timeline. A cache miss waits for the free geocoder's
     /// rate limit (about one a second), so this bounds the first load of a long window. Answers
     /// from the address cache do not count, so later loads name the places left over.
+    /// Together with <see cref="TripReplayAddressEnricher.MaxLookupMisses"/> a cold 7-day replay
+    /// spends at most about 32s on these waits, inside the mobile app's 90s replay timeout.
     /// </summary>
-    public const int MaxPlaceLookups = 40;
+    public const int MaxPlaceLookups = 20;
 
     /// <summary>A pause shorter than this inside a trip is not worth listing.</summary>
     public const int MinBriefStopSeconds = 60;

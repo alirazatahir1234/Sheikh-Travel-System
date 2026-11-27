@@ -319,7 +319,7 @@ class _VehicleLiveMapSheetState extends ConsumerState<VehicleLiveMapSheet> {
                             ),
                             const SizedBox(height: 8),
                             Align(
-                              alignment: Alignment.centerLeft,
+                              alignment: AlignmentDirectional.centerStart,
                               child: Wrap(
                                 spacing: 6,
                                 runSpacing: 6,
@@ -356,7 +356,7 @@ class _VehicleLiveMapSheetState extends ConsumerState<VehicleLiveMapSheet> {
                             ),
                             const SizedBox(height: 10),
                             Align(
-                              alignment: Alignment.centerLeft,
+                              alignment: AlignmentDirectional.centerStart,
                               child: Wrap(
                                 spacing: 8,
                                 runSpacing: 8,
@@ -823,7 +823,7 @@ class _StatsGrid extends StatelessWidget {
                       Text(
                         s.label,
                         style: TextStyle(
-                          fontSize: 10,
+                          fontSize: 11,
                           color: context.sg.textMuted,
                           fontWeight: FontWeight.w600,
                         ),

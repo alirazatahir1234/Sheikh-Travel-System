@@ -8,7 +8,10 @@ import '../../../core/constants/app_theme.dart';
 import '../../../shared/widgets/sg_brand_loader.dart';
 import '../data/auth_repository.dart';
 
-const kSplashMinDisplay = Duration(seconds: 2);
+/// Long enough for the logo animation to register, short enough not to add
+/// a fixed 2 s to every cold start (it followed the native splash and the
+/// integrity-check loader).
+const kSplashMinDisplay = Duration(milliseconds: 700);
 const kSplashMaxAuthWait = Duration(seconds: 3);
 const kSplashTagline = 'SheikhGo Tracking — owners & drivers';
 

@@ -197,12 +197,27 @@ class OfflineSyncService {
 
   Future<int> syncNow() async {
     if (_syncing) return 0;
+    // No bound account yet (cold start before session restore, or signed
+    // out): never sync, and never mis-flag the user's own items as foreign.
+    if (OfflineOutbox.ownerUserId == null) return 0;
     _syncing = true;
     var synced = 0;
     final startedEmpty = OfflineOutbox.pending().isEmpty;
     try {
       final pending = OfflineOutbox.pending();
       for (final op in pending) {
+        if (!op.belongsTo(
+          userId: OfflineOutbox.ownerUserId,
+          tenantId: OfflineOutbox.ownerTenantId,
+        )) {
+          // Never replay another account's work under this session's token.
+          if (op.status != OfflineOpStatus.conflict) {
+            op.status = OfflineOpStatus.conflict;
+            op.lastError = 'Queued by another account on this phone — not sent.';
+            await OfflineOutbox.update(op);
+          }
+          continue;
+        }
         if (op.attempts >= 8) {
           op.status = OfflineOpStatus.failed;
           op.lastError = 'Max retries exceeded';
@@ -298,6 +313,8 @@ class OfflineSyncService {
           data: {
             'latitude': op.payload['latitude'],
             'longitude': op.payload['longitude'],
+            // When the driver actually tapped (server bounds it to 36 h).
+            'occurredAtUtc': op.createdAt.toUtc().toIso8601String(),
           },
           options: Options(headers: headers),
         );
@@ -307,6 +324,7 @@ class OfflineSyncService {
           data: {
             'latitude': op.payload['latitude'],
             'longitude': op.payload['longitude'],
+            'occurredAtUtc': op.createdAt.toUtc().toIso8601String(),
           },
           options: Options(headers: headers),
         );

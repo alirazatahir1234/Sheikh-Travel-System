@@ -114,6 +114,15 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
   double? _displayHeading;
   double _devicePixelRatio = 2;
   int _lastPolylineRefreshMs = 0;
+
+  /// Playback ticks at display refresh rate (60–120 Hz). Rebuilding this
+  /// whole screen and pushing new markers to the map that often wasted
+  /// frames; ~30 fps for the moving marker and ~4 fps for camera follow
+  /// look the same and cost a fraction.
+  static const _playbackFrameMs = 33;
+  static const _followCameraMs = 250;
+  int _lastPlaybackFrameMs = 0;
+  int _lastFollowCameraMs = 0;
   int _lastDistanceIndex = -1;
   int _lastStopVisitSignature = -1;
 
@@ -459,12 +468,20 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
 
   void _onPlaybackControllerChanged() {
     if (!mounted) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final controlsChanged = _playbackController.playing != _playing ||
+        _playbackController.speed != _speed;
+    if (_playbackController.playing &&
+        !controlsChanged &&
+        now - _lastPlaybackFrameMs < _playbackFrameMs) {
+      return;
+    }
+    _lastPlaybackFrameMs = now;
     final points = _playbackPoints;
     final nextIndex = _playbackController.index.clamp(
       0,
       points.isEmpty ? 0 : points.length - 1,
     );
-    final now = DateTime.now().millisecondsSinceEpoch;
     final shouldRefreshPolyline = now - _lastPolylineRefreshMs >= 250;
     final shouldRefreshDistance = nextIndex != _lastDistanceIndex;
     final visitSig = stopVisitSignature(
@@ -498,7 +515,11 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
       _lastStopVisitSignature = visitSig;
       _refreshStaticMarkers();
     }
-    if (_follow && _playbackController.playing && _displayPosition != null) {
+    if (_follow &&
+        _playbackController.playing &&
+        _displayPosition != null &&
+        now - _lastFollowCameraMs >= _followCameraMs) {
+      _lastFollowCameraMs = now;
       unawaited(_animateMap(CameraUpdate.newLatLng(_displayPosition!)));
     }
   }
@@ -1193,10 +1214,20 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
         lower.contains('do not have permission')) {
       return 'You do not have permission to view GPS trip history.';
     }
-    if (e is DioException &&
-        (e.type == DioExceptionType.receiveTimeout ||
-            e.type == DioExceptionType.connectionTimeout)) {
-      return 'GPS history timed out. Try a shorter range, then Retry.';
+    if (e is DioException) {
+      final status = e.response?.statusCode;
+      final timedOut = e.type == DioExceptionType.receiveTimeout ||
+          e.type == DioExceptionType.connectionTimeout ||
+          e.type == DioExceptionType.sendTimeout ||
+          status == 502 ||
+          status == 503 ||
+          status == 504;
+      if (timedOut) {
+        // Long ranges name their stops on first load; those addresses are kept,
+        // so a retry of the same range is usually much faster.
+        return 'This period is taking longer than usual to load. '
+            'Tap Retry, or choose a shorter range.';
+      }
     }
     return msg;
   }
@@ -1958,7 +1989,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
                 Text(
                   '${_speed}x · ${distSoFar.toStringAsFixed(1)} km',
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: 11,
                     fontWeight: FontWeight.w600,
                     color: p.textSecondary,
                   ),
@@ -2289,7 +2320,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
           Text(
             label,
             style: TextStyle(
-              fontSize: 10,
+              fontSize: 11,
               fontWeight: FontWeight.w600,
               color: p.textMuted,
             ),
@@ -3043,7 +3074,7 @@ class _TripListCard extends StatelessWidget {
             Text(
               idLabel,
               style: TextStyle(
-                fontSize: 10,
+                fontSize: 11,
                 color: context.sg.textMuted,
                 fontWeight: FontWeight.w600,
               ),
@@ -3138,7 +3169,7 @@ class _TripStat extends StatelessWidget {
           label,
           textAlign: TextAlign.center,
           style: TextStyle(
-            fontSize: 10,
+            fontSize: 11,
             color: context.sg.textMuted,
             fontWeight: FontWeight.w600,
           ),

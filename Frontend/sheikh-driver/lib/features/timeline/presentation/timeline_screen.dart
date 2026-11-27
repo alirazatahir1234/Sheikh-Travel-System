@@ -79,7 +79,7 @@ class _TimelineList extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.only(top: 20, bottom: 8, left: 48),
+              padding: const EdgeInsetsDirectional.only(top: 20, bottom: 8, start: 48),
               child: Text(
                 date,
                 style: TextStyle(

@@ -206,6 +206,14 @@ class ErrorHandler {
   static String message(Object error) {
     if (error is AppException) return error.message;
     if (error is DioException) return fromDio(error).message;
+    if (error is Exception) {
+      final text = error.toString();
+      // `Exception('Server said X')` → "Server said X" (no Dart prefix).
+      return text.startsWith('Exception: ') ? text.substring(11) : text;
+    }
+    // Programming errors (TypeError, StateError, RangeError…) carry stack
+    // details that mean nothing to a driver; they are logged by Crashlytics.
+    if (error is Error) return 'Something went wrong. Please try again.';
     return error.toString();
   }
 

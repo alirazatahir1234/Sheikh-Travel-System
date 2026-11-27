@@ -35,6 +35,14 @@ class BackgroundGpsTracker extends ChangeNotifier {
   DateTime? _lastHeartbeatAt;
   DateTime? _lastPostedAt;
 
+  /// Serialises fix handling so two stream events never post/drain at once.
+  Future<void> _fixChain = Future<void>.value();
+  bool _draining = false;
+
+  /// Fixes worse than this are ignored (indoor / cold-start jumps draw
+  /// spikes on the map and inflate mileage).
+  static const double maxAcceptedAccuracyMeters = 50;
+
   bool get isTracking => _tracking;
   bool get isOnline => _online;
   bool get powerSave => _powerSave;
@@ -170,10 +178,12 @@ class BackgroundGpsTracker extends ChangeNotifier {
     _posSub = Geolocator.getPositionStream(
       locationSettings: _buildSettings(powerSave: _powerSave),
     ).listen(
-      (pos) async {
+      (pos) {
         _lastPosition = pos;
         notifyListeners();
-        await _postOrQueue(pos);
+        _fixChain = _fixChain
+            .then((_) => _postOrQueue(pos))
+            .catchError((Object e) => debugPrint('[GPS] fix failed: $e'));
       },
       onError: (e) {
         _lastError = e.toString();
@@ -214,7 +224,9 @@ class BackgroundGpsTracker extends ChangeNotifier {
         activityType: ActivityType.automotiveNavigation,
         allowBackgroundLocationUpdates: true,
         showBackgroundLocationIndicator: true,
-        pauseLocationUpdatesAutomatically: powerSave,
+        // Never auto-pause during an active trip: iOS does not resume a
+        // paused app in the background, so tracking would silently stop.
+        pauseLocationUpdatesAutomatically: false,
       );
     }
 
@@ -265,13 +277,21 @@ class BackgroundGpsTracker extends ChangeNotifier {
     final vehicleId = GpsSessionStore.vehicleId;
     if (vehicleId == null) return;
 
+    if (pos.accuracy > maxAcceptedAccuracyMeters) {
+      debugPrint(
+          '[GPS] skipped low-accuracy fix (${pos.accuracy.toStringAsFixed(0)} m)');
+      return;
+    }
+
     final loc = QueuedLocation(
       vehicleId: vehicleId,
       lat: pos.latitude,
       lng: pos.longitude,
-      speed: pos.speed * 3.6,
-      ts: pos.timestamp.millisecondsSinceEpoch,
+      speed: pos.speed < 0 ? 0 : pos.speed * 3.6,
+      ts: pos.timestamp.toUtc().millisecondsSinceEpoch,
       bookingId: GpsSessionStore.bookingId,
+      heading: pos.heading,
+      accuracy: pos.accuracy,
     );
 
     // Throttle posts when power-saving (still queue every fix).
@@ -285,13 +305,7 @@ class BackgroundGpsTracker extends ChangeNotifier {
         if (LocationQueue.length > 0) await _drainQueue();
         final dio = _dio;
         if (dio == null) throw StateError('Dio not bound');
-        await dio.post(ApiEndpoints.tripLocation, data: {
-          'vehicleId': loc.vehicleId,
-          'latitude': loc.lat,
-          'longitude': loc.lng,
-          'speed': loc.speed,
-          if (loc.bookingId != null) 'bookingId': loc.bookingId,
-        });
+        await dio.post(ApiEndpoints.tripLocation, data: loc.toApiJson());
         _lastPostedAt = DateTime.now();
         _lastError = null;
         return;
@@ -305,28 +319,32 @@ class BackgroundGpsTracker extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Uploads the backlog oldest-first in batches of [kLocationBatchSize],
+  /// deleting only the rows each successful request carried. A guard stops
+  /// the stream handler and the connectivity listener draining in parallel
+  /// (which used to post the same points twice).
   Future<void> _drainQueue() async {
-    final positions = LocationQueue.getAll();
-    if (positions.isEmpty) return;
+    if (_draining) return;
     final dio = _dio;
     if (dio == null) return;
+    _draining = true;
     try {
-      await dio.post(ApiEndpoints.tripLocationBatch, data: {
-        'positions': positions
-            .map((p) => {
-                  'vehicleId': p.vehicleId,
-                  'latitude': p.lat,
-                  'longitude': p.lng,
-                  'speed': p.speed,
-                  if (p.bookingId != null) 'bookingId': p.bookingId,
-                })
-            .toList(),
-      });
-      await LocationQueue.clear();
-      _queuedCount = 0;
-      notifyListeners();
+      // Bounded loop: at most ~10k points per drain call, then yield.
+      for (var round = 0; round < 50; round++) {
+        final batch = LocationQueue.peek(kLocationBatchSize);
+        if (batch.isEmpty) break;
+        await dio.post(ApiEndpoints.tripLocationBatch, data: {
+          'positions': batch.map((e) => e.location.toApiJson()).toList(),
+        });
+        await LocationQueue.removeKeys(batch.map((e) => e.key));
+        _queuedCount = LocationQueue.length;
+        notifyListeners();
+      }
     } catch (e) {
       debugPrint('[GPS] drain failed: $e');
+    } finally {
+      _draining = false;
+      _queuedCount = LocationQueue.length;
     }
   }
 

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/errors/error_handler.dart';
+import '../../../core/providers/app_lifecycle_provider.dart';
 import '../../auth/data/auth_repository.dart';
 import '../data/admin_cross_tenant_api.dart';
 import '../data/fleet_api.dart';
@@ -120,13 +121,57 @@ class FleetHubNotifier extends AsyncNotifier<FleetHubState> {
 
   static const _fallbackPoll = Duration(seconds: 10);
 
+  /// SignalR positions are buffered (latest per vehicle) and applied in one
+  /// state update per window, instead of one full rebuild + KPI pass + marker
+  /// rebuild per message (~20/s for a 200-vehicle fleet).
+  static const _liveFlushWindow = Duration(milliseconds: 750);
+  final Map<int, GpsPosition> _pendingLive = {};
+  Timer? _liveFlushTimer;
+
+  void _flushLive() {
+    _liveFlushTimer = null;
+    final current = state.valueOrNull;
+    if (current == null || _pendingLive.isEmpty) {
+      _pendingLive.clear();
+      return;
+    }
+    var locations = current.locations;
+    DateTime? newest;
+    for (final pos in _pendingLive.values) {
+      locations = applyLiveUpdate(locations, pos);
+      final t = pos.timestamp;
+      if (newest == null || t.isAfter(newest)) newest = t;
+    }
+    _pendingLive.clear();
+    state = AsyncData(
+      current.copyWith(
+        locations: locations,
+        kpis: deriveFleetKpisFromLocations(
+          locations,
+          alertsToday: current.kpis.alertsToday,
+        ),
+        lastGpsAt: newest,
+        realtimeStatus: 'connected',
+        clearLiveFeedWarning: true,
+      ),
+    );
+  }
+
   @override
   Future<FleetHubState> build() async {
     ref.onDispose(() {
       _liveSub?.cancel();
       _statusSub?.cancel();
       _pollTimer?.cancel();
+      _liveFlushTimer?.cancel();
       unawaited(FleetRealtimeService.instance.disconnect());
+    });
+    // Back in the foreground: resync once and make sure realtime is up.
+    ref.listen<bool>(appForegroundProvider, (prev, next) {
+      if (next && prev == false) {
+        unawaited(refreshQuiet());
+        _startRealtime();
+      }
     });
     // Rebuild roster when Super Admin company filter changes.
     ref.listen<int?>(platformCompanyFilterProvider, (prev, next) {
@@ -226,21 +271,8 @@ class FleetHubNotifier extends AsyncNotifier<FleetHubState> {
     unawaited(FleetRealtimeService.instance.connect());
     _liveSub?.cancel();
     _liveSub = FleetRealtimeService.instance.locationUpdates.listen((pos) {
-      final current = state.valueOrNull;
-      if (current == null) return;
-      final locations = applyLiveUpdate(current.locations, pos);
-      state = AsyncData(
-        current.copyWith(
-          locations: locations,
-          kpis: deriveFleetKpisFromLocations(
-            locations,
-            alertsToday: current.kpis.alertsToday,
-          ),
-          lastGpsAt: pos.timestamp,
-          realtimeStatus: 'connected',
-          clearLiveFeedWarning: true,
-        ),
-      );
+      _pendingLive[pos.vehicleId] = pos;
+      _liveFlushTimer ??= Timer(_liveFlushWindow, _flushLive);
     });
     _statusSub?.cancel();
     _statusSub =
@@ -266,6 +298,9 @@ class FleetHubNotifier extends AsyncNotifier<FleetHubState> {
     }
     if (_pollTimer != null) return;
     _pollTimer = Timer.periodic(_fallbackPoll, (_) {
+      // No background polling: on Android the GPS foreground service keeps
+      // the process (and this timer) alive with the screen off.
+      if (!ref.read(appForegroundProvider)) return;
       unawaited(refreshQuiet());
     });
   }

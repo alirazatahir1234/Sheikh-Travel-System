@@ -5,7 +5,11 @@ import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import '../../../core/api/dio_client.dart';
+import '../../../core/offline/offline_outbox.dart';
+import '../../../core/offline/trips_cache.dart';
+import '../../gps/services/location_queue.dart';
 import '../../../core/config/app_config.dart';
 import '../domain/auth_models.dart';
 import 'auth_api.dart';
@@ -80,6 +84,7 @@ class AuthRepository extends ChangeNotifier {
           _session = FleetSession.fromJson(
             jsonDecode(raw) as Map<String, dynamic>,
           );
+          await _bindLocalDataOwner(_session!);
         } catch (_) {
           await _storage.delete(key: _sessionKey);
         }
@@ -136,6 +141,7 @@ class AuthRepository extends ChangeNotifier {
 
       await _storage.delete(key: _legacySessionKey);
       await _storage.write(key: _migrationDoneKey, value: 'true');
+      AuthHeaderCache.invalidate();
     } catch (e) {
       debugPrint('[Auth] Legacy session migration skipped: $e');
     }
@@ -150,6 +156,7 @@ class AuthRepository extends ChangeNotifier {
   Future<void> _terminateSession({
     required SessionTerminationReason reason,
     required bool notifyApi,
+    bool wipeLocalData = false,
   }) async {
     if (_endingSession) return;
     _endingSession = true;
@@ -167,6 +174,12 @@ class AuthRepository extends ChangeNotifier {
     try {
       await GpsBackgroundService.cancelDrainTask();
     } catch (_) {}
+    if (wipeLocalData) {
+      await _wipeLocalUserData();
+    }
+    // Involuntary expiry keeps the queue (same driver usually signs back in);
+    // the owner stamp stops anyone else from replaying it.
+    OfflineOutbox.setOwner();
     if (notifyApi && refreshToken.isNotEmpty) {
       try {
         await _api.logout(refreshToken);
@@ -202,6 +215,7 @@ class AuthRepository extends ChangeNotifier {
       value: request.rememberMe ? 'true' : 'false',
     );
     await _persist(session);
+    await _bindLocalDataOwner(session);
     _session = session;
     _setCrashlyticsIdentity(session);
     // ignore: unawaited_futures
@@ -217,6 +231,9 @@ class AuthRepository extends ChangeNotifier {
     PushRegistrationService.instance.start(_dio, appName: appName);
     // ignore: unawaited_futures
     DeviceRegistrationService(_dio).registerCurrentDevice();
+    // Sign-out cancels the periodic GPS drain/heartbeat; re-arm it so a
+    // re-login in the same app run keeps background sync working.
+    unawaited(GpsBackgroundService.registerDrainTask());
     // ignore: unawaited_futures
     _hydrateCompanyContext();
     unawaited(TenantTime.loadCompanyTimeZone(_dio));
@@ -251,12 +268,65 @@ class AuthRepository extends ChangeNotifier {
     }
   }
 
+  /// Manual sign-out. Also deletes this account's on-device offline data
+  /// (queued writes, trip cache, GPS backlog) so the next person on a shared
+  /// phone starts clean — callers warn first when items are still pending.
   Future<void> logout() async {
     _sessionInvalidation.requestTermination(SessionTerminationReason.manual);
     await _terminateSession(
       reason: SessionTerminationReason.manual,
       notifyApi: true,
+      wipeLocalData: true,
     );
+  }
+
+  static const _localDataOwnerKey = 'local_data_owner';
+
+  /// Binds on-device offline data to the signed-in account. When a different
+  /// user or tenant signs in on this phone, the previous account's queued
+  /// work, trip cache and GPS backlog are wiped before anything can sync.
+  Future<void> _bindLocalDataOwner(FleetSession session) async {
+    final owner = '${session.tenantId}:${session.userId}';
+    try {
+      final prefs = Hive.isBoxOpen('prefs') ? Hive.box('prefs') : null;
+      final previous = prefs?.get(_localDataOwnerKey) as String?;
+      if (previous != null && previous != owner) {
+        await _wipeLocalUserData();
+      }
+      await prefs?.put(_localDataOwnerKey, owner);
+    } catch (e) {
+      debugPrint('[Auth] Local data owner bind failed: $e');
+    }
+    OfflineOutbox.setOwner(userId: session.userId, tenantId: session.tenantId);
+  }
+
+  Future<void> _wipeLocalUserData() async {
+    final steps = <Future<void> Function()>[
+      OfflineOutbox.clearAll,
+      TripsCache.clear,
+      LocationQueue.clear,
+      () => _clearUntypedBox('trip_driving_routes'),
+    ];
+    for (final step in steps) {
+      try {
+        await step();
+      } catch (e) {
+        debugPrint('[Auth] Local data wipe step failed: $e');
+      }
+    }
+    try {
+      if (Hive.isBoxOpen('prefs')) {
+        await Hive.box('prefs').delete(_localDataOwnerKey);
+      }
+    } catch (_) {}
+  }
+
+  static Future<void> _clearUntypedBox(String name) async {
+    if (Hive.isBoxOpen(name)) {
+      await Hive.box(name).clear();
+    } else {
+      await Hive.deleteBoxFromDisk(name);
+    }
   }
 
   Future<void> _persist(FleetSession session) async {
@@ -271,17 +341,20 @@ class AuthRepository extends ChangeNotifier {
     } else {
       await _storage.delete(key: _sessionKey);
     }
+    AuthHeaderCache.invalidate();
   }
 
   Future<void> _clearEphemeralAuth() async {
     await _storage.delete(key: _sessionKey);
     await _storage.delete(key: _accessTokenKey);
     await _storage.delete(key: _refreshTokenKey);
+    AuthHeaderCache.invalidate();
     _session = null;
   }
 
   Future<void> _clear() async {
     await _storage.deleteAll();
+    AuthHeaderCache.invalidate();
   }
 
   @override

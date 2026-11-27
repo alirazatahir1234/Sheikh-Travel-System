@@ -14,6 +14,7 @@ import '../../domain/fleet_models.dart';
 import '../../domain/trip_display.dart';
 import '../playback/playback_helpers.dart';
 import '../../../../core/time/tenant_time.dart';
+import '../../../../core/errors/error_handler.dart';
 
 enum PlaybackRangePreset {
   hours6,
@@ -139,7 +140,7 @@ class _VehiclePlaybackTabState extends ConsumerState<VehiclePlaybackTab> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = e.toString();
+        _error = ErrorHandler.message(e);
         _trips = const [];
       });
     }

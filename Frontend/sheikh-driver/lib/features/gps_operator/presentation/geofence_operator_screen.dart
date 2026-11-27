@@ -231,7 +231,7 @@ class _GeofenceOperatorScreenState
   Widget _filters(List<FleetVehicleLocation> vehicles) {
     Widget chip<T>(String label, T value, T current, ValueChanged<T> set) {
       return Padding(
-        padding: const EdgeInsets.only(right: 8),
+        padding: const EdgeInsetsDirectional.only(end: 8),
         child: ChoiceChip(
           label: Text(label),
           selected: value == current,
