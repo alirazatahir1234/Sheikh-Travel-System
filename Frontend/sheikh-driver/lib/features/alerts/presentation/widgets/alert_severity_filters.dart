@@ -78,7 +78,7 @@ class _SeverityChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(right: 8),
+      padding: const EdgeInsetsDirectional.only(end: 8),
       child: Material(
         color: softBg,
         borderRadius: BorderRadius.circular(22),

@@ -8,6 +8,24 @@ namespace SheikhTravelSystem.Application.Features.GpsTracking.Services;
 /// </summary>
 public static class TripReplayAddressEnricher
 {
+    /// <summary>
+    /// Geocoder lookups that missed the address cache, allowed per bundle. A miss waits about a
+    /// second on the free geocoder's rate limit, so an unbounded week of stops and events ran past
+    /// the mobile app's 90s replay timeout. Past the cap an address stays as it came; the
+    /// background backfill and later loads fill it in. Endpoints, then the longest stops, go first.
+    /// </summary>
+    public const int MaxLookupMisses = 12;
+
+    private sealed class LookupBudget(int misses)
+    {
+        public int MissesLeft { get; private set; } = misses;
+        public bool Exhausted => MissesLeft <= 0;
+        public void Record(bool fromCache)
+        {
+            if (!fromCache) MissesLeft--;
+        }
+    }
+
     public static async Task<TripReplayBundleDto> EnrichAsync(
         TripReplayBundleDto bundle,
         IReverseGeocodingService geocoder,
@@ -18,10 +36,12 @@ public static class TripReplayAddressEnricher
         var stops = bundle.Stops.ToList();
         var events = bundle.Events.ToList();
 
-        await EnrichPositionListAsync(route, geocoder, cancellationToken);
-        await EnrichPositionListAsync(playback, geocoder, cancellationToken);
-        await EnrichStopsAsync(stops, geocoder, cancellationToken);
-        await EnrichEventsAsync(events, geocoder, cancellationToken);
+        // One budget per bundle: cache hits are free, each miss waits on the geocoder's rate limit.
+        var budget = new LookupBudget(MaxLookupMisses);
+        await EnrichPositionListAsync(route, geocoder, budget, cancellationToken);
+        await EnrichPositionListAsync(playback, geocoder, budget, cancellationToken);
+        await EnrichStopsAsync(stops, geocoder, budget, cancellationToken);
+        await EnrichEventsAsync(events, geocoder, budget, cancellationToken);
 
         return new TripReplayBundleDto(
             route,
@@ -41,10 +61,12 @@ public static class TripReplayAddressEnricher
         var stops = bundle.Stops.ToList();
         var events = bundle.Events.ToList();
 
-        await EnrichPositionListAsync(route, geocoder, cancellationToken);
-        await EnrichPositionListAsync(playback, geocoder, cancellationToken);
-        await EnrichStopsAsync(stops, geocoder, cancellationToken);
-        await EnrichEventsAsync(events, geocoder, cancellationToken);
+        // One budget per bundle: cache hits are free, each miss waits on the geocoder's rate limit.
+        var budget = new LookupBudget(MaxLookupMisses);
+        await EnrichPositionListAsync(route, geocoder, budget, cancellationToken);
+        await EnrichPositionListAsync(playback, geocoder, budget, cancellationToken);
+        await EnrichStopsAsync(stops, geocoder, budget, cancellationToken);
+        await EnrichEventsAsync(events, geocoder, budget, cancellationToken);
 
         return new HistoryReplayBundleDto(
             route,
@@ -259,14 +281,21 @@ public static class TripReplayAddressEnricher
     private static async Task EnrichStopsAsync(
         List<TripStopDto> stops,
         IReverseGeocodingService geocoder,
+        LookupBudget budget,
         CancellationToken cancellationToken)
     {
-        for (var i = 0; i < stops.Count; i++)
+        // Longest stops first: those are the places a fleet manager actually looks for.
+        var order = Enumerable.Range(0, stops.Count)
+            .OrderByDescending(k => stops[k].DurationMinutes)
+            .ToList();
+
+        foreach (var i in order)
         {
+            if (budget.Exhausted) return;
             var s = stops[i];
             if (!IsCoarseAddress(s.Address)) continue;
 
-            var addr = await ResolveAsync(geocoder, s.Latitude, s.Longitude, cancellationToken);
+            var addr = await ResolveAsync(geocoder, s.Latitude, s.Longitude, budget, cancellationToken);
             if (addr is not null)
                 stops[i] = s with { Address = addr };
         }
@@ -275,10 +304,12 @@ public static class TripReplayAddressEnricher
     private static async Task EnrichEventsAsync(
         List<TripEventDto> events,
         IReverseGeocodingService geocoder,
+        LookupBudget budget,
         CancellationToken cancellationToken)
     {
         for (var i = 0; i < events.Count; i++)
         {
+            if (budget.Exhausted) return;
             var e = events[i];
             if (e.Latitude is null || e.Longitude is null) continue;
             if (!IsCoarseAddress(e.Address)) continue;
@@ -287,6 +318,7 @@ public static class TripReplayAddressEnricher
                 geocoder,
                 e.Latitude.Value,
                 e.Longitude.Value,
+                budget,
                 cancellationToken);
             if (addr is not null)
                 events[i] = e with { Address = addr };
@@ -296,6 +328,7 @@ public static class TripReplayAddressEnricher
     private static async Task EnrichPositionListAsync(
         IList<TripReplayPositionDto> positions,
         IReverseGeocodingService geocoder,
+        LookupBudget budget,
         CancellationToken cancellationToken)
     {
         if (positions.Count == 0) return;
@@ -303,6 +336,7 @@ public static class TripReplayAddressEnricher
         var indices = new[] { 0, positions.Count - 1 }.Distinct();
         foreach (var idx in indices)
         {
+            if (budget.Exhausted) return;
             if (idx < 0 || idx >= positions.Count) continue;
             var p = positions[idx];
             if (!IsCoarseAddress(p.Address)) continue;
@@ -310,6 +344,7 @@ public static class TripReplayAddressEnricher
                 geocoder,
                 p.Latitude,
                 p.Longitude,
+                budget,
                 cancellationToken);
             if (addr is not null)
                 positions[idx] = p with { Address = addr };
@@ -320,6 +355,7 @@ public static class TripReplayAddressEnricher
         IReverseGeocodingService geocoder,
         double latitude,
         double longitude,
+        LookupBudget budget,
         CancellationToken cancellationToken)
     {
         try
@@ -331,10 +367,17 @@ public static class TripReplayAddressEnricher
                 forceRefresh: false,
                 cancellationToken,
                 allowGoogle: false);
+            budget.Record(result?.FromCache == true);
             return FormatResolvedAddress(result);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch
         {
+            // Provider timeout or failure: it cost the wait, so it counts as a miss.
+            budget.Record(fromCache: false);
             return null;
         }
     }

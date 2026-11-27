@@ -146,7 +146,8 @@ class _TabIcon extends StatelessWidget {
               width: 36,
               height: 28,
               decoration: BoxDecoration(
-                color: AppColors.primary,
+                // primaryDark: white icon at 5.5:1 (primary was 3.7:1).
+                color: AppColors.primaryDark,
                 borderRadius: BorderRadius.circular(10),
               ),
             ),

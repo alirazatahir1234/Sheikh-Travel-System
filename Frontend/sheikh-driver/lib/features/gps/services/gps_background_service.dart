@@ -5,6 +5,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:workmanager/workmanager.dart';
+import '../../../core/api/dio_client.dart' show applyTransportSecurity;
 import '../../../core/config/app_config.dart';
 import 'gps_session_store.dart';
 import 'location_queue.dart';
@@ -31,8 +32,11 @@ Future<void> _backgroundGpsMaintenance({required bool captureFix}) async {
   await GpsSessionStore.init();
 
   const storage = FlutterSecureStorage();
-  final token = await storage.read(key: 'driver_access_token');
-  if (token == null) return;
+  // `fleet_access_token` is the current key; `driver_access_token` is only
+  // present on installs that have not run the session migration yet.
+  final token = await storage.read(key: 'fleet_access_token') ??
+      await storage.read(key: 'driver_access_token');
+  if (token == null || token.isEmpty) return;
 
   final dio = Dio(BaseOptions(
     baseUrl: AppConfig.resolvedBaseUrl,
@@ -46,6 +50,8 @@ Future<void> _backgroundGpsMaintenance({required bool captureFix}) async {
     connectTimeout: const Duration(seconds: 10),
     receiveTimeout: const Duration(seconds: 10),
   ));
+  // Same TLS pinning as the foreground client (no unpinned path to the API).
+  applyTransportSecurity(dio);
 
   // Presence heartbeat keeps dispatcher “mobile online”.
   try {
@@ -60,14 +66,18 @@ Future<void> _backgroundGpsMaintenance({required bool captureFix}) async {
           desiredAccuracy: LocationAccuracy.medium,
           timeLimit: const Duration(seconds: 15),
         );
-        await LocationQueue.enqueue(QueuedLocation(
-          vehicleId: vehicleId,
-          lat: pos.latitude,
-          lng: pos.longitude,
-          speed: pos.speed * 3.6,
-          ts: pos.timestamp.millisecondsSinceEpoch,
-          bookingId: GpsSessionStore.bookingId,
-        ));
+        if (pos.accuracy <= 100) {
+          await LocationQueue.enqueue(QueuedLocation(
+            vehicleId: vehicleId,
+            lat: pos.latitude,
+            lng: pos.longitude,
+            speed: pos.speed < 0 ? 0 : pos.speed * 3.6,
+            ts: pos.timestamp.toUtc().millisecondsSinceEpoch,
+            bookingId: GpsSessionStore.bookingId,
+            heading: pos.heading,
+            accuracy: pos.accuracy,
+          ));
+        }
       } catch (_) {}
     }
   }
@@ -75,21 +85,17 @@ Future<void> _backgroundGpsMaintenance({required bool captureFix}) async {
   if (LocationQueue.isEmpty) return;
 
   try {
-    final positions = LocationQueue.getAll();
-    await dio.post('/driver-app/location/batch', data: {
-      'positions': positions
-          .map((p) => {
-                'vehicleId': p.vehicleId,
-                'latitude': p.lat,
-                'longitude': p.lng,
-                'speed': p.speed,
-                if (p.bookingId != null) 'bookingId': p.bookingId,
-              })
-          .toList(),
-    });
-    await LocationQueue.clear();
+    // Batches of kLocationBatchSize; delete only what each request carried.
+    for (var round = 0; round < 25; round++) {
+      final batch = LocationQueue.peek(kLocationBatchSize);
+      if (batch.isEmpty) break;
+      await dio.post('/driver-app/location/batch', data: {
+        'positions': batch.map((e) => e.location.toApiJson()).toList(),
+      });
+      await LocationQueue.removeKeys(batch.map((e) => e.key));
+    }
   } catch (_) {
-    // Leave queue intact — will retry on next task run
+    // Leave the rest queued — retried on the next task run / app resume.
   }
 }
 

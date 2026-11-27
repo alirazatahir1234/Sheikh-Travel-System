@@ -107,13 +107,13 @@ public class DriverSyncBatchCommandHandler(
             case "attendanceCheckIn":
             {
                 var p = payload.Deserialize<AttendancePayload>(JsonOpts)!;
-                var r = await mediator.Send(new DriverCheckInCommand(p.Latitude, p.Longitude), ct);
+                var r = await mediator.Send(new DriverCheckInCommand(p.Latitude, p.Longitude, p.OccurredAtUtc), ct);
                 return (r.Success, r.Message, JsonSerializer.SerializeToElement(r.Data, JsonOpts), r.Success ? 200 : 400);
             }
             case "attendanceCheckOut":
             {
                 var p = payload.Deserialize<AttendancePayload>(JsonOpts)!;
-                var r = await mediator.Send(new DriverCheckOutCommand(p.Latitude, p.Longitude), ct);
+                var r = await mediator.Send(new DriverCheckOutCommand(p.Latitude, p.Longitude, p.OccurredAtUtc), ct);
                 return (r.Success, r.Message, JsonSerializer.SerializeToElement(r.Data, JsonOpts), r.Success ? 200 : 400);
             }
             case "tripAdvance":
@@ -160,7 +160,7 @@ public class DriverSyncBatchCommandHandler(
         }
     }
 
-    private sealed record AttendancePayload(double? Latitude, double? Longitude);
+    private sealed record AttendancePayload(double? Latitude, double? Longitude, DateTime? OccurredAtUtc = null);
     private sealed record TripAdvancePayload(int TripId, string? Action, string? Reason);
     private sealed record PaymentCollectPayload(
         int TripId,

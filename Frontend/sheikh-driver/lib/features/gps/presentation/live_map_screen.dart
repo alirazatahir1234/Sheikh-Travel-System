@@ -22,6 +22,7 @@ import '../services/background_gps_tracker.dart';
 import '../services/signalr_service.dart';
 import 'background_location_disclosure.dart';
 import '../../../core/time/tenant_time.dart';
+import '../../../core/errors/error_handler.dart';
 
 final backgroundGpsProvider = ChangeNotifierProvider<BackgroundGpsTracker>(
   (ref) {
@@ -455,7 +456,7 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: Text('SOS failed: $e'),
+              content: Text('SOS failed: ${ErrorHandler.message(e)}'),
               backgroundColor: AppColors.error),
         );
       }

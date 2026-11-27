@@ -201,7 +201,7 @@ class _TripCard extends StatelessWidget {
               text: pickup,
               color: AppColors.success),
           Padding(
-            padding: const EdgeInsets.only(left: 7),
+            padding: const EdgeInsetsDirectional.only(start: 7),
             child: Container(
               width: 2,
               height: 10,

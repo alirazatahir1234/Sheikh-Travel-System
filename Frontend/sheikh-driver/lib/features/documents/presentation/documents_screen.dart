@@ -8,6 +8,7 @@ import '../../../core/constants/app_theme.dart';
 import '../data/documents_api.dart';
 import '../domain/document_models.dart';
 import '../../../shared/widgets/sg_brand_loader.dart';
+import '../../../core/errors/error_handler.dart';
 
 final documentsProvider = FutureProvider.autoDispose<DocumentsBundle>(
   (ref) => ref.read(documentsApiProvider).getDocuments(),
@@ -314,7 +315,7 @@ class _DocumentCard extends ConsumerWidget {
       if (context.mounted) {
         Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('$e'), backgroundColor: AppColors.error),
+          SnackBar(content: Text(ErrorHandler.message(e)), backgroundColor: AppColors.error),
         );
       }
     }

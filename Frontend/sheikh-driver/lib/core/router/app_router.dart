@@ -68,8 +68,18 @@ import '../../features/reports/presentation/reports_hub_screen.dart';
 import '../../core/navigation/fleet_nav_config.dart';
 import '../../shared/widgets/app_shell.dart';
 
+/// Numeric `:id` path parameter. Non-numeric ids are bounced to the
+/// dashboard by the top-level redirect, so this only falls back to 0 if a
+/// builder is reached anyway (the screen then shows its not-found state).
+int _idParam(GoRouterState state) =>
+    int.tryParse(state.pathParameters['id'] ?? '') ?? 0;
+
 final routerProvider = Provider<GoRouter>((ref) {
-  final authNotifier = ref.watch(authRepositoryProvider);
+  // `read`, not `watch`: watching the ChangeNotifier rebuilt a brand-new
+  // GoRouter (back at /splash) on every auth notification — e.g. right after
+  // login when company context hydrates — and left FCM tap handlers holding a
+  // stale router. `refreshListenable` below re-runs redirects instead.
+  final authNotifier = ref.read(authRepositoryProvider);
 
   return GoRouter(
     initialLocation: '/splash',
@@ -91,6 +101,13 @@ final routerProvider = Provider<GoRouter>((ref) {
           loc == '/session-expired';
 
       if (authNotifier.isLoading && onSplash) return null;
+
+      // A malformed deep link (e.g. from a push payload) must not crash a
+      // route builder with FormatException.
+      final rawId = state.pathParameters['id'];
+      if (rawId != null && int.tryParse(rawId) == null) {
+        return isLoggedIn ? '/dashboard' : '/login';
+      }
 
       if (onSplash) {
         if (isLoggedIn) return '/dashboard';
@@ -260,13 +277,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/trips/:id/navigate',
         builder: (_, state) => TripNavigationScreen(
-          tripId: int.parse(state.pathParameters['id']!),
+          tripId: _idParam(state),
         ),
       ),
       GoRoute(
         path: '/trips/:id/collect-payment',
         builder: (_, state) => CollectPaymentScreen(
-          tripId: int.parse(state.pathParameters['id']!),
+          tripId: _idParam(state),
         ),
       ),
       ShellRoute(
@@ -295,13 +312,13 @@ final routerProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: 'requests/:id',
                     builder: (_, state) => MaintenanceRequestDetailScreen(
-                      requestId: int.parse(state.pathParameters['id']!),
+                      requestId: _idParam(state),
                     ),
                   ),
                   GoRoute(
                     path: 'work-orders/:id',
                     builder: (_, state) => WorkOrderDetailScreen(
-                      workOrderId: int.parse(state.pathParameters['id']!),
+                      workOrderId: _idParam(state),
                     ),
                   ),
                 ],
@@ -314,7 +331,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                 builder: (_, state) {
                   final q = state.uri.queryParameters;
                   return VehicleHistoryScreen(
-                    vehicleId: int.parse(state.pathParameters['id']!),
+                    vehicleId: _idParam(state),
                     tripKey: q['tripKey'],
                     initialPreset: q['preset'],
                     initialFrom: DateTime.tryParse(q['from'] ?? ''),
@@ -326,13 +343,13 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: 'vehicles/:id',
                 builder: (_, state) => VehicleDetailScreen(
-                  vehicleId: int.parse(state.pathParameters['id']!),
+                  vehicleId: _idParam(state),
                 ),
                 routes: [
                   GoRoute(
                     path: 'device',
                     builder: (_, state) => DeviceHealthScreen(
-                      vehicleId: int.parse(state.pathParameters['id']!),
+                      vehicleId: _idParam(state),
                     ),
                   ),
                 ],
@@ -378,7 +395,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: ':id',
                 builder: (_, state) => TripDetailEntryScreen(
-                  tripId: int.parse(state.pathParameters['id']!),
+                  tripId: _idParam(state),
                 ),
               ),
             ],
@@ -408,7 +425,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: ':id',
                 builder: (_, state) => BookingDetailScreen(
-                  bookingId: int.parse(state.pathParameters['id']!),
+                  bookingId: _idParam(state),
                 ),
               ),
             ],
@@ -434,7 +451,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: ':id',
                 builder: (_, state) => AlertDetailScreen(
-                  alertId: int.parse(state.pathParameters['id']!),
+                  alertId: _idParam(state),
                 ),
               ),
             ],
@@ -453,13 +470,13 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: ':id',
                 builder: (_, state) => DriverDetailScreen(
-                  driverId: int.parse(state.pathParameters['id']!),
+                  driverId: _idParam(state),
                 ),
                 routes: [
                   GoRoute(
                     path: 'edit',
                     builder: (_, state) => DriverFormScreen(
-                      driverId: int.parse(state.pathParameters['id']!),
+                      driverId: _idParam(state),
                     ),
                   ),
                 ],
@@ -518,7 +535,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: ':id',
                 builder: (_, state) => StaffFuelDetailScreen(
-                  logId: int.parse(state.pathParameters['id']!),
+                  logId: _idParam(state),
                 ),
               ),
             ],

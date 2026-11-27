@@ -15,6 +15,7 @@ import '../../../shared/widgets/sg_ui.dart';
 import '../domain/driver_profile_model.dart';
 import '../domain/profile_access.dart';
 import 'profile_notifier.dart';
+import '../../auth/presentation/sign_out_warning.dart';
 
 const _profileBodyBg = Color(0xFFF2F6F8);
 const _profileBodyBgDark = Color(0xFF0E141B);
@@ -185,11 +186,16 @@ class ProfileScreen extends ConsumerWidget {
   }
 
   Future<void> _signOut(BuildContext context, WidgetRef ref) async {
+    final unsynced = unsyncedSignOutWarning();
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Sign out'),
-        content: const Text('Are you sure you want to sign out?'),
+        content: Text(
+          unsynced == null
+              ? 'Are you sure you want to sign out?'
+              : 'Are you sure you want to sign out?\n\n$unsynced',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
@@ -286,7 +292,7 @@ class ProfileScreen extends ConsumerWidget {
 
   void _showLanguageAppearanceSheet(BuildContext context, WidgetRef ref) {
     final isDark = ref.read(darkModeProvider);
-    final localeCode = ref.read(localeCodeProvider);
+    final localeCode = normalizeLocaleCode(ref.read(localeCodeProvider));
 
     showModalBottomSheet<void>(
       context: context,
@@ -332,19 +338,20 @@ class ProfileScreen extends ConsumerWidget {
                     Navigator.pop(ctx);
                   },
                 ),
-                ListTile(
-                  leading: Icon(
-                    localeCode == 'ar'
-                        ? Icons.radio_button_checked
-                        : Icons.radio_button_off,
-                    color: AppColors.primary,
+                if (kArabicEnabled)
+                  ListTile(
+                    leading: Icon(
+                      localeCode == 'ar'
+                          ? Icons.radio_button_checked
+                          : Icons.radio_button_off,
+                      color: AppColors.primary,
+                    ),
+                    title: const Text('العربية'),
+                    onTap: () {
+                      setAppLocale(ref, 'ar');
+                      Navigator.pop(ctx);
+                    },
                   ),
-                  title: const Text('العربية'),
-                  onTap: () {
-                    setAppLocale(ref, 'ar');
-                    Navigator.pop(ctx);
-                  },
-                ),
                 ListTile(
                   leading: const Icon(
                     Icons.settings_outlined,

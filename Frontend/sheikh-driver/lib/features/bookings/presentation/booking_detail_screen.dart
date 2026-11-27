@@ -7,6 +7,7 @@ import '../../../shared/widgets/sg_ui.dart';
 import '../data/bookings_api.dart';
 import 'bookings_notifier.dart';
 import 'dispatch_pickers.dart';
+import '../../../core/errors/error_handler.dart';
 
 class BookingDetailScreen extends ConsumerWidget {
   const BookingDetailScreen({super.key, required this.bookingId});
@@ -31,7 +32,7 @@ class BookingDetailScreen extends ConsumerWidget {
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('$e')));
+            .showSnackBar(SnackBar(content: Text(ErrorHandler.message(e))));
       }
     }
   }
@@ -55,7 +56,7 @@ class BookingDetailScreen extends ConsumerWidget {
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('$e')));
+            .showSnackBar(SnackBar(content: Text(ErrorHandler.message(e))));
       }
     }
   }
@@ -75,7 +76,7 @@ class BookingDetailScreen extends ConsumerWidget {
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('$e')));
+            .showSnackBar(SnackBar(content: Text(ErrorHandler.message(e))));
       }
     }
   }
@@ -93,7 +94,7 @@ class BookingDetailScreen extends ConsumerWidget {
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('$e')));
+            .showSnackBar(SnackBar(content: Text(ErrorHandler.message(e))));
       }
     }
   }
@@ -112,7 +113,7 @@ class BookingDetailScreen extends ConsumerWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('$e'),
+              Text(ErrorHandler.message(e)),
               FilledButton(
                 onPressed: () =>
                     ref.invalidate(bookingDetailProvider(bookingId)),

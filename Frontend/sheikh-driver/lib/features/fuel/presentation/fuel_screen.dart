@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
@@ -9,6 +10,7 @@ import '../../inspection/domain/inspection_models.dart';
 import 'fuel_notifier.dart';
 import '../../../shared/widgets/sg_keyboard_fields.dart';
 import '../../../shared/widgets/sg_brand_loader.dart';
+import '../../../core/errors/error_handler.dart';
 
 final _fuelVehiclesProvider =
     FutureProvider.autoDispose<List<InspectionVehicle>>(
@@ -550,7 +552,7 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
                 padding: EdgeInsets.all(24),
                 child: Center(child: SgBrandLoader()),
               ),
-              error: (e, _) => Text('$e'),
+              error: (e, _) => Text(ErrorHandler.message(e)),
               data: (logs) {
                 if (logs.isEmpty) {
                   return Padding(
@@ -599,12 +601,15 @@ class _HistoryTile extends StatelessWidget {
         leading: log.receiptUrl != null && (log.receiptUrl as String).isNotEmpty
             ? ClipRRect(
                 borderRadius: BorderRadius.circular(AppRadii.sm),
-                child: Image.network(
-                  log.receiptUrl as String,
+                // Disk-cached and decoded at thumbnail size (a full camera
+                // photo per 48 px row cost ~10–40 MB of decode memory).
+                child: CachedNetworkImage(
+                  imageUrl: log.receiptUrl as String,
                   width: 48,
                   height: 48,
                   fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => Container(
+                  memCacheWidth: 144,
+                  errorWidget: (_, __, ___) => Container(
                     width: 48,
                     height: 48,
                     alignment: Alignment.center,
@@ -828,7 +833,7 @@ class _NetworkPreviewPage extends StatelessWidget {
       ),
       body: Center(
         child: InteractiveViewer(
-          child: Image.network(url),
+          child: CachedNetworkImage(imageUrl: url),
         ),
       ),
     );

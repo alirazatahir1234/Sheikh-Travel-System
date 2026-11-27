@@ -193,7 +193,7 @@ class _NewInspectionTabState extends ConsumerState<_NewInspectionTab> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('$e'), backgroundColor: AppColors.error),
+          SnackBar(content: Text(ErrorHandler.message(e)), backgroundColor: AppColors.error),
         );
       }
     } finally {
@@ -226,7 +226,7 @@ class _NewInspectionTabState extends ConsumerState<_NewInspectionTab> {
             const SizedBox(height: 16),
             vehiclesAsync.when(
               loading: () => const LinearProgressIndicator(),
-              error: (e, _) => Text('$e'),
+              error: (e, _) => Text(ErrorHandler.message(e)),
               data: (vehicles) {
                 if (vehicles.isEmpty) {
                   return const Text(
@@ -344,7 +344,7 @@ class _NewInspectionTabState extends ConsumerState<_NewInspectionTab> {
               ),
             ),
             Align(
-              alignment: Alignment.centerRight,
+              alignment: AlignmentDirectional.centerEnd,
               child: TextButton(
                 onPressed: () => setState(() => _strokes.clear()),
                 child: const Text('Clear signature'),
@@ -390,7 +390,7 @@ class _HistoryTab extends ConsumerWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('$e'),
+            Text(ErrorHandler.message(e)),
             FilledButton(
               onPressed: () => ref.invalidate(_historyProvider),
               child: const Text('Retry'),

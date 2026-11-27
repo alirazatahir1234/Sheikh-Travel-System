@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/ev_api.dart';
 import '../domain/ev_models.dart';
+import '../../../core/errors/error_handler.dart';
 
 final _evStatusProvider = FutureProvider.autoDispose<DriverEvStatus?>((ref) {
   return ref.watch(evApiProvider).fetchStatus();
@@ -89,7 +90,7 @@ class EvChargingScreen extends ConsumerWidget {
               );
             },
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, _) => Text('Could not load EV status: $e'),
+            error: (e, _) => Text('Could not load EV status: ${ErrorHandler.message(e)}'),
           ),
           const SizedBox(height: 16),
           Text('Vehicle documents',
@@ -123,7 +124,7 @@ class EvChargingScreen extends ConsumerWidget {
               );
             },
             loading: () => const LinearProgressIndicator(),
-            error: (e, _) => Text('Documents: $e'),
+            error: (e, _) => Text('Documents: ${ErrorHandler.message(e)}'),
           ),
         ],
       ),

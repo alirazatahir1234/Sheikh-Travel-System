@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../../core/errors/error_handler.dart';
+import '../../../core/security/biometric_auth_service.dart';
 import '../../../features/auth/data/auth_repository.dart';
 import '../../../features/auth/domain/auth_models.dart';
 import '../data/fleet_api.dart';
@@ -19,7 +21,13 @@ Future<void> showVehicleCommandsSheet(
 ) {
   return Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (_) => VehicleCommandsScreen(vehicleId: vehicleId),
+      // This screen is designed with fixed light-surface colours. Pin the
+      // light theme so default text, dialogs and inputs stay readable on it
+      // when the app is in dark mode (previously light-on-light).
+      builder: (_) => Theme(
+        data: AppTheme.light,
+        child: VehicleCommandsScreen(vehicleId: vehicleId),
+      ),
     ),
   );
 }
@@ -282,6 +290,33 @@ class _VehicleCommandsScreenState extends ConsumerState<VehicleCommandsScreen> {
       return;
     }
 
+    // Safety interlock: refuse an engine cut-off while fresh telemetry shows
+    // the vehicle moving. The API enforces the same rule server-side.
+    if (meta.type == 'engineStop') {
+      final hub = ref.read(fleetHubProvider).valueOrNull;
+      FleetVehicleLocation? live;
+      for (final v in hub?.locations ?? const <FleetVehicleLocation>[]) {
+        if (v.vehicleId == widget.vehicleId) {
+          live = v;
+          break;
+        }
+      }
+      final updated = live?.lastUpdated;
+      final fresh = updated != null &&
+          DateTime.now().difference(updated) < const Duration(minutes: 3);
+      if (live != null && fresh && live.speed > 5) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Vehicle is moving at ${live.speed.toStringAsFixed(0)} km/h. '
+              'Engine Stop is blocked until it has stopped.',
+            ),
+          ),
+        );
+        return;
+      }
+    }
+
     if (meta.confirmDanger) {
       final confirmed = await showDialog<bool>(
         context: context,
@@ -307,6 +342,25 @@ class _VehicleCommandsScreenState extends ConsumerState<VehicleCommandsScreen> {
       );
       if (confirmed != true) return;
     }
+
+    // Step-up authentication for engine control (when the phone supports it).
+    if (meta.type == 'engineStop' || meta.type == 'engineResume') {
+      final bio = ref.read(biometricAuthServiceProvider);
+      if (await bio.isSupported()) {
+        final ok = await bio.authenticate(
+          reason: 'Confirm ${meta.title} for $vehicleLabel',
+        );
+        if (!ok) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Authentication cancelled — command not sent')),
+          );
+          return;
+        }
+      }
+      HapticFeedback.mediumImpact();
+    }
+    if (!mounted) return;
 
     setState(() => _sending = true);
     try {
@@ -1099,7 +1153,7 @@ class _CommandCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Align(
-            alignment: Alignment.centerLeft,
+            alignment: AlignmentDirectional.centerStart,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
               decoration: BoxDecoration(
@@ -1109,7 +1163,7 @@ class _CommandCard extends StatelessWidget {
               child: Text(
                 meta.type,
                 style: const TextStyle(
-                  fontSize: 10.5,
+                  fontSize: 11,
                   fontWeight: FontWeight.w600,
                   color: Color(0xFF64748B),
                   fontFamily: 'monospace',
@@ -1323,7 +1377,7 @@ class _RecentCommandTile extends StatelessWidget {
                             softWrap: true,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 10.5,
+                              fontSize: 11,
                               fontWeight: FontWeight.w700,
                               color: _badgeFg,
                             ),

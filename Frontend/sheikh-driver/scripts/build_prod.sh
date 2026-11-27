@@ -57,6 +57,15 @@ APP_VERSION_NAME="$(grep -E '^version:' pubspec.yaml | head -1 | awk '{print $2}
 APP_VERSION_CODE="$(grep -E '^version:' pubspec.yaml | head -1 | awk '{print $2}' | cut -d+ -f2)"
 APP_VERSION_LABEL="${APP_VERSION_NAME}+${APP_VERSION_CODE}"
 
+# Smaller libapp.so and unreadable Dart symbols in the shipped binary.
+# Upload build/symbols to Crashlytics so stack traces stay readable:
+#   firebase crashlytics:symbols:upload --app=<APP_ID> build/symbols
+SYMBOLS_DIR="build/symbols/${APP_VERSION_LABEL:-local}"
+RELEASE_FLAGS=(
+  "--obfuscate"
+  "--split-debug-info=${SYMBOLS_DIR}"
+)
+
 DEFINES=(
   "--dart-define=ENV=${ENV_NAME}"
   "--dart-define=API_BASE_URL=${API_BASE_URL}"
@@ -89,6 +98,16 @@ fi
 if [[ -n "${CERT_PIN_2:-}" ]]; then
   DEFINES+=("--dart-define=CERT_PIN_2=${CERT_PIN_2}")
 fi
+if [[ -n "${CERT_PIN_3:-}" ]]; then
+  DEFINES+=("--dart-define=CERT_PIN_3=${CERT_PIN_3}")
+fi
+if [[ -n "${SUPPORT_PHONE:-}" ]]; then
+  # Shown as "Call dispatch" / "Text dispatch" on the SOS screen when the
+  # SOS request cannot reach the server.
+  DEFINES+=("--dart-define=SUPPORT_PHONE=${SUPPORT_PHONE}")
+else
+  echo "WARNING: SUPPORT_PHONE not set — SOS offline fallback shows only 112."
+fi
 
 if [[ ! -f android/app/google-services.json ]]; then
   echo "WARNING: android/app/google-services.json missing — Firebase/FCM/Crashlytics disabled."
@@ -103,15 +122,16 @@ flutter pub get
 
 case "$TARGET" in
   android|aab|appbundle)
-    flutter build appbundle --release "${DEFINES[@]}"
+    flutter build appbundle --release "${RELEASE_FLAGS[@]}" "${DEFINES[@]}"
     echo "AAB: build/app/outputs/bundle/release/app-release.aab"
     ;;
   apk)
-    flutter build apk --release "${DEFINES[@]}"
-    echo "APK: build/app/outputs/flutter-apk/app-release.apk"
+    flutter build apk --release --split-per-abi "${RELEASE_FLAGS[@]}" "${DEFINES[@]}"
+    echo "APKs (one per ABI): build/app/outputs/flutter-apk/app-*-release.apk"
+    echo "  Phones: install app-arm64-v8a-release.apk"
     ;;
   ios|ipa)
-    flutter build ipa --release "${DEFINES[@]}"
+    flutter build ipa --release "${RELEASE_FLAGS[@]}" "${DEFINES[@]}"
     echo "IPA under build/ios/ipa/"
     ;;
   *)

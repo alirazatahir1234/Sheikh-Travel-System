@@ -6,6 +6,7 @@ import '../../fleet/domain/fleet_models.dart';
 import '../../fleet/presentation/fleet_hub_notifier.dart';
 import '../../fleet/presentation/vehicle_commands_sheet.dart';
 import '../../../shared/widgets/sg_brand_loader.dart';
+import '../../../core/errors/error_handler.dart';
 
 class GpsCommandsHubScreen extends ConsumerWidget {
   const GpsCommandsHubScreen({super.key});
@@ -72,7 +73,7 @@ class GpsCommandsHubScreen extends ConsumerWidget {
           Expanded(
             child: hubAsync.when(
               loading: () => const Center(child: SgBrandLoader()),
-              error: (e, _) => Center(child: Text('$e')),
+              error: (e, _) => Center(child: Text(ErrorHandler.message(e))),
               data: (hub) {
                 final vehicles = hub.locations;
                 if (vehicles.isEmpty) {
