@@ -56,9 +56,7 @@ import {
   drivenSoFarKm,
   formatClock,
   formatDay,
-  formatDuration,
   formatRangeEdge,
-  formatTimeRange,
   HIDE_STOP_OPTIONS,
   HistoryKpi,
   nextStandstill,
@@ -67,11 +65,9 @@ import {
   segmentAt,
   segmentEndMs,
   segmentStartMs,
-  standstillWhere,
   TimelineFilter,
   TimelineRow,
   tripAtOrAfter,
-  tripTitle,
   zoneShortLabel
 } from '../utils/history-timeline.util';
 import {
@@ -114,7 +110,6 @@ const LAST7_ROUTE_MAX_POINTS = 3000;
 const LAST7_PLAYBACK_MAX_POINTS = 1000;
 const PLAY_TICK_MS = 66;
 const ADDRESS_LOOKUP_DELAY_MS = 450;
-const MAX_REPORT_ROWS = 500;
 
 type LayerKey = keyof HistoryMapLayers;
 type PanelKey = 'timeline' | 'dock' | 'details';
@@ -1642,62 +1637,29 @@ export class GpsHistoryComponent implements OnInit, OnDestroy {
     return `${fmt(this.from)} → ${fmt(this.to)}`;
   }
 
-  /** The strip's figures as one line: the same numbers the screen shows. */
-  private summaryLine(): string {
-    return this.kpis
-      .filter(k => k.value !== '—')
-      .map(k => `${k.label}: ${k.value}${k.unit ? ' ' + k.unit : ''}`)
-      .join(' · ');
-  }
-
-  exportHistoryReportPdf(): void {
-    if (!this.vehicleId || !this.bundle) {
-      this.toast.error('Load a route before exporting the report.');
+  /**
+   * Opens the Vehicle Activity Report for the vehicle and the period on screen, in a new tab.
+   * The report page asks the API for its own figures; nothing is handed over but the request.
+   */
+  openActivityReport(): void {
+    const range = this.windowRange;
+    if (!this.vehicleId || !this.bundle || !range) {
+      this.toast.error('Load a route before opening the report.');
       return;
     }
-    const vehicle = this.selectedVehicle;
-    const label = vehicle
-      ? `${vehicle.name} (${vehicle.registrationNumber || '—'})`
-      : `Vehicle #${this.vehicleId}`;
-    const driver = this.driverLabel(this.vehicleId);
-
-    type ReportRow = { type: string; window: string; duration: string; distance: string; place: string };
-    const zone = this.zone;
-    const timeline = this.timeline;
-    const rows: ReportRow[] = timeline
-      ? timeline.segments.slice(0, MAX_REPORT_ROWS).map(s => ({
-          type: s.kind === 'trip' ? 'Trip' : s.kind === 'parking' ? 'Parking' : 'Stop',
-          window: `${formatDay(s.startTime, zone)} · ${formatTimeRange(s.startTime, s.endTime, zone)}`,
-          duration: formatDuration(s.durationMinutes),
-          distance: s.kind === 'trip' ? `${(Number(s.distanceKm) || 0).toFixed(1)} km` : '',
-          place: s.kind === 'trip' ? tripTitle(s) : standstillWhere(s)
-        }))
-      : (this.bundle.stops ?? []).slice(0, MAX_REPORT_ROWS).map(s => ({
-          type: s.durationMinutes >= 120 ? 'Parking' : 'Stop',
-          window: `${formatDay(s.startTime, zone)} · ${formatTimeRange(s.startTime, s.endTime, zone)}`,
-          duration: formatDuration(s.durationMinutes),
-          distance: '',
-          place: s.address?.trim() || `${s.latitude.toFixed(4)}, ${s.longitude.toFixed(4)}`
-        }));
-
-    const columns: ExportColumn<ReportRow>[] = [
-      { header: 'Type', accessor: r => r.type, excelWidth: 10 },
-      { header: 'Time window', accessor: r => r.window, excelWidth: 30 },
-      { header: 'Duration', accessor: r => r.duration, excelWidth: 10 },
-      { header: 'Distance', accessor: r => r.distance, excelWidth: 10 },
-      { header: 'Place', accessor: r => r.place, excelWidth: 40 }
-    ];
-
-    void this.exportService.exportPdf(rows, columns, {
-      filename: `fleet-history-report-${this.vehicleId}`,
-      title: `Fleet History Report — ${label}`,
-      subtitle: `${this.periodLabelDetailed}\nDriver: ${driver} · ${this.summaryLine()}`,
-      sheetName: 'History',
-      orientation: 'portrait'
-    });
+    const url = this.router.serializeUrl(
+      this.router.createUrlTree(['/gps-tracking/history/report'], {
+        queryParams: {
+          vehicleId: String(this.vehicleId),
+          from: new Date(range.startMs).toISOString(),
+          to: new Date(range.endMs).toISOString()
+        }
+      })
+    );
+    window.open(url, '_blank', 'noopener');
   }
 
-  exportClient(format: 'csv' | 'excel' | 'pdf'): void {
+  exportClient(format: 'csv' | 'excel'): void {
     if (!this.vehicleId || !this.bundle) {
       this.toast.error('Load a route before exporting.');
       return;
@@ -1727,8 +1689,7 @@ export class GpsHistoryComponent implements OnInit, OnDestroy {
         sheetName: 'Positions'
       };
       if (format === 'csv') this.exportService.exportCsv(rows, columns, meta);
-      else if (format === 'excel') this.exportService.exportExcel(rows, columns, meta);
-      else this.exportService.exportPdf(rows, columns, meta);
+      else this.exportService.exportExcel(rows, columns, meta);
     });
   }
 
