@@ -1,0 +1,104 @@
+using FluentValidation;
+using MediatR;
+using SheikhTravelSystem.Application.Common;
+using SheikhTravelSystem.Application.Common.Exceptions;
+using SheikhTravelSystem.Application.Features.Subscriptions.Rules;
+
+namespace SheikhTravelSystem.Application.Features.Subscriptions.SavePlanVersion;
+
+/// <summary>
+/// Creates a plan with its first draft (<see cref="PlanVersionId"/> and <see cref="PlanCode"/>
+/// both empty), starts a new draft of an existing plan (<see cref="Draft"/> empty), or saves a
+/// draft. A published version is never edited: editing it means a new draft.
+/// </summary>
+public sealed record SavePlanVersionCommand(
+    int? PlanVersionId,
+    string? PlanCode,
+    string? PlanName,
+    string? PlanDescription,
+    PlanVersionDraft? Draft) : IRequest<ApiResponse<int>>;
+
+public sealed class SavePlanVersionCommandValidator : AbstractValidator<SavePlanVersionCommand>
+{
+    private static readonly string[] PricingModels =
+        [SubscriptionPlanVersionSeed.PricingPerUnit, SubscriptionPlanVersionSeed.PricingFlat];
+
+    public SavePlanVersionCommandValidator()
+    {
+        RuleFor(x => x.PlanCode)
+            .Matches("^[A-Za-z][A-Za-z0-9_]{1,39}$")
+            .WithMessage("The plan code is 2 to 40 letters, digits or underscores, starting with a letter.")
+            .When(x => !string.IsNullOrEmpty(x.PlanCode));
+        RuleFor(x => x.PlanName).NotEmpty().MaximumLength(100).When(x => x.PlanVersionId is null && x.Draft is not null);
+        RuleFor(x => x.PlanCode).NotEmpty().When(x => x.PlanVersionId is null);
+        RuleFor(x => x.Draft).NotNull().When(x => x.PlanVersionId is not null);
+
+        When(x => x.Draft is not null, () =>
+        {
+            RuleFor(x => x.Draft!.PricingModel).Must(m => PricingModels.Contains(m)).WithMessage("Pricing is per vehicle or a flat fee.");
+            RuleFor(x => x.Draft!.CurrencyCode).NotEmpty().Length(3);
+            RuleFor(x => x.Draft!.UnitPriceMonthly).GreaterThanOrEqualTo(0);
+            RuleFor(x => x.Draft!.QuarterlyDiscountPct).InclusiveBetween(0, 90);
+            RuleFor(x => x.Draft!.YearlyDiscountPct).InclusiveBetween(0, 90);
+            RuleFor(x => x.Draft!.MinUnits).InclusiveBetween(1, 100_000);
+            RuleFor(x => x.Draft!.SetupFee).GreaterThanOrEqualTo(0);
+            RuleFor(x => x.Draft!.TrialDays).InclusiveBetween(0, 365);
+            RuleFor(x => x.Draft!.InvoiceLeadDays).InclusiveBetween(0, 60);
+            RuleFor(x => x.Draft!.PaymentTermsDays).InclusiveBetween(0, 120);
+            RuleFor(x => x.Draft!.GraceDays).InclusiveBetween(0, 120);
+            RuleFor(x => x.Draft!.RestrictDays).InclusiveBetween(0, 120);
+            RuleFor(x => x.Draft!.SuspendedIngestDays).InclusiveBetween(0, 365);
+            RuleFor(x => x.Draft!.RetentionDays).InclusiveBetween(0, 3650);
+            RuleFor(x => x.Draft!).Must(d => d.OfferMonthly || d.OfferQuarterly || d.OfferYearly)
+                .WithMessage("Offer at least one billing cycle.");
+            RuleFor(x => x.Draft!.ReminderDays).Must(days => days.All(d => d is >= -60 and <= 0))
+                .WithMessage("Reminders are sent on or before the due date: 0 to -60 days.");
+            RuleFor(x => x.Draft!.Modules).NotEmpty().WithMessage("A plan includes at least one module.");
+            RuleForEach(x => x.Draft!.Modules)
+                .Must(code => SubscriptionLabels.AssignableModules.Contains(code, StringComparer.OrdinalIgnoreCase))
+                .WithMessage("'{PropertyValue}' is not a module a company can have.");
+            RuleForEach(x => x.Draft!.AddOnModules)
+                .Must(code => SubscriptionLabels.AssignableModules.Contains(code, StringComparer.OrdinalIgnoreCase))
+                .WithMessage("'{PropertyValue}' is not a module a company can have.");
+            RuleForEach(x => x.Draft!.Limits)
+                .Must(l => l.Value is null or >= 0).WithMessage("A limit is zero or more, or empty for unlimited.");
+        });
+    }
+}
+
+public sealed class SavePlanVersionCommandHandler(ISubscriptionRepository repository, SubscriptionOperations operations)
+    : IRequestHandler<SavePlanVersionCommand, ApiResponse<int>>
+{
+    public async Task<ApiResponse<int>> Handle(SavePlanVersionCommand request, CancellationToken ct)
+    {
+        var context = operations.Context;
+        context.Require(SubscriptionPermissions.PlansManage);
+
+        // Core modules are part of every plan; the editor cannot leave them out.
+        var draft = request.Draft is null
+            ? null
+            : request.Draft with
+            {
+                Modules = request.Draft.Modules
+                    .Concat(TenantModuleCatalog.CoreModuleCodes)
+                    .Select(m => m.Trim().ToUpperInvariant())
+                    .Distinct().ToList()
+            };
+
+        if (request.PlanVersionId is { } versionId)
+        {
+            await repository.SaveDraftVersionAsync(versionId, draft!, context.Actor, ct);
+            return ApiResponse<int>.SuccessResponse(versionId, "Draft saved.");
+        }
+
+        var planCode = request.PlanCode!.Trim().ToUpperInvariant();
+        if (draft is null)
+        {
+            var draftId = await repository.CreateDraftVersionAsync(planCode, context.Actor, ct);
+            return ApiResponse<int>.SuccessResponse(draftId, "Draft created from the published version.");
+        }
+
+        var id = await repository.CreatePlanAsync(planCode, request.PlanName!.Trim(), request.PlanDescription?.Trim(), draft, context.Actor, ct);
+        return ApiResponse<int>.SuccessResponse(id, "Plan created as a draft. Publish it to make it assignable.");
+    }
+}

@@ -242,7 +242,8 @@ public sealed class TravelNexusLiveDbFixture : IAsyncLifetime
         if (enableTravel)
         {
             using var session = Open(seed);
-            var enabled = await session.Send(new SetTenantModulesCommand(tenantId, [TravelAgency]));
+            // TravelNexus is an add-on outside the plan: switching it on needs a reason.
+            var enabled = await session.Send(new SetTenantModulesCommand(tenantId, [TravelAgency], "E2E fixture: TravelNexus pilot"));
             if (!enabled.Success) throw new InvalidOperationException($"Could not enable TravelNexus for {slug}: {enabled.Message}");
             var settings = await session.Send(new UpdateTravelSettingsCommand(
                 new UpdateTravelSettingsDto("PKR", "ENQ", "VSA", "INV", 180, ReportingCurrencyCode: "PKR", DefaultPaymentTermsDays: 7)));

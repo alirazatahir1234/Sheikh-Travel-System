@@ -423,6 +423,7 @@ public sealed partial class SubscriptionRepository
               AND NOT EXISTS (SELECT 1 FROM DeviceLicences l WHERE l.GpsDeviceId = g.Id);
             """, new { Now = utcNow.UtcDateTime }, cancellationToken: ct))).ToList();
 
+        // Platform scope (engine): a removed device gives its licence back, whichever tenant owns it.
         var released = (await connection.QueryAsync<int>(new CommandDefinition("""
             UPDATE l
             SET Status = N'Deactivated', Reason = N'Device removed', ResumeOn = NULL, StatusChangedAtUtc = @Now
@@ -432,6 +433,7 @@ public sealed partial class SubscriptionRepository
             WHERE g.IsDeleted = 1 AND l.Status <> N'Deactivated';
             """, new { Now = utcNow.UtcDateTime }, cancellationToken: ct))).ToList();
 
+        // Platform scope (engine): licences due to resume today; each is then changed inside its own tenant.
         var due = (await connection.QueryAsync<(int Id, int TenantId)>(new CommandDefinition("""
             SELECT l.Id, l.TenantId
             FROM DeviceLicences l
@@ -582,15 +584,17 @@ public sealed partial class SubscriptionRepository
             r.Note, r.RequestedByName, r.RequestedAtUtc)).ToList();
     }
 
-    public async Task CloseChangeRequestAsync(int requestId, string status, string? note, SubscriptionActor actor, CancellationToken ct = default)
+    public async Task<int> CloseChangeRequestAsync(int requestId, string status, string? note, SubscriptionActor actor, CancellationToken ct = default)
     {
         using var connection = Open();
-        var rows = await connection.ExecuteAsync(new CommandDefinition("""
+        // Platform scope: staff close a request by its id; the tenant it belongs to is returned for the audit event.
+        var tenantId = await connection.QuerySingleOrDefaultAsync<int?>(new CommandDefinition("""
             UPDATE SubscriptionChangeRequests
             SET Status = @Status, HandledByUserId = @UserId, HandledAtUtc = SYSUTCDATETIME(), HandledNote = @Note
+            OUTPUT inserted.TenantId
             WHERE Id = @Id AND Status = N'Open';
             """, new { Id = requestId, Status = status, actor.UserId, Note = Truncate(note, 500) }, cancellationToken: ct));
-        if (rows == 0) throw new NotFoundException("Change request", requestId);
+        return tenantId ?? throw new NotFoundException("Change request", requestId);
     }
 
     public async Task<IReadOnlyList<int>> GetBillingUserIdsAsync(int tenantId, CancellationToken ct = default)
@@ -606,6 +610,58 @@ public sealed partial class SubscriptionRepository
             WHERE u.TenantId = @TenantId AND u.IsDeleted = 0 AND u.IsActive = 1
               AND p.PermissionCode = @Permission
             """, new { TenantId = tenantId, Permission = SubscriptionPermissions.TenantBillingView }, cancellationToken: ct))).ToList();
+    }
+
+    public async Task<(DateTime? CreatedAtUtc, string? TerminationRequestedByName)> GetTenantProfileAsync(int tenantId, CancellationToken ct = default)
+    {
+        using var connection = Open();
+        return await connection.QuerySingleOrDefaultAsync<(DateTime? CreatedAtUtc, string? TerminationRequestedByName)>(new CommandDefinition("""
+            SELECT t.CreatedAt AS CreatedAtUtc, u.FullName AS TerminationRequestedByName
+            FROM Tenants t
+            LEFT JOIN TenantSubscriptions s ON s.TenantId = t.Id
+            LEFT JOIN Users u ON u.Id = s.TerminationRequestedByUserId
+            WHERE t.Id = @TenantId
+            """, new { TenantId = tenantId }, cancellationToken: ct));
+    }
+
+    private sealed class MigrationReviewRow
+    {
+        public int TenantId { get; set; }
+        public string? TenantName { get; set; }
+        public string? OldStatus { get; set; }
+        public bool? OldTenantIsActive { get; set; }
+        public decimal? OldMonthlyAmount { get; set; }
+        public string? OldCurrencyCode { get; set; }
+        public string NewStatus { get; set; } = string.Empty;
+        public string? PlanCode { get; set; }
+        public int? PlanVersion { get; set; }
+        public string? BillingCycle { get; set; }
+        public decimal? UnitPrice { get; set; }
+        public int? LicensedUnits { get; set; }
+        public decimal? RecurringAmount { get; set; }
+        public string? CurrencyCode { get; set; }
+        public DateTime? OldestUnpaidDueOn { get; set; }
+        public DateTime? SuspendsOn { get; set; }
+        public string? Reason { get; set; }
+        public DateTime MigratedAtUtc { get; set; }
+    }
+
+    public async Task<IReadOnlyList<MigrationReviewRowDto>> GetMigrationReviewAsync(CancellationToken ct = default)
+    {
+        using var connection = Open();
+        // Platform scope: the migration's own record, one row per company.
+        var rows = await connection.QueryAsync<MigrationReviewRow>(new CommandDefinition("""
+            SELECT TenantId, TenantName, OldStatus, OldTenantIsActive, OldMonthlyAmount, OldCurrencyCode, NewStatus,
+                   PlanCode, PlanVersion, BillingCycle, UnitPrice, LicensedUnits, RecurringAmount, CurrencyCode,
+                   OldestUnpaidDueOn, SuspendsOn, Reason, MigratedAtUtc
+            FROM SubscriptionMigrationReview
+            ORDER BY CASE WHEN COALESCE(OldStatus, N'Active') = NewStatus THEN 1 ELSE 0 END, SuspendsOn, TenantName
+            """, cancellationToken: ct));
+        return rows.Select(r => new MigrationReviewRowDto(
+            r.TenantId, r.TenantName, r.OldStatus, r.OldTenantIsActive, r.OldMonthlyAmount, r.OldCurrencyCode,
+            SubscriptionStatusText.ParseOr(r.NewStatus, SubscriptionStatus.Active), r.PlanCode, r.PlanVersion, r.BillingCycle,
+            r.UnitPrice, r.LicensedUnits, r.RecurringAmount, r.CurrencyCode, Date(r.OldestUnpaidDueOn), Date(r.SuspendsOn),
+            r.Reason, DateTime.SpecifyKind(r.MigratedAtUtc, DateTimeKind.Utc))).ToList();
     }
 
     // ── Outbox ──────────────────────────────────────────────────────────────────────────────
@@ -729,76 +785,24 @@ public sealed partial class SubscriptionRepository
 
     // ── Limits ──────────────────────────────────────────────────────────────────────────────
 
-    public async Task EnsureCapacityAsync(
+    public Task EnsureCapacityAsync(
         IDbConnection connection, IDbTransaction transaction, int tenantId, string limitKey, int adding = 1, CancellationToken ct = default)
+        => SubscriptionLimitGuard.EnsureCapacityAsync(connection, transaction, tenantId, limitKey, adding, ct);
+
+    public async Task SyncLegacyLimitsAsync(
+        int tenantId, int? users, int? drivers, int? branches, int? storageGb, int? aiCredits, CancellationToken ct = default)
     {
-        var key = limitKey.ToUpperInvariant();
-
-        // Serialises creates of this kind for this tenant until the caller's transaction ends,
-        // so two requests cannot both read "29 of 30" and both insert.
-        var locked = await connection.ExecuteScalarAsync<int>(new CommandDefinition("""
-            DECLARE @rc INT;
-            EXEC @rc = sp_getapplock @Resource = @Resource, @LockMode = N'Exclusive',
-                                     @LockOwner = N'Transaction', @LockTimeout = 5000;
-            SELECT @rc;
-            """, new { Resource = $"sub-limit:{tenantId}:{key}" }, transaction: transaction, cancellationToken: ct));
-        if (locked < 0) throw new ConflictException("The system is busy checking this limit. Try again.");
-
-        var row = await connection.QuerySingleOrDefaultAsync<LimitRow>(new CommandDefinition("""
-            SELECT
-                s.Status,
-                s.LicensedUnits,
-                pl.LimitValue AS PlanLimit,
-                CAST(COALESCE(pl.IsHard, 1) AS BIT) AS IsHard,
-                CAST(CASE WHEN ov.Id IS NULL THEN 0 ELSE 1 END AS BIT) AS HasOverride,
-                ov.Value AS OverrideValue,
-                CASE @Key
-                    WHEN N'USERS' THEN (SELECT COUNT(*) FROM Users u WHERE u.TenantId = s.TenantId AND u.IsDeleted = 0 AND u.IsActive = 1)
-                    WHEN N'DRIVERS' THEN (SELECT COUNT(*) FROM Drivers d WHERE d.TenantId = s.TenantId AND d.IsDeleted = 0)
-                    WHEN N'VEHICLES' THEN (SELECT COUNT(*) FROM Vehicles v WHERE v.TenantId = s.TenantId AND v.IsDeleted = 0)
-                    WHEN N'GPS_DEVICES' THEN (SELECT COUNT(*) FROM GpsDevices g WHERE g.TenantId = s.TenantId AND g.IsDeleted = 0)
-                    WHEN N'BRANCHES' THEN (SELECT COUNT(*) FROM Branches b WHERE b.TenantId = s.TenantId)
-                    ELSE 0
-                END AS Used
-            FROM TenantSubscriptions s
-            LEFT JOIN SubscriptionPlanVersionLimits pl ON pl.PlanVersionId = s.PlanVersionId AND pl.LimitKey = @Key
-            OUTER APPLY (
-                SELECT TOP 1 o.Id, o.Value
-                FROM SubscriptionOverrides o
-                WHERE o.TenantId = s.TenantId AND o.Kind = N'Limit' AND o.[Key] = @Key AND o.Status = N'Active'
-                  AND o.StartsOn <= CAST(SYSUTCDATETIME() AS DATE)
-                  AND (o.ExpiresOn IS NULL OR o.ExpiresOn >= CAST(SYSUTCDATETIME() AS DATE))
-                ORDER BY o.Id DESC
-            ) ov
-            WHERE s.TenantId = @TenantId
-            """, new { TenantId = tenantId, Key = key }, transaction: transaction, cancellationToken: ct));
-
-        if (row is null || row.PlanVersionMissing) return; // a company without a managed subscription has no caps
-
-        int? limit = key is EntitlementResolver.LimitVehicles or EntitlementResolver.LimitGpsDevices
-            ? row.LicensedUnits
-            : row.IsHard ? EntitlementResolver.Limit(row.PlanLimit, row.HasOverride, row.OverrideValue) : null;
-
-        if (EntitlementResolver.WouldExceed(row.Used, adding, limit))
-        {
-            var label = SubscriptionLabels.Limit(key).ToLowerInvariant();
-            throw new SubscriptionBlockedException(
-                SubscriptionBlockCodes.LimitReached,
-                $"Your plan allows {limit} {label} and all are in use",
-                SubscriptionStatusText.ParseOr(row.Status, SubscriptionStatus.Active),
-                detail: $"{row.Used} of {limit} {label} are in use. Ask SheikhGo to raise the limit on your subscription.");
-        }
-    }
-
-    private sealed class LimitRow
-    {
-        public string? Status { get; set; }
-        public int? LicensedUnits { get; set; }
-        public int? PlanLimit { get; set; }
-        public bool IsHard { get; set; }
-        public bool HasOverride { get; set; }
-        public int? OverrideValue { get; set; }
-        public int Used { get; set; }
-        public bool PlanVersionMissing => LicensedUnits is null;
+        using var connection = Open();
+        // The older readers of the subscription row see the same effective limits as the entitlement.
+        await connection.ExecuteAsync(new CommandDefinition("""
+            UPDATE TenantSubscriptions
+            SET MaxUsers = @Users, MaxDrivers = @Drivers, MaxBranches = @Branches,
+                StorageQuotaGb = @StorageGb, AICredits = @AiCredits
+            WHERE TenantId = @TenantId AND PlanVersionId IS NOT NULL
+              AND (ISNULL(MaxUsers, -1) <> ISNULL(@Users, -1) OR ISNULL(MaxDrivers, -1) <> ISNULL(@Drivers, -1)
+                   OR ISNULL(MaxBranches, -1) <> ISNULL(@Branches, -1) OR ISNULL(StorageQuotaGb, -1) <> ISNULL(@StorageGb, -1)
+                   OR ISNULL(AICredits, -1) <> ISNULL(@AiCredits, -1));
+            """, new { TenantId = tenantId, Users = users, Drivers = drivers, Branches = branches, StorageGb = storageGb, AiCredits = aiCredits },
+            cancellationToken: ct));
     }
 }

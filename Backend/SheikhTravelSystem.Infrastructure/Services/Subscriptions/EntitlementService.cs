@@ -59,7 +59,19 @@ public sealed class SubscriptionModuleSync(
         var data = await repository.GetEntitlementDataAsync(tenantId, utcNow, ct);
         if (data is null || data.State.PlanVersionId is null) return;
 
-        var licensed = EntitlementBuilder.LicensedModules(data, data.State.Today(utcNow));
+        var today = data.State.Today(utcNow);
+        var limits = EntitlementBuilder.Limits(data, today);
+        int? Limit(string key) => limits.TryGetValue(key, out var limit) ? limit.Limit : null;
+        await repository.SyncLegacyLimitsAsync(
+            tenantId,
+            Limit(SheikhTravelSystem.Application.Features.Subscriptions.Rules.EntitlementResolver.LimitUsers),
+            Limit(SheikhTravelSystem.Application.Features.Subscriptions.Rules.EntitlementResolver.LimitDrivers),
+            Limit(SheikhTravelSystem.Application.Features.Subscriptions.Rules.EntitlementResolver.LimitBranches),
+            Limit(SheikhTravelSystem.Application.Features.Subscriptions.Rules.EntitlementResolver.LimitStorageGb),
+            Limit(SheikhTravelSystem.Application.Features.Subscriptions.Rules.EntitlementResolver.LimitAiCredits),
+            ct);
+
+        var licensed = EntitlementBuilder.LicensedModules(data, today);
         var codes = ModuleRegistrySeed.ExpandToggleableWithDependencies(
             licensed.Concat(TenantModuleCatalog.CoreModuleCodes));
 

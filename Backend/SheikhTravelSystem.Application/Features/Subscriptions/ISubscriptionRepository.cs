@@ -245,8 +245,13 @@ public interface ISubscriptionRepository
     Task<(int Count, DateTime? LastAtUtc)> GetReminderStatsAsync(int tenantId, CancellationToken ct = default);
     Task<int> CreateChangeRequestAsync(int tenantId, string kind, string? planCode, int? units, string? billingCycle, string? note, SubscriptionActor actor, CancellationToken ct = default);
     Task<IReadOnlyList<ChangeRequestRecord>> GetOpenChangeRequestsAsync(int? tenantId, CancellationToken ct = default);
-    Task CloseChangeRequestAsync(int requestId, string status, string? note, SubscriptionActor actor, CancellationToken ct = default);
+    /// <summary>Platform scope: closes a request by id and returns the tenant it belongs to, for the audit event.</summary>
+    Task<int> CloseChangeRequestAsync(int requestId, string status, string? note, SubscriptionActor actor, CancellationToken ct = default);
     Task<IReadOnlyList<int>> GetBillingUserIdsAsync(int tenantId, CancellationToken ct = default);
+    /// <summary>When the company was created, and who asked for a pending termination.</summary>
+    Task<(DateTime? CreatedAtUtc, string? TerminationRequestedByName)> GetTenantProfileAsync(int tenantId, CancellationToken ct = default);
+    /// <summary>Platform scope: what the one-off data migration decided for each company.</summary>
+    Task<IReadOnlyList<MigrationReviewRowDto>> GetMigrationReviewAsync(CancellationToken ct = default);
 
     // ── Outbox and engine ───────────────────────────────────────────────────────────────────
     /// <summary>Highest outbox id; a node starts its fan-out reading from here.</summary>
@@ -266,5 +271,8 @@ public interface ISubscriptionRepository
     Task<LifecycleRunInfo?> GetLastLifecycleRunAsync(CancellationToken ct = default);
 
     /// <summary>Limit check inside the caller's insert transaction; holds a lock so two creates cannot both pass.</summary>
+    /// <summary>Writes the effective limits to the columns the older readers use.</summary>
+    Task SyncLegacyLimitsAsync(int tenantId, int? users, int? drivers, int? branches, int? storageGb, int? aiCredits, CancellationToken ct = default);
+
     Task EnsureCapacityAsync(System.Data.IDbConnection connection, System.Data.IDbTransaction transaction, int tenantId, string limitKey, int adding = 1, CancellationToken ct = default);
 }
