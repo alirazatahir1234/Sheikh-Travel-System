@@ -72,6 +72,18 @@ public partial class GpsTrackingController : BaseApiController
         => Ok(await Mediator.Send(new GetHistoryReplayQuery(
             vehicleId, deviceId, from, to, routeMaxPoints, playbackMaxPoints, includeRaw)));
 
+    /// <summary>
+    /// Vehicle Activity Report: summary, trips, stops and overspeed events for one vehicle and one
+    /// period, with the position log when <paramref name="includePositionLog"/> is set.
+    /// </summary>
+    [HttpGet("history/report")]
+    public async Task<IActionResult> GetVehicleActivityReport(
+        [FromQuery] int? vehicleId,
+        [FromQuery] DateTime? from,
+        [FromQuery] DateTime? to,
+        [FromQuery] bool includePositionLog = false)
+        => Ok(await Mediator.Send(new GetVehicleActivityReportQuery(vehicleId, from, to, includePositionLog)));
+
     [HttpPost("history/replay/insights")]
     [RequirePermission("GPS.View")]
     public async Task<IActionResult> PostHistoryReplayInsights([FromBody] PostHistoryReplayInsightsRequest body)
