@@ -674,6 +674,222 @@ export interface HistoryTimeline {
   parkingMinutes: number;
 }
 
+// ---- Vehicle Activity Report (GET /api/gps/history/report) ---------------------------------------
+
+/** Mirrors backend ReportOverspeedLevels — change one, change the other. */
+export type ReportOverspeedLevel = 'low' | 'high';
+
+/** Mirrors backend ReportPositionStatuses — change one, change the other. */
+export type ReportPositionStatus = 'moving' | 'idling' | 'parked';
+
+/**
+ * Mirrors backend ReportIgnitionStates — change one, change the other.
+ * `unknown`: the device sent no ignition status. `off_moving`: the vehicle moved while ignition read OFF.
+ */
+export type ReportIgnitionState = 'on' | 'off' | 'unknown' | 'off_moving';
+
+/** Mirrors backend ReportOtherEventKinds — change one, change the other. */
+export type ReportOtherEventKind = 'data_gap' | 'alarm';
+
+export interface ReportVehicle {
+  vehicleId: number;
+  name?: string | null;
+  plateNumber?: string | null;
+  /** The driver assigned to the vehicle now. */
+  driverName?: string | null;
+  deviceModel?: string | null;
+  /** Last four digits only. */
+  imeiLast4?: string | null;
+  /** The vehicle's branch. */
+  groupName?: string | null;
+}
+
+/** Every figure comes from the API; the page only formats them. */
+export interface ReportSummary {
+  distanceKm: number;
+  avgKmPerDay: number;
+  drivingMinutes: number;
+  /** Standstills of `minStopMinutes` or longer. */
+  parkedMinutes: number;
+  /** Every trip of the period, listed or not. */
+  tripCount: number;
+  tripsPerDay: number;
+  maxSpeedKmh: number;
+  maxSpeedAt?: string | null;
+  overspeedCount: number;
+  speedLimitKmh: number;
+  /** True when no speed rule is set for the vehicle or its company. */
+  speedLimitIsDefault: boolean;
+  odometerStartKm?: number | null;
+  odometerEndKm?: number | null;
+  firstFixAt?: string | null;
+  lastFixAt?: string | null;
+  pointCount: number;
+  /** Local days from the first to the last day with data. */
+  dataDays: number;
+  /** Local day (yyyy-MM-dd). */
+  busiestDate?: string | null;
+  /** Local day (yyyy-MM-dd). */
+  quietestDate?: string | null;
+  minStopMinutes: number;
+  /** A trip shorter than this is not listed. */
+  minListedTripKm: number;
+  dataGapHours: number;
+  /** A fix at this speed or faster is moving. */
+  movingSpeedKmh: number;
+}
+
+export interface ReportDay {
+  /** Local day in the report's zone, yyyy-MM-dd. */
+  date: string;
+  distanceKm: number;
+  drivingMinutes: number;
+  tripCount: number;
+}
+
+export interface ReportDateRange {
+  fromDate: string;
+  toDate: string;
+}
+
+export interface ReportDataQuality {
+  /** Local days of the period on which no fix arrived. */
+  noDataDays: ReportDateRange[];
+  pointCount: number;
+  noIgnitionPoints: number;
+  noIgnitionPercent: number;
+  movingWithIgnitionOffPoints: number;
+}
+
+export interface ReportRoutePoint {
+  latitude: number;
+  longitude: number;
+}
+
+export interface ReportRoute {
+  points: ReportRoutePoint[];
+  start?: ReportRoutePoint | null;
+  end?: ReportRoutePoint | null;
+}
+
+/** A place as the report names it: geofence first, then street address, then coordinates. */
+export interface ReportPlace {
+  latitude: number;
+  longitude: number;
+  geofenceName?: string | null;
+  address?: string | null;
+}
+
+export interface ReportTrip {
+  /** Counts the listed trips of the period from 1. */
+  number: number;
+  date: string;
+  startTime: string;
+  endTime: string;
+  durationMinutes: number;
+  distanceKm: number;
+  maxSpeedKmh: number;
+  avgSpeedKmh: number;
+  from: ReportPlace;
+  to: ReportPlace;
+}
+
+export interface ReportTripDay {
+  date: string;
+  /** Every trip that starts on the day. */
+  tripCount: number;
+  /** Trips of the day too short to be listed (part of tripCount). */
+  notListedTripCount: number;
+  drivingMinutes: number;
+  distanceKm: number;
+}
+
+export interface ReportIdling {
+  minutes: number;
+  from: string;
+  to: string;
+}
+
+export interface ReportStop {
+  place: ReportPlace;
+  arrived: string;
+  left: string;
+  durationMinutes: number;
+  overnight: boolean;
+  /** Still standing here when the period ended, and the period ends now. */
+  ongoing: boolean;
+  idling?: ReportIdling | null;
+}
+
+export interface ReportOverspeed {
+  time: string;
+  speedKmh: number;
+  overKmh: number;
+  level: ReportOverspeedLevel;
+  place: ReportPlace;
+}
+
+export interface ReportOtherEvent {
+  kind: ReportOtherEventKind;
+  from: string;
+  /** Data gaps only. */
+  to?: string | null;
+  /** Data gaps only. */
+  durationMinutes?: number | null;
+  label: string;
+}
+
+export interface ReportPositionRow {
+  time: string;
+  /** Set when standing fixes at one place were merged into this row. */
+  endTime?: string | null;
+  date: string;
+  status: ReportPositionStatus;
+  latitude: number;
+  longitude: number;
+  address?: string | null;
+  speedKmh: number;
+  /** Degrees from north; null when not moving. */
+  heading?: number | null;
+  ignition: ReportIgnitionState;
+  distanceSoFarKm: number;
+  /** Fixes this row stands for; 1 when nothing was merged. */
+  mergedPoints: number;
+  overnight: boolean;
+}
+
+export interface ReportPositionLog {
+  rows: ReportPositionRow[];
+  /** Rows the whole period has, before the cap. */
+  totalRows: number;
+  truncated: boolean;
+}
+
+export interface VehicleActivityReport {
+  from: string;
+  /** End of the period, never later than the moment the report was built. */
+  to: string;
+  /** IANA zone the report's days and times are in. */
+  timeZoneId: string;
+  generatedAt: string;
+  vehicle: ReportVehicle;
+  summary: ReportSummary;
+  /** One entry per local day, from the first to the last day with data. */
+  days: ReportDay[];
+  dataQuality: ReportDataQuality;
+  route: ReportRoute;
+  /** The listed trips. */
+  trips: ReportTrip[];
+  /** Per-day trip totals, counting every trip of the day, listed or not. */
+  tripDays: ReportTripDay[];
+  stops: ReportStop[];
+  overspeeds: ReportOverspeed[];
+  otherEvents: ReportOtherEvent[];
+  otherEventsNotShown: number;
+  /** Only when the request asked for it. */
+  positionLog?: ReportPositionLog | null;
+}
+
 export interface GpsFleetStatus {
   totalVehicles: number;
   online: number;
