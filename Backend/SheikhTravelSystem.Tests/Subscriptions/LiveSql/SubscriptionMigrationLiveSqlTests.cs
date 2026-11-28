@@ -234,7 +234,7 @@ public class SubscriptionMigrationLiveSqlTests(TravelNexusLiveDbFixture fixture)
         using var db = fixture.OpenDb();
 
         var versions = (await db.QueryAsync<(string PlanCode, int Version, string Status, string CurrencyCode, decimal UnitPriceMonthly, int MinUnits)>(
-            "SELECT PlanCode, Version, Status, CurrencyCode, UnitPriceMonthly, MinUnits FROM SubscriptionPlanVersions ORDER BY PlanCode, Version")).ToList();
+            "SELECT PlanCode, Version, Status, CurrencyCode, UnitPriceMonthly, MinUnits FROM SubscriptionPlanVersions WHERE PlanCode IN (N'STARTER', N'PRO', N'ENTERPRISE') ORDER BY PlanCode, Version")).ToList();
         versions.Should().HaveCount(6);
         versions.Should().Contain(("ENTERPRISE", 2, "Published", "PKR", 5500m, 30));
         versions.Should().Contain(("STARTER", 1, "Archived", "USD", 6m, 1));

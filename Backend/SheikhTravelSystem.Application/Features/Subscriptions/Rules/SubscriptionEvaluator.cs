@@ -170,4 +170,38 @@ public static class SubscriptionStateMachine
         => from == to || Allowed[from].Contains(to);
 
     public static IReadOnlyList<SubscriptionStatus> Targets(SubscriptionStatus from) => Allowed[from];
+
+    /// <summary>
+    /// The shortest chain of allowed changes from one status to another, without the starting
+    /// status; empty when they are equal, null when there is no way. The engine normally moves
+    /// one step an hour, but after downtime it may have to catch up: Active to Restricted goes
+    /// through Past due, and each step gets its own event.
+    /// </summary>
+    public static IReadOnlyList<SubscriptionStatus>? Path(SubscriptionStatus from, SubscriptionStatus to)
+    {
+        if (from == to) return [];
+
+        var cameFrom = new Dictionary<SubscriptionStatus, SubscriptionStatus>();
+        var queue = new Queue<SubscriptionStatus>();
+        queue.Enqueue(from);
+        while (queue.Count > 0)
+        {
+            var current = queue.Dequeue();
+            foreach (var next in Allowed[current])
+            {
+                if (next == from || cameFrom.ContainsKey(next)) continue;
+                cameFrom[next] = current;
+                if (next == to)
+                {
+                    var path = new List<SubscriptionStatus> { to };
+                    while (cameFrom[path[0]] != from) path.Insert(0, cameFrom[path[0]]);
+                    return path;
+                }
+
+                queue.Enqueue(next);
+            }
+        }
+
+        return null;
+    }
 }
