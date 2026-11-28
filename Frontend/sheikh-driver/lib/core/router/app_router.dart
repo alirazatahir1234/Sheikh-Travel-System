@@ -66,6 +66,8 @@ import '../../features/compliance/presentation/documents_entry_screen.dart';
 import '../../features/ev/presentation/ev_charging_screen.dart';
 import '../../features/reports/presentation/reports_hub_screen.dart';
 import '../../core/navigation/fleet_nav_config.dart';
+import '../../core/subscription/company_account_pause.dart';
+import '../../features/subscription/presentation/account_paused_screen.dart';
 import '../../shared/widgets/app_shell.dart';
 
 /// Numeric `:id` path parameter. Non-numeric ids are bounced to the
@@ -80,6 +82,15 @@ final routerProvider = Provider<GoRouter>((ref) {
   // login when company context hydrates — and left FCM tap handlers holding a
   // stale router. `refreshListenable` below re-runs redirects instead.
   final authNotifier = ref.read(authRepositoryProvider);
+  final pauseNotifier = ref.read(companyAccountPauseProvider);
+
+  // A paused notice belongs to one signed-in session; signing out clears it.
+  void clearPauseOnSignOut() {
+    if (!authNotifier.isLoggedIn) pauseNotifier.resume();
+  }
+
+  authNotifier.addListener(clearPauseOnSignOut);
+  ref.onDispose(() => authNotifier.removeListener(clearPauseOnSignOut));
 
   return GoRouter(
     initialLocation: '/splash',
@@ -120,6 +131,15 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (isLoggedIn && (onLogin || loc == '/session-expired' || onSplash)) {
         return '/dashboard';
       }
+
+      // HTTP 402 "company account paused": only the notice and SOS stay open.
+      final pausedTarget = pausedRedirect(
+        isPaused: pauseNotifier.isPaused,
+        isLoggedIn: isLoggedIn,
+        location: loc,
+      );
+      if (pausedTarget != null) return pausedTarget;
+      if (loc == accountPausedRoute) return null;
 
       if (session != null &&
           (loc.startsWith('/trips/') &&
@@ -246,7 +266,7 @@ final routerProvider = Provider<GoRouter>((ref) {
 
       return null;
     },
-    refreshListenable: authNotifier,
+    refreshListenable: Listenable.merge([authNotifier, pauseNotifier]),
     routes: [
       GoRoute(
         path: '/splash',
@@ -273,6 +293,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/session-expired',
         builder: (_, __) => const SessionExpiredScreen(),
+      ),
+      GoRoute(
+        path: accountPausedRoute,
+        builder: (_, __) => const AccountPausedScreen(),
       ),
       GoRoute(
         path: '/trips/:id/navigate',
