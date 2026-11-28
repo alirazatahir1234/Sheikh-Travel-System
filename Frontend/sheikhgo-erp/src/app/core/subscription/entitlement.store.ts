@@ -1,0 +1,113 @@
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { Observable, of } from 'rxjs';
+import { catchError, finalize, map, shareReplay, tap } from 'rxjs/operators';
+import { AccessLevel, MyBanner, MyEntitlements, SubscriptionStatus } from './subscription.models';
+import { SubscriptionApiService } from './subscription-api.service';
+
+/** Routes that stay open while a company has billing-only access. */
+export const BILLING_ROUTE = '/settings/billing';
+export const PAUSED_ROUTE = '/account/paused';
+export const MODULE_LOCKED_ROUTE = '/account/module-locked';
+
+/** True for the pages a blocked company may still open. */
+export function isOpenWhileBlocked(url: string): boolean {
+  const path = (url || '').split(/[?#]/)[0];
+  return path === BILLING_ROUTE || path.startsWith(`${BILLING_ROUTE}/`)
+    || path.startsWith('/account/') || path === '/profile' || path.startsWith('/profile/')
+    || path.startsWith('/auth/');
+}
+
+/** Where a user of a blocked company is sent: the invoice for whoever can pay it, a notice for everybody else. */
+export function blockedLanding(entitlements: Pick<MyEntitlements, 'isBillingUser'> | null): string {
+  return entitlements?.isBillingUser ? BILLING_ROUTE : PAUSED_ROUTE;
+}
+
+/**
+ * The one answer to "what may this user's company use right now". Loaded from
+ * `GET /api/me/entitlements` when the shell starts, when the server says the entitlement
+ * changed (SignalR `EntitlementsChanged`) and after any 402. Nothing here grants access: the
+ * API enforces the same rules; the store only decides what the UI shows.
+ */
+@Injectable({ providedIn: 'root' })
+export class EntitlementStore {
+  private readonly api = inject(SubscriptionApiService);
+
+  private readonly state = signal<MyEntitlements | null>(null);
+  private readonly dismissedKey = signal<string | null>(readDismissed());
+  private inFlight$: Observable<MyEntitlements | null> | null = null;
+
+  readonly entitlements = this.state.asReadonly();
+  readonly loaded = computed(() => this.state() !== null);
+  readonly status = computed<SubscriptionStatus | null>(() => this.state()?.status ?? null);
+  readonly access = computed<AccessLevel>(() => this.state()?.accessLevel ?? 'Full');
+  readonly isPlatformStaff = computed(() => this.state()?.isPlatformStaff ?? false);
+  readonly isBillingUser = computed(() => this.state()?.isBillingUser ?? false);
+
+  /** Writes are refused by the API; the UI disables its write buttons. */
+  readonly readOnly = computed(() => !this.isPlatformStaff() && (this.state()?.readOnly ?? false));
+
+  /** Billing-only or no access: only the billing pages are reachable. */
+  readonly blocked = computed(() => {
+    const access = this.access();
+    return !this.isPlatformStaff() && (access === 'BillingOnly' || access === 'None');
+  });
+
+  /** The banner to show, or null when there is none or the user dismissed this one. */
+  readonly banner = computed<MyBanner | null>(() => {
+    const banner = this.state()?.banner ?? null;
+    if (!banner) return null;
+    if (banner.dismissible && this.dismissedKey() === bannerKey(this.state())) return null;
+    return banner;
+  });
+
+  /** Loads once; later callers get the cached value. */
+  ensureLoaded(): Observable<MyEntitlements | null> {
+    const current = this.state();
+    return current ? of(current) : this.refresh();
+  }
+
+  /** Reads the entitlement again. Concurrent callers share one request; a failure keeps the last value. */
+  refresh(): Observable<MyEntitlements | null> {
+    if (this.inFlight$) return this.inFlight$;
+    this.inFlight$ = this.api.getMyEntitlements().pipe(
+      tap(value => this.state.set(value)),
+      map(value => value as MyEntitlements | null),
+      catchError(() => of(this.state())),
+      finalize(() => { this.inFlight$ = null; }),
+      shareReplay({ bufferSize: 1, refCount: false })
+    );
+    return this.inFlight$;
+  }
+
+  /** Forgets everything (sign-out, company switch). */
+  clear(): void {
+    this.state.set(null);
+    this.inFlight$ = null;
+  }
+
+  /** Unknown yet → shown; the API still refuses what is not licensed. Platform staff see everything. */
+  hasModule(code: string | null | undefined): boolean {
+    const value = this.state();
+    if (!code || !value || value.isPlatformStaff) return true;
+    const wanted = code.trim().toUpperCase();
+    return value.modules.some(m => m.toUpperCase() === wanted);
+  }
+
+  dismissBanner(): void {
+    const key = bannerKey(this.state());
+    if (!key) return;
+    this.dismissedKey.set(key);
+    try { sessionStorage.setItem(DISMISSED_STORAGE_KEY, key); } catch { /* storage is optional */ }
+  }
+}
+
+const DISMISSED_STORAGE_KEY = 'sg.subscription.banner.dismissed';
+
+/** A dismissal lasts for this banner of this company in this browser session only. */
+function bannerKey(value: MyEntitlements | null): string | null {
+  return value?.banner ? `${value.tenantId}|${value.banner.code}|${value.banner.message}` : null;
+}
+
+function readDismissed(): string | null {
+  try { return sessionStorage.getItem(DISMISSED_STORAGE_KEY); } catch { return null; }
+}

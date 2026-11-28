@@ -423,3 +423,13 @@
     }
   }
 }
+
+.module-reason {
+  flex: 1 1 320px;
+  min-width: 0;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--stb-border, #e2e8f0);
+  border-radius: 6px;
+  font: inherit;
+}

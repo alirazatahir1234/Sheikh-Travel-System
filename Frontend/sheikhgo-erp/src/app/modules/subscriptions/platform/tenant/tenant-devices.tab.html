@@ -1,0 +1,82 @@
+@let t = tenant();
+@if (error()) {
+  <div class="sgs-error" role="alert">{{ error() }}</div>
+} @else if (loading() && !page()) {
+  <div class="sgs-loading">Loading device licences…</div>
+}
+
+@if (page(); as data) {
+  <div class="sgs-kpis" style="grid-template-columns:repeat(5,minmax(0,1fr))">
+    <div class="sgs-kpi"><div class="label"><span class="dot" style="background:#15803d"></span>Active</div><div class="value">{{ data.active }}</div></div>
+    <div class="sgs-kpi"><div class="label"><span class="dot" style="background:#d97706"></span>Suspended</div><div class="value">{{ data.suspended }}</div></div>
+    <div class="sgs-kpi"><div class="label"><span class="dot" style="background:#64748b"></span>Deactivated</div><div class="value">{{ data.deactivated }}</div></div>
+    <div class="sgs-kpi"><div class="label">Licensed units</div><div class="value">{{ data.licensedUnits }}</div></div>
+    <div class="sgs-kpi"><div class="label">Available</div><div class="value" [class.sgs-danger-text]="data.available < 0">{{ data.available }}</div></div>
+  </div>
+
+  <div class="sgs-toolbar">
+    <input class="sgs-input sgs-search" type="search" placeholder="IMEI, plate, model…" aria-label="Search devices"
+           [ngModel]="search()" (ngModelChange)="search.set($event)" />
+    <button type="button" class="sgs-pill" [class.selected]="filter() === 'all'" (click)="filter.set('all')">All <span class="count">{{ data.rows.length }}</span></button>
+    <button type="button" class="sgs-pill" [class.selected]="filter() === 'Active'" (click)="filter.set('Active')">Active <span class="count">{{ data.active }}</span></button>
+    <button type="button" class="sgs-pill" [class.selected]="filter() === 'Suspended'" (click)="filter.set('Suspended')">Suspended <span class="count">{{ data.suspended }}</span></button>
+    <button type="button" class="sgs-pill" [class.selected]="filter() === 'Deactivated'" (click)="filter.set('Deactivated')">Deactivated <span class="count">{{ data.deactivated }}</span></button>
+    <button type="button" class="sgs-pill" [class.selected]="filter() === 'offline'" (click)="filter.set('offline')">Offline &gt; 24 h <span class="count">{{ data.offlineOver24h }}</span></button>
+  </div>
+
+  <div class="sgs-table-wrap" style="margin-bottom:12px">
+    <table class="sgs-table">
+      <thead>
+        <tr><th>IMEI · model</th><th>Vehicle</th><th>Licence</th><th>Activated</th><th>Valid to</th><th>Last data</th><th>Traccar</th><th></th></tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.id) {
+          <tr>
+            <td><div class="primary-line sgs-num">{{ row.imeiMasked }}</div><div class="second-line">{{ row.model || 'Unknown model' }}</div></td>
+            <td>{{ row.vehiclePlate || 'unassigned' }}</td>
+            <td>
+              <span class="sgs-tag" [class.good]="row.status === 'Active'" [class.warn]="row.status === 'Suspended'">{{ row.status }}</span>
+              @if (row.reason && row.status !== 'Active') { <div class="second-line">{{ row.reason }}</div> }
+              @if (row.resumeOn) { <div class="second-line">resumes {{ row.resumeOn | sgsDay }}</div> }
+            </td>
+            <td>{{ row.activatedOn | sgsDay:true }}</td>
+            <td>
+              <div>{{ validTo(row) }}</div>
+              @if (row.validToDate) { <div class="second-line">{{ row.validToDate | sgsDay:true }}</div> }
+            </td>
+            <td [class.sgs-warn-text]="offline(row)">
+              {{ row.lastDataAtUtc ? (row.lastDataAtUtc | tenantDate:'d MMM HH:mm':t.dates.timeZoneId) : 'never' }}
+            </td>
+            <td><span [class.sgs-good-text]="traccar(row).tone === 'good'" [class.sgs-warn-text]="traccar(row).tone === 'warn'"
+                      [class.sgs-muted]="!traccar(row).tone">{{ traccar(row).text }}</span></td>
+            <td class="sgs-right sgs-nowrap">
+              @if (canLicence) {
+                @for (option of actionsFor(row); track option.action) {
+                  <button type="button" class="sgs-link" style="margin-left:8px" (click)="change.set({ licence: row, action: option.action })">{{ option.label }}</button>
+                }
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="8" class="sgs-empty">{{ data.rows.length ? 'No device matches.' : 'This company has no GPS devices yet.' }}</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <div class="sgs-grid cols-2">
+    <div class="sgs-notice neutral" style="margin:0">
+      <span class="text">Per-device licence states are set by staff and are independent of the company's status.
+        Billable units = max(minimum commitment, active licences). Devices are added from GPS → Devices; each new device gets a licence.</span>
+    </div>
+    <div class="sgs-notice neutral" style="margin:0">
+      <span class="text">Company-level rule: when the subscription is Suspended for longer than the plan allows, or Expired, GPS intake stops for
+        every device and resumes on reactivation. This runs only while GPS intake enforcement is switched on for the platform.</span>
+    </div>
+  </div>
+}
+
+@if (change()) {
+  <sgs-reason-dialog [config]="changeConfig()" [busy]="changeBusy()" [error]="changeError()"
+                     (closed)="change.set(null)" (confirmed)="confirmChange($event)" />
+}

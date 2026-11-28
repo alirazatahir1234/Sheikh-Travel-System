@@ -6,6 +6,7 @@ import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { AuthService } from '../../../core/services/auth.service';
 import { PlatformService } from '../../../core/services/platform.service';
+import { SubscriptionApiService } from '../../../core/subscription/subscription-api.service';
 import { TenantContextService } from '../../../core/services/tenant-context.service';
 import { LookupService } from '../../../core/services/lookup.service';
 import { UserService } from '../../../core/services/user.service';
@@ -80,7 +81,7 @@ export class TenantDetailComponent implements OnInit {
   adminInfo?: TenantAdminInfo | null;
   /** Configuration | Domains | Limits — Domains empty until a real domains API exists. */
   activeTab: 'configuration' | 'domains' | 'limits' = 'configuration';
-  /** Invoice/subscription rows when overview loads; else license presence drives KPI. */
+  /** 1 when the company has a subscription (any status but Pending); else license presence drives KPI. */
   subscriptionCount = 0;
 
   readonly planTiers = TENANT_PLAN_TIERS;
@@ -105,7 +106,8 @@ export class TenantDetailComponent implements OnInit {
     private lookup: LookupService,
     private toast: UiToastService,
     private auth: AuthService,
-    private tenantContext: TenantContextService
+    private tenantContext: TenantContextService,
+    private subscriptions: SubscriptionApiService
   ) {
     this.form = this.fb.group({
       name: ['', [Validators.required, Validators.maxLength(200)]],
@@ -300,14 +302,14 @@ export class TenantDetailComponent implements OnInit {
           return of([] as AuditEventListItem[]);
         })
       ),
-      subscriptionOverview: this.platform.getSubscriptionOverview(this.tenantId).pipe(
+      subscription: this.subscriptions.getTenant(this.tenantId).pipe(
         catchError(() => of(null))
       ),
       countries: this.lookup.getCountryNames(),
       currencies: this.lookup.getCurrencyCodes(),
       timezones: this.lookup.getTimezoneIds()
     }).subscribe({
-      next: ({ tenant, modules, features, license, userSummary, roles, permissions, menuCatalog, recentActivity, subscriptionOverview, countries, currencies, timezones }) => {
+      next: ({ tenant, modules, features, license, userSummary, roles, permissions, menuCatalog, recentActivity, subscription, countries, currencies, timezones }) => {
         this.countries = countries;
         this.currencies = currencies;
         this.timezones = timezones;
@@ -316,8 +318,7 @@ export class TenantDetailComponent implements OnInit {
         this.userSummary = userSummary;
         this.companyRoles = roles ?? [];
         this.recentActivity = recentActivity ?? [];
-        const invoices = subscriptionOverview?.invoices?.length ?? 0;
-        this.subscriptionCount = invoices > 0 ? invoices : (subscriptionOverview?.subscription ? 1 : 0);
+        this.subscriptionCount = subscription && subscription.status !== 'Pending' ? 1 : 0;
         this.permissionCatalogCount = permissions?.length ?? 0;
         this.permissionCategories = [...new Set(
           (permissions ?? [])
