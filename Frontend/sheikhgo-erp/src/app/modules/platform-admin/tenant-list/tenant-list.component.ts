@@ -4,9 +4,12 @@ import { MatPaginator } from '@angular/material/paginator';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
 import { MatTableDataSource } from '@angular/material/table';
 import { forkJoin, of } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { catchError, map } from 'rxjs/operators';
 import { AuthService } from '../../../core/services/auth.service';
 import { PlatformService } from '../../../core/services/platform.service';
+import { SubscriptionApiService } from '../../../core/subscription/subscription-api.service';
+import { SUBSCRIPTION_PERMISSIONS, SubscriptionListRow } from '../../../core/subscription/subscription.models';
+import { formatDay } from '../../../core/subscription/subscription.util';
 import {
   Tenant,
   TenantHealthStatus,
@@ -70,7 +73,10 @@ export class TenantListComponent implements OnInit {
 
   dataSource = new MatTableDataSource<Tenant>([]);
   readonly pageSize = 10;
-  readonly displayedColumns = ['select', 'tenant', 'type', 'country', 'modules', 'plan', 'usage', 'health', 'actions'];
+  /** The Subscription column (status, units, next key date) is shown to whoever may view subscriptions. */
+  readonly canViewSubscriptions: boolean;
+  readonly displayedColumns: string[];
+  private subscriptionByTenant = new Map<number, SubscriptionListRow>();
   readonly planOptions = TENANT_PLAN_TIERS;
   readonly tenantTypeOptions = TENANT_TYPES;
   readonly tenantDisplayCode = tenantDisplayCode;
@@ -86,9 +92,23 @@ export class TenantListComponent implements OnInit {
     private platform: PlatformService,
     private auth: AuthService,
     private router: Router,
-    private toast: UiToastService
+    private toast: UiToastService,
+    private subscriptionApi: SubscriptionApiService
   ) {
     this.dataSource.filterPredicate = (tenant, raw) => this.matchesFilters(tenant, raw);
+    this.canViewSubscriptions = this.auth.hasPermission(SUBSCRIPTION_PERMISSIONS.view);
+    this.displayedColumns = this.canViewSubscriptions
+      ? ['select', 'tenant', 'type', 'country', 'modules', 'plan', 'subscription', 'usage', 'health', 'actions']
+      : ['select', 'tenant', 'type', 'country', 'modules', 'plan', 'usage', 'health', 'actions'];
+  }
+
+  subscriptionOf(tenant: Tenant): SubscriptionListRow | null {
+    return this.subscriptionByTenant.get(tenant.id) ?? null;
+  }
+
+  /** "Suspends 2 Dec", "Next invoice 13 Dec": the date the Subscriptions page shows for this company. */
+  subscriptionKeyDate(row: SubscriptionListRow): string {
+    return row.keyDate ? `${row.keyDateLabel} ${formatDay(row.keyDate)}` : row.keyDateLabel;
   }
 
   /** List route allows View; mutations require Manage. */
@@ -107,9 +127,13 @@ export class TenantListComponent implements OnInit {
       ),
       modules: this.platform.getModules().pipe(
         catchError(() => of([] as TenantModuleDefinition[]))
-      )
+      ),
+      subscriptions: this.canViewSubscriptions
+        ? this.subscriptionApi.getPage().pipe(map(page => page.rows), catchError(() => of([] as SubscriptionListRow[])))
+        : of([] as SubscriptionListRow[])
     }).subscribe({
-      next: ({ tenants, stats, modules }) => {
+      next: ({ tenants, stats, modules, subscriptions }) => {
+        this.subscriptionByTenant = new Map(subscriptions.map(row => [row.tenantId, row]));
         this.tenants = tenants;
         this.stats = normalizeTenantManagementStats(
           (stats ?? undefined) as unknown as Record<string, unknown> | undefined

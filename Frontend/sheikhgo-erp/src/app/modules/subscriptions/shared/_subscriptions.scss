@@ -93,7 +93,7 @@
   .sgs-tag {
     display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border-radius: 4px;
     font-size: 11px; line-height: 14px; font-weight: 600; background: #f1f5f9; color: #475569;
-    border: 1px solid var(--sgs-line);
+    border: 1px solid var(--sgs-line); white-space: nowrap;
 
     &.hold { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
     &.good { background: #f0fdf4; color: #15803d; border-color: #bbf7d0; }
@@ -147,6 +147,8 @@
     .value { font-size: 20px; line-height: 28px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums;
       overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .hint { font-size: 11px; line-height: 14px; color: var(--sgs-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    // Money is longer than a count: a smaller figure that still fits the tile.
+    &.money .value { font-size: 15px; letter-spacing: -0.01em; }
   }
 
   // ── Tables ────────────────────────────────────────────────────────────────────────────
@@ -265,7 +267,8 @@
   }
 
   // ── Dialog ────────────────────────────────────────────────────────────────────────────
-  .sgs-backdrop {
+  // The backdrop carries `.sgs` itself (a dialog is not inside a page's `.sgs` root).
+  &.sgs-backdrop, .sgs-backdrop {
     position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45); z-index: 1200;
     display: flex; align-items: flex-start; justify-content: center; padding: 48px 16px; overflow-y: auto;
   }

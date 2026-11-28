@@ -263,6 +263,30 @@ public class SubscriptionMigrationLiveSqlTests(TravelNexusLiveDbFixture fixture)
     }
 
     [TravelLiveSqlFact]
+    public async Task The_platform_menu_says_Subscriptions_and_Plan_catalog_and_both_need_the_view_permission()
+    {
+        using var db = fixture.OpenDb();
+
+        var menus = (await db.QueryAsync<MenuRow>(
+            "SELECT Name, Route, PermissionCode, IsActive FROM PlatformMenus WHERE Route LIKE N'/platform/subscription%' OR Route = N'/platform/plans'"))
+            .ToList();
+
+        menus.Should().NotContain(m => m.Route == "/platform/subscription-management", "the old Plans entry was renamed, not kept beside the new one");
+        menus.Should().ContainSingle(m => m.Route == "/platform/subscriptions")
+            .Which.Should().Match<MenuRow>(m => m.Name == "Subscriptions" && m.PermissionCode == SubscriptionPermissions.View && m.IsActive);
+        menus.Should().ContainSingle(m => m.Route == "/platform/plans")
+            .Which.Should().Match<MenuRow>(m => m.Name == "Plan catalog" && m.PermissionCode == SubscriptionPermissions.View && m.IsActive);
+    }
+
+    private sealed class MenuRow
+    {
+        public string Name { get; set; } = string.Empty;
+        public string? Route { get; set; }
+        public string? PermissionCode { get; set; }
+        public bool IsActive { get; set; }
+    }
+
+    [TravelLiveSqlFact]
     public async Task The_event_log_cannot_be_rewritten()
     {
         using var db = fixture.OpenDb();

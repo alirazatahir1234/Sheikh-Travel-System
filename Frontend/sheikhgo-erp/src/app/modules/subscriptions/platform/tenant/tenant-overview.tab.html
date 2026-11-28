@@ -41,7 +41,7 @@
         @if (t.dates.readOnlyFrom) { <dt>Read-only from</dt><dd>{{ t.dates.readOnlyFrom | sgsDay:true }}</dd> }
         @if (t.dates.suspendsOn) {
           <dt>Suspends on</dt>
-          <dd><b class="sgs-danger-text">{{ t.dates.suspendsOn | sgsDay:true }}</b> <span class="sgs-muted">{{ relative(t.dates.suspendsOn) }}</span></dd>
+          <dd><b class="sgs-danger-text">{{ t.dates.suspendsOn | sgsDay:true }}</b>&ngsp;<span class="sgs-muted">{{ relative(t.dates.suspendsOn) }}</span></dd>
         }
       }
       @if (t.dates.ingestStopsOn) { <dt>GPS intake stops</dt><dd>{{ t.dates.ingestStopsOn | sgsDay:true }}</dd> }
