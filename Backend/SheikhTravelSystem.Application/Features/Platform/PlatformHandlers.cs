@@ -482,8 +482,7 @@ public class GetTenantManagementStatsQueryHandler(
 public class UpdateTenantCommandHandler(
     IPlatformRepository platformRepository,
     IPlatformScope platformScope,
-    ITenantModuleService tenantModuleService,
-    ITenantRoleSeedService tenantRoleSeedService)
+    SheikhTravelSystem.Application.Features.Subscriptions.SubscriptionModuleChoice moduleChoice)
     : IRequestHandler<UpdateTenantCommand, ApiResponse<bool>>
 {
     public async Task<ApiResponse<bool>> Handle(UpdateTenantCommand request, CancellationToken cancellationToken)
@@ -502,31 +501,25 @@ public class UpdateTenantCommandHandler(
         if (request.ModuleCodes is { Count: 0 } && request.EnabledModules is null or { Count: 0 })
             return ApiResponse<bool>.FailResponse("Select at least one module.");
 
-        var before = moduleCodes is { Count: > 0 }
-            ? await platformRepository.GetTenantModuleCodesOrderedAsync(request.Id, cancellationToken)
-            : [];
-
+        // The plan, the licensed units and the limits belong to the subscription (plan version
+        // + overrides) and are changed on Subscriptions, with a reason. This screen keeps the
+        // company's name and whether it is switched on; a module list is turned into overrides.
         await platformRepository.UpdateTenantAsync(
             request.Id,
             request.Name.Trim(),
             request.SubscriptionPlan,
             request.IsActive,
-            request.MaxUsers,
-            request.MaxVehicles,
-            request.MaxDrivers,
-            request.MaxBranches,
-            request.MaxGpsDevices,
-            moduleCodes,
+            null, null, null, null, null,
+            null,
             cancellationToken);
 
         if (moduleCodes is { Count: > 0 })
         {
-            await tenantModuleService.SyncLegacyJsonAsync(request.Id, moduleCodes, cancellationToken);
-
-            // Same grant-on-enable rule as SetTenantModulesCommandHandler (see ModulePermissionGrants).
-            var newlyEnabled = ModulePermissionGrants.NewlyEnabled(before, moduleCodes);
-            if (newlyEnabled.Count > 0)
-                await tenantRoleSeedService.GrantModulePermissionsAsync(request.Id, newlyEnabled, cancellationToken);
+            var expanded = ModuleRegistrySeed.ExpandToggleableWithDependencies(
+                moduleCodes.Concat(TenantModuleCatalog.CoreModuleCodes));
+            var refused = await moduleChoice.ApplyAsync(request.Id, expanded, "Changed in Company Management", cancellationToken);
+            if (refused is not null)
+                return ApiResponse<bool>.FailResponse(refused);
         }
 
         return ApiResponse<bool>.SuccessResponse(true, "Tenant updated.");
@@ -1050,8 +1043,7 @@ public class GetTenantModuleOverviewQueryHandler(IPlatformRepository platformRep
 public class SetTenantModulesCommandHandler(
     IPlatformRepository platformRepository,
     IPlatformScope platformScope,
-    ITenantModuleService tenantModuleService,
-    ITenantRoleSeedService tenantRoleSeedService)
+    SheikhTravelSystem.Application.Features.Subscriptions.SubscriptionModuleChoice moduleChoice)
     : IRequestHandler<SetTenantModulesCommand, ApiResponse<bool>>
 {
     public async Task<ApiResponse<bool>> Handle(SetTenantModulesCommand request, CancellationToken cancellationToken)
@@ -1083,17 +1075,48 @@ public class SetTenantModulesCommandHandler(
         var moduleCodes = ModuleRegistrySeed.ExpandToggleableWithDependencies(
             requested.Concat(TenantModuleCatalog.CoreModuleCodes));
 
-        var before = await platformRepository.GetTenantModuleCodesOrderedAsync(request.TenantId, cancellationToken);
-        await platformRepository.ReplaceTenantModulesAsync(request.TenantId, moduleCodes, cancellationToken);
-        await tenantModuleService.SyncLegacyJsonAsync(request.TenantId, moduleCodes, cancellationToken);
+        // A company's modules are its plan plus overrides: the list is turned into the overrides
+        // that produce it. The module rows, the legacy menu keys and the permission grants for
+        // newly enabled modules follow from that in one place (SubscriptionModuleSync).
+        var refused = await moduleChoice.ApplyAsync(request.TenantId, moduleCodes, request.Reason, cancellationToken);
+        return refused is null
+            ? ApiResponse<bool>.SuccessResponse(true, "Modules updated.")
+            : ApiResponse<bool>.FailResponse(refused);
+    }
+}
 
-        // Opt-in modules (TravelNexus, Rental) are not in the role templates: grant their permissions to the
-        // company's administrator roles the moment the module is switched on. Disabling never revokes.
-        var newlyEnabled = ModulePermissionGrants.NewlyEnabled(before, moduleCodes);
-        if (newlyEnabled.Count > 0)
-            await tenantRoleSeedService.GrantModulePermissionsAsync(request.TenantId, newlyEnabled, cancellationToken);
+public class GetLicenseSummaryQueryHandler(
+    IPlatformRepository platformRepository,
+    SheikhTravelSystem.Application.Features.Subscriptions.IEntitlementService entitlements,
+    ITenantContext tenantContext,
+    IPlatformScope platformScope)
+    : IRequestHandler<GetLicenseSummaryQuery, ApiResponse<LicenseSummaryDto>>
+{
+    public async Task<ApiResponse<LicenseSummaryDto>> Handle(
+        GetLicenseSummaryQuery request, CancellationToken cancellationToken)
+    {
+        var tenantId = request.TenantId ?? tenantContext.GetRequiredTenantId();
+        platformScope.EnsureTenantAccess(tenantId);
+        var license = await platformRepository.LoadCompanyLicenseAsync(tenantId, cancellationToken);
+        if (license is null)
+            return ApiResponse<LicenseSummaryDto>.FailResponse("Company not found.");
 
-        return ApiResponse<bool>.SuccessResponse(true, "Modules updated.");
+        // The status, the lock and the message all come from the one entitlement.
+        var entitlement = await entitlements.GetAsync(tenantId, cancellationToken);
+        var overdue = await platformRepository.SumOverdueSubscriptionInvoicesAsync(tenantId, cancellationToken);
+        var isBillingUser = platformScope.HasPermission(
+            SheikhTravelSystem.Application.Features.Subscriptions.SubscriptionPermissions.TenantBillingView);
+
+        var summary = LicenseQueries.ToSummary(license) with
+        {
+            Status = entitlement.Status.ToString(),
+            FeaturesLocked = entitlement.Access != SheikhTravelSystem.Application.Features.Subscriptions.Rules.AccessLevel.Full,
+            OverdueAmount = overdue,
+            BillingMessage = entitlement.Banner is null
+                ? null
+                : isBillingUser ? entitlement.Banner.BillingMessage : entitlement.Banner.UserMessage
+        };
+        return ApiResponse<LicenseSummaryDto>.SuccessResponse(summary);
     }
 }
 
@@ -1136,141 +1159,3 @@ public class GetCompanyLicenseQueryHandler(
     }
 }
 
-public class GetLicenseSummaryQueryHandler(
-    IPlatformRepository platformRepository,
-    ISubscriptionBillingService subscriptionBilling,
-    ITenantContext tenantContext,
-    IPlatformScope platformScope)
-    : IRequestHandler<GetLicenseSummaryQuery, ApiResponse<LicenseSummaryDto>>
-{
-    public async Task<ApiResponse<LicenseSummaryDto>> Handle(
-        GetLicenseSummaryQuery request, CancellationToken cancellationToken)
-    {
-        var tenantId = request.TenantId ?? tenantContext.GetRequiredTenantId();
-        platformScope.EnsureTenantAccess(tenantId);
-        var license = await platformRepository.LoadCompanyLicenseAsync(tenantId, cancellationToken);
-        if (license is null)
-            return ApiResponse<LicenseSummaryDto>.FailResponse("Company not found.");
-
-        var locked = await subscriptionBilling.AreFeaturesLockedAsync(tenantId, cancellationToken);
-        var overdue = await platformRepository.SumOverdueSubscriptionInvoicesAsync(tenantId, cancellationToken);
-        var access = await platformRepository.GetTenantSubscriptionAccessAsync(tenantId, cancellationToken);
-        var remaining = SubscriptionBillingLifecycle.RemainingAccessDays(
-            access?.AccessExpiresAtUtc ?? SubscriptionBillingLifecycle.ComputeAccessExpiry(access?.PaidThroughUtc),
-            DateTime.UtcNow);
-        string? billingMessage = null;
-        if (access is not null
-            && string.Equals(access.Value.SubscriptionStatus, SubscriptionBillingLifecycle.StatusExpired,
-                StringComparison.OrdinalIgnoreCase))
-        {
-            billingMessage = "Subscription expired. Account access is blocked until payment is verified.";
-        }
-        else if (locked)
-        {
-            billingMessage = remaining > 0
-                ? $"Subscription payment overdue. Premium modules locked — {remaining} day(s) of grace remaining."
-                : "Subscription payment is overdue. Premium modules are locked until the invoice is settled.";
-        }
-        else if (remaining is >= 0 and <= 7)
-        {
-            billingMessage = $"Subscription access expires in {remaining} day(s). Arrange renewal to avoid interruption.";
-        }
-
-        var summary = LicenseQueries.ToSummary(license) with
-        {
-            FeaturesLocked = locked,
-            OverdueAmount = overdue,
-            BillingMessage = billingMessage
-        };
-        return ApiResponse<LicenseSummaryDto>.SuccessResponse(summary);
-    }
-}
-
-public class GetSubscriptionOverviewQueryHandler(IPlatformRepository platformRepository, IPlatformScope platformScope)
-    : IRequestHandler<GetSubscriptionOverviewQuery, ApiResponse<SubscriptionOverviewDto>>
-{
-    public async Task<ApiResponse<SubscriptionOverviewDto>> Handle(
-        GetSubscriptionOverviewQuery request, CancellationToken cancellationToken)
-    {
-        platformScope.EnsureTenantAccess(request.TenantId);
-
-        var subscription = await platformRepository.GetSubscriptionDetailAsync(request.TenantId, cancellationToken);
-        if (subscription is null) throw new NotFoundException("Tenant", request.TenantId);
-
-        var licensed = SubscriptionPlanCatalog.LicensedModuleCodes(
-            subscription.SubscriptionCode ?? subscription.PlanName);
-        subscription = subscription with { LicensedModuleCodes = licensed.ToList() };
-
-        var invoices = await platformRepository.GetTenantInvoicesAsync(request.TenantId, cancellationToken);
-        var payments = await platformRepository.GetTenantBillingHistoryAsync(request.TenantId, cancellationToken);
-        var license = await platformRepository.LoadCompanyLicenseAsync(request.TenantId, cancellationToken);
-
-        var installed = (await platformRepository.GetInstalledModuleCodesAsync(request.TenantId, cancellationToken))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var addOns = SubscriptionAddOnCatalog.All
-            .OrderBy(a => a.SortOrder)
-            .Select(a => new SubscriptionAddOnDto(
-                a.ModuleCode,
-                a.DisplayName,
-                a.Description,
-                a.Category,
-                a.Dependencies,
-                a.CurrencyCode,
-                a.MonthlyAmount,
-                IsSubscribed: installed.Contains(a.ModuleCode),
-                a.SortOrder))
-            .ToList();
-
-        return ApiResponse<SubscriptionOverviewDto>.SuccessResponse(
-            new SubscriptionOverviewDto(subscription, invoices, payments, license, addOns));
-    }
-}
-
-public class UpdateSubscriptionCommandHandler(
-    IPlatformRepository platformRepository,
-    IPlatformScope platformScope,
-    IAuditEngine auditEngine,
-    ITenantContext tenantContext)
-    : IRequestHandler<UpdateSubscriptionCommand, ApiResponse<bool>>
-{
-    public async Task<ApiResponse<bool>> Handle(UpdateSubscriptionCommand request, CancellationToken cancellationToken)
-    {
-        platformScope.EnsureTenantAccess(request.TenantId);
-        await platformRepository.EnsureTenantExistsAsync(request.TenantId, cancellationToken);
-
-        // ApplySubscriptionActionAsync opens its own connection — not the same SQL TX as the audit
-        // INSERT. Fail-loud (SG-52): if audit fails after mutate, throw so the caller does not treat
-        // the change as a clean audited success — but the mutation may already be committed.
-        // Future: shared TX (true fail-closed).
-        await platformRepository.ApplySubscriptionActionAsync(
-            request.TenantId,
-            request.Action,
-            request.PlanName,
-            request.MonthlyAmount,
-            request.BillingCycle,
-            request.AutoRenew,
-            cancellationToken);
-
-        await auditEngine.RecordAsync(new AuditEventWrite(
-            EventKey: AuditEventKeys.SubscriptionChange,
-            EntityType: "Subscription",
-            EntityId: request.TenantId,
-            Action: request.Action.ToString(),
-            NewValues: System.Text.Json.JsonSerializer.Serialize(new
-            {
-                action = request.Action.ToString(),
-                planName = request.PlanName,
-                monthlyAmount = request.MonthlyAmount,
-                billingCycle = request.BillingCycle,
-                autoRenew = request.AutoRenew
-            }),
-            Success: true,
-            Message: $"Subscription {request.Action.ToString().ToLowerInvariant()}d for tenant {request.TenantId}",
-            TenantId: request.TenantId,
-            TargetTenantId: request.TenantId,
-            ActorTenantId: tenantContext.TenantId,
-            FailPolicy: AuditFailPolicy.FailLoud), cancellationToken);
-
-        return ApiResponse<bool>.SuccessResponse(true, $"Subscription {request.Action.ToString().ToLowerInvariant()}d.");
-    }
-}

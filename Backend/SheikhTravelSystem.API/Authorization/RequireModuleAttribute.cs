@@ -1,16 +1,19 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
+using SheikhTravelSystem.API.Middleware;
 using SheikhTravelSystem.Application.Common;
+using SheikhTravelSystem.Application.Common.Exceptions;
 using SheikhTravelSystem.Application.Common.Interfaces;
-using SheikhTravelSystem.Application.Common.Interfaces.Repositories;
-using SheikhTravelSystem.Application.Features.Platform;
+using SheikhTravelSystem.Application.Features.Subscriptions;
+using SheikhTravelSystem.Application.Features.Subscriptions.Rules;
 
 namespace SheikhTravelSystem.API.Authorization;
 
 /// <summary>
-/// Requires the current tenant to have the given product module enabled
-/// (<see cref="ITenantModuleService.IsModuleEnabledAsync"/>). Use with
-/// <see cref="RequirePermissionAttribute"/> — module entitlement is additive to RBAC.
+/// Requires the current tenant's entitlement to include the given product module
+/// (<see cref="IEntitlementService"/>: plan modules plus overrides, cut down by the subscription
+/// status). Use with <see cref="RequirePermissionAttribute"/> — module entitlement is additive
+/// to RBAC. A module that is not licensed, or that the status holds back, answers 402 with a code.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = true)]
 public sealed class RequireModuleAttribute(string moduleCode) : Attribute, IAsyncAuthorizationFilter
@@ -19,12 +22,11 @@ public sealed class RequireModuleAttribute(string moduleCode) : Attribute, IAsyn
 
     public async Task OnAuthorizationAsync(AuthorizationFilterContext context)
     {
-        var tenantContext = context.HttpContext.RequestServices.GetService(typeof(ITenantContext))
-            as ITenantContext;
-        var tenantModules = context.HttpContext.RequestServices.GetService(typeof(ITenantModuleService))
-            as ITenantModuleService;
+        var http = context.HttpContext;
+        var tenantContext = http.RequestServices.GetService(typeof(ITenantContext)) as ITenantContext;
+        var entitlements = http.RequestServices.GetService(typeof(IEntitlementService)) as IEntitlementService;
 
-        if (tenantContext is null || tenantModules is null)
+        if (tenantContext is null || entitlements is null)
         {
             context.Result = new StatusCodeResult(StatusCodes.Status500InternalServerError);
             return;
@@ -43,35 +45,49 @@ public sealed class RequireModuleAttribute(string moduleCode) : Attribute, IAsyn
             return;
         }
 
-        var enabled = await tenantModules.IsModuleEnabledAsync(
-            tenantId, ModuleCode, context.HttpContext.RequestAborted);
-
-        if (enabled)
-            return;
-
-        var platformRepository = context.HttpContext.RequestServices.GetService(typeof(IPlatformRepository))
-            as IPlatformRepository;
-        if (platformRepository is not null
-            && await platformRepository.AreSubscriptionFeaturesLockedAsync(tenantId, context.HttpContext.RequestAborted)
-            && !SubscriptionBillingLifecycle.IsModuleAllowedWhenLocked(ModuleCode))
+        Entitlements entitlement;
+        try
         {
-            context.Result = new ObjectResult(new
-            {
-                message = "Subscription payment is overdue. Premium modules are locked until your platform invoice is paid."
-            })
-            {
-                StatusCode = StatusCodes.Status402PaymentRequired
-            };
+            entitlement = await entitlements.GetAsync(tenantId, http.RequestAborted);
+        }
+        catch (NotFoundException)
+        {
+            context.Result = new ObjectResult(new { message = "Company not found." }) { StatusCode = StatusCodes.Status403Forbidden };
             return;
         }
 
-        var message = string.Equals(ModuleCode, TenantModuleCatalog.AiAssistantModuleCode, StringComparison.OrdinalIgnoreCase)
-            ? "SheikhGo AI Assistant is not enabled for this company. Ask a platform admin to enable the AI module."
-            : $"Module '{ModuleCode}' is not enabled for this company.";
+        // Platform staff look at a company's data without being held back by its status:
+        // what counts for them is whether the company is licensed for the module at all.
+        var isPlatformStaff = PlatformPermissionClaims.HasPlatformScopeExemption(http.User);
+        if (isPlatformStaff ? entitlement.IsLicensed(ModuleCode) : entitlement.HasModule(ModuleCode))
+            return;
 
-        context.Result = new ObjectResult(new { message })
+        var moduleName = SubscriptionLabels.Module(ModuleCode);
+        if (entitlement.IsLicensed(ModuleCode))
         {
-            StatusCode = StatusCodes.Status403Forbidden
-        };
+            // Licensed, but the subscription status holds it back.
+            var readOnly = entitlement.Access == AccessLevel.ReadOnly;
+            await SubscriptionProblem.WriteAsync(
+                http,
+                readOnly ? SubscriptionBlockCodes.ReadOnly : SubscriptionBlockCodes.Suspended,
+                readOnly ? "Your subscription is read-only" : "Your company's account is paused",
+                entitlement.Status,
+                entitlement.SuspendsOn,
+                $"{moduleName} is not available until the overdue invoice is paid.");
+        }
+        else
+        {
+            await SubscriptionProblem.WriteAsync(
+                http,
+                SubscriptionBlockCodes.ModuleNotLicensed,
+                $"{moduleName} isn't included in your {entitlement.PlanName} plan",
+                entitlement.Status,
+                entitlement.SuspendsOn,
+                string.Equals(ModuleCode, TenantModuleCatalog.AiAssistantModuleCode, StringComparison.OrdinalIgnoreCase)
+                    ? "SheikhGo AI Assistant is not enabled for this company. Ask SheikhGo to add it to your subscription."
+                    : $"Ask SheikhGo to add {moduleName} to your subscription. Your data is not affected.");
+        }
+
+        context.Result = new EmptyResult();
     }
 }

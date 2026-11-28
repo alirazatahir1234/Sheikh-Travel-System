@@ -10,15 +10,6 @@ using SheikhTravelSystem.Domain.Enums;
 
 namespace SheikhTravelSystem.Infrastructure.Services.Subscriptions;
 
-/// <summary>Sends subscription emails: invoices and the dunning notices of the lifecycle.</summary>
-public interface ISubscriptionNotifier
-{
-    /// <summary>Sends the notices due today that have not been sent yet. Returns how many went out.</summary>
-    Task<int> SendDueAsync(SubscriptionState state, DateTimeOffset utcNow, CancellationToken ct = default);
-
-    Task<bool> SendInvoiceAsync(int tenantId, SubscriptionInvoiceDto invoice, CancellationToken ct = default);
-}
-
 public sealed class SubscriptionNotifier(
     ISubscriptionRepository repository,
     INotificationService notifications,
@@ -86,6 +77,39 @@ public sealed class SubscriptionNotifier(
         return true;
     }
 
+    public async Task<bool> SendReminderAsync(int tenantId, SubscriptionInvoiceDto invoice, CancellationToken ct = default)
+    {
+        var email = await repository.GetBillingEmailAsync(tenantId, ct);
+        if (string.IsNullOrWhiteSpace(email)) return false;
+
+        var overdue = invoice.IsOverdue
+            ? $"It was due on {invoice.DueOn:d MMM yyyy} and is {invoice.OverdueDays} {(invoice.OverdueDays == 1 ? "day" : "days")} overdue."
+            : $"It is due on {invoice.DueOn:d MMM yyyy}.";
+        var body =
+            $"Dear SheikhGo Nexus customer,\n\n" +
+            $"This is a reminder for invoice {invoice.Number}: {SubscriptionBannerBuilder.Money(invoice.Balance, invoice.CurrencyCode)}. {overdue}\n\n" +
+            "Pay by bank transfer and share the reference with SheikhGo billing. " +
+            "You can see and print the invoice under Settings → Billing & subscription.";
+
+        await DispatchAsync(tenantId, email, "subscription_invoice_reminder", $"Reminder: invoice {invoice.Number}", body, invoice.IsOverdue, invoice.Id, ct);
+        return true;
+    }
+
+    public async Task<bool> SendReceiptAsync(
+        int tenantId, string invoiceNumber, decimal amount, string currencyCode, string reference, CancellationToken ct = default)
+    {
+        if (!options.CurrentValue.NotificationsEnabled) return false;
+        var email = await repository.GetBillingEmailAsync(tenantId, ct);
+        if (string.IsNullOrWhiteSpace(email)) return false;
+
+        var body =
+            $"Dear SheikhGo Nexus customer,\n\n" +
+            $"We received {SubscriptionBannerBuilder.Money(amount, currencyCode)} for invoice {invoiceNumber} (reference {reference}).\n\n" +
+            "Thank you.";
+        await DispatchAsync(tenantId, email, "subscription_payment_receipt", $"Payment received for {invoiceNumber}", body, false, null, ct);
+        return true;
+    }
+
     private Task DispatchAsync(
         int tenantId, string email, string templateKey, string title, string message, bool urgent, int? referenceId, CancellationToken ct)
         => notifications.CreateAndDispatchAsync(new NotificationCreateOptions(
@@ -116,7 +140,7 @@ public sealed class SubscriptionLifecycleRunner(
     ISubscriptionModuleSync modules,
     ISubscriptionNotifier notifier,
     ISubscriptionTraccarSync traccarSync,
-    ILogger<SubscriptionLifecycleRunner> logger)
+    ILogger<SubscriptionLifecycleRunner> logger) : ISubscriptionLifecycle
 {
     /// <summary>Null when another node holds the engine lock.</summary>
     public Task<LifecycleRunStats?> RunAsync(DateTimeOffset utcNow, CancellationToken ct = default)

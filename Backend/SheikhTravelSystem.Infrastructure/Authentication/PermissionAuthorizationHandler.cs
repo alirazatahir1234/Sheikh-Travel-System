@@ -81,6 +81,7 @@ public static class PermissionPolicyRegistration
     public static void AddPermissionPolicies(this AuthorizationOptions options)
     {
         foreach (var permission in PlatformPermissions.All
+            .Concat(SheikhTravelSystem.Application.Features.Subscriptions.SubscriptionPermissions.Catalog.Select(p => p.Code))
             .Concat(FleetPermissions.All)
             .Concat(DriverPermissions.All)
             .Concat(MaintenancePermissions.All)

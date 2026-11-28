@@ -213,7 +213,12 @@ public sealed partial class PlatformRepository
 
         var affected = await connection.ExecuteAsync(new CommandDefinition("""
             UPDATE Tenants
-            SET Name = @Name, SubscriptionPlan = @SubscriptionPlan, IsActive = @IsActive,
+            SET Name = @Name,
+                -- The plan of a managed subscription is changed on Subscriptions, not here.
+                SubscriptionPlan = CASE
+                    WHEN EXISTS (SELECT 1 FROM TenantSubscriptions s WHERE s.TenantId = @Id AND s.PlanVersionId IS NOT NULL)
+                    THEN SubscriptionPlan ELSE @SubscriptionPlan END,
+                IsActive = @IsActive,
                 Status = CASE WHEN @IsActive = 1 THEN N'Active' ELSE N'Suspended' END,
                 UpdatedAt = GETUTCDATE()
             WHERE Id = @Id
@@ -235,7 +240,9 @@ public sealed partial class PlatformRepository
             || maxGpsDevices.HasValue)
         {
             await connection.ExecuteAsync(new CommandDefinition("""
-                IF EXISTS (SELECT 1 FROM TenantSubscriptions WHERE TenantId = @Id)
+                IF EXISTS (SELECT 1 FROM TenantSubscriptions WHERE TenantId = @Id AND PlanVersionId IS NOT NULL)
+                    SELECT 0; -- managed subscription: plan and limits are not edited from here
+                ELSE IF EXISTS (SELECT 1 FROM TenantSubscriptions WHERE TenantId = @Id)
                     UPDATE TenantSubscriptions
                     SET PlanName = COALESCE(@PlanName, PlanName),
                         SubscriptionCode = COALESCE(@SubscriptionCode, SubscriptionCode),
@@ -266,8 +273,6 @@ public sealed partial class PlatformRepository
                 Cycle = SubscriptionBillingCycle.Default
             }, cancellationToken: cancellationToken));
 
-            // Plan or licensed device count may have changed — reprice (per device / year).
-            await RefreshSubscriptionPriceAsync(connection, id, cancellationToken);
         }
 
         if (moduleCodes is { Count: > 0 })

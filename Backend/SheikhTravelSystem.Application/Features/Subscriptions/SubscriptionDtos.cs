@@ -470,3 +470,34 @@ public sealed record MySubscriptionDto(
     IReadOnlyList<SubscriptionInvoiceDto> Invoices,
     bool CanManage,
     bool HasOpenChangeRequest);
+
+// ── Invoice document (print page) and migration review ──────────────────────────────────────
+
+/// <summary>Everything the printable invoice page shows.</summary>
+public sealed record InvoiceDocumentDto(
+    SubscriptionInvoiceDto Invoice,
+    string TenantName,
+    string? TenantCode,
+    string? BillingEmail,
+    IReadOnlyList<SubscriptionPaymentDto> Payments);
+
+/// <summary>One company's row of the migration review: the old label next to the evaluated status.</summary>
+public sealed record MigrationReviewRowDto(
+    int TenantId,
+    string? TenantName,
+    string? OldStatus,
+    bool? OldTenantIsActive,
+    decimal? OldMonthlyAmount,
+    string? OldCurrencyCode,
+    SubscriptionStatus NewStatus,
+    string? PlanCode,
+    int? PlanVersion,
+    string? BillingCycle,
+    decimal? UnitPrice,
+    int? LicensedUnits,
+    decimal? RecurringAmount,
+    string? CurrencyCode,
+    DateOnly? OldestUnpaidDueOn,
+    DateOnly? SuspendsOn,
+    string? Reason,
+    DateTime MigratedAtUtc);

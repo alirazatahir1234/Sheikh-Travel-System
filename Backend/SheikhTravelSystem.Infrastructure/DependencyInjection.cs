@@ -96,7 +96,14 @@ public static class DependencyInjection
             SheikhTravelSystem.Infrastructure.Services.Gps.GeofenceAlertNotifier>();
         services.AddScoped<SheikhTravelSystem.Application.Features.Drivers.Services.IDriverTelematicsEnforcementService,
             SheikhTravelSystem.Infrastructure.Services.Drivers.DriverTelematicsEnforcementService>();
-        services.AddScoped<IGpsPositionIngestionHelper, SheikhTravelSystem.Infrastructure.Services.Gps.GpsPositionIngestionHelper>();
+        services.AddScoped<SheikhTravelSystem.Infrastructure.Services.Gps.GpsPositionIngestionHelper>();
+        // Positions pass the subscription's GPS-intake switch first (a pass-through unless
+        // SubscriptionManagement:GpsIntakeEnforcement is on).
+        services.AddScoped<IGpsPositionIngestionHelper>(sp =>
+            new SheikhTravelSystem.Infrastructure.Services.Subscriptions.SubscriptionAwarePositionIngestion(
+                sp.GetRequiredService<SheikhTravelSystem.Infrastructure.Services.Gps.GpsPositionIngestionHelper>(),
+                sp.GetRequiredService<SheikhTravelSystem.Application.Features.Subscriptions.IEntitlementService>(),
+                sp.GetRequiredService<Microsoft.Extensions.Options.IOptionsMonitor<SheikhTravelSystem.Application.Features.Subscriptions.SubscriptionManagementOptions>>()));
         services.AddScoped<IGpsDeviceTelemetryUpdater, SheikhTravelSystem.Infrastructure.Services.Gps.GpsDeviceTelemetryUpdater>();
         services.AddScoped<IGpsCommandSafetyChecker, SheikhTravelSystem.Infrastructure.Services.Gps.GpsCommandSafetyChecker>();
         services.AddScoped<IGpsFleetStatusCalculator, SheikhTravelSystem.Infrastructure.Services.Gps.GpsFleetStatusCalculator>();
@@ -193,7 +200,6 @@ public static class DependencyInjection
         services.AddScoped<IDataScopeEngine, DataScopeEngine>();
         services.AddScoped<ISecurityEngine, SecurityEngine>();
         services.AddScoped<ITenantModuleService, TenantModuleService>();
-        services.AddScoped<ISubscriptionBillingService, SubscriptionBillingService>();
         services.AddScoped<ITenantRoleSeedService, TenantRoleSeedService>();
         services.AddScoped<ITenantProvisioningService, TenantProvisioningService>();
         services.AddSingleton<IAuthorizationHandler, PermissionAuthorizationHandler>();
@@ -381,8 +387,14 @@ public static class DependencyInjection
             SheikhTravelSystem.Infrastructure.Services.Subscriptions.EntitlementService>();
         services.AddScoped<SheikhTravelSystem.Application.Features.Subscriptions.ISubscriptionModuleSync,
             SheikhTravelSystem.Infrastructure.Services.Subscriptions.SubscriptionModuleSync>();
-        services.AddScoped<SheikhTravelSystem.Infrastructure.Services.Subscriptions.ISubscriptionNotifier,
+        services.AddScoped<SheikhTravelSystem.Application.Features.Subscriptions.ISubscriptionNotifier,
             SheikhTravelSystem.Infrastructure.Services.Subscriptions.SubscriptionNotifier>();
+        services.AddScoped<SheikhTravelSystem.Application.Features.Subscriptions.ISubscriptionRequestContext,
+            SheikhTravelSystem.Infrastructure.Authentication.SubscriptionRequestContext>();
+        services.AddScoped<SheikhTravelSystem.Application.Features.Subscriptions.SubscriptionOperations>();
+        services.AddScoped<SheikhTravelSystem.Application.Features.Subscriptions.SubscriptionModuleChoice>();
+        services.AddScoped<SheikhTravelSystem.Application.Features.Subscriptions.ISubscriptionLifecycle>(sp =>
+            sp.GetRequiredService<SheikhTravelSystem.Infrastructure.Services.Subscriptions.SubscriptionLifecycleRunner>());
         services.AddScoped<SheikhTravelSystem.Infrastructure.Services.Subscriptions.ISubscriptionTraccarSync,
             SheikhTravelSystem.Infrastructure.Services.Subscriptions.SubscriptionTraccarSync>();
         services.AddScoped<SheikhTravelSystem.Infrastructure.Services.Subscriptions.SubscriptionLifecycleRunner>();

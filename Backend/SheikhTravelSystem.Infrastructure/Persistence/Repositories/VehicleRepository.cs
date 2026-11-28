@@ -201,6 +201,10 @@ public sealed class VehicleRepository(IDbConnectionFactory dbFactory) : IVehicle
                 throw new ConflictException($"Vehicle with registration '{registration}' already exists.");
         }
 
+        // Licensed units cap vehicles; the lock is held until this method returns.
+        await using var capacity = await SubscriptionLimitGuard.AcquireAsync(
+            connection, tenantId, SheikhTravelSystem.Application.Features.Subscriptions.Rules.EntitlementResolver.LimitVehicles, cancellationToken);
+
         var status = saveAsDraft ? VehicleStatus.Draft : VehicleStatus.Available;
         var name = string.IsNullOrWhiteSpace(dto.Name) ? "Draft Vehicle" : dto.Name.Trim();
         var seating = dto.SeatingCapacity > 0 ? dto.SeatingCapacity : 1;

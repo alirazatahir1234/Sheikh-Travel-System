@@ -47,6 +47,7 @@ public sealed partial class SubscriptionRepository
         public string? UpdatedByName { get; set; }
     }
 
+    // Platform scope: the plan catalogue is not tenant data; TenantCount is only a number of subscribers.
     private const string PlanVersionSelect = """
         SELECT
             v.Id, v.PlanCode, COALESCE(p.DisplayName, v.PlanCode) AS PlanName, p.Description AS PlanDescription,
@@ -167,6 +168,7 @@ public sealed partial class SubscriptionRepository
     public async Task<IReadOnlyList<(int TenantId, string TenantName)>> GetTenantsOnVersionAsync(int planVersionId, CancellationToken ct = default)
     {
         using var connection = Open();
+        // Platform scope: the companies on one plan version, for the publish preview (the handler audits the read).
         return (await connection.QueryAsync<(int TenantId, string TenantName)>(new CommandDefinition("""
             SELECT s.TenantId, t.Name AS TenantName
             FROM TenantSubscriptions s
@@ -396,6 +398,7 @@ public sealed partial class SubscriptionRepository
             new { Id = planVersionId }, transaction: tx, cancellationToken: ct));
         if (modules == 0) throw new SubscriptionRuleException("A plan needs at least one included module before it can be published.");
 
+        // Platform scope: publishing a version touches every company on that plan.
         var affected = (await connection.QueryAsync<int>(new CommandDefinition("""
             SELECT s.TenantId
             FROM TenantSubscriptions s

@@ -63,9 +63,13 @@ public class PlatformTenantSqlLiveSqlTests
     }
 
     [LiveSqlFact]
-    public async Task Subscription_revenue_dashboard_query_executes_against_the_real_schema()
+    public async Task Subscription_lock_and_overdue_queries_execute_against_the_real_schema()
     {
-        var act = async () => await Repository().LoadSubscriptionRevenueDashboardAsync();
+        var act = async () =>
+        {
+            await Repository().AreSubscriptionFeaturesLockedAsync(tenantId: 1);
+            await Repository().SumOverdueSubscriptionInvoicesAsync(tenantId: 1);
+        };
 
         await act.Should().NotThrowAsync();
     }
