@@ -34,9 +34,22 @@ public static class SubscriptionPricing
     public static decimal UnitPriceForCycle(decimal unitPriceMonthly, BillingCycle cycle, decimal discountPct, string? currencyCode)
         => Round(unitPriceMonthly * cycle.Months() * (1m - discountPct / 100m), currencyCode);
 
-    /// <summary>Amount of one billing period for <paramref name="units"/> units.</summary>
+    /// <summary>
+    /// Amount of one billing period for <paramref name="units"/> units. Rounded once, on the
+    /// total, so a unit price carried over from an old invoice reproduces that invoice's amount.
+    /// </summary>
     public static decimal PeriodAmount(decimal unitPriceMonthly, int units, BillingCycle cycle, decimal discountPct, string? currencyCode)
-        => Round(UnitPriceForCycle(unitPriceMonthly, cycle, discountPct, currencyCode) * Math.Max(0, units), currencyCode);
+        => Round(unitPriceMonthly * cycle.Months() * (1m - discountPct / 100m) * Math.Max(0, units), currencyCode);
+
+    /// <summary>
+    /// The monthly unit price that makes <see cref="PeriodAmount"/> give <paramref name="periodAmount"/>.
+    /// Used once, by the data migration, to keep what a tenant is billed today.
+    /// </summary>
+    public static decimal UnitPriceFromPeriodAmount(decimal periodAmount, int units, BillingCycle cycle, decimal discountPct)
+    {
+        var divisor = cycle.Months() * (1m - discountPct / 100m) * Math.Max(1, units);
+        return divisor <= 0 ? 0m : Math.Round(periodAmount / divisor, 2, MidpointRounding.AwayFromZero);
+    }
 
     /// <summary>Monthly equivalent of a period amount, for MRR: a yearly 382,500 counts as 31,875 a month.</summary>
     public static decimal MonthlyEquivalent(decimal periodAmount, BillingCycle cycle, string? currencyCode)
