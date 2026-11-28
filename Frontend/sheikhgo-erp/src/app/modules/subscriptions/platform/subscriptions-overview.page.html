@@ -1,0 +1,239 @@
+<div class="sgs sgs-page">
+  <div class="sgs-crumbs">Platform › Commercial</div>
+  <div class="sgs-head">
+    <div>
+      <h1 class="sgs-title">Subscriptions</h1>
+      <p class="sgs-sub">Lifecycle, renewals and collections for every company. Dates are in each company's own timezone.</p>
+    </div>
+    <div class="sgs-actions">
+      <button type="button" class="sgs-btn" (click)="exportCsv()" [disabled]="!rows().length">Export CSV</button>
+      @if (canChangePlan) {
+        <button type="button" class="sgs-btn primary" (click)="startAssign()" [disabled]="!rows().length">+ Assign plan</button>
+      }
+    </div>
+  </div>
+
+  <sgs-subscriptions-nav active="subscriptions" />
+
+  @if (error()) {
+    <div class="sgs-error" role="alert">{{ error() }} <button type="button" class="sgs-link" (click)="reload()">Try again</button></div>
+  }
+
+  @if (page(); as data) {
+    @if (data.kpis.lifecycleRunOverdue) {
+      <div class="sgs-notice danger" role="status">
+        <span class="text">
+          <b>Statuses may be out of date.</b>
+          @if (data.kpis.lastLifecycleRunUtc) {
+            The lifecycle engine last ran {{ data.kpis.lastLifecycleRunUtc | tenantDate:'d MMM HH:mm' }}; it should run every hour.
+          } @else {
+            The lifecycle engine has not run yet.
+          }
+        </span>
+        @if (canRunLifecycle) {
+          <button type="button" class="sgs-btn small" (click)="runLifecycle()" [disabled]="working()">Run now</button>
+        }
+      </div>
+    }
+
+    <div class="sgs-kpis">
+      @for (tile of tiles(); track tile.key) {
+        <button type="button" class="sgs-kpi" [class.clickable]="!!tile.status" [class.selected]="!!tile.status && statusFilter === tile.status"
+                [disabled]="!tile.status" (click)="filterByStatus(tile.status)"
+                [attr.aria-pressed]="tile.status ? statusFilter === tile.status : null">
+          <div class="label">
+            @if (tile.dot) { <span class="dot" [style.background]="tile.dot"></span> }
+            {{ tile.label }}
+          </div>
+          <div class="value" [title]="tile.value">{{ tile.value }}</div>
+          <div class="hint" [title]="tile.hint">{{ tile.hint }}</div>
+        </button>
+      }
+    </div>
+
+    @if (queue().length) {
+      <div class="sgs-card" style="margin-bottom:12px">
+        <div class="sgs-card-head">
+          <h2 class="sgs-section-title">Needs action</h2>
+          <span class="sgs-tag warn">{{ queue().length }}</span>
+        </div>
+        <div class="sgs-queue">
+          @for (item of queue(); track $index) {
+            <div class="sgs-queue-item">
+              <div class="top">
+                <span class="name" [title]="item.tenantName">{{ item.tenantName }}</span>
+                @if (item.status) { <sgs-status-chip [status]="item.status" /> }
+                @else if (item.kind === 'OverrideApproval' || item.kind === 'TerminationApproval') { <span class="sgs-tag violet">2nd approver</span> }
+                @else if (item.kind === 'ChangeRequest') { <span class="sgs-tag info">Request</span> }
+                @else if (item.kind === 'LifecycleRun') { <span class="sgs-tag bad">Engine</span> }
+              </div>
+              <div class="line">{{ item.line }}</div>
+              <div class="buttons">
+                @if (item.kind === 'ChangeRequest') {
+                  @if (canChangePlan) {
+                    <button type="button" class="sgs-btn small primary" (click)="openDialog(item.tenantId, 'ChangePlan')" [disabled]="working()">Change plan</button>
+                    <button type="button" class="sgs-btn small" (click)="closeRequest.set({ item: item, done: true })">Mark done</button>
+                    <button type="button" class="sgs-btn small" (click)="closeRequest.set({ item: item, done: false })">Dismiss</button>
+                  } @else {
+                    <button type="button" class="sgs-btn small" (click)="open(item.tenantId)">Open</button>
+                  }
+                } @else if (item.kind === 'LifecycleRun') {
+                  @if (canRunLifecycle) {
+                    <button type="button" class="sgs-btn small primary" (click)="runLifecycle()" [disabled]="working()">Run now</button>
+                  }
+                } @else {
+                  @for (spec of queueButtons(item); track spec.code; let first = $first) {
+                    <button type="button" class="sgs-btn small" [class.primary]="first" (click)="run(spec, item.tenantId, item)" [disabled]="working()">
+                      {{ spec.label }}
+                    </button>
+                  }
+                }
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+    }
+
+    <div class="sgs-toolbar">
+      <input class="sgs-input sgs-search" type="search" placeholder="Search company or code…" aria-label="Search company or code"
+             [(ngModel)]="search" (ngModelChange)="reload()" />
+      <button type="button" class="sgs-pill" [class.selected]="!quick()" (click)="setQuick('')">All <span class="count">{{ data.kpis.total }}</span></button>
+      <button type="button" class="sgs-pill" [class.selected]="quick() === 'needsAction'" (click)="setQuick('needsAction')">
+        Needs action <span class="count">{{ queue().length }}</span>
+      </button>
+      <button type="button" class="sgs-pill" [class.selected]="quick() === 'suspendsSoon'" (click)="setQuick('suspendsSoon')">
+        Suspends ≤ 7 d <span class="count">{{ data.kpis.suspendingWithin7Days }}</span>
+      </button>
+      <button type="button" class="sgs-pill" [class.selected]="quick() === 'overLimit'" (click)="setQuick('overLimit')">
+        Over limit <span class="count">{{ data.kpis.overLimit }}</span>
+      </button>
+      <select class="sgs-select" aria-label="Plan" [(ngModel)]="planFilter" (ngModelChange)="reload()">
+        <option value="">Plan: All</option>
+        @for (plan of planOptions(); track plan.code) { <option [value]="plan.code">{{ plan.name }}</option> }
+      </select>
+      <select class="sgs-select" aria-label="Status" [(ngModel)]="statusFilter" (ngModelChange)="reload()">
+        <option value="">Status: All</option>
+        @for (status of statuses; track status) {
+          <option [value]="status">{{ statusTokens[status].label }} ({{ countOf(status) }})</option>
+        }
+      </select>
+      <span style="flex:1 1 auto"></span>
+      <button type="button" class="sgs-btn" (click)="sendBulkReminders()" [disabled]="!selectedCount() || working()">
+        Send reminder{{ selectedCount() ? ' (' + selectedCount() + ')' : '' }}
+      </button>
+    </div>
+
+    <div class="sgs-table-wrap" [attr.aria-busy]="loading()">
+      <table class="sgs-table">
+        <thead>
+          <tr>
+            <th style="width:32px">
+              <input type="checkbox" aria-label="Select all companies" [checked]="rows().length > 0 && selectedCount() === rows().length"
+                     (change)="toggleAll($any($event.target).checked)" />
+            </th>
+            <th>Company</th>
+            <th>Plan</th>
+            <th>Status</th>
+            <th>Units used / licensed</th>
+            <th>Key date</th>
+            <th class="sgs-right">Outstanding</th>
+            <th class="sgs-right">MRR{{ mrrCurrency() ? ' (' + mrrCurrency() + ')' : '' }}</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track row.tenantId) {
+            <tr>
+              <td>
+                <input type="checkbox" [attr.aria-label]="'Select ' + row.tenantName" [checked]="selected().has(row.tenantId)"
+                       (change)="toggle(row.tenantId, $any($event.target).checked)" />
+              </td>
+              <td>
+                <a class="primary-line sgs-link" style="color:inherit;font-size:12px" [routerLink]="['/platform/subscriptions', row.tenantId]">{{ row.tenantName }}</a>
+                <div class="second-line">{{ row.tenantCode }}</div>
+              </td>
+              <td>
+                @if (row.status === 'Pending') {
+                  <span class="sgs-muted">No plan yet</span>
+                } @else {
+                  <div>{{ row.planName }} v{{ row.planVersion }}</div>
+                  <div class="second-line">{{ planLine(row) }}</div>
+                }
+              </td>
+              <td class="sgs-nowrap"><sgs-status-chip [status]="row.status" [hold]="row.isManualHold" /></td>
+              <td>
+                @if (row.status === 'Pending') { — } @else {
+                  <div class="sgs-meter" [class.over]="row.overLimit" style="max-width:140px">
+                    <div class="row"><span class="value">{{ row.unitsUsed }} / {{ row.licensedUnits }}</span></div>
+                    <div class="track"><div class="fill" [style.width.%]="percent(row)"></div></div>
+                  </div>
+                }
+              </td>
+              <td>
+                <div [class.sgs-danger-text]="row.keyDateUrgent" [class.sgs-strong]="row.keyDateUrgent">{{ keyDate(row) }}</div>
+                <div class="second-line">{{ row.keyDateHint }}</div>
+              </td>
+              <td class="sgs-right sgs-num" [class.sgs-strong]="row.outstanding > 0">
+                {{ row.outstanding > 0 ? (row.outstanding | sgsMoney:row.currencyCode) : '—' }}
+              </td>
+              <td class="sgs-right sgs-num">
+                @if (row.mrr > 0) {
+                  {{ mrrCurrency() ? (row.mrr | sgsNumber) : (row.mrr | sgsMoney:row.currencyCode) }}
+                } @else { — }
+              </td>
+              <td class="sgs-right sgs-nowrap">
+                @if (primary(row); as spec) {
+                  <button type="button" class="sgs-btn small" [class.primary]="spec.code === 'RecordPayment'" (click)="run(spec, row.tenantId)" [disabled]="working()">
+                    {{ spec.label }}
+                  </button>
+                }
+                <a class="sgs-btn small ghost" [routerLink]="['/platform/subscriptions', row.tenantId]" [attr.aria-label]="'Open ' + row.tenantName">Open</a>
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="9" class="sgs-empty">{{ loading() ? 'Loading…' : 'No company matches these filters.' }}</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else if (loading()) {
+    <div class="sgs-loading">Loading subscriptions…</div>
+  }
+</div>
+
+@if (dialogKind(); as kind) {
+  @if (dialogTenant(); as tenant) {
+    <sgs-subscription-action-dialog [kind]="kind" [tenant]="tenant" (closed)="closeDialogs()" (done)="onDone($event)" />
+  }
+}
+@if (paymentOpen()) {
+  @if (dialogTenant(); as tenant) {
+    <sgs-record-payment-dialog [tenant]="tenant" (closed)="closeDialogs()" (done)="onDone($event)" />
+  }
+}
+@if (closeRequest()) {
+  <sgs-reason-dialog [config]="closeRequestConfig()" [busy]="closeBusy()" [error]="closeError()"
+                     (closed)="closeRequest.set(null)" (confirmed)="confirmCloseRequest($event)" />
+}
+@if (assignOpen()) {
+  <div class="sgs sgs-backdrop" (mousedown)="$event.target === $event.currentTarget && assignOpen.set(false)">
+    <div class="sgs-dialog" role="dialog" aria-modal="true" aria-label="Assign plan">
+      <div class="head"><h2 class="title">Assign plan</h2><p class="context">Choose the company; the next step shows what the change costs.</p></div>
+      <div class="body">
+        <div class="sgs-field">
+          <label for="sgs-assign-company">Company</label>
+          <select id="sgs-assign-company" class="sgs-select" [(ngModel)]="assignTenantId">
+            @for (row of rows(); track row.tenantId) {
+              <option [ngValue]="row.tenantId">{{ row.tenantName }} — {{ statusTokens[row.status].label }}</option>
+            }
+          </select>
+        </div>
+      </div>
+      <div class="foot">
+        <button type="button" class="sgs-btn" (click)="assignOpen.set(false)">Cancel</button>
+        <button type="button" class="sgs-btn primary" (click)="confirmAssign()" [disabled]="!assignTenantId">Continue</button>
+      </div>
+    </div>
+  </div>
+}

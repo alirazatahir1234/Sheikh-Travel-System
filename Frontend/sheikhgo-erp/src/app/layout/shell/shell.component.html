@@ -270,11 +270,7 @@
     </header>
 
     <main class="stb-content" #mainContent>
-      <div class="stb-billing-banner" *ngIf="billingBanner"
-           [class.critical]="billingBannerCritical" role="status">
-        <mat-icon>{{ billingBannerCritical ? 'lock' : 'info' }}</mat-icon>
-        <span>{{ billingBanner }}</span>
-      </div>
+      <sgs-subscription-banner *ngIf="!isDriverUser"></sgs-subscription-banner>
       <router-outlet></router-outlet>
     </main>
   </section>

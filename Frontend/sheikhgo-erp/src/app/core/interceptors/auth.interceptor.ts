@@ -10,6 +10,8 @@ import { resolveTenantSlug } from '../utils/tenant-slug';
 import { UiToastService } from '../../shared/components/ui/toast/ui-toast.service';
 import { TenantContextService } from '../services/tenant-context.service';
 import { AppConfigService } from '../services/app-config.service';
+import { readSubscriptionProblem } from '../subscription/subscription.util';
+import { SubscriptionProblemHandler } from '../subscription/subscription-problem.handler';
 
 @Injectable()
 export class AuthInterceptor implements HttpInterceptor {
@@ -67,6 +69,17 @@ export class AuthInterceptor implements HttpInterceptor {
   }
 
   private notifyBillingGateIfNeeded(error: HttpErrorResponse): void {
+    // A 402 from the subscription rules names its case in `code`; the handler decides by that.
+    const problem = readSubscriptionProblem(error);
+    if (problem) {
+      try {
+        this.injector.get(SubscriptionProblemHandler).handle(problem);
+      } catch {
+        /* handler optional */
+      }
+      return;
+    }
+
     const body = error.error;
     const code = body && typeof body === 'object'
       ? String((body as Record<string, unknown>)['code'] ?? '')

@@ -36,6 +36,8 @@ export class ModuleManagementComponent implements OnInit, OnDestroy {
 
   modules: ModuleStatus[] = [];
   private originalEnabled = new Set<string>();
+  /** Why a module is being switched on; kept on the subscription override the API creates. */
+  changeReason = '';
 
   private destroy$ = new Subject<void>();
   private reload$ = new Subject<ReloadRequest>();
@@ -338,6 +340,11 @@ export class ModuleManagementComponent implements OnInit, OnDestroy {
     return false;
   }
 
+  /** A module is being switched on: the API records why when the company's plan does not include it. */
+  get enablesModule(): boolean {
+    return this.modules.some(m => m.isEnabled && this.isEnableable(m) && !this.originalEnabled.has(m.code));
+  }
+
   saveModules(): void {
     if (!this.overview || this.saving || !this.hasChanges || !this.canManage) return;
 
@@ -348,9 +355,10 @@ export class ModuleManagementComponent implements OnInit, OnDestroy {
       .map(m => m.code);
 
     this.saving = true;
-    this.platform.setTenantModules(tenantId, enabledCodes).subscribe({
+    this.platform.setTenantModules(tenantId, enabledCodes, this.changeReason).subscribe({
       next: () => {
         this.saving = false;
+        this.changeReason = '';
         this.toast.success('Modules updated.');
         if (this.selectedTenantId === tenantId) {
           this.reload$.next({ tenantId, soft: true });

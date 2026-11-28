@@ -1,0 +1,105 @@
+<div class="sgs sgs-page">
+  @if (staffBar(); as banner) {
+    <div class="sgs-banner staff" role="status">
+      <span class="sgs-banner-text">
+        Viewing <b>{{ tenant()?.tenantName }}</b> as platform staff. Tenant users currently see the <b>{{ banner }}</b> banner — you are not affected by it.
+      </span>
+    </div>
+  }
+
+  <div class="sgs-crumbs"><a routerLink="/platform/subscriptions">Subscriptions</a> › {{ tenant()?.tenantName ?? '…' }}</div>
+
+  @if (error()) {
+    <div class="sgs-error" role="alert">{{ error() }} <button type="button" class="sgs-link" (click)="load()">Try again</button></div>
+  } @else if (loading() && !tenant()) {
+    <div class="sgs-loading">Loading the subscription…</div>
+  }
+
+  @if (tenant(); as t) {
+    <div class="sgs-head" style="margin-bottom:8px">
+      <div>
+        <div class="sgs-title-row">
+          <h1 class="sgs-title">{{ t.tenantName }}</h1>
+          <span class="sgs-tag">{{ t.plan.planName }} v{{ t.plan.planVersion }}</span>
+          <sgs-status-chip [status]="t.status" [hold]="t.isManualHold" />
+          <span class="sgs-caption">
+            {{ t.tenantCode }}@if (t.customerSinceUtc) { · customer since {{ t.customerSinceUtc | tenantDate:'d MMM y':t.dates.timeZoneId }} }
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <div class="sgs-notice" [class]="'sgs-notice ' + noticeClass()">
+      <span class="text">{{ t.statusSentence }}</span>
+      <span class="sgs-actions" style="position:relative">
+        @for (spec of mainActions(); track spec.code; let first = $first) {
+          <button type="button" class="sgs-btn" [class.primary]="first" (click)="run(spec)">{{ spec.label }}</button>
+        }
+        @if (moreActions().length) {
+          <button type="button" class="sgs-btn" (click)="moreOpen.set(!moreOpen())" [attr.aria-expanded]="moreOpen()">More ▾</button>
+          @if (moreOpen()) {
+            <div class="sgs-card" style="position:absolute;right:0;top:36px;z-index:20;padding:6px;min-width:180px;box-shadow:0 8px 24px rgba(15,23,42,.14)">
+              @for (spec of moreActions(); track spec.code) {
+                <button type="button" class="sgs-btn ghost" style="width:100%;justify-content:flex-start;color:inherit"
+                        [class.sgs-danger-text]="spec.code === 'Terminate' || spec.code === 'Suspend'" (click)="run(spec)">{{ spec.label }}</button>
+              }
+            </div>
+          }
+        }
+      </span>
+    </div>
+
+    @if (t.pendingTermination; as request) {
+      <div class="sgs-notice danger" role="status">
+        <span class="text">
+          <b>Termination requested</b> by {{ request.requestedByName || 'an administrator' }}
+          on {{ request.requestedAtUtc | tenantDate:'d MMM y HH:mm':t.dates.timeZoneId }}@if (request.reason) { — “{{ request.reason }}” }.
+          A second approver must confirm it.
+        </span>
+        <span class="sgs-actions">
+          <button type="button" class="sgs-btn danger" (click)="openDialog('Terminate')">Review &amp; confirm</button>
+          <button type="button" class="sgs-btn" (click)="openDialog('RejectTermination')">Reject</button>
+        </span>
+      </div>
+    }
+    @if (t.pendingChange; as change) {
+      <div class="sgs-notice info" role="status">
+        <span class="text">
+          Plan change scheduled: <b>{{ change.planName }} v{{ change.planVersion }}</b>, {{ change.units }} units, {{ change.billingCycle.toLowerCase() }},
+          from {{ change.effectiveOn | sgsDay:true }}.
+        </span>
+      </div>
+    }
+
+    <nav class="sgs-tabs" aria-label="Subscription sections">
+      <a class="sgs-tab" [class.active]="tab() === 'overview'" [routerLink]="['/platform/subscriptions', t.tenantId]">Overview</a>
+      <a class="sgs-tab" [class.active]="tab() === 'entitlements'" [routerLink]="['/platform/subscriptions', t.tenantId, 'entitlements']">Entitlements</a>
+      <a class="sgs-tab" [class.active]="tab() === 'devices'" [routerLink]="['/platform/subscriptions', t.tenantId, 'devices']">Device licences · {{ t.deviceLicenceCount }}</a>
+      <a class="sgs-tab" [class.active]="tab() === 'billing'" [routerLink]="['/platform/subscriptions', t.tenantId, 'billing']">
+        Invoices &amp; payments@if (t.balance.openInvoiceCount) { · {{ t.balance.openInvoiceCount }} open }
+      </a>
+      <a class="sgs-tab" [class.active]="tab() === 'activity'" [routerLink]="['/platform/subscriptions', t.tenantId, 'activity']">Activity</a>
+    </nav>
+
+    @switch (tab()) {
+      @case ('overview') {
+        <sgs-tenant-overview-tab [tenant]="t" (action)="run($event)" (payment)="openPayment(null)" (statement)="sendReminder()" (changed)="changed($event)" />
+      }
+      @case ('entitlements') { <sgs-tenant-entitlements-tab [tenant]="t" [refresh]="refresh()" (changed)="changed($event)" /> }
+      @case ('devices') { <sgs-tenant-devices-tab [tenant]="t" [refresh]="refresh()" (changed)="changed($event)" /> }
+      @case ('billing') { <sgs-tenant-billing-tab [tenant]="t" [refresh]="refresh()" (payment)="openPayment($event)" (changed)="changed($event)" /> }
+      @case ('activity') { <sgs-tenant-activity-tab [tenant]="t" [refresh]="refresh()" /> }
+    }
+  }
+</div>
+
+@if (dialogKind(); as kind) {
+  @if (tenant(); as t) {
+    <sgs-subscription-action-dialog [kind]="kind" [tenant]="t" (closed)="dialogKind.set(null)" (done)="onDone($event)" />
+  }
+}
+@if (paymentOpen()) {
+  @if (tenant(); as t) {
+    <sgs-record-payment-dialog [tenant]="t" [preselectInvoiceId]="paymentInvoiceId()" (closed)="paymentOpen.set(false)" (done)="onDone($event)" />
+  }
+}

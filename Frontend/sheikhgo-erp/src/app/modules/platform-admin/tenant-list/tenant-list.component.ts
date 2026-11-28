@@ -246,9 +246,7 @@ export class TenantListComponent implements OnInit {
   }
 
   openBilling(tenant: Tenant): void {
-    void this.router.navigate(['/platform/subscription-management'], {
-      queryParams: { tenantId: tenant.id }
-    });
+    void this.router.navigate(['/platform/subscriptions', tenant.id, 'billing']);
   }
 
   openAuditLogs(tenant?: Tenant | null): void {
@@ -386,9 +384,9 @@ export class TenantListComponent implements OnInit {
 
   openSubscriptionManagement(tenant?: Tenant): void {
     if (tenant) {
-      void this.router.navigate(['/platform/subscription-management'], { queryParams: { tenantId: tenant.id } });
+      void this.router.navigate(['/platform/subscriptions', tenant.id]);
     } else {
-      void this.router.navigate(['/platform/subscription-management']);
+      void this.router.navigate(['/platform/subscriptions']);
     }
   }
 

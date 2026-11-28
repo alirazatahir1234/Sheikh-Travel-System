@@ -163,6 +163,16 @@
             </div>
           </section>
 
+          <div class="module-actions" *ngIf="canManage && enablesModule">
+            <input
+              type="text"
+              class="module-reason"
+              maxlength="300"
+              aria-label="Reason for switching the module on"
+              placeholder="Reason (needed for a module outside the company's plan)"
+              [(ngModel)]="changeReason"
+              [disabled]="saving" />
+          </div>
           <div class="module-actions" *ngIf="canManage">
             <button
               mat-stroked-button

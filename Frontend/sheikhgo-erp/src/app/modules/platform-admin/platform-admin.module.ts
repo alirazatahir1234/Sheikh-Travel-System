@@ -18,8 +18,6 @@ import { SecurityCenterComponent } from './security-center/security-center.compo
 import { AuditCenterComponent } from './audit-center/audit-center.component';
 import { GpsControlCenterComponent } from './gps-control-center/gps-control-center.component';
 import { PermissionCoverageComponent } from './permission-coverage/permission-coverage.component';
-import { SubscriptionManagementComponent } from './subscription-management/subscription-management.component';
-import { SubscriptionRevenueDashboardComponent } from './subscription-revenue-dashboard/subscription-revenue-dashboard.component';
 import { MigrationManagerComponent } from './migration-manager/migration-manager.component';
 import { DatabaseResetComponent } from './database-reset/database-reset.component';
 import { ResetDatabaseDialogComponent } from './database-reset/reset-database-dialog.component';
@@ -181,17 +179,61 @@ const routes: Routes = [
     canActivate: [permissionGuard],
     data: { permissions: ['Platform.Tenants.View'] }
   },
+  // Commercial: subscriptions (S1, S4–S7) and the plan catalog (S2, S3).
   {
-    path: 'subscription-management',
-    component: SubscriptionManagementComponent,
+    path: 'subscriptions',
     canActivate: [permissionGuard],
-    data: { permissions: ['Platform.Tenants.View', 'Platform.Tenants.Manage'] }
+    data: { permissions: ['Platform.Subscriptions.View'] },
+    loadComponent: () =>
+      import('../subscriptions/platform/subscriptions-overview.page').then(m => m.SubscriptionsOverviewPage),
+    title: 'Subscriptions'
   },
   {
-    path: 'subscription-revenue',
-    component: SubscriptionRevenueDashboardComponent,
+    path: 'subscriptions/migration-review',
     canActivate: [permissionGuard],
-    data: { permissions: ['Platform.Tenants.View', 'Platform.Tenants.Manage'] }
+    data: { permissions: ['Platform.Subscriptions.View'] },
+    loadComponent: () =>
+      import('../subscriptions/platform/migration-review.page').then(m => m.SubscriptionMigrationReviewPage),
+    title: 'Migration review'
+  },
+  {
+    path: 'subscriptions/:tenantId',
+    canActivate: [permissionGuard],
+    data: { permissions: ['Platform.Subscriptions.View'] },
+    loadComponent: () =>
+      import('../subscriptions/platform/tenant/tenant-subscription.page').then(m => m.TenantSubscriptionPage),
+    title: 'Subscription'
+  },
+  {
+    path: 'subscriptions/:tenantId/:tab',
+    canActivate: [permissionGuard],
+    data: { permissions: ['Platform.Subscriptions.View'] },
+    loadComponent: () =>
+      import('../subscriptions/platform/tenant/tenant-subscription.page').then(m => m.TenantSubscriptionPage),
+    title: 'Subscription'
+  },
+  {
+    path: 'plans',
+    canActivate: [permissionGuard],
+    data: { permissions: ['Platform.Subscriptions.View'] },
+    loadComponent: () => import('../subscriptions/platform/plan-catalog.page').then(m => m.PlanCatalogPage),
+    title: 'Plan catalog'
+  },
+  {
+    path: 'plans/versions/:id',
+    canActivate: [permissionGuard],
+    data: { permissions: ['Platform.Subscriptions.View'] },
+    loadComponent: () => import('../subscriptions/platform/plan-editor.page').then(m => m.PlanEditorPage),
+    title: 'Plan editor'
+  },
+  // The old "Plans" page lived here; menu entries and bookmarks still land on the right place.
+  { path: 'subscription-management', redirectTo: 'subscriptions', pathMatch: 'full' },
+  {
+    path: 'subscription-revenue',
+    canActivate: [permissionGuard],
+    data: { permissions: ['Platform.Subscriptions.View'] },
+    loadComponent: () => import('../subscriptions/platform/revenue.page').then(m => m.SubscriptionRevenuePage),
+    title: 'Revenue'
   },
   {
     path: 'migrations',
@@ -226,8 +268,6 @@ const routes: Routes = [
     AuditCenterComponent,
     GpsControlCenterComponent,
     PermissionCoverageComponent,
-    SubscriptionManagementComponent,
-    SubscriptionRevenueDashboardComponent,
     MigrationManagerComponent,
     DatabaseResetComponent,
     ResetDatabaseDialogComponent

@@ -6,6 +6,7 @@ import { driverOnlyGuard, driverWorkspaceGuard } from './core/guards/driver-work
 import { permissionGuard } from './core/guards/permission.guard';
 import { mcpConsoleGuard } from './core/guards/mcp-console.guard';
 import { guestCanMatch } from './core/guards/guest.guard';
+import { subscriptionAccessGuard } from './core/subscription/subscription-access.guard';
 import { WebsiteShellComponent } from './modules/website/website-shell.component';
 
 const routes: Routes = [
@@ -248,12 +249,31 @@ const routes: Routes = [
     ],
   },
 
+  // Printable subscription invoices ("PDF" = the browser's Save as PDF): outside the shell, one page each.
+  {
+    path: 'settings/billing/invoices/:invoiceId',
+    canActivate: [authGuard, permissionGuard],
+    data: { permissions: ['Tenant.Billing.View'] },
+    loadComponent: () =>
+      import('./modules/subscriptions/platform/invoice-print.page').then(m => m.SubscriptionInvoicePrintPage),
+    title: 'Invoice'
+  },
+  {
+    path: 'platform/subscriptions/:tenantId/invoices/:invoiceId/print',
+    canActivate: [authGuard, permissionGuard],
+    data: { permissions: ['Platform.Subscriptions.View'] },
+    loadComponent: () =>
+      import('./modules/subscriptions/platform/invoice-print.page').then(m => m.SubscriptionInvoicePrintPage),
+    title: 'Invoice'
+  },
+
   // Authenticated ERP shell
   {
     path: '',
     component: ShellComponent,
     canActivate: [authGuard],
-    canActivateChild: [driverWorkspaceGuard],
+    // subscriptionAccessGuard: a company with billing-only access reaches only the billing pages.
+    canActivateChild: [driverWorkspaceGuard, subscriptionAccessGuard],
     children: [
       // Signed-in `/` → dashboard (marketing shell is skipped via guestCanMatch)
       { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
@@ -386,10 +406,30 @@ const routes: Routes = [
             'Platform.Settings.View',
             'Platform.AuditLogs.View',
             'Platform.Migrations.View',
-            'Platform.System.Reset'
+            'Platform.System.Reset',
+            'Platform.Subscriptions.View'
           ]
         },
         loadChildren: () => import('./modules/platform-admin/platform-admin.module').then(m => m.PlatformAdminModule)
+      },
+      // The company's own plan, balance and invoices. Stays reachable while the account is suspended.
+      {
+        path: 'settings/billing',
+        canActivate: [permissionGuard],
+        data: { permissions: ['Tenant.Billing.View'] },
+        loadComponent: () =>
+          import('./modules/subscriptions/tenant/billing.page').then(m => m.BillingSubscriptionPage),
+        title: 'Billing & subscription'
+      },
+      {
+        path: 'account/paused',
+        loadComponent: () => import('./modules/subscriptions/tenant/account-pages').then(m => m.AccountPausedPage),
+        title: 'Account paused'
+      },
+      {
+        path: 'account/module-locked',
+        loadComponent: () => import('./modules/subscriptions/tenant/account-pages').then(m => m.ModuleLockedPage),
+        title: 'Not in your plan'
       },
       {
         path: 'settings',

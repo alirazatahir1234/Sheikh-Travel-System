@@ -5,10 +5,11 @@ import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatDividerModule } from '@angular/material/divider';
 import { ShellComponent } from './shell/shell.component';
 import { AiChatComponent } from '../modules/ai/ai-chat/ai-chat.component';
+import { SubscriptionBannerComponent } from '../modules/subscriptions/tenant/subscription-banner.component';
 
 @NgModule({
   declarations: [ShellComponent],
-  imports: [SharedModule, RouterModule, MatToolbarModule, MatDividerModule, AiChatComponent],
+  imports: [SharedModule, RouterModule, MatToolbarModule, MatDividerModule, AiChatComponent, SubscriptionBannerComponent],
   exports: [ShellComponent]
 })
 export class LayoutModule {}

@@ -1,0 +1,112 @@
+@let t = tenant();
+@if (error()) {
+  <div class="sgs-error" role="alert">{{ error() }}</div>
+} @else if (loading() && !page()) {
+  <div class="sgs-loading">Loading invoices…</div>
+}
+
+@if (page(); as data) {
+  @if (data.reconciliation.length) {
+    <div class="sgs-notice" role="status">
+      <span class="text"><b>Reconciliation:</b> @for (note of data.reconciliation; track $index) { {{ note }} } Review before relying on these figures.</span>
+    </div>
+  }
+
+  <div class="sgs-card-head" style="margin-bottom:8px">
+    <h2 class="sgs-section-title">Invoices</h2>
+    @if (canRecord) {
+      <span class="sgs-actions">
+        <button type="button" class="sgs-btn small" (click)="write.set({ kind: 'manual', invoice: null })">+ Manual invoice</button>
+      </span>
+    }
+  </div>
+  <div class="sgs-table-wrap" style="margin-bottom:16px">
+    <table class="sgs-table">
+      <thead>
+        <tr>
+          <th>Invoice</th><th>Service period</th>
+          <th class="sgs-right">Total{{ currency() ? ' (' + currency() + ')' : '' }}</th>
+          <th class="sgs-right">Paid</th><th class="sgs-right">Balance</th><th>Due</th><th>Status</th><th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (invoice of data.invoices; track invoice.id) {
+          <tr>
+            <td>
+              <div class="primary-line">{{ invoice.number }} @if (invoice.kind === 'CreditNote') { <span class="sgs-tag violet">Credit note</span> }</div>
+              @if (invoice.legacyNumber) { <div class="second-line" title="Number before renumbering">{{ invoice.legacyNumber }}</div> }
+            </td>
+            <td class="sgs-nowrap">
+              @if (invoice.periodStart) { {{ invoice.periodStart | sgsDay }} – {{ invoice.periodEnd | sgsDay }} } @else { <span class="sgs-muted">one-off</span> }
+            </td>
+            <td class="sgs-right sgs-num">{{ amount(invoice, invoice.total) }}</td>
+            <td class="sgs-right sgs-num">{{ amount(invoice, invoice.paid) }}</td>
+            <td class="sgs-right sgs-num" [class.sgs-strong]="invoice.balance > 0">{{ amount(invoice, invoice.balance) }}</td>
+            <td class="sgs-nowrap">{{ invoice.dueOn | sgsDay }}</td>
+            <td><span class="sgs-tag" [class]="'sgs-tag ' + statusTone(invoice)">{{ statusLabel(invoice) }}</span></td>
+            <td class="sgs-nowrap">
+              @if (can(invoice, 'RecordPayment')) {
+                <button type="button" class="sgs-btn small primary" (click)="payment.emit(invoice.id)">Record payment</button>
+              }
+              @if (can(invoice, 'Pdf')) {
+                <a class="sgs-link" style="margin-left:8px" target="_blank" rel="noopener"
+                   [routerLink]="['/platform/subscriptions', t.tenantId, 'invoices', invoice.id, 'print']">PDF</a>
+              }
+              @if (can(invoice, 'Send')) {
+                <button type="button" class="sgs-link" style="margin-left:8px" (click)="send(invoice)" [disabled]="working()">Send</button>
+              }
+              @if (can(invoice, 'CreditNote')) {
+                <button type="button" class="sgs-link" style="margin-left:8px" (click)="write.set({ kind: 'credit', invoice: invoice })">Credit note</button>
+              }
+              @if (can(invoice, 'Void')) {
+                <button type="button" class="sgs-link sgs-danger-text" style="margin-left:8px" (click)="write.set({ kind: 'void', invoice: invoice })">Void</button>
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="8" class="sgs-empty">No invoices yet.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <div class="sgs-card-head" style="margin-bottom:8px">
+    <div><h2 class="sgs-section-title">Payments</h2><span class="sgs-caption">money only — lifecycle events live in Activity</span></div>
+    @if (canRecord && hasOpen()) {
+      <button type="button" class="sgs-btn small primary" (click)="payment.emit(null)">+ Record payment</button>
+    }
+  </div>
+  <div class="sgs-table-wrap">
+    <table class="sgs-table">
+      <thead>
+        <tr><th>Received</th><th class="sgs-right">Amount</th><th>Method</th><th>Reference</th><th>Applied to</th><th>Proof</th><th>Recorded by</th></tr>
+      </thead>
+      <tbody>
+        @for (pay of data.payments; track pay.id) {
+          <tr>
+            <td class="sgs-nowrap">{{ pay.receivedOn | sgsDay:true }}</td>
+            <td class="sgs-right sgs-num">{{ pay.currencyCode }} {{ pay.amount | sgsNumber }}</td>
+            <td>{{ pay.method || '—' }}</td>
+            <td>{{ pay.reference || '—' }}</td>
+            <td>{{ pay.invoiceNumber || '—' }}</td>
+            <td>
+              @if (pay.hasProof) { <button type="button" class="sgs-link" (click)="openProof(pay)">{{ pay.proofFileName || 'proof' }}</button> }
+              @else { <span class="sgs-tag bad">missing</span> }
+            </td>
+            <td>{{ pay.recordedByName || 'System' }}</td>
+          </tr>
+        } @empty {
+          <tr><td colspan="7" class="sgs-empty">No payments recorded.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <p class="sgs-caption" style="margin-top:8px">
+    Invoice actions by state — Open / Overdue: record payment, send, PDF, void · Partially paid: record payment, PDF · Paid: PDF, send, credit note · Void: PDF only.
+  </p>
+}
+
+@if (write()) {
+  <sgs-reason-dialog [config]="writeConfig()" [busy]="writeBusy()" [error]="writeError()"
+                     (closed)="write.set(null)" (confirmed)="confirmWrite($event)" />
+}
