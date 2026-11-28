@@ -1,0 +1,78 @@
+namespace SheikhTravelSystem.Application.Features.Subscriptions.Rules;
+
+/// <summary>
+/// Money arithmetic for subscriptions. A subscription has one billing currency; amounts are
+/// rounded to that currency's smallest practical unit (whole rupees for PKR, cents otherwise).
+/// </summary>
+public static class SubscriptionPricing
+{
+    private static readonly HashSet<string> ZeroDecimalCurrencies =
+        new(StringComparer.OrdinalIgnoreCase) { "PKR", "JPY", "KRW", "VND", "IDR" };
+
+    public static decimal Round(decimal amount, string? currencyCode)
+        => Math.Round(
+            amount,
+            ZeroDecimalCurrencies.Contains(currencyCode?.Trim() ?? string.Empty) ? 0 : 2,
+            MidpointRounding.AwayFromZero);
+
+    /// <summary>Vehicles a tenant pays for: its minimum commitment or its active device licences, whichever is larger.</summary>
+    public static int BillableUnits(int minUnits, int activeLicences)
+        => Math.Max(Math.Max(1, minUnits), Math.Max(0, activeLicences));
+
+    public static decimal DiscountPercent(BillingCycle cycle, decimal quarterlyDiscountPct, decimal yearlyDiscountPct)
+        => cycle switch
+        {
+            BillingCycle.Quarterly => quarterlyDiscountPct,
+            BillingCycle.Yearly => yearlyDiscountPct,
+            _ => 0m
+        };
+
+    /// <summary>
+    /// Price of one unit for one whole billing period:
+    /// monthly price × months × (1 − discount). 2,500 yearly at 15% = 25,500.
+    /// </summary>
+    public static decimal UnitPriceForCycle(decimal unitPriceMonthly, BillingCycle cycle, decimal discountPct, string? currencyCode)
+        => Round(unitPriceMonthly * cycle.Months() * (1m - discountPct / 100m), currencyCode);
+
+    /// <summary>Amount of one billing period for <paramref name="units"/> units.</summary>
+    public static decimal PeriodAmount(decimal unitPriceMonthly, int units, BillingCycle cycle, decimal discountPct, string? currencyCode)
+        => Round(UnitPriceForCycle(unitPriceMonthly, cycle, discountPct, currencyCode) * Math.Max(0, units), currencyCode);
+
+    /// <summary>Monthly equivalent of a period amount, for MRR: a yearly 382,500 counts as 31,875 a month.</summary>
+    public static decimal MonthlyEquivalent(decimal periodAmount, BillingCycle cycle, string? currencyCode)
+        => Round(periodAmount / cycle.Months(), currencyCode);
+
+    /// <summary>Days of the period still to be delivered, today included.</summary>
+    public static int DaysLeft(DateOnly periodEnd, DateOnly today)
+        => Math.Max(0, periodEnd.DayNumber - today.DayNumber + 1);
+
+    public static int DaysInPeriod(DateOnly periodStart, DateOnly periodEnd)
+        => Math.Max(1, periodEnd.DayNumber - periodStart.DayNumber + 1);
+
+    /// <summary>
+    /// Immediate plan change inside the current period, prorated by day: credit the unused part
+    /// of the old plan, charge the new plan for the rest of the period.
+    /// </summary>
+    public static PlanChangeQuote QuoteImmediateChange(
+        DateOnly periodStart,
+        DateOnly periodEnd,
+        DateOnly today,
+        decimal oldPeriodAmount,
+        decimal newPeriodAmount,
+        string? currencyCode)
+    {
+        var daysInPeriod = DaysInPeriod(periodStart, periodEnd);
+        var daysLeft = Math.Min(daysInPeriod, DaysLeft(periodEnd, today));
+        var credit = Round(oldPeriodAmount * daysLeft / daysInPeriod, currencyCode);
+        var charge = Round(newPeriodAmount * daysLeft / daysInPeriod, currencyCode);
+        return new PlanChangeQuote(daysLeft, daysInPeriod, credit, charge, charge - credit);
+    }
+}
+
+/// <param name="NetDue">Charge minus credit. Positive = invoice now; negative = credit note.</param>
+public sealed record PlanChangeQuote(
+    int DaysLeft,
+    int DaysInPeriod,
+    decimal CreditUnused,
+    decimal ChargeNew,
+    decimal NetDue);
