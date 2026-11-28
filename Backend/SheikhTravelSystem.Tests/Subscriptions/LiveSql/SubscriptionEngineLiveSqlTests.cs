@@ -245,6 +245,31 @@ public class SubscriptionEngineLiveSqlTests(TravelNexusLiveDbFixture fixture)
     }
 
     [TravelLiveSqlFact]
+    public async Task A_company_s_change_request_is_listed_for_that_company_only_and_closing_it_names_the_company()
+    {
+        var a = await NewCompanyAsync("sub-req-a");
+        var b = await NewCompanyAsync("sub-req-b");
+        using var scope = Scope();
+        var repo = Repo(scope);
+        var owner = new SubscriptionActor(SubscriptionActor.TypeTenant, 77, "Owner", "127.0.0.1");
+
+        var requestId = await repo.CreateChangeRequestAsync(a.TenantId, "ChangePlan", "PRO", 12, "Monthly", "Two more vehicles from January", owner);
+
+        (await repo.GetOpenChangeRequestsAsync(a.TenantId)).Should().ContainSingle(r => r.Id == requestId)
+            .Which.Should().Match<ChangeRequestRecord>(r => r.TenantId == a.TenantId && r.RequestedPlanCode == "PRO" && r.RequestedUnits == 12);
+        (await repo.GetOpenChangeRequestsAsync(b.TenantId)).Should().BeEmpty("another company's request is never listed");
+        // Platform scope: the queue of every company contains it, with the company it belongs to.
+        (await repo.GetOpenChangeRequestsAsync(null)).Should().Contain(r => r.Id == requestId && r.TenantId == a.TenantId);
+
+        var closedFor = await repo.CloseChangeRequestAsync(requestId, "Done", "Moved to Pro", Admin);
+
+        closedFor.Should().Be(a.TenantId, "the audit event must name the company the request belonged to");
+        (await repo.GetOpenChangeRequestsAsync(a.TenantId)).Should().BeEmpty();
+        var again = async () => await repo.CloseChangeRequestAsync(requestId, "Dismissed", null, Admin);
+        await again.Should().ThrowAsync<NotFoundException>("a closed request cannot be closed twice");
+    }
+
+    [TravelLiveSqlFact]
     public async Task One_company_cannot_reach_another_company_s_billing_overrides_or_licences()
     {
         var (a, _, invoiceA) = await ActiveWithInvoiceAsync("sub-iso-a");
