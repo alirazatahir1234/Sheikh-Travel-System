@@ -9,6 +9,8 @@ public class NotificationHub(IUserPresenceService presence) : Hub
 {
     public static string UserGroup(int tenantId, int userId) => $"tenant_{tenantId}:user_{userId}";
     public static string DispatcherGroup(int tenantId) => $"tenant_{tenantId}:dispatchers";
+    /// <summary>Every signed-in user of a company: used to tell clients their entitlement changed.</summary>
+    public static string TenantGroup(int tenantId) => $"tenant_{tenantId}:all";
 
     public override async Task OnConnectedAsync()
     {
@@ -16,6 +18,7 @@ public class NotificationHub(IUserPresenceService presence) : Hub
         if (TryGetIdentity(out tenantId, out var userId))
         {
             await Groups.AddToGroupAsync(Context.ConnectionId, UserGroup(tenantId, userId));
+            await Groups.AddToGroupAsync(Context.ConnectionId, TenantGroup(tenantId));
             await presence.SetBrowserOnlineAsync(userId, true);
         }
 

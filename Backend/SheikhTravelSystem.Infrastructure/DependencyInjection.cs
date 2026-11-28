@@ -368,7 +368,23 @@ public static class DependencyInjection
         services.AddScoped<IPaymentGatewayProvider, JazzCashPaymentGatewayService>();
         services.AddScoped<IPaymentGatewayProvider, EasyPaisaPaymentGatewayService>();
         services.AddScoped<IPaymentGatewayService, ConfiguredPaymentGatewayService>();
-        services.AddHostedService<SubscriptionBillingHostedService>();
+        // Subscription Management: one stored status per tenant, changed by the hourly lifecycle
+        // engine or by an audited platform command. Replaces the daily billing job.
+        services.Configure<SheikhTravelSystem.Application.Features.Subscriptions.SubscriptionManagementOptions>(
+            configuration.GetSection(SheikhTravelSystem.Application.Features.Subscriptions.SubscriptionManagementOptions.Section));
+        services.AddScoped<SheikhTravelSystem.Application.Features.Subscriptions.ISubscriptionRepository,
+            SheikhTravelSystem.Infrastructure.Persistence.Repositories.SubscriptionRepository>();
+        services.AddScoped<SheikhTravelSystem.Application.Features.Subscriptions.IEntitlementService,
+            SheikhTravelSystem.Infrastructure.Services.Subscriptions.EntitlementService>();
+        services.AddScoped<SheikhTravelSystem.Application.Features.Subscriptions.ISubscriptionModuleSync,
+            SheikhTravelSystem.Infrastructure.Services.Subscriptions.SubscriptionModuleSync>();
+        services.AddScoped<SheikhTravelSystem.Infrastructure.Services.Subscriptions.ISubscriptionNotifier,
+            SheikhTravelSystem.Infrastructure.Services.Subscriptions.SubscriptionNotifier>();
+        services.AddScoped<SheikhTravelSystem.Infrastructure.Services.Subscriptions.ISubscriptionTraccarSync,
+            SheikhTravelSystem.Infrastructure.Services.Subscriptions.SubscriptionTraccarSync>();
+        services.AddScoped<SheikhTravelSystem.Infrastructure.Services.Subscriptions.SubscriptionLifecycleRunner>();
+        services.AddHostedService<SheikhTravelSystem.Infrastructure.Services.Subscriptions.SubscriptionLifecycleHostedService>();
+        services.AddHostedService<SheikhTravelSystem.Infrastructure.Services.Subscriptions.SubscriptionOutboxDispatcher>();
         services.AddHostedService<ComplianceReminderHostedService>();
         services.AddHostedService<MaintenanceAlertHostedService>();
         services.AddHostedService<PredictiveMaintenanceDriverNotifyHostedService>();
