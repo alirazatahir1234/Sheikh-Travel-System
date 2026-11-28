@@ -81,7 +81,8 @@ import {
   UpdateAnalyticsReportSchedule,
   GpsLiveFleetVehicleDto,
   FleetTripCreationMode,
-  FleetTripModeSettings
+  FleetTripModeSettings,
+  VehicleActivityReport
 } from '../models/gps-tracking.model';
 import { ApiResponse, PagedResult, normalizePagedResult } from '../models/common.model';
 import {
@@ -814,6 +815,30 @@ export class GpsTrackingService {
     if (options?.playbackMaxPoints != null) params['playbackMaxPoints'] = String(options.playbackMaxPoints);
     if (options?.includeRaw != null) params['includeRaw'] = String(options.includeRaw);
     return this.http.get<HistoryReplayBundle>(`${this.base}/history/replay`, {
+      params,
+      ...this.tenantScopedHttpOptions(options?.tenantScopeId)
+    });
+  }
+
+  /** Vehicle Activity Report for one vehicle and one period; every figure is worked out by the API. */
+  getVehicleActivityReport(
+    vehicleId: number,
+    from: Date,
+    to: Date,
+    options?: {
+      /** Adds the position log appendix. */
+      includePositionLog?: boolean;
+      /** Super Admin company override via X-Tenant-Id. */
+      tenantScopeId?: number | null;
+    }
+  ): Observable<VehicleActivityReport> {
+    const params: Record<string, string> = {
+      vehicleId: String(vehicleId),
+      from: from.toISOString(),
+      to: to.toISOString()
+    };
+    if (options?.includePositionLog) params['includePositionLog'] = 'true';
+    return this.http.get<VehicleActivityReport>(`${this.base}/history/report`, {
       params,
       ...this.tenantScopedHttpOptions(options?.tenantScopeId)
     });

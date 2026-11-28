@@ -39,6 +39,10 @@ export function buildStaticMapUrl(opts: {
   path?: { lat: number; lng: number }[];
   pathColor?: string;
   maptype?: 'roadmap' | 'satellite' | 'hybrid' | 'terrain';
+  /** Fixes the view instead of letting Google fit it to the markers and path. Needs `zoom`. */
+  center?: { lat: number; lng: number };
+  /** 2 returns twice the pixels for the same view (sharp in print). */
+  scale?: 1 | 2;
 }): string | null {
   const key = environment.googleMapsApiKey?.trim();
   if (!key) return null;
@@ -50,6 +54,8 @@ export function buildStaticMapUrl(opts: {
     maptype: opts.maptype ?? 'roadmap'
   });
   if (opts.zoom != null) params.set('zoom', String(opts.zoom));
+  if (opts.center) params.set('center', `${opts.center.lat},${opts.center.lng}`);
+  if (opts.scale != null) params.set('scale', String(opts.scale));
   for (const m of opts.markers ?? []) {
     const color = m.color ?? '0x0f766e';
     const label = m.label ? `label:${m.label}|` : '';

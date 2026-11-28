@@ -274,6 +274,17 @@ const routes: Routes = [
       import('./modules/subscriptions/platform/invoice-print.page').then(m => m.SubscriptionInvoicePrintPage),
     title: 'Invoice'
   },
+  // Print-ready Vehicle Activity Report: a full page of its own (no sidebar), opened in a new tab
+  // from History → Export. Declared before the shell so the shell's `gps-tracking` module does
+  // not claim the path.
+  {
+    path: 'gps-tracking/history/report',
+    canActivate: [authGuard, permissionGuard],
+    data: { permissions: ['GPS.View'] },
+    loadComponent: () =>
+      import('./modules/gps-tracking/history/vehicle-activity-report/vehicle-activity-report.page')
+        .then(m => m.VehicleActivityReportPage),
+  },
 
   // Authenticated ERP shell
   {

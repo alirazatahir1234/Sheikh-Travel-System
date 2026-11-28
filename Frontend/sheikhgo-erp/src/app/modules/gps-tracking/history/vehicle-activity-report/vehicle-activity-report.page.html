@@ -1,0 +1,404 @@
+<!-- ============================== shared pieces ============================== -->
+
+<ng-template #placeTpl let-p>
+  <div class="var-place__geofence" *ngIf="p.geofence">{{ p.geofence }}</div>
+  <div *ngIf="p.address">{{ p.address }}</div>
+  <a class="var-coords" [href]="p.url" target="_blank" rel="noopener noreferrer">{{ p.coords }} ↗</a>
+</ng-template>
+
+<ng-template #sectionHeadTpl let-heading>
+  <header class="var-head var-head--section">
+    <div class="var-brand">
+      <span class="var-logo"><img [src]="logoPath" alt="SheikhGo logo"></span>
+      <div>
+        <div class="var-eyebrow">Vehicle Activity Report · {{ plate }}</div>
+        <h1 class="var-title">{{ heading }}</h1>
+      </div>
+    </div>
+    <div class="var-head__right">{{ sectionRight }}</div>
+  </header>
+</ng-template>
+
+<!-- Trips -->
+<ng-template #tripColsTpl>
+  <colgroup>
+    <col style="width: 76px"><col style="width: 42px"><col style="width: 66px"><col>
+    <col style="width: 66px"><col>
+    <col style="width: 84px"><col style="width: 78px"><col style="width: 74px"><col style="width: 74px">
+  </colgroup>
+  <thead>
+    <tr>
+      <th>Date</th><th>#</th><th>Start</th><th>From</th><th>End</th><th>To</th>
+      <th class="var-r">Duration</th><th class="var-r">Distance km</th><th class="var-r">Max km/h</th><th class="var-r">Avg km/h</th>
+    </tr>
+  </thead>
+</ng-template>
+
+<ng-template #tripRowTpl let-row>
+  <tr *ngIf="row.kind === 'trip'">
+    <td class="var-b">{{ row.showDate ? row.date : '' }}</td>
+    <td>{{ row.number }}</td>
+    <td class="var-b var-nw">{{ row.start }}</td>
+    <td><ng-container *ngTemplateOutlet="placeTpl; context: { $implicit: row.from }"></ng-container></td>
+    <td class="var-b var-nw">{{ row.end }}</td>
+    <td><ng-container *ngTemplateOutlet="placeTpl; context: { $implicit: row.to }"></ng-container></td>
+    <td class="var-r var-nw">{{ row.duration }}</td>
+    <td class="var-r">{{ row.distance }}</td>
+    <td class="var-r">{{ row.max }}</td>
+    <td class="var-r">{{ row.avg }}</td>
+  </tr>
+  <tr class="var-total" *ngIf="row.kind === 'total'">
+    <td colspan="6" class="var-total__label">{{ row.label }}</td>
+    <td class="var-r var-b7 var-nw">{{ row.duration }}</td>
+    <td class="var-r var-b7">{{ row.distance }}</td>
+    <td></td>
+    <td></td>
+  </tr>
+</ng-template>
+
+<!-- Stops -->
+<ng-template #stopColsTpl>
+  <colgroup><col><col style="width: 104px"><col style="width: 98px"><col style="width: 76px"></colgroup>
+  <thead><tr><th>Location</th><th>Arrived</th><th>Left</th><th class="var-r">Duration</th></tr></thead>
+</ng-template>
+
+<ng-template #stopRowTpl let-row>
+  <tr class="var-m-row">
+    <td>
+      <ng-container *ngTemplateOutlet="placeTpl; context: { $implicit: row.place }"></ng-container>
+      <div class="var-chipline" *ngIf="row.overnight"><span class="var-chip var-chip--grey">Overnight</span></div>
+      <div class="var-chipline" *ngIf="row.idling"><span class="var-chip var-chip--amber">{{ row.idling }}</span></div>
+    </td>
+    <td class="var-nw">{{ row.arrived }}</td>
+    <td class="var-nw">{{ row.left }}</td>
+    <td class="var-r var-b var-nw">{{ row.duration }}</td>
+  </tr>
+</ng-template>
+
+<ng-template #stopEmptyTpl>
+  <tr class="var-m-empty"><td colspan="4" class="var-empty">No stops of {{ report?.summary?.minStopMinutes }} minutes or more in this period.</td></tr>
+</ng-template>
+
+<!-- Overspeed -->
+<ng-template #overColsTpl>
+  <colgroup><col style="width: 104px"><col style="width: 56px"><col style="width: 52px"><col style="width: 70px"><col></colgroup>
+  <thead><tr><th>Time</th><th class="var-r">km/h</th><th class="var-r">Over</th><th>Level</th><th>Location</th></tr></thead>
+</ng-template>
+
+<ng-template #overRowTpl let-row>
+  <tr class="var-m-row">
+    <td class="var-nw">{{ row.time }}</td>
+    <td class="var-r var-b7">{{ row.speed }}</td>
+    <td class="var-r">{{ row.over }}</td>
+    <td><span class="var-chip var-chip--b" [ngClass]="'var-chip--' + row.level">{{ row.levelLabel }}</span></td>
+    <td><ng-container *ngTemplateOutlet="placeTpl; context: { $implicit: row.place }"></ng-container></td>
+  </tr>
+</ng-template>
+
+<ng-template #overEmptyTpl>
+  <tr class="var-m-empty"><td colspan="5" class="var-empty">No overspeed events in this period.</td></tr>
+</ng-template>
+
+<ng-template #otherTpl>
+  <div class="var-other var-m-other">
+    <div class="var-other__title">Other events</div>
+    <div *ngFor="let line of otherLines">{{ line }}</div>
+  </div>
+</ng-template>
+
+<!-- Position log -->
+<ng-template #logColsTpl>
+  <colgroup>
+    <col style="width: 112px"><col style="width: 90px"><col>
+    <col style="width: 72px"><col style="width: 96px"><col style="width: 104px"><col style="width: 102px">
+  </colgroup>
+  <thead>
+    <tr>
+      <th>Time</th><th>Status</th><th>Location</th><th class="var-r">km/h</th><th>Direction</th><th>Ignition</th>
+      <th class="var-r">Distance so far km</th>
+    </tr>
+  </thead>
+</ng-template>
+
+<ng-template #logRowTpl let-row>
+  <tr class="var-m-day" *ngIf="row.kind === 'day'"><td colspan="7" class="var-daycell">{{ row.label }}</td></tr>
+  <tr class="var-m-row" *ngIf="row.kind === 'position'">
+    <td class="var-b var-nw">{{ row.time }}</td>
+    <td><span class="var-chip var-chip--b" [ngClass]="'var-chip--' + row.status">{{ row.statusLabel }}</span></td>
+    <td>
+      <div>
+        <ng-container *ngIf="row.address">{{ row.address }} · </ng-container>
+        <a class="var-coords" [href]="row.url" target="_blank" rel="noopener noreferrer">{{ row.coords }} ↗</a>
+      </div>
+      <div class="var-sub" *ngIf="row.note">{{ row.note }}</div>
+    </td>
+    <td class="var-r var-b">{{ row.speed }}</td>
+    <td class="var-nw">{{ row.direction }}</td>
+    <td class="var-nw"><span [ngClass]="'var-ign--' + row.ignition">{{ row.ignitionLabel }}</span></td>
+    <td class="var-r">{{ row.distance }}</td>
+  </tr>
+</ng-template>
+
+<!-- ============================== screen ============================== -->
+
+<div class="var-screen">
+  <div class="var-toolbar">
+    <div class="var-toolbar__title">
+      <strong>Vehicle Activity Report</strong>
+      <span *ngIf="plate"> · {{ plate }}</span>
+      <span class="var-toolbar__meta" *ngIf="pages.length"> · {{ pages.length }} {{ pages.length === 1 ? 'page' : 'pages' }}, A4 landscape</span>
+    </div>
+    <div class="var-toolbar__actions" *ngIf="pages.length">
+      <label class="var-toggle" [class.var-toggle--off]="!hasLog" [attr.title]="hasLog ? null : 'No GPS points to list in this period.'">
+        <input type="checkbox" [checked]="includeLog" [disabled]="!hasLog" (change)="toggleLog($any($event.target).checked)">
+        Include position log
+      </label>
+      <button type="button" class="var-btn" (click)="saveAsPdf()">Save as PDF</button>
+    </div>
+  </div>
+  <p class="var-hint" *ngIf="pages.length">
+    Save as PDF opens the print dialog. Choose “Save as PDF” as the destination.
+  </p>
+
+  <div class="var-state" *ngIf="loading" role="status">
+    Building the report… A long period can take up to a minute.
+  </div>
+  <div class="var-state var-state--error" *ngIf="error" role="alert">{{ error }}</div>
+  <div class="var-state" *ngIf="report && !pages.length && !error" role="status">Laying out the pages…</div>
+
+  <!-- Hidden copy of every table at its real width: row heights are read from here once. -->
+  <div class="var-measure" *ngIf="measuring" #measure aria-hidden="true">
+    <div [style.width.px]="layout.pageWidth - 2 * layout.padX">
+      <table class="var-table var-m-trips">
+        <ng-container *ngTemplateOutlet="tripColsTpl"></ng-container>
+        <tbody>
+          <ng-container *ngFor="let row of tripRows; trackBy: trackByIndex">
+            <ng-container *ngTemplateOutlet="tripRowTpl; context: { $implicit: row }"></ng-container>
+          </ng-container>
+        </tbody>
+      </table>
+      <table class="var-table var-m-log">
+        <ng-container *ngTemplateOutlet="logColsTpl"></ng-container>
+        <tbody>
+          <ng-container *ngFor="let row of logRows; trackBy: trackByIndex">
+            <ng-container *ngTemplateOutlet="logRowTpl; context: { $implicit: row }"></ng-container>
+          </ng-container>
+        </tbody>
+      </table>
+    </div>
+    <div [style.width.px]="(layout.pageWidth - 2 * layout.padX - layout.columnsGap) / 2">
+      <table class="var-table var-m-stops">
+        <ng-container *ngTemplateOutlet="stopColsTpl"></ng-container>
+        <tbody>
+          <ng-container *ngFor="let row of stopRows; trackBy: trackByIndex">
+            <ng-container *ngTemplateOutlet="stopRowTpl; context: { $implicit: row }"></ng-container>
+          </ng-container>
+          <ng-container *ngTemplateOutlet="stopEmptyTpl"></ng-container>
+        </tbody>
+      </table>
+      <table class="var-table var-m-over">
+        <ng-container *ngTemplateOutlet="overColsTpl"></ng-container>
+        <tbody>
+          <ng-container *ngFor="let row of overspeedRows; trackBy: trackByIndex">
+            <ng-container *ngTemplateOutlet="overRowTpl; context: { $implicit: row }"></ng-container>
+          </ng-container>
+          <ng-container *ngTemplateOutlet="overEmptyTpl"></ng-container>
+        </tbody>
+      </table>
+      <ng-container *ngTemplateOutlet="otherTpl"></ng-container>
+    </div>
+  </div>
+
+  <!-- ============================== sheets ============================== -->
+
+  <div class="var-pages" *ngIf="pages.length" [style.zoom]="screenZoom">
+    <section class="var-page" *ngFor="let page of pages; let i = index; trackBy: trackByIndex" [ngClass]="'var-page--' + page.kind">
+      <ng-container [ngSwitch]="page.kind">
+
+        <!-- 1 · Summary -->
+        <ng-container *ngSwitchCase="'summary'">
+          <header class="var-head var-head--main">
+            <div class="var-brand var-brand--main">
+              <span class="var-logo var-logo--main"><img [src]="logoPath" alt="SheikhGo logo"></span>
+              <div>
+                <div class="var-eyebrow">SheikhGo Nexus · Fleet Tracking</div>
+                <h1 class="var-title var-title--main">Vehicle Activity Report</h1>
+              </div>
+            </div>
+            <div class="var-meta">
+              <span class="var-meta__label">Period</span><span class="var-meta__value">{{ periodLong }}</span>
+              <span class="var-meta__label">Time zone</span><span class="var-meta__value">{{ zoneLabel }}</span>
+              <span class="var-meta__label">Generated</span><span class="var-meta__value">{{ generatedLabel }}</span>
+            </div>
+          </header>
+
+          <section class="var-facts">
+            <div *ngFor="let fact of facts">
+              <div class="var-facts__label">{{ fact.label }}</div>
+              <div class="var-facts__value" [class.var-facts__value--strong]="fact.strong">{{ fact.value }}</div>
+            </div>
+          </section>
+
+          <section class="var-cards">
+            <div class="var-card" *ngFor="let card of cards" [class.var-card--warn]="card.warn">
+              <div class="var-card__label">{{ card.label }}</div>
+              <div class="var-card__value">{{ card.value }}<span class="var-card__unit" *ngIf="card.unit"> {{ card.unit }}</span></div>
+              <div class="var-card__note">{{ card.note }}</div>
+            </div>
+          </section>
+
+          <section class="var-overview">
+            <div class="var-panel var-panel--route">
+              <div class="var-panel__head">
+                <h2 class="var-h2">Route overview</h2>
+                <div class="var-keys">
+                  <span class="var-key"><span class="var-key__dot var-key__dot--start"></span>Start</span>
+                  <span class="var-key"><span class="var-key__dot var-key__dot--end"></span>End</span>
+                  <span class="var-key"><span class="var-key__dot var-key__dot--over"></span>Overspeed</span>
+                </div>
+              </div>
+              <div class="var-map" #mapBox>
+                <img class="var-map__image" *ngIf="map?.imageUrl && !mapImageFailed" [src]="map!.imageUrl" alt=""
+                     (error)="mapImageFailed = true">
+                <svg class="var-map__svg" *ngIf="map as m" [attr.viewBox]="'0 0 ' + m.width + ' ' + m.height"
+                     preserveAspectRatio="xMidYMid meet" role="img"
+                     [attr.aria-label]="'GPS track for ' + plate + ', ' + periodDays">
+                  <defs>
+                    <pattern id="var-grid" width="30" height="30" patternUnits="userSpaceOnUse">
+                      <path d="M30 0H0V30" fill="none" stroke="#DCE5E3" stroke-width="1"></path>
+                    </pattern>
+                  </defs>
+                  <rect *ngIf="!m.imageUrl || mapImageFailed" [attr.width]="m.width" [attr.height]="m.height" fill="url(#var-grid)"></rect>
+                  <!-- Over map tiles the track gets a white edge so it reads against the roads. -->
+                  <path *ngIf="m.path && m.imageUrl && !mapImageFailed" [attr.d]="m.path" fill="none" stroke="#FFFFFF"
+                        stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round" opacity="0.85"></path>
+                  <path *ngIf="m.path" [attr.d]="m.path" fill="none" stroke="#0FAF9F" stroke-width="2"
+                        stroke-linejoin="round" stroke-linecap="round" opacity="0.9"></path>
+                  <circle *ngFor="let o of m.overspeeds" [attr.cx]="o.x" [attr.cy]="o.y" r="5" fill="#E36A0E" stroke="#fff" stroke-width="1.5"></circle>
+                  <circle *ngIf="m.start as start" [attr.cx]="start.x" [attr.cy]="start.y" r="6" fill="#15803D" stroke="#fff" stroke-width="2"></circle>
+                  <rect *ngIf="m.end as end" [attr.x]="end.x - 5" [attr.y]="end.y - 5" width="10" height="10" fill="#0E3D3A" stroke="#fff" stroke-width="2"></rect>
+                </svg>
+              </div>
+              <div class="var-caption">{{ routeCaption }}</div>
+            </div>
+
+            <div class="var-panel var-panel--days">
+              <h2 class="var-h2">Distance per day (km)</h2>
+              <div class="var-chart">
+                <div class="var-bar" *ngFor="let bar of bars" [class.var-bar--strong]="bar.strong"
+                     [style.height.px]="bar.heightPx" [attr.title]="bar.title"></div>
+              </div>
+              <div class="var-axis"><span *ngFor="let label of axisLabels">{{ label }}</span></div>
+              <div class="var-extremes" *ngIf="busiest">
+                <span><b>Busiest:</b> {{ busiest }}</span>
+                <span *ngIf="bars.length > 1"><b>Quietest:</b> {{ quietest }}</span>
+              </div>
+              <div class="var-quality">
+                <div class="var-quality__title">Data quality</div>
+                <div *ngFor="let line of qualityLines">• {{ line }}</div>
+              </div>
+            </div>
+          </section>
+        </ng-container>
+
+        <!-- 2 · Trips -->
+        <ng-container *ngSwitchCase="'trips'">
+          <ng-container *ngIf="$any(page) as p">
+            <ng-container *ngTemplateOutlet="sectionHeadTpl; context: { $implicit: 'Trips' }"></ng-container>
+            <div class="var-pillrow" *ngIf="p.first">
+              <span class="var-pill">{{ tripsPill }}</span>
+              <span>{{ tripsNote }}</span>
+            </div>
+            <table class="var-table">
+              <ng-container *ngTemplateOutlet="tripColsTpl"></ng-container>
+              <tbody>
+                <ng-container *ngFor="let row of p.rows; trackBy: trackByIndex">
+                  <ng-container *ngTemplateOutlet="tripRowTpl; context: { $implicit: row }"></ng-container>
+                </ng-container>
+                <tr *ngIf="!p.rows.length"><td colspan="10" class="var-empty">No trips in this period.</td></tr>
+              </tbody>
+            </table>
+            <div class="var-legend" *ngIf="p.first">
+              Location = geofence name (if any) → street address → coordinates (5 decimals ≈ 1 m). Click the coordinates to open the exact point in Google Maps.
+            </div>
+          </ng-container>
+        </ng-container>
+
+        <!-- 3 · Stops & events -->
+        <ng-container *ngSwitchCase="'stops'">
+          <ng-container *ngIf="$any(page) as p">
+            <ng-container *ngTemplateOutlet="sectionHeadTpl; context: { $implicit: 'Stops & events' }"></ng-container>
+            <section class="var-columns">
+              <div class="var-column" *ngFor="let column of p.columns; trackBy: trackByIndex">
+                <ng-container *ngIf="column.kind === 'stops'">
+                  <h2 class="var-h2 var-h2--column">Stops &amp; parking
+                    <span class="var-h2__note">{{ column.continued ? '· continued' : stopsHeadingNote }}</span>
+                  </h2>
+                  <table class="var-table">
+                    <ng-container *ngTemplateOutlet="stopColsTpl"></ng-container>
+                    <tbody>
+                      <ng-container *ngFor="let row of column.stops; trackBy: trackByIndex">
+                        <ng-container *ngTemplateOutlet="stopRowTpl; context: { $implicit: row }"></ng-container>
+                      </ng-container>
+                      <ng-container *ngIf="!column.stops.length">
+                        <ng-container *ngTemplateOutlet="stopEmptyTpl"></ng-container>
+                      </ng-container>
+                    </tbody>
+                  </table>
+                </ng-container>
+
+                <ng-container *ngIf="column.kind === 'overspeed'">
+                  <ng-container *ngIf="column.overspeeds.length || !column.continued">
+                    <h2 class="var-h2 var-h2--column">Overspeed events
+                      <span class="var-h2__note">{{ column.continued ? '· continued' : overspeedHeadingNote }}</span>
+                    </h2>
+                    <table class="var-table">
+                      <ng-container *ngTemplateOutlet="overColsTpl"></ng-container>
+                      <tbody>
+                        <ng-container *ngFor="let row of column.overspeeds; trackBy: trackByIndex">
+                          <ng-container *ngTemplateOutlet="overRowTpl; context: { $implicit: row }"></ng-container>
+                        </ng-container>
+                        <ng-container *ngIf="!column.overspeeds.length">
+                          <ng-container *ngTemplateOutlet="overEmptyTpl"></ng-container>
+                        </ng-container>
+                      </tbody>
+                    </table>
+                  </ng-container>
+                  <ng-container *ngIf="column.showOther">
+                    <ng-container *ngTemplateOutlet="otherTpl"></ng-container>
+                  </ng-container>
+                </ng-container>
+              </div>
+            </section>
+          </ng-container>
+        </ng-container>
+
+        <!-- 4 · Position log (appendix) -->
+        <ng-container *ngSwitchCase="'log'">
+          <ng-container *ngIf="$any(page) as p">
+            <ng-container *ngTemplateOutlet="sectionHeadTpl; context: { $implicit: 'Position log' }"></ng-container>
+            <div class="var-pillrow" *ngIf="p.first">
+              <span class="var-pill">{{ logPill }}</span>
+              <span>{{ logNote }}</span>
+            </div>
+            <table class="var-table">
+              <ng-container *ngTemplateOutlet="logColsTpl"></ng-container>
+              <tbody>
+                <ng-container *ngFor="let row of p.rows; trackBy: trackByIndex">
+                  <ng-container *ngTemplateOutlet="logRowTpl; context: { $implicit: row }"></ng-container>
+                </ng-container>
+              </tbody>
+            </table>
+            <div class="var-legend var-legend--log" *ngIf="p.first">{{ logLegend }}</div>
+          </ng-container>
+        </ng-container>
+
+      </ng-container>
+
+      <footer class="var-foot">
+        <span>SheikhGo Technologies · Driving Businesses Through Technology</span>
+        <span>{{ pageNumber(i) }}</span>
+      </footer>
+    </section>
+  </div>
+</div>
