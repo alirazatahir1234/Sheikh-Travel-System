@@ -745,3 +745,25 @@
     border-color: var(--stb-primary, #0f766e);
   }
 }
+
+.subscription-cell {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-decoration: none;
+  color: inherit;
+  padding: 4px 0;
+}
+
+.subscription-line {
+  font-size: 11px;
+  line-height: 14px;
+  color: #64748b;
+  white-space: nowrap;
+
+  &.urgent {
+    color: #dc2626;
+    font-weight: 600;
+  }
+}

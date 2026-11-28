@@ -43,6 +43,7 @@ public static partial class SubscriptionManagementMigration
         await CreateSchemaAsync(connection, cancellationToken);
         await SeedPlanVersionsAsync(connection, cancellationToken);
         await SeedPermissionsAsync(connection, cancellationToken);
+        await SeedMenusAsync(connection, cancellationToken);
         var migrated = await MigrateTenantsAsync(connection, logger, DateTimeOffset.UtcNow, cancellationToken);
         await MoveLifecycleRowsToEventsAsync(connection, cancellationToken);
         var licences = await BackfillDeviceLicencesAsync(connection, cancellationToken);
@@ -124,6 +125,39 @@ public static partial class SubscriptionManagementMigration
     }
 
     // ── Permissions and platform roles ──────────────────────────────────────────────────────
+
+    /// <summary>
+    /// The platform menu: "Plans" becomes "Subscriptions" and "Plan catalog" is added beside it.
+    /// Both are shown by the View permission. Safe to run again: it matches on the route.
+    /// </summary>
+    private static async Task SeedMenusAsync(IDbConnection connection, CancellationToken ct)
+    {
+        if (await connection.ExecuteScalarAsync<int>(new CommandDefinition(
+                "SELECT COUNT(*) FROM sys.tables WHERE name = N'PlatformMenus'", cancellationToken: ct)) == 0)
+            return;
+
+        await connection.ExecuteAsync(new CommandDefinition("""
+            UPDATE PlatformMenus
+            SET Name = N'Subscriptions', Route = N'/platform/subscriptions', PermissionCode = @View
+            WHERE Route = N'/platform/subscription-management';
+
+            INSERT INTO PlatformMenus (ModuleId, ParentId, Name, Route, Icon, PermissionCode, SortOrder, IsActive)
+            SELECT pm.ModuleId, pm.ParentId, N'Plan catalog', N'/platform/plans', N'sell', @View, pm.SortOrder, 1
+            FROM PlatformMenus pm
+            WHERE pm.Route = N'/platform/subscriptions'
+              AND NOT EXISTS (SELECT 1 FROM PlatformMenus x WHERE x.Route = N'/platform/plans');
+
+            -- Columns a later menu migration added: the label follows the name, the new row sits in the same category.
+            IF COL_LENGTH('PlatformMenus', 'DisplayName') IS NOT NULL
+                EXEC(N'UPDATE PlatformMenus SET DisplayName = Name
+                       WHERE Route IN (N''/platform/subscriptions'', N''/platform/plans'')');
+            IF COL_LENGTH('PlatformMenus', 'Category') IS NOT NULL
+                EXEC(N'UPDATE p SET p.Category = s.Category
+                       FROM PlatformMenus p
+                       INNER JOIN PlatformMenus s ON s.Route = N''/platform/subscriptions''
+                       WHERE p.Route = N''/platform/plans'' AND p.Category IS NULL');
+            """, new { View = SubscriptionPermissions.View }, cancellationToken: ct));
+    }
 
     private static async Task SeedPermissionsAsync(IDbConnection connection, CancellationToken ct)
     {

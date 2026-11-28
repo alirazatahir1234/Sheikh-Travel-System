@@ -38,7 +38,7 @@
 
     <div class="sgs-kpis">
       @for (tile of tiles(); track tile.key) {
-        <button type="button" class="sgs-kpi" [class.clickable]="!!tile.status" [class.selected]="!!tile.status && statusFilter === tile.status"
+        <button type="button" class="sgs-kpi" [class.money]="!tile.status" [class.clickable]="!!tile.status" [class.selected]="!!tile.status && statusFilter === tile.status"
                 [disabled]="!tile.status" (click)="filterByStatus(tile.status)"
                 [attr.aria-pressed]="tile.status ? statusFilter === tile.status : null">
           <div class="label">
@@ -158,7 +158,7 @@
                   <span class="sgs-muted">No plan yet</span>
                 } @else {
                   <div>{{ row.planName }} v{{ row.planVersion }}</div>
-                  <div class="second-line">{{ planLine(row) }}</div>
+                  <div class="second-line sgs-nowrap">{{ planLine(row) }}</div>
                 }
               </td>
               <td class="sgs-nowrap"><sgs-status-chip [status]="row.status" [hold]="row.isManualHold" /></td>
@@ -170,7 +170,7 @@
                   </div>
                 }
               </td>
-              <td>
+              <td class="sgs-nowrap">
                 <div [class.sgs-danger-text]="row.keyDateUrgent" [class.sgs-strong]="row.keyDateUrgent">{{ keyDate(row) }}</div>
                 <div class="second-line">{{ row.keyDateHint }}</div>
               </td>

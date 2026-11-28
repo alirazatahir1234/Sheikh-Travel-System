@@ -34,12 +34,12 @@ import { SubscriptionsNavComponent } from './subscriptions-nav.component';
       @if (page(); as data) {
         @let k = data.kpis;
         <div class="sgs-kpis" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
-          <div class="sgs-kpi"><div class="label">MRR</div><div class="value" [title]="k.mrr | sgsAmounts">{{ k.mrr | sgsAmounts }}</div><div class="hint">active + dunning + cancelling</div></div>
-          <div class="sgs-kpi"><div class="label">ARR</div><div class="value" [title]="arr() | sgsAmounts">{{ arr() | sgsAmounts }}</div><div class="hint">MRR × 12</div></div>
-          <div class="sgs-kpi"><div class="label">Outstanding</div><div class="value" [title]="k.outstanding | sgsAmounts">{{ k.outstanding | sgsAmounts }}</div>
+          <div class="sgs-kpi money"><div class="label">MRR</div><div class="value" [title]="k.mrr | sgsAmounts">{{ k.mrr | sgsAmounts }}</div><div class="hint">active + dunning + cancelling</div></div>
+          <div class="sgs-kpi money"><div class="label">ARR</div><div class="value" [title]="arr() | sgsAmounts">{{ arr() | sgsAmounts }}</div><div class="hint">MRR × 12</div></div>
+          <div class="sgs-kpi money"><div class="label">Outstanding</div><div class="value" [title]="k.outstanding | sgsAmounts">{{ k.outstanding | sgsAmounts }}</div>
             <div class="hint">{{ k.tenantsWithOutstanding }} tenant{{ k.tenantsWithOutstanding === 1 ? '' : 's' }}</div></div>
-          <div class="sgs-kpi"><div class="label">Past due</div><div class="value">{{ k.pastDueOutstanding | sgsAmounts }}</div><div class="hint">{{ k.pastDue }} compan{{ k.pastDue === 1 ? 'y' : 'ies' }}</div></div>
-          <div class="sgs-kpi"><div class="label">Restricted</div><div class="value">{{ k.restrictedOutstanding | sgsAmounts }}</div><div class="hint">{{ k.restricted }} compan{{ k.restricted === 1 ? 'y' : 'ies' }}</div></div>
+          <div class="sgs-kpi money"><div class="label">Past due</div><div class="value">{{ k.pastDueOutstanding | sgsAmounts }}</div><div class="hint">{{ k.pastDue }} compan{{ k.pastDue === 1 ? 'y' : 'ies' }}</div></div>
+          <div class="sgs-kpi money"><div class="label">Restricted</div><div class="value">{{ k.restrictedOutstanding | sgsAmounts }}</div><div class="hint">{{ k.restricted }} compan{{ k.restricted === 1 ? 'y' : 'ies' }}</div></div>
           <div class="sgs-kpi"><div class="label">Paying companies</div><div class="value">{{ paying() }}</div><div class="hint">of {{ total() }} in total</div></div>
         </div>
 

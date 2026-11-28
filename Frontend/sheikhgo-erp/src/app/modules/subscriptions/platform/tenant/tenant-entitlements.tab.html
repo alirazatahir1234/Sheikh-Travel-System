@@ -16,7 +16,7 @@
             @for (module of group.modules; track module.code) {
               <tr>
                 <td>
-                  <span class="primary-line">{{ module.name }}</span> <span class="sgs-code">{{ module.code }}</span>
+                  <span class="primary-line">{{ module.name }}</span>&ngsp;<span class="sgs-code">{{ module.code }}</span>
                   @if (module.features.length) {
                     <button type="button" class="sgs-link" style="margin-left:6px;font-size:11px" (click)="toggle(module.code)"
                             [attr.aria-expanded]="expanded().has(module.code)">
