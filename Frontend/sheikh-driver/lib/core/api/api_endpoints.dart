@@ -66,6 +66,9 @@ abstract class ApiEndpoints {
   static const changePassword = '/users/change-password';
   static const appVersion = '/driver-app/app-version';
 
+  // Subscription: what the signed-in user's company may use right now.
+  static const myEntitlements = '/me/entitlements';
+
   // SOS
   static const sos = '/driver-app/sos';
   static String sosStatus(int id) => '/driver-app/sos/$id/status';

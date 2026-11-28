@@ -9,6 +9,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../config/app_config.dart';
 import '../errors/app_exception.dart';
 import '../errors/error_handler.dart';
+import '../subscription/company_account_pause.dart';
 import 'api_endpoints.dart';
 
 const _accessTokenKey = 'fleet_access_token';
@@ -89,6 +90,10 @@ final dioProvider = Provider<Dio>((ref) {
 
   dio.interceptors.add(_RetryInterceptor(dio));
   dio.interceptors.add(_AuthInterceptor(dio, storage, sessionInvalidation));
+  // HTTP 402 "company account paused" raises the app-wide notice.
+  dio.interceptors.add(
+    SubscriptionPauseInterceptor(ref.read(companyAccountPauseProvider)),
+  );
 
   if (AppConfig.shouldPinCertificates) {
     _applyCertPinning(dio);
