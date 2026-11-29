@@ -75,7 +75,13 @@ public record GetGpsTripsQuery(
     double? MaxDistanceKm = null,
     decimal? MinAvgSpeedKmh = null,
     decimal? MaxAvgSpeedKmh = null,
-    string? Status = null)
+    string? Status = null,
+    /// <summary>
+    /// Saved trips only (GpsTrips, then local detection from saved positions): no Traccar report calls
+    /// and no endpoint/address enrichment. For aggregates that need only vehicle, start, distance and
+    /// duration — the driver ranking waited ~50 s on the Traccar fan-out.
+    /// </summary>
+    bool PersistedOnly = false)
     : IRequest<ApiResponse<PagedResult<GpsTripDto>>>;
 
 public class GetGpsTripsQueryHandler(IGpsTrackingRepository gpsTrackingRepository)

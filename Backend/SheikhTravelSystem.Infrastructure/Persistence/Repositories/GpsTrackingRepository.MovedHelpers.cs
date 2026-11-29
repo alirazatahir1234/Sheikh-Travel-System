@@ -394,7 +394,8 @@ public sealed partial class GpsTrackingRepository
         int vehicleId,
         DateTime fromDate,
         DateTime toDate,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool persistedOnly = false)
     {
         var source = await connection.QueryFirstOrDefaultAsync<TripVehicleSourceRow>(new CommandDefinition(
             """
@@ -413,7 +414,7 @@ public sealed partial class GpsTrackingRepository
         }
 
         var opts = traccarOptions.Value;
-        if (opts.IsConfigured && opts.Enabled && source.TraccarDeviceId.HasValue)
+        if (!persistedOnly && opts.IsConfigured && opts.Enabled && source.TraccarDeviceId.HasValue)
         {
             var traccarTrips = await traccar.GetTripsAsync(
                 source.TraccarDeviceId.Value,
@@ -435,7 +436,7 @@ public sealed partial class GpsTrackingRepository
             return ApiResponse<List<GpsTripDto>>.SuccessResponse(TraccarTripMapper.EnrichAll(mapped));
         }
 
-        if (opts.IsConfigured && opts.Enabled && !source.TraccarDeviceId.HasValue)
+        if (!persistedOnly && opts.IsConfigured && opts.Enabled && !source.TraccarDeviceId.HasValue)
         {
             return ApiResponse<List<GpsTripDto>>.FailResponse(
                 "This vehicle has no Traccar-linked GPS device. Install a tracker or link an existing device.");
@@ -556,7 +557,7 @@ public sealed partial class GpsTrackingRepository
         // Prefer Traccar for linked vehicles (matches single-vehicle path). Local GpsTrips has no
         // lat/lng columns — using it first left fleet rows as "Location unavailable".
         var opts = traccarOptions.Value;
-        if (opts.IsConfigured && opts.Enabled)
+        if (!request.PersistedOnly && opts.IsConfigured && opts.Enabled)
         {
             var traccarCandidates = vehicles
                 .Where(v => v.TraccarDeviceId.HasValue)
