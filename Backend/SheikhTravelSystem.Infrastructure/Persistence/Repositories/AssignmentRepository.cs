@@ -168,6 +168,20 @@ public sealed class AssignmentRepository(IDbConnectionFactory dbFactory) : IAssi
         };
     }
 
+    public async Task<AssignmentListItemDto?> GetByIdAsync(int tenantId, int assignmentId, CancellationToken cancellationToken = default)
+    {
+        using var connection = dbFactory.CreateConnection();
+        return await connection.QuerySingleOrDefaultAsync<AssignmentListItemDto>(
+            new CommandDefinition(
+                $"""
+                SELECT {AssignmentSql.ListSelect}
+                {AssignmentSql.ListFrom}
+                WHERE a.Id = @Id AND a.IsDeleted = 0 AND v.TenantId = @TenantId
+                """,
+                new { Id = assignmentId, TenantId = tenantId },
+                cancellationToken: cancellationToken));
+    }
+
     public async Task<AssignmentStatsDto> GetStatsAsync(int tenantId, CancellationToken cancellationToken = default)
     {
         using var connection = dbFactory.CreateConnection();
@@ -443,6 +457,37 @@ public sealed class AssignmentRepository(IDbConnectionFactory dbFactory) : IAssi
             transaction.Rollback();
             throw;
         }
+    }
+
+    public async Task ExtendAsync(
+        int tenantId, int assignmentId, DateTime newEndAtUtc, string? reason, string modifiedBy,
+        CancellationToken cancellationToken = default)
+    {
+        using var connection = dbFactory.CreateConnection();
+
+        var existing = await connection.QuerySingleOrDefaultAsync<(int Id, int VehicleId, int? DriverId, string Status, DateTime StartAt)>(
+            new CommandDefinition(
+                @"SELECT a.Id, a.VehicleId, a.DriverId, a.Status, a.StartAt
+                  FROM AssignmentHistory a INNER JOIN Vehicles v ON a.VehicleId = v.Id
+                  WHERE a.Id = @Id AND v.TenantId = @TenantId AND a.IsDeleted = 0",
+                new { Id = assignmentId, TenantId = tenantId }, cancellationToken: cancellationToken));
+
+        if (existing.Id == 0) throw new NotFoundException("Assignment", assignmentId);
+        if (!AssignmentValidation.IsOpenStatus(existing.Status))
+            throw new ConflictException("Only open assignments can be extended.");
+        if (newEndAtUtc <= existing.StartAt || newEndAtUtc <= DateTime.UtcNow)
+            throw new ConflictException("The new return time must be in the future and after the start.");
+
+        await connection.ExecuteAsync(new CommandDefinition(
+            @"UPDATE a SET a.EndAt = @NewEndAt, a.ModifiedAt = GETUTCDATE(), a.ModifiedBy = @ModifiedBy
+              FROM AssignmentHistory a INNER JOIN Vehicles v ON a.VehicleId = v.Id
+              WHERE a.Id = @Id AND v.TenantId = @TenantId",
+            new { Id = assignmentId, TenantId = tenantId, NewEndAt = newEndAtUtc, ModifiedBy = modifiedBy },
+            cancellationToken: cancellationToken));
+
+        await WriteChangelogAsync(connection, tenantId, assignmentId,
+            existing.VehicleId, null, existing.DriverId, null,
+            "Extended", NullIfEmpty(reason) ?? $"Return moved to {newEndAtUtc:yyyy-MM-dd HH:mm} UTC", modifiedBy, cancellationToken);
     }
 
     public async Task CompleteAsync(

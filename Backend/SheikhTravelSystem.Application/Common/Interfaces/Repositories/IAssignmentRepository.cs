@@ -29,6 +29,9 @@ public interface IAssignmentRepository
         DateTime? dateTo,
         CancellationToken cancellationToken = default);
 
+    /// <summary>One assignment of the tenant, or null (also for another tenant's id).</summary>
+    Task<AssignmentListItemDto?> GetByIdAsync(int tenantId, int assignmentId, CancellationToken cancellationToken = default);
+
     Task<AssignmentStatsDto> GetStatsAsync(int tenantId, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<AssignmentChangelogDto>> GetChangelogAsync(
@@ -47,6 +50,11 @@ public interface IAssignmentRepository
 
     Task<int> TransferAsync(
         int tenantId, int assignmentId, TransferAssignmentRequest body, string modifiedBy,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Move the expected return of an open assignment later; writes a changelog row.</summary>
+    Task ExtendAsync(
+        int tenantId, int assignmentId, DateTime newEndAtUtc, string? reason, string modifiedBy,
         CancellationToken cancellationToken = default);
 
     Task CompleteAsync(
