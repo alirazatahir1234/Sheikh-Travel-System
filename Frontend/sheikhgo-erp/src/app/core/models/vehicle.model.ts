@@ -41,6 +41,7 @@ export interface VehicleListItem {
   insuranceExpiryDate?: string | null;
   status: VehicleStatus;
   branchId?: number | null;
+  departmentId?: number | null;
   createdAt: string;
   driverName?: string | null;
   driverId?: number | null;

@@ -11,6 +11,14 @@ import { WebsiteShellComponent } from './modules/website/website-shell.component
 const routes: Routes = [
   { path: 'auth', loadChildren: () => import('./modules/auth/auth.module').then(m => m.AuthModule) },
   { path: 'login', redirectTo: 'auth/login', pathMatch: 'full' },
+  {
+    // Redesigned Vehicles · Drivers · Assignments (design canvas), full-screen with its own rail and top bar.
+    // Runs beside the classic /vehicles, /drivers and /fleet/assignments screens until it replaces them.
+    path: 'fleet-v2',
+    canActivate: [authGuard, permissionGuard],
+    data: { permissions: ['Vehicle.View', 'Driver.View'] },
+    loadChildren: () => import('./features/fleet-v2/fleet.routes').then(m => m.FLEET_V2_ROUTES)
+  },
 
   {
     path: 'rate/:token',
