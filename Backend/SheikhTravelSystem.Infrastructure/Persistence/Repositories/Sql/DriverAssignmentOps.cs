@@ -65,6 +65,39 @@ internal static class DriverAssignmentOps
             transaction: transaction,
             cancellationToken: cancellationToken));
 
+    /// <summary>
+    /// A vehicle that is deleted or retired cannot stay assigned: its open (Active/Scheduled) assignments
+    /// are completed now, each with a changelog row, so no assignment is left pointing at a vehicle the
+    /// lists no longer show. Returns the number of assignments closed.
+    /// </summary>
+    public static async Task<int> CloseOpenAssignmentsForVehicleAsync(
+        IDbConnection connection,
+        int tenantId,
+        int vehicleId,
+        string reason,
+        IDbTransaction? transaction,
+        CancellationToken cancellationToken)
+    {
+        await connection.ExecuteAsync(new CommandDefinition(
+            @"INSERT INTO FleetAssignmentChangelog (TenantId, AssignmentId, OldVehicleId, NewVehicleId,
+                OldDriverId, NewDriverId, ActionType, Reason, CreatedBy, CreatedAt)
+              SELECT TenantId, Id, VehicleId, NULL, DriverId, NULL, N'Completed', @Reason, N'system', GETUTCDATE()
+              FROM AssignmentHistory
+              WHERE TenantId = @TenantId AND VehicleId = @VehicleId AND IsDeleted = 0
+                AND Status IN (N'Active', N'Scheduled')",
+            new { TenantId = tenantId, VehicleId = vehicleId, Reason = reason },
+            transaction: transaction,
+            cancellationToken: cancellationToken));
+
+        return await connection.ExecuteAsync(new CommandDefinition(
+            @"UPDATE AssignmentHistory SET Status = N'Completed', EndAt = GETUTCDATE(), ModifiedAt = GETUTCDATE()
+              WHERE TenantId = @TenantId AND VehicleId = @VehicleId AND IsDeleted = 0
+                AND Status IN (N'Active', N'Scheduled')",
+            new { TenantId = tenantId, VehicleId = vehicleId },
+            transaction: transaction,
+            cancellationToken: cancellationToken));
+    }
+
     public static async Task EnsureVehicleAvailableForDriverAsync(
         IDbConnection connection,
         int tenantId,

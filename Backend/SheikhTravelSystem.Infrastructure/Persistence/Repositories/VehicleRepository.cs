@@ -409,18 +409,27 @@ public sealed class VehicleRepository(IDbConnectionFactory dbFactory) : IVehicle
                 new { Id = id, TenantId = tenantId },
                 cancellationToken: cancellationToken))).ToList();
 
+        DriverAssignmentOps.OpenConnection(connection);
+        using var transaction = connection.BeginTransaction();
+
+        await DriverAssignmentOps.CloseOpenAssignmentsForVehicleAsync(
+            connection, tenantId, id, "Vehicle deleted", transaction, cancellationToken);
+
         await connection.ExecuteAsync(
             new CommandDefinition(
                 "UPDATE VehicleDocuments SET IsDeleted = 1, UpdatedAt = @UpdatedAt WHERE VehicleId = @Id AND TenantId = @TenantId",
                 new { UpdatedAt = DateTime.UtcNow, Id = id, TenantId = tenantId },
+                transaction: transaction,
                 cancellationToken: cancellationToken));
 
         await connection.ExecuteAsync(
             new CommandDefinition(
                 "UPDATE Vehicles SET IsDeleted = 1, UpdatedAt = @UpdatedAt WHERE Id = @Id AND TenantId = @TenantId",
                 new { UpdatedAt = DateTime.UtcNow, Id = id, TenantId = tenantId },
+                transaction: transaction,
                 cancellationToken: cancellationToken));
 
+        transaction.Commit();
         return fileUrls;
     }
 
@@ -442,12 +451,21 @@ public sealed class VehicleRepository(IDbConnectionFactory dbFactory) : IVehicle
             ? VehicleStatus.Retired
             : VehicleStatus.Available;
 
+        DriverAssignmentOps.OpenConnection(connection);
+        using var transaction = connection.BeginTransaction();
+
+        if (newStatus == VehicleStatus.Retired)
+            await DriverAssignmentOps.CloseOpenAssignmentsForVehicleAsync(
+                connection, tenantId, id, "Vehicle retired", transaction, cancellationToken);
+
         await connection.ExecuteAsync(
             new CommandDefinition(
                 "UPDATE Vehicles SET Status = @Status, UpdatedAt = @UpdatedAt WHERE Id = @Id AND TenantId = @TenantId",
                 new { Id = id, Status = (int)newStatus, UpdatedAt = DateTime.UtcNow, TenantId = tenantId },
+                transaction: transaction,
                 cancellationToken: cancellationToken));
 
+        transaction.Commit();
         return newStatus;
     }
 
@@ -460,11 +478,21 @@ public sealed class VehicleRepository(IDbConnectionFactory dbFactory) : IVehicle
         if (!exists)
             throw new NotFoundException("Vehicle", id);
 
+        DriverAssignmentOps.OpenConnection(connection);
+        using var transaction = connection.BeginTransaction();
+
+        if (status == VehicleStatus.Retired)
+            await DriverAssignmentOps.CloseOpenAssignmentsForVehicleAsync(
+                connection, tenantId, id, "Vehicle retired", transaction, cancellationToken);
+
         await connection.ExecuteAsync(
             new CommandDefinition(
                 "UPDATE Vehicles SET Status = @Status, UpdatedAt = @UpdatedAt WHERE Id = @Id AND TenantId = @TenantId",
                 new { Status = (int)status, UpdatedAt = DateTime.UtcNow, Id = id, TenantId = tenantId },
+                transaction: transaction,
                 cancellationToken: cancellationToken));
+
+        transaction.Commit();
     }
 
     public async Task<int> AssignDriverAsync(
