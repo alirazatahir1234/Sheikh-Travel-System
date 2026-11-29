@@ -25,7 +25,7 @@ import {
   VehicleListItem,
   VehicleStatus,
   VehicleStatusLabels,
-  normalizeVehicleStatus
+  VehicleSummary
 } from '../../../core/models/vehicle.model';
 import { formatRelativeTime } from '../../../core/utils/relative-time.util';
 import { FleetSummaryCardComponent, FleetSummaryCardData } from '../components/fleet-summary-card/fleet-summary-card.component';
@@ -44,12 +44,8 @@ import {
 } from '../models/vehicle-inventory.model';
 import { UiSelectOption } from '../../../shared/components/ui/types/ui.types';
 import {
-  isInsuranceAttention,
-  isGpsOnline,
-  isMaintenanceDue,
   matchesVehicleFilters,
-  normalizeVehicleFilters,
-  vehicleHasTracker
+  normalizeVehicleFilters
 } from '../utils/vehicle-filter.util';
 
 @Component({
@@ -104,6 +100,8 @@ export class VehicleInventoryPageComponent implements OnInit {
 
   readonly allRows = signal<VehicleListItem[]>([]);
   readonly dashboard = signal<FleetDashboardSummary | null>(null);
+  /** Server-side register KPIs (whole tenant fleet) — CLAUDE.md: never computed from the list. */
+  readonly summary = signal<VehicleSummary | null>(null);
   readonly filters = signal<VehicleFilters>({ ...EMPTY_VEHICLE_FILTERS });
   readonly pagination = signal<VehiclePagination>({ page: 1, pageSize: 25, total: 0 });
   readonly selection = signal<Set<number>>(new Set());
@@ -164,86 +162,76 @@ export class VehicleInventoryPageComponent implements OnInit {
     return `Showing ${this.displayRows().length} of ${shown} vehicles`;
   });
 
-  /** Active fleet for KPIs — excludes Draft + Retired (matches default dashboard). */
-  readonly fleetRows = computed(() =>
-    this.allRows().filter(r => {
-      const s = normalizeVehicleStatus(r.status);
-      return s !== VehicleStatus.Draft && s !== VehicleStatus.Retired;
-    })
-  );
-
   readonly kpiCards = computed<FleetSummaryCardData[]>(() => {
-    const rows = this.fleetRows();
-    const onTrip = rows.filter(r => normalizeVehicleStatus(r.status) === VehicleStatus.OnTrip).length;
-    const available = rows.filter(r => normalizeVehicleStatus(r.status) === VehicleStatus.Available).length;
-    const total = rows.length;
-    const maintenance = rows.filter(r => isMaintenanceDue(r)).length;
+    const k = this.summary();
+    const n = (v: number | undefined) => (k == null || v == null ? '—' : v.toLocaleString());
+    const total = k?.totalFleet ?? 0;
+    const onTrip = k?.onTrip ?? 0;
     const utilization = total > 0 ? Math.round((onTrip / total) * 100) : 0;
-    const gpsConnected = rows.filter(r => isGpsOnline(r)).length;
-    const gpsOffline = rows.filter(r => vehicleHasTracker(r) && !isGpsOnline(r)).length;
-    const insuranceAlerts = rows.filter(r => isInsuranceAttention(r)).length;
-    const noTracker = rows.filter(r => !vehicleHasTracker(r)).length;
+    const gpsWindow = k?.gpsOnlineWindowMinutes ?? 30;
+    const insWindow = k?.insuranceWindowDays ?? 30;
+    const insuranceAlerts = k == null ? undefined : k.insuranceExpired + k.insuranceExpiringSoon;
 
     return [
       {
         icon: 'local_shipping',
         title: 'Total Fleet Assets',
-        value: total.toLocaleString(),
-        subtext: 'Excludes drafts & retired',
+        value: n(k?.totalFleet),
+        subtext: 'Now · excludes drafts & retired',
         variant: 'neutral'
       },
       {
         icon: 'route',
         title: 'Active / On Route',
-        value: onTrip.toLocaleString(),
+        value: n(k?.onTrip),
         progress: utilization,
-        subtext: `${onTrip} on route`,
+        subtext: `Now · ${utilization}% of fleet`,
         variant: 'operational'
       },
       {
         icon: 'warning',
         title: 'Maintenance Due',
-        value: maintenance.toLocaleString(),
-        alert: maintenance > 0,
-        subtext: 'Status or service overdue',
+        value: n(k?.maintenanceDue),
+        alert: (k?.maintenanceDue ?? 0) > 0,
+        subtext: 'Now · in workshop or service overdue',
         variant: 'risk'
       },
       {
         icon: 'check_circle',
         title: 'Available / Ready',
-        value: available.toLocaleString(),
-        subtext: 'Fleet ready',
+        value: n(k?.available),
+        subtext: 'Now · status Available',
         variant: 'operational'
       },
       {
         icon: 'gps_fixed',
         title: 'GPS Connected',
-        value: gpsConnected.toLocaleString(),
-        subtext: 'Online trackers',
+        value: n(k?.gpsOnline),
+        subtext: `Seen in last ${gpsWindow} min`,
         variant: 'operational'
       },
       {
         icon: 'signal_wifi_off',
         title: 'Vehicles Offline',
-        value: gpsOffline.toLocaleString(),
-        alert: gpsOffline > 0,
-        subtext: 'Tracker offline',
+        value: n(k?.gpsOffline),
+        alert: (k?.gpsOffline ?? 0) > 0,
+        subtext: `Tracker silent > ${gpsWindow} min`,
         variant: 'risk'
       },
       {
         icon: 'policy',
         title: 'Insurance Alerts',
-        value: insuranceAlerts.toLocaleString(),
-        alert: insuranceAlerts > 0,
-        subtext: 'Expired or within 30 days',
+        value: n(insuranceAlerts),
+        alert: (insuranceAlerts ?? 0) > 0,
+        subtext: `Expired or within ${insWindow} days`,
         variant: 'risk'
       },
       {
         icon: 'gps_off',
         title: 'No GPS Tracker',
-        value: noTracker.toLocaleString(),
-        alert: noTracker > 0,
-        subtext: 'Untracked assets',
+        value: n(k?.noTracker),
+        alert: (k?.noTracker ?? 0) > 0,
+        subtext: 'Now · untracked assets',
         variant: 'risk'
       }
     ];
@@ -310,6 +298,7 @@ export class VehicleInventoryPageComponent implements OnInit {
     if (this.needsCompanyPick()) {
       this.allRows.set([]);
       this.dashboard.set(null);
+      this.summary.set(null);
       this.loading.set(false);
       this.error.set(null);
       return;
@@ -325,11 +314,13 @@ export class VehicleInventoryPageComponent implements OnInit {
           return of({ items: [] as VehicleListItem[], totalCount: 0, page: 1, pageSize: 0, totalPages: 0 });
         })
       ),
-      dashboard: this.fleetService.getDashboard().pipe(catchError(() => of(null)))
+      dashboard: this.fleetService.getDashboard().pipe(catchError(() => of(null))),
+      summary: this.vehicleService.getSummary(this.companyTenantId).pipe(catchError(() => of(null)))
     }).subscribe({
-      next: ({ vehicles, dashboard }) => {
+      next: ({ vehicles, dashboard, summary }) => {
         this.allRows.set(vehicles.items);
         this.dashboard.set(dashboard);
+        this.summary.set(summary);
         this.clampPageToFiltered();
         this.lastSyncedAt.set(new Date());
         this.loading.set(false);

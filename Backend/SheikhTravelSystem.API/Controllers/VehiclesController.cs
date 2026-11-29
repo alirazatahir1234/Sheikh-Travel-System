@@ -6,6 +6,7 @@ using SheikhTravelSystem.Application.Common;
 using SheikhTravelSystem.Application.Features.Vehicles.Commands;
 using SheikhTravelSystem.Application.Features.Vehicles.DTOs;
 using SheikhTravelSystem.Application.Features.Vehicles.Queries;
+using SheikhTravelSystem.Application.Features.Vehicles.Queries.GetVehicleSummary;
 
 namespace SheikhTravelSystem.API.Controllers;
 
@@ -22,6 +23,13 @@ public class VehiclesController : BaseApiController
     [HttpGet]
     public async Task<IActionResult> GetAll([FromQuery] GetVehiclesQuery query)
         => Ok(await Mediator.Send(query));
+
+    /// <summary>
+    /// Gets register KPIs (active fleet, on trip, maintenance due, GPS, insurance) for the whole tenant fleet.
+    /// </summary>
+    [HttpGet("summary")]
+    public async Task<IActionResult> GetSummary([FromQuery] int? tenantId = null)
+        => Ok(await Mediator.Send(new GetVehicleSummaryQuery(tenantId)));
 
     /// <summary>
     /// Gets vehicle details by identifier.
