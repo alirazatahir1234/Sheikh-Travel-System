@@ -415,6 +415,7 @@ public static class DependencyInjection
         services.AddHostedService<GpsOfflineDetectionHostedService>();
         services.AddHostedService<FatigueEscalationHostedService>();
         services.AddHostedService<GpsCommandRetryHostedService>();
+        services.AddHostedService<GpsCommandArmingHostedService>();
         services.Configure<GpsSettings>(configuration.GetSection(GpsSettings.SectionName));
         services.Configure<FatigueDetectionSettings>(configuration.GetSection(FatigueDetectionSettings.SectionName));
         services.Configure<OcrOptions>(configuration.GetSection(OcrOptions.SectionName));

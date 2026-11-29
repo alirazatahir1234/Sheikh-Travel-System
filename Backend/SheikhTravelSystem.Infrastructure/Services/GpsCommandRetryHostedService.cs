@@ -82,6 +82,7 @@ public class GpsCommandRetryHostedService(
                 WHERE c.Status = 'pending' AND c.IsDeleted = 0
                   AND c.NextRetryAt IS NOT NULL AND c.NextRetryAt <= GETUTCDATE()
                   AND c.RetryCount < c.MaxRetries
+                  AND (c.ExpiresAt IS NULL OR c.ExpiresAt > GETUTCDATE())
                   AND d.TraccarDeviceId IS NOT NULL
                 """,
                 cancellationToken: cancellationToken))).ToList();

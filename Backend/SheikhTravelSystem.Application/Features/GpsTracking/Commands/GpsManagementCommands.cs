@@ -118,6 +118,9 @@ public class SendDeviceCommandCommandValidator : AbstractValidator<SendDeviceCom
         RuleFor(x => x.Command.GpsDeviceId).GreaterThan(0);
         RuleFor(x => x.Command.CommandType).Must(t => GpsCommandCatalog.Find(t) is not null)
             .WithMessage("Unknown command type.");
+        RuleFor(x => x.Command.Reason).MaximumLength(200);
+        RuleFor(x => x.Command.Note).MaximumLength(500);
+        RuleFor(x => x.Command.Source).MaximumLength(30);
     }
 }
 

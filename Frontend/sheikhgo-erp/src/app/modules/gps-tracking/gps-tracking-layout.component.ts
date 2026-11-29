@@ -34,7 +34,7 @@ export class GpsTrackingLayoutComponent implements OnInit, OnDestroy {
     { label: 'Trips', icon: 'route', route: 'trips' },
     { label: 'Trip Mode', icon: 'settings', route: 'trip-mode', permission: 'Gps.DeviceManage' },
     { label: 'History', icon: 'history', route: 'history' },
-    { label: 'Device Commands', icon: 'power_settings_new', route: 'commands', superAdminOnly: true },
+    { label: 'Command Center', icon: 'power_settings_new', route: 'commands', permission: 'Gps.CommandView' },
     // Keep scoring next to Analytics so it is not buried at the far end of the scrollable tab strip.
     { label: 'Analytics', icon: 'insights', route: 'analytics' },
     { label: 'Driver Performance', icon: 'speed', route: 'driver-performance' },

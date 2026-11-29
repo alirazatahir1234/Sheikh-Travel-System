@@ -1556,3 +1556,124 @@ export interface AccidentRiskDashboard {
   drivers: DriverAccidentRisk[];
   routes: RouteAccidentRisk[];
 }
+
+
+// ── Command Center ───────────────────────────────────────────────────────
+export type CommandEngineState = 'Enabled' | 'Immobilised' | 'Armed' | 'AwaitingApproval' | 'Sending';
+export type CommandRiskLevel = 'Safe' | 'Caution' | 'Critical';
+
+export interface CommandDevice {
+  id: number;
+  vehicleId?: number | null;
+  vehicleName?: string | null;
+  plateNumber?: string | null;
+  driverName?: string | null;
+  uniqueId: string;
+  name: string;
+  model?: string | null;
+  simNumber?: string | null;
+  supportsEngineCutoff: boolean;
+  supportsRelay: boolean;
+  relayPurpose?: string | null;
+  isActive: boolean;
+  isOnline: boolean;
+  isTraccarLinked: boolean;
+  lastSeenAt?: string | null;
+  lastPositionAt?: string | null;
+  lastSpeed?: number | null;
+  lastIgnition?: boolean | null;
+  lastBatteryLevel?: number | null;
+  lastRssi?: number | null;
+  engineState: CommandEngineState;
+  openCommandCount: number;
+}
+
+export interface CommandActivityItem {
+  id: number;
+  gpsDeviceId: number;
+  deviceName?: string | null;
+  vehicleId?: number | null;
+  vehicleName?: string | null;
+  plateNumber?: string | null;
+  commandType: string;
+  label: string;
+  risk: CommandRiskLevel;
+  status: string;
+  transport?: string | null;
+  reason?: string | null;
+  note?: string | null;
+  source?: string | null;
+  requestedBy?: string | null;
+  requestedByName?: string | null;
+  requestedAt: string;
+  approvedBy?: string | null;
+  approvedByName?: string | null;
+  approvedAt?: string | null;
+  completedAt?: string | null;
+  expiresAt?: string | null;
+  armedAt?: string | null;
+  armedReason?: string | null;
+  errorMessage?: string | null;
+  lastResponse?: string | null;
+  lastResponseAt?: string | null;
+  retryCount: number;
+  maxRetries: number;
+  batchId?: string | null;
+}
+
+export interface CommandActivityPage {
+  items: CommandActivityItem[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  statusCounts: Record<string, number>;
+}
+
+export interface CommandActivityFilter {
+  gpsDeviceId?: number | null;
+  vehicleId?: number | null;
+  status?: string | null;
+  commandType?: string | null;
+  from?: string | null;
+  to?: string | null;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface CommandCenterSettings {
+  engineCutoffMaxSpeedKmh: number;
+  maxPositionAgeMinutes: number;
+  requireApprovalForCritical: boolean;
+  criticalExpiryMinutes: number;
+  armedMaxMinutes: number;
+  approvalTimeoutMinutes: number;
+}
+
+export interface SendCommandRequest {
+  gpsDeviceId: number;
+  commandType: string;
+  reason?: string;
+  note?: string;
+  source?: string;
+  attributes?: Record<string, unknown>;
+}
+
+export interface SendCommandResult {
+  id: number;
+  message: string | null;
+}
+
+export interface BulkSendItemResult {
+  gpsDeviceId: number;
+  success: boolean;
+  commandId?: number | null;
+  message: string;
+}
+
+export interface BulkSendResult {
+  batchId: string;
+  requested: number;
+  accepted: number;
+  rejected: number;
+  items: BulkSendItemResult[];
+}

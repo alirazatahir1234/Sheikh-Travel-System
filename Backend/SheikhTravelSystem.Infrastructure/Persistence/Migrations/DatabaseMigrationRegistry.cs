@@ -204,6 +204,7 @@ public static class DatabaseMigrationRegistry
             M("PlatformOperatorPermissionsMigration", PlatformOperatorPermissionsMigration.ApplyAsync),
             M("Sg07AuditTrailTargetTenantAndAppendOnlyMigration", Sg07AuditTrailTargetTenantAndAppendOnlyMigration.ApplyAsync),
             M("SubscriptionManagementMigration", SubscriptionManagementMigration.ApplyAsync),
+            M("GpsCommandCenterMigration", GpsCommandCenterMigration.ApplyAsync),
         ];
     }
 }

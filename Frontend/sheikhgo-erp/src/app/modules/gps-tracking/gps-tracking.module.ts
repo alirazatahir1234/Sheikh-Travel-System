@@ -119,7 +119,7 @@ const routes: Routes = [
         path: 'commands',
         component: GpsCommandsComponent,
         canActivate: [permissionGuard],
-        data: { roles: ['SUPER_ADMIN'], permissions: ['Gps.CommandView'] }
+        data: { permissions: ['Gps.CommandView'] }
       },
       { path: 'analytics', component: GpsAnalyticsComponent },
       { path: 'driver-performance', component: DriverPerformancePageComponent },

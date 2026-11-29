@@ -1,5 +1,6 @@
 using SheikhTravelSystem.Application.Common;
 using SheikhTravelSystem.Application.Features.GpsTracking.Commands;
+using SheikhTravelSystem.Application.Features.GpsTracking.CommandCenter;
 using SheikhTravelSystem.Application.Features.GpsTracking.DTOs;
 using SheikhTravelSystem.Application.Features.GpsTracking.Queries;
 using SheikhTravelSystem.Application.Features.GpsTracking.Trackers;
@@ -16,6 +17,16 @@ namespace SheikhTravelSystem.Application.Common.Interfaces.Repositories;
 public interface IGpsDeviceRepository
 {
     Task<int> CountTraccarLinkedAsync(int tenantId, CancellationToken cancellationToken = default);
+
+    // Command Center
+    Task<ApiResponse<List<CommandDeviceDto>>> GetCommandDevicesAsync(CancellationToken cancellationToken = default);
+    Task<ApiResponse<CommandActivityPageDto>> GetCommandActivityAsync(GetCommandActivityQuery request, CancellationToken cancellationToken = default);
+    Task<CommandCenterSettings> GetCommandCenterSettingsAsync(int tenantId, CancellationToken cancellationToken = default);
+    Task<ApiResponse<CommandCenterSettings>> SaveCommandCenterSettingsAsync(CommandCenterSettings settings, CancellationToken cancellationToken = default);
+    /// <summary>Background only: marks undelivered commands past their window as expired.</summary>
+    Task<int> ExpireStaleCommandsAsync(CancellationToken cancellationToken = default);
+    /// <summary>Background only: sends armed commands once the vehicle is safely slow.</summary>
+    Task<int> DispatchArmedCommandsAsync(CancellationToken cancellationToken = default);
 
     Task<ApiResponse<bool>> CancelDeviceCommandAsync(CancelDeviceCommandCommand request, CancellationToken cancellationToken = default);
     Task<ApiResponse<bool>> CompleteDeviceCommandAsync(CompleteDeviceCommandCommand request, CancellationToken cancellationToken = default);

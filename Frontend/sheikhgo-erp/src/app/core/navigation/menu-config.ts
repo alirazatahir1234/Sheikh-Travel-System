@@ -423,8 +423,9 @@ export function isRouteAllowedForPrimaryRole(urlOrRoute: string, primaryRoleCode
   }
 
   // SuperAdmin-only routes (never accessible to tenant roles, including TENANT_ADMIN / OWNER)
+  // (/gps-tracking/commands is no longer listed here: the Command Center route is guarded by
+  // Gps.CommandView, which tenant roles do not hold unless an administrator grants it.)
   if (
-    path.startsWith('/gps-tracking/commands') ||
     path.startsWith('/platform/tenants') ||
     path.startsWith('/platform/companies') ||
     path.startsWith('/platform/module-management') ||
