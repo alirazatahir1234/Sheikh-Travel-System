@@ -21,7 +21,8 @@ import {
   sanitizeUpdateVehicleDto,
   normalizeVehicle,
   normalizeVehicleListItem,
-  normalizeVehicleStatus
+  normalizeVehicleStatus,
+  VehicleSummary
 } from '../models/vehicle.model';
 import { PagedResult, normalizePagedResult } from '../models/common.model';
 
@@ -53,6 +54,15 @@ export class VehicleService {
         };
       })
     );
+  }
+
+  /** Register KPIs computed server-side over the whole tenant fleet. */
+  getSummary(tenantId?: number | null): Observable<VehicleSummary> {
+    let params = new HttpParams();
+    if (tenantId != null) {
+      params = params.set('tenantId', tenantId);
+    }
+    return this.http.get<VehicleSummary>(`${this.base}/summary`, { params });
   }
 
   getById(id: number): Observable<Vehicle> {

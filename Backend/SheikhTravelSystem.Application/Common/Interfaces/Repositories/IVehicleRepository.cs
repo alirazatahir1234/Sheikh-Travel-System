@@ -91,6 +91,12 @@ public interface IVehicleRepository
         int pageSize,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Register KPIs over the whole tenant fleet; never another tenant's rows.</summary>
+    Task<VehicleSummaryDto> GetSummaryAsync(
+        int tenantId,
+        DataScopeResult? scope,
+        CancellationToken cancellationToken = default);
+
     Task<VehicleFuelSummaryDto> GetFuelSummaryAsync(
         int vehicleId,
         int tenantId,

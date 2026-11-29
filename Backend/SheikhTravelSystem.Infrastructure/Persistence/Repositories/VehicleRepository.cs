@@ -715,6 +715,75 @@ public sealed class VehicleRepository(IDbConnectionFactory dbFactory) : IVehicle
         return (records.ToList(), totalCount);
     }
 
+    public async Task<VehicleSummaryDto> GetSummaryAsync(
+        int tenantId,
+        DataScopeResult? scope,
+        CancellationToken cancellationToken = default)
+    {
+        const int insuranceWindowDays = 30;
+        const int gpsOnlineWindowMinutes = 30;
+
+        using var connection = dbFactory.CreateConnection();
+
+        // Active fleet = not Draft (5), not Retired (4) — same rule as the register KPIs.
+        var clauses = new List<string> { "v.IsDeleted = 0", "v.TenantId = @TenantId", "v.Status NOT IN (4, 5)" };
+        var parameters = new DynamicParameters(new
+        {
+            TenantId = tenantId,
+            InsuranceWindowDays = insuranceWindowDays,
+            GpsWindowMinutes = gpsOnlineWindowMinutes
+        });
+
+        if (scope is not null)
+            DataScopeSqlBuilder.ApplyVehicleScope(parameters, scope, "v", clauses);
+
+        var whereClause = string.Join(" AND ", clauses);
+
+        var row = await connection.QuerySingleAsync<VehicleSummaryDto>(
+            new CommandDefinition(
+                $@"SELECT
+                    COUNT(*) AS TotalFleet,
+                    ISNULL(SUM(CASE WHEN x.Status = 2 THEN 1 ELSE 0 END), 0) AS OnTrip,
+                    ISNULL(SUM(CASE WHEN x.Status = 1 THEN 1 ELSE 0 END), 0) AS Available,
+                    ISNULL(SUM(CASE WHEN x.Status = 3 OR x.ServiceDue = 1 THEN 1 ELSE 0 END), 0) AS MaintenanceDue,
+                    ISNULL(SUM(CASE WHEN x.HasTracker = 1 AND x.Online = 1 THEN 1 ELSE 0 END), 0) AS GpsOnline,
+                    ISNULL(SUM(CASE WHEN x.HasTracker = 1 AND x.Online = 0 THEN 1 ELSE 0 END), 0) AS GpsOffline,
+                    ISNULL(SUM(CASE WHEN x.HasTracker = 0 THEN 1 ELSE 0 END), 0) AS NoTracker,
+                    ISNULL(SUM(CASE WHEN x.InsuranceExpiryDate < CAST(GETUTCDATE() AS DATE) THEN 1 ELSE 0 END), 0) AS InsuranceExpired,
+                    ISNULL(SUM(CASE WHEN x.InsuranceExpiryDate >= CAST(GETUTCDATE() AS DATE)
+                              AND x.InsuranceExpiryDate <= DATEADD(day, @InsuranceWindowDays, CAST(GETUTCDATE() AS DATE))
+                         THEN 1 ELSE 0 END), 0) AS InsuranceExpiringSoon
+                  FROM (
+                    SELECT v.Status, v.InsuranceExpiryDate,
+                        CASE WHEN gd.Id IS NOT NULL THEN 1 ELSE 0 END AS HasTracker,
+                        CASE
+                            WHEN (gd.LastSeenAt IS NOT NULL AND gd.LastSeenAt > DATEADD(minute, -@GpsWindowMinutes, GETUTCDATE()))
+                              OR (vcl.LastUpdate IS NOT NULL AND vcl.LastUpdate > DATEADD(minute, -@GpsWindowMinutes, GETUTCDATE()))
+                            THEN 1 ELSE 0
+                        END AS Online,
+                        CASE WHEN EXISTS (
+                            SELECT 1 FROM Maintenance m
+                            WHERE m.VehicleId = v.Id AND m.IsDeleted = 0 AND m.TenantId = @TenantId
+                              AND ((m.NextDueDate IS NOT NULL AND m.NextDueDate < GETUTCDATE())
+                                   OR m.Status IN (1, 2)
+                                   OR (m.NextDueMileage IS NOT NULL AND v.CurrentMileage >= m.NextDueMileage))
+                        ) THEN 1 ELSE 0 END AS ServiceDue
+                    FROM Vehicles v
+                    LEFT JOIN GpsDevices gd ON gd.Id = v.GpsDeviceId AND gd.IsDeleted = 0
+                    LEFT JOIN VehicleCurrentLocation vcl ON vcl.VehicleId = v.Id
+                    WHERE {whereClause}
+                  ) x",
+                parameters,
+                cancellationToken: cancellationToken));
+
+        return row with
+        {
+            InsuranceWindowDays = insuranceWindowDays,
+            GpsOnlineWindowMinutes = gpsOnlineWindowMinutes,
+            GeneratedAtUtc = DateTime.UtcNow
+        };
+    }
+
     public async Task<VehicleFuelSummaryDto> GetFuelSummaryAsync(
         int vehicleId, int tenantId, int page, int pageSize, CancellationToken cancellationToken = default)
     {
