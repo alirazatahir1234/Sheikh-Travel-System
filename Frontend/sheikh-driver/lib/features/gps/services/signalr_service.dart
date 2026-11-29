@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:signalr_netcore/signalr_client.dart';
+import '../../../core/api/dio_client.dart';
 import '../../../core/config/app_config.dart';
 
 typedef CommandCallback = void Function(String commandType, int commandId);
@@ -74,11 +75,26 @@ class SignalRService {
 
   String get _hubUrl => AppConfig.hubBaseUrl;
 
-  Future<bool> _hasAuthToken() async {
-    const storage = FlutterSecureStorage();
-    final token = await storage.read(key: 'fleet_access_token') ??
-        await storage.read(key: 'driver_access_token');
-    return token != null && token.isNotEmpty;
+  static const _storage = FlutterSecureStorage();
+  bool _wanted = false;
+  Timer? _reconnectTimer;
+  int _reconnectAttempt = 0;
+  static const _reconnectBackoffSeconds = [2, 5, 10, 30, 60];
+
+  Future<String> _currentToken() async =>
+      (await AuthHeaderCache.accessToken(_storage)) ?? '';
+
+  Future<bool> _hasAuthToken() async => (await _currentToken()).isNotEmpty;
+
+  void _scheduleReconnect() {
+    final onCommand = _onCommand;
+    if (!_wanted || _reconnectTimer != null || onCommand == null) return;
+    final idx = _reconnectAttempt.clamp(0, _reconnectBackoffSeconds.length - 1);
+    _reconnectAttempt++;
+    _reconnectTimer = Timer(Duration(seconds: _reconnectBackoffSeconds[idx]), () {
+      _reconnectTimer = null;
+      if (_wanted) unawaited(connect(onCommand, vehicleId: _joinedVehicleId));
+    });
   }
 
   Future<void> connect(
@@ -86,25 +102,30 @@ class SignalRService {
     int? vehicleId,
   }) async {
     _onCommand = onCommand;
+    _wanted = true;
 
-    const storage = FlutterSecureStorage();
-    final token = await storage.read(key: 'fleet_access_token') ??
-        await storage.read(key: 'driver_access_token');
-    if (token == null) return;
+    if (!await _hasAuthToken()) return;
 
     try {
-      await _connection?.stop();
+      final previous = _connection;
+      _connection = null;
+      await previous?.stop();
 
+      // accessTokenFactory re-reads the (possibly refreshed) token on every
+      // reconnect; a token in the URL expired after 2 h and broke reconnects.
       _connection = HubConnectionBuilder()
           .withUrl(
-        '$_hubUrl?access_token=$token',
+        _hubUrl,
         options: HttpConnectionOptions(
           transport: HttpTransportType.WebSockets,
+          accessTokenFactory: _currentToken,
           logMessageContent: kDebugMode,
+          requestTimeout: 15000,
         ),
       )
           .withAutomaticReconnect(
               retryDelays: [0, 1000, 2000, 5000, 10000]).build();
+      final connection = _connection!;
 
       _connection!.on('EngineCommand', (args) {
         if (args == null || args.isEmpty) return;
@@ -137,21 +158,31 @@ class SignalRService {
           await disconnect();
           return;
         }
+        _reconnectAttempt = 0;
         _statusController.add('connected');
         await _rejoinVehicleGroup();
       });
 
       _connection!.onclose(({error}) {
+        // Ignore closes of a connection we already replaced/stopped on
+        // purpose — rescheduling then would churn connections forever.
+        if (!identical(_connection, connection)) return;
+        _connection = null;
         _statusController.add('disconnected');
+        _scheduleReconnect();
       });
 
       await _connection!.start();
+      _reconnectAttempt = 0;
       _statusController.add('connected');
       if (vehicleId != null) {
         await joinVehicleGroup(vehicleId);
       }
     } catch (e) {
-      _statusController.add('error: $e');
+      debugPrint('[SignalR] connect failed: $e');
+      _connection = null;
+      _statusController.add('disconnected');
+      _scheduleReconnect();
     }
   }
 
@@ -181,6 +212,10 @@ class SignalRService {
   }
 
   Future<void> disconnect() async {
+    _wanted = false;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
+    _reconnectAttempt = 0;
     try {
       if (_joinedVehicleId != null &&
           _connection?.state == HubConnectionState.Connected) {
@@ -188,8 +223,11 @@ class SignalRService {
             .invoke('LeaveVehicleGroup', args: <Object>[_joinedVehicleId!]);
       }
     } catch (_) {}
-    await _connection?.stop();
+    final connection = _connection;
     _connection = null;
+    try {
+      await connection?.stop();
+    } catch (_) {}
     _joinedVehicleId = null;
     _statusController.add('disconnected');
   }

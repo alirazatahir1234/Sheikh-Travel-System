@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import '../data/operator_insights_api.dart';
+import '../../../core/errors/error_handler.dart';
 
 const _prompts = [
   'Show all vehicles offline more than 15 minutes',
@@ -34,7 +35,7 @@ class _OperatorAiScreenState extends ConsumerState<OperatorAiScreen> {
       final r = await ref.read(operatorInsightsApiProvider).fetch(query);
       if (mounted) setState(() => _result = r);
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (mounted) setState(() => _error = ErrorHandler.message(e));
     } finally {
       if (mounted) setState(() => _loading = false);
     }

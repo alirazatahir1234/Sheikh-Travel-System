@@ -73,7 +73,7 @@ class PlaybackScrubFooter extends StatelessWidget {
           label,
           textAlign: TextAlign.center,
           style: TextStyle(
-            fontSize: 10,
+            fontSize: 11,
             fontWeight: FontWeight.w600,
             color: p.textMuted,
           ),

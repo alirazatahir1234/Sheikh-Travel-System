@@ -7,6 +7,7 @@ import '../../../features/bookings/presentation/dispatch_pickers.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import '../data/ops_trips_api.dart';
 import 'ops_trips_notifier.dart';
+import '../../../core/errors/error_handler.dart';
 
 class OpsTripDetailScreen extends ConsumerWidget {
   const OpsTripDetailScreen({super.key, required this.tripId});
@@ -31,7 +32,7 @@ class OpsTripDetailScreen extends ConsumerWidget {
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('$e')));
+            .showSnackBar(SnackBar(content: Text(ErrorHandler.message(e))));
       }
     }
   }
@@ -55,7 +56,7 @@ class OpsTripDetailScreen extends ConsumerWidget {
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('$e')));
+            .showSnackBar(SnackBar(content: Text(ErrorHandler.message(e))));
       }
     }
   }
@@ -74,7 +75,7 @@ class OpsTripDetailScreen extends ConsumerWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('$e'),
+              Text(ErrorHandler.message(e)),
               FilledButton(
                 onPressed: () => ref.invalidate(opsTripDetailProvider(tripId)),
                 child: const Text('Retry'),

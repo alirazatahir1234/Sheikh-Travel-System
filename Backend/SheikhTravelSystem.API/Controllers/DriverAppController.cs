@@ -140,12 +140,12 @@ public class DriverAppController : BaseApiController
     [Authorize(Policy = AttendanceAuthPolicies.DriverSelf)]
     [HttpPost("attendance/check-in")]
     public async Task<IActionResult> CheckIn([FromBody] DriverCheckInRequest request)
-        => Ok(await Mediator.Send(new DriverCheckInCommand(request.Latitude, request.Longitude)));
+        => Ok(await Mediator.Send(new DriverCheckInCommand(request.Latitude, request.Longitude, request.OccurredAtUtc)));
 
     [Authorize(Policy = AttendanceAuthPolicies.DriverSelf)]
     [HttpPost("attendance/check-out")]
     public async Task<IActionResult> CheckOut([FromBody] DriverCheckOutRequest request)
-        => Ok(await Mediator.Send(new DriverCheckOutCommand(request.Latitude, request.Longitude)));
+        => Ok(await Mediator.Send(new DriverCheckOutCommand(request.Latitude, request.Longitude, request.OccurredAtUtc)));
 
     [Authorize(Policy = AttendanceAuthPolicies.DriverSelf)]
     [HttpGet("attendance/history")]

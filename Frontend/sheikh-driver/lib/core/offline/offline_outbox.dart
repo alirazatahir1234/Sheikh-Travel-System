@@ -7,6 +7,19 @@ const _boxName = 'offline_outbox';
 class OfflineOutbox {
   static Box<Map>? _box;
 
+  static int? _ownerUserId;
+  static int? _ownerTenantId;
+
+  /// Signed-in account; stamped on every new item. Set by AuthRepository on
+  /// login / session restore and cleared on sign-out.
+  static void setOwner({int? userId, int? tenantId}) {
+    _ownerUserId = userId;
+    _ownerTenantId = tenantId;
+  }
+
+  static int? get ownerUserId => _ownerUserId;
+  static int? get ownerTenantId => _ownerTenantId;
+
   static Future<void> init() async {
     _box = await Hive.openBox<Map>(_boxName);
   }
@@ -27,6 +40,8 @@ class OfflineOutbox {
       payload: payload,
       filePaths: filePaths,
       createdAt: DateTime.now().toUtc(),
+      ownerUserId: _ownerUserId,
+      ownerTenantId: _ownerTenantId,
     );
     await _box?.put(op.id, op.toMap());
     return op;
@@ -72,6 +87,11 @@ class OfflineOutbox {
     op.lastError = null;
     op.attempts = 0;
     await box.put(id, op.toMap());
+  }
+
+  /// Removes every queued item (sign-out / account switch on this phone).
+  static Future<void> clearAll() async {
+    await _box?.clear();
   }
 
   static Future<void> clearResolved() async {

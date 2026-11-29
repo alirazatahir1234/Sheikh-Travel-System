@@ -5,6 +5,7 @@ import '../../../core/constants/app_theme.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import '../data/auth_api.dart';
 import '../../../shared/widgets/sg_keyboard_fields.dart';
+import '../../../core/errors/error_handler.dart';
 
 /// Completes driver password reset with the one-time code from SMS (or DevMode).
 class ResetPasswordScreen extends ConsumerStatefulWidget {
@@ -58,7 +59,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
       context.go('/login');
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
+      setState(() => _error = ErrorHandler.message(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }

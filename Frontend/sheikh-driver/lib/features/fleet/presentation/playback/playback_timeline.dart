@@ -87,7 +87,7 @@ class PlaybackTimeline extends StatelessWidget {
             Text(
               '$progress%',
               style: TextStyle(
-                fontSize: 10,
+                fontSize: 11,
                 color: p.textMuted,
                 fontWeight: FontWeight.w600,
               ),
@@ -99,12 +99,12 @@ class PlaybackTimeline extends StatelessWidget {
           children: [
             Text(
               formatPlaybackClock(firstTs),
-              style: TextStyle(fontSize: 10, color: p.textMuted),
+              style: TextStyle(fontSize: 11, color: p.textMuted),
             ),
             const Spacer(),
             Text(
               formatPlaybackClock(lastTs),
-              style: TextStyle(fontSize: 10, color: p.textMuted),
+              style: TextStyle(fontSize: 11, color: p.textMuted),
             ),
           ],
         ),

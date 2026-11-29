@@ -235,7 +235,7 @@ class PlaybackSummaryCard extends StatelessWidget {
         Text(
           label,
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 10, color: p.textMuted),
+          style: TextStyle(fontSize: 11, color: p.textMuted),
         ),
       ],
     );

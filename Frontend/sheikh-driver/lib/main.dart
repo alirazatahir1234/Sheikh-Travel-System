@@ -3,7 +3,9 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hive_flutter/hive_flutter.dart';
@@ -32,9 +34,23 @@ import 'core/security/security_block_screen.dart';
 import 'core/analytics/analytics_service.dart';
 import 'shared/widgets/sg_brand_loader.dart';
 
-void main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+/// Opens the Hive boxes the first frame needs. Runs alongside Firebase init.
+Future<Box> _openLocalStores() async {
+  await Hive.initFlutter();
+  final prefsBox = await Hive.openBox('prefs');
+  await Future.wait([
+    LocationQueue.init(),
+    OfflineOutbox.init(),
+    TripsCache.init(),
+    GpsSessionStore.init(),
+  ]);
+  return prefsBox;
+}
 
+/// Firebase core must be ready before Crashlytics handlers are installed;
+/// collection flags and analytics are not needed for the first frame, so
+/// they no longer hold the native splash (worst case was ~7 s before).
+Future<void> _initFirebase() async {
   try {
     await Firebase.initializeApp().timeout(const Duration(seconds: 3));
     FcmService.instance.recordFirebaseInitSuccess();
@@ -43,23 +59,37 @@ void main() async {
       FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
       return true;
     };
-    await FirebaseCrashlytics.instance
-        .setCrashlyticsCollectionEnabled(!kDebugMode)
-        .timeout(const Duration(seconds: 2));
-    await AnalyticsService.instance
-        .init()
-        .timeout(const Duration(seconds: 2));
   } catch (e) {
     debugPrint('[Firebase] Init skipped: $e');
     FcmService.instance.recordFirebaseInitFailure(e);
+    return;
   }
+  unawaited(() async {
+    try {
+      await FirebaseCrashlytics.instance
+          .setCrashlyticsCollectionEnabled(!kDebugMode)
+          .timeout(const Duration(seconds: 5));
+      await AnalyticsService.instance
+          .init()
+          .timeout(const Duration(seconds: 5));
+    } catch (e) {
+      debugPrint('[Firebase] Deferred init skipped: $e');
+    }
+  }());
+}
 
-  await Hive.initFlutter();
-  final prefsBox = await Hive.openBox('prefs');
-  await LocationQueue.init();
-  await OfflineOutbox.init();
-  await TripsCache.init();
-  await GpsSessionStore.init();
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // The brand font is bundled; never fetch it from fonts.gstatic.com at start.
+  GoogleFonts.config.allowRuntimeFetching = false;
+  // Phone layouts are portrait-only (landscape was enabled but never designed).
+  unawaited(SystemChrome.setPreferredOrientations(
+    const [DeviceOrientation.portraitUp],
+  ));
+
+  final storesReady = _openLocalStores();
+  await _initFirebase();
+  final prefsBox = await storesReady;
   unawaited(
     GpsBackgroundService.initialize().then(
       (_) => GpsBackgroundService.registerDrainTask(),
@@ -80,7 +110,7 @@ void main() async {
     overrides: [
       darkModeProvider.overrideWith((ref) => isDark),
       localeCodeProvider.overrideWith(
-        (ref) => localeCode == 'ar' ? 'ar' : 'en',
+        (ref) => normalizeLocaleCode(localeCode),
       ),
       biometricLockEnabledProvider.overrideWith((ref) => biometricLock),
       pushNotificationsEnabledProvider.overrideWith((ref) => pushNotifications),
@@ -188,7 +218,10 @@ class _SheikhGoFleetAppState extends ConsumerState<SheikhGoFleetApp> {
         theme: AppTheme.light,
         darkTheme: AppTheme.dark,
         themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
+        // Same navy as the native launch screen so cold start does not
+        // flash a light page between the two splashes.
         home: const Scaffold(
+          backgroundColor: AppColors.splashNavyTop,
           body: Center(child: SgBrandLoader()),
         ),
         debugShowCheckedModeBanner: false,

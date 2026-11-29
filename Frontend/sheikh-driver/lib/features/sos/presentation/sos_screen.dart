@@ -1,8 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../../../core/config/app_config.dart';
+import '../../../core/errors/error_handler.dart';
 import '../data/sos_api.dart';
 
 class SosScreen extends ConsumerStatefulWidget {
@@ -17,6 +21,50 @@ class _SosScreenState extends ConsumerState<SosScreen> {
   SosSubmitResult? _last;
   Timer? _poll;
   String? _error;
+  double? _lastLat;
+  double? _lastLng;
+
+  /// Best location we can get within a few seconds. An SOS must never wait
+  /// on a cold GPS fix indoors: last-known first, then a 5 s live fix, then
+  /// send without coordinates (the server still has the vehicle's GPS).
+  Future<Position?> _quickPosition() async {
+    try {
+      var perm = await Geolocator.checkPermission();
+      if (perm == LocationPermission.denied) {
+        perm = await Geolocator.requestPermission()
+            .timeout(const Duration(seconds: 10));
+      }
+      if (perm != LocationPermission.always &&
+          perm != LocationPermission.whileInUse) {
+        return null;
+      }
+      final last = await Geolocator.getLastKnownPosition();
+      try {
+        final live = await Geolocator.getCurrentPosition(
+          desiredAccuracy: LocationAccuracy.high,
+          timeLimit: const Duration(seconds: 5),
+        );
+        return live;
+      } catch (_) {
+        return last;
+      }
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _launch(Uri uri) async {
+    try {
+      await launchUrl(uri);
+    } catch (_) {}
+  }
+
+  String get _smsBody {
+    final where = (_lastLat != null && _lastLng != null)
+        ? ' Location: https://maps.google.com/?q=$_lastLat,$_lastLng'
+        : '';
+    return 'SOS from SheikhGo driver app.$where';
+  }
 
   @override
   void dispose() {
@@ -47,21 +95,18 @@ class _SosScreenState extends ConsumerState<SosScreen> {
     );
     if (ok != true) return;
 
+    HapticFeedback.heavyImpact();
     setState(() {
       _sending = true;
       _error = null;
     });
 
     try {
-      double? lat;
-      double? lng;
-      final perm = await Geolocator.requestPermission();
-      if (perm == LocationPermission.always ||
-          perm == LocationPermission.whileInUse) {
-        final pos = await Geolocator.getCurrentPosition();
-        lat = pos.latitude;
-        lng = pos.longitude;
-      }
+      final pos = await _quickPosition();
+      final lat = pos?.latitude;
+      final lng = pos?.longitude;
+      _lastLat = lat;
+      _lastLng = lng;
 
       final result =
           await ref.read(sosApiProvider).sendSos(latitude: lat, longitude: lng);
@@ -75,7 +120,8 @@ class _SosScreenState extends ConsumerState<SosScreen> {
       if (!mounted) return;
       setState(() {
         _sending = false;
-        _error = e.toString();
+        _error = 'SOS could not reach the server: ${ErrorHandler.message(e)} '
+            'Call for help directly below.';
       });
     }
   }
@@ -152,6 +198,42 @@ class _SosScreenState extends ConsumerState<SosScreen> {
               const SizedBox(height: 24),
               Text(_error!,
                   style: TextStyle(color: Theme.of(context).colorScheme.error)),
+              const SizedBox(height: 16),
+              if (AppConfig.hasSupportPhone) ...[
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.red.shade700,
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  onPressed: () => _launch(
+                      Uri(scheme: 'tel', path: AppConfig.supportPhone.trim())),
+                  icon: const Icon(Icons.call),
+                  label: const Text('Call dispatch'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  // Encode by hand: Uri(queryParameters:) turns spaces into
+                  // '+', which several SMS apps show literally.
+                  onPressed: () => _launch(Uri.parse(
+                    'sms:${AppConfig.supportPhone.trim()}'
+                    '?body=${Uri.encodeComponent(_smsBody)}',
+                  )),
+                  icon: const Icon(Icons.sms_outlined),
+                  label: const Text('Text dispatch my location'),
+                ),
+                const SizedBox(height: 8),
+              ],
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                ),
+                onPressed: () => _launch(Uri(scheme: 'tel', path: '112')),
+                icon: const Icon(Icons.local_hospital_outlined),
+                label: const Text('Call emergency services (112)'),
+              ),
             ],
             if (_last != null) ...[
               const SizedBox(height: 32),

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import '../../../core/api/dio_client.dart';
 import '../../auth/data/auth_repository.dart';
 import '../data/admin_cross_tenant_api.dart';
 
@@ -27,6 +28,7 @@ class PlatformCompanyFilterNotifier extends StateNotifier<int?> {
           key: platformCompanyFilterStorageKey,
           value: '$raw',
         );
+        AuthHeaderCache.invalidate();
         return;
       }
     } catch (_) {}
@@ -55,6 +57,7 @@ class PlatformCompanyFilterNotifier extends StateNotifier<int?> {
         );
       }
     } catch (_) {}
+    AuthHeaderCache.invalidate();
   }
 }
 

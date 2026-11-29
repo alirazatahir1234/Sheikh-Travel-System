@@ -24,9 +24,16 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.24.0'
+          # pubspec.lock requires Flutter >=3.44 / Dart >=3.12 (and the code
+          # uses Color.withValues from 3.27+). The old 3.24.0 pin made
+          # `flutter pub get` fail, so CI never analysed or tested anything.
+          # Track latest stable; pin a 3.44+ version here if you need
+          # reproducible builds.
           channel: stable
           cache: true
+
+      - name: Flutter version
+        run: flutter --version
 
       - name: Install dependencies
         run: flutter pub get
@@ -43,6 +50,16 @@ jobs:
             --dart-define=API_BASE_URL=http://placeholder.api.local/api \
             --dart-define=TENANT_SLUG=ci \
             --dart-define=ENV=dev
+
+      # Release compile catches R8 / release-only plugin problems the debug
+      # build hides. Unsigned (debug key fallback) is fine for CI.
+      - name: Build release app bundle
+        run: |
+          flutter build appbundle --release \
+            --obfuscate --split-debug-info=build/symbols \
+            --dart-define=ENV=prod \
+            --dart-define=API_BASE_URL=https://placeholder.api.local/api \
+            --dart-define=TENANT_SLUG=ci
 
       - name: Upload test coverage
         uses: actions/upload-artifact@v4

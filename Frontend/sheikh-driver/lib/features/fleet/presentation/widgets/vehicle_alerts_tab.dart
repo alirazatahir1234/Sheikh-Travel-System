@@ -227,7 +227,7 @@ class _VehicleAlertsTabState extends ConsumerState<VehicleAlertsTab> {
                       (_SeverityFilter.info, 'Info'),
                     ])
                       Padding(
-                        padding: const EdgeInsets.only(right: 8),
+                        padding: const EdgeInsetsDirectional.only(end: 8),
                         child: ChoiceChip(
                           label: Text(lane.$2),
                           selected: _severity == lane.$1,
@@ -580,7 +580,7 @@ class _AlertIncidentCard extends StatelessWidget {
                 child: Text(
                   alertSeverityLabel(sev),
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: 11,
                     fontWeight: FontWeight.w800,
                     color: sevColor,
                   ),

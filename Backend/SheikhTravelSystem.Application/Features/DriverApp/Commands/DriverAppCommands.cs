@@ -12,6 +12,7 @@ using SheikhTravelSystem.Application.Features.FuelLogs.Commands;
 using SheikhTravelSystem.Application.Features.FuelLogs.DTOs;
 using SheikhTravelSystem.Application.Features.GpsTracking.Commands;
 using SheikhTravelSystem.Application.Features.GpsTracking.DTOs;
+using SheikhTravelSystem.Application.Features.GpsTracking.Services;
 using SheikhTravelSystem.Application.Features.Notifications;
 using SheikhTravelSystem.Domain.Enums;
 using System.Security.Cryptography;
@@ -257,11 +258,48 @@ public class DriverPostLocationCommandHandler(
             return ApiResponse<bool>.FailResponse("No active started trip with a vehicle.");
 
         var loc = request.Location;
+        var heading = loc.Heading is >= 0 and < 360 ? loc.Heading : null;
         var dto = new IngestPositionDto(
             active.Value.VehicleId, driverId.Value, active.Value.BookingId, null,
-            loc.Latitude, loc.Longitude, loc.Speed, null, null, true);
+            loc.Latitude, loc.Longitude, loc.Speed, heading, null, true);
 
-        return await mediator.Send(new IngestPositionCommand(dto), cancellationToken);
+        // Only the fix time is forwarded: the Traccar quality rules (zero
+        // accuracy, LBS, outdated) are tuned for hardware trackers, and the app
+        // already drops fixes worse than 50 m before sending.
+        var fixTime = ClientReportedTime.Resolve(
+            loc.RecordedAtUtc, DateTime.UtcNow, ClientReportedTime.MaxGpsFixAge);
+        var source = fixTime is null
+            ? null
+            : new PositionIngestSourceContext(FixTimeUtc: fixTime);
+
+        return await mediator.Send(new IngestPositionCommand(dto, source), cancellationToken);
+    }
+}
+
+/// <summary>
+/// Bounds a time reported by the mobile app (GPS fix time, offline check-in
+/// time). Accepted when no older than <c>maxAge</c> and no more than
+/// <see cref="MaxFutureSkew"/> ahead of the server clock (then clamped to now).
+/// Anything else returns null so callers fall back to receive time.
+/// </summary>
+public static class ClientReportedTime
+{
+    public static readonly TimeSpan MaxGpsFixAge = TimeSpan.FromHours(24);
+    public static readonly TimeSpan MaxAttendanceAge = TimeSpan.FromHours(36);
+    public static readonly TimeSpan MaxFutureSkew = TimeSpan.FromMinutes(2);
+
+    public static DateTime? Resolve(DateTime? reported, DateTime utcNow, TimeSpan maxAge)
+    {
+        if (reported is null) return null;
+        var value = reported.Value.Kind switch
+        {
+            DateTimeKind.Local => reported.Value.ToUniversalTime(),
+            DateTimeKind.Unspecified => DateTime.SpecifyKind(reported.Value, DateTimeKind.Utc),
+            _ => reported.Value,
+        };
+        if (value < utcNow - maxAge) return null;
+        if (value > utcNow + MaxFutureSkew) return null;
+        return value > utcNow ? utcNow : value;
     }
 }
 
@@ -274,8 +312,13 @@ public class DriverSubmitFuelReceiptCommandHandler(IMediator mediator)
         => await mediator.Send(new CreateFuelLogCommand(request.FuelLog), cancellationToken);
 }
 
-public record DriverCheckInCommand(double? Latitude, double? Longitude) : IRequest<ApiResponse<bool>>;
-public record DriverCheckOutCommand(double? Latitude, double? Longitude) : IRequest<ApiResponse<bool>>;
+/// <param name="OccurredAtUtc">When the driver tapped check-in/out on the phone.
+/// Sent by the offline outbox so a check-in replayed hours later keeps its real
+/// time; bounded by <see cref="ClientReportedTime"/>.</param>
+public record DriverCheckInCommand(double? Latitude, double? Longitude, DateTime? OccurredAtUtc = null)
+    : IRequest<ApiResponse<bool>>;
+public record DriverCheckOutCommand(double? Latitude, double? Longitude, DateTime? OccurredAtUtc = null)
+    : IRequest<ApiResponse<bool>>;
 
 public class DriverCheckInCommandHandler(
     IDriverAppRepository repository,
@@ -288,7 +331,9 @@ public class DriverCheckInCommandHandler(
         var driverId = currentUser.DriverId;
         if (!driverId.HasValue) return ApiResponse<bool>.FailResponse("Driver identity required.");
 
-        var now = DateTime.UtcNow;
+        var now = ClientReportedTime.Resolve(
+                      request.OccurredAtUtc, DateTime.UtcNow, ClientReportedTime.MaxAttendanceAge)
+                  ?? DateTime.UtcNow;
         var tenantId = tenantContext.GetRequiredTenantId();
         var state = await repository.GetTodayAttendanceStateAsync(
             driverId.Value, tenantId, now.Date, cancellationToken);
@@ -316,7 +361,9 @@ public class DriverCheckOutCommandHandler(
         var driverId = currentUser.DriverId;
         if (!driverId.HasValue) return ApiResponse<bool>.FailResponse("Driver identity required.");
 
-        var now = DateTime.UtcNow;
+        var now = ClientReportedTime.Resolve(
+                      request.OccurredAtUtc, DateTime.UtcNow, ClientReportedTime.MaxAttendanceAge)
+                  ?? DateTime.UtcNow;
         var tenantId = tenantContext.GetRequiredTenantId();
         var state = await repository.GetTodayAttendanceStateAsync(
             driverId.Value, tenantId, now.Date, cancellationToken);

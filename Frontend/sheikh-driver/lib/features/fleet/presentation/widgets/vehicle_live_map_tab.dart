@@ -668,7 +668,7 @@ class _TelemetryCard extends ConsumerWidget {
                 child: Text(
                   online ? 'ONLINE' : 'OFFLINE',
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: 11,
                     fontWeight: FontWeight.w800,
                     color: online ? AppColors.success : context.sg.textMuted,
                   ),

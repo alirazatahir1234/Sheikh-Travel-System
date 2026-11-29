@@ -265,7 +265,7 @@ class _OnlineCard extends StatelessWidget {
         ],
         const SizedBox(height: 8),
         const Align(
-          alignment: Alignment.centerRight,
+          alignment: AlignmentDirectional.centerEnd,
           child: Text(
             'View →',
             style: TextStyle(

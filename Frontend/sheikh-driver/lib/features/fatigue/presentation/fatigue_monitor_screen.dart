@@ -7,6 +7,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import '../domain/fatigue_ear.dart';
 import 'fatigue_response_screen.dart';
+import '../../../core/errors/error_handler.dart';
 
 /// On-drive prototype: front camera + ML Kit contours → EAR → ingest API.
 class FatigueMonitorScreen extends ConsumerStatefulWidget {
@@ -54,7 +55,7 @@ class _FatigueMonitorScreenState extends ConsumerState<FatigueMonitorScreen> {
       setState(() => _status = 'Monitoring (prototype)');
       unawaited(_loop());
     } catch (e) {
-      setState(() => _status = 'Camera unavailable: $e');
+      setState(() => _status = 'Camera unavailable: ${ErrorHandler.message(e)}');
     }
   }
 

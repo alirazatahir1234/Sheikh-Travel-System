@@ -61,7 +61,7 @@ class BookingsQueueScreen extends ConsumerWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       children: [
                         Padding(
-                          padding: const EdgeInsets.only(right: 8),
+                          padding: const EdgeInsetsDirectional.only(end: 8),
                           child: FilterChip(
                             label: const Text('Dispatch queue'),
                             selected: state.queueOnly,
@@ -78,7 +78,7 @@ class BookingsQueueScreen extends ConsumerWidget {
                           'Cancelled',
                         ])
                           Padding(
-                            padding: const EdgeInsets.only(right: 8),
+                            padding: const EdgeInsetsDirectional.only(end: 8),
                             child: FilterChip(
                               label: Text(s),
                               selected: state.statusFilter == s,

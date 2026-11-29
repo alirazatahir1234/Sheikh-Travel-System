@@ -188,7 +188,7 @@ class OpsHeaderCard extends ConsumerWidget {
                                   child: const Text(
                                     'FLEET',
                                     style: TextStyle(
-                                      fontSize: 10,
+                                      fontSize: 11,
                                       fontWeight: FontWeight.w700,
                                       letterSpacing: 0.4,
                                       color: AppColors.primaryDark,
@@ -1574,7 +1574,7 @@ class _AlertRow extends StatelessWidget {
                           child: Text(
                             'x${alert.count}',
                             style: TextStyle(
-                              fontSize: 10,
+                              fontSize: 11,
                               fontWeight: FontWeight.w700,
                               color: color,
                             ),
@@ -1955,7 +1955,7 @@ class RecentActivitiesCard extends StatelessWidget {
                                             child: Text(
                                               '${grouped[i].count}x',
                                               style: const TextStyle(
-                                                fontSize: 10,
+                                                fontSize: 11,
                                                 fontWeight: FontWeight.w700,
                                                 color: AppColors.warning,
                                               ),
@@ -2194,7 +2194,7 @@ class KpiStrip extends StatelessWidget {
                             pct,
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              fontSize: 10,
+                              fontSize: 11,
                               fontWeight: FontWeight.w600,
                               color: items[i].$3.withValues(alpha: 0.8),
                             ),
@@ -2722,7 +2722,7 @@ class QuickActionsGrid extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 9,
+                            fontSize: 11,
                             color: context.sg.textSecondary,
                           ),
                         ),

@@ -26,6 +26,8 @@ class OfflineOperation {
     this.attempts = 0,
     this.lastError,
     this.status = OfflineOpStatus.pending,
+    this.ownerUserId,
+    this.ownerTenantId,
   });
 
   final String id;
@@ -36,6 +38,18 @@ class OfflineOperation {
   int attempts;
   String? lastError;
   OfflineOpStatus status;
+
+  /// Account that queued the operation. Sync only sends an item while the
+  /// same user + tenant is signed in, so a shared phone never replays one
+  /// driver's work under another driver's token. Null on items queued by
+  /// app versions before 1.0.7 (treated as the current user's).
+  final int? ownerUserId;
+  final int? ownerTenantId;
+
+  bool belongsTo({required int? userId, required int? tenantId}) {
+    if (ownerUserId == null && ownerTenantId == null) return true;
+    return ownerUserId == userId && ownerTenantId == tenantId;
+  }
 
   String get label => switch (type) {
         OfflineOpType.attendanceCheckIn => 'Attendance check-in',
@@ -60,6 +74,8 @@ class OfflineOperation {
         'attempts': attempts,
         'lastError': lastError,
         'status': status.name,
+        if (ownerUserId != null) 'ownerUserId': ownerUserId,
+        if (ownerTenantId != null) 'ownerTenantId': ownerTenantId,
       };
 
   factory OfflineOperation.fromMap(Map map) {
@@ -85,6 +101,8 @@ class OfflineOperation {
         (e) => e.name == statusName,
         orElse: () => OfflineOpStatus.pending,
       ),
+      ownerUserId: (map['ownerUserId'] as num?)?.toInt(),
+      ownerTenantId: (map['ownerTenantId'] as num?)?.toInt(),
     );
   }
 }

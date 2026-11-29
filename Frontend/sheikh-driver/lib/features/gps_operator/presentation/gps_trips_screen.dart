@@ -163,7 +163,7 @@ class _GpsTripsScreenState extends ConsumerState<GpsTripsScreen> {
                   ('month', 'Monthly'),
                 ])
                   Padding(
-                    padding: const EdgeInsets.only(right: 8),
+                    padding: const EdgeInsetsDirectional.only(end: 8),
                     child: ChoiceChip(
                       label: Text(opt.$2),
                       selected: _range == opt.$1,

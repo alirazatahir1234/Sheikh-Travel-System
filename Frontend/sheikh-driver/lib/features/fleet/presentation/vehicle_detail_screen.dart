@@ -180,6 +180,8 @@ class _OverviewTab extends StatelessWidget {
               height: 160,
               width: double.infinity,
               fit: BoxFit.cover,
+              // Decode near display size instead of the original upload.
+              cacheWidth: 1080,
               errorBuilder: (_, __, ___) => const SizedBox.shrink(),
             ),
           ),
