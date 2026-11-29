@@ -27,6 +27,9 @@ public static class DependencyInjection
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(Features.Subscriptions.SubscriptionEntitlementBehavior<,>));
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(AuditLoggingBehavior<,>));
 
+        // Command Center schedules and automations: shared input checks.
+        services.AddScoped<Features.GpsTracking.CommandCenter.Jobs.CommandJobInput>();
+
         // TravelNexus application services
         services.AddScoped<Features.TravelNexus.Common.ITravelBranchScopeResolver, Features.TravelNexus.Common.TravelBranchScopeResolver>();
         services.AddScoped<Features.TravelNexus.Travelers.Commands.TravelTravelerGuard>();

@@ -416,6 +416,10 @@ public static class DependencyInjection
         services.AddHostedService<FatigueEscalationHostedService>();
         services.AddHostedService<GpsCommandRetryHostedService>();
         services.AddHostedService<GpsCommandArmingHostedService>();
+        services.AddScoped<SheikhTravelSystem.Application.Features.GpsTracking.CommandCenter.Jobs.ICommandJobsRepository,
+            SheikhTravelSystem.Infrastructure.Persistence.Repositories.CommandJobsRepository>();
+        services.AddScoped<SheikhTravelSystem.Infrastructure.Services.Gps.CommandJobsProcessor>();
+        services.AddHostedService<GpsCommandJobsHostedService>();
         services.Configure<GpsSettings>(configuration.GetSection(GpsSettings.SectionName));
         services.Configure<FatigueDetectionSettings>(configuration.GetSection(FatigueDetectionSettings.SectionName));
         services.Configure<OcrOptions>(configuration.GetSection(OcrOptions.SectionName));
@@ -475,6 +479,7 @@ public static class DependencyInjection
         services.AddScoped<IGpsTransportRouter, GpsTransportRouter>();
         services.AddScoped<IGpsTransportProvider, TraccarGpsTransportProvider>();
         services.AddScoped<IGpsTransportProvider, SmsGpsTransportProvider>();
+        services.AddScoped<SheikhTravelSystem.Application.Features.GpsTracking.CommandCenter.Channels.IGpsCommandChannels, GpsCommandChannels>();
         services.AddScoped<IGpsTransportProvider, SimulatorGpsTransportProvider>();
         services.AddScoped<IGpsTransportProvider>(_ => new StubGpsTransportProvider("Tcp"));
         services.AddScoped<IGpsTransportProvider>(_ => new StubGpsTransportProvider("Mqtt"));

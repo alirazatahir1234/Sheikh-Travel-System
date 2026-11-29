@@ -94,7 +94,7 @@ public sealed partial class GpsDeviceRepository(
             $"""
             SELECT c.Id, c.CommandType, c.CommandKey, c.Transport, c.RenderedPayload, c.Attributes,
                    c.Status, c.Reason, c.TenantId, d.Name AS DeviceName, d.TraccarDeviceId, d.VehicleId,
-                   c.RequestedBy, d.RelayPurpose, c.ExpiresAt
+                   c.RequestedBy, d.RelayPurpose, c.ExpiresAt, d.SimNumber
             FROM GpsDeviceCommands c
             INNER JOIN GpsDevices d ON d.Id = c.GpsDeviceId
             LEFT JOIN Vehicles v ON v.Id = d.VehicleId AND v.IsDeleted = 0
@@ -126,7 +126,7 @@ public sealed partial class GpsDeviceRepository(
             """
             SELECT c.Id, c.CommandType, c.CommandKey, c.Transport, c.RenderedPayload, c.Attributes,
                    c.Status, c.Reason, c.TenantId, d.Name AS DeviceName, d.TraccarDeviceId, d.VehicleId,
-                   c.RequestedBy, d.RelayPurpose, c.ExpiresAt
+                   c.RequestedBy, d.RelayPurpose, c.ExpiresAt, d.SimNumber
             FROM GpsDeviceCommands c
             INNER JOIN GpsDevices d ON d.Id = c.GpsDeviceId
             WHERE c.Id = @Id AND c.IsDeleted = 0 AND c.Status = N'PendingApproval'
@@ -247,6 +247,7 @@ public sealed partial class GpsDeviceRepository(
         public string? RequestedBy { get; init; }
         public string? RelayPurpose { get; init; }
         public DateTime? ExpiresAt { get; init; }
+        public string? SimNumber { get; init; }
     }
 
     private async Task<(bool Dispatched, string Message)> DispatchStoredCommandAsync(
@@ -274,14 +275,21 @@ public sealed partial class GpsDeviceRepository(
             || (definition?.TraccarType is null && string.IsNullOrWhiteSpace(transport)))
         {
             var smsResult = await transportRouter.SendAsync(new GpsTransportSendRequest(
-                "Sms", null, null, row.RenderedPayload ?? row.CommandType, null, null), cancellationToken);
+                "Sms", null, null, row.RenderedPayload ?? row.CommandType, null, row.SimNumber), cancellationToken);
 
             await connection.ExecuteAsync(new CommandDefinition(
-                "UPDATE GpsDeviceCommands SET Status = N'not_configured', ErrorMessage = @Err, UpdatedAt = GETUTCDATE() WHERE Id = @Id",
-                new { Id = row.Id, Err = smsResult.Error ?? "No SMS gateway configured." },
+                "UPDATE GpsDeviceCommands SET Status = @Status, ErrorMessage = @Err, UpdatedAt = GETUTCDATE() WHERE Id = @Id",
+                new
+                {
+                    Id = row.Id,
+                    Status = smsResult.Success ? GpsCommandStatuses.Sent : GpsCommandStatuses.NotConfigured,
+                    Err = smsResult.Success ? null : smsResult.Error ?? "No SMS gateway configured."
+                },
                 cancellationToken: cancellationToken));
 
-            return (false, smsResult.Error ?? "Command logged — SMS delivery not configured.");
+            return smsResult.Success
+                ? (true, "Sent by SMS.")
+                : (false, smsResult.Error ?? "Command logged — SMS delivery not configured.");
         }
 
         if (row.TraccarDeviceId is > 0)
@@ -1078,12 +1086,12 @@ public sealed partial class GpsDeviceRepository(
         var device = await connection.QueryFirstOrDefaultAsync<(
             int Id, bool SupportsEngineCutoff, bool SupportsRelay, string Name, int? TraccarDeviceId,
             int? VehicleId, string? RelayPurpose, int? TrackerModelId, string? TrackerModelKey,
-            string? Protocol, string? Model, string? Vendor)>(
+            string? Protocol, string? Model, string? Vendor, string? SimNumber)>(
             new CommandDefinition(
                 $"""
                 SELECT d.Id, d.SupportsEngineCutoff, d.SupportsRelay, d.Name, d.TraccarDeviceId,
                        d.VehicleId, d.RelayPurpose, d.TrackerModelId, d.TrackerModelKey,
-                       d.Protocol, d.Model, d.Vendor
+                       d.Protocol, d.Model, d.Vendor, d.SimNumber
                 FROM GpsDevices d
                 LEFT JOIN Vehicles v ON v.Id = d.VehicleId AND v.IsDeleted = 0
                 WHERE d.Id = @Id AND d.IsDeleted = 0
@@ -1297,13 +1305,19 @@ public sealed partial class GpsDeviceRepository(
         if (string.Equals(transport, "Sms", StringComparison.OrdinalIgnoreCase)
             || (traccarType is null && translated?.Success != true))
         {
+            var smsPhone = stringParams?.GetValueOrDefault("phone");
             var smsResult = await transportRouter.SendAsync(new GpsTransportSendRequest(
                 "Sms", null, null, rendered ?? request.Command.CommandType, null,
-                stringParams?.GetValueOrDefault("phone")), cancellationToken);
+                string.IsNullOrWhiteSpace(smsPhone) ? device.SimNumber : smsPhone), cancellationToken);
 
             await connection.ExecuteAsync(new CommandDefinition(
-                "UPDATE GpsDeviceCommands SET Status = 'not_configured', ErrorMessage = @Err, UpdatedAt = GETUTCDATE() WHERE Id = @Id",
-                new { Id = id, Err = smsResult.Error },
+                "UPDATE GpsDeviceCommands SET Status = @Status, ErrorMessage = @Err, UpdatedAt = GETUTCDATE() WHERE Id = @Id",
+                new
+                {
+                    Id = id,
+                    Status = smsResult.Success ? GpsCommandStatuses.Sent : GpsCommandStatuses.NotConfigured,
+                    Err = smsResult.Success ? null : smsResult.Error
+                },
                 cancellationToken: cancellationToken));
 
             await connection.ExecuteAsync(new CommandDefinition(
@@ -1311,8 +1325,15 @@ public sealed partial class GpsDeviceRepository(
                 INSERT INTO GpsCommandResponses (CommandId, Source, ResponseText, ReceivedAt, CreatedAt)
                 VALUES (@CommandId, 'system', @Text, GETUTCDATE(), GETUTCDATE())
                 """,
-                new { CommandId = id, Text = smsResult.Error ?? "No SMS gateway configured." },
+                new
+                {
+                    CommandId = id,
+                    Text = smsResult.Success
+                        ? "Sent by SMS to the tracker's SIM."
+                        : smsResult.Error ?? "No SMS gateway configured."
+                },
                 cancellationToken: cancellationToken));
+            dispatchSucceeded = smsResult.Success;
         }
         else if (device.TraccarDeviceId.HasValue && traccarType is not null)
         {

@@ -25,7 +25,8 @@ public sealed class FcmHttpV1Client(IHttpClientFactory httpClientFactory, ILogge
         IReadOnlyList<string> tokens,
         string title,
         string body,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        IReadOnlyDictionary<string, string>? data = null)
     {
         if (tokens.Count == 0)
             return (false, "No device tokens");
@@ -40,16 +41,16 @@ public sealed class FcmHttpV1Client(IHttpClientFactory httpClientFactory, ILogge
 
         foreach (var token in tokens.Distinct())
         {
-            var payload = JsonSerializer.Serialize(new
+            // FCM rejects a null "data", so the key is only present when there is data to send.
+            var message = new Dictionary<string, object>
             {
-                message = new
-                {
-                    token,
-                    notification = new { title, body },
-                    android = new { priority = "high" },
-                    apns = new { headers = new Dictionary<string, string> { ["apns-priority"] = "10" } }
-                }
-            }, JsonOpts);
+                ["token"] = token,
+                ["notification"] = new { title, body },
+                ["android"] = new { priority = "high" },
+                ["apns"] = new { headers = new Dictionary<string, string> { ["apns-priority"] = "10" } }
+            };
+            if (data is { Count: > 0 }) message["data"] = data;
+            var payload = JsonSerializer.Serialize(new { message }, JsonOpts);
 
             using var req = new HttpRequestMessage(
                 HttpMethod.Post,

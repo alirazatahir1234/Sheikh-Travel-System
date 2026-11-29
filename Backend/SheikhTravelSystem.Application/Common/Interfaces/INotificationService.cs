@@ -29,7 +29,10 @@ public record ChannelSendRequest(
     string Channel,
     string? Email = null,
     string? Phone = null,
-    string? TemplateKey = null);
+    string? TemplateKey = null,
+    // Carried as push data, so a tap on the phone can open the right screen.
+    string? Module = null,
+    int? ReferenceId = null);
 
 public record ChannelSendResult(bool Success, string Status, string? Response, string? Provider = null);
 

@@ -333,8 +333,13 @@ public sealed class PushNotificationSender(
         if (tokens.Count == 0)
             return new ChannelSendResult(false, "Failed", "No active device tokens for user", "Fcm");
 
+        var data = new Dictionary<string, string> { ["notificationId"] = request.NotificationId.ToString() };
+        if (!string.IsNullOrWhiteSpace(request.Module)) data["module"] = request.Module!;
+        if (!string.IsNullOrWhiteSpace(request.TemplateKey)) data["type"] = request.TemplateKey!;
+        if (request.ReferenceId is int referenceId) data["referenceId"] = referenceId.ToString();
+
         var (ok, detail) = await fcm.SendAsync(
-            projectId!, credentialsPath!, tokens, request.Title, request.Message, cancellationToken);
+            projectId!, credentialsPath!, tokens, request.Title, request.Message, cancellationToken, data);
 
         return ok
             ? new ChannelSendResult(true, "Sent", detail, "FcmHttpV1")

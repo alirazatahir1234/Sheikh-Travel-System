@@ -23,12 +23,17 @@ public static class GpsPermissions
     public const string CommandCustomSms = "Gps.CommandCustomSms";
     public const string CommandRetry = "Gps.CommandRetry";
     public const string CommandCancel = "Gps.CommandCancel";
+    /// <summary>Create, change and delete recurring command schedules (Command Center → Bulk &amp; schedules).</summary>
+    public const string CommandSchedule = "Gps.CommandSchedule";
+    /// <summary>Create, change and delete "when an alert fires, send a command" rules (Command Center → Automations).</summary>
+    public const string CommandAutomate = "Gps.CommandAutomate";
 
     /// <summary>All device-command RBAC codes — reserved for SUPER_ADMIN (not tenant Owner/Fleet Manager).</summary>
     public static readonly string[] CommandAll =
     [
         CommandSend, CommandView, CommandEngineCutoff, CommandApprove, CommandPositionRequest,
-        CommandRestart, CommandRelay, CommandBuzzer, CommandCustomSms, CommandRetry, CommandCancel
+        CommandRestart, CommandRelay, CommandBuzzer, CommandCustomSms, CommandRetry, CommandCancel,
+        CommandSchedule, CommandAutomate
     ];
 
     public static readonly string[] All =

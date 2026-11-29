@@ -3,7 +3,10 @@ using SheikhTravelSystem.Application.Common;
 namespace SheikhTravelSystem.Application.Common.Interfaces;
 
 /// <summary>
-/// Queues GPS device commands from background automation (fatigue auto-stop, etc.) without ERP user permissions.
+/// Queues GPS device commands from background work (fatigue escalation, Command Center schedules
+/// and automations) without an ERP user's permissions. The same rules as a person's send apply:
+/// capability, one command of a kind in flight, the speed interlock, expiry — and every critical
+/// (vehicle-stopping) command waits for a person's approval.
 /// </summary>
 public interface IGpsAutomatedCommandService
 {
@@ -13,4 +16,27 @@ public interface IGpsAutomatedCommandService
         string commandType,
         string reason,
         CancellationToken cancellationToken = default);
+
+    Task<ApiResponse<int>> QueueAsync(GpsAutomatedCommandRequest request, CancellationToken cancellationToken = default);
 }
+
+/// <param name="Source">Stored in GpsDeviceCommands.Source: automation · schedule.</param>
+/// <param name="RequestedBy">Who the job belongs to, e.g. "automation:12" or "schedule:4"; never a user id.</param>
+/// <param name="RequireApproval">Force a person's approval even for a non-critical command.</param>
+/// <param name="CriticalNeedsApproval">
+/// Critical commands wait for a person (Command Center schedules and automations). Only fatigue
+/// auto-stop, which a company switches on explicitly, passes false: it is armed and sent once the
+/// vehicle is below the speed limit.
+/// </param>
+public sealed record GpsAutomatedCommandRequest(
+    int TenantId,
+    int GpsDeviceId,
+    string CommandType,
+    string Reason,
+    string Source,
+    string RequestedBy,
+    IReadOnlyDictionary<string, string>? Attributes = null,
+    string? Note = null,
+    Guid? BatchId = null,
+    bool RequireApproval = false,
+    bool CriticalNeedsApproval = true);
