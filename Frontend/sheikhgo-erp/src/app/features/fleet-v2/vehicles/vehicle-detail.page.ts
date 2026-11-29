@@ -472,9 +472,12 @@ export class VehicleDetailPage implements OnDestroy {
 
   private load(id: number): void {
     this.notFound.set(false);
+    let first = true; // a second answer only adds the driver's safety score
     this.api.vehicle(id).subscribe({
       next: (d) => {
         this.v.set(d);
+        if (!first) return;
+        first = false;
         if (d.live.status !== 'NoGps') {
           this.api.vehicleActivity(id).subscribe((a) => {
             this.activity.set(a);

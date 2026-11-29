@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { FleetApi } from '../core/fleet-api.service';
 import { DOC_STATE, DUTY, STATUS, TYPE_LABEL, ago, dur, fmtDate } from '../core/format';
-import { AssignmentBrief, DocumentInfo, DriverDetail, DriverProfileData, DutyLog, DutyStatus, SafetyEvent } from '../core/models';
+import { AssignmentBrief, DocumentInfo, DriverDetail, DriverProfileData, DutyLog, DutyStatus, SafetyEvent, VehicleGroup } from '../core/models';
 import { TenantService } from '../core/tenant.service';
 import { ToastService } from '../core/toast.service';
 import { DocUploadDialogComponent } from '../shared/doc-upload-dialog.component';
@@ -210,7 +210,7 @@ type Tab = 'overview' | 'trips' | 'safety' | 'duty' | 'documents' | 'assignments
           <div class="egrid">
             <label class="field">Phone<input [(ngModel)]="edit.phone" inputmode="tel" /></label>
             <label class="field">Address<input [(ngModel)]="edit.address" /></label>
-            <label class="field">Department<input [(ngModel)]="edit.department" /></label>
+            <label class="field">Department<select [(ngModel)]="edit.departmentId"><option [ngValue]="null">Not set</option>@for (g of departments(); track g.id) { <option [ngValue]="g.id">{{ g.name }}</option> }</select></label>
             <label class="field">Hire date<input type="date" [(ngModel)]="edit.hireDate" /></label>
             <label class="field">Emergency contact<input [(ngModel)]="edit.emergencyContact" /></label>
             <label class="field">License no.<input [(ngModel)]="edit.licenseNo" /></label>
@@ -300,6 +300,7 @@ export class DriverDetailPage {
   dutyLog = signal<DutyLog[]>([]);
   asn = signal<AssignmentBrief[]>([]);
   edit: DriverProfileData = {};
+  departments = signal<VehicleGroup[]>([]);
 
   readonly tabs: { key: Tab; label: string }[] = [
     { key: 'overview', label: 'Overview' }, { key: 'trips', label: 'Trips' }, { key: 'safety', label: 'Safety events' }, { key: 'duty', label: 'Duty log' },
@@ -365,8 +366,11 @@ export class DriverDetailPage {
 
   openEdit(): void {
     const d = this.d(); if (!d) return;
-    this.edit = { phone: d.phoneE164 ?? '', address: d.address ?? '', department: d.department ?? '', hireDate: d.hireDate ?? '', emergencyContact: d.emergencyContact ?? '',
-      licenseNo: d.row.licenseNo ?? '', licenseExpiresOn: d.row.licenseExpiresOn ?? '', branchId: d.row.branchId ?? null };
+    const day = (v?: string | null) => v?.slice(0, 10) ?? '';
+    const depId = () => this.departments().find((g) => g.name === d.department)?.id ?? null;
+    this.edit = { phone: d.phoneE164 ?? '', address: d.address ?? '', departmentId: depId(), hireDate: day(d.hireDate), emergencyContact: d.emergencyContact ?? '',
+      licenseNo: d.row.licenseNo ?? '', licenseExpiresOn: day(d.row.licenseExpiresOn), branchId: d.row.branchId ?? null };
+    this.api.groups().subscribe((g) => { this.departments.set(g); if (this.edit.departmentId == null) this.edit = { ...this.edit, departmentId: depId() }; });
     this.editOpen.set(true);
   }
 

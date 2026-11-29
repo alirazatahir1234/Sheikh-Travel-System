@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { forkJoin, take } from 'rxjs';
 import { FleetApi } from '../core/fleet-api.service';
 import { DOC_STATE, DUTY, fmtDate } from '../core/format';
 import { DocumentInfo, DriverAvailability, DriverRow, DutyStatus, SafetyEvent } from '../core/models';
@@ -123,7 +123,8 @@ export class LicensesPage {
   constructor() {
     effect(() => {
       this.tenant.version();
-      untracked(() => this.api.roster({}).subscribe((r) => {
+      // first answer only: this tab needs no safety scores, and documents are fetched once
+      untracked(() => this.api.roster({}).pipe(take(1)).subscribe((r) => {
         if (!r.rows.length) { this.rows.set([]); return; }
         forkJoin(r.rows.map((x) => this.api.driverDocuments(x.id))).subscribe((docs) =>
           this.rows.set(r.rows.map((row, i) => ({ row, docs: docs[i] })).sort((a, b) => b.row.licenseSeverity - a.row.licenseSeverity)));
@@ -174,7 +175,7 @@ export class VerificationPage {
   fmt = fmtDate;
   constructor() { effect(() => { this.tenant.version(); untracked(() => this.load()); }); }
   load(): void {
-    this.api.roster({}).subscribe((r) => {
+    this.api.roster({}).pipe(take(1)).subscribe((r) => {
       const pending = r.rows.filter((x) => x.verification === 'Pending');
       if (!pending.length) { this.queue.set([]); return; }
       forkJoin(pending.map((p) => this.api.driverDocuments(p.id))).subscribe((d) => this.queue.set(pending.map((row, i) => ({ row, docs: d[i] }))));

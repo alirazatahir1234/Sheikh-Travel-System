@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable, catchError, concatMap, forkJoin, from, map, of, shareReplay, switchMap, tap, throwError, toArray } from 'rxjs';
+import { Observable, catchError, combineLatest, concatMap, forkJoin, from, map, of, shareReplay, startWith, switchMap, tap, throwError, timeout, toArray } from 'rxjs';
 import { EMPTY_ASSIGNMENT_FILTERS, FleetAssignment } from '../../../core/models/fleet-assignment.model';
 import { DriverListItem, DriverStatus, normalizeDriverStatus } from '../../../core/models/driver.model';
 import { DriverScore, VehicleLocation } from '../../../core/models/gps-tracking.model';
@@ -22,6 +22,7 @@ import { VehicleService } from '../../../core/services/vehicle.service';
 import { apiErrorMessage } from '../../../core/utils/api-error.util';
 import { activeTimeZone, fromZonedDateTimeLocal, toZonedDateInput, zonedAddDays, zonedEndOfDay, zonedStartOfDay } from '../../../core/utils/zoned-time.util';
 import { FleetService } from '../../../modules/fleet-management/services/fleet.service';
+import { resolveWizardTrackerModel } from '../../../modules/vehicles/vehicle-register-wizard/models/vehicle-wizard.model';
 import * as B from './erp-bridge';
 import { FleetLiveService } from './fleet-live.service';
 import * as M from './models';
@@ -36,6 +37,8 @@ interface Snapshot { vehicles: VehicleListItem[]; locations: VehicleLocation[]; 
 const AVATAR_COLORS = ['#0B7A70', '#1D4ED8', '#6D28D9', '#B45309', '#0E3D3A', '#BE185D'];
 const VIEWS_KEY = 'sg.fleet-v2.views';
 const PAGE = 200;
+/** The ranking can take ~50 s on the shared VM; screens never wait longer than this for safety scores. */
+export const SCORES_TIMEOUT_MS = 10_000;
 
 /**
  * Fleet-v2 data layer. Same method signatures the redesigned screens were built against, implemented on
@@ -65,7 +68,7 @@ export class FleetApi {
   private readonly toast = inject(ToastService);
 
   private snap?: { key: string; at: number; obs: Observable<Snapshot> };
-  private scores?: { key: string; obs: Observable<Map<number, DriverScore>> };
+  private scores?: { key: string; obs: Observable<Map<number, DriverScore>>; done: boolean };
 
   /* ================================================================== shell & tenants */
 
@@ -186,8 +189,9 @@ export class FleetApi {
       s: this.snapshot(),
       fences: this.gps.getGeofences().pipe(catchError(() => of([]))),
     }).pipe(map(({ s, fences }) => ({
-      vehicles: s.live,
-      counts: B.countsOf(s.live),
+      // Drafts (no tracker, placeholder plates) stay in the register, not on the map.
+      vehicles: s.live.filter((v) => !v.isDraft),
+      counts: B.countsOf(s.live.filter((v) => !v.isDraft)),
       geofences: fences.filter((f) => f.isActive).map((f): M.Geofence => {
         let polygon: number[][] | null = null;
         if (f.geoJson) {
@@ -255,14 +259,13 @@ export class FleetApi {
       docs: this.vehiclesSvc.getDocuments(id).pipe(catchError(() => of([]))),
       asg: this.assignSvc.list({ ...EMPTY_ASSIGNMENT_FILTERS, vehicleId: String(id) }, 1, 20).pipe(catchError(() => of(null))),
       maint: this.vehiclesSvc.getMaintenance(id, 1, 50).pipe(catchError(() => of(null))),
-      scores: this.driverScores(),
-    }).pipe(switchMap(({ v, s, docs, asg, maint, scores }) => {
+    }).pipe(switchMap(({ v, s, docs, asg, maint }) => {
       const live = s.live.find((x) => x.id === id)
         ?? B.toVehicleLive(s.vehicles.find((x) => x.id === id) ?? { ...v, seatingCapacity: v.seatingCapacity, createdAt: v.createdAt } as VehicleListItem, undefined, null);
       const briefs = (asg?.items ?? []).map(B.toBrief);
       const current = briefs.find((a) => a.status === 'Active') ?? null;
       const driver$ = v.driverId ? this.driversSvc.getById(v.driverId).pipe(catchError(() => of(null))) : of(null);
-      return driver$.pipe(map((d): M.VehicleDetail => ({
+      return this.withScores(driver$.pipe(map((d) => ({ d })))).pipe(map(({ d, scores }): M.VehicleDetail => ({
         live: { ...live, assignmentNumber: current?.number ?? null },
         vin: v.vin ?? null, make: v.make ?? null, modelName: v.model ?? null, color: v.color ?? null, seats: v.seatingCapacity ?? null,
         fuelType: FuelType[normalizeFuelType(v.fuelType)] ?? null, photoUrl: v.imageUrl ?? null, fuelAverageKmL: v.fuelAverage || null,
@@ -331,12 +334,55 @@ export class FleetApi {
     })));
   }
 
+  /**
+   * Without an IMEI the vehicle is saved as a Draft (not assignable). With one it is created, then its
+   * tracker is registered and linked the way the classic wizard does it (vehicle-wizard.facade linkGpsNow),
+   * and a service interval becomes a mileage maintenance schedule. A failed tracker or schedule step
+   * keeps the vehicle and says what was not saved.
+   */
   createVehicle(d: M.CreateVehicleData): Observable<number> {
-    return this.write(this.vehiclesSvc.create({ vehicle: {
+    const vehicle = {
       name: [d.make, d.model].filter(Boolean).join(' ') || d.registrationNo, registrationNumber: d.registrationNo, model: d.model ?? null, year: d.year ?? null,
       seatingCapacity: d.seats ?? 0, fuelAverage: 0, fuelType: fuelTypeOf(d.fuelType), currentMileage: 0, vehicleCode: d.vehicleCode ?? null, vin: d.vin ?? null,
       make: d.make ?? null, color: d.color ?? null, vehicleType: d.vehicleType ?? null, branchId: d.branchId ?? null, departmentId: d.fleetGroupId ?? null,
-    } }).pipe(tap(() => this.invalidate())));
+    };
+    const imei = d.imei?.trim() ?? '';
+    const create$ = imei ? this.vehiclesSvc.create({ vehicle }) : this.vehiclesSvc.createDraft(vehicle);
+    return this.write(create$).pipe(
+      switchMap((id) => this.linkTrackerAndService(id, d, imei).pipe(map(() => id))),
+      tap(() => this.invalidate()));
+  }
+
+  private linkTrackerAndService(vehicleId: number, d: M.CreateVehicleData, imei: string): Observable<void> {
+    const steps: Observable<unknown>[] = [];
+    if (imei) {
+      const catalog = resolveWizardTrackerModel(d.deviceModel);
+      steps.push(this.gps.registerTracker({
+        name: d.registrationNo.toUpperCase(), uniqueId: imei, category: 'car', trackerModelId: 0, trackerModelKey: catalog.key,
+        phone: d.sim?.trim() || undefined, vendor: catalog.vendor, supportsEngineCutoff: false, vehicleId,
+      }).pipe(
+        switchMap((r) => {
+          const deviceId = typeof r === 'number' ? r : Number(r?.id);
+          if (!Number.isFinite(deviceId) || deviceId <= 0) return throwError(() => new Error('no device id was returned'));
+          // Register may already link the vehicle; assign only when it did not.
+          return this.vehiclesSvc.getGps(vehicleId).pipe(catchError(() => of(null)),
+            switchMap((g) => g?.gpsDeviceId === deviceId ? of(true) : this.vehiclesSvc.assignGps(vehicleId, { gpsDeviceId: deviceId })));
+        }),
+        catchError((e) => { this.toast.error(`${d.registrationNo.toUpperCase()} saved, but the tracker was not linked: ${apiErrorMessage(e)}`); return of(null); }),
+      ));
+    }
+    const km = Number(d.serviceIntervalKm);
+    if (Number.isFinite(km) && km > 0) {
+      steps.push(this.maintSvc.createSchedule({ vehicleId, serviceTypeName: 'General service', intervalType: 'Mileage', intervalValue: Math.round(km), priority: 'Medium' }).pipe(
+        catchError((e) => { this.toast.error(`Service interval not saved: ${apiErrorMessage(e)}`); return of(null); }),
+      ));
+    }
+    return steps.length ? from(steps).pipe(concatMap((s) => s), toArray(), map(() => undefined)) : of(undefined);
+  }
+
+  /** Vehicle types for the form: the usual ones plus whatever this fleet already uses (e.g. "MOTOR CAR"). */
+  vehicleTypes(): Observable<string[]> {
+    return this.snapshot().pipe(map((s) => s.vehicles.map((v) => v.vehicleType?.trim()).filter((t): t is string => !!t)), catchError(() => of([] as string[])));
   }
 
   updateVehicle(id: number, d: M.CreateVehicleData): Observable<void> {
@@ -385,14 +431,13 @@ export class FleetApi {
 
   roster(q: { availability?: M.DriverAvailability | ''; q?: string; branchId?: number | null }): Observable<M.DriverRoster> {
     const branchId = q.branchId ?? undefined;
-    return forkJoin({
+    return this.withScores(forkJoin({
       drivers: this.allDrivers(),
       stats: this.driversSvc.getStats(branchId),
-      scores: this.driverScores(),
       s: this.snapshot(),
       asg: this.assignSvc.list({ ...EMPTY_ASSIGNMENT_FILTERS, status: 'Active' }, 1, 200).pipe(map((p) => p.items), catchError(() => of([] as FleetAssignment[]))),
       today: this.gps.getTrips(undefined, zonedStartOfDay(new Date()), new Date(), undefined, { page: 1, pageSize: 500 }).pipe(map((p) => p.items), catchError(() => of([]))),
-    }).pipe(map(({ drivers, stats, scores, s, asg, today }) => {
+    })).pipe(map(({ drivers, stats, scores, s, asg, today }) => {
       const liveById = new Map(s.live.map((v) => [v.id, v]));
       const todayBy = new Map<string, { driveMin: number; km: number }>();
       for (const t of today) {
@@ -440,15 +485,19 @@ export class FleetApi {
 
   driver(id: number): Observable<M.DriverDetail> {
     const now = new Date(), weekStart = new Date(now.getTime() - 6 * 86_400_000);
+    // The performance detail runs the same ranking as the scores, so it gets the same timeout and
+    // the profile renders without it first.
+    const live$ = combineLatest([
+      this.scoresLive(),
+      this.gps.getDriverPerformanceDetail(id, undefined, this.tenant.scopeId()).pipe(timeout(SCORES_TIMEOUT_MS), catchError(() => of(null)), startWith(null)),
+    ]);
     return forkJoin({
       d: this.driversSvc.getById(id),
-      scores: this.driverScores(),
-      detail: this.gps.getDriverPerformanceDetail(id, undefined, this.tenant.scopeId()).pipe(catchError(() => of(null))),
       docs: this.driversSvc.getDocuments(id).pipe(catchError(() => of([]))),
       asg: this.assignSvc.list({ ...EMPTY_ASSIGNMENT_FILTERS, driverId: String(id) }, 1, 20).pipe(map((p) => p.items), catchError(() => of([] as FleetAssignment[]))),
       trips: this.gps.getTrips(undefined, zonedStartOfDay(weekStart), now, { driverId: id }, { page: 1, pageSize: 100 }).pipe(map((p) => p.items), catchError(() => of([]))),
       s: this.snapshot(),
-    }).pipe(map(({ d, scores, detail, docs, asg, trips, s }) => {
+    }).pipe(switchMap((base) => live$.pipe(map(([scores, detail]) => ({ ...base, scores, detail })))), map(({ d, scores, detail, docs, asg, trips, s }) => {
       const score = detail?.score ?? scores.get(id) ?? null;
       const live = d.assignedVehicleId ? s.live.find((v) => v.id === d.assignedVehicleId) ?? null : null;
       const listItem = { ...d, licenseExpired: d.licenseExpired, licenseExpiringSoon: d.licenseExpiringSoon } as unknown as DriverListItem;
@@ -508,18 +557,19 @@ export class FleetApi {
   createDriver(fullName: string, data: M.DriverProfileData): Observable<number> {
     const [firstName, ...rest] = fullName.trim().split(/\s+/);
     return this.write(this.driversSvc.create({ driver: {
-      firstName, lastName: rest.join(' ') || '-', phone: data.phone ?? '', licenseNumber: data.licenseNo ?? '', licenseExpiryDate: data.licenseExpiresOn ?? '',
-      branchId: data.branchId ?? null, hireDate: data.hireDate ?? null, address: data.address ?? null, emergencyContact: data.emergencyContact ?? null,
+      firstName, lastName: rest.join(' ') || '-', phone: data.phone ?? '', licenseNumber: data.licenseNo ?? '', licenseExpiryDate: apiDay(data.licenseExpiresOn) ?? '',
+      branchId: data.branchId ?? null, hireDate: apiDay(data.hireDate), address: data.address ?? null, emergencyContact: data.emergencyContact ?? null,
+      email: data.email ?? null, dateOfBirth: apiDay(data.dateOfBirth), departmentId: data.departmentId ?? null,
     } }));
   }
 
   updateDriverProfile(id: number, data: M.DriverProfileData): Observable<void> {
     return this.write(this.driversSvc.getById(id).pipe(switchMap((d) => this.driversSvc.update({ id, driver: {
       firstName: d.firstName ?? d.fullName.split(' ')[0], lastName: d.lastName ?? (d.fullName.split(' ').slice(1).join(' ') || '-'),
-      phone: data.phone ?? d.phone, licenseNumber: data.licenseNo ?? d.licenseNumber, licenseExpiryDate: data.licenseExpiresOn ?? d.licenseExpiryDate,
-      nationality: d.nationality, email: d.email, dateOfBirth: d.dateOfBirth, gender: d.gender, emergencyContactName: d.emergencyContactName,
-      emergencyContact: data.emergencyContact ?? d.emergencyContact, hireDate: data.hireDate ?? d.hireDate, branchId: data.branchId ?? d.branchId,
-      departmentId: d.departmentId, cnic: d.cnic, address: data.address ?? d.address, status: normalizeDriverStatus(d.status), isActive: d.isActive,
+      phone: data.phone ?? d.phone, licenseNumber: data.licenseNo ?? d.licenseNumber, licenseExpiryDate: apiDay(data.licenseExpiresOn ?? d.licenseExpiryDate) ?? '',
+      nationality: d.nationality, email: data.email ?? d.email, dateOfBirth: apiDay(data.dateOfBirth ?? d.dateOfBirth), gender: d.gender, emergencyContactName: d.emergencyContactName,
+      emergencyContact: data.emergencyContact ?? d.emergencyContact, hireDate: apiDay(data.hireDate ?? d.hireDate), branchId: data.branchId ?? d.branchId,
+      departmentId: data.departmentId ?? d.departmentId, cnic: d.cnic, address: data.address ?? d.address, status: normalizeDriverStatus(d.status), isActive: d.isActive,
     } })), map(() => undefined)));
   }
 
@@ -556,7 +606,7 @@ export class FleetApi {
       const items = [...cal.map(B.calendarBrief), ...open.filter((a) => !seen.has(a.id)).map(B.toBrief)];
       const keyOf = (a: M.AssignmentBrief) => (rowsBy === 'vehicles' ? a.vehicleId : a.driverId ?? 0);
       const rows: M.TimelineRow[] = (rowsBy === 'vehicles'
-        ? s.live.map((v) => ({ id: v.id, title: v.plate, subtitle: [v.model, v.branchName].filter(Boolean).join(' · '), dim: v.isDraft }))
+        ? s.live.filter((v) => !v.isDraft).map((v) => ({ id: v.id, title: v.plate, subtitle: [v.model, v.branchName].filter(Boolean).join(' · '), dim: v.isDraft }))
         : drivers.map((d) => ({ id: d.id, title: d.fullName, subtitle: d.assignedVehicleRegistration ?? (B.blockReason(d) ?? 'No vehicle'), dim: !!B.blockReason(d) })))
         .map((r) => ({ ...r, ...B.barsFor(items.filter((a) => keyOf(a) === r.id), start, end, rowsBy) }));
       const attention: M.AttentionItem[] = [];
@@ -579,13 +629,14 @@ export class FleetApi {
   }
 
   assignmentKpis(): Observable<M.AssignmentKpis> {
-    return forkJoin({ st: this.assignSvc.stats(), ds: this.driversSvc.getStats().pipe(catchError(() => of(null))), summary: this.vehiclesSvc.getSummary(this.tenant.scopeId()).pipe(catchError(() => of(null))) })
-      .pipe(map(({ st, ds, summary }) => ({
+    return forkJoin({ st: this.assignSvc.stats(), ds: this.driversSvc.getStats().pipe(catchError(() => of(null))), s: this.snapshot().pipe(catchError(() => of(null))) })
+      .pipe(map(({ st, ds, s }) => ({
         active: st.activeAssignments, fleetAssignedPct: Math.round(st.assignmentUtilizationPct),
         overdue: st.overdueReturns, overdueNote: st.overdueReturns ? 'past expected return' : null,
         conflicts: 0, conflictNote: null,
         upcoming: st.upcomingAssignments, upcomingNote: st.upcomingAssignments ? 'scheduled' : null,
-        freeVehicles: st.availableVehicles, draftNotAssignable: summary ? 0 : 0,
+        // The summary endpoint has no draft count; drafts are counted from the whole-fleet snapshot.
+        freeVehicles: st.availableVehicles, draftNotAssignable: s ? s.live.filter((v) => v.isDraft).length : 0,
         freeDrivers: st.availableDrivers, blockedDrivers: ds ? ds.suspended + ds.onLeave + ds.licensesExpired : st.driversOnLeave,
       })));
   }
@@ -644,7 +695,7 @@ export class FleetApi {
   }
 
   driverCandidates(vehicleId: number, start: string, _end?: string | null): Observable<M.DriverCandidate[]> {
-    return forkJoin({ drivers: this.allDrivers(), scores: this.driverScores() }).pipe(map(({ drivers, scores }) => drivers
+    return this.withScores(forkJoin({ drivers: this.allDrivers() })).pipe(map(({ drivers, scores }) => drivers
       .filter((d) => d.isActive)
       .map((d): M.DriverCandidate => {
         const block = B.blockReason(d);
@@ -783,13 +834,31 @@ export class FleetApi {
   private driverScores(): Observable<Map<number, DriverScore>> {
     const key = `${this.tenant.tenantId()}:${this.tenant.version()}`;
     if (this.scores?.key === key) return this.scores.obs;
-    const obs = this.gps.getDriverScoreRanking(undefined, this.tenant.scopeId()).pipe(
+    const entry: { key: string; obs: Observable<Map<number, DriverScore>>; done: boolean } = { key, obs: of(new Map()), done: false };
+    entry.obs = this.gps.getDriverScoreRanking(undefined, this.tenant.scopeId()).pipe(
+      timeout(SCORES_TIMEOUT_MS),
       map((rows) => new Map(rows.map((r) => [r.driverId, r]))),
-      catchError(() => of(new Map<number, DriverScore>())),
+      tap(() => (entry.done = true)),
+      // A slow or failed ranking is not kept: the next screen asks again (the API caches it per minute).
+      catchError(() => { if (this.scores === entry) this.scores = undefined; return of(new Map<number, DriverScore>()); }),
       shareReplay({ bufferSize: 1, refCount: false }),
     );
-    this.scores = { key, obs };
-    return obs;
+    this.scores = entry;
+    return entry.obs;
+  }
+
+  /**
+   * Safety scores for screens that must not wait for them: emits an empty map at once (unless the scores
+   * are already here), then the scores when they arrive or SCORES_TIMEOUT_MS passes.
+   */
+  private scoresLive(): Observable<Map<number, DriverScore>> {
+    const obs = this.driverScores();
+    return this.scores?.done ? obs : obs.pipe(startWith(new Map<number, DriverScore>()));
+  }
+
+  /** Adds `scores` to a loaded result, re-emitting once the scores arrive. */
+  private withScores<T extends object>(base$: Observable<T>): Observable<T & { scores: Map<number, DriverScore> }> {
+    return base$.pipe(switchMap((b) => this.scoresLive().pipe(map((scores) => ({ ...b, scores })))));
   }
 
   /** Writes: All companies is read-only (CLAUDE.md), and API errors become a readable toast. */
@@ -811,6 +880,17 @@ export class FleetApi {
     try { return JSON.parse(localStorage.getItem(VIEWS_KEY) ?? '[]'); } catch { return []; }
   }
   private storeViews(v: unknown[]): void { try { localStorage.setItem(VIEWS_KEY, JSON.stringify(v)); } catch { /* storage unavailable */ } }
+}
+
+/**
+ * A calendar day for the API. `YYYY-MM-DD` (and the API's own zone-less midnight) becomes UTC midnight,
+ * which the shared dateInputToIso passes through unchanged — sent as a bare date it became local midnight
+ * in UTC, i.e. the day before in Pakistan (2028-06-15 → 2028-06-14T19:00Z).
+ */
+export function apiDay(v?: string | null): string | null {
+  if (!v) return null;
+  const m = /^(\d{4}-\d{2}-\d{2})(?:T00:00(?::00(?:\.0+)?)?)?$/.exec(v.trim());
+  return m ? `${m[1]}T00:00:00Z` : v;
 }
 
 function fuelTypeOf(v?: string | null): FuelType {

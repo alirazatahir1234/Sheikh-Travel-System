@@ -76,7 +76,7 @@ import { TenantService } from '../core/tenant.service';
                   @if (a.actionLabel && a.actionRoute) { <a class="btn sm" [routerLink]="a.actionRoute">{{ a.actionLabel }}</a> }
                   @else if (a.actionRoute) { <a class="more" [routerLink]="a.actionRoute">Open profile →</a> }
                 </li>
-              } @empty { <li class="muted">All clear.</li> }
+              } @empty { <li class="muted">{{ data() ? 'All clear.' : 'Loading…' }}</li> }
             </ul>
           </section>
           @if (data(); as d) {

@@ -110,6 +110,7 @@ export interface SafetyEvent { id: number; atUtc: string; kind: string; detail: 
 export interface DriverProfileData {
   phone?: string | null; address?: string | null; branchId?: number | null; department?: string | null; hireDate?: string | null;
   emergencyContact?: string | null; licenseNo?: string | null; licenseExpiresOn?: string | null;
+  email?: string | null; dateOfBirth?: string | null; departmentId?: number | null;
 }
 
 /* assignments */
