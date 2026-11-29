@@ -22,6 +22,11 @@ public class UpdateVehicleCommandValidator : AbstractValidator<UpdateVehicleComm
     public UpdateVehicleCommandValidator()
     {
         RuleFor(x => x.Id).GreaterThan(0);
+        RuleFor(x => x.Vehicle.Year)
+            .Must(VehicleYearRule.IsValid)
+            .When(x => x.Vehicle.Year.HasValue)
+            .WithMessage(VehicleYearRule.Message);
+        RuleFor(x => x.Vehicle.SeatingCapacity).LessThanOrEqualTo(100);
         RuleFor(x => x.Vehicle.Name).NotEmpty().MaximumLength(100);
         RuleFor(x => x.Vehicle.RegistrationNumber)
             .NotEmpty()

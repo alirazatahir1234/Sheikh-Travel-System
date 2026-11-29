@@ -26,6 +26,11 @@ public class CreateVehicleCommandValidator : AbstractValidator<CreateVehicleComm
             RuleFor(x => x.Vehicle.FuelAverage).GreaterThan(0);
             RuleFor(x => x.Vehicle.SeatingCapacity).GreaterThan(0);
         });
+        RuleFor(x => x.Vehicle.Year)
+            .Must(VehicleYearRule.IsValid)
+            .When(x => x.Vehicle.Year.HasValue)
+            .WithMessage(VehicleYearRule.Message);
+        RuleFor(x => x.Vehicle.SeatingCapacity).LessThanOrEqualTo(100);
         RuleFor(x => x.Vehicle.VehicleCode).MaximumLength(40).When(x => x.Vehicle.VehicleCode != null);
         RuleFor(x => x.Vehicle.VIN).MaximumLength(64).When(x => x.Vehicle.VIN != null);
 
@@ -46,6 +51,13 @@ public class CreateVehicleCommandValidator : AbstractValidator<CreateVehicleComm
             .When(x => !string.IsNullOrWhiteSpace(x.Vehicle.Color))
             .WithMessage("Color must be a valid color name.");
     }
+}
+
+/// <summary>Model year: 1950 up to next year (a 3050 typo used to be saved as is).</summary>
+public static class VehicleYearRule
+{
+    public const string Message = "Year must be between 1950 and next year.";
+    public static bool IsValid(int? year) => year is null || (year >= 1950 && year <= DateTime.UtcNow.Year + 1);
 }
 
 public class CreateVehicleCommandHandler(IVehicleRepository vehicleRepository, ITenantContext tenantContext)
