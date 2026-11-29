@@ -364,3 +364,10 @@ mat-spinner { display: inline-block; }
   .console, .bulk { grid-template-columns: 1fr; }
   .roster { position: static; max-height: 360px; }
 }
+
+// Command Center jobs (schedules, automations)
+.field-check { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 13px; }
+.tbl tr.dim td { opacity: 0.55; }
+.grow { flex: 1 1 auto; }
+.hs .chan-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #94a3b8; margin: 0 4px 0 2px; vertical-align: middle; }
+.hs .chan-dot.on { background: #16a34a; }

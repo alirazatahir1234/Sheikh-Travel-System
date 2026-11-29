@@ -42,6 +42,9 @@ export class NotificationService implements OnDestroy {
   /** Deterministic Smart Ops alerts pushed via the same NotificationHub. */
   readonly smartAlertEvents = this.smartAlertEvents$.asObservable();
   private readonly entitlementsChanged$ = new Subject<void>();
+  private readonly commandUpdated$ = new Subject<{ id: number; status: string; commandType: string; vehicleId?: number | null }>();
+  /** A GPS command of the company changed status (Command Center refreshes on this). */
+  readonly commandUpdated = this.commandUpdated$.asObservable();
   /** The company's subscription entitlement changed on the server (status, plan, override). */
   readonly entitlementsChanged = this.entitlementsChanged$.asObservable();
 
@@ -332,6 +335,8 @@ export class NotificationService implements OnDestroy {
       .build();
 
     this.hub.on('EntitlementsChanged', () => this.entitlementsChanged$.next());
+    this.hub.on('commandUpdated', (payload: { id: number; status: string; commandType: string; vehicleId?: number | null }) =>
+      this.commandUpdated$.next(payload));
 
     this.hub.on('ReceiveNotification', (payload: AppNotification & { kind?: string; ruleType?: string; severity?: string }) => {
       if (payload?.kind === 'smart_alert') {

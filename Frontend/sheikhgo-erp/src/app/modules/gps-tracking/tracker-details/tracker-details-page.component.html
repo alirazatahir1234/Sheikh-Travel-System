@@ -71,6 +71,8 @@
       </div>
     </section>
 
+    <app-immobiliser-panel *ngIf="isInstalled" [gpsDeviceId]="tracker.id" [supportsEngineCutoff]="tracker.supportsEngineCutoff"></app-immobiliser-panel>
+
     <section class="history-card">
       <h2>Assignment History</h2>
       <p class="history-sub" *ngIf="!assignments.length">No assignment history yet.</p>

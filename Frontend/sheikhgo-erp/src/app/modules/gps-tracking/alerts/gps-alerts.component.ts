@@ -698,6 +698,23 @@ export class GpsAlertsComponent implements OnInit, OnDestroy {
     void this.router.navigate(['/gps-tracking/live'], { queryParams: { vehicleId: event.vehicleId } });
   }
 
+  /** Command Center shortcuts in the alert drawer (anyone who may view device commands). */
+  get canUseCommands(): boolean {
+    return this.auth.hasPermission('Gps.CommandView');
+  }
+
+  /** Opens the Command Center on the alert's vehicle with that command's dialog; the alert is the reason. */
+  openCommand(event: GpsAlertEvent, command: string, ev: Event): void {
+    ev.stopPropagation();
+    void this.router.navigate(['/gps-tracking/commands'], {
+      queryParams: {
+        vehicleId: event.vehicleId,
+        command,
+        note: `Alert: ${this.eventTypeLabel(event.eventType)} (alert #${event.id})`
+      }
+    });
+  }
+
   jumpToHistory(event: GpsAlertEvent, ev: Event): void {
     ev.stopPropagation();
     const ts = new Date(event.timestamp);

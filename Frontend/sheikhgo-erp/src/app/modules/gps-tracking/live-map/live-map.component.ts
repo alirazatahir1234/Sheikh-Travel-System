@@ -2172,9 +2172,14 @@ export class LiveMapComponent implements OnInit, AfterViewInit, OnDestroy {
     return isCoarseAddress(address);
   }
 
-  goToCommands(): void {
+  /** Opens the Command Center on the selected vehicle, with a command's dialog when one is given. */
+  goToCommands(command: string | null = null): void {
     if (!this.canUseGpsCommands) return;
-    this.router.navigate(['/gps-tracking/commands']);
+    const vehicleId = this.selectedLocation?.vehicleId;
+    const queryParams: Record<string, string | number> = {};
+    if (vehicleId) queryParams['vehicleId'] = vehicleId;
+    if (vehicleId && command) queryParams['command'] = command;
+    this.router.navigate(['/gps-tracking/commands'], { queryParams });
   }
 
   onVehicleCardEnter(loc: VehicleLocation): void {

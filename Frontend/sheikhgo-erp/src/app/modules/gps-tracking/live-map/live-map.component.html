@@ -465,7 +465,7 @@
         (tabChange)="setDetailTab($event)"
         (track)="focusVehicle(selectedLocation)"
         (follow)="toggleFollowSelected()"
-        (command)="goToCommands()"
+        (command)="goToCommands($event)"
         (history)="openHistoryForSelected()"
         (profile)="goToVehicleProfile($event)"
         (closePanel)="clearVehicleSelection()"

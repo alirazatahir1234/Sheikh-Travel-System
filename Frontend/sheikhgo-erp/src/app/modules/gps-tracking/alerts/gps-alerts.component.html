@@ -483,6 +483,10 @@
       <div class="form-actions wrap">
         <button class="btn btn-ghost" type="button" (click)="jumpToLive(event, $event)"><mat-icon>map</mat-icon> Live map</button>
         <button class="btn btn-ghost" type="button" (click)="jumpToHistory(event, $event)"><mat-icon>history</mat-icon> History</button>
+        <ng-container *ngIf="canUseCommands">
+          <button class="btn btn-ghost" type="button" (click)="openCommand(event, 'positionSingle', $event)"><mat-icon>my_location</mat-icon> Locate now</button>
+          <button class="btn btn-ghost btn-danger-text" type="button" (click)="openCommand(event, 'engineStop', $event)"><mat-icon>power_off</mat-icon> Request immobilise</button>
+        </ng-container>
         <button class="btn btn-ghost" *ngIf="!event.readAt && event.status !== 'archived'" (click)="markRead(event)">Mark read</button>
         <button class="btn btn-ghost" *ngIf="event.canAcknowledge" (click)="acknowledge(event)">Acknowledge</button>
         <button class="btn btn-ghost" *ngIf="event.canResolve" (click)="resolve(event)">Resolve</button>

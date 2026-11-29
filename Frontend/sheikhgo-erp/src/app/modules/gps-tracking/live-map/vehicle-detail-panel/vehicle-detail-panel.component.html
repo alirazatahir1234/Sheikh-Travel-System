@@ -280,9 +280,20 @@
           <button type="button" class="vdp__more-btn stb-touch" (click)="history.emit()">
             <mat-icon>history</mat-icon> Open history
           </button>
-          <button *ngIf="canCommands" type="button" class="vdp__more-btn stb-touch" (click)="command.emit()">
-            <mat-icon>settings_remote</mat-icon> Device commands
-          </button>
+          <ng-container *ngIf="canCommands">
+            <button type="button" class="vdp__more-btn stb-touch" (click)="command.emit('positionSingle')">
+              <mat-icon>my_location</mat-icon> Locate now
+            </button>
+            <button type="button" class="vdp__more-btn stb-touch" (click)="command.emit('status')">
+              <mat-icon>monitor_heart</mat-icon> Health
+            </button>
+            <button type="button" class="vdp__more-btn vdp__more-btn--danger stb-touch" (click)="command.emit('engineStop')">
+              <mat-icon>power_off</mat-icon> Immobilise
+            </button>
+            <button type="button" class="vdp__more-btn stb-touch" (click)="command.emit(null)">
+              <mat-icon>settings_remote</mat-icon> More commands
+            </button>
+          </ng-container>
           <button type="button" class="vdp__more-btn stb-touch" (click)="profile.emit(v.vehicleId)">
             <mat-icon>open_in_new</mat-icon> Vehicle profile
           </button>
@@ -302,7 +313,7 @@
         <mat-icon>{{ followSelected ? 'location_disabled' : 'directions_run' }}</mat-icon>
         Follow
       </button>
-      <button *ngIf="canCommands" type="button" class="vdp__secondary stb-touch" (click)="command.emit()">
+      <button *ngIf="canCommands" type="button" class="vdp__secondary stb-touch" (click)="command.emit(null)">
         <mat-icon>settings_remote</mat-icon> Command
       </button>
       <button type="button" class="vdp__ghost stb-touch" (click)="profile.emit(v.vehicleId)" aria-label="More">

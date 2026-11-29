@@ -134,6 +134,8 @@ const routes: Routes = [
   }
 ];
 
+import { ImmobiliserPanelComponent } from './commands/immobiliser-panel/immobiliser-panel.component';
+
 @NgModule({
   declarations: [
     GpsTrackingLayoutComponent,
@@ -170,6 +172,8 @@ const routes: Routes = [
     OverlayModule, A11yModule,
     HistoryVehiclePickerComponent, HistoryTimelinePanelComponent, HistoryMapComponent,
     HistoryPlaybackDockComponent, HistoryPointDetailsComponent,
+    // Command Center: the Immobiliser panel on the tracker page.
+    ImmobiliserPanelComponent,
     RouterModule.forChild(routes)
   ]
 })
