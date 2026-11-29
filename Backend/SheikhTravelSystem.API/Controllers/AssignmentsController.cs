@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Mvc;
 using SheikhTravelSystem.API.Authorization;
 using SheikhTravelSystem.Application.Common;
 using SheikhTravelSystem.Application.Features.Assignments;
+using SheikhTravelSystem.Application.Features.Assignments.ExtendAssignment;
+using SheikhTravelSystem.Application.Features.Assignments.GetAssignmentById;
 
 namespace SheikhTravelSystem.API.Controllers;
 
@@ -39,6 +41,11 @@ public class AssignmentsController : BaseApiController
     public async Task<IActionResult> GetChangelog(int id)
         => Ok(await Mediator.Send(new GetAssignmentChangelogQuery(id)));
 
+    [RequirePermission(DriverPermissions.DriverView)]
+    [HttpGet("{id:int}")]
+    public async Task<IActionResult> GetById(int id)
+        => Ok(await Mediator.Send(new GetAssignmentByIdQuery(id)));
+
     [RequirePermission(DriverPermissions.DriverAssign)]
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateAssignmentRequest body)
@@ -48,6 +55,11 @@ public class AssignmentsController : BaseApiController
     [HttpPost("{id:int}/transfer")]
     public async Task<IActionResult> Transfer(int id, [FromBody] TransferAssignmentRequest body)
         => Ok(await Mediator.Send(new TransferAssignmentCommand(id, body)));
+
+    [RequirePermission(DriverPermissions.DriverAssign)]
+    [HttpPost("{id:int}/extend")]
+    public async Task<IActionResult> Extend(int id, [FromBody] ExtendAssignmentRequest body)
+        => Ok(await Mediator.Send(new ExtendAssignmentCommand(id, body)));
 
     [RequirePermission(DriverPermissions.DriverAssign)]
     [HttpPost("{id:int}/complete")]
