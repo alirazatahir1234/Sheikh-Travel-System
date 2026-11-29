@@ -14,11 +14,14 @@ public sealed record ReportGeofence(
 
 /// <summary>
 /// Works out the Vehicle Activity Report from the fixes of a period and the History timeline cut
-/// from the same fixes. Distance, driving time, trip count, max speed and the per-day figures are
-/// the timeline's own, so the report and the History workspace agree for the same period.
+/// from the same fixes. Distance, trip count, max speed and the per-day figures are the timeline's
+/// own, so the report and the History workspace agree for the same period.
 ///
 /// Rules:
 /// <list type="bullet">
+/// <item>Driving time is the time inside trips with the ignition ON and the vehicle moving, from one
+/// fix to the next, each step counted for at most <see cref="MaxDrivingStepMinutes"/>. It can be lower
+/// than the History trip time where the ignition reads OFF or is not reported.</item>
 /// <item>A standstill of <see cref="MinStopMinutes"/> or more is listed as a stop and counted as parked.</item>
 /// <item>A silence of <see cref="DataGapHours"/> or more is a data gap. Before the first fix and after
 /// the last one, the vehicle's whereabouts are unknown, so that time is neither a stop nor parked.
@@ -37,6 +40,9 @@ public static class VehicleActivityReportBuilder
     public const int MinStopMinutes = 10;
     public const decimal MinListedTripKm = 0.5m;
     public const int DataGapHours = 12;
+
+    /// <summary>A step between two fixes inside a trip counts as driving for at most this long.</summary>
+    public const int MaxDrivingStepMinutes = 5;
 
     /// <summary>Used when neither the vehicle nor its company has a speed rule.</summary>
     public const decimal DefaultSpeedLimitKmh = 80m;
@@ -115,7 +121,7 @@ public static class VehicleActivityReportBuilder
         var summary = new ReportSummaryDto(
             totals.DistanceKm,
             Math.Round(totals.DistanceKm / dataDays, 1, MidpointRounding.AwayFromZero),
-            totals.DrivingMinutes,
+            IgnitionOnDrivingMinutes(fixes, trips),
             stops.Sum(s => s.DurationMinutes),
             totals.TripCount,
             Math.Round((decimal)totals.TripCount / dataDays, 1, MidpointRounding.AwayFromZero),
@@ -427,6 +433,27 @@ public static class VehicleActivityReportBuilder
         }
 
         return flags;
+    }
+
+    /// <summary>
+    /// Time inside trips with the ignition ON and the vehicle moving: from each such fix to the next
+    /// fix of the same trip, at most <see cref="MaxDrivingStepMinutes"/> a step.
+    /// </summary>
+    private static int IgnitionOnDrivingMinutes(List<TripReplayPositionDto> fixes, List<HistoryTimelineSegmentDto> trips)
+    {
+        var seconds = 0d;
+        var i = 0;
+        foreach (var trip in trips)
+        {
+            while (i < fixes.Count && fixes[i].Timestamp < trip.StartTime) i++;
+            for (; i + 1 < fixes.Count && fixes[i + 1].Timestamp <= trip.EndTime; i++)
+            {
+                if (fixes[i].Ignition == true && IsMoving(fixes[i]))
+                    seconds += Math.Min((fixes[i + 1].Timestamp - fixes[i].Timestamp).TotalSeconds, MaxDrivingStepMinutes * 60d);
+            }
+        }
+
+        return (int)Math.Round(seconds / 60d, MidpointRounding.AwayFromZero);
     }
 
     private static TripReplayPositionDto? FastestFixInTrips(List<TripReplayPositionDto> fixes, bool[] inTrip)

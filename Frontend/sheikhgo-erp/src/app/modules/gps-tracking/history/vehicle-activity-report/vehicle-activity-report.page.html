@@ -319,7 +319,7 @@
               </tbody>
             </table>
             <div class="var-legend" *ngIf="p.first">
-              Location = geofence name (if any) → street address → coordinates (5 decimals ≈ 1 m). Click the coordinates to open the exact point in Google Maps.
+              Location = geofence name (if any) → street address from reverse geocoding → coordinates (5 decimals ≈ 1 m). Click the coordinates to open the exact point in Google Maps.
             </div>
           </ng-container>
         </ng-container>
@@ -330,7 +330,7 @@
             <ng-container *ngTemplateOutlet="sectionHeadTpl; context: { $implicit: 'Stops & events' }"></ng-container>
             <section class="var-columns">
               <div class="var-column" *ngFor="let column of p.columns; trackBy: trackByIndex">
-                <ng-container *ngIf="column.kind === 'stops'">
+                <ng-container *ngIf="column.kind === 'stops' && !column.empty">
                   <h2 class="var-h2 var-h2--column">Stops &amp; parking
                     <span class="var-h2__note">{{ column.continued ? '· continued' : stopsHeadingNote }}</span>
                   </h2>
@@ -347,7 +347,7 @@
                   </table>
                 </ng-container>
 
-                <ng-container *ngIf="column.kind === 'overspeed'">
+                <ng-container *ngIf="column.kind === 'overspeed' && !column.empty">
                   <ng-container *ngIf="column.overspeeds.length || !column.continued">
                     <h2 class="var-h2 var-h2--column">Overspeed events
                       <span class="var-h2__note">{{ column.continued ? '· continued' : overspeedHeadingNote }}</span>

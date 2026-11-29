@@ -104,6 +104,53 @@ public class VehicleActivityReportBuilderTests
         return fixes;
     }
 
+    // ---- driving time: ignition ON + moving ---------------------------------------------------
+
+    [Fact]
+    public void DrivingTime_CountsOnlyMovingWithTheIgnitionOn()
+    {
+        var fixes = Stand(T0, 60, Home);
+        var on = Drive(T0.AddMinutes(61), 20, Home, ignition: true);
+        fixes.AddRange(on);
+        fixes.AddRange(Stand(on[^1].Timestamp.AddMinutes(1), 60, on[^1].Latitude));
+        var off = Drive(T0.AddMinutes(143), 20, on[^1].Latitude, ignition: false);
+        fixes.AddRange(off);
+        fixes.AddRange(Stand(off[^1].Timestamp.AddMinutes(1), 60, off[^1].Latitude, ignition: null));
+        var unknown = Drive(T0.AddMinutes(225), 20, off[^1].Latitude, ignition: null);
+        fixes.AddRange(unknown);
+        fixes.AddRange(Stand(unknown[^1].Timestamp.AddMinutes(1), 60, unknown[^1].Latitude, ignition: null));
+        var from = T0;
+        var to = T0.AddHours(6);
+
+        var timeline = HistoryTimelineBuilder.Build(fixes, from, to, Karachi);
+        var report = Report(fixes, from, to);
+
+        timeline.Totals.TripCount.Should().Be(3);
+        report.Summary.TripCount.Should().Be(3, "every drive is still a trip");
+        report.Summary.DrivingMinutes.Should().Be(21,
+            "only the drive with the ignition ON counts: its 20 minutes and the minute into the stop");
+        timeline.Totals.DrivingMinutes.Should().BeGreaterThan(report.Summary.DrivingMinutes);
+    }
+
+    [Fact]
+    public void DrivingTime_CountsASilenceInsideATripForAtMostFiveMinutes()
+    {
+        var fixes = Stand(T0, 60, Home);
+        var first = Drive(T0.AddMinutes(61), 10, Home);
+        fixes.AddRange(first);
+        // 20 minutes without a fix while still moving, then the drive goes on from further north.
+        var second = Drive(first[^1].Timestamp.AddMinutes(20), 10, first[^1].Latitude + 20 * Step);
+        fixes.AddRange(second);
+        fixes.AddRange(Stand(second[^1].Timestamp.AddMinutes(1), 60, second[^1].Latitude));
+        var from = T0;
+        var to = T0.AddHours(4);
+
+        var report = Report(fixes, from, to);
+
+        // 10 + 10 minutes of fixes, the silence capped at 5, and the minute into the stop.
+        report.Summary.DrivingMinutes.Should().Be(10 + VehicleActivityReportBuilder.MaxDrivingStepMinutes + 10 + 1);
+    }
+
     // ---- the figures stay the timeline's ----------------------------------------------------
 
     [Fact]
@@ -117,7 +164,8 @@ public class VehicleActivityReportBuilderTests
         var report = Report(fixes, from, to);
 
         report.Summary.DistanceKm.Should().Be(timeline.Totals.DistanceKm);
-        report.Summary.DrivingMinutes.Should().Be(timeline.Totals.DrivingMinutes);
+        report.Summary.DrivingMinutes.Should().Be(30 + 1 + 20 + 1,
+            "both drives run with the ignition ON: each drive and its minute into the stop");
         report.Summary.TripCount.Should().Be(timeline.Totals.TripCount);
         report.Summary.MaxSpeedKmh.Should().Be(timeline.Totals.MaxSpeedKmh);
 

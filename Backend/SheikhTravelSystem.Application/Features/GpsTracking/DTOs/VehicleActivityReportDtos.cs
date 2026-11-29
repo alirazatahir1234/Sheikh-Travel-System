@@ -83,6 +83,7 @@ public record ReportSummaryDto(
     decimal DistanceKm,
     /// <summary>DistanceKm ÷ DataDays.</summary>
     decimal AvgKmPerDay,
+    /// <summary>Time inside trips with the ignition ON and the vehicle moving; a silence inside a trip counts at most a few minutes.</summary>
     int DrivingMinutes,
     /// <summary>Standstills of <see cref="MinStopMinutes"/> or longer, without the time before the first and after the last fix when that is a data gap.</summary>
     int ParkedMinutes,

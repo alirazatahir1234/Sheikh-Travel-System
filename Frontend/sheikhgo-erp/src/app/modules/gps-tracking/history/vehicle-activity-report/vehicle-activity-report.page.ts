@@ -164,6 +164,8 @@ type LogRowView = LogDayView | LogPositionView;
 interface ColumnView {
   kind: 'stops' | 'overspeed';
   continued: boolean;
+  /** The list ended on an earlier sheet: the column keeps its place and shows nothing. */
+  empty?: boolean;
   stops: StopRowView[];
   overspeeds: OverspeedRowView[];
   /** The "Other events" box sits under the overspeed table where that table ends. */
@@ -403,10 +405,9 @@ export class VehicleActivityReportPage implements OnInit {
     this.tripsPill = listed === s.tripCount
       ? `All ${formatNumber(listed, 0)} ${listed === 1 ? 'trip' : 'trips'} · ${this.periodDays}`
       : `${formatNumber(listed, 0)} of ${formatNumber(s.tripCount, 0)} trips listed · ${this.periodDays}`;
-    this.tripsNote = `Trips shorter than ${formatNumber(s.minListedTripKm)} km are not listed as GPS drift; the day totals count them.`;
+    this.tripsNote = `Trips shorter than ${formatNumber(s.minListedTripKm)} km are hidden as GPS drift.`;
     this.stopsHeadingNote = `· ${this.periodDays}, stops ≥ ${s.minStopMinutes} min`;
-    this.overspeedHeadingNote =
-      `· limit ${formatNumber(s.speedLimitKmh, 0)} km/h${s.speedLimitIsDefault ? ' (default)' : ''} · whole period`;
+    this.overspeedHeadingNote = `· limit ${formatNumber(s.speedLimitKmh, 0)} km/h · whole period`;
 
     const log = report.positionLog;
     this.logPill = log?.truncated
@@ -414,10 +415,10 @@ export class VehicleActivityReportPage implements OnInit {
       : 'Appendix · optional, off by default';
     this.logNote = log?.truncated
       ? 'The log is cut short here. Use Export → Excel or CSV in History for every point.'
-      : 'Every GPS point of the period; points repeated at one place are merged into one row.';
+      : 'Same data as the old GPS points export: repeated points are merged, so this log is far shorter.';
     this.logLegend =
-      `Status: Moving = ${formatNumber(s.movingSpeedKmh, 0)} km/h or faster · Idling = engine ON, not moving · `
-      + 'Parked = engine OFF or no ignition data. “OFF · check” = the vehicle moved while ignition read OFF, '
+      `Status: Moving = speed ≥ ${formatNumber(s.movingSpeedKmh, 0)} km/h · Idling = engine ON, not moving · `
+      + 'Parked = engine OFF. “OFF · check” = the vehicle moved while ignition read OFF, '
       + 'usually a loose ignition wire or a towed vehicle.';
 
     void this.measureAndPaginate();
@@ -474,7 +475,7 @@ export class VehicleActivityReportPage implements OnInit {
         unit: 'km',
         note: `Avg ${formatNumber(s.avgKmPerDay)} km / day`
       },
-      { label: 'Driving time', value: driving.value, unit: driving.unit, note: 'Vehicle moving' },
+      { label: 'Driving time', value: driving.value, unit: driving.unit, note: 'Ignition ON + moving' },
       { label: 'Parked time', value: parked.value, unit: parked.unit, note: `Stationary ≥ ${s.minStopMinutes} min` },
       {
         label: 'Trips',
@@ -492,7 +493,7 @@ export class VehicleActivityReportPage implements OnInit {
         label: 'Overspeed events',
         value: formatNumber(s.overspeedCount, 0),
         unit: '',
-        note: `Limit ${formatNumber(s.speedLimitKmh, 0)} km/h${s.speedLimitIsDefault ? ' (default)' : ''}`,
+        note: `Limit ${formatNumber(s.speedLimitKmh, 0)} km/h`,
         warn: true
       }
     ];
@@ -721,8 +722,8 @@ export class VehicleActivityReportPage implements OnInit {
   }
 
   /**
-   * Stops on the left, overspeed and other events on the right. When one of the two lists ends,
-   * the other continues in both columns.
+   * Stops on the left, overspeed and other events on the right, on every sheet. When one of the
+   * two lists ends, its column stays empty on the later sheets.
    */
   private stopPages(m: Measurements): PageView[] {
     const l = REPORT_LAYOUT;
@@ -772,21 +773,20 @@ export class VehicleActivityReportPage implements OnInit {
       return column;
     };
 
+    // A finished list keeps its place: an empty column, no heading.
+    const emptyColumn = (kind: 'stops' | 'overspeed'): ColumnView =>
+      ({ kind, continued: true, empty: true, stops: [], overspeeds: [], showOther: false });
+
     const stopsLeft = () => stopAt < m.stopRows.length;
     const eventsLeft = () => overAt < m.overRows.length || !otherPlaced;
 
     do {
-      const columns: ColumnView[] = [];
-      if (pages.length === 0 || (stopsLeft() && eventsLeft())) {
-        columns.push(takeStops(), takeOverspeeds());
-      } else if (stopsLeft()) {
-        columns.push(takeStops());
-        if (stopsLeft()) columns.push(takeStops());
-      } else {
-        columns.push(takeOverspeeds());
-        if (eventsLeft()) columns.push(takeOverspeeds());
-      }
-      pages.push({ kind: 'stops', first: pages.length === 0, columns });
+      const first = pages.length === 0;
+      const columns: ColumnView[] = [
+        first || stopsLeft() ? takeStops() : emptyColumn('stops'),
+        first || eventsLeft() ? takeOverspeeds() : emptyColumn('overspeed')
+      ];
+      pages.push({ kind: 'stops', first, columns });
     } while (stopsLeft() || eventsLeft());
 
     return pages;
