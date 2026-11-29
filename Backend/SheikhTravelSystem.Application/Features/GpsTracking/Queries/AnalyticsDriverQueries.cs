@@ -48,8 +48,10 @@ public class GetDriverScoreRankingQueryHandler(
         var weightKey =
             $"{weights.SafetyWeight:0.##}:{weights.FuelWeight:0.##}:{weights.OnTimeWeight:0.##}";
         var traccarKey = request.IncludeTraccarEnrichment ? "trc" : "sql";
+        // With no dates the window ends at "now", so a key to the tick never repeated and every call
+        // paid for the full trips fan-out (~51 s on the shared VM). Keyed to the minute, calls share it.
         var cacheKey =
-            $"{CacheKeyPrefix}{tenantId}:{fromDate:O}:{toDate:O}" +
+            $"{CacheKeyPrefix}{tenantId}:{ToCacheMinute(fromDate):O}:{ToCacheMinute(toDate):O}" +
             $":b{request.BranchId?.ToString() ?? "all"}" +
             $":d{request.DepartmentId?.ToString() ?? "all"}" +
             $":v{request.VehicleId?.ToString() ?? "all"}" +
@@ -61,4 +63,7 @@ public class GetDriverScoreRankingQueryHandler(
             ct => gpsTrackingRepository.GetDriverScoreRankingAsync(request, ct),
             cancellationToken);
     }
+
+    private static DateTime ToCacheMinute(DateTime d) =>
+        new(d.Ticks - d.Ticks % TimeSpan.TicksPerMinute, d.Kind);
 }
