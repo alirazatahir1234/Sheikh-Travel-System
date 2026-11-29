@@ -249,6 +249,10 @@ class FleetSession {
   /// Fleet owners, managers, and GPS operators must not see or run Commands.
   bool get canUseGpsCommands => hasRole(FleetRole.superAdmin);
 
+  /// Command approvals inbox: the same gate as Commands, plus Gps.CommandApprove.
+  bool get canApproveGpsCommands =>
+      canUseGpsCommands && hasPermission(FleetPermissions.gpsCommandApprove);
+
   /// Cross-company vehicles / company filter (platform DataRead).
   bool get canCrossTenantVehicles =>
       hasRole(FleetRole.superAdmin) ||

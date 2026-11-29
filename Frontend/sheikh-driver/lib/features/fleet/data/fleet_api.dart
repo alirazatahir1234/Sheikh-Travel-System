@@ -387,6 +387,8 @@ class FleetApi {
     required int gpsDeviceId,
     required String commandType,
     String? reason,
+    String? note,
+    String source = 'mobile',
   }) async {
     final res = await _dio.post<Map<String, dynamic>>(
       ApiEndpoints.gpsCommandsSend,
@@ -394,7 +396,12 @@ class FleetApi {
         'gpsDeviceId': gpsDeviceId,
         'commandType': commandType,
         if (reason != null) 'reason': reason,
+        if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+        'source': source,
       },
+      // A command must never be sent twice because the network dropped after
+      // the server took it: the person sees the error and decides.
+      options: Options(extra: const {'noRetry': true}),
     );
     ApiResponseParser.ensureSuccess(res.data);
     final message = res.data?['message']?.toString() ?? 'Command submitted';
@@ -420,6 +427,27 @@ class FleetApi {
       },
     );
     ApiResponseParser.ensureSuccess(res.data);
+  }
+
+  /// Commands across the company (Command Center activity), newest first.
+  Future<List<CommandActivityItem>> getCommandActivity({
+    String? status,
+    int pageSize = 50,
+  }) async {
+    final res = await _dio.get<Map<String, dynamic>>(
+      ApiEndpoints.gpsCommandsActivity,
+      queryParameters: {
+        if (status != null) 'status': status,
+        'pageSize': pageSize,
+      },
+    );
+    final page = ApiResponseParser.dataMap(res.data);
+    final items = page['items'] ?? page['Items'];
+    if (items is! List) return const [];
+    return items
+        .whereType<Map<String, dynamic>>()
+        .map(CommandActivityItem.fromJson)
+        .toList();
   }
 
   Future<void> cancelDeviceCommand(int commandId, {String? reason}) async {

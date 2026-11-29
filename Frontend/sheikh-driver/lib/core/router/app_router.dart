@@ -15,6 +15,7 @@ import '../../features/gps_operator/presentation/gps_fuel_dashboard_screen.dart'
 import '../../features/gps_operator/presentation/gps_mileage_dashboard_screen.dart';
 import '../../features/gps_operator/presentation/device_health_screen.dart';
 import '../../features/gps_operator/presentation/gps_commands_hub_screen.dart';
+import '../../features/fleet/presentation/command_approvals_screen.dart';
 import '../../features/gps_operator/presentation/incident_center_screen.dart';
 import '../../features/gps_operator/presentation/geofence_operator_screen.dart';
 import '../../features/gps_operator/presentation/parking_screen.dart';
@@ -217,8 +218,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         if (loc == '/gps/commands' && !session.canUseGpsCommands) {
           return '/dashboard';
         }
+        if (loc == '/gps/command-approvals' &&
+            !session.canApproveGpsCommands) {
+          return '/dashboard';
+        }
         if (loc.startsWith('/gps/') &&
             loc != '/gps/commands' &&
+            loc != '/gps/command-approvals' &&
             !session.canSeeGpsOperatorScreens) {
           return '/dashboard';
         }
@@ -395,6 +401,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/gps/commands',
             builder: (_, __) => const GpsCommandsHubScreen(),
+          ),
+          GoRoute(
+            path: '/gps/command-approvals',
+            builder: (_, __) => const CommandApprovalsScreen(),
           ),
           GoRoute(
             path: '/gps/incidents',

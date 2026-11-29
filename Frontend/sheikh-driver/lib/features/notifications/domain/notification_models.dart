@@ -10,6 +10,7 @@ class AppNotification {
     this.referenceId,
     this.priority = 2,
     this.isArchived = false,
+    this.templateKey,
   });
 
   final int id;
@@ -22,6 +23,9 @@ class AppNotification {
   final int? referenceId;
   final int priority;
   final bool isArchived;
+
+  /// e.g. `gps.command.approval` — tells notices of one module apart.
+  final String? templateKey;
 
   String get category {
     final m = (module ?? '').trim();
@@ -55,6 +59,7 @@ class AppNotification {
       referenceId: json['referenceId'] as int?,
       priority: (json['priority'] as num?)?.toInt() ?? 2,
       isArchived: json['isArchived'] as bool? ?? false,
+      templateKey: json['templateKey'] as String?,
     );
   }
 

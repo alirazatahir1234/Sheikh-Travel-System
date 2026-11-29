@@ -7,7 +7,8 @@ class NotificationDeepLink {
     bool forDriver = false,
   }) {
     return resolve(
-      type: n.type,
+      // Command Center notices share one module; the template key says which.
+      type: n.module == 'gps-commands' ? (n.templateKey ?? n.type) : n.type,
       module: n.module,
       referenceId: n.referenceId,
       forDriver: forDriver,
@@ -69,6 +70,14 @@ class NotificationDeepLink {
   }) {
     final t = (type ?? '').toLowerCase();
     final m = (module ?? '').toLowerCase();
+
+    // Command Center (module "gps-commands"): approvals open the inbox, the
+    // other notices open the commands hub. Drivers only get the notice.
+    if (m == 'gps-commands') {
+      if (forDriver) return '/notifications';
+      if (t.contains('approval')) return '/gps/command-approvals';
+      return '/gps/commands';
+    }
 
     if (t.contains('sos') || m.contains('sos') || m.contains('alert')) {
       if (forDriver) return '/notifications';

@@ -137,6 +137,7 @@ abstract class ApiEndpoints {
   static String gpsCommandsSupported(int deviceId) =>
       '/gps/commands/supported/$deviceId';
   static const gpsCommandsSend = '/gps/commands/send';
+  static const gpsCommandsActivity = '/gps/commands/activity';
   static String gpsCommandsByVehicle(int vehicleId) =>
       '/gps/commands/vehicle/$vehicleId';
   static String gpsCommandById(int id) => '/gps/commands/item/$id';

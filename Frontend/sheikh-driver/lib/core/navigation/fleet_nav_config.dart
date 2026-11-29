@@ -287,6 +287,12 @@ abstract final class FleetNavConfig {
       isVisible: _gpsCommandsMenu,
     ),
     MoreMenuEntry(
+      label: 'Command approvals',
+      icon: Icons.verified_user_outlined,
+      route: '/gps/command-approvals',
+      isVisible: _gpsCommandApprovalsMenu,
+    ),
+    MoreMenuEntry(
       label: 'Incident center',
       icon: Icons.emergency_outlined,
       route: '/gps/incidents',
@@ -426,6 +432,12 @@ abstract final class FleetNavConfig {
       icon: Icons.power_settings_new_outlined,
       route: '/gps/commands',
       isVisible: _gpsCommandsMenu,
+    ),
+    MoreMenuEntry(
+      label: 'Command approvals',
+      icon: Icons.verified_user_outlined,
+      route: '/gps/command-approvals',
+      isVisible: _gpsCommandApprovalsMenu,
     ),
     MoreMenuEntry(
       label: 'Incident center',
@@ -818,6 +830,8 @@ abstract final class FleetNavConfig {
 
   /// Device command hub — platform SUPER_ADMIN only (not Owner / Fleet Manager).
   static bool _gpsCommandsMenu(FleetSession s) => s.canUseGpsCommands;
+  static bool _gpsCommandApprovalsMenu(FleetSession s) =>
+      s.canApproveGpsCommands;
 
   /// Owner Tracking — GPS tracker surfaces (playback, geofences).
   /// Require GPS.View so More entries are not dead links (router redirects otherwise).

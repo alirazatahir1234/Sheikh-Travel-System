@@ -1484,7 +1484,9 @@ class GpsDeviceCommandItem {
   final String? errorMessage;
 
   bool get isPendingApproval => status == 'PendingApproval';
-  bool get isCancellable => status == 'pending' || status == 'PendingApproval';
+  bool get isCancellable =>
+      status == 'pending' || status == 'PendingApproval' || status == 'armed';
+  bool get isArmed => status == 'armed';
 
   factory GpsDeviceCommandItem.fromJson(Map<String, dynamic> json) {
     return GpsDeviceCommandItem(
@@ -1498,6 +1500,95 @@ class GpsDeviceCommandItem {
       reason: json['reason'] as String? ?? json['Reason'] as String?,
       errorMessage:
           json['errorMessage'] as String? ?? json['ErrorMessage'] as String?,
+    );
+  }
+}
+
+/// One row of the Command Center activity (`GET /gps/commands/activity`).
+class CommandActivityItem {
+  const CommandActivityItem({
+    required this.id,
+    required this.commandType,
+    required this.label,
+    required this.risk,
+    required this.status,
+    required this.requestedAt,
+    this.vehicleId,
+    this.vehicleName,
+    this.plateNumber,
+    this.deviceName,
+    this.reason,
+    this.note,
+    this.source,
+    this.requestedBy,
+    this.requestedByName,
+    this.expiresAt,
+    this.armedReason,
+  });
+
+  final int id;
+  final String commandType;
+  final String label;
+  final String risk;
+  final String status;
+  final DateTime requestedAt;
+  final int? vehicleId;
+  final String? vehicleName;
+  final String? plateNumber;
+  final String? deviceName;
+  final String? reason;
+  final String? note;
+  final String? source;
+
+  /// The requester's user id (as text); used for the two-person rule.
+  final String? requestedBy;
+  final String? requestedByName;
+  final DateTime? expiresAt;
+  final String? armedReason;
+
+  bool get isCritical => risk.toLowerCase() == 'critical';
+
+  /// Whoever asked for a command cannot approve it (the API refuses too).
+  bool requestedByUser(int userId) => requestedBy == userId.toString();
+
+  String get vehicleLabel {
+    final plate = plateNumber?.trim() ?? '';
+    if (plate.isNotEmpty) return plate;
+    final name = vehicleName?.trim() ?? '';
+    if (name.isNotEmpty) return name;
+    return deviceName ?? 'Tracker';
+  }
+
+  factory CommandActivityItem.fromJson(Map<String, dynamic> json) {
+    String? str(String k) {
+      final v = json[k] ?? json[k[0].toUpperCase() + k.substring(1)];
+      return v?.toString();
+    }
+
+    int? integer(String k) {
+      final v = json[k] ?? json[k[0].toUpperCase() + k.substring(1)];
+      return v is num ? v.toInt() : int.tryParse(v?.toString() ?? '');
+    }
+
+    return CommandActivityItem(
+      id: integer('id') ?? 0,
+      commandType: str('commandType') ?? '',
+      label: str('label') ?? str('commandType') ?? '',
+      risk: str('risk') ?? '',
+      status: str('status') ?? '',
+      requestedAt: _parseDate(json['requestedAt'] ?? json['RequestedAt']) ??
+          DateTime.fromMillisecondsSinceEpoch(0),
+      vehicleId: integer('vehicleId'),
+      vehicleName: str('vehicleName'),
+      plateNumber: str('plateNumber'),
+      deviceName: str('deviceName'),
+      reason: str('reason'),
+      note: str('note'),
+      source: str('source'),
+      requestedBy: str('requestedBy'),
+      requestedByName: str('requestedByName'),
+      expiresAt: _parseDate(json['expiresAt'] ?? json['ExpiresAt']),
+      armedReason: str('armedReason'),
     );
   }
 }

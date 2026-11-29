@@ -8,7 +8,9 @@ import '../../../core/security/biometric_auth_service.dart';
 import '../../../features/auth/data/auth_repository.dart';
 import '../../../features/auth/domain/auth_models.dart';
 import '../data/fleet_api.dart';
+import '../domain/command_safety.dart';
 import '../domain/fleet_models.dart';
+import 'immobilise_confirm_dialog.dart';
 import 'fleet_hub_notifier.dart';
 import '../../../shared/widgets/sg_brand_loader.dart';
 import '../../../core/time/tenant_time.dart';
@@ -290,8 +292,11 @@ class _VehicleCommandsScreenState extends ConsumerState<VehicleCommandsScreen> {
       return;
     }
 
-    // Safety interlock: refuse an engine cut-off while fresh telemetry shows
-    // the vehicle moving. The API enforces the same rule server-side.
+    // Speed interlock (design page 5): a moving vehicle is not refused — the
+    // API arms the cut-off and sends it once the vehicle is slow enough.
+    // Immobilise asks for a reason and the typed plate first.
+    String reason = 'Fleet app · ${meta.title}';
+    String? note;
     if (meta.type == 'engineStop') {
       final hub = ref.read(fleetHubProvider).valueOrNull;
       FleetVehicleLocation? live;
@@ -301,30 +306,27 @@ class _VehicleCommandsScreenState extends ConsumerState<VehicleCommandsScreen> {
           break;
         }
       }
-      final updated = live?.lastUpdated;
-      final fresh = updated != null &&
-          DateTime.now().difference(updated) < const Duration(minutes: 3);
-      if (live != null && fresh && live.speed > 5) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Vehicle is moving at ${live.speed.toStringAsFixed(0)} km/h. '
-              'Engine Stop is blocked until it has stopped.',
-            ),
-          ),
-        );
-        return;
-      }
-    }
-
-    if (meta.confirmDanger) {
+      final armed = willBeArmed(
+        speedKmh: live?.speed,
+        lastFix: live?.lastUpdated,
+        now: DateTime.now(),
+      );
+      final confirmation = await showImmobiliseConfirmDialog(
+        context,
+        plate: live?.registrationNumber.trim() ?? '',
+        willBeArmed: armed,
+      );
+      if (confirmation == null) return;
+      reason = confirmation.reason;
+      note = confirmation.note;
+    } else if (meta.confirmDanger) {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
           title: Text('Send ${meta.title}?'),
           content: Text(
             'Vehicle: $vehicleLabel\n\n'
-            '${meta.type == 'engineStop' ? 'This queues an engine cut-off. Confirm the vehicle is safely stopped.' : 'This will restart the GPS tracker.'}\n\n'
+            'This will restart the GPS tracker.\n\n'
             'It may require approval before the device receives it.',
           ),
           actions: [
@@ -367,7 +369,8 @@ class _VehicleCommandsScreenState extends ConsumerState<VehicleCommandsScreen> {
       final result = await ref.read(fleetApiProvider).sendDeviceCommand(
             gpsDeviceId: deviceId,
             commandType: meta.type,
-            reason: 'Fleet app · ${meta.title}',
+            reason: reason,
+            note: note,
           );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -623,6 +626,11 @@ class _VehicleCommandsScreenState extends ConsumerState<VehicleCommandsScreen> {
     final canApprove =
         session.hasPermission(FleetPermissions.gpsCommandApprove);
     final canCancel = session.hasPermission(FleetPermissions.gpsCommandCancel);
+    final engineState = engineControlState(
+      _recent.map(
+        (c) => (type: c.commandType, status: c.status, requestedAt: c.requestedAt),
+      ),
+    );
     final actions = _visibleCommands();
     final grouped = _grouped(actions);
     final width = MediaQuery.sizeOf(context).width;
@@ -668,6 +676,23 @@ class _VehicleCommandsScreenState extends ConsumerState<VehicleCommandsScreen> {
                               gsmSignal: gsm,
                             ),
                             const SizedBox(height: 14),
+                            if (engineState != EngineControlState.normal) ...[
+                              _EngineBanner(
+                                state: engineState,
+                                canRestore: canSend &&
+                                    session.hasPermission(
+                                      FleetPermissions.gpsCommandEngineCutoff,
+                                    ),
+                                sending: _sending,
+                                onRestore: () => _send(
+                                  _commandCatalog.firstWhere(
+                                    (m) => m.type == 'engineResume',
+                                  ),
+                                  plate,
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                            ],
                             _CategoryChips(
                               selected: _category,
                               onSelect: (c) => setState(() => _category = c),
@@ -750,6 +775,92 @@ class _VehicleCommandsScreenState extends ConsumerState<VehicleCommandsScreen> {
                         ),
                       ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Immobiliser banner (design page 7): Awaiting approval / Armed / Immobilised,
+/// with Restore engine once the cut-off has reached the tracker.
+class _EngineBanner extends StatelessWidget {
+  const _EngineBanner({
+    required this.state,
+    required this.canRestore,
+    required this.sending,
+    required this.onRestore,
+  });
+
+  final EngineControlState state;
+  final bool canRestore;
+  final bool sending;
+  final VoidCallback onRestore;
+
+  @override
+  Widget build(BuildContext context) {
+    final (title, body) = switch (state) {
+      EngineControlState.awaitingApproval => (
+          'Immobilise awaiting approval',
+          'A second person must approve it before it is sent.',
+        ),
+      EngineControlState.armed => (
+          'Immobilise armed',
+          'It is sent when the vehicle is slow enough. Cancel it below.',
+        ),
+      EngineControlState.queued => (
+          'Immobilise queued',
+          'Waiting for the tracker to take the command.',
+        ),
+      EngineControlState.immobilised => (
+          'Vehicle immobilised',
+          'The engine stays off until you restore it.',
+        ),
+      EngineControlState.normal => ('', ''),
+    };
+    final immobilised = state == EngineControlState.immobilised;
+    return Container(
+      key: const ValueKey('engine-banner'),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: immobilised ? const Color(0xFFFEE2E2) : const Color(0xFFFEF3C7),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            immobilised ? Icons.lock_outline : Icons.hourglass_empty,
+            color: immobilised
+                ? const Color(0xFFDC2626)
+                : const Color(0xFFD97706),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF172033),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  body,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: Color(0xFF475569),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (immobilised && canRestore)
+            FilledButton(
+              onPressed: sending ? null : onRestore,
+              child: const Text('Restore engine'),
+            ),
         ],
       ),
     );
@@ -1243,7 +1354,7 @@ class _RecentCommandTile extends StatelessWidget {
     if (s.contains('fail') || s.contains('timeout') || s.contains('error')) {
       return const Color(0xFFFEE2E2);
     }
-    if (s.contains('pending') || s.contains('approval')) {
+    if (s.contains('pending') || s.contains('approval') || s == 'armed') {
       return const Color(0xFFFEF3C7);
     }
     if (s.contains('cancel')) return const Color(0xFFF1F5F9);
@@ -1256,7 +1367,7 @@ class _RecentCommandTile extends StatelessWidget {
     if (s.contains('fail') || s.contains('timeout') || s.contains('error')) {
       return const Color(0xFFDC2626);
     }
-    if (s.contains('pending') || s.contains('approval')) {
+    if (s.contains('pending') || s.contains('approval') || s == 'armed') {
       return const Color(0xFFD97706);
     }
     return const Color(0xFF64748B);
@@ -1268,7 +1379,7 @@ class _RecentCommandTile extends StatelessWidget {
     if (s.contains('fail') || s.contains('timeout') || s.contains('error')) {
       return Icons.cancel_outlined;
     }
-    if (s.contains('pending') || s.contains('approval')) {
+    if (s.contains('pending') || s.contains('approval') || s == 'armed') {
       return Icons.hourglass_empty;
     }
     return Icons.info_outline;
@@ -1300,9 +1411,10 @@ class _RecentCommandTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final plain = commandStatusLabel(item.status);
     final statusLabel = item.errorMessage == null || item.errorMessage!.isEmpty
-        ? item.status
-        : '${item.status} · ${item.errorMessage}';
+        ? plain
+        : '$plain · ${item.errorMessage}';
 
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
