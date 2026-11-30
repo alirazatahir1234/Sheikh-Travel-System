@@ -52,6 +52,25 @@ export class AiAssistantResultComponent {
   /** Emits when user clicks a follow-up action chip under rich analytics. */
   @Output() followUp = new EventEmitter<string>();
 
+  /**
+   * Values derived from the reply, computed once per (data, toolUsed, answer). They used to be
+   * rebuilt on every change detection; a fresh chart-data object made ui-chart destroy and recreate
+   * its Chart.js chart, whose resize/animation frames ran change detection again — the tab froze
+   * on "How many vehicles are offline?". New objects also made every *ngFor here re-create its DOM.
+   */
+  private derived = new Map<string, unknown>();
+  private derivedFrom: [unknown, unknown, unknown] = [undefined, undefined, undefined];
+
+  private memo<T>(key: string, compute: () => T): T {
+    const [d, t, a] = this.derivedFrom;
+    if (d !== this.data || t !== this.toolUsed || a !== this.answer) {
+      this.derived.clear();
+      this.derivedFrom = [this.data, this.toolUsed, this.answer];
+    }
+    if (!this.derived.has(key)) this.derived.set(key, compute());
+    return this.derived.get(key) as T;
+  }
+
   private readonly statusColorByKey: Record<string, string> = {
     online: '#10b981',
     moving: '#3b82f6',
@@ -74,16 +93,18 @@ export class AiAssistantResultComponent {
    * (avoids duplicate “responsive” paragraphs under widgets).
    */
   get showProse(): boolean {
-    if (this.fleetStatus) return false;
-    if (!this.blocks.length) return false;
-    if (this.acein?.answer?.trim()) return false;
-    if (this.fleetHealth?.summary?.trim()) return false;
-    const richInsights =
-      (this.salesAnalytics?.insights?.length ?? 0) +
-      (this.tripAnalytics?.insights?.length ?? 0) +
-      (this.genericAnalytics?.insights?.length ?? 0);
-    if (richInsights > 0) return false;
-    return true;
+    return this.memo('blocks', () => {
+      if (this.fleetStatus) return false;
+      if (!this.blocks.length) return false;
+      if (this.acein?.answer?.trim()) return false;
+      if (this.fleetHealth?.summary?.trim()) return false;
+      const richInsights =
+        (this.salesAnalytics?.insights?.length ?? 0) +
+        (this.tripAnalytics?.insights?.length ?? 0) +
+        (this.genericAnalytics?.insights?.length ?? 0);
+      if (richInsights > 0) return false;
+      return true;
+    });
   }
 
   get toolLabel(): string | null {
@@ -95,13 +116,17 @@ export class AiAssistantResultComponent {
   }
 
   get fleetHealth(): AssistantFleetHealthData | null {
-    if (this.fleetStatus) return null;
-    return asFleetHealthData(this.data);
+    return this.memo('fleetHealth', () => {
+      if (this.fleetStatus) return null;
+      return asFleetHealthData(this.data);
+    });
   }
 
   get fleetMetrics(): AssistantMetricTile[] {
-    const h = this.fleetHealth;
-    return h ? fleetHealthMetrics(h) : [];
+    return this.memo('fleetMetrics', () => {
+      const h = this.fleetHealth;
+      return h ? fleetHealthMetrics(h) : [];
+    });
   }
 
   get fleetBand(): 'good' | 'fair' | 'poor' | null {
@@ -110,7 +135,9 @@ export class AiAssistantResultComponent {
   }
 
   get fleetStatus(): FleetStatusAnalyticsData | null {
-    return asFleetStatusAnalytics(this.data, this.toolUsed);
+    return this.memo('fleetStatus', () => {
+      return asFleetStatusAnalytics(this.data, this.toolUsed);
+    });
   }
 
   /** Mock hero KPIs: Online / Offline / Parked / Idle from live summary (real counts only). */
@@ -123,57 +150,59 @@ export class AiAssistantResultComponent {
     icon: string;
     hint: string;
   }[] {
-    const fs = this.fleetStatus;
-    if (!fs) return [];
-    const total = Math.max(0, fs.summary.total);
-    const pct = (n: number) => (total > 0 ? Math.round((n * 1000) / total) / 10 : 0);
-    const vehicleWord = (n: number) => (n === 1 ? 'vehicle' : 'vehicles');
-    return [
-      {
-        key: 'online',
-        label: 'Online',
-        value: fs.summary.online,
-        sharePercent: pct(fs.summary.online),
-        tone: 'green',
-        icon: 'wifi',
-        hint: fs.summary.online === 1
-          ? 'Vehicle is sending live location.'
-          : `${fs.summary.online} ${vehicleWord(fs.summary.online)} sending live location.`
-      },
-      {
-        key: 'offline',
-        label: 'Offline',
-        value: fs.summary.offline,
-        sharePercent: pct(fs.summary.offline),
-        tone: 'red',
-        icon: 'wifi_off',
-        hint: fs.summary.offline === 0
-          ? 'No vehicles are offline.'
-          : `${fs.summary.offline} ${vehicleWord(fs.summary.offline)} are not sending location.`
-      },
-      {
-        key: 'parked',
-        label: 'Parked',
-        value: fs.summary.parked,
-        sharePercent: pct(fs.summary.parked),
-        tone: 'purple',
-        icon: 'local_parking',
-        hint: fs.summary.parked === 0
-          ? 'No vehicles are parked.'
-          : `${fs.summary.parked} ${vehicleWord(fs.summary.parked)} parked at a location.`
-      },
-      {
-        key: 'idle',
-        label: 'Idle',
-        value: fs.summary.idle,
-        sharePercent: pct(fs.summary.idle),
-        tone: 'amber',
-        icon: 'pause_circle',
-        hint: fs.summary.idle === 0
-          ? 'No vehicles are currently idle.'
-          : `${fs.summary.idle} ${vehicleWord(fs.summary.idle)} idle (ignition on).`
-      }
-    ];
+    return this.memo('fleetHeroKpis', () => {
+      const fs = this.fleetStatus;
+      if (!fs) return [];
+      const total = Math.max(0, fs.summary.total);
+      const pct = (n: number) => (total > 0 ? Math.round((n * 1000) / total) / 10 : 0);
+      const vehicleWord = (n: number) => (n === 1 ? 'vehicle' : 'vehicles');
+      return [
+        {
+          key: 'online',
+          label: 'Online',
+          value: fs.summary.online,
+          sharePercent: pct(fs.summary.online),
+          tone: 'green',
+          icon: 'wifi',
+          hint: fs.summary.online === 1
+            ? 'Vehicle is sending live location.'
+            : `${fs.summary.online} ${vehicleWord(fs.summary.online)} sending live location.`
+        },
+        {
+          key: 'offline',
+          label: 'Offline',
+          value: fs.summary.offline,
+          sharePercent: pct(fs.summary.offline),
+          tone: 'red',
+          icon: 'wifi_off',
+          hint: fs.summary.offline === 0
+            ? 'No vehicles are offline.'
+            : `${fs.summary.offline} ${vehicleWord(fs.summary.offline)} are not sending location.`
+        },
+        {
+          key: 'parked',
+          label: 'Parked',
+          value: fs.summary.parked,
+          sharePercent: pct(fs.summary.parked),
+          tone: 'purple',
+          icon: 'local_parking',
+          hint: fs.summary.parked === 0
+            ? 'No vehicles are parked.'
+            : `${fs.summary.parked} ${vehicleWord(fs.summary.parked)} parked at a location.`
+        },
+        {
+          key: 'idle',
+          label: 'Idle',
+          value: fs.summary.idle,
+          sharePercent: pct(fs.summary.idle),
+          tone: 'amber',
+          icon: 'pause_circle',
+          hint: fs.summary.idle === 0
+            ? 'No vehicles are currently idle.'
+            : `${fs.summary.idle} ${vehicleWord(fs.summary.idle)} idle (ignition on).`
+        }
+      ];
+    });
   }
 
   get fleetSummaryText(): string {
@@ -202,91 +231,107 @@ export class AiAssistantResultComponent {
   }
 
   get fleetActionButtons(): { label: string; icon: string; tone: string; prompt: string }[] {
-    const fs = this.fleetStatus;
-    if (!fs) return [];
-    const buttons = [
-      {
-        label: 'View Offline Vehicles',
-        icon: 'wifi_off',
-        tone: 'red',
-        prompt: 'Show all offline vehicles'
-      },
-      {
-        label: 'Show on Live Map',
-        icon: 'map',
-        tone: 'teal',
-        prompt: 'Open live map'
-      },
-      {
-        label: 'Generate Status Report',
-        icon: 'description',
-        tone: 'blue',
-        prompt: 'Generate a fleet status report'
-      },
-      {
-        label: 'Refresh Data',
-        icon: 'refresh',
-        tone: 'dark',
-        prompt: 'How many vehicles are offline in my fleet?'
+    return this.memo('fleetActionButtons', () => {
+      const fs = this.fleetStatus;
+      if (!fs) return [];
+      const buttons = [
+        {
+          label: 'View Offline Vehicles',
+          icon: 'wifi_off',
+          tone: 'red',
+          prompt: 'Show all offline vehicles'
+        },
+        {
+          label: 'Show on Live Map',
+          icon: 'map',
+          tone: 'teal',
+          prompt: 'Open live map'
+        },
+        {
+          label: 'Generate Status Report',
+          icon: 'description',
+          tone: 'blue',
+          prompt: 'Generate a fleet status report'
+        },
+        {
+          label: 'Refresh Data',
+          icon: 'refresh',
+          tone: 'dark',
+          prompt: 'How many vehicles are offline in my fleet?'
+        }
+      ];
+      if (fs.summary.offline === 0) {
+        buttons[0] = {
+          label: 'View Online Vehicles',
+          icon: 'wifi',
+          tone: 'green',
+          prompt: 'Show online vehicles'
+        };
       }
-    ];
-    if (fs.summary.offline === 0) {
-      buttons[0] = {
-        label: 'View Online Vehicles',
-        icon: 'wifi',
-        tone: 'green',
-        prompt: 'Show online vehicles'
-      };
-    }
-    return buttons;
+      return buttons;
+    });
   }
 
   get salesAnalytics(): SalesAnalyticsData | null {
-    if (this.fleetHealth || this.fleetStatus) return null;
-    return asSalesAnalytics(this.data, this.toolUsed);
+    return this.memo('salesAnalytics', () => {
+      if (this.fleetHealth || this.fleetStatus) return null;
+      return asSalesAnalytics(this.data, this.toolUsed);
+    });
   }
 
   get tripAnalytics(): TripBookingAnalyticsData | null {
-    if (this.fleetHealth || this.fleetStatus || this.salesAnalytics) return null;
-    return asTripBookingAnalytics(this.data, this.toolUsed);
+    return this.memo('tripAnalytics', () => {
+      if (this.fleetHealth || this.fleetStatus || this.salesAnalytics) return null;
+      return asTripBookingAnalytics(this.data, this.toolUsed);
+    });
   }
 
   get genericAnalytics(): GenericAnalyticsData | null {
-    if (this.fleetHealth || this.fleetStatus || this.salesAnalytics || this.tripAnalytics) return null;
-    return asGenericAnalytics(this.data, this.toolUsed);
+    return this.memo('genericAnalytics', () => {
+      if (this.fleetHealth || this.fleetStatus || this.salesAnalytics || this.tripAnalytics) return null;
+      return asGenericAnalytics(this.data, this.toolUsed);
+    });
   }
 
   get acein(): AssistantAcein | null {
-    return this.fleetStatus?.acein
-      ?? this.genericAnalytics?.acein
-      ?? extractAcein(this.data);
+    return this.memo('acein', () => {
+      return this.fleetStatus?.acein
+        ?? this.genericAnalytics?.acein
+        ?? extractAcein(this.data);
+    });
   }
 
   get followUpActions(): string[] {
-    const fromFleet = this.fleetStatus?.followUps;
-    if (fromFleet?.length) return fromFleet;
-    const fromTrip = this.tripAnalytics?.followUps;
-    if (fromTrip?.length) return fromTrip;
-    const fromSales = this.salesAnalytics?.followUps;
-    if (fromSales?.length) return fromSales;
-    const fromGeneric = this.genericAnalytics?.followUps;
-    if (fromGeneric?.length) return fromGeneric;
-    return extractFollowUps(this.data);
+    return this.memo('followUpActions', () => {
+      const fromFleet = this.fleetStatus?.followUps;
+      if (fromFleet?.length) return fromFleet;
+      const fromTrip = this.tripAnalytics?.followUps;
+      if (fromTrip?.length) return fromTrip;
+      const fromSales = this.salesAnalytics?.followUps;
+      if (fromSales?.length) return fromSales;
+      const fromGeneric = this.genericAnalytics?.followUps;
+      if (fromGeneric?.length) return fromGeneric;
+      return extractFollowUps(this.data);
+    });
   }
 
   get recommendedActions(): string[] {
-    const fromFleet = this.fleetStatus?.recommendedActions;
-    if (fromFleet?.length) return fromFleet;
-    const fromGeneric = this.genericAnalytics?.recommendedActions;
-    if (fromGeneric?.length) return fromGeneric;
-    return extractRecommendedActions(this.data);
+    return this.memo('recommendedActions', () => {
+      const fromFleet = this.fleetStatus?.recommendedActions;
+      if (fromFleet?.length) return fromFleet;
+      const fromGeneric = this.genericAnalytics?.recommendedActions;
+      if (fromGeneric?.length) return fromGeneric;
+      return extractRecommendedActions(this.data);
+    });
   }
 
   get table(): AssistantDataTable | null {
-    if (this.fleetHealth || this.fleetStatus || this.tripAnalytics || this.salesAnalytics || this.genericAnalytics) {
-      return null;
-    }
-    return extractDataTable(this.data, this.toolUsed);
+    return this.memo('table', () => {
+      if (this.fleetHealth || this.fleetStatus || this.tripAnalytics || this.salesAnalytics || this.genericAnalytics) {
+        return null;
+      }
+      return extractDataTable(this.data, this.toolUsed);
+    });
   }
 
   get showEmptyState(): boolean {
@@ -300,9 +345,42 @@ export class AiAssistantResultComponent {
   }
 
   get trendChartData(): ChartData | null {
-    const sales = this.salesAnalytics;
-    if (sales?.trends?.length) {
-      const labels = sales.trends.map(t => {
+    return this.memo('trendChartData', () => {
+      const sales = this.salesAnalytics;
+      if (sales?.trends?.length) {
+        const labels = sales.trends.map(t => {
+          const d = new Date(t.date);
+          return Number.isNaN(d.getTime())
+            ? t.date
+            : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+        });
+        return {
+          labels,
+          datasets: [
+            {
+              label: 'Revenue',
+              data: sales.trends.map(t => t.revenue),
+              borderColor: '#0d9488',
+              backgroundColor: 'rgba(13, 148, 136, 0.12)',
+              tension: 0.35,
+              fill: true,
+              pointRadius: 2
+            },
+            {
+              label: 'Payments',
+              data: sales.trends.map(t => t.paymentCount),
+              borderColor: '#3b82f6',
+              backgroundColor: 'transparent',
+              tension: 0.35,
+              pointRadius: 2
+            }
+          ]
+        };
+      }
+
+      const a = this.tripAnalytics;
+      if (!a?.trends?.length) return null;
+      const labels = a.trends.map(t => {
         const d = new Date(t.date);
         return Number.isNaN(d.getTime())
           ? t.date
@@ -312,8 +390,8 @@ export class AiAssistantResultComponent {
         labels,
         datasets: [
           {
-            label: 'Revenue',
-            data: sales.trends.map(t => t.revenue),
+            label: 'Trips',
+            data: a.trends.map(t => t.trips),
             borderColor: '#0d9488',
             backgroundColor: 'rgba(13, 148, 136, 0.12)',
             tension: 0.35,
@@ -321,77 +399,48 @@ export class AiAssistantResultComponent {
             pointRadius: 2
           },
           {
-            label: 'Payments',
-            data: sales.trends.map(t => t.paymentCount),
+            label: 'Completed',
+            data: a.trends.map(t => t.completed),
             borderColor: '#3b82f6',
+            backgroundColor: 'transparent',
+            tension: 0.35,
+            pointRadius: 2
+          },
+          {
+            label: 'Bookings',
+            data: a.trends.map(t => t.bookings),
+            borderColor: '#f59e0b',
             backgroundColor: 'transparent',
             tension: 0.35,
             pointRadius: 2
           }
         ]
       };
-    }
-
-    const a = this.tripAnalytics;
-    if (!a?.trends?.length) return null;
-    const labels = a.trends.map(t => {
-      const d = new Date(t.date);
-      return Number.isNaN(d.getTime())
-        ? t.date
-        : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
     });
-    return {
-      labels,
-      datasets: [
-        {
-          label: 'Trips',
-          data: a.trends.map(t => t.trips),
-          borderColor: '#0d9488',
-          backgroundColor: 'rgba(13, 148, 136, 0.12)',
-          tension: 0.35,
-          fill: true,
-          pointRadius: 2
-        },
-        {
-          label: 'Completed',
-          data: a.trends.map(t => t.completed),
-          borderColor: '#3b82f6',
-          backgroundColor: 'transparent',
-          tension: 0.35,
-          pointRadius: 2
-        },
-        {
-          label: 'Bookings',
-          data: a.trends.map(t => t.bookings),
-          borderColor: '#f59e0b',
-          backgroundColor: 'transparent',
-          tension: 0.35,
-          pointRadius: 2
-        }
-      ]
-    };
   }
 
   get statusChartData(): ChartData | null {
-    const dist =
-      this.fleetStatus?.statusDistribution
-      ?? this.salesAnalytics?.statusDistribution
-      ?? this.tripAnalytics?.statusDistribution
-      ?? this.genericAnalytics?.statusDistribution;
-    if (!dist?.length) return null;
-    const slices = dist.filter(s => s.count > 0);
-    const source = slices.length ? slices : dist;
-    return {
-      labels: source.map(s => s.label),
-      datasets: [
-        {
-          data: source.map(s => s.count),
-          backgroundColor: source.map((s, i) => this.colorForStatus(s.key, i)),
-          borderWidth: 0,
-          hoverOffset: 4
-        }
-      ]
-    };
+    return this.memo('statusChartData', () => {
+      const dist =
+        this.fleetStatus?.statusDistribution
+        ?? this.salesAnalytics?.statusDistribution
+        ?? this.tripAnalytics?.statusDistribution
+        ?? this.genericAnalytics?.statusDistribution;
+      if (!dist?.length) return null;
+      const slices = dist.filter(s => s.count > 0);
+      const source = slices.length ? slices : dist;
+      return {
+        labels: source.map(s => s.label),
+        datasets: [
+          {
+            data: source.map(s => s.count),
+            backgroundColor: source.map((s, i) => this.colorForStatus(s.key, i)),
+            borderWidth: 0,
+            hoverOffset: 4
+          }
+        ]
+      };
+    });
   }
 
   get statusTotal(): number {
@@ -404,17 +453,19 @@ export class AiAssistantResultComponent {
   }
 
   get statusLegend(): { label: string; count: number; color: string }[] {
-    const dist =
-      this.fleetStatus?.statusDistribution
-      ?? this.salesAnalytics?.statusDistribution
-      ?? this.tripAnalytics?.statusDistribution
-      ?? this.genericAnalytics?.statusDistribution
-      ?? [];
-    return dist.map((s, i) => ({
-      label: s.label,
-      count: s.count,
-      color: this.colorForStatus(s.key, i)
-    }));
+    return this.memo('statusLegend', () => {
+      const dist =
+        this.fleetStatus?.statusDistribution
+        ?? this.salesAnalytics?.statusDistribution
+        ?? this.tripAnalytics?.statusDistribution
+        ?? this.genericAnalytics?.statusDistribution
+        ?? [];
+      return dist.map((s, i) => ({
+        label: s.label,
+        count: s.count,
+        color: this.colorForStatus(s.key, i)
+      }));
+    });
   }
 
   private colorForStatus(key: string | undefined, index: number): string {
