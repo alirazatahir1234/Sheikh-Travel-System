@@ -1,4 +1,4 @@
-import { Injectable, inject, signal, computed, effect } from '@angular/core';
+import { Injectable, inject, signal, computed } from '@angular/core';
 import { Observable, forkJoin, of, catchError, tap, map } from 'rxjs';
 import { PlatformService } from '../../../core/services/platform.service';
 import { TenantContextService } from '../../../core/services/tenant-context.service';
@@ -295,15 +295,6 @@ export class OrganizationHierarchyService {
 
   readonly tenants = computed(() => this.tenantsCache());
 
-  constructor() {
-    effect(() => {
-      const tenantId = this.tenantContext.currentTenantId;
-      if (tenantId) {
-        this.loadData(tenantId);
-      }
-    }, { allowSignalWrites: true });
-  }
-
   loadTenants(): Observable<BackendTenant[]> {
     return this.platform.getTenants().pipe(
       tap({
@@ -352,8 +343,25 @@ export class OrganizationHierarchyService {
     });
   }
 
+  /**
+   * User picked a tenant inside this page. Changing the global context makes the
+   * page's tenantId$ subscription call loadForTenant(); if the tenant is already
+   * the active one there is no emission, so load directly (explicit refresh).
+   */
   selectTenantById(tenantId: number): void {
+    if (this.tenantContext.hasConcreteTenant && this.tenantContext.currentTenantId === tenantId) {
+      this.loadForTenant(tenantId);
+      return;
+    }
     this.tenantContext.selectTenantById(tenantId);
+  }
+
+  /**
+   * React to a tenant-context change. Must NOT write back to TenantContextService:
+   * tenantId$ is a BehaviorSubject, so re-selecting from its own subscriber
+   * re-emits synchronously and recursed until "Maximum call stack size exceeded".
+   */
+  loadForTenant(tenantId: number): void {
     this.selectedBranchId.set(null);
     this.selectedDepartmentId.set(null);
     this.activeTab.set('overview');

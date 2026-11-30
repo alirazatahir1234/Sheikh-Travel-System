@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, ActivatedRoute } from '@angular/router';
-import { Subject, takeUntil } from 'rxjs';
+import { Subject, distinctUntilChanged, takeUntil } from 'rxjs';
 
 import { OrganizationHierarchyService } from '../../services/organization-hierarchy.service';
 import { ViewMode, OrganizationNode, Department } from '../../models/organization.models';
@@ -359,9 +359,9 @@ export class HierarchyConfigurationComponent implements OnInit, OnDestroy {
       }
     }
 
-    this.tenantContext.tenantId$.pipe(takeUntil(this.destroy$)).subscribe(id => {
+    this.tenantContext.tenantId$.pipe(distinctUntilChanged(), takeUntil(this.destroy$)).subscribe(id => {
       if (id != null && this.tenantContext.hasConcreteTenant) {
-        this.orgService.selectTenantById(id);
+        this.orgService.loadForTenant(id);
       } else if (this.tenantContext.canUseSwitcher) {
         // All / unset: never silently show JWT-home company data.
         this.orgService.clearSelection();
