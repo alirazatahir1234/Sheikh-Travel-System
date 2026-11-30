@@ -35,8 +35,6 @@ public class GlobalExceptionMiddleware(RequestDelegate next, ILogger<GlobalExcep
             return;
         }
 
-        logger.LogError(exception, "Unhandled exception: {Message}", exception.Message);
-
         // Map domain/application exceptions to client-safe status codes/messages.
         var (statusCode, message) = exception switch
         {
@@ -55,6 +53,12 @@ public class GlobalExceptionMiddleware(RequestDelegate next, ILogger<GlobalExcep
                     "Database is unreachable. Check SQL Server connectivity (host/firewall/VPN) and restart the API."),
             _ => (HttpStatusCode.InternalServerError, "An unexpected error occurred.")
         };
+
+        // A 422 is a business rule saying no (e.g. below a plan's minimum), not a fault.
+        if (statusCode == HttpStatusCode.UnprocessableEntity)
+            logger.LogWarning("Request refused by a rule: {Message}", exception.Message);
+        else
+            logger.LogError(exception, "Unhandled exception: {Message}", exception.Message);
 
         context.Response.StatusCode = (int)statusCode;
         context.Response.ContentType = "application/json";
