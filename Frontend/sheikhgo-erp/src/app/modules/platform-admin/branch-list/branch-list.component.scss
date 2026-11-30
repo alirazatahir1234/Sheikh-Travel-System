@@ -1,101 +1,55 @@
-@import '../platform-admin.shared.scss';
+@use '../org-console' as oc;
 
-.branch-page {
+:host {
+  display: block;
   min-width: 0;
+  @include oc.base;
 }
 
-.header-actions {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
+.skel-rows { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px 16px; }
+
+.branch-table .oc-table { min-width: 960px; }
+
+.branch-ico {
+  background: var(--stb-primary-50, #f0fdfa);
+  color: var(--stb-primary, #0f766e);
+  mat-icon { font-size: 18px; width: 18px; height: 18px; }
+  &--sub { background: #f1f5f9; color: #64748b; }
 }
 
-.table-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 16px 16px 8px;
-  flex-wrap: wrap;
-}
+.loc { display: block; }
+.tz { display: block; font-size: .72rem; }
+.contact { display: flex; flex-direction: column; small { font-size: .72rem; } }
 
-.table-title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
-.branch-section-title {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 700;
-}
-
-.count-badge {
+.gps-off {
   display: inline-flex;
-  align-items: center;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  background: #f1f5f9;
-  color: #475569;
+  margin-left: 6px;
+  vertical-align: middle;
+  color: #b45309;
+  mat-icon { font-size: 16px; width: 16px; height: 16px; }
 }
 
-.branch-table-wrap {
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-}
+.branch-cards { display: none; flex-direction: column; gap: 8px; padding: 12px 16px; }
 
-.branch-table-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
-}
-
-code {
-  font-size: .82rem;
-  background: #f3f4f6;
-  padding: 2px 6px;
-  border-radius: 4px;
-}
-
-.branch-empty {
+.branch-card {
   display: flex;
   flex-direction: column;
-  align-items: center;
   gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--stb-border, #e2e8f0);
+  border-radius: 12px;
+  cursor: pointer;
 
-  mat-icon {
-    font-size: 40px;
-    width: 40px;
-    height: 40px;
-    color: var(--stb-text-muted, #94a3b8);
+  &__head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    .oc-ident__text { flex: 1 1 auto; min-width: 0; }
   }
-
-  p {
-    margin: 0;
-    font-weight: 600;
-    color: var(--stb-text, #0f172a);
-  }
-
-  span {
-    margin-bottom: 4px;
-  }
+  &__meta { font-size: .78rem; }
 }
 
 @media (max-width: 767px) {
-  .header-actions {
-    width: 100%;
-
-    ui-button {
-      flex: 1 1 auto;
-    }
-  }
-
-  .admin-table {
-    min-width: 720px;
-  }
+  .branch-table { display: none; }
+  .branch-cards { display: flex; }
 }

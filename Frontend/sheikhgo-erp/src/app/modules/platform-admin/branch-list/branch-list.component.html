@@ -1,73 +1,177 @@
-<div class="branch-page stb-page">
+<div class="oc-page">
   <ui-page-header
-    title="Branch Management"
-    [subtitle]="tenantId != null
-      ? 'Office locations and operational hubs for the selected company.'
-      : 'Office locations and operational hubs for the current tenant.'"
+    title="Branches"
+    [subtitle]="companyName ? 'Offices, depots and hubs of ' + companyName + '.' : 'Offices, depots and operational hubs.'"
     [breadcrumbs]="[{ label: 'Organization' }, { label: 'Branches' }]">
-    <div class="header-actions">
-      <ui-button variant="outline" icon="refresh" (clicked)="load()">Refresh</ui-button>
-      <ui-button variant="primary" icon="add" (clicked)="add()">Add Branch</ui-button>
-    </div>
+    <button type="button" class="oc-btn" (click)="openHierarchy()" [disabled]="needsCompany">
+      <mat-icon>account_tree</mat-icon><span>Hierarchy view</span>
+    </button>
+    <button type="button" class="oc-btn oc-btn--primary" (click)="add()" [disabled]="needsCompany">
+      <mat-icon>add_location_alt</mat-icon><span>Add branch</span>
+    </button>
   </ui-page-header>
 
-  <app-brand-loader *ngIf="loading" />
+  <!-- Platform user without a concrete company: never fall back to the JWT home tenant -->
+  <section class="oc-panel" *ngIf="needsCompany">
+    <div class="oc-empty">
+      <mat-icon>domain</mat-icon>
+      <strong>Pick a company first</strong>
+      <span>Branches belong to one company. Choose it in the <b>Company</b> switcher at the top of the page.</span>
+    </div>
+  </section>
 
-  <mat-card *ngIf="!loading" class="table-card">
-    <div class="table-header">
-      <div class="table-title">
-        <h3 class="branch-section-title">All Branches</h3>
-        <span class="count-badge">{{ branches.length }} TOTAL</span>
+  <ng-container *ngIf="!needsCompany">
+    <div class="oc-kpis">
+      <ng-container *ngIf="loading; else kpis">
+        <span class="oc-skel" style="height:66px" *ngFor="let i of [1,2,3,4]"></span>
+      </ng-container>
+      <ng-template #kpis>
+        <div class="oc-kpi">
+          <span class="oc-kpi__icon"><mat-icon>location_city</mat-icon></span>
+          <span class="oc-kpi__body"><span class="oc-kpi__label">Branches</span><span class="oc-kpi__value">{{ branches.length }}</span>
+            <span class="oc-kpi__hint">{{ activeCount }} active</span></span>
+        </div>
+        <div class="oc-kpi">
+          <span class="oc-kpi__icon oc-kpi__icon--blue"><mat-icon>place</mat-icon></span>
+          <span class="oc-kpi__body"><span class="oc-kpi__label">Cities covered</span><span class="oc-kpi__value">{{ cityCount }}</span></span>
+        </div>
+        <div class="oc-kpi">
+          <span class="oc-kpi__icon oc-kpi__icon--violet"><mat-icon>group_work</mat-icon></span>
+          <span class="oc-kpi__body"><span class="oc-kpi__label">Departments</span><span class="oc-kpi__value">{{ departments.length }}</span></span>
+        </div>
+        <div class="oc-kpi">
+          <span class="oc-kpi__icon oc-kpi__icon--amber"><mat-icon>person_off</mat-icon></span>
+          <span class="oc-kpi__body"><span class="oc-kpi__label">Without a manager</span><span class="oc-kpi__value">{{ withoutManager }}</span>
+            <span class="oc-kpi__hint" [class.oc-kpi__hint--danger]="withoutManager > 0">{{ withoutManager ? 'Assign in Edit' : 'All assigned' }}</span></span>
+        </div>
+      </ng-template>
+    </div>
+
+    <section class="oc-panel">
+      <nav class="oc-tabs" aria-label="Filter by status">
+        <button type="button" class="oc-tab" *ngFor="let t of ['all', 'active', 'inactive']"
+                [class.oc-tab--active]="statusTab === t" (click)="statusTab = $any(t)">
+          {{ t === 'all' ? 'All' : t === 'active' ? 'Active' : 'Inactive' }}
+          <span class="oc-tab__count">{{ loading ? '–' : tabCount($any(t)) }}</span>
+        </button>
+      </nav>
+
+      <div class="oc-toolbar">
+        <label class="oc-search">
+          <mat-icon>search</mat-icon>
+          <input type="search" placeholder="Search name, code, city or manager…" aria-label="Search branches" [(ngModel)]="search" />
+        </label>
+        <select class="oc-select" aria-label="Branch type" *ngIf="typeOptions.length" [class.oc-select--set]="typeFilter !== 'all'" [(ngModel)]="typeFilter">
+          <option value="all">All types</option>
+          <option *ngFor="let t of typeOptions" [value]="t">{{ t }}</option>
+        </select>
+        <button *ngIf="hasActiveFilters" type="button" class="oc-link-btn" (click)="clearFilters()">Clear filters</button>
+        <span class="oc-spacer"></span>
+        <button type="button" class="oc-icon-btn" (click)="load()" aria-label="Refresh" title="Refresh"><mat-icon>refresh</mat-icon></button>
       </div>
-    </div>
 
-    <div *ngIf="branches.length" class="branch-table-wrap stb-table-scroll">
-      <table mat-table [dataSource]="branches" class="admin-table">
-        <ng-container matColumnDef="code">
-          <th mat-header-cell *matHeaderCellDef>Code</th>
-          <td mat-cell *matCellDef="let b"><code>{{ b.branchCode }}</code></td>
-        </ng-container>
-        <ng-container matColumnDef="name">
-          <th mat-header-cell *matHeaderCellDef>Name</th>
-          <td mat-cell *matCellDef="let b"><strong>{{ b.name }}</strong></td>
-        </ng-container>
-        <ng-container matColumnDef="type">
-          <th mat-header-cell *matHeaderCellDef>Type</th>
-          <td mat-cell *matCellDef="let b">{{ b.branchType || '—' }}</td>
-        </ng-container>
-        <ng-container matColumnDef="city">
-          <th mat-header-cell *matHeaderCellDef>City</th>
-          <td mat-cell *matCellDef="let b">{{ b.city || '—' }}</td>
-        </ng-container>
-        <ng-container matColumnDef="manager">
-          <th mat-header-cell *matHeaderCellDef>Manager</th>
-          <td mat-cell *matCellDef="let b">{{ b.branchManagerName || '—' }}</td>
-        </ng-container>
-        <ng-container matColumnDef="status">
-          <th mat-header-cell *matHeaderCellDef>Status</th>
-          <td mat-cell *matCellDef="let b">
-            <span class="status-pill" [ngClass]="statusClass(b.status)">{{ branchStatusLabel(b.status) }}</span>
-          </td>
-        </ng-container>
-        <ng-container matColumnDef="actions">
-          <th mat-header-cell *matHeaderCellDef>Actions</th>
-          <td mat-cell *matCellDef="let b">
-            <div class="branch-table-actions">
-              <ui-button variant="outline" size="sm" (clicked)="edit(b)">Edit</ui-button>
-              <ui-button variant="danger" size="sm" icon="delete" (clicked)="remove(b)">Delete</ui-button>
+      <div *ngIf="loading" class="skel-rows"><span class="oc-skel" style="height:48px" *ngFor="let i of [1,2,3]"></span></div>
+
+      <ng-container *ngIf="!loading">
+        <div class="oc-empty" *ngIf="!branches.length">
+          <mat-icon>add_location_alt</mat-icon>
+          <strong>No branches yet</strong>
+          <span>Start with the head office. Vehicles, drivers and departments are grouped under branches.</span>
+          <button type="button" class="oc-btn oc-btn--primary oc-btn--sm" (click)="add()"><mat-icon>add</mat-icon>Add branch</button>
+        </div>
+        <div class="oc-empty" *ngIf="branches.length && !filtered.length">
+          <mat-icon>filter_alt_off</mat-icon>
+          <strong>No branches match</strong>
+          <button type="button" class="oc-btn oc-btn--sm" (click)="clearFilters()">Clear filters</button>
+        </div>
+
+        <div class="oc-table-wrap branch-table" *ngIf="filtered.length">
+          <table class="oc-table">
+            <thead>
+              <tr>
+                <th>Branch</th>
+                <th>Type</th>
+                <th>Location</th>
+                <th>Manager</th>
+                <th class="oc-num">Depts</th>
+                <th>Contact</th>
+                <th>Status</th>
+                <th class="oc-col-actions"><span class="cdk-visually-hidden">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let b of filtered" class="oc-row--click" (click)="edit(b)">
+                <td>
+                  <div class="oc-ident">
+                    <span class="oc-ident__avatar branch-ico" [class.branch-ico--sub]="b.parentBranchId">
+                      <mat-icon>{{ b.parentBranchId ? 'subdirectory_arrow_right' : 'apartment' }}</mat-icon>
+                    </span>
+                    <span class="oc-ident__text">
+                      <span class="oc-ident__name">{{ b.name }}</span>
+                      <span class="oc-ident__sub">{{ b.branchCode }}<ng-container *ngIf="parentName(b) as p"> · under {{ p }}</ng-container></span>
+                    </span>
+                  </div>
+                </td>
+                <td>{{ b.branchType || '—' }}</td>
+                <td><span class="loc">{{ location(b) }}</span><small class="oc-muted tz" *ngIf="b.timeZone">{{ b.timeZone }}</small></td>
+                <td>
+                  <span *ngIf="b.branchManagerName; else noMgr">{{ b.branchManagerName }}</span>
+                  <ng-template #noMgr><span class="oc-pill oc-pill--warn oc-pill--plain">Not assigned</span></ng-template>
+                </td>
+                <td class="oc-num">{{ departmentCount(b.id) }}</td>
+                <td>
+                  <span class="contact" *ngIf="b.phone || b.email; else noContact">
+                    <span *ngIf="b.phone">{{ b.phone }}</span>
+                    <small class="oc-muted" *ngIf="b.email">{{ b.email }}</small>
+                  </span>
+                  <ng-template #noContact><span class="oc-muted">—</span></ng-template>
+                </td>
+                <td>
+                  <span class="oc-pill" [ngClass]="statusClass(b.status)">{{ branchStatusLabel(b.status) }}</span>
+                  <span class="gps-off" *ngIf="!b.isGpsEnabled" title="GPS tracking disabled for this branch"><mat-icon>gps_off</mat-icon></span>
+                </td>
+                <td class="oc-col-actions">
+                  <button type="button" class="oc-icon-btn oc-icon-btn--ghost" (click)="$event.stopPropagation(); edit(b)" aria-label="Edit branch" title="Edit">
+                    <mat-icon>edit</mat-icon>
+                  </button>
+                  <button type="button" class="oc-icon-btn oc-icon-btn--ghost" [matMenuTriggerFor]="rowMenu" [matMenuTriggerData]="{ b: b }"
+                          (click)="$event.stopPropagation()" aria-label="More actions" [disabled]="busyId === b.id">
+                    <mat-icon>more_vert</mat-icon>
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Mobile cards -->
+        <div class="branch-cards" *ngIf="filtered.length">
+          <article class="branch-card" *ngFor="let b of filtered" (click)="edit(b)">
+            <div class="branch-card__head">
+              <span class="oc-ident__avatar branch-ico"><mat-icon>apartment</mat-icon></span>
+              <span class="oc-ident__text">
+                <span class="oc-ident__name">{{ b.name }}</span>
+                <span class="oc-ident__sub">{{ b.branchCode }} · {{ location(b) }}</span>
+              </span>
+              <span class="oc-pill" [ngClass]="statusClass(b.status)">{{ branchStatusLabel(b.status) }}</span>
             </div>
-          </td>
-        </ng-container>
-        <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-        <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
-      </table>
-    </div>
+            <div class="branch-card__meta oc-muted">
+              {{ b.branchManagerName || 'No manager' }} · {{ departmentCount(b.id) }} depts
+            </div>
+          </article>
+        </div>
 
-    <div *ngIf="!branches.length" class="empty branch-empty">
-      <mat-icon>location_city</mat-icon>
-      <p>No branches yet.</p>
-      <span>Click <strong>Add Branch</strong> to create one.</span>
-      <ui-button variant="primary" size="sm" icon="add" (clicked)="add()">Add Branch</ui-button>
-    </div>
-  </mat-card>
+        <div class="oc-footer" *ngIf="filtered.length"><span>{{ filtered.length }} of {{ branches.length }} branches</span></div>
+      </ng-container>
+    </section>
+  </ng-container>
+
+  <mat-menu #rowMenu="matMenu" xPosition="before">
+    <ng-template matMenuContent let-b="b">
+      <button mat-menu-item type="button" (click)="edit(b)"><mat-icon>edit</mat-icon><span>Edit branch</span></button>
+      <button mat-menu-item type="button" (click)="openHierarchy()"><mat-icon>account_tree</mat-icon><span>Show in hierarchy</span></button>
+      <mat-divider></mat-divider>
+      <button mat-menu-item type="button" class="danger-item" (click)="remove(b)"><mat-icon>delete</mat-icon><span>Delete branch</span></button>
+    </ng-template>
+  </mat-menu>
 </div>
