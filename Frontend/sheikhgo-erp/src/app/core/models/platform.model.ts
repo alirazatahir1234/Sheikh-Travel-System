@@ -67,6 +67,10 @@ export interface TenantDetail extends Omit<Tenant, 'moduleCodes'> {
   currencyCode?: string | null;
   timeZone?: string | null;
   adminInfo?: TenantAdminInfo | null;
+  /** Suspension trail (TenantLifecycleMigration); null while active. */
+  suspendedReason?: string | null;
+  suspendedAtUtc?: string | null;
+  suspendedByName?: string | null;
   /** Company aliases (optional; API may omit — id/name remain canonical). */
   companyId?: number;
   companyName?: string;
@@ -123,6 +127,9 @@ export interface UpdateTenantBrandingPayload {
   country?: string | null;
   currencyCode?: string | null;
   timeZone?: string | null;
+  /** Null/omitted = leave unchanged; '' = clear. */
+  tenantType?: string | null;
+  industryType?: string | null;
 }
 
 export interface TenantManagementStats {

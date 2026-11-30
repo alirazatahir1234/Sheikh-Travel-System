@@ -453,3 +453,6 @@
     </footer>
   </div>
 </ui-drawer>
+
+<app-suspend-company-drawer [(open)]="suspendOpen" [names]="suspendNames" [busy]="statusBusy"
+                            (confirmed)="onSuspendConfirmed($event)"></app-suspend-company-drawer>

@@ -75,6 +75,10 @@ public interface IPlatformRepository
     Task<int> ResetTenantAdminPasswordAsync(int tenantId, string passwordHash, CancellationToken cancellationToken = default);
     Task<TenantManagementStatsDto> GetTenantManagementStatsGlobalAsync(CancellationToken cancellationToken = default);
     Task<TenantManagementStatsDto> GetTenantManagementStatsScopedAsync(int tenantId, CancellationToken cancellationToken = default);
+    /// <summary>Sets IsActive/Status and the suspension trail. Returns the previous IsActive, or null when the tenant does not exist.</summary>
+    Task<bool?> SetTenantStatusAsync(int id, bool activate, string? reason, int? actorUserId, CancellationToken cancellationToken = default);
+    /// <summary>Null leaves a field unchanged; empty string clears it.</summary>
+    Task UpdateTenantClassificationAsync(int id, string? tenantType, string? industryType, CancellationToken cancellationToken = default);
     Task UpdateTenantAsync(int id, string name, string? subscriptionPlan, bool isActive, int? maxUsers, int? maxVehicles, int? maxDrivers, int? maxBranches, int? maxGpsDevices, IReadOnlyList<string>? moduleCodes, CancellationToken cancellationToken = default);
 
     // ── User menu / profile ───────────────────────────────────────────────

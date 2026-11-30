@@ -46,6 +46,16 @@
         </mat-menu>
       </div>
     </div>
+    <div class="suspended-banner" *ngIf="!loading && tenant && !tenant.isActive" role="status">
+      <mat-icon>block</mat-icon>
+      <div>
+        <strong>Suspended{{ tenant.suspendedAtUtc ? ' on ' + (tenant.suspendedAtUtc | date:'mediumDate') : '' }}{{ tenant.suspendedByName ? ' by ' + tenant.suspendedByName : '' }}</strong>
+        <p>{{ tenant.suspendedReason || 'No reason was recorded (suspended before reasons were required).' }}</p>
+      </div>
+      <button *ngIf="canManage" type="button" class="oc-btn oc-btn--sm" (click)="toggleStatus()" [disabled]="statusBusy">
+        <mat-icon>play_circle</mat-icon>Re-activate
+      </button>
+    </div>
     <ng-template #heroSkel>
       <div class="c360-hero__row">
         <span class="oc-skel" style="width:52px;height:52px;border-radius:14px"></span>
@@ -272,8 +282,19 @@
             </label>
             <div class="fld"><span>Company code</span><div class="fld__ro oc-mono">{{ tenantDisplayCode(tenant) }}</div></div>
             <div class="fld"><span>Workspace slug</span><div class="fld__ro oc-mono">{{ tenant.slug }}</div><small>sheikh-travel.app/{{ tenant.slug }}</small></div>
-            <div class="fld"><span>Company type</span><div class="fld__ro">{{ tenant.tenantType || 'Not set' }}</div></div>
-            <div class="fld"><span>Industry</span><div class="fld__ro">{{ tenant.industryType || 'Not set' }}</div></div>
+            <label class="fld">
+              <span>Company type</span>
+              <select class="fld__input" formControlName="tenantType">
+                <option value="">Not set</option>
+                <option *ngFor="let t of tenantTypes" [value]="t">{{ t }}</option>
+                <option *ngIf="tenant.tenantType && !tenantTypes.includes($any(tenant.tenantType))" [value]="tenant.tenantType">{{ tenant.tenantType }}</option>
+              </select>
+              <small>Shown in the Companies list and used to filter it</small>
+            </label>
+            <label class="fld">
+              <span>Industry</span>
+              <input class="fld__input" type="text" formControlName="industryType" placeholder="e.g. Umrah & Hajj transport, Cold-chain logistics" maxlength="100" />
+            </label>
             <div class="fld"><span>Data storage</span><div class="fld__ro">{{ tenant.storageModel }}{{ tenant.dataRegion ? ' · ' + tenant.dataRegion : '' }}</div></div>
             <div class="fld"><span>Last updated</span><div class="fld__ro">{{ tenant.updatedAt ? (tenant.updatedAt | date:'medium') : '—' }}</div></div>
           </div>
@@ -465,3 +486,6 @@
     </div>
   </form>
 </ui-drawer>
+
+<app-suspend-company-drawer [(open)]="suspendOpen" [names]="tenant ? [tenant.name] : []" [busy]="statusBusy"
+                            (confirmed)="onSuspendConfirmed($event)"></app-suspend-company-drawer>

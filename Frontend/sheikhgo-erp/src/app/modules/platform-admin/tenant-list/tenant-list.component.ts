@@ -1,5 +1,4 @@
 import { Component, OnInit, ViewChild } from '@angular/core';
-import { UiConfirmService } from '../../../shared/components/ui/confirm-dialog/ui-confirm.service';
 import { Router } from '@angular/router';
 import { MatPaginator } from '@angular/material/paginator';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
@@ -118,8 +117,7 @@ export class TenantListComponent implements OnInit {
     private auth: AuthService,
     private router: Router,
     private toast: UiToastService,
-    private subscriptionApi: SubscriptionApiService,
-    private confirm: UiConfirmService
+    private subscriptionApi: SubscriptionApiService
   ) {
     this.dataSource.filterPredicate = (tenant, raw) => this.matchesFilters(tenant, raw);
     this.canViewSubscriptions = this.auth.hasPermission(SUBSCRIPTION_PERMISSIONS.view);
@@ -265,32 +263,52 @@ export class TenantListComponent implements OnInit {
     this.selectedRow = tenant;
   }
 
-  async toggleActive(tenant: Tenant): Promise<void> {
+  /** Suspend asks for a reason first (drawer); activate goes straight through. Both are audited server-side. */
+  toggleActive(tenant: Tenant): void {
     if (!this.canManage) {
       this.toast.error('You do not have permission to update companies.');
       return;
     }
     if (tenant.isActive) {
-      const ok = await this.confirm.open({
-        variant: 'warning',
-        title: `Suspend ${tenant.name}?`,
-        message: 'All users of this company will be signed out and blocked from signing in. GPS data keeps recording. You can re-activate at any time.',
-        confirmText: 'Suspend company'
-      });
-      if (!ok) return;
+      this.suspendTargets = [tenant];
+      this.suspendOpen = true;
+    } else {
+      this.applyStatus([tenant], true, null);
     }
-    this.platform.updateTenant(tenant.id, {
-      name: tenant.name,
-      subscriptionPlan: tenant.subscriptionPlan ?? undefined,
-      isActive: !tenant.isActive
-    }).subscribe({
-      next: () => {
-        tenant.isActive = !tenant.isActive;
-        this.dataSource.data = [...this.tenants];
-        this.applyFilters();
-        this.toast.success(tenant.isActive ? 'Company activated.' : 'Company suspended.');
-      },
-      error: (err) => this.toast.error(apiErrorMessage(err, 'Update failed.'))
+  }
+
+  suspendTargets: Tenant[] = [];
+  suspendOpen = false;
+  statusBusy = false;
+
+  get suspendNames(): string[] {
+    return this.suspendTargets.map(t => t.name);
+  }
+
+  onSuspendConfirmed(reason: string): void {
+    this.applyStatus(this.suspendTargets, false, reason);
+  }
+
+  private applyStatus(targets: Tenant[], activate: boolean, reason: string | null): void {
+    if (!targets.length || this.statusBusy) return;
+    this.statusBusy = true;
+    forkJoin(targets.map(t => this.platform.setTenantStatus(t.id, activate, reason).pipe(
+      map(() => ({ t, ok: true, err: null as unknown })),
+      catchError(err => of({ t, ok: false, err: err as unknown }))
+    ))).subscribe(results => {
+      this.statusBusy = false;
+      this.suspendOpen = false;
+      const done = results.filter(r => r.ok);
+      done.forEach(r => { r.t.isActive = activate; });
+      this.dataSource.data = [...this.tenants];
+      this.applyFilters();
+      const verb = activate ? 'activated' : 'suspended';
+      const failed = results.filter(r => !r.ok);
+      if (failed.length) {
+        this.toast.error(`${done.length} ${verb}, ${failed.length} failed: ${apiErrorMessage(failed[0].err, 'Update failed.')}`);
+      } else {
+        this.toast.success(done.length === 1 ? `${done[0].t.name} ${verb}.` : `${done.length} companies ${verb}.`);
+      }
     });
   }
 
@@ -345,7 +363,7 @@ export class TenantListComponent implements OnInit {
     this.bulkSetActive(false);
   }
 
-  private async bulkSetActive(active: boolean): Promise<void> {
+  private bulkSetActive(active: boolean): void {
     if (!this.canManage) {
       this.toast.error('You do not have permission to update companies.');
       return;
@@ -355,45 +373,11 @@ export class TenantListComponent implements OnInit {
       this.toast.warning(active ? 'Selected companies are already active.' : 'Selected companies are already suspended.');
       return;
     }
-    if (!active) {
-      const ok = await this.confirm.open({
-        variant: 'warning',
-        title: `Suspend ${targets.length} compan${targets.length === 1 ? 'y' : 'ies'}?`,
-        message: targets.map(t => t.name).join(', ') + ' — their users will be blocked from signing in.',
-        confirmText: 'Suspend'
-      });
-      if (!ok) return;
-    }
-
-    let done = 0;
-    let failed = 0;
-    targets.forEach(tenant => {
-      this.platform.updateTenant(tenant.id, {
-        name: tenant.name,
-        subscriptionPlan: tenant.subscriptionPlan ?? undefined,
-        isActive: active
-      }).subscribe({
-        next: () => {
-          tenant.isActive = active;
-          done++;
-          if (done + failed === targets.length) this.finishBulk(done, failed, active);
-        },
-        error: () => {
-          failed++;
-          if (done + failed === targets.length) this.finishBulk(done, failed, active);
-        }
-      });
-    });
-  }
-
-  private finishBulk(done: number, failed: number, active: boolean): void {
-    this.dataSource.data = [...this.tenants];
-    this.applyFilters();
-    const action = active ? 'activated' : 'suspended';
-    if (failed) {
-      this.toast.error(`${done} company(ies) ${action}, ${failed} failed.`);
+    if (active) {
+      this.applyStatus(targets, true, null);
     } else {
-      this.toast.success(`${done} company(ies) ${action}.`);
+      this.suspendTargets = targets;
+      this.suspendOpen = true;
     }
   }
 

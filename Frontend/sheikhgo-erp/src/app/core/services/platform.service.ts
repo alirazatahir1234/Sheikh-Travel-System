@@ -128,6 +128,11 @@ export class PlatformService {
     return this.http.put<boolean>(`${environment.apiUrl}/tenants/${id}`, payload);
   }
 
+  /** Suspend (reason required, audited) or re-activate a company. */
+  setTenantStatus(id: number, activate: boolean, reason?: string | null): Observable<boolean> {
+    return this.http.post<boolean>(`${environment.apiUrl}/tenants/${id}/status`, { activate, reason: reason ?? null });
+  }
+
   updateTenantBranding(id: number, payload: UpdateTenantBrandingPayload): Observable<boolean> {
     return this.http.put<boolean>(`${environment.apiUrl}/tenants/${id}/branding`, payload);
   }

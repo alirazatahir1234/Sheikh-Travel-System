@@ -342,7 +342,10 @@ public record TenantDetailDto(
     string? Location,
     int ActiveUserCount = 0,
     int ActiveVehicleCount = 0,
-    int ActiveDriverCount = 0)
+    int ActiveDriverCount = 0,
+    string? SuspendedReason = null,
+    DateTime? SuspendedAtUtc = null,
+    string? SuspendedByName = null)
 {
     public IReadOnlyList<string> ModuleCodes { get; init; } = [];
     public TenantAdminInfoDto? AdminInfo { get; init; }
@@ -367,6 +370,11 @@ public record UpdateTenantCommand(
     int? MaxBranches,
     int? MaxGpsDevices)
     : IRequest<ApiResponse<bool>>;
+
+/// <summary>Suspend (reason required) or re-activate a company. Audited as Critical / Warning.</summary>
+public record SetTenantStatusCommand(int TenantId, bool Activate, string? Reason) : IRequest<ApiResponse<bool>>;
+
+public record SetTenantStatusRequest(bool Activate, string? Reason);
 
 public record GetUserMenuQuery : IRequest<ApiResponse<IReadOnlyList<MenuModuleDto>>>;
 public record GetMenuCatalogQuery : IRequest<ApiResponse<MenuCatalogDto>>;

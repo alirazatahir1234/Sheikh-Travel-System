@@ -26,6 +26,7 @@ import { FatiguePlatformPageComponent } from './fatigue-platform/fatigue-platfor
 import { FuelFraudPlatformPageComponent } from './fuel-fraud-platform/fuel-fraud-platform-page.component';
 import { UiButtonComponent } from '../../shared/components/ui/button/ui-button.component';
 import { UiDrawerComponent } from '../../shared/components/ui/drawer/ui-drawer.component';
+import { SuspendCompanyDrawerComponent } from './suspend-company/suspend-company-drawer.component';
 import { UiPageHeaderComponent } from '../../shared/components/ui/page-header/ui-page-header.component';
 import { UiDataTableComponent } from '../../shared/components/ui/data-table/ui-data-table.component';
 import { UiTableCellDirective } from '../../shared/components/ui/data-table/ui-table-cell.directive';
@@ -279,6 +280,7 @@ const routes: Routes = [
     RouterModule.forChild(routes),
     UiButtonComponent,
     UiDrawerComponent,
+    SuspendCompanyDrawerComponent,
     UiPageHeaderComponent,
     UiDataTableComponent,
     UiTableCellDirective,

@@ -43,6 +43,12 @@ public class TenantsController : BaseApiController
     public async Task<IActionResult> Update(int id, [FromBody] UpdateTenantCommand command)
         => Ok(await Mediator.Send(command with { Id = id }));
 
+    /// <summary>Suspend (reason required) or re-activate a company. Audited.</summary>
+    [RequirePermission(PlatformPermissions.TenantsManage)]
+    [HttpPost("{id:int}/status")]
+    public async Task<IActionResult> SetStatus(int id, [FromBody] SetTenantStatusRequest request)
+        => Ok(await Mediator.Send(new SetTenantStatusCommand(id, request.Activate, request.Reason)));
+
     [RequirePermission(PlatformPermissions.TenantsManage)]
     [HttpPut("{id:int}/branding")]
     public async Task<IActionResult> UpdateBranding(int id, [FromBody] UpdateTenantBrandingRequest request)
@@ -52,7 +58,9 @@ public class TenantsController : BaseApiController
             request.SupportEmail,
             request.Country,
             request.CurrencyCode,
-            request.TimeZone)));
+            request.TimeZone,
+            request.TenantType,
+            request.IndustryType)));
 
     [RequirePermission(PlatformPermissions.TenantsManage)]
     [HttpPost("{id:int}/reset-admin-password")]
@@ -67,4 +75,7 @@ public record UpdateTenantBrandingRequest(
     string? SupportEmail,
     string? Country,
     string? CurrencyCode,
-    string? TimeZone);
+    string? TimeZone,
+    // Null = leave unchanged; "" = clear.
+    string? TenantType = null,
+    string? IndustryType = null);

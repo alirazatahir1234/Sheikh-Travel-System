@@ -31,6 +31,8 @@ public static class AuditEventKeys
     public const string FeatureDisable = "platform.feature.disable";
 
     public const string CrossTenantRead = "platform.cross_tenant.read";
+    public const string TenantSuspend = "platform.tenant.suspend";
+    public const string TenantActivate = "platform.tenant.activate";
     public const string SubscriptionChange = "billing.subscription.change";
     public const string PiiReveal = "privacy.pii.reveal";
     /// <summary>Seeded permission Platform.Tenants.Impersonate; write when an impersonation endpoint lands.</summary>
@@ -94,6 +96,10 @@ public static class AuditEventRegistrySeed
 
         new(AuditEventKeys.CrossTenantRead, "Cross-tenant data read", "Platform", "Warning",
             "Platform operator read another company's data (or an all-companies aggregate).", 360),
+        new(AuditEventKeys.TenantSuspend, "Company suspended", "Platform", "Critical",
+            "A platform operator suspended a company; the reason is in the event message.", 362),
+        new(AuditEventKeys.TenantActivate, "Company re-activated", "Platform", "Warning",
+            "A platform operator re-activated a suspended company.", 364),
         new(AuditEventKeys.SubscriptionChange, "Subscription changed", "Billing", "Critical",
             "Tenant subscription / billing lifecycle change.", 370),
         new(AuditEventKeys.PiiReveal, "PII revealed", "Privacy", "Critical",

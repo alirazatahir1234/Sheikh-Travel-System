@@ -98,7 +98,9 @@ public sealed partial class PlatformRepository
                     FROM Branches br WHERE br.TenantId = t.Id ORDER BY br.Id) AS Location,
                    (SELECT COUNT(*) FROM Users u WHERE u.TenantId = t.Id AND u.IsDeleted = 0 AND u.IsActive = 1) AS ActiveUserCount,
                    (SELECT COUNT(*) FROM Vehicles v WHERE v.TenantId = t.Id AND v.IsDeleted = 0) AS ActiveVehicleCount,
-                   (SELECT COUNT(*) FROM Drivers dr WHERE dr.TenantId = t.Id AND dr.IsDeleted = 0) AS ActiveDriverCount
+                   (SELECT COUNT(*) FROM Drivers dr WHERE dr.TenantId = t.Id AND dr.IsDeleted = 0) AS ActiveDriverCount,
+                   t.SuspendedReason, t.SuspendedAtUtc,
+                   (SELECT su.FullName FROM Users su WHERE su.Id = t.SuspendedByUserId) AS SuspendedByName
             FROM Tenants t
             LEFT JOIN TenantSubscriptions s ON s.TenantId = t.Id
             LEFT JOIN TenantBranding b ON b.TenantId = t.Id
@@ -202,6 +204,43 @@ public sealed partial class PlatformRepository
                  WHERE t.Id = @TenantId AND t.IsActive = 1) AS MonthlyRevenue,
                 0 AS TenantsAddedThisMonth
             """, new { TenantId = tenantId }, cancellationToken: cancellationToken));
+    }
+
+    public async Task<bool?> SetTenantStatusAsync(
+        int id, bool activate, string? reason, int? actorUserId, CancellationToken cancellationToken = default)
+    {
+        using var connection = dbFactory.CreateConnection();
+        // PLATFORM-SCOPE: Tenants is the platform table; access is checked by IPlatformScope in the handler.
+        return await connection.QuerySingleOrDefaultAsync<bool?>(new CommandDefinition("""
+            DECLARE @Previous TABLE (WasActive BIT);
+            UPDATE Tenants
+            SET IsActive = @Activate,
+                Status = CASE WHEN @Activate = 1 THEN N'Active' ELSE N'Suspended' END,
+                SuspendedReason = CASE WHEN @Activate = 1 THEN NULL ELSE @Reason END,
+                SuspendedAtUtc = CASE WHEN @Activate = 1 THEN NULL ELSE SYSUTCDATETIME() END,
+                SuspendedByUserId = CASE WHEN @Activate = 1 THEN NULL ELSE @ActorUserId END,
+                UpdatedAt = GETUTCDATE()
+            OUTPUT deleted.IsActive INTO @Previous
+            WHERE Id = @Id;
+            SELECT TOP 1 WasActive FROM @Previous;
+            """, new { Id = id, Activate = activate, Reason = reason, ActorUserId = actorUserId },
+            cancellationToken: cancellationToken));
+    }
+
+    public async Task UpdateTenantClassificationAsync(
+        int id, string? tenantType, string? industryType, CancellationToken cancellationToken = default)
+    {
+        if (tenantType is null && industryType is null) return;
+        using var connection = dbFactory.CreateConnection();
+        // PLATFORM-SCOPE: Tenants is the platform table; access is checked by IPlatformScope in the handler.
+        await connection.ExecuteAsync(new CommandDefinition("""
+            UPDATE Tenants
+            SET TenantType = CASE WHEN @TenantType IS NULL THEN TenantType ELSE NULLIF(LTRIM(RTRIM(@TenantType)), N'') END,
+                IndustryType = CASE WHEN @IndustryType IS NULL THEN IndustryType ELSE NULLIF(LTRIM(RTRIM(@IndustryType)), N'') END,
+                UpdatedAt = GETUTCDATE()
+            WHERE Id = @Id
+            """, new { Id = id, TenantType = tenantType, IndustryType = industryType },
+            cancellationToken: cancellationToken));
     }
 
     public async Task UpdateTenantAsync(

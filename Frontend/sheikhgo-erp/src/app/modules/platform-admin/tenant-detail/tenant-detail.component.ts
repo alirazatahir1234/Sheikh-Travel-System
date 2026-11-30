@@ -20,6 +20,7 @@ import {
   PREMIUM_ALERT_MODULE_CODES,
   PLAN_DEFINITIONS,
   TENANT_PLAN_TIERS,
+  TENANT_TYPES,
   TenantAdminInfo,
   TenantDetail,
   TenantModuleDefinition,
@@ -125,6 +126,9 @@ export class TenantDetailComponent implements OnInit {
   subscriptionCount = 0;
 
   readonly planTiers = TENANT_PLAN_TIERS;
+  readonly tenantTypes = TENANT_TYPES;
+  suspendOpen = false;
+  statusBusy = false;
   readonly planDefinitions = PLAN_DEFINITIONS;
   readonly moduleIcons = MODULE_ICONS;
   countries: string[] = [];
@@ -167,6 +171,8 @@ export class TenantDetailComponent implements OnInit {
       maxGpsDevices: [1 as number | null, Validators.min(1)],
       website: ['', optionalHttpUrlValidator()],
       supportEmail: ['', Validators.email],
+      tenantType: [''],
+      industryType: ['', Validators.maxLength(100)],
       country: ['United Arab Emirates', inListValidator(() => this.countries)],
       currencyCode: [DEFAULT_CURRENCY, inListValidator(() => this.currencies)],
       timeZone: [DEFAULT_TIME_ZONE, inListValidator(() => this.timezones)]
@@ -295,7 +301,7 @@ export class TenantDetailComponent implements OnInit {
   /** Which tab owns a form control — used to badge tabs that hold validation errors. */
   tabHasErrors(tab: CompanyTab): boolean {
     const byTab: Partial<Record<CompanyTab, string[]>> = {
-      profile: ['name', 'website', 'supportEmail', 'country', 'currencyCode', 'timeZone'],
+      profile: ['name', 'tenantType', 'industryType', 'website', 'supportEmail', 'country', 'currencyCode', 'timeZone'],
       plan: ['subscriptionPlan', 'moduleCodes'],
       limits: ['maxUsers', 'maxVehicles', 'maxDrivers', 'maxBranches', 'maxGpsDevices']
     };
@@ -381,29 +387,50 @@ export class TenantDetailComponent implements OnInit {
     return Math.ceil((new Date(end).getTime() - Date.now()) / 86_400_000);
   }
 
+  /** Suspend opens the reason drawer; activate asks once. Both go through the audited status endpoint. */
   async toggleStatus(): Promise<void> {
     if (!this.canManage || !this.tenant) return;
-    const suspending = this.tenant.isActive;
     if (this.form.dirty) {
       const ok = await this.confirm.open({
         variant: 'warning',
-        title: 'Save pending changes too?',
-        message: 'You have unsaved edits. Changing the status saves them together with the new status.',
-        confirmText: 'Save and continue'
+        title: 'Unsaved changes',
+        message: 'Save or discard your edits first — changing the status reloads the company.',
+        confirmText: 'Discard edits and continue'
       });
       if (!ok) return;
     }
-    if (suspending) {
-      const ok = await this.confirm.open({
-        variant: 'warning',
-        title: `Suspend ${this.tenant.name}?`,
-        message: 'Users of this company are blocked from signing in. Trackers keep reporting and data is retained. You can re-activate at any time.',
-        confirmText: 'Suspend company'
-      });
-      if (!ok) return;
+    if (this.tenant.isActive) {
+      this.suspendOpen = true;
+      return;
     }
-    this.form.controls.isActive.setValue(!suspending);
-    this.submit();
+    const ok = await this.confirm.open({
+      variant: 'info',
+      title: `Re-activate ${this.tenant.name}?`,
+      message: 'Users can sign in again straight away.',
+      confirmText: 'Re-activate'
+    });
+    if (ok) this.applyStatus(true, null);
+  }
+
+  onSuspendConfirmed(reason: string): void {
+    this.applyStatus(false, reason);
+  }
+
+  private applyStatus(activate: boolean, reason: string | null): void {
+    if (!this.tenantId || this.statusBusy) return;
+    this.statusBusy = true;
+    this.platform.setTenantStatus(this.tenantId, activate, reason).subscribe({
+      next: () => {
+        this.statusBusy = false;
+        this.suspendOpen = false;
+        this.toast.success(activate ? 'Company re-activated.' : 'Company suspended.');
+        this.reset();
+      },
+      error: (err: unknown) => {
+        this.statusBusy = false;
+        this.toast.error(apiErrorMessage(err, 'Status change failed.'));
+      }
+    });
   }
 
   async discard(): Promise<void> {
@@ -553,6 +580,8 @@ export class TenantDetailComponent implements OnInit {
       maxGpsDevices: tenant.maxGpsDevices ?? null,
       website: tenant.website ?? '',
       supportEmail: tenant.supportEmail ?? '',
+      tenantType: tenant.tenantType ?? '',
+      industryType: tenant.industryType ?? '',
       country: tenant.country ?? 'United Arab Emirates',
       currencyCode: tenant.currencyCode ?? DEFAULT_CURRENCY,
       timeZone: tenant.timeZone ?? DEFAULT_TIME_ZONE
@@ -709,7 +738,10 @@ export class TenantDetailComponent implements OnInit {
         supportEmail: v.supportEmail?.trim() || null,
         country: v.country || null,
         currencyCode: v.currencyCode?.trim()?.toUpperCase() || null,
-        timeZone: v.timeZone || null
+        timeZone: v.timeZone || null,
+        // '' clears on the server; the controls always hold a string here.
+        tenantType: (v.tenantType ?? '').trim(),
+        industryType: (v.industryType ?? '').trim()
       })
     }).subscribe({
       next: () => {
