@@ -1,4 +1,5 @@
 import { Component, OnInit, ViewChild } from '@angular/core';
+import { UiConfirmService } from '../../../shared/components/ui/confirm-dialog/ui-confirm.service';
 import { Router } from '@angular/router';
 import { MatPaginator } from '@angular/material/paginator';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
@@ -30,9 +31,13 @@ import {
 } from '../../../core/models/platform.model';
 import { apiErrorMessage } from '../../../core/utils/api-error.util';
 
+type HealthTab = 'all' | 'Healthy' | 'Trial Ending' | 'Expired' | 'Suspended';
+type ListView = 'table' | 'grid';
+const VIEW_KEY = 'sg.companies.view';
+
 interface TenantFilters {
   search: string;
-  status: string;
+  status: HealthTab;
   country: string;
   tenantType: string;
   module: string;
@@ -46,7 +51,27 @@ interface TenantFilters {
   styleUrls: ['./tenant-list.component.scss']
 })
 export class TenantListComponent implements OnInit {
-  @ViewChild(MatPaginator) paginator?: MatPaginator;
+  /**
+   * The paginator lives inside an *ngIf, so it is created after data loads and
+   * re-created when filters empty/refill the list. A setter re-attaches it every
+   * time; the old setTimeout attach left the range label stuck on "0 of 0".
+   */
+  paginator?: MatPaginator;
+  @ViewChild(MatPaginator) set paginatorRef(p: MatPaginator | undefined) {
+    this.paginator = p;
+    if (p && this.dataSource.paginator !== p) this.dataSource.paginator = p;
+  }
+
+  readonly healthTabs: { id: HealthTab; label: string }[] = [
+    { id: 'all', label: 'All' },
+    { id: 'Healthy', label: 'Healthy' },
+    { id: 'Trial Ending', label: 'Renewal due' },
+    { id: 'Expired', label: 'Expired' },
+    { id: 'Suspended', label: 'Suspended' }
+  ];
+  view: ListView = this.loadView();
+  quickView: Tenant | null = null;
+  quickViewOpen = false;
 
   loading = true;
   tenants: Tenant[] = [];
@@ -64,7 +89,7 @@ export class TenantListComponent implements OnInit {
 
   filters: TenantFilters = {
     search: '',
-    status: 'all',
+    status: 'all' as HealthTab,
     country: 'all',
     tenantType: 'all',
     module: 'all',
@@ -93,13 +118,14 @@ export class TenantListComponent implements OnInit {
     private auth: AuthService,
     private router: Router,
     private toast: UiToastService,
-    private subscriptionApi: SubscriptionApiService
+    private subscriptionApi: SubscriptionApiService,
+    private confirm: UiConfirmService
   ) {
     this.dataSource.filterPredicate = (tenant, raw) => this.matchesFilters(tenant, raw);
     this.canViewSubscriptions = this.auth.hasPermission(SUBSCRIPTION_PERMISSIONS.view);
     this.displayedColumns = this.canViewSubscriptions
-      ? ['select', 'tenant', 'type', 'country', 'modules', 'plan', 'subscription', 'usage', 'health', 'actions']
-      : ['select', 'tenant', 'type', 'country', 'modules', 'plan', 'usage', 'health', 'actions'];
+      ? ['select', 'tenant', 'plan', 'subscription', 'fleet', 'usage', 'modules', 'country', 'health', 'actions']
+      : ['select', 'tenant', 'plan', 'fleet', 'usage', 'modules', 'country', 'health', 'actions'];
   }
 
   subscriptionOf(tenant: Tenant): SubscriptionListRow | null {
@@ -141,7 +167,6 @@ export class TenantListComponent implements OnInit {
         this.modules = modules;
         this.dataSource.data = tenants;
         this.applyFilters();
-        setTimeout(() => { if (this.paginator) this.dataSource.paginator = this.paginator; });
         this.loading = false;
       },
       error: (err) => {
@@ -174,8 +199,7 @@ export class TenantListComponent implements OnInit {
       if (!haystack.includes(q)) return false;
     }
 
-    if (f.status === 'active' && !tenant.isActive) return false;
-    if (f.status === 'inactive' && tenant.isActive) return false;
+    if (f.status !== 'all' && tenantHealthStatus(tenant) !== f.status) return false;
 
     if (f.country !== 'all' && (tenant.country ?? '') !== f.country) return false;
 
@@ -241,10 +265,19 @@ export class TenantListComponent implements OnInit {
     this.selectedRow = tenant;
   }
 
-  toggleActive(tenant: Tenant): void {
+  async toggleActive(tenant: Tenant): Promise<void> {
     if (!this.canManage) {
       this.toast.error('You do not have permission to update companies.');
       return;
+    }
+    if (tenant.isActive) {
+      const ok = await this.confirm.open({
+        variant: 'warning',
+        title: `Suspend ${tenant.name}?`,
+        message: 'All users of this company will be signed out and blocked from signing in. GPS data keeps recording. You can re-activate at any time.',
+        confirmText: 'Suspend company'
+      });
+      if (!ok) return;
     }
     this.platform.updateTenant(tenant.id, {
       name: tenant.name,
@@ -312,15 +345,24 @@ export class TenantListComponent implements OnInit {
     this.bulkSetActive(false);
   }
 
-  private bulkSetActive(active: boolean): void {
+  private async bulkSetActive(active: boolean): Promise<void> {
     if (!this.canManage) {
       this.toast.error('You do not have permission to update companies.');
       return;
     }
     const targets = this.tenants.filter(t => this.selectedIds.has(t.id) && t.isActive !== active);
     if (!targets.length) {
-      this.toast.warning('No companies selected for this action.');
+      this.toast.warning(active ? 'Selected companies are already active.' : 'Selected companies are already suspended.');
       return;
+    }
+    if (!active) {
+      const ok = await this.confirm.open({
+        variant: 'warning',
+        title: `Suspend ${targets.length} compan${targets.length === 1 ? 'y' : 'ies'}?`,
+        message: targets.map(t => t.name).join(', ') + ' — their users will be blocked from signing in.',
+        confirmText: 'Suspend'
+      });
+      if (!ok) return;
     }
 
     let done = 0;
@@ -412,6 +454,114 @@ export class TenantListComponent implements OnInit {
     } else {
       void this.router.navigate(['/platform/subscriptions']);
     }
+  }
+
+  // ---------- Redesign helpers ----------
+
+  setTab(tab: HealthTab): void {
+    this.filters.status = tab;
+    this.applyFilters();
+  }
+
+  tabCount(tab: HealthTab): number {
+    if (tab === 'all') return this.tenants.length;
+    return this.tenants.filter(t => tenantHealthStatus(t) === tab).length;
+  }
+
+  get hasActiveFilters(): boolean {
+    const f = this.filters;
+    return !!f.search.trim() || f.country !== 'all' || f.tenantType !== 'all' || f.module !== 'all' || f.plan !== 'all';
+  }
+
+  clearFilters(): void {
+    this.filters = { ...this.filters, search: '', country: 'all', tenantType: 'all', module: 'all', plan: 'all' };
+    this.applyFilters();
+  }
+
+  setView(view: ListView): void {
+    this.view = view;
+    try { localStorage.setItem(VIEW_KEY, view); } catch { /* storage unavailable */ }
+  }
+
+  private loadView(): ListView {
+    try { return localStorage.getItem(VIEW_KEY) === 'grid' ? 'grid' : 'table'; } catch { return 'table'; }
+  }
+
+  openQuickView(tenant: Tenant): void {
+    this.quickView = tenant;
+    this.quickViewOpen = true;
+  }
+
+  /** Row click opens the quick view, but not when the click came from a control inside the row. */
+  onRowClick(tenant: Tenant, event: MouseEvent): void {
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('button, a, input, mat-checkbox, .mat-mdc-checkbox')) return;
+    this.openQuickView(tenant);
+  }
+
+  /** True for alert/event toggles that are stored alongside real modules (ALERT_*). */
+  isAlertCode(code: string): boolean {
+    const def = this.moduleDef(code);
+    return code.toUpperCase().startsWith('ALERT_') || (def?.category ?? '').toLowerCase().includes('alert');
+  }
+
+  moduleName(code: string): string {
+    const def = this.moduleDef(code);
+    if (def) return def.displayName?.trim() || def.name;
+    const known = formatModuleBadge(code);
+    if (known !== code) return known;
+    return code.replace(/^ALERT_/i, '').toLowerCase().split('_')
+      .map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+  }
+
+  productModules(tenant: Tenant): string[] {
+    return tenantModuleList(tenant).filter(c => !this.isAlertCode(c));
+  }
+
+  alertModules(tenant: Tenant): string[] {
+    return tenantModuleList(tenant).filter(c => this.isAlertCode(c));
+  }
+
+  moduleTooltip(tenant: Tenant): string {
+    return this.productModules(tenant).map(c => this.moduleName(c)).join(', ');
+  }
+
+  fleetUsage(tenant: Tenant): { used: number; max: number | null; pct: number } {
+    const used = tenant.activeVehicleCount ?? 0;
+    const max = tenant.maxVehicles && tenant.maxVehicles > 0 ? tenant.maxVehicles : null;
+    return { used, max, pct: max ? Math.min(100, Math.round((used / max) * 100)) : 0 };
+  }
+
+  meterClass(pct: number): string {
+    if (pct >= 95) return 'oc-meter__fill--danger';
+    if (pct >= 80) return 'oc-meter__fill--warn';
+    return '';
+  }
+
+  healthPill(health: TenantHealthStatus): string {
+    switch (health) {
+      case 'Healthy': return 'oc-pill--ok';
+      case 'Trial Ending': return 'oc-pill--warn';
+      case 'Expired': return 'oc-pill--danger';
+      default: return 'oc-pill--muted';
+    }
+  }
+
+  healthLabel(health: TenantHealthStatus): string {
+    return health === 'Trial Ending' ? 'Renewal due' : health;
+  }
+
+  openHierarchy(tenant: Tenant): void {
+    void this.router.navigate(['/platform/organization-designer'], { queryParams: { tenantId: tenant.id } });
+  }
+
+  openBranches(tenant: Tenant): void {
+    void this.router.navigate(['/platform/branches'], { queryParams: { tenantId: tenant.id } });
+  }
+
+  private moduleDef(code: string): TenantModuleDefinition | undefined {
+    const c = code.toUpperCase();
+    return this.modules.find(m => m.code.toUpperCase() === c || (m.legacyKeys ?? []).some(k => k.toUpperCase() === c));
   }
 
   planFor(tenant: Tenant): TenantPlanMeta {

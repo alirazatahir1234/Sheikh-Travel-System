@@ -1,255 +1,226 @@
-<div class="tenant-page stb-page">
+<div class="oc-page tenant-page">
   <ui-page-header
-    title="Company Management"
-    subtitle="Monitor and govern all companies across the platform."
+    title="Companies"
+    subtitle="Every operator on the platform — subscription health, fleet quota and access in one place."
     [breadcrumbs]="[{ label: 'Organization' }, { label: 'Companies' }]">
-    <a *ngIf="canManage" routerLink="/platform/tenants/new" class="tenant-header-link tenant-header-link--primary">
-      <mat-icon>add_business</mat-icon>
-      <span>Add Company</span>
+    <button type="button" class="oc-btn" (click)="exportCsv()" [disabled]="loading">
+      <mat-icon>download</mat-icon><span>Export</span>
+    </button>
+    <a *ngIf="canManage" routerLink="/platform/tenants/new" class="oc-btn oc-btn--primary">
+      <mat-icon>add_business</mat-icon><span>Add company</span>
     </a>
   </ui-page-header>
 
-  <div *ngIf="loading" class="tenant-loading" aria-busy="true" aria-label="Loading companies">
-    <div class="tenant-loading__metrics">
-      <span class="stb-shimmer-block tenant-skeleton__metric" *ngFor="let i of [1, 2, 3, 4, 5]"></span>
-    </div>
-    <span class="stb-shimmer-block tenant-skeleton__filter"></span>
-    <div class="tenant-skeleton__rows">
-      <span class="stb-shimmer-block tenant-skeleton__row" *ngFor="let i of [1, 2, 3, 4]"></span>
-    </div>
+  <!-- ===== KPIs (from the management-stats summary endpoint, never from the list) ===== -->
+  <div class="oc-kpis" aria-label="Company statistics">
+    <ng-container *ngIf="loading; else kpis">
+      <span class="oc-skel kpi-skel" *ngFor="let i of [1, 2, 3, 4, 5]"></span>
+    </ng-container>
+    <ng-template #kpis>
+      <button type="button" class="oc-kpi oc-kpi--link" (click)="setTab('all')">
+        <span class="oc-kpi__icon"><mat-icon>domain</mat-icon></span>
+        <span class="oc-kpi__body">
+          <span class="oc-kpi__label">Active companies · now</span>
+          <span class="oc-kpi__value">{{ stats.activeTenants | number }}</span>
+          <span class="oc-kpi__hint">{{ tenantGrowthPercent() }}</span>
+        </span>
+      </button>
+      <div class="oc-kpi">
+        <span class="oc-kpi__icon oc-kpi__icon--blue"><mat-icon>groups</mat-icon></span>
+        <span class="oc-kpi__body">
+          <span class="oc-kpi__label">Active users · all companies</span>
+          <span class="oc-kpi__value">{{ stats.activeUsers | number }}</span>
+        </span>
+      </div>
+      <div class="oc-kpi">
+        <span class="oc-kpi__icon oc-kpi__icon--violet"><mat-icon>local_shipping</mat-icon></span>
+        <span class="oc-kpi__body">
+          <span class="oc-kpi__label">Active vehicles · all companies</span>
+          <span class="oc-kpi__value">{{ stats.activeVehicles | number }}</span>
+        </span>
+      </div>
+      <button type="button" class="oc-kpi oc-kpi--link" (click)="setTab('Trial Ending')">
+        <span class="oc-kpi__icon oc-kpi__icon--amber"><mat-icon>event_busy</mat-icon></span>
+        <span class="oc-kpi__body">
+          <span class="oc-kpi__label">Plans expiring · next 30 days</span>
+          <span class="oc-kpi__value">{{ stats.expiringPlans | number }}</span>
+          <span class="oc-kpi__hint" [class.oc-kpi__hint--danger]="stats.expiringPlans > 0">
+            {{ stats.expiringPlans > 0 ? stats.expiringPlans + ' need action' : 'None due' }}
+          </span>
+        </span>
+      </button>
+      <div class="oc-kpi">
+        <span class="oc-kpi__icon"><mat-icon>payments</mat-icon></span>
+        <span class="oc-kpi__body">
+          <span class="oc-kpi__label">Recurring revenue · this month</span>
+          <span class="oc-kpi__value">{{ formatRevenue(stats.monthlyRevenue) }}</span>
+        </span>
+      </div>
+    </ng-template>
   </div>
 
-  <ng-container *ngIf="!loading">
-    <div class="metric-grid" aria-label="Company statistics">
-      <mat-card class="metric-card">
-        <div class="metric-icon metric-icon--tenants"><mat-icon>domain</mat-icon></div>
-        <div>
-          <p class="metric-label">Active Companies</p>
-          <p class="metric-value">{{ stats.activeTenants | number }}</p>
-          <span class="metric-badge"
-                [class.metric-badge--positive]="stats.tenantsAddedThisMonth > 0"
-                [class.metric-badge--muted]="!stats.tenantsAddedThisMonth">{{ tenantGrowthPercent() }}</span>
-        </div>
-      </mat-card>
+  <!-- ===== List panel ===== -->
+  <section class="oc-panel" aria-label="Companies">
+    <nav class="oc-tabs" aria-label="Filter by health">
+      <button type="button" class="oc-tab" *ngFor="let tab of healthTabs"
+              [class.oc-tab--active]="filters.status === tab.id"
+              [attr.aria-pressed]="filters.status === tab.id"
+              (click)="setTab(tab.id)">
+        {{ tab.label }}
+        <span class="oc-tab__count">{{ loading ? '–' : tabCount(tab.id) }}</span>
+      </button>
+    </nav>
 
-      <mat-card class="metric-card">
-        <div class="metric-icon metric-icon--users"><mat-icon>groups</mat-icon></div>
-        <div>
-          <p class="metric-label">Active Users</p>
-          <p class="metric-value">{{ stats.activeUsers | number }}</p>
-        </div>
-      </mat-card>
+    <div class="oc-toolbar">
+      <label class="oc-search">
+        <mat-icon>search</mat-icon>
+        <input type="search" placeholder="Search name, code, slug or city…" aria-label="Search companies"
+               [(ngModel)]="filters.search" (ngModelChange)="applyFilters()" />
+      </label>
 
-      <mat-card class="metric-card">
-        <div class="metric-icon metric-icon--vehicles"><mat-icon>local_shipping</mat-icon></div>
-        <div>
-          <p class="metric-label">Active Vehicles</p>
-          <p class="metric-value">{{ stats.activeVehicles | number }}</p>
-        </div>
-      </mat-card>
+      <select class="oc-select" aria-label="Country" [class.oc-select--set]="filters.country !== 'all'"
+              [(ngModel)]="filters.country" (ngModelChange)="applyFilters()">
+        <option value="all">All countries</option>
+        <option *ngFor="let c of countryOptions()" [value]="c">{{ c }}</option>
+      </select>
 
-      <mat-card class="metric-card">
-        <div class="metric-icon metric-icon--plans"><mat-icon>event_busy</mat-icon></div>
-        <div>
-          <p class="metric-label">Expiring Plans</p>
-          <p class="metric-value">{{ stats.expiringPlans | number }}</p>
-          <span class="metric-badge metric-badge--danger" *ngIf="stats.expiringPlans > 0">
-            {{ stats.expiringPlans }} need action
-          </span>
-          <span class="metric-badge metric-badge--muted" *ngIf="stats.expiringPlans === 0">None due</span>
-        </div>
-      </mat-card>
+      <select class="oc-select" aria-label="Company type" [class.oc-select--set]="filters.tenantType !== 'all'"
+              [(ngModel)]="filters.tenantType" (ngModelChange)="applyFilters()">
+        <option value="all">All types</option>
+        <option *ngFor="let t of tenantTypeOptions" [value]="t">{{ t }}</option>
+      </select>
 
-      <mat-card class="metric-card">
-        <div class="metric-icon metric-icon--revenue"><mat-icon>payments</mat-icon></div>
-        <div>
-          <p class="metric-label">Monthly Revenue</p>
-          <p class="metric-value">{{ formatRevenue(stats.monthlyRevenue) }}</p>
-        </div>
-      </mat-card>
+      <select class="oc-select" aria-label="Plan" [class.oc-select--set]="filters.plan !== 'all'"
+              [(ngModel)]="filters.plan" (ngModelChange)="applyFilters()">
+        <option value="all">All plans</option>
+        <option *ngFor="let p of planOptions" [value]="p">{{ p }}</option>
+      </select>
+
+      <select class="oc-select" aria-label="Module" [class.oc-select--set]="filters.module !== 'all'"
+              [(ngModel)]="filters.module" (ngModelChange)="applyFilters()">
+        <option value="all">Any module</option>
+        <option *ngFor="let m of modules" [value]="m.code">{{ m.displayName || m.name }}</option>
+      </select>
+
+      <button *ngIf="hasActiveFilters" type="button" class="oc-link-btn" (click)="clearFilters()">Clear filters</button>
+
+      <span class="oc-spacer"></span>
+
+      <div class="oc-seg" role="group" aria-label="Layout">
+        <button type="button" class="oc-icon-btn" [class.oc-icon-btn--active]="view === 'table'"
+                (click)="setView('table')" aria-label="Table view" title="Table view">
+          <mat-icon>table_rows</mat-icon>
+        </button>
+        <button type="button" class="oc-icon-btn" [class.oc-icon-btn--active]="view === 'grid'"
+                (click)="setView('grid')" aria-label="Card view" title="Card view">
+          <mat-icon>grid_view</mat-icon>
+        </button>
+      </div>
+      <button type="button" class="oc-icon-btn" (click)="load()" aria-label="Refresh" title="Refresh">
+        <mat-icon>refresh</mat-icon>
+      </button>
     </div>
 
-    <mat-card class="table-card">
-      <div class="filter-grid table-toolbar">
-        <div class="stb-field stb-field--search">
-          <label for="tenant-search">Search</label>
-          <input id="tenant-search" class="stb-input" type="search"
-                 placeholder="Search companies by name or ID…"
-                 [(ngModel)]="filters.search" (ngModelChange)="applyFilters()" />
-        </div>
+    <!-- Contextual bulk bar: only exists while something is selected -->
+    <div class="oc-bulkbar" *ngIf="canManage && selectedIds.size" role="region" aria-label="Bulk actions">
+      <span>{{ selectedIds.size }} selected</span>
+      <span class="oc-spacer"></span>
+      <button type="button" class="oc-btn oc-btn--sm" (click)="bulkActivate()">
+        <mat-icon>play_circle</mat-icon>Activate
+      </button>
+      <button type="button" class="oc-btn oc-btn--sm oc-btn--danger-ghost" (click)="bulkSuspend()">
+        <mat-icon>pause_circle</mat-icon>Suspend
+      </button>
+      <button type="button" class="oc-link-btn" (click)="toggleAll(false)">Clear</button>
+    </div>
 
-        <div class="stb-field stb-field--filter">
-          <label for="tenant-status-filter">Status</label>
-          <select id="tenant-status-filter" class="stb-select"
-                  [(ngModel)]="filters.status" (ngModelChange)="applyFilters()">
-            <option value="all">All</option>
-            <option value="active">Active</option>
-            <option value="inactive">Suspended</option>
-          </select>
-        </div>
+    <!-- Loading -->
+    <div *ngIf="loading" class="list-skel" aria-busy="true" aria-label="Loading companies">
+      <span class="oc-skel row-skel" *ngFor="let i of [1, 2, 3, 4, 5]"></span>
+    </div>
 
-        <div class="stb-field stb-field--filter">
-          <label for="tenant-country-filter">Country</label>
-          <select id="tenant-country-filter" class="stb-select"
-                  [(ngModel)]="filters.country" (ngModelChange)="applyFilters()">
-            <option value="all">All</option>
-            <option *ngFor="let c of countryOptions()" [value]="c">{{ c }}</option>
-          </select>
-        </div>
-
-        <div class="stb-field stb-field--filter">
-          <label for="tenant-type-filter">Company Type</label>
-          <select id="tenant-type-filter" class="stb-select"
-                  [(ngModel)]="filters.tenantType" (ngModelChange)="applyFilters()">
-            <option value="all">All</option>
-            <option *ngFor="let t of tenantTypeOptions" [value]="t">{{ t }}</option>
-          </select>
-        </div>
-
-        <div class="stb-field stb-field--filter">
-          <label for="tenant-module-filter">Module</label>
-          <select id="tenant-module-filter" class="stb-select"
-                  [(ngModel)]="filters.module" (ngModelChange)="applyFilters()">
-            <option value="all">All</option>
-            <option *ngFor="let m of modules" [value]="m.code">{{ m.name }}</option>
-          </select>
-        </div>
-
-        <div class="stb-field stb-field--filter">
-          <label for="tenant-plan-filter">Plan</label>
-          <select id="tenant-plan-filter" class="stb-select"
-                  [(ngModel)]="filters.plan" (ngModelChange)="applyFilters()">
-            <option value="all">All</option>
-            <option *ngFor="let p of planOptions" [value]="p">{{ p }}</option>
-          </select>
-        </div>
+    <ng-container *ngIf="!loading">
+      <!-- Empty -->
+      <div *ngIf="!dataSource.filteredData.length" class="oc-empty">
+        <mat-icon>{{ tenants.length ? 'filter_alt_off' : 'domain_add' }}</mat-icon>
+        <strong>{{ tenants.length ? 'No companies match these filters' : 'No companies yet' }}</strong>
+        <span>{{ tenants.length ? 'Try another health tab or clear the filters.' : 'Add the first operator to start provisioning users, vehicles and devices.' }}</span>
+        <button *ngIf="tenants.length && (hasActiveFilters || filters.status !== 'all')" type="button" class="oc-btn oc-btn--sm"
+                (click)="clearFilters(); setTab('all')">Reset view</button>
+        <button *ngIf="!tenants.length && canManage" type="button" class="oc-btn oc-btn--primary oc-btn--sm" (click)="openAddTenant()">
+          <mat-icon>add_business</mat-icon>Add company
+        </button>
       </div>
 
-      <div class="bulk-toolbar">
-        <div class="bulk-actions" *ngIf="canManage">
-          <ui-button variant="outline" size="sm" (clicked)="bulkActivate()" [disabled]="!selectedIds.size">
-            Bulk Activate
-          </ui-button>
-          <ui-button variant="danger" size="sm" (clicked)="bulkSuspend()" [disabled]="!selectedIds.size">
-            Bulk Suspend
-          </ui-button>
-          <span class="bulk-selection" *ngIf="selectedIds.size">{{ selectedIds.size }} selected</span>
-        </div>
-        <div class="toolbar-actions">
-          <ui-button variant="ghost" size="sm" icon="download" (clicked)="exportCsv()" title="Export CSV"></ui-button>
-          <ui-button variant="ghost" size="sm" icon="refresh" (clicked)="load()" title="Refresh"></ui-button>
-        </div>
-      </div>
+      <!-- ===== Card view (also the mobile layout) ===== -->
+      <div *ngIf="dataSource.filteredData.length" class="company-grid" [class.company-grid--forced]="view === 'grid'">
+        <article class="company-card" *ngFor="let t of dataSource.connect().value"
+                 [class.company-card--selected]="isSelected(t)" (click)="onRowClick(t, $event)">
+          <header class="company-card__head">
+            <mat-checkbox *ngIf="canManage" [checked]="isSelected(t)" (change)="toggleRow(t, $event.checked)"
+                          [attr.aria-label]="'Select ' + t.name"></mat-checkbox>
+            <div class="oc-ident">
+              <span class="oc-ident__avatar" [style.background]="avatarColor(t.name)">{{ initials(t.name) }}</span>
+              <span class="oc-ident__text">
+                <span class="oc-ident__name">{{ t.name }}</span>
+                <span class="oc-ident__sub">{{ tenantDisplayCode(t) }}</span>
+              </span>
+            </div>
+            <span class="oc-pill" [ngClass]="healthPill(tenantHealthStatus(t))">{{ healthLabel(tenantHealthStatus(t)) }}</span>
+          </header>
 
-      <div *ngIf="dataSource.filteredData.length" class="tenant-mobile-cards">
-        <article class="tenant-mobile-card" *ngFor="let t of dataSource.filteredData"
-                 [class.tenant-mobile-card--selected]="isSelected(t)">
-          <div class="tenant-mobile-card__head">
-            <mat-checkbox [checked]="isSelected(t)" (change)="toggleRow(t, $event.checked)" aria-label="Select tenant"></mat-checkbox>
-            <span class="tenant-avatar" [style.background]="avatarColor(t.name)">{{ initials(t.name) }}</span>
-            <div class="tenant-mobile-card__identity">
-              <button type="button" class="tenant-link" (click)="openTenant(t)">{{ t.name }}</button>
-              <span class="tenant-meta">{{ tenantDisplayCode(t) }}</span>
+          <dl class="oc-dl company-card__meta">
+            <div><dt>Plan</dt><dd><span class="plan-badge" [ngClass]="planFor(t).cssClass">{{ planFor(t).label }}</span></dd></div>
+            <div><dt>Country</dt><dd>{{ t.country || '—' }}</dd></div>
+            <div>
+              <dt>Vehicles</dt>
+              <dd>{{ fleetUsage(t).used }}<span class="oc-muted" *ngIf="fleetUsage(t).max"> / {{ fleetUsage(t).max }}</span></dd>
             </div>
-            <span class="health-pill" [ngClass]="healthClass(tenantHealthStatus(t))">
-              <span class="health-dot"></span>{{ tenantHealthStatus(t) }}
-            </span>
-          </div>
-
-          <dl class="tenant-mobile-card__meta">
-            <div class="tenant-mobile-card__field">
-              <dt>Type</dt>
-              <dd>{{ t.tenantType || '—' }}</dd>
-            </div>
-            <div class="tenant-mobile-card__field">
-              <dt>Country</dt>
-              <dd>{{ t.country || '—' }}</dd>
-            </div>
-            <div class="tenant-mobile-card__field">
-              <dt>Plan</dt>
-              <dd>
-                <span class="plan-badge" [ngClass]="planFor(t).cssClass">{{ planFor(t).label }}</span>
-              </dd>
-            </div>
-            <div class="tenant-mobile-card__field">
-              <dt>Usage</dt>
-              <dd>{{ tenantUsageLabel(t) }}</dd>
-            </div>
-            <div class="tenant-mobile-card__field">
-              <dt>Status</dt>
-              <dd>
-                <span class="status-pill" [class.ok]="t.isActive" [class.off]="!t.isActive">
-                  {{ t.isActive ? 'Active' : 'Suspended' }}
-                </span>
-              </dd>
-            </div>
-            <div class="tenant-mobile-card__field">
-              <dt>Created</dt>
-              <dd>{{ t.createdAt | date:'mediumDate' }}</dd>
-            </div>
+            <div><dt>Users</dt><dd>{{ tenantUsageLabel(t) }}</dd></div>
           </dl>
 
-          <div class="module-badges" *ngIf="tenantModuleList(t).length">
-            <span class="module-badge" *ngFor="let code of tenantModuleList(t) | slice:0:4">{{ formatModuleBadge(code) }}</span>
-            <span class="module-more" *ngIf="tenantModuleList(t).length > 4">+{{ tenantModuleList(t).length - 4 }}</span>
+          <div class="oc-chips" *ngIf="productModules(t).length">
+            <span class="oc-chip" *ngFor="let code of productModules(t) | slice:0:3">{{ moduleName(code) }}</span>
+            <span class="oc-chip" *ngIf="productModules(t).length > 3" [title]="moduleTooltip(t)">+{{ productModules(t).length - 3 }}</span>
           </div>
 
-          <div class="tenant-mobile-card__actions">
-            <ui-button variant="outline" size="sm" icon="visibility" [fullWidth]="true" (clicked)="openTenant(t)">View</ui-button>
-            <button mat-stroked-button type="button" class="tenant-more-btn" [matMenuTriggerFor]="tenantMenu" (click)="setActionRow(t)">
-              <mat-icon>more_horiz</mat-icon>
-              <span>More</span>
+          <footer class="company-card__foot">
+            <span class="oc-muted">Since {{ t.createdAt | date:'mediumDate' }}</span>
+            <span class="oc-spacer"></span>
+            <button type="button" class="oc-icon-btn oc-icon-btn--ghost" (click)="openQuickView(t)" aria-label="Quick view">
+              <mat-icon>visibility</mat-icon>
             </button>
-          </div>
+            <button type="button" class="oc-icon-btn oc-icon-btn--ghost" [matMenuTriggerFor]="tenantMenu" (click)="setActionRow(t)" aria-label="More actions">
+              <mat-icon>more_horiz</mat-icon>
+            </button>
+          </footer>
         </article>
       </div>
 
-      <div class="tenant-table-wrap stb-table-scroll">
-        <table mat-table [dataSource]="dataSource" class="admin-table compact-table tenant-table">
+      <!-- ===== Table view ===== -->
+      <div class="oc-table-wrap company-table-wrap" *ngIf="dataSource.filteredData.length" [class.company-table-wrap--hidden]="view === 'grid'">
+        <table mat-table [dataSource]="dataSource" class="oc-table company-table">
           <ng-container matColumnDef="select">
-            <th mat-header-cell *matHeaderCellDef class="select-col">
-              <mat-checkbox
-                [checked]="isAllSelected()"
-                [indeterminate]="isSomeSelected()"
-                (change)="toggleAll($event.checked)">
-              </mat-checkbox>
+            <th mat-header-cell *matHeaderCellDef class="oc-col-check">
+              <mat-checkbox *ngIf="canManage" [checked]="isAllSelected()" [indeterminate]="isSomeSelected()"
+                            (change)="toggleAll($event.checked)" aria-label="Select all"></mat-checkbox>
             </th>
-            <td mat-cell *matCellDef="let t" class="select-col">
-              <mat-checkbox [checked]="isSelected(t)" (change)="toggleRow(t, $event.checked)"></mat-checkbox>
+            <td mat-cell *matCellDef="let t" class="oc-col-check">
+              <mat-checkbox *ngIf="canManage" [checked]="isSelected(t)" (change)="toggleRow(t, $event.checked)"
+                            [attr.aria-label]="'Select ' + t.name"></mat-checkbox>
             </td>
           </ng-container>
 
           <ng-container matColumnDef="tenant">
             <th mat-header-cell *matHeaderCellDef>Company</th>
             <td mat-cell *matCellDef="let t">
-              <div class="tenant-details">
-                <span class="tenant-avatar" [style.background]="avatarColor(t.name)">{{ initials(t.name) }}</span>
-                <div>
-                  <button type="button" class="tenant-link" (click)="openTenant(t)">{{ t.name }}</button>
-                  <span class="tenant-meta">{{ tenantDisplayCode(t) }}</span>
-                </div>
+              <div class="oc-ident">
+                <span class="oc-ident__avatar" [style.background]="avatarColor(t.name)">{{ initials(t.name) }}</span>
+                <span class="oc-ident__text">
+                  <button type="button" class="oc-ident__name company-link" (click)="openTenant(t)" [title]="t.name">{{ t.name }}</button>
+                  <span class="oc-ident__sub">{{ tenantDisplayCode(t) }}<ng-container *ngIf="t.tenantType"> · {{ t.tenantType }}</ng-container></span>
+                </span>
               </div>
-            </td>
-          </ng-container>
-
-          <ng-container matColumnDef="type">
-            <th mat-header-cell *matHeaderCellDef>Type</th>
-            <td mat-cell *matCellDef="let t">{{ t.tenantType || '—' }}</td>
-          </ng-container>
-
-          <ng-container matColumnDef="country">
-            <th mat-header-cell *matHeaderCellDef>Country</th>
-            <td mat-cell *matCellDef="let t">{{ t.country || '—' }}</td>
-          </ng-container>
-
-          <ng-container matColumnDef="modules">
-            <th mat-header-cell *matHeaderCellDef>Modules</th>
-            <td mat-cell *matCellDef="let t">
-              <div class="module-badges" *ngIf="tenantModuleList(t).length; else noModules">
-                <span class="module-badge" *ngFor="let code of tenantModuleList(t) | slice:0:3">{{ formatModuleBadge(code) }}</span>
-                <span class="module-more" *ngIf="tenantModuleList(t).length > 3">+{{ tenantModuleList(t).length - 3 }}</span>
-              </div>
-              <ng-template #noModules><span class="muted">—</span></ng-template>
             </td>
           </ng-container>
 
@@ -266,128 +237,206 @@
               <a class="sgs subscription-cell" *ngIf="subscriptionOf(t) as sub; else noSubscription"
                  [routerLink]="['/platform/subscriptions', t.id]" [attr.aria-label]="'Subscription of ' + t.name">
                 <sgs-status-chip [status]="sub.status" [hold]="sub.isManualHold"></sgs-status-chip>
-                <span class="subscription-line" *ngIf="sub.status !== 'Pending'">{{ sub.unitsUsed }} / {{ sub.licensedUnits }} units</span>
                 <span class="subscription-line" [class.urgent]="sub.keyDateUrgent">{{ subscriptionKeyDate(sub) }}</span>
               </a>
-              <ng-template #noSubscription>—</ng-template>
+              <ng-template #noSubscription><span class="oc-muted">No subscription</span></ng-template>
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="fleet">
+            <th mat-header-cell *matHeaderCellDef>Vehicles</th>
+            <td mat-cell *matCellDef="let t">
+              <div class="oc-meter" *ngIf="fleetUsage(t) as f">
+                <span class="oc-meter__label">{{ f.used }}<small *ngIf="f.max"> / {{ f.max }}</small></span>
+                <span class="oc-meter__track" *ngIf="f.max"><span class="oc-meter__fill" [ngClass]="meterClass(f.pct)" [style.width.%]="f.pct"></span></span>
+              </div>
             </td>
           </ng-container>
 
           <ng-container matColumnDef="usage">
-            <th mat-header-cell *matHeaderCellDef>Usage</th>
+            <th mat-header-cell *matHeaderCellDef>Users</th>
             <td mat-cell *matCellDef="let t">
-              <div class="usage-cell">
-                <span class="usage-label">{{ tenantUsageLabel(t) }}</span>
-                <div class="usage-bar" *ngIf="t.maxUsers && t.maxUsers > 0">
-                  <span class="usage-fill" [style.width.%]="tenantUsagePercent(t)"></span>
-                </div>
+              <div class="oc-meter">
+                <span class="oc-meter__label">{{ t.activeUserCount }}<small *ngIf="t.maxUsers"> / {{ t.maxUsers }}</small></span>
+                <span class="oc-meter__track" *ngIf="t.maxUsers && t.maxUsers > 0">
+                  <span class="oc-meter__fill" [ngClass]="meterClass(tenantUsagePercent(t))" [style.width.%]="tenantUsagePercent(t)"></span>
+                </span>
               </div>
             </td>
+          </ng-container>
+
+          <ng-container matColumnDef="modules">
+            <th mat-header-cell *matHeaderCellDef>Modules</th>
+            <td mat-cell *matCellDef="let t">
+              <div class="oc-chips module-cell" *ngIf="productModules(t).length; else noModules" [title]="moduleTooltip(t)">
+                <span class="oc-chip" *ngFor="let code of productModules(t) | slice:0:2">{{ moduleName(code) }}</span>
+                <span class="oc-chip" *ngIf="productModules(t).length > 2">+{{ productModules(t).length - 2 }}</span>
+              </div>
+              <ng-template #noModules><span class="oc-muted">—</span></ng-template>
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="country">
+            <th mat-header-cell *matHeaderCellDef>Country</th>
+            <td mat-cell *matCellDef="let t">{{ t.country || '—' }}</td>
           </ng-container>
 
           <ng-container matColumnDef="health">
             <th mat-header-cell *matHeaderCellDef>Health</th>
             <td mat-cell *matCellDef="let t">
-              <span class="health-pill" [ngClass]="healthClass(tenantHealthStatus(t))">
-                <span class="health-dot"></span>{{ tenantHealthStatus(t) }}
-              </span>
+              <span class="oc-pill" [ngClass]="healthPill(tenantHealthStatus(t))">{{ healthLabel(tenantHealthStatus(t)) }}</span>
             </td>
           </ng-container>
 
           <ng-container matColumnDef="actions">
-            <th mat-header-cell *matHeaderCellDef class="col-actions">Actions</th>
-            <td mat-cell *matCellDef="let t" class="col-actions">
-              <button mat-icon-button type="button" [matMenuTriggerFor]="tenantMenu" (click)="setActionRow(t)" aria-label="Tenant actions">
+            <th mat-header-cell *matHeaderCellDef class="oc-col-actions"><span class="cdk-visually-hidden">Actions</span></th>
+            <td mat-cell *matCellDef="let t" class="oc-col-actions">
+              <button type="button" class="oc-icon-btn oc-icon-btn--ghost" (click)="openQuickView(t)" aria-label="Quick view" title="Quick view">
+                <mat-icon>visibility</mat-icon>
+              </button>
+              <button type="button" class="oc-icon-btn oc-icon-btn--ghost" [matMenuTriggerFor]="tenantMenu" (click)="setActionRow(t)" aria-label="More actions">
                 <mat-icon>more_vert</mat-icon>
               </button>
             </td>
           </ng-container>
 
-          <tr mat-header-row *matHeaderRowDef="displayedColumns" class="tenant-table-head-row"></tr>
-          <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
+          <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+          <tr mat-row *matRowDef="let row; columns: displayedColumns;" class="oc-row--click"
+              [class.oc-row--selected]="isSelected(row)" (click)="onRowClick(row, $event)"></tr>
         </table>
       </div>
 
-      <mat-menu #tenantMenu="matMenu">
-        <button mat-menu-item type="button" (click)="openTenant(selectedRow!)">
-          <mat-icon>visibility</mat-icon><span>View Details</span>
-        </button>
-        <button mat-menu-item type="button" *ngIf="canManage" (click)="openTenant(selectedRow!)">
-          <mat-icon>edit</mat-icon><span>Edit Company</span>
-        </button>
-        <button mat-menu-item type="button" (click)="openOrganizationDesigner(selectedRow!)">
-          <mat-icon>account_tree</mat-icon><span>Organization Structure</span>
-        </button>
-        <button mat-menu-item type="button" (click)="openModuleManagement(selectedRow!)">
-          <mat-icon>extension</mat-icon><span>Manage Modules</span>
-        </button>
-        <button mat-menu-item type="button" (click)="manageUsers(selectedRow)">
-          <mat-icon>groups</mat-icon><span>Manage Users</span>
-        </button>
-        <button mat-menu-item type="button" *ngIf="canManage" (click)="toggleActive(selectedRow!)">
-          <mat-icon>{{ selectedRow?.isActive ? 'pause_circle' : 'play_circle' }}</mat-icon>
-          <span>{{ selectedRow?.isActive ? 'Suspend' : 'Activate' }}</span>
-        </button>
-        <button mat-menu-item type="button" (click)="openBilling(selectedRow!)">
-          <mat-icon>payments</mat-icon><span>Billing</span>
-        </button>
-        <button mat-menu-item type="button" (click)="openAuditLogs(selectedRow)">
-          <mat-icon>history</mat-icon><span>Audit Logs</span>
-        </button>
-      </mat-menu>
-
-      <div *ngIf="!dataSource.filteredData.length" class="tenant-empty">
-        <mat-icon>domain_disabled</mat-icon>
-        <p>No companies match your filters</p>
-        <span>Adjust search or filters, or add a new company to get started.</span>
-        <button *ngIf="canManage" mat-stroked-button type="button" class="tenant-empty__cta" (click)="openAddTenant()">
-          <mat-icon>add_business</mat-icon> Add Company
-        </button>
-      </div>
-
-      <div class="table-footer" *ngIf="dataSource.filteredData.length">
-        <span class="table-footer__text">
-          Showing {{ (paginator?.pageIndex ?? 0) * pageSize + 1 }} to
-          {{ Math.min(((paginator?.pageIndex ?? 0) + 1) * pageSize, dataSource.filteredData.length) }}
-          of {{ dataSource.filteredData.length }} companies
+      <div class="oc-footer" *ngIf="dataSource.filteredData.length">
+        <span>
+          {{ dataSource.filteredData.length }} of {{ tenants.length }} companies
         </span>
-        <mat-paginator [pageSize]="pageSize" [pageSizeOptions]="[5, 10, 25, 50]" showFirstLastButtons></mat-paginator>
+        <mat-paginator [length]="dataSource.filteredData.length" [pageSize]="pageSize"
+                       [pageSizeOptions]="[10, 25, 50]" showFirstLastButtons aria-label="Companies pages"></mat-paginator>
       </div>
-    </mat-card>
+    </ng-container>
+  </section>
 
-    <div class="feature-cards">
-      <mat-card class="feature-card">
-        <mat-icon>account_tree</mat-icon>
-        <div>
-          <strong>Organization Designer</strong>
-          <p>Configure global department templates and branch relationships for all tenants.</p>
-          <ui-button variant="outline" size="sm" (clicked)="openOrganizationDesigner()">Open</ui-button>
-        </div>
-      </mat-card>
-      <mat-card class="feature-card">
-        <mat-icon>shield</mat-icon>
-        <div>
-          <strong>Access Control</strong>
-          <p>Manage cross-tenant security roles, permissions, and access policies.</p>
-          <ui-button variant="outline" size="sm" (clicked)="openAccessControl()">Configure</ui-button>
-        </div>
-      </mat-card>
-      <mat-card class="feature-card">
-        <mat-icon>extension</mat-icon>
-        <div>
-          <strong>Module Management</strong>
-          <p>Provision and configure system modules across tenant subscriptions.</p>
-          <ui-button variant="outline" size="sm" (clicked)="openModuleManagement()">Manage</ui-button>
-        </div>
-      </mat-card>
-      <mat-card class="feature-card">
-        <mat-icon>subscriptions</mat-icon>
-        <div>
-          <strong>Subscription Management</strong>
-          <p>Track licenses, quotas, expiring plans, and billing health.</p>
-          <ui-button variant="outline" size="sm" (clicked)="openSubscriptionManagement()">Review</ui-button>
-        </div>
-      </mat-card>
-    </div>
-  </ng-container>
+  <mat-menu #tenantMenu="matMenu">
+    <button mat-menu-item type="button" (click)="openTenant(selectedRow!)">
+      <mat-icon>open_in_new</mat-icon><span>Open company</span>
+    </button>
+    <button mat-menu-item type="button" (click)="openHierarchy(selectedRow!)">
+      <mat-icon>account_tree</mat-icon><span>Hierarchy</span>
+    </button>
+    <button mat-menu-item type="button" (click)="openBranches(selectedRow!)">
+      <mat-icon>location_city</mat-icon><span>Branches</span>
+    </button>
+    <button mat-menu-item type="button" (click)="manageUsers(selectedRow)">
+      <mat-icon>groups</mat-icon><span>Users</span>
+    </button>
+    <button mat-menu-item type="button" (click)="openModuleManagement(selectedRow!)">
+      <mat-icon>extension</mat-icon><span>Modules</span>
+    </button>
+    <button mat-menu-item type="button" (click)="openBilling(selectedRow!)">
+      <mat-icon>receipt_long</mat-icon><span>Billing</span>
+    </button>
+    <button mat-menu-item type="button" (click)="openAuditLogs(selectedRow)">
+      <mat-icon>history</mat-icon><span>Audit log</span>
+    </button>
+    <ng-container *ngIf="canManage">
+      <mat-divider></mat-divider>
+      <button mat-menu-item type="button" (click)="toggleActive(selectedRow!)">
+        <mat-icon>{{ selectedRow?.isActive ? 'pause_circle' : 'play_circle' }}</mat-icon>
+        <span>{{ selectedRow?.isActive ? 'Suspend company' : 'Activate company' }}</span>
+      </button>
+    </ng-container>
+  </mat-menu>
+
+  <!-- ===== Platform tools ===== -->
+  <nav class="tool-links" aria-label="Platform tools">
+    <button type="button" class="tool-link" (click)="openOrganizationDesigner()">
+      <mat-icon>account_tree</mat-icon>
+      <span><strong>Organization designer</strong><small>Branch & department structure per company</small></span>
+    </button>
+    <button type="button" class="tool-link" (click)="openAccessControl()">
+      <mat-icon>shield</mat-icon>
+      <span><strong>Access control</strong><small>Roles, permissions and policies</small></span>
+    </button>
+    <button type="button" class="tool-link" (click)="openModuleManagement()">
+      <mat-icon>extension</mat-icon>
+      <span><strong>Module management</strong><small>What each subscription unlocks</small></span>
+    </button>
+    <button type="button" class="tool-link" (click)="openSubscriptionManagement()">
+      <mat-icon>subscriptions</mat-icon>
+      <span><strong>Subscriptions</strong><small>Licences, quotas and renewals</small></span>
+    </button>
+  </nav>
 </div>
+
+<!-- ===== Quick view drawer ===== -->
+<ui-drawer [(open)]="quickViewOpen" width="440px" [padded]="false" [title]="quickView?.name ?? 'Company'">
+  <div class="qv" *ngIf="quickView as t">
+    <div class="qv__hero">
+      <span class="oc-ident__avatar qv__avatar" [style.background]="avatarColor(t.name)">{{ initials(t.name) }}</span>
+      <div class="qv__hero-text">
+        <span class="oc-mono">{{ tenantDisplayCode(t) }} · {{ t.slug }}</span>
+        <div class="qv__badges">
+          <span class="oc-pill" [ngClass]="healthPill(tenantHealthStatus(t))">{{ healthLabel(tenantHealthStatus(t)) }}</span>
+          <span class="plan-badge" [ngClass]="planFor(t).cssClass">{{ planFor(t).label }}</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="qv__stats">
+      <div><strong>{{ fleetUsage(t).used }}</strong><span>Vehicles{{ fleetUsage(t).max ? ' / ' + fleetUsage(t).max : '' }}</span></div>
+      <div><strong>{{ t.activeDriverCount ?? 0 }}</strong><span>Drivers</span></div>
+      <div><strong>{{ t.activeUserCount }}</strong><span>Users{{ t.maxUsers ? ' / ' + t.maxUsers : '' }}</span></div>
+      <div><strong>{{ t.branchCount }}</strong><span>Branches</span></div>
+      <div><strong>{{ t.departmentCount }}</strong><span>Departments</span></div>
+      <div><strong>{{ t.roleCount }}</strong><span>Roles</span></div>
+    </div>
+
+    <section class="qv__section">
+      <h4>Profile</h4>
+      <dl class="oc-dl">
+        <div><dt>Type</dt><dd>{{ t.tenantType || 'Not set' }}</dd></div>
+        <div><dt>Country</dt><dd>{{ t.country || 'Not set' }}</dd></div>
+        <div><dt>Location</dt><dd>{{ t.location || 'Not set' }}</dd></div>
+        <div><dt>Created</dt><dd>{{ t.createdAt | date:'mediumDate' }}</dd></div>
+        <div *ngIf="t.subscriptionEndDate"><dt>Plan ends</dt><dd>{{ t.subscriptionEndDate | date:'mediumDate' }}</dd></div>
+        <div *ngIf="subscriptionOf(t) as sub"><dt>Billing</dt><dd>{{ subscriptionKeyDate(sub) }}</dd></div>
+      </dl>
+    </section>
+
+    <section class="qv__section">
+      <h4>Modules <span class="oc-muted">({{ productModules(t).length }})</span></h4>
+      <div class="oc-chips">
+        <span class="oc-chip" *ngFor="let code of productModules(t)">{{ moduleName(code) }}</span>
+        <span class="oc-muted" *ngIf="!productModules(t).length">No modules enabled</span>
+      </div>
+      <ng-container *ngIf="alertModules(t).length">
+        <h4 class="qv__sub">Alert rules <span class="oc-muted">({{ alertModules(t).length }})</span></h4>
+        <div class="oc-chips">
+          <span class="oc-chip oc-chip--alert" *ngFor="let code of alertModules(t)">{{ moduleName(code) }}</span>
+        </div>
+      </ng-container>
+    </section>
+
+    <section class="qv__section">
+      <h4>Go to</h4>
+      <div class="qv__links">
+        <button type="button" (click)="openHierarchy(t)"><mat-icon>account_tree</mat-icon>Hierarchy</button>
+        <button type="button" (click)="openBranches(t)"><mat-icon>location_city</mat-icon>Branches</button>
+        <button type="button" (click)="manageUsers(t)"><mat-icon>groups</mat-icon>Users</button>
+        <button type="button" (click)="openSubscriptionManagement(t)"><mat-icon>subscriptions</mat-icon>Subscription</button>
+        <button type="button" (click)="openModuleManagement(t)"><mat-icon>extension</mat-icon>Modules</button>
+        <button type="button" (click)="openAuditLogs(t)"><mat-icon>history</mat-icon>Audit log</button>
+      </div>
+    </section>
+
+    <footer class="qv__foot">
+      <button *ngIf="canManage" type="button" class="oc-btn" [class.oc-btn--danger-ghost]="t.isActive" (click)="toggleActive(t)">
+        <mat-icon>{{ t.isActive ? 'pause_circle' : 'play_circle' }}</mat-icon>{{ t.isActive ? 'Suspend' : 'Activate' }}
+      </button>
+      <span class="oc-spacer"></span>
+      <button type="button" class="oc-btn oc-btn--primary" (click)="openTenant(t)">
+        Open company<mat-icon>arrow_forward</mat-icon>
+      </button>
+    </footer>
+  </div>
+</ui-drawer>

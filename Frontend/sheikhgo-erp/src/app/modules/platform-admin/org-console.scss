@@ -1,0 +1,461 @@
+/*
+ * Organization console — shared visual language for Companies, Company 360,
+ * Branches and Departments. Built on the global --stb-* tokens so light/dark
+ * themes keep working. Import with: @use '../org-console' as oc;  then
+ * @include oc.base; inside :host (or the component root).
+ */
+
+$radius: var(--stb-radius, 12px);
+$radius-sm: var(--stb-radius-sm, 8px);
+$border: var(--stb-border, #e2e8f0);
+$surface: var(--stb-surface, #fff);
+$surface-alt: var(--stb-surface-alt, #f8fafc);
+$text: var(--stb-text, #0f172a);
+$muted: var(--stb-text-muted, #64748b);
+$soft: var(--stb-text-soft, #94a3b8);
+$primary: var(--stb-primary, #0f766e);
+$primary-50: var(--stb-primary-50, #f0fdfa);
+
+@mixin base {
+  .oc-page {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+  }
+
+  /* ---------- KPI strip ---------- */
+  .oc-kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 12px;
+  }
+
+  .oc-kpi {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    padding: 14px 16px;
+    background: $surface;
+    border: 1px solid $border;
+    border-radius: $radius;
+    text-align: left;
+    font: inherit;
+    color: inherit;
+
+    &--link { cursor: pointer; transition: border-color .15s ease, box-shadow .15s ease; }
+    &--link:hover { border-color: $primary; box-shadow: 0 2px 10px rgba(15, 118, 110, .08); }
+
+    &__icon {
+      flex: 0 0 38px;
+      height: 38px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      background: $primary-50;
+      color: $primary;
+
+      mat-icon { font-size: 20px; width: 20px; height: 20px; }
+      &--blue { background: #eff6ff; color: #1d4ed8; }
+      &--amber { background: #fffbeb; color: #b45309; }
+      &--rose { background: #fff1f2; color: #be123c; }
+      &--violet { background: #f5f3ff; color: #6d28d9; }
+    }
+
+    &__body { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+    &__label {
+      font-size: .72rem;
+      font-weight: 600;
+      letter-spacing: .02em;
+      color: $muted;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    &__value { font-size: 1.35rem; font-weight: 700; line-height: 1.2; color: $text; }
+    &__hint { font-size: .72rem; color: $soft; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    &__hint--danger { color: #be123c; font-weight: 600; }
+  }
+
+  /* ---------- Panels ---------- */
+  .oc-panel {
+    background: $surface;
+    border: 1px solid $border;
+    border-radius: $radius;
+    min-width: 0;
+    overflow: hidden;
+
+    &__head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 16px;
+      border-bottom: 1px solid $border;
+
+      h2, h3 { margin: 0; font-size: .95rem; font-weight: 700; color: $text; }
+      p { margin: 2px 0 0; font-size: .78rem; color: $muted; }
+    }
+    &__body { padding: 16px; }
+  }
+
+  /* ---------- Segmented status tabs ---------- */
+  .oc-tabs {
+    display: flex;
+    gap: 4px;
+    padding: 0 12px;
+    border-bottom: 1px solid $border;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .oc-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 12px 10px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: none;
+    font: inherit;
+    font-size: .84rem;
+    font-weight: 600;
+    color: $muted;
+    white-space: nowrap;
+    cursor: pointer;
+
+    &:hover { color: $text; }
+    &--active { color: $primary; border-bottom-color: $primary; }
+
+    &__count {
+      min-width: 20px;
+      padding: 0 6px;
+      border-radius: 999px;
+      background: $surface-alt;
+      border: 1px solid $border;
+      font-size: .7rem;
+      line-height: 18px;
+      text-align: center;
+      color: $muted;
+    }
+    &--active &__count { background: $primary-50; border-color: transparent; color: $primary; }
+  }
+
+  /* ---------- Toolbar ---------- */
+  .oc-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 16px;
+  }
+
+  .oc-search {
+    position: relative;
+    flex: 1 1 260px;
+    max-width: 380px;
+
+    mat-icon {
+      position: absolute;
+      left: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 18px; width: 18px; height: 18px;
+      color: $soft;
+      pointer-events: none;
+    }
+    input {
+      width: 100%;
+      height: 38px;
+      padding: 0 12px 0 34px;
+      border: 1px solid $border;
+      border-radius: $radius-sm;
+      background: $surface;
+      font: inherit;
+      font-size: .85rem;
+      color: $text;
+      &:focus { outline: 2px solid rgba(15, 118, 110, .25); border-color: $primary; }
+    }
+  }
+
+  .oc-select {
+    height: 38px;
+    padding: 0 30px 0 10px;
+    border: 1px solid $border;
+    border-radius: $radius-sm;
+    background: $surface;
+    font: inherit;
+    font-size: .82rem;
+    color: $text;
+    max-width: 180px;
+    &:focus { outline: 2px solid rgba(15, 118, 110, .25); border-color: $primary; }
+    &--set { border-color: $primary; background: $primary-50; }
+  }
+
+  .oc-spacer { flex: 1 1 auto; }
+
+  .oc-link-btn {
+    border: 0;
+    background: none;
+    padding: 4px 6px;
+    font: inherit;
+    font-size: .8rem;
+    font-weight: 600;
+    color: $primary;
+    cursor: pointer;
+    &:hover { text-decoration: underline; }
+  }
+
+  .oc-icon-btn {
+    display: inline-grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border: 1px solid $border;
+    border-radius: $radius-sm;
+    background: $surface;
+    color: $muted;
+    cursor: pointer;
+    mat-icon { font-size: 19px; width: 19px; height: 19px; }
+    &:hover { color: $text; border-color: $soft; }
+    &--active { color: $primary; border-color: $primary; background: $primary-50; }
+    &--ghost { border-color: transparent; background: transparent; }
+  }
+
+  .oc-seg {
+    display: inline-flex;
+    border: 1px solid $border;
+    border-radius: $radius-sm;
+    overflow: hidden;
+    .oc-icon-btn { border: 0; border-radius: 0; }
+  }
+
+  /* ---------- Contextual bulk bar ---------- */
+  .oc-bulkbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 16px;
+    background: $primary-50;
+    border-top: 1px solid $border;
+    border-bottom: 1px solid $border;
+    font-size: .82rem;
+    font-weight: 600;
+    color: $primary;
+  }
+
+  /* ---------- Table ---------- */
+  .oc-table-wrap { overflow-x: auto; }
+
+  .oc-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: .84rem;
+
+    th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      padding: 10px 12px;
+      background: $surface-alt;
+      border-bottom: 1px solid $border;
+      font-size: .7rem;
+      font-weight: 700;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+      color: $muted;
+      text-align: left;
+      white-space: nowrap;
+    }
+    td {
+      padding: 10px 12px;
+      border-bottom: 1px solid $border;
+      color: $text;
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+    tbody tr { transition: background .12s ease; }
+    tbody tr:hover td { background: $surface-alt; }
+    tbody tr.oc-row--click { cursor: pointer; }
+    tbody tr.oc-row--selected td { background: $primary-50; }
+    .oc-col-check { width: 44px; }
+    .oc-col-actions { width: 88px; text-align: right; }
+    .oc-num { text-align: right; font-variant-numeric: tabular-nums; }
+  }
+
+  /* ---------- Identity cell ---------- */
+  .oc-ident {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 220px;
+
+    &__avatar {
+      flex: 0 0 34px;
+      height: 34px;
+      border-radius: 9px;
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-size: .78rem;
+      font-weight: 700;
+    }
+    &__text { min-width: 0; display: flex; flex-direction: column; }
+    &__name {
+      font-weight: 650;
+      color: $text;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 260px;
+    }
+    &__sub {
+      font-size: .74rem;
+      color: $muted;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      white-space: nowrap;
+    }
+  }
+
+  /* ---------- Pills, chips, meters ---------- */
+  .oc-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: .74rem;
+    font-weight: 600;
+    white-space: nowrap;
+    background: #f1f5f9;
+    color: #475569;
+
+    &::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    &--plain::before { display: none; }
+    &--ok { background: #ecfdf5; color: #047857; }
+    &--warn { background: #fffbeb; color: #b45309; }
+    &--danger { background: #fff1f2; color: #be123c; }
+    &--muted { background: #f1f5f9; color: #64748b; }
+    &--info { background: #eff6ff; color: #1d4ed8; }
+    &--violet { background: #f5f3ff; color: #6d28d9; }
+  }
+
+  .oc-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 8px;
+    border-radius: 6px;
+    border: 1px solid $border;
+    background: $surface-alt;
+    font-size: .72rem;
+    font-weight: 600;
+    color: #334155;
+    white-space: nowrap;
+  }
+  .oc-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+
+  .oc-meter {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 96px;
+
+    &__label { font-size: .78rem; font-variant-numeric: tabular-nums; color: $text; }
+    &__label small { color: $muted; }
+    &__track { height: 5px; border-radius: 999px; background: #e2e8f0; overflow: hidden; }
+    &__fill { height: 100%; border-radius: inherit; background: $primary; }
+    &__fill--warn { background: #d97706; }
+    &__fill--danger { background: #e11d48; }
+  }
+
+  .oc-muted { color: $muted; }
+  .oc-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .78rem; }
+
+  /* ---------- Empty / loading ---------- */
+  .oc-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 48px 16px;
+    text-align: center;
+    color: $muted;
+
+    mat-icon { font-size: 40px; width: 40px; height: 40px; color: $soft; }
+    strong { color: $text; font-size: .95rem; }
+    span { font-size: .82rem; max-width: 380px; }
+  }
+
+  .oc-skel {
+    display: block;
+    border-radius: $radius-sm;
+    background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 37%, #f1f5f9 63%);
+    background-size: 400% 100%;
+    animation: oc-shimmer 1.3s ease infinite;
+  }
+
+  .oc-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 4px 8px 4px 16px;
+    font-size: .8rem;
+    color: $muted;
+  }
+
+  /* ---------- Key/value definition grid ---------- */
+  .oc-dl {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 16px;
+    margin: 0;
+
+    div { min-width: 0; }
+    dt { font-size: .7rem; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; color: $muted; }
+    dd { margin: 2px 0 0; font-size: .86rem; color: $text; overflow-wrap: anywhere; }
+  }
+
+  /* ---------- Buttons (lightweight, for places ui-button is too heavy) ---------- */
+  .oc-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 38px;
+    padding: 0 14px;
+    border-radius: $radius-sm;
+    border: 1px solid $border;
+    background: $surface;
+    font: inherit;
+    font-size: .84rem;
+    font-weight: 600;
+    color: $text;
+    text-decoration: none;
+    cursor: pointer;
+    white-space: nowrap;
+    mat-icon { font-size: 18px; width: 18px; height: 18px; }
+    &:hover { border-color: $soft; }
+    &:disabled { opacity: .5; cursor: not-allowed; }
+    &--primary { background: $primary; border-color: $primary; color: #fff; }
+    &--primary:hover { filter: brightness(1.06); }
+    &--danger-ghost { color: #be123c; }
+    &--danger-ghost:hover { background: #fff1f2; border-color: #fecdd3; }
+    &--sm { height: 32px; padding: 0 10px; font-size: .8rem; }
+  }
+
+  @media (max-width: 640px) {
+    .oc-search { max-width: none; }
+    .oc-select { max-width: none; flex: 1 1 140px; }
+    .oc-dl { grid-template-columns: 1fr; }
+  }
+}
+
+@keyframes oc-shimmer {
+  0% { background-position: 100% 50%; }
+  100% { background-position: 0 50%; }
+}
