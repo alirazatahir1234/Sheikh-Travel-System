@@ -1,5 +1,8 @@
 import { Injectable, inject, signal, computed } from '@angular/core';
-import { Observable, forkJoin, of, catchError, tap, map } from 'rxjs';
+import { Observable, forkJoin, of, catchError, tap, map, switchMap, distinctUntilChanged } from 'rxjs';
+import { toObservable, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { UserService } from '../../../core/services/user.service';
+import { User as ApiUser } from '../../../core/models/user.model';
 import { PlatformService } from '../../../core/services/platform.service';
 import { TenantContextService } from '../../../core/services/tenant-context.service';
 import {
@@ -15,7 +18,6 @@ import {
   Branch,
   Department,
   OrganizationNode,
-  BranchCapacity,
   AuditLog,
   UserPreview,
   User,
@@ -46,6 +48,11 @@ export interface TenantOverviewStats {
 export class OrganizationHierarchyService {
   private readonly platform = inject(PlatformService);
   private readonly tenantContext = inject(TenantContextService);
+  private readonly userApi = inject(UserService);
+
+  /** Real users of the selected branch (first page) — replaces the old example.com placeholders. */
+  private readonly branchUsers = signal<{ branchId: number; users: User[]; total: number } | null>(null);
+  readonly branchUsersLoading = signal(false);
 
   readonly loading = signal<boolean>(false);
   readonly error = signal<string | null>(null);
@@ -155,38 +162,6 @@ export class OrganizationHierarchyService {
     return [tenantNode];
   });
 
-  readonly branchCapacity = computed<BranchCapacity | null>(() => {
-    const branch = this.selectedBranch();
-    const detail = this.rawTenantDetail();
-    if (!branch || !detail) return null;
-
-    const maxUsers = detail.maxUsers ?? 200;
-    const maxVehicles = detail.maxVehicles ?? 100;
-    const maxDepts = detail.maxBranches ? detail.maxBranches * 5 : 20;
-
-    return {
-      branchId: branch.id,
-      staffUtilization: {
-        current: branch.userCount,
-        max: Math.ceil(maxUsers / Math.max(detail.branchCount, 1)),
-        percentage: Math.min(100, Math.round((branch.userCount / (maxUsers / Math.max(detail.branchCount, 1))) * 100)),
-        label: 'Staff Utilization',
-      },
-      fleetAllocation: {
-        current: branch.vehicleCount,
-        max: Math.ceil(maxVehicles / Math.max(detail.branchCount, 1)),
-        percentage: Math.min(100, Math.round((branch.vehicleCount / (maxVehicles / Math.max(detail.branchCount, 1))) * 100)),
-        label: 'Fleet Allocation',
-      },
-      departmentSlots: {
-        current: branch.departmentCount,
-        max: maxDepts,
-        percentage: Math.min(100, Math.round((branch.departmentCount / maxDepts) * 100)),
-        label: 'Department Slots',
-      },
-      lastUpdated: 'just now',
-    };
-  });
 
   readonly selectedBranchHealth = computed<BranchHealth | null>(() => {
     const branch = this.selectedBranch();
@@ -194,16 +169,14 @@ export class OrganizationHierarchyService {
     return this.getBranchHealth(branch);
   });
 
+  /** Branch manager comes from the branches API (the tree API does not carry it). Null hides the row. */
+  private readonly branchManagers = signal<Map<number, { id: number; name: string }>>(new Map());
+
   readonly selectedBranchManager = computed<{ id: number; name: string; avatarUrl?: string; isPlaceholder: boolean } | null>(() => {
     const branch = this.selectedBranch();
     if (!branch) return null;
-
-    return {
-      id: 0,
-      name: 'Branch Manager',
-      avatarUrl: undefined,
-      isPlaceholder: true,
-    };
+    const mgr = this.branchManagers().get(branch.id);
+    return mgr ? { id: mgr.id, name: mgr.name, avatarUrl: undefined, isPlaceholder: false } : null;
   });
 
   readonly structuralLineage = computed<StructuralLineage | null>(() => {
@@ -231,54 +204,16 @@ export class OrganizationHierarchyService {
     };
   });
 
-  readonly recentActivity = signal<AuditLog[]>([
-    {
-      id: 1,
-      timestamp: new Date(Date.now() - 10 * 60000).toISOString(),
-      action: 'Branch Created',
-      description: 'System Admin created new branch configuration.',
-      userId: 0,
-      userName: 'System Admin',
-      entityType: 'branch',
-      entityId: 1,
-      severity: 'info',
-    },
-    {
-      id: 2,
-      timestamp: new Date(Date.now() - 2 * 3600000).toISOString(),
-      action: 'Department Assigned',
-      description: 'Department moved to branch.',
-      userId: 0,
-      userName: 'System Admin',
-      entityType: 'department',
-      entityId: 1,
-      severity: 'info',
-    },
-    {
-      id: 3,
-      timestamp: new Date(Date.now() - 24 * 3600000).toISOString(),
-      action: 'User Import',
-      description: 'Bulk user import completed.',
-      userId: 0,
-      userName: 'System Admin',
-      entityType: 'user',
-      entityId: 0,
-      severity: 'info',
-    },
-  ]);
+  /** Real audit events for the tenant (platform read-audit rows filtered out). */
+  readonly recentActivity = signal<AuditLog[]>([]);
 
   readonly userPreview = computed<UserPreview | null>(() => {
     const branch = this.selectedBranch();
-    if (!branch) return null;
-
-    const placeholderUsers: User[] = [
-      { id: 1, fullName: 'Branch Manager', email: 'manager@example.com', role: 'Branch Manager', departmentId: null, branchId: branch.id, isActive: true },
-      { id: 2, fullName: 'Operations Lead', email: 'ops@example.com', role: 'Operations Lead', departmentId: null, branchId: branch.id, isActive: true },
-    ];
-
+    const loaded = this.branchUsers();
+    if (!branch || !loaded || loaded.branchId !== branch.id) return null;
     return {
-      users: placeholderUsers,
-      totalCount: branch.userCount,
+      users: loaded.users,
+      totalCount: loaded.total,
       branchId: branch.id,
     };
   });
@@ -294,6 +229,70 @@ export class OrganizationHierarchyService {
   });
 
   readonly tenants = computed(() => this.tenantsCache());
+
+  constructor() {
+    toObservable(this.selectedBranchId).pipe(
+      distinctUntilChanged(),
+      switchMap(branchId => {
+        const tenantId = this.rawTenantDetail()?.id ?? this.tenantContext.currentTenantId;
+        if (branchId == null || tenantId == null) {
+          this.branchUsers.set(null);
+          return of(null);
+        }
+        this.branchUsersLoading.set(true);
+        return this.userApi.getAll(1, 8, tenantId, { tenantId, branchId }).pipe(
+          map(page => ({
+            branchId,
+            total: page.totalCount ?? page.items.length,
+            users: page.items.map(u => this.mapApiUser(u)),
+          })),
+          catchError(() => of({ branchId, total: 0, users: [] as User[] }))
+        );
+      }),
+      takeUntilDestroyed()
+    ).subscribe(result => {
+      if (result) this.branchUsers.set(result);
+      this.branchUsersLoading.set(false);
+    });
+  }
+
+  private mapApiUser(u: ApiUser): User {
+    return {
+      id: u.id,
+      fullName: u.fullName,
+      email: u.email,
+      role: u.jobTitle || String(u.role ?? ''),
+      departmentId: u.departmentId ?? null,
+      branchId: u.branchId ?? null,
+      isActive: u.isActive,
+      lastLoginAt: u.lastLoginAt ?? undefined,
+    };
+  }
+
+  loadActivity(tenantId: number): void {
+    this.platform.getRecentAuditEvents(tenantId, null, 25).pipe(
+      catchError(() => of([]))
+    ).subscribe(events => {
+      if (this.tenantContext.currentTenantId !== tenantId) return; // tenant switched while loading
+      this.recentActivity.set(
+        events
+          .filter(e => !/^platform\.cross_tenant\.read$/i.test(e.eventKey || ''))
+          .slice(0, 10)
+          .map(e => ({
+            id: e.id,
+            timestamp: e.createdOn,
+            action: e.displayName || e.eventKey,
+            description: e.message || e.entityType || e.category || '',
+            userId: e.userId ?? 0,
+            userName: e.userName || 'System',
+            entityType: (e.entityType || '').toLowerCase(),
+            entityId: e.entityId ?? 0,
+            severity: !e.success || /error|critical/i.test(e.severity) ? 'error'
+              : /warn/i.test(e.severity) ? 'warning' : 'info',
+          }))
+      );
+    });
+  }
 
   loadTenants(): Observable<BackendTenant[]> {
     return this.platform.getTenants().pipe(
@@ -320,6 +319,7 @@ export class OrganizationHierarchyService {
     forkJoin({
       tree: this.platform.getOrganizationTree(tenantId),
       tenant: this.platform.getTenantById(tenantId),
+      branches: this.platform.getBranchesForTenant(tenantId).pipe(catchError(() => of([]))),
     }).pipe(
       catchError((err) => {
         this.error.set(apiErrorMessage(err, 'Failed to load organization data'));
@@ -330,6 +330,11 @@ export class OrganizationHierarchyService {
         if (result) {
           this.rawOrgTree.set(result.tree);
           this.rawTenantDetail.set(result.tenant);
+          this.branchManagers.set(new Map(
+            result.branches
+              .filter(br => br.branchManagerName?.trim())
+              .map(br => [br.id, { id: br.branchManagerUserId ?? 0, name: br.branchManagerName!.trim() }] as const)
+          ));
 
           if (result.tree.branches.length > 0 && !this.selectedBranchId()) {
             this.selectedBranchId.set(result.tree.branches[0].id);
@@ -368,8 +373,11 @@ export class OrganizationHierarchyService {
     // Clear previous tenant payload so the UI does not flash another org's tree.
     this.rawOrgTree.set(null);
     this.rawTenantDetail.set(null);
+    this.branchUsers.set(null);
+    this.recentActivity.set([]);
     this.error.set(null);
     this.loadData(tenantId);
+    this.loadActivity(tenantId);
   }
 
   selectBranch(branchId: number): void {
@@ -520,10 +528,11 @@ export class OrganizationHierarchyService {
       vehicleCount: 0,
       driverCount: 0,
       departmentCount,
-      complianceScore: 95,
+      // Not provided by the organization-tree API — never invent a score or dates.
+      complianceScore: null,
       isGpsEnabled: true,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
+      createdAt: '',
+      updatedAt: '',
     };
   }
 

@@ -24,7 +24,8 @@ export interface Branch {
   vehicleCount: number;
   driverCount: number;
   departmentCount: number;
-  complianceScore: number;
+  /** Null until a per-branch compliance API exists. */
+  complianceScore: number | null;
   isGpsEnabled: boolean;
   createdAt: string;
   updatedAt: string;

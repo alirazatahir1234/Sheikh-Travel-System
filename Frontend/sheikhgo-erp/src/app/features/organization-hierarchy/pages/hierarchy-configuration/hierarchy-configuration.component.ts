@@ -22,7 +22,6 @@ import { TopNavbarComponent, BreadcrumbItem } from '../../components/top-navbar/
 import { OrganizationTreeComponent } from '../../components/organization-tree/organization-tree.component';
 import { BranchHeaderComponent } from '../../components/branch-header/branch-header.component';
 import { StatisticsCardsComponent } from '../../components/statistics-cards/statistics-cards.component';
-import { BranchCapacityCardComponent } from '../../components/branch-capacity-card/branch-capacity-card.component';
 import { StructuralLineageComponent } from '../../components/structural-lineage/structural-lineage.component';
 import { OperationalLogsComponent } from '../../components/operational-logs/operational-logs.component';
 import { UserPreviewComponent } from '../../components/user-preview/user-preview.component';
@@ -42,7 +41,6 @@ import { DiagramViewComponent } from '../../components/diagram-view/diagram-view
     OrganizationTreeComponent,
     BranchHeaderComponent,
     StatisticsCardsComponent,
-    BranchCapacityCardComponent,
     StructuralLineageComponent,
     OperationalLogsComponent,
     UserPreviewComponent,
@@ -193,12 +191,6 @@ import { DiagramViewComponent } from '../../components/diagram-view/diagram-view
                       <!-- Statistics Cards -->
                       <app-statistics-cards [branch]="branch" />
 
-                      <!-- Branch Capacity -->
-                      @if (orgService.branchCapacity(); as capacity) {
-                        <div class="mt-6">
-                          <app-branch-capacity-card [capacity]="capacity" />
-                        </div>
-                      }
 
                       <!-- User Preview -->
                       @if (orgService.userPreview(); as preview) {
@@ -224,8 +216,8 @@ import { DiagramViewComponent } from '../../components/diagram-view/diagram-view
                     @case ('users') {
                       <app-users-tab
                         [users]="orgService.userPreview()?.users ?? []"
-                        [totalCount]="branch.userCount"
-                        [isPlaceholder]="true"
+                        [totalCount]="orgService.userPreview()?.totalCount ?? branch.userCount"
+                        [isPlaceholder]="false"
                         (addUser)="onAddUser()"
                         (editUser)="onEditUser($event)"
                         (viewAllUsers)="onViewAllUsers()"
@@ -480,7 +472,7 @@ export class HierarchyConfigurationComponent implements OnInit, OnDestroy {
   onRefreshLogs(): void {
     const tenant = this.orgService.tenant();
     if (tenant) {
-      this.orgService.loadData(tenant.id);
+      this.orgService.loadActivity(tenant.id);
     }
   }
 
