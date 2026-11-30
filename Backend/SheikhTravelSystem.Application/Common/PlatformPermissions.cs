@@ -75,6 +75,11 @@ public static class PlatformPermissions
             || permission.StartsWith("Platform.Tenants.", StringComparison.OrdinalIgnoreCase)
             || permission.StartsWith("Platform.Vehicles.", StringComparison.OrdinalIgnoreCase)
             || permission.StartsWith("Platform.Gps.", StringComparison.OrdinalIgnoreCase)
+            // Subscription Management: every company's plan, money and device licences.
+            || permission.StartsWith("Platform.Subscriptions.", StringComparison.OrdinalIgnoreCase)
+            || permission.StartsWith("Platform.Plans.", StringComparison.OrdinalIgnoreCase)
+            || permission.StartsWith("Platform.Billing.", StringComparison.OrdinalIgnoreCase)
+            || permission.StartsWith("Platform.Devices.", StringComparison.OrdinalIgnoreCase)
             || permission.StartsWith("Platform.Migrations.", StringComparison.OrdinalIgnoreCase)
             || permission.StartsWith("Platform.System.", StringComparison.OrdinalIgnoreCase);
     }

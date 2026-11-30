@@ -1,15 +1,5 @@
-import {
-  ChangeDetectionStrategy,
-  ChangeDetectorRef,
-  Component,
-  OnInit,
-  OnDestroy,
-  AfterViewInit,
-  ElementRef,
-  ViewChild,
-  HostListener,
-  NgZone
-} from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, OnDestroy, AfterViewInit, ElementRef, ViewChild, HostListener, NgZone, inject } from '@angular/core';
+import { AuthService } from '../../../core/services/auth.service';
 import { Router, ActivatedRoute } from '@angular/router';
 import { ChartData } from 'chart.js';
 import { UiChartOptions } from '../../../shared/components/ui/chart/ui-chart.component';
@@ -1211,9 +1201,11 @@ export class LiveMapComponent implements OnInit, AfterViewInit, OnDestroy {
     this.cdr.markForCheck();
   }
 
-  /** Device Commands UI — platform SUPER_ADMIN only (not fleet owner / manager). */
+  private readonly auth = inject(AuthService);
+
+  /** Command Center shortcut — anyone allowed to view device commands (route guard: Gps.CommandView). */
   get canUseGpsCommands(): boolean {
-    return this.scopeFilter.usesGlobalSwitcher;
+    return this.auth.hasPermission('Gps.CommandView');
   }
 
   setMobileNav(tab: 'map' | 'vehicles' | 'nearby' | 'commands'): void {

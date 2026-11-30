@@ -1243,55 +1243,6 @@ export interface TenantModuleOverview {
   licenseLimits: LicenseLimit[];
 }
 
-export interface SubscriptionDetail {
-  tenantId: number;
-  tenantName: string;
-  planName?: string | null;
-  subscriptionCode?: string | null;
-  status: string;
-  billingCycle: string;
-  monthlyAmount?: number | null;
-  currencyCode: string;
-  autoRenew: boolean;
-  subscriptionStartDate?: string | null;
-  subscriptionEndDate?: string | null;
-  trialEndDate?: string | null;
-  maxUsers?: number | null;
-  maxVehicles?: number | null;
-  maxDrivers?: number | null;
-  maxBranches?: number | null;
-  maxGpsDevices?: number | null;
-  storageQuotaGb?: number | null;
-  aiCredits?: number | null;
-  gpsEnabled?: boolean;
-  licensedModuleCodes?: string[];
-  featuresLocked?: boolean;
-  nextBillingDate?: string | null;
-  paidThroughUtc?: string | null;
-  accessExpiresAtUtc?: string | null;
-  remainingAccessDays?: number;
-  tenantIsActive?: boolean;
-  monthlyPricePerVehicleUsd?: number;
-  yearlyPricePerDevice?: number;
-  billableGpsDevices?: number;
-  yearlyAmount?: number;
-  cycleAmount?: number;
-}
-
-export interface SubscriptionRevenueDashboard {
-  activeSubscriptions: number;
-  autoRenewSubscriptions: number;
-  overdueAccounts: number;
-  monthlyRecurringRevenue: number;
-  outstandingAmount: number;
-  collectedLast30Days: number;
-  upcomingRenewals: SubscriptionRenewalRow[];
-  overdueAccountRows: SubscriptionOverdueRow[];
-  annualRecurringRevenue?: number;
-  expiredSubscriptions?: number;
-  deactivatedTenants?: number;
-}
-
 export interface LicenseSummary {
   subscriptionCode?: string | null;
   planName?: string | null;
@@ -1304,27 +1255,6 @@ export interface LicenseSummary {
   featuresLocked?: boolean;
   overdueAmount?: number;
   billingMessage?: string | null;
-}
-
-export interface SubscriptionRenewalRow {
-  tenantId: number;
-  tenantName: string;
-  planName?: string | null;
-  nextBillingDate?: string | null;
-  monthlyAmount?: number | null;
-  currencyCode: string;
-  billingCycle?: string;
-  invoiceAmount?: number | null;
-}
-
-export interface SubscriptionOverdueRow {
-  tenantId: number;
-  tenantName: string;
-  planName?: string | null;
-  overdueAmount: number;
-  oldestDueDate?: string | null;
-  overdueInvoiceCount: number;
-  featuresLocked: boolean;
 }
 
 export interface CompanyLicense {
@@ -1353,46 +1283,6 @@ export interface CompanyLicense {
   usedVehicles: number;
   usedBranches: number;
   usedGpsDevices: number;
-}
-
-export interface Invoice {
-  id: number;
-  invoiceNumber: string;
-  planName?: string | null;
-  amount: number;
-  currencyCode: string;
-  status: string;
-  issuedDate: string;
-  dueDate?: string | null;
-  paidDate?: string | null;
-}
-
-export interface Payment {
-  id: number;
-  invoiceId?: number | null;
-  amount: number;
-  currencyCode: string;
-  paymentMethod?: string | null;
-  status: string;
-  reference?: string | null;
-  paidAt: string;
-}
-
-export interface SubscriptionOverview {
-  subscription: SubscriptionDetail;
-  invoices: Invoice[];
-  payments: Payment[];
-  license?: CompanyLicense | null;
-}
-
-export type SubscriptionAction = 'Upgrade' | 'Renew' | 'Suspend' | 'Cancel' | 'Reactivate';
-
-export interface UpdateSubscriptionRequest {
-  action: SubscriptionAction;
-  planName?: string | null;
-  monthlyAmount?: number | null;
-  autoRenew?: boolean | null;
-  billingCycle?: string | null;
 }
 
 export const BRANCH_STATUS_OPTIONS: { value: BranchStatus; label: string; hint: string }[] = [

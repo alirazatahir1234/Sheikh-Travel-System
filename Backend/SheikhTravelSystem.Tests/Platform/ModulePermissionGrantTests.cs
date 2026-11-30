@@ -4,6 +4,10 @@ using SheikhTravelSystem.Application.Common;
 using SheikhTravelSystem.Application.Common.Interfaces;
 using SheikhTravelSystem.Application.Common.Interfaces.Repositories;
 using SheikhTravelSystem.Application.Features.Platform;
+using SheikhTravelSystem.Application.Features.Subscriptions;
+using SheikhTravelSystem.Application.Features.Subscriptions.Rules;
+using SheikhTravelSystem.Infrastructure.Services.Subscriptions;
+using SheikhTravelSystem.Tests.Subscriptions;
 
 namespace SheikhTravelSystem.Tests.Platform;
 
@@ -72,87 +76,94 @@ public class ModulePermissionGrantTests
             .Should().BeEquivalentTo(TravelPermissions.All.Concat(RentalPermissions.All));
     }
 
-    // ── SetTenantModulesCommandHandler ──────────────────────────────────────
+    // ── SubscriptionModuleSync ──────────────────────────────────────────────
+    // A company's modules are its plan plus overrides. The module rows are written from that in
+    // one place, and that place is where the grant-on-enable rule now runs.
 
-    private SetTenantModulesCommandHandler SetHandler() => new(_platform.Object, _scope.Object, _modules.Object, _roles.Object);
+    private static readonly string[] PlanModules = ["DASHBOARD", "FLEET", "GPS", "CRM"];
+
+    private readonly Mock<ISubscriptionRepository> _subscriptions = new();
+
+    private SubscriptionModuleSync Sync() => new(_subscriptions.Object, _platform.Object, _modules.Object, _roles.Object);
+
+    private void Licensed(params OverrideRecord[] overrides)
+    {
+        var state = SubscriptionDecisionsTests.State(SubscriptionStatus.Active, dueOn: null) with { TenantId = Tenant };
+        _subscriptions.Setup(r => r.GetEntitlementDataAsync(Tenant, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new EntitlementData(
+                state, PlanModules.Select(m => new PlanModuleRecord(m, false)).ToList(), [], overrides,
+                new UsageCounts(0, 0, 0, 0, 0), null, null, 0m, null));
+    }
+
+    private static OverrideRecord Override(string kind, string module)
+        => new(1, Tenant, kind, module, null, DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1), null,
+            OverrideRecord.StatusActive, "test", 1, "Admin", DateTime.UtcNow, 1, "Admin", DateTime.UtcNow);
+
+    private static IReadOnlyList<string> Rows(params string[] modules)
+        => ModuleRegistrySeed.ExpandToggleableWithDependencies(modules.Concat(TenantModuleCatalog.CoreModuleCodes));
 
     [Fact]
     public async Task Enabling_TravelNexus_grants_its_permissions_once_and_only_for_the_new_module()
     {
-        var other = AnotherToggleableModule();
-        _platform.Setup(p => p.GetTenantModuleCodesOrderedAsync(Tenant, It.IsAny<CancellationToken>())).ReturnsAsync([other]);
+        Licensed(Override(OverrideRecord.KindAddModule, TenantModuleCatalog.TravelAgencyModuleCode));
+        _platform.Setup(p => p.GetTenantModuleCodesOrderedAsync(Tenant, It.IsAny<CancellationToken>())).ReturnsAsync(Rows(PlanModules));
 
-        var result = await SetHandler().Handle(
-            new SetTenantModulesCommand(Tenant, [other, TenantModuleCatalog.TravelAgencyModuleCode]), CancellationToken.None);
+        await Sync().SyncAsync(Tenant);
 
-        result.Success.Should().BeTrue();
         _platform.Verify(p => p.ReplaceTenantModulesAsync(Tenant,
-            It.Is<IReadOnlyList<string>>(l => l.Contains(TenantModuleCatalog.TravelAgencyModuleCode) && l.Contains(other)), It.IsAny<CancellationToken>()), Times.Once);
+            It.Is<IReadOnlyList<string>>(l => l.Contains(TenantModuleCatalog.TravelAgencyModuleCode) && l.Contains("FLEET")), It.IsAny<CancellationToken>()), Times.Once);
+        _modules.Verify(m => m.SyncLegacyJsonAsync(Tenant, It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()), Times.Once);
         _roles.Verify(r => r.GrantModulePermissionsAsync(Tenant,
             It.Is<IReadOnlyCollection<string>>(m => m.Count == 1 && m.Contains(TenantModuleCatalog.TravelAgencyModuleCode)), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
-    public async Task Re_saving_an_already_enabled_module_grants_nothing()
+    public async Task A_sync_that_finds_the_module_rows_already_right_writes_and_grants_nothing()
     {
+        Licensed(Override(OverrideRecord.KindAddModule, TenantModuleCatalog.TravelAgencyModuleCode));
         _platform.Setup(p => p.GetTenantModuleCodesOrderedAsync(Tenant, It.IsAny<CancellationToken>()))
-            .ReturnsAsync([TenantModuleCatalog.TravelAgencyModuleCode]);
+            .ReturnsAsync(Rows([.. PlanModules, TenantModuleCatalog.TravelAgencyModuleCode]));
 
-        await SetHandler().Handle(new SetTenantModulesCommand(Tenant, [TenantModuleCatalog.TravelAgencyModuleCode]), CancellationToken.None);
+        await Sync().SyncAsync(Tenant);
 
+        _platform.Verify(p => p.ReplaceTenantModulesAsync(It.IsAny<int>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()), Times.Never);
         _roles.Verify(r => r.GrantModulePermissionsAsync(It.IsAny<int>(), It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
     public async Task Disabling_TravelNexus_keeps_the_permissions_and_grants_nothing()
     {
-        var other = AnotherToggleableModule();
+        Licensed(); // the override that added it has ended
         _platform.Setup(p => p.GetTenantModuleCodesOrderedAsync(Tenant, It.IsAny<CancellationToken>()))
-            .ReturnsAsync([other, TenantModuleCatalog.TravelAgencyModuleCode]);
+            .ReturnsAsync(Rows([.. PlanModules, TenantModuleCatalog.TravelAgencyModuleCode]));
 
-        var result = await SetHandler().Handle(new SetTenantModulesCommand(Tenant, [other]), CancellationToken.None);
+        await Sync().SyncAsync(Tenant);
 
-        result.Success.Should().BeTrue();
+        _platform.Verify(p => p.ReplaceTenantModulesAsync(Tenant,
+            It.Is<IReadOnlyList<string>>(l => !l.Contains(TenantModuleCatalog.TravelAgencyModuleCode)), It.IsAny<CancellationToken>()), Times.Once);
         _roles.Verify(r => r.GrantModulePermissionsAsync(It.IsAny<int>(), It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
-    public async Task A_rejected_module_code_grants_nothing()
+    public async Task A_plan_module_switched_off_for_the_company_is_left_out_of_its_module_rows()
     {
-        var result = await SetHandler().Handle(new SetTenantModulesCommand(Tenant, ["NOT_A_MODULE"]), CancellationToken.None);
+        Licensed(Override(OverrideRecord.KindRemoveModule, "CRM"));
+        _platform.Setup(p => p.GetTenantModuleCodesOrderedAsync(Tenant, It.IsAny<CancellationToken>())).ReturnsAsync(Rows(PlanModules));
 
-        result.Success.Should().BeFalse();
+        await Sync().SyncAsync(Tenant);
+
+        _platform.Verify(p => p.ReplaceTenantModulesAsync(Tenant,
+            It.Is<IReadOnlyList<string>>(l => !l.Contains("CRM") && l.Contains("FLEET")), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task A_company_without_a_managed_subscription_is_left_alone()
+    {
+        _subscriptions.Setup(r => r.GetEntitlementDataAsync(Tenant, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((EntitlementData?)null);
+
+        await Sync().SyncAsync(Tenant);
+
         _platform.Verify(p => p.ReplaceTenantModulesAsync(It.IsAny<int>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()), Times.Never);
-        _roles.Verify(r => r.GrantModulePermissionsAsync(It.IsAny<int>(), It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()), Times.Never);
-    }
-
-    // ── UpdateTenantCommandHandler ──────────────────────────────────────────
-
-    private UpdateTenantCommandHandler UpdateHandler() => new(_platform.Object, _scope.Object, _modules.Object, _roles.Object);
-
-    private static UpdateTenantCommand Update(IReadOnlyList<string>? moduleCodes)
-        => new(Tenant, "Company B", null, true, null, moduleCodes, null, null, null, null, null);
-
-    [Fact]
-    public async Task Updating_a_tenant_with_a_new_opt_in_module_grants_it()
-    {
-        _platform.Setup(p => p.GetTenantModuleCodesOrderedAsync(Tenant, It.IsAny<CancellationToken>())).ReturnsAsync(["FLEET"]);
-
-        var result = await UpdateHandler().Handle(Update(["FLEET", TenantModuleCatalog.RentalModuleCode]), CancellationToken.None);
-
-        result.Success.Should().BeTrue();
-        _roles.Verify(r => r.GrantModulePermissionsAsync(Tenant,
-            It.Is<IReadOnlyCollection<string>>(m => m.Count == 1 && m.Contains(TenantModuleCatalog.RentalModuleCode)), It.IsAny<CancellationToken>()), Times.Once);
-    }
-
-    [Fact]
-    public async Task Updating_a_tenant_without_touching_modules_neither_reads_nor_grants()
-    {
-        var result = await UpdateHandler().Handle(Update(null), CancellationToken.None);
-
-        result.Success.Should().BeTrue();
-        _platform.Verify(p => p.GetTenantModuleCodesOrderedAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
-        _roles.Verify(r => r.GrantModulePermissionsAsync(It.IsAny<int>(), It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()), Times.Never);
-        _modules.Verify(m => m.SyncLegacyJsonAsync(It.IsAny<int>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }

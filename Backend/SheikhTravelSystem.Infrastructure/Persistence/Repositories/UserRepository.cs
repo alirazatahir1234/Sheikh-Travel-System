@@ -363,6 +363,9 @@ public sealed class UserRepository(IDbConnectionFactory dbFactory) : IUserReposi
         CancellationToken cancellationToken = default)
     {
         using var connection = dbFactory.CreateConnection();
+        // The plan's user limit; the lock is held until this method returns.
+        await using var capacity = await SubscriptionLimitGuard.AcquireAsync(
+            connection, model.TenantId, SheikhTravelSystem.Application.Features.Subscriptions.Rules.EntitlementResolver.LimitUsers, cancellationToken);
         try
         {
             return await connection.ExecuteScalarAsync<int>(

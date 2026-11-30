@@ -41,6 +41,7 @@ export interface VehicleListItem {
   insuranceExpiryDate?: string | null;
   status: VehicleStatus;
   branchId?: number | null;
+  departmentId?: number | null;
   createdAt: string;
   driverName?: string | null;
   driverId?: number | null;
@@ -384,3 +385,19 @@ export const MaintenanceStatusLabels: Record<MaintenanceStatus, string> = {
   [MaintenanceStatus.InProgress]: 'In Progress',
   [MaintenanceStatus.Completed]:  'Completed'
 };
+
+/** GET /api/vehicles/summary — register KPIs over the whole tenant fleet (Draft/Retired excluded). */
+export interface VehicleSummary {
+  totalFleet: number;
+  onTrip: number;
+  available: number;
+  maintenanceDue: number;
+  gpsOnline: number;
+  gpsOffline: number;
+  noTracker: number;
+  insuranceExpired: number;
+  insuranceExpiringSoon: number;
+  insuranceWindowDays: number;
+  gpsOnlineWindowMinutes: number;
+  generatedAtUtc: string;
+}

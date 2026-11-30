@@ -3,7 +3,6 @@ using Microsoft.Extensions.Configuration;
 using SheikhTravelSystem.Application.Common;
 using SheikhTravelSystem.Application.Common.Interfaces;
 using SheikhTravelSystem.Application.Common.Interfaces.Repositories;
-using SheikhTravelSystem.Application.Features.Platform;
 using SheikhTravelSystem.Domain.Enums;
 
 namespace SheikhTravelSystem.Application.Features.Auth.Commands;
@@ -17,6 +16,7 @@ public class RefreshTokenCommandHandler(
     IJwtTokenService jwtTokenService,
     IUserAccessService userAccessService,
     IPlatformRepository platformRepository,
+    SheikhTravelSystem.Application.Features.Subscriptions.IEntitlementService entitlements,
     IConfiguration configuration) : IRequestHandler<RefreshTokenCommand, ApiResponse<LoginResponse>>
 {
     public async Task<ApiResponse<LoginResponse>> Handle(RefreshTokenCommand request, CancellationToken cancellationToken)
@@ -46,30 +46,12 @@ public class RefreshTokenCommandHandler(
         }
 
         var access = await userAccessService.ResolveAsync(user.Id, user.TenantId, cancellationToken);
-        // SG-05 C4: exempt when Platform.Tenants.View comes from a platform-tenant role.
-        var isPlatformOperator = user.TenantId == PlatformTenant.Id
-            && access.Permissions.Contains(PlatformPermissions.TenantsView, StringComparer.OrdinalIgnoreCase);
-        if (!isPlatformOperator)
-        {
-            var gate = await platformRepository.GetTenantSubscriptionAccessAsync(user.TenantId, cancellationToken);
-            if (gate is not null)
-            {
-                if (!gate.Value.TenantIsActive)
-                {
-                    return ApiResponse<LoginResponse>.FailResponse(
-                        "This company account is deactivated. Contact SheikhGo billing to restore access.",
-                        code: "tenant_deactivated");
-                }
-
-                if (string.Equals(gate.Value.SubscriptionStatus, SubscriptionBillingLifecycle.StatusExpired,
-                        StringComparison.OrdinalIgnoreCase))
-                {
-                    return ApiResponse<LoginResponse>.FailResponse(
-                        "Your subscription has expired. Contact SheikhGo billing to renew.",
-                        code: "subscription_expired");
-                }
-            }
-        }
+        // The subscription decides who may sign in. Platform staff (a platform-scope permission
+        // on a platform-tenant account) are never blocked by a company's status.
+        var blocked = await SheikhTravelSystem.Application.Features.Subscriptions.SubscriptionLoginGate.CheckAsync(
+            platformRepository, entitlements, user.TenantId, access.Permissions, cancellationToken);
+        if (blocked is { } gate)
+            return ApiResponse<LoginResponse>.FailResponse(gate.Message, code: gate.Code);
 
         var newRefreshToken = jwtTokenService.GenerateRefreshToken();
         var expiryDays = int.TryParse(configuration["JwtSettings:RefreshTokenExpiryDays"], out var days) ? days : 7;

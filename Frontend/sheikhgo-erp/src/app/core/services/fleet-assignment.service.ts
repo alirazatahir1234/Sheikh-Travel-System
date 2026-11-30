@@ -45,6 +45,10 @@ export class FleetAssignmentService {
     return this.http.get<AssignmentPage>(this.base, { params });
   }
 
+  getById(id: number): Observable<FleetAssignment> {
+    return this.http.get<FleetAssignment>(`${this.base}/${id}`);
+  }
+
   stats(): Observable<FleetAssignmentStats> {
     return this.http.get<FleetAssignmentStats>(`${this.base}/stats`);
   }
@@ -77,6 +81,11 @@ export class FleetAssignmentService {
 
   complete(id: number, body: CompleteAssignmentRequest): Observable<void> {
     return this.http.post<void>(`${this.base}/${id}/complete`, body);
+  }
+
+  /** Move the expected return (EndAt) of an open assignment later. */
+  extend(id: number, newEndAt: string, reason?: string | null): Observable<void> {
+    return this.http.post<void>(`${this.base}/${id}/extend`, { newEndAt, reason: reason ?? null });
   }
 
   cancel(id: number, body: CancelAssignmentRequest): Observable<void> {

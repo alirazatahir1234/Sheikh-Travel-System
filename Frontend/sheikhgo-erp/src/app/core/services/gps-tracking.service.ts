@@ -3,6 +3,7 @@ import { HttpClient, HttpErrorResponse, HttpHeaders, HttpParams } from '@angular
 import { BehaviorSubject, Observable, forkJoin, of, throwError } from 'rxjs';
 import { map, catchError, switchMap } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
+import { apiMessageOf } from '../interceptors/api-envelope.interceptor';
 import {
   VehicleLocation,
   PositionDto,
@@ -41,6 +42,13 @@ import {
   GpsCommandLibraryItem,
   GpsCommandLibraryParam,
   SupportedCommand,
+  CommandDevice,
+  CommandActivityPage,
+  CommandActivityFilter,
+  CommandCenterSettings,
+  SendCommandRequest,
+  SendCommandResult,
+  BulkSendResult,
   GpsEta,
   NearbyPlace,
   IngestPositionPayload,
@@ -81,7 +89,8 @@ import {
   UpdateAnalyticsReportSchedule,
   GpsLiveFleetVehicleDto,
   FleetTripCreationMode,
-  FleetTripModeSettings
+  FleetTripModeSettings,
+  VehicleActivityReport
 } from '../models/gps-tracking.model';
 import { ApiResponse, PagedResult, normalizePagedResult } from '../models/common.model';
 import {
@@ -819,6 +828,30 @@ export class GpsTrackingService {
     });
   }
 
+  /** Vehicle Activity Report for one vehicle and one period; every figure is worked out by the API. */
+  getVehicleActivityReport(
+    vehicleId: number,
+    from: Date,
+    to: Date,
+    options?: {
+      /** Adds the position log appendix. */
+      includePositionLog?: boolean;
+      /** Super Admin company override via X-Tenant-Id. */
+      tenantScopeId?: number | null;
+    }
+  ): Observable<VehicleActivityReport> {
+    const params: Record<string, string> = {
+      vehicleId: String(vehicleId),
+      from: from.toISOString(),
+      to: to.toISOString()
+    };
+    if (options?.includePositionLog) params['includePositionLog'] = 'true';
+    return this.http.get<VehicleActivityReport>(`${this.base}/history/report`, {
+      params,
+      ...this.tenantScopedHttpOptions(options?.tenantScopeId)
+    });
+  }
+
   exportHistory(
     vehicleId: number,
     from: Date,
@@ -1345,6 +1378,44 @@ export class GpsTrackingService {
     attributes?: Record<string, unknown>
   ): Observable<number> {
     return this.http.post<number>(`${this.base}/commands/send`, { gpsDeviceId, commandType, reason, attributes });
+  }
+
+  // ── Command Center ─────────────────────────────────────────────────────
+  getCommandDevices(): Observable<CommandDevice[]> {
+    return this.http.get<CommandDevice[]>(`${this.base}/commands/devices`);
+  }
+
+  /** Send and keep the server's message (e.g. "Armed — moving at 34 km/h …"). */
+  sendCommandWithResult(body: SendCommandRequest): Observable<SendCommandResult> {
+    return this.http.post<number>(`${this.base}/commands/send`, body, { observe: 'response' }).pipe(
+      map(res => ({ id: Number(res.body ?? 0), message: apiMessageOf(res) }))
+    );
+  }
+
+  getCommandActivity(filter: CommandActivityFilter = {}): Observable<CommandActivityPage> {
+    let params = new HttpParams();
+    Object.entries(filter).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') params = params.set(k, String(v));
+    });
+    return this.http.get<CommandActivityPage>(`${this.base}/commands/activity`, { params });
+  }
+
+  getCommandCenterSettings(): Observable<CommandCenterSettings> {
+    return this.http.get<CommandCenterSettings>(`${this.base}/commands/settings`);
+  }
+
+  updateCommandCenterSettings(settings: CommandCenterSettings): Observable<CommandCenterSettings> {
+    return this.http.put<CommandCenterSettings>(`${this.base}/commands/settings`, settings);
+  }
+
+  bulkSendCommand(body: {
+    gpsDeviceIds: number[];
+    commandType: string;
+    reason?: string;
+    note?: string;
+    attributes?: Record<string, unknown>;
+  }): Observable<BulkSendResult> {
+    return this.http.post<BulkSendResult>(`${this.base}/commands/bulk`, body);
   }
 
   approveCommand(id: number, approve = true, note?: string): Observable<boolean> {

@@ -21,6 +21,14 @@ public class CreateDriverCommandValidator : AbstractValidator<CreateDriverComman
         RuleFor(x => x.Driver.FirstName).NotEmpty().MaximumLength(100);
         RuleFor(x => x.Driver.LastName).NotEmpty().MaximumLength(100);
         RuleFor(x => x.Driver.Phone).NotEmpty().MaximumLength(20);
+        RuleFor(x => x.Driver.Phone)
+            .Matches(@"^\+?\(?[0-9][0-9\s\-()]{6,19}$")
+            .When(x => !string.IsNullOrWhiteSpace(x.Driver.Phone))
+            .WithMessage("Phone must be a phone number (digits, +, spaces or dashes).");
+        RuleFor(x => x.Driver.HireDate)
+            .Must(d => d!.Value.Date <= DateTime.UtcNow.Date.AddDays(1))
+            .When(x => x.Driver.HireDate.HasValue)
+            .WithMessage("Hire date cannot be in the future.");
         RuleFor(x => x.Driver.Email).NotEmpty().EmailAddress().MaximumLength(200);
         RuleFor(x => x.Driver.LicenseNumber).NotEmpty().MaximumLength(30);
         RuleFor(x => x.Driver.LicenseExpiryDate).GreaterThan(DateTime.UtcNow)

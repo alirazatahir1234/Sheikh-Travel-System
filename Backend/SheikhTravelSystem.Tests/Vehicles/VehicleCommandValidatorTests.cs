@@ -21,6 +21,38 @@ public class CreateVehicleCommandValidatorTests
             CurrentMileage: 0m,
             InsuranceExpiryDate: DateTime.UtcNow.AddYears(1)));
 
+    [Theory]
+    [InlineData(3050)]
+    [InlineData(1900)]
+    public void Validate_ImpossibleYear_ShouldFail(int year)
+    {
+        var cmd = new CreateVehicleCommand(ValidCommand().Vehicle with { Year = year });
+        var result = _validator.Validate(cmd);
+        result.IsValid.Should().BeFalse();
+        result.Errors.Should().Contain(e => e.PropertyName.Contains("Year"));
+    }
+
+    [Fact]
+    public void Validate_NextYearModel_ShouldPass()
+    {
+        var cmd = new CreateVehicleCommand(ValidCommand().Vehicle with { Year = DateTime.UtcNow.Year + 1 });
+        _validator.Validate(cmd).IsValid.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Validate_MoreThan100Seats_ShouldFail()
+    {
+        var cmd = new CreateVehicleCommand(ValidCommand().Vehicle with { SeatingCapacity = 101 });
+        _validator.Validate(cmd).Errors.Should().Contain(e => e.PropertyName.Contains("SeatingCapacity"));
+    }
+
+    [Fact]
+    public void Validate_DraftWithImpossibleYear_ShouldStillFail()
+    {
+        var cmd = new CreateVehicleCommand(ValidCommand().Vehicle with { Year = 3050 }, SaveAsDraft: true);
+        _validator.Validate(cmd).Errors.Should().Contain(e => e.PropertyName.Contains("Year"));
+    }
+
     [Fact]
     public void Validate_ValidCommand_ShouldPass()
     {
@@ -187,6 +219,13 @@ public class UpdateVehicleCommandValidatorTests
             CurrentMileage: 1000m,
             InsuranceExpiryDate: DateTime.UtcNow.AddYears(2),
             Status: VehicleStatus.Available));
+
+    [Fact]
+    public void Validate_ImpossibleYear_ShouldFail()
+    {
+        var cmd = ValidCommand() with { Vehicle = ValidCommand().Vehicle with { Year = 3050 } };
+        _validator.Validate(cmd).Errors.Should().Contain(e => e.PropertyName.Contains("Year"));
+    }
 
     [Fact]
     public void Validate_ValidCommand_ShouldPass()

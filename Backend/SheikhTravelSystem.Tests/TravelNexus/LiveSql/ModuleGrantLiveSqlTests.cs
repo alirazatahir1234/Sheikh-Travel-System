@@ -37,14 +37,14 @@ public class ModuleGrantLiveSqlTests(TravelNexusLiveDbFixture fx)
         (await TravelGrantsAsync(c.TenantId, "OWNER")).Should().Be(0);
 
         using var session = fx.Open(c);
-        await session.Ok(new SetTenantModulesCommand(c.TenantId, [TravelNexusLiveDbFixture.TravelAgency]));
+        await session.Ok(new SetTenantModulesCommand(c.TenantId, [TravelNexusLiveDbFixture.TravelAgency], "TravelNexus pilot"));
         (await TravelGrantsAsync(c.TenantId, "TENANT_ADMIN")).Should().Be(TravelPermissions.All.Length);
         (await TravelGrantsAsync(c.TenantId, "OWNER")).Should().Be(TravelPermissions.All.Length);
 
         await session.Ok(new SetTenantModulesCommand(c.TenantId, []));
         (await TravelGrantsAsync(c.TenantId, "TENANT_ADMIN")).Should().Be(TravelPermissions.All.Length, "disabling never revokes");
 
-        await session.Ok(new SetTenantModulesCommand(c.TenantId, [TravelNexusLiveDbFixture.TravelAgency]));
+        await session.Ok(new SetTenantModulesCommand(c.TenantId, [TravelNexusLiveDbFixture.TravelAgency], "TravelNexus pilot"));
         (await TravelGrantsAsync(c.TenantId, "TENANT_ADMIN")).Should().Be(TravelPermissions.All.Length, "re-enabling is idempotent");
 
         // The backfill migration finds nothing left to insert for this company and never duplicates a row.

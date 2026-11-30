@@ -249,9 +249,9 @@ const platformGroup: NavGroup = {
     { id: 'security-center', label: 'Security Center', icon: 'security', route: '/platform/security-center', adminOnly: true, moduleKey: 'platform' },
     { id: 'audit-logs-platform', label: 'Audit Center', icon: 'history', route: '/platform/audit-center', adminOnly: true, moduleKey: 'audit-logs' },
     { id: 'gps-control-center', label: 'GPS Control Center', icon: 'gps_fixed', route: '/platform/gps-control-center', adminOnly: true, moduleKey: 'platform' },
-    { id: 'plans', label: 'Plans', icon: 'subscriptions', route: '/platform/subscription-management', adminOnly: true, moduleKey: 'platform' },
-    { id: 'billing', label: 'Billing', icon: 'payments', route: '/platform/subscription-management', queryParams: { tab: 'billing' }, adminOnly: true, moduleKey: 'platform' },
-    { id: 'subscription-revenue', label: 'Subscription revenue', icon: 'monitoring', route: '/platform/subscription-revenue', adminOnly: true, moduleKey: 'platform' },
+    { id: 'plans', label: 'Subscriptions', icon: 'subscriptions', route: '/platform/subscriptions', adminOnly: true, moduleKey: 'platform' },
+    { id: 'billing', label: 'Plan catalog', icon: 'sell', route: '/platform/plans', adminOnly: true, moduleKey: 'platform' },
+    { id: 'subscription-revenue', label: 'Revenue', icon: 'monitoring', route: '/platform/subscription-revenue', adminOnly: true, moduleKey: 'platform' },
     { id: 'migration-manager', label: 'Migration Manager', icon: 'storage', route: '/platform/migrations', adminOnly: true, moduleKey: 'platform' },
     { id: 'database-reset', label: 'Database Reset', icon: 'build_circle', route: '/platform/maintenance', adminOnly: true, moduleKey: 'platform' },
     { id: 'settings', label: 'Settings', icon: 'tune', route: '/settings', adminOnly: true, moduleKey: 'platform' }
@@ -403,14 +403,35 @@ export function isRouteAllowedForPrimaryRole(urlOrRoute: string, primaryRoleCode
     return true;
   }
 
+  // Open to every role here; the route's own permission decides (Tenant.Billing.View, or none
+  // for the notices). A suspended company's owner must always reach the invoice.
+  if (path === '/settings/billing' || path.startsWith('/settings/billing/') || path.startsWith('/account/')) {
+    return true;
+  }
+
+  // Platform finance and support work in the Commercial section; what they may do there is
+  // decided by their Platform.* permissions, which only a platform token can hold.
+  if (role === 'PLATFORM_FINANCE' || role === 'PLATFORM_SUPPORT') {
+    return (
+      path === '/platform' ||
+      path.startsWith('/platform/subscriptions') ||
+      path.startsWith('/platform/plans') ||
+      path.startsWith('/platform/subscription-revenue') ||
+      path.startsWith('/notifications') ||
+      path.startsWith('/profile')
+    );
+  }
+
   // SuperAdmin-only routes (never accessible to tenant roles, including TENANT_ADMIN / OWNER)
+  // (/gps-tracking/commands is no longer listed here: the Command Center route is guarded by
+  // Gps.CommandView, which tenant roles do not hold unless an administrator grants it.)
   if (
-    path.startsWith('/gps-tracking/commands') ||
     path.startsWith('/platform/tenants') ||
     path.startsWith('/platform/companies') ||
     path.startsWith('/platform/module-management') ||
     path.startsWith('/platform/feature-management') ||
     path.startsWith('/platform/subscription') ||
+    path.startsWith('/platform/plans') ||
     path.startsWith('/platform/gps-control-center') ||
     path.startsWith('/platform/migrations') ||
     path.startsWith('/platform/maintenance')

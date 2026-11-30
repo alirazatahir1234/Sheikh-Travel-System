@@ -23,6 +23,8 @@ public static class DependencyInjection
         RegisterValidators(services, assembly);
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(RequestLoggingBehavior<,>));
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
+        // Read-only companies: commands from tenant users stop here with 402.
+        services.AddTransient(typeof(IPipelineBehavior<,>), typeof(Features.Subscriptions.SubscriptionEntitlementBehavior<,>));
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(AuditLoggingBehavior<,>));
 
         // TravelNexus application services

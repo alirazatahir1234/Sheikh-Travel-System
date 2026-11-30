@@ -27,6 +27,14 @@ public class GlobalExceptionMiddleware(RequestDelegate next, ILogger<GlobalExcep
 
     private async Task HandleExceptionAsync(HttpContext context, Exception exception)
     {
+        // A subscription block is an expected answer, not a fault: 402 with a machine code.
+        if (exception is SheikhTravelSystem.Application.Features.Subscriptions.SubscriptionBlockedException blocked)
+        {
+            logger.LogInformation("Request blocked by subscription: {Code}", blocked.Code);
+            await SubscriptionProblem.WriteAsync(context, blocked);
+            return;
+        }
+
         logger.LogError(exception, "Unhandled exception: {Message}", exception.Message);
 
         // Map domain/application exceptions to client-safe status codes/messages.
@@ -35,6 +43,11 @@ public class GlobalExceptionMiddleware(RequestDelegate next, ILogger<GlobalExcep
             NotFoundException => (HttpStatusCode.NotFound, exception.Message),
             ConflictException => (HttpStatusCode.Conflict, exception.Message),
             ForbiddenException => (HttpStatusCode.Forbidden, exception.Message),
+            // A rule of the subscription model said no: the message is safe to show.
+            SheikhTravelSystem.Application.Features.Subscriptions.SubscriptionRuleException
+                => (HttpStatusCode.UnprocessableEntity, exception.Message),
+            SheikhTravelSystem.Application.Features.Subscriptions.InvalidSubscriptionTransitionException
+                => (HttpStatusCode.UnprocessableEntity, exception.Message),
             FluentValidation.ValidationException validationEx => (HttpStatusCode.BadRequest, FormatValidationMessage(validationEx)),
             UnauthorizedAccessException => (HttpStatusCode.Unauthorized, "Unauthorized"),
             Microsoft.Data.SqlClient.SqlException sqlEx when IsSqlConnectivityFailure(sqlEx)

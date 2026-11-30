@@ -2870,7 +2870,8 @@ public sealed partial class GpsTrackingRepository(
         var toDate = request.ToDate ?? DateTime.UtcNow;
 
         var tripsResponse = await mediator.Send(
-            new GetGpsTripsQuery(request.VehicleId, fromDate, toDate, request.BranchId, request.DepartmentId, null, Unpaged: true),
+            new GetGpsTripsQuery(request.VehicleId, fromDate, toDate, request.BranchId, request.DepartmentId, null, Unpaged: true,
+                PersistedOnly: true),
             cancellationToken);
 
         if (!tripsResponse.Success || tripsResponse.Data is null)
@@ -3598,7 +3599,7 @@ public sealed partial class GpsTrackingRepository(
         List<GpsTripDto> allTrips;
         if (request.VehicleId.HasValue)
         {
-            var single = await HandleSingleVehicleAsync(connection, tenantId, request.VehicleId.Value, fromDate, toDate, cancellationToken);
+            var single = await HandleSingleVehicleAsync(connection, tenantId, request.VehicleId.Value, fromDate, toDate, cancellationToken, request.PersistedOnly);
             if (!single.Success || single.Data is null)
             {
                 return ApiResponse<PagedResult<GpsTripDto>>.FailResponse(single.Message ?? "Failed to load trips.");
@@ -3619,8 +3620,11 @@ public sealed partial class GpsTrackingRepository(
 
         allTrips = ApplyFilters(allTrips, request);
         allTrips = ApplySort(allTrips, request.SortBy, request.SortDir);
-        allTrips = await EnrichTripEndpointsFromPositionsAsync(allTrips, cancellationToken);
-        allTrips = await EnrichTripAddressesAsync(allTrips, cancellationToken);
+        if (!request.PersistedOnly)
+        {
+            allTrips = await EnrichTripEndpointsFromPositionsAsync(allTrips, cancellationToken);
+            allTrips = await EnrichTripAddressesAsync(allTrips, cancellationToken);
+        }
         return ApiResponse<PagedResult<GpsTripDto>>.SuccessResponse(ToPage(allTrips, request));
         }
 

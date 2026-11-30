@@ -1,0 +1,279 @@
+<div class="sgs sgs-page">
+  <div class="sgs-crumbs"><a routerLink="/platform/plans">Plan catalog</a> › {{ version()?.planName }}</div>
+
+  @if (error()) {
+    <div class="sgs-error" role="alert">{{ error() }} <a class="sgs-link" routerLink="/platform/plans">Back to the catalog</a></div>
+  } @else if (loading() && !editor()) {
+    <div class="sgs-loading">Loading the plan…</div>
+  }
+
+  @if (editor(); as data) {
+    @let v = data.version;
+    <div class="sgs-head">
+      <div>
+        <div class="sgs-title-row">
+          <h1 class="sgs-title">{{ v.planName }}</h1>
+          @if (v.status === 'Draft') {
+            <span class="sgs-tag warn">editing draft v{{ v.version }}</span>
+            @if (data.publish.publishedVersion) { <span class="sgs-muted">(published: v{{ data.publish.publishedVersion }})</span> }
+          } @else {
+            <span class="sgs-tag" [class.good]="v.status === 'Published'">v{{ v.version }} · {{ v.status }}</span>
+          }
+        </div>
+        @if (v.planDescription) { <p class="sgs-sub">{{ v.planDescription }}</p> }
+      </div>
+    </div>
+
+    @if (!editable()) {
+      <div class="sgs-notice neutral">
+        <span class="text">
+          @if (v.status === 'Draft') { You can view this draft. Editing plans needs the Platform.Plans.Manage permission. }
+          @else { A {{ v.status.toLowerCase() }} version never changes. To change this plan, start a draft from the catalog. }
+        </span>
+      </div>
+    }
+
+    <div class="layout">
+      <nav class="rail" aria-label="Sections">
+        <div class="sgs-caption" style="padding:0 10px 6px;text-transform:uppercase;font-weight:600">{{ v.planCode }} · v{{ v.version }} {{ v.status }}</div>
+        @for (section of sections; track section.id) {
+          <a (click)="scrollTo(section.id)" tabindex="0" (keydown.enter)="scrollTo(section.id)">{{ section.label }}</a>
+        }
+      </nav>
+
+      <fieldset class="form" [disabled]="!editable()" style="border:0;padding:0;margin:0;min-width:0">
+        <section class="sgs-card" id="sgs-plan-general">
+          <div class="sgs-card-head"><h2 class="sgs-section-title">General</h2></div>
+          <dl class="sgs-kv">
+            <dt>Plan</dt><dd>{{ v.planName }} <span class="sgs-code">{{ v.planCode }}</span></dd>
+            <dt>Version</dt><dd>v{{ v.version }} · {{ v.status }}</dd>
+            <dt>Companies on this version</dt><dd>{{ v.tenantCount }}</dd>
+          </dl>
+          <div class="sgs-field" style="margin-top:12px">
+            <label for="sgs-plan-notes">Change notes</label>
+            <textarea id="sgs-plan-notes" class="sgs-textarea" rows="2" maxlength="500" placeholder="What this version changes, for whoever reads the history"
+                      [(ngModel)]="form.changeNotes" (ngModelChange)="touch()"></textarea>
+          </div>
+        </section>
+
+        <section class="sgs-card" id="sgs-plan-pricing">
+          <div class="sgs-card-head"><h2 class="sgs-section-title">Pricing</h2></div>
+          <div class="sgs-toolbar">
+            <label class="sgs-check"><input type="radio" name="sgs-pricing" value="PerUnit" [(ngModel)]="form.pricingModel" (ngModelChange)="touch()" /> Per vehicle</label>
+            <label class="sgs-check"><input type="radio" name="sgs-pricing" value="Flat" [(ngModel)]="form.pricingModel" (ngModelChange)="touch()" /> Flat fee</label>
+            <label class="sgs-check sgs-muted" title="Volume bands are not available yet"><input type="radio" disabled /> Tiered (not available yet)</label>
+            <span style="flex:1 1 auto"></span>
+            <label class="sgs-caption" for="sgs-plan-currency">Currency</label>
+            <input id="sgs-plan-currency" class="sgs-input" style="width:72px;text-transform:uppercase" type="text" maxlength="3"
+                   [(ngModel)]="form.currencyCode" (ngModelChange)="touch()" />
+          </div>
+          <div class="sgs-field" style="max-width:260px;margin-bottom:12px">
+            <label for="sgs-plan-price">{{ form.pricingModel === 'PerUnit' ? 'Price per vehicle per month' : 'Price per month' }}</label>
+            <input id="sgs-plan-price" class="sgs-input" type="number" min="0" step="any" [(ngModel)]="form.unitPriceMonthly" (ngModelChange)="touch()" />
+          </div>
+          <div class="sgs-table-wrap">
+            <table class="sgs-table">
+              <thead>
+                <tr>
+                  <th>Billing cycle</th><th>Offered</th>
+                  <th class="sgs-right">{{ form.pricingModel === 'PerUnit' ? 'Price / vehicle' : 'Price' }}</th>
+                  <th class="sgs-right">Discount</th><th class="sgs-right">Effective / month</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of cycles; track row.key) {
+                  <tr>
+                    <td>{{ row.label }}</td>
+                    <td><input type="checkbox" [attr.aria-label]="'Offer ' + row.label" [checked]="offered(row)" (change)="setOffered(row, $any($event.target).checked)" /></td>
+                    <td class="sgs-right sgs-num">{{ cyclePrice(row) }}</td>
+                    <td class="sgs-right">
+                      @if (row.key === 'Monthly') { 0% } @else {
+                        <input class="sgs-input" style="width:64px;text-align:right" type="number" min="0" max="90" step="any"
+                               [attr.aria-label]="row.label + ' discount percent'" [ngModel]="discount(row)" (ngModelChange)="setDiscount(row, $event)"
+                               [ngModelOptions]="{ standalone: true }" /> %
+                      }
+                    </td>
+                    <td class="sgs-right sgs-num">{{ effectiveMonthly(row) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <div class="sgs-field-row" style="margin-top:12px;max-width:520px">
+            <div class="sgs-field">
+              <label for="sgs-plan-min">Minimum billable vehicles</label>
+              <input id="sgs-plan-min" class="sgs-input" type="number" min="1" [(ngModel)]="form.minUnits" (ngModelChange)="touch()" />
+            </div>
+            <div class="sgs-field">
+              <label for="sgs-plan-setup">One-time setup fee ({{ form.currencyCode }})</label>
+              <input id="sgs-plan-setup" class="sgs-input" type="number" min="0" step="any" [(ngModel)]="form.setupFee" (ngModelChange)="touch()" />
+            </div>
+          </div>
+        </section>
+
+        <section class="sgs-card" id="sgs-plan-modules">
+          <div class="sgs-card-head">
+            <h2 class="sgs-section-title">Modules &amp; features</h2>
+            <span class="sgs-caption">Core modules are part of every plan</span>
+          </div>
+          @for (group of moduleGroups(); track group.group) {
+            <div class="sgs-caption" style="text-transform:uppercase;font-weight:600;margin:8px 0 4px">{{ group.group }}</div>
+            <div class="modgrid">
+              @for (option of group.options; track option.code) {
+                <div class="modrow">
+                  <span [title]="option.code">{{ option.name }}</span>
+                  <select class="sgs-select" style="height:26px;width:120px" [attr.aria-label]="option.name"
+                          [(ngModel)]="moduleState[option.code]" (ngModelChange)="touch()" [ngModelOptions]="{ standalone: true }">
+                    <option value="Included">✓ Included</option>
+                    <option value="AddOn">+ Add-on</option>
+                    <option value="None">— Not available</option>
+                  </select>
+                </div>
+              }
+            </div>
+          }
+        </section>
+
+        <section class="sgs-card" id="sgs-plan-limits">
+          <div class="sgs-card-head">
+            <h2 class="sgs-section-title">Limits</h2>
+            <span class="sgs-caption">blank = unlimited · hard = block create · soft = warn only</span>
+          </div>
+          <div class="sgs-table-wrap">
+            <table class="sgs-table">
+              <thead><tr><th>Limit</th><th>Value</th><th>Enforcement</th><th>Note</th></tr></thead>
+              <tbody>
+                @for (limit of limits; track limit.key; let i = $index) {
+                  <tr>
+                    <td>{{ limit.label }}</td>
+                    <td><input class="sgs-input num" type="number" min="0" placeholder="∞" [attr.aria-label]="limit.label"
+                               [(ngModel)]="limit.value" (ngModelChange)="touch()" [ngModelOptions]="{ standalone: true }" /></td>
+                    <td>
+                      <select class="sgs-select" style="width:88px" [attr.aria-label]="limit.label + ' enforcement'"
+                              [(ngModel)]="limit.isHard" (ngModelChange)="touch()" [ngModelOptions]="{ standalone: true }">
+                        <option [ngValue]="true">Hard</option>
+                        <option [ngValue]="false">Soft</option>
+                      </select>
+                    </td>
+                    <td class="sgs-muted">{{ limit.note }}</td>
+                  </tr>
+                }
+                <tr>
+                  <td>Vehicles · GPS devices</td>
+                  <td class="sgs-muted">= licensed units</td>
+                  <td>Hard</td>
+                  <td class="sgs-muted">set on the subscription</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="sgs-card" id="sgs-plan-lifecycle">
+          <div class="sgs-card-head"><h2 class="sgs-section-title">Lifecycle rules</h2></div>
+          <div class="rules">
+            <div class="sgs-field"><label for="sgs-r-trial">Trial days</label>
+              <input id="sgs-r-trial" class="sgs-input" type="number" min="0" max="365" [(ngModel)]="form.trialDays" (ngModelChange)="touch()" /></div>
+            <div class="sgs-field"><label for="sgs-r-lead">Invoice lead days</label>
+              <input id="sgs-r-lead" class="sgs-input" type="number" min="0" max="60" [(ngModel)]="form.invoiceLeadDays" (ngModelChange)="touch()" /></div>
+            <div class="sgs-field"><label for="sgs-r-terms">Payment terms (days)</label>
+              <input id="sgs-r-terms" class="sgs-input" type="number" min="0" max="120" [(ngModel)]="form.paymentTermsDays" (ngModelChange)="touch()" /></div>
+            <div class="sgs-field"><label for="sgs-r-grace">Grace days</label>
+              <input id="sgs-r-grace" class="sgs-input" type="number" min="0" max="120" [(ngModel)]="form.graceDays" (ngModelChange)="touch()" /></div>
+            <div class="sgs-field"><label for="sgs-r-restrict">Restricted days</label>
+              <input id="sgs-r-restrict" class="sgs-input" type="number" min="0" max="120" [(ngModel)]="form.restrictDays" (ngModelChange)="touch()" /></div>
+            <div class="sgs-field"><label for="sgs-r-ingest">GPS intake when suspended (days)</label>
+              <input id="sgs-r-ingest" class="sgs-input" type="number" min="0" max="365" [(ngModel)]="form.suspendedIngestDays" (ngModelChange)="touch()" /></div>
+            <div class="sgs-field"><label for="sgs-r-retention">Retention (days)</label>
+              <input id="sgs-r-retention" class="sgs-input" type="number" min="0" max="3650" [(ngModel)]="form.retentionDays" (ngModelChange)="touch()" /></div>
+            <div class="sgs-field"><label for="sgs-r-group">Plan group</label>
+              <input id="sgs-r-group" class="sgs-input" type="text" maxlength="50" [(ngModel)]="form.planGroup" (ngModelChange)="touch()" /></div>
+          </div>
+          <div class="sgs-field" style="margin-top:12px">
+            <span class="label">Reminders (days before the due date)</span>
+            <div class="chips">
+              @for (day of form.reminderDays; track day) {
+                <span class="sgs-tag">{{ reminderLabel(day) }}
+                  @if (editable()) { <button type="button" class="chip-x" (click)="removeReminder(day)" [attr.aria-label]="'Remove reminder ' + reminderLabel(day)">×</button> }
+                </span>
+              }
+              @if (editable()) {
+                <input class="sgs-input" style="width:72px;height:26px" type="number" min="0" max="60" placeholder="days" aria-label="Days before the due date"
+                       [(ngModel)]="newReminder" [ngModelOptions]="{ standalone: true }" (keydown.enter)="addReminder(); $event.preventDefault()" />
+                <button type="button" class="sgs-btn small" (click)="addReminder()">+ add</button>
+              }
+            </div>
+            <span class="help">0 is the due date itself. Overdue notices follow the status changes.</span>
+          </div>
+          <div style="display:grid;gap:6px;margin-top:12px">
+            <label class="sgs-check"><input type="checkbox" [(ngModel)]="form.allowSelfUpgrade" (ngModelChange)="touch()" /> Tenants may self-upgrade within the group</label>
+            <label class="sgs-check"><input type="checkbox" [(ngModel)]="form.allowSelfDowngrade" (ngModelChange)="touch()" /> Tenants may self-downgrade (at renewal)</label>
+          </div>
+        </section>
+
+        <section class="sgs-card" id="sgs-plan-versions">
+          <div class="sgs-card-head"><h2 class="sgs-section-title">Versions ({{ data.allVersions.length }})</h2></div>
+          <div class="chips">
+            @for (number of data.allVersions; track number) {
+              <span class="sgs-tag" [class.info]="number === v.version">v{{ number }}{{ number === data.publish.publishedVersion ? ' · published' : '' }}</span>
+            }
+          </div>
+          <p class="sgs-caption" style="margin:8px 0 0">Older versions are listed under “Compare versions” in the catalog.</p>
+        </section>
+      </fieldset>
+
+      <aside class="side">
+        <div class="sgs-card" style="margin-bottom:12px">
+          <div class="sgs-caption" style="text-transform:uppercase;font-weight:600">Status</div>
+          <div class="sgs-strong">{{ v.status === 'Draft' ? 'Draft — not live' : v.status }}</div>
+          @if (v.updatedAtUtc) {
+            <div class="sgs-caption">Last saved {{ v.updatedAtUtc | tenantDate:'d MMM HH:mm' }}{{ v.updatedByName ? ' by ' + v.updatedByName : '' }}</div>
+          }
+          @if (dirty()) { <div class="sgs-caption sgs-warn-text">Unsaved changes</div> }
+        </div>
+
+        @if (v.status === 'Draft') {
+          <div class="sgs-card">
+            <h2 class="sgs-section-title" style="margin-bottom:8px">Publish v{{ v.version }}</h2>
+            <div class="sgs-caption" style="text-transform:uppercase;font-weight:600">
+              {{ data.publish.publishedVersion ? 'Changes vs v' + data.publish.publishedVersion : 'First version' }}
+            </div>
+            @if (dirty()) {
+              <div class="sgs-muted">Save the draft to see the changes.</div>
+            } @else {
+              @for (change of data.publish.changes; track $index) { <div>• {{ change }}</div> }
+              @empty { <div class="sgs-muted">{{ data.publish.publishedVersion ? 'No differences.' : 'Nothing is published for this plan yet.' }}</div> }
+            }
+
+            @if (data.publish.tenantsOnPublished > 0) {
+              <div style="margin:12px 0 4px">
+                <b>{{ data.publish.tenantsOnPublished }} tenant{{ data.publish.tenantsOnPublished === 1 ? '' : 's' }}</b>
+                on {{ v.planName }} v{{ data.publish.publishedVersion }}. Apply to them:
+              </div>
+              <div class="sgs-caption" style="margin-bottom:6px">{{ data.publish.tenantNames.join(', ') }}</div>
+              <div style="display:grid;gap:6px">
+                <label class="sgs-check"><input type="radio" name="sgs-apply" value="NextRenewal" [(ngModel)]="applyMode" [disabled]="!canMoveTenants" /> At their next renewal (recommended)</label>
+                <label class="sgs-check"><input type="radio" name="sgs-apply" value="Now" [(ngModel)]="applyMode" [disabled]="!canMoveTenants" /> Now, prorated</label>
+                <label class="sgs-check"><input type="radio" name="sgs-apply" value="NewOnly" [(ngModel)]="applyMode" /> New tenants only</label>
+              </div>
+              @if (!canMoveTenants) { <div class="sgs-caption">Moving companies needs the change-plan permission.</div> }
+            }
+
+            @if (editable()) {
+              <div class="sgs-field" style="margin-top:12px">
+                <label for="sgs-publish-reason">Reason *</label>
+                <textarea id="sgs-publish-reason" class="sgs-textarea" rows="2" maxlength="400" [(ngModel)]="publishReason"></textarea>
+              </div>
+              @if (publishError()) { <div class="sgs-error" role="alert" style="margin-top:8px">{{ publishError() }}</div> }
+              <div class="sgs-actions" style="margin-top:12px">
+                <button type="button" class="sgs-btn" (click)="save()" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Save draft' }}</button>
+                <button type="button" class="sgs-btn primary" (click)="publish()" [disabled]="saving()">Publish v{{ v.version }}</button>
+              </div>
+              <button type="button" class="sgs-link sgs-danger-text" style="margin-top:12px" (click)="deleteDraft()" [disabled]="saving()">Delete this draft</button>
+            }
+          </div>
+        }
+      </aside>
+    </div>
+  }
+</div>

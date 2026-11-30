@@ -363,7 +363,11 @@ public record SendDeviceCommandDto(
     int GpsDeviceId,
     string CommandType,
     string? Reason = null,
-    Dictionary<string, object>? Attributes = null);
+    Dictionary<string, object>? Attributes = null,
+    string? Note = null,
+    // Source: console · bulk · vehicle · alert · automation (Command Center).
+    string? Source = null,
+    Guid? BatchId = null);
 
 public record GpsEtaDto(
     int BookingId,

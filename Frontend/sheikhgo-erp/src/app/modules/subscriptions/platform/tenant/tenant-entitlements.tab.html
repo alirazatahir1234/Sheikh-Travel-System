@@ -1,0 +1,186 @@
+@let t = tenant();
+@if (error()) {
+  <div class="sgs-error" role="alert">{{ error() }}</div>
+} @else if (loading() && !page()) {
+  <div class="sgs-loading">Loading entitlements…</div>
+}
+
+@if (page(); as data) {
+  <div class="sgs-grid sgs-split">
+    <div class="sgs-table-wrap">
+      <table class="sgs-table">
+        <thead><tr><th>Module</th><th>Source</th><th>Now</th><th style="text-align:center">Licensed</th><th></th></tr></thead>
+        <tbody>
+          @for (group of groups(); track group.group) {
+            <tr class="group-row"><td colspan="5">{{ group.group }}</td></tr>
+            @for (module of group.modules; track module.code) {
+              <tr>
+                <td>
+                  <span class="primary-line">{{ module.name }}</span>&ngsp;<span class="sgs-code">{{ module.code }}</span>
+                  @if (module.features.length) {
+                    <button type="button" class="sgs-link" style="margin-left:6px;font-size:11px" (click)="toggle(module.code)"
+                            [attr.aria-expanded]="expanded().has(module.code)">
+                      {{ featureSummary(module) }} {{ expanded().has(module.code) ? '▴' : '▾' }}
+                    </button>
+                    @if (expanded().has(module.code)) {
+                      <div class="second-line" style="margin-top:4px">
+                        @for (feature of module.features; track feature.code; let last = $last) {
+                          <span [class.sgs-muted]="!feature.licensed" [style.text-decoration]="feature.licensed ? null : 'line-through'"
+                                [title]="feature.licensed ? 'Included' : 'Not included'">{{ feature.name }}</span>{{ last ? '' : ' · ' }}
+                        }
+                      </div>
+                    }
+                  }
+                  @if (module.overrideNote) { <div class="second-line">{{ module.overrideNote }}</div> }
+                </td>
+                <td>
+                  @if (module.source === 'Override') { <span class="sgs-tag violet">Override</span> }
+                  @else { <span [class.sgs-muted]="module.source === 'NotInPlan' || module.source === 'ComingSoon'">{{ sourceLabel(module) }}</span> }
+                </td>
+                <td>
+                  @if (now(module).tone) { <span class="sgs-tag" [class]="'sgs-tag ' + now(module).tone">{{ now(module).text }}</span> }
+                  @else { <span class="sgs-muted">{{ now(module).text }}</span> }
+                </td>
+                <td style="text-align:center">
+                  <b [class.sgs-good-text]="module.licensed" [class.sgs-muted]="!module.licensed"
+                     [attr.aria-label]="module.licensed ? 'Licensed' : 'Not licensed'">{{ module.licensed ? '✓' : '—' }}</b>
+                </td>
+                <td class="sgs-right sgs-nowrap">
+                  @if (canOverride && module.source !== 'ComingSoon' && module.source !== 'Always' && module.source !== 'PlanCore') {
+                    @if (!module.licensed && module.now !== 'Pending') {
+                      <button type="button" class="sgs-link" (click)="openAdd('AddModule', module.code)">Add</button>
+                    } @else if (module.licensed && module.source !== 'Override') {
+                      <button type="button" class="sgs-link" (click)="openAdd('RemoveModule', module.code)">Switch off</button>
+                    }
+                  }
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <div style="display:grid;gap:12px;min-width:0">
+      <div class="sgs-table-wrap">
+        <table class="sgs-table">
+          <thead>
+            <tr><th>Limit <span style="text-transform:none;font-weight:400">· override ?? plan</span></th><th class="sgs-right">Used</th><th class="sgs-right">Limit</th><th>Source</th></tr>
+          </thead>
+          <tbody>
+            @for (limit of data.limits; track limit.key) {
+              <tr>
+                <td>{{ limit.label }}</td>
+                <td class="sgs-right sgs-num" [class.sgs-danger-text]="limit.over">{{ limit.used | sgsNumber }}</td>
+                <td class="sgs-right sgs-num">
+                  <b>{{ limit.limit | sgsLimit }}</b>
+                  @if (limit.source === 'Override') { <span class="sgs-muted" style="text-decoration:line-through;margin-left:4px">{{ limit.planLimit | sgsLimit }}</span> }
+                </td>
+                <td>
+                  @if (limit.source === 'Override') { <span class="sgs-tag violet">Override</span> }
+                  @else { <span class="sgs-muted">{{ limit.source === 'SubscriptionUnits' ? 'Subscription units' : 'Plan' }}</span> }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="sgs-card">
+        <div class="sgs-card-head">
+          <div>
+            <h2 class="sgs-section-title">Overrides</h2>
+            <span class="sgs-caption">{{ visibleOverrides().length }} · auto-expire, every change audited</span>
+          </div>
+          @if (canOverride) { <button type="button" class="sgs-btn small primary" (click)="openAdd()">+ Add override</button> }
+        </div>
+
+        @for (item of visibleOverrides(); track item.id) {
+          <div style="padding:10px 0;border-top:1px solid #f1f5f9">
+            <div style="display:flex;justify-content:space-between;gap:8px;align-items:center">
+              <b>{{ overrideTitle(item) }}</b>
+              <span class="sgs-tag" [class.violet]="item.status === 'Pending'" [class.good]="item.status === 'Active'">
+                {{ item.status === 'Pending' ? 'Pending approval' : item.status }}
+              </span>
+            </div>
+            <div class="sgs-caption">
+              @if (item.expiresOn) { until {{ item.expiresOn | sgsDay:true }} · } @else { no end date · }
+              @if (item.approvedByName) { approved by {{ item.approvedByName }} · {{ item.approvedAtUtc | tenantDate:'d MMM':t.dates.timeZoneId }} }
+              @else { requested by {{ item.requestedByName || 'System' }} · {{ item.requestedAtUtc | tenantDate:'d MMM':t.dates.timeZoneId }} }
+            </div>
+            <div class="sgs-muted">“{{ item.reason }}”</div>
+            @if (canOverride) {
+              <div class="sgs-actions" style="margin-top:6px">
+                @if (item.status === 'Pending') {
+                  <button type="button" class="sgs-btn small primary" (click)="update.set({ item: item, kind: 'approve' })" [disabled]="!canApprove(item)"
+                          [title]="canApprove(item) ? '' : 'The person who asked for an override cannot approve it'">Approve</button>
+                  <button type="button" class="sgs-btn small" (click)="update.set({ item: item, kind: 'reject' })">Reject</button>
+                } @else {
+                  <button type="button" class="sgs-btn small" (click)="update.set({ item: item, kind: 'expiry' })">Edit expiry</button>
+                  <button type="button" class="sgs-btn small" (click)="update.set({ item: item, kind: 'remove' })">Remove</button>
+                }
+              </div>
+            }
+          </div>
+        } @empty {
+          <div class="sgs-muted">No overrides. This company gets exactly what its plan says.</div>
+        }
+
+        @if (pastOverrides().length) {
+          <details style="margin-top:8px">
+            <summary class="sgs-caption" style="cursor:pointer">{{ pastOverrides().length }} ended</summary>
+            @for (item of pastOverrides(); track item.id) {
+              <div class="sgs-caption" style="padding:4px 0">{{ overrideTitle(item) }} · {{ item.status }} · “{{ item.reason }}”</div>
+            }
+          </details>
+        }
+      </div>
+    </div>
+  </div>
+}
+
+@if (addOpen()) {
+  <sgs-action-dialog title="Add override" [context]="t.tenantName + ' · ' + t.plan.planName + ' v' + t.plan.planVersion" [status]="t.status"
+                     confirmLabel="Add override" [confirmDisabled]="addInvalid()" [busy]="addBusy()" [error]="addError()"
+                     [preview]="{ title: 'What happens', lines: [], notes: addNotes() }"
+                     (closed)="addOpen.set(false)" (confirmed)="confirmAdd()">
+    <div class="sgs-field">
+      <label for="sgs-ov-kind">Override</label>
+      <select id="sgs-ov-kind" class="sgs-select" [(ngModel)]="addKind" (ngModelChange)="addChanged(true)">
+        <option value="AddModule">Add a module outside the plan</option>
+        <option value="RemoveModule">Switch off a plan module</option>
+        <option value="Limit">Change a limit</option>
+        <option value="Rule">Change a lifecycle rule</option>
+      </select>
+    </div>
+    <div class="sgs-field">
+      <label for="sgs-ov-key">{{ addKind === 'Limit' ? 'Limit' : addKind === 'Rule' ? 'Rule' : 'Module' }}</label>
+      <select id="sgs-ov-key" class="sgs-select" [(ngModel)]="addKey" (ngModelChange)="addChanged()">
+        @for (option of keyOptions(); track option.key) { <option [value]="option.key">{{ option.label }}</option> }
+        @empty { <option value="" disabled>Nothing to choose</option> }
+      </select>
+    </div>
+    <div class="sgs-field-row">
+      @if (addKind === 'Limit' || addKind === 'Rule') {
+        <div class="sgs-field">
+          <label for="sgs-ov-value">{{ addKind === 'Rule' ? 'Days *' : 'New value' }}</label>
+          <input id="sgs-ov-value" class="sgs-input" type="number" min="0" [placeholder]="addKind === 'Limit' ? '∞' : ''"
+                 [(ngModel)]="addValue" (ngModelChange)="addChanged()" />
+        </div>
+      }
+      <div class="sgs-field">
+        <label for="sgs-ov-expiry">Ends on{{ addKind === 'AddModule' ? ' *' : '' }}</label>
+        <input id="sgs-ov-expiry" class="sgs-input" type="date" [min]="t.dates.today" [(ngModel)]="addExpiresOn" (ngModelChange)="addChanged()" />
+      </div>
+    </div>
+    <div class="sgs-field">
+      <label for="sgs-ov-reason">Reason *</label>
+      <textarea id="sgs-ov-reason" class="sgs-textarea" rows="2" maxlength="480" [(ngModel)]="addReason" (ngModelChange)="addChanged()"></textarea>
+    </div>
+  </sgs-action-dialog>
+}
+
+@if (update()) {
+  <sgs-reason-dialog [config]="updateConfig()" [busy]="updateBusy()" [error]="updateError()"
+                     (closed)="update.set(null)" (confirmed)="confirmUpdate($event)" />
+}

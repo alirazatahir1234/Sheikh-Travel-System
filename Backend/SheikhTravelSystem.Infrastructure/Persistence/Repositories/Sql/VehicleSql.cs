@@ -24,7 +24,8 @@ internal static class VehicleSql
         svc.NextDueDate AS NextServiceDue,
         svc.NextDueMileage AS NextDueMileage,
         svc.ServiceAlert AS ServiceAlert,
-        vimg.FileUrl AS ImageUrl
+        vimg.FileUrl AS ImageUrl,
+        v.DepartmentId
         """;
 
     internal const string ListFrom = """

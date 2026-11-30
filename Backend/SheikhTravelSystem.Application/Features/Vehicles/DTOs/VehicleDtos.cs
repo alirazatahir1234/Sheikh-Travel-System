@@ -12,7 +12,7 @@ public record VehicleListItemDto(
     DateTime? GpsLastSeenAt, bool GpsOnline, bool HasGpsDevice,
     double? LocationLatitude, double? LocationLongitude, DateTime? LocationLastUpdate,
     DateTime? NextServiceDue, decimal? NextDueMileage, string? ServiceAlert,
-    string? ImageUrl);
+    string? ImageUrl, int? DepartmentId = null);
 
 /// <summary>Platform Super Admin vehicle row including owning company.</summary>
 public record AdminCrossTenantVehicleDto(

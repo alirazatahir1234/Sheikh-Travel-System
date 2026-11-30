@@ -1,49 +1,101 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
-import { forkJoin, of } from 'rxjs';
+import { Component, OnDestroy, OnInit } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
+import { of } from 'rxjs';
 import { catchError, finalize } from 'rxjs/operators';
 import { GpsTrackingService } from '../../../core/services/gps-tracking.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
 import {
-  GpsDevice,
-  GpsDeviceCommand,
-  GpsDeviceCommandDetail,
-  GpsCommandLibraryItem,
+  BulkSendResult,
+  CommandActivityItem,
+  CommandActivityPage,
+  CommandCenterSettings,
+  CommandDevice,
+  CommandRiskLevel,
   SupportedCommand
 } from '../../../core/models/gps-tracking.model';
-import {
-  formatLastSeenLabel,
-  formatLastSeenTooltip,
-  resolveTrackerStatus,
-  vehicleDisplayLabel
-} from '../utils/tracker-status.util';
 
-interface CommandCard {
+/** One command as the Command Center shows it: plain name, risk group, what it needs. */
+export interface CommandOption {
   type: string;
   label: string;
-  description: string;
+  hint: string;
   icon: string;
-  colorClass: string;
+  risk: CommandRiskLevel;
   permission: string;
-  requiresCutoff: boolean;
-  requiresRelay: boolean;
-  needsAttributes: boolean;
+  needs?: 'cutoff' | 'relay';
+  fields?: AttributeField[];
 }
 
-type StatusFilter = 'all' | 'pending' | 'PendingApproval' | 'sent' | 'failed' | 'timeout' | 'cancelled';
-type DeviceRosterFilter = 'all' | 'online' | 'offline';
+interface AttributeField {
+  key: string;
+  label: string;
+  placeholder: string;
+}
 
-// APN/SERVER query cards (EV26R APN# / GPRSSET#) need no attributes; set forms use Custom.
-const ATTR_COMMANDS = new Set(['customSms', 'custom', 'heartbeat', 'timezone']);
+type Tab = 'console' | 'activity' | 'approvals' | 'bulk' | 'settings';
+type RosterFilter = 'all' | 'online' | 'offline' | 'immobilised' | 'waiting';
 
-/** Safe one-click actions shown per device row (still require confirm). */
-const QUICK_ACTIONS: { type: string; label: string; icon: string; permission: string }[] = [
-  { type: 'status', label: 'STATUS', icon: 'monitor_heart', permission: 'Gps.CommandSend' },
-  { type: 'positionSingle', label: 'URL / Location', icon: 'location_on', permission: 'Gps.CommandPositionRequest' },
-  { type: 'gprsset', label: 'GPRSSET', icon: 'cell_tower', permission: 'Gps.CommandSend' },
-  { type: 'restart', label: 'Restart', icon: 'restart_alt', permission: 'Gps.CommandRestart' },
+interface SafetyCheck {
+  label: string;
+  ok: boolean;
+  detail: string;
+}
+
+const COMMANDS: CommandOption[] = [
+  // Safe — read-only or harmless
+  { type: 'positionSingle', label: 'Locate now', hint: 'Ask the tracker for its position right away', icon: 'my_location', risk: 'Safe', permission: 'Gps.CommandPositionRequest' },
+  { type: 'status', label: 'Device status', hint: 'Battery, GPS, ignition and network', icon: 'monitor_heart', risk: 'Safe', permission: 'Gps.CommandSend' },
+  { type: 'check', label: 'Full check', hint: 'Complete device snapshot', icon: 'fact_check', risk: 'Safe', permission: 'Gps.CommandSend' },
+  { type: 'gprsset', label: 'Network snapshot', hint: 'APN and server the tracker uses', icon: 'cell_tower', risk: 'Safe', permission: 'Gps.CommandSend' },
+  { type: 'apn', label: 'Read APN', hint: 'Current mobile-data APN', icon: 'settings_ethernet', risk: 'Safe', permission: 'Gps.CommandSend' },
+  { type: 'version', label: 'Firmware version', hint: 'Tracker firmware', icon: 'info', risk: 'Safe', permission: 'Gps.CommandSend' },
+  { type: 'iccid', label: 'SIM ICCID', hint: 'SIM card serial', icon: 'sim_card', risk: 'Safe', permission: 'Gps.CommandSend' },
+  { type: 'imsi', label: 'SIM IMSI', hint: 'SIM subscriber id', icon: 'pin', risk: 'Safe', permission: 'Gps.CommandSend' },
+  { type: 'param', label: 'Parameters', hint: 'Configured tracker parameters', icon: 'tune', risk: 'Safe', permission: 'Gps.CommandSend' },
+  { type: 'battery', label: 'Battery', hint: 'Backup battery level', icon: 'battery_std', risk: 'Safe', permission: 'Gps.CommandSend' },
+  { type: 'signal', label: 'Signal', hint: 'GSM signal strength', icon: 'signal_cellular_alt', risk: 'Safe', permission: 'Gps.CommandSend' },
+  { type: 'buzzer', label: 'Sound buzzer', hint: 'Alert the driver in the cabin', icon: 'campaign', risk: 'Safe', permission: 'Gps.CommandBuzzer' },
+  // Caution — changes the device or the vehicle, reversible
+  { type: 'engineResume', label: 'Restore engine', hint: 'Let the vehicle start again', icon: 'power', risk: 'Caution', permission: 'Gps.CommandEngineCutoff', needs: 'cutoff' },
+  { type: 'restart', label: 'Restart tracker', hint: 'Reboot the device (goes offline briefly)', icon: 'restart_alt', risk: 'Caution', permission: 'Gps.CommandRestart' },
+  { type: 'server', label: 'Server settings', hint: 'Read where the tracker reports to', icon: 'dns', risk: 'Caution', permission: 'Gps.CommandSend' },
+  { type: 'heartbeat', label: 'Report interval', hint: 'How often the tracker checks in', icon: 'timer', risk: 'Caution', permission: 'Gps.CommandSend',
+    fields: [{ key: 'interval', label: 'Interval (seconds)', placeholder: '60' }] },
+  { type: 'timezone', label: 'Time zone', hint: 'Device clock offset', icon: 'schedule', risk: 'Caution', permission: 'Gps.CommandSend',
+    fields: [{ key: 'timezone', label: 'Time zone', placeholder: '+5' }] },
+  { type: 'custom', label: 'Custom command', hint: 'Raw command text — advanced', icon: 'terminal', risk: 'Caution', permission: 'Gps.CommandSend',
+    fields: [{ key: 'data', label: 'Command text', placeholder: 'e.g. STATUS#' }] },
+  { type: 'customSms', label: 'Custom SMS', hint: 'Raw SMS to the tracker SIM', icon: 'sms', risk: 'Caution', permission: 'Gps.CommandCustomSms',
+    fields: [{ key: 'phone', label: 'Tracker SIM number', placeholder: '+92…' }, { key: 'message', label: 'SMS text', placeholder: 'Raw command text' }] },
+  // Critical — can stop a vehicle
+  { type: 'engineStop', label: 'Immobilise', hint: 'Stop the engine from starting', icon: 'power_off', risk: 'Critical', permission: 'Gps.CommandEngineCutoff', needs: 'cutoff' },
+  { type: 'relayOn', label: 'Relay on', hint: 'Switch the connected output on', icon: 'toggle_on', risk: 'Critical', permission: 'Gps.CommandRelay', needs: 'relay' },
+  { type: 'relayOff', label: 'Relay off', hint: 'Switch the connected output off', icon: 'toggle_off', risk: 'Critical', permission: 'Gps.CommandRelay', needs: 'relay' },
 ];
+
+const STATUS_LABELS: Record<string, string> = {
+  PendingApproval: 'Awaiting approval',
+  armed: 'Armed',
+  pending: 'Queued',
+  sent: 'Sent',
+  acknowledged: 'Confirmed',
+  failed: 'Failed',
+  timeout: 'No reply',
+  cancelled: 'Cancelled',
+  expired: 'Expired',
+  not_configured: 'Not delivered'
+};
+
+const OPEN_STATUSES = ['PendingApproval', 'armed', 'pending'];
+const DEFAULT_SETTINGS: CommandCenterSettings = {
+  engineCutoffMaxSpeedKmh: 10,
+  maxPositionAgeMinutes: 10,
+  requireApprovalForCritical: true,
+  criticalExpiryMinutes: 10,
+  armedMaxMinutes: 120,
+  approvalTimeoutMinutes: 60
+};
 
 @Component({
   standalone: false,
@@ -52,511 +104,683 @@ const QUICK_ACTIONS: { type: string; label: string; icon: string; permission: st
   styleUrls: ['./gps-commands.component.scss']
 })
 export class GpsCommandsComponent implements OnInit, OnDestroy {
-  devices: GpsDevice[] = [];
-  selectedDeviceId: number | null = null;
-  commands: GpsDeviceCommand[] = [];
-  /** Unfiltered history for KPI tiles (status filter only affects the table). */
-  allCommandsForKpi: GpsDeviceCommand[] = [];
-  lastCommandDetail: GpsDeviceCommandDetail | null = null;
-  loading = false;
-  loadError: string | null = null;
-  sending = false;
-  statusFilter: StatusFilter = 'all';
-  deviceFilter: DeviceRosterFilter = 'all';
-  deviceSearch = '';
-  clockNow = Date.now();
-
-  pendingCard: CommandCard | null = null;
-  selectedReason = '';
-  smsPhone = '';
-  smsMessage = '';
-  attrData = '';
-  attrServer = '';
-  attrPort = '';
-  attrInterval = '';
-  attrTimezone = '';
-  readonly REASONS = ['Vehicle Theft', 'Unauthorized Driver', 'Police Request', 'Maintenance', 'Device Offline Recovery', 'Other'];
-
-  private readonly fallbackCards: CommandCard[] = [
-    { type: 'engineStop',     label: 'Engine Stop',       description: 'Remotely cut engine power (RELAY,1#)', icon: 'power_off',    colorClass: 'card-red',    permission: 'Gps.CommandEngineCutoff',    requiresCutoff: true,  requiresRelay: false, needsAttributes: false },
-    { type: 'engineResume',   label: 'Engine Resume',     description: 'Re-enable engine power (RELAY,0#)',  icon: 'power',           colorClass: 'card-green',  permission: 'Gps.CommandEngineCutoff',    requiresCutoff: true,  requiresRelay: false, needsAttributes: false },
-    { type: 'positionSingle', label: 'URL / Location',    description: 'Location link (URL# on VG03, WHERE# on EV26R)', icon: 'location_on', colorClass: 'card-blue', permission: 'Gps.CommandPositionRequest', requiresCutoff: false, requiresRelay: false, needsAttributes: false },
-    { type: 'restart',        label: 'Restart Device',    description: 'Reboot tracker (RESET#)',            icon: 'restart_alt',    colorClass: 'card-blue',   permission: 'Gps.CommandRestart',         requiresCutoff: false, requiresRelay: false, needsAttributes: false },
-    { type: 'status',         label: 'STATUS',            description: 'Battery, GPS, ACC, network (STATUS#)', icon: 'monitor_heart', colorClass: 'card-blue', permission: 'Gps.CommandSend', requiresCutoff: false, requiresRelay: false, needsAttributes: false },
-    { type: 'version',        label: 'VERSION',           description: 'Firmware version (VERSION#)',        icon: 'info',           colorClass: 'card-blue',   permission: 'Gps.CommandSend',            requiresCutoff: false, requiresRelay: false, needsAttributes: false },
-    { type: 'check',          label: 'CHECK',             description: 'Full device snapshot (CHECK#)',      icon: 'fact_check',     colorClass: 'card-blue',   permission: 'Gps.CommandSend',            requiresCutoff: false, requiresRelay: false, needsAttributes: false },
-    { type: 'iccid',          label: 'ICCID',             description: 'SIM ICCID (ICCID#)',                 icon: 'sim_card',       colorClass: 'card-blue',   permission: 'Gps.CommandSend',            requiresCutoff: false, requiresRelay: false, needsAttributes: false },
-    { type: 'imsi',           label: 'IMSI',              description: 'SIM IMSI (IMSI#)',                   icon: 'pin',            colorClass: 'card-blue',   permission: 'Gps.CommandSend',            requiresCutoff: false, requiresRelay: false, needsAttributes: false },
-    { type: 'apn',            label: 'APN',               description: 'Query current APN (APN#)',           icon: 'settings_ethernet', colorClass: 'card-blue', permission: 'Gps.CommandSend',         requiresCutoff: false, requiresRelay: false, needsAttributes: false },
-    { type: 'gprsset',        label: 'GPRSSET',           description: 'Network settings snapshot (GPRSSET#)', icon: 'cell_tower',  colorClass: 'card-blue',   permission: 'Gps.CommandSend',            requiresCutoff: false, requiresRelay: false, needsAttributes: false },
-    { type: 'server',         label: 'Network Settings',  description: 'APN/server via GPRSSET# (SERVER is set-only)', icon: 'dns', colorClass: 'card-blue', permission: 'Gps.CommandSend', requiresCutoff: false, requiresRelay: false, needsAttributes: false },
-    { type: 'relayOn',        label: 'Relay ON',          description: 'Activate connected relay/output',   icon: 'toggle_on',      colorClass: 'card-green',  permission: 'Gps.CommandRelay',           requiresCutoff: false, requiresRelay: true,  needsAttributes: false },
-    { type: 'relayOff',       label: 'Relay OFF',         description: 'Deactivate connected relay/output', icon: 'toggle_off',     colorClass: 'card-red',    permission: 'Gps.CommandRelay',           requiresCutoff: false, requiresRelay: true,  needsAttributes: false },
-    { type: 'buzzer',         label: 'Buzzer',            description: 'Trigger buzzer (may not be supported on this model)', icon: 'campaign', colorClass: 'card-gray', permission: 'Gps.CommandBuzzer', requiresCutoff: false, requiresRelay: false, needsAttributes: false },
-    { type: 'customSms',      label: 'Custom SMS',        description: 'Queue a raw SMS command (delivery not yet configured)', icon: 'sms', colorClass: 'card-gray', permission: 'Gps.CommandCustomSms', requiresCutoff: false, requiresRelay: false, needsAttributes: true },
-    { type: 'custom',         label: 'Custom Command',    description: 'Send a raw command string (advanced)', icon: 'terminal',     colorClass: 'card-gray',   permission: 'Gps.CommandSend',            requiresCutoff: false, requiresRelay: false, needsAttributes: true },
+  readonly commands = COMMANDS;
+  readonly riskGroups: { risk: CommandRiskLevel; title: string; caption: string }[] = [
+    { risk: 'Safe', title: 'Information', caption: 'Read-only — nothing changes on the vehicle' },
+    { risk: 'Caution', title: 'Device & engine', caption: 'Changes the tracker or lets the vehicle start' },
+    { risk: 'Critical', title: 'Stop the vehicle', caption: 'Checked against speed and position; may need a second person' }
+  ];
+  readonly reasons = ['Vehicle theft', 'Unauthorised driver', 'Police request', 'Non-payment / contract', 'Maintenance', 'Device troubleshooting', 'Customer request', 'Other'];
+  readonly activityStatuses = ['PendingApproval', 'armed', 'pending', 'sent', 'acknowledged', 'failed', 'timeout', 'expired', 'cancelled', 'not_configured'];
+  readonly rosterFilters: { key: RosterFilter; label: string }[] = [
+    { key: 'all', label: 'All' },
+    { key: 'online', label: 'Online' },
+    { key: 'offline', label: 'Offline' },
+    { key: 'immobilised', label: 'Immobilised' },
+    { key: 'waiting', label: 'Waiting' }
   ];
 
-  commandCards: CommandCard[] = [...this.fallbackCards];
-  /** All library/fallback cards before per-device filtering. */
-  private allCommandCards: CommandCard[] = [...this.fallbackCards];
-  libraryReady = false;
+  tab: Tab = 'console';
 
-  private refreshTimer: ReturnType<typeof setInterval> | null = null;
-  private clockTimer: ReturnType<typeof setInterval> | null = null;
-  private pendingDeepLinkCommand: string | null = null;
+  // Roster
+  devices: CommandDevice[] = [];
+  devicesLoading = true;
+  devicesError: string | null = null;
+  devicesForbidden = false;
+  rosterFilter: RosterFilter = 'all';
+  rosterSearch = '';
+  selectedId: number | null = null;
+  supported: Record<string, SupportedCommand> = {};
+
+  // Console — this vehicle's recent commands
+  vehicleActivity: CommandActivityItem[] = [];
+  vehicleActivityLoading = false;
+
+  // Send dialog
+  dialog: CommandOption | null = null;
+  dialogReason = '';
+  dialogNote = '';
+  dialogConfirmText = '';
+  dialogAttrs: Record<string, string> = {};
+  sending = false;
+
+  // Activity tab
+  activity: CommandActivityPage | null = null;
+  activityLoading = false;
+  activityError: string | null = null;
+  activityStatus = '';
+  activityCommandType = '';
+  activityDeviceId: number | null = null;
+  activityFrom = '';
+  activityTo = '';
+  activityPage = 1;
+  readonly activityPageSize = 25;
+  drawer: CommandActivityItem | null = null;
+
+  // Approvals
+  approvals: CommandActivityItem[] = [];
+  approvalsLoading = false;
+  pendingApprovalCount = 0;
+
+  // Bulk
+  bulkSelected = new Set<number>();
+  bulkSearch = '';
+  bulkCommandType = 'positionSingle';
+  bulkReason = '';
+  bulkNote = '';
+  bulkAttrs: Record<string, string> = {};
+  bulkSending = false;
+  bulkResult: BulkSendResult | null = null;
+  bulkConfirm = false;
+
+  // Settings
+  settings: CommandCenterSettings = { ...DEFAULT_SETTINGS };
+  settingsDraft: CommandCenterSettings = { ...DEFAULT_SETTINGS };
+  settingsSaving = false;
+
+  now = Date.now();
+  private timers: ReturnType<typeof setInterval>[] = [];
+  private deepLinkCommand: string | null = null;
 
   constructor(
     private gps: GpsTrackingService,
     private auth: AuthService,
     private toast: UiToastService,
-    private route: ActivatedRoute
+    private route: ActivatedRoute,
+    private router: Router
   ) {}
 
   ngOnInit(): void {
-    const deepLinkDeviceId = Number(this.route.snapshot.queryParamMap.get('deviceId')) || null;
-    this.pendingDeepLinkCommand = this.route.snapshot.queryParamMap.get('command');
+    const params = this.route.snapshot.queryParamMap;
+    const deepDevice = Number(params.get('deviceId')) || null;
+    this.deepLinkCommand = params.get('command');
+    const tabParam = params.get('tab') as Tab | null;
+    if (tabParam && this.canSeeTab(tabParam)) this.tab = tabParam;
 
-    forkJoin({
-      lib: this.gps.getCommandLibrary().pipe(catchError(() => of([] as GpsCommandLibraryItem[]))),
-      devices: this.gps.getDevices().pipe(catchError(err => {
-        this.loadError = err?.error?.message || err?.message || 'Failed to load devices.';
-        return of([] as GpsDevice[]);
-      }))
-    }).subscribe(({ lib, devices }) => {
-      if (lib?.length) {
-        this.allCommandCards = this.mergeLibraryCards(lib);
-      } else {
-        this.allCommandCards = [...this.fallbackCards];
-      }
-      this.libraryReady = true;
+    this.loadSettings();
+    this.loadDevices(deepDevice);
+    this.loadApprovalCount();
+    if (this.tab === 'activity') this.loadActivity();
+    if (this.tab === 'approvals') this.loadApprovals();
 
-      this.devices = devices.filter(x => x.isActive);
-      if (this.devices.length) {
-        const match = deepLinkDeviceId && this.devices.some(x => x.id === deepLinkDeviceId);
-        this.selectedDeviceId = match ? deepLinkDeviceId : this.devices[0].id;
-        this.refreshDeviceCommandCards();
-        this.loadCommands();
-        this.tryApplyDeepLinkCommand();
-      } else {
-        this.commandCards = [...this.allCommandCards];
-      }
-    });
-    this.refreshTimer = setInterval(() => {
-      this.refreshSelectedDeviceTelemetry();
-      this.loadCommands();
-    }, 15_000);
-    this.clockTimer = setInterval(() => { this.clockNow = Date.now(); }, 30_000);
-  }
-
-  /** Keep Ignition / Relay badges in sync — devices were previously loaded once and went stale. */
-  private refreshSelectedDeviceTelemetry(): void {
-    if (!this.selectedDeviceId) return;
-    this.gps.getDevices().pipe(catchError(() => of([] as GpsDevice[]))).subscribe(devices => {
-      const active = (devices || []).filter(x => x.isActive);
-      if (!active.length) return;
-      this.devices = active;
-      if (!this.devices.some(d => d.id === this.selectedDeviceId)) {
-        this.selectedDeviceId = this.devices[0].id;
-        this.refreshDeviceCommandCards();
-      }
-    });
-  }
-
-  private tryApplyDeepLinkCommand(): void {
-    if (!this.pendingDeepLinkCommand || !this.libraryReady) return;
-    const key = this.pendingDeepLinkCommand;
-    this.pendingDeepLinkCommand = null;
-    const card = this.commandCards.find(c => c.type === key)
-      || this.allCommandCards.find(c => c.type === key);
-    if (card && !this.isCardDisabled(card)) {
-      this.send(card);
-    } else if (card) {
-      const reason = this.cardDisabledReason(card);
-      this.toast.warning(reason || `Cannot open command "${key}" for this device.`);
-    } else {
-      this.toast.warning(`Unknown or unsupported command "${key}" for this device.`);
-    }
-  }
-
-  /** Reload per-device supported commands and filter visible cards. */
-  private refreshDeviceCommandCards(): void {
-    const deviceId = this.selectedDeviceId;
-    if (!deviceId) {
-      this.commandCards = [...this.allCommandCards];
-      return;
-    }
-
-    this.gps.getSupportedCommands(deviceId).pipe(
-      catchError(() => of([] as SupportedCommand[]))
-    ).subscribe(supported => {
-      if (!supported?.length) {
-        // API empty/failed — fall back to capability-gated full library.
-        this.commandCards = [...this.allCommandCards];
-        return;
-      }
-      const available = new Set(
-        supported.filter(s => s.available).map(s => s.type)
-      );
-      this.commandCards = this.allCommandCards.filter(c => available.has(c.type));
-    });
-  }
-
-  private mergeLibraryCards(lib: GpsCommandLibraryItem[]): CommandCard[] {
-    const meta: Record<string, Partial<CommandCard>> = {};
-    for (const c of this.fallbackCards) meta[c.type] = c;
-
-    return lib
-      .filter(x => x.isActive)
-      .sort((a, b) => a.sortOrder - b.sortOrder)
-      .map(x => {
-        const known = meta[x.commandKey];
-        return {
-          type: x.commandKey,
-          label: x.displayName,
-          description: x.description || x.category,
-          icon: known?.icon || 'tune',
-          colorClass: known?.colorClass || (x.dangerLevel === 'Critical' || x.dangerLevel === 'High' ? 'card-red' : 'card-blue'),
-          permission: known?.permission || 'Gps.CommandSend',
-          requiresCutoff: x.requiredCapabilityKey === 'EngineCut' || !!known?.requiresCutoff,
-          requiresRelay: x.requiredCapabilityKey === 'Relay' || !!known?.requiresRelay,
-          needsAttributes: ATTR_COMMANDS.has(x.commandKey) || !!known?.needsAttributes
-        } as CommandCard;
-      });
+    this.timers.push(setInterval(() => this.refreshTick(), 15_000));
+    this.timers.push(setInterval(() => { this.now = Date.now(); }, 10_000));
   }
 
   ngOnDestroy(): void {
-    if (this.refreshTimer) clearInterval(this.refreshTimer);
-    if (this.clockTimer) clearInterval(this.clockTimer);
+    this.timers.forEach(t => clearInterval(t));
   }
 
-  loadCommands(): void {
-    if (!this.selectedDeviceId) return;
-    this.loading = true;
-    this.loadError = null;
-    const status = this.statusFilter === 'all' ? undefined : this.statusFilter;
-    forkJoin({
-      filtered: this.gps.getCommands(this.selectedDeviceId, { status }).pipe(
-        catchError(err => {
-          this.loadError = err?.error?.message || err?.message || 'Failed to load command history.';
-          return of([] as GpsDeviceCommand[]);
-        })
-      ),
-      all: this.gps.getCommands(this.selectedDeviceId).pipe(catchError(() => of([] as GpsDeviceCommand[])))
-    }).pipe(finalize(() => { this.loading = false; })).subscribe(({ filtered, all }) => {
-      this.commands = filtered;
-      this.allCommandsForKpi = all;
-      this.loadLastCommandDetail(all[0]?.id);
-    });
+  private refreshTick(): void {
+    this.loadDevices(null, true);
+    this.loadApprovalCount();
+    if (this.tab === 'console' && this.selectedId) this.loadVehicleActivity(true);
+    if (this.tab === 'activity' && !this.drawer) this.loadActivity(true);
+    if (this.tab === 'approvals') this.loadApprovals(true);
   }
 
-  private loadLastCommandDetail(id?: number): void {
-    if (!id) {
-      this.lastCommandDetail = null;
-      return;
+  // ── Permissions & tabs ──────────────────────────────────────────────────
+  can(permission: string): boolean {
+    return this.auth.hasPermission(permission);
+  }
+
+  canSeeTab(tab: Tab): boolean {
+    switch (tab) {
+      case 'approvals': return this.can('Gps.CommandApprove');
+      case 'bulk': return this.can('Gps.CommandSend');
+      default: return true;
     }
-    this.gps.getCommandById(id).pipe(catchError(() => of(null))).subscribe(detail => {
-      this.lastCommandDetail = detail;
-    });
   }
 
-  setStatusFilter(filter: StatusFilter): void {
-    this.statusFilter = filter;
-    this.loadCommands();
+  setTab(tab: Tab): void {
+    if (!this.canSeeTab(tab)) return;
+    this.tab = tab;
+    this.router.navigate([], { relativeTo: this.route, queryParams: { tab }, queryParamsHandling: 'merge', replaceUrl: true });
+    if (tab === 'activity') this.loadActivity();
+    if (tab === 'approvals') this.loadApprovals();
+    if (tab === 'console' && this.selectedId) this.loadVehicleActivity();
+    if (tab === 'settings') this.settingsDraft = { ...this.settings };
   }
 
-  setDeviceFilter(filter: DeviceRosterFilter): void {
-    this.deviceFilter = filter;
-  }
-
-  get filteredDevices(): GpsDevice[] {
-    const q = this.deviceSearch.trim().toLowerCase();
-    return this.devices.filter(d => {
-      if (this.deviceFilter === 'online' && !d.isOnline) return false;
-      if (this.deviceFilter === 'offline' && d.isOnline) return false;
-      if (!q) return true;
-      const hay = [
-        d.name, d.uniqueId, d.vehicleName, d.plateNumber, d.model,
-        d.simNumber, d.phone, d.traccarDeviceId != null ? String(d.traccarDeviceId) : ''
-      ].filter(Boolean).join(' ').toLowerCase();
-      return hay.includes(q);
-    });
-  }
-
-  get deviceKpis() {
-    const online = this.devices.filter(d => !!d.isOnline).length;
-    return [
-      { filter: 'all' as DeviceRosterFilter, label: 'All', value: this.devices.length, color: '#64748b' },
-      { filter: 'online' as DeviceRosterFilter, label: 'Online', value: online, color: '#16a34a' },
-      { filter: 'offline' as DeviceRosterFilter, label: 'Offline', value: this.devices.length - online, color: '#dc2626' },
-    ];
-  }
-
-  get kpiTiles() {
-    const source = this.allCommandsForKpi.length ? this.allCommandsForKpi : this.commands;
-    const count = (status: string) => source.filter(c => c.status === status).length;
-    return [
-      { filter: 'all' as StatusFilter,      label: 'Total',     value: source.length, icon: 'list',           color: '#64748b' },
-      { filter: 'PendingApproval' as StatusFilter, label: 'Awaiting', value: count('PendingApproval'), icon: 'pending_actions', color: '#8b5cf6' },
-      { filter: 'pending' as StatusFilter,  label: 'Pending',   value: count('pending'),      icon: 'hourglass_top',  color: '#f59e0b' },
-      { filter: 'sent' as StatusFilter,     label: 'Sent',      value: count('sent'),          icon: 'send',           color: '#3b82f6' },
-      { filter: 'failed' as StatusFilter,   label: 'Failed',    value: count('failed'),        icon: 'error',          color: '#ef4444' },
-      { filter: 'timeout' as StatusFilter,  label: 'Timeout',   value: count('timeout'),       icon: 'schedule',       color: '#ea580c' },
-      { filter: 'cancelled' as StatusFilter, label: 'Cancelled', value: count('cancelled'),    icon: 'block',          color: '#94a3b8' },
-    ];
-  }
-
-  canView(): boolean {
-    // Device Commands page is platform SUPER_ADMIN only (fleet owners must not use it).
-    return this.auth.hasRole('SUPER_ADMIN');
-  }
-
-  isCardDisabled(card: CommandCard): boolean {
-    if (!this.selectedDeviceId || this.sending) return true;
-    if (!this.auth.hasPermission(card.permission)) return true;
-    if (card.requiresCutoff && !this.selectedDevice()?.supportsEngineCutoff) return true;
-    if (card.requiresRelay && !this.selectedDevice()?.supportsRelay) return true;
-    return false;
-  }
-
-  cardDisabledReason(card: CommandCard): string | null {
-    if (!this.auth.hasPermission(card.permission)) return 'You do not have permission for this command';
-    if (card.requiresCutoff && !this.selectedDevice()?.supportsEngineCutoff) return 'Device does not support engine cut-off';
-    if (card.requiresRelay && !this.selectedDevice()?.supportsRelay) return 'Device does not support relay control';
-    return null;
-  }
-
-  /** Permission-gated safe actions — backend still validates model support. */
-  quickActionsFor(_device: GpsDevice): typeof QUICK_ACTIONS {
-    return QUICK_ACTIONS.filter(a => this.auth.hasPermission(a.permission));
-  }
-
-  sendQuick(device: GpsDevice, type: string, event?: Event): void {
-    event?.stopPropagation();
-    this.selectDevice(device.id);
-    const card = this.commandCards.find(c => c.type === type)
-      || this.allCommandCards.find(c => c.type === type);
-    if (!card) {
-      this.toast.warning(`Command "${type}" is not available for this device.`);
-      return;
-    }
-    // Allow quick send even if supported-set still loading — backend validates.
-    if (!this.auth.hasPermission(card.permission)) {
-      this.toast.warning('You do not have permission for this command');
-      return;
-    }
-    this.send(card);
-  }
-
-  send(card: CommandCard): void {
-    if (this.isCardDisabled(card)) {
-      const reason = this.cardDisabledReason(card);
-      if (reason) this.toast.warning(reason);
-      return;
-    }
-    this.pendingCard = card;
-    this.selectedReason = card.type === 'status' || card.type === 'positionSingle' || card.type === 'gprsset' || card.type === 'version'
-      ? 'Device Offline Recovery'
-      : '';
-    this.smsPhone = '';
-    this.smsMessage = '';
-    this.attrData = '';
-    this.attrServer = '';
-    this.attrPort = '';
-    this.attrInterval = '';
-    this.attrTimezone = '';
-  }
-
-  canConfirm(): boolean {
-    if (!this.pendingCard) return false;
-    if (!this.selectedReason) return false;
-    const t = this.pendingCard.type;
-    if (t === 'customSms' && (!this.smsPhone.trim() || !this.smsMessage.trim())) return false;
-    if (t === 'custom' && !this.attrData.trim()) return false;
-    if (t === 'heartbeat' && !this.attrInterval.trim()) return false;
-    if (t === 'timezone' && !this.attrTimezone.trim()) return false;
-    return true;
-  }
-
-  private buildAttributes(): Record<string, string> | undefined {
-    if (!this.pendingCard) return undefined;
-    const t = this.pendingCard.type;
-    if (t === 'customSms') return { phone: this.smsPhone.trim(), message: this.smsMessage.trim() };
-    if (t === 'custom') return { data: this.attrData.trim() };
-    if (t === 'heartbeat') return { interval: this.attrInterval.trim() };
-    if (t === 'timezone') return { timezone: this.attrTimezone.trim() };
-    return undefined;
-  }
-
-  confirmSend(): void {
-    if (!this.pendingCard || !this.selectedDeviceId || !this.canConfirm()) return;
-    this.sending = true;
-    const attributes = this.buildAttributes();
-    const label = this.pendingCard.label;
-
-    this.gps.sendCommand(this.selectedDeviceId, this.pendingCard.type, this.selectedReason, attributes).subscribe({
-      next: (id) => {
-        this.gps.getCommandById(id).subscribe({
-          next: (detail) => {
-            this.toast.success(this.messageForCommandStatus(detail?.command?.status, label));
-            this.sending = false;
-            this.pendingCard = null;
-            this.lastCommandDetail = detail;
-            this.loadCommands();
-          },
-          error: () => {
-            this.toast.success(`${label} submitted`);
-            this.sending = false;
-            this.pendingCard = null;
-            this.loadCommands();
-          }
-        });
+  // ── Roster ──────────────────────────────────────────────────────────────
+  loadDevices(selectId: number | null = null, silent = false): void {
+    if (!silent) this.devicesLoading = true;
+    this.gps.getCommandDevices().pipe(finalize(() => { this.devicesLoading = false; })).subscribe({
+      next: list => {
+        this.devicesError = null;
+        this.devicesForbidden = false;
+        this.devices = (list || []).filter(d => d.isActive);
+        const wanted = selectId ?? this.selectedId;
+        if (wanted && this.devices.some(d => d.id === wanted)) {
+          if (this.selectedId !== wanted) this.select(wanted);
+        } else if (this.devices.length && !this.devices.some(d => d.id === this.selectedId)) {
+          this.selectedId = null;
+          this.select(this.devices[0].id);
+        }
+        if (this.deepLinkCommand) this.applyDeepLink();
       },
       error: err => {
-        this.toast.error(err?.error?.message ?? 'Command failed');
-        this.sending = false;
+        if (silent) return;
+        this.devicesForbidden = err?.status === 403;
+        this.devicesError = this.devicesForbidden
+          ? 'Your role cannot see trackers for commands. Ask an administrator for the "View device commands" permission.'
+          : this.errorText(err, 'Could not load vehicles. Check your connection and try again.');
       }
     });
   }
 
-  private messageForCommandStatus(status: string | undefined, label: string): string {
-    switch (status) {
-      case 'PendingApproval':
-        return `${label} queued for approval`;
-      case 'sent':
-      case 'acknowledged':
-        return `${label} sent to device`;
-      case 'not_configured':
-        return `${label} logged — delivery not configured`;
-      case 'failed':
-        return `${label} failed to reach device`;
-      case 'pending':
-        return `${label} queued — will retry if needed`;
-      default:
-        return `${label} submitted`;
+  get rosterCounts(): Record<RosterFilter, number> {
+    const d = this.devices;
+    return {
+      all: d.length,
+      online: d.filter(x => x.isOnline).length,
+      offline: d.filter(x => !x.isOnline).length,
+      immobilised: d.filter(x => x.engineState === 'Immobilised').length,
+      waiting: d.filter(x => x.openCommandCount > 0).length
+    };
+  }
+
+  get filteredDevices(): CommandDevice[] {
+    const q = this.rosterSearch.trim().toLowerCase();
+    return this.devices.filter(d => {
+      switch (this.rosterFilter) {
+        case 'online': if (!d.isOnline) return false; break;
+        case 'offline': if (d.isOnline) return false; break;
+        case 'immobilised': if (d.engineState !== 'Immobilised') return false; break;
+        case 'waiting': if (d.openCommandCount === 0) return false; break;
+      }
+      if (!q) return true;
+      return [d.vehicleName, d.plateNumber, d.driverName, d.name, d.uniqueId, d.simNumber, d.model]
+        .filter(Boolean).join(' ').toLowerCase().includes(q);
+    });
+  }
+
+  get selected(): CommandDevice | undefined {
+    return this.devices.find(d => d.id === this.selectedId);
+  }
+
+  select(id: number): void {
+    if (this.selectedId === id) return;
+    this.selectedId = id;
+    this.vehicleActivity = [];
+    this.supported = {};
+    this.gps.getSupportedCommands(id).pipe(catchError(() => of([] as SupportedCommand[]))).subscribe(list => {
+      if (this.selectedId !== id) return;
+      const map: Record<string, SupportedCommand> = {};
+      (list || []).forEach(s => { map[s.type] = s; });
+      this.supported = map;
+    });
+    this.loadVehicleActivity();
+  }
+
+  vehicleTitle(d: CommandDevice | undefined): string {
+    if (!d) return '';
+    return d.vehicleName || d.plateNumber || d.name || d.uniqueId;
+  }
+
+  engineLabel(state: string): string {
+    switch (state) {
+      case 'Immobilised': return 'Immobilised';
+      case 'Armed': return 'Cut-off armed';
+      case 'AwaitingApproval': return 'Cut-off awaiting approval';
+      case 'Sending': return 'Cut-off sending';
+      default: return 'Engine enabled';
     }
   }
 
-  cancelSend(): void {
-    this.pendingCard = null;
-    this.selectedReason = '';
+  engineClass(state: string): string {
+    switch (state) {
+      case 'Immobilised': return 'st-red';
+      case 'Armed': case 'AwaitingApproval': case 'Sending': return 'st-amber';
+      default: return 'st-green';
+    }
   }
 
-  canRetry(c: GpsDeviceCommand): boolean {
-    return (c.status === 'failed' || c.status === 'timeout') && this.auth.hasPermission('Gps.CommandRetry');
+  ageMs(iso?: string | null): number | null {
+    if (!iso) return null;
+    const t = Date.parse(iso);
+    return Number.isNaN(t) ? null : Math.max(0, this.now - t);
   }
 
-  canCancel(c: GpsDeviceCommand): boolean {
-    return (c.status === 'pending' || c.status === 'PendingApproval')
-      && this.auth.hasPermission('Gps.CommandCancel');
+  ago(iso?: string | null): string {
+    const ms = this.ageMs(iso);
+    if (ms === null) return 'never';
+    const s = Math.floor(ms / 1000);
+    if (s < 60) return `${s}s ago`;
+    const m = Math.floor(s / 60);
+    if (m < 60) return `${m} min ago`;
+    const h = Math.floor(m / 60);
+    if (h < 24) return `${h} h ${m % 60} min ago`;
+    return `${Math.floor(h / 24)} d ago`;
   }
 
-  canApprove(c: GpsDeviceCommand): boolean {
-    return c.status === 'PendingApproval' && this.auth.hasPermission('Gps.CommandApprove');
+  until(iso?: string | null): string {
+    if (!iso) return '';
+    const ms = Date.parse(iso) - this.now;
+    if (Number.isNaN(ms)) return '';
+    if (ms <= 0) return 'expiring';
+    const m = Math.ceil(ms / 60000);
+    return m < 60 ? `${m} min left` : `${Math.floor(m / 60)} h ${m % 60} min left`;
   }
 
-  retry(c: GpsDeviceCommand): void {
-    if (!confirm(`Retry "${c.commandType}" on this device?`)) return;
-    this.gps.retryCommand(c.id).subscribe({
-      next: () => { this.toast.success('Command retried'); this.loadCommands(); },
-      error: err => this.toast.error(err?.error?.message ?? 'Retry failed')
-    });
+  // ── Commands on the selected vehicle ────────────────────────────────────
+  commandsFor(risk: CommandRiskLevel): CommandOption[] {
+    return this.commands.filter(c => c.risk === risk && this.can(c.permission));
   }
 
-  cancel(c: GpsDeviceCommand): void {
-    this.gps.cancelCommand(c.id).subscribe({
-      next: () => { this.toast.success('Command cancelled'); this.loadCommands(); },
-      error: err => this.toast.error(err?.error?.message ?? 'Cancel failed')
-    });
+  unavailableReason(c: CommandOption, d: CommandDevice | undefined = this.selected): string | null {
+    if (!d) return 'Choose a vehicle';
+    if (!this.can(c.permission)) return 'You do not have permission for this command';
+    if (c.needs === 'cutoff' && !d.supportsEngineCutoff) return 'This tracker is not wired for engine cut-off';
+    if (c.needs === 'relay' && !d.supportsRelay) return 'This tracker has no relay output';
+    const s = this.supported[c.type];
+    if (s && !s.available) return s.reason || 'Not supported by this tracker model';
+    return null;
   }
 
-  approve(c: GpsDeviceCommand): void {
-    if (!confirm(`Approve and send "${c.commandType}" to the device?`)) return;
-    this.gps.approveCommand(c.id, true).subscribe({
-      next: () => {
-        this.toast.success('Approved — dispatching to device');
-        this.loadCommands();
+  open(c: CommandOption): void {
+    const why = this.unavailableReason(c);
+    if (why) { this.toast.warning(why); return; }
+    this.dialog = c;
+    this.dialogReason = c.risk === 'Safe' ? 'Device troubleshooting' : '';
+    this.dialogNote = '';
+    this.dialogConfirmText = '';
+    this.dialogAttrs = {};
+  }
+
+  closeDialog(): void {
+    if (this.sending) return;
+    this.dialog = null;
+  }
+
+  /** Pre-send checks shown on critical commands. The server checks again and has the final say. */
+  get safetyChecks(): SafetyCheck[] {
+    const d = this.selected;
+    if (!d) return [];
+    const s = this.settings;
+    const age = this.ageMs(d.lastPositionAt);
+    const fresh = age !== null && age <= s.maxPositionAgeMinutes * 60000;
+    const speed = d.lastSpeed ?? null;
+    const slow = speed !== null && speed < s.engineCutoffMaxSpeedKmh;
+    return [
+      { label: 'Tracker online', ok: d.isOnline, detail: d.isOnline ? `Seen ${this.ago(d.lastSeenAt)}` : `Last seen ${this.ago(d.lastSeenAt)} — sends when it reconnects` },
+      { label: 'Fresh position', ok: fresh, detail: fresh ? `Fix ${this.ago(d.lastPositionAt)}` : `Fix ${this.ago(d.lastPositionAt)} — older than ${s.maxPositionAgeMinutes} min` },
+      { label: `Below ${s.engineCutoffMaxSpeedKmh} km/h`, ok: slow, detail: speed === null ? 'Speed unknown' : `${Math.round(speed)} km/h now` }
+    ];
+  }
+
+  get willArm(): boolean {
+    return this.dialog?.risk === 'Critical' && this.safetyChecks.slice(1).some(c => !c.ok);
+  }
+
+  get needsSecondPerson(): boolean {
+    return this.dialog?.risk === 'Critical' && this.settings.requireApprovalForCritical && !this.can('Platform.Gps.Approve');
+  }
+
+  get confirmPhrase(): string {
+    const d = this.selected;
+    return (d?.plateNumber || d?.vehicleName || d?.name || '').trim();
+  }
+
+  canSubmit(): boolean {
+    const c = this.dialog;
+    if (!c || !this.selected || this.sending) return false;
+    if (c.risk !== 'Safe' && !this.dialogReason) return false;
+    if (this.dialogReason === 'Other' && !this.dialogNote.trim()) return false;
+    for (const f of c.fields ?? []) if (!(this.dialogAttrs[f.key] || '').trim()) return false;
+    if (c.risk === 'Critical' && this.confirmPhrase
+      && this.dialogConfirmText.trim().toLowerCase() !== this.confirmPhrase.toLowerCase()) return false;
+    return true;
+  }
+
+  submit(): void {
+    const c = this.dialog;
+    const d = this.selected;
+    if (!c || !d || !this.canSubmit()) return;
+    this.sending = true;
+    const attributes = c.fields?.length
+      ? Object.fromEntries(c.fields.map(f => [f.key, (this.dialogAttrs[f.key] || '').trim()]))
+      : undefined;
+    this.gps.sendCommandWithResult({
+      gpsDeviceId: d.id,
+      commandType: c.type,
+      reason: this.dialogReason || undefined,
+      note: this.dialogNote.trim() || undefined,
+      source: 'console',
+      attributes
+    }).pipe(finalize(() => { this.sending = false; })).subscribe({
+      next: res => {
+        const msg = res.message || `${c.label} submitted`;
+        if (/^armed|approval/i.test(msg)) this.toast.info(msg, c.label, 6000);
+        else this.toast.success(msg, c.label);
+        this.dialog = null;
+        this.loadVehicleActivity();
+        this.loadDevices(null, true);
+        this.loadApprovalCount();
       },
-      error: err => this.toast.error(err?.error?.message ?? 'Approve failed')
+      error: err => this.toast.error(this.errorText(err, `${c.label} could not be sent`), c.label)
     });
   }
 
-  reject(c: GpsDeviceCommand): void {
-    if (!confirm(`Reject "${c.commandType}"?`)) return;
-    this.gps.approveCommand(c.id, false, 'Rejected by operator').subscribe({
-      next: () => {
-        this.toast.success('Command rejected');
-        this.loadCommands();
+  private applyDeepLink(): void {
+    const key = this.deepLinkCommand;
+    this.deepLinkCommand = null;
+    if (!key) return;
+    const c = this.commands.find(x => x.type === key);
+    if (!c) { this.toast.warning(`Unknown command "${key}".`); return; }
+    this.tab = 'console';
+    // Wait for the supported-commands lookup of the selected vehicle.
+    setTimeout(() => this.open(c), 400);
+  }
+
+  loadVehicleActivity(silent = false): void {
+    const id = this.selectedId;
+    if (!id) return;
+    if (!silent) this.vehicleActivityLoading = true;
+    this.gps.getCommandActivity({ gpsDeviceId: id, page: 1, pageSize: 15 })
+      .pipe(finalize(() => { this.vehicleActivityLoading = false; }))
+      .subscribe({
+        next: page => { if (this.selectedId === id) this.vehicleActivity = page?.items ?? []; },
+        error: () => { if (!silent) this.vehicleActivity = []; }
+      });
+  }
+
+  // ── Row actions (all tabs) ──────────────────────────────────────────────
+  statusLabel(s: string): string { return STATUS_LABELS[s] ?? s; }
+
+  statusClass(s: string): string {
+    switch (s) {
+      case 'PendingApproval': return 'b-purple';
+      case 'armed': return 'b-amber';
+      case 'pending': return 'b-blue';
+      case 'sent': case 'acknowledged': return 'b-green';
+      case 'failed': case 'timeout': return 'b-red';
+      default: return 'b-gray';
+    }
+  }
+
+  riskClass(r: string): string {
+    return r === 'Critical' ? 'r-critical' : r === 'Caution' ? 'r-caution' : 'r-safe';
+  }
+
+  isOpen(item: CommandActivityItem): boolean { return OPEN_STATUSES.includes(item.status); }
+
+  isMine(item: CommandActivityItem): boolean {
+    const me = this.auth.getCurrentUser()?.userId;
+    return me != null && item.requestedBy === String(me);
+  }
+
+  canCancel(item: CommandActivityItem): boolean { return this.isOpen(item) && this.can('Gps.CommandCancel'); }
+  canRetry(item: CommandActivityItem): boolean { return (item.status === 'failed' || item.status === 'timeout') && this.can('Gps.CommandRetry'); }
+  canDecide(item: CommandActivityItem): boolean { return item.status === 'PendingApproval' && this.can('Gps.CommandApprove'); }
+
+  cancel(item: CommandActivityItem, ev?: Event): void {
+    ev?.stopPropagation();
+    if (!confirm(`Cancel "${item.label}" for ${item.vehicleName || item.deviceName}?`)) return;
+    this.gps.cancelCommand(item.id, 'Cancelled in Command Center').subscribe({
+      next: () => { this.toast.success('Command cancelled'); this.afterAction(); },
+      error: err => this.toast.error(this.errorText(err, 'Cancel failed'))
+    });
+  }
+
+  retry(item: CommandActivityItem, ev?: Event): void {
+    ev?.stopPropagation();
+    if (!confirm(`Send "${item.label}" again to ${item.vehicleName || item.deviceName}?`)) return;
+    this.gps.retryCommand(item.id).subscribe({
+      next: () => { this.toast.success('Sent again'); this.afterAction(); },
+      error: err => this.toast.error(this.errorText(err, 'Retry failed'))
+    });
+  }
+
+  decide(item: CommandActivityItem, approve: boolean, ev?: Event): void {
+    ev?.stopPropagation();
+    if (approve && this.isMine(item)) {
+      this.toast.warning('You requested this command, so someone else must approve it.');
+      return;
+    }
+    const verb = approve ? 'Approve and send' : 'Reject';
+    if (!confirm(`${verb} "${item.label}" for ${item.vehicleName || item.deviceName}?`)) return;
+    this.gps.approveCommand(item.id, approve, approve ? undefined : 'Rejected in Command Center').subscribe({
+      next: () => { this.toast.success(approve ? 'Approved' : 'Rejected'); this.afterAction(); },
+      error: err => this.toast.error(this.errorText(err, approve ? 'Approve failed' : 'Reject failed'))
+    });
+  }
+
+  private afterAction(): void {
+    this.drawer = null;
+    this.loadDevices(null, true);
+    this.loadApprovalCount();
+    if (this.tab === 'console') this.loadVehicleActivity(true);
+    if (this.tab === 'activity') this.loadActivity(true);
+    if (this.tab === 'approvals') this.loadApprovals(true);
+  }
+
+  openDrawer(item: CommandActivityItem): void { this.drawer = item; }
+  closeDrawer(): void { this.drawer = null; }
+
+  // ── Activity tab ────────────────────────────────────────────────────────
+  loadActivity(silent = false): void {
+    if (!silent) this.activityLoading = true;
+    this.gps.getCommandActivity({
+      gpsDeviceId: this.activityDeviceId,
+      status: this.activityStatus || null,
+      commandType: this.activityCommandType || null,
+      from: this.activityFrom ? new Date(this.activityFrom + 'T00:00:00').toISOString() : null,
+      to: this.activityTo ? new Date(this.activityTo + 'T23:59:59').toISOString() : null,
+      page: this.activityPage,
+      pageSize: this.activityPageSize
+    }).pipe(finalize(() => { this.activityLoading = false; })).subscribe({
+      next: page => { this.activity = page; this.activityError = null; },
+      error: err => { if (!silent) this.activityError = this.errorText(err, 'Could not load command activity.'); }
+    });
+  }
+
+  setActivityStatus(s: string): void {
+    this.activityStatus = this.activityStatus === s ? '' : s;
+    this.activityPage = 1;
+    this.loadActivity();
+  }
+
+  applyActivityFilters(): void {
+    this.activityPage = 1;
+    this.loadActivity();
+  }
+
+  resetActivityFilters(): void {
+    this.activityStatus = '';
+    this.activityCommandType = '';
+    this.activityDeviceId = null;
+    this.activityFrom = '';
+    this.activityTo = '';
+    this.activityPage = 1;
+    this.loadActivity();
+  }
+
+  countFor(s: string): number { return this.activity?.statusCounts?.[s] ?? 0; }
+
+  get activityTotalAll(): number {
+    const c = this.activity?.statusCounts ?? {};
+    return Object.values(c).reduce((a, b) => a + b, 0);
+  }
+
+  get activityPages(): number {
+    return this.activity ? Math.max(1, Math.ceil(this.activity.totalCount / this.activityPageSize)) : 1;
+  }
+
+  goPage(p: number): void {
+    if (p < 1 || p > this.activityPages) return;
+    this.activityPage = p;
+    this.loadActivity();
+  }
+
+  exportCsv(): void {
+    const rows = this.activity?.items ?? [];
+    if (!rows.length) return;
+    const head = ['Requested (UTC)', 'Vehicle', 'Plate', 'Command', 'Risk', 'Status', 'Reason', 'Note', 'Requested by', 'Approved by', 'Source', 'Error', 'Reply'];
+    const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const lines = rows.map(r => [r.requestedAt, r.vehicleName || r.deviceName, r.plateNumber, r.label, r.risk,
+      this.statusLabel(r.status), r.reason, r.note, r.requestedByName || r.requestedBy, r.approvedByName || r.approvedBy,
+      r.source, r.errorMessage, r.lastResponse].map(esc).join(','));
+    const blob = new Blob([[head.join(','), ...lines].join('\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `command-activity-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  // ── Approvals tab ───────────────────────────────────────────────────────
+  loadApprovals(silent = false): void {
+    if (!this.can('Gps.CommandApprove')) return;
+    if (!silent) this.approvalsLoading = true;
+    this.gps.getCommandActivity({ status: 'PendingApproval', page: 1, pageSize: 100 })
+      .pipe(finalize(() => { this.approvalsLoading = false; }))
+      .subscribe({
+        next: page => { this.approvals = page?.items ?? []; this.pendingApprovalCount = page?.totalCount ?? 0; },
+        error: () => { if (!silent) this.approvals = []; }
+      });
+  }
+
+  private loadApprovalCount(): void {
+    if (!this.can('Gps.CommandApprove')) return;
+    this.gps.getCommandActivity({ status: 'PendingApproval', page: 1, pageSize: 10 })
+      .pipe(catchError(() => of(null)))
+      .subscribe(page => { if (page) this.pendingApprovalCount = page.totalCount; });
+  }
+
+  // ── Bulk tab ────────────────────────────────────────────────────────────
+  get bulkCommands(): CommandOption[] {
+    const platform = this.can('Platform.Gps.BulkExecute');
+    return this.commands.filter(c => this.can(c.permission) && (platform || c.risk !== 'Critical'));
+  }
+
+  get bulkCommand(): CommandOption | undefined {
+    return this.commands.find(c => c.type === this.bulkCommandType);
+  }
+
+  get bulkDevices(): CommandDevice[] {
+    const q = this.bulkSearch.trim().toLowerCase();
+    return this.devices.filter(d => !q || [d.vehicleName, d.plateNumber, d.name, d.uniqueId, d.driverName]
+      .filter(Boolean).join(' ').toLowerCase().includes(q));
+  }
+
+  bulkEligible(d: CommandDevice): boolean {
+    const c = this.bulkCommand;
+    if (!c) return false;
+    if (c.needs === 'cutoff' && !d.supportsEngineCutoff) return false;
+    if (c.needs === 'relay' && !d.supportsRelay) return false;
+    return true;
+  }
+
+  onBulkCommandChange(): void {
+    this.bulkAttrs = {};
+    this.bulkConfirm = false;
+    this.bulkResult = null;
+  }
+
+  toggleBulk(d: CommandDevice): void {
+    if (this.bulkSelected.has(d.id)) this.bulkSelected.delete(d.id);
+    else if (this.bulkSelected.size < 200) this.bulkSelected.add(d.id);
+    else this.toast.warning('A bulk send is limited to 200 vehicles.');
+    this.bulkConfirm = false;
+  }
+
+  bulkSelectVisible(onlineOnly: boolean): void {
+    for (const d of this.bulkDevices) {
+      if (this.bulkSelected.size >= 200) break;
+      if (this.bulkEligible(d) && (!onlineOnly || d.isOnline)) this.bulkSelected.add(d.id);
+    }
+    this.bulkConfirm = false;
+  }
+
+  bulkClear(): void { this.bulkSelected.clear(); this.bulkConfirm = false; }
+
+  get bulkEligibleSelected(): number {
+    return this.devices.filter(d => this.bulkSelected.has(d.id) && this.bulkEligible(d)).length;
+  }
+
+  bulkCanSend(): boolean {
+    const c = this.bulkCommand;
+    if (!c || this.bulkSending || this.bulkEligibleSelected === 0) return false;
+    if (c.risk !== 'Safe' && !this.bulkReason) return false;
+    for (const f of c.fields ?? []) if (!(this.bulkAttrs[f.key] || '').trim()) return false;
+    return true;
+  }
+
+  bulkSend(): void {
+    const c = this.bulkCommand;
+    if (!c || !this.bulkCanSend()) return;
+    if (!this.bulkConfirm) { this.bulkConfirm = true; return; }
+    const ids = this.devices.filter(d => this.bulkSelected.has(d.id) && this.bulkEligible(d)).map(d => d.id);
+    this.bulkSending = true;
+    this.bulkResult = null;
+    this.gps.bulkSendCommand({
+      gpsDeviceIds: ids,
+      commandType: c.type,
+      reason: this.bulkReason || undefined,
+      note: this.bulkNote.trim() || undefined,
+      attributes: c.fields?.length
+        ? Object.fromEntries(c.fields.map(f => [f.key, (this.bulkAttrs[f.key] || '').trim()]))
+        : undefined
+    }).pipe(finalize(() => { this.bulkSending = false; this.bulkConfirm = false; })).subscribe({
+      next: res => {
+        this.bulkResult = res;
+        this.toast.success(`${res.accepted} of ${res.requested} vehicles accepted ${c.label}.`);
+        this.loadDevices(null, true);
       },
-      error: err => this.toast.error(err?.error?.message ?? 'Reject failed')
+      error: err => this.toast.error(this.errorText(err, 'Bulk send failed'))
     });
   }
 
-  statusBadgeClass(status: string): string {
-    if (status === 'PendingApproval') return 'badge-purple';
-    if (status === 'pending') return 'badge-amber';
-    if (status === 'sent' || status === 'acknowledged') return 'badge-green';
-    if (status === 'failed' || status === 'timeout') return 'badge-red';
-    if (status === 'cancelled' || status === 'not_configured') return 'badge-gray';
-    return 'badge-gray';
+  deviceName(id: number): string {
+    const d = this.devices.find(x => x.id === id);
+    return d ? this.vehicleTitle(d) : `Tracker #${id}`;
   }
 
-  selectedDevice(): GpsDevice | undefined {
-    return this.devices.find(d => d.id === this.selectedDeviceId);
+  // ── Settings tab ────────────────────────────────────────────────────────
+  private loadSettings(): void {
+    this.gps.getCommandCenterSettings().pipe(catchError(() => of(null))).subscribe(s => {
+      if (s) {
+        this.settings = { ...DEFAULT_SETTINGS, ...s };
+        this.settingsDraft = { ...this.settings };
+      }
+    });
   }
 
-  selectDevice(id: number): void {
-    if (this.selectedDeviceId === id) return;
-    this.selectedDeviceId = id;
-    this.lastCommandDetail = null;
-    this.refreshDeviceCommandCards();
-    this.loadCommands();
+  get canEditSettings(): boolean { return this.can('Gps.CommandApprove'); }
+
+  saveSettings(): void {
+    if (!this.canEditSettings || this.settingsSaving) return;
+    this.settingsSaving = true;
+    const body: CommandCenterSettings = {
+      engineCutoffMaxSpeedKmh: Number(this.settingsDraft.engineCutoffMaxSpeedKmh),
+      maxPositionAgeMinutes: Math.round(Number(this.settingsDraft.maxPositionAgeMinutes)),
+      requireApprovalForCritical: !!this.settingsDraft.requireApprovalForCritical,
+      criticalExpiryMinutes: Math.round(Number(this.settingsDraft.criticalExpiryMinutes)),
+      armedMaxMinutes: Math.round(Number(this.settingsDraft.armedMaxMinutes)),
+      approvalTimeoutMinutes: Math.round(Number(this.settingsDraft.approvalTimeoutMinutes))
+    };
+    this.gps.updateCommandCenterSettings(body).pipe(finalize(() => { this.settingsSaving = false; })).subscribe({
+      next: saved => {
+        this.settings = { ...DEFAULT_SETTINGS, ...(saved || body) };
+        this.settingsDraft = { ...this.settings };
+        this.toast.success('Safety settings saved');
+      },
+      error: err => this.toast.error(this.errorText(err, 'Could not save settings'))
+    });
   }
 
-  onDeviceChange(): void {
-    this.refreshDeviceCommandCards();
-    this.loadCommands();
+  resetSettingsDraft(): void { this.settingsDraft = { ...DEFAULT_SETTINGS }; }
+
+  get settingsDirty(): boolean {
+    return JSON.stringify(this.settings) !== JSON.stringify(this.settingsDraft);
   }
 
-  deviceStatus(d: GpsDevice) {
-    return resolveTrackerStatus(d, this.clockNow);
-  }
+  // ── Helpers ─────────────────────────────────────────────────────────────
+  trackById(_: number, x: { id: number }): number { return x.id; }
 
-  vehicleLabel(d: GpsDevice): string {
-    return vehicleDisplayLabel(d);
-  }
-
-  lastSeenLabel(d: GpsDevice): string {
-    return formatLastSeenLabel(d.lastSeenAt, this.clockNow);
-  }
-
-  lastSeenTooltip(d: GpsDevice): string {
-    return formatLastSeenTooltip(d.lastSeenAt);
-  }
-
-  /** Prefer SimNumber, then Phone — never invent. */
-  simNumber(d: GpsDevice): string | null {
-    const sim = (d.simNumber || '').trim();
-    if (sim) return sim;
-    const phone = (d.phone || '').trim();
-    return phone || null;
-  }
-
-  simLabel(d: GpsDevice): string {
-    return this.simNumber(d) || 'No SIM';
-  }
-
-  hasSim(d: GpsDevice): boolean {
-    return !!this.simNumber(d);
-  }
-
-  lastReplyText(): string | null {
-    const responses = this.lastCommandDetail?.responses;
-    if (!responses?.length) return this.lastCommandDetail?.command?.errorMessage || null;
-    return responses[0].responseText || responses[0].responseCode || null;
-  }
-
-  isPendingLike(status: string | undefined): boolean {
-    return status === 'pending' || status === 'PendingApproval' || status === 'sent';
+  private errorText(err: any, fallback: string): string {
+    const msg: string = err?.error?.message || (err?.status ? err?.statusText : '') || '';
+    return msg && msg !== 'OK' && msg !== 'Unknown Error' ? msg : fallback;
   }
 }

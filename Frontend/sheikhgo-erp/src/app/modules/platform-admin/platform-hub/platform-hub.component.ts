@@ -168,17 +168,24 @@ export class PlatformHubComponent {
         },
         {
           label: 'Subscriptions',
-          description: 'Plans, renewals, and invoices.',
+          description: 'Lifecycle, renewals and collections for every company.',
           icon: 'subscriptions',
-          route: '/platform/subscription-management',
-          permissions: ['Platform.Tenants.View', 'Platform.Tenants.Manage']
+          route: '/platform/subscriptions',
+          permissions: ['Platform.Subscriptions.View']
         },
         {
-          label: 'Subscription revenue',
-          description: 'MRR, renewals, overdue accounts.',
+          label: 'Plan catalog',
+          description: 'Plans, versions, modules and limits.',
+          icon: 'sell',
+          route: '/platform/plans',
+          permissions: ['Platform.Subscriptions.View']
+        },
+        {
+          label: 'Revenue',
+          description: 'MRR, outstanding and next invoices.',
           icon: 'monitoring',
           route: '/platform/subscription-revenue',
-          permissions: ['Platform.Tenants.View', 'Platform.Tenants.Manage']
+          permissions: ['Platform.Subscriptions.View']
         }
       ]
     },

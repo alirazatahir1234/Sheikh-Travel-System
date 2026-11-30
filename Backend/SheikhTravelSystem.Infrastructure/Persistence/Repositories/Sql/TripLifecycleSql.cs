@@ -142,26 +142,30 @@ internal static class TripLifecycleSql
         string? createdBy,
         CancellationToken ct)
     {
-        var openExists = await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
+        // One open assignment per vehicle and per driver, as on create / assign-driver. A driver who already
+        // holds this vehicle (this trip, an earlier trip or a standing assignment) keeps that row; otherwise
+        // the driver's other vehicle and the vehicle's other driver are completed before the trip row goes
+        // in. Without this, dispatch left two Active rows on one vehicle (QA, ASN-001001/ASN-001005).
+        var holdsVehicle = await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
             @"SELECT CASE WHEN EXISTS(
                 SELECT 1 FROM AssignmentHistory
                 WHERE TenantId = @TenantId AND VehicleId = @VehicleId AND DriverId = @DriverId
                   AND IsDeleted = 0 AND Status IN (N'Active', N'Scheduled')
-                  AND (BookingId = @BookingId OR (@BookingId IS NULL AND Notes LIKE @TripMarker))
               ) THEN 1 ELSE 0 END",
             new
             {
                 TenantId = tenantId,
                 VehicleId = vehicleId,
-                DriverId = driverId,
-                BookingId = bookingId,
-                TripMarker = $"%TripId={tripId}%"
+                DriverId = driverId
             },
             transaction: transaction,
             cancellationToken: ct));
 
-        if (openExists)
+        if (holdsVehicle)
             return;
+
+        await DriverAssignmentOps.CompleteActiveAssignmentsAsync(
+            connection, tenantId, driverId, vehicleId, transaction, ct);
 
         var assignmentId = await connection.ExecuteScalarAsync<int>(new CommandDefinition(
             @"INSERT INTO AssignmentHistory

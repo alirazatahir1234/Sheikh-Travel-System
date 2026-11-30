@@ -1,0 +1,147 @@
+<sgs-action-dialog
+  [title]="title()"
+  [context]="context()"
+  [status]="tenant().status"
+  [confirmLabel]="confirmLabel()"
+  [confirmDisabled]="invalid()"
+  [danger]="danger()"
+  [busy]="busy()"
+  [error]="error()"
+  [showPreview]="canPreview()"
+  [preview]="preview()"
+  [previewLoading]="previewLoading()"
+  [previewError]="previewError()"
+  (closed)="closed.emit()"
+  (confirmed)="confirm()">
+
+  @switch (kind()) {
+    @case ('StartTrial') {
+      <div class="sgs-field">
+        <label for="sgs-trial-days">Trial days</label>
+        <input id="sgs-trial-days" class="sgs-input" type="number" min="1" max="365" inputmode="numeric"
+               placeholder="Plan default" [(ngModel)]="trialDays" (ngModelChange)="changed()" />
+        <span class="help">Leave empty to use the plan's trial length.</span>
+      </div>
+    }
+
+    @case ('Suspend') {
+      <div class="sgs-field">
+        <label for="sgs-suspend-reason">Reason *</label>
+        <select id="sgs-suspend-reason" class="sgs-select" [(ngModel)]="reasonChoice" (ngModelChange)="changed()">
+          <option value="" disabled>Choose a reason</option>
+          @for (reason of suspendReasons; track reason) { <option [value]="reason">{{ reason }}</option> }
+        </select>
+      </div>
+      <div class="sgs-field">
+        <span class="label">Effective</span>
+        <label class="sgs-check"><input type="radio" name="sgs-effective" value="now" [(ngModel)]="effective" (ngModelChange)="changed()" /> Now</label>
+        <label class="sgs-check">
+          <input type="radio" name="sgs-effective" value="date" [(ngModel)]="effective" (ngModelChange)="changed()" /> On date
+        </label>
+        @if (effective === 'date') {
+          <input class="sgs-input" type="date" aria-label="Suspension start date" [min]="tenant().dates.today"
+                 [(ngModel)]="effectiveOn" (ngModelChange)="changed()" />
+        }
+      </div>
+      <label class="sgs-check">
+        <input type="checkbox" [(ngModel)]="keepIngest" (ngModelChange)="changed()" />
+        <span>
+          Keep receiving GPS data for
+          <input class="sgs-input" style="width:64px;height:24px" type="number" min="0" max="365" aria-label="Days GPS data keeps arriving"
+                 [(ngModel)]="keepIngestDays" (ngModelChange)="changed()" [disabled]="!keepIngest" />
+          days
+        </span>
+      </label>
+      <div class="sgs-caption">
+        Sign-in is blocked; the owner and billing admins keep billing-only access. SOS and safety alerts are always delivered.
+      </div>
+      <div class="sgs-field">
+        <label for="sgs-confirm-code">Type {{ expectedCode() }} to confirm</label>
+        <input id="sgs-confirm-code" class="sgs-input" type="text" autocomplete="off" [(ngModel)]="confirmCode" (ngModelChange)="changed()" />
+      </div>
+    }
+
+    @case ('Extend') {
+      <div class="sgs-field">
+        <span class="label">Type</span>
+        <label class="sgs-check">
+          <input type="radio" name="sgs-ext-type" value="Grace" [(ngModel)]="extensionType" (ngModelChange)="changed()" />
+          <span><b>Grace extension</b> — the invoice stays open, full access until the new date</span>
+        </label>
+        <label class="sgs-check">
+          <input type="radio" name="sgs-ext-type" value="Complimentary" [(ngModel)]="extensionType" (ngModelChange)="changed()" />
+          <span><b>Complimentary period</b> — moves paid-through; issues a zero-value credit note</span>
+        </label>
+      </div>
+      <div class="sgs-field">
+        <label for="sgs-until">Extend until</label>
+        <input id="sgs-until" class="sgs-input" type="date" [min]="tenant().dates.today" [(ngModel)]="until" (ngModelChange)="changed()" />
+      </div>
+      <div class="sgs-field">
+        <label for="sgs-extend-reason">Reason *</label>
+        <select id="sgs-extend-reason" class="sgs-select" [(ngModel)]="reasonChoice" (ngModelChange)="changed()">
+          <option value="" disabled>Choose a reason</option>
+          @for (reason of extendReasons; track reason) { <option [value]="reason">{{ reason }}</option> }
+        </select>
+      </div>
+    }
+
+    @case ('ChangePlan') {
+      <div class="sgs-field">
+        <label for="sgs-plan">New plan</label>
+        <select id="sgs-plan" class="sgs-select" [(ngModel)]="planVersionId" (ngModelChange)="onPlanChange()">
+          @if (!plans().length) { <option [ngValue]="null">Loading plans…</option> }
+          @for (plan of plans(); track plan.id) {
+            <option [ngValue]="plan.id">{{ plan.planName }} v{{ plan.version }}</option>
+          }
+        </select>
+      </div>
+      <div class="sgs-field-row">
+        <div class="sgs-field">
+          <label for="sgs-cycle">Cycle</label>
+          <select id="sgs-cycle" class="sgs-select" [(ngModel)]="billingCycle" (ngModelChange)="changed()">
+            @for (cycle of cycles(); track cycle) { <option [value]="cycle">{{ cycle }}</option> }
+          </select>
+        </div>
+        <div class="sgs-field">
+          <label for="sgs-units">Units</label>
+          <input id="sgs-units" class="sgs-input" type="number" min="1" inputmode="numeric" [(ngModel)]="units" (ngModelChange)="changed()" />
+          @if (selectedPlan(); as plan) { <span class="help">Minimum {{ plan.minUnits }} for {{ plan.planName }}</span> }
+        </div>
+      </div>
+      <div class="sgs-field">
+        <span class="label">When</span>
+        <label class="sgs-check">
+          <input type="radio" name="sgs-when" [value]="true" [(ngModel)]="immediately" (ngModelChange)="changed()" /> Now, prorated by day
+        </label>
+        <label class="sgs-check">
+          <input type="radio" name="sgs-when" [value]="false" [(ngModel)]="immediately" (ngModelChange)="changed()" />
+          At next renewal ({{ dayLabel(tenant().dates.currentPeriodEnd) }} period end)
+        </label>
+      </div>
+    }
+
+    @case ('Terminate') {
+      <div class="sgs-notice danger" style="margin:0">
+        <span class="text">
+          @if (tenant().pendingTermination; as request) {
+            Requested by {{ request.requestedByName || 'another administrator' }}. Confirming carries it out:
+            access ends and device licences are deactivated. Data is kept, not deleted.
+          } @else {
+            Termination needs two people. This records your request; a second approver must confirm it.
+          }
+        </span>
+      </div>
+      <div class="sgs-field">
+        <label for="sgs-term-code">Type {{ expectedCode() }} to confirm</label>
+        <input id="sgs-term-code" class="sgs-input" type="text" autocomplete="off" [(ngModel)]="confirmCode" (ngModelChange)="changed()" />
+      </div>
+    }
+  }
+
+  <div class="sgs-field">
+    <label for="sgs-note">{{ kind() === 'Suspend' || kind() === 'Extend' ? 'Note for the log *' : 'Reason *' }}</label>
+    <textarea id="sgs-note" class="sgs-textarea" rows="2" maxlength="400" [(ngModel)]="note" (ngModelChange)="changed()"
+              placeholder="Stored with your name on the Activity tab and in Audit Center"></textarea>
+  </div>
+</sgs-action-dialog>

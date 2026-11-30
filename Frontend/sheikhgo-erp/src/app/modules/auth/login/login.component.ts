@@ -91,7 +91,7 @@ export class LoginComponent implements OnInit {
           err?.error?.Message ||
           err?.message ||
           'Invalid email or password';
-        if (code === 'subscription_expired' || code === 'tenant_deactivated') {
+        if (code === 'SUBSCRIPTION_SUSPENDED' || code === 'subscription_expired' || code === 'tenant_deactivated') {
           message = err?.error?.message
             || 'Your company subscription has expired and access is blocked. Contact SheikhGo billing to renew.';
         }
