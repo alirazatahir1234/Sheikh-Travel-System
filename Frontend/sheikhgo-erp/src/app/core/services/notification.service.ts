@@ -324,6 +324,7 @@ export class NotificationService implements OnDestroy {
   private async connectHub(): Promise<void> {
     if (this.hub?.state === signalR.HubConnectionState.Connected) return;
 
+    if (this.auth.acting) return; // live channels are off in a support session
     const hubUrl = environment.apiUrl.replace('/api', '/hubs/notifications');
     this.hub = new signalR.HubConnectionBuilder()
       .withUrl(hubUrl, { accessTokenFactory: () => this.auth.getToken() ?? '' })

@@ -1,6 +1,6 @@
 import { Injectable, Injector, NgZone } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { BehaviorSubject, Observable, finalize, map, shareReplay, tap } from 'rxjs';
+import { BehaviorSubject, Observable, finalize, map, shareReplay, tap, throwError, timeout } from 'rxjs';
 import { Router } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { LoginRequest, LoginResponse, LoginResponseDto } from '../models/auth.model';
@@ -8,6 +8,7 @@ import { SecurityCompanySummary } from '../models/platform.model';
 import { isDriverPrimaryAccount, orderRolesByPrivilege } from '../auth/role-priority';
 import { TenantContextService } from './tenant-context.service';
 import { AppConfigService } from './app-config.service';
+import { ActingSession, LOAD_PAGE, actingSession, clearActingSession, storeActingSession } from '../impersonation/acting-session';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -17,7 +18,11 @@ export class AuthService {
   private readonly homeRouteKey = 'home_route';
   private readonly loginAtKey = 'session_login_at';
 
-  private currentUserSubject = new BehaviorSubject<LoginResponse | null>(this.getStoredUser());
+  /** Set while this tab views a company user's account ("Act as"). Fixed for the page's life. */
+  readonly acting = actingSession();
+  private endingActing = false;
+
+  private currentUserSubject = new BehaviorSubject<LoginResponse | null>(this.acting?.user ?? this.getStoredUser());
   currentUser$ = this.currentUserSubject.asObservable();
 
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
@@ -36,6 +41,8 @@ export class AuthService {
     private injector: Injector,
     private config: AppConfigService
   ) {
+    // While acting, the operator's own session is left exactly as it is.
+    if (this.acting) return;
     if (this.usesCookieSession && this.getRefreshToken()) {
       // Signed in before cookie sessions were switched on: trade the localStorage tokens for
       // HttpOnly cookies now, so they do not sit in script-readable storage any longer.
@@ -89,6 +96,7 @@ export class AuthService {
 
   /** Apply Stage 13 session soft-enforcement from security/me summary. */
   applySecuritySessionPolicy(summary: SecurityCompanySummary | null | undefined): void {
+    if (this.acting) return;
     const idle = summary?.idleTimeoutMinutes ?? 0;
     const absolute = summary?.absoluteTimeoutMinutes ?? 0;
     localStorage.setItem('security_idle_minutes', String(idle || 0));
@@ -102,6 +110,7 @@ export class AuthService {
 
   /** Persist resolved workspace home route (Stage 10). */
   setHomeRoute(route: string | null | undefined): void {
+    if (this.acting) return;
     const cleaned = (route || '').trim();
     if (!cleaned) {
       localStorage.removeItem(this.homeRouteKey);
@@ -115,7 +124,31 @@ export class AuthService {
     localStorage.setItem(this.homeRouteKey, normalized);
   }
 
+  startActing(session: ActingSession): void {
+    storeActingSession(session);
+    this.injector.get(LOAD_PAGE)('/dashboard');
+  }
+
+  /** Ends the support session and reloads as the operator. Safe to call more than once. */
+  endActing(): void {
+    const session = this.acting;
+    if (!session || this.endingActing) return;
+    this.endingActing = true;
+    // An expired session answers 401; leaving is right either way.
+    this.http.post(`${environment.apiUrl}/impersonation/stop`, {})
+      .pipe(timeout(5000), finalize(() => {
+        clearActingSession();
+        this.injector.get(LOAD_PAGE)(session.returnUrl);
+      }))
+      .subscribe({ error: () => { /* the finalize above still runs */ } });
+  }
+
   logout(): void {
+    // Signing out of a support view ends the view, not the operator's session.
+    if (this.acting) {
+      this.endActing();
+      return;
+    }
     this.stopSessionWatch();
     const refreshToken = this.getRefreshToken();
     // Cookie session: always tell the API, so it clears the HttpOnly cookies.
@@ -144,6 +177,8 @@ export class AuthService {
   }
 
   refreshToken(): Observable<LoginResponse> {
+    // A refresh would answer with the operator's session.
+    if (this.acting) return throwError(() => new Error('A support session cannot be refreshed.'));
     if (!this.refreshInFlight$) {
       const storedToken = this.getRefreshToken();
       // Cookie session: the API reads the refresh token from its cookie. A token still in
@@ -164,14 +199,17 @@ export class AuthService {
   }
 
   getToken(): string | null {
+    if (this.acting) return this.acting.token;
     return localStorage.getItem(this.tokenKey);
   }
 
   getRefreshToken(): string | null {
+    if (this.acting) return null;
     return localStorage.getItem(this.refreshKey);
   }
 
   isLoggedIn(): boolean {
+    if (this.acting) return true;
     const token = this.getToken();
     if (!token) {
       // Cookie session: the token is not readable here. The stored profile marks the session
@@ -204,7 +242,8 @@ export class AuthService {
   }
 
   getHomeRoute(): string {
-    const stored = localStorage.getItem(this.homeRouteKey);
+    // The stored home page is the operator's, not the viewed user's.
+    const stored = this.acting ? null : localStorage.getItem(this.homeRouteKey);
     if (stored?.startsWith('/')) {
       // Platform hub is not the default landing for administrators.
       if (stored === '/platform' || stored === '/platform/') return '/dashboard';
@@ -257,6 +296,7 @@ export class AuthService {
   }
 
   persistSession(user: LoginResponse): void {
+    if (this.acting) return;
     // The API blanks both tokens when it has put them in HttpOnly cookies. If tokens still
     // arrive (an API that predates cookie sessions), keep working the bearer way.
     if (this.usesCookieSession && !user.accessToken) {

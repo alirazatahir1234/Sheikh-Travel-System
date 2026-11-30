@@ -40,6 +40,8 @@ export class GpsRealtimeService implements OnDestroy {
   async connect(options?: GpsRealtimeConnectOptions): Promise<void> {
     const asDispatcher = options?.asDispatcher !== false;
 
+    if (this.auth.acting) return; // live channels are off in a support session
+
     await this.ensureHubStarted();
 
     if (asDispatcher) {

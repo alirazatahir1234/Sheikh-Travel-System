@@ -57,6 +57,11 @@ export class AuthInterceptor implements HttpInterceptor {
 
     return next.handle(authReq).pipe(
       catchError((error: HttpErrorResponse) => {
+        // Support session: never refresh — that would carry on as the operator.
+        if (error.status === 401 && this.auth.acting) {
+          this.auth.endActing();
+          return throwError(() => error);
+        }
         if (error.status === 401 && !req.url.includes('/auth/')) {
           return this.handle401(authReq, next, error);
         }

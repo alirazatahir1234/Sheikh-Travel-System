@@ -1462,3 +1462,25 @@ export interface GpsSimulateResult {
   transport: { success: boolean; transport: string; responseText?: string | null; error?: string | null };
   parsed?: Record<string, string> | null;
 }
+
+export interface ImpersonationUser {
+  userId: number;
+  fullName: string;
+  email: string;
+  role: string;
+}
+
+export interface ImpersonationStarted {
+  token: string;
+  expiresAtUtc: string;
+  tenantName: string;
+  user: {
+    userId: number;
+    tenantId: number;
+    fullName: string;
+    email: string;
+    role: string;
+    roles: string[];
+    permissions: string[];
+  };
+}

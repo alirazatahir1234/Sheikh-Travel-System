@@ -7,9 +7,11 @@ import { ShellComponent } from './shell/shell.component';
 import { AiChatComponent } from '../modules/ai/ai-chat/ai-chat.component';
 import { SubscriptionBannerComponent } from '../modules/subscriptions/tenant/subscription-banner.component';
 
+import { ActingBarComponent } from '../shared/components/acting-bar/acting-bar.component';
+
 @NgModule({
   declarations: [ShellComponent],
-  imports: [SharedModule, RouterModule, MatToolbarModule, MatDividerModule, AiChatComponent, SubscriptionBannerComponent],
+  imports: [SharedModule, RouterModule, MatToolbarModule, MatDividerModule, AiChatComponent, SubscriptionBannerComponent, ActingBarComponent],
   exports: [ShellComponent]
 })
 export class LayoutModule {}
