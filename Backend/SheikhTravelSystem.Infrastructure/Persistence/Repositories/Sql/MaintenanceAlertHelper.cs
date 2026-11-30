@@ -7,7 +7,7 @@ public static class MaintenanceAlertHelper
     public static async Task InsertAlertAsync(
         System.Data.IDbConnection connection, int tenantId, int? vehicleId,
         string alertType, string severity, string title, string message,
-        string? refType, int? refId, CancellationToken ct)
+        string? refType, int? refId, CancellationToken ct, System.Data.IDbTransaction? tx = null)
     {
         await connection.ExecuteAsync(new CommandDefinition("""
             INSERT INTO MaintenanceAlerts (TenantId, VehicleId, AlertType, Severity, Title, Message, ReferenceType, ReferenceId)
@@ -22,6 +22,6 @@ public static class MaintenanceAlertHelper
             Message = message,
             ReferenceType = refType,
             ReferenceId = refId
-        }, cancellationToken: ct));
+        }, tx, cancellationToken: ct));
     }
 }

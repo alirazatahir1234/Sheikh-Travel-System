@@ -56,10 +56,9 @@ public static class MaintenanceRequestValidation
     public static bool CanReject(string status) =>
         !IsTerminal(status) && !status.Equals("Converted", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Only an approved request becomes a work order: approval is never skipped.</summary>
     public static bool CanConvert(string status) =>
-        status.Equals("Open", StringComparison.OrdinalIgnoreCase) ||
-        status.Equals("Approved", StringComparison.OrdinalIgnoreCase) ||
-        status.Equals("InProgress", StringComparison.OrdinalIgnoreCase);
+        status.Equals("Approved", StringComparison.OrdinalIgnoreCase);
 
     public static void ValidateRejectReason(string priority, string? reason)
     {

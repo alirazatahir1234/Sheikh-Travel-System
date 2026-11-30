@@ -51,7 +51,8 @@ internal sealed record WorkOrderDetailRow(
     string? Priority,
     string? Notes,
     string? TechnicianNotes,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    string? CurrencyCode);
 
 public record ListTechniciansQuery(int? WorkshopId = null)
     : IRequest<ApiResponse<IReadOnlyList<TechnicianListItemDto>>>;

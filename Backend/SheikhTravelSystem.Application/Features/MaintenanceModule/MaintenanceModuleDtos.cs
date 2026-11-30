@@ -97,7 +97,8 @@ public record MaintenanceRequestDto(
     string? ApprovedBy = null,
     DateTime? ApprovedAt = null,
     string? RejectedBy = null,
-    DateTime? RejectedAt = null);
+    DateTime? RejectedAt = null,
+    decimal? OdometerKm = null);
 
 public record MaintenanceRequestStatsDto(
     int Open,
@@ -130,7 +131,8 @@ public record CreateMaintenanceRequestDto(
     string? BreakdownLocation = null,
     string? DriverRemarks = null,
     string? PhotosJson = null,
-    string? DocumentsJson = null);
+    string? DocumentsJson = null,
+    decimal? OdometerKm = null);
 
 public record UpdateMaintenanceRequestDto(
     string? Priority,
@@ -164,7 +166,9 @@ public record WorkOrderListItemDto(
     DateTime? StartDate,
     DateTime? EstimatedCompletionDate,
     DateTime? CompletedAt,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    string? CurrencyCode,
+    bool WaitingParts);
 
 public record WorkOrderPartUsageDto(
     int PartId,
@@ -204,7 +208,8 @@ public record WorkOrderDetailDto(
     string? Notes,
     string? TechnicianNotes,
     DateTime CreatedAt,
-    IReadOnlyList<WorkOrderPartUsageDto> PartsUsage);
+    IReadOnlyList<WorkOrderPartUsageDto> PartsUsage,
+    string? CurrencyCode = null);
 
 public record CreateWorkOrderDto(
     int VehicleId,

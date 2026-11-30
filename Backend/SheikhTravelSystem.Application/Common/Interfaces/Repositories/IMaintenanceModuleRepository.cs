@@ -27,7 +27,6 @@ public interface IMaintenanceModuleRepository
     Task<ApiResponse<bool>> UpdateVendorAsync(UpdateVendorCommand request, CancellationToken cancellationToken = default);
     Task<ApiResponse<bool>> SetVendorActiveAsync(SetVendorActiveCommand request, CancellationToken cancellationToken = default);
     Task<ApiResponse<int>> CreateWorkOrderAsync(CreateWorkOrderCommand request, CancellationToken cancellationToken = default);
-    Task<ApiResponse<bool>> UpdateWorkOrderStatusAsync(UpdateWorkOrderStatusCommand request, CancellationToken cancellationToken = default);
     Task<ApiResponse<bool>> UpdateWorkOrderAsync(UpdateWorkOrderCommand request, CancellationToken cancellationToken = default);
     Task<ApiResponse<WorkshopDto>> GetWorkshopByIdAsync(GetWorkshopByIdQuery request, CancellationToken cancellationToken = default);
     Task<ApiResponse<bool>> UpdateWorkshopAsync(UpdateWorkshopCommand request, CancellationToken cancellationToken = default);
@@ -59,6 +58,6 @@ public interface IMaintenanceModuleRepository
     Task<ApiResponse<IReadOnlyList<MaintenanceSchedulableVehicleDto>>> ListSchedulableMaintenanceVehiclesAsync(ListSchedulableMaintenanceVehiclesQuery request, CancellationToken cancellationToken = default);
     Task<ApiResponse<bool>> RescheduleMaintenanceScheduleAsync(RescheduleMaintenanceScheduleCommand request, CancellationToken cancellationToken = default);
     Task<ApiResponse<bool>> UpdateMaintenanceScheduleAsync(UpdateMaintenanceScheduleCommand request, CancellationToken cancellationToken = default);
-    Task<ApiResponse<int>> CreateWorkOrderFromScheduleAsync(CreateWorkOrderFromScheduleCommand request, CancellationToken cancellationToken = default);
     Task<ApiResponse<PartsInventoryStatsDto>> GetPartsInventoryStatsAsync(GetPartsInventoryStatsQuery request, CancellationToken cancellationToken = default);
+    Task<ApiResponse<IReadOnlyList<PredictiveMaintenanceAlertDto>>> GetMaintenancePredictionsAsync(SheikhTravelSystem.Application.Features.MaintenanceModule.Lifecycle.GetMaintenancePredictionsQuery request, CancellationToken cancellationToken = default);
 }

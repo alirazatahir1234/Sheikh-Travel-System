@@ -80,7 +80,12 @@ public sealed record ScheduleListRow(
     decimal? NextDueEngineHours,
     decimal? LastServiceMileage,
     DateTime? LastServiceDate,
-    decimal? LastServiceEngineHours);
+    decimal? LastServiceEngineHours,
+    decimal? EveryKm = null,
+    int? EveryMonths = null,
+    decimal? EveryEngineHours = null,
+    decimal? DueSoonKm = null,
+    int? DueSoonDays = null);
 
 // ── Handlers ──────────────────────────────────────────────────────────────────
 
@@ -135,9 +140,16 @@ public class UpdateMaintenanceScheduleCommandHandler(IMaintenanceModuleRepositor
         => maintenanceModuleRepository.UpdateMaintenanceScheduleAsync(request, cancellationToken);
 }
 
-public class CreateWorkOrderFromScheduleCommandHandler(IMaintenanceModuleRepository maintenanceModuleRepository)
+/// <summary>A Requested work order for the task, linked to it; returns the open one when it already has one.</summary>
+public class CreateWorkOrderFromScheduleCommandHandler(
+    IMaintenanceServiceRepository serviceRepository, ITenantContext tenantContext, ICurrentUserService currentUser)
     : IRequestHandler<CreateWorkOrderFromScheduleCommand, ApiResponse<int>>
 {
-    public Task<ApiResponse<int>> Handle(CreateWorkOrderFromScheduleCommand request, CancellationToken cancellationToken)
-        => maintenanceModuleRepository.CreateWorkOrderFromScheduleAsync(request, cancellationToken);
+    public async Task<ApiResponse<int>> Handle(CreateWorkOrderFromScheduleCommand request, CancellationToken cancellationToken)
+    {
+        var id = await serviceRepository.CreateWorkOrderForAsync(
+            tenantContext.GetRequiredTenantId(), "Schedule", request.ScheduleId, currentUser.UserId, cancellationToken)
+            ?? throw new NotFoundException("MaintenanceSchedule", request.ScheduleId);
+        return ApiResponse<int>.SuccessResponse(id);
+    }
 }

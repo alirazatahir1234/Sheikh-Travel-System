@@ -4,6 +4,7 @@ using SheikhTravelSystem.Application.Common.Interfaces.Repositories;
 using SheikhTravelSystem.Application.Common;
 using SheikhTravelSystem.Application.Common.Exceptions;
 using SheikhTravelSystem.Application.Common.Interfaces;
+using Lifecycle = SheikhTravelSystem.Application.Features.MaintenanceModule.Lifecycle;
 
 namespace SheikhTravelSystem.Application.Features.MaintenanceModule;
 
@@ -68,16 +69,57 @@ public class CreateWorkOrderCommandHandler(IMaintenanceModuleRepository maintena
         => maintenanceModuleRepository.CreateWorkOrderAsync(request, cancellationToken);
 }
 
-public class UpdateWorkOrderStatusCommandHandler(IMaintenanceModuleRepository maintenanceModuleRepository)
+/// <summary>
+/// The old status endpoint (ERP list, mobile app) goes through the same stage gates: one stage at a time,
+/// forward or back, or cancel. Old status names (InProgress, Completed…) are mapped to the stages.
+/// </summary>
+public class UpdateWorkOrderStatusCommandHandler(
+    IWorkOrderLifecycleRepository lifecycle, ITenantContext tenantContext, ICurrentUserService currentUser)
     : IRequestHandler<UpdateWorkOrderStatusCommand, ApiResponse<bool>>
 {
     public Task<ApiResponse<bool>> Handle(UpdateWorkOrderStatusCommand request, CancellationToken cancellationToken)
-        => maintenanceModuleRepository.UpdateWorkOrderStatusAsync(request, cancellationToken);
+        => WorkOrderStatusMove.ApplyAsync(lifecycle, tenantContext.GetRequiredTenantId(), currentUser.UserId,
+            request.Id, request.Body.Status, request.Body.TechnicianNotes, cancellationToken);
 }
 
-public class UpdateWorkOrderCommandHandler(IMaintenanceModuleRepository maintenanceModuleRepository)
+public class UpdateWorkOrderCommandHandler(
+    IMaintenanceModuleRepository maintenanceModuleRepository, IWorkOrderLifecycleRepository lifecycle,
+    ITenantContext tenantContext, ICurrentUserService currentUser)
     : IRequestHandler<UpdateWorkOrderCommand, ApiResponse<bool>>
 {
-    public Task<ApiResponse<bool>> Handle(UpdateWorkOrderCommand request, CancellationToken cancellationToken)
-        => maintenanceModuleRepository.UpdateWorkOrderAsync(request, cancellationToken);
+    public async Task<ApiResponse<bool>> Handle(UpdateWorkOrderCommand request, CancellationToken cancellationToken)
+    {
+        var saved = await maintenanceModuleRepository.UpdateWorkOrderAsync(request, cancellationToken);
+        if (!saved.Success || string.IsNullOrWhiteSpace(request.Body.Status)) return saved;
+        return await WorkOrderStatusMove.ApplyAsync(lifecycle, tenantContext.GetRequiredTenantId(), currentUser.UserId,
+            request.Id, request.Body.Status, null, cancellationToken);
+    }
+}
+
+public static class WorkOrderStatusMove
+{
+    public static async Task<ApiResponse<bool>> ApplyAsync(
+        IWorkOrderLifecycleRepository lifecycle, int tenantId, int? userId, int id, string status, string? note, CancellationToken ct)
+    {
+        var board = await lifecycle.GetBoardAsync(tenantId, id, ct) ?? throw new NotFoundException("WorkOrder", id);
+        var target = Lifecycle.WorkOrderStages.FromLegacy(status)
+            ?? throw new ConflictException($"Unknown work order status {status}.");
+        if (target == board.Stage) return ApiResponse<bool>.SuccessResponse(true);
+
+        StageMoveResult result;
+        if (target == Lifecycle.WorkOrderStages.Cancelled)
+            result = await lifecycle.CancelAsync(tenantId, id, string.IsNullOrWhiteSpace(note) ? "Cancelled" : note.Trim(), userId, ct);
+        else if (Lifecycle.WorkOrderGateRules.IsOneStepForward(board.Stage, target))
+            result = await lifecycle.AdvanceAsync(tenantId, id, userId, ct);
+        else if (Lifecycle.WorkOrderGateRules.IsOneStepBack(board.Stage, target))
+            result = await lifecycle.MoveBackAsync(tenantId, id, note, userId, ct);
+        else
+            return ApiResponse<bool>.FailResponse(board.NextStage is null
+                ? "This work order cannot move on."
+                : $"Move one stage at a time: next is {Lifecycle.WorkOrderStages.Label(board.NextStage)}.", null, Lifecycle.LifecycleResponses.GateCode);
+
+        return result.Moved
+            ? ApiResponse<bool>.SuccessResponse(true)
+            : ApiResponse<bool>.FailResponse(result.Message ?? "This move is not allowed.", result.Missing.ToList(), Lifecycle.LifecycleResponses.GateCode);
+    }
 }
