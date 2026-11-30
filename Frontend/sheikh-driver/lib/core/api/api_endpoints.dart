@@ -88,6 +88,7 @@ abstract class ApiEndpoints {
   static const inspectionVehicles = '/driver-app/inspection/vehicles';
   static const inspectionHistory = '/driver-app/inspection/history';
   static const inspectionSubmit = '/driver-app/inspection';
+  static const driverReportIssue = '/driver-app/maintenance/report-issue';
 
   // Documents
   static const documents = '/driver-app/documents';

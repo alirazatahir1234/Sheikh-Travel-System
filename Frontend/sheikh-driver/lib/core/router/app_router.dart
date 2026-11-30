@@ -33,6 +33,7 @@ import '../../features/settings/domain/settings_access.dart';
 import '../../features/earnings/presentation/earnings_screen.dart';
 import '../../features/settlements/presentation/settlements_screen.dart';
 import '../../features/inspection/presentation/inspection_screen.dart';
+import '../../features/maintenance/presentation/report_issue_screen.dart';
 import '../../features/navigation/presentation/trip_navigation_screen.dart';
 import '../../features/offline/presentation/offline_queue_screen.dart';
 import '../../features/voice/presentation/voice_command_screen.dart';
@@ -238,6 +239,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           return '/dashboard';
         }
         if ((loc == '/inspection' ||
+                loc == '/report-issue' ||
                 loc == '/sos' ||
                 loc == '/voice' ||
                 loc == '/performance' ||
@@ -567,6 +569,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/inspection',
             builder: (_, __) => const InspectionScreen(),
+          ),
+          GoRoute(
+            path: '/report-issue',
+            builder: (_, __) => const ReportIssueScreen(),
           ),
           GoRoute(
             path: '/documents',

@@ -849,7 +849,7 @@ public sealed class DriverAppRepository(IDbConnectionFactory dbFactory) : IDrive
         using var connection = dbFactory.CreateConnection();
         var rows = await connection.QueryAsync<DriverInspectionVehicleDto>(new CommandDefinition(
             $"""
-            SELECT DISTINCT v.Id, v.Name, v.RegistrationNumber AS Plate FROM (
+            SELECT DISTINCT v.Id, v.Name, v.RegistrationNumber AS Plate, v.CurrentMileage AS Odometer FROM (
                 {DriverAppSql.AssignedVehicleIdsUnion}
                 UNION
                 SELECT TOP 1 VehicleId FROM Bookings
@@ -868,7 +868,7 @@ public sealed class DriverAppRepository(IDbConnectionFactory dbFactory) : IDrive
     {
         using var connection = dbFactory.CreateConnection();
         var list = await connection.QueryAsync<DriverInspectionVehicleDto>(new CommandDefinition(
-            @"SELECT TOP 20 Id, Name, RegistrationNumber AS Plate
+            @"SELECT TOP 20 Id, Name, RegistrationNumber AS Plate, CurrentMileage AS Odometer
               FROM Vehicles WHERE TenantId = @TenantId AND IsDeleted = 0 AND Status IN (1, 2)
               ORDER BY Name",
             new { TenantId = tenantId },

@@ -159,6 +159,7 @@ public static class DependencyInjection
         services.AddScoped<IWorkOrderLifecycleRepository, WorkOrderLifecycleRepository>();
         services.AddScoped<IMaintenanceServiceRepository, MaintenanceServiceRepository>();
         services.AddScoped<IMaintenancePredictionRepository, MaintenancePredictionRepository>();
+        services.AddScoped<IDriverIssueRepository, DriverIssueRepository>();
         services.AddScoped<IVehicleSignalRecorder, SheikhTravelSystem.Infrastructure.Services.Gps.VehicleSignalRecorder>();
         services.AddScoped<ITripRepository, TripRepository>();
         services.AddScoped<ITripEnhancementsRepository, TripEnhancementsRepository>();

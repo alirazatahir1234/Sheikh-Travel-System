@@ -441,6 +441,14 @@ public class DriverAppController : BaseApiController
     public async Task<IActionResult> GetTimeline([FromQuery] int page = 1, [FromQuery] int pageSize = 50)
         => Ok(await Mediator.Send(new GetDriverTimelineQuery(page, pageSize)));
 
+    // ── Report a problem (maintenance redesign, screen 7) ─────────────────────
+
+    /// <summary>Fixed safety advice from the words and live tracker data, and a maintenance request for the manager.</summary>
+    [Authorize(Roles = "Driver")]
+    [HttpPost("maintenance/report-issue")]
+    public async Task<IActionResult> ReportIssue([FromBody] SheikhTravelSystem.Application.Features.MaintenanceModule.Triage.ReportIssueDto body)
+        => Ok(await Mediator.Send(new SheikhTravelSystem.Application.Features.MaintenanceModule.Triage.ReportIssueCommand(body)));
+
     // ── Inspections ───────────────────────────────────────────────────────────
 
     [Authorize(Roles = "Driver")]

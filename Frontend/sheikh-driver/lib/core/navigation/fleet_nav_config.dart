@@ -476,6 +476,12 @@ abstract final class FleetNavConfig {
       isVisible: _driverWorkflow,
     ),
     MoreMenuEntry(
+      label: 'Report a problem',
+      icon: Icons.report_problem_outlined,
+      route: '/report-issue',
+      isVisible: _driverWorkflow,
+    ),
+    MoreMenuEntry(
       label: 'Earnings',
       icon: Icons.payments_outlined,
       route: '/earnings',
@@ -760,6 +766,7 @@ abstract final class FleetNavConfig {
     '/attendance',
     '/fuel',
     '/inspection',
+    '/report-issue',
     '/documents',
     '/earnings',
     '/timeline',

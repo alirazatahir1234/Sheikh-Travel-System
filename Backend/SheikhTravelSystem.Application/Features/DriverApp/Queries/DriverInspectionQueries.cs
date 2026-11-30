@@ -75,7 +75,7 @@ public class GetDriverInspectionHistoryQueryHandler(
 
 public record GetDriverVehiclesForInspectionQuery : IRequest<ApiResponse<List<DriverInspectionVehicleDto>>>;
 
-public record DriverInspectionVehicleDto(int Id, string Name, string? Plate);
+public record DriverInspectionVehicleDto(int Id, string Name, string? Plate, decimal? Odometer = null);
 
 public class GetDriverVehiclesForInspectionQueryHandler(
     IDriverAppRepository driverAppRepository,
