@@ -1,3 +1,4 @@
+import { CompanyMoneyPipe } from '../../../../../shared/pipes/company-money.pipe';
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { CurrencyPipe } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
@@ -12,7 +13,7 @@ export interface ServiceHistoryStats {
 @Component({
   selector: 'service-history-stats',
   standalone: true,
-  imports: [CurrencyPipe, MatIconModule],
+  imports: [CompanyMoneyPipe, CurrencyPipe, MatIconModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="stats-row">
@@ -27,7 +28,7 @@ export interface ServiceHistoryStats {
         <div class="stat-icon stat-icon--green"><mat-icon>payments</mat-icon></div>
         <div class="stat-card__info">
           <p class="stat-card__num">
-            @if (loading()) { — } @else { {{ stats().totalCost | currency }} }
+            @if (loading()) { — } @else { {{ stats().totalCost | companyMoney }} }
           </p>
           <p class="stat-card__label">Total Cost</p>
         </div>

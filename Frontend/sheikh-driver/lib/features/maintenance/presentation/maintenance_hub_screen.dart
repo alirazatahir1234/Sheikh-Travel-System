@@ -10,6 +10,7 @@ import '../../auth/data/auth_repository.dart';
 import '../../auth/domain/auth_models.dart';
 import '../data/maintenance_api.dart';
 import '../domain/maintenance_models.dart';
+import '../domain/work_order_stages.dart';
 import 'maintenance_forms.dart';
 import 'maintenance_notifier.dart';
 
@@ -635,16 +636,7 @@ class _WorkOrdersTab extends ConsumerWidget {
   const _WorkOrdersTab({required this.state});
   final MaintenanceHubState state;
 
-  static const _filters = [
-    'Draft',
-    'Open',
-    'Assigned',
-    'InProgress',
-    'WaitingParts',
-    'Completed',
-    'Closed',
-    'Cancelled',
-  ];
+  static const _filters = [...workOrderStages, 'Cancelled'];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -700,7 +692,7 @@ class _WorkOrdersTab extends ConsumerWidget {
                     (s) => Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                       child: FilterChip(
-                        label: Text(s),
+                        label: Text(workOrderStageLabel(s)),
                         selected: state.workOrderStatusFilter == s,
                         onSelected: (_) => ref
                             .read(maintenanceHubProvider.notifier)

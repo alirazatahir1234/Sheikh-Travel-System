@@ -1,3 +1,4 @@
+import { TenantDatePipe } from '../../../../../shared/pipes/tenant-date.pipe';
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { MaintenanceScheduleCalendarItem } from '../../../../../core/models/maintenance.model';
@@ -11,7 +12,7 @@ interface TimelineRow {
 @Component({
   selector: 'schedule-timeline-view',
   standalone: true,
-  imports: [DatePipe],
+  imports: [TenantDatePipe, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="tl">
@@ -23,7 +24,7 @@ interface TimelineRow {
 
       <div class="tl__axis">
         @for (d of axisDays(); track d.key) {
-          <span class="tl__axis-day">{{ d.date | date:'d MMM' }}</span>
+          <span class="tl__axis-day">{{ d.date | tenantDate:'d MMM' }}</span>
         }
       </div>
 

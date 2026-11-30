@@ -1,3 +1,4 @@
+import { CompanyMoneyPipe } from '../../../../../shared/pipes/company-money.pipe';
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { CurrencyPipe } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
@@ -6,7 +7,7 @@ import { Part } from '../../../../../core/models/maintenance.model';
 @Component({
   selector: 'parts-table',
   standalone: true,
-  imports: [CurrencyPipe, MatIconModule],
+  imports: [CompanyMoneyPipe, CurrencyPipe, MatIconModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="table-wrap">
@@ -42,7 +43,7 @@ import { Part } from '../../../../../core/models/maintenance.model';
               </td>
               <td>{{ p.stockQuantity }}</td>
               <td>{{ p.minStockLevel }}</td>
-              <td>{{ p.unitCost | currency }}</td>
+              <td>{{ p.unitCost | companyMoney }}</td>
               <td>
                 <span class="badge" [attr.data-status]="p.stockStatus">{{ statusLabel(p) }}</span>
               </td>

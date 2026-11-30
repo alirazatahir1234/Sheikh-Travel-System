@@ -1,3 +1,4 @@
+import { CompanyMoneyPipe } from '../../../../shared/pipes/company-money.pipe';
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { CurrencyPipe } from '@angular/common';
 import { FuelMaintenanceSummary } from '../../../../core/models/maintenance.model';
@@ -6,7 +7,7 @@ import { UiChartComponent } from '../../../../shared/components/ui/chart/ui-char
 @Component({
   selector: 'maintenance-fuel-summary',
   standalone: true,
-  imports: [CurrencyPipe, UiChartComponent],
+  imports: [CompanyMoneyPipe, CurrencyPipe, UiChartComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (summary(); as s) {
@@ -19,7 +20,7 @@ import { UiChartComponent } from '../../../../shared/components/ui/chart/ui-char
             @for (v of s.highCostVehicles.slice(0, 3); track v.vehicleId) {
               <div class="row">
                 <span>{{ v.vehicleName }}</span>
-                <span>{{ (v.fuelCost + v.maintenanceCost) | currency }}</span>
+                <span>{{ (v.fuelCost + v.maintenanceCost) | companyMoney }}</span>
               </div>
             }
           </div>

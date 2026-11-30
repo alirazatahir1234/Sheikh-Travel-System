@@ -1,3 +1,5 @@
+import { RouterLink } from '@angular/router';
+import { CompanyMoneyPipe } from '../../../../shared/pipes/company-money.pipe';
 import {
   ChangeDetectionStrategy, Component, effect, inject, input, output, signal
 } from '@angular/core';
@@ -21,7 +23,7 @@ import { apiErrorMessage } from '../../../../core/utils/api-error.util';
 @Component({
   selector: 'work-order-detail-drawer',
   standalone: true,
-  imports: [CommonModule, FormsModule, CurrencyPipe, MatIconModule, UiDrawerComponent, WoCreateFormComponent],
+  imports: [CompanyMoneyPipe, CommonModule, FormsModule, CurrencyPipe, MatIconModule, RouterLink, UiDrawerComponent, WoCreateFormComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './work-order-detail-drawer.component.html',
   styleUrls: ['./work-order-detail-drawer.component.scss']
@@ -84,9 +86,9 @@ export class WorkOrderDetailDrawerComponent {
   }
 
   statusTone(s: string): string {
-    if (s === 'InProgress' || s === 'WaitingParts') return 'warning';
-    if (s === 'Open' || s === 'Assigned' || s === 'Draft') return 'info';
-    if (s === 'Completed' || s === 'Closed') return 'done';
+    if (s === 'InShop' || s === 'QaCheck') return 'warning';
+    if (s === 'Requested' || s === 'Approved' || s === 'Scheduled') return 'info';
+    if (s === 'Closed') return 'done';
     if (s === 'Cancelled') return 'danger';
     return 'muted';
   }

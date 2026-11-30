@@ -111,6 +111,7 @@ class _CreateRequestSheet extends ConsumerStatefulWidget {
 class _CreateRequestSheetState extends ConsumerState<_CreateRequestSheet> {
   final _desc = TextEditingController();
   final _location = TextEditingController();
+  final _odometer = TextEditingController();
   int? _vehicleId;
   String _type = _requestTypes.first;
   String _priority = 'Medium';
@@ -121,6 +122,7 @@ class _CreateRequestSheetState extends ConsumerState<_CreateRequestSheet> {
   void dispose() {
     _desc.dispose();
     _location.dispose();
+    _odometer.dispose();
     super.dispose();
   }
 
@@ -149,6 +151,7 @@ class _CreateRequestSheetState extends ConsumerState<_CreateRequestSheet> {
             description: desc,
             breakdownLocation:
                 _location.text.trim().isEmpty ? null : _location.text.trim(),
+            odometerKm: double.tryParse(_odometer.text.trim().replaceAll(',', '')),
           );
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
@@ -233,6 +236,12 @@ class _CreateRequestSheetState extends ConsumerState<_CreateRequestSheet> {
             SgSheetTextFormField(
               controller: _location,
               label: 'Breakdown location (optional)',
+            ),
+            const SizedBox(height: 8),
+            SgSheetTextFormField(
+              controller: _odometer,
+              label: 'Odometer km (optional)',
+              keyboardType: TextInputType.number,
             ),
             const SizedBox(height: 16),
             FilledButton(

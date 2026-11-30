@@ -9,7 +9,9 @@ import '../../../shared/widgets/sg_ui.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../auth/domain/auth_models.dart';
 import '../data/maintenance_api.dart';
+import '../domain/work_order_stages.dart';
 import 'maintenance_notifier.dart';
+import 'stage_gate_dialog.dart';
 
 String _pkr(num value) {
   final v = value.toDouble();
@@ -231,20 +233,18 @@ class WorkOrderDetailScreen extends ConsumerStatefulWidget {
 class _WorkOrderDetailScreenState extends ConsumerState<WorkOrderDetailScreen> {
   bool _busy = false;
 
-  Future<void> _setStatus(String status) async {
+  /// Every move goes through the server's stage gate; a refusal lists what is missing.
+  Future<void> _run(Future<void> Function(MaintenanceApi api) move, String done) async {
     setState(() => _busy = true);
     try {
-      await ref.read(maintenanceApiProvider).updateWorkOrderStatus(
-            widget.workOrderId,
-            status: status,
-          );
+      await move(ref.read(maintenanceApiProvider));
       ref.invalidate(workOrderProvider(widget.workOrderId));
       await ref.read(maintenanceHubProvider.notifier).refresh();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Status → $status')),
-        );
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(done)));
       }
+    } on StageGateRefusal catch (r) {
+      if (mounted) await showStageGateDialog(context, r);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -262,6 +262,10 @@ class _WorkOrderDetailScreenState extends ConsumerState<WorkOrderDetailScreen> {
     final session = ref.watch(fleetSessionProvider);
     final canManage = session?.hasPermission(
           FleetPermissions.maintenanceWorkOrderManage,
+        ) ??
+        false;
+    final canApprove = session?.hasPermission(
+          FleetPermissions.maintenanceRequestApprove,
         ) ??
         false;
     final df = DateFormat('dd MMM yyyy');
@@ -294,7 +298,7 @@ class _WorkOrderDetailScreenState extends ConsumerState<WorkOrderDetailScreen> {
                           ),
                         ),
                       ),
-                      StatusBadge(w.status),
+                      StatusBadge(workOrderStageLabel(w.status), color: AppColors.statusColor(w.status == 'Closed' ? 'Completed' : w.status == 'Cancelled' ? 'Cancelled' : 'InProgress')),
                     ],
                   ),
                   if (w.serviceTypeName != null) ...[
@@ -393,24 +397,23 @@ class _WorkOrderDetailScreenState extends ConsumerState<WorkOrderDetailScreen> {
             ],
             if (canManage && w.canComplete && !_busy) ...[
               const SizedBox(height: 16),
-              if (w.status == 'Draft' || w.status == 'Open')
-                FilledButton.tonal(
-                  onPressed: () => _setStatus('InProgress'),
-                  child: const Text('Start work'),
-                ),
-              if (w.status == 'InProgress' ||
-                  w.status == 'Assigned' ||
-                  w.status == 'WaitingParts') ...[
-                const SizedBox(height: 8),
+              if (nextWorkOrderStage(w.status) == 'Approved' && canApprove)
                 FilledButton(
-                  onPressed: () => _setStatus('Completed'),
-                  child: const Text('Mark completed'),
+                  onPressed: () => _run((api) => api.approveWorkOrder(w.id), 'Approval recorded'),
+                  child: const Text('Approve estimate'),
+                )
+              else if (nextWorkOrderStage(w.status) case final next? when next != 'Approved')
+                FilledButton(
+                  onPressed: () => _run((api) => api.advanceWorkOrder(w.id), 'Moved to ${workOrderStageLabel(next)}'),
+                  child: Text('Move to ${workOrderStageLabel(next)}'),
                 ),
-              ],
               const SizedBox(height: 8),
               OutlinedButton(
-                onPressed: () => _setStatus('Cancelled'),
-                child: const Text('Cancel'),
+                onPressed: () async {
+                  final reason = await askCancelReason(context);
+                  if (reason != null) await _run((api) => api.cancelWorkOrder(w.id, reason), 'Work order cancelled');
+                },
+                child: const Text('Cancel work order'),
               ),
             ],
             if (_busy) ...[

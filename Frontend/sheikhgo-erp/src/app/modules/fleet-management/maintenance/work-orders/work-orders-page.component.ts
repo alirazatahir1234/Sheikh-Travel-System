@@ -24,9 +24,9 @@ const DEFAULT_FILTERS: WoFilterState = { vehicleId: 0, workshopId: 0, status: ''
 const PAGE_SIZE = 20;
 
 const STAT_STATUS_MAP: Record<Exclude<WoStatKey, ''>, string> = {
-  open: 'Draft,Open,Assigned',
-  inProgress: 'InProgress,WaitingParts',
-  completed: 'Completed,Closed',
+  open: 'Requested,Approved,Scheduled',
+  inProgress: 'InShop,QaCheck',
+  completed: 'Closed',
   cancelled: 'Cancelled'
 };
 

@@ -1,3 +1,4 @@
+import { TenantDatePipe } from '../../../../../shared/pipes/tenant-date.pipe';
 import { ChangeDetectionStrategy, Component, effect, inject, input, output, signal } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -15,7 +16,7 @@ import { resolveUploadUrl } from '../../../../../core/utils/upload-url.util';
 @Component({
   selector: 'request-detail-drawer',
   standalone: true,
-  imports: [CommonModule, FormsModule, DatePipe, MatIconModule, UiDrawerComponent],
+  imports: [TenantDatePipe, CommonModule, FormsModule, DatePipe, MatIconModule, UiDrawerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <ui-drawer [open]="!!requestId()" [title]="title()" (closed)="onClose()" width="460px" [padded]="false">
@@ -24,7 +25,7 @@ import { resolveUploadUrl } from '../../../../../core/utils/upload-url.util';
       } @else if (req()) {
         <div class="drawer-body">
           <div class="pad header-meta">
-            <p class="created">Created {{ req()!.createdAt | date:'medium' }}</p>
+            <p class="created">Created {{ req()!.createdAt | tenantDate:'medium' }}</p>
           </div>
 
           <div class="pad section">
@@ -67,7 +68,7 @@ import { resolveUploadUrl } from '../../../../../core/utils/upload-url.util';
             @if (req()!.status === 'Approved' && canManageWo() && !req()!.workOrderId) {
               <p class="next-step">Request approved — create a work order to begin maintenance.</p>
             }
-            @if (canManageWo()) {
+            @if (canManageWo() && (req()!.status === 'Approved' || req()!.workOrderId)) {
               <button type="button" class="btn-primary" (click)="createWorkOrder(req()!)" [disabled]="saving() || !!req()!.workOrderId">
                 {{ req()!.workOrderId ? 'Work Order Created' : 'Create Work Order' }}
               </button>
@@ -247,7 +248,7 @@ export class RequestDetailDrawerComponent {
       this.toast.info('A work order already exists for this request.');
       return;
     }
-    if (!['Open', 'Approved', 'InProgress'].includes(r.status)) {
+    if (r.status !== 'Approved') {
       this.toast.warning('This request must be approved before creating a work order.');
       return;
     }
@@ -258,7 +259,7 @@ export class RequestDetailDrawerComponent {
       next: woId => {
         this.changed.emit();
         this.toast.success('Work order created');
-        this.router.navigate(['/fleet/maintenance/work-orders'], { queryParams: { wo: woId } });
+        this.router.navigate(['/fleet-v2/service/work-orders', woId]);
       },
       error: err => this.toast.error(apiErrorMessage(err, 'Could not create work order'))
     });

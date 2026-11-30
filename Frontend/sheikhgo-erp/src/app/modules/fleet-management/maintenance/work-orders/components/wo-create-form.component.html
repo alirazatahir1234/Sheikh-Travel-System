@@ -133,8 +133,8 @@
       </div>
     </div>
     <div class="cost-grid mt-sm">
-      <div class="cost-row cost-row--muted"><span>Tax</span><span>{{ 0 | currency }}</span></div>
-      <div class="cost-row cost-row--total"><span>Total</span><span>{{ estimatedTotal() | currency }}</span></div>
+      <div class="cost-row cost-row--muted"><span>Tax</span><span>{{ 0 | companyMoney }}</span></div>
+      <div class="cost-row cost-row--total"><span>Total</span><span>{{ estimatedTotal() | companyMoney }}</span></div>
     </div>
   </section>
 

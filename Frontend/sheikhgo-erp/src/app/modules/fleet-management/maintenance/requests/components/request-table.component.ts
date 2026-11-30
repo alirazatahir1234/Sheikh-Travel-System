@@ -1,3 +1,4 @@
+import { TenantDatePipe } from '../../../../../shared/pipes/tenant-date.pipe';
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { MaintenanceRequest } from '../../../../../core/models/maintenance.model';
@@ -5,7 +6,7 @@ import { MaintenanceRequest } from '../../../../../core/models/maintenance.model
 @Component({
   selector: 'request-table',
   standalone: true,
-  imports: [DatePipe],
+  imports: [TenantDatePipe, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="table-wrap">
@@ -26,7 +27,7 @@ import { MaintenanceRequest } from '../../../../../core/models/maintenance.model
               <td><span class="type">{{ r.requestType }}</span></td>
               <td><span class="prio prio--{{ (r.priority || 'medium').toLowerCase() }}">{{ r.priority }}</span></td>
               <td><span class="status status--{{ r.status.toLowerCase() }}">{{ r.status }}</span></td>
-              <td>{{ r.requestDate | date:'MMM d, y' }}</td>
+              <td>{{ r.requestDate | tenantDate:'MMM d, y' }}</td>
             </tr>
           } @empty {
             <tr><td colspan="8" class="empty">No requests found.</td></tr>

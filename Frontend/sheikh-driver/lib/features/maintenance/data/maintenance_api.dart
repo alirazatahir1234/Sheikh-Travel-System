@@ -4,6 +4,7 @@ import '../../../core/api/api_endpoints.dart';
 import '../../../core/api/api_response.dart';
 import '../../../core/api/dio_client.dart';
 import '../domain/maintenance_models.dart';
+import '../domain/work_order_stages.dart';
 
 final maintenanceApiProvider =
     Provider<MaintenanceApi>((ref) => MaintenanceApi(ref.read(dioProvider)));
@@ -84,6 +85,7 @@ class MaintenanceApi {
     required String description,
     String? breakdownLocation,
     String? driverRemarks,
+    double? odometerKm,
   }) async {
     final res = await _dio.post<Map<String, dynamic>>(
       ApiEndpoints.maintenanceRequests,
@@ -96,6 +98,7 @@ class MaintenanceApi {
         'description': description,
         if (breakdownLocation != null) 'breakdownLocation': breakdownLocation,
         if (driverRemarks != null) 'driverRemarks': driverRemarks,
+        if (odometerKm != null) 'odometerKm': odometerKm,
       },
     );
     return ApiResponseParser.dataInt(res.data);
@@ -193,6 +196,21 @@ class MaintenanceApi {
       },
     );
     return ApiResponseParser.dataInt(res.data);
+  }
+
+  /// One stage forward. Throws [StageGateRefusal] with what the gate is missing.
+  Future<void> advanceWorkOrder(int id) => _move(ApiEndpoints.workOrderAdvance(id), const {});
+
+  /// Records an approval of the estimate (moves to Approved once the gate is met).
+  Future<void> approveWorkOrder(int id) => _move(ApiEndpoints.workOrderApprove(id), const {});
+
+  Future<void> cancelWorkOrder(int id, String reason) =>
+      _move(ApiEndpoints.workOrderCancel(id), {'reason': reason});
+
+  Future<void> _move(String path, Map<String, dynamic> body) async {
+    final res = await _dio.post<Map<String, dynamic>>(path, data: body);
+    final refusal = StageGateRefusal.fromEnvelope(res.data);
+    if (refusal != null) throw refusal;
   }
 
   Future<void> updateWorkOrderStatus(

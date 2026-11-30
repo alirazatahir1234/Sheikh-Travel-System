@@ -1,0 +1,103 @@
+/**
+ * Maintenance redesign (Fleet v2 · Service). Mirrors the API's Lifecycle DTOs; every wire string the API returns
+ * has a union here (backend: Features/MaintenanceModule/Lifecycle).
+ */
+
+export type WorkOrderStage = 'Requested' | 'Approved' | 'Scheduled' | 'InShop' | 'QaCheck' | 'Closed' | 'Cancelled';
+export type StageStepState = 'Done' | 'Current' | 'Next';
+export type WorkOrderLineType = 'Labour' | 'Part';
+export type WorkOrderFileKind = 'CheckIn' | 'Invoice' | 'Other';
+export type WorkOrderLinkType = 'Request' | 'Schedule' | 'Inspection' | 'Prediction';
+export type AttentionSource = 'FaultCode' | 'Prediction' | 'Inspection' | 'PmDue' | 'DriverReport' | 'Request';
+export type AttentionSeverity = 'Critical' | 'High' | 'Medium' | 'Low';
+export type AttentionAction = 'CreateWorkOrder' | 'Schedule' | 'Review' | 'Open';
+export type TaskStatus = 'Upcoming' | 'DueSoon' | 'Overdue';
+
+export interface WorkOrderStageStep { stage: WorkOrderStage; label: string; state: StageStepState; at: string | null; }
+export interface WorkOrderLine {
+  id: number; type: WorkOrderLineType; description: string; quantity: number; unitCost: number; amount: number;
+  partId: number | null; partNumber: string | null; stockLeft: number | null; technicianName: string | null; createdAt: string;
+}
+export interface WorkOrderFile { id: number; kind: WorkOrderFileKind; fileName: string; url: string; uploadedAt: string; }
+export interface WorkOrderLink { id: number; type: WorkOrderLinkType; refId: number; title: string; detail: string | null; }
+export interface AffectedTrip { tripId: number; tripNumber: string; tripName: string; plannedStart: string; plannedEnd: string | null; driverName: string | null; }
+export interface WorkOrderActivity { at: string; actor: string; action: string; detail: string | null; }
+
+export interface WorkOrderBoard {
+  id: number; workOrderNumber: string; stage: WorkOrderStage; priority: string | null; maintenanceType: string | null;
+  vehicleId: number; plate: string; vehicleName: string | null; model: string | null; currentMileage: number;
+  requestId: number | null; requestNumber: string | null; serviceTypeName: string | null; notes: string | null;
+  currencyCode: string;
+  estimateLabour: number; estimateParts: number; estimateTotal: number;
+  labourTotal: number; partsTotal: number; total: number;
+  approvalLimit: number | null; needsSecondApproval: boolean;
+  approvedByName: string | null; approvedAt: string | null; secondApprovedByName: string | null; secondApprovedAt: string | null;
+  workshopId: number | null; workshopName: string | null; technicianId: number | null; technicianName: string | null;
+  slotStart: string | null; slotEnd: string | null; odometerIn: number | null; odometerOut: number | null;
+  waitingParts: boolean; tripsAcknowledged: boolean; roadTestPassed: boolean; workChecked: boolean;
+  steps: WorkOrderStageStep[]; nextStage: WorkOrderStage | null; missingForNext: string[]; previousStage: WorkOrderStage | null; canCancel: boolean;
+  lines: WorkOrderLine[]; files: WorkOrderFile[]; links: WorkOrderLink[]; tripsInSlot: AffectedTrip[]; activity: WorkOrderActivity[];
+  createdAt: string; closedAt: string | null; cancelReason: string | null;
+}
+
+/** A partial update: leave a field out to keep it. */
+export interface WorkOrderPlanPatch {
+  workshopId?: number; technicianId?: number; slotStart?: string; slotEnd?: string;
+  odometerIn?: number; odometerOut?: number; waitingParts?: boolean; tripsAcknowledged?: boolean;
+  estimateLabour?: number; estimateParts?: number; priority?: string; notes?: string;
+  roadTestPassed?: boolean; workChecked?: boolean;
+}
+
+export interface NewWorkOrderLine { type: WorkOrderLineType; description?: string | null; quantity: number; unitCost?: number | null; partId?: number | null; technicianName?: string | null; }
+
+export interface AttentionItem {
+  key: string; source: AttentionSource; vehicleId: number; plate: string; model: string | null;
+  title: string; detail: string | null; severity: AttentionSeverity; raisedAt: string;
+  action: AttentionAction; referenceId: number | null; workOrderId: number | null;
+}
+export interface CommandCenterKpis {
+  totalVehicles: number; uptimePct30d: number | null; outOfService: number; outOfServiceNote: string | null;
+  pmCompliancePct: number | null; pmOverdue: number; pmDueSoon: number; openWorkOrders: number; waitingParts: number;
+  spendThisMonth: number; monthlyBudget: number | null; costPerKm90d: number | null;
+}
+export interface WorkshopNow { workOrderId: number; workOrderNumber: string; vehicleId: number; plate: string; model: string | null; serviceTypeName: string | null; workshopName: string | null; stage: WorkOrderStage; waitingParts: boolean; slotEnd: string | null; }
+export interface DueTask { scheduleId: number; vehicleId: number; plate: string; task: string; status: TaskStatus; dueText: string; dueDate: string | null; dueKm: number | null; openWorkOrderId: number | null; }
+export interface SpendBySystem { name: string; amount: number; }
+export interface PipelineStage { stage: WorkOrderStage; label: string; count: number; }
+export interface CommandCenter {
+  currencyCode: string; kpis: CommandCenterKpis; attention: AttentionItem[]; inWorkshop: WorkshopNow[]; dueSoon: DueTask[];
+  spendBySystem: SpendBySystem[]; pipeline: PipelineStage[]; closedThisMonth: number; closedThisMonthAmount: number;
+}
+
+export interface MaintenanceSettings { currencyCode: string; approvalLimit: number | null; monthlyBudget: number | null; autoDraftWorkOrders: boolean; }
+
+export interface ProgramTask { id: number; name: string; everyKm: number | null; everyMonths: number | null; everyEngineHours: number | null; dueSoonKm: number | null; dueSoonDays: number | null; partsKit: string | null; note: string | null; }
+export interface ProgramVehicle { vehicleId: number; plate: string; model: string | null; nextTask: string | null; status: TaskStatus; dueText: string; progressPct: number; scheduleId: number | null; openWorkOrderId: number | null; }
+export interface ProgramSummary { id: number; name: string; description: string | null; taskCount: number; vehicleCount: number; compliancePct: number | null; dueSoonCount: number; overdueCount: number; }
+export interface ProgramDetail { id: number; name: string; description: string | null; compliancePct: number | null; tasks: ProgramTask[]; vehicles: ProgramVehicle[]; }
+export interface SaveProgramTask { id?: number | null; name: string; everyKm?: number | null; everyMonths?: number | null; everyEngineHours?: number | null; dueSoonKm?: number | null; dueSoonDays?: number | null; partsKit?: string | null; note?: string | null; }
+export interface SaveProgram { name: string; description?: string | null; tasks: SaveProgramTask[]; }
+
+/** Existing list endpoints the new screens reuse. */
+export interface WorkOrderListItem {
+  id: number; workOrderNumber: string; vehicleId: number; vehicleName: string | null; vehicleRegistration: string | null;
+  serviceTypeName: string | null; status: WorkOrderStage; priority: string | null; maintenanceType: string | null;
+  laborCost: number; partsCost: number; totalCost: number; estimatedLaborCost: number; estimatedPartsCost: number;
+  workshopName: string | null; technicianName: string | null; startDate: string | null; estimatedCompletionDate: string | null;
+  completedAt: string | null; createdAt: string; currencyCode: string | null; waitingParts: boolean;
+}
+export type RequestStatus = 'Open' | 'PendingApproval' | 'Approved' | 'InProgress' | 'Rejected' | 'Converted' | 'Completed' | 'Cancelled';
+export interface MaintenanceRequestItem {
+  id: number; requestNumber: string; vehicleId: number; vehicleName: string | null; vehicleRegistration: string | null;
+  driverId: number | null; driverName: string | null; requestDate: string; requestType: string; priority: string;
+  issueCategory: string; description: string; status: RequestStatus; workOrderId: number | null; createdAt: string;
+  odometerKm: number | null; rejectionReason: string | null;
+}
+export interface Paged<T> { items: T[]; totalCount: number; page: number; pageSize: number; }
+export interface VehicleOption { vehicleId: number; name: string; registrationNumber: string | null; vehicleCode: string | null; }
+export interface WorkshopOption { id: number; name: string; isActive: boolean; }
+export interface TechnicianOption { id: number; fullName: string; workshopId: number | null; }
+export interface PartOption { id: number; partNumber: string; partName: string; unitCost: number; stockQuantity: number; isOutOfStock: boolean; }
+
+/** A stage move that a gate refused: the message and the missing items, shown as they are. */
+export interface GateRefusal { message: string; missing: string[]; }

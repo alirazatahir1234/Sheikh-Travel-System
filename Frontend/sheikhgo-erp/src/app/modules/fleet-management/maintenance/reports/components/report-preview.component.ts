@@ -1,3 +1,4 @@
+import { CompanyMoneyPipe } from '../../../../../shared/pipes/company-money.pipe';
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { CurrencyPipe } from '@angular/common';
 import { MaintenanceReport } from '../../../../../core/models/maintenance.model';
@@ -7,7 +8,7 @@ import { AppBrandLoaderComponent } from '../../../../../shared/components/app-br
 @Component({
   selector: 'report-preview',
   standalone: true,
-  imports: [CurrencyPipe, AppBrandLoaderComponent],
+  imports: [CompanyMoneyPipe, CurrencyPipe, AppBrandLoaderComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (!hasPreview()) {
@@ -21,7 +22,7 @@ import { AppBrandLoaderComponent } from '../../../../../shared/components/app-br
           <div class="summary-chips">
             <span class="chip">Rows: {{ report()!.rows.length }}</span>
             @if (report()!.totalCost > 0) {
-              <span class="chip chip--cost">Total: {{ report()!.totalCost | currency }}</span>
+              <span class="chip chip--cost">Total: {{ report()!.totalCost | companyMoney }}</span>
             }
           </div>
         </header>

@@ -1,3 +1,4 @@
+import { TenantDatePipe } from '../../../../shared/pipes/tenant-date.pipe';
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
@@ -97,7 +98,7 @@ export class MaintenanceVehicleHealthComponent {
 @Component({
   selector: 'maintenance-upcoming-services',
   standalone: true,
-  imports: [DatePipe, DecimalPipe, RouterLink],
+  imports: [TenantDatePipe, DatePipe, DecimalPipe, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="card">
@@ -115,7 +116,7 @@ export class MaintenanceVehicleHealthComponent {
               <td>{{ s.serviceType }}</td>
               <td>
                 @if (s.dueDate) {
-                  {{ s.dueDate | date:'MMM d, y' }}
+                  {{ s.dueDate | tenantDate:'MMM d, y' }}
                 } @else if (s.dueMileage != null) {
                   {{ s.dueMileage | number:'1.0-0' }} km
                 } @else {

@@ -15,7 +15,7 @@ export function parseServiceItems(serviceTypeName?: string | null): string[] {
 
 export function workflowStepIndex(status: string): number {
   const map: Record<string, number> = {
-    Draft: 0, Open: 1, Assigned: 2, InProgress: 3, WaitingParts: 3, Completed: 4, Closed: 5
+    Requested: 0, Approved: 1, Scheduled: 2, InShop: 3, QaCheck: 4, Closed: 5
   };
   return map[status] ?? 0;
 }

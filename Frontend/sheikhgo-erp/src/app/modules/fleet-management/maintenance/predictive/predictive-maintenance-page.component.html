@@ -26,7 +26,7 @@
             <span>Due ~{{ a.dueMileage | number:'1.0-0' }} km</span>
           }
           @if (a.predictedDueDate) {
-            <span>{{ a.predictedDueDate | date:'mediumDate' }}</span>
+            <span>{{ a.predictedDueDate | tenantDate:'mediumDate' }}</span>
           }
         </div>
         <a mat-stroked-button [routerLink]="['/fleet/maintenance/schedules']" [queryParams]="{ vehicleId: a.vehicleId }">

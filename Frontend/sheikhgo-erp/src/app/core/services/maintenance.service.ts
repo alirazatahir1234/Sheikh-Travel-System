@@ -47,7 +47,8 @@ import {
   CreateMaintenanceReportSchedulePayload,
   MaintenanceRequestStats,
   MaintenanceSearchResult,
-  ComplianceSummary
+  ComplianceSummary,
+  PredictiveMaintenanceAlert
 } from '../models/maintenance.model';
 
 @Injectable({ providedIn: 'root' })
@@ -85,6 +86,11 @@ export class MaintenanceService {
   }
 
   // ── Dashboard & module APIs ───────────────────────────────────────────────
+
+  /** The rule-based predictions on their own, light endpoint (not the whole dashboard). */
+  getPredictions(): Observable<PredictiveMaintenanceAlert[]> {
+    return this.http.get<PredictiveMaintenanceAlert[]>(`${this.base}/predictions`);
+  }
 
   getDashboard(period = 'Month', granularity = 'Day', from?: string, to?: string): Observable<MaintenanceDashboard> {
     let params = new HttpParams().set('period', period).set('granularity', granularity);

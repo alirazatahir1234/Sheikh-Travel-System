@@ -29,6 +29,22 @@ export const FLEET_V2_ROUTES: Routes = [
       { path: 'vehicles/:id/:tab', canActivate: [permissionGuard], data: { permissions: ['Vehicle.View'] }, title: 'Vehicle · SheikhGo Nexus', loadComponent: () => import('./vehicles/vehicle-detail.page').then((m) => m.VehicleDetailPage) },
       { path: 'vehicles/:id', canActivate: [permissionGuard], data: { permissions: ['Vehicle.View'] }, title: 'Vehicle · SheikhGo Nexus', loadComponent: () => import('./vehicles/vehicle-detail.page').then((m) => m.VehicleDetailPage) },
 
+      /* ---------- service (maintenance redesign) ---------- */
+      {
+        path: 'service',
+        canActivate: [permissionGuard],
+        data: { permissions: ['Maintenance.View'] },
+        loadComponent: () => import('./service/service-layout.component').then((m) => m.ServiceLayoutComponent),
+        children: [
+          { path: '', title: 'Service · Overview', loadComponent: () => import('./service/command-center.page').then((m) => m.ServiceCommandCenterPage) },
+          { path: 'work-orders', title: 'Service · Work orders', loadComponent: () => import('./service/work-orders.page').then((m) => m.ServiceWorkOrdersPage) },
+          { path: 'requests', title: 'Service · Requests', loadComponent: () => import('./service/requests.page').then((m) => m.ServiceRequestsPage) },
+          { path: 'programs', title: 'Service · Schedules', loadComponent: () => import('./service/programs.page').then((m) => m.ServiceProgramsPage) },
+          { path: 'settings', title: 'Service · Settings', loadComponent: () => import('./service/settings.page').then((m) => m.ServiceSettingsPage) },
+        ],
+      },
+      { path: 'service/work-orders/:id', canActivate: [permissionGuard], data: { permissions: ['Maintenance.View'] }, title: 'Work order · SheikhGo Nexus', loadComponent: () => import('./service/work-order.page').then((m) => m.ServiceWorkOrderPage) },
+
       /* ---------- drivers ---------- */
       {
         path: 'drivers',

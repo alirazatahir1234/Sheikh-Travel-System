@@ -5,9 +5,7 @@
     <div class="wo-drawer">
       <div class="status-banner">
         <span class="badge badge--{{ statusTone(wo()!.status) }}">{{ statusLabel(wo()!.status) }}</span>
-        @if (wo()!.status === 'Open' || wo()!.status === 'Assigned' || wo()!.status === 'Draft') {
-          <p class="status-hint">Assign a workshop or click <strong>Start Work</strong> to begin this work order.</p>
-        }
+        <p class="status-hint">Each stage has checks that must be done first. <a [routerLink]="['/fleet-v2/service/work-orders', wo()!.id]">Open the work order</a> to move it on.</p>
       </div>
 
       <div class="stepper">
@@ -52,11 +50,11 @@
       <section>
         <h4>Cost</h4>
         <div class="cost-grid">
-          <div class="cost-row"><span>Parts Cost</span><span>{{ wo()!.partsCost | currency }}</span></div>
-          <div class="cost-row"><span>Labor Cost</span><span>{{ wo()!.laborCost | currency }}</span></div>
-          <div class="cost-row cost-row--muted"><span>Tax</span><span>{{ taxAmount() | currency }}</span></div>
-          <div class="cost-row cost-row--total"><span>Total Cost</span><span>{{ actualCost(wo()!) | currency }}</span></div>
-          <div class="cost-row cost-row--muted"><span>Estimated</span><span>{{ estimatedTotal(wo()!) | currency }}</span></div>
+          <div class="cost-row"><span>Parts Cost</span><span>{{ wo()!.partsCost | companyMoney }}</span></div>
+          <div class="cost-row"><span>Labor Cost</span><span>{{ wo()!.laborCost | companyMoney }}</span></div>
+          <div class="cost-row cost-row--muted"><span>Tax</span><span>{{ taxAmount() | companyMoney }}</span></div>
+          <div class="cost-row cost-row--total"><span>Total Cost</span><span>{{ actualCost(wo()!) | companyMoney }}</span></div>
+          <div class="cost-row cost-row--muted"><span>Estimated</span><span>{{ estimatedTotal(wo()!) | companyMoney }}</span></div>
         </div>
       </section>
 
@@ -64,7 +62,7 @@
         <section>
           <h4>Parts Used</h4>
           @for (p of wo()!.partsUsage!; track p.partId) {
-            <div class="part-row"><span>{{ p.partName }} × {{ p.quantity }}</span><span>{{ p.totalCost | currency }}</span></div>
+            <div class="part-row"><span>{{ p.partName }} × {{ p.quantity }}</span><span>{{ p.totalCost | companyMoney }}</span></div>
           }
         </section>
       }
@@ -96,30 +94,8 @@
           </section>
         }
 
-        <section class="parts-form">
-          <h4>Record Part Usage</h4>
-          <div class="row">
-            <input type="number" placeholder="Part ID" [(ngModel)]="partId" />
-            <input type="number" placeholder="Qty" [(ngModel)]="partQty" min="1" />
-            <button type="button" class="btn-sm" (click)="recordPart(wo()!.id)" [disabled]="saving()">Add</button>
-          </div>
-        </section>
-
         <div class="actions">
-          @if (['Open', 'Assigned', 'Draft'].includes(wo()!.status)) {
-            <button type="button" class="btn-outline" (click)="openAssign()">Assign Workshop</button>
-            <button type="button" class="btn-primary" (click)="setStatus(wo()!.id, 'InProgress')">Start Work</button>
-          }
-          @if (wo()!.status === 'InProgress' || wo()!.status === 'WaitingParts') {
-            <button type="button" class="btn-outline" (click)="uploadInvoice()">Upload Invoice</button>
-            @if (wo()!.status === 'InProgress') {
-              <button type="button" (click)="setStatus(wo()!.id, 'WaitingParts')">Waiting Parts</button>
-            }
-            <button type="button" class="btn-primary" (click)="setStatus(wo()!.id, 'Completed')">Complete Work Order</button>
-          }
-          @if (wo()!.status === 'Completed') {
-            <button type="button" class="btn-primary" (click)="setStatus(wo()!.id, 'Closed')">Close Work Order</button>
-          }
+          <a class="btn-primary" [routerLink]="['/fleet-v2/service/work-orders', wo()!.id]">Open the work order</a>
         </div>
       }
     </div>
