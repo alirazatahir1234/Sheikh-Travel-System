@@ -5,8 +5,9 @@ namespace SheikhTravelSystem.Tests.GpsTracking;
 
 /// <summary>
 /// "On exit, engine block — confirmed by a manager". The queue and the approval path are Dapper code, so their
-/// guarantees are pinned on the source text (as the SG-01 ingest tests do): queuing never sends, and approving a
-/// system-queued engine command runs the engine safety check before anything is marked approved or dispatched.
+/// guarantees are pinned on the source text (as the SG-01 ingest tests do): queuing never sends, and approving an
+/// engine-stopping command runs the Command Center's speed interlock before anything is dispatched — a vehicle that
+/// is not safely slow is armed, never sent to.
 /// </summary>
 public class GeofenceEngineBlockApprovalTests
 {
@@ -39,23 +40,30 @@ public class GeofenceEngineBlockApprovalTests
         body.Should().Contain("N'PendingApproval', N'Pending'");
         body.Should().NotContain("transportRouter", "nothing reaches the device until a manager approves");
         body.Should().Contain("TenantId = @TenantId", "the device and duplicate checks stay inside the tenant");
+        body.Should().Contain("@ApprovalTimeoutMinutes", "an unanswered request expires like any other approval request");
+        body.Should().Contain("N'automation'", "the Command Center lists it as an automated request");
+        body.Should().Contain("N'armed'", "an approved engine stop that is still armed counts as already waiting");
     }
 
     [Fact]
-    public void Approving_a_system_queued_engine_command_runs_the_safety_check_first()
+    public void Approving_an_engine_command_runs_the_speed_interlock_before_anything_is_sent()
     {
         var body = MethodBody(
             "SheikhTravelSystem.Infrastructure/Persistence/Repositories/GpsDeviceRepository.cs",
             "private async Task<ApiResponse<bool>> FinalizeApprovalAndDispatchAsync(");
 
-        var check = body.IndexOf("CheckEngineCutoffPreconditionAsync", StringComparison.Ordinal);
+        var interlock = body.IndexOf("EvaluateCutoffForVehicleAsync", StringComparison.Ordinal);
         var approve = body.IndexOf("ApprovalStatus = N'Approved'", StringComparison.Ordinal);
+        var armedReturn = body.IndexOf("Approved and armed", StringComparison.Ordinal);
         var dispatch = body.IndexOf("DispatchStoredCommandAsync", StringComparison.Ordinal);
 
-        check.Should().BeGreaterThan(0);
-        check.Should().BeLessThan(approve, "a refused check must leave the command waiting");
-        check.Should().BeLessThan(dispatch);
-        body.Should().Contain("\"system:\"");
+        interlock.Should().BeGreaterThan(0, "speed and position age are checked again when the request is approved");
+        interlock.Should().BeLessThan(approve);
+        armedReturn.Should().BeGreaterThan(approve);
+        armedReturn.Should().BeLessThan(dispatch, "a vehicle that is not safely slow is armed and nothing is dispatched");
+        body.Should().Contain(
+            "IsEngineSafetyCommand(row.CommandType, row.RelayPurpose)",
+            "the interlock covers every engine-stopping command, whoever queued it — a geofence included");
     }
 
     [Fact]

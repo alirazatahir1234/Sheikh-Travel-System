@@ -220,8 +220,9 @@
           <span class="sev sev--crit">Critical</span>
         </label>
         <p class="ge-note" *ngIf="model.engineBlockOnExit">
-          On each exit an engine stop waits in Device Commands for someone allowed to approve commands. It is sent only after
-          approval, and only if the vehicle is stopped and its position is recent. Vehicles without a cut-off relay get nothing.
+          On each exit an engine stop waits in the Command Center for someone allowed to approve commands. After approval
+          it is sent only once a recent position shows the vehicle below your company's speed limit; until then it stays
+          armed. A request nobody approves in time expires. Vehicles without a cut-off relay get nothing.
         </p>
 
         <div class="ge-active">

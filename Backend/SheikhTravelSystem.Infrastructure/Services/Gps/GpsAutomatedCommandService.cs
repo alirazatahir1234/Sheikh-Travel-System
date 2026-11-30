@@ -175,7 +175,7 @@ public sealed class GpsAutomatedCommandService(
             """
             SELECT COUNT(1) FROM GpsDeviceCommands
             WHERE GpsDeviceId = @DeviceId AND TenantId = @TenantId AND CommandType = @CommandType
-              AND IsDeleted = 0 AND Status IN (N'PendingApproval', N'pending')
+              AND IsDeleted = 0 AND Status IN (N'PendingApproval', N'pending', N'armed')
             """,
             new { DeviceId = device.Id, TenantId = tenantId, CommandType = commandType },
             cancellationToken: cancellationToken));
@@ -193,15 +193,22 @@ public sealed class GpsAutomatedCommandService(
         var transport = translated?.Success == true ? translated.Transport : (definition.TraccarType is null ? "Sms" : "Traccar");
         var rendered = translated?.Success == true ? translated.RenderedPayload : null;
 
+        // A Command Center approval request like any other: it expires when no one approves it within the
+        // company's approval timeout, and its source reads "automation". Approving it runs the speed interlock
+        // (GpsDeviceRepository.FinalizeApprovalAndDispatchAsync), which arms the command until the vehicle is slow.
+        var settings = await LoadSettingsAsync(connection, tenantId, cancellationToken);
+
         var id = await connection.ExecuteScalarAsync<int>(new CommandDefinition(
             """
             INSERT INTO GpsDeviceCommands
                 (GpsDeviceId, CommandType, CommandKey, Transport, RenderedPayload, Status, ApprovalStatus,
-                 Reason, MaxRetries, TenantId, RequestedBy, RequestedAt, CreatedAt, IsDeleted)
+                 Reason, MaxRetries, TenantId, RequestedBy, RequestedAt, CreatedAt, IsDeleted,
+                 ExpiresAt, Source)
             OUTPUT INSERTED.Id
             VALUES
                 (@GpsDeviceId, @CommandType, @CommandKey, @Transport, @RenderedPayload, N'PendingApproval', N'Pending',
-                 @Reason, @MaxRetries, @TenantId, @RequestedBy, GETUTCDATE(), GETUTCDATE(), 0)
+                 @Reason, @MaxRetries, @TenantId, @RequestedBy, GETUTCDATE(), GETUTCDATE(), 0,
+                 DATEADD(MINUTE, @ApprovalTimeoutMinutes, GETUTCDATE()), N'automation')
             """,
             new
             {
@@ -213,7 +220,8 @@ public sealed class GpsAutomatedCommandService(
                 Reason = reason,
                 MaxRetries = gpsSettings.Value.CommandMaxRetries,
                 TenantId = tenantId,
-                RequestedBy = requestedBy
+                RequestedBy = requestedBy,
+                settings.ApprovalTimeoutMinutes
             },
             cancellationToken: cancellationToken));
 
