@@ -108,7 +108,8 @@
                     </span>
                     <span class="oc-ident__text">
                       <span class="oc-ident__name">{{ b.name }}</span>
-                      <span class="oc-ident__sub">{{ b.branchCode }}<ng-container *ngIf="parentName(b) as p"> · under {{ p }}</ng-container></span>
+                      <span class="ident-row"><span class="oc-plate" [class.oc-plate--muted]="!b.isActive"><span class="oc-plate__band"></span><span class="oc-plate__text">{{ b.branchCode }}</span></span>
+                        <span class="oc-muted" *ngIf="parentName(b) as p">under {{ p }}</span></span>
                     </span>
                   </div>
                 </td>

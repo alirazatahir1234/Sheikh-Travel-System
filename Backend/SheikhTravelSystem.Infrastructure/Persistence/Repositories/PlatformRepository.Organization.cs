@@ -219,8 +219,12 @@ public sealed partial class PlatformRepository
     {
         using var connection = dbFactory.CreateConnection();
         var rows = await connection.QueryAsync<OrganizationBranchRow>(new CommandDefinition("""
-                SELECT Id, ParentBranchId, BranchCode, Name, BranchType, City, Country, IsActive, Status
-                FROM Branches WHERE TenantId = @TenantId ORDER BY Name
+                SELECT b.Id, b.ParentBranchId, b.BranchCode, b.Name, b.BranchType, b.City, b.Country, b.IsActive, b.Status,
+                       (SELECT COUNT(*) FROM Vehicles v
+                         WHERE v.BranchId = b.Id AND v.TenantId = @TenantId AND v.IsDeleted = 0) AS VehicleCount,
+                       (SELECT COUNT(*) FROM Drivers dr
+                         WHERE dr.BranchId = b.Id AND dr.TenantId = @TenantId AND dr.IsDeleted = 0) AS DriverCount
+                FROM Branches b WHERE b.TenantId = @TenantId ORDER BY b.Name
                 """, new { TenantId = tenantId }, cancellationToken: cancellationToken));
         return rows.ToList();
     }

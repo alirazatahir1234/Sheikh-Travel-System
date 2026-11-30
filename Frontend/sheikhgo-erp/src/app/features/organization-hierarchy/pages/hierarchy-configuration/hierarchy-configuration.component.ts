@@ -310,8 +310,8 @@ export class HierarchyConfigurationComponent implements OnInit, OnDestroy {
     const branch = this.orgService.selectedBranch();
     if (!branch) return [];
     return [
-      { id: 'vehicles', label: 'Vehicles', icon: 'vehicle', count: branch.vehicleCount, isPlaceholder: true },
-      { id: 'drivers', label: 'Drivers', icon: 'driver', count: branch.driverCount, isPlaceholder: true },
+      { id: 'vehicles', label: 'Vehicles', icon: 'vehicle', count: branch.vehicleCount ?? 0, isPlaceholder: branch.vehicleCount == null },
+      { id: 'drivers', label: 'Drivers', icon: 'driver', count: branch.driverCount ?? 0, isPlaceholder: branch.driverCount == null },
       { id: 'gps', label: 'GPS Devices', icon: 'gps', count: 0, isPlaceholder: true },
     ];
   });

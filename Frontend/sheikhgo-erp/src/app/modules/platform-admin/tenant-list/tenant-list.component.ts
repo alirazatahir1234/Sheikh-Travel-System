@@ -463,6 +463,28 @@ export class TenantListComponent implements OnInit {
     this.applyFilters();
   }
 
+  readonly healthColors: Record<Exclude<HealthTab, 'all'>, string> = {
+    'Healthy': '#0f766e',
+    'Trial Ending': '#f59e0b',
+    'Expired': '#e11d48',
+    'Suspended': '#94a3b8'
+  };
+
+  /** Segments of the health roster bar — one per health state that has companies. */
+  get rosterSegments(): { id: Exclude<HealthTab, 'all'>; label: string; count: number; color: string; pct: number }[] {
+    const total = this.tenants.length || 1;
+    return this.healthTabs
+      .filter((t): t is { id: Exclude<HealthTab, 'all'>; label: string } => t.id !== 'all')
+      .map(t => {
+        const count = this.tabCount(t.id);
+        return { id: t.id, label: t.label, count, color: this.healthColors[t.id], pct: (count / total) * 100 };
+      });
+  }
+
+  toggleTab(tab: HealthTab): void {
+    this.setTab(this.filters.status === tab ? 'all' : tab);
+  }
+
   tabCount(tab: HealthTab): number {
     if (tab === 'all') return this.tenants.length;
     return this.tenants.filter(t => tenantHealthStatus(t) === tab).length;

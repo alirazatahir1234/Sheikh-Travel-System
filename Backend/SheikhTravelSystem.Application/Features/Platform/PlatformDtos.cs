@@ -394,7 +394,10 @@ public record OrganizationBranchDto(
     string? Country,
     bool IsActive,
     int Status,
-    IReadOnlyList<OrganizationDepartmentDto> Departments);
+    IReadOnlyList<OrganizationDepartmentDto> Departments,
+    // Non-deleted vehicles / drivers whose BranchId is this branch (same tenant).
+    int VehicleCount = 0,
+    int DriverCount = 0);
 
 public record OrganizationDepartmentDto(
     int Id,

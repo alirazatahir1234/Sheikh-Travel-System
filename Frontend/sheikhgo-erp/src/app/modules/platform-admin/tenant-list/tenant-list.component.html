@@ -61,15 +61,28 @@
 
   <!-- ===== List panel ===== -->
   <section class="oc-panel" aria-label="Companies">
-    <nav class="oc-tabs" aria-label="Filter by health">
-      <button type="button" class="oc-tab" *ngFor="let tab of healthTabs"
-              [class.oc-tab--active]="filters.status === tab.id"
-              [attr.aria-pressed]="filters.status === tab.id"
-              (click)="setTab(tab.id)">
-        {{ tab.label }}
-        <span class="oc-tab__count">{{ loading ? '–' : tabCount(tab.id) }}</span>
-      </button>
-    </nav>
+    <!-- Health roster: proportions of the whole book of companies; each segment / key filters the list -->
+    <div class="oc-roster" *ngIf="!loading && tenants.length" role="group" aria-label="Filter by health">
+      <div class="oc-roster__bar" aria-hidden="true">
+        <ng-container *ngFor="let seg of rosterSegments">
+          <button *ngIf="seg.count" type="button" tabindex="-1" class="oc-roster__seg"
+                  [style.flex-basis.%]="seg.pct" [style.background]="seg.color"
+                  [class.oc-roster__seg--dim]="filters.status !== 'all' && filters.status !== seg.id"
+                  [title]="seg.count + ' ' + seg.label" (click)="toggleTab(seg.id)"></button>
+        </ng-container>
+      </div>
+      <div class="oc-roster__legend">
+        <button type="button" class="oc-roster__key" [class.oc-roster__key--active]="filters.status === 'all'"
+                [attr.aria-pressed]="filters.status === 'all'" (click)="setTab('all')">
+          All companies <b>{{ tenants.length }}</b>
+        </button>
+        <button type="button" class="oc-roster__key" *ngFor="let seg of rosterSegments"
+                [class.oc-roster__key--active]="filters.status === seg.id"
+                [attr.aria-pressed]="filters.status === seg.id" (click)="toggleTab(seg.id)">
+          <i [style.background]="seg.color"></i>{{ seg.label }} <b>{{ seg.count }}</b>
+        </button>
+      </div>
+    </div>
 
     <div class="oc-toolbar">
       <label class="oc-search">
@@ -163,7 +176,7 @@
               <span class="oc-ident__avatar" [style.background]="avatarColor(t.name)">{{ initials(t.name) }}</span>
               <span class="oc-ident__text">
                 <span class="oc-ident__name">{{ t.name }}</span>
-                <span class="oc-ident__sub">{{ tenantDisplayCode(t) }}</span>
+                <span class="oc-plate" [class.oc-plate--muted]="!t.isActive"><span class="oc-plate__band"></span><span class="oc-plate__text">{{ tenantDisplayCode(t) }}</span></span>
               </span>
             </div>
             <span class="oc-pill" [ngClass]="healthPill(tenantHealthStatus(t))">{{ healthLabel(tenantHealthStatus(t)) }}</span>
@@ -218,7 +231,7 @@
                 <span class="oc-ident__avatar" [style.background]="avatarColor(t.name)">{{ initials(t.name) }}</span>
                 <span class="oc-ident__text">
                   <button type="button" class="oc-ident__name company-link" (click)="openTenant(t)" [title]="t.name">{{ t.name }}</button>
-                  <span class="oc-ident__sub">{{ tenantDisplayCode(t) }}<ng-container *ngIf="t.tenantType"> · {{ t.tenantType }}</ng-container></span>
+                  <span class="ident-row"><span class="oc-plate" [class.oc-plate--muted]="!t.isActive"><span class="oc-plate__band"></span><span class="oc-plate__text">{{ tenantDisplayCode(t) }}</span></span><span class="oc-muted" *ngIf="t.tenantType">{{ t.tenantType }}</span></span>
                 </span>
               </div>
             </td>
@@ -374,7 +387,7 @@
     <div class="qv__hero">
       <span class="oc-ident__avatar qv__avatar" [style.background]="avatarColor(t.name)">{{ initials(t.name) }}</span>
       <div class="qv__hero-text">
-        <span class="oc-mono">{{ tenantDisplayCode(t) }} · {{ t.slug }}</span>
+        <span class="oc-plate"><span class="oc-plate__band"></span><span class="oc-plate__text">{{ tenantDisplayCode(t) }}</span></span>
         <div class="qv__badges">
           <span class="oc-pill" [ngClass]="healthPill(tenantHealthStatus(t))">{{ healthLabel(tenantHealthStatus(t)) }}</span>
           <span class="plan-badge" [ngClass]="planFor(t).cssClass">{{ planFor(t).label }}</span>

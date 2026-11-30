@@ -80,9 +80,9 @@ export class StatisticsCardsComponent {
     return [
       { label: 'Staff', value: b.userCount, icon: 'users' },
       { label: 'Departments', value: b.departmentCount, icon: 'departments' },
-      // The organization-tree API has no per-branch fleet counts; showing 0 would be a lie.
-      { label: 'Vehicles', value: null, icon: 'vehicles' },
-      { label: 'Drivers', value: null, icon: 'drivers' },
+      // Null when the API predates per-branch counts — rendered as "—", never as a fake 0.
+      { label: 'Vehicles', value: b.vehicleCount, icon: 'vehicles' },
+      { label: 'Drivers', value: b.driverCount, icon: 'drivers' },
     ];
   }
 

@@ -925,6 +925,9 @@ export interface OrganizationBranch {
   isActive: boolean;
   status: number;
   departments: OrganizationDepartment[];
+  /** Vehicles / drivers assigned to this branch. Absent on older APIs → treat as unknown, not 0. */
+  vehicleCount?: number;
+  driverCount?: number;
 }
 
 export interface OrganizationDepartment {

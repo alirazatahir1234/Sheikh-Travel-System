@@ -18,11 +18,10 @@
           <span class="oc-pill oc-pill--plain oc-pill--info">{{ planUiLabel(form.controls.subscriptionPlan.value || 'Enterprise') }}</span>
         </div>
         <p class="c360-hero__meta">
-          <span class="oc-mono">{{ tenantDisplayCode(tenant) }}</span>
-          <span>·</span><span class="oc-mono">{{ tenant.slug }}</span>
-          <ng-container *ngIf="tenant.country"><span>·</span><span><mat-icon>public</mat-icon>{{ tenant.country }}</span></ng-container>
-          <ng-container *ngIf="tenant.timeZone"><span>·</span><span><mat-icon>schedule</mat-icon>{{ tenant.timeZone }}</span></ng-container>
-          <span>·</span><span>Customer since {{ tenant.createdAt | date:'mediumDate' }}</span>
+          <span class="oc-plate"><span class="oc-plate__band"></span><span class="oc-plate__text">{{ tenantDisplayCode(tenant) }}</span></span>
+          <span *ngIf="tenant.country"><mat-icon>public</mat-icon>{{ tenant.country }}</span>
+          <span *ngIf="tenant.timeZone"><mat-icon>schedule</mat-icon>{{ tenant.timeZone }}</span>
+          <span><mat-icon>event</mat-icon>Customer since {{ tenant.createdAt | date:'MMM y' }}</span>
         </p>
       </div>
       <div class="c360-hero__actions">
@@ -130,7 +129,8 @@
                 <span class="branch-list__icon"><mat-icon>{{ b.parentBranchId ? 'subdirectory_arrow_right' : 'apartment' }}</mat-icon></span>
                 <span class="branch-list__text">
                   <strong>{{ b.name }}</strong>
-                  <small><span class="oc-mono">{{ b.branchCode }}</span>{{ b.city ? ' · ' + b.city : '' }}{{ b.branchManagerName ? ' · ' + b.branchManagerName : '' }}</small>
+                  <small class="branch-meta"><span class="oc-plate" [class.oc-plate--muted]="!b.isActive"><span class="oc-plate__band"></span><span class="oc-plate__text">{{ b.branchCode }}</span></span>
+                    <span *ngIf="b.city">{{ b.city }}</span><span *ngIf="b.branchManagerName">{{ b.branchManagerName }}</span></small>
                 </span>
                 <span class="oc-chip">{{ departmentsOf(b.id) }} {{ departmentsOf(b.id) === 1 ? 'dept' : 'depts' }}</span>
                 <span class="oc-pill" [ngClass]="b.isActive ? 'oc-pill--ok' : 'oc-pill--muted'">{{ branchStatusLabel(b.status) }}</span>

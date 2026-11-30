@@ -260,10 +260,8 @@ $primary-50: var(--stb-primary-50, #f0fdfa);
       padding: 10px 12px;
       background: $surface-alt;
       border-bottom: 1px solid $border;
-      font-size: .7rem;
-      font-weight: 700;
-      letter-spacing: .04em;
-      text-transform: uppercase;
+      font-size: .78rem;
+      font-weight: 600;
       color: $muted;
       text-align: left;
       white-space: nowrap;
@@ -414,7 +412,7 @@ $primary-50: var(--stb-primary-50, #f0fdfa);
     margin: 0;
 
     div { min-width: 0; }
-    dt { font-size: .7rem; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; color: $muted; }
+    dt { font-size: .76rem; font-weight: 500; color: $muted; }
     dd { margin: 2px 0 0; font-size: .86rem; color: $text; overflow-wrap: anywhere; }
   }
 
@@ -444,6 +442,76 @@ $primary-50: var(--stb-primary-50, #f0fdfa);
     &--danger-ghost { color: #be123c; }
     &--danger-ghost:hover { background: #fff1f2; border-color: #fecdd3; }
     &--sm { height: 32px; padding: 0 10px; font-size: .8rem; }
+  }
+
+  /* ---------- Number plate: company / branch codes read like a vehicle registration ---------- */
+  .oc-plate {
+    display: inline-flex;
+    align-items: stretch;
+    height: 22px;
+    border: 1.5px solid #1f2937;
+    border-radius: 5px;
+    background: #fff;
+    overflow: hidden;
+    font-family: 'Arial Narrow', 'Roboto Condensed', 'Helvetica Neue', Arial, sans-serif;
+    font-stretch: condensed;
+    font-size: .76rem;
+    font-weight: 800;
+    letter-spacing: .06em;
+    line-height: 19px;
+    color: #111827;
+    white-space: nowrap;
+    box-shadow: inset 0 0 0 1px #fff, 0 1px 0 rgba(15, 23, 42, .08);
+
+    &__band { width: 6px; background: $primary; }
+    &__text { padding: 0 7px; }
+    &--muted { border-color: #94a3b8; color: #64748b; .oc-plate__band { background: #94a3b8; } }
+  }
+
+  /* ---------- Health roster: one bar, every company, doubles as the filter ---------- */
+  .oc-roster {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px;
+    border-bottom: 1px solid $border;
+
+    &__bar {
+      display: flex;
+      height: 14px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: #e2e8f0;
+      gap: 2px;
+    }
+    &__seg {
+      border: 0;
+      padding: 0;
+      cursor: pointer;
+      transition: filter .15s ease, opacity .15s ease;
+      &:hover { filter: brightness(1.08); }
+      &--dim { opacity: .3; }
+    }
+    &__legend { display: flex; flex-wrap: wrap; gap: 6px; }
+    &__key {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px 6px 10px;
+      border: 1px solid $border;
+      border-radius: 999px;
+      background: $surface;
+      font: inherit;
+      font-size: .84rem;
+      font-weight: 500;
+      color: $text;
+      cursor: pointer;
+      i { width: 10px; height: 10px; border-radius: 3px; }
+      b { font-weight: 700; font-variant-numeric: tabular-nums; }
+      &:hover { border-color: $soft; }
+      &--active { border-color: $text; box-shadow: 0 0 0 1px $text; }
+      &:focus-visible { outline: 2px solid $primary; outline-offset: 2px; }
+    }
   }
 
   @media (max-width: 640px) {

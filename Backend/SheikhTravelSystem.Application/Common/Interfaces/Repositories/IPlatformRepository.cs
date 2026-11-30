@@ -149,7 +149,7 @@ public interface IPlatformRepository
 
 public sealed record OrganizationBranchRow(
     int Id, int? ParentBranchId, string BranchCode, string Name, string? BranchType,
-    string? City, string? Country, bool IsActive, int Status);
+    string? City, string? Country, bool IsActive, int Status, int VehicleCount, int DriverCount);
 
 public sealed record OrganizationDepartmentRow(
     int Id, int? BranchId, string Name, string? DepartmentHeadName, int StaffCount, bool IsActive);

@@ -92,10 +92,12 @@ export class OrganizationHierarchyService {
       departmentCount: detail.departmentCount,
       userCount: totalUsers || detail.activeUserCount,
       vehicleCount: detail.activeVehicleCount,
-      driverCount: detail.maxDrivers ?? 0,
+      // Was maxDrivers / maxGpsDevices (the quota), shown as if it were the live count.
+      driverCount: detail.activeDriverCount ?? 0,
       gpsDeviceCount: detail.maxGpsDevices ?? 0,
       isPlaceholder: {
-        driverCount: true,
+        driverCount: detail.activeDriverCount == null,
+        // Only the licensed ceiling is known here, not registered devices.
         gpsDeviceCount: true,
       },
     };
@@ -528,8 +530,8 @@ export class OrganizationHierarchyService {
       city: b.city ?? undefined,
       country: b.country ?? undefined,
       userCount,
-      vehicleCount: 0,
-      driverCount: 0,
+      vehicleCount: b.vehicleCount ?? null,
+      driverCount: b.driverCount ?? null,
       departmentCount,
       // Not provided by the organization-tree API — never invent a score or dates.
       complianceScore: null,
@@ -596,8 +598,8 @@ export class OrganizationHierarchyService {
         stats: {
           departmentCount: mapped.departmentCount,
           userCount: mapped.userCount,
-          vehicleCount: mapped.vehicleCount,
-          driverCount: mapped.driverCount,
+          vehicleCount: mapped.vehicleCount ?? undefined,
+          driverCount: mapped.driverCount ?? undefined,
         },
         isExpanded: true,
         isSelected: this.selectedBranchId() === b.id,
