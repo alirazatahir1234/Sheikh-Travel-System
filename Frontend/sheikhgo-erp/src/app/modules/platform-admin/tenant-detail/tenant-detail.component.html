@@ -1,567 +1,467 @@
-<div class="cc-page" [class.cc-page--loading]="loading">
-  <header class="cc-header">
-    <div class="cc-header__left">
-      <nav class="cc-breadcrumb" aria-label="Breadcrumb">
-        <a routerLink="/settings">Settings</a>
-        <mat-icon>chevron_right</mat-icon>
-        <a routerLink="/platform/tenants">Companies</a>
-        <mat-icon>chevron_right</mat-icon>
-        <span class="cc-breadcrumb__current">{{ tenant?.name || 'Company' }}</span>
-      </nav>
-      <div class="cc-title-row">
-        <h1>{{ tenant?.name || 'Company Details' }}</h1>
-        <span
-          *ngIf="tenant"
-          class="cc-badge"
-          [class.cc-badge--ok]="tenant.isActive"
-          [class.cc-badge--off]="!tenant.isActive">
-          {{ tenant.isActive ? 'Active' : 'Inactive' }}
-        </span>
+<div class="oc-page c360">
+  <!-- ===== Hero ===== -->
+  <header class="c360-hero">
+    <nav class="c360-crumbs" aria-label="Breadcrumb">
+      <span>Organization</span>
+      <mat-icon>chevron_right</mat-icon>
+      <a routerLink="/platform/tenants">Companies</a>
+      <mat-icon>chevron_right</mat-icon>
+      <span class="c360-crumbs__current">{{ tenant?.name || 'Company' }}</span>
+    </nav>
+
+    <div class="c360-hero__row" *ngIf="!loading && tenant; else heroSkel">
+      <span class="c360-hero__avatar">{{ initials }}</span>
+      <div class="c360-hero__text">
+        <div class="c360-hero__title">
+          <h1>{{ tenant.name }}</h1>
+          <span class="oc-pill" [ngClass]="tenant.isActive ? 'oc-pill--ok' : 'oc-pill--muted'">{{ tenant.isActive ? 'Active' : 'Suspended' }}</span>
+          <span class="oc-pill oc-pill--plain oc-pill--info">{{ planUiLabel(form.controls.subscriptionPlan.value || 'Enterprise') }}</span>
+        </div>
+        <p class="c360-hero__meta">
+          <span class="oc-mono">{{ tenantDisplayCode(tenant) }}</span>
+          <span>·</span><span class="oc-mono">{{ tenant.slug }}</span>
+          <ng-container *ngIf="tenant.country"><span>·</span><span><mat-icon>public</mat-icon>{{ tenant.country }}</span></ng-container>
+          <ng-container *ngIf="tenant.timeZone"><span>·</span><span><mat-icon>schedule</mat-icon>{{ tenant.timeZone }}</span></ng-container>
+          <span>·</span><span>Customer since {{ tenant.createdAt | date:'mediumDate' }}</span>
+        </p>
       </div>
-      <p class="cc-subtitle">Company details and configuration</p>
+      <div class="c360-hero__actions">
+        <a class="oc-btn" routerLink="/platform/organization-designer" [queryParams]="{ tenantId: tenantId }">
+          <mat-icon>account_tree</mat-icon><span>Hierarchy</span>
+        </a>
+        <button *ngIf="canManage" type="button" class="oc-btn" [class.oc-btn--danger-ghost]="tenant.isActive"
+                (click)="toggleStatus()" [disabled]="saving">
+          <mat-icon>{{ tenant.isActive ? 'pause_circle' : 'play_circle' }}</mat-icon>
+          <span>{{ tenant.isActive ? 'Suspend' : 'Activate' }}</span>
+        </button>
+        <button type="button" class="oc-icon-btn" [matMenuTriggerFor]="moreMenu" aria-label="More actions">
+          <mat-icon>more_vert</mat-icon>
+        </button>
+        <mat-menu #moreMenu="matMenu" xPosition="before">
+          <a mat-menu-item routerLink="/users" [queryParams]="{ tenantId: tenantId }"><mat-icon>groups</mat-icon><span>Users</span></a>
+          <a mat-menu-item routerLink="/platform/access-control" [queryParams]="{ tenantId: tenantId }"><mat-icon>shield</mat-icon><span>Roles & permissions</span></a>
+          <a mat-menu-item [routerLink]="['/platform/subscriptions', tenantId]"><mat-icon>subscriptions</mat-icon><span>Subscription</span></a>
+          <a mat-menu-item [routerLink]="['/platform/subscriptions', tenantId, 'billing']"><mat-icon>receipt_long</mat-icon><span>Billing & invoices</span></a>
+          <a mat-menu-item routerLink="/platform/security-center" [queryParams]="{ tenantId: tenantId }"><mat-icon>policy</mat-icon><span>Security policies</span></a>
+          <a mat-menu-item routerLink="/platform/audit-center" [queryParams]="{ tenantId: tenantId }"><mat-icon>history</mat-icon><span>Full audit log</span></a>
+        </mat-menu>
+      </div>
     </div>
-    <button
-      type="button"
-      class="cc-btn cc-btn--ghost"
-      (click)="reset()"
-      [disabled]="loading || saving"
-      aria-label="Reset form">
-      <mat-icon>restart_alt</mat-icon>
-      Reset
-    </button>
+    <ng-template #heroSkel>
+      <div class="c360-hero__row">
+        <span class="oc-skel" style="width:52px;height:52px;border-radius:14px"></span>
+        <div class="c360-hero__text"><span class="oc-skel" style="width:260px;height:26px"></span><span class="oc-skel" style="width:380px;height:14px;margin-top:8px"></span></div>
+      </div>
+    </ng-template>
   </header>
 
-  <!-- KPI strip -->
-  <section class="cc-kpi-strip" aria-label="Company metrics">
+  <!-- ===== KPI strip ===== -->
+  <section class="oc-kpis c360-kpis" aria-label="Company metrics">
     <ng-container *ngIf="loading; else kpiReady">
-      <div class="cc-kpi cc-kpi--skeleton" *ngFor="let _ of [1,2,3,4,5,6,7,8,9]">
-        <span class="cc-skel cc-skel--icon"></span>
-        <span class="cc-skel cc-skel--text"></span>
-      </div>
+      <span class="oc-skel" style="height:66px" *ngFor="let _ of [1,2,3,4,5,6]"></span>
     </ng-container>
     <ng-template #kpiReady>
-      <a class="cc-kpi" routerLink="/users" [queryParams]="{ tenantId: tenantId }">
-        <mat-icon>badge</mat-icon>
-        <div>
-          <span class="cc-kpi__label">Employees</span>
-          <strong>{{ kpiEmployees ?? 0 }}</strong>
-        </div>
+      <a class="oc-kpi oc-kpi--link" routerLink="/users" [queryParams]="{ tenantId: tenantId }">
+        <span class="oc-kpi__icon oc-kpi__icon--blue"><mat-icon>group</mat-icon></span>
+        <span class="oc-kpi__body"><span class="oc-kpi__label">Users</span>
+          <span class="oc-kpi__value">{{ kpiUsers ?? 0 }}<small class="kpi-of" *ngIf="tenant?.maxUsers"> / {{ tenant?.maxUsers }}</small></span></span>
       </a>
-      <a class="cc-kpi" routerLink="/platform/departments" [queryParams]="{ tenantId: tenantId }">
-        <mat-icon>apartment</mat-icon>
-        <div>
-          <span class="cc-kpi__label">Departments</span>
-          <strong>{{ kpiDepartments ?? 0 }}</strong>
-        </div>
+      <a class="oc-kpi oc-kpi--link" routerLink="/drivers" [queryParams]="{ tenantId: tenantId }">
+        <span class="oc-kpi__icon"><mat-icon>badge</mat-icon></span>
+        <span class="oc-kpi__body"><span class="oc-kpi__label">Drivers</span>
+          <span class="oc-kpi__value">{{ kpiDrivers ?? 0 }}<small class="kpi-of" *ngIf="tenant?.maxDrivers"> / {{ tenant?.maxDrivers }}</small></span></span>
       </a>
-      <a class="cc-kpi" routerLink="/users" [queryParams]="{ tenantId: tenantId }">
-        <mat-icon>group</mat-icon>
-        <div>
-          <span class="cc-kpi__label">Users</span>
-          <strong>{{ kpiUsers ?? 0 }}</strong>
-        </div>
+      <a class="oc-kpi oc-kpi--link" routerLink="/vehicles" [queryParams]="{ tenantId: tenantId }">
+        <span class="oc-kpi__icon oc-kpi__icon--violet"><mat-icon>local_shipping</mat-icon></span>
+        <span class="oc-kpi__body"><span class="oc-kpi__label">Vehicles</span>
+          <span class="oc-kpi__value">{{ kpiVehicles ?? 0 }}<small class="kpi-of" *ngIf="tenant?.maxVehicles"> / {{ tenant?.maxVehicles }}</small></span></span>
       </a>
-      <a class="cc-kpi" routerLink="/drivers" [queryParams]="{ tenantId: tenantId }">
-        <mat-icon>directions_car</mat-icon>
-        <div>
-          <span class="cc-kpi__label">Drivers</span>
-          <strong>{{ kpiDrivers ?? 0 }}</strong>
-        </div>
+      <button type="button" class="oc-kpi oc-kpi--link" (click)="setTab('limits')">
+        <span class="oc-kpi__icon oc-kpi__icon--amber"><mat-icon>router</mat-icon></span>
+        <span class="oc-kpi__body"><span class="oc-kpi__label">GPS devices · licensed</span>
+          <span class="oc-kpi__value">{{ license?.usedGpsDevices ?? '—' }}<small class="kpi-of" *ngIf="tenant?.maxGpsDevices"> / {{ tenant?.maxGpsDevices }}</small></span></span>
+      </button>
+      <a class="oc-kpi oc-kpi--link" routerLink="/platform/branches" [queryParams]="{ tenantId: tenantId }">
+        <span class="oc-kpi__icon"><mat-icon>location_city</mat-icon></span>
+        <span class="oc-kpi__body"><span class="oc-kpi__label">Branches</span>
+          <span class="oc-kpi__value">{{ branches.length }}<small class="kpi-of" *ngIf="tenant?.maxBranches"> / {{ tenant?.maxBranches }}</small></span></span>
       </a>
-      <a class="cc-kpi" routerLink="/vehicles" [queryParams]="{ tenantId: tenantId }">
-        <mat-icon>local_shipping</mat-icon>
-        <div>
-          <span class="cc-kpi__label">Vehicles</span>
-          <strong>{{ kpiVehicles ?? 0 }}</strong>
-        </div>
+      <a class="oc-kpi oc-kpi--link" routerLink="/platform/departments" [queryParams]="{ tenantId: tenantId }">
+        <span class="oc-kpi__icon oc-kpi__icon--rose"><mat-icon>group_work</mat-icon></span>
+        <span class="oc-kpi__body"><span class="oc-kpi__label">Departments</span>
+          <span class="oc-kpi__value">{{ departments.length || (kpiDepartments ?? 0) }}</span></span>
       </a>
-      <a class="cc-kpi" routerLink="/platform/module-management" [queryParams]="{ tenantId: tenantId }">
-        <mat-icon>extension</mat-icon>
-        <div>
-          <span class="cc-kpi__label">Modules</span>
-          <strong>{{ kpiModules ?? 0 }}</strong>
-        </div>
-      </a>
-      <a class="cc-kpi" routerLink="/platform/feature-management" [queryParams]="{ tenantId: tenantId }">
-        <mat-icon>tune</mat-icon>
-        <div>
-          <span class="cc-kpi__label">Features</span>
-          <strong>{{ kpiFeatures ?? 0 }}</strong>
-        </div>
-      </a>
-      <a class="cc-kpi" [routerLink]="['/platform/subscriptions', tenantId]">
-        <mat-icon>credit_card</mat-icon>
-        <div>
-          <span class="cc-kpi__label">Subscriptions</span>
-          <strong>{{ kpiSubscriptions ?? 0 }}</strong>
-        </div>
-      </a>
-      <div class="cc-kpi cc-kpi--static" title="Integrations API not available yet">
-        <mat-icon>hub</mat-icon>
-        <div>
-          <span class="cc-kpi__label">Integrations</span>
-          <strong>{{ kpiIntegrations ?? 0 }}</strong>
-        </div>
-      </div>
     </ng-template>
   </section>
 
-  <!-- Recent activity -->
-  <section class="cc-card cc-activity" aria-label="Recent activity">
-    <div class="cc-activity__head">
-      <h2>Recent Activity</h2>
-      <a [routerLink]="['/platform/audit-center']" [queryParams]="{ tenantId: tenantId }">View all</a>
-    </div>
-    <div *ngIf="loading" class="cc-activity__state" aria-busy="true">Loading activity…</div>
-    <div *ngIf="!loading && activityError" class="cc-activity__state cc-activity__state--error">
-      Could not load recent activity.
-    </div>
-    <div *ngIf="!loading && !activityError && recentActivity.length === 0" class="cc-activity__state">
-      No recent activity for this company.
-    </div>
-    <ul *ngIf="!loading && !activityError && recentActivity.length" class="cc-timeline">
-      <li *ngFor="let e of recentActivity | slice:0:8" [class.cc-timeline__item--fail]="isActivityFailed(e)">
-        <span class="cc-timeline__dot" aria-hidden="true"></span>
-        <div class="cc-timeline__body">
-          <strong>{{ e.eventKey || e.displayName || e.action }}</strong>
-          <span>{{ e.createdOn | date:'medium' }}{{ e.userName ? ' · ' + e.userName : '' }}</span>
-        </div>
-      </li>
-    </ul>
-  </section>
+  <ng-container *ngIf="!loading && tenant">
+    <!-- ===== Tabs ===== -->
+    <nav class="oc-tabs c360-tabs" role="tablist" aria-label="Company sections">
+      <button type="button" role="tab" class="oc-tab" *ngFor="let t of tabs"
+              [class.oc-tab--active]="activeTab === t.id" [attr.aria-selected]="activeTab === t.id"
+              (click)="setTab(t.id)">
+        <mat-icon>{{ t.icon }}</mat-icon>{{ t.label }}
+        <span class="tab-err" *ngIf="tabHasErrors(t.id)" aria-label="Has errors"></span>
+      </button>
+    </nav>
 
-  <div *ngIf="!loading && tenant" class="cc-layout">
-    <div class="cc-main">
-      <div class="cc-tabs" role="tablist" aria-label="Company sections">
-        <button type="button" role="tab" class="cc-tab"
-          [class.cc-tab--active]="activeTab === 'configuration'"
-          [attr.aria-selected]="activeTab === 'configuration'"
-          (click)="setTab('configuration')">Configuration</button>
-        <button type="button" role="tab" class="cc-tab"
-          [class.cc-tab--active]="activeTab === 'domains'"
-          [attr.aria-selected]="activeTab === 'domains'"
-          (click)="setTab('domains')">Domains</button>
-        <button type="button" role="tab" class="cc-tab"
-          [class.cc-tab--active]="activeTab === 'limits'"
-          [attr.aria-selected]="activeTab === 'limits'"
-          (click)="setTab('limits')">Limits</button>
-      </div>
-
-      <form [formGroup]="form" (ngSubmit)="submit()" class="cc-form">
-        <!-- CONFIGURATION -->
-        <ng-container *ngIf="activeTab === 'configuration'">
-          <section class="cc-card cc-license" aria-label="License information">
-            <div class="cc-section-head">
-              <span class="cc-section-icon"><mat-icon>verified</mat-icon></span>
-              <div>
-                <h3>License Information</h3>
-                <p>Subscription license for this company</p>
-              </div>
+    <form [formGroup]="form" (ngSubmit)="submit()" class="c360-form">
+      <!-- ================= OVERVIEW ================= -->
+      <div class="c360-grid" *ngIf="activeTab === 'overview'">
+        <div class="c360-col">
+          <!-- Organization -->
+          <section class="oc-panel">
+            <div class="oc-panel__head">
+              <div><h3>Organization</h3><p>{{ branches.length }} branches · {{ departments.length }} departments</p></div>
+              <a class="oc-btn oc-btn--sm" routerLink="/platform/organization-designer" [queryParams]="{ tenantId: tenantId }">
+                <mat-icon>account_tree</mat-icon>Open hierarchy
+              </a>
             </div>
-            <div *ngIf="!license" class="cc-empty-inline">No license record for this company.</div>
-            <div *ngIf="license" class="cc-license__grid">
-              <div class="cc-field">
-                <label>License Key</label>
-                <div class="cc-input-row">
-                  <input class="cc-input" type="text" readonly
-                    [value]="license.subscriptionCode || '—'"
-                    aria-label="License key" />
-                  <button type="button" class="cc-icon-btn" (click)="copyLicenseKey()"
-                    [disabled]="!license.subscriptionCode" aria-label="Copy license key">
-                    <mat-icon>content_copy</mat-icon>
-                  </button>
-                </div>
-              </div>
-              <div class="cc-field">
-                <label>License Type</label>
-                <input class="cc-input" type="text" readonly
-                  [value]="license.planDisplayName || license.planName || '—'" />
-              </div>
-              <div class="cc-field">
-                <label>Status</label>
-                <div class="cc-license-status">
-                  <span class="cc-badge cc-badge--ok">{{ license.status || '—' }}</span>
-                  <span class="cc-muted" *ngIf="license.endDate">
-                    Valid till {{ license.endDate | date:'mediumDate' }}
-                  </span>
-                </div>
-              </div>
+            <div *ngIf="!branches.length" class="oc-empty">
+              <mat-icon>add_location_alt</mat-icon>
+              <strong>No branches yet</strong>
+              <span>Branches group vehicles, drivers and departments by location. Every company needs at least a head office.</span>
+              <a *ngIf="canManage" class="oc-btn oc-btn--sm oc-btn--primary" routerLink="/platform/branches/new" [queryParams]="{ tenantId: tenantId }">
+                <mat-icon>add</mat-icon>Add branch
+              </a>
             </div>
-          </section>
-
-          <section class="cc-card">
-            <div class="cc-section-head">
-              <span class="cc-section-icon"><mat-icon>business</mat-icon></span>
-              <div>
-                <h3>Company Profile</h3>
-                <p>Basic information about the company organization</p>
-              </div>
-            </div>
-            <div class="cc-field cc-field--full">
-              <label for="tenant-org-name">Organization Name <span class="req">*</span></label>
-              <input id="tenant-org-name" class="cc-input" type="text" formControlName="name" />
-              <span class="cc-error" *ngIf="form.get('name')?.hasError('required') && form.get('name')?.touched">Name is required</span>
-            </div>
-            <div class="cc-grid cc-grid--4">
-              <div class="cc-field">
-                <label>Company Code</label>
-                <input class="cc-input cc-input--ro" type="text" [value]="tenantDisplayCode(tenant)" readonly tabindex="-1" />
-              </div>
-              <div class="cc-field">
-                <label>Internal Code</label>
-                <input class="cc-input cc-input--ro" type="text" [value]="tenant.slug" readonly tabindex="-1" />
-                <p class="cc-hint">sheikh-travel.app/{{ tenant.slug }}</p>
-              </div>
-              <div class="cc-field">
-                <label>Type</label>
-                <input class="cc-input cc-input--ro" type="text" [value]="tenant.tenantType || '—'" readonly tabindex="-1" />
-              </div>
-              <div class="cc-field">
-                <label>Industry Type</label>
-                <input class="cc-input cc-input--ro" type="text" [value]="tenant.industryType || '—'" readonly tabindex="-1" />
-              </div>
-            </div>
-            <div class="cc-grid cc-grid--3">
-              <div class="cc-field">
-                <label>Storage</label>
-                <input class="cc-input cc-input--ro" type="text" [value]="tenant.storageModel" readonly tabindex="-1" />
-              </div>
-              <div class="cc-field">
-                <label>Created On</label>
-                <input class="cc-input cc-input--ro" type="text" [value]="tenant.createdAt | date:'mediumDate'" readonly tabindex="-1" />
-              </div>
-              <div class="cc-toggle">
-                <div>
-                  <strong>Active Status</strong>
-                  <p>Inactive companies cannot sign in or access the platform.</p>
-                </div>
-                <mat-slide-toggle formControlName="isActive" color="primary"></mat-slide-toggle>
-              </div>
-            </div>
-          </section>
-
-          <section class="cc-card">
-            <div class="cc-section-head">
-              <span class="cc-section-icon"><mat-icon>layers</mat-icon></span>
-              <div>
-                <h3>Subscription &amp; Modules</h3>
-                <p>Choose a plan and enable TenantModules for this company. GPS is a core always-on module.</p>
-              </div>
-              <button *ngIf="canManage" type="button" class="cc-btn cc-btn--ghost cc-btn--sm"
-                (click)="applyPlan(form.controls.subscriptionPlan.value ?? 'Enterprise')">
-                <mat-icon>auto_fix_high</mat-icon>
-                Apply Plan Defaults
-              </button>
-            </div>
-            <div class="cc-plans">
-              <button type="button" class="cc-plan" *ngFor="let p of planTiers"
-                [class.cc-plan--active]="form.controls.subscriptionPlan.value === p"
-                [disabled]="!canManage"
-                (click)="selectPlan(p)">
-                <span class="cc-plan__check" *ngIf="form.controls.subscriptionPlan.value === p">
-                  <mat-icon>check</mat-icon>
+            <ul class="branch-list" *ngIf="branches.length">
+              <li *ngFor="let b of branches | slice:0:6">
+                <span class="branch-list__icon"><mat-icon>{{ b.parentBranchId ? 'subdirectory_arrow_right' : 'apartment' }}</mat-icon></span>
+                <span class="branch-list__text">
+                  <strong>{{ b.name }}</strong>
+                  <small><span class="oc-mono">{{ b.branchCode }}</span>{{ b.city ? ' · ' + b.city : '' }}{{ b.branchManagerName ? ' · ' + b.branchManagerName : '' }}</small>
                 </span>
-                <strong>{{ planUiLabel(p) }}</strong>
-                <span>{{ planDef(p).bestFor }}</span>
-              </button>
-            </div>
-            <div class="cc-module-head">
-              <h4>Module Access ({{ kpiModules ?? 0 }})</h4>
-              <span class="cc-error" *ngIf="form.get('moduleCodes')?.invalid && form.get('moduleCodes')?.touched">
-                Select at least one module
+                <span class="oc-chip">{{ departmentsOf(b.id) }} depts</span>
+                <span class="oc-pill" [ngClass]="b.isActive ? 'oc-pill--ok' : 'oc-pill--muted'">{{ branchStatusLabel(b.status) }}</span>
+              </li>
+            </ul>
+            <div class="panel-foot" *ngIf="branches.length">
+              <span class="oc-muted" *ngIf="unassignedDepartmentCount">
+                <mat-icon class="warn-ico">info</mat-icon>{{ unassignedDepartmentCount }} department(s) not linked to a branch
               </span>
-            </div>
-            <div class="cc-modules">
-              <button type="button" class="cc-module" *ngFor="let m of visibleModules"
-                [class.cc-module--on]="isModuleSelected(m.code)"
-                [class.cc-module--core]="isCoreModule(m.code)"
-                [disabled]="!canManage || isModuleLocked(m.code)"
-                (click)="toggleModule(m.code)"
-                [attr.title]="isCoreModule(m.code) ? 'Core module — always on' : (isModuleLocked(m.code) ? 'Enable Fleet Alerts first' : null)">
-                <mat-icon>{{ moduleIcon(m) }}</mat-icon>
-                <span>{{ m.displayName || m.name }}</span>
-                <small *ngIf="isCoreModule(m.code)">Core</small>
-                <small *ngIf="isPremiumModule(m.code)">Premium</small>
-              </button>
+              <span class="oc-spacer"></span>
+              <a routerLink="/platform/branches" [queryParams]="{ tenantId: tenantId }">All branches</a>
+              <a routerLink="/platform/departments" [queryParams]="{ tenantId: tenantId }">All departments</a>
             </div>
           </section>
 
-          <section class="cc-card">
-            <div class="cc-section-head">
-              <span class="cc-section-icon"><mat-icon>manage_accounts</mat-icon></span>
-              <div>
-                <h3>Administrator Account</h3>
-                <p>Primary admin user provisioned with this company</p>
-              </div>
-              <span class="cc-badge"
-                [class.cc-badge--ok]="adminInfo?.isActive"
-                [class.cc-badge--warn]="!adminInfo">
-                {{ adminInfo?.status || 'Not Configured' }}
-              </span>
+          <!-- Capacity -->
+          <section class="oc-panel">
+            <div class="oc-panel__head">
+              <div><h3>Capacity</h3><p>Usage against this company's limits</p></div>
+              <button type="button" class="oc-link-btn" (click)="setTab('limits')">Edit limits</button>
             </div>
-            <ng-container *ngIf="adminInfo; else noAdmin">
-              <div class="cc-grid cc-grid--4">
-                <div class="cc-field">
-                  <label>Full Name</label>
-                  <input class="cc-input cc-input--ro" type="text" [value]="adminInfo.fullName" readonly tabindex="-1" />
-                </div>
-                <div class="cc-field">
-                  <label>Email Address</label>
-                  <input class="cc-input cc-input--ro" type="text" [value]="adminInfo.email" readonly tabindex="-1" />
-                </div>
-                <div class="cc-field">
-                  <label>Mobile</label>
-                  <input class="cc-input cc-input--ro" type="text" [value]="adminInfo.phone || '—'" readonly tabindex="-1" />
-                </div>
-                <div class="cc-field">
-                  <label>Password</label>
-                  <input class="cc-input cc-input--ro" type="password" value="••••••••••••" readonly tabindex="-1" />
-                </div>
+            <div class="oc-panel__body capacity">
+              <div class="capacity__row" *ngFor="let row of capacityRows; trackBy: trackByLabel">
+                <span class="capacity__label">{{ row.label }}</span>
+                <span class="oc-meter__track"><span class="oc-meter__fill" [ngClass]="meterClass(usagePct(row.used, row.max))" [style.width.%]="usagePct(row.used, row.max)"></span></span>
+                <span class="capacity__val">{{ row.used ?? 0 }} <small>/ {{ row.max || '∞' }}</small></span>
               </div>
-              <div class="cc-admin-actions" *ngIf="canManage">
-                <button type="button" class="cc-btn cc-btn--ghost" (click)="resetAdminPassword()" [disabled]="resettingPassword">
-                  <mat-icon>lock_reset</mat-icon>
-                  Reset Password
+            </div>
+          </section>
+
+          <!-- People -->
+          <section class="oc-panel">
+            <div class="oc-panel__head">
+              <div><h3>People & roles</h3><p>{{ kpiUsers ?? 0 }} users across {{ companyRoles.length || tenant.roleCount }} roles</p></div>
+              <a class="oc-btn oc-btn--sm" routerLink="/users" [queryParams]="{ tenantId: tenantId }"><mat-icon>groups</mat-icon>Manage users</a>
+            </div>
+            <div class="oc-panel__body">
+              <div class="people-split" *ngIf="userSummary">
+                <div><strong>{{ userSummary.administrators }}</strong><span>Admins</span></div>
+                <div><strong>{{ userSummary.managers }}</strong><span>Managers</span></div>
+                <div><strong>{{ userSummary.staff }}</strong><span>Staff</span></div>
+                <div><strong>{{ userSummary.drivers }}</strong><span>Drivers</span></div>
+              </div>
+              <div class="oc-chips roles" *ngIf="companyRoles.length">
+                <span class="oc-chip" *ngFor="let r of companyRoles | slice:0:10">{{ r.displayName || r.name }}</span>
+                <a class="oc-chip" *ngIf="companyRoles.length > 10" routerLink="/platform/access-control" [queryParams]="{ tenantId: tenantId }">+{{ companyRoles.length - 10 }} more</a>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <div class="c360-col">
+          <!-- License -->
+          <section class="oc-panel license-card">
+            <div class="oc-panel__head">
+              <div><h3>Subscription licence</h3><p>{{ license?.planDisplayName || license?.planName || 'No licence record' }}</p></div>
+              <span *ngIf="license" class="oc-pill" [ngClass]="(licenseDaysLeft ?? 99) < 0 ? 'oc-pill--danger' : (licenseDaysLeft ?? 99) <= 30 ? 'oc-pill--warn' : 'oc-pill--ok'">{{ license.status }}</span>
+            </div>
+            <div class="oc-panel__body" *ngIf="license; else noLicense">
+              <dl class="oc-dl">
+                <div><dt>Valid until</dt><dd>{{ license.endDate ? (license.endDate | date:'mediumDate') : 'Open-ended' }}
+                  <small class="oc-muted" *ngIf="licenseDaysLeft !== null"> ({{ licenseDaysLeft < 0 ? 'expired' : licenseDaysLeft + ' days left' }})</small></dd></div>
+                <div><dt>Auto-renew</dt><dd>{{ license.autoRenew ? 'On' : 'Off' }}</dd></div>
+                <div class="dl-wide"><dt>Licence key</dt>
+                  <dd class="key-row"><span class="oc-mono">{{ license.subscriptionCode || '—' }}</span>
+                    <button type="button" class="oc-icon-btn oc-icon-btn--ghost" (click)="copyLicenseKey()" [disabled]="!license.subscriptionCode" aria-label="Copy licence key"><mat-icon>content_copy</mat-icon></button>
+                  </dd></div>
+              </dl>
+            </div>
+            <ng-template #noLicense><div class="oc-panel__body oc-muted">This company has no licence record yet.</div></ng-template>
+            <div class="panel-foot">
+              <span class="oc-spacer"></span>
+              <a [routerLink]="['/platform/subscriptions', tenantId]">Subscription</a>
+              <a [routerLink]="['/platform/subscriptions', tenantId, 'billing']">Billing</a>
+            </div>
+          </section>
+
+          <!-- Administrator -->
+          <section class="oc-panel">
+            <div class="oc-panel__head">
+              <div><h3>Primary administrator</h3><p>Provisioned with the company</p></div>
+              <span class="oc-pill" [ngClass]="adminInfo?.isActive ? 'oc-pill--ok' : 'oc-pill--warn'">{{ adminInfo?.status || 'Not configured' }}</span>
+            </div>
+            <div class="oc-panel__body" *ngIf="adminInfo; else noAdmin">
+              <div class="admin-row">
+                <span class="admin-row__avatar"><mat-icon>person</mat-icon></span>
+                <span class="admin-row__text">
+                  <strong>{{ adminInfo.fullName }}</strong>
+                  <small>{{ adminInfo.email }}{{ adminInfo.phone ? ' · ' + adminInfo.phone : '' }}</small>
+                </span>
+                <button *ngIf="canManage" type="button" class="oc-btn oc-btn--sm" (click)="openPasswordDrawer()">
+                  <mat-icon>lock_reset</mat-icon>Reset password
                 </button>
               </div>
-            </ng-container>
+            </div>
             <ng-template #noAdmin>
-              <div class="cc-empty-warn">
-                <mat-icon>warning_amber</mat-icon>
-                <span>No administrator account configured for this company.</span>
-              </div>
+              <div class="oc-panel__body warn-box"><mat-icon>warning_amber</mat-icon>No administrator account is configured for this company.</div>
             </ng-template>
           </section>
 
-          <section class="cc-card">
-            <div class="cc-section-head">
-              <span class="cc-section-icon"><mat-icon>contact_mail</mat-icon></span>
-              <div>
-                <h3>Contact &amp; Locale</h3>
-                <p>Company website, support email and regional defaults</p>
-              </div>
+          <!-- Activity -->
+          <section class="oc-panel">
+            <div class="oc-panel__head">
+              <div><h3>Recent activity</h3><p *ngIf="hideSystemReads && hiddenReadCount">{{ hiddenReadCount }} platform read events hidden</p></div>
+              <button type="button" class="oc-link-btn" *ngIf="hiddenReadCount" (click)="hideSystemReads = !hideSystemReads">
+                {{ hideSystemReads ? 'Show all' : 'Hide reads' }}
+              </button>
             </div>
-            <div class="cc-grid cc-grid--2">
-              <div class="cc-field">
-                <label for="tenant-website">Website</label>
-                <input id="tenant-website" class="cc-input" type="url" formControlName="website" placeholder="https://www.example.com" />
-              </div>
-              <div class="cc-field">
-                <label for="tenant-support-email">Support Email</label>
-                <input id="tenant-support-email" class="cc-input" type="email" formControlName="supportEmail" />
-              </div>
-            </div>
-            <div class="cc-grid cc-grid--4">
-              <div class="cc-field">
-                <label for="tenant-country">Country</label>
-                <input class="cc-input cc-input--filter" type="search" placeholder="Search country"
-                  [(ngModel)]="countrySearch" [ngModelOptions]="{ standalone: true }" />
-                <select id="tenant-country" class="cc-select" formControlName="country">
-                  <option *ngFor="let c of filteredCountries" [ngValue]="c">{{ c }}</option>
-                </select>
-              </div>
-              <div class="cc-field">
-                <label for="tenant-currency">Currency</label>
-                <input class="cc-input cc-input--filter" type="search" placeholder="Search currency"
-                  [(ngModel)]="currencySearch" [ngModelOptions]="{ standalone: true }" />
-                <select id="tenant-currency" class="cc-select" formControlName="currencyCode">
-                  <option *ngFor="let c of filteredCurrencies" [ngValue]="c">{{ c }}</option>
-                </select>
-              </div>
-              <div class="cc-field">
-                <label for="tenant-timezone">Timezone</label>
-                <select id="tenant-timezone" class="cc-select" formControlName="timeZone">
-                  <option *ngFor="let tz of timezones" [ngValue]="tz">{{ tz }}</option>
-                </select>
-              </div>
-              <div class="cc-field">
-                <label>Date Format</label>
-                <input class="cc-input cc-input--ro" type="text" value="DD/MM/YYYY" readonly tabindex="-1"
-                  title="Display format used across the ERP (not editable here)" />
-              </div>
-            </div>
-            <span class="cc-error" *ngIf="form.get('website')?.hasError('url') && form.get('website')?.touched">Enter a valid website URL</span>
-          </section>
-
-          <section class="cc-card cc-features" id="company-features">
-            <div class="cc-section-head">
-              <span class="cc-section-icon"><mat-icon>extension</mat-icon></span>
-              <div>
-                <h3>Add-ons</h3>
-                <p>
-                  Opt-in TenantFeatures (GPS geofencing, speed alerts, route playback, and other add-ons).
-                  Core modules above are separate — GPS itself is always-on.
-                </p>
-              </div>
-              <a class="cc-link" [routerLink]="['/platform/feature-management']" [queryParams]="{ tenantId: tenantId }">
-                Manage Add-ons <mat-icon>chevron_right</mat-icon>
-              </a>
-            </div>
-            <div *ngIf="featuresLoading" class="cc-activity__state" aria-busy="true">Loading add-ons…</div>
-            <div *ngIf="!featuresLoading && addonFeatures.length === 0" class="cc-activity__state">
-              No add-ons configured.
-            </div>
-            <div *ngIf="!featuresLoading && addonFeatures.length" class="cc-feature-cats" role="list">
-              <div
-                class="cc-feature-cat"
-                role="listitem"
-                *ngFor="let f of addonFeatures"
-                [class.cc-feature-cat--on]="isAddonEnabled(f)"
-                [class.cc-feature-cat--off]="!isAddonEnabled(f)">
-                <span class="cc-feature-cat__icon" aria-hidden="true">
-                  <mat-icon>{{ f.icon || featureCategoryIcon(f.category || '') }}</mat-icon>
-                </span>
-                <div class="cc-feature-cat__text">
-                  <strong>{{ f.displayName || f.name }}</strong>
-                  <span>{{ f.category || f.moduleKey || 'Add-on' }}</span>
-                </div>
-                <span
-                  class="cc-feature-cat__badge"
-                  [class.cc-feature-cat__badge--on]="isAddonEnabled(f)"
-                  [class.cc-feature-cat__badge--off]="!isAddonEnabled(f)">
-                  <span class="cc-feature-cat__dot" aria-hidden="true"></span>
-                  {{ isAddonEnabled(f) ? 'Enabled' : 'Off' }}
-                </span>
-              </div>
-            </div>
-          </section>
-        </ng-container>
-
-        <!-- DOMAINS (no API yet — honest empty) -->
-        <ng-container *ngIf="activeTab === 'domains'">
-          <section class="cc-card">
-            <div class="cc-section-head">
-              <span class="cc-section-icon"><mat-icon>language</mat-icon></span>
-              <div>
-                <h3>Domains</h3>
-                <p>Custom domains for this company</p>
-              </div>
-            </div>
-            <div class="cc-activity__state">
-              No domains configured. Domain management will appear here when the API is available.
-            </div>
-          </section>
-        </ng-container>
-
-        <!-- LIMITS -->
-        <ng-container *ngIf="activeTab === 'limits'">
-          <section class="cc-card">
-            <div class="cc-section-head">
-              <span class="cc-section-icon"><mat-icon>straighten</mat-icon></span>
-              <div>
-                <h3>Resource Limits</h3>
-                <p>Quota ceilings for this company (blank = unlimited)</p>
-              </div>
-            </div>
-            <div class="cc-grid cc-grid--3">
-              <div class="cc-field">
-                <label for="limit-users">Max Users</label>
-                <input id="limit-users" class="cc-input" type="number" formControlName="maxUsers" min="0" placeholder="Unlimited" />
-              </div>
-              <div class="cc-field">
-                <label for="limit-vehicles">Max Vehicles</label>
-                <input id="limit-vehicles" class="cc-input" type="number" formControlName="maxVehicles" min="0" placeholder="Unlimited" />
-              </div>
-              <div class="cc-field">
-                <label for="limit-drivers">Max Drivers</label>
-                <input id="limit-drivers" class="cc-input" type="number" formControlName="maxDrivers" min="0" placeholder="Unlimited" />
-              </div>
-              <div class="cc-field">
-                <label for="limit-branches">Max Branches</label>
-                <input id="limit-branches" class="cc-input" type="number" formControlName="maxBranches" min="0" placeholder="Unlimited" />
-              </div>
-              <div class="cc-field">
-                <label for="limit-gps">Licensed GPS Devices</label>
-                <input id="limit-gps" class="cc-input" type="number" formControlName="maxGpsDevices" min="1" placeholder="Not set (billed as 1)" />
-              </div>
-            </div>
-            <p class="cc-muted">
-              Yearly price: {{ yearlyPriceLabel }}. Raising licensed devices reprices the next yearly invoice and lets the
-              company register more trackers.
-            </p>
-            <div *ngIf="license" class="cc-usage">
-              <p>Current usage from license</p>
-              <ul>
-                <li>Users {{ license.usedUsers }}/{{ license.maxUsers ?? '∞' }}</li>
-                <li>Drivers {{ license.usedDrivers }}/{{ license.maxDrivers ?? '∞' }}</li>
-                <li>Vehicles {{ license.usedVehicles }}/{{ license.maxVehicles ?? '∞' }}</li>
+            <div class="oc-panel__body">
+              <div *ngIf="activityError" class="oc-muted">Could not load recent activity.</div>
+              <div *ngIf="!activityError && !visibleActivity.length" class="oc-muted">No recent activity for this company.</div>
+              <ul class="timeline" *ngIf="!activityError && visibleActivity.length">
+                <li *ngFor="let e of visibleActivity" [class.timeline__item--fail]="isActivityFailed(e)">
+                  <span class="timeline__dot" aria-hidden="true"></span>
+                  <span class="timeline__body">
+                    <strong>{{ activityLabel(e) }}</strong>
+                    <small>{{ e.createdOn | date:'MMM d, h:mm a' }}{{ e.userName ? ' · ' + e.userName : '' }}</small>
+                  </span>
+                </li>
               </ul>
             </div>
+            <div class="panel-foot">
+              <span class="oc-spacer"></span>
+              <a routerLink="/platform/audit-center" [queryParams]="{ tenantId: tenantId }">Full audit log</a>
+            </div>
           </section>
-        </ng-container>
+        </div>
+      </div>
 
-        <div class="cc-form-actions">
-          <button type="button" class="cc-btn cc-btn--ghost" (click)="cancel()" [disabled]="saving">Cancel</button>
-          <button *ngIf="canManage" type="submit" class="cc-btn cc-btn--primary" [disabled]="saving || form.invalid">
-            <mat-spinner *ngIf="saving" diameter="18"></mat-spinner>
-            <span *ngIf="!saving">Save Changes</span>
-          </button>
-        </div>
-      </form>
-    </div>
+      <!-- ================= PROFILE ================= -->
+      <div class="c360-stack" *ngIf="activeTab === 'profile'">
+        <section class="oc-panel">
+          <div class="oc-panel__head"><div><h3>Company profile</h3><p>Legal identity and how the company appears across SheikhGo</p></div></div>
+          <div class="oc-panel__body form-grid">
+            <label class="fld fld--wide">
+              <span>Company name <b>*</b></span>
+              <input class="fld__input" type="text" formControlName="name" />
+              <em *ngIf="form.get('name')?.hasError('required') && form.get('name')?.touched">Name is required</em>
+            </label>
+            <div class="fld"><span>Company code</span><div class="fld__ro oc-mono">{{ tenantDisplayCode(tenant) }}</div></div>
+            <div class="fld"><span>Workspace slug</span><div class="fld__ro oc-mono">{{ tenant.slug }}</div><small>sheikh-travel.app/{{ tenant.slug }}</small></div>
+            <div class="fld"><span>Company type</span><div class="fld__ro">{{ tenant.tenantType || 'Not set' }}</div></div>
+            <div class="fld"><span>Industry</span><div class="fld__ro">{{ tenant.industryType || 'Not set' }}</div></div>
+            <div class="fld"><span>Data storage</span><div class="fld__ro">{{ tenant.storageModel }}{{ tenant.dataRegion ? ' · ' + tenant.dataRegion : '' }}</div></div>
+            <div class="fld"><span>Last updated</span><div class="fld__ro">{{ tenant.updatedAt ? (tenant.updatedAt | date:'medium') : '—' }}</div></div>
+          </div>
+        </section>
 
-    <aside class="cc-aside">
-      <section class="cc-card cc-overview">
-        <h3>Overview</h3>
-        <div class="cc-overview__row">
-          <span>Total Users</span>
-          <strong>{{ kpiUsers ?? 0 }}</strong>
-        </div>
-        <div class="cc-overview__row">
-          <span>Departments</span>
-          <strong>{{ kpiDepartments ?? 0 }}</strong>
-        </div>
-        <div class="cc-overview__row cc-overview__row--stack">
-          <div class="cc-overview__label">
-            <span>Roles</span>
-            <strong>{{ companyRoles.length || tenant.roleCount }}</strong>
+        <section class="oc-panel">
+          <div class="oc-panel__head"><div><h3>Contact & locale</h3><p>Defaults every user of this company inherits — currency, timezone and dates</p></div></div>
+          <div class="oc-panel__body form-grid">
+            <label class="fld">
+              <span>Website</span>
+              <input class="fld__input" type="url" formControlName="website" placeholder="https://www.example.com" />
+              <em *ngIf="form.get('website')?.hasError('url') && form.get('website')?.touched">Enter a valid website URL</em>
+            </label>
+            <label class="fld">
+              <span>Support email</span>
+              <input class="fld__input" type="email" formControlName="supportEmail" placeholder="support@company.com" />
+              <em *ngIf="form.get('supportEmail')?.hasError('email') && form.get('supportEmail')?.touched">Enter a valid email</em>
+            </label>
+            <label class="fld">
+              <span>Country</span>
+              <input class="fld__input" type="text" formControlName="country" list="c360-countries" placeholder="Type to search…" autocomplete="off" />
+              <datalist id="c360-countries"><option *ngFor="let c of countries" [value]="c"></option></datalist>
+              <em *ngIf="form.get('country')?.hasError('notInList')">Pick a country from the list</em>
+            </label>
+            <label class="fld">
+              <span>Currency</span>
+              <input class="fld__input" type="text" formControlName="currencyCode" list="c360-currencies" placeholder="e.g. PKR, AED, SAR" autocomplete="off" />
+              <datalist id="c360-currencies"><option *ngFor="let c of currencies" [value]="c"></option></datalist>
+              <em *ngIf="form.get('currencyCode')?.hasError('notInList')">Pick an ISO currency code</em>
+            </label>
+            <label class="fld">
+              <span>Timezone</span>
+              <input class="fld__input" type="text" formControlName="timeZone" list="c360-timezones" placeholder="e.g. Asia/Karachi" autocomplete="off" />
+              <datalist id="c360-timezones"><option *ngFor="let tz of timezones" [value]="tz"></option></datalist>
+              <em *ngIf="form.get('timeZone')?.hasError('notInList')">Pick a timezone from the list</em>
+            </label>
+            <div class="fld"><span>Date format</span><div class="fld__ro">DD/MM/YYYY</div><small>Platform-wide; not editable per company yet</small></div>
           </div>
-          <div class="cc-chips" *ngIf="companyRoles.length">
-            <span *ngFor="let r of companyRoles | slice:0:4">{{ r.displayName || r.name }}</span>
-          </div>
-        </div>
-        <div class="cc-overview__row">
-          <span>Active Modules</span>
-          <div class="cc-overview__val">
-            <strong>{{ kpiModules ?? 0 }}</strong>
-            <a [routerLink]="['/platform/module-management']" [queryParams]="{ tenantId: tenantId }">View</a>
-          </div>
-        </div>
-        <div class="cc-overview__row">
-          <span>Active Features</span>
-          <div class="cc-overview__val">
-            <strong>{{ kpiFeatures ?? 0 }}</strong>
-            <a [routerLink]="['/platform/feature-management']" [queryParams]="{ tenantId: tenantId }">View</a>
-          </div>
-        </div>
-        <div class="cc-overview__row">
-          <span>Subscription Plan</span>
-          <strong>{{ planUiLabel(form.controls.subscriptionPlan.value || 'Enterprise') }}</strong>
-        </div>
-        <div class="cc-overview__row">
-          <span>Integrations</span>
-          <strong>{{ kpiIntegrations ?? 0 }}</strong>
-        </div>
-      </section>
+        </section>
+      </div>
 
-      <section class="cc-card cc-quick">
-        <h3>Quick Actions</h3>
-        <a [routerLink]="['/users']" [queryParams]="{ tenantId: tenantId }">
-          Manage Users <mat-icon>chevron_right</mat-icon>
-        </a>
-        <a [routerLink]="['/platform/module-management']" [queryParams]="{ tenantId: tenantId }">
-          Manage Modules <mat-icon>chevron_right</mat-icon>
-        </a>
-        <a [routerLink]="['/platform/audit-center']" [queryParams]="{ tenantId: tenantId }">
-          View Audit Logs <mat-icon>chevron_right</mat-icon>
-        </a>
-        <button type="button" (click)="reset()" [disabled]="loading || saving">
-          Reset Configuration <mat-icon>chevron_right</mat-icon>
+      <!-- ================= PLAN & MODULES ================= -->
+      <div class="c360-stack" *ngIf="activeTab === 'plan'">
+        <section class="oc-panel">
+          <div class="oc-panel__head">
+            <div><h3>Plan</h3><p>The plan sets per-vehicle price and default quotas</p></div>
+            <button *ngIf="canManage" type="button" class="oc-btn oc-btn--sm" (click)="applyPlan(form.controls.subscriptionPlan.value ?? 'Enterprise')">
+              <mat-icon>auto_fix_high</mat-icon>Apply plan defaults
+            </button>
+          </div>
+          <div class="oc-panel__body plans">
+            <button type="button" class="plan" *ngFor="let p of planTiers"
+                    [class.plan--active]="form.controls.subscriptionPlan.value === p" [disabled]="!canManage" (click)="selectPlan(p)">
+              <span class="plan__check" *ngIf="form.controls.subscriptionPlan.value === p"><mat-icon>check</mat-icon></span>
+              <strong>{{ planUiLabel(p) }}</strong>
+              <span>{{ planDef(p).bestFor }}</span>
+            </button>
+          </div>
+        </section>
+
+        <section class="oc-panel">
+          <div class="oc-panel__head">
+            <div><h3>Product modules <span class="oc-muted">({{ kpiModules ?? 0 }} on)</span></h3><p>What appears in this company's menu. Core modules are always on.</p></div>
+            <em class="err" *ngIf="form.get('moduleCodes')?.invalid && form.get('moduleCodes')?.touched">Select at least one module</em>
+          </div>
+          <div class="oc-panel__body modules">
+            <button type="button" class="module" *ngFor="let m of productModules"
+                    [class.module--on]="isModuleSelected(m.code)" [class.module--core]="isCoreModule(m.code)"
+                    [disabled]="!canManage || isModuleLocked(m.code)" (click)="toggleModule(m.code)"
+                    [attr.aria-pressed]="isModuleSelected(m.code)"
+                    [attr.title]="isCoreModule(m.code) ? 'Core module — always on' : (m.description || null)">
+              <mat-icon>{{ moduleIcon(m) }}</mat-icon>
+              <span class="module__name">{{ m.displayName || m.name }}</span>
+              <small *ngIf="isCoreModule(m.code)">Core</small>
+              <mat-icon class="module__tick" *ngIf="isModuleSelected(m.code) && !isCoreModule(m.code)">check_circle</mat-icon>
+            </button>
+          </div>
+        </section>
+
+        <section class="oc-panel" *ngIf="alertModules.length">
+          <div class="oc-panel__head">
+            <div><h3>Alert rules <span class="oc-muted">({{ selectedAlertCount }} of {{ alertModules.length }})</span></h3>
+              <p>{{ isModuleSelected('ALERTS') ? 'Telematics events this company is notified about.' : 'Turn on the Fleet Alerts module above to choose alert rules.' }}</p></div>
+          </div>
+          <div class="oc-panel__body modules modules--alerts" [class.modules--locked]="!isModuleSelected('ALERTS')">
+            <button type="button" class="module module--sm" *ngFor="let m of alertModules"
+                    [class.module--on]="isModuleSelected(m.code)" [disabled]="!canManage || isModuleLocked(m.code)"
+                    (click)="toggleModule(m.code)" [attr.aria-pressed]="isModuleSelected(m.code)">
+              <mat-icon>{{ moduleIcon(m) }}</mat-icon>
+              <span class="module__name">{{ m.displayName || m.name }}</span>
+              <small *ngIf="isPremiumModule(m.code)" class="premium">Premium</small>
+            </button>
+          </div>
+        </section>
+      </div>
+
+      <!-- ================= LIMITS ================= -->
+      <div class="c360-stack" *ngIf="activeTab === 'limits'">
+        <section class="oc-panel">
+          <div class="oc-panel__head"><div><h3>Resource limits</h3><p>Hard ceilings enforced by the API. Leave blank for unlimited.</p></div></div>
+          <div class="oc-panel__body form-grid form-grid--3">
+            <label class="fld"><span>Max users</span><input class="fld__input" type="number" formControlName="maxUsers" min="0" placeholder="Unlimited" />
+              <small>In use: {{ license?.usedUsers ?? kpiUsers ?? 0 }}</small></label>
+            <label class="fld"><span>Max drivers</span><input class="fld__input" type="number" formControlName="maxDrivers" min="0" placeholder="Unlimited" />
+              <small>In use: {{ license?.usedDrivers ?? kpiDrivers ?? 0 }}</small></label>
+            <label class="fld"><span>Max vehicles</span><input class="fld__input" type="number" formControlName="maxVehicles" min="0" placeholder="Unlimited" />
+              <small>In use: {{ license?.usedVehicles ?? kpiVehicles ?? 0 }}</small></label>
+            <label class="fld"><span>Max branches</span><input class="fld__input" type="number" formControlName="maxBranches" min="0" placeholder="Unlimited" />
+              <small>In use: {{ license?.usedBranches ?? branches.length }}</small></label>
+            <label class="fld"><span>Licensed GPS devices</span><input class="fld__input" type="number" formControlName="maxGpsDevices" min="1" placeholder="Not set (billed as 1)" />
+              <small>Registered: {{ license?.usedGpsDevices ?? '—' }}</small></label>
+          </div>
+          <div class="price-note">
+            <mat-icon>calculate</mat-icon>
+            <span><strong>Pricing preview</strong> {{ yearlyPriceLabel }}. Raising licensed devices reprices the next yearly invoice and lets the company register more trackers.</span>
+          </div>
+        </section>
+      </div>
+
+      <!-- ================= ADD-ONS ================= -->
+      <div class="c360-stack" *ngIf="activeTab === 'addons'">
+        <section class="oc-panel">
+          <div class="oc-panel__head">
+            <div><h3>Add-ons <span class="oc-muted">({{ enabledFeatureCount }} enabled)</span></h3><p>Opt-in features such as geofencing, speed alerts and route playback</p></div>
+            <a class="oc-btn oc-btn--sm" [routerLink]="['/platform/feature-management']" [queryParams]="{ tenantId: tenantId }"><mat-icon>tune</mat-icon>Manage add-ons</a>
+          </div>
+          <div class="oc-panel__body">
+            <div *ngIf="!addonFeatures.length" class="oc-muted">No add-ons configured.</div>
+            <div class="addons" *ngIf="addonFeatures.length" role="list">
+              <div class="addon" role="listitem" *ngFor="let f of addonFeatures" [class.addon--on]="isAddonEnabled(f)">
+                <span class="addon__icon"><mat-icon>{{ f.icon || featureCategoryIcon(f.category || '') }}</mat-icon></span>
+                <span class="addon__text"><strong>{{ f.displayName || f.name }}</strong><small>{{ f.category || f.moduleKey || 'Add-on' }}</small></span>
+                <span class="oc-pill" [ngClass]="isAddonEnabled(f) ? 'oc-pill--ok' : 'oc-pill--muted'">{{ isAddonEnabled(f) ? 'Enabled' : 'Off' }}</span>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ================= DOMAINS ================= -->
+      <div class="c360-stack" *ngIf="activeTab === 'domains'">
+        <section class="oc-panel">
+          <div class="oc-panel__head"><div><h3>Domains</h3><p>Where this company's users sign in</p></div></div>
+          <div class="oc-panel__body">
+            <div class="domain-row">
+              <mat-icon>language</mat-icon>
+              <span class="oc-mono">sheikh-travel.app/{{ tenant.slug }}</span>
+              <span class="oc-pill oc-pill--ok">Default</span>
+            </div>
+            <p class="oc-muted domain-note">Custom domains (e.g. fleet.company.com) and white-label branding need a domains API on the backend — not available yet.</p>
+          </div>
+        </section>
+      </div>
+
+      <!-- ===== Sticky save bar: only when there is something to save ===== -->
+      <div class="savebar" *ngIf="canManage && form.dirty" role="region" aria-label="Unsaved changes">
+        <mat-icon>edit_note</mat-icon>
+        <span>Unsaved changes</span>
+        <span class="oc-spacer"></span>
+        <button type="button" class="oc-btn oc-btn--sm" (click)="discard()" [disabled]="saving">Discard</button>
+        <button type="submit" class="oc-btn oc-btn--sm oc-btn--primary" [disabled]="saving">
+          <mat-spinner *ngIf="saving" diameter="16"></mat-spinner>
+          <span>{{ saving ? 'Saving…' : 'Save changes' }}</span>
         </button>
-        <a [routerLink]="['/platform/subscriptions', tenantId, 'billing']">
-          Export / Billing <mat-icon>chevron_right</mat-icon>
-        </a>
-      </section>
-    </aside>
-  </div>
+      </div>
+    </form>
+  </ng-container>
 </div>
+
+<!-- ===== Reset admin password ===== -->
+<ui-drawer [(open)]="passwordDrawerOpen" width="420px" title="Reset administrator password">
+  <form [formGroup]="passwordForm" (ngSubmit)="resetAdminPassword()" class="pw-form">
+    <p class="oc-muted">Sets a new password for <strong>{{ adminInfo?.email }}</strong>. Existing sessions stay signed in until they expire.</p>
+    <label class="fld">
+      <span>New password</span>
+      <input class="fld__input" type="password" formControlName="password" autocomplete="new-password" />
+      <em *ngIf="passwordForm.get('password')?.touched && passwordForm.get('password')?.invalid">At least 8 characters</em>
+    </label>
+    <label class="fld">
+      <span>Confirm password</span>
+      <input class="fld__input" type="password" formControlName="confirm" autocomplete="new-password" />
+      <em *ngIf="passwordForm.get('confirm')?.touched && passwordForm.hasError('mismatch')">Passwords do not match</em>
+    </label>
+    <div class="pw-form__actions">
+      <button type="button" class="oc-btn" (click)="passwordDrawerOpen = false">Cancel</button>
+      <button type="submit" class="oc-btn oc-btn--primary" [disabled]="resettingPassword || passwordForm.invalid">
+        {{ resettingPassword ? 'Resetting…' : 'Reset password' }}
+      </button>
+    </div>
+  </form>
+</ui-drawer>

@@ -1,7 +1,8 @@
 import { Component, OnInit } from '@angular/core';
-import { FormBuilder, FormControl, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, FormControl, ValidationErrors, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
+import { UiConfirmService } from '../../../shared/components/ui/confirm-dialog/ui-confirm.service';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { AuthService } from '../../../core/services/auth.service';
@@ -31,7 +32,11 @@ import {
   planYearlyAmount,
   tenantDisplayCode,
   tenantPlanMeta,
-  AuditEventListItem
+  AuditEventListItem,
+  Branch,
+  Department,
+  normalizeBranch,
+  branchStatusLabel
 } from '../../../core/models/platform.model';
 import { CompanyUserSummary } from '../../../core/models/user.model';
 import { DEFAULT_TIME_ZONE } from '../../../core/constants/time-zone.constants';
@@ -45,6 +50,25 @@ function optionalHttpUrlValidator() {
     return OPTIONAL_HTTP_URL.test(v) ? null : { url: true };
   };
 }
+
+/** Value must be empty or one of the loaded lookup options (country / currency / timezone). */
+function inListValidator(options: () => string[]) {
+  return (control: AbstractControl): ValidationErrors | null => {
+    const v = String(control.value ?? '').trim();
+    const list = options();
+    if (!v || !list.length) return null;
+    return list.some(o => o.toLowerCase() === v.toLowerCase()) ? null : { notInList: true };
+  };
+}
+
+function passwordsMatchValidator(group: AbstractControl): ValidationErrors | null {
+  const a = group.get('password')?.value ?? '';
+  const b = group.get('confirm')?.value ?? '';
+  return a && b && a !== b ? { mismatch: true } : null;
+}
+
+export type CompanyTab = 'overview' | 'profile' | 'plan' | 'limits' | 'addons' | 'domains';
+const COMPANY_TABS: readonly CompanyTab[] = ['overview', 'profile', 'plan', 'limits', 'addons', 'domains'];
 
 function atLeastOneModuleValidator() {
   return (control: { value: unknown }) => {
@@ -79,8 +103,23 @@ export class TenantDetailComponent implements OnInit {
   menuTopLabels: string[] = [];
   recentActivity: AuditEventListItem[] = [];
   adminInfo?: TenantAdminInfo | null;
-  /** Configuration | Domains | Limits — Domains empty until a real domains API exists. */
-  activeTab: 'configuration' | 'domains' | 'limits' = 'configuration';
+  /** Tab is mirrored in ?tab= so links like /platform/tenants/5?tab=limits deep-link. */
+  activeTab: CompanyTab = 'overview';
+  readonly tabs: { id: CompanyTab; label: string; icon: string }[] = [
+    { id: 'overview', label: 'Overview', icon: 'space_dashboard' },
+    { id: 'profile', label: 'Profile & locale', icon: 'badge' },
+    { id: 'plan', label: 'Plan & modules', icon: 'layers' },
+    { id: 'limits', label: 'Limits & devices', icon: 'straighten' },
+    { id: 'addons', label: 'Add-ons', icon: 'extension' },
+    { id: 'domains', label: 'Domains', icon: 'language' }
+  ];
+  branches: Branch[] = [];
+  departments: Department[] = [];
+  readonly branchStatusLabel = branchStatusLabel;
+  /** Hide the platform's own read-audit rows (every visit to this page writes one). */
+  hideSystemReads = true;
+  passwordDrawerOpen = false;
+  readonly passwordForm;
   /** 1 when the company has a subscription (any status but Pending); else license presence drives KPI. */
   subscriptionCount = 0;
 
@@ -107,8 +146,13 @@ export class TenantDetailComponent implements OnInit {
     private toast: UiToastService,
     private auth: AuthService,
     private tenantContext: TenantContextService,
-    private subscriptions: SubscriptionApiService
+    private subscriptions: SubscriptionApiService,
+    private confirm: UiConfirmService
   ) {
+    this.passwordForm = this.fb.group({
+      password: ['', [Validators.required, Validators.minLength(8)]],
+      confirm: ['', Validators.required]
+    }, { validators: passwordsMatchValidator });
     this.form = this.fb.group({
       name: ['', [Validators.required, Validators.maxLength(200)]],
       subscriptionPlan: ['Enterprise', Validators.required],
@@ -122,9 +166,9 @@ export class TenantDetailComponent implements OnInit {
       maxGpsDevices: [1 as number | null, Validators.min(1)],
       website: ['', optionalHttpUrlValidator()],
       supportEmail: ['', Validators.email],
-      country: ['United Arab Emirates'],
-      currencyCode: [DEFAULT_CURRENCY],
-      timeZone: [DEFAULT_TIME_ZONE]
+      country: ['United Arab Emirates', inListValidator(() => this.countries)],
+      currencyCode: [DEFAULT_CURRENCY, inListValidator(() => this.currencies)],
+      timeZone: [DEFAULT_TIME_ZONE, inListValidator(() => this.timezones)]
     });
   }
 
@@ -237,8 +281,144 @@ export class TenantDetailComponent implements OnInit {
     return planName === 'Starter' ? 'Basic' : planName;
   }
 
-  setTab(tab: 'configuration' | 'domains' | 'limits'): void {
+  setTab(tab: CompanyTab): void {
     this.activeTab = tab;
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { tab: tab === 'overview' ? null : tab },
+      queryParamsHandling: 'merge',
+      replaceUrl: true
+    });
+  }
+
+  /** Which tab owns a form control — used to badge tabs that hold validation errors. */
+  tabHasErrors(tab: CompanyTab): boolean {
+    const byTab: Partial<Record<CompanyTab, string[]>> = {
+      profile: ['name', 'website', 'supportEmail', 'country', 'currencyCode', 'timeZone'],
+      plan: ['subscriptionPlan', 'moduleCodes'],
+      limits: ['maxUsers', 'maxVehicles', 'maxDrivers', 'maxBranches', 'maxGpsDevices']
+    };
+    return (byTab[tab] ?? []).some(k => this.form.get(k)?.invalid);
+  }
+
+  get visibleActivity(): AuditEventListItem[] {
+    const rows = this.hideSystemReads
+      ? this.recentActivity.filter(e => !/^platform\.cross_tenant\.read$/i.test(e.eventKey || ''))
+      : this.recentActivity;
+    return rows.slice(0, 8);
+  }
+
+  get hiddenReadCount(): number {
+    return this.recentActivity.filter(e => /^platform\.cross_tenant\.read$/i.test(e.eventKey || '')).length;
+  }
+
+  activityLabel(e: AuditEventListItem): string {
+    if (e.displayName?.trim()) return e.displayName;
+    const key = e.eventKey || e.action || 'event';
+    return key.split('.').map(p => p.replace(/_/g, ' ')).join(' › ');
+  }
+
+  /** Product modules only — ALERT_* children render in their own group. */
+  get productModules(): TenantModuleDefinition[] {
+    return this.visibleModules.filter(m => !this.isAlertChild(m.code));
+  }
+
+  get alertModules(): TenantModuleDefinition[] {
+    return this.visibleModules.filter(m => this.isAlertChild(m.code));
+  }
+
+  get selectedAlertCount(): number {
+    return this.alertModules.filter(m => this.isModuleSelected(m.code)).length;
+  }
+
+  usagePct(used: number | null | undefined, max: number | null | undefined): number {
+    if (!max || max <= 0) return 0;
+    return Math.min(100, Math.round(((used ?? 0) / max) * 100));
+  }
+
+  meterClass(pct: number): string {
+    if (pct >= 95) return 'oc-meter__fill--danger';
+    if (pct >= 80) return 'oc-meter__fill--warn';
+    return '';
+  }
+
+  get capacityRows(): { label: string; used: number | null | undefined; max: number | null | undefined }[] {
+    const t = this.tenant;
+    return [
+      { label: 'Users', used: this.kpiUsers, max: t?.maxUsers },
+      { label: 'Drivers', used: this.kpiDrivers, max: t?.maxDrivers },
+      { label: 'Vehicles', used: this.kpiVehicles, max: t?.maxVehicles },
+      { label: 'Branches', used: this.branches.length, max: t?.maxBranches },
+      { label: 'GPS devices', used: this.license?.usedGpsDevices, max: t?.maxGpsDevices }
+    ];
+  }
+
+  trackByLabel(_: number, row: { label: string }): string {
+    return row.label;
+  }
+
+  get activeBranchCount(): number {
+    return this.branches.filter(b => b.isActive).length;
+  }
+
+  departmentsOf(branchId: number): number {
+    return this.departments.filter(d => d.branchId === branchId).length;
+  }
+
+  get unassignedDepartmentCount(): number {
+    return this.departments.filter(d => d.branchId == null).length;
+  }
+
+  get initials(): string {
+    const name = this.tenant?.name ?? '';
+    return name.split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase() ?? '').join('') || '?';
+  }
+
+  get licenseDaysLeft(): number | null {
+    const end = this.license?.endDate;
+    if (!end) return null;
+    return Math.ceil((new Date(end).getTime() - Date.now()) / 86_400_000);
+  }
+
+  async toggleStatus(): Promise<void> {
+    if (!this.canManage || !this.tenant) return;
+    const suspending = this.tenant.isActive;
+    if (this.form.dirty) {
+      const ok = await this.confirm.open({
+        variant: 'warning',
+        title: 'Save pending changes too?',
+        message: 'You have unsaved edits. Changing the status saves them together with the new status.',
+        confirmText: 'Save and continue'
+      });
+      if (!ok) return;
+    }
+    if (suspending) {
+      const ok = await this.confirm.open({
+        variant: 'warning',
+        title: `Suspend ${this.tenant.name}?`,
+        message: 'Users of this company are blocked from signing in. Trackers keep reporting and data is retained. You can re-activate at any time.',
+        confirmText: 'Suspend company'
+      });
+      if (!ok) return;
+    }
+    this.form.controls.isActive.setValue(!suspending);
+    this.submit();
+  }
+
+  async discard(): Promise<void> {
+    if (!this.form.dirty) return;
+    const ok = await this.confirm.open({
+      variant: 'warning',
+      title: 'Discard changes?',
+      message: 'All unsaved edits on this company will be lost.',
+      confirmText: 'Discard'
+    });
+    if (ok) this.reset();
+  }
+
+  openPasswordDrawer(): void {
+    this.passwordForm.reset();
+    this.passwordDrawerOpen = true;
   }
 
   isActivityFailed(e: AuditEventListItem): boolean {
@@ -273,6 +453,9 @@ export class TenantDetailComponent implements OnInit {
       return;
     }
 
+    const tabParam = this.route.snapshot.queryParamMap.get('tab') as CompanyTab | null;
+    if (tabParam && COMPANY_TABS.includes(tabParam)) this.activeTab = tabParam;
+
     this.tenantContext.selectTenantById(this.tenantId);
 
     forkJoin({
@@ -305,11 +488,19 @@ export class TenantDetailComponent implements OnInit {
       subscription: this.subscriptions.getTenant(this.tenantId).pipe(
         catchError(() => of(null))
       ),
+      branches: this.platform.getBranchesForTenant(this.tenantId).pipe(
+        catchError(() => of([] as Branch[]))
+      ),
+      departments: this.platform.getDepartmentsForTenant(this.tenantId).pipe(
+        catchError(() => of([] as Department[]))
+      ),
       countries: this.lookup.getCountryNames(),
       currencies: this.lookup.getCurrencyCodes(),
       timezones: this.lookup.getTimezoneIds()
     }).subscribe({
-      next: ({ tenant, modules, features, license, userSummary, roles, permissions, menuCatalog, recentActivity, subscription, countries, currencies, timezones }) => {
+      next: ({ tenant, modules, features, license, userSummary, roles, permissions, menuCatalog, recentActivity, subscription, branches, departments, countries, currencies, timezones }) => {
+        this.branches = (branches ?? []).map(normalizeBranch);
+        this.departments = departments ?? [];
         this.countries = countries;
         this.currencies = currencies;
         this.timezones = timezones;
@@ -370,6 +561,8 @@ export class TenantDetailComponent implements OnInit {
     } else {
       this.form.disable({ emitEvent: false });
     }
+    this.form.markAsPristine();
+    this.form.markAsUntouched();
     this.loading = false;
   }
 
@@ -488,6 +681,8 @@ export class TenantDetailComponent implements OnInit {
     }
     if (this.form.invalid || !this.tenantId) {
       this.form.markAllAsTouched();
+      const bad = this.tabs.find(t => this.tabHasErrors(t.id));
+      if (bad && bad.id !== this.activeTab) this.setTab(bad.id);
       this.toast.error('Please fix validation errors before saving.');
       return;
     }
@@ -589,26 +784,24 @@ export class TenantDetailComponent implements OnInit {
     this.toast.success(`${planName} plan defaults applied.`);
   }
 
+  /** Masked drawer form (password + confirm) — replaces the old window.prompt(), which echoed the password in clear text. */
   resetAdminPassword(): void {
     if (!this.canManage) {
       this.toast.error('You do not have permission to reset admin passwords.');
       return;
     }
-    const password = prompt(
-      `Enter new password for ${this.adminInfo?.email ?? 'admin'} (min 8 characters):`
-    );
-    if (!password) return;
-    if (password.length < 8) {
-      this.toast.error('Password must be at least 8 characters.');
+    if (this.passwordForm.invalid || !this.tenantId) {
+      this.passwordForm.markAllAsTouched();
       return;
     }
-    if (!this.tenantId) return;
-
+    const password = this.passwordForm.controls.password.value ?? '';
     this.resettingPassword = true;
     this.platform.resetTenantAdminPassword(this.tenantId, password).subscribe({
       next: () => {
         this.resettingPassword = false;
-        this.toast.success('Admin password reset successfully.');
+        this.passwordDrawerOpen = false;
+        this.passwordForm.reset();
+        this.toast.success('Admin password reset. Share it with the admin through a secure channel.');
       },
       error: (err: unknown) => {
         this.resettingPassword = false;
