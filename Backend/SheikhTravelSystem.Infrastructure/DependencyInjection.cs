@@ -78,6 +78,8 @@ public static class DependencyInjection
         services.AddScoped<IAuthRepository, AuthRepository>();
         services.AddScoped<ITenantRepository, TenantRepository>();
         services.AddScoped<ITenantDomainRepository, TenantDomainRepository>();
+        services.AddScoped<IImpersonationRepository, ImpersonationRepository>();
+        services.AddScoped<IImpersonationContext, Authentication.ImpersonationContext>();
         services.AddHttpClient(SheikhTravelSystem.Infrastructure.Services.Dns.DohDnsTxtResolver.HttpClientName,
             client => client.Timeout = TimeSpan.FromSeconds(8));
         services.AddScoped<IDnsTxtResolver, SheikhTravelSystem.Infrastructure.Services.Dns.DohDnsTxtResolver>();

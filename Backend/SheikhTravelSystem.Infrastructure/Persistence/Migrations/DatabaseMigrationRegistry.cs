@@ -208,6 +208,7 @@ public static class DatabaseMigrationRegistry
             M("GpsCommandCenterMigration", GpsCommandCenterMigration.ApplyAsync),
             M("TenantLifecycleMigration", TenantLifecycleMigration.ApplyAsync),
             M("TenantDomainsMigration", TenantDomainsMigration.ApplyAsync),
+            M("ImpersonationMigration", ImpersonationMigration.ApplyAsync),
             // After every schema migration: closes assignments left open twice / on deleted vehicles (fleet-v2 QA).
             M("FleetAssignmentRepairMigration", FleetAssignmentRepairMigration.ApplyAsync),
         ];

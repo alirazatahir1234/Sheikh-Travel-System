@@ -23,6 +23,8 @@ public static class DependencyInjection
         RegisterValidators(services, assembly);
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(RequestLoggingBehavior<,>));
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
+        // "Act as" sessions are read-only: no command runs.
+        services.AddTransient(typeof(IPipelineBehavior<,>), typeof(Features.Platform.ImpersonationReadOnlyBehavior<,>));
         // Read-only companies: commands from tenant users stop here with 402.
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(Features.Subscriptions.SubscriptionEntitlementBehavior<,>));
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(AuditLoggingBehavior<,>));

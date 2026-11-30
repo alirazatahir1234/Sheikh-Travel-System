@@ -134,6 +134,52 @@ public class JwtTokenService(IConfiguration configuration) : IJwtTokenService
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
 
+    /// <inheritdoc />
+    public string GenerateImpersonationToken(
+        User user, UserAccessContext access, Guid impersonationSessionId, int actorUserId, DateTime expiresAtUtc)
+    {
+        var jwtSettings = configuration.GetSection("JwtSettings");
+        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(
+            jwtSettings["Secret"] ?? throw new InvalidOperationException("JWT Secret not configured.")));
+
+        var roleCodes = RoleCodePriority.OrderByPrivilege(access.RoleCodes).ToList();
+        var primaryRole = RoleCodePriority.SelectPrimary(roleCodes) ?? MapLegacyRoleCode(user.Role);
+
+        // No "sid" (so no auth session of the user is touched) and no refresh token.
+        var claims = new List<Claim>
+        {
+            new(ClaimTypes.NameIdentifier, user.Id.ToString()),
+            new(ClaimTypes.Email, user.Email),
+            new(ClaimTypes.Name, user.FullName),
+            new(ClaimTypes.Role, user.Role.ToString()),
+            new("userId", user.Id.ToString()),
+            new("tenant_id", user.TenantId.ToString()),
+            new("primary_role", primaryRole),
+            new(Impersonation.SessionClaim, impersonationSessionId.ToString("D")),
+            new(Impersonation.ActorClaim, actorUserId.ToString())
+        };
+
+        foreach (var roleCode in roleCodes.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            claims.Add(new Claim("role", roleCode));
+            if (!string.Equals(roleCode, user.Role.ToString(), StringComparison.OrdinalIgnoreCase))
+                claims.Add(new Claim(ClaimTypes.Role, roleCode));
+        }
+
+        // Exactly what was passed: never the role templates, which include write permissions.
+        foreach (var permission in access.Permissions)
+            claims.Add(new Claim("permission", permission));
+
+        var token = new JwtSecurityToken(
+            issuer: jwtSettings["Issuer"],
+            audience: jwtSettings["Audience"],
+            claims: claims,
+            expires: expiresAtUtc,
+            signingCredentials: new SigningCredentials(key, SecurityAlgorithms.HmacSha256));
+
+        return new JwtSecurityTokenHandler().WriteToken(token);
+    }
+
     public string GenerateDriverAccessToken(int driverId, int userId, int tenantId, string fullName, string phone, Guid? sessionId = null)
     {
         var jwtSettings = configuration.GetSection("JwtSettings");

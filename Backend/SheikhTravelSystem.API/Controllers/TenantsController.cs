@@ -51,6 +51,16 @@ public class TenantsController : BaseApiController
     public async Task<IActionResult> RemoveDomain(int id, int domainId)
         => Ok(await Mediator.Send(new RemoveTenantDomainCommand(id, domainId)));
 
+    [RequirePermission(PlatformPermissions.TenantsImpersonate)]
+    [HttpGet("{id:int}/impersonation/users")]
+    public async Task<IActionResult> GetImpersonationUsers(int id)
+        => Ok(await Mediator.Send(new GetImpersonationUsersQuery(id)));
+
+    [RequirePermission(PlatformPermissions.TenantsImpersonate)]
+    [HttpPost("{id:int}/impersonation")]
+    public async Task<IActionResult> StartImpersonation(int id, [FromBody] StartImpersonationBody body)
+        => Ok(await Mediator.Send(new StartImpersonationCommand(id, body.UserId, body.Reason ?? string.Empty)));
+
     [RequirePermission(PlatformPermissions.TenantsManage)]
     [HttpPost("provision")]
     public async Task<IActionResult> Provision([FromBody] ProvisionTenantCommand command)
@@ -114,3 +124,5 @@ public record UpdateTenantBrandingRequest(
     // Null = leave unchanged; "" = clear.
     string? TenantType = null,
     string? IndustryType = null);
+
+public sealed record StartImpersonationBody(int UserId, string? Reason);

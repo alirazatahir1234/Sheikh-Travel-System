@@ -99,6 +99,9 @@ public sealed class TenantSubscriptionAccessMiddleware(RequestDelegate next)
             return true;
         if (path.StartsWith("/api/website", StringComparison.OrdinalIgnoreCase))
             return true;
+        // Ending a support session must work even for a blocked company.
+        if (path.StartsWith("/api/impersonation", StringComparison.OrdinalIgnoreCase))
+            return true;
         // Platform admin APIs remain available to platform-scope operators (checked above).
         // Non-admin users hitting /api/platform still go through the gate.
         if (path.StartsWith("/hubs/", StringComparison.OrdinalIgnoreCase))
