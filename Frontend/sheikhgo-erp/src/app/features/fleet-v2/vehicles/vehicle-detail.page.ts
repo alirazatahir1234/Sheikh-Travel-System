@@ -1,9 +1,9 @@
-import { routeParam } from '../core/route-signals';
+import { queryParam, routeParam } from '../core/route-signals';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnDestroy, computed, effect, inject, input, signal, untracked, viewChild, Signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import * as L from 'leaflet';
 import { AuthService } from '../../../core/services/auth.service';
 import { FleetApi } from '../core/fleet-api.service';
@@ -30,7 +30,7 @@ const HEADING = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
   template: `
     @if (v(); as d) {
       <div class="hero">
-        <div class="crumb"><a routerLink="/fleet-v2/vehicles/register">Vehicles</a> / {{ d.live.plate }}</div>
+        <div class="crumb"><a routerLink="/vehicles/register">Vehicles</a> / {{ d.live.plate }}</div>
         <div class="h-row">
           <label class="photo" [class.can-edit]="canEditVehicle()" [style.backgroundImage]="d.photoUrl ? 'url(' + d.photoUrl + ')' : null"
                  [attr.aria-label]="canEditVehicle() ? (d.photoUrl ? 'Change the vehicle photo' : 'Add a vehicle photo') : null">
@@ -54,9 +54,9 @@ const HEADING = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
             <div class="h-sub2">{{ codeLine() }}</div>
           </div>
           <div class="h-acts">
-            <a class="btn primary lg" routerLink="/fleet-v2/vehicles" [queryParams]="{ vehicle: d.live.id }" [class.dis]="d.live.status === 'NoGps'"><sg-icon name="target" [size]="16" />Track live</a>
+            <a class="btn primary lg" routerLink="/vehicles" [queryParams]="{ vehicle: d.live.id }" [class.dis]="d.live.status === 'NoGps'"><sg-icon name="target" [size]="16" />Track live</a>
             <button type="button" class="btn lg" [disabled]="d.live.status === 'NoGps'" (click)="playback.set(true)">Playback</button>
-            <a class="btn lg" [routerLink]="['/fleet-v2/assignments/new']" [queryParams]="{ vehicleId: d.live.id }" [class.dis]="d.live.isDraft">{{ d.live.driverId ? 'Reassign driver' : 'Assign driver' }}</a>
+            <a class="btn lg" [routerLink]="['/fleet/assignments/new']" [queryParams]="{ vehicleId: d.live.id }" [class.dis]="d.live.isDraft">{{ d.live.driverId ? 'Reassign driver' : 'Assign driver' }}</a>
             <button type="button" class="btn lg" [disabled]="d.live.status === 'NoGps'" (click)="share()">Share link</button>
             @if (canUpdate) { <button type="button" class="btn lg" (click)="editOpen.set(true)" [disabled]="tenant.isAllCompanies()">Edit</button> }
             <span class="pop-wrap">
@@ -65,7 +65,7 @@ const HEADING = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
                 <div class="pop menu" role="menu">
                   <button role="menuitem" type="button" (click)="serviceOpen.set(true); more.set(false)">Schedule service</button>
                   <button role="menuitem" type="button" (click)="copyLocation(); more.set(false)" [disabled]="d.live.lat == null">Copy location</button>
-                  <a role="menuitem" [routerLink]="['/fleet-v2/vehicles', d.live.id, 'audit']" (click)="more.set(false)">Audit log</a>
+                  <a role="menuitem" [routerLink]="['/vehicles', d.live.id, 'audit']" (click)="more.set(false)">Audit log</a>
                   @if (d.live.status === 'Idle' && !d.live.driverId) { <button role="menuitem" type="button" (click)="yard(); more.set(false)">Mark yard move</button> }
                 </div>
               }
@@ -74,7 +74,7 @@ const HEADING = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
         </div>
         <nav class="tabs" aria-label="Vehicle sections">
           @for (t of tabs(); track t.key) {
-            <a [routerLink]="t.key === 'overview' ? ['/fleet-v2/vehicles', d.live.id] : ['/fleet-v2/vehicles', d.live.id, t.key]" [class.active]="tab() === t.key" [attr.aria-current]="tab() === t.key ? 'page' : null">
+            <a [routerLink]="t.key === 'overview' ? ['/vehicles', d.live.id] : ['/vehicles', d.live.id, t.key]" [class.active]="tab() === t.key" [attr.aria-current]="tab() === t.key ? 'page' : null">
               {{ t.label }} @if (t.badge) { <span class="badge">{{ t.badge }}</span> }
             </a>
           }
@@ -131,14 +131,14 @@ const HEADING = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
               </section>
 
               <section class="card clip">
-                <div class="row-sb pad"><h2>Assignment history</h2><a class="strong" routerLink="/fleet-v2/assignments">Open timeline →</a></div>
+                <div class="row-sb pad"><h2>Assignment history</h2><a class="strong" routerLink="/fleet/assignments">Open timeline →</a></div>
                 <div class="tbl-wrap">
                   <table class="tbl" style="min-width:620px">
                     <thead><tr><th>Assignment</th><th>Driver</th><th>Type</th><th>Period</th><th>Status</th></tr></thead>
                     <tbody>
                       @for (a of d.assignments.slice(0, 6); track a.id) {
                         <tr>
-                          <td><a class="strong" [routerLink]="['/fleet-v2/assignments', a.id]">{{ a.number }}</a></td>
+                          <td><a class="strong" [routerLink]="['/fleet/assignments', a.id]">{{ a.number }}</a></td>
                           <td>{{ a.driverName ?? '—' }}</td><td>{{ type(a) }}</td><td>{{ period(a) }}</td>
                           <td><span class="pill sq" [class]="asnCls(a)">{{ asnLabel(a) }}</span></td>
                         </tr>
@@ -153,7 +153,7 @@ const HEADING = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
               <section class="card card-pad">
                 <div class="eyebrow">Assigned driver</div>
                 @if (d.driver; as dr) {
-                  <a class="drv" [routerLink]="['/fleet-v2/drivers', dr.id]">
+                  <a class="drv" [routerLink]="['/drivers', dr.id]">
                     <span class="avatar soft" style="width:46px;height:46px">{{ dr.initials }}</span>
                     <span class="spacer"><span class="dn">{{ dr.name }}</span><span class="muted small">License {{ dr.licenseNo }} · valid to {{ fmt(dr.licenseExpiresOn, 'MMM yyyy') }}</span></span>
                     <span class="score"><b [style.color]="dr.safetyScore >= 90 ? '#15803D' : dr.safetyScore >= 80 ? '#0F1F1D' : '#B45309'">{{ dr.safetyScore }}</b><span class="muted">score</span></span>
@@ -161,11 +161,11 @@ const HEADING = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
                   <div class="three">
                     <a class="btn md" [href]="dr.phoneE164 ? 'tel:' + dr.phoneE164 : null" [class.dis]="!dr.phoneE164"><sg-icon name="phone" [size]="15" />Call</a>
                     <a class="btn md" [href]="dr.phoneE164 ? 'https://wa.me/' + dr.phoneE164.replace('+', '') : null" target="_blank" rel="noopener" [class.dis]="!dr.phoneE164"><sg-icon name="chat" [size]="15" />WhatsApp</a>
-                    <a class="btn md" [routerLink]="['/fleet-v2/assignments/new']" [queryParams]="{ vehicleId: d.live.id }">Reassign</a>
+                    <a class="btn md" [routerLink]="['/fleet/assignments/new']" [queryParams]="{ vehicleId: d.live.id }">Reassign</a>
                   </div>
                 } @else {
                   <p class="muted" style="margin:12px 0">No driver assigned.</p>
-                  @if (!d.live.isDraft) { <a class="btn md dashed-primary" [routerLink]="['/fleet-v2/assignments/new']" [queryParams]="{ vehicleId: d.live.id }">+ Assign driver</a> }
+                  @if (!d.live.isDraft) { <a class="btn md dashed-primary" [routerLink]="['/fleet/assignments/new']" [queryParams]="{ vehicleId: d.live.id }">+ Assign driver</a> }
                 }
               </section>
 
@@ -265,10 +265,10 @@ const HEADING = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
         }
         @case ('assignments') {
           <main class="page-body"><section class="card clip">
-            <div class="row-sb pad"><h2>All assignments</h2><a class="btn md primary" [routerLink]="['/fleet-v2/assignments/new']" [queryParams]="{ vehicleId: d.live.id }" [class.dis]="d.live.isDraft">+ New assignment</a></div>
+            <div class="row-sb pad"><h2>All assignments</h2><a class="btn md primary" [routerLink]="['/fleet/assignments/new']" [queryParams]="{ vehicleId: d.live.id }" [class.dis]="d.live.isDraft">+ New assignment</a></div>
             <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Assignment</th><th>Driver</th><th>Type</th><th>Period</th><th>Status</th></tr></thead><tbody>
               @for (a of d.assignments; track a.id) {
-                <tr><td><a class="strong" [routerLink]="['/fleet-v2/assignments', a.id]">{{ a.number }}</a></td><td>{{ a.driverName ?? '—' }}</td><td>{{ type(a) }}</td><td>{{ period(a) }}</td>
+                <tr><td><a class="strong" [routerLink]="['/fleet/assignments', a.id]">{{ a.number }}</a></td><td>{{ a.driverName ?? '—' }}</td><td>{{ type(a) }}</td><td>{{ period(a) }}</td>
                   <td><span class="pill sq" [class]="asnCls(a)">{{ asnLabel(a) }}</span></td></tr>
               } @empty { <tr><td colspan="5" class="empty">No assignments yet.</td></tr> }
             </tbody></table></div></section></main>
@@ -302,7 +302,7 @@ const HEADING = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
         </sg-dialog>
       }
     } @else if (notFound()) {
-      <div class="page-body"><div class="card card-pad empty">Vehicle not found in this company. <a routerLink="/fleet-v2/vehicles/register">Back to register</a></div></div>
+      <div class="page-body"><div class="card card-pad empty">Vehicle not found in this company. <a routerLink="/vehicles/register">Back to register</a></div></div>
     } @else {
       <div class="page-body"><div class="skeleton" style="height:140px"></div><div class="skeleton" style="height:400px"></div></div>
     }
@@ -379,6 +379,8 @@ export class VehicleDetailPage implements OnDestroy {
   tenant = inject(TenantService);
   private toast = inject(ToastService);
   private router = inject(Router);
+  private activatedRoute = inject(ActivatedRoute);
+  private editParam = queryParam('edit');
   private tiles = inject(FLEET_MAP_TILES);
   private destroy = inject(DestroyRef);
   private miniEl = viewChild<ElementRef<HTMLDivElement>>('mini');
@@ -462,6 +464,14 @@ export class VehicleDetailPage implements OnDestroy {
       const id = Number(this.id());
       this.tenant.version();
       untracked(() => this.load(id));
+    });
+    // The old edit page's address (/vehicles/:id/edit) redirects here with ?edit=1.
+    effect(() => {
+      if (!this.v() || this.editParam() !== '1') return;
+      untracked(() => {
+        if (this.canEditVehicle()) this.editOpen.set(true);
+        void this.router.navigate([], { relativeTo: this.activatedRoute, queryParams: { edit: null }, queryParamsHandling: 'merge', replaceUrl: true });
+      });
     });
     effect(() => {
       const t = this.tab(); const d = this.v();

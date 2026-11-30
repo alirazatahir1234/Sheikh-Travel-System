@@ -1,7 +1,7 @@
-import { routeParam } from '../core/route-signals';
+import { queryParam, routeParam } from '../core/route-signals';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked, Signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { FleetApi } from '../core/fleet-api.service';
 import { DOC_STATE, DUTY, STATUS, TYPE_LABEL, ago, dur, fmtDate } from '../core/format';
@@ -24,7 +24,7 @@ type Tab = 'overview' | 'trips' | 'safety' | 'duty' | 'documents' | 'assignments
   template: `
     @if (d(); as d) {
       <div class="hero">
-        <div class="crumb"><a routerLink="/fleet-v2/drivers">Drivers</a> / {{ d.row.name }}</div>
+        <div class="crumb"><a routerLink="/drivers">Drivers</a> / {{ d.row.name }}</div>
         <div class="h-row">
           <label class="big-av" [class.can-edit]="canEditProfile()" [attr.title]="canEditProfile() ? (d.photoUrl ? 'Change photo' : 'Add photo') : null">
             @if (d.photoUrl) { <img [src]="d.photoUrl" alt="" /> } @else { {{ d.row.initials }} }
@@ -47,14 +47,14 @@ type Tab = 'overview' | 'trips' | 'safety' | 'duty' | 'documents' | 'assignments
               }
             </span>
             <a class="btn lg" [href]="d.phoneE164 ? 'https://wa.me/' + d.phoneE164.replace('+', '') : null" target="_blank" rel="noopener" [class.dis]="!d.phoneE164"><sg-icon name="chat" [size]="16" />WhatsApp</a>
-            <a class="btn lg primary" [routerLink]="['/fleet-v2/assignments/new']" [queryParams]="{ driverId: d.row.id }" [class.dis]="d.row.blocked">Assign vehicle</a>
+            <a class="btn lg primary" [routerLink]="['/fleet/assignments/new']" [queryParams]="{ driverId: d.row.id }" [class.dis]="d.row.blocked">Assign vehicle</a>
             <span class="pop-wrap">
               <button type="button" class="btn icon lg" aria-label="More actions" (click)="more.set(!more())"><sg-icon name="more" /></button>
               @if (more()) {
                 <div class="pop menu" role="menu">
                   @if (canUpdate) { <button role="menuitem" type="button" (click)="openEdit(); more.set(false)">Edit profile</button> }
                   @if (d.phoneE164) { <a role="menuitem" [href]="'tel:' + d.phoneE164">Call</a> }
-                  @if (d.row.verification === 'Pending') { <a role="menuitem" routerLink="/fleet-v2/drivers/verification">Review verification</a> }
+                  @if (d.row.verification === 'Pending') { <a role="menuitem" routerLink="/drivers/verification">Review verification</a> }
                 </div>
               }
             </span>
@@ -62,7 +62,7 @@ type Tab = 'overview' | 'trips' | 'safety' | 'duty' | 'documents' | 'assignments
         </div>
         <nav class="tabs" aria-label="Driver sections">
           @for (t of tabs; track t.key) {
-            <a [routerLink]="t.key === 'overview' ? ['/fleet-v2/drivers', d.row.id] : ['/fleet-v2/drivers', d.row.id, t.key]" [class.active]="tab() === t.key">{{ t.label }}</a>
+            <a [routerLink]="t.key === 'overview' ? ['/drivers', d.row.id] : ['/drivers', d.row.id, t.key]" [class.active]="tab() === t.key">{{ t.label }}</a>
           }
         </nav>
       </div>
@@ -103,7 +103,7 @@ type Tab = 'overview' | 'trips' | 'safety' | 'duty' | 'documents' | 'assignments
               </section>
 
               <section class="card clip">
-                <div class="row-sb pad"><h2>Recent trips</h2><a class="strong" [routerLink]="['/fleet-v2/drivers', d.row.id, 'trips']">All trips →</a></div>
+                <div class="row-sb pad"><h2>Recent trips</h2><a class="strong" [routerLink]="['/drivers', d.row.id, 'trips']">All trips →</a></div>
                 <div class="tbl-wrap"><table class="tbl" style="min-width:620px"><thead><tr><th>Date</th><th>Route</th><th>Vehicle</th><th>Distance</th><th>Duration</th><th>Events</th></tr></thead><tbody>
                   @for (t of d.recentTrips; track t.id) {
                     <tr><td>{{ tripDate(t.startUtc) }}</td><td>{{ t.route }}</td><td>{{ t.vehiclePlate }}</td><td class="num">{{ t.distanceKm != null ? t.distanceKm + ' km' : '—' }}</td>
@@ -118,19 +118,19 @@ type Tab = 'overview' | 'trips' | 'safety' | 'duty' | 'documents' | 'assignments
               <section class="card card-pad">
                 <div class="eyebrow">Current vehicle</div>
                 @if (d.currentAssignment; as a) {
-                  <a class="veh" [routerLink]="['/fleet-v2/vehicles', a.vehicleId]">
+                  <a class="veh" [routerLink]="['/vehicles', a.vehicleId]">
                     <span class="vt" [style.background]="d.currentVehicleStatus ? st(d.currentVehicleStatus).bg : '#EEF2F1'" [style.color]="d.currentVehicleStatus ? st(d.currentVehicleStatus).fg : '#33433F'">
                       <sg-icon name="truck" [size]="20" /></span>
                     <span><b style="display:block;font-size:15px">{{ a.vehiclePlate }}</b><span class="muted small">{{ d.currentVehicleModel }} · {{ (d.currentVehicleStatus ? st(d.currentVehicleStatus).label : '').toLowerCase() }} at {{ (d.currentVehiclePlace ?? '').split(',')[0] }}</span></span>
                   </a>
                   <div class="muted small" style="margin-top:10px">{{ a.number }} · {{ typeLabel(a).toLowerCase() }} · since {{ fmt(a.startUtc) }} ({{ daysSince(a.startUtc) }} days)</div>
                   <div class="two">
-                    <a class="btn md" routerLink="/fleet-v2/vehicles" [queryParams]="{ vehicle: a.vehicleId }"><sg-icon name="target" [size]="15" />Track live</a>
-                    <a class="btn md" [routerLink]="['/fleet-v2/assignments', a.id]">End assignment</a>
+                    <a class="btn md" routerLink="/vehicles" [queryParams]="{ vehicle: a.vehicleId }"><sg-icon name="target" [size]="15" />Track live</a>
+                    <a class="btn md" [routerLink]="['/fleet/assignments', a.id]">End assignment</a>
                   </div>
                 } @else {
                   <p class="muted" style="margin:12px 0">No vehicle assigned.</p>
-                  <a class="btn md dashed-primary" [routerLink]="['/fleet-v2/assignments/new']" [queryParams]="{ driverId: d.row.id }" [class.dis]="d.row.blocked">+ Assign vehicle</a>
+                  <a class="btn md dashed-primary" [routerLink]="['/fleet/assignments/new']" [queryParams]="{ driverId: d.row.id }" [class.dis]="d.row.blocked">+ Assign vehicle</a>
                 }
               </section>
 
@@ -205,7 +205,7 @@ type Tab = 'overview' | 'trips' | 'safety' | 'duty' | 'documents' | 'assignments
         @case ('assignments') {
           <main class="page-body"><section class="card clip"><div class="row-sb pad"><h2>Assignments</h2></div>
             <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Assignment</th><th>Vehicle</th><th>Type</th><th>Start</th><th>Status</th></tr></thead><tbody>
-              @for (a of asn(); track a.id) { <tr><td><a class="strong" [routerLink]="['/fleet-v2/assignments', a.id]">{{ a.number }}</a></td><td>{{ a.vehiclePlate }}</td><td>{{ typeLabel(a) }}</td><td>{{ fmt(a.startUtc) }}</td>
+              @for (a of asn(); track a.id) { <tr><td><a class="strong" [routerLink]="['/fleet/assignments', a.id]">{{ a.number }}</a></td><td>{{ a.vehiclePlate }}</td><td>{{ typeLabel(a) }}</td><td>{{ fmt(a.startUtc) }}</td>
                 <td><span class="pill sq" [class.bad]="a.isOverdue" [class.teal]="!a.isOverdue && a.status === 'Active'" [class.neutral]="a.status === 'Completed' || a.status === 'Cancelled'">{{ a.isOverdue ? 'Overdue' : a.status }}</span></td></tr> }
               @empty { <tr><td colspan="5" class="empty">No assignments.</td></tr> }
             </tbody></table></div></section></main>
@@ -261,7 +261,7 @@ type Tab = 'overview' | 'trips' | 'safety' | 'duty' | 'documents' | 'assignments
         <sg-doc-upload-dialog owner="driver" [ownerId]="d.row.id" [docType]="doc.docType" [label]="doc.label" [hasExpiry]="doc.docType !== 'CNIC'" (closed)="upload.set(null)" (uploaded)="upload.set(null); reload()" />
       }
     } @else if (notFound()) {
-      <div class="page-body"><div class="card card-pad empty">Driver not found. <a routerLink="/fleet-v2/drivers">Back to roster</a></div></div>
+      <div class="page-body"><div class="card card-pad empty">Driver not found. <a routerLink="/drivers">Back to roster</a></div></div>
     } @else { <div class="page-body"><div class="skeleton" style="height:130px"></div><div class="skeleton" style="height:420px"></div></div> }
   `,
   styles: [`
@@ -330,6 +330,9 @@ export class DriverDetailPage {
 
   id = routeParam('id') as Signal<string>;
   tabParam = routeParam('tab');
+  private editParam = queryParam('edit');
+  private router = inject(Router);
+  private route = inject(ActivatedRoute);
 
   d = signal<DriverDetail | null>(null);
   notFound = signal(false);
@@ -384,6 +387,14 @@ export class DriverDetailPage {
 
   constructor() {
     effect(() => { const id = Number(this.id()); this.tenant.version(); untracked(() => this.load(id)); });
+    // The old edit page's address (/drivers/:id/edit) redirects here with ?edit=1.
+    effect(() => {
+      if (!this.d() || this.editParam() !== '1') return;
+      untracked(() => {
+        if (this.canEditProfile()) this.openEdit();
+        void this.router.navigate([], { relativeTo: this.route, queryParams: { edit: null }, queryParamsHandling: 'merge', replaceUrl: true });
+      });
+    });
     effect(() => {
       const t = this.tab(); const d = this.d(); if (!d) return;
       untracked(() => {

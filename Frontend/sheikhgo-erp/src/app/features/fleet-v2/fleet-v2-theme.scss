@@ -1,7 +1,7 @@
 /* =====================================================================
-   SheikhGo Nexus fleet redesign (/fleet-v2) — design-canvas tokens and primitives.
-   Everything is scoped under .fx (the fleet shell host) so nothing leaks into the ERP,
-   and loaded only by FleetShellComponent (ViewEncapsulation.None).
+   SheikhGo Nexus fleet screens (Vehicles, Drivers, Assignments) — design-canvas tokens and primitives.
+   Everything is scoped under .fx (the fleet host) so nothing leaks into the rest of the ERP,
+   and loaded only by FleetHostComponent (ViewEncapsulation.None).
    ===================================================================== */
 .fx {
   --sg-ink: #0F1F1D;

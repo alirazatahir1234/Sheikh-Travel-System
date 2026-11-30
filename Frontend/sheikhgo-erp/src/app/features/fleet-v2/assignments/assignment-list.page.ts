@@ -32,16 +32,16 @@ const COPY: Record<string, { title: string; empty: string }> = {
           <tbody>
             @for (a of rows(); track a.id) {
               <tr>
-                <td><a class="strong" [routerLink]="['/fleet-v2/assignments', a.id]">{{ a.number }}</a></td>
-                <td><a class="plain" [routerLink]="['/fleet-v2/vehicles', a.vehicleId]">{{ a.vehiclePlate }}</a></td>
-                <td>@if (a.driverId) { <a class="plain" [routerLink]="['/fleet-v2/drivers', a.driverId]">{{ a.driverName }}</a> } @else { <span class="sub">Not set</span> }</td>
+                <td><a class="strong" [routerLink]="['/fleet/assignments', a.id]">{{ a.number }}</a></td>
+                <td><a class="plain" [routerLink]="['/vehicles', a.vehicleId]">{{ a.vehiclePlate }}</a></td>
+                <td>@if (a.driverId) { <a class="plain" [routerLink]="['/drivers', a.driverId]">{{ a.driverName }}</a> } @else { <span class="sub">Not set</span> }</td>
                 <td>{{ type(a) }}</td>
                 <td>{{ tab() === 'handovers' ? due(a) : period(a) }}</td>
                 <td><span class="pill sq" [class.bad]="a.isOverdue" [class.teal]="!a.isOverdue && a.status === 'Active'" [class.warn]="a.status === 'Draft' || a.status === 'Scheduled'"
                           [class.neutral]="a.status === 'Completed' || a.status === 'Cancelled'">{{ a.isOverdue ? 'Overdue' : a.status === 'Scheduled' ? 'Upcoming' : a.status === 'Draft' ? 'Awaiting approval' : a.status }}</span></td>
                 <td style="text-align:right">
                   @if (tab() === 'approvals') { <button type="button" class="btn sm primary" (click)="approve(a)" [disabled]="tenant.isAllCompanies()">Approve</button> }
-                  @else { <a class="btn sm" [routerLink]="['/fleet-v2/assignments', a.id]">Open</a> }
+                  @else { <a class="btn sm" [routerLink]="['/fleet/assignments', a.id]">Open</a> }
                 </td>
               </tr>
             } @empty { <tr><td colspan="7" class="empty">{{ loaded() ? copy().empty : 'Loading…' }}</td></tr> }

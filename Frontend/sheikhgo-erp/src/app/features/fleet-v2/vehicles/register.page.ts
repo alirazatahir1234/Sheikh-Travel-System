@@ -29,7 +29,7 @@ const COLS_KEY = 'sg.fleet.register.cols';
           <button type="button" class="kpi as-btn" (click)="quick('Offline')"><div class="k-label">Offline trackers</div><div class="k-row"><span class="k-val" style="color:#475569">{{ d.kpis.offlineTrackers }}</span><span class="k-sub">no ping &gt; 30 min</span></div></button>
           <button type="button" class="kpi as-btn" (click)="quick('NoGps')"><div class="k-label">No tracker</div><div class="k-row"><span class="k-val" style="color:#B91C1C">{{ d.kpis.noTracker }}</span><span class="k-sub">untracked asset</span></div></button>
           <div class="kpi" [class.warn]="d.kpis.serviceDue > 0"><div class="k-label">Service due</div><div class="k-row"><span class="k-val">{{ d.kpis.serviceDue }}</span><span class="k-sub">{{ d.kpis.serviceDuePlates.join(', ') || 'none' }}</span></div></div>
-          <a class="kpi as-btn" routerLink="/fleet-v2/vehicles/compliance" [class.warn]="d.kpis.documentAlerts > 0"><div class="k-label">Document alerts</div><div class="k-row"><span class="k-val">{{ d.kpis.documentAlerts }}</span><span class="k-sub">insurance, fitness, route permit</span></div></a>
+          <a class="kpi as-btn" routerLink="/vehicles/compliance" [class.warn]="d.kpis.documentAlerts > 0"><div class="k-label">Document alerts</div><div class="k-row"><span class="k-val">{{ d.kpis.documentAlerts }}</span><span class="k-sub">insurance, fitness, route permit</span></div></a>
         </div>
       } @else {
         <div class="kpis">@for (i of [1,2,3,4,5,6]; track i) { <div class="skeleton" style="height:78px"></div> }</div>
@@ -123,7 +123,7 @@ const COLS_KEY = 'sg.fleet.register.cols';
                   <td>
                     <div class="vcell">
                       <span class="veh-ico"><sg-icon name="truck" /></span>
-                      <div style="line-height:1.35;min-width:0"><a class="strong num" [routerLink]="['/fleet-v2/vehicles', r.live.id]">{{ r.live.plate }}</a>
+                      <div style="line-height:1.35;min-width:0"><a class="strong num" [routerLink]="['/vehicles', r.live.id]">{{ r.live.plate }}</a>
                         <div class="sub vsub">{{ r.live.model }}{{ r.live.year ? ' ' + r.live.year : '' }}{{ r.live.vehicleCode !== r.live.plate ? ' · ' + r.live.vehicleCode : '' }}</div></div>
                     </div>
                   </td>
@@ -134,9 +134,9 @@ const COLS_KEY = 'sg.fleet.register.cols';
                   @if (cols().has('driver')) {
                     <td>
                       @if (r.live.driverId) {
-                        <a class="drv" [routerLink]="['/fleet-v2/drivers', r.live.driverId]"><span class="avatar sm soft">{{ ini(r.live.driverName) }}</span><b>{{ r.live.driverName }}</b></a>
+                        <a class="drv" [routerLink]="['/drivers', r.live.driverId]"><span class="avatar sm soft">{{ ini(r.live.driverName) }}</span><b>{{ r.live.driverName }}</b></a>
                       } @else if (!r.live.isDraft) {
-                        <a class="btn sm dashed-primary" [routerLink]="['/fleet-v2/assignments/new']" [queryParams]="{ vehicleId: r.live.id }">+ Assign driver</a>
+                        <a class="btn sm dashed-primary" [routerLink]="['/fleet/assignments/new']" [queryParams]="{ vehicleId: r.live.id }">+ Assign driver</a>
                       } @else { <span class="sub">—</span> }
                     </td>
                   }
@@ -152,19 +152,19 @@ const COLS_KEY = 'sg.fleet.register.cols';
                   @if (cols().has('compliance')) { <td><span class="pill sq" [class.ok]="r.complianceState === 'ok'" [class.warn]="r.complianceState === 'warn'">{{ r.complianceLabel }}</span></td> }
                   <td>
                     <div class="row-acts">
-                      <a class="btn icon-sm" [routerLink]="['/fleet-v2/vehicles', r.live.id]" [attr.aria-label]="'View ' + r.live.plate"><sg-icon name="eye" [size]="16" /></a>
-                      <a class="btn icon-sm" routerLink="/fleet-v2/vehicles" [queryParams]="{ vehicle: r.live.id }" [attr.aria-label]="'Track ' + r.live.plate + ' live'"
+                      <a class="btn icon-sm" [routerLink]="['/vehicles', r.live.id]" [attr.aria-label]="'View ' + r.live.plate"><sg-icon name="eye" [size]="16" /></a>
+                      <a class="btn icon-sm" routerLink="/vehicles" [queryParams]="{ vehicle: r.live.id }" [attr.aria-label]="'Track ' + r.live.plate + ' live'"
                          [class.dis]="r.live.status === 'NoGps'"><sg-icon name="target" [size]="16" /></a>
                       <span class="pop-wrap">
                         <button type="button" class="btn icon-sm" [attr.aria-label]="'More actions for ' + r.live.plate" [attr.aria-expanded]="menuFor() === r.live.id"
                                 (click)="menuFor.set(menuFor() === r.live.id ? null : r.live.id)"><sg-icon name="more" [size]="16" /></button>
                         @if (menuFor() === r.live.id) {
                           <div class="pop right menu" role="menu">
-                            <a role="menuitem" [routerLink]="['/fleet-v2/assignments/new']" [queryParams]="{ vehicleId: r.live.id }">{{ r.live.driverId ? 'Reassign driver' : 'Assign driver' }}</a>
+                            <a role="menuitem" [routerLink]="['/fleet/assignments/new']" [queryParams]="{ vehicleId: r.live.id }">{{ r.live.driverId ? 'Reassign driver' : 'Assign driver' }}</a>
                             <button role="menuitem" type="button" (click)="selOnly(r.live.id); serviceOpen.set(true)">Schedule service</button>
                             <button role="menuitem" type="button" (click)="selOnly(r.live.id); groupOpen.set(true)">Move to group</button>
                             @if (r.live.status === 'Idle' && !r.live.driverId) { <button role="menuitem" type="button" (click)="yard(r)">Mark yard move</button> }
-                            <a role="menuitem" [routerLink]="['/fleet-v2/vehicles', r.live.id, 'documents']">Documents</a>
+                            <a role="menuitem" [routerLink]="['/vehicles', r.live.id, 'documents']">Documents</a>
                           </div>
                         }
                       </span>

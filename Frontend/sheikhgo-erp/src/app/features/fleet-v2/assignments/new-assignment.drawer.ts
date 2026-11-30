@@ -286,7 +286,7 @@ export class NewAssignmentDrawer {
 
   chooseVehicle(v: VehicleCandidate): void { this.vehicleId.set(v.id); this.pickVehicle.set(false); }
 
-  @HostListener('document:keydown.escape') close(): void { void this.router.navigate(['/fleet-v2/assignments'], { queryParamsHandling: '' }); }
+  @HostListener('document:keydown.escape') close(): void { void this.router.navigate(['/fleet/assignments'], { queryParamsHandling: '' }); }
 
   save(draft: boolean): void {
     const v = this.vehicle(); if (!v) return;
@@ -301,7 +301,7 @@ export class NewAssignmentDrawer {
         this.saving.set(false);
         this.toast.show(draft ? `${r.number} saved as draft — waiting for approval` : `${r.number} created${r.closed.length ? ' · closed ' + r.closed.join(', ') : ''}`);
         this.tenant.version.update((x) => x + 1);
-        void this.router.navigate(['/fleet-v2/assignments', r.id]);
+        void this.router.navigate(['/fleet/assignments', r.id]);
       },
       error: () => this.saving.set(false),
     });

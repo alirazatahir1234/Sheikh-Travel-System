@@ -14,7 +14,7 @@ import { BulkAssignDialogComponent } from './bulk-assign-dialog.component';
     <sg-section-header crumb="Fleet / Assignments" title="Assignments" [tabs]="tabs()">
       <button type="button" class="btn" (click)="bulk.set(true)" [disabled]="tenant.isAllCompanies()">Bulk assign</button>
       <button type="button" class="btn" (click)="export()">Export</button>
-      <a class="btn primary" routerLink="/fleet-v2/assignments/new" [class.dis]="tenant.isAllCompanies()">+ New assignment</a>
+      <a class="btn primary" routerLink="/fleet/assignments/new" [class.dis]="tenant.isAllCompanies()">+ New assignment</a>
     </sg-section-header>
     <router-outlet />
     @if (bulk()) { <sg-bulk-assign-dialog (closed)="bulk.set(false)" (done)="tenant.version.update(bump)" /> }
@@ -34,11 +34,11 @@ export class AssignmentsLayoutComponent {
 
   private make(approvals: number): SectionTab[] {
     return [
-      { label: 'Timeline', link: '/fleet-v2/assignments', exact: true },
-      { label: 'List', link: '/fleet-v2/assignments/list' },
-      { label: 'Approvals', link: '/fleet-v2/assignments/approvals', badge: approvals || null },
-      { label: 'Handovers & returns', link: '/fleet-v2/assignments/handovers' },
-      { label: 'History', link: '/fleet-v2/assignments/history' },
+      { label: 'Timeline', link: '/fleet/assignments', exact: true },
+      { label: 'List', link: '/fleet/assignments/list' },
+      { label: 'Approvals', link: '/fleet/assignments/approvals', badge: approvals || null },
+      { label: 'Handovers & returns', link: '/fleet/assignments/handovers' },
+      { label: 'History', link: '/fleet/assignments/history' },
     ];
   }
 

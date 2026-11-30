@@ -13,12 +13,10 @@ const routes: Routes = [
   { path: 'auth', loadChildren: () => import('./modules/auth/auth.module').then(m => m.AuthModule) },
   { path: 'login', redirectTo: 'auth/login', pathMatch: 'full' },
   {
-    // Redesigned Vehicles · Drivers · Assignments (design canvas), full-screen with its own rail and top bar.
-    // Runs beside the classic /vehicles, /drivers and /fleet/assignments screens until it replaces them.
+    // The earlier full-screen preview of the fleet screens: each address redirects to the same screen,
+    // which now opens inside the ERP layout at /vehicles, /drivers or /fleet/assignments.
     path: 'fleet-v2',
-    canActivate: [authGuard, permissionGuard],
-    data: { permissions: ['Vehicle.View', 'Driver.View'] },
-    loadChildren: () => import('./features/fleet-v2/fleet.routes').then(m => m.FLEET_V2_ROUTES)
+    loadChildren: () => import('./features/fleet-v2/fleet.routes').then(m => m.FLEET_V2_REDIRECTS)
   },
 
   {
@@ -304,6 +302,13 @@ const routes: Routes = [
         loadChildren: () => import('./modules/dashboard/dashboard.module').then(m => m.DashboardModule)
       },
       {
+        // Before 'fleet', so the fleet screens' Assignments wins over the rest of fleet management.
+        path: 'fleet/assignments',
+        canActivate: [permissionGuard],
+        data: { permissions: ['Vehicle.View'] },
+        loadChildren: () => import('./features/fleet-v2/fleet.routes').then(m => m.ASSIGNMENT_ROUTES)
+      },
+      {
         path: 'fleet',
         canActivate: [permissionGuard],
         data: { permissions: ['Vehicle.View'] },
@@ -313,13 +318,13 @@ const routes: Routes = [
         path: 'vehicles',
         canActivate: [permissionGuard],
         data: { permissions: ['Vehicle.View'] },
-        loadChildren: () => import('./modules/vehicles/vehicles.module').then(m => m.VehiclesModule)
+        loadChildren: () => import('./features/fleet-v2/fleet.routes').then(m => m.VEHICLE_ROUTES)
       },
       {
         path: 'drivers',
         canActivate: [permissionGuard],
         data: { permissions: ['Driver.View'] },
-        loadChildren: () => import('./modules/drivers/drivers.module').then(m => m.DriversModule)
+        loadChildren: () => import('./features/fleet-v2/fleet.routes').then(m => m.DRIVER_ROUTES)
       },
       {
         path: 'customers',

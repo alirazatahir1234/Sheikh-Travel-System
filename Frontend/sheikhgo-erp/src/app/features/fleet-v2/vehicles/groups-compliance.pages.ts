@@ -21,7 +21,7 @@ import { DialogComponent } from '../shared/ui';
         <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Group</th><th>Branch</th><th>Vehicles</th><th></th></tr></thead><tbody>
           @for (g of groups(); track g.id) {
             <tr><td><b>{{ g.name }}</b></td><td>{{ g.branchName ?? '—' }}</td><td class="num">{{ g.vehicles }}</td>
-              <td style="text-align:right"><a class="btn sm" routerLink="/fleet-v2/vehicles/register">View in register</a></td></tr>
+              <td style="text-align:right"><a class="btn sm" routerLink="/vehicles/register">View in register</a></td></tr>
           } @empty { <tr><td colspan="4" class="empty">No groups yet. Groups organise the live map and reports (e.g. “Airport shuttles”, “Cargo”).</td></tr> }
         </tbody></table></div>
       </section>
@@ -65,7 +65,7 @@ export class GroupsPage {
       <section class="card clip">
         <div class="tbl-wrap"><table class="tbl" style="min-width:900px"><thead><tr><th>Vehicle</th>@for (h of headers(); track h) { <th>{{ h }}</th> }<th>Overall</th></tr></thead><tbody>
           @for (r of rows(); track r.vehicleId) {
-            <tr><td><a class="strong" [routerLink]="['/fleet-v2/vehicles', r.vehicleId, 'documents']">{{ r.plate }}</a></td>
+            <tr><td><a class="strong" [routerLink]="['/vehicles', r.vehicleId, 'documents']">{{ r.plate }}</a></td>
               @for (d of r.documents; track d.docType) {
                 <td>@if (d.state === 'Missing') { <button type="button" class="btn sm dashed-primary" (click)="up.set({ id: r.vehicleId, doc: d })" [disabled]="tenant.isAllCompanies()">+ Upload</button> }
                     @else { <span class="pill sq" [class]="cls(d)">{{ label(d) }}</span> }</td>
@@ -91,13 +91,11 @@ export class CompliancePage {
   label = (d: DocumentInfo) => d.state === 'Valid' && d.expiresOn ? `to ${fmtDate(d.expiresOn)}` : d.state === 'ExpiringSoon' ? `Expires ${fmtDate(d.expiresOn, 'd MMM')}` : DOC_STATE[d.state].label;
 }
 
-/* ---------------- Alerts (top-bar bell) ---------------- */
+/* ---------------- Alerts (a Vehicles tab) ---------------- */
 @Component({
   selector: 'sg-alerts-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink],
   template: `
-    <div class="page-head"><div class="row"><div><div class="crumb">Fleet / Alerts</div><h1>Alerts</h1></div></div><div style="height:14px"></div></div>
     <main class="page-body">
       <section class="card">
         <ul class="feed">
@@ -108,7 +106,6 @@ export class CompliancePage {
           } @empty { <li class="empty">No alerts in the last 24 hours.</li> }
         </ul>
       </section>
-      <a routerLink="/fleet-v2/vehicles" class="muted" style="font-size:13px">← Back to live map</a>
     </main>`,
   styles: ['.feed{list-style:none;margin:0;padding:0 16px}.feed li{display:flex;align-items:center;gap:12px;padding:14px 0;border-top:1px solid var(--sg-line-3);font-size:13px}.feed li:first-child{border-top:0}'],
 })

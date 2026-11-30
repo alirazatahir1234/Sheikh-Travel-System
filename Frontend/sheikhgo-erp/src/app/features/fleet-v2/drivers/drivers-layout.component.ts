@@ -1,13 +1,14 @@
 import { ChangeDetectionStrategy, Component, HostListener, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
-import { Router, RouterOutlet } from '@angular/router';
+import { ActivatedRoute, Router, RouterOutlet } from '@angular/router';
 import { last, take } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { toZonedDateInput, zonedAddDays } from '../../../core/utils/zoned-time.util';
 import { FleetApi } from '../core/fleet-api.service';
 import { DUTY, downloadBlob } from '../core/format';
 import { DriverProfileData, FormChoices } from '../core/models';
+import { queryParam } from '../core/route-signals';
 import { TenantService } from '../core/tenant.service';
 import { ToastService } from '../core/toast.service';
 import { SectionHeaderComponent, SectionTab } from '../shared/ui';
@@ -124,7 +125,9 @@ export class DriversLayoutComponent {
   tenant = inject(TenantService);
   private toast = inject(ToastService);
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
   private dialog = inject(MatDialog);
+  private addParam = queryParam('add');
   /** As the old /drivers/new route required. */
   readonly canCreate = inject(AuthService).hasPermission('Driver.Create');
   readonly genders = DRIVER_GENDERS;
@@ -151,6 +154,14 @@ export class DriversLayoutComponent {
         this.api.formChoices().subscribe((c) => this.choices.set(c));
       });
     });
+    // The old register page's address (/drivers/new) redirects here with ?add=1.
+    effect(() => {
+      if (this.addParam() !== '1') return;
+      untracked(() => {
+        if (this.canCreate && !this.tenant.isAllCompanies()) this.addOpen.set(true);
+        void this.router.navigate([], { relativeTo: this.route, queryParams: { add: null }, queryParamsHandling: 'merge', replaceUrl: true });
+      });
+    });
   }
 
   departmentsFor(branchId?: number | null) {
@@ -160,12 +171,12 @@ export class DriversLayoutComponent {
 
   private makeTabs(pending: number): SectionTab[] {
     return [
-      { label: 'Roster', link: '/fleet-v2/drivers', exact: true },
-      { label: 'Duty board', link: '/fleet-v2/drivers/duty' },
-      { label: 'Safety & events', link: '/fleet-v2/drivers/safety' },
-      { label: 'Licenses & documents', link: '/fleet-v2/drivers/licenses' },
-      { label: 'Verification queue', link: '/fleet-v2/drivers/verification', badge: pending || null },
-      { label: 'Client ratings', link: '/fleet-v2/drivers/client-ratings' },
+      { label: 'Roster', link: '/drivers', exact: true },
+      { label: 'Duty board', link: '/drivers/duty' },
+      { label: 'Safety & events', link: '/drivers/safety' },
+      { label: 'Licenses & documents', link: '/drivers/licenses' },
+      { label: 'Verification queue', link: '/drivers/verification', badge: pending || null },
+      { label: 'Client ratings', link: '/drivers/client-ratings' },
     ];
   }
 
@@ -198,7 +209,7 @@ export class DriversLayoutComponent {
     this.api.createDriver(n, data).subscribe({
       next: (id) => {
         this.saving.set(false); this.addOpen.set(false); this.toast.show(`${n} added`); this.name = ''; this.d = emptyDriver(); this.tried.set(false); this.problems.set([]);
-        this.tenant.version.update((v) => v + 1); void this.router.navigate(['/fleet-v2/drivers', id]);
+        this.tenant.version.update((v) => v + 1); void this.router.navigate(['/drivers', id]);
       },
       error: () => this.saving.set(false),
     });

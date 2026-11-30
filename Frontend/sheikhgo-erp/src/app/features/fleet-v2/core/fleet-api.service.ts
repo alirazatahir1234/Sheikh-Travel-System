@@ -154,7 +154,7 @@ export class FleetApi {
     return this.searchSvc.search(q).pipe(map((rows) => rows
       .filter((r) => r.type === 'vehicle' || r.type === 'driver')
       .map((r) => ({ kind: r.type as 'vehicle' | 'driver', id: Number(r.id), title: r.title, subtitle: r.subtitle,
-        route: `/fleet-v2/${r.type === 'vehicle' ? 'vehicles' : 'drivers'}/${r.id}` }))));
+        route: `/${r.type === 'vehicle' ? 'vehicles' : 'drivers'}/${r.id}` }))));
   }
 
   alerts(vehicleId?: number, driverId?: number): Observable<M.AlertItem[]> {
@@ -513,10 +513,10 @@ export class FleetApi {
       const scored = all.filter((r) => scores.has(r.id));
       const attention: M.AttentionItem[] = [];
       for (const r of all) {
-        if (r.conflictWith) attention.push({ kind: 'conflict', severity: 'danger', title: `${r.name} is on two vehicles`, detail: `Also on ${r.conflictWith}`, actionLabel: 'Open', actionRoute: `/fleet-v2/drivers/${r.id}`, driverId: r.id });
-        if (r.licenseSeverity === 2) attention.push({ kind: 'license_expired', severity: 'danger', title: `${r.name} · license expired`, detail: `Cannot be dispatched until renewed`, actionLabel: 'Update', actionRoute: `/fleet-v2/drivers/${r.id}/licenses`, driverId: r.id });
-        else if (r.licenseSeverity === 1) attention.push({ kind: 'license_expiring', severity: 'warn', title: `${r.name} · license expiring`, detail: `Expires ${r.licenseExpiresOn?.slice(0, 10) ?? ''}`, actionLabel: 'Update', actionRoute: `/fleet-v2/drivers/${r.id}/licenses`, driverId: r.id });
-        if (r.verification === 'Pending') attention.push({ kind: 'verification', severity: 'info', title: `${r.name} · verification pending`, detail: 'Documents waiting for review', actionLabel: 'Review now', actionRoute: `/fleet-v2/drivers/verification`, driverId: r.id });
+        if (r.conflictWith) attention.push({ kind: 'conflict', severity: 'danger', title: `${r.name} is on two vehicles`, detail: `Also on ${r.conflictWith}`, actionLabel: 'Open', actionRoute: `/drivers/${r.id}`, driverId: r.id });
+        if (r.licenseSeverity === 2) attention.push({ kind: 'license_expired', severity: 'danger', title: `${r.name} · license expired`, detail: `Cannot be dispatched until renewed`, actionLabel: 'Update', actionRoute: `/drivers/${r.id}/licenses`, driverId: r.id });
+        else if (r.licenseSeverity === 1) attention.push({ kind: 'license_expiring', severity: 'warn', title: `${r.name} · license expiring`, detail: `Expires ${r.licenseExpiresOn?.slice(0, 10) ?? ''}`, actionLabel: 'Update', actionRoute: `/drivers/${r.id}/licenses`, driverId: r.id });
+        if (r.verification === 'Pending') attention.push({ kind: 'verification', severity: 'info', title: `${r.name} · verification pending`, detail: 'Documents waiting for review', actionLabel: 'Review now', actionRoute: `/drivers/verification`, driverId: r.id });
       }
       return {
         kpis: {
@@ -693,14 +693,14 @@ export class FleetApi {
         .map((r) => ({ ...r, ...B.barsFor(items.filter((a) => keyOf(a) === r.id), start, end, rowsBy) }));
       const attention: M.AttentionItem[] = [];
       for (const a of items.filter((x) => x.isOverdue)) {
-        attention.push({ kind: 'overdue', severity: 'danger', title: `${a.number} · ${a.vehiclePlate} is overdue`, detail: `${a.driverName ?? 'No driver'} · was due ${a.expectedReturnUtc?.slice(0, 10) ?? ''}`, actionLabel: 'Open', actionRoute: `/fleet-v2/assignments/${a.id}`, assignmentId: a.id, vehicleId: a.vehicleId });
+        attention.push({ kind: 'overdue', severity: 'danger', title: `${a.number} · ${a.vehiclePlate} is overdue`, detail: `${a.driverName ?? 'No driver'} · was due ${a.expectedReturnUtc?.slice(0, 10) ?? ''}`, actionLabel: 'Open', actionRoute: `/fleet/assignments/${a.id}`, assignmentId: a.id, vehicleId: a.vehicleId });
       }
       const byVehicle = new Map<number, M.AssignmentBrief[]>();
       for (const a of items) byVehicle.set(a.vehicleId, [...(byVehicle.get(a.vehicleId) ?? []), a]);
       let conflicts = 0;
       for (const [, list] of byVehicle) for (const [a, b] of B.overlaps(list)) {
         conflicts++;
-        attention.push({ kind: 'conflict', severity: 'danger', title: `${a.vehiclePlate} double-booked`, detail: `${a.number} and ${b.number} overlap`, actionLabel: 'Open', actionRoute: `/fleet-v2/assignments/${b.id}`, assignmentId: b.id, vehicleId: a.vehicleId });
+        attention.push({ kind: 'conflict', severity: 'danger', title: `${a.vehiclePlate} double-booked`, detail: `${a.number} and ${b.number} overlap`, actionLabel: 'Open', actionRoute: `/fleet/assignments/${b.id}`, assignmentId: b.id, vehicleId: a.vehicleId });
       }
       return {
         from: toZonedDateInput(start), to: toZonedDateInput(zonedAddDays(start, days - 1)), rowsBy,
