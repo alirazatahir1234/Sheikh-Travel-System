@@ -9,8 +9,6 @@ import { FleetDashboardComponent } from './fleet-dashboard/fleet-dashboard.compo
 import { FleetDashboardContentComponent } from './fleet-dashboard/fleet-dashboard-content.component';
 import { ComplianceDashboardComponent } from './compliance/compliance-dashboard/compliance-dashboard.component';
 import { InspectionListComponent } from './inspections/inspection-list/inspection-list.component';
-import { AssignmentBoardComponent } from './assignments/assignment-board/assignment-board.component';
-import { AssignmentCalendarComponent } from './assignments/components/assignment-calendar.component';
 import { MaintenanceDashboardComponent } from './maintenance/maintenance-dashboard/maintenance-dashboard.component';
 import { MaintenanceShellComponent } from './maintenance/maintenance-shell/maintenance-shell.component';
 import { MaintenanceRequestsPageComponent } from './maintenance/requests/maintenance-requests-page.component';
@@ -38,8 +36,6 @@ const routes: Routes = [
       { path: 'ev', component: EvDashboardPageComponent },
       { path: 'anomalies', component: AnomalyReviewPageComponent },
       { path: 'inspections', component: InspectionListComponent },
-      { path: 'assignments/calendar', component: AssignmentCalendarComponent },
-      { path: 'assignments', component: AssignmentBoardComponent },
       {
         path: 'maintenance',
         component: MaintenanceShellComponent,
@@ -71,8 +67,6 @@ const routes: Routes = [
     FleetUiModule,
     UiModule,
     FleetDashboardContentComponent,
-    AssignmentBoardComponent,
-    AssignmentCalendarComponent,
     MaintenanceShellComponent,
     MaintenanceDashboardComponent,
     MaintenanceRequestsPageComponent,
