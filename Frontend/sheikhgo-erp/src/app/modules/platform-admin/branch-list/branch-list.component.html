@@ -156,7 +156,7 @@
               <span class="oc-pill" [ngClass]="statusClass(b.status)">{{ branchStatusLabel(b.status) }}</span>
             </div>
             <div class="branch-card__meta oc-muted">
-              {{ b.branchManagerName || 'No manager' }} · {{ departmentCount(b.id) }} depts
+              {{ b.branchManagerName || 'No manager' }} · {{ departmentCount(b.id) }} {{ departmentCount(b.id) === 1 ? 'dept' : 'depts' }}
             </div>
           </article>
         </div>

@@ -57,7 +57,8 @@ function inListValidator(options: () => string[]) {
     const v = String(control.value ?? '').trim();
     const list = options();
     if (!v || !list.length) return null;
-    return list.some(o => o.toLowerCase() === v.toLowerCase()) ? null : { notInList: true };
+    const needle = v.toLowerCase();
+    return list.some(o => typeof o === 'string' && o.toLowerCase() === needle) ? null : { notInList: true };
   };
 }
 

@@ -282,7 +282,10 @@ export class OrganizationHierarchyService {
             id: e.id,
             timestamp: e.createdOn,
             action: e.displayName || e.eventKey,
-            description: e.message || e.entityType || e.category || '',
+            description: [
+              e.displayName || (e.eventKey || '').split('.').map(x => x.replace(/_/g, ' ')).join(' › '),
+              e.message
+            ].filter(Boolean).join(' — '),
             userId: e.userId ?? 0,
             userName: e.userName || 'System',
             entityType: (e.entityType || '').toLowerCase(),

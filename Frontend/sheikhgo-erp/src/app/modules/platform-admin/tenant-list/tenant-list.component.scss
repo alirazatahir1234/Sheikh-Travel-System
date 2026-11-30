@@ -34,7 +34,7 @@
   &:hover { color: var(--stb-primary, #0f766e); text-decoration: underline; }
 }
 
-.module-cell { flex-wrap: nowrap; }
+.oc-chips.module-cell { flex-wrap: nowrap; }
 
 .plan-badge {
   display: inline-flex;

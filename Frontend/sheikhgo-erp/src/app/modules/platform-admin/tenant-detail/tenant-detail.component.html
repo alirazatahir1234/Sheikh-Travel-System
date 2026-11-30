@@ -132,7 +132,7 @@
                   <strong>{{ b.name }}</strong>
                   <small><span class="oc-mono">{{ b.branchCode }}</span>{{ b.city ? ' · ' + b.city : '' }}{{ b.branchManagerName ? ' · ' + b.branchManagerName : '' }}</small>
                 </span>
-                <span class="oc-chip">{{ departmentsOf(b.id) }} depts</span>
+                <span class="oc-chip">{{ departmentsOf(b.id) }} {{ departmentsOf(b.id) === 1 ? 'dept' : 'depts' }}</span>
                 <span class="oc-pill" [ngClass]="b.isActive ? 'oc-pill--ok' : 'oc-pill--muted'">{{ branchStatusLabel(b.status) }}</span>
               </li>
             </ul>

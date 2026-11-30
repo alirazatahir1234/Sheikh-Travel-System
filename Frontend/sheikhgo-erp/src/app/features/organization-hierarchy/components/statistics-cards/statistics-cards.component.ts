@@ -24,7 +24,7 @@ interface StatCard {
       @for (stat of stats(); track stat.label) {
         <div class="bg-surface-alt rounded-lg border border-border p-3 md:p-4">
           <div class="flex items-center justify-between mb-2">
-            <span class="text-xs font-semibold text-text-muted uppercase tracking-wide">
+            <span class="text-xs font-semibold text-text-muted uppercase tracking-wide truncate">
               {{ stat.label }}
             </span>
           </div>
@@ -34,10 +34,7 @@ interface StatCard {
                 {{ stat.value }}{{ stat.suffix || '' }}
               </span>
             } @else {
-              <span class="flex flex-col">
-                <span class="text-xl md:text-2xl font-bold text-text-soft">—</span>
-                <span class="text-[11px] text-text-muted">Not tracked per branch yet</span>
-              </span>
+              <span class="text-xl md:text-2xl font-bold text-text-soft" title="Not tracked per branch yet">—</span>
             }
             <div [class]="getIconContainerClass(stat.icon)">
               @switch (stat.icon) {

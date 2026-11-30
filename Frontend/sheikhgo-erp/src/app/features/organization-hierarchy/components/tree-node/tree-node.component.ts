@@ -126,18 +126,18 @@ import { OrganizationNode } from '../../models/organization.models';
         </div>
 
         <!-- Node Content -->
-        <div class="flex-1 min-w-0 flex items-center gap-2">
-          <span class="font-medium text-sm text-text truncate">{{ node().name }}</span>
+        <!-- Name above code: side-by-side, the code chip and counts squeezed the name to zero width. -->
+        <div class="flex-1 min-w-[72px] flex flex-col leading-tight">
+          <span class="font-medium text-sm text-text truncate" [title]="node().name">{{ node().name }}</span>
           @if (node().code) {
-            <span class="flex-shrink-0 px-1.5 py-0.5 text-[10px] font-medium text-primary-600 bg-primary-50 rounded">
-              {{ node().code }}
-            </span>
+            <span class="text-[10px] font-medium text-primary-600 truncate">{{ node().code }}</span>
           }
         </div>
 
         <!-- Collapsed Stats Chips (shown when branch is collapsed) -->
-        @if (node().type === 'branch' && node().stats && hasChildren() && !isExpanded()) {
-          <div class="flex items-center gap-1">
+        <!-- Compact count chips in both states: the old expanded text row squeezed the branch name to zero width. -->
+        @if (node().type === 'branch' && node().stats) {
+          <div class="flex flex-shrink-0 items-center gap-1">
             @if ((node().stats?.departmentCount ?? 0) > 0) {
               <span class="px-1.5 py-0.5 text-[10px] font-semibold text-blue-700 bg-blue-50 rounded" title="Departments">
                 {{ node().stats?.departmentCount }}
@@ -148,50 +148,14 @@ import { OrganizationNode } from '../../models/organization.models';
                 {{ node().stats?.userCount }}
               </span>
             }
-            @if ((node().stats?.vehicleCount ?? 0) > 0) {
-              <span class="px-1.5 py-0.5 text-[10px] font-semibold text-purple-700 bg-purple-50 rounded" title="Vehicles">
-                {{ node().stats?.vehicleCount }}
-              </span>
-            }
-          </div>
-        }
-
-        <!-- Expanded Stats (shown when branch is expanded) -->
-        @if (node().type === 'branch' && node().stats && isExpanded()) {
-          <div class="hidden sm:flex items-center gap-3 text-[11px] text-text-muted">
-            @if (node().stats?.departmentCount !== undefined) {
-              <span class="flex items-center gap-1">
-                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-                </svg>
-                {{ node().stats?.departmentCount }} Depts
-              </span>
-            }
-            @if (node().stats?.userCount !== undefined) {
-              <span class="flex items-center gap-1">
-                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
-                </svg>
-                {{ node().stats?.userCount }} Users
-              </span>
-            }
-            @if (node().stats?.vehicleCount !== undefined) {
-              <span class="flex items-center gap-1">
-                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z" />
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0" />
-                </svg>
-                {{ node().stats?.vehicleCount }} Veh
-              </span>
-            }
           </div>
         }
 
         <!-- Department Stats -->
         @if (node().type === 'department' && node().stats) {
-          <div class="flex items-center gap-2 text-[11px] text-text-muted">
+          <div class="flex flex-shrink-0 items-center gap-2 text-[11px] text-text-muted whitespace-nowrap">
             @if (node().stats?.userCount !== undefined) {
-              <span>{{ node().stats?.userCount }} Users</span>
+              <span title="Staff">{{ node().stats?.userCount }} staff</span>
             }
             @if (node().stats?.vehicleCount !== undefined && (node().stats?.vehicleCount ?? 0) > 0) {
               <span>{{ node().stats?.vehicleCount }} Vehicles</span>
