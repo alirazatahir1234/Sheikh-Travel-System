@@ -437,14 +437,86 @@
       <!-- ================= DOMAINS ================= -->
       <div class="c360-stack" *ngIf="activeTab === 'domains'">
         <section class="oc-panel">
-          <div class="oc-panel__head"><div><h3>Domains</h3><p>Where this company's users sign in</p></div></div>
-          <div class="oc-panel__body">
-            <div class="domain-row">
+          <div class="oc-panel__head">
+            <div><h3>Sign-in domains</h3><p>Let this company's users sign in at their own address, e.g. fleet.{{ (tenant.slug || 'company') }}.com</p></div>
+          </div>
+          <div class="oc-panel__body domains">
+            <div class="domain-row domain-row--default">
               <mat-icon>language</mat-icon>
-              <span class="oc-mono">sheikh-travel.app/{{ tenant.slug }}</span>
-              <span class="oc-pill oc-pill--ok">Default</span>
+              <span class="oc-mono">{{ cnameTarget || 'sheikh-travel.app' }}/{{ tenant.slug }}</span>
+              <span class="oc-pill oc-pill--muted oc-pill--plain">Default</span>
+              <span class="oc-spacer"></span>
+              <small class="oc-muted">Always works</small>
             </div>
-            <p class="oc-muted domain-note">Custom domains (e.g. fleet.company.com) and white-label branding need a domains API on the backend — not available yet.</p>
+
+            <div *ngIf="domainsUnavailable" class="warn-box"><mat-icon>cloud_off</mat-icon>This API version has no domains endpoints yet. Deploy the backend from this branch.</div>
+            <div *ngIf="domainsLoading" class="oc-skel" style="height:56px"></div>
+
+            <article class="domain-card" *ngFor="let d of domains" [class.domain-card--ok]="d.status === 'Verified'">
+              <header class="domain-card__head">
+                <mat-icon>{{ d.status === 'Verified' ? 'verified' : 'dns' }}</mat-icon>
+                <strong class="oc-mono">{{ d.hostname }}</strong>
+                <span class="oc-pill" [ngClass]="domainPill(d)">{{ d.status === 'Pending' ? 'Waiting for DNS' : d.status }}</span>
+                <span class="oc-pill oc-pill--info oc-pill--plain" *ngIf="d.isPrimary">Primary</span>
+                <span class="oc-spacer"></span>
+                <ng-container *ngIf="canManage">
+                  <button type="button" class="oc-btn oc-btn--sm" *ngIf="d.status !== 'Verified'" (click)="verifyDomain(d)" [disabled]="domainBusyId === d.id">
+                    <mat-icon>refresh</mat-icon>{{ domainBusyId === d.id ? 'Checking…' : 'Verify' }}
+                  </button>
+                  <button type="button" class="oc-btn oc-btn--sm" *ngIf="d.status === 'Verified' && !d.isPrimary" (click)="makePrimary(d)" [disabled]="domainBusyId === d.id">
+                    <mat-icon>star</mat-icon>Make primary
+                  </button>
+                  <button type="button" class="oc-icon-btn oc-icon-btn--ghost" (click)="removeDomain(d)" [disabled]="domainBusyId === d.id" aria-label="Remove domain" title="Remove">
+                    <mat-icon>delete</mat-icon>
+                  </button>
+                </ng-container>
+              </header>
+
+              <p class="domain-card__err" *ngIf="d.status !== 'Verified' && d.lastCheckError">
+                <mat-icon>error_outline</mat-icon>{{ d.lastCheckError }}
+                <small *ngIf="d.lastCheckedAtUtc"> (checked {{ d.lastCheckedAtUtc | date:'MMM d, h:mm a' }})</small>
+              </p>
+              <p class="domain-card__ok" *ngIf="d.status === 'Verified'">
+                Verified {{ d.verifiedAtUtc | date:'mediumDate' }}. Keep the TXT record in place.
+              </p>
+
+              <!-- DNS instructions: what to put at the company's DNS provider -->
+              <table class="dns-table" *ngIf="d.status !== 'Verified'">
+                <thead><tr><th>Type</th><th>Name</th><th>Value</th></tr></thead>
+                <tbody>
+                  <tr>
+                    <td><span class="oc-chip">TXT</span></td>
+                    <td><code>{{ d.verificationRecordName }}</code>
+                      <button type="button" class="oc-icon-btn oc-icon-btn--ghost" (click)="copyText(d.verificationRecordName, 'Record name')" aria-label="Copy record name"><mat-icon>content_copy</mat-icon></button></td>
+                    <td><code>{{ d.verificationRecordValue }}</code>
+                      <button type="button" class="oc-icon-btn oc-icon-btn--ghost" (click)="copyText(d.verificationRecordValue, 'Record value')" aria-label="Copy record value"><mat-icon>content_copy</mat-icon></button></td>
+                  </tr>
+                  <tr>
+                    <td><span class="oc-chip">CNAME</span></td>
+                    <td><code>{{ d.hostname }}</code></td>
+                    <td><code>{{ cnameTarget }}</code>
+                      <button type="button" class="oc-icon-btn oc-icon-btn--ghost" (click)="copyText(cnameTarget, 'CNAME target')" aria-label="Copy CNAME target"><mat-icon>content_copy</mat-icon></button></td>
+                  </tr>
+                </tbody>
+              </table>
+            </article>
+
+            <div class="domain-add" *ngIf="canManage && !domainsUnavailable">
+              <label class="fld">
+                <span>Add a domain</span>
+                <input class="fld__input" type="text" placeholder="fleet.yourcompany.com" autocomplete="off"
+                       [(ngModel)]="newDomain" [ngModelOptions]="{ standalone: true }" (keydown.enter)="addDomain($event)" />
+                <small>Up to 5 per company. Use a subdomain you control; SheikhGo addresses cannot be added.</small>
+              </label>
+              <button type="button" class="oc-btn oc-btn--primary" (click)="addDomain()" [disabled]="addingDomain || !newDomain.trim()">
+                <mat-icon>add</mat-icon>{{ addingDomain ? 'Adding…' : 'Add domain' }}
+              </button>
+            </div>
+
+            <p class="oc-muted domain-note">
+              Verification proves the company owns the domain. Routing traffic and the HTTPS certificate for it are set up on
+              the hosting side (CNAME above) — until then the domain is verified but users keep using the default address.
+            </p>
           </div>
         </section>
       </div>

@@ -33,6 +33,9 @@ public static class AuditEventKeys
     public const string CrossTenantRead = "platform.cross_tenant.read";
     public const string TenantSuspend = "platform.tenant.suspend";
     public const string TenantActivate = "platform.tenant.activate";
+    public const string DomainAdd = "platform.domain.add";
+    public const string DomainVerify = "platform.domain.verify";
+    public const string DomainRemove = "platform.domain.remove";
     public const string SubscriptionChange = "billing.subscription.change";
     public const string PiiReveal = "privacy.pii.reveal";
     /// <summary>Seeded permission Platform.Tenants.Impersonate; write when an impersonation endpoint lands.</summary>
@@ -100,6 +103,11 @@ public static class AuditEventRegistrySeed
             "A platform operator suspended a company; the reason is in the event message.", 362),
         new(AuditEventKeys.TenantActivate, "Company re-activated", "Platform", "Warning",
             "A platform operator re-activated a suspended company.", 364),
+        new(AuditEventKeys.DomainAdd, "Custom domain added", "Platform", "Warning",
+            "A sign-in domain was added to a company (pending DNS verification).", 365),
+        new(AuditEventKeys.DomainVerify, "Custom domain verified", "Platform", "Warning",
+            "DNS TXT proof matched; the domain now signs users in to the company.", 366),
+        new(AuditEventKeys.DomainRemove, "Custom domain removed", "Platform", "Warning", null, 367),
         new(AuditEventKeys.SubscriptionChange, "Subscription changed", "Billing", "Critical",
             "Tenant subscription / billing lifecycle change.", 370),
         new(AuditEventKeys.PiiReveal, "PII revealed", "Privacy", "Critical",

@@ -132,6 +132,20 @@ export interface UpdateTenantBrandingPayload {
   industryType?: string | null;
 }
 
+/** Custom sign-in domain of a company (TenantDomainsMigration). */
+export interface TenantDomain {
+  id: number;
+  hostname: string;
+  status: 'Pending' | 'Verified' | 'Failed';
+  isPrimary: boolean;
+  createdAt: string;
+  verifiedAtUtc?: string | null;
+  lastCheckedAtUtc?: string | null;
+  lastCheckError?: string | null;
+  verificationRecordName: string;
+  verificationRecordValue: string;
+}
+
 export interface TenantManagementStats {
   activeTenants: number;
   activeUsers: number;

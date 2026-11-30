@@ -36,6 +36,7 @@ import {
   AuditEventListItem,
   Branch,
   Department,
+  TenantDomain,
   normalizeBranch,
   branchStatusLabel
 } from '../../../core/models/platform.model';
@@ -129,6 +130,16 @@ export class TenantDetailComponent implements OnInit {
   readonly tenantTypes = TENANT_TYPES;
   suspendOpen = false;
   statusBusy = false;
+
+  // ---------- Custom domains ----------
+  domains: TenantDomain[] = [];
+  domainsLoading = false;
+  domainsUnavailable = false;
+  newDomain = '';
+  addingDomain = false;
+  domainBusyId: number | null = null;
+  /** Where companies point their CNAME: the host this ERP is served from. */
+  readonly cnameTarget = typeof window !== 'undefined' ? window.location.hostname : '';
   readonly planDefinitions = PLAN_DEFINITIONS;
   readonly moduleIcons = MODULE_ICONS;
   countries: string[] = [];
@@ -455,6 +466,110 @@ export class TenantDetailComponent implements OnInit {
       || /fail|error/i.test(e.severity || '');
   }
 
+  loadDomains(): void {
+    if (!this.tenantId) return;
+    this.domainsLoading = true;
+    this.platform.getTenantDomains(this.tenantId).subscribe({
+      next: rows => {
+        this.domains = rows ?? [];
+        this.domainsUnavailable = false;
+        this.domainsLoading = false;
+      },
+      error: () => {
+        // Older API without the domains endpoints: say so instead of an empty list.
+        this.domains = [];
+        this.domainsUnavailable = true;
+        this.domainsLoading = false;
+      }
+    });
+  }
+
+  addDomain(event?: Event): void {
+    event?.preventDefault();
+    const host = this.newDomain.trim();
+    if (!this.tenantId || !host || this.addingDomain) return;
+    this.addingDomain = true;
+    this.platform.addTenantDomain(this.tenantId, host).subscribe({
+      next: row => {
+        this.addingDomain = false;
+        this.newDomain = '';
+        this.domains = [...this.domains, row];
+        this.toast.success('Domain added. Publish the TXT record below, then press Verify.');
+      },
+      error: (err: unknown) => {
+        this.addingDomain = false;
+        this.toast.error(apiErrorMessage(err, 'Could not add the domain.'));
+      }
+    });
+  }
+
+  verifyDomain(d: TenantDomain): void {
+    if (!this.tenantId || this.domainBusyId != null) return;
+    this.domainBusyId = d.id;
+    this.platform.verifyTenantDomain(this.tenantId, d.id).subscribe({
+      next: row => {
+        this.domainBusyId = null;
+        this.domains = this.domains.map(x => (x.id === row.id ? row : x));
+        if (row.status === 'Verified') this.toast.success(`${row.hostname} verified.`);
+        else this.toast.warning(row.lastCheckError || 'Not verified yet — DNS changes can take a few minutes.');
+      },
+      error: (err: unknown) => {
+        this.domainBusyId = null;
+        this.toast.error(apiErrorMessage(err, 'Verification failed.'));
+      }
+    });
+  }
+
+  makePrimary(d: TenantDomain): void {
+    if (!this.tenantId || this.domainBusyId != null) return;
+    this.domainBusyId = d.id;
+    this.platform.setPrimaryTenantDomain(this.tenantId, d.id).subscribe({
+      next: () => {
+        this.domainBusyId = null;
+        this.domains = this.domains.map(x => ({ ...x, isPrimary: x.id === d.id }));
+        this.toast.success(`${d.hostname} is now the primary domain.`);
+      },
+      error: (err: unknown) => {
+        this.domainBusyId = null;
+        this.toast.error(apiErrorMessage(err, 'Could not change the primary domain.'));
+      }
+    });
+  }
+
+  async removeDomain(d: TenantDomain): Promise<void> {
+    if (!this.tenantId || this.domainBusyId != null) return;
+    const ok = await this.confirm.confirmDelete(
+      d.status === 'Verified'
+        ? `Remove ${d.hostname}? Users signing in through it will land on the default SheikhGo address instead.`
+        : `Remove ${d.hostname}?`,
+      'Remove domain'
+    );
+    if (!ok) return;
+    this.domainBusyId = d.id;
+    this.platform.removeTenantDomain(this.tenantId, d.id).subscribe({
+      next: () => {
+        this.domainBusyId = null;
+        this.domains = this.domains.filter(x => x.id !== d.id);
+        this.toast.success('Domain removed.');
+      },
+      error: (err: unknown) => {
+        this.domainBusyId = null;
+        this.toast.error(apiErrorMessage(err, 'Could not remove the domain.'));
+      }
+    });
+  }
+
+  copyText(text: string, what: string): void {
+    void navigator.clipboard.writeText(text).then(
+      () => this.toast.success(`${what} copied.`),
+      () => this.toast.error('Could not copy to the clipboard.')
+    );
+  }
+
+  domainPill(d: TenantDomain): string {
+    return d.status === 'Verified' ? 'oc-pill--ok' : d.status === 'Failed' ? 'oc-pill--danger' : 'oc-pill--warn';
+  }
+
   copyLicenseKey(): void {
     const key = this.license?.subscriptionCode?.trim();
     if (!key) {
@@ -527,6 +642,7 @@ export class TenantDetailComponent implements OnInit {
       timezones: this.lookup.getTimezoneIds()
     }).subscribe({
       next: ({ tenant, modules, features, license, userSummary, roles, permissions, menuCatalog, recentActivity, subscription, branches, departments, countries, currencies, timezones }) => {
+        this.loadDomains();
         this.branches = (branches ?? []).map(normalizeBranch);
         this.departments = departments ?? [];
         this.countries = countries;

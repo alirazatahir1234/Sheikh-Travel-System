@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using SheikhTravelSystem.API.Authorization;
 using SheikhTravelSystem.Application.Common;
 using SheikhTravelSystem.Application.Features.Tenants.Queries;
@@ -17,6 +18,38 @@ public class TenantsController : BaseApiController
     [HttpGet("branding")]
     public async Task<IActionResult> GetBranding()
         => Ok(await Mediator.Send(new GetTenantBrandingQuery()));
+
+    /// <summary>Sign-in page: which company owns this host? Verified domains of active companies only.</summary>
+    [AllowAnonymous]
+    [EnableRateLimiting("public")]
+    [HttpGet("resolve-host")]
+    public async Task<IActionResult> ResolveHost([FromQuery] string? host)
+        => Ok(await Mediator.Send(new ResolveTenantHostQuery(host)));
+
+    [RequirePermission(PlatformPermissions.TenantsView)]
+    [HttpGet("{id:int}/domains")]
+    public async Task<IActionResult> GetDomains(int id)
+        => Ok(await Mediator.Send(new GetTenantDomainsQuery(id)));
+
+    [RequirePermission(PlatformPermissions.TenantsManage)]
+    [HttpPost("{id:int}/domains")]
+    public async Task<IActionResult> AddDomain(int id, [FromBody] AddTenantDomainRequest request)
+        => Ok(await Mediator.Send(new AddTenantDomainCommand(id, request.Hostname)));
+
+    [RequirePermission(PlatformPermissions.TenantsManage)]
+    [HttpPost("{id:int}/domains/{domainId:int}/verify")]
+    public async Task<IActionResult> VerifyDomain(int id, int domainId)
+        => Ok(await Mediator.Send(new VerifyTenantDomainCommand(id, domainId)));
+
+    [RequirePermission(PlatformPermissions.TenantsManage)]
+    [HttpPost("{id:int}/domains/{domainId:int}/primary")]
+    public async Task<IActionResult> SetPrimaryDomain(int id, int domainId)
+        => Ok(await Mediator.Send(new SetPrimaryTenantDomainCommand(id, domainId)));
+
+    [RequirePermission(PlatformPermissions.TenantsManage)]
+    [HttpDelete("{id:int}/domains/{domainId:int}")]
+    public async Task<IActionResult> RemoveDomain(int id, int domainId)
+        => Ok(await Mediator.Send(new RemoveTenantDomainCommand(id, domainId)));
 
     [RequirePermission(PlatformPermissions.TenantsManage)]
     [HttpPost("provision")]
@@ -69,6 +102,8 @@ public class TenantsController : BaseApiController
 }
 
 public record ResetAdminPasswordRequest(string NewPassword);
+
+public record AddTenantDomainRequest(string Hostname);
 
 public record UpdateTenantBrandingRequest(
     string? Website,

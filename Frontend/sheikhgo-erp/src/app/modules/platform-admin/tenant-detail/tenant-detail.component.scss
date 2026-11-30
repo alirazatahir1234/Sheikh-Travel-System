@@ -396,3 +396,53 @@ $surface: var(--stb-surface, #fff);
   strong { font-size: .88rem; }
   p { margin: 2px 0 0; font-size: .84rem; overflow-wrap: anywhere; }
 }
+
+/* ---------- Domains ---------- */
+.domains { display: flex; flex-direction: column; gap: 12px; }
+.domain-row--default { background: var(--stb-surface-alt, #f8fafc); }
+
+.domain-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid $border;
+  border-left: 4px solid #f59e0b;
+  border-radius: 10px;
+  &--ok { border-left-color: $primary; }
+
+  &__head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    > mat-icon { color: $muted; }
+    strong { font-size: .92rem; }
+  }
+  &__err, &__ok {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    margin: 0; font-size: .82rem;
+    mat-icon { font-size: 17px; width: 17px; height: 17px; }
+  }
+  &__err { color: #be123c; small { color: $muted; } }
+  &__ok { color: #047857; }
+}
+
+.dns-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .82rem;
+  th { padding: 6px 8px; text-align: left; font-weight: 600; color: $muted; border-bottom: 1px solid $border; }
+  td { padding: 6px 8px; border-bottom: 1px solid $border; vertical-align: middle; overflow-wrap: anywhere; }
+  tr:last-child td { border-bottom: 0; }
+  code { font-size: .8rem; background: var(--stb-surface-alt, #f8fafc); padding: 2px 6px; border-radius: 4px; }
+  .oc-icon-btn { width: 28px; height: 28px; vertical-align: middle; mat-icon { font-size: 16px; width: 16px; height: 16px; } }
+}
+
+.domain-add {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  .fld { flex: 1 1 280px; }
+}

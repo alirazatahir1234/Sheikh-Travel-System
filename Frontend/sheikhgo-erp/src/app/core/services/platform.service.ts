@@ -62,7 +62,8 @@ import {
   GpsCommandTemplate,
   GpsTranslateRequest,
   GpsTranslateResult,
-  GpsSimulateResult
+  GpsSimulateResult,
+  TenantDomain
 } from '../models/platform.model';
 import { PagedResult } from '../models/common.model';
 
@@ -126,6 +127,27 @@ export class PlatformService {
 
   updateTenant(id: number, payload: UpdateTenantPayload): Observable<boolean> {
     return this.http.put<boolean>(`${environment.apiUrl}/tenants/${id}`, payload);
+  }
+
+  getTenantDomains(tenantId: number): Observable<TenantDomain[]> {
+    return this.http.get<TenantDomain[]>(`${environment.apiUrl}/tenants/${tenantId}/domains`);
+  }
+
+  addTenantDomain(tenantId: number, hostname: string): Observable<TenantDomain> {
+    return this.http.post<TenantDomain>(`${environment.apiUrl}/tenants/${tenantId}/domains`, { hostname });
+  }
+
+  /** Checks the DNS TXT record now; the returned row carries the outcome (Verified / Failed + error). */
+  verifyTenantDomain(tenantId: number, domainId: number): Observable<TenantDomain> {
+    return this.http.post<TenantDomain>(`${environment.apiUrl}/tenants/${tenantId}/domains/${domainId}/verify`, {});
+  }
+
+  setPrimaryTenantDomain(tenantId: number, domainId: number): Observable<boolean> {
+    return this.http.post<boolean>(`${environment.apiUrl}/tenants/${tenantId}/domains/${domainId}/primary`, {});
+  }
+
+  removeTenantDomain(tenantId: number, domainId: number): Observable<boolean> {
+    return this.http.delete<boolean>(`${environment.apiUrl}/tenants/${tenantId}/domains/${domainId}`);
   }
 
   /** Suspend (reason required, audited) or re-activate a company. */
