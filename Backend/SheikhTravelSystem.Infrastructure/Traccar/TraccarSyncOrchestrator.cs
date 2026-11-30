@@ -446,6 +446,8 @@ public sealed class TraccarSyncOrchestrator(
                 }
             }
 
+            await RecordMaintenanceSignalsAsync(scope.ServiceProvider, positions, linkedDevices, ct);
+
             ApplyAdaptiveInterval(adaptiveSamples);
 
             var result = new TraccarSyncRunResult(DateTime.UtcNow, [
@@ -865,4 +867,32 @@ public sealed class TraccarSyncOrchestrator(
     private static TraccarSyncRunResult SingleJob(
         string job, int processed, int imported, int updated, int skipped, string? error = null) =>
         new(DateTime.UtcNow, [new TraccarSyncJobResult(job, processed, imported, updated, skipped, error)]);
+
+    /// <summary>
+    /// Battery voltage, engine hours, coolant and fault codes for the maintenance predictions, from the positions of
+    /// linked vehicles that this sync accepted (the watermark marks them). Kept out of the ingest block on purpose;
+    /// never fails the sync.
+    /// </summary>
+    private async Task RecordMaintenanceSignalsAsync(IServiceProvider services, IReadOnlyList<TraccarPosition> positions,
+        IReadOnlyDictionary<int, (int GpsDeviceId, int VehicleId)> linkedDevices, CancellationToken ct)
+    {
+        try
+        {
+            IVehicleSignalRecorder? recorder = null;
+            var threshold = options.Value.MovingSpeedKmh > 0 ? options.Value.MovingSpeedKmh : GpsFleetStatusBuckets.DefaultMovingSpeedKmh;
+            foreach (var pos in positions)
+            {
+                if (!linkedDevices.TryGetValue(pos.DeviceId, out var linked) || !_watermark.AlreadyProcessed(pos.DeviceId, pos.FixTime)) continue;
+                var ignition = GpsTelemetryNormalizer.ResolveIgnition(pos.Attributes.Ignition, pos.Attributes.Motion, (decimal)(pos.Speed * 1.852), threshold);
+                var readings = SheikhTravelSystem.Application.Features.MaintenanceModule.Predictions.VehicleSignalRules.Extract(pos.Attributes, ignition);
+                if (readings.Count == 0) continue;
+                recorder ??= services.GetRequiredService<IVehicleSignalRecorder>();
+                await recorder.RecordAsync(linked.VehicleId, readings, pos.FixTime, ct);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Maintenance signals not recorded for this sync");
+        }
+    }
 }

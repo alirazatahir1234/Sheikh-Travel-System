@@ -1,4 +1,4 @@
-import { age, barPct, budgetPct, money } from './service.util';
+import { age, barPct, budgetPct, healthTone, money, sparkPoints } from './service.util';
 
 describe('service.util', () => {
   it('formats money in the company currency, never a default one', () => {
@@ -24,5 +24,17 @@ describe('service.util', () => {
     expect(budgetPct(184000, null)).toBeNull();
     expect(barPct(31000, 62000)).toBe(50);
     expect(barPct(0, 0)).toBe(0);
+  });
+
+  it('tones health like the design legend and keeps no-data grey', () => {
+    expect(healthTone(85).bg).toBe('#D6EFE6');
+    expect(healthTone(55).bg).toBe('#FDE7C7');
+    expect(healthTone(12).bg).toBe('#F7C9C4');
+    expect(healthTone(null).bg).toBe('#EEF1F0');
+  });
+
+  it('draws trend lines only from real points', () => {
+    expect(sparkPoints([null, 12.4, null])).toBe('');
+    expect(sparkPoints([12.4, 12.2, 12.0], 96, 28)).toBe('0,2 48,14 96,26');
   });
 });

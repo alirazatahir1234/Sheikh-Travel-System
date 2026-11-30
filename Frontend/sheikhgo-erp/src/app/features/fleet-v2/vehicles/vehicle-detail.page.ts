@@ -241,7 +241,7 @@ const HEADING = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
             <p class="muted">{{ d.openMaintenance }} open service item(s). Work orders and history live in the Service module.</p>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button type="button" class="btn primary md" (click)="serviceOpen.set(true)" [disabled]="tenant.isAllCompanies()">Schedule service</button>
-              <a class="btn md" routerLink="/fleet-v2/service/work-orders" [queryParams]="{ vehicleId: d.live.id }">Open work orders →</a>
+              <a class="btn md" [routerLink]="['/fleet-v2/service/vehicles', d.live.id]">Open health & maintenance →</a> <a class="btn md" routerLink="/fleet-v2/service/work-orders" [queryParams]="{ vehicleId: d.live.id }">Work orders</a>
             </div>
           </section></main>
         }

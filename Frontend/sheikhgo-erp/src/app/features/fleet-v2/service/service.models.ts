@@ -101,3 +101,39 @@ export interface PartOption { id: number; partNumber: string; partName: string; 
 
 /** A stage move that a gate refused: the message and the missing items, shown as they are. */
 export interface GateRefusal { message: string; missing: string[]; }
+
+// ── AI predictions & vehicle health (phase 2; backend Features/MaintenanceModule/Predictions) ──
+
+export type PredictionComponent = 'Engine' | 'Battery' | 'Brakes' | 'Tyres' | 'Cooling' | 'Oil' | 'AC';
+export type InsightKind = 'IntervalTuning' | 'DriverLink' | 'RepairOrReplace';
+export type CoverageSignal = 'Driving' | 'Voltage' | 'Obd' | 'History';
+export type TimelineKind = 'WorkOrder' | 'Fault' | 'Inspection' | 'Prediction' | 'Alert';
+export type ComplianceStatus = 'Valid' | 'Expiring' | 'Expired';
+export type FeedbackVerdict = 'Inaccurate' | 'Confirmed';
+
+export interface PredictionEvidence { label: string; note: string; series: (number | null)[]; }
+export interface Prediction {
+  key: string; vehicleId: number; plate: string; model: string | null; component: PredictionComponent; part: string;
+  severity: AttentionSeverity; headline: string; window: string; windowFromDays: number | null; windowToDays: number | null;
+  confidence: number; ifIgnored: string; remaining: string; lifePct: number; evidence: PredictionEvidence[];
+  action: string; bundle: string | null; costNow: number | null; costIfFails: number | null;
+}
+export interface HeatCell { component: PredictionComponent; health: number | null; }
+export interface HeatRow { vehicleId: number; plate: string; model: string | null; score: number | null; cells: HeatCell[]; }
+export interface PredictionInsight { kind: InsightKind; vehicleId: number; plate: string; title: string; detail: string; }
+export interface SignalCoverage { signal: CoverageSignal; label: string; vehicles: number; total: number; }
+export interface FleetPredictions { currencyCode: string; coverage: SignalCoverage[]; predictions: Prediction[]; heatmap: HeatRow[]; insights: PredictionInsight[]; }
+
+export interface ComponentLife { component: PredictionComponent; health: number | null; note: string; }
+export interface TimelineItem { at: string; kind: TimelineKind; title: string; detail: string | null; workOrderId: number | null; }
+export interface VehicleTask { scheduleId: number; task: string; every: string; lastDone: string; nextDue: string; status: TaskStatus; openWorkOrderId: number | null; }
+export interface CostSummary { total: number; preventive: number; unplanned: number; last90Days: number; bySystem: SpendBySystem[]; }
+export interface ComplianceItem { name: string; expiresOn: string | null; status: ComplianceStatus; }
+export interface VehicleProfile { warrantyUntil: string | null; warrantyKm: number | null; resaleValue: number | null; }
+export interface VehicleHealth {
+  vehicleId: number; plate: string; model: string | null; vehicleCode: string | null; branchName: string | null; driverName: string | null;
+  odometer: number; engineHours: number; kmPerDay: number | null; costPerKm: number | null; currencyCode: string; score: number | null;
+  serviceOverdue: boolean; outOfService: boolean; programName: string | null;
+  components: ComponentLife[]; predictions: Prediction[]; timeline: TimelineItem[]; tasks: VehicleTask[];
+  cost: CostSummary; profile: VehicleProfile; compliance: ComplianceItem[];
+}

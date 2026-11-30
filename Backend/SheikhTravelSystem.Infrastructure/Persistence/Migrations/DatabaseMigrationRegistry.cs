@@ -206,6 +206,7 @@ public static class DatabaseMigrationRegistry
             M("SubscriptionManagementMigration", SubscriptionManagementMigration.ApplyAsync),
             M("GpsCommandCenterMigration", GpsCommandCenterMigration.ApplyAsync),
             M("MaintenanceLifecycleMigration", MaintenanceLifecycleMigration.ApplyAsync),
+            M("MaintenancePredictionsMigration", MaintenancePredictionsMigration.ApplyAsync),
         ];
     }
 }

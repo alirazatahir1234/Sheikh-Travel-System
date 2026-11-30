@@ -84,6 +84,13 @@ export class ServiceApi {
   attachVehicles(id: number, vehicleIds: number[]): Observable<number> { return this.unwrap(this.http.post<number>(`${this.base}/programs/${id}/vehicles`, { vehicleIds })); }
   detachVehicle(id: number, vehicleId: number): Observable<boolean> { return this.unwrap(this.http.delete<boolean>(`${this.base}/programs/${id}/vehicles/${vehicleId}`)); }
 
+  predictions(): Observable<S.FleetPredictions> { return this.get<S.FleetPredictions>('/ai/predictions'); }
+  predictionFeedback(vehicleId: number, component: S.PredictionComponent, verdict: S.FeedbackVerdict, note?: string): Observable<boolean> {
+    return this.http.post<boolean>(`${this.base}/ai/predictions/feedback`, { vehicleId, component, verdict, note: note ?? null });
+  }
+  vehicleHealth(vehicleId: number): Observable<S.VehicleHealth> { return this.get<S.VehicleHealth>(`/vehicles/${vehicleId}/health`); }
+  saveVehicleProfile(vehicleId: number, p: S.VehicleProfile): Observable<boolean> { return this.http.put<boolean>(`${this.base}/vehicles/${vehicleId}/profile`, p); }
+
   vehicles(): Observable<S.VehicleOption[]> { return this.get<S.VehicleOption[]>('/schedules/vehicles'); }
   workshops(): Observable<S.WorkshopOption[]> { return this.unwrap(this.http.get<S.WorkshopOption[]>(`${environment.apiUrl}/workshops`)); }
   technicians(workshopId?: number | null): Observable<S.TechnicianOption[]> {

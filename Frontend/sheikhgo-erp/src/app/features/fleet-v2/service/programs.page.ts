@@ -104,7 +104,7 @@ import { TASK_TONE } from './service.util';
     }`,
   styles: [`
     .row-sb{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.row-sb h2{margin:0}.intro{margin:0;font-size:13px;max-width:720px}
-    .pg-grid{display:grid;grid-template-columns:280px minmax(0,1fr);gap:16px;align-items:start}@media (max-width:900px){.pg-grid{grid-template-columns:1fr}}
+    .pg-grid{display:grid;grid-template-columns:280px minmax(0,1fr);gap:16px;align-items:start}@media (max-width:900px){.pg-grid{grid-template-columns:minmax(0,1fr)}}
     .list{display:flex;flex-direction:column;gap:8px}
     .prog{text-align:left;display:flex;flex-direction:column;gap:3px;padding:12px 14px;border-radius:var(--radius-md);border:1.5px solid var(--sg-line);background:#fff;cursor:pointer;font:inherit;color:inherit}
     .prog.on{border-color:var(--sg-primary);background:var(--sg-selected)}

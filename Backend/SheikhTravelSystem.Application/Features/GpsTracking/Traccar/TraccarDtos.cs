@@ -61,7 +61,14 @@ public record TraccarPositionAttributes(
     [property: JsonPropertyName("spentFuel")] decimal? SpentFuel = null,
     [property: JsonPropertyName("obdOdometer")] decimal? ObdOdometer = null,
     [property: JsonPropertyName("sat")] int? Sat = null,
-    [property: JsonPropertyName("satellites")] int? Satellites = null)
+    [property: JsonPropertyName("satellites")] int? Satellites = null,
+    // Maintenance signals (Teltonika / OBD trackers send them; others leave them out).
+    [property: JsonPropertyName("power")] decimal? Power = null,
+    [property: JsonPropertyName("hours")] decimal? Hours = null,
+    [property: JsonPropertyName("coolantTemp")] decimal? CoolantTemp = null,
+    [property: JsonPropertyName("io32")] System.Text.Json.JsonElement? Io32 = null,
+    [property: JsonPropertyName("dtcs")] System.Text.Json.JsonElement? Dtcs = null,
+    [property: JsonPropertyName("io281")] System.Text.Json.JsonElement? Io281 = null)
 {
     public decimal? ResolvedTemperature => Temperature ?? Temp ?? DeviceTemp ?? Temp1 ?? Temp2;
 }

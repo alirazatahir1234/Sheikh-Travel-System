@@ -40,9 +40,11 @@ export const FLEET_V2_ROUTES: Routes = [
           { path: 'work-orders', title: 'Service · Work orders', loadComponent: () => import('./service/work-orders.page').then((m) => m.ServiceWorkOrdersPage) },
           { path: 'requests', title: 'Service · Requests', loadComponent: () => import('./service/requests.page').then((m) => m.ServiceRequestsPage) },
           { path: 'programs', title: 'Service · Schedules', loadComponent: () => import('./service/programs.page').then((m) => m.ServiceProgramsPage) },
+          { path: 'predictions', title: 'Service · AI predictions', loadComponent: () => import('./service/predictions.page').then((m) => m.ServicePredictionsPage) },
           { path: 'settings', title: 'Service · Settings', loadComponent: () => import('./service/settings.page').then((m) => m.ServiceSettingsPage) },
         ],
       },
+      { path: 'service/vehicles/:id', canActivate: [permissionGuard], data: { permissions: ['Maintenance.View'] }, title: 'Vehicle health · SheikhGo Nexus', loadComponent: () => import('./service/vehicle-health.page').then((m) => m.ServiceVehicleHealthPage) },
       { path: 'service/work-orders/:id', canActivate: [permissionGuard], data: { permissions: ['Maintenance.View'] }, title: 'Work order · SheikhGo Nexus', loadComponent: () => import('./service/work-order.page').then((m) => m.ServiceWorkOrderPage) },
 
       /* ---------- drivers ---------- */

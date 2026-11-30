@@ -241,7 +241,7 @@ import { MoneyPipe, STAGE_GATE, STAGE_LABEL, STAGE_TONE, kmText } from './servic
     .gate{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:12px 14px;border-radius:var(--radius-md);background:var(--warn-surface);border:1px solid var(--warn-line);font-size:13px;color:var(--warn-fg)}
     .gate.ready{background:#F0FDF4;border-color:#86EFAC;color:var(--ok-fg)}.miss::before{content:'• '}
     .wo-grid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;align-items:start}
-    @media (max-width:1100px){.wo-grid{grid-template-columns:1fr}}
+    @media (max-width:1100px){.wo-grid{grid-template-columns:minmax(0,1fr)}}
     .col{display:flex;flex-direction:column;gap:16px}.col h2{margin:0 0 8px}
     .links{display:flex;flex-wrap:wrap;gap:8px}.link{display:flex;gap:6px;padding:6px 10px;border-radius:8px;background:var(--sg-surface-2);font-size:13px}
     .act{font-size:13px;padding:6px 0;border-top:1px solid var(--sg-line-3)}.act:first-of-type{border-top:0}

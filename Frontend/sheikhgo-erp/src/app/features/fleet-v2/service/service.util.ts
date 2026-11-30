@@ -104,3 +104,20 @@ export function barPct(value: number, max: number): number {
 export function kmText(n: number | null | undefined): string {
   return n == null ? '—' : `${Math.round(n).toLocaleString('en-US')} km`;
 }
+
+/** Heatmap / life-bar tone: Healthy 70–100, Watch 40–69, Act below 40, grey without data. */
+export function healthTone(v: number | null | undefined): Tone {
+  if (v == null) return { fg: '#56655F', bg: '#EEF1F0' };
+  if (v >= 70) return { fg: '#0F5546', bg: '#D6EFE6' };
+  if (v >= 40) return { fg: '#8A3A06', bg: '#FDE7C7' };
+  return { fg: '#8F1D14', bg: '#F7C9C4' };
+}
+
+/** SVG polyline points for a trend (oldest → newest), nulls skipped; empty when fewer than 2 values. */
+export function sparkPoints(series: (number | null)[], width = 96, height = 28): string {
+  const pts = series.map((v, i) => ({ i, v })).filter((p): p is { i: number; v: number } => p.v != null);
+  if (pts.length < 2) return '';
+  const min = Math.min(...pts.map((p) => p.v)), max = Math.max(...pts.map((p) => p.v));
+  const span = max - min || 1, last = Math.max(1, series.length - 1);
+  return pts.map((p) => `${Math.round((p.i / last) * width)},${Math.round(height - 2 - ((p.v - min) / span) * (height - 4))}`).join(' ');
+}

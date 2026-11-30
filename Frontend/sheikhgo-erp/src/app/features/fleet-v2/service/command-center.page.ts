@@ -28,6 +28,14 @@ import { MoneyPipe, SEVERITY_TONE, SOURCE_LABEL, SOURCE_TONE, STAGE_LABEL, TASK_
           <div class="kpi"><div class="k-label">Cost per km</div><div class="k-row"><span class="k-val">{{ d.kpis.costPerKm90d == null ? '—' : (d.kpis.costPerKm90d | money: d.currencyCode) }}</span></div><div class="k-sub">{{ d.kpis.costPerKm90d == null ? 'No tracker km in 90 days' : 'Fleet average, 90 days' }}</div></div>
         </div>
 
+        @if (predictionCount() > 0) {
+          <a class="card ai" routerLink="/fleet-v2/service/predictions">
+            <span class="ai-ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></span>
+            <span class="ai-t"><b>Next 30 days: {{ predictionCount() }} vehicle{{ predictionCount() > 1 ? 's' : '' }} likely to need unplanned work</b>
+              <span class="small muted2">{{ predictionLine() }}</span></span>
+            <span class="ai-l">Review predictions →</span>
+          </a>
+        }
         <div class="cc-grid">
           <section class="card clip">
             <div class="q-head">
@@ -51,6 +59,7 @@ import { MoneyPipe, SEVERITY_TONE, SOURCE_LABEL, SOURCE_TONE, STAGE_LABEL, TASK_
                     <td class="muted">{{ ageOf(r.raisedAt) }}</td>
                     <td class="r">
                       @if (r.action === 'Open' && r.workOrderId) { <a class="btn sm" [routerLink]="['/fleet-v2/service/work-orders', r.workOrderId]">Open WO</a> }
+                      @else if (r.action === 'Review' && (r.source === 'Prediction' || r.source === 'FaultCode')) { <a class="btn sm" [routerLink]="['/fleet-v2/service/vehicles', r.vehicleId]">Review</a> }
                       @else if (r.action === 'Review') { <a class="btn sm" routerLink="/fleet-v2/service/requests" [queryParams]="{ id: r.referenceId }">Review</a> }
                       @else if (canManageWo) { <button type="button" class="btn sm" [disabled]="busy() === r.key" (click)="act(r)">{{ r.action === 'Schedule' ? 'Schedule' : 'Create WO' }}</button> }
                     </td>
@@ -102,7 +111,7 @@ import { MoneyPipe, SEVERITY_TONE, SOURCE_LABEL, SOURCE_TONE, STAGE_LABEL, TASK_
     .clip{overflow:hidden}.r{text-align:right}.small{font-size:12px}.block{display:block}.strong{font-weight:700}
     .row-sb{display:flex;justify-content:space-between;align-items:center;gap:8px}
     .cc-grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
-    @media (max-width:1100px){.cc-grid{grid-template-columns:1fr}}
+    @media (max-width:1100px){.cc-grid{grid-template-columns:minmax(0,1fr)}}
     .q-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;padding:14px 16px}
     .q-head h2{margin:0}.sub{margin:2px 0 0;font-size:13px}.chips{display:flex;flex-wrap:wrap;gap:6px}
     .plate{font-weight:700;color:inherit}
@@ -111,6 +120,7 @@ import { MoneyPipe, SEVERITY_TONE, SOURCE_LABEL, SOURCE_TONE, STAGE_LABEL, TASK_
     .li:first-of-type{border-top:0}.state{font-size:12px;font-weight:700;color:#1D4ED8;white-space:nowrap}.warn-t{color:var(--warn-fg)}
     .bar-row{margin:6px 0}.bar{height:8px;border-radius:99px;background:var(--sg-line-3);margin-top:4px}.bar span{display:block;height:8px;border-radius:99px;background:var(--sg-primary)}
     .pipe{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:10px}
+    .ai{display:flex;flex-wrap:wrap;gap:16px;align-items:center;padding:16px 20px;border-color:#D9CFF5;background:#FAF8FF;color:inherit;text-decoration:none}.ai-ic{width:44px;height:44px;border-radius:12px;background:#EDE7FB;color:#5B3DB5;display:flex;align-items:center;justify-content:center}.ai-t{flex:1 1 360px;display:flex;flex-direction:column;gap:4px}.ai-l{font-weight:700;color:#5B3DB5;font-size:14px}.muted2{color:#4A5753}
     .stage{border:1px solid var(--sg-line);border-radius:var(--radius-md);padding:12px;display:flex;flex-direction:column;gap:2px;background:var(--sg-surface-2);color:inherit;text-decoration:none}
     .s-l{font-size:12px;font-weight:700;color:var(--sg-muted);text-transform:uppercase;letter-spacing:.04em}.s-n{font-size:22px;font-weight:800}
   `],
@@ -144,6 +154,9 @@ export class ServiceCommandCenterPage {
     const f = this.filter();
     return (this.data()?.attention ?? []).filter((r) => !f || r.source === f);
   });
+  private readonly predictionItems = computed(() => (this.data()?.attention ?? []).filter((a) => a.source === 'Prediction'));
+  readonly predictionCount = computed(() => new Set(this.predictionItems().map((p) => p.vehicleId)).size);
+  readonly predictionLine = computed(() => this.predictionItems().slice(0, 3).map((p) => `${p.plate} ${p.title.toLowerCase()}`).join(' · '));
   readonly spendPct = computed(() => budgetPct(this.data()?.kpis.spendThisMonth ?? 0, this.data()?.kpis.monthlyBudget));
   private readonly maxSpend = computed(() => Math.max(0, ...(this.data()?.spendBySystem ?? []).map((s) => s.amount)));
 

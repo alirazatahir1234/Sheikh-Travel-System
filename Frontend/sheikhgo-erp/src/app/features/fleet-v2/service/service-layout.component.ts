@@ -26,6 +26,7 @@ export class ServiceLayoutComponent {
     { label: 'Work orders', link: '/fleet-v2/service/work-orders' },
     { label: 'Requests', link: '/fleet-v2/service/requests' },
     { label: 'Schedules', link: '/fleet-v2/service/programs' },
+    { label: 'AI predictions', link: '/fleet-v2/service/predictions' },
     { label: 'Settings', link: '/fleet-v2/service/settings' },
   ];
 }

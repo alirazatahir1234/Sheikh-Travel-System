@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using SheikhTravelSystem.API.Authorization;
 using SheikhTravelSystem.Application.Common;
 using SheikhTravelSystem.Application.Features.MaintenanceModule.Lifecycle;
+using SheikhTravelSystem.Application.Features.MaintenanceModule.Predictions;
 
 namespace SheikhTravelSystem.API.Controllers;
 
@@ -126,4 +127,26 @@ public partial class MaintenanceController
     [HttpDelete("programs/{id:int}/vehicles/{vehicleId:int}")]
     public async Task<IActionResult> DetachProgramVehicle(int id, int vehicleId)
         => Ok(await Mediator.Send(new DetachProgramVehicleCommand(id, vehicleId)));
+
+    // ── AI predictions & vehicle health ──
+
+    [RequirePermission(MaintenancePermissions.View)]
+    [HttpGet("ai/predictions")]
+    public async Task<IActionResult> GetFleetPredictions()
+        => Ok(await Mediator.Send(new GetFleetPredictionsQuery()));
+
+    [RequirePermission(MaintenancePermissions.WorkOrderManage)]
+    [HttpPost("ai/predictions/feedback")]
+    public async Task<IActionResult> SavePredictionFeedback([FromBody] PredictionFeedbackDto body)
+        => Ok(await Mediator.Send(new SavePredictionFeedbackCommand(body)));
+
+    [RequirePermission(MaintenancePermissions.View)]
+    [HttpGet("vehicles/{vehicleId:int}/health")]
+    public async Task<IActionResult> GetVehicleHealth(int vehicleId)
+        => Ok(await Mediator.Send(new GetVehicleHealthQuery(vehicleId)));
+
+    [RequirePermission(MaintenancePermissions.Manage)]
+    [HttpPut("vehicles/{vehicleId:int}/profile")]
+    public async Task<IActionResult> SaveVehicleMaintenanceProfile(int vehicleId, [FromBody] VehicleProfileDto body)
+        => Ok(await Mediator.Send(new SaveVehicleMaintenanceProfileCommand(vehicleId, body)));
 }
