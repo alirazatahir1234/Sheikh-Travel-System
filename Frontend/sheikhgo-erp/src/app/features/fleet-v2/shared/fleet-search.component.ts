@@ -34,7 +34,7 @@ import { IconComponent } from './icon.component';
     </div>
   `,
   styles: [`
-    :host { display: block; flex: 1 1 260px; min-width: 200px; max-width: 360px; }
+    :host { display: block; width: 300px; max-width: 100%; }
     .gsearch { position: relative; }
     .search-box { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; border: 1px solid var(--sg-line); border-radius: 10px; background: var(--sg-bg); color: var(--sg-muted); }
     .search-box:focus-within { border-color: var(--sg-primary); background: #fff; }
@@ -45,7 +45,7 @@ import { IconComponent } from './icon.component';
     .hits a.on, .hits a:hover { background: var(--sg-selected); }
     .h-t { font-weight: 700; font-size: 13px; }
     .h-s { font-size: 12px; color: var(--sg-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    @media (max-width: 720px) { :host { max-width: none; flex-basis: 100%; } .kbd { display: none; } }
+    @media (max-width: 720px) { :host { width: 100%; } .kbd { display: none; } }
   `],
 })
 export class FleetSearchComponent {

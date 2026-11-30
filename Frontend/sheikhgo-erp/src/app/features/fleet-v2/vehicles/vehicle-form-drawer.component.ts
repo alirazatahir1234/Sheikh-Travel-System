@@ -181,7 +181,10 @@ export class VehicleFormDrawerComponent implements OnInit {
     const extra = cur === 2 ? [{ value: 2, label: 'On trip' }] : cur === 5 ? [{ value: 5, label: 'Draft' }] : [];
     return [...SETTABLE_VEHICLE_STATUSES, ...extra];
   });
-  m: CreateVehicleData = { registrationNo: '', fuelType: 'Petrol', deviceModel: TRACKER_CATALOG[0].label, serviceIntervalKm: 10000 };
+  m: CreateVehicleData = {
+    registrationNo: '', fuelType: 'Petrol', deviceModel: TRACKER_CATALOG[0].label, serviceIntervalKm: 10000,
+    vehicleType: null, branchId: null, fleetGroupId: null, purchaseCurrencyCode: null, existingDeviceId: null,
+  };
 
   ngOnInit(): void {
     this.api.formChoices().subscribe((c) => this.choices.set(c));

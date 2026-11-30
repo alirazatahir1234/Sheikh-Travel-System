@@ -381,7 +381,7 @@ export class FleetApi {
 
   /**
    * With a tracker (an IMEI to register, or one picked from GPS → Devices) the vehicle is created and the tracker
-   * linked the way the classic wizard did it (vehicle-wizard.facade linkGpsNow); without one it is saved as a Draft
+   * linked the way the old register wizard did it; without one it is saved as a Draft
    * (not assignable). Then a service interval becomes a mileage maintenance schedule and the registration, road tax
    * and fitness expiry dates go on those documents. A failed step keeps the vehicle and says what was not saved.
    */
