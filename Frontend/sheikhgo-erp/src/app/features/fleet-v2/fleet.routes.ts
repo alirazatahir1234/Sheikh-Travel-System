@@ -41,8 +41,10 @@ export const FLEET_V2_ROUTES: Routes = [
           { path: 'safety', title: 'Drivers · Safety & events', loadComponent: () => import('./drivers/driver-tabs.pages').then((m) => m.SafetyPage) },
           { path: 'licenses', title: 'Drivers · Licenses & documents', loadComponent: () => import('./drivers/driver-tabs.pages').then((m) => m.LicensesPage) },
           { path: 'verification', title: 'Drivers · Verification queue', loadComponent: () => import('./drivers/driver-tabs.pages').then((m) => m.VerificationPage) },
+          { path: 'client-ratings', title: 'Drivers · Client ratings', loadComponent: () => import('./drivers/client-ratings/driver-client-ratings-page.component').then((m) => m.DriverClientRatingsPageComponent) },
         ],
       },
+      { path: 'drivers/:id/tracking', canActivate: [permissionGuard], data: { permissions: ['Driver.View'] }, loadComponent: () => import('./drivers/tracking-redirect/driver-tracking-redirect.component').then((m) => m.DriverTrackingRedirectComponent) },
       { path: 'drivers/:id/:tab', canActivate: [permissionGuard], data: { permissions: ['Driver.View'] }, title: 'Driver · SheikhGo Nexus', loadComponent: () => import('./drivers/driver-detail.page').then((m) => m.DriverDetailPage) },
       { path: 'drivers/:id', canActivate: [permissionGuard], data: { permissions: ['Driver.View'] }, title: 'Driver · SheikhGo Nexus', loadComponent: () => import('./drivers/driver-detail.page').then((m) => m.DriverDetailPage) },
 

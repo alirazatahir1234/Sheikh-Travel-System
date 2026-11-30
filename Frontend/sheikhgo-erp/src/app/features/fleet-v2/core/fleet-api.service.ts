@@ -4,7 +4,7 @@ import { EMPTY_ASSIGNMENT_FILTERS, FleetAssignment } from '../../../core/models/
 import { DriverListItem, DriverStatus, normalizeDriverStatus } from '../../../core/models/driver.model';
 import { DriverScore, VehicleLocation } from '../../../core/models/gps-tracking.model';
 import { Branch, Department } from '../../../core/models/platform.model';
-import { MaintenanceStatus, VehicleListItem, VehicleStatus, normalizeVehicleStatus, normalizeFuelType, FuelType } from '../../../core/models/vehicle.model';
+import { MaintenanceStatus, VehicleDocument, VehicleListItem, VehicleStatus, normalizeVehicleStatus, normalizeFuelType, FuelType } from '../../../core/models/vehicle.model';
 import { PagedResult } from '../../../core/models/common.model';
 import { AuditLogService } from '../../../core/services/audit-log.service';
 import { AuthService } from '../../../core/services/auth.service';
@@ -12,6 +12,7 @@ import { DriverService } from '../../../core/services/driver.service';
 import { FleetAssignmentService } from '../../../core/services/fleet-assignment.service';
 import { GlobalSearchService } from '../../../core/services/global-search.service';
 import { GpsTrackingService } from '../../../core/services/gps-tracking.service';
+import { LookupService } from '../../../core/services/lookup.service';
 import { MaintenanceService } from '../../../core/services/maintenance.service';
 import { PlatformService } from '../../../core/services/platform.service';
 import { SmartAlertService } from '../../../core/services/smart-alert.service';
@@ -20,14 +21,15 @@ import { TenantContextService } from '../../../core/services/tenant-context.serv
 import { TenantTimeService } from '../../../core/services/tenant-time.service';
 import { VehicleService } from '../../../core/services/vehicle.service';
 import { apiErrorMessage } from '../../../core/utils/api-error.util';
+import { resolveDriverPhotoUrl, resolveVehicleImageUrl } from '../../../core/utils/upload-url.util';
 import { activeTimeZone, fromZonedDateTimeLocal, toZonedDateInput, zonedAddDays, zonedEndOfDay, zonedStartOfDay } from '../../../core/utils/zoned-time.util';
 import { FleetService } from '../../../modules/fleet-management/services/fleet.service';
-import { resolveWizardTrackerModel } from '../../../modules/vehicles/vehicle-register-wizard/models/vehicle-wizard.model';
 import * as B from './erp-bridge';
 import { FleetLiveService } from './fleet-live.service';
 import * as M from './models';
 import { TenantService } from './tenant.service';
 import { ToastService } from './toast.service';
+import { trackerModel } from './tracker-catalog';
 
 /** Thrown for design features the ERP API does not have yet; the screen shows the message as a toast. */
 export class NotAvailableError extends Error {}
@@ -58,6 +60,7 @@ export class FleetApi {
   private readonly searchSvc = inject(GlobalSearchService);
   private readonly auditSvc = inject(AuditLogService);
   private readonly maintSvc = inject(MaintenanceService);
+  private readonly lookups = inject(LookupService);
   private readonly fleetSvc = inject(FleetService);
   private readonly auth = inject(AuthService);
   private readonly ctx = inject(TenantContextService);
@@ -268,7 +271,7 @@ export class FleetApi {
       return this.withScores(driver$.pipe(map((d) => ({ d })))).pipe(map(({ d, scores }): M.VehicleDetail => ({
         live: { ...live, assignmentNumber: current?.number ?? null },
         vin: v.vin ?? null, make: v.make ?? null, modelName: v.model ?? null, color: v.color ?? null, seats: v.seatingCapacity ?? null,
-        fuelType: FuelType[normalizeFuelType(v.fuelType)] ?? null, photoUrl: v.imageUrl ?? null, fuelAverageKmL: v.fuelAverage || null,
+        fuelType: FuelType[normalizeFuelType(v.fuelType)] ?? null, photoUrl: resolveVehicleImageUrl(v.imageUrl), fuelAverageKmL: v.fuelAverage || null,
         driver: d ? { id: d.id, name: d.fullName, initials: B.initialsOf(d.fullName), phoneMasked: B.maskPhone(d.phone), phoneE164: d.phone,
           licenseNo: d.licenseNumber, licenseExpiresOn: d.licenseExpiryDate, safetyScore: Math.round(scores.get(d.id)?.safetyScore ?? scores.get(d.id)?.score ?? 0) } : null,
         currentAssignment: current, serviceDue: B.isServiceDue({ ...v }),
@@ -334,50 +337,23 @@ export class FleetApi {
     })));
   }
 
-  /**
-   * Without an IMEI the vehicle is saved as a Draft (not assignable). With one it is created, then its
-   * tracker is registered and linked the way the classic wizard does it (vehicle-wizard.facade linkGpsNow),
-   * and a service interval becomes a mileage maintenance schedule. A failed tracker or schedule step
-   * keeps the vehicle and says what was not saved.
-   */
-  createVehicle(d: M.CreateVehicleData): Observable<number> {
-    const vehicle = {
-      name: [d.make, d.model].filter(Boolean).join(' ') || d.registrationNo, registrationNumber: d.registrationNo, model: d.model ?? null, year: d.year ?? null,
-      seatingCapacity: d.seats ?? 0, fuelAverage: 0, fuelType: fuelTypeOf(d.fuelType), currentMileage: 0, vehicleCode: d.vehicleCode ?? null, vin: d.vin ?? null,
-      make: d.make ?? null, color: d.color ?? null, vehicleType: d.vehicleType ?? null, branchId: d.branchId ?? null, departmentId: d.fleetGroupId ?? null,
-    };
-    const imei = d.imei?.trim() ?? '';
-    const create$ = imei ? this.vehiclesSvc.create({ vehicle }) : this.vehiclesSvc.createDraft(vehicle);
-    return this.write(create$).pipe(
-      switchMap((id) => this.linkTrackerAndService(id, d, imei).pipe(map(() => id))),
-      tap(() => this.invalidate()));
+  /** Branches and departments (the snapshot's) and the currencies a purchase price can be in. */
+  formChoices(): Observable<M.FormChoices> {
+    return forkJoin({
+      s: this.snapshot(),
+      currencies: this.lookups.getCurrencies().pipe(catchError(() => of([]))),
+    }).pipe(map(({ s, currencies }) => ({
+      branches: s.branches.map((b) => ({ id: b.id, name: b.name })),
+      departments: s.departments.filter((d) => d.isActive).map((d) => ({ id: d.id, name: d.name, branchId: d.branchId ?? null })),
+      currencies: currencies.map((c) => ({ code: c.code, name: c.name })),
+    })));
   }
 
-  private linkTrackerAndService(vehicleId: number, d: M.CreateVehicleData, imei: string): Observable<void> {
-    const steps: Observable<unknown>[] = [];
-    if (imei) {
-      const catalog = resolveWizardTrackerModel(d.deviceModel);
-      steps.push(this.gps.registerTracker({
-        name: d.registrationNo.toUpperCase(), uniqueId: imei, category: 'car', trackerModelId: 0, trackerModelKey: catalog.key,
-        phone: d.sim?.trim() || undefined, vendor: catalog.vendor, supportsEngineCutoff: false, vehicleId,
-      }).pipe(
-        switchMap((r) => {
-          const deviceId = typeof r === 'number' ? r : Number(r?.id);
-          if (!Number.isFinite(deviceId) || deviceId <= 0) return throwError(() => new Error('no device id was returned'));
-          // Register may already link the vehicle; assign only when it did not.
-          return this.vehiclesSvc.getGps(vehicleId).pipe(catchError(() => of(null)),
-            switchMap((g) => g?.gpsDeviceId === deviceId ? of(true) : this.vehiclesSvc.assignGps(vehicleId, { gpsDeviceId: deviceId })));
-        }),
-        catchError((e) => { this.toast.error(`${d.registrationNo.toUpperCase()} saved, but the tracker was not linked: ${apiErrorMessage(e)}`); return of(null); }),
-      ));
-    }
-    const km = Number(d.serviceIntervalKm);
-    if (Number.isFinite(km) && km > 0) {
-      steps.push(this.maintSvc.createSchedule({ vehicleId, serviceTypeName: 'General service', intervalType: 'Mileage', intervalValue: Math.round(km), priority: 'Medium' }).pipe(
-        catchError((e) => { this.toast.error(`Service interval not saved: ${apiErrorMessage(e)}`); return of(null); }),
-      ));
-    }
-    return steps.length ? from(steps).pipe(concatMap((s) => s), toArray(), map(() => undefined)) : of(undefined);
+  /** Trackers in GPS → Devices that are active and on no vehicle, as the old form listed them. */
+  freeTrackers(): Observable<M.FreeTracker[]> {
+    return this.gps.getDevices().pipe(
+      map((ds) => ds.filter((d) => !d.vehicleId && d.isActive).map((d) => ({ id: d.id, label: `${d.name} · ${d.uniqueId}` }))),
+      catchError(() => of([])));
   }
 
   /** Vehicle types for the form: the usual ones plus whatever this fleet already uses (e.g. "MOTOR CAR"). */
@@ -385,20 +361,94 @@ export class FleetApi {
     return this.snapshot().pipe(map((s) => s.vehicles.map((v) => v.vehicleType?.trim()).filter((t): t is string => !!t)), catchError(() => of([] as string[])));
   }
 
-  updateVehicle(id: number, d: M.CreateVehicleData): Observable<void> {
-    return this.write(this.vehiclesSvc.getById(id).pipe(switchMap((v) => this.vehiclesSvc.update({ id, vehicle: {
-      name: v.name, registrationNumber: d.registrationNo, model: d.model ?? null, year: d.year ?? null, seatingCapacity: d.seats ?? v.seatingCapacity,
-      fuelAverage: v.fuelAverage, fuelType: d.fuelType ? fuelTypeOf(d.fuelType) : v.fuelType, currentMileage: v.currentMileage, insuranceExpiryDate: v.insuranceExpiryDate,
-      vehicleCode: d.vehicleCode ?? null, vin: d.vin ?? null, make: d.make ?? null, color: d.color ?? null, vehicleType: d.vehicleType ?? null,
-      engineNo: v.engineNo, chassisNo: v.chassisNo, purchaseDate: v.purchaseDate, purchasePrice: v.purchasePrice, purchaseCurrencyCode: v.purchaseCurrencyCode,
-      branchId: d.branchId ?? v.branchId, departmentId: d.fleetGroupId ?? v.departmentId, status: normalizeVehicleStatus(v.status),
-    } })), map(() => undefined), tap(() => this.invalidate())));
+  /** The stored vehicle as the form edits it: every field the old vehicle form had, plus the tracker. */
+  vehicleForm(id: number): Observable<M.CreateVehicleData> {
+    return forkJoin({
+      v: this.vehiclesSvc.getById(id),
+      docs: this.vehiclesSvc.getDocuments(id).pipe(catchError(() => of([] as VehicleDocument[]))),
+    }).pipe(map(({ v, docs }): M.CreateVehicleData => ({
+      name: v.name ?? null, registrationNo: v.registrationNumber, vehicleCode: v.vehicleCode ?? null, vin: v.vin ?? null, make: v.make ?? null, model: v.model ?? null,
+      year: v.year ?? null, color: v.color ?? null, vehicleType: v.vehicleType ?? null, fuelType: FuelType[normalizeFuelType(v.fuelType)] ?? null,
+      seats: v.seatingCapacity ?? null, branchId: v.branchId ?? null, fleetGroupId: v.departmentId ?? null,
+      fuelAverage: v.fuelAverage ?? null, currentMileage: v.currentMileage ?? null, chassisNo: v.chassisNo ?? null, engineNo: v.engineNo ?? null,
+      purchaseDate: v.purchaseDate?.slice(0, 10) ?? null, purchasePrice: v.purchasePrice ?? null, purchaseCurrencyCode: v.purchaseCurrencyCode ?? null,
+      insuranceExpiryDate: v.insuranceExpiryDate?.slice(0, 10) ?? null, status: normalizeVehicleStatus(v.status),
+      imei: v.gpsImei ?? null, sim: v.gpsSim ?? null, deviceModel: v.trackerModel ?? null, serviceIntervalKm: v.nextDueMileage ?? null,
+      trackerLinked: !!v.gpsDeviceId,
+      registrationExpiryDate: expiryOf(docs, 'Registration'), roadTaxExpiryDate: expiryOf(docs, 'RoadTax'), fitnessExpiryDate: expiryOf(docs, 'Fitness'),
+    })));
   }
 
-  importVehicles(_file: File): Observable<M.ImportResult> {
-    return this.unavailable('Bulk import runs from Vehicles (classic) → Import, which validates every row first.');
+  /**
+   * With a tracker (an IMEI to register, or one picked from GPS → Devices) the vehicle is created and the tracker
+   * linked the way the classic wizard did it (vehicle-wizard.facade linkGpsNow); without one it is saved as a Draft
+   * (not assignable). Then a service interval becomes a mileage maintenance schedule and the registration, road tax
+   * and fitness expiry dates go on those documents. A failed step keeps the vehicle and says what was not saved.
+   */
+  createVehicle(d: M.CreateVehicleData): Observable<number> {
+    const vehicle = { name: d.name?.trim() || [d.make, d.model].filter(Boolean).join(' ') || d.registrationNo, ...vehicleFields(d) };
+    const create$ = hasTracker(d) ? this.vehiclesSvc.create({ vehicle }) : this.vehiclesSvc.createDraft(vehicle);
+    return this.write(create$).pipe(
+      switchMap((id) => this.afterSave(id, d, { tracker: true, schedule: true }).pipe(map(() => id))),
+      tap(() => this.invalidate()));
   }
-  importTemplateUrl(): string { return '/vehicles'; }
+
+  updateVehicle(id: number, d: M.CreateVehicleData): Observable<void> {
+    return this.write(this.vehiclesSvc.getById(id).pipe(
+      switchMap((v) => this.vehiclesSvc.update({ id, vehicle: {
+        name: d.name?.trim() || v.name, ...vehicleFields(d),
+        // "Keep current" in the form: no fuel picked keeps the stored one
+        ...(d.fuelType ? {} : { fuelType: v.fuelType }),
+        status: d.status != null ? (d.status as VehicleStatus) : normalizeVehicleStatus(v.status),
+      } }).pipe(
+        // A tracker is only linked here when none is: changing one stays in GPS → Devices.
+        switchMap(() => this.afterSave(id, d, { tracker: !v.gpsDeviceId, schedule: false })))),
+      map(() => undefined), tap(() => this.invalidate())));
+  }
+
+  /** The steps after the vehicle itself is saved. Each one that fails is reported; the vehicle stays and the rest still run. */
+  private afterSave(vehicleId: number, d: M.CreateVehicleData, what: { tracker: boolean; schedule: boolean }): Observable<void> {
+    const plate = d.registrationNo.trim().toUpperCase();
+    const step = (call: Observable<unknown>, failed: string) =>
+      call.pipe(catchError((e) => { this.toast.error(`${plate} saved, but ${failed}: ${apiErrorMessage(e)}`); return of(null); }));
+    const steps: Observable<unknown>[] = [];
+    if (what.tracker && hasTracker(d)) steps.push(step(this.linkTracker(vehicleId, d), 'the tracker was not linked'));
+    const km = Number(d.serviceIntervalKm);
+    if (what.schedule && Number.isFinite(km) && km > 0) {
+      steps.push(step(this.maintSvc.createSchedule({ vehicleId, serviceTypeName: 'General service', intervalType: 'Mileage', intervalValue: Math.round(km), priority: 'Medium' }),
+        'the service interval was not saved'));
+    }
+    const docs = expiryDocuments(d);
+    if (docs.length) steps.push(step(forkJoin(docs.map((x) => this.vehiclesSvc.addDocument(vehicleId, x))), 'the expiry dates were not saved'));
+    return steps.length ? from(steps).pipe(concatMap((x) => x), toArray(), map(() => undefined)) : of(undefined);
+  }
+
+  /** The tracker the form names: one picked from GPS → Devices, or the IMEI registered as a new one and linked. */
+  private linkTracker(vehicleId: number, d: M.CreateVehicleData): Observable<unknown> {
+    if (d.existingDeviceId) return this.vehiclesSvc.assignGps(vehicleId, { gpsDeviceId: d.existingDeviceId });
+    const catalog = trackerModel(d.deviceModel);
+    return this.gps.registerTracker({
+      name: d.deviceName?.trim() || d.registrationNo.trim().toUpperCase(), uniqueId: d.imei!.trim(), category: 'car', trackerModelId: 0,
+      trackerModelKey: catalog.key, phone: d.sim?.trim() || undefined, vendor: catalog.vendor, supportsEngineCutoff: false, vehicleId,
+    }).pipe(
+      switchMap((r) => {
+        const deviceId = typeof r === 'number' ? r : Number((r as { id?: number } | null)?.id);
+        if (!Number.isFinite(deviceId) || deviceId <= 0) return throwError(() => new Error('no device id was returned'));
+        // Register may already link the vehicle; assign only when it did not.
+        return this.vehiclesSvc.getGps(vehicleId).pipe(catchError(() => of(null)),
+          switchMap((g) => g?.gpsDeviceId === deviceId ? of(true) : this.vehiclesSvc.assignGps(vehicleId, { gpsDeviceId: deviceId })));
+      }));
+  }
+
+  /** Uploads a photo and makes it the vehicle's main picture (the old wizard's image gallery did the same). */
+  uploadVehiclePhoto(vehicleId: number, file: File): Observable<void> {
+    return this.write(this.vehiclesSvc.uploadDocument(vehicleId, file, 'VehicleImage').pipe(
+      switchMap((r) => {
+        const doc = ((r as unknown as { data?: { documentId?: number } })?.data ?? r) as { documentId?: number };
+        return doc?.documentId ? this.vehiclesSvc.setPrimaryVehicleImage(vehicleId, doc.documentId) : of(true);
+      }),
+      map(() => undefined), tap(() => this.invalidate())));
+  }
 
   /** CSV of the current fleet (or the selected rows) built from the list the user can see. */
   exportVehicles(ids?: number[]): Observable<Blob> {
@@ -529,6 +579,10 @@ export class FleetApi {
         week: days, weekDriveMin: trips.reduce((a, t) => a + t.durationMinutes, 0), weekKm: Math.round(trips.reduce((a, t) => a + t.distanceKm, 0)),
         recentTrips: [...trips].sort((a, b) => b.startTime.localeCompare(a.startTime)).slice(0, 6).map(B.tripRow),
         documents: B.driverDocuments(docs),
+        cnic: d.cnic ?? null, departmentId: d.departmentId ?? null,
+        email: d.email ?? null, dateOfBirth: d.dateOfBirth ?? null, gender: d.gender ?? null, nationality: d.nationality ?? null,
+        emergencyContactName: d.emergencyContactName ?? null, emergencyContactPhone: d.emergencyContact ?? null,
+        status: normalizeDriverStatus(d.status), isActive: d.isActive, photoUrl: resolveDriverPhotoUrl(d.photoUrl),
       } satisfies M.DriverDetail;
     }));
   }
@@ -555,22 +609,50 @@ export class FleetApi {
   }
 
   createDriver(fullName: string, data: M.DriverProfileData): Observable<number> {
-    const [firstName, ...rest] = fullName.trim().split(/\s+/);
+    const text = (v?: string | null) => v?.trim() || null;
     return this.write(this.driversSvc.create({ driver: {
-      firstName, lastName: rest.join(' ') || '-', phone: data.phone ?? '', licenseNumber: data.licenseNo ?? '', licenseExpiryDate: apiDay(data.licenseExpiresOn) ?? '',
-      branchId: data.branchId ?? null, hireDate: apiDay(data.hireDate), address: data.address ?? null, emergencyContact: data.emergencyContact ?? null,
-      email: data.email ?? null, dateOfBirth: apiDay(data.dateOfBirth), departmentId: data.departmentId ?? null,
+      ...splitName(fullName), phone: data.phone ?? '', licenseNumber: data.licenseNo ?? '', licenseExpiryDate: apiDay(data.licenseExpiresOn) ?? '',
+      email: text(data.email), dateOfBirth: apiDay(data.dateOfBirth), gender: data.gender || null, nationality: data.nationality || null,
+      emergencyContactName: text(data.emergencyContactName), emergencyContact: data.emergencyContact ?? null,
+      branchId: data.branchId ?? null, departmentId: data.departmentId ?? null, hireDate: apiDay(data.hireDate), address: data.address ?? null,
+      cnic: text(data.cnic),
     } }));
   }
 
+  /** Saves the fields `data` has (a field set to null is cleared); every other field keeps its stored value. */
   updateDriverProfile(id: number, data: M.DriverProfileData): Observable<void> {
-    return this.write(this.driversSvc.getById(id).pipe(switchMap((d) => this.driversSvc.update({ id, driver: {
-      firstName: d.firstName ?? d.fullName.split(' ')[0], lastName: d.lastName ?? (d.fullName.split(' ').slice(1).join(' ') || '-'),
-      phone: data.phone ?? d.phone, licenseNumber: data.licenseNo ?? d.licenseNumber, licenseExpiryDate: apiDay(data.licenseExpiresOn ?? d.licenseExpiryDate) ?? '',
-      nationality: d.nationality, email: data.email ?? d.email, dateOfBirth: apiDay(data.dateOfBirth ?? d.dateOfBirth), gender: d.gender, emergencyContactName: d.emergencyContactName,
-      emergencyContact: data.emergencyContact ?? d.emergencyContact, hireDate: apiDay(data.hireDate ?? d.hireDate), branchId: data.branchId ?? d.branchId,
-      departmentId: data.departmentId ?? d.departmentId, cnic: d.cnic, address: data.address ?? d.address, status: normalizeDriverStatus(d.status), isActive: d.isActive,
-    } })), map(() => undefined)));
+    const has = (k: keyof M.DriverProfileData) => Object.prototype.hasOwnProperty.call(data, k);
+    const text = (v?: string | null) => v?.trim() || null;
+    return this.write(this.driversSvc.getById(id).pipe(switchMap((d) => {
+      const name = data.fullName?.trim();
+      const renamed = name && name !== d.fullName?.trim() ? splitName(name) : null;
+      // Days go out as UTC midnight, the stored ones too: sent as they come back they would move a day (apiDay).
+      return this.driversSvc.update({ id, driver: {
+        firstName: renamed?.firstName ?? d.firstName ?? d.fullName.split(' ')[0],
+        lastName: renamed?.lastName ?? d.lastName ?? (d.fullName.split(' ').slice(1).join(' ') || '-'),
+        phone: has('phone') ? data.phone?.trim() ?? '' : d.phone,
+        licenseNumber: has('licenseNo') ? data.licenseNo?.trim() ?? '' : d.licenseNumber,
+        licenseExpiryDate: apiDay(has('licenseExpiresOn') ? data.licenseExpiresOn : d.licenseExpiryDate) ?? '',
+        email: has('email') ? text(data.email) : d.email,
+        dateOfBirth: apiDay(has('dateOfBirth') ? data.dateOfBirth : d.dateOfBirth),
+        gender: has('gender') ? data.gender || null : d.gender,
+        nationality: has('nationality') ? data.nationality || null : d.nationality,
+        emergencyContactName: has('emergencyContactName') ? text(data.emergencyContactName) : d.emergencyContactName,
+        emergencyContact: has('emergencyContact') ? text(data.emergencyContact) : d.emergencyContact,
+        hireDate: apiDay(has('hireDate') ? data.hireDate : d.hireDate),
+        branchId: has('branchId') ? data.branchId ?? null : d.branchId,
+        departmentId: has('departmentId') ? data.departmentId ?? null : d.departmentId,
+        cnic: has('cnic') ? text(data.cnic) : d.cnic,
+        address: has('address') ? text(data.address) : d.address,
+        status: data.status ?? normalizeDriverStatus(d.status),
+        isActive: data.isActive ?? d.isActive,
+      } });
+    }), map(() => undefined)));
+  }
+
+  /** A new profile photo for the driver (the old driver form took one). */
+  uploadDriverPhoto(id: number, file: File): Observable<void> {
+    return this.write(this.driversSvc.uploadPhoto(id, file).pipe(map(() => undefined)));
   }
 
   /** On duty / Off duty / On leave → the ERP driver status. The API refuses changes during an active trip. */
@@ -896,4 +978,44 @@ export function apiDay(v?: string | null): string | null {
 function fuelTypeOf(v?: string | null): FuelType {
   const k = (v ?? '').toLowerCase();
   return k.startsWith('dies') ? FuelType.Diesel : k === 'cng' ? FuelType.CNG : FuelType.Petrol;
+}
+
+/** A tracker to link: one picked from GPS → Devices, or an IMEI to register. */
+function hasTracker(d: M.CreateVehicleData): boolean {
+  return !!d.existingDeviceId || !!d.imei?.trim();
+}
+
+/** The registration, road tax and fitness expiry dates as those documents. The API updates the document of that type
+ *  (its file stays) or adds one without a file, as for the old form. */
+function expiryDocuments(d: M.CreateVehicleData): { documentType: string; expiryDate: string }[] {
+  const dates: [string, string | null | undefined][] = [['Registration', d.registrationExpiryDate], ['RoadTax', d.roadTaxExpiryDate], ['Fitness', d.fitnessExpiryDate]];
+  return dates.filter(([, date]) => !!date).map(([documentType, date]) => ({ documentType, expiryDate: apiDay(date)! }));
+}
+
+/** The expiry date (yyyy-MM-dd) of the vehicle's document of that type, if one has a date. */
+function expiryOf(docs: VehicleDocument[], type: string): string | null {
+  return docs.find((x) => x.documentType === type && x.expiryDate)?.expiryDate?.slice(0, 10) ?? null;
+}
+
+/** "Ali Raza Khan" → first "Ali", last "Raza Khan". The API requires a last name, so one word gets "-". */
+export function splitName(fullName: string): { firstName: string; lastName: string } {
+  const [firstName, ...rest] = fullName.trim().split(/\s+/);
+  return { firstName, lastName: rest.join(' ') || '-' };
+}
+
+/** The form's values as the ERP vehicle create/update DTO fields (everything but name and status). */
+export function vehicleFields(d: M.CreateVehicleData) {
+  const text = (v?: string | null) => v?.trim() || null;
+  const price = d.purchasePrice ?? null;
+  return {
+    registrationNumber: d.registrationNo.trim(), model: text(d.model), year: d.year ?? null, seatingCapacity: d.seats ?? 0,
+    fuelAverage: d.fuelAverage ?? 0, fuelType: fuelTypeOf(d.fuelType), currentMileage: d.currentMileage ?? 0,
+    insuranceExpiryDate: apiDay(d.insuranceExpiryDate), vehicleCode: text(d.vehicleCode), vin: text(d.vin), make: text(d.make),
+    color: text(d.color), vehicleType: d.vehicleType ?? null, engineNo: text(d.engineNo), chassisNo: text(d.chassisNo),
+    purchaseDate: apiDay(d.purchaseDate),
+    // Money: a price only counts with its currency (never assume one).
+    purchasePrice: price != null && d.purchaseCurrencyCode ? price : null,
+    purchaseCurrencyCode: price != null && d.purchaseCurrencyCode ? d.purchaseCurrencyCode : null,
+    branchId: d.branchId ?? null, departmentId: d.fleetGroupId ?? null,
+  };
 }

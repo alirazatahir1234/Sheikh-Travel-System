@@ -5,6 +5,7 @@ import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import * as L from 'leaflet';
+import { AuthService } from '../../../core/services/auth.service';
 import { FleetApi } from '../core/fleet-api.service';
 import { FleetLiveService } from '../core/fleet-live.service';
 import { DOC_STATE, STATUS, TYPE_LABEL, ago, dur, fmtDate, km } from '../core/format';
@@ -31,11 +32,16 @@ const HEADING = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
       <div class="hero">
         <div class="crumb"><a routerLink="/fleet-v2/vehicles/register">Vehicles</a> / {{ d.live.plate }}</div>
         <div class="h-row">
-          <div class="photo" [style.backgroundImage]="d.photoUrl ? 'url(' + d.photoUrl + ')' : null">
+          <label class="photo" [class.can-edit]="canEditVehicle()" [style.backgroundImage]="d.photoUrl ? 'url(' + d.photoUrl + ')' : null"
+                 [attr.aria-label]="canEditVehicle() ? (d.photoUrl ? 'Change the vehicle photo' : 'Add a vehicle photo') : null">
             @if (!d.photoUrl) {
               <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M5 16h14M3 16v-3l2-5h14l2 5v3"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>Front view photo
             }
-          </div>
+            @if (canEditVehicle()) {
+              <input type="file" accept="image/*" hidden [disabled]="uploadingPhoto()" (change)="uploadPhoto(d.live.id, $event)" />
+              <span class="photo-act">{{ uploadingPhoto() ? 'Uploading…' : d.photoUrl ? 'Change photo' : 'Add photo' }}</span>
+            }
+          </label>
           <div class="h-mid">
             <div class="h-title">
               <h1 class="num">{{ d.live.plate }}</h1>
@@ -52,7 +58,7 @@ const HEADING = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
             <button type="button" class="btn lg" [disabled]="d.live.status === 'NoGps'" (click)="playback.set(true)">Playback</button>
             <a class="btn lg" [routerLink]="['/fleet-v2/assignments/new']" [queryParams]="{ vehicleId: d.live.id }" [class.dis]="d.live.isDraft">{{ d.live.driverId ? 'Reassign driver' : 'Assign driver' }}</a>
             <button type="button" class="btn lg" [disabled]="d.live.status === 'NoGps'" (click)="share()">Share link</button>
-            <button type="button" class="btn lg" (click)="editOpen.set(true)" [disabled]="tenant.isAllCompanies()">Edit</button>
+            @if (canUpdate) { <button type="button" class="btn lg" (click)="editOpen.set(true)" [disabled]="tenant.isAllCompanies()">Edit</button> }
             <span class="pop-wrap">
               <button type="button" class="btn icon lg" aria-label="More actions" [attr.aria-expanded]="more()" (click)="more.set(!more())"><sg-icon name="more" /></button>
               @if (more()) {
@@ -305,7 +311,10 @@ const HEADING = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
     .hero { background: #fff; border-bottom: 1px solid var(--sg-line); padding: 14px 24px 0; }
     .crumb { font-size: 12px; color: var(--sg-muted); } .crumb a { text-decoration: none; font-weight: 600; }
     .h-row { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; margin-top: 12px; }
-    .photo { width: 132px; height: 88px; border-radius: 12px; background: #EEF2F1 center/cover no-repeat; border: 1px solid var(--sg-line); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--sg-muted); font-size: 11px; }
+    .photo { width: 132px; height: 88px; border-radius: 12px; background: #EEF2F1 center/cover no-repeat; border: 1px solid var(--sg-line); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--sg-muted); font-size: 11px; position: relative; overflow: hidden; }
+    .photo.can-edit { cursor: pointer; }
+    .photo .photo-act { position: absolute; inset: auto 0 0 0; padding: 3px 0; text-align: center; font-size: 11px; font-weight: 600; color: #fff; background: rgba(15, 23, 42, .62); opacity: 0; transition: opacity .15s; }
+    .photo.can-edit:hover .photo-act, .photo.can-edit:focus-within .photo-act { opacity: 1; }
     .h-mid { flex: 1 1 320px; min-width: 0; }
     .h-title { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
     h1 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.01em; }
@@ -387,6 +396,10 @@ export class VehicleDetailPage implements OnDestroy {
   notFound = signal(false);
   playback = signal(false); editOpen = signal(false); more = signal(false); serviceOpen = signal(false);
   uploadDoc = signal<DocumentInfo | null>(null);
+  uploadingPhoto = signal(false);
+  /** As the old /vehicles/:id/edit route required. */
+  readonly canUpdate = inject(AuthService).hasPermission('Vehicle.Update');
+  canEditVehicle = () => this.canUpdate && !this.tenant.isAllCompanies();
   serviceDate = ''; serviceNote = '';
   readonly today = new Date().toISOString().slice(0, 10);
 
@@ -469,6 +482,19 @@ export class VehicleDetailPage implements OnDestroy {
   }
 
   reload(): void { this.load(Number(this.id())); }
+
+  /** A new main photo for the vehicle (uploaded as VehicleImage and made primary, as the old wizard did). */
+  uploadPhoto(vehicleId: number, ev: Event): void {
+    const input = ev.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    this.uploadingPhoto.set(true);
+    this.api.uploadVehiclePhoto(vehicleId, file).subscribe({
+      next: () => { this.uploadingPhoto.set(false); this.toast.show('Photo saved'); this.reload(); },
+      error: () => this.uploadingPhoto.set(false),
+    });
+  }
 
   private load(id: number): void {
     this.notFound.set(false);

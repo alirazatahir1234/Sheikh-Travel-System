@@ -1,4 +1,4 @@
-import { CreateVehicleDto, FuelType, normalizeFuelType } from '../../core/models/vehicle.model';
+import { CreateVehicleDto, FuelType, normalizeFuelType } from '../../../core/models/vehicle.model';
 
 export const VEHICLE_IMPORT_HEADERS = [
   'Name',

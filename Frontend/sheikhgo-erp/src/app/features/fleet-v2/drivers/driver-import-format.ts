@@ -1,4 +1,4 @@
-import { CreateDriverDto } from '../../core/models/driver.model';
+import { CreateDriverDto } from '../../../core/models/driver.model';
 
 export const DRIVER_IMPORT_HEADERS = [
   'FirstName',

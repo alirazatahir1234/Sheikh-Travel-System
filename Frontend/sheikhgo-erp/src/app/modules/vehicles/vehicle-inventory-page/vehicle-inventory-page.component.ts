@@ -6,7 +6,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
-import { BulkVehicleImportDialogComponent } from '../bulk-vehicle-import-dialog/bulk-vehicle-import-dialog.component';
+import { BulkVehicleImportDialogComponent } from '../../../features/fleet-v2/vehicles/bulk-vehicle-import-dialog/bulk-vehicle-import-dialog.component';
 import { catchError, forkJoin, of, filter, interval, Observable, switchMap } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { PagedResult } from '../../../core/models/common.model';

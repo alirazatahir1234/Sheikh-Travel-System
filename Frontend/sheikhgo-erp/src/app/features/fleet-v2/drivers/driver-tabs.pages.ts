@@ -100,14 +100,14 @@ export class SafetyPage {
   template: `
     <main class="page-body">
       <section class="card clip">
-        <div class="tbl-wrap"><table class="tbl" style="min-width:860px"><thead><tr><th>Driver</th><th>License</th><th>Expires</th><th>CNIC</th><th>License copy</th><th>Background check</th></tr></thead><tbody>
+        <div class="tbl-wrap"><table class="tbl" style="min-width:860px"><thead><tr><th>Driver</th><th>License</th><th>Expires</th><th>CNIC</th><th>License copy</th><th>Background check</th><th>Medical certificate</th></tr></thead><tbody>
           @for (x of rows(); track x.row.id) {
             <tr><td><a class="strong" [routerLink]="['/fleet-v2/drivers', x.row.id, 'documents']">{{ x.row.name }}</a></td>
               <td class="num">{{ x.row.licenseNo ?? '—' }}</td>
               <td><span class="pill sq" [class.ok]="x.row.licenseSeverity === 0" [class.warn]="x.row.licenseSeverity === 1" [class.bad]="x.row.licenseSeverity === 2">{{ x.row.licenseExpiresOn ? fmt(x.row.licenseExpiresOn) : 'Missing' }}</span></td>
               @for (doc of x.docs; track doc.docType) { <td><span class="pill sq" [class]="cls(doc)">{{ doc.state === 'Missing' ? 'Missing' : lab(doc) }}</span></td> }
             </tr>
-          } @empty { <tr><td colspan="6" class="empty">Loading…</td></tr> }
+          } @empty { <tr><td colspan="7" class="empty">Loading…</td></tr> }
         </tbody></table></div>
       </section>
     </main>`,

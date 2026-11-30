@@ -125,11 +125,17 @@ describe('fleet-v2 erp-bridge', () => {
       expect(B.blockReason(driver())).toBeNull();
     });
 
-    it('puts driver documents into the three ERP verification slots', () => {
+    it('puts driver documents into the ERP slots, the medical certificate of the old driver form included', () => {
       const docs = B.driverDocuments([{ id: 1, documentType: 'DrivingLicense', fileUrl: '/l.pdf', expiryDate: null, status: 'Approved', createdAt: iso(-D) }]);
-      expect(docs.map((d) => d.docType)).toEqual(['CNIC', 'DrivingLicense', 'BackgroundCheck']);
+      expect(docs.map((d) => d.docType)).toEqual(['CNIC', 'DrivingLicense', 'BackgroundCheck', 'MedicalCertificate']);
       expect(docs[0].state).toBe('Missing');
       expect(docs[1].state).toBe('Valid');
+    });
+
+    it('offers the route permit slot as the Permit type the API accepts, and names road tax', () => {
+      const docs = B.vehicleDocuments([{ id: 2, vehicleId: 1, documentType: 'RoadTax', fileUrl: null, expiryDate: '2027-06-30' }] as never, { insuranceExpiryDate: null });
+      expect(docs.find((d) => d.label === 'Route permit')?.docType).toBe('Permit');
+      expect(docs.find((d) => d.docType === 'RoadTax')?.label).toBe('Road tax');
     });
   });
 });

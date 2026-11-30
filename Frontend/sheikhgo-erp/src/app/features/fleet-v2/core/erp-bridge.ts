@@ -145,7 +145,7 @@ export function registerRow(live: M.VehicleLive, v?: VehicleListItem): M.Vehicle
 
 const DOC_LABELS: Record<string, string> = {
   Registration: 'Registration', RegistrationCard: 'Registration', Insurance: 'Insurance', Fitness: 'Fitness certificate',
-  RoutePermit: 'Route permit', Permit: 'Route permit', Token: 'Token tax', TokenTax: 'Token tax', VehicleImage: 'Photo',
+  RoutePermit: 'Route permit', Permit: 'Route permit', Token: 'Token tax', TokenTax: 'Token tax', RoadTax: 'Road tax', VehicleImage: 'Photo',
 };
 
 export function vehicleDocuments(docs: VehicleDocument[], v: Pick<Vehicle, 'insuranceExpiryDate'>): M.DocumentInfo[] {
@@ -159,7 +159,8 @@ export function vehicleDocuments(docs: VehicleDocument[], v: Pick<Vehicle, 'insu
   if (!out.some((d) => d.docType === 'Insurance')) {
     out.unshift({ docType: 'Insurance', label: 'Insurance', state: insuranceState(v.insuranceExpiryDate), expiresOn: v.insuranceExpiryDate ?? null });
   }
-  for (const req of ['Registration', 'Fitness', 'RoutePermit']) {
+  // 'Permit' is the type the API takes for a route permit (it refuses 'RoutePermit' uploads).
+  for (const req of ['Registration', 'Fitness', 'Permit']) {
     if (!out.some((d) => d.docType === req || DOC_LABELS[d.docType] === DOC_LABELS[req])) out.push({ docType: req, label: DOC_LABELS[req], state: 'Missing' });
   }
   return out;
@@ -387,9 +388,9 @@ export function initialsOf(name?: string | null): string {
   return p.length === 1 ? p[0].slice(0, 2).toUpperCase() : (p[0][0] + p[p.length - 1][0]).toUpperCase();
 }
 
-/** Driver documents in the ERP's three verification slots (CNIC, license copy, background check), missing ones included. */
+/** Driver documents in the ERP's slots (CNIC, license copy, background check, medical certificate), missing ones included. */
 export function driverDocuments(docs: DriverDocument[]): M.DocumentInfo[] {
-  const slots: [string, string][] = [['CNIC', 'CNIC'], ['DrivingLicense', 'License copy'], ['BackgroundCheck', 'Background check']];
+  const slots: [string, string][] = [['CNIC', 'CNIC'], ['DrivingLicense', 'License copy'], ['BackgroundCheck', 'Background check'], ['MedicalCertificate', 'Medical certificate']];
   const stateOf = (x: DriverDocument): M.DocumentState => {
     const st = (x.status ?? '').toLowerCase();
     if (st === 'expired') return 'Expired';

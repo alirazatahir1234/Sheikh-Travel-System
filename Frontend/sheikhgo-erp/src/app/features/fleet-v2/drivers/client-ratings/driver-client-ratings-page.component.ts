@@ -8,10 +8,10 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatTableModule } from '@angular/material/table';
 import { RouterLink } from '@angular/router';
-import { TripClientRating, TripFeedbackService } from '../../../core/services/trip-feedback.service';
-import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
-import { AuthService } from '../../../core/services/auth.service';
-import { SharedModule } from '../../../shared/shared.module';
+import { TripClientRating, TripFeedbackService } from '../../../../core/services/trip-feedback.service';
+import { UiToastService } from '../../../../shared/components/ui/toast/ui-toast.service';
+import { AuthService } from '../../../../core/services/auth.service';
+import { SharedModule } from '../../../../shared/shared.module';
 
 @Component({
   selector: 'app-driver-client-ratings-page',

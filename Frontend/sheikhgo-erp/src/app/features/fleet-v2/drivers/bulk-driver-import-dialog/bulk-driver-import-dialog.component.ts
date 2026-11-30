@@ -6,16 +6,16 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIconModule } from '@angular/material/icon';
 import * as XLSX from 'xlsx';
-import { VehicleService } from '../../../core/services/vehicle.service';
-import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
+import { DriverService } from '../../../../core/services/driver.service';
+import { UiToastService } from '../../../../shared/components/ui/toast/ui-toast.service';
 import {
-  ParsedVehicleImportRow,
-  VEHICLE_IMPORT_HEADERS,
-  VEHICLE_IMPORT_SAMPLE_ROWS,
-  parseVehicleImportRecords
-} from '../vehicle-import-format';
+  DRIVER_IMPORT_HEADERS,
+  DRIVER_IMPORT_SAMPLE_ROWS,
+  ParsedDriverImportRow,
+  parseDriverImportRecords
+} from '../driver-import-format';
 
-interface PreviewRow extends ParsedVehicleImportRow {
+interface PreviewRow extends ParsedDriverImportRow {
   serverError?: string | null;
   serverSkipped?: string | null;
   created?: boolean;
@@ -23,11 +23,11 @@ interface PreviewRow extends ParsedVehicleImportRow {
 }
 
 @Component({
-  selector: 'app-bulk-vehicle-import-dialog',
+  selector: 'app-bulk-driver-import-dialog',
   standalone: true,
   imports: [CommonModule, FormsModule, MatDialogModule, MatButtonModule, MatCheckboxModule, MatIconModule],
   template: `
-    <h2 mat-dialog-title>Import vehicles</h2>
+    <h2 mat-dialog-title>Import drivers</h2>
     <mat-dialog-content class="dialog-body">
       <p class="hint">CSV/XLSX with columns: {{ headers }}</p>
       <div class="actions-row">
@@ -48,14 +48,14 @@ interface PreviewRow extends ParsedVehicleImportRow {
         <p class="summary">{{ readyCount }} ready · {{ errorCount }} errors · {{ rows.length }} total</p>
         <table class="preview">
           <thead>
-            <tr><th>#</th><th>Registration</th><th>Name</th><th>Status</th><th>Notes</th></tr>
+            <tr><th>#</th><th>Phone</th><th>Name</th><th>Status</th><th>Notes</th></tr>
           </thead>
           <tbody>
             @for (r of rows; track r.row) {
               <tr [class.err]="r.severity === 'error' || r.serverError" [class.ok]="r.created || r.dryRunOk">
                 <td>{{ r.row }}</td>
-                <td>{{ r.registration }}</td>
-                <td>{{ r.dto?.name || '—' }}</td>
+                <td>{{ r.phone }}</td>
+                <td>{{ r.dto ? (r.dto.firstName + ' ' + r.dto.lastName) : '—' }}</td>
                 <td>{{ r.created ? 'Created' : r.dryRunOk ? 'Dry-run OK' : r.serverSkipped || r.severity }}</td>
                 <td>{{ r.serverError || r.serverSkipped || r.messages.join('; ') }}</td>
               </tr>
@@ -81,7 +81,7 @@ interface PreviewRow extends ParsedVehicleImportRow {
     .preview tr.ok { background: #ecfdf5; }
   `]
 })
-export class BulkVehicleImportDialogComponent {
+export class BulkDriverImportDialogComponent {
   @ViewChild('fileInput') fileInput?: ElementRef<HTMLInputElement>;
 
   fileName = '';
@@ -89,11 +89,11 @@ export class BulkVehicleImportDialogComponent {
   submitting = false;
   skipDuplicates = true;
   dryRun = false;
-  readonly headers = VEHICLE_IMPORT_HEADERS.join(', ');
+  readonly headers = DRIVER_IMPORT_HEADERS.join(', ');
 
   constructor(
-    public dialogRef: MatDialogRef<BulkVehicleImportDialogComponent, { created: number }>,
-    private vehicleService: VehicleService,
+    public dialogRef: MatDialogRef<BulkDriverImportDialogComponent, { created: number }>,
+    private driverService: DriverService,
     private toast: UiToastService
   ) {}
 
@@ -111,12 +111,12 @@ export class BulkVehicleImportDialogComponent {
 
   downloadTemplate(): void {
     const ws = XLSX.utils.aoa_to_sheet([
-      [...VEHICLE_IMPORT_HEADERS],
-      ...VEHICLE_IMPORT_SAMPLE_ROWS
+      [...DRIVER_IMPORT_HEADERS],
+      ...DRIVER_IMPORT_SAMPLE_ROWS
     ]);
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Vehicles');
-    XLSX.writeFile(wb, 'vehicle-import-template.xlsx');
+    XLSX.utils.book_append_sheet(wb, ws, 'Drivers');
+    XLSX.writeFile(wb, 'driver-import-template.xlsx');
   }
 
   onFile(event: Event): void {
@@ -130,16 +130,16 @@ export class BulkVehicleImportDialogComponent {
       const wb = XLSX.read(data, { type: 'array' });
       const sheet = wb.Sheets[wb.SheetNames[0]];
       const records = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: '' });
-      this.rows = parseVehicleImportRecords(records);
+      this.rows = parseDriverImportRecords(records);
     };
     reader.readAsArrayBuffer(file);
   }
 
   submit(): void {
-    const vehicles = this.rows.filter(r => r.dto && r.severity !== 'error').map(r => r.dto!);
-    if (!vehicles.length) return;
+    const drivers = this.rows.filter(r => r.dto && r.severity !== 'error').map(r => r.dto!);
+    if (!drivers.length) return;
     this.submitting = true;
-    this.vehicleService.bulkCreate({ vehicles, options: { dryRun: this.dryRun, skipDuplicates: this.skipDuplicates } })
+    this.driverService.bulkCreate({ drivers, options: { dryRun: this.dryRun, skipDuplicates: this.skipDuplicates } })
       .subscribe({
         next: result => {
           this.submitting = false;
@@ -160,7 +160,7 @@ export class BulkVehicleImportDialogComponent {
           this.toast.success(
             result.dryRun
               ? `Dry run: ${result.created?.length ?? 0} would create`
-              : `Imported ${result.succeeded} vehicle(s)`
+              : `Imported ${result.succeeded} driver(s)`
           );
           if (!result.dryRun && result.succeeded > 0) {
             this.dialogRef.close({ created: result.succeeded });

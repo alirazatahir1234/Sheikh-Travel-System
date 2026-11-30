@@ -9,6 +9,7 @@ import { DriverService } from '../../../core/services/driver.service';
 import { FleetAssignmentService } from '../../../core/services/fleet-assignment.service';
 import { GlobalSearchService } from '../../../core/services/global-search.service';
 import { GpsTrackingService } from '../../../core/services/gps-tracking.service';
+import { LookupService } from '../../../core/services/lookup.service';
 import { MaintenanceService } from '../../../core/services/maintenance.service';
 import { PlatformService } from '../../../core/services/platform.service';
 import { SmartAlertService } from '../../../core/services/smart-alert.service';
@@ -83,6 +84,7 @@ describe('FleetApi (fleet-v2 QA round)', () => {
         { provide: FleetService, useValue: {} },
         { provide: TenantConfigService, useValue: {} },
         { provide: TenantTimeService, useValue: {} },
+        { provide: LookupService, useValue: {} },
       ],
     });
     api = TestBed.inject(FleetApi);

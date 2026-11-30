@@ -7,8 +7,8 @@ import { DriverInventoryPageComponent } from './driver-inventory-page/driver-inv
 import { DriverRegisterWizardComponent } from './driver-register-wizard/driver-register-wizard.component';
 import { DriverDetailsDrawerComponent } from './driver-details-drawer/driver-details-drawer.component';
 import { DriverVerificationHubComponent } from './driver-verification-hub/driver-verification-hub.component';
-import { DriverTrackingRedirectComponent } from './driver-tracking-redirect/driver-tracking-redirect.component';
-import { DriverClientRatingsPageComponent } from './driver-client-ratings/driver-client-ratings-page.component';
+import { DriverTrackingRedirectComponent } from '../../features/fleet-v2/drivers/tracking-redirect/driver-tracking-redirect.component';
+import { DriverClientRatingsPageComponent } from '../../features/fleet-v2/drivers/client-ratings/driver-client-ratings-page.component';
 import { permissionGuard } from '../../core/guards/permission.guard';
 
 const routes: Routes = [

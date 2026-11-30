@@ -1,20 +1,25 @@
 import { ChangeDetectionStrategy, Component, HostListener, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { MatDialog } from '@angular/material/dialog';
 import { Router, RouterOutlet } from '@angular/router';
-import { concatMap, from, toArray, catchError, of, map, take, last } from 'rxjs';
+import { last, take } from 'rxjs';
+import { AuthService } from '../../../core/services/auth.service';
 import { toZonedDateInput, zonedAddDays } from '../../../core/utils/zoned-time.util';
 import { FleetApi } from '../core/fleet-api.service';
 import { DUTY, downloadBlob } from '../core/format';
-import { DriverProfileData, VehicleGroup } from '../core/models';
+import { DriverProfileData, FormChoices } from '../core/models';
 import { TenantService } from '../core/tenant.service';
 import { ToastService } from '../core/toast.service';
-import { DialogComponent, SectionHeaderComponent, SectionTab } from '../shared/ui';
+import { SectionHeaderComponent, SectionTab } from '../shared/ui';
+import { BulkDriverImportDialogComponent } from './bulk-driver-import-dialog/bulk-driver-import-dialog.component';
+import { DRIVER_GENDERS, DRIVER_NATIONALITIES } from './driver-choices';
 
-const CSV_COLS = ['FullName', 'Phone', 'Email', 'DateOfBirth', 'Address', 'LicenseNo', 'LicenseExpiresOn', 'Department', 'HireDate', 'EmergencyContact'];
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Same rule as the API's CreateDriverCommandValidator. */
 const PHONE = /^\+?\(?[0-9][0-9\s\-()]{6,19}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** A Pakistani CNIC: 13 digits, dashes optional (35202-1234567-1). */
+const CNIC = /^\d{5}-?\d{7}-?\d$/;
 
 /** Latest date of birth for someone 18 on `todayIso` (YYYY-MM-DD). */
 export function adultBornBy(todayIso: string): string {
@@ -31,6 +36,7 @@ export function driverFormProblems(name: string, d: DriverProfileData, todayIso:
   else if (!EMAIL.test(d.email.trim())) p.push('Email is not a valid address.');
   if (!d.dateOfBirth || !DAY.test(d.dateOfBirth)) p.push('Date of birth is required (YYYY-MM-DD).');
   else if (d.dateOfBirth > adultBornBy(todayIso)) p.push('Driver must be at least 18 years old.');
+  if (d.cnic?.trim() && !CNIC.test(d.cnic.trim())) p.push('CNIC must be 13 digits, e.g. 35202-1234567-1.');
   if (!d.licenseNo?.trim()) p.push('License number is required.');
   if (!d.licenseExpiresOn || !DAY.test(d.licenseExpiresOn)) p.push('License expiry is required (YYYY-MM-DD).');
   else if (d.licenseExpiresOn <= todayIso) p.push('License must not be expired.');
@@ -43,42 +49,18 @@ function csvCell(v: unknown): string {
   if (/^[=+\-@]/.test(s)) s = "'" + s;
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
-function splitCsv(line: string): string[] {
-  const out: string[] = []; let cur = '', q = false;
-  for (let i = 0; i < line.length; i++) {
-    const c = line[i];
-    if (q) { if (c === '"' && line[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c; }
-    else if (c === '"') q = true; else if (c === ',') { out.push(cur); cur = ''; } else cur += c;
-  }
-  out.push(cur); return out;
-}
 
 @Component({
   selector: 'sg-drivers-layout',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, SectionHeaderComponent, DialogComponent, FormsModule],
+  imports: [RouterOutlet, SectionHeaderComponent, FormsModule],
   template: `
     <sg-section-header crumb="Fleet / Drivers" title="Drivers" [tabs]="tabs()">
-      <button type="button" class="btn" (click)="importOpen.set(true)" [disabled]="tenant.isAllCompanies()">Bulk import</button>
+      @if (canCreate) { <button type="button" class="btn" (click)="openImport()" [disabled]="tenant.isAllCompanies()">Bulk import</button> }
       <button type="button" class="btn" (click)="exportExcel()">Export Excel</button>
-      <button type="button" class="btn primary" (click)="addOpen.set(true)" [disabled]="tenant.isAllCompanies()">+ Add driver</button>
+      @if (canCreate) { <button type="button" class="btn primary" (click)="addOpen.set(true)" [disabled]="tenant.isAllCompanies()">+ Add driver</button> }
     </sg-section-header>
     <router-outlet />
-
-    @if (importOpen()) {
-      <sg-dialog title="Bulk import drivers" (closed)="importOpen.set(false); importLog.set([])">
-        <p class="muted" style="margin:0">CSV with header: <code>{{ cols }}</code>. Dates as YYYY-MM-DD. New drivers start as <b>Pending verification</b>.</p>
-        <button type="button" class="btn sm" (click)="template()">Download template</button>
-        <label class="field">CSV file<input type="file" accept=".csv,text/csv" (change)="file = $any($event.target).files?.[0] ?? null" /></label>
-        @if (importLog().length) {
-          <ul class="log">@for (l of importLog(); track $index) { <li [class.bad]="!l.ok">{{ l.text }}</li> }</ul>
-        }
-        <ng-container foot>
-          <button type="button" class="btn" (click)="importOpen.set(false); importLog.set([])">Close</button>
-          <button type="button" class="btn primary" [disabled]="!file || importing()" (click)="runImport()">{{ importing() ? 'Importing…' : 'Import' }}</button>
-        </ng-container>
-      </sg-dialog>
-    }
 
     @if (addOpen()) {
       <div class="scrim" (click)="addOpen.set(false)"></div>
@@ -88,17 +70,41 @@ function splitCsv(line: string): string[] {
           <button type="button" class="close-x" aria-label="Close" (click)="addOpen.set(false)">×</button>
         </div>
         <form class="d-body form" id="addDriverForm" (ngSubmit)="save()" novalidate>
+          <div class="eyebrow">Personal</div>
           <div class="grid">
             <label class="field">Full name *<input name="n" required maxlength="120" [(ngModel)]="name" /></label>
-            <label class="field">Phone *<input name="p" required inputmode="tel" placeholder="03XX XXXXXXX" [(ngModel)]="d.phone" /></label>
-            <label class="field">Email *<input name="em" required type="email" maxlength="200" [(ngModel)]="d.email" /></label>
-            <label class="field">Date of birth *<input name="dob" required type="date" [max]="dobMax" [(ngModel)]="d.dateOfBirth" /></label>
+            <label class="field">Phone *<input name="p" required maxlength="20" inputmode="tel" placeholder="03XX XXXXXXX" [(ngModel)]="d.phone" /></label>
+            <label class="field">Email *<input name="em" type="email" required maxlength="200" autocomplete="off" [(ngModel)]="d.email" /></label>
+            <label class="field">Date of birth *<input name="dob" type="date" required [max]="dobMax" [(ngModel)]="d.dateOfBirth" /></label>
+            <label class="field">Gender<select name="g" [(ngModel)]="d.gender">
+              <option [ngValue]="null">Not set</option>
+              @for (x of genders; track x) { <option [ngValue]="x">{{ x }}</option> }
+            </select></label>
+            <label class="field">Nationality<select name="nat" [(ngModel)]="d.nationality">
+              <option [ngValue]="null">Not set</option>
+              @for (x of nationalities; track x) { <option [ngValue]="x">{{ x }}</option> }
+            </select></label>
+            <label class="field">CNIC<input name="cnic" inputmode="numeric" maxlength="15" placeholder="35202-1234567-1" autocomplete="off" [(ngModel)]="d.cnic" /></label>
             <label class="field">Address<input name="a" [(ngModel)]="d.address" /></label>
-            <label class="field">Department<select name="dep" [(ngModel)]="d.departmentId"><option [ngValue]="null">Not set</option>@for (g of departments(); track g.id) { <option [ngValue]="g.id">{{ g.name }}</option> }</select></label>
+            <label class="field">Emergency contact name<input name="ecn" maxlength="100" [(ngModel)]="d.emergencyContactName" /></label>
+            <label class="field">Emergency contact phone<input name="e" inputmode="tel" maxlength="200" [(ngModel)]="d.emergencyContact" /></label>
+          </div>
+          <div class="eyebrow">License</div>
+          <div class="grid">
             <label class="field">License no. *<input name="l" required maxlength="30" [(ngModel)]="d.licenseNo" placeholder="LHR-D-10002" /></label>
-            <label class="field">License expires *<input name="le" required type="date" [min]="tomorrow" [(ngModel)]="d.licenseExpiresOn" /></label>
+            <label class="field">License expires *<input name="le" type="date" required [min]="tomorrow" [(ngModel)]="d.licenseExpiresOn" /></label>
+          </div>
+          <div class="eyebrow">Organisation</div>
+          <div class="grid">
+            <label class="field">Branch<select name="br" [(ngModel)]="d.branchId">
+              <option [ngValue]="null">Not set</option>
+              @for (b of choices().branches; track b.id) { <option [ngValue]="b.id">{{ b.name }}</option> }
+            </select></label>
+            <label class="field">Department<select name="dep" [(ngModel)]="d.departmentId">
+              <option [ngValue]="null">Not set</option>
+              @for (x of departmentsFor(d.branchId); track x.id) { <option [ngValue]="x.id">{{ x.name }}</option> }
+            </select></label>
             <label class="field">Hire date<input name="h" type="date" [max]="today" [(ngModel)]="d.hireDate" /></label>
-            <label class="field">Emergency contact<input name="e" [(ngModel)]="d.emergencyContact" /></label>
           </div>
           @if (tried() && problems().length) {
             <ul class="problems" role="alert">@for (p of problems(); track p) { <li>{{ p }}</li> }</ul>
@@ -111,7 +117,6 @@ function splitCsv(line: string): string[] {
     }
   `,
   styles: [`.form{padding:20px 24px;display:flex;flex-direction:column;gap:14px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
-    .log{margin:0;padding-left:18px;max-height:200px;overflow:auto;font-size:13px}.log li.bad{color:var(--bad-fg)} code{font-size:12px}
     .problems{margin:0;padding-left:18px;color:var(--bad-fg);font-size:13px}`],
 })
 export class DriversLayoutComponent {
@@ -119,16 +124,18 @@ export class DriversLayoutComponent {
   tenant = inject(TenantService);
   private toast = inject(ToastService);
   private router = inject(Router);
-  readonly cols = CSV_COLS.join(',');
+  private dialog = inject(MatDialog);
+  /** As the old /drivers/new route required. */
+  readonly canCreate = inject(AuthService).hasPermission('Driver.Create');
+  readonly genders = DRIVER_GENDERS;
+  readonly nationalities = DRIVER_NATIONALITIES;
 
   pending = signal(0);
   tabs = signal<SectionTab[]>(this.makeTabs(0));
-  importOpen = signal(false); addOpen = signal(false); importing = signal(false); saving = signal(false);
-  importLog = signal<{ ok: boolean; text: string }[]>([]);
-  file: File | null = null;
+  addOpen = signal(false); saving = signal(false);
   name = '';
-  d: DriverProfileData = {};
-  departments = signal<VehicleGroup[]>([]);
+  d: DriverProfileData = emptyDriver();
+  choices = signal<FormChoices>({ branches: [], departments: [], currencies: [] });
   tried = signal(false);
   problems = signal<string[]>([]);
   readonly today = toZonedDateInput(new Date());
@@ -141,9 +148,14 @@ export class DriversLayoutComponent {
       untracked(() => {
         // the tab badge needs no safety scores: first answer only
         this.api.roster({}).pipe(take(1)).subscribe((r) => this.tabs.set(this.makeTabs(r.rows.filter((x) => x.verification === 'Pending').length)));
-        this.api.groups().subscribe({ next: (g) => this.departments.set(g), error: () => this.departments.set([]) });
+        this.api.formChoices().subscribe((c) => this.choices.set(c));
       });
     });
+  }
+
+  departmentsFor(branchId?: number | null) {
+    const all = this.choices().departments;
+    return branchId ? all.filter((x) => !x.branchId || x.branchId === branchId) : all;
   }
 
   private makeTabs(pending: number): SectionTab[] {
@@ -153,6 +165,7 @@ export class DriversLayoutComponent {
       { label: 'Safety & events', link: '/fleet-v2/drivers/safety' },
       { label: 'Licenses & documents', link: '/fleet-v2/drivers/licenses' },
       { label: 'Verification queue', link: '/fleet-v2/drivers/verification', badge: pending || null },
+      { label: 'Client ratings', link: '/fleet-v2/drivers/client-ratings' },
     ];
   }
 
@@ -168,39 +181,10 @@ export class DriversLayoutComponent {
     });
   }
 
-  template(): void {
-    downloadBlob(new Blob([CSV_COLS.join(',') + '\r\nAli Raza,03001234567,ali.raza@example.com,1990-04-12,"Township, Lahore",LHR-D-20001,2028-05-01,Transport,2026-01-15,0300 0000000\r\n'], { type: 'text/csv' }), 'drivers-import-template.csv');
-  }
-
-  async runImport(): Promise<void> {
-    if (!this.file) return;
-    const text = (await this.file.text()).replace(/^﻿/, '');
-    const lines = text.split(/\r?\n/).filter((l) => l.trim());
-    const head = splitCsv(lines[0] ?? '').map((h) => h.trim().toLowerCase());
-    const idx = (c: string) => head.indexOf(c.toLowerCase());
-    if (idx('FullName') < 0) { this.importLog.set([{ ok: false, text: 'Header must include FullName.' }]); return; }
-    const rows = lines.slice(1, 1001).map((l, i) => {
-      const f = splitCsv(l); const g = (c: string) => { const j = idx(c); return j >= 0 && f[j]?.trim() ? f[j].trim() : null; };
-      const department = g('Department');
-      const departmentId = department ? this.departments().find((x) => x.name.trim().toLowerCase() === department.toLowerCase())?.id ?? null : null;
-      return { line: i + 2, name: g('FullName') ?? '', data: { phone: g('Phone'), email: g('Email'), dateOfBirth: g('DateOfBirth'), address: g('Address'), licenseNo: g('LicenseNo'),
-        licenseExpiresOn: g('LicenseExpiresOn'), department, departmentId, hireDate: g('HireDate'), emergencyContact: g('EmergencyContact') } as DriverProfileData };
-    });
-    this.importing.set(true);
-    from(rows).pipe(
-      concatMap((r) => {
-        const problems = driverFormProblems(r.name, r.data, this.today);
-        if (r.data.department && r.data.departmentId == null) problems.push(`Department "${r.data.department}" not found`);
-        return problems.length ? of({ ok: false, text: `Row ${r.line}: ${problems.join(' ')}` })
-          : this.api.createDriver(r.name, r.data).pipe(map(() => ({ ok: true, text: `Row ${r.line}: ${r.name} added` })),
-              catchError((e) => of({ ok: false, text: `Row ${r.line}: ${e?.error?.message ?? 'failed'}` })));
-      }),
-      toArray(),
-    ).subscribe((log) => {
-      this.importing.set(false); this.importLog.set(log);
-      const ok = log.filter((l) => l.ok).length;
-      this.toast.show(`${ok} of ${log.length} driver(s) imported`, ok === log.length ? 'ok' : 'info');
-      if (ok) this.tenant.version.update((v) => v + 1);
+  /** The old driver page's import (CSV or Excel, dry run, skip duplicates) through the API's bulk create. */
+  openImport(): void {
+    this.dialog.open(BulkDriverImportDialogComponent, { width: '800px' }).afterClosed().subscribe((r) => {
+      if (r?.created) this.tenant.version.update((v) => v + 1);
     });
   }
 
@@ -213,10 +197,14 @@ export class DriversLayoutComponent {
     this.saving.set(true);
     this.api.createDriver(n, data).subscribe({
       next: (id) => {
-        this.saving.set(false); this.addOpen.set(false); this.toast.show(`${n} added`); this.name = ''; this.d = {}; this.tried.set(false); this.problems.set([]);
+        this.saving.set(false); this.addOpen.set(false); this.toast.show(`${n} added`); this.name = ''; this.d = emptyDriver(); this.tried.set(false); this.problems.set([]);
         this.tenant.version.update((v) => v + 1); void this.router.navigate(['/fleet-v2/drivers', id]);
       },
       error: () => this.saving.set(false),
     });
   }
+}
+
+function emptyDriver(): DriverProfileData {
+  return { branchId: null, departmentId: null, gender: null, nationality: null };
 }
