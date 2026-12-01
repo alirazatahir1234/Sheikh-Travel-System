@@ -307,8 +307,12 @@ class AuthRepository extends ChangeNotifier {
         : 'fleet';
     // ignore: unawaited_futures
     PushRegistrationService.instance.start(_dio, appName: appName);
-    // ignore: unawaited_futures
-    DeviceRegistrationService(_dio).registerCurrentDevice();
+    // The register endpoint is Driver-only on the API; owner and staff
+    // logins only produced a 403 there.
+    if (shouldRegisterDevice(session)) {
+      // ignore: unawaited_futures
+      DeviceRegistrationService(_dio).registerCurrentDevice();
+    }
     // Sign-out cancels the periodic GPS drain/heartbeat; re-arm it so a
     // re-login in the same app run keeps background sync working.
     unawaited(GpsBackgroundService.registerDrainTask());

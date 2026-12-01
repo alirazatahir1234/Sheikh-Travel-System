@@ -4,10 +4,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../api/api_endpoints.dart';
 import '../api/dio_client.dart';
 import 'device_integrity_service.dart';
+import '../../features/auth/domain/auth_models.dart';
 
 final deviceRegistrationProvider = Provider<DeviceRegistrationService>(
   (ref) => DeviceRegistrationService(ref.read(dioProvider)),
 );
+
+/// `POST /driver-app/devices/register` is `[Authorize(Roles = "Driver")]`,
+/// so only sessions that carry the Driver role register this phone.
+bool shouldRegisterDevice(FleetSession session) =>
+    session.authMode == AuthMode.driver || session.hasRole(FleetRole.driver);
 
 class DeviceRegistrationService {
   DeviceRegistrationService(this._dio);
