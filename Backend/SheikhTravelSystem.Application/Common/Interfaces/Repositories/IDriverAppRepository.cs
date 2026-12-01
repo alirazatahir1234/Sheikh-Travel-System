@@ -32,6 +32,13 @@ public interface IDriverAppRepository
     Task<(int VehicleId, int? BookingId)?> GetActiveTripVehicleAsync(int driverId, int tenantId, CancellationToken ct = default);
     Task<(int VehicleId, int? BookingId)?> GetActiveBookingVehicleAsync(int driverId, int tenantId, CancellationToken ct = default);
 
+    /// <summary>
+    /// The driver's trip that was running at <paramref name="atUtc"/> (started at or
+    /// before it, not yet ended at it), whatever its status is now. Used for GPS
+    /// backlog uploaded after the trip ended.
+    /// </summary>
+    Task<(int VehicleId, int? BookingId)?> GetTripVehicleAtAsync(int driverId, int tenantId, DateTime atUtc, CancellationToken ct = default);
+
     // Attendance
     Task<(bool HasOpenCheckIn, bool HasAnyCheckIn)> GetTodayAttendanceStateAsync(int driverId, int tenantId, DateTime attendanceDate, CancellationToken ct = default);
     Task<int> UpdateCheckInAsync(int driverId, int tenantId, DateTime attendanceDate, DateTime now, double? lat, double? lng, CancellationToken ct = default);

@@ -213,6 +213,20 @@ public sealed class DriverAppRepository(IDbConnectionFactory dbFactory) : IDrive
             cancellationToken: ct));
     }
 
+    public async Task<(int VehicleId, int? BookingId)?> GetTripVehicleAtAsync(int driverId, int tenantId, DateTime atUtc, CancellationToken ct = default)
+    {
+        using var connection = dbFactory.CreateConnection();
+        return await connection.QuerySingleOrDefaultAsync<(int VehicleId, int? BookingId)?>(new CommandDefinition(
+            @"SELECT TOP 1 VehicleId, BookingId FROM Trips
+              WHERE DriverId = @DriverId AND TenantId = @TenantId AND IsDeleted = 0
+                AND VehicleId IS NOT NULL
+                AND ActualStart IS NOT NULL AND ActualStart <= @At
+                AND (ActualEnd IS NULL OR ActualEnd >= @At)
+              ORDER BY ActualStart DESC",
+            new { DriverId = driverId, TenantId = tenantId, At = atUtc },
+            cancellationToken: ct));
+    }
+
     public async Task<(int VehicleId, int? BookingId)?> GetActiveBookingVehicleAsync(int driverId, int tenantId, CancellationToken ct = default)
     {
         using var connection = dbFactory.CreateConnection();
