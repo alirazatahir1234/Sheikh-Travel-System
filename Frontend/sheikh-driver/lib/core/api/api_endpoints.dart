@@ -105,9 +105,6 @@ abstract class ApiEndpoints {
   // Device registration / security
   static const deviceRegister = '/driver-app/devices/register';
 
-  // GPS commands (device-level, anonymous)
-  static String completeCommand(int id) => '/gps/commands/$id/complete';
-
   /// ERP GPS Tracking module — same endpoint used by live map ETA.
   static const gpsEta = '/gps/eta';
 

@@ -85,6 +85,10 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
   GoogleMapController? _map;
   bool _loading = true;
   String? _error;
+  // Bumped at the start of every history / trip load. A slow older response
+  // whose sequence is no longer current is dropped, so it cannot overwrite a
+  // newer range or trip the user has since selected.
+  int _loadSeq = 0;
   HistoryReplayBundle? _bundle;
   int _index = 0;
   DateTime? _virtualTime;
@@ -946,6 +950,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
   Future<void> _load() async {
     _stopPlay();
     if (!mounted) return;
+    final seq = ++_loadSeq;
     setState(() {
       _loading = true;
       _error = null;
@@ -963,7 +968,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
             from: _from.toUtc(),
             to: _to.toUtc(),
           );
-      if (!mounted) return;
+      if (!mounted || seq != _loadSeq) return;
       setState(() {
         _trips = trips;
         _loading = false;
@@ -973,7 +978,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
       _refreshSpinController.value = 0;
       _playbackController.setPoints(const []);
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || seq != _loadSeq) return;
       setState(() {
         _loading = false;
         _error = _friendlyError(e);
@@ -996,6 +1001,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
   Future<void> _playTripWindow(GpsTrip trip) async {
     _stopPlay();
     if (!mounted) return;
+    final seq = ++_loadSeq;
     setState(() {
       _loading = true;
       _loadingTripDetail = true;
@@ -1008,11 +1014,11 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
             from: trip.startTime.toUtc(),
             to: trip.endTime.toUtc(),
           );
-      if (!mounted) return;
+      if (!mounted || seq != _loadSeq) return;
       _allStops = bundle.stops;
       _applyReplayBundle(bundle, trip: trip, detail: null, fullRange: false);
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || seq != _loadSeq) return;
       setState(() {
         _loading = false;
         _loadingTripDetail = false;
@@ -1029,6 +1035,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
   }) async {
     _stopPlay();
     if (!mounted) return;
+    final seq = ++_loadSeq;
     setState(() {
       _loading = true;
       _loadingTripDetail = true;
@@ -1037,7 +1044,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
     unawaited(_refreshSpinController.repeat());
     try {
       final detail = await ref.read(fleetApiProvider).getTripDetail(tripKey);
-      if (!mounted) return;
+      if (!mounted || seq != _loadSeq) return;
       final bundle = detail.toHistoryReplayBundle(includeStops: true);
       _applyReplayBundle(
         bundle,
@@ -1046,7 +1053,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
         fullRange: false,
       );
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || seq != _loadSeq) return;
       if (fallbackTrip != null) {
         await _playTripWindow(fallbackTrip);
         return;
@@ -1064,6 +1071,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
   Future<void> _loadFullRange() async {
     _stopPlay();
     if (!mounted) return;
+    final seq = ++_loadSeq;
     setState(() {
       _loading = true;
       _loadingTripDetail = true;
@@ -1078,7 +1086,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
             from: _from.toUtc(),
             to: _to.toUtc(),
           );
-      if (!mounted) return;
+      if (!mounted || seq != _loadSeq) return;
       final points = effectivePlaybackPoints(bundle);
       if (points.isEmpty) {
         setState(() {
@@ -1096,7 +1104,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
       }
       _applyReplayBundle(bundle, trip: null, detail: null, fullRange: true);
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || seq != _loadSeq) return;
       setState(() {
         _loading = false;
         _loadingTripDetail = false;

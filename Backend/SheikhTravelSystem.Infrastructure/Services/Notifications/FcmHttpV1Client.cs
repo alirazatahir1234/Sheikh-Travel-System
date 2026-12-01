@@ -4,6 +4,7 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
 
@@ -14,7 +15,11 @@ namespace SheikhTravelSystem.Infrastructure.Services.Notifications;
 /// </summary>
 public sealed class FcmHttpV1Client(IHttpClientFactory httpClientFactory, ILogger<FcmHttpV1Client> logger)
 {
-    private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web)
+    {
+        // Omit a null `data` block so FCM does not reject the message.
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    };
     private string? _cachedToken;
     private DateTime _tokenExpiresAt = DateTime.MinValue;
     private readonly object _gate = new();
@@ -25,6 +30,7 @@ public sealed class FcmHttpV1Client(IHttpClientFactory httpClientFactory, ILogge
         IReadOnlyList<string> tokens,
         string title,
         string body,
+        IReadOnlyDictionary<string, string>? data = null,
         CancellationToken cancellationToken = default)
     {
         if (tokens.Count == 0)
@@ -38,6 +44,11 @@ public sealed class FcmHttpV1Client(IHttpClientFactory httpClientFactory, ILogge
         var sent = 0;
         var errors = new List<string>();
 
+        // FCM data values must be strings; drop any null/empty entries.
+        var dataBlock = data?
+            .Where(kv => !string.IsNullOrEmpty(kv.Value))
+            .ToDictionary(kv => kv.Key, kv => kv.Value);
+
         foreach (var token in tokens.Distinct())
         {
             var payload = JsonSerializer.Serialize(new
@@ -46,7 +57,12 @@ public sealed class FcmHttpV1Client(IHttpClientFactory httpClientFactory, ILogge
                 {
                     token,
                     notification = new { title, body },
-                    android = new { priority = "high" },
+                    data = dataBlock,
+                    android = new
+                    {
+                        priority = "high",
+                        notification = new { channel_id = "sheikhgo_default" }
+                    },
                     apns = new { headers = new Dictionary<string, string> { ["apns-priority"] = "10" } }
                 }
             }, JsonOpts);

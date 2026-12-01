@@ -210,7 +210,7 @@ class _AlertCard extends ConsumerWidget {
 
     Future<void> open() async {
       if (!notification.isRead && !archived) {
-        await actions.markRead(notification.id);
+        await actions.markReadGroup(notification);
       }
       final session = ref.read(authRepositoryProvider).session;
       final forDriver = session != null &&

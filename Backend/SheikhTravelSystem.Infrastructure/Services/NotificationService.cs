@@ -368,7 +368,9 @@ public class NotificationService : INotificationService
         {
             var result = await sender.SendAsync(new ChannelSendRequest(
                 notificationId, options.UserId, options.TenantId, options.Title, options.Message, channel,
-                options.Email, options.Phone, options.TemplateKey), ct);
+                options.Email, options.Phone, options.TemplateKey,
+                TypeName: options.Type.ToString(), Module: options.Module,
+                ReferenceId: options.ReferenceId), ct);
 
             if (result.Success)
             {

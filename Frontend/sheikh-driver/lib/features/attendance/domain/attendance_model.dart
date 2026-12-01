@@ -38,8 +38,9 @@ class AttendanceRecord {
     return AttendanceRecord(
       id: (json['id'] as num?)?.toInt() ?? 0,
       attendanceType: type,
-      recordedAt:
-          DateTime.tryParse(recordedRaw?.toString() ?? '') ?? DateTime.now(),
+      // Unknown, not "now": a blank time must not read as a fresh punch.
+      recordedAt: DateTime.tryParse(recordedRaw?.toString() ?? '') ??
+          DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
       latitude: (json['latitude'] as num?)?.toDouble(),
       longitude: (json['longitude'] as num?)?.toDouble(),
       notes: (json['notes'])?.toString(),
@@ -105,7 +106,7 @@ class TeamAttendanceRow {
       attendanceDate: parseDate(
             json['attendanceDate'],
           ) ??
-          DateTime.now(),
+          DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
       attendanceStatus: (json['attendanceStatus'] ?? 'Absent')
               .toString(),
       checkInAt: parseDate(json['checkInAt']),

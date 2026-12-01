@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sheikh_go_driver/l10n/generated/app_localizations.dart';
@@ -94,6 +95,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             .read(prefsBoxProvider)
             .put(lastDriverCompanyCodePrefsKey, companyCode);
       }
+      // Let the OS offer to save the credentials it just filled.
+      TextInput.finishAutofillContext();
       ref.invalidate(dashboardProvider);
       ref.invalidate(tripsProvider);
       if (mounted) context.go('/dashboard');
@@ -217,7 +220,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      SgCard(
+                      AutofillGroup(
+                        child: SgCard(
                         padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -269,6 +273,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               keyboardType: TextInputType.visiblePassword,
                               textInputAction: TextInputAction.done,
                               autofillHints: const [AutofillHints.password],
+                              onFieldSubmitted: (_) => _login(),
                               decoration: InputDecoration(
                                 labelText: 'Password',
                                 prefixIcon:
@@ -295,6 +300,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 controller: _companyCtrl,
                                 keyboardType: TextInputType.text,
                                 textInputAction: TextInputAction.done,
+                                onFieldSubmitted: (_) => _login(),
                                 decoration: const InputDecoration(
                                   labelText: 'Company code',
                                   hintText: 'Ask your company admin',
@@ -309,27 +315,40 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             const SizedBox(height: 8),
                             Row(
                               children: [
-                                SizedBox(
-                                  height: 28,
-                                  width: 28,
-                                  child: Checkbox(
-                                    value: _rememberMe,
-                                    onChanged: (v) =>
-                                        setState(() => _rememberMe = v ?? true),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    'Remember me',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodyMedium
-                                        ?.copyWith(
-                                          color: p.textSecondary,
+                                InkWell(
+                                  borderRadius: BorderRadius.circular(8),
+                                  onTap: () => setState(
+                                      () => _rememberMe = !_rememberMe),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8, vertical: 12),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        SizedBox(
+                                          height: 24,
+                                          width: 24,
+                                          child: Checkbox(
+                                            value: _rememberMe,
+                                            onChanged: (v) => setState(
+                                                () => _rememberMe = v ?? true),
+                                          ),
                                         ),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          'Remember me',
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodyMedium
+                                              ?.copyWith(
+                                                color: p.textSecondary,
+                                              ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
+                                const Spacer(),
                                 TextButton(
                                   onPressed: () =>
                                       context.push('/forgot-password'),
@@ -386,6 +405,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             ),
                           ],
                         ),
+                      ),
                       ),
                       const SizedBox(height: 16),
                       Row(

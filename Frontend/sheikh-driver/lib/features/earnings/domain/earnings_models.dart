@@ -11,7 +11,8 @@ class EarningsDay {
 
   factory EarningsDay.fromJson(Map<String, dynamic> json) {
     return EarningsDay(
-      date: DateTime.tryParse(json['date']?.toString() ?? '') ?? DateTime.now(),
+      date: DateTime.tryParse(json['date']?.toString() ?? '') ??
+          DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
       amount: (json['amount'] as num?)?.toDouble() ?? 0,
       tripCount: (json['tripCount'] as num?)?.toInt() ?? 0,
     );

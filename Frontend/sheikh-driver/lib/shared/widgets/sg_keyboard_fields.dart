@@ -82,6 +82,7 @@ TextFormField sgImeSafeTextFormField({
   TextCapitalization textCapitalization = TextCapitalization.none,
   List<TextInputFormatter>? inputFormatters,
   ValueChanged<String>? onChanged,
+  ValueChanged<String>? onFieldSubmitted,
   FormFieldValidator<String>? validator,
   Iterable<String>? autofillHints,
 }) {
@@ -100,6 +101,7 @@ TextFormField sgImeSafeTextFormField({
     textCapitalization: textCapitalization,
     inputFormatters: inputFormatters,
     onChanged: onChanged,
+    onFieldSubmitted: onFieldSubmitted,
     validator: validator,
     autofillHints: autofillHints ?? const <String>[],
     autocorrect: false,

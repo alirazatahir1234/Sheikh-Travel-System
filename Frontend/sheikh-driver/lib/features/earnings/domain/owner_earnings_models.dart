@@ -15,7 +15,8 @@ class OwnerEarningsDay {
 
   factory OwnerEarningsDay.fromJson(Map<String, dynamic> json) {
     return OwnerEarningsDay(
-      date: DateTime.tryParse(json['date']?.toString() ?? '') ?? DateTime.now(),
+      date: DateTime.tryParse(json['date']?.toString() ?? '') ??
+          DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
       grossRevenue: (json['grossRevenue'] as num?)?.toDouble() ?? 0,
       driverShare: (json['driverShare'] as num?)?.toDouble() ?? 0,
       ownerRemaining: (json['ownerRemaining'] as num?)?.toDouble() ?? 0,

@@ -42,10 +42,18 @@ class FleetHubScreen extends ConsumerWidget {
     final deepLinkStatus = _statusFromQuery(statusQ);
     if (deepLinkStatus != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!context.mounted) return;
         final hub = ref.read(fleetHubProvider).valueOrNull;
-        if (hub == null) return;
-        if (hub.filters.status == deepLinkStatus) return;
-        ref.read(fleetHubProvider.notifier).applyStatusFilter(deepLinkStatus);
+        if (hub == null) return; // wait for data; retried on the next build
+        if (hub.filters.status != deepLinkStatus) {
+          ref.read(fleetHubProvider.notifier).applyStatusFilter(deepLinkStatus);
+        }
+        // Consume the deep-link query so it applies once. Otherwise every
+        // rebuild re-applied it and the user could never clear the filter.
+        final uri = GoRouterState.of(context).uri;
+        if (uri.queryParameters.containsKey('status')) {
+          context.replace(uri.path);
+        }
       });
     }
 

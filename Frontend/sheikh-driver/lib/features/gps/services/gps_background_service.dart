@@ -77,6 +77,7 @@ Future<void> _backgroundGpsMaintenance({required bool captureFix}) async {
             bookingId: GpsSessionStore.bookingId,
             heading: pos.heading,
             accuracy: pos.accuracy,
+            isMocked: pos.isMocked,
           ));
         }
       } catch (_) {}
@@ -90,19 +91,66 @@ Future<void> _backgroundGpsMaintenance({required bool captureFix}) async {
 
   if (LocationQueue.isEmpty) return;
 
+  // The 60-minute JWT usually expires before a backgrounded phone next drains.
+  // Refresh once per run on the first 401 so the backlog uploads instead of
+  // being retried forever with a dead token. The foreground tracker is off
+  // here (guard above), so there is no concurrent writer rotating the token.
+  var refreshed = false;
   try {
     // Batches of kLocationBatchSize; delete only what each request carried.
     for (var round = 0; round < 25; round++) {
       final batch = LocationQueue.peek(kLocationBatchSize);
       if (batch.isEmpty) break;
-      final res = await dio.post('/driver-app/location/batch', data: {
-        'positions': batch.map((e) => e.location.toApiJson()).toList(),
-      });
-      if (!locationBatchStored(res.data)) break;
-      await LocationQueue.removeKeys(batch.map((e) => e.key));
+      try {
+        final res = await dio.post<dynamic>('/driver-app/location/batch', data: {
+          'positions': batch.map((e) => e.location.toApiJson()).toList(),
+        });
+        if (!locationBatchStored(res.data)) break;
+        await LocationQueue.removeKeys(batch.map((e) => e.key));
+      } on DioException catch (e) {
+        if (e.response?.statusCode == 401 && !refreshed) {
+          refreshed = true;
+          final newToken = await _refreshBackgroundAccessToken(dio, storage);
+          if (newToken == null) break;
+          dio.options.headers['Authorization'] = 'Bearer $newToken';
+          continue; // retry the same batch with the fresh token
+        }
+        rethrow;
+      }
     }
   } catch (_) {
     // Leave the rest queued — retried on the next task run / app resume.
+  }
+}
+
+/// Rotates the access token from the stored refresh token, writing the new
+/// tokens back to secure storage. Returns the new access token, or null when
+/// no refresh token is stored or the server refuses it. Mirrors the foreground
+/// refresh; the drain guard ensures the main isolate is not rotating in parallel.
+Future<String?> _refreshBackgroundAccessToken(
+  Dio dio,
+  FlutterSecureStorage storage,
+) async {
+  final refreshToken = await storage.read(key: 'fleet_refresh_token') ??
+      await storage.read(key: 'driver_refresh_token');
+  if (refreshToken == null || refreshToken.isEmpty) return null;
+  try {
+    final res = await dio.post<Map<String, dynamic>>(
+      '/auth/refresh-token',
+      data: {'refreshToken': refreshToken},
+      options: Options(headers: {'Authorization': null}),
+    );
+    final data = res.data?['data'] as Map<String, dynamic>?;
+    final newToken = data?['accessToken'] as String?;
+    final newRefresh = data?['refreshToken'] as String?;
+    if (newToken == null || newToken.isEmpty) return null;
+    await storage.write(key: 'fleet_access_token', value: newToken);
+    if (newRefresh != null && newRefresh.isNotEmpty) {
+      await storage.write(key: 'fleet_refresh_token', value: newRefresh);
+    }
+    return newToken;
+  } catch (_) {
+    return null;
   }
 }
 

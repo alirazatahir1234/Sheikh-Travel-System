@@ -35,6 +35,15 @@ Future<void> showIncidentDetailSheet(
   );
 }
 
+void _showActionError(BuildContext context, Object error) {
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(ErrorHandler.message(error)),
+      backgroundColor: AppColors.error,
+    ),
+  );
+}
+
 class IncidentDetailSheet extends ConsumerStatefulWidget {
   const IncidentDetailSheet({
     super.key,
@@ -328,8 +337,14 @@ class _IncidentDetailSheetState extends ConsumerState<IncidentDetailSheet> {
                 if ((a.canAcknowledge || isDemo) && !a.isAcknowledged)
                   FilledButton(
                     onPressed: () async {
-                      await ref.read(alertsProvider.notifier).acknowledge(a.id);
-                      if (context.mounted) Navigator.pop(context);
+                      try {
+                        await ref
+                            .read(alertsProvider.notifier)
+                            .acknowledge(a.id);
+                        if (context.mounted) Navigator.pop(context);
+                      } catch (e) {
+                        if (context.mounted) _showActionError(context, e);
+                      }
                     },
                     child: Text(context.l10n.acknowledge),
                   ),
@@ -369,14 +384,20 @@ class _IncidentDetailSheetState extends ConsumerState<IncidentDetailSheet> {
                       );
                       controller.dispose();
                       if (name == null || name.isEmpty) return;
-                      await ref.read(alertsProvider.notifier).assign(
-                        ids: [a.id],
-                        assignedToName: name,
-                      );
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(context.l10n.assignedTo(name))),
+                      try {
+                        await ref.read(alertsProvider.notifier).assign(
+                          ids: [a.id],
+                          assignedToName: name,
                         );
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                                content:
+                                    Text(context.l10n.assignedTo(name))),
+                          );
+                        }
+                      } catch (e) {
+                        if (context.mounted) _showActionError(context, e);
                       }
                     },
                     icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
@@ -385,23 +406,31 @@ class _IncidentDetailSheetState extends ConsumerState<IncidentDetailSheet> {
                 if (a.canResolve || isDemo)
                   FilledButton.tonal(
                     onPressed: () async {
-                      await ref.read(alertsProvider.notifier).resolve(
-                            a.id,
-                            notes: _notes.text.trim().isEmpty
-                                ? null
-                                : _notes.text.trim(),
-                          );
-                      if (context.mounted) Navigator.pop(context);
+                      try {
+                        await ref.read(alertsProvider.notifier).resolve(
+                              a.id,
+                              notes: _notes.text.trim().isEmpty
+                                  ? null
+                                  : _notes.text.trim(),
+                            );
+                        if (context.mounted) Navigator.pop(context);
+                      } catch (e) {
+                        if (context.mounted) _showActionError(context, e);
+                      }
                     },
                     child: Text(context.l10n.resolve),
                   ),
                 if (a.canArchive || isDemo)
                   OutlinedButton(
                     onPressed: () async {
-                      await ref
-                          .read(alertsProvider.notifier)
-                          .archive(a.id, reason: _notes.text.trim());
-                      if (context.mounted) Navigator.pop(context);
+                      try {
+                        await ref
+                            .read(alertsProvider.notifier)
+                            .archive(a.id, reason: _notes.text.trim());
+                        if (context.mounted) Navigator.pop(context);
+                      } catch (e) {
+                        if (context.mounted) _showActionError(context, e);
+                      }
                     },
                     child: Text(context.l10n.archive),
                   ),

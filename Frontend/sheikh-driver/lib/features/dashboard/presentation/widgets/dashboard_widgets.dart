@@ -97,8 +97,12 @@ class OpsHeaderCard extends ConsumerWidget {
     final p = context.sg;
     final first = name.trim().split(RegExp(r'\s+')).first;
     final greeting = dashboardGreeting();
-    final syncLabel = lastSyncedAt == null
-        ? context.l10n.syncedJustNow
+    // A null timestamp means the load did not succeed: show an honest offline
+    // state (amber), not a green "Synced just now" over stale/zero data.
+    final offline = lastSyncedAt == null;
+    final syncColor = offline ? AppColors.warning : AppColors.success;
+    final syncLabel = offline
+        ? 'Offline · not synced'
         : 'Synced '
             '${formatRelativeTime(lastSyncedAt!, l10n: l10nOf(context))}';
     final tenantLabel = (companyName != null && companyName!.trim().isNotEmpty)
@@ -132,17 +136,31 @@ class OpsHeaderCard extends ConsumerWidget {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Image.asset(
-                        AppBrand.logoOnLightAsset,
-                        height: 36,
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, __, ___) => Image.asset(
-                          AppBrand.logoAsset,
+                      Builder(builder: (context) {
+                        // The official logo sits on an opaque white plate, which
+                        // reads as a white tile in dark mode — use the nexus mark
+                        // there instead.
+                        final dark = Theme.of(context).brightness ==
+                            Brightness.dark;
+                        final primary = dark
+                            ? AppBrand.logoAsset
+                            : AppBrand.logoOnLightAsset;
+                        final fallback = dark
+                            ? AppBrand.logoOnLightAsset
+                            : AppBrand.logoAsset;
+                        return Image.asset(
+                          primary,
                           height: 36,
                           fit: BoxFit.contain,
-                          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                        ),
-                      ),
+                          errorBuilder: (_, __, ___) => Image.asset(
+                            fallback,
+                            height: 36,
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, __, ___) =>
+                                const SizedBox.shrink(),
+                          ),
+                        );
+                      }),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(
@@ -324,19 +342,19 @@ class OpsHeaderCard extends ConsumerWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(
-                    color: AppColors.success.withValues(alpha: 0.10),
+                    color: syncColor.withValues(alpha: 0.10),
                     borderRadius: BorderRadius.circular(999),
                     border: Border.all(
-                      color: AppColors.success.withValues(alpha: 0.22),
+                      color: syncColor.withValues(alpha: 0.22),
                     ),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
-                        Icons.sync_rounded,
+                      Icon(
+                        offline ? Icons.cloud_off_rounded : Icons.sync_rounded,
                         size: 12,
-                        color: AppColors.success,
+                        color: syncColor,
                       ),
                       const SizedBox(width: 4),
                       Text(
@@ -2044,6 +2062,7 @@ class KpiStrip extends StatelessWidget {
     this.viewAllLabel,
     this.viewAllRoute,
     this.itemRoutes,
+    this.showDistribution = true,
   });
   final List<(String, String, Color)> items;
   final String? title;
@@ -2052,6 +2071,11 @@ class KpiStrip extends StatelessWidget {
 
   /// Optional per-cell routes (same length as [items]).
   final List<String?>? itemRoutes;
+
+  /// The % distribution bar only makes sense when the cells are parts of one
+  /// whole. For the driver strip (assigned / completed / inbox are unrelated
+  /// counts) it is disabled so the percentages are not misleading.
+  final bool showDistribution;
 
   @override
   Widget build(BuildContext context) {
@@ -2158,7 +2182,7 @@ class KpiStrip extends StatelessWidget {
                   ],
                 ],
               ),
-              if (total > 0) ...[
+              if (showDistribution && total > 0) ...[
                 const SizedBox(height: 10),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(4),
@@ -2260,6 +2284,35 @@ class MyVehicleCard extends StatelessWidget {
                           ),
                         ),
                       ),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: driver.clockedIn
+                                  ? AppColors.success
+                                  : p.textMuted,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            driver.clockedIn ? 'On duty' : 'Off duty',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: driver.clockedIn
+                                  ? AppColors.success
+                                  : p.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),

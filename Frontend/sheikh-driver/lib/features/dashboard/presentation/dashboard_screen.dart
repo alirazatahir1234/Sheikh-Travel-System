@@ -309,6 +309,9 @@ class DashboardScreen extends ConsumerWidget {
             (context.l10n.inbox, '${d.unreadNotifications}', AppColors.error),
           ],
           itemRoutes: const [null, null, null, '/notifications'],
+          // Assigned already contains completed + remaining, and inbox is an
+          // unrelated count, so the summed distribution bar is meaningless.
+          showDistribution: false,
         );
       case DashboardWidgetId.driverPerformance:
         return const DriverPerformanceCard();

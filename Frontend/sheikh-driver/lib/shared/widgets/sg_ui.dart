@@ -66,6 +66,12 @@ class StatusBadge extends StatelessWidget {
     // Colour comes from the English API value; the text is translated.
     final c = color ?? AppColors.statusColor(label);
     final shown = trUi(context.l10n, label);
+    // The bright status colour on the 12% tint failed WCAG in light mode
+    // (cyan 1.7:1, amber 2.0:1, green 2.3:1). Darken the text on the light
+    // tint; on the dark tint the bright colour already has enough contrast.
+    final textColor = Theme.of(context).brightness == Brightness.dark
+        ? c
+        : readableOnTint(c);
     // State is shown by colour too; screen readers get it as words.
     return Semantics(
       label: context.l10n.status3(shown),
@@ -82,7 +88,7 @@ class StatusBadge extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            color: c,
+            color: textColor,
             fontSize: 11,
             fontWeight: FontWeight.w700,
             letterSpacing: 0.15,
@@ -90,6 +96,14 @@ class StatusBadge extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// A darker shade of [c] (≈ the 700/800 tone) that reaches readable contrast
+  /// on the light status tint while keeping the hue recognisable.
+  @visibleForTesting
+  static Color readableOnTint(Color c) {
+    final hsl = HSLColor.fromColor(c);
+    return hsl.withLightness(hsl.lightness.clamp(0.0, 0.32)).toColor();
   }
 }
 

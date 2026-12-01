@@ -132,6 +132,10 @@ void main() {
           'reads data inside an AI tool payload, not the API envelope',
       'lib/features/ai/domain/ai_structured_payload.dart':
           'reads data inside an AI tool payload, not the API envelope',
+      'lib/features/gps/services/gps_upload_result.dart':
+          'isExplicitFailure guards; the data read counts per-point rejections',
+      'lib/features/gps/services/gps_background_service.dart':
+          'background isolate refresh envelope; cannot use the Riverpod parser',
     };
     // Changed on open High branches (fix/mobile-offline-rejections,
     // fix/mobile-tracking-trip-lifecycle, fix/mobile-gps-ingest,

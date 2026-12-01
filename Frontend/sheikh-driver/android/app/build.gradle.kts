@@ -88,13 +88,19 @@ android {
         release {
             signingConfig = if (hasReleaseKeystore) {
                 signingConfigs.getByName("release")
-            } else {
+            } else if (project.hasProperty("allowDebugSignedRelease")) {
                 logger.warn(
-                    "WARNING: android/key.properties not found — release is signed with the DEBUG key. " +
-                        "Play Console will reject this AAB. Copy key.properties.example → key.properties and point storeFile at your upload .jks.",
+                    "WARNING: signing the release with the DEBUG key (-PallowDebugSignedRelease). " +
+                        "For local smoke builds only — Play Console will reject this AAB.",
                 )
-                // Local/CI without keystore — still produces a release AAB for smoke builds only.
                 signingConfigs.getByName("debug")
+            } else {
+                // Fail loudly instead of silently shipping a debug-signed release.
+                throw GradleException(
+                    "android/key.properties not found — refusing to sign a release build with the DEBUG key. " +
+                        "Copy key.properties.example → key.properties and point storeFile at your upload .jks, " +
+                        "or pass -PallowDebugSignedRelease for a local smoke build only.",
+                )
             }
             isMinifyEnabled = true
             isShrinkResources = true

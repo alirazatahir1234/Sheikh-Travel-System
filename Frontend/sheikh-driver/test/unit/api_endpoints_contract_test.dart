@@ -17,10 +17,7 @@ const _backendControllers = '../../Backend/SheikhTravelSystem.API/Controllers';
 
 /// Known open defects, each tracked as its own finding. Remove an entry when
 /// it is fixed; the test fails if an entry starts resolving.
-const _knownMissing = <String, String>{
-  'ownerEarnings':
-      'Mobile audit High: GET /settlements/owner-earnings has no backend route.',
-};
+const _knownMissing = <String, String>{};
 
 String _norm(String path) {
   var p = path.trim().toLowerCase();

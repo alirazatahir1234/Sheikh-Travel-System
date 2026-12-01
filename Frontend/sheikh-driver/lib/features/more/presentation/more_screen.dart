@@ -60,11 +60,15 @@ class MoreScreen extends ConsumerWidget {
           GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 3,
               mainAxisSpacing: 12,
               crossAxisSpacing: 12,
-              childAspectRatio: 0.92,
+              // A fixed aspect ratio overflowed the icon + label at larger text
+              // sizes; grow the tile height with the text scale instead.
+              mainAxisExtent:
+                  (116 * MediaQuery.textScalerOf(context).scale(1))
+                      .clamp(116.0, 188.0),
             ),
             itemCount: entries.length,
             itemBuilder: (context, index) {

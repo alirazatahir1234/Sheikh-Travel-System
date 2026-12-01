@@ -167,20 +167,9 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> {
 
     _trackingVehicleId = active!.vehicleId;
 
-    await SignalRService.instance.connect(
-      (type, id) async {
-        await ref.read(dioProvider).post<dynamic>(ApiEndpoints.completeCommand(id));
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Engine command received: $type'),
-              backgroundColor: AppColors.warning,
-            ),
-          );
-        }
-      },
-      vehicleId: active.vehicleId,
-    );
+    // The hub pushes location and SOS only. Engine-command acknowledgement is
+    // the device/Traccar's job; the app must not call the device-key endpoint.
+    await SignalRService.instance.connect(vehicleId: active.vehicleId);
 
     final err = await ref.read(backgroundGpsProvider).start(
           vehicleId: active.vehicleId!,
@@ -225,7 +214,7 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> {
     _fallbackPoll?.cancel();
     _fallbackPoll = null;
     _trackingVehicleId = null;
-    await ref.read(backgroundGpsProvider).stop(flushBacklog: true);
+    await ref.read(backgroundGpsProvider).stop();
     await SignalRService.instance.disconnect();
   }
 
@@ -432,77 +421,5 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> {
         ],
       ),
     );
-  }
-
-  Future<void> _showSosDialog(Position? position) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: const Row(
-          children: [
-            Icon(Icons.sos, color: AppColors.error),
-            SizedBox(width: 8),
-            Text('Send SOS Alert', style: TextStyle(color: AppColors.error)),
-          ],
-        ),
-        content: const Text(
-          'This will immediately alert your dispatcher with your current location. Only use in an emergency.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
-            child: const Text('Send SOS'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed != true || !mounted) return;
-
-    if (position == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Location required for SOS. Enable GPS and wait for a fix, then try again.',
-          ),
-          backgroundColor: AppColors.error,
-        ),
-      );
-      return;
-    }
-
-    try {
-      await ref.read(dioProvider).post<dynamic>(
-        ApiEndpoints.sos,
-        data: {
-          'latitude': position.latitude,
-          'longitude': position.longitude,
-        },
-      );
-      // ignore: unawaited_futures
-      AnalyticsService.instance.sosSent();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('SOS alert sent to dispatcher'),
-            backgroundColor: AppColors.error,
-            duration: Duration(seconds: 5),
-          ),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text('SOS failed: ${ErrorHandler.message(e)}'),
-              backgroundColor: AppColors.error),
-        );
-      }
-    }
   }
 }

@@ -338,7 +338,11 @@ class AuthRepository extends ChangeNotifier {
     final context = await _api.fetchCompanyContext();
     if (context == null || _session?.userId != current.userId) return;
     final enriched = current.copyWith(companyContext: context);
-    await _persist(enriched);
+    // Only the session JSON changes here. The token keys may have been rotated
+    // by the refresh interceptor since this session was restored, so leave
+    // them untouched — persisting the stale login-time tokens would force a
+    // sign-out on the next request.
+    await _persist(enriched, persistTokens: false);
     _session = enriched;
     notifyListeners();
   }
@@ -431,9 +435,11 @@ class AuthRepository extends ChangeNotifier {
     }
   }
 
-  Future<void> _persist(FleetSession session) async {
-    await _storage.write(key: _accessTokenKey, value: session.accessToken);
-    await _storage.write(key: _refreshTokenKey, value: session.refreshToken);
+  Future<void> _persist(FleetSession session, {bool persistTokens = true}) async {
+    if (persistTokens) {
+      await _storage.write(key: _accessTokenKey, value: session.accessToken);
+      await _storage.write(key: _refreshTokenKey, value: session.refreshToken);
+    }
     final remember = await _storage.read(key: _rememberMeKey);
     if (remember == 'true') {
       await _storage.write(

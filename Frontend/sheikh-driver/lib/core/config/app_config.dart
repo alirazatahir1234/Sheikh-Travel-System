@@ -97,7 +97,7 @@ class AppConfig {
   /// Prefer this over `*.trycloudflare.com` quick tunnels (hostname changes on
   /// restart). Override anytime with `--dart-define=API_BASE_URL=...`.
   static const String defaultProductionApiBaseUrl =
-      'http://20.174.1.230:5082/api';
+      'https://20-174-1-230.sslip.io/api';
 
   /// Compile-time override from `--dart-define=API_BASE_URL=...`.
   /// Empty means “use [resolvedBaseUrl] env/platform default”.
