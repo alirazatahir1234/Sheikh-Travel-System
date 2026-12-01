@@ -1,0 +1,105 @@
+<app-ai-area-nav></app-ai-area-nav>
+<main class="page">
+  <div class="wrap">
+    <div class="head">
+      <span class="crumb">Settings / SheikhGo AI</span>
+      <h1>AI settings</h1>
+    </div>
+
+    <p class="hint" *ngIf="loading">Loading AI settings…</p>
+
+    <ng-container *ngIf="!loading">
+      <div class="kpis" *ngIf="usage as u">
+        <div class="card kpi">
+          <span class="lbl">Questions · {{ u.windowLabel }}</span>
+          <strong>{{ u.questions | number }}</strong>
+          <span class="sub">{{ u.conversations | number }} conversations started</span>
+        </div>
+        <div class="card kpi">
+          <span class="lbl">Model cost · {{ u.windowLabel }}</span>
+          <strong>{{ u.costUsd | currency: 'USD' : 'symbol' : '1.2-2' }}</strong>
+          <span class="sub" *ngIf="u.monthlyBudgetUsd; else noCap">
+            Monthly cap {{ u.monthlyBudgetUsd | currency: 'USD' : 'symbol' : '1.0-2' }} · {{ budgetUsedPercent }}% used
+          </span>
+          <ng-template #noCap><span class="sub">No monthly cap set</span></ng-template>
+        </div>
+        <div class="card kpi">
+          <span class="lbl">Tokens · {{ u.windowLabel }}</span>
+          <strong>{{ u.tokensUsed | number }}</strong>
+          <span class="sub">from the usage ledger</span>
+        </div>
+        <div class="card kpi">
+          <span class="lbl">Helpful rating · {{ u.windowLabel }}</span>
+          <strong>{{ u.helpfulPercent != null ? (u.helpfulPercent | number: '1.0-1') + '%' : '—' }}</strong>
+          <span class="sub">{{ u.helpfulVotes }} up · {{ u.notHelpfulVotes }} down</span>
+        </div>
+      </div>
+
+      <div class="row">
+        <section class="card model" *ngIf="config as c" aria-labelledby="model-h">
+          <h2 id="model-h">Model</h2>
+          <label class="field"><span class="lbl">Provider</span>
+            <select [(ngModel)]="c.provider" name="provider">
+              <option value="DeepInfra">DeepInfra</option>
+              <option value="Ollama">Ollama (self-hosted)</option>
+              <option value="None">Off</option>
+            </select>
+          </label>
+          <label class="field"><span class="lbl">Model name</span>
+            <input [(ngModel)]="c.modelName" name="modelName" placeholder="Leave empty for the default model" />
+          </label>
+          <label class="field"><span class="lbl">Monthly cap (USD)</span>
+            <input type="number" min="0" step="1" [(ngModel)]="c.monthlyBudgetUsd" name="budget" />
+          </label>
+          <label class="check"><input type="checkbox" [(ngModel)]="c.isEnabled" name="enabled" /> AI enabled for this company</label>
+          <label class="check"><input type="checkbox" [(ngModel)]="c.copilotEnabled" name="copilot" /> Plain-language answers</label>
+          <label class="check"><input type="checkbox" [(ngModel)]="c.digestEnabled" name="digest" /> Morning briefing</label>
+          <div class="status" *ngIf="health as h" [class.status--bad]="!h.reachable">
+            {{ h.reachable ? 'Connected to ' + h.provider : h.statusMessage }}
+          </div>
+          <div class="note">Company and branch come from the signed-in user’s token on the server. The model never chooses which company’s data it sees. The API key is set on the server, never here.</div>
+          <button type="button" class="btn btn--primary" (click)="save()" [disabled]="saving">{{ saving ? 'Saving…' : 'Save' }}</button>
+        </section>
+
+        <section class="card grow" aria-labelledby="tools-h">
+          <div class="card__head"><h2 id="tools-h">Tools the AI may use</h2><span class="sub">Each tool runs with the asking user’s permissions</span></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th scope="col">Tool</th><th scope="col">Kind</th><th scope="col">Rule</th></tr></thead>
+              <tbody>
+                <tr *ngFor="let t of tools">
+                  <td><code>{{ t.name }}</code><div class="sub">{{ t.description || toolLabel(t) }}</div></td>
+                  <td><span class="kind" [attr.data-kind]="t.kind">{{ t.kind === 'write' ? 'Change' : 'Read' }}</span></td>
+                  <td>{{ t.requiresConfirmation ? 'Always asks first' : '—' }}</td>
+                </tr>
+                <tr *ngIf="!tools.length"><td colspan="3" class="sub">No tools reported by the server.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <section class="card" aria-labelledby="audit-h">
+        <div class="card__head">
+          <h2 id="audit-h">Audit log · {{ usage?.windowLabel || 'this month' }}</h2>
+          <button type="button" class="link" (click)="exportCsv()" [disabled]="!audit.length">Export CSV</button>
+        </div>
+        <div class="table-wrap">
+          <table class="audit">
+            <thead><tr><th scope="col">Time</th><th scope="col">User</th><th scope="col">Request</th><th scope="col">Tools used</th><th scope="col">Result</th></tr></thead>
+            <tbody>
+              <tr *ngFor="let a of audit">
+                <td>{{ a.atUtc | date: 'd MMM, h:mm a' }}</td>
+                <td>{{ a.userName }}</td>
+                <td dir="auto">{{ a.request }}</td>
+                <td>{{ a.toolsUsed.length ? a.toolsUsed.join(', ') : 'none' }}</td>
+                <td [attr.data-outcome]="a.outcome" class="outcome">{{ outcomeLabel(a.outcome) }}</td>
+              </tr>
+              <tr *ngIf="!audit.length"><td colspan="5" class="sub">No AI questions yet this month.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </ng-container>
+  </div>
+</main>

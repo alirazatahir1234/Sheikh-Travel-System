@@ -15,7 +15,9 @@ public sealed class AiConversationContextBuilder(
     ITenantRepository tenants,
     ICurrentUserService currentUser,
     IAiRagRetriever rag,
-    ILogger<AiConversationContextBuilder> logger) : IAiConversationContextBuilder
+    ILogger<AiConversationContextBuilder> logger,
+    IAiTurnPreferences? turnPreferences = null,
+    ITenantTimeZoneResolver? timeZoneResolver = null) : IAiConversationContextBuilder
 {
     private static readonly Regex FollowUpRef = new(
         @"\b(those|these|them|that list|the same|which of (those|them|these)|of those|from (that|those|the previous)|compare (with|to) last|vs\.?\s*last|same vehicles|same drivers|that set|previous (answer|list|result)|above|earlier)\b",
@@ -52,6 +54,16 @@ public sealed class AiConversationContextBuilder(
 
         var conversation = BuildConversationSection(memory, looksLikeFollowUp, message);
         var business = await BuildBusinessSectionAsync(request, cancellationToken);
+        if (turnPreferences is not null)
+        {
+            var preferences = AiTurnPreferenceRules.BuildPromptBlock(
+                turnPreferences.AnswerLanguage, turnPreferences.PageContext, turnPreferences.PageVehicleId);
+            if (preferences.Length > 0)
+                business = string.IsNullOrWhiteSpace(business) ? preferences : business.TrimEnd() + "\n\n" + preferences;
+        }
+        var clock = await BuildClockBlockAsync(request.TenantId, cancellationToken);
+        if (clock.Length > 0)
+            business = string.IsNullOrWhiteSpace(business) ? clock : business.TrimEnd() + "\n\n" + clock;
         var live = BuildLiveDataSection(request);
         var ragSection = await BuildRagSectionAsync(request.TenantId, request.UserId, message, cancellationToken);
 
@@ -71,6 +83,26 @@ public sealed class AiConversationContextBuilder(
             needsClarification,
             clarification,
             history);
+    }
+
+    private async Task<string> BuildClockBlockAsync(int tenantId, CancellationToken cancellationToken)
+    {
+        if (timeZoneResolver is null)
+            return string.Empty;
+        try
+        {
+            var zoneId = tenantId > 0
+                ? await timeZoneResolver.GetTenantTimeZoneIdAsync(tenantId, cancellationToken)
+                : timeZoneResolver.DefaultTimeZoneId;
+            var zone = SheikhTravelSystem.Application.Features.GpsTracking.Services.TenantTimeZoneHelper
+                .Resolve(zoneId, timeZoneResolver.DefaultTimeZoneId);
+            return AiTurnPreferenceRules.BuildClockBlock(DateTime.UtcNow, zone);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogDebug(ex, "AI clock block skipped for tenant {TenantId}", tenantId);
+            return string.Empty;
+        }
     }
 
     internal static bool LooksLikeFollowUpReference(string message)

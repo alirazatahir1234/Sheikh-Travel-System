@@ -249,6 +249,7 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
             tools: res.displayTools,
             pendingConfirmation: res.pendingConfirmation,
             createdAt: DateTime.now().toUtc(),
+            cards: res.cards,
           ),
         ];
         _pendingConfirmMessage = res.pendingConfirmation ? text : null;

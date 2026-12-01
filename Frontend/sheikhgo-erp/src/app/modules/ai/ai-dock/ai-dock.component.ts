@@ -1,0 +1,632 @@
+import {
+  ChangeDetectorRef,
+  Component,
+  DestroyRef,
+  ElementRef,
+  EventEmitter,
+  Input,
+  OnChanges,
+  OnInit,
+  Output,
+  SimpleChanges,
+  ViewChild,
+  inject
+} from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { NavigationEnd, Router } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Observable, Subscription, TimeoutError } from 'rxjs';
+import { filter, timeout } from 'rxjs/operators';
+import { MatIconModule } from '@angular/material/icon';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import {
+  AiAnswerCard,
+  AiAnswerLanguage,
+  AiAssistantQueryResponse,
+  AiChatTurnResponse,
+  AiPendingAction,
+  AiPlatformService,
+  AiTurnOptions
+} from '../../../core/services/ai-platform.service';
+import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
+import { AuthService } from '../../../core/services/auth.service';
+import { AiVehicleCardComponent } from '../shared/ai-vehicle-card/ai-vehicle-card.component';
+import { AiAssistantResultComponent } from '../shared/ai-assistant-result/ai-assistant-result.component';
+import { polishAssistantEmojis } from '../shared/ai-assistant-ui.constants';
+import { extractFollowUps } from '../shared/assistant-answer.util';
+import {
+  isFailedMode,
+  looksLikeActionRequest,
+  pageContextFromUrl,
+  pageVehicleIdFromUrl,
+  quickChips,
+  QuickChip,
+  traceLabel
+} from '../shared/ai-dock.util';
+
+/** Give up on an answer after this long; the server stops its own turn at 90 s. */
+export const AI_DOCK_REQUEST_TIMEOUT_MS = 120_000;
+import { AiDockService } from '../services/ai-dock.service';
+
+/** One message in the dock. */
+export interface AiDockBubble {
+  role: 'user' | 'assistant';
+  content: string;
+  at: Date;
+  language: AiAnswerLanguage;
+  toolUsed?: string | null;
+  data?: unknown;
+  warnings?: string[];
+  mode?: string;
+  trace?: string | null;
+  followUps?: string[];
+  rated?: 'up' | 'down';
+  /** Result of an approved plan ("Done in 2.4 s"). */
+  outcome?: 'done' | 'failed' | 'cancelled';
+  attachments?: string[];
+  /** Vehicle cards (plate, status, mini map, Live Map / Playback / Alerts). */
+  cards?: AiAnswerCard[];
+  /** Turn id for "Report"; never shown. */
+  correlationId?: string | null;
+  /** The question a failed answer was for, so Retry can ask it again. */
+  question?: string;
+  reported?: boolean;
+}
+
+/** Permission that shows the technical trace ("Checked live positions · 1.2 s") and the answer mode. */
+export const AI_TECHNICAL_DETAILS_PERMISSION = 'Ai.Manage';
+
+const ATTACH_ACCEPT = '.txt,.md,.csv,.json,.log,.tsv,.png,.jpg,.jpeg,.webp,.gif,.pdf';
+const ATTACH_MAX_FILES = 3;
+const ATTACH_MAX_BYTES = 2 * 1024 * 1024;
+
+/** Minimal typing for the browser Speech Recognition API (Chrome / Edge / Safari). */
+interface SpeechRecognitionLike {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onend: (() => void) | null;
+  onerror: (() => void) | null;
+  start(): void;
+  stop(): void;
+}
+
+/**
+ * Docked SheikhGo AI (design canvas screens 1 and 3): ask anything about the page you are on,
+ * answer in English or Urdu, and approve any change before it runs.
+ */
+@Component({
+  selector: 'app-ai-dock',
+  standalone: true,
+  imports: [CommonModule, FormsModule, MatIconModule, MatTooltipModule, AiAssistantResultComponent, AiVehicleCardComponent],
+  templateUrl: './ai-dock.component.html',
+  styleUrls: ['./ai-dock.component.scss']
+})
+export class AiDockComponent implements OnInit, OnChanges {
+  private readonly ai = inject(AiPlatformService);
+  private readonly toast = inject(UiToastService);
+  private readonly dock = inject(AiDockService);
+  private readonly router = inject(Router);
+  private readonly cdr = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly auth = inject(AuthService);
+
+  /** Admins (Ai.Manage) see which tools ran and the answer mode; everyone else sees the answer only. */
+  readonly showTechnical = this.auth.hasPermission(AI_TECHNICAL_DETAILS_PERMISSION);
+
+  /** `dock` = side panel over the ERP; `embedded` = inside the full AI workspace. */
+  @Input() variant: 'dock' | 'embedded' = 'dock';
+  /** Open an existing conversation (workspace sidebar). `null` = new chat. */
+  @Input() sessionId: string | null = null;
+
+  @Output() closeDock = new EventEmitter<void>();
+  @Output() expand = new EventEmitter<void>();
+  /** A new conversation was created or the active one changed. */
+  @Output() sessionChange = new EventEmitter<string | null>();
+  /** Latest assistant answer (workspace report pane). */
+  @Output() answer = new EventEmitter<AiDockBubble>();
+
+  @ViewChild('scroller') scroller?: ElementRef<HTMLDivElement>;
+  @ViewChild('composer') composer?: ElementRef<HTMLTextAreaElement>;
+  @ViewChild('fileInput') fileInput?: ElementRef<HTMLInputElement>;
+
+  readonly attachAccept = ATTACH_ACCEPT;
+  messages: AiDockBubble[] = [];
+  draft = '';
+  sending = false;
+  approving = false;
+  pendingAction: AiPendingAction | null = null;
+  pendingFiles: File[] = [];
+  lookingAt = 'Dashboard';
+  language: AiAnswerLanguage = 'en';
+  accessDenied: string | null = null;
+  listening = false;
+  readonly speechSupported = typeof window !== 'undefined'
+    && !!((window as unknown as Record<string, unknown>)['SpeechRecognition']
+      || (window as unknown as Record<string, unknown>)['webkitSpeechRecognition']);
+  private recognition: SpeechRecognitionLike | null = null;
+  /** Page the user was on when the dock opened (the workspace itself is not a useful context). */
+  private lastErpPage = 'Dashboard';
+  /** Vehicle selected on that page (`?vehicleId=`), so "gaari kahan hai" means that vehicle. */
+  private lastErpVehicleId: number | null = null;
+  /** The answer being waited for — Stop / New chat cancel it (the browser aborts the request). */
+  private inFlight: Subscription | null = null;
+  /** Session this dock is currently showing (survives the parent echoing the input back). */
+  private ownSessionId: string | null = null;
+  /** The question being answered, for Retry on a failed answer. */
+  private lastQuestion = '';
+
+  ngOnInit(): void {
+    this.language = this.dock.answerLanguage;
+    this.updateLookingAt(this.router.url);
+    this.router.events
+      .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd), takeUntilDestroyed(this.destroyRef))
+      .subscribe(e => this.updateLookingAt(e.urlAfterRedirects));
+    this.dock.answerLanguage$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(l => (this.language = l));
+    this.dock.questions$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(q => {
+      this.draft = q;
+      this.send();
+    });
+    if (this.sessionId) this.loadSession(this.sessionId);
+    queueMicrotask(() => this.composer?.nativeElement.focus());
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    const c = changes['sessionId'];
+    if (c && !c.firstChange) {
+      // The parent is echoing back a session this dock just created — keep the live thread.
+      if (this.sessionId === this.ownSessionId) return;
+      if (this.sessionId) this.loadSession(this.sessionId);
+      else this.reset();
+    }
+  }
+
+  get suggestions(): string[] {
+    const page = this.lastErpPage.toLowerCase();
+    if (page.includes('vehicle') || page.includes('map') || page.includes('gps') || page.includes('fleet'))
+      return ['Which vehicles haven’t moved today?', 'Which vehicles are offline right now?', 'Show vehicles with low utilization'];
+    if (page.includes('driver'))
+      return ['Who is the best performing driver this week?', 'Which drivers have licences expiring soon?', 'Which drivers are unassigned?'];
+    if (page.includes('fuel'))
+      return ['Compare fuel cost per km this month', 'Any unusual fuel entries this week?', 'Which vehicle used the most fuel?'];
+    if (page.includes('maintenance') || page.includes('service'))
+      return ['Which vehicles need maintenance?', 'Show open work orders', 'What is due in the next 7 days?'];
+    if (page.includes('trip') || page.includes('booking'))
+      return ["Show today's trips", 'Pending bookings', 'Which trips are running late?'];
+    return ['How healthy is my fleet today?', 'Which vehicles need maintenance?', 'Compare fuel costs this month'];
+  }
+
+  /** One-tap questions above the input; on a page with a vehicle they ask about that vehicle. */
+  get quickChips(): QuickChip[] {
+    return quickChips(this.lastErpVehicleId);
+  }
+
+  useQuickChip(chip: QuickChip): void {
+    if (chip.send) {
+      this.useSuggestion(chip.text);
+      return;
+    }
+    this.draft = chip.text;
+    queueMicrotask(() => {
+      const el = this.composer?.nativeElement;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(el.value.length, el.value.length);
+    });
+  }
+
+  /** Ask a failed question again. */
+  retry(m: AiDockBubble): void {
+    if (!m.question || this.sending) return;
+    this.draft = m.question;
+    this.send();
+  }
+
+  /** Report a failed answer: admins find it by its hidden turn id. */
+  report(m: AiDockBubble): void {
+    if (m.reported) return;
+    m.reported = true;
+    this.ai.reportFailedAnswer(m.correlationId).subscribe({
+      next: () => this.toast.success('Reported, thanks.'),
+      error: () => {
+        m.reported = false;
+        this.toast.error('Could not send the report. Please try again.');
+      }
+    });
+  }
+
+  get composerPlaceholder(): string {
+    return this.language === 'en'
+      ? 'Ask, or tell me to do something…'
+      : 'Poochein, ya kaam batayein…';
+  }
+
+  setLanguage(lang: AiAnswerLanguage): void {
+    this.dock.setLanguage(lang);
+  }
+
+  newChat(): void {
+    this.reset();
+    this.sessionChange.emit(null);
+    queueMicrotask(() => this.composer?.nativeElement.focus());
+  }
+
+  onKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      this.send();
+    }
+  }
+
+  useSuggestion(text: string): void {
+    this.draft = text;
+    this.send();
+  }
+
+  send(): void {
+    const text = this.draft.trim();
+    const files = [...this.pendingFiles];
+    if ((!text && !files.length) || this.sending || this.approving || this.accessDenied) return;
+
+    const question = text || `Analyze the attached file${files.length > 1 ? 's' : ''}`;
+    this.messages.push({
+      role: 'user',
+      content: question,
+      at: new Date(),
+      language: this.language,
+      attachments: files.map(f => f.name)
+    });
+    this.draft = '';
+    // ngModel can miss text that arrives just before Enter (paste, voice, fast typing) and then
+    // sees '' → '' as "no change", leaving the old question in the box. Clear the element too.
+    if (this.composer) this.composer.nativeElement.value = '';
+    this.pendingFiles = [];
+    this.sending = true;
+    this.lastQuestion = question;
+    this.scrollToBottom();
+
+    const opts: AiTurnOptions = {
+      language: this.language,
+      pageContext: this.lastErpPage,
+      pageVehicleId: this.lastErpVehicleId
+    };
+    const started = performance.now();
+
+    if (!files.length && looksLikeActionRequest(question)) {
+      this.inFlight = this.withTimeout(this.ai.chat(question, this.sessionId, false, opts)).subscribe({
+        next: res => this.onChatReply(res, performance.now() - started),
+        error: err => this.onError(err)
+      });
+      return;
+    }
+
+    const req$ = files.length
+      ? this.ai.assistantQueryWithFiles(question, files, this.sessionId, opts)
+      : this.ai.assistantQuery(question, this.sessionId, opts);
+    this.inFlight = this.withTimeout(req$).subscribe({
+      next: res => this.onAssistantReply(res, performance.now() - started),
+      error: err => this.onError(err)
+    });
+  }
+
+  /** Stop waiting for the current answer. The request is aborted, so the server stops too. */
+  stopAnswer(): void {
+    if (!this.sending) return;
+    this.cancelInFlight();
+    this.messages.push({
+      role: 'assistant',
+      content: 'Stopped. Ask again whenever you’re ready.',
+      at: new Date(),
+      language: 'en',
+      outcome: 'cancelled'
+    });
+    this.scrollToBottom();
+    this.cdr.markForCheck();
+    queueMicrotask(() => this.composer?.nativeElement.focus());
+  }
+
+  private withTimeout<T>(req$: Observable<T>): Observable<T> {
+    return req$.pipe(timeout(AI_DOCK_REQUEST_TIMEOUT_MS));
+  }
+
+  private cancelInFlight(): void {
+    this.inFlight?.unsubscribe();
+    this.inFlight = null;
+    this.sending = false;
+  }
+
+  approve(): void {
+    if (!this.sessionId || !this.pendingAction || this.approving) return;
+    this.approving = true;
+    const started = performance.now();
+    this.ai.chat('CONFIRM', this.sessionId, true, { language: this.language, pageContext: this.lastErpPage }).subscribe({
+      next: res => {
+        this.approving = false;
+        this.pendingAction = null;
+        const ok = res.mode === 'confirm_executed';
+        this.pushAssistant({
+          content: res.answer,
+          toolsUsed: res.toolsUsed,
+          elapsedMs: performance.now() - started,
+          mode: res.mode,
+          outcome: ok ? 'done' : 'failed'
+        });
+        if (ok) this.toast.success('Done. The change is in the audit trail.');
+      },
+      error: err => {
+        this.approving = false;
+        this.onError(err);
+      }
+    });
+  }
+
+  cancelPlan(): void {
+    const sessionId = this.sessionId;
+    if (!sessionId || !this.pendingAction) return;
+    this.pendingAction = null;
+    this.ai.cancelPendingAction(sessionId).subscribe({
+      next: () => this.pushAssistant({ content: 'Cancelled. Nothing was changed.', outcome: 'cancelled' }),
+      error: () => this.toast.error('Could not cancel the plan. It expires on its own shortly.')
+    });
+  }
+
+  rate(m: AiDockBubble, helpful: boolean): void {
+    if (m.rated) return;
+    m.rated = helpful ? 'up' : 'down';
+    this.ai.recordFeedback(helpful).subscribe({ error: () => (m.rated = undefined) });
+  }
+
+  copy(m: AiDockBubble): void {
+    const text = (m.content || '').trim();
+    if (!text || !navigator.clipboard?.writeText) {
+      this.toast.error('Copy is unavailable in this browser.');
+      return;
+    }
+    void navigator.clipboard.writeText(text).then(
+      () => this.toast.success('Answer copied'),
+      () => this.toast.error('Could not copy answer')
+    );
+  }
+
+  openAttach(): void {
+    if (!this.sending) this.fileInput?.nativeElement.click();
+  }
+
+  onFiles(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const list = Array.from(input.files ?? []);
+    input.value = '';
+    for (const f of list) {
+      if (this.pendingFiles.length >= ATTACH_MAX_FILES) {
+        this.toast.error(`You can attach up to ${ATTACH_MAX_FILES} files.`);
+        break;
+      }
+      if (f.size > ATTACH_MAX_BYTES) {
+        this.toast.error(`${f.name} is larger than 2 MB.`);
+        continue;
+      }
+      this.pendingFiles = [...this.pendingFiles, f];
+    }
+  }
+
+  removeFile(i: number): void {
+    this.pendingFiles = this.pendingFiles.filter((_, idx) => idx !== i);
+  }
+
+  toggleMic(): void {
+    if (!this.speechSupported) return;
+    if (this.listening) {
+      this.recognition?.stop();
+      return;
+    }
+    const w = window as unknown as Record<string, new () => SpeechRecognitionLike>;
+    const Ctor = w['SpeechRecognition'] ?? w['webkitSpeechRecognition'];
+    const rec = new Ctor();
+    rec.lang = this.language === 'en' ? 'en-US' : 'ur-PK';
+    rec.interimResults = false;
+    rec.continuous = false;
+    rec.onresult = e => {
+      const said = Array.from(e.results).map(r => r[0]?.transcript ?? '').join(' ').trim();
+      if (said) this.draft = this.draft ? `${this.draft} ${said}` : said;
+      this.cdr.markForCheck();
+    };
+    rec.onend = () => {
+      this.listening = false;
+      this.recognition = null;
+      this.cdr.markForCheck();
+    };
+    rec.onerror = () => {
+      this.listening = false;
+      this.toast.error('Could not hear you. Check microphone permission.');
+    };
+    this.recognition = rec;
+    this.listening = true;
+    rec.start();
+  }
+
+  isUrdu(m: AiDockBubble): boolean {
+    return m.language === 'ur' && this.hasUrduScript(m.content);
+  }
+
+  hasUrduScript(text: string | null | undefined): boolean {
+    return /[\u0600-\u06FF]/.test(text ?? '');
+  }
+
+  private onAssistantReply(res: AiAssistantQueryResponse, elapsedMs: number): void {
+    this.setSession(res?.sessionId ?? this.sessionId);
+    this.pushAssistant({
+      content: res?.answer ?? 'No answer returned.',
+      toolsUsed: res?.toolUsed ? [res.toolUsed] : [],
+      elapsedMs,
+      data: res?.data,
+      warnings: res?.warnings ?? [],
+      mode: res?.mode,
+      followUps: extractFollowUps(res?.data),
+      cards: res?.cards ?? undefined,
+      correlationId: res?.correlationId,
+      outcome: isFailedMode(res?.mode) ? 'failed' : undefined
+    });
+  }
+
+  private onChatReply(res: AiChatTurnResponse, elapsedMs: number): void {
+    this.setSession(res.sessionId);
+    this.pendingAction = res.pendingAction ?? null;
+    this.pushAssistant({
+      content: res.answer,
+      toolsUsed: res.toolsUsed,
+      elapsedMs,
+      mode: res.mode,
+      followUps: this.pendingAction ? [] : (res.suggestedPrompts ?? []).slice(0, 3),
+      cards: res.cards ?? undefined,
+      correlationId: res.correlationId,
+      outcome: isFailedMode(res.mode) ? 'failed' : undefined
+    });
+  }
+
+  private pushAssistant(p: {
+    content: string;
+    toolsUsed?: string[];
+    elapsedMs?: number;
+    data?: unknown;
+    warnings?: string[];
+    mode?: string;
+    followUps?: string[];
+    outcome?: AiDockBubble['outcome'];
+    cards?: AiAnswerCard[];
+    correlationId?: string | null;
+  }): void {
+    this.sending = false;
+    const bubble: AiDockBubble = {
+      role: 'assistant',
+      content: polishAssistantEmojis(p.content ?? ''),
+      at: new Date(),
+      language: this.language,
+      toolUsed: p.toolsUsed?.[0] ?? null,
+      data: p.data,
+      warnings: p.warnings ?? [],
+      mode: p.mode,
+      trace: traceLabel(p.toolsUsed ?? [], p.elapsedMs),
+      followUps: p.outcome === 'failed' ? [] : (p.followUps ?? []).slice(0, 3),
+      outcome: p.outcome,
+      cards: (p.cards ?? []).slice(0, 3),
+      correlationId: p.correlationId ?? null,
+      question: p.outcome === 'failed' ? this.lastQuestion : undefined
+    };
+    this.messages.push(bubble);
+    this.answer.emit(bubble);
+    this.scrollToBottom();
+    this.cdr.markForCheck();
+  }
+
+  private onError(
+    err: { status?: number; error?: { message?: string }; headers?: { get(name: string): string | null } } | TimeoutError
+  ): void {
+    this.sending = false;
+    this.inFlight = null;
+    if (err instanceof TimeoutError) {
+      this.messages.push({
+        role: 'assistant',
+        content: 'That took too long, so I stopped waiting. Try a shorter or more specific question.',
+        at: new Date(),
+        language: 'en',
+        outcome: 'failed',
+        question: this.lastQuestion
+      });
+      this.scrollToBottom();
+      this.cdr.markForCheck();
+      return;
+    }
+    if (err?.status === 403) {
+      this.accessDenied = err.error?.message
+        ?? 'SheikhGo AI is not enabled for this company, or your role cannot use it. Ask an admin.';
+      return;
+    }
+    const msg = err?.status === 504
+      ? 'That took too long. Try a shorter or more specific question.'
+      : 'I couldn’t get that answer. Please try again.';
+    this.messages.push({
+      role: 'assistant',
+      content: msg,
+      at: new Date(),
+      language: 'en',
+      outcome: 'failed',
+      question: this.lastQuestion,
+      correlationId: err?.headers?.get?.('X-Correlation-Id') ?? null
+    });
+    this.scrollToBottom();
+  }
+
+  private setSession(id: string | null | undefined): void {
+    const next = id ?? null;
+    if (next && next !== this.ownSessionId) {
+      this.sessionId = next;
+      this.ownSessionId = next;
+      this.sessionChange.emit(next);
+    }
+  }
+
+  private loadSession(id: string): void {
+    this.cancelInFlight();
+    this.ownSessionId = id;
+    this.sessionId = id;
+    this.messages = [];
+    this.pendingAction = null;
+    this.ai.getChatMessages(id).subscribe({
+      next: rows => {
+        this.messages = (rows ?? [])
+          .filter(r => r.role === 'user' || r.role === 'assistant')
+          .map(r => {
+            let data: unknown;
+            try {
+              data = r.structuredPayload ? JSON.parse(r.structuredPayload) : undefined;
+            } catch {
+              data = undefined;
+            }
+            const at = r.createdAt ? new Date(r.createdAt) : new Date();
+            return {
+              role: r.role as 'user' | 'assistant',
+              content: polishAssistantEmojis(r.content ?? ''),
+              at,
+              language: /[؀-ۿ]/.test(r.content ?? '') ? 'ur' : 'en',
+              toolUsed: r.toolUsed,
+              data,
+              trace: r.role === 'assistant' ? traceLabel([r.toolUsed]) : null
+            } as AiDockBubble;
+          });
+        const last = [...this.messages].reverse().find(m => m.role === 'assistant');
+        if (last) this.answer.emit(last);
+        this.scrollToBottom();
+      },
+      error: () => this.toast.error('Could not load this conversation')
+    });
+    this.ai.getPendingAction(id).subscribe({ next: p => (this.pendingAction = p), error: () => {} });
+  }
+
+  private reset(): void {
+    this.cancelInFlight();
+    this.sessionId = null;
+    this.ownSessionId = null;
+    this.messages = [];
+    this.pendingAction = null;
+    this.pendingFiles = [];
+    this.draft = '';
+  }
+
+  private updateLookingAt(url: string): void {
+    const label = pageContextFromUrl(url);
+    if (!label.startsWith('SheikhGo AI')) {
+      this.lastErpPage = label;
+      this.lastErpVehicleId = pageVehicleIdFromUrl(url);
+    }
+    this.lookingAt = this.lastErpPage;
+  }
+
+  private scrollToBottom(): void {
+    requestAnimationFrame(() => {
+      const el = this.scroller?.nativeElement;
+      if (el) el.scrollTop = el.scrollHeight;
+    });
+  }
+}

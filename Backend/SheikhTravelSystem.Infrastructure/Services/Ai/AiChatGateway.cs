@@ -325,6 +325,25 @@ public sealed class AiChatGateway(
             """, new { SessionId = sessionId, TenantId = tenantId, UserId = userId }, cancellationToken: cancellationToken));
     }
 
+    public async Task<bool> CancelPendingActionAsync(
+        int tenantId, int userId, Guid sessionId, CancellationToken cancellationToken = default)
+    {
+        using var connection = dbFactory.CreateConnection();
+        var removed = await connection.ExecuteAsync(new CommandDefinition("""
+            DELETE p
+            FROM AiPendingActions p
+            INNER JOIN AiChatSessions s ON s.Id = p.SessionId
+            WHERE p.SessionId = @SessionId
+              AND p.TenantId = @TenantId AND p.UserId = @UserId
+              AND s.TenantId = @TenantId AND s.UserId = @UserId AND s.IsDeleted = 0
+            """, new { SessionId = sessionId, TenantId = tenantId, UserId = userId }, cancellationToken: cancellationToken));
+
+        logger.LogInformation(
+            "AI pending action cancelled tenant={TenantId} user={UserId} session={SessionId} removed={Removed}",
+            tenantId, userId, sessionId, removed);
+        return removed > 0;
+    }
+
     public async Task<IReadOnlyList<AiChatSessionDto>> ListSessionsAsync(
         int tenantId, int userId, CancellationToken cancellationToken = default)
     {

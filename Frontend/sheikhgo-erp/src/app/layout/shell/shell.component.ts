@@ -33,6 +33,7 @@ import { APP_PRODUCT_NAME, APP_PRODUCT_TAGLINE, APP_SIDEBAR_LOGO_PATH } from '..
 import { environment } from '../../../environments/environment';
 import { AiAssistantOpenSoundService } from '../../modules/ai/services/ai-assistant-open-sound.service';
 import { AI_ASSISTANT_UI } from '../../modules/ai/shared/ai-assistant-ui.constants';
+import { AiDockService } from '../../modules/ai/services/ai-dock.service';
 
 interface NotifMetaRow {
   icon: string;
@@ -65,6 +66,7 @@ export class ShellComponent implements OnInit, OnDestroy {
   notifPanelOpen = false;
   /** WhatsApp-style SheikhGo AI Assistant slide-over from the floating bubble. */
   aiChatOpen = false;
+  private aiDockSub?: Subscription;
   aiAssistantAllowed = false;
   expandedNotifId: number | null = null;
   /** Stable meta rows for the expanded card — never rebuild during change detection. */
@@ -111,7 +113,8 @@ export class ShellComponent implements OnInit, OnDestroy {
     private menuService: MenuService,
     private http: HttpClient,
     private entitlements: EntitlementStore,
-    private aiAssistantOpenSound: AiAssistantOpenSoundService
+    private aiAssistantOpenSound: AiAssistantOpenSoundService,
+    private aiDock: AiDockService
   ) {
     this.currentUser$ = auth.currentUser$;
     this.unreadCount$ = notificationService.unreadCount;
@@ -212,7 +215,7 @@ export class ShellComponent implements OnInit, OnDestroy {
         this.notificationService.reset();
         this.localTime.setUserTimeZone(null);
         this.aiAssistantAllowed = false;
-        this.aiChatOpen = false;
+        this.closeAiChat();
       }
     });
 
@@ -231,15 +234,29 @@ export class ShellComponent implements OnInit, OnDestroy {
       }
       // Full AI pages already host chat — close the float panel to avoid double UI.
       if (this.isAiRoute(this.router.url)) {
-        this.aiChatOpen = false;
+        this.closeAiChat();
       }
       this.mainContent?.nativeElement?.scrollTo({ top: 0, behavior: 'instant' });
     });
 
     this.initSearch();
+
+    // One source of truth for the docked AI panel, so any screen can open it (AiDockService.ask).
+    this.aiDockSub = this.aiDock.isOpen$.subscribe(open => {
+      if (open && (!this.aiAssistantAllowed || this.isAiRoute(this.router.url))) {
+        if (this.isAiRoute(this.router.url)) this.aiDock.close();
+        return;
+      }
+      if (open && !this.aiChatOpen) {
+        this.closeNotifPanel();
+        this.aiAssistantOpenSound.notifyAssistantOpened();
+      }
+      this.aiChatOpen = open;
+    });
   }
 
   ngOnDestroy(): void {
+    this.aiDockSub?.unsubscribe();
     this.sessionSub?.unsubscribe();
     this.searchSub?.unsubscribe();
     this.routerSub?.unsubscribe();
@@ -544,24 +561,45 @@ export class ShellComponent implements OnInit, OnDestroy {
 
   openAiChat(event?: Event): void {
     event?.stopPropagation();
-    this.closeNotifPanel();
-    this.aiAssistantOpenSound.notifyAssistantOpened();
-    this.aiChatOpen = true;
+    this.aiDock.open();
   }
 
   closeAiChat(): void {
+    if (this.aiChatOpen || this.aiDock.isOpen) this.aiDock.close();
     this.aiChatOpen = false;
   }
 
   openAiChatFullPage(): void {
-    this.aiChatOpen = false;
+    this.closeAiChat();
     void this.router.navigate(['/ai']);
+  }
+
+  /** Header chip: visible wherever the docked assistant is allowed (not on /ai, which hosts it). */
+  get showAiAssistantChip(): boolean {
+    return this.aiAssistantAllowed && !this.isDriverUser && !this.isAiRoute(this.router.url);
+  }
+
+  /** ⌘J / Ctrl+J toggles the docked assistant from anywhere in the ERP. */
+  @HostListener('document:keydown', ['$event'])
+  onAiShortcut(event: KeyboardEvent): void {
+    if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
+    if ((event.key || '').toLowerCase() !== 'j') return;
+    if (!this.showAiAssistantChip) return;
+    event.preventDefault();
+    if (this.aiChatOpen) this.closeAiChat();
+    else this.aiDock.open();
+  }
+
+  get aiShortcutLabel(): string {
+    return typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
+      ? '⌘ J'
+      : 'Ctrl J';
   }
 
   private refreshAiAssistantGate(enabledModules: string[]): void {
     this.aiAssistantAllowed = this.menuService.canAccessAiAssistant(enabledModules);
     if (!this.aiAssistantAllowed) {
-      this.aiChatOpen = false;
+      this.closeAiChat();
     }
   }
 

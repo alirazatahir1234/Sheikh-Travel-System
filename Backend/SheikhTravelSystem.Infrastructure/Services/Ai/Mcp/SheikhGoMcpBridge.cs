@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SheikhTravelSystem.Application.Common;
 using SheikhTravelSystem.Application.Common.Interfaces;
+using SheikhTravelSystem.Application.Features.GpsTracking.Services;
 
 namespace SheikhTravelSystem.Infrastructure.Services.Ai.Mcp;
 
@@ -19,7 +20,10 @@ public sealed class SheikhGoMcpBridge(
     ICurrentUserService currentUser,
     IMcpToolExecutionLogger executionLogger,
     IMcpExecutionAmbient executionAmbient,
-    ILogger<SheikhGoMcpBridge> logger) : ISheikhGoMcpBridge
+    ILogger<SheikhGoMcpBridge> logger,
+    IAiVehicleResolver? vehicleResolver = null,
+    ITenantTimeZoneResolver? timeZoneResolver = null,
+    SheikhTravelSystem.Infrastructure.Services.Ai.Tools.AiTurnVehicleTracker? vehicleTracker = null) : ISheikhGoMcpBridge
 {
     private readonly AiMcpBridgeOptions _options = options.Value;
     // Process-wide schema cache (bridge is scoped for ICurrentUserService; stdio client is singleton).
@@ -88,6 +92,20 @@ public sealed class SheikhGoMcpBridge(
         {
             safeArgs = BuildSafeArguments(tenantId, toolName, arguments);
 
+            // Plate / name / IMEI → numeric vehicle id, scoped to the caller's own tenant.
+            if (vehicleResolver is not null && AiToolVehicleArguments.TakesVehicle(toolName))
+            {
+                var vehicleError = await AiToolVehicleArguments.ResolveAsync(
+                    toolName, safeArgs, tenantId, vehicleResolver, cancellationToken);
+                if (vehicleError is not null)
+                {
+                    sw.Stop();
+                    await TryLogExecutionAsync(
+                        tenantId, toolName, success: false, sw, correlationId, safeArgs, vehicleError, cancellationToken);
+                    return new McpToolCallResult(false, toolName, string.Empty, vehicleError);
+                }
+            }
+
             logger.LogInformation(
                 "MCP tool call tenant={TenantId} tool={Tool} correlationId={CorrelationId} callIndex={CallIndex} session={SessionId}",
                 tenantId, toolName, correlationId, callIndex, executionAmbient.ChatSessionId);
@@ -113,6 +131,8 @@ public sealed class SheikhGoMcpBridge(
 
             await TryLogExecutionAsync(
                 tenantId, toolName, success: true, sw, correlationId, safeArgs, error: null, cancellationToken);
+            TrackVehicle(toolName, safeArgs);
+            content = await LocalizeTimestampsAsync(tenantId, content, cancellationToken);
             return new McpToolCallResult(true, toolName, Truncate(content, 12_000));
         }
         catch (Exception ex)
@@ -161,6 +181,42 @@ public sealed class SheikhGoMcpBridge(
         }
     }
 
+    /// <summary>Remembers a single-vehicle lookup so the answer can show that vehicle's card.</summary>
+    private void TrackVehicle(string toolName, IReadOnlyDictionary<string, object?> args)
+    {
+        if (vehicleTracker is null
+            || !AiToolVehicleArguments.IdArgByTool.TryGetValue(toolName, out var idArg)
+            || !args.TryGetValue(idArg, out var raw))
+            return;
+
+        var id = raw switch
+        {
+            int i => i,
+            long l when l is > 0 and <= int.MaxValue => (int)l,
+            JsonElement { ValueKind: JsonValueKind.Number } e when e.TryGetInt32(out var j) => j,
+            _ => 0
+        };
+        if (id > 0)
+            vehicleTracker.Add(id);
+    }
+
+    private async Task<string> LocalizeTimestampsAsync(int tenantId, string content, CancellationToken cancellationToken)
+    {
+        if (timeZoneResolver is null || string.IsNullOrEmpty(content))
+            return content;
+        try
+        {
+            var zoneId = await timeZoneResolver.GetTenantTimeZoneIdAsync(tenantId, cancellationToken);
+            var zone = TenantTimeZoneHelper.Resolve(zoneId, timeZoneResolver.DefaultTimeZoneId);
+            return AiToolTimestampLocalizer.Localize(content, zone);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogDebug(ex, "Could not localise MCP timestamps for tenant {TenantId}", tenantId);
+            return content;
+        }
+    }
+
     private bool IsPermitted(string toolName)
         => McpAllowlist.IsPermittedForCaller(
             toolName,
@@ -188,7 +244,7 @@ public sealed class SheikhGoMcpBridge(
                     continue;
 
                 var schema = SanitizeSchemaForTenant(name, inputSchema);
-                schemas.Add(new AiLlmToolDefinition(name, description, schema));
+                schemas.Add(new AiLlmToolDefinition(name, DescribeForAssistant(name, description), schema));
             }
 
             if (schemas.Count == 0)
@@ -325,6 +381,9 @@ public sealed class SheikhGoMcpBridge(
                 : new { type = "object", properties = new { } };
         }
 
+        if (inputSchema is JsonObject vehicleSchema)
+            AiToolVehicleArguments.AugmentSchema(toolName, vehicleSchema);
+
         if (inputSchema is JsonObject obj &&
             obj["properties"] is JsonObject props &&
             props.ContainsKey("tenantId"))
@@ -341,6 +400,17 @@ public sealed class SheikhGoMcpBridge(
         }
 
         return JsonSerializer.Deserialize<object>(inputSchema.ToJsonString()) ?? new { type = "object" };
+    }
+
+    /// <summary>Extra guidance appended to a few live MCP descriptions.</summary>
+    internal static string DescribeForAssistant(string name, string? description)
+    {
+        var text = description ?? string.Empty;
+        if (AiToolVehicleArguments.TakesVehicle(name))
+            text += " To pick a vehicle the user named by plate, name or IMEI, pass it as 'vehicle'.";
+        if (name.Equals("get_ai_assistant_errors", StringComparison.OrdinalIgnoreCase))
+            text += " Failed tool calls are not listed here: use search_mcp_executions with success=false for those.";
+        return text.Trim();
     }
 
     private static List<AiLlmToolDefinition> BuildStaticFallbackSchemas()
