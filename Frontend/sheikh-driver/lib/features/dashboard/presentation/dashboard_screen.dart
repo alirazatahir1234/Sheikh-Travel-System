@@ -92,7 +92,13 @@ class DashboardScreen extends ConsumerWidget {
             return RefreshIndicator(
               color: AppColors.primary,
               onRefresh: () async {
-                await ref.read(dashboardProvider.notifier).refresh();
+                final error =
+                    await ref.read(dashboardProvider.notifier).pullToRefresh();
+                if (error != null && context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(formatDioError(error))),
+                  );
+                }
                 await ref.read(offlineSyncProvider).syncNow();
                 ref.invalidate(tripsProvider);
               },

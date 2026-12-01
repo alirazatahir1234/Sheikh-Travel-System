@@ -60,9 +60,30 @@ class DashboardNotifier extends AutoDisposeAsyncNotifier<RoleDashboardData> {
   Future<RoleDashboardData> _fetch() =>
       ref.read(dashboardApiProvider).getRoleDashboard();
 
+  /// Full reload (first load, retry after an error, role switch): shows the
+  /// loading skeleton.
   Future<void> refresh() async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(_fetch);
+  }
+
+  /// Pull-to-refresh: the current dashboard stays on screen while it reloads
+  /// (no skeleton flash, scroll position kept). A failed reload keeps the
+  /// data that was showing and returns the error for a SnackBar.
+  Future<Object?> pullToRefresh() async {
+    final previous = state;
+    if (!previous.hasValue || previous.hasError) {
+      await refresh();
+      return null;
+    }
+    state = const AsyncLoading<RoleDashboardData>().copyWithPrevious(previous);
+    try {
+      state = AsyncData(await _fetch());
+      return null;
+    } catch (e) {
+      state = previous;
+      return e;
+    }
   }
 
   Future<void> setStatus(String status) async {
