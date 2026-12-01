@@ -44,6 +44,13 @@ const TITLE: Record<SubscriptionDialogKind, string> = {
 const SUSPEND_REASONS = ['Non-payment', 'Customer request', 'Fraud or abuse', 'Other'];
 const EXTEND_REASONS = ['Customer promised payment', 'Billing dispute', 'Goodwill', 'Other'];
 
+/** Shown instead of asking the API, which refuses a "change" to what is already in use. */
+const SAME_PLAN_PREVIEW: ConsequencePreview = {
+  title: 'What happens',
+  lines: [],
+  notes: ['This is the current plan, cycle and unit count. Change one of them to see what happens.']
+};
+
 /**
  * Every lifecycle change of S8 in one dialog: the fields the action needs, the API's preview of
  * what will happen, and one button that names the result. The row version the page was loaded
@@ -157,8 +164,10 @@ export class SubscriptionActionDialogComponent implements OnInit {
       switchMap(body => {
         if (!body) {
           this.previewLoading.set(false);
-          return of(null);
+          return of(this.samePlan() ? SAME_PLAN_PREVIEW : null);
         }
+        // The "same plan" note stops being true the moment a real preview is asked for.
+        if (this.preview() === SAME_PLAN_PREVIEW) this.preview.set(null);
         this.previewLoading.set(true);
         return this.api.preview(t.tenantId, ROUTE[this.kind()], body).pipe(
           map(result => result.preview ?? null),
@@ -276,7 +285,7 @@ export class SubscriptionActionDialogComponent implements OnInit {
       case 'Extend':
         return this.until ? this.body() : null;
       case 'ChangePlan':
-        return this.planVersionId && this.units > 0 ? this.body() : null;
+        return this.planVersionId && this.units > 0 && !this.samePlan() ? this.body() : null;
       case 'Terminate':
         // The API checks the typed code for a preview as well.
         return { confirmCode: this.confirmCode.trim() || this.expectedCode() };
@@ -285,6 +294,18 @@ export class SubscriptionActionDialogComponent implements OnInit {
       default:
         return this.body();
     }
+  }
+
+  /**
+   * The form holds exactly what the company already has. The API refuses that as a change, unless a
+   * scheduled change is waiting: choosing the current plan then replaces it.
+   */
+  private samePlan(): boolean {
+    const t = this.tenant();
+    return this.kind() === 'ChangePlan' && !t.pendingChange
+      && this.planVersionId === t.plan.planVersionId
+      && this.billingCycle === t.plan.billingCycle
+      && this.units === t.plan.licensedUnits;
   }
 
   private validationMessage(): string | null {
@@ -305,7 +326,7 @@ export class SubscriptionActionDialogComponent implements OnInit {
       case 'ChangePlan':
         if (!this.planVersionId) return 'Choose a plan.';
         if (!(this.units > 0)) return 'Units must be at least 1.';
-        return null;
+        return this.samePlan() ? 'Choose a different plan, cycle or unit count.' : null;
       case 'StartTrial':
         return this.trialDays !== null && (this.trialDays < 1 || this.trialDays > 365) ? 'Trial days must be between 1 and 365.' : null;
       default:

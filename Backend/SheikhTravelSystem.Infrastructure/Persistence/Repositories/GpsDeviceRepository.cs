@@ -29,6 +29,7 @@ public sealed partial class GpsDeviceRepository(
     IAppCache cache,
     ITraccarClient traccar,
     IOptions<TraccarOptions> traccarOptions,
+    IGpsCommandSafetyChecker commandSafetyChecker,
     IGpsCommandTranslator commandTranslator,
     IGpsTransportRouter transportRouter,
     INotificationDecisionEngine decisionEngine,
@@ -172,6 +173,21 @@ public sealed partial class GpsDeviceRepository(
 
         if (row.ExpiresAt is { } approvalDeadline && approvalDeadline <= DateTime.UtcNow)
             return ApiResponse<bool>.FailResponse("This request has expired. Send the command again if it is still needed.");
+
+        // Automation queues commands without the engine safety check (a geofence exit happens while the vehicle
+        // moves), so it runs here, before anything is sent. A refusal leaves the command waiting for a later approval.
+        if (row.RequestedBy?.StartsWith("system:", StringComparison.OrdinalIgnoreCase) == true
+            && GpsCommandCatalog.Find(row.CommandType)?.RequiresEngineSafetyCheck == true)
+        {
+            var safetyError = await commandSafetyChecker.CheckEngineCutoffPreconditionAsync(row.VehicleId, cancellationToken);
+            if (safetyError is not null)
+            {
+                logger.LogWarning(
+                    "Approval of automated command {CommandId} ({CommandType}) held back: {Reason}",
+                    row.Id, row.CommandType, safetyError);
+                return ApiResponse<bool>.FailResponse($"Not sent yet: {safetyError} Approve again once it is safe.");
+            }
+        }
 
         // The vehicle may have started moving while the request waited, so the speed interlock is
         // checked again now. A vehicle that is not safely slow is armed, not refused.
