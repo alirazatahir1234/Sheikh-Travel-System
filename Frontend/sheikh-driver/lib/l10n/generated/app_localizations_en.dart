@@ -22,6 +22,116 @@ class AppLocalizationsEn extends AppLocalizations {
   String get goToDashboard => 'Go to dashboard';
 
   @override
+  String get sosSendTitle => 'Send SOS?';
+
+  @override
+  String get sosSendBody =>
+      'This alerts admin, fleet managers, and the nearest verified team with your live location.';
+
+  @override
+  String get sosSend => 'Send SOS';
+
+  @override
+  String get sosTitle => 'Emergency SOS';
+
+  @override
+  String get sosIntro =>
+      'Press only in a real emergency. Help is dispatched automatically with your GPS speed and recent route.';
+
+  @override
+  String get sosButton => 'SOS';
+
+  @override
+  String get sosCallDispatch => 'Call dispatch';
+
+  @override
+  String get sosTextDispatch => 'Text dispatch my location';
+
+  @override
+  String get sosCallEmergency => 'Call emergency services (112)';
+
+  @override
+  String get sosHelpOnTheWay => 'Help is on the way';
+
+  @override
+  String sosTeam(String name) {
+    return 'Team: $name';
+  }
+
+  @override
+  String sosEta(int minutes) {
+    return 'ETA: ~$minutes min';
+  }
+
+  @override
+  String get attendanceRequestCorrection => 'Request correction';
+
+  @override
+  String get attendanceCorrectionHint => 'Describe the correction needed';
+
+  @override
+  String get submit => 'Submit';
+
+  @override
+  String get save => 'Save';
+
+  @override
+  String get attendanceCorrectionSubmitted => 'Correction request submitted';
+
+  @override
+  String get attendanceToday => 'Today\'s Attendance';
+
+  @override
+  String get attendanceLocationVerified => 'Location verified at clock-in';
+
+  @override
+  String get attendanceOverview => 'Overview';
+
+  @override
+  String get attendanceHistory => 'History';
+
+  @override
+  String attendanceCorrectTitle(String name) {
+    return 'Correct · $name';
+  }
+
+  @override
+  String get attendancePresent => 'Present';
+
+  @override
+  String get attendanceAbsent => 'Absent';
+
+  @override
+  String get attendanceLate => 'Late';
+
+  @override
+  String get attendanceNotes => 'Notes';
+
+  @override
+  String get attendanceUpdated => 'Attendance updated';
+
+  @override
+  String get teamAttendance => 'Team Attendance';
+
+  @override
+  String get attendanceNoDrivers => 'No drivers for this date';
+
+  @override
+  String get myTrips => 'My Trips';
+
+  @override
+  String get tripNotFound => 'Trip not found';
+
+  @override
+  String get tripDetails => 'Trip details';
+
+  @override
+  String get tripAlreadyCompleted => 'This trip is already completed.';
+
+  @override
+  String get tripNavigate => 'Navigate';
+
+  @override
   String get relativeJustNow => 'just now';
 
   @override

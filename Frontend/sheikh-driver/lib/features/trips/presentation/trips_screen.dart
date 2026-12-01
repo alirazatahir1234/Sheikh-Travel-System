@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:sheikh_go_driver/l10n/generated/app_localizations.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../../shared/widgets/sg_keyboard_fields.dart';
 import '../../../shared/widgets/sg_ui.dart';
@@ -58,7 +59,7 @@ class _TripsScreenState extends ConsumerState<TripsScreen> {
     return Scaffold(
       backgroundColor: p.surface,
       appBar: AppBar(
-        title: const Text('My Trips'),
+        title: Text(AppLocalizations.of(context).myTrips),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh_rounded),

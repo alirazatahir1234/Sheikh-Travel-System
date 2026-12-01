@@ -122,6 +122,210 @@ abstract class AppLocalizations {
   /// **'Go to dashboard'**
   String get goToDashboard;
 
+  /// No description provided for @sosSendTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Send SOS?'**
+  String get sosSendTitle;
+
+  /// No description provided for @sosSendBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This alerts admin, fleet managers, and the nearest verified team with your live location.'**
+  String get sosSendBody;
+
+  /// No description provided for @sosSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send SOS'**
+  String get sosSend;
+
+  /// No description provided for @sosTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Emergency SOS'**
+  String get sosTitle;
+
+  /// No description provided for @sosIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Press only in a real emergency. Help is dispatched automatically with your GPS speed and recent route.'**
+  String get sosIntro;
+
+  /// No description provided for @sosButton.
+  ///
+  /// In en, this message translates to:
+  /// **'SOS'**
+  String get sosButton;
+
+  /// No description provided for @sosCallDispatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Call dispatch'**
+  String get sosCallDispatch;
+
+  /// No description provided for @sosTextDispatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Text dispatch my location'**
+  String get sosTextDispatch;
+
+  /// No description provided for @sosCallEmergency.
+  ///
+  /// In en, this message translates to:
+  /// **'Call emergency services (112)'**
+  String get sosCallEmergency;
+
+  /// No description provided for @sosHelpOnTheWay.
+  ///
+  /// In en, this message translates to:
+  /// **'Help is on the way'**
+  String get sosHelpOnTheWay;
+
+  /// No description provided for @sosTeam.
+  ///
+  /// In en, this message translates to:
+  /// **'Team: {name}'**
+  String sosTeam(String name);
+
+  /// No description provided for @sosEta.
+  ///
+  /// In en, this message translates to:
+  /// **'ETA: ~{minutes} min'**
+  String sosEta(int minutes);
+
+  /// No description provided for @attendanceRequestCorrection.
+  ///
+  /// In en, this message translates to:
+  /// **'Request correction'**
+  String get attendanceRequestCorrection;
+
+  /// No description provided for @attendanceCorrectionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Describe the correction needed'**
+  String get attendanceCorrectionHint;
+
+  /// No description provided for @submit.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit'**
+  String get submit;
+
+  /// No description provided for @save.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get save;
+
+  /// No description provided for @attendanceCorrectionSubmitted.
+  ///
+  /// In en, this message translates to:
+  /// **'Correction request submitted'**
+  String get attendanceCorrectionSubmitted;
+
+  /// No description provided for @attendanceToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s Attendance'**
+  String get attendanceToday;
+
+  /// No description provided for @attendanceLocationVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Location verified at clock-in'**
+  String get attendanceLocationVerified;
+
+  /// No description provided for @attendanceOverview.
+  ///
+  /// In en, this message translates to:
+  /// **'Overview'**
+  String get attendanceOverview;
+
+  /// No description provided for @attendanceHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get attendanceHistory;
+
+  /// No description provided for @attendanceCorrectTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct · {name}'**
+  String attendanceCorrectTitle(String name);
+
+  /// No description provided for @attendancePresent.
+  ///
+  /// In en, this message translates to:
+  /// **'Present'**
+  String get attendancePresent;
+
+  /// No description provided for @attendanceAbsent.
+  ///
+  /// In en, this message translates to:
+  /// **'Absent'**
+  String get attendanceAbsent;
+
+  /// No description provided for @attendanceLate.
+  ///
+  /// In en, this message translates to:
+  /// **'Late'**
+  String get attendanceLate;
+
+  /// No description provided for @attendanceNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get attendanceNotes;
+
+  /// No description provided for @attendanceUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Attendance updated'**
+  String get attendanceUpdated;
+
+  /// No description provided for @teamAttendance.
+  ///
+  /// In en, this message translates to:
+  /// **'Team Attendance'**
+  String get teamAttendance;
+
+  /// No description provided for @attendanceNoDrivers.
+  ///
+  /// In en, this message translates to:
+  /// **'No drivers for this date'**
+  String get attendanceNoDrivers;
+
+  /// No description provided for @myTrips.
+  ///
+  /// In en, this message translates to:
+  /// **'My Trips'**
+  String get myTrips;
+
+  /// No description provided for @tripNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Trip not found'**
+  String get tripNotFound;
+
+  /// No description provided for @tripDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Trip details'**
+  String get tripDetails;
+
+  /// No description provided for @tripAlreadyCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'This trip is already completed.'**
+  String get tripAlreadyCompleted;
+
+  /// No description provided for @tripNavigate.
+  ///
+  /// In en, this message translates to:
+  /// **'Navigate'**
+  String get tripNavigate;
+
   /// No description provided for @relativeJustNow.
   ///
   /// In en, this message translates to:

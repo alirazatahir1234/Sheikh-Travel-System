@@ -4,6 +4,55 @@
   "pageNotFoundTitle": "Page not found",
   "pageNotFoundBody": "This page does not exist or is no longer available.",
   "goToDashboard": "Go to dashboard",
+  "sosSendTitle": "Send SOS?",
+  "sosSendBody": "This alerts admin, fleet managers, and the nearest verified team with your live location.",
+  "sosSend": "Send SOS",
+  "sosTitle": "Emergency SOS",
+  "sosIntro": "Press only in a real emergency. Help is dispatched automatically with your GPS speed and recent route.",
+  "sosButton": "SOS",
+  "sosCallDispatch": "Call dispatch",
+  "sosTextDispatch": "Text dispatch my location",
+  "sosCallEmergency": "Call emergency services (112)",
+  "sosHelpOnTheWay": "Help is on the way",
+  "sosTeam": "Team: {name}",
+  "@sosTeam": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "sosEta": "ETA: ~{minutes} min",
+  "@sosEta": {
+    "placeholders": {
+      "minutes": { "type": "int" }
+    }
+  },
+  "attendanceRequestCorrection": "Request correction",
+  "attendanceCorrectionHint": "Describe the correction needed",
+  "submit": "Submit",
+  "save": "Save",
+  "attendanceCorrectionSubmitted": "Correction request submitted",
+  "attendanceToday": "Today's Attendance",
+  "attendanceLocationVerified": "Location verified at clock-in",
+  "attendanceOverview": "Overview",
+  "attendanceHistory": "History",
+  "attendanceCorrectTitle": "Correct · {name}",
+  "@attendanceCorrectTitle": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "attendancePresent": "Present",
+  "attendanceAbsent": "Absent",
+  "attendanceLate": "Late",
+  "attendanceNotes": "Notes",
+  "attendanceUpdated": "Attendance updated",
+  "teamAttendance": "Team Attendance",
+  "attendanceNoDrivers": "No drivers for this date",
+  "myTrips": "My Trips",
+  "tripNotFound": "Trip not found",
+  "tripDetails": "Trip details",
+  "tripAlreadyCompleted": "This trip is already completed.",
+  "tripNavigate": "Navigate",
   "relativeJustNow": "just now",
   "relativeMinutesAgo": "{count} min ago",
   "@relativeMinutesAgo": {

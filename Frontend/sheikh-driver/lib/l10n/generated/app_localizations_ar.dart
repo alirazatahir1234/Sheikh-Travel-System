@@ -21,6 +21,117 @@ class AppLocalizationsAr extends AppLocalizations {
   String get goToDashboard => 'الذهاب إلى لوحة التحكم';
 
   @override
+  String get sosSendTitle => 'إرسال نداء استغاثة؟';
+
+  @override
+  String get sosSendBody =>
+      'سيتم تنبيه الإدارة ومديري الأسطول وأقرب فريق معتمد مع موقعك المباشر.';
+
+  @override
+  String get sosSend => 'إرسال استغاثة';
+
+  @override
+  String get sosTitle => 'استغاثة طارئة';
+
+  @override
+  String get sosIntro =>
+      'اضغط فقط في حالة طوارئ حقيقية. تُرسل المساعدة تلقائيًا مع سرعتك ومسارك الأخير.';
+
+  @override
+  String get sosButton => 'SOS';
+
+  @override
+  String get sosCallDispatch => 'اتصل بالمرسل';
+
+  @override
+  String get sosTextDispatch => 'أرسل موقعي إلى المرسل';
+
+  @override
+  String get sosCallEmergency => 'اتصل بخدمات الطوارئ (112)';
+
+  @override
+  String get sosHelpOnTheWay => 'المساعدة في الطريق';
+
+  @override
+  String sosTeam(String name) {
+    return 'الفريق: $name';
+  }
+
+  @override
+  String sosEta(int minutes) {
+    return 'الوصول المتوقع: ~$minutes دقيقة';
+  }
+
+  @override
+  String get attendanceRequestCorrection => 'طلب تصحيح';
+
+  @override
+  String get attendanceCorrectionHint => 'صف التصحيح المطلوب';
+
+  @override
+  String get submit => 'إرسال';
+
+  @override
+  String get save => 'حفظ';
+
+  @override
+  String get attendanceCorrectionSubmitted => 'تم إرسال طلب التصحيح';
+
+  @override
+  String get attendanceToday => 'حضور اليوم';
+
+  @override
+  String get attendanceLocationVerified =>
+      'تم التحقق من الموقع عند تسجيل الحضور';
+
+  @override
+  String get attendanceOverview => 'نظرة عامة';
+
+  @override
+  String get attendanceHistory => 'السجل';
+
+  @override
+  String attendanceCorrectTitle(String name) {
+    return 'تصحيح · $name';
+  }
+
+  @override
+  String get attendancePresent => 'حاضر';
+
+  @override
+  String get attendanceAbsent => 'غائب';
+
+  @override
+  String get attendanceLate => 'متأخر';
+
+  @override
+  String get attendanceNotes => 'ملاحظات';
+
+  @override
+  String get attendanceUpdated => 'تم تحديث الحضور';
+
+  @override
+  String get teamAttendance => 'حضور الفريق';
+
+  @override
+  String get attendanceNoDrivers => 'لا يوجد سائقون في هذا التاريخ';
+
+  @override
+  String get myTrips => 'رحلاتي';
+
+  @override
+  String get tripNotFound => 'الرحلة غير موجودة';
+
+  @override
+  String get tripDetails => 'تفاصيل الرحلة';
+
+  @override
+  String get tripAlreadyCompleted => 'هذه الرحلة مكتملة بالفعل.';
+
+  @override
+  String get tripNavigate => 'التنقل';
+
+  @override
   String get relativeJustNow => 'الآن';
 
   @override

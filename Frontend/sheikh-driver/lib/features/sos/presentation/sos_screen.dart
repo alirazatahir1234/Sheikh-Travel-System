@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:sheikh_go_driver/l10n/generated/app_localizations.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/errors/error_handler.dart';
 import '../data/sos_api.dart';
@@ -74,21 +75,20 @@ class _SosScreenState extends ConsumerState<SosScreen> {
 
   Future<void> _triggerSos() async {
     if (_sending) return;
+    final l10n = AppLocalizations.of(context);
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Send SOS?'),
-        content: const Text(
-          'This alerts admin, fleet managers, and the nearest verified team with your live location.',
-        ),
+        title: Text(l10n.sosSendTitle),
+        content: Text(l10n.sosSendBody),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
+              child: Text(l10n.cancel)),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Send SOS'),
+            child: Text(l10n.sosSend),
           ),
         ],
       ),
@@ -150,22 +150,20 @@ class _SosScreenState extends ConsumerState<SosScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Emergency SOS')),
+      appBar: AppBar(title: Text(l10n.sosTitle)),
       body: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'Press only in a real emergency. Help is dispatched automatically with your GPS speed and recent route.',
-              textAlign: TextAlign.center,
-            ),
+            Text(l10n.sosIntro, textAlign: TextAlign.center),
             const SizedBox(height: 32),
             Center(
               child: Semantics(
                 button: true,
-                label: 'Send SOS',
+                label: l10n.sosSend,
                 child: Material(
                   color: Colors.red.shade700,
                   shape: const CircleBorder(),
@@ -180,9 +178,9 @@ class _SosScreenState extends ConsumerState<SosScreen> {
                         child: _sending
                             ? const CircularProgressIndicator(
                                 color: Colors.white)
-                            : const Text(
-                                'SOS',
-                                style: TextStyle(
+                            : Text(
+                                l10n.sosButton,
+                                style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 36,
                                   fontWeight: FontWeight.bold,
@@ -208,7 +206,7 @@ class _SosScreenState extends ConsumerState<SosScreen> {
                   onPressed: () => _launch(
                       Uri(scheme: 'tel', path: AppConfig.supportPhone.trim())),
                   icon: const Icon(Icons.call),
-                  label: const Text('Call dispatch'),
+                  label: Text(l10n.sosCallDispatch),
                 ),
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
@@ -222,7 +220,7 @@ class _SosScreenState extends ConsumerState<SosScreen> {
                     '?body=${Uri.encodeComponent(_smsBody)}',
                   )),
                   icon: const Icon(Icons.sms_outlined),
-                  label: const Text('Text dispatch my location'),
+                  label: Text(l10n.sosTextDispatch),
                 ),
                 const SizedBox(height: 8),
               ],
@@ -232,7 +230,7 @@ class _SosScreenState extends ConsumerState<SosScreen> {
                 ),
                 onPressed: () => _launch(Uri(scheme: 'tel', path: '112')),
                 icon: const Icon(Icons.local_hospital_outlined),
-                label: const Text('Call emergency services (112)'),
+                label: Text(l10n.sosCallEmergency),
               ),
             ],
             if (_last != null) ...[
@@ -244,14 +242,14 @@ class _SosScreenState extends ConsumerState<SosScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Help is on the way',
-                          style: TextStyle(fontWeight: FontWeight.bold)),
+                      Text(l10n.sosHelpOnTheWay,
+                          style: const TextStyle(fontWeight: FontWeight.bold)),
                       if (_last!.confirmationMessage != null)
                         Text(_last!.confirmationMessage!),
                       if (_last!.assignedTeamName != null)
-                        Text('Team: ${_last!.assignedTeamName}'),
+                        Text(l10n.sosTeam(_last!.assignedTeamName!)),
                       if (_last!.etaMinutes != null)
-                        Text('ETA: ~${_last!.etaMinutes} min'),
+                        Text(l10n.sosEta(_last!.etaMinutes!)),
                     ],
                   ),
                 ),

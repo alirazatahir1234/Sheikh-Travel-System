@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:sheikh_go_driver/l10n/generated/app_localizations.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../../core/errors/error_handler.dart';
 import '../../../shared/widgets/sg_ui.dart';
@@ -26,7 +27,11 @@ class TripDetailScreen extends ConsumerWidget {
       data: (trips) {
         final trip = trips.where((t) => t.matchesRouteId(tripId)).firstOrNull;
         if (trip == null) {
-          return const Scaffold(body: Center(child: Text('Trip not found')));
+          return Scaffold(
+            body: Center(
+              child: Text(AppLocalizations.of(context).tripNotFound),
+            ),
+          );
         }
         return _TripDetailContent(trip: trip);
       },
@@ -182,7 +187,7 @@ class _TripDetailContentState extends ConsumerState<_TripDetailContent> {
 
     return Scaffold(
       backgroundColor: context.sg.surface,
-      appBar: AppBar(title: const Text('Trip details')),
+      appBar: AppBar(title: Text(AppLocalizations.of(context).tripDetails)),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         children: [
@@ -275,7 +280,7 @@ class _TripDetailContentState extends ConsumerState<_TripDetailContent> {
           if (latest.isCompleted) ...[
             const SizedBox(height: 16),
             Text(
-              'This trip is already completed.',
+              AppLocalizations.of(context).tripAlreadyCompleted,
               textAlign: TextAlign.center,
               style: TextStyle(color: context.sg.textSecondary),
             ),
@@ -303,7 +308,9 @@ class _TripDetailContentState extends ConsumerState<_TripDetailContent> {
                             onPressed:
                                 _busy ? null : () => _openNavigate(latest),
                             icon: const Icon(Icons.near_me_rounded),
-                            label: const Text('Navigate'),
+                            label: Text(
+                              AppLocalizations.of(context).tripNavigate,
+                            ),
                           ),
                         ],
                         if (showReject) ...[
