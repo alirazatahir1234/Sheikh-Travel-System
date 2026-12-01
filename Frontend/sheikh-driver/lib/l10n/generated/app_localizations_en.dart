@@ -22,6 +22,153 @@ class AppLocalizationsEn extends AppLocalizations {
   String get goToDashboard => 'Go to dashboard';
 
   @override
+  String get statusStarted => 'Started';
+
+  @override
+  String get statusCancelled => 'Cancelled';
+
+  @override
+  String get statusEnRoute => 'En route';
+
+  @override
+  String get statusPendingApproval => 'Pending approval';
+
+  @override
+  String get statusRejected => 'Rejected';
+
+  @override
+  String get statusConverted => 'Converted';
+
+  @override
+  String get statusDraft => 'Draft';
+
+  @override
+  String get statusInProgress => 'In progress';
+
+  @override
+  String get statusWaitingForParts => 'Waiting for parts';
+
+  @override
+  String get statusClosed => 'Closed';
+
+  @override
+  String get statusCorrective => 'Corrective';
+
+  @override
+  String get statusPreventive => 'Preventive';
+
+  @override
+  String get statusLow => 'Low';
+
+  @override
+  String get statusMedium => 'Medium';
+
+  @override
+  String get statusHigh => 'High';
+
+  @override
+  String get statusTransmission => 'Transmission';
+
+  @override
+  String get statusBrake => 'Brake';
+
+  @override
+  String get statusTire => 'Tire';
+
+  @override
+  String get statusElectrical => 'Electrical';
+
+  @override
+  String get statusAc => 'AC';
+
+  @override
+  String get statusBodyDamage => 'Body damage';
+
+  @override
+  String get statusOilChange => 'Oil change';
+
+  @override
+  String get statusOther => 'Other';
+
+  @override
+  String get statusPetrol => 'Petrol';
+
+  @override
+  String get statusDiesel => 'Diesel';
+
+  @override
+  String get statusCng => 'CNG';
+
+  @override
+  String get statusGeneral => 'General';
+
+  @override
+  String get statusDepot => 'Depot';
+
+  @override
+  String get statusCustomerSite => 'Customer site';
+
+  @override
+  String get statusAccepted => 'Accepted';
+
+  @override
+  String get statusArrived => 'Arrived';
+
+  @override
+  String get statusOnboard => 'Onboard';
+
+  @override
+  String get ownerTracking => 'Owner tracking';
+
+  @override
+  String get fleetOperations => 'Fleet operations';
+
+  @override
+  String get sessionExpired2 => 'Session Expired';
+
+  @override
+  String get accessRestricted => 'Access Restricted';
+
+  @override
+  String get workOrders => 'Work orders';
+
+  @override
+  String get user => 'User';
+
+  @override
+  String get allShapes => 'All shapes';
+
+  @override
+  String get anyStatus => 'Any status';
+
+  @override
+  String get noVehiclesFound2 => 'No Vehicles Found';
+
+  @override
+  String get accessRestricted2 => 'Access restricted';
+
+  @override
+  String get liveTracking => 'Live tracking';
+
+  @override
+  String get open => 'Open';
+
+  @override
+  String get event => 'Event';
+
+  @override
+  String get area => 'Area';
+
+  @override
+  String get heading => 'Heading';
+
+  @override
+  String get resolving => 'Resolving…';
+
+  @override
+  String get pleaseTryAgain => 'Please try again.';
+
+  @override
   String get critical2 => 'Critical';
 
   @override

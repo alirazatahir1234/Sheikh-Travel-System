@@ -10,6 +10,7 @@ import '../../fleet/presentation/widgets/geofence_distance.dart';
 import '../data/geofence_api.dart';
 import '../domain/geofence_models.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/l10n/ui_text.dart';
 
 enum _Shape { circle, polygon, rectangle }
 
@@ -491,7 +492,10 @@ class _GeofenceEditorScreenState extends ConsumerState<GeofenceEditorScreen> {
                     ),
                     items: [
                       for (final c in categories)
-                        DropdownMenuItem(value: c, child: Text(c)),
+                        DropdownMenuItem(
+                          value: c,
+                          child: Text(trUi(context.l10n, c)),
+                        ),
                     ],
                     onChanged: (v) => setState(() => _category = v ?? _category),
                   ),

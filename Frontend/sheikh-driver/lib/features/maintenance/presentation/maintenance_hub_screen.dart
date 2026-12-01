@@ -15,6 +15,7 @@ import '../domain/maintenance_models.dart';
 import 'maintenance_forms.dart';
 import 'maintenance_notifier.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/l10n/ui_text.dart';
 
 
 class MaintenanceHubScreen extends ConsumerStatefulWidget {
@@ -524,7 +525,7 @@ class _RequestsTab extends ConsumerWidget {
                     (s) => Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                       child: FilterChip(
-                        label: Text(s),
+                        label: Text(trUi(context.l10n, s)),
                         selected: state.requestStatusFilter == s,
                         onSelected: (_) => ref
                             .read(maintenanceHubProvider.notifier)
@@ -691,7 +692,7 @@ class _WorkOrdersTab extends ConsumerWidget {
                     (s) => Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                       child: FilterChip(
-                        label: Text(s),
+                        label: Text(trUi(context.l10n, s)),
                         selected: state.workOrderStatusFilter == s,
                         onSelected: (_) => ref
                             .read(maintenanceHubProvider.notifier)
@@ -858,7 +859,7 @@ class _SchedulesTab extends ConsumerWidget {
                     (s) => Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                       child: FilterChip(
-                        label: Text(s),
+                        label: Text(trUi(context.l10n, s)),
                         selected: state.scheduleStatusFilter == s,
                         onSelected: (_) => ref
                             .read(maintenanceHubProvider.notifier)

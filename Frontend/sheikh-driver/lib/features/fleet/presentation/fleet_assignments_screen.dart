@@ -261,9 +261,9 @@ class _FleetAssignmentsScreenState
                             for (final f in _AssignBoardFilter.values)
                               ChoiceChip(
                                 label: Text(switch (f) {
-                                  _AssignBoardFilter.all => 'All',
-                                  _AssignBoardFilter.unassigned => 'Open',
-                                  _AssignBoardFilter.assigned => 'Assigned',
+                                  _AssignBoardFilter.all => context.l10n.all,
+                                  _AssignBoardFilter.unassigned => context.l10n.open,
+                                  _AssignBoardFilter.assigned => context.l10n.assigned,
                                 }),
                                 selected: _filter == f,
                                 onSelected: (_) => setState(() => _filter = f),

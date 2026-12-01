@@ -21,6 +21,153 @@ class AppLocalizationsUr extends AppLocalizations {
   String get goToDashboard => 'ڈیش بورڈ پر جائیں';
 
   @override
+  String get statusStarted => 'شروع ہو گیا';
+
+  @override
+  String get statusCancelled => 'منسوخ';
+
+  @override
+  String get statusEnRoute => 'راستے میں';
+
+  @override
+  String get statusPendingApproval => 'منظوری کی منتظر';
+
+  @override
+  String get statusRejected => 'مسترد';
+
+  @override
+  String get statusConverted => 'تبدیل شدہ';
+
+  @override
+  String get statusDraft => 'مسودہ';
+
+  @override
+  String get statusInProgress => 'جاری';
+
+  @override
+  String get statusWaitingForParts => 'پرزوں کا انتظار';
+
+  @override
+  String get statusClosed => 'بند';
+
+  @override
+  String get statusCorrective => 'اصلاحی';
+
+  @override
+  String get statusPreventive => 'احتیاطی';
+
+  @override
+  String get statusLow => 'کم';
+
+  @override
+  String get statusMedium => 'درمیانی';
+
+  @override
+  String get statusHigh => 'زیادہ';
+
+  @override
+  String get statusTransmission => 'گیئر باکس';
+
+  @override
+  String get statusBrake => 'بریک';
+
+  @override
+  String get statusTire => 'ٹائر';
+
+  @override
+  String get statusElectrical => 'بجلی کا نظام';
+
+  @override
+  String get statusAc => 'اے سی';
+
+  @override
+  String get statusBodyDamage => 'باڈی کا نقصان';
+
+  @override
+  String get statusOilChange => 'آئل تبدیلی';
+
+  @override
+  String get statusOther => 'دیگر';
+
+  @override
+  String get statusPetrol => 'پیٹرول';
+
+  @override
+  String get statusDiesel => 'ڈیزل';
+
+  @override
+  String get statusCng => 'سی این جی';
+
+  @override
+  String get statusGeneral => 'عام';
+
+  @override
+  String get statusDepot => 'ڈپو';
+
+  @override
+  String get statusCustomerSite => 'کسٹمر کی جگہ';
+
+  @override
+  String get statusAccepted => 'قبول شدہ';
+
+  @override
+  String get statusArrived => 'پہنچ گیا';
+
+  @override
+  String get statusOnboard => 'سوار';
+
+  @override
+  String get ownerTracking => 'مالک کی ٹریکنگ';
+
+  @override
+  String get fleetOperations => 'فلیٹ آپریشنز';
+
+  @override
+  String get sessionExpired2 => 'سیشن ختم ہو گیا';
+
+  @override
+  String get accessRestricted => 'رسائی محدود';
+
+  @override
+  String get workOrders => 'ورک آرڈرز';
+
+  @override
+  String get user => 'صارف';
+
+  @override
+  String get allShapes => 'تمام شکلیں';
+
+  @override
+  String get anyStatus => 'کوئی بھی اسٹیٹس';
+
+  @override
+  String get noVehiclesFound2 => 'کوئی گاڑی نہیں ملی';
+
+  @override
+  String get accessRestricted2 => 'رسائی محدود';
+
+  @override
+  String get liveTracking => 'لائیو ٹریکنگ';
+
+  @override
+  String get open => 'کھلی';
+
+  @override
+  String get event => 'واقعہ';
+
+  @override
+  String get area => 'علاقہ';
+
+  @override
+  String get heading => 'سمت';
+
+  @override
+  String get resolving => 'معلوم کیا جا رہا ہے…';
+
+  @override
+  String get pleaseTryAgain => 'براہ کرم دوبارہ کوشش کریں۔';
+
+  @override
   String get critical2 => 'اہم';
 
   @override

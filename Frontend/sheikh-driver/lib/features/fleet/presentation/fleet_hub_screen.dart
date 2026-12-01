@@ -298,7 +298,7 @@ class _EmptyVehiclesSliver extends StatelessWidget {
     final (icon, title, subtitle) = !loadFailed
         ? (
             Icons.directions_car_outlined,
-            hasFilters ? 'No Vehicles Found' : context.l10n.noVehiclesInFleet,
+            hasFilters ? context.l10n.noVehiclesFound2 : context.l10n.noVehiclesInFleet,
             hasFilters
                 ? context.l10n.tryClearingSearchOrFilters
                 : context.l10n.n0VehiclesVehiclesForThisTenant,
@@ -306,12 +306,12 @@ class _EmptyVehiclesSliver extends StatelessWidget {
         : switch (kind) {
             ApiErrorKind.unauthorized => (
                 Icons.lock_clock_outlined,
-                'Session expired',
+                context.l10n.sessionExpired,
                 loadError ?? context.l10n.sessionExpiredPleaseSignInAgain2,
               ),
             ApiErrorKind.forbidden => (
                 Icons.lock_outline_rounded,
-                'Access restricted',
+                context.l10n.accessRestricted2,
                 loadError ??
                     context.l10n.accessRestrictedYourAccountRoleOr,
               ),
@@ -374,7 +374,7 @@ class _LiveTrackingHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final hasLive = liveVehicleCount > 0;
     final color = hasLive ? const Color(0xFF16A34A) : const Color(0xFF64748B);
-    final title = hasLive ? 'Live tracking' : context.l10n.noLiveVehicles;
+    final title = hasLive ? context.l10n.liveTracking : context.l10n.noLiveVehicles;
     final subtitle = hasLive
         ? '$liveVehicleCount vehicle${liveVehicleCount == 1 ? '' : 's'} connected'
             '${lastGpsAt != null ? ' · GPS ${_relative(lastGpsAt!)}' : ''}'

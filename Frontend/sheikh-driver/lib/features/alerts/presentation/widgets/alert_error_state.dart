@@ -21,11 +21,11 @@ class AlertErrorState extends StatelessWidget {
     final kind = ErrorHandler.classify(error);
     final (title, subtitle) = switch (kind) {
       ApiErrorKind.unauthorized => (
-          'Session Expired',
+          context.l10n.sessionExpired2,
           ErrorHandler.message(error!),
         ),
       ApiErrorKind.forbidden => (
-          'Access Restricted',
+          context.l10n.accessRestricted,
           ErrorHandler.message(error!),
         ),
       _ => (

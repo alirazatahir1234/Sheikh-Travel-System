@@ -743,7 +743,7 @@ class _QuickSettingsCard extends StatelessWidget {
                 child: _QuickChip(
                   icon: Icons.dark_mode_outlined,
                   label: context.l10n.darkMode,
-                  status: darkModeOn ? 'On' : 'Off',
+                  status: darkModeOn ? context.l10n.onLabel : context.l10n.offLabel,
                   onTap: onDarkMode,
                 ),
               ),
@@ -761,7 +761,7 @@ class _QuickSettingsCard extends StatelessWidget {
                 child: _QuickChip(
                   icon: Icons.notifications_outlined,
                   label: context.l10n.notificationsSection,
-                  status: notificationsOn ? 'On' : 'Off',
+                  status: notificationsOn ? context.l10n.onLabel : context.l10n.offLabel,
                   onTap: onNotifications,
                 ),
               ),

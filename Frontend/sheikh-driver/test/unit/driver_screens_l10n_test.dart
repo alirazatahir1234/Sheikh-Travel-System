@@ -3,9 +3,11 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sheikh_go_driver/core/constants/app_theme.dart';
 import 'package:sheikh_go_driver/core/l10n/l10n.dart';
 import 'package:sheikh_go_driver/core/l10n/ui_text.dart';
 import 'package:sheikh_go_driver/core/providers/locale_provider.dart';
+import 'package:sheikh_go_driver/shared/widgets/sg_ui.dart';
 import 'package:sheikh_go_driver/l10n/generated/app_localizations_ar.dart';
 import 'package:sheikh_go_driver/l10n/generated/app_localizations_en.dart';
 import 'package:sheikh_go_driver/l10n/generated/app_localizations_ur.dart';
@@ -155,6 +157,34 @@ void main() {
     expect(trUi(ur, "Today's Trips"), ur.todaySTrips);
     expect(trUi(AppLocalizationsEn(), 'Settings'), 'Settings');
     expect(trUi(ur, 'not a known label'), 'not a known label');
+  });
+
+  test('API values stay English in code and show translated', () {
+    final ur = AppLocalizationsUr();
+    expect(trUi(ur, 'PendingApproval'), 'منظوری کی منتظر');
+    expect(trUi(ur, 'Petrol'), 'پیٹرول');
+    expect(trUi(AppLocalizationsEn(), 'WaitingParts'), 'Waiting for parts');
+  });
+
+  testWidgets('StatusBadge: Urdu text, colour still from the English value',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('ur'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: const Scaffold(body: StatusBadge('Cancelled')),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('منسوخ'), findsOneWidget);
+    final box = tester.widget<Container>(find.descendant(
+      of: find.byType(StatusBadge),
+      matching: find.byType(Container),
+    ));
+    final deco = box.decoration! as BoxDecoration;
+    expect(
+      deco.color,
+      AppColors.statusColor('Cancelled').withValues(alpha: 0.12),
+    );
   });
 
   testWidgets('Urdu lays out right to left', (tester) async {

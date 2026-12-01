@@ -152,7 +152,7 @@ class SecurityPermissionsScreen extends ConsumerWidget {
       FleetRole.dispatcher,
       FleetRole.gpsOperator,
     ])) {
-      return 'Operations';
+      return L10n.current.operations;
     }
     if (session.isDriverSession) return L10n.current.driver;
     return L10n.current.standard;

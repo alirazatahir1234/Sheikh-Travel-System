@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_theme.dart';
 import '../../core/errors/error_handler.dart';
 import '../../core/l10n/l10n.dart';
+import '../../core/l10n/ui_text.dart';
 
 class SgCard extends StatelessWidget {
   const SgCard({
@@ -62,10 +63,12 @@ class StatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Colour comes from the English API value; the text is translated.
     final c = color ?? AppColors.statusColor(label);
+    final shown = trUi(context.l10n, label);
     // State is shown by colour too; screen readers get it as words.
     return Semantics(
-      label: context.l10n.status3(label),
+      label: context.l10n.status3(shown),
       excludeSemantics: true,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -75,7 +78,7 @@ class StatusBadge extends StatelessWidget {
           border: Border.all(color: c.withValues(alpha: 0.22)),
         ),
         child: Text(
-          label,
+          shown,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
@@ -495,16 +498,16 @@ class SgErrorView extends StatelessWidget {
     final cleaned = message.replaceFirst(RegExp(r'^Exception:\s*'), '').trim();
     final safeMessage = cleaned.toLowerCase().contains('dioexception')
         ? context.l10n.couldNotCompleteRequestPleaseCheck
-        : (cleaned.isEmpty ? 'Please try again.' : cleaned);
+        : (cleaned.isEmpty ? context.l10n.pleaseTryAgain : cleaned);
     final kind = ErrorHandler.classifyMessage(safeMessage);
     final (icon, title) = switch (kind) {
       ApiErrorKind.unauthorized => (
           Icons.lock_clock_outlined,
-          'Session expired',
+          context.l10n.sessionExpired,
         ),
       ApiErrorKind.forbidden => (
           Icons.lock_outline_rounded,
-          'Access restricted',
+          context.l10n.accessRestricted2,
         ),
       _ => (
           Icons.cloud_off_rounded,

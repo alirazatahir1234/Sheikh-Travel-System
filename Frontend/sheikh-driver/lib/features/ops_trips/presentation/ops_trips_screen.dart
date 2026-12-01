@@ -8,6 +8,7 @@ import '../../../shared/widgets/sg_keyboard_fields.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import 'ops_trips_notifier.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/l10n/ui_text.dart';
 
 class OpsTripsScreen extends ConsumerStatefulWidget {
   const OpsTripsScreen({super.key});
@@ -106,7 +107,7 @@ class _OpsTripsScreenState extends ConsumerState<OpsTripsScreen> {
                           Padding(
                             padding: const EdgeInsetsDirectional.only(end: 8),
                             child: FilterChip(
-                              label: Text(s),
+                              label: Text(trUi(context.l10n, s)),
                               selected:
                                   !state.liveOnly && state.statusFilter == s,
                               onSelected: (_) => ref

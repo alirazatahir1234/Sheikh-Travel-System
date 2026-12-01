@@ -46,11 +46,11 @@ class MoreScreen extends ConsumerWidget {
               if (operatorShell)
                 'GPS operations'
               else if (session.isOwnerTracking)
-                'Owner tracking'
+                context.l10n.ownerTracking
               else if (session.isDriverOnly)
-                'Driver'
+                context.l10n.driver
               else
-                'Fleet operations',
+                context.l10n.fleetOperations,
             ].join(' · '),
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   color: context.sg.textSecondary,

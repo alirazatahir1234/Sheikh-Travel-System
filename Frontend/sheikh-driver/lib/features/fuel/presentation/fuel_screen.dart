@@ -14,6 +14,7 @@ import '../../../shared/widgets/sg_keyboard_fields.dart';
 import '../../../shared/widgets/sg_brand_loader.dart';
 import '../../../core/errors/error_handler.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/l10n/ui_text.dart';
 
 final _fuelVehiclesProvider =
     FutureProvider.autoDispose<List<InspectionVehicle>>(
@@ -448,7 +449,7 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
                     children: ['Petrol', 'Diesel', 'CNG'].map((type) {
                       final selected = _fuelType == type;
                       return FilterChip(
-                        label: Text(type),
+                        label: Text(trUi(context.l10n, type)),
                         selected: selected,
                         onSelected: (_) => setState(() => _fuelType = type),
                         selectedColor:

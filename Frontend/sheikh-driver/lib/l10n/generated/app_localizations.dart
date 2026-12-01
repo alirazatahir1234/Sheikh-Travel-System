@@ -124,6 +124,300 @@ abstract class AppLocalizations {
   /// **'Go to dashboard'**
   String get goToDashboard;
 
+  /// No description provided for @statusStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'Started'**
+  String get statusStarted;
+
+  /// No description provided for @statusCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get statusCancelled;
+
+  /// No description provided for @statusEnRoute.
+  ///
+  /// In en, this message translates to:
+  /// **'En route'**
+  String get statusEnRoute;
+
+  /// No description provided for @statusPendingApproval.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending approval'**
+  String get statusPendingApproval;
+
+  /// No description provided for @statusRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected'**
+  String get statusRejected;
+
+  /// No description provided for @statusConverted.
+  ///
+  /// In en, this message translates to:
+  /// **'Converted'**
+  String get statusConverted;
+
+  /// No description provided for @statusDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft'**
+  String get statusDraft;
+
+  /// No description provided for @statusInProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'In progress'**
+  String get statusInProgress;
+
+  /// No description provided for @statusWaitingForParts.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for parts'**
+  String get statusWaitingForParts;
+
+  /// No description provided for @statusClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed'**
+  String get statusClosed;
+
+  /// No description provided for @statusCorrective.
+  ///
+  /// In en, this message translates to:
+  /// **'Corrective'**
+  String get statusCorrective;
+
+  /// No description provided for @statusPreventive.
+  ///
+  /// In en, this message translates to:
+  /// **'Preventive'**
+  String get statusPreventive;
+
+  /// No description provided for @statusLow.
+  ///
+  /// In en, this message translates to:
+  /// **'Low'**
+  String get statusLow;
+
+  /// No description provided for @statusMedium.
+  ///
+  /// In en, this message translates to:
+  /// **'Medium'**
+  String get statusMedium;
+
+  /// No description provided for @statusHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'High'**
+  String get statusHigh;
+
+  /// No description provided for @statusTransmission.
+  ///
+  /// In en, this message translates to:
+  /// **'Transmission'**
+  String get statusTransmission;
+
+  /// No description provided for @statusBrake.
+  ///
+  /// In en, this message translates to:
+  /// **'Brake'**
+  String get statusBrake;
+
+  /// No description provided for @statusTire.
+  ///
+  /// In en, this message translates to:
+  /// **'Tire'**
+  String get statusTire;
+
+  /// No description provided for @statusElectrical.
+  ///
+  /// In en, this message translates to:
+  /// **'Electrical'**
+  String get statusElectrical;
+
+  /// No description provided for @statusAc.
+  ///
+  /// In en, this message translates to:
+  /// **'AC'**
+  String get statusAc;
+
+  /// No description provided for @statusBodyDamage.
+  ///
+  /// In en, this message translates to:
+  /// **'Body damage'**
+  String get statusBodyDamage;
+
+  /// No description provided for @statusOilChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Oil change'**
+  String get statusOilChange;
+
+  /// No description provided for @statusOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get statusOther;
+
+  /// No description provided for @statusPetrol.
+  ///
+  /// In en, this message translates to:
+  /// **'Petrol'**
+  String get statusPetrol;
+
+  /// No description provided for @statusDiesel.
+  ///
+  /// In en, this message translates to:
+  /// **'Diesel'**
+  String get statusDiesel;
+
+  /// No description provided for @statusCng.
+  ///
+  /// In en, this message translates to:
+  /// **'CNG'**
+  String get statusCng;
+
+  /// No description provided for @statusGeneral.
+  ///
+  /// In en, this message translates to:
+  /// **'General'**
+  String get statusGeneral;
+
+  /// No description provided for @statusDepot.
+  ///
+  /// In en, this message translates to:
+  /// **'Depot'**
+  String get statusDepot;
+
+  /// No description provided for @statusCustomerSite.
+  ///
+  /// In en, this message translates to:
+  /// **'Customer site'**
+  String get statusCustomerSite;
+
+  /// No description provided for @statusAccepted.
+  ///
+  /// In en, this message translates to:
+  /// **'Accepted'**
+  String get statusAccepted;
+
+  /// No description provided for @statusArrived.
+  ///
+  /// In en, this message translates to:
+  /// **'Arrived'**
+  String get statusArrived;
+
+  /// No description provided for @statusOnboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Onboard'**
+  String get statusOnboard;
+
+  /// No description provided for @ownerTracking.
+  ///
+  /// In en, this message translates to:
+  /// **'Owner tracking'**
+  String get ownerTracking;
+
+  /// No description provided for @fleetOperations.
+  ///
+  /// In en, this message translates to:
+  /// **'Fleet operations'**
+  String get fleetOperations;
+
+  /// No description provided for @sessionExpired2.
+  ///
+  /// In en, this message translates to:
+  /// **'Session Expired'**
+  String get sessionExpired2;
+
+  /// No description provided for @accessRestricted.
+  ///
+  /// In en, this message translates to:
+  /// **'Access Restricted'**
+  String get accessRestricted;
+
+  /// No description provided for @workOrders.
+  ///
+  /// In en, this message translates to:
+  /// **'Work orders'**
+  String get workOrders;
+
+  /// No description provided for @user.
+  ///
+  /// In en, this message translates to:
+  /// **'User'**
+  String get user;
+
+  /// No description provided for @allShapes.
+  ///
+  /// In en, this message translates to:
+  /// **'All shapes'**
+  String get allShapes;
+
+  /// No description provided for @anyStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Any status'**
+  String get anyStatus;
+
+  /// No description provided for @noVehiclesFound2.
+  ///
+  /// In en, this message translates to:
+  /// **'No Vehicles Found'**
+  String get noVehiclesFound2;
+
+  /// No description provided for @accessRestricted2.
+  ///
+  /// In en, this message translates to:
+  /// **'Access restricted'**
+  String get accessRestricted2;
+
+  /// No description provided for @liveTracking.
+  ///
+  /// In en, this message translates to:
+  /// **'Live tracking'**
+  String get liveTracking;
+
+  /// No description provided for @open.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get open;
+
+  /// No description provided for @event.
+  ///
+  /// In en, this message translates to:
+  /// **'Event'**
+  String get event;
+
+  /// No description provided for @area.
+  ///
+  /// In en, this message translates to:
+  /// **'Area'**
+  String get area;
+
+  /// No description provided for @heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Heading'**
+  String get heading;
+
+  /// No description provided for @resolving.
+  ///
+  /// In en, this message translates to:
+  /// **'Resolving…'**
+  String get resolving;
+
+  /// No description provided for @pleaseTryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Please try again.'**
+  String get pleaseTryAgain;
+
   /// No description provided for @critical2.
   ///
   /// In en, this message translates to:

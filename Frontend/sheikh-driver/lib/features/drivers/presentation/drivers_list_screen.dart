@@ -774,7 +774,7 @@ class _DriverTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.sg;
     final name =
-        driver.fullName.trim().isEmpty ? 'Driver' : driver.fullName.trim();
+        driver.fullName.trim().isEmpty ? context.l10n.driver : driver.fullName.trim();
     final phone = driver.phone.trim();
     final plate = driver.assignedVehicleRegistration?.trim();
 

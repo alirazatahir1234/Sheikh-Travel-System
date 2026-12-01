@@ -125,7 +125,7 @@ class _GeofenceDetailState extends ConsumerState<_GeofenceDetail> {
               ),
             ),
             StatusBadge(
-              z.isActive ? 'Active' : 'Inactive',
+              z.isActive ? context.l10n.active : context.l10n.inactive,
               color: z.isActive ? AppColors.success : p.textMuted,
             ),
             if (widget.canManage)
@@ -183,7 +183,7 @@ class _GeofenceDetailState extends ConsumerState<_GeofenceDetail> {
                 style: TextStyle(color: p.textSecondary),
               ),
               trailing: StatusBadge(
-                s.isInside ? 'Inside' : 'Outside',
+                s.isInside ? context.l10n.inside : context.l10n.outside,
                 color: s.isInside ? AppColors.success : p.textMuted,
               ),
             ),

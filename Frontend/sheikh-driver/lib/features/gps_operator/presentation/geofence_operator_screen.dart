@@ -310,14 +310,14 @@ class _GeofenceOperatorScreenState
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                chip<String?>('All shapes', null, _areaType, (v) => _areaType = v),
+                chip<String?>(context.l10n.allShapes, null, _areaType, (v) => _areaType = v),
                 chip<String?>(context.l10n.circle, 'circle', _areaType, (v) => _areaType = v),
                 chip<String?>(context.l10n.polygon, 'polygon', _areaType, (v) => _areaType = v),
                 chip<String?>(context.l10n.rectangle, 'rectangle', _areaType, (v) => _areaType = v),
                 const SizedBox(width: 8),
-                chip<bool?>('Any status', null, _isActive, (v) => _isActive = v),
-                chip<bool?>('Active', true, _isActive, (v) => _isActive = v),
-                chip<bool?>('Inactive', false, _isActive, (v) => _isActive = v),
+                chip<bool?>(context.l10n.anyStatus, null, _isActive, (v) => _isActive = v),
+                chip<bool?>(context.l10n.active, true, _isActive, (v) => _isActive = v),
+                chip<bool?>(context.l10n.inactive, false, _isActive, (v) => _isActive = v),
               ],
             ),
           ),
@@ -391,7 +391,7 @@ class _GeofenceOperatorScreenState
           style: TextStyle(color: p.textSecondary),
         ),
         trailing: !g.isActive
-            ? StatusBadge('Inactive', color: p.textMuted)
+            ? StatusBadge(context.l10n.inactive, color: p.textMuted)
             : status == null
                 ? Icon(Icons.chevron_right_rounded, color: p.textMuted)
                 : StatusBadge(
@@ -532,5 +532,5 @@ class _ZoneStatus {
 
   String get label => stale
       ? (inside ? 'Inside · stale' : L10n.current.outsideStale)
-      : (inside ? 'Inside' : 'Outside');
+      : (inside ? L10n.current.inside : L10n.current.outside);
 }

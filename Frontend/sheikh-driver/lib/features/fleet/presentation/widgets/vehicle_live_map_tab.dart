@@ -700,7 +700,7 @@ class _TelemetryCard extends ConsumerWidget {
           _metric(
             context,
             context.l10n.address,
-            _telemetryAddress(ref) ?? 'Resolving…',
+            _telemetryAddress(ref) ?? context.l10n.resolving,
           ),
         ],
       ),

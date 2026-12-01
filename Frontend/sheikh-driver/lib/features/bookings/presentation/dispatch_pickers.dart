@@ -164,7 +164,7 @@ class _DriverPickerSheetState extends ConsumerState<_DriverPickerSheet> {
       itemCount: visible.length,
       itemBuilder: (context, i) {
         final d = visible[i];
-        final name = d.fullName.trim().isEmpty ? 'Driver' : d.fullName.trim();
+        final name = d.fullName.trim().isEmpty ? context.l10n.driver : d.fullName.trim();
         final block = driverAssignmentBlockReason(
           isActive: d.isActive,
           status: d.status,
@@ -174,7 +174,7 @@ class _DriverPickerSheetState extends ConsumerState<_DriverPickerSheet> {
         );
         final vehicleLine = d.assignedVehicleRegistration ??
             d.assignedVehicleName ??
-            'No vehicle';
+            context.l10n.noVehicle;
         return ListTile(
           enabled: block == null,
           contentPadding:

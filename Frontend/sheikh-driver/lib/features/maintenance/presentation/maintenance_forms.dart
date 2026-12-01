@@ -9,6 +9,7 @@ import '../../bookings/presentation/dispatch_pickers.dart';
 import '../data/maintenance_api.dart';
 import 'maintenance_notifier.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/l10n/ui_text.dart';
 
 const _requestTypes = ['Corrective', 'Preventive', 'Breakdown'];
 const _priorities = ['Low', 'Medium', 'High', 'Critical'];
@@ -203,7 +204,10 @@ class _CreateRequestSheetState extends ConsumerState<_CreateRequestSheet> {
               initialValue: _type,
               decoration: InputDecoration(labelText: context.l10n.requestType),
               items: _requestTypes
-                  .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+                  .map((e) => DropdownMenuItem(
+                        value: e,
+                        child: Text(trUi(context.l10n, e)),
+                      ))
                   .toList(),
               onChanged: _busy ? null : (v) => setState(() => _type = v!),
             ),
@@ -212,7 +216,10 @@ class _CreateRequestSheetState extends ConsumerState<_CreateRequestSheet> {
               initialValue: _priority,
               decoration: InputDecoration(labelText: context.l10n.priority),
               items: _priorities
-                  .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+                  .map((e) => DropdownMenuItem(
+                        value: e,
+                        child: Text(trUi(context.l10n, e)),
+                      ))
                   .toList(),
               onChanged: _busy ? null : (v) => setState(() => _priority = v!),
             ),
@@ -221,7 +228,10 @@ class _CreateRequestSheetState extends ConsumerState<_CreateRequestSheet> {
               initialValue: _category,
               decoration: InputDecoration(labelText: context.l10n.category),
               items: _categories
-                  .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+                  .map((e) => DropdownMenuItem(
+                        value: e,
+                        child: Text(trUi(context.l10n, e)),
+                      ))
                   .toList(),
               onChanged: _busy ? null : (v) => setState(() => _category = v!),
             ),
@@ -362,7 +372,10 @@ class _CreateWorkOrderSheetState extends ConsumerState<_CreateWorkOrderSheet> {
               initialValue: _type,
               decoration: InputDecoration(labelText: context.l10n.maintenanceType),
               items: _maintenanceTypes
-                  .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+                  .map((e) => DropdownMenuItem(
+                        value: e,
+                        child: Text(trUi(context.l10n, e)),
+                      ))
                   .toList(),
               onChanged: _busy ? null : (v) => setState(() => _type = v!),
             ),
@@ -371,7 +384,10 @@ class _CreateWorkOrderSheetState extends ConsumerState<_CreateWorkOrderSheet> {
               initialValue: _priority,
               decoration: InputDecoration(labelText: context.l10n.priority),
               items: _priorities
-                  .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+                  .map((e) => DropdownMenuItem(
+                        value: e,
+                        child: Text(trUi(context.l10n, e)),
+                      ))
                   .toList(),
               onChanged: _busy ? null : (v) => setState(() => _priority = v!),
             ),

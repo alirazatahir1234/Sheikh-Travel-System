@@ -59,7 +59,7 @@ class FleetStatsStrip extends StatelessWidget {
           ),
           (L10n.current.trips, '${data.trips?.total ?? 0}', AppColors.success),
           (
-            'Fuel',
+            L10n.current.fuel,
             _shortMoney(
               data.fuelAnalytics?.todayCost ?? data.fleet?.monthlyFuelCost ?? 0,
             ),

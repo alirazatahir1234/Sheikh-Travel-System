@@ -451,7 +451,7 @@ class _ProfileHeaderCard extends StatelessWidget {
     final email = profile.email?.trim();
     final displayName = profile.fullName.isNotEmpty
         ? profile.fullName
-        : (session?.displayName ?? 'User');
+        : (session?.displayName ?? context.l10n.user);
     final photo =
         profile.photoUrl ?? session?.companyContext?.currentUser?.avatarUrl;
     final hasPhoto = photo != null && photo.trim().isNotEmpty;

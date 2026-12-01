@@ -322,8 +322,8 @@ class _RouteCaption extends StatelessWidget {
     final from = (pickup ?? '').trim();
     final to = (dropoff ?? '').trim();
     final route = from.isEmpty && to.isEmpty
-        ? 'Route'
-        : '${from.isEmpty ? 'Pickup' : from} → ${to.isEmpty ? 'Drop-off' : to}';
+        ? context.l10n.route
+        : '${from.isEmpty ? context.l10n.pickup : from} → ${to.isEmpty ? context.l10n.dropOff : to}';
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,

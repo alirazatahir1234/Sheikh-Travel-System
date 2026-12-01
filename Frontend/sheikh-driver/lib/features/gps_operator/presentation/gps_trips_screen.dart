@@ -46,7 +46,7 @@ class GpsTripSummary {
       vehicleId: (json['vehicleId'] as num?)?.toInt() ?? 0,
       vehicleName: json['vehicleName'] as String? ??
           json['plateNumber'] as String? ??
-          'Vehicle',
+          L10n.current.vehicleIdLabel,
       startAt: parseDt(json['startAt'] ?? json['startTime']),
       endAt: parseDt(json['endAt'] ?? json['endTime']),
       distanceKm: (json['distanceKm'] as num?)?.toDouble(),

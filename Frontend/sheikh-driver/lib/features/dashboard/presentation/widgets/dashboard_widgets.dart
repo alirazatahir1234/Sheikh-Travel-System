@@ -1484,7 +1484,7 @@ class _AlertRow extends StatelessWidget {
   final _GroupedAlert alert;
 
   static String _humanize(String eventType) {
-    if (eventType.isEmpty) return 'Alert';
+    if (eventType.isEmpty) return L10n.current.alert;
     return eventType
         .replaceAll('_', ' ')
         .split(' ')
@@ -2647,7 +2647,7 @@ class QuickActionsGrid extends StatelessWidget {
         'reports' => L10n.current.analyticsInsights,
         'drivers' => L10n.current.allDrivers,
         'fuel' => L10n.current.fuelLogs,
-        'build' => 'Work orders',
+        'build' => L10n.current.workOrders,
         _ => '',
       };
 

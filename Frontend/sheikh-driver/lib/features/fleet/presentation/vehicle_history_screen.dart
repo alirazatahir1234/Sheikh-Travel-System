@@ -1737,13 +1737,13 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
                       style: TextStyle(color: context.sg.textSecondary)),
                 if (eventType != null) ...[
                   const SizedBox(height: 8),
-                  _infoRow('Event', eventLabel ?? eventType),
+                  _infoRow(context.l10n.event, eventLabel ?? eventType),
                   if (stopDurationMinutes != null)
                     _infoRow(context.l10n.stopDuration, '$stopDurationMinutes min'),
                 ],
                 const SizedBox(height: 12),
                 _infoRow(
-                  'Location',
+                  context.l10n.location,
                   playbackAddressPrimary(
                     addressLine,
                     lat: p.latitude,
@@ -1752,16 +1752,16 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
                   multiline: true,
                 ),
                 if (playbackAddressSecondary(addressLine) case final locality?)
-                  _infoRow('Area', locality, multiline: true),
+                  _infoRow(context.l10n.area, locality, multiline: true),
                 _infoRow(
-                  'Coordinates',
+                  context.l10n.coordinates,
                   formatPlaybackCoords(p.latitude, p.longitude),
                 ),
                 _infoRow('GPS Time', formatPlaybackDateTime(p.timestamp)),
                 _infoRow(context.l10n.speed, '${p.speedKmh.toStringAsFixed(0)} km/h'),
-                _infoRow('Heading', headingToCardinal(p.heading)),
+                _infoRow(context.l10n.heading, headingToCardinal(p.heading)),
                 _infoRow(
-                    'Status', status[0].toUpperCase() + status.substring(1)),
+                    context.l10n.status, status[0].toUpperCase() + status.substring(1)),
                 _infoRow(
                   context.l10n.ignition,
                   p.ignition == null ? '—' : (p.ignition! ? 'ON' : 'OFF'),
@@ -2278,8 +2278,8 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
           ],
         ),
         if (current != null) ...[
-          _infoRow('Heading', headingToCardinal(current.heading)),
-          _infoRow('Address', playbackAddressLine(current)),
+          _infoRow(context.l10n.heading, headingToCardinal(current.heading)),
+          _infoRow(context.l10n.address, playbackAddressLine(current)),
           _infoRow(
             context.l10n.avgMax,
             '${metrics.avgSpeedLabel} / ${metrics.maxSpeedLabel}',

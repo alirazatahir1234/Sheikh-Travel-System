@@ -145,7 +145,7 @@ class _TripDetailContentState extends ConsumerState<_TripDetailContent> {
         : latest.routeName;
     final drop = latest.dropoffAddress?.isNotEmpty == true
         ? latest.dropoffAddress!
-        : 'Drop-off';
+        : context.l10n.dropOff;
 
     Widget? primaryCta;
     if (!latest.isCompleted && !latest.isCancelled) {
