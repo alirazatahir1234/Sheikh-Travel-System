@@ -29,7 +29,9 @@ if (hasReleaseKeystore) {
 
 android {
     namespace = "com.sheikhgo.fleet"
-    compileSdk = flutter.compileSdkVersion
+    // Explicit, not flutter.*: a Flutter upgrade must not silently change
+    // background-location / foreground-service rules (targetSdk).
+    compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -39,8 +41,8 @@ android {
 
     defaultConfig {
         applicationId = "com.sheikhgo.fleet"
-        minSdk = flutter.minSdkVersion
-        targetSdk = flutter.targetSdkVersion
+        minSdk = 24
+        targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
 

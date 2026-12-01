@@ -27,9 +27,10 @@ jobs:
           # pubspec.lock requires Flutter >=3.44 / Dart >=3.12 (and the code
           # uses Color.withValues from 3.27+). The old 3.24.0 pin made
           # `flutter pub get` fail, so CI never analysed or tested anything.
-          # Track latest stable; pin a 3.44+ version here if you need
-          # reproducible builds.
+          # Pinned for reproducible builds; keep in step with
+          # Frontend/sheikh-driver/.fvmrc when upgrading.
           channel: stable
+          flutter-version: 3.44.1
           cache: true
 
       - name: Flutter version
