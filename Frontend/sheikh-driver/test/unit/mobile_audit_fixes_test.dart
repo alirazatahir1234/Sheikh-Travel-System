@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sheikh_go_driver/core/api/dio_client.dart';
 import 'package:sheikh_go_driver/core/errors/error_handler.dart';
+import 'package:sheikh_go_driver/core/subscription/company_account_pause.dart';
 import 'package:sheikh_go_driver/core/offline/offline_models.dart';
 import 'package:sheikh_go_driver/core/offline/trips_cache.dart';
 import 'package:sheikh_go_driver/core/providers/locale_provider.dart';
@@ -153,6 +154,74 @@ void main() {
       expect(sessionTenantSlugFromJson('{"slug":"top"}'), 'top');
       expect(sessionTenantSlugFromJson('not json'), isNull);
       expect(sessionTenantSlugFromJson(null), isNull);
+    });
+  });
+
+  group('refreshPauseBlock (M003: paused company keeps the session)', () {
+    DioException refreshError(int? status, Object? body) {
+      final options = RequestOptions(path: '/auth/refresh-token');
+      return DioException(
+        requestOptions: options,
+        type: DioExceptionType.badResponse,
+        response: status == null
+            ? null
+            : Response(
+                requestOptions: options,
+                statusCode: status,
+                data: body,
+              ),
+      );
+    }
+
+    Map<String, dynamic> problem(String code) => {
+          'status': 402,
+          'code': code,
+          'detail': 'Unpaid invoice.',
+        };
+
+    test('a 402 "suspended" refresh is a pause, not a dead session', () {
+      final block = refreshPauseBlock(
+        refreshError(402, problem(SubscriptionBlockCodes.suspended)),
+      );
+      expect(block, isNotNull);
+      expect(block!.code, SubscriptionBlockCodes.suspended);
+      // The same error must NOT be treated as a refresh rejection.
+      expect(
+        isRefreshRejection(
+          refreshError(402, problem(SubscriptionBlockCodes.suspended)),
+        ),
+        isFalse,
+      );
+    });
+
+    test('billing-scope-only also pauses the company', () {
+      expect(
+        refreshPauseBlock(
+          refreshError(402, problem(SubscriptionBlockCodes.billingScopeOnly)),
+        ),
+        isNotNull,
+      );
+    });
+
+    test('read-only / limits are not a company pause', () {
+      expect(
+        refreshPauseBlock(
+          refreshError(402, problem(SubscriptionBlockCodes.readOnly)),
+        ),
+        isNull,
+      );
+      expect(
+        refreshPauseBlock(
+          refreshError(402, problem(SubscriptionBlockCodes.limitReached)),
+        ),
+        isNull,
+      );
+    });
+
+    test('ordinary refresh failures are not a pause', () {
+      expect(refreshPauseBlock(refreshError(401, null)), isNull);
+      expect(refreshPauseBlock(refreshError(403, {'code': 'x'})), isNull);
+      expect(refreshPauseBlock(StateError('x')), isNull);
     });
   });
 

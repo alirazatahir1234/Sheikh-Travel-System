@@ -107,7 +107,13 @@ final dioProvider = Provider<Dio>((ref) {
   dio.interceptors.add(_RetryInterceptor(dio));
   dio.interceptors.add(_AuthHeaderInterceptor(storage, cancelTokens));
   dio.interceptors.add(
-    _AuthRefreshInterceptor(plain, storage, sessionInvalidation, cancelTokens),
+    _AuthRefreshInterceptor(
+      plain,
+      storage,
+      sessionInvalidation,
+      cancelTokens,
+      ref.read(companyAccountPauseProvider),
+    ),
   );
   // HTTP 402 "company account paused" raises the app-wide notice.
   dio.interceptors.add(
@@ -418,6 +424,20 @@ bool isRefreshRejection(Object error) {
   return status == 400 || status == 401 || status == 403;
 }
 
+/// When a token refresh fails because the company is paused (HTTP 402 with a
+/// company-pausing subscription code), returns that block so the caller can
+/// raise the Account Paused notice and keep the session, rather than signing
+/// the user out as "session expired". Returns null for any other failure.
+@visibleForTesting
+SubscriptionBlock? refreshPauseBlock(Object error) {
+  if (error is! DioException) return null;
+  final block = readSubscriptionBlock(
+    error.response?.statusCode,
+    error.response?.data,
+  );
+  return (block != null && block.pausesTheCompany) ? block : null;
+}
+
 /// Refreshes the access token once on 401 and replays the request.
 /// Queued so concurrent 401s share one refresh instead of racing.
 class _AuthRefreshInterceptor extends QueuedInterceptor {
@@ -426,12 +446,14 @@ class _AuthRefreshInterceptor extends QueuedInterceptor {
     this._storage,
     this._sessionInvalidation,
     this._cancelTokens,
+    this._pauseNotifier,
   );
 
   final Dio _plain;
   final FlutterSecureStorage _storage;
   final SessionInvalidationNotifier _sessionInvalidation;
   final Set<CancelToken> _cancelTokens;
+  final CompanyAccountPauseNotifier _pauseNotifier;
 
   @override
   void onResponse(Response<dynamic> response, ResponseInterceptorHandler handler) {
@@ -498,6 +520,15 @@ class _AuthRefreshInterceptor extends QueuedInterceptor {
       newToken = data?['accessToken'] as String?;
       newRefresh = data?['refreshToken'] as String?;
     } catch (refreshErr) {
+      // A suspended / billing-blocked company answers the refresh with a 402
+      // pause code. That is not a dead session — keep it and raise the
+      // Account Paused notice so the router shows that screen instead of
+      // signing the user out as "session expired".
+      final pauseBlock = refreshPauseBlock(refreshErr);
+      if (pauseBlock != null) {
+        _pauseNotifier.pause(pauseBlock);
+        return handler.next(err);
+      }
       if (isRefreshRejection(refreshErr)) {
         await _invalidateSession(SessionTerminationReason.refreshRejected);
       }
