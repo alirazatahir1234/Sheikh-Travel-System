@@ -50,6 +50,12 @@ class _TripDetailContentState extends ConsumerState<_TripDetailContent> {
   Future<void> _run(String action, {String? reason}) async {
     if (_busy) return;
     setState(() => _busy = true);
+    // Snapshot payment flag before the Complete call: the provider refreshes
+    // after advance() and removes completed trips from the list, so reading
+    // tripsProvider afterwards always returns null for this trip.
+    final snapshotPaymentRequired =
+        action == 'Complete' ? (trip.paymentRequired) : false;
+    final snapshotRouteId = trip.routeId;
     try {
       final offlineMsg = await ref.read(tripsProvider.notifier).advance(
             trip.actionId,
@@ -65,18 +71,8 @@ class _TripDetailContentState extends ConsumerState<_TripDetailContent> {
                 offlineMsg != null ? AppColors.warning : AppColors.success,
           ),
         );
-        if (action == 'Complete' && offlineMsg == null) {
-          final updated = ref
-              .read(tripsProvider)
-              .valueOrNull
-              ?.where((t) => t.matchesRouteId(trip.routeId))
-              .firstOrNull;
-          final paymentRequired = updated?.paymentRequired ?? false;
-          // Payment API resolves trip or booking id; keep routeId for consistency.
-          final targetId = updated?.routeId ?? trip.routeId;
-          if (paymentRequired) {
-            context.push('/trips/$targetId/collect-payment');
-          }
+        if (action == 'Complete' && offlineMsg == null && snapshotPaymentRequired) {
+          context.push('/trips/$snapshotRouteId/collect-payment');
         }
       }
     } catch (e) {
