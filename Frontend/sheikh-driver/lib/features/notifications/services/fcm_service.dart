@@ -163,9 +163,12 @@ class FcmService {
         return;
       }
 
+      // iOS only. No system banner while the app is open: every foreground
+      // message already shows the in-app banner (onMessage below), so
+      // alert: true showed each push twice.
       await FirebaseMessaging.instance
           .setForegroundNotificationPresentationOptions(
-        alert: true,
+        alert: false,
         badge: true,
         sound: true,
       );
