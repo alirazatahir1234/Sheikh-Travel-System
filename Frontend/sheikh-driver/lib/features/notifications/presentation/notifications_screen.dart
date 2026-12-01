@@ -10,6 +10,7 @@ import '../../auth/domain/auth_models.dart';
 import '../domain/notification_models.dart';
 import '../services/notification_deep_link.dart';
 import 'notifications_notifier.dart';
+import '../../../core/l10n/l10n.dart';
 
 enum _AlertTab { all, unread, trips, system }
 
@@ -60,7 +61,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     return Scaffold(
       backgroundColor: context.sg.surface,
       appBar: AppBar(
-        title: const Text('Notifications'),
+        title: Text(context.l10n.notificationsSection),
         actions: [
           if (filter.mailbox == NotificationMailbox.inbox)
             TextButton(
@@ -68,11 +69,11 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                 await actions.markAllRead();
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Marked all as read')),
+                    SnackBar(content: Text(context.l10n.markedAllAsRead)),
                   );
                 }
               },
-              child: const Text('Mark all read'),
+              child: Text(context.l10n.markAllRead),
             ),
         ],
       ),
@@ -85,25 +86,25 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
               child: Row(
                 children: [
                   _TabChip(
-                    label: 'All',
+                    label: context.l10n.all,
                     selected: _tab == _AlertTab.all,
                     onTap: () => setState(() => _tab = _AlertTab.all),
                   ),
                   const SizedBox(width: 8),
                   _TabChip(
-                    label: unreadCount > 0 ? 'Unread ($unreadCount)' : 'Unread',
+                    label: unreadCount > 0 ? context.l10n.unread(unreadCount) : context.l10n.unread2,
                     selected: _tab == _AlertTab.unread,
                     onTap: () => setState(() => _tab = _AlertTab.unread),
                   ),
                   const SizedBox(width: 8),
                   _TabChip(
-                    label: 'Trips',
+                    label: context.l10n.trips,
                     selected: _tab == _AlertTab.trips,
                     onTap: () => setState(() => _tab = _AlertTab.trips),
                   ),
                   const SizedBox(width: 8),
                   _TabChip(
-                    label: 'System',
+                    label: context.l10n.system,
                     selected: _tab == _AlertTab.system,
                     onTap: () => setState(() => _tab = _AlertTab.system),
                   ),
@@ -122,10 +123,10 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
               data: (items) {
                 final filtered = _applyTab(items);
                 if (filtered.isEmpty) {
-                  return const SgEmptyState(
+                  return SgEmptyState(
                     icon: Icons.notifications_none_rounded,
-                    title: 'No notifications',
-                    subtitle: 'You are all caught up.',
+                    title: context.l10n.noNotifications,
+                    subtitle: context.l10n.youAreAllCaughtUp,
                   );
                 }
                 return RefreshIndicator(
