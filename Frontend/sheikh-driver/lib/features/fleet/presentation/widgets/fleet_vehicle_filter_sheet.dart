@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_theme.dart';
 import '../fleet_vehicle_filters.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// Bottom sheet: Status / Ignition / Signal / Driver / Alerts + Clear | Apply.
 Future<FleetVehicleFilters?> showFleetVehicleFilterSheet(
@@ -57,7 +58,7 @@ class _FleetFilterSheetState extends State<_FleetFilterSheet> {
           ),
           const SizedBox(height: 12),
           Text(
-            'Filter Vehicles',
+            context.l10n.filterVehicles,
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w800,
@@ -74,7 +75,7 @@ class _FleetFilterSheetState extends State<_FleetFilterSheet> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _Section(
-                    title: 'Status',
+                    title: context.l10n.status,
                     child: Wrap(
                       spacing: 8,
                       runSpacing: 8,
@@ -91,7 +92,7 @@ class _FleetFilterSheetState extends State<_FleetFilterSheet> {
                     ),
                   ),
                   _Section(
-                    title: 'Ignition',
+                    title: context.l10n.ignition,
                     child: Wrap(
                       spacing: 8,
                       runSpacing: 8,
@@ -108,7 +109,7 @@ class _FleetFilterSheetState extends State<_FleetFilterSheet> {
                     ),
                   ),
                   _Section(
-                    title: 'GPS Signal',
+                    title: context.l10n.gpsSignal,
                     child: Wrap(
                       spacing: 8,
                       runSpacing: 8,
@@ -125,7 +126,7 @@ class _FleetFilterSheetState extends State<_FleetFilterSheet> {
                     ),
                   ),
                   _Section(
-                    title: 'Driver',
+                    title: context.l10n.driver,
                     child: Wrap(
                       spacing: 8,
                       runSpacing: 8,
@@ -142,7 +143,7 @@ class _FleetFilterSheetState extends State<_FleetFilterSheet> {
                     ),
                   ),
                   _Section(
-                    title: 'Alerts',
+                    title: context.l10n.alerts,
                     child: Wrap(
                       spacing: 8,
                       runSpacing: 8,
@@ -169,14 +170,14 @@ class _FleetFilterSheetState extends State<_FleetFilterSheet> {
                 child: OutlinedButton(
                   onPressed: () =>
                       setState(() => _draft = FleetVehicleFilters.empty),
-                  child: const Text('Clear all'),
+                  child: Text(context.l10n.clearAll),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: FilledButton(
                   onPressed: () => Navigator.pop(context, _draft),
-                  child: const Text('Apply'),
+                  child: Text(context.l10n.apply),
                 ),
               ),
             ],

@@ -6,6 +6,7 @@ import '../../../core/api/dio_client.dart';
 import '../domain/fleet_models.dart';
 import '../domain/fleet_status.dart';
 import '../../../core/errors/app_exception.dart';
+import '../../../core/l10n/l10n.dart';
 
 final fleetApiProvider =
     Provider<FleetApi>((ref) => FleetApi(ref.read(dioProvider)));
@@ -320,7 +321,7 @@ class FleetApi {
     final map = ApiResponseParser.dataMap(res.data);
     final bullets = map['bullets'];
     return (
-      title: (map['title'] ?? 'Trip insight').toString(),
+      title: (map['title'] ?? L10n.current.tripInsight).toString(),
       summary: (map['summary'] ?? '').toString(),
       bullets: bullets is List
           ? bullets.map((e) => e.toString()).toList()

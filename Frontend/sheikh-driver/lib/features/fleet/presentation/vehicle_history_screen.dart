@@ -36,6 +36,7 @@ import 'playback/playback_timeline.dart';
 import 'widgets/pulse_vehicle_overlay.dart';
 import '../../../core/time/tenant_time.dart';
 import '../../../core/offline/export_file_store.dart';
+import '../../../core/l10n/l10n.dart';
 
 enum _HistoryPreset {
   today,
@@ -551,9 +552,9 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
     if (!started) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Need at least 2 GPS points to play'),
-          duration: Duration(seconds: 2),
+        SnackBar(
+          content: Text(context.l10n.needAtLeast2GpsPoints),
+          duration: const Duration(seconds: 2),
         ),
       );
       return;
@@ -617,9 +618,9 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
     if (!started) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Need at least 2 GPS points to play'),
-          duration: Duration(seconds: 2),
+        SnackBar(
+          content: Text(context.l10n.needAtLeast2GpsPoints),
+          duration: const Duration(seconds: 2),
         ),
       );
       return;
@@ -645,9 +646,9 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
     if (map == null || !mounted) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Map is still loading. Try again in a moment.'),
-            duration: Duration(seconds: 2),
+          SnackBar(
+            content: Text(context.l10n.mapIsStillLoadingTryAgain),
+            duration: const Duration(seconds: 2),
           ),
         );
       }
@@ -679,9 +680,9 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
     if (map == null || pos == null) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('No GPS position available to center on.'),
-            duration: Duration(seconds: 2),
+          SnackBar(
+            content: Text(context.l10n.noGpsPositionAvailableToCenter),
+            duration: const Duration(seconds: 2),
           ),
         );
       }
@@ -845,7 +846,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
     if (to.difference(from) > const Duration(days: 7)) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Max range is 7 days.')),
+          SnackBar(content: Text(context.l10n.maxRangeIs7Days)),
         );
       }
       to = from.add(const Duration(days: 7));
@@ -1377,7 +1378,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
       ClipboardData(text: '${p.latitude}, ${p.longitude}'),
     );
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Coordinates copied')),
+      SnackBar(content: Text(context.l10n.coordinatesCopied)),
     );
   }
 
@@ -1395,7 +1396,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
         : (bundle?.stops ?? _bundle?.stops ?? const <TripStop>[]);
     if (stops.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No stops in this range')),
+        SnackBar(content: Text(context.l10n.noStopsInThisRange)),
       );
       return;
     }
@@ -1415,7 +1416,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
               padding: const EdgeInsets.all(16),
               children: [
                 Text(
-                  'Stops & parking (${stops.length})',
+                  context.l10n.stopsParking(stops.length),
                   style: const TextStyle(
                       fontSize: 18, fontWeight: FontWeight.w800),
                 ),
@@ -1438,7 +1439,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
                       ),
                     ),
                     title: Text(
-                      stops[i].durationMinutes >= 120 ? 'Parking' : 'Stop',
+                      stops[i].durationMinutes >= 120 ? context.l10n.parking : context.l10n.stop,
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                     subtitle: Text(
@@ -1543,9 +1544,9 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
           controller: scroll,
           padding: const EdgeInsets.all(16),
           children: [
-            const Text(
-              'Trip analytics',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+            Text(
+              context.l10n.tripAnalytics,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 12),
             PlaybackSummaryCard(
@@ -1558,9 +1559,9 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.pause_circle_outline),
-                title: Text('${_allStops.length} stops & parking'),
+                title: Text(context.l10n.stopsParking2(_allStops.length)),
                 subtitle:
-                    const Text('Open list for address, time, and duration'),
+                    Text(context.l10n.openListForAddressTimeAnd),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () {
                   Navigator.pop(ctx);
@@ -1570,7 +1571,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
             if (_canExplainTrip) ...[
               const SizedBox(height: 8),
               SgPrimaryButton(
-                label: 'Explain this trip',
+                label: context.l10n.explainThisTrip,
                 icon: Icons.auto_awesome_outlined,
                 onPressed: () {
                   Navigator.pop(ctx);
@@ -1637,7 +1638,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Close'),
+              child: Text(context.l10n.close),
             ),
           ],
         ),
@@ -1647,12 +1648,12 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
       unawaited(showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Trip summary'),
+          title: Text(context.l10n.tripSummary),
           content: Text(buildTripNarrative(b)),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Close'),
+              child: Text(context.l10n.close),
             ),
           ],
         ),
@@ -1728,7 +1729,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  v?.vehicleName ?? 'Vehicle #${widget.vehicleId}',
+                  v?.vehicleName ?? context.l10n.vehicle(widget.vehicleId),
                   style: const TextStyle(
                       fontWeight: FontWeight.w800, fontSize: 16),
                 ),
@@ -1771,7 +1772,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
                   Padding(
                     padding: const EdgeInsets.only(bottom: 6),
                     child: Text(
-                      'Resolving exact location…',
+                      context.l10n.resolvingExactLocation,
                       style: TextStyle(
                         fontSize: 12,
                         color: context.sg.textMuted,
@@ -1787,7 +1788,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
                     await launchUrl(uri, mode: LaunchMode.externalApplication);
                   },
                   icon: const Icon(Icons.map_outlined, size: 18),
-                  label: const Text('View on Google Maps'),
+                  label: Text(context.l10n.viewOnGoogleMaps),
                   style: TextButton.styleFrom(
                     padding: EdgeInsets.zero,
                     visualDensity: VisualDensity.compact,
@@ -1863,7 +1864,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
               }
             },
             moreButton: PopupMenuButton<String>(
-              tooltip: 'More actions',
+              tooltip: context.l10n.moreActions,
               icon: const Icon(Icons.more_vert_rounded),
               onSelected: (selected) {
                 switch (selected) {
@@ -1892,56 +1893,56 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
                 }
               },
               itemBuilder: (_) => [
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'stats',
-                  child: Text('Trip statistics'),
+                  child: Text(context.l10n.tripStatistics),
                 ),
                 if (_allStops.isNotEmpty)
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'stopsList',
-                    child: Text('Stops & parking'),
+                    child: Text(context.l10n.stopsParking3),
                   ),
                 PopupMenuItem(
                   value: 'stops',
                   child: Text(
                     _showStopMarkers
-                        ? 'Hide stop markers'
-                        : 'Show stop markers',
+                        ? context.l10n.hideStopMarkers
+                        : context.l10n.showStopMarkers,
                   ),
                 ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'trips',
-                  child: Text('Back to trip list'),
+                  child: Text(context.l10n.backToTripList),
                 ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'full',
-                  child: Text('Play full range'),
+                  child: Text(context.l10n.playFullRange),
                 ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'text',
-                  child: Text('Share summary'),
+                  child: Text(context.l10n.shareSummary),
                 ),
                 if (canExport) ...[
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'report',
-                    child: Text('Share trip report'),
+                    child: Text(context.l10n.shareTripReport),
                   ),
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'gpx',
-                    child: Text('Export GPX'),
+                    child: Text(context.l10n.exportGpx),
                   ),
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'kml',
-                    child: Text('Export KML'),
+                    child: Text(context.l10n.exportKml),
                   ),
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'csv',
-                    child: Text('Export CSV'),
+                    child: Text(context.l10n.exportCsv),
                   ),
                 ],
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'coords',
-                  child: Text('Copy coordinates'),
+                  child: Text(context.l10n.copyCoordinates),
                 ),
               ],
             ),
@@ -1981,7 +1982,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
                   ),
                 ),
                 Text(
-                  '${_speed}x · ${distSoFar.toStringAsFixed(1)} km',
+                  context.l10n.xKm(_speed, distSoFar.toStringAsFixed(1)),
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
@@ -2104,10 +2105,10 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
                       final tripLabel = _tripWindowLabel();
                       if (tripLabel.isNotEmpty) return tripLabel;
                       return _playing
-                          ? 'Playing'
+                          ? context.l10n.playing
                           : (_index >= points.length - 1
-                              ? 'Finished'
-                              : 'Paused');
+                              ? context.l10n.finished
+                              : context.l10n.paused);
                     }(),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -2204,7 +2205,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
       if (expanded) ...[
         const SizedBox(height: 14),
         Text(
-          'Event filters',
+          context.l10n.eventFilters,
           style: TextStyle(
             fontWeight: FontWeight.w800,
             fontSize: 12,
@@ -2227,7 +2228,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
         Row(
           children: [
             Text(
-              'Event timeline',
+              context.l10n.eventTimeline,
               style: TextStyle(
                 fontWeight: FontWeight.w800,
                 fontSize: 13,
@@ -2237,7 +2238,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
             const Spacer(),
             TextButton(
               onPressed: () => _showStopsSheet(bundle),
-              child: Text('${metrics.stopCount} stops'),
+              child: Text(context.l10n.stops(metrics.stopCount)),
             ),
           ],
         ),
@@ -2260,7 +2261,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
           children: [
             Expanded(
               child: Text(
-                _follow ? 'Follow vehicle' : 'Free pan',
+                _follow ? context.l10n.followVehicle : context.l10n.freePan,
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -2363,17 +2364,17 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
                 segments: [
                   ButtonSegment(
                     value: TripListFilter.moving,
-                    label: const Text('Motion'),
+                    label: Text(context.l10n.motion),
                     tooltip: tripFilterTooltip(TripListFilter.moving),
                   ),
                   ButtonSegment(
                     value: TripListFilter.stops,
-                    label: const Text('Stops'),
+                    label: Text(context.l10n.stops2),
                     tooltip: tripFilterTooltip(TripListFilter.stops),
                   ),
                   ButtonSegment(
                     value: TripListFilter.all,
-                    label: const Text('All'),
+                    label: Text(context.l10n.all),
                     tooltip: tripFilterTooltip(TripListFilter.all),
                   ),
                 ],
@@ -2465,17 +2466,17 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
         ],
         Expanded(
           child: _loading
-              ? const Center(
+              ? Center(
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      SizedBox(
+                      const SizedBox(
                         width: 16,
                         height: 16,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       ),
-                      SizedBox(width: 10),
-                      Text('Loading trips...'),
+                      const SizedBox(width: 10),
+                      Text(context.l10n.loadingTrips),
                     ],
                   ),
                 )
@@ -2488,12 +2489,12 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
                           children: [
                             Text(
                               _trips.isEmpty
-                                  ? 'No trips found'
+                                  ? context.l10n.noTripsFound
                                   : _tripFilter == TripListFilter.moving
-                                      ? 'No motion trips in this range'
+                                      ? context.l10n.noMotionTripsInThisRange
                                       : _tripFilter == TripListFilter.stops
-                                          ? 'No stops in this range'
-                                          : 'No trips in this range',
+                                          ? context.l10n.noStopsInThisRange
+                                          : context.l10n.noTripsInThisRange,
                               textAlign: TextAlign.center,
                               style: const TextStyle(
                                 fontWeight: FontWeight.w700,
@@ -2503,8 +2504,8 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
                             const SizedBox(height: 8),
                             Text(
                               _trips.isEmpty
-                                  ? 'There are no trips for the selected period.'
-                                  : 'Try All, or choose a wider date range.',
+                                  ? context.l10n.thereAreNoTripsForSelected
+                                  : context.l10n.tryAllOrChooseWiderDate,
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 color: context.sg.textSecondary,
@@ -2516,14 +2517,14 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
                               OutlinedButton.icon(
                                 onPressed: _loading ? null : _loadFullRange,
                                 icon: const Icon(Icons.timeline_rounded),
-                                label: const Text('Play full range'),
+                                label: Text(context.l10n.playFullRange),
                               )
                             else
                               OutlinedButton(
                                 onPressed: () => setState(
                                   () => _tripFilter = TripListFilter.all,
                                 ),
-                                child: const Text('Show all trips'),
+                                child: Text(context.l10n.showAllTrips),
                               ),
                           ],
                         ),
@@ -2563,12 +2564,12 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
     if (!canView) {
       return Scaffold(
         backgroundColor: context.sg.surface,
-        appBar: AppBar(title: const Text('Trip history')),
-        body: const SgEmptyState(
+        appBar: AppBar(title: Text(context.l10n.tripHistory)),
+        body: SgEmptyState(
           icon: Icons.lock_outline_rounded,
-          title: 'GPS access required',
+          title: context.l10n.gpsAccessRequired,
           subtitle:
-              'You do not have permission to view trip history or playback. Ask an admin for GPS.View.',
+              context.l10n.youDoNotHavePermissionTo,
         ),
       );
     }
@@ -2586,7 +2587,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
       backgroundColor: inList ? palette.surface : Colors.black,
       appBar: inList
           ? AppBar(
-              title: const Text('Trip history'),
+              title: Text(context.l10n.tripHistory),
               actions: [
                 PopupMenuButton<String>(
                   icon: const Icon(Icons.more_vert),
@@ -2596,15 +2597,15 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
                         unawaited(_loadFullRange());
                     }
                   },
-                  itemBuilder: (_) => const [
+                  itemBuilder: (_) => [
                     PopupMenuItem(
                       value: 'full',
-                      child: Text('Play full range'),
+                      child: Text(context.l10n.playFullRange),
                     ),
                   ],
                 ),
                 IconButton(
-                  tooltip: 'Refresh',
+                  tooltip: context.l10n.refresh,
                   icon: RotationTransition(
                     turns: _refreshSpinController,
                     child: const Icon(Icons.refresh_rounded),
@@ -2618,9 +2619,9 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
           ? (_error!.toLowerCase().contains('permission')
               ? SgEmptyState(
                   icon: Icons.lock_outline_rounded,
-                  title: 'Access denied',
+                  title: context.l10n.accessDenied,
                   subtitle: _error,
-                  actionLabel: _loading ? null : 'Retry',
+                  actionLabel: _loading ? null : context.l10n.retry,
                   onAction: _loading
                       ? null
                       : () => unawaited(inList ? _load() : _backToTripList()),
@@ -2640,7 +2641,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
                                     inList ? _load() : _backToTripList(),
                                   ),
                           icon: const Icon(Icons.refresh_rounded),
-                          label: const Text('Retry'),
+                          label: Text(context.l10n.retry),
                         ),
                       ],
                     ),
@@ -2649,17 +2650,17 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
           : inList
               ? _buildTripListBody()
               : points.isEmpty && _loading
-                  ? const Center(
+                  ? Center(
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          SizedBox(
+                          const SizedBox(
                             width: 16,
                             height: 16,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           ),
-                          SizedBox(width: 10),
-                          Text('Loading trip...'),
+                          const SizedBox(width: 10),
+                          Text(context.l10n.loadingTrip),
                         ],
                       ),
                     )
@@ -2670,14 +2671,14 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Text(
-                                  'No GPS points for this trip.',
+                                Text(
+                                  context.l10n.noGpsPointsForThisTrip,
                                   textAlign: TextAlign.center,
                                 ),
                                 const SizedBox(height: 12),
                                 FilledButton(
                                   onPressed: () => unawaited(_backToTripList()),
-                                  child: const Text('Back to trips'),
+                                  child: Text(context.l10n.backToTrips),
                                 ),
                               ],
                             ),
@@ -2827,7 +2828,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
                                           ),
                                           const SizedBox(width: 10),
                                           Text(
-                                            'Loading…',
+                                            context.l10n.loading,
                                             style: TextStyle(
                                               color: palette.textPrimary,
                                               fontWeight: FontWeight.w600,
@@ -2873,32 +2874,32 @@ class _DateBar extends StatelessWidget {
           children: [
             PopupMenuButton<_HistoryPreset>(
               onSelected: onPreset,
-              itemBuilder: (_) => const [
+              itemBuilder: (_) => [
                 PopupMenuItem(
-                    value: _HistoryPreset.today, child: Text('Today')),
+                    value: _HistoryPreset.today, child: Text(context.l10n.today2)),
                 PopupMenuItem(
                   value: _HistoryPreset.yesterday,
-                  child: Text('Yesterday'),
+                  child: Text(context.l10n.yesterday),
                 ),
                 PopupMenuItem(
                   value: _HistoryPreset.hours24,
-                  child: Text('Last 24 hours'),
+                  child: Text(context.l10n.last24Hours),
                 ),
                 PopupMenuItem(
                   value: _HistoryPreset.days3,
-                  child: Text('Last 3 days'),
+                  child: Text(context.l10n.last3Days),
                 ),
                 PopupMenuItem(
                   value: _HistoryPreset.days7,
-                  child: Text('Last 7 days'),
+                  child: Text(context.l10n.last7Days),
                 ),
                 PopupMenuItem(
                   value: _HistoryPreset.hours6,
-                  child: Text('Last 6 hours'),
+                  child: Text(context.l10n.last6Hours),
                 ),
                 PopupMenuItem(
                   value: _HistoryPreset.custom,
-                  child: Text('Custom range'),
+                  child: Text(context.l10n.customRange),
                 ),
               ],
               child: Container(
@@ -3118,25 +3119,25 @@ class _TripListCard extends StatelessWidget {
             children: [
               Expanded(
                 child: _TripStat(
-                  label: 'Distance',
+                  label: context.l10n.distance,
                   value: '${trip.distanceKm.toStringAsFixed(1)} km',
                 ),
               ),
               Expanded(
                 child: _TripStat(
-                  label: 'Duration',
+                  label: context.l10n.duration,
                   value: '${trip.durationMinutes} min',
                 ),
               ),
               Expanded(
                 child: _TripStat(
-                  label: 'Avg',
+                  label: context.l10n.avg,
                   value: formatTripAvgSpeed(trip),
                 ),
               ),
               Expanded(
                 child: _TripStat(
-                  label: 'Max',
+                  label: context.l10n.max,
                   value: formatTripMaxSpeed(trip),
                 ),
               ),

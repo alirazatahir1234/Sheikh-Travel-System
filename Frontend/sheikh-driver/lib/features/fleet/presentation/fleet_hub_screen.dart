@@ -12,6 +12,7 @@ import 'platform_company_filter.dart';
 import 'widgets/fleet_kpi_strip.dart';
 import 'widgets/fleet_vehicle_filter_sheet.dart';
 import 'widgets/fleet_vehicle_tile.dart';
+import '../../../core/l10n/l10n.dart';
 
 class FleetHubScreen extends ConsumerWidget {
   const FleetHubScreen({super.key});
@@ -54,28 +55,28 @@ class FleetHubScreen extends ConsumerWidget {
       backgroundColor: context.sg.surface,
       appBar: AppBar(
         title: Text(
-          session?.isGpsOperator == true ? 'Vehicles' : 'Fleet',
+          session?.isGpsOperator == true ? context.l10n.vehicles : context.l10n.fleet,
         ),
         actions: [
           if (crossTenant)
             IconButton(
-              tooltip: 'Company filter',
+              tooltip: context.l10n.companyFilter,
               icon: const Icon(Icons.business_rounded),
               onPressed: () => _showCompanyFilterSheet(context, ref),
             ),
           if (session?.canSeeFleetAssignments == true)
             IconButton(
-              tooltip: 'Assignments',
+              tooltip: context.l10n.assignments,
               icon: const Icon(Icons.event_available_outlined),
               onPressed: () => context.push('/fleet/assignments'),
             ),
           IconButton(
-            tooltip: 'Live map',
+            tooltip: context.l10n.liveMap2,
             icon: const Icon(Icons.map_outlined),
             onPressed: () => context.push('/fleet/map'),
           ),
           IconButton(
-            tooltip: 'Refresh',
+            tooltip: context.l10n.refresh,
             icon: const Icon(Icons.refresh_rounded),
             onPressed: () => ref.read(fleetHubProvider.notifier).refresh(),
           ),
@@ -133,7 +134,7 @@ class FleetHubScreen extends ConsumerWidget {
                       children: [
                         Expanded(
                           child: SgSearchField(
-                            hintText: 'Search plate, name, driver…',
+                            hintText: context.l10n.searchPlateNameDriver,
                             onChanged: (v) => ref
                                 .read(fleetHubProvider.notifier)
                                 .setSearch(v),
@@ -155,8 +156,8 @@ class FleetHubScreen extends ConsumerWidget {
                             icon: const Icon(Icons.tune_rounded, size: 18),
                             label: Text(
                               filterCount > 0
-                                  ? 'Filter ($filterCount)'
-                                  : 'Filter',
+                                  ? context.l10n.filter3(filterCount)
+                                  : context.l10n.filter,
                             ),
                             style: OutlinedButton.styleFrom(
                               foregroundColor: filterCount > 0
@@ -246,7 +247,7 @@ class FleetHubScreen extends ConsumerWidget {
                                 onPressed: () => ref
                                     .read(fleetHubProvider.notifier)
                                     .refresh(),
-                                child: const Text('Retry'),
+                                child: Text(context.l10n.retry),
                               ),
                             ],
                           ),
@@ -559,7 +560,7 @@ class _PlatformCompanyFilterChip extends ConsumerWidget {
                 ),
               ),
               Text(
-                'Filter',
+                context.l10n.filter,
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
@@ -593,7 +594,7 @@ Future<void> _showCompanyFilterSheet(BuildContext context, WidgetRef ref) {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    'Filter by company',
+                    context.l10n.filterByCompany,
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
@@ -602,7 +603,7 @@ Future<void> _showCompanyFilterSheet(BuildContext context, WidgetRef ref) {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Default: All Companies (cross-tenant)',
+                    context.l10n.defaultAllCompaniesCrossTenant,
                     style: TextStyle(
                       fontSize: 12,
                       color: context.sg.textSecondary,
@@ -616,7 +617,7 @@ Future<void> _showCompanyFilterSheet(BuildContext context, WidgetRef ref) {
                           : Icons.circle_outlined,
                       color: AppColors.primary,
                     ),
-                    title: const Text('All Companies'),
+                    title: Text(context.l10n.allCompanies),
                     onTap: () async {
                       await ref
                           .read(platformCompanyFilterProvider.notifier)
@@ -636,9 +637,9 @@ Future<void> _showCompanyFilterSheet(BuildContext context, WidgetRef ref) {
                       ),
                       data: (companies) {
                         if (companies.isEmpty) {
-                          return const Padding(
-                            padding: EdgeInsets.all(16),
-                            child: Text('No companies available.'),
+                          return Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Text(context.l10n.noCompaniesAvailable),
                           );
                         }
                         return ListView.builder(
@@ -656,8 +657,7 @@ Future<void> _showCompanyFilterSheet(BuildContext context, WidgetRef ref) {
                               ),
                               title: Text(c.name),
                               subtitle: Text(
-                                '${c.activeVehicleCount} vehicles'
-                                '${c.isActive ? '' : ' · inactive'}',
+                                context.l10n.vehicles5(c.activeVehicleCount, c.isActive ? '' : context.l10n.inactive2),
                               ),
                               onTap: () async {
                                 await ref

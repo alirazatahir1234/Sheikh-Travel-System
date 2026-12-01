@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/constants/app_theme.dart';
 import 'playback_map_builder.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// Compact legend — collapsed by default so it does not dominate the map.
 class PlaybackLegend extends StatefulWidget {
@@ -38,7 +39,7 @@ class _PlaybackLegendState extends State<PlaybackLegend> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          'Legend',
+                          context.l10n.legend,
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w800,
@@ -50,25 +51,25 @@ class _PlaybackLegendState extends State<PlaybackLegend> {
                       ],
                     ),
                     const SizedBox(height: 6),
-                    const Wrap(
+                    Wrap(
                       spacing: 8,
                       runSpacing: 6,
                       children: [
                         _LegendItem(
                           color: kPlaybackRemainingColor,
-                          label: 'Remaining',
+                          label: context.l10n.remaining,
                         ),
                         _LegendItem(
                           color: kPlaybackTravelledColor,
-                          label: 'Travelled',
+                          label: context.l10n.travelled,
                         ),
                         _LegendItem(
                           color: kPlaybackStopVisitedColor,
-                          label: 'Stop visited',
+                          label: context.l10n.stopVisited,
                         ),
                         _LegendItem(
                           color: kPlaybackStopUpcomingColor,
-                          label: 'Stop upcoming',
+                          label: context.l10n.stopUpcoming,
                         ),
                       ],
                     ),
@@ -77,9 +78,9 @@ class _PlaybackLegendState extends State<PlaybackLegend> {
               : Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const _LegendItem(
+                    _LegendItem(
                       color: kPlaybackTravelledColor,
-                      label: 'Route',
+                      label: context.l10n.route,
                     ),
                     const SizedBox(width: 8),
                     Icon(Icons.info_outline, size: 14, color: p.textMuted),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/constants/app_theme.dart';
 import 'playback_helpers.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// Horizontal event filter chips — scrollable so labels never clip.
 class PlaybackEventFilters extends StatelessWidget {
@@ -49,7 +50,7 @@ class PlaybackEventFilters extends StatelessWidget {
           return Semantics(
             button: true,
             selected: isSelected,
-            label: 'Filter ${labelFor(f)}',
+            label: context.l10n.filter2(labelFor(f)),
             child: Material(
               color: isSelected
                   ? AppColors.primary.withValues(alpha: 0.14)

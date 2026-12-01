@@ -5,6 +5,7 @@ import '../../../../shared/widgets/sg_ui.dart';
 import '../../domain/fleet_models.dart';
 import '../../domain/gps_freshness.dart';
 import 'fleet_kpi_strip.dart';
+import '../../../../core/l10n/l10n.dart';
 
 class FleetVehicleTile extends StatelessWidget {
   const FleetVehicleTile({super.key, required this.vehicle});
@@ -105,7 +106,7 @@ class _CompactOfflineCard extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(
-          'Driver: ${(vehicle.driverName ?? '').trim().isEmpty ? 'Not assigned' : vehicle.driverName!}',
+          context.l10n.driver2((vehicle.driverName ?? '').trim().isEmpty ? context.l10n.notAssigned : vehicle.driverName!),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
@@ -116,7 +117,7 @@ class _CompactOfflineCard extends StatelessWidget {
         ),
         const SizedBox(height: 2),
         Text(
-          'Last seen: $lastSeen',
+          context.l10n.lastSeen(lastSeen),
           style: TextStyle(
             fontSize: 12,
             color: context.sg.textSecondary,
@@ -128,7 +129,7 @@ class _CompactOfflineCard extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                '⚠ Not reporting recently',
+                context.l10n.notReportingRecently,
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -136,9 +137,9 @@ class _CompactOfflineCard extends StatelessWidget {
                 ),
               ),
             ),
-            const Text(
-              'View →',
-              style: TextStyle(
+            Text(
+              context.l10n.view,
+              style: const TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
                 color: AppColors.primary,
@@ -231,7 +232,7 @@ class _OnlineCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Driver: ${(vehicle.driverName ?? '').trim().isEmpty ? 'Not assigned' : vehicle.driverName!}',
+                    context.l10n.driver2((vehicle.driverName ?? '').trim().isEmpty ? context.l10n.notAssigned : vehicle.driverName!),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -264,11 +265,11 @@ class _OnlineCard extends StatelessWidget {
           ),
         ],
         const SizedBox(height: 8),
-        const Align(
+        Align(
           alignment: AlignmentDirectional.centerEnd,
           child: Text(
-            'View →',
-            style: TextStyle(
+            context.l10n.view,
+            style: const TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w700,
               color: AppColors.primary,

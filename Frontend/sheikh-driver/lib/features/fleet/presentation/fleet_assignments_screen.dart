@@ -13,6 +13,7 @@ import '../../../shared/widgets/sg_ui.dart';
 import '../data/fleet_api.dart';
 import '../domain/fleet_models.dart';
 import 'fleet_hub_notifier.dart';
+import '../../../core/l10n/l10n.dart';
 
 enum _AssignBoardFilter { all, unassigned, assigned }
 
@@ -80,18 +81,18 @@ class _FleetAssignmentsScreenState
       final ok = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Reassign vehicle?'),
+          title: Text(context.l10n.reassignVehicle),
           content: Text(
-            '${vehicle.name} is assigned to $assignee. Continue and transfer?',
+            context.l10n.isAssignedToContinueAndTransfer(vehicle.name, assignee),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel'),
+              child: Text(context.l10n.cancel),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Transfer'),
+              child: Text(context.l10n.transfer),
             ),
           ],
         ),
@@ -105,7 +106,7 @@ class _FleetAssignmentsScreenState
       _invalidateCaches(vehicleId: vehicle.id, driverId: driverId);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Driver assigned')),
+          SnackBar(content: Text(context.l10n.driverAssigned)),
         );
       }
     } catch (e) {
@@ -127,18 +128,18 @@ class _FleetAssignmentsScreenState
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Unassign driver?'),
+        title: Text(context.l10n.unassignDriver),
         content: Text(
-          '${vehicle.driverName ?? 'This driver'} will be removed from ${vehicle.name}.',
+          context.l10n.willBeRemovedFrom(vehicle.driverName ?? context.l10n.thisDriver, vehicle.name),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Unassign'),
+            child: Text(context.l10n.unassign),
           ),
         ],
       ),
@@ -151,7 +152,7 @@ class _FleetAssignmentsScreenState
       _invalidateCaches(vehicleId: vehicle.id, driverId: driverId);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Driver unassigned')),
+          SnackBar(content: Text(context.l10n.driverUnassigned)),
         );
       }
     } catch (e) {
@@ -197,10 +198,10 @@ class _FleetAssignmentsScreenState
     return Scaffold(
       backgroundColor: p.surface,
       appBar: AppBar(
-        title: const Text('Assignments'),
+        title: Text(context.l10n.assignments),
         actions: [
           IconButton(
-            tooltip: 'Refresh',
+            tooltip: context.l10n.refresh,
             icon: const Icon(Icons.refresh_rounded),
             onPressed: () => ref.invalidate(fleetAssignmentsProvider),
           ),
@@ -233,7 +234,7 @@ class _FleetAssignmentsScreenState
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Vehicle assignments',
+                          context.l10n.vehicleAssignments,
                           style: TextStyle(
                             fontWeight: FontWeight.w800,
                             fontSize: 18,
@@ -242,7 +243,7 @@ class _FleetAssignmentsScreenState
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '$assignedCount assigned · $unassignedCount open',
+                          context.l10n.assignedOpen(assignedCount, unassignedCount),
                           style: TextStyle(
                             fontSize: 13,
                             color: p.textSecondary,
@@ -250,7 +251,7 @@ class _FleetAssignmentsScreenState
                         ),
                         const SizedBox(height: 12),
                         SgSearchField(
-                          hintText: 'Search vehicle or driver…',
+                          hintText: context.l10n.searchVehicleOrDriver,
                           onChanged: (v) => setState(() => _query = v),
                         ),
                         const SizedBox(height: 10),
@@ -274,12 +275,12 @@ class _FleetAssignmentsScreenState
                   ),
                 ),
                 if (visible.isEmpty)
-                  const SliverFillRemaining(
+                  SliverFillRemaining(
                     hasScrollBody: false,
                     child: SgEmptyState(
                       icon: Icons.event_available_outlined,
-                      title: 'No vehicles match',
-                      subtitle: 'Try another filter or search.',
+                      title: context.l10n.noVehiclesMatch,
+                      subtitle: context.l10n.tryAnotherFilterOrSearch,
                     ),
                   )
                 else
@@ -339,8 +340,8 @@ class _FleetAssignmentsScreenState
                               const SizedBox(height: 10),
                               Text(
                                 v.hasAssignee
-                                    ? 'Driver: ${v.driverName ?? 'Assigned'}'
-                                    : 'Driver: Unassigned',
+                                    ? context.l10n.driver3(v.driverName ?? 'Assigned')
+                                    : context.l10n.driverUnassigned2,
                                 style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
@@ -383,7 +384,7 @@ class _FleetAssignmentsScreenState
                                                 size: 18,
                                               ),
                                         label: Text(
-                                          v.hasAssignee ? 'Reassign' : 'Assign',
+                                          v.hasAssignee ? context.l10n.reassign : context.l10n.assign,
                                         ),
                                       ),
                                     ),
@@ -399,7 +400,7 @@ class _FleetAssignmentsScreenState
                                             Icons.link_off_outlined,
                                             size: 18,
                                           ),
-                                          label: const Text('Unassign'),
+                                          label: Text(context.l10n.unassign),
                                         ),
                                       ),
                                     ],
