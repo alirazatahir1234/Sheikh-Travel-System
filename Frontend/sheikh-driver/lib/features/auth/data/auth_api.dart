@@ -51,10 +51,19 @@ class AuthApi {
     return session;
   }
 
-  Future<void> logout(String refreshToken) async {
+  /// Ends the server session named by the access token (the Bearer is added
+  /// by the auth header interceptor). Short timeouts so sign-out never hangs.
+  Future<void> logout() async {
     try {
-      await _dio
-          .post(ApiEndpoints.logout, data: {'refreshToken': refreshToken});
+      await _dio.post(
+        ApiEndpoints.logout,
+        options: Options(
+          connectTimeout: const Duration(seconds: 6),
+          sendTimeout: const Duration(seconds: 6),
+          receiveTimeout: const Duration(seconds: 6),
+          extra: {'noRetry': true},
+        ),
+      );
     } catch (_) {
       // Ignore logout errors — local session is cleared regardless
     }

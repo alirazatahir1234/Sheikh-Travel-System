@@ -53,6 +53,20 @@ class OfflineFileStore {
     }
   }
 
+  /// Sign-out: deletes every saved offline attachment (photos, receipts,
+  /// signatures) so the next person on a shared phone cannot see them.
+  static Future<void> clearAll() async {
+    try {
+      final root = await getApplicationDocumentsDirectory();
+      final dir = Directory('${root.path}${Platform.pathSeparator}$_subdir');
+      if (await dir.exists()) {
+        await dir.delete(recursive: true);
+      }
+    } catch (e) {
+      debugPrint('[OfflineFileStore] Clear failed: $e');
+    }
+  }
+
   /// Rewrites known payload path fields from [original] → [durable] mapping.
   static Map<String, dynamic> rewritePayloadPaths(
     Map<String, dynamic> payload,
