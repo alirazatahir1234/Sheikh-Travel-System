@@ -45,19 +45,21 @@ public class DriverAppController : BaseApiController
 
     /// <summary>
     /// The company the driver named: the body's company code, else the raw X-Tenant-Slug header
-    /// (white-label and older app builds). Empty or "default" means no company was named, so the
-    /// handler finds the company from the phone. The resolved tenant on ITenantContext is not used:
-    /// the anonymous fallback sets it even when no company was named.
+    /// (white-label and older app builds). An empty code, or a header of "default" (older builds
+    /// send it on every request), means no company was named, so the handler finds the company
+    /// from the phone. A typed body code of "default" is kept: it is Sheikh Travel's real slug.
+    /// The resolved tenant on ITenantContext is not used: the anonymous fallback sets it even when
+    /// no company was named.
     /// </summary>
     private string? CompanyCodeOf(string? bodyCode)
     {
-        var code = string.IsNullOrWhiteSpace(bodyCode)
-            ? Request.Headers[TenantResolutionMiddleware.TenantSlugHeader].FirstOrDefault()
-            : bodyCode;
-        code = code?.Trim();
-        return string.IsNullOrEmpty(code) || string.Equals(code, "default", StringComparison.OrdinalIgnoreCase)
+        if (!string.IsNullOrWhiteSpace(bodyCode))
+            return bodyCode.Trim();
+
+        var header = Request.Headers[TenantResolutionMiddleware.TenantSlugHeader].FirstOrDefault()?.Trim();
+        return string.IsNullOrEmpty(header) || string.Equals(header, "default", StringComparison.OrdinalIgnoreCase)
             ? null
-            : code;
+            : header;
     }
 
     // ── Profile & Dashboard ──────────────────────────────────────────────────
