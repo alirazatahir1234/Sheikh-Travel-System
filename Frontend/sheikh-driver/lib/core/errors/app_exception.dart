@@ -61,6 +61,16 @@ class ConflictException extends AppException {
   const ConflictException(super.message);
 }
 
+/// Driver phone login: the same phone and password match accounts in more
+/// than one company, so the server needs the company code to pick one.
+class CompanyCodeRequiredException extends AppException {
+  const CompanyCodeRequiredException([
+    super.message = 'Enter your company code to continue.',
+  ]);
+
+  static const code = 'COMPANY_CODE_REQUIRED';
+}
+
 class UnknownException extends AppException {
   const UnknownException([
     super.message = 'An unexpected error occurred.',
