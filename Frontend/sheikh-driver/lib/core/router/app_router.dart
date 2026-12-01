@@ -5,6 +5,7 @@ import '../../features/auth/data/auth_repository.dart';
 import '../../features/auth/domain/auth_models.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import 'not_found_screen.dart';
+import '../security/secure_screen.dart';
 import '../../features/auth/presentation/splash_screen.dart';
 import '../../features/auth/presentation/session_expired_screen.dart';
 import '../../features/auth/presentation/forgot_password_screen.dart';
@@ -307,8 +308,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/trips/:id/collect-payment',
-        builder: (_, state) => CollectPaymentScreen(
-          tripId: _idParam(state),
+        builder: (_, state) => SecureScreen(
+          child: CollectPaymentScreen(tripId: _idParam(state)),
         ),
       ),
       ShellRoute(
@@ -494,8 +495,9 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
               GoRoute(
                 path: ':id',
-                builder: (_, state) => DriverDetailScreen(
-                  driverId: _idParam(state),
+                // Driver documents and CNIC: no screenshots (FLAG_SECURE).
+                builder: (_, state) => SecureScreen(
+                  child: DriverDetailScreen(driverId: _idParam(state)),
                 ),
                 routes: [
                   GoRoute(
@@ -571,7 +573,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/documents',
-            builder: (_, __) => const DocumentsEntryScreen(),
+            builder: (_, __) =>
+                const SecureScreen(child: DocumentsEntryScreen()),
           ),
           GoRoute(
             path: '/ev-charging',
