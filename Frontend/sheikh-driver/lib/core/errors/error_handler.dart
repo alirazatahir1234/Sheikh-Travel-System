@@ -13,10 +13,12 @@ enum ApiErrorKind {
 class ErrorHandler {
   /// Maps a [DioException] to a typed [AppException].
   static AppException fromDio(DioException e) {
-    debugPrint(
-      'API ERROR type=${e.type} msg=${e.message} err=${e.error}',
-    );
+    // Debug builds only: release builds must not write host/socket details
+    // to the device log.
     if (kDebugMode) {
+      debugPrint(
+        'API ERROR type=${e.type} msg=${e.message} err=${e.error}',
+      );
       debugPrint('$e\n${e.stackTrace}');
     }
 
