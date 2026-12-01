@@ -130,6 +130,24 @@ class Trip {
       lifecycleStatus == 7 || // Enroute
       canComplete;
 
+  /// Whether navigation actually heads to the drop-off: the leg the trip is
+  /// on, unless that point has no coordinates and only the other one does.
+  /// Labels and map targets both use this, so they can't disagree.
+  bool get navigatesToDropoff => shouldNavigateToDropoff
+      ? hasDropCoords || !hasPickupCoords
+      : !hasPickupCoords && hasDropCoords;
+
+  /// The driver's next lifecycle step, in the same order as the trip screen's
+  /// main button (null when there is none).
+  String? get nextStepAction {
+    if (isCompleted || isCancelled) return null;
+    if (canAccept) return 'Accept';
+    if (canArrive) return 'Arrived';
+    if (canOnboard) return 'Onboard';
+    if (canComplete) return 'Complete';
+    return null;
+  }
+
   /// True when [pickupTime] came from the API (not the missing-date sentinel).
   bool get hasScheduledPickup =>
       pickupTime.millisecondsSinceEpoch !=

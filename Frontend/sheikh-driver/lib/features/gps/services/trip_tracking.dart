@@ -34,6 +34,29 @@ Future<String?> startTripTracking({
   );
 }
 
+/// Tracking follows the trip: starts after Accept / Start, stops after
+/// Complete / Reject (also when the action was queued offline). Returns a
+/// message when tracking should have started but could not.
+Future<String?> syncTripTracking({
+  required String action,
+  required BackgroundGpsTracker tracker,
+  required Trip trip,
+  required Dio dio,
+  Future<bool> Function()? onBackgroundLocationDisclosure,
+}) async {
+  if (tripActionEndsTracking(action)) {
+    await stopTripTracking(tracker: tracker, trip: trip);
+    return null;
+  }
+  if (!tripActionStartsTracking(action)) return null;
+  return startTripTracking(
+    tracker: tracker,
+    trip: trip,
+    dio: dio,
+    onBackgroundLocationDisclosure: onBackgroundLocationDisclosure,
+  );
+}
+
 /// Stops tracking when it follows [trip]'s vehicle (another trip's tracking
 /// is left alone).
 Future<void> stopTripTracking({

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/errors/error_handler.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import '../../../core/api/dio_client.dart';
@@ -18,7 +19,9 @@ import '../data/navigation_api.dart';
 import '../domain/gps_eta.dart';
 import '../utils/external_maps.dart';
 import '../utils/gps_geo.dart';
+import '../../gps/presentation/background_location_disclosure.dart';
 import '../../gps/services/background_gps_tracker.dart';
+import '../../gps/services/trip_tracking.dart';
 
 class TripNavigationScreen extends ConsumerStatefulWidget {
   const TripNavigationScreen({
@@ -42,6 +45,7 @@ class _TripNavigationScreenState extends ConsumerState<TripNavigationScreen> {
   bool _follow = true;
   bool _traffic = true;
   bool _navigating = false;
+  bool _stepBusy = false;
   GpsEta? _eta;
   String? _error;
   TripDrivingRoute? _route;
@@ -431,22 +435,90 @@ class _TripNavigationScreenState extends ConsumerState<TripNavigationScreen> {
   }
 
   LatLng? _navTarget(Trip trip) {
-    // Before onboard → pickup; after Enroute / Complete available → drop-off.
-    final toDrop = trip.shouldNavigateToDropoff;
-    if (toDrop && trip.hasDropCoords) {
+    // Before onboard → pickup; after Enroute / Complete available → drop-off
+    // (or whichever of the two has coordinates).
+    if (trip.navigatesToDropoff && trip.hasDropCoords) {
       return LatLng(trip.dropLatitude!, trip.dropLongitude!);
     }
-    if (trip.hasPickupCoords && !toDrop) {
-      return LatLng(trip.pickupLatitude!, trip.pickupLongitude!);
-    }
-    if (trip.hasDropCoords) {
-      return LatLng(trip.dropLatitude!, trip.dropLongitude!);
-    }
-    if (trip.hasPickupCoords) {
+    if (!trip.navigatesToDropoff && trip.hasPickupCoords) {
       return LatLng(trip.pickupLatitude!, trip.pickupLongitude!);
     }
     return null;
   }
+
+  /// The panel's step button does the trip's next lifecycle step (it used to
+  /// say START TRIP but only opened Google Maps). Complete goes back to the
+  /// trip screen, which confirms it and takes remarks / payment.
+  Future<void> _runNextStep(Trip trip) async {
+    final action = trip.nextStepAction;
+    if (action == null || _stepBusy) return;
+    if (action == 'Complete') {
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        context.go(trip.routePath());
+      }
+      return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    if (action == 'Accept') {
+      final others = ref.read(tripsProvider).valueOrNull ?? const <Trip>[];
+      final active = others
+          .where((t) => !identical(t, trip) && t.isInProgress)
+          .firstOrNull;
+      if (active != null) {
+        messenger.showSnackBar(SnackBar(
+          content: Text(
+            'Finish ${active.bookingNumber} before accepting this trip.',
+          ),
+        ));
+        return;
+      }
+    }
+    setState(() => _stepBusy = true);
+    try {
+      final offlineMsg = await ref.read(tripsProvider.notifier).advance(
+            trip.actionId,
+            action,
+            kind: trip.actionIdKind,
+          );
+      messenger.showSnackBar(SnackBar(
+        content: Text(offlineMsg ?? _stepDoneMessage(action)),
+        backgroundColor:
+            offlineMsg != null ? AppColors.warning : AppColors.success,
+      ));
+      final err = await syncTripTracking(
+        action: action,
+        tracker: BackgroundGpsTracker.instance,
+        trip: trip,
+        dio: ref.read(dioProvider),
+        onBackgroundLocationDisclosure: () async {
+          if (!mounted) return false;
+          return showBackgroundLocationDisclosure(context);
+        },
+      );
+      if (err != null) {
+        messenger.showSnackBar(SnackBar(
+          content: Text('Trip started, but tracking is off: $err'),
+          backgroundColor: AppColors.error,
+        ));
+      }
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(
+        content: Text(ErrorHandler.message(e)),
+        backgroundColor: AppColors.error,
+      ));
+    } finally {
+      if (mounted) setState(() => _stepBusy = false);
+    }
+  }
+
+  static String _stepDoneMessage(String action) => switch (action) {
+        'Accept' => 'Trip accepted. Navigate to pickup.',
+        'Arrived' => 'Arrived at pickup. Notify passenger to board.',
+        'Onboard' => 'Passenger onboard. Navigate to drop-off.',
+        _ => 'Trip updated.',
+      };
 
   Future<void> _startExternal(Trip trip, String app) async {
     final target = _navTarget(trip);
@@ -632,6 +704,8 @@ class _TripNavigationScreenState extends ConsumerState<TripNavigationScreen> {
               onRecenter: _recenter,
               onRefreshEta: _refreshEta,
               onGoogle: () => _startExternal(trip, 'google'),
+              stepBusy: _stepBusy,
+              onStep: () => _runNextStep(trip),
               onApple: () => _startExternal(trip, 'apple'),
               onWaze: () => _startExternal(trip, 'waze'),
             ),
@@ -691,6 +765,8 @@ class _BottomPanel extends StatelessWidget {
     required this.onGoogle,
     required this.onApple,
     required this.onWaze,
+    required this.stepBusy,
+    required this.onStep,
   });
 
   final Trip trip;
@@ -708,12 +784,27 @@ class _BottomPanel extends StatelessWidget {
   final VoidCallback onGoogle;
   final VoidCallback onApple;
   final VoidCallback onWaze;
+  final bool stepBusy;
+  final VoidCallback onStep;
+
+  static String? _stepLabel(String? action) => switch (action) {
+        'Accept' => 'ACCEPT TRIP',
+        'Arrived' => 'ARRIVED AT PICKUP',
+        'Onboard' => 'PASSENGER ONBOARD',
+        'Complete' => 'FINISH ON TRIP SCREEN',
+        _ => null,
+      };
 
   @override
   Widget build(BuildContext context) {
     final distance = eta?.distanceKm ?? localDistanceKm;
     final minutes = eta?.etaMinutes ?? localEtaMinutes;
-    final destLabel = trip.isStarted ? 'Drop-off' : 'Pickup';
+    final toDrop = trip.navigatesToDropoff;
+    final destLabel = toDrop ? 'Drop-off' : 'Pickup';
+    final destAddress = toDrop
+        ? (trip.dropoffAddress ?? 'Destination')
+        : (trip.pickupAddress ?? 'Pickup');
+    final stepLabel = _stepLabel(trip.nextStepAction);
 
     return Material(
       elevation: 8,
@@ -771,7 +862,7 @@ class _BottomPanel extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              '$destLabel · ${trip.isStarted ? (trip.dropoffAddress ?? 'Destination') : (trip.pickupAddress ?? 'Pickup')}',
+              '$destLabel · $destAddress',
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
@@ -839,17 +930,25 @@ class _BottomPanel extends StatelessWidget {
                 minimumSize: const Size.fromHeight(48),
               ),
             ),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: navigating ? null : onGoogle,
-              icon: const Icon(Icons.play_arrow_rounded),
-              label: Text(trip.isStarted ? 'CONTINUE TRIP' : 'START TRIP'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.primary,
-                side: const BorderSide(color: AppColors.primary, width: 1.5),
-                minimumSize: const Size.fromHeight(48),
+            if (stepLabel != null) ...[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: stepBusy ? null : onStep,
+                icon: stepBusy
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.play_arrow_rounded),
+                label: Text(stepLabel),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.primary,
+                  side: const BorderSide(color: AppColors.primary, width: 1.5),
+                  minimumSize: const Size.fromHeight(48),
+                ),
               ),
-            ),
+            ],
             const SizedBox(height: 6),
             Row(
               children: [

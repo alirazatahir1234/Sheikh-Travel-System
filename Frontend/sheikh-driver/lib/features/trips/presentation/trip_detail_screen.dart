@@ -155,14 +155,9 @@ class _TripDetailContentState extends ConsumerState<_TripDetailContent> {
   /// Tracking follows the trip: it starts when the trip starts and stops when
   /// it is completed or declined (also when the action was queued offline).
   Future<void> _syncTracking(String action) async {
-    final tracker = BackgroundGpsTracker.instance;
-    if (tripActionEndsTracking(action)) {
-      await stopTripTracking(tracker: tracker, trip: trip);
-      return;
-    }
-    if (!tripActionStartsTracking(action)) return;
-    final err = await startTripTracking(
-      tracker: tracker,
+    final err = await syncTripTracking(
+      action: action,
+      tracker: BackgroundGpsTracker.instance,
       trip: trip,
       dio: ref.read(dioProvider),
       onBackgroundLocationDisclosure: () async {
