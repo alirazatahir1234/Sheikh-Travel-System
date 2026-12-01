@@ -307,6 +307,22 @@ public sealed class PushNotificationSender(
 {
     public string Channel => NotificationChannels.Push;
 
+    /// Builds the FCM data block the mobile app reads to deep-link a tap to the
+    /// right item (notificationId/type/module/referenceId). Empty values are
+    /// omitted so the client's fallbacks are not confused by blank strings.
+    public static Dictionary<string, string> BuildDeepLinkData(ChannelSendRequest request)
+    {
+        var data = new Dictionary<string, string>
+        {
+            ["notificationId"] = request.NotificationId.ToString(),
+        };
+        if (!string.IsNullOrWhiteSpace(request.TypeName)) data["type"] = request.TypeName!;
+        if (!string.IsNullOrWhiteSpace(request.Module)) data["module"] = request.Module!;
+        if (request.ReferenceId is int refId && refId > 0)
+            data["referenceId"] = refId.ToString();
+        return data;
+    }
+
     public async Task<ChannelSendResult> SendAsync(ChannelSendRequest request, CancellationToken cancellationToken = default)
     {
         var enabled = configuration.GetValue("Notifications:Push:Enabled", false);
@@ -333,8 +349,11 @@ public sealed class PushNotificationSender(
         if (tokens.Count == 0)
             return new ChannelSendResult(false, "Failed", "No active device tokens for user", "Fcm");
 
+        // Deep-link payload so a tap opens the right item, not just the inbox.
+        var data = BuildDeepLinkData(request);
+
         var (ok, detail) = await fcm.SendAsync(
-            projectId!, credentialsPath!, tokens, request.Title, request.Message, cancellationToken);
+            projectId!, credentialsPath!, tokens, request.Title, request.Message, data, cancellationToken);
 
         return ok
             ? new ChannelSendResult(true, "Sent", detail, "FcmHttpV1")
