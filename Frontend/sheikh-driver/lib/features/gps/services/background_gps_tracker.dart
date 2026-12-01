@@ -267,8 +267,11 @@ class BackgroundGpsTracker extends ChangeNotifier {
       final wantSave = speedKmh < 3;
       if (wantSave != _powerSave) {
         _powerSave = wantSave;
+        // notifyListeners updates the UI badge and the _minGap throttle (line ~299)
+        // that already gates how often points are posted. Restarting the position
+        // stream from a background timer triggers a foreground-service restart which
+        // Android 12+ restricts and which causes missed fixes, so we skip it.
         notifyListeners();
-        await _startPositionStream();
         debugPrint(
             '[GPS] powerSave=$_powerSave (speed=${speedKmh.toStringAsFixed(1)} km/h)');
       }

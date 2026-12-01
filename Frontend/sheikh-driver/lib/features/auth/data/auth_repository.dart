@@ -136,6 +136,15 @@ class AuthRepository extends ChangeNotifier {
       CrashIdentity.setFor(_session!);
       // GPS times are shown in the company timezone, not the phone's.
       unawaited(TenantTime.loadCompanyTimeZone(_dio));
+      // Push tokens are only registered inside login() for a typed login.
+      // A session restored from storage (remember-me) never called login(),
+      // so the foreground listener and token refresh are never wired up.
+      // Register here so push works on every cold start.
+      final appName =
+          _session!.authMode == AuthMode.driver || _session!.isDriverOnly
+              ? 'driver'
+              : 'fleet';
+      unawaited(PushRegistrationService.instance.start(_dio, appName: appName));
     }
   }
 

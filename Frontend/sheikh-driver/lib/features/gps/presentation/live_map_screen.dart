@@ -423,7 +423,8 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              'Live location is sent to dispatch while a trip is active.',
+              'Live location is sent to dispatch while a trip is active. '
+              'Tracking runs while this app is open — closing or force-stopping it pauses sharing until you return.',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 12, color: p.textMuted),
             ),
