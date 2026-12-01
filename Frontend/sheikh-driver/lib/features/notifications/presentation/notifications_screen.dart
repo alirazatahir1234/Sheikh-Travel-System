@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -218,7 +219,7 @@ class _AlertCard extends ConsumerWidget {
         forDriver: forDriver,
       );
       if (route != null && context.mounted) {
-        context.push(route);
+        unawaited(context.push(route));
       }
     }
 

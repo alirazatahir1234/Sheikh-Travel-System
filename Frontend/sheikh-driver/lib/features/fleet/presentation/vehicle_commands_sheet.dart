@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -358,7 +359,7 @@ class _VehicleCommandsScreenState extends ConsumerState<VehicleCommandsScreen> {
           return;
         }
       }
-      HapticFeedback.mediumImpact();
+      unawaited(HapticFeedback.mediumImpact());
     }
     if (!mounted) return;
 

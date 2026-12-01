@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
@@ -111,7 +112,7 @@ class _GeofenceOperatorScreenState
     final saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute(builder: (_) => GeofenceEditorScreen(existing: existing)),
     );
-    if (saved == true) _load();
+    if (saved == true) unawaited(_load());
   }
 
   void _openDetails(GpsGeofenceItem g) {

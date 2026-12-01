@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -44,7 +45,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
           'phone': _phone.text.trim(),
         },
       );
-      context.push(uri.toString());
+      unawaited(context.push(uri.toString()));
     } catch (e) {
       if (!mounted) return;
       setState(() => _info = e.toString().replaceFirst('Exception: ', ''));

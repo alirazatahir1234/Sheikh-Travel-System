@@ -95,7 +95,7 @@ class _SosScreenState extends ConsumerState<SosScreen> {
     );
     if (ok != true) return;
 
-    HapticFeedback.heavyImpact();
+    unawaited(HapticFeedback.heavyImpact());
     setState(() {
       _sending = true;
       _error = null;

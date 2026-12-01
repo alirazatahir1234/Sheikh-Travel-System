@@ -23,6 +23,10 @@ linter:
   rules:
     # avoid_print: false  # Uncomment to disable the `avoid_print` rule
     # prefer_single_quotes: true  # Uncomment to enable the `prefer_single_quotes` rule
+    # Low #26 (first slice): futures nobody awaits and empty catch blocks
+    # hid failures on auth, GPS and SOS paths.
+    unawaited_futures: true
+    empty_catches: true
 
 # Additional information about this file can be found at
 # https://dart.dev/guides/language/analysis-options

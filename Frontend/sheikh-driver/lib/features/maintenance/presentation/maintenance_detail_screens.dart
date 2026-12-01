@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -69,7 +70,7 @@ class _MaintenanceRequestDetailScreenState
           .read(maintenanceApiProvider)
           .convertRequest(widget.requestId);
       if (mounted) {
-        context.push('/fleet/maintenance/work-orders/$woId');
+        unawaited(context.push('/fleet/maintenance/work-orders/$woId'));
       }
     }, ok: 'Converted to work order');
   }

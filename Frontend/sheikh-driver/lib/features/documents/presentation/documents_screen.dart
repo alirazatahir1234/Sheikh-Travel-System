@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -291,11 +292,11 @@ class _DocumentCard extends ConsumerWidget {
     }
 
     if (!context.mounted) return;
-    showDialog(
+    unawaited(showDialog(
       context: context,
       barrierDismissible: false,
       builder: (_) => const Center(child: SgBrandLoader()),
-    );
+    ));
 
     try {
       await ref.read(documentsApiProvider).upload(

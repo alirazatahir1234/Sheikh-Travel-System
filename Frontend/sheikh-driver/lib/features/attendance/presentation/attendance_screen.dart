@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
@@ -125,7 +126,7 @@ class _DriverAttendanceViewState extends ConsumerState<_DriverAttendanceView> {
           SnackBar(
               content: Text(e.message), backgroundColor: AppColors.warning),
         );
-        ref.read(attendanceHistoryProvider.notifier).refresh();
+        unawaited(ref.read(attendanceHistoryProvider.notifier).refresh());
       }
     } catch (e) {
       if (mounted) {

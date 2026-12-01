@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -80,7 +81,7 @@ class _TripDetailContentState extends ConsumerState<_TripDetailContent> {
           // Payment API resolves trip or booking id; keep routeId for consistency.
           final targetId = updated?.routeId ?? trip.routeId;
           if (paymentRequired) {
-            context.push('/trips/$targetId/collect-payment');
+            unawaited(context.push('/trips/$targetId/collect-payment'));
           }
         }
       }
@@ -124,7 +125,7 @@ class _TripDetailContentState extends ConsumerState<_TripDetailContent> {
   /// Opens in-app Google Maps navigation (Routes polyline + turn-by-turn CTA).
   Future<void> _openNavigate(Trip latest) async {
     if (_busy) return;
-    context.push('/trips/${latest.routeId}/navigate');
+    unawaited(context.push('/trips/${latest.routeId}/navigate'));
   }
 
   @override

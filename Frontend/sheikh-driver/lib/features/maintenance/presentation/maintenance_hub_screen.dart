@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -973,7 +974,7 @@ class _SchedulesTab extends ConsumerWidget {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Work order #$id created')),
         );
-        context.push('/fleet/maintenance/work-orders/$id');
+        unawaited(context.push('/fleet/maintenance/work-orders/$id'));
       }
     } catch (e) {
       if (context.mounted) {

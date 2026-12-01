@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -23,7 +24,7 @@ class OpsTripDetailScreen extends ConsumerWidget {
     try {
       await ref.read(opsTripsApiProvider).assignDriver(tripId, driverId);
       ref.invalidate(opsTripDetailProvider(tripId));
-      ref.read(opsTripsProvider.notifier).refresh();
+      unawaited(ref.read(opsTripsProvider.notifier).refresh());
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Driver assigned')),
@@ -47,7 +48,7 @@ class OpsTripDetailScreen extends ConsumerWidget {
     try {
       await ref.read(opsTripsApiProvider).assignVehicle(tripId, vehicleId);
       ref.invalidate(opsTripDetailProvider(tripId));
-      ref.read(opsTripsProvider.notifier).refresh();
+      unawaited(ref.read(opsTripsProvider.notifier).refresh());
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Vehicle assigned')),

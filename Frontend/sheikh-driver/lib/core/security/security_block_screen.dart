@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -17,8 +18,8 @@ final deviceIntegrityProvider =
   } catch (e, st) {
     debugPrint('[Security] Integrity check failed, retrying: $e');
     try {
-      FirebaseCrashlytics.instance
-          .recordError(e, st, reason: 'device_integrity_first_attempt');
+      unawaited(FirebaseCrashlytics.instance
+          .recordError(e, st, reason: 'device_integrity_first_attempt'));
     } catch (_) {}
     await Future<void>.delayed(const Duration(milliseconds: 500));
     return DeviceIntegrityService.instance.evaluate(force: true);

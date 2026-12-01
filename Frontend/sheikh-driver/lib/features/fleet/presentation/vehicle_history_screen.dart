@@ -955,7 +955,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
       _playbackPoints = const [];
       _trips = const [];
     });
-    _refreshSpinController.repeat();
+    unawaited(_refreshSpinController.repeat());
     try {
       final trips = await ref.read(fleetApiProvider).getGpsTrips(
             vehicleId: widget.vehicleId,
@@ -1000,7 +1000,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
       _loadingTripDetail = true;
       _error = null;
     });
-    _refreshSpinController.repeat();
+    unawaited(_refreshSpinController.repeat());
     try {
       final bundle = await ref.read(fleetApiProvider).getTripReplay(
             vehicleId: widget.vehicleId,
@@ -1033,7 +1033,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
       _loadingTripDetail = true;
       _error = null;
     });
-    _refreshSpinController.repeat();
+    unawaited(_refreshSpinController.repeat());
     try {
       final detail = await ref.read(fleetApiProvider).getTripDetail(tripKey);
       if (!mounted) return;
@@ -1070,7 +1070,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
       _selectedTrip = null;
       _tripDetail = null;
     });
-    _refreshSpinController.repeat();
+    unawaited(_refreshSpinController.repeat());
     try {
       final bundle = await ref.read(fleetApiProvider).getHistoryReplay(
             widget.vehicleId,
@@ -1613,7 +1613,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
             to: window.$2.toUtc(),
           );
       if (!mounted) return;
-      showDialog<void>(
+      unawaited(showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
           title: Text(insight.title),
@@ -1641,10 +1641,10 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
             ),
           ],
         ),
-      );
+      ));
     } catch (_) {
       if (!mounted) return;
-      showDialog<void>(
+      unawaited(showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
           title: const Text('Trip summary'),
@@ -1656,7 +1656,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
             ),
           ],
         ),
-      );
+      ));
     }
   }
 

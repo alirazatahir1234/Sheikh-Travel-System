@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -23,7 +24,7 @@ class BookingDetailScreen extends ConsumerWidget {
     try {
       await ref.read(bookingsApiProvider).assignDriver(bookingId, driverId);
       ref.invalidate(bookingDetailProvider(bookingId));
-      ref.read(bookingsProvider.notifier).refresh();
+      unawaited(ref.read(bookingsProvider.notifier).refresh());
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Driver assigned')),
@@ -47,7 +48,7 @@ class BookingDetailScreen extends ConsumerWidget {
     try {
       await ref.read(bookingsApiProvider).assignVehicle(bookingId, vehicleId);
       ref.invalidate(bookingDetailProvider(bookingId));
-      ref.read(bookingsProvider.notifier).refresh();
+      unawaited(ref.read(bookingsProvider.notifier).refresh());
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Vehicle assigned')),
@@ -67,7 +68,7 @@ class BookingDetailScreen extends ConsumerWidget {
           await ref.read(bookingsApiProvider).createTripFromBooking(bookingId);
       if (!context.mounted) return;
       if (tripId > 0) {
-        context.push('/trips/$tripId');
+        unawaited(context.push('/trips/$tripId'));
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Trip created')),
@@ -85,7 +86,7 @@ class BookingDetailScreen extends ConsumerWidget {
     try {
       await ref.read(bookingsApiProvider).updateStatus(bookingId, 'Confirmed');
       ref.invalidate(bookingDetailProvider(bookingId));
-      ref.read(bookingsProvider.notifier).refresh();
+      unawaited(ref.read(bookingsProvider.notifier).refresh());
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Booking confirmed')),
