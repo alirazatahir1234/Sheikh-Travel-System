@@ -1,5 +1,6 @@
 import 'fleet_models.dart';
 import 'fleet_status.dart';
+import 'gps_freshness_state.dart';
 
 bool hasValidFleetCoords(double? lat, double? lng) {
   if (lat == null || lng == null) return false;
@@ -28,11 +29,11 @@ String formatRelativeAge(DateTime? at, {DateTime? now}) {
 String formatLiveFreshness(DateTime? at, {DateTime? now}) {
   if (at == null) return 'Awaiting GPS';
   final age = 'Updated ${formatRelativeAge(at, now: now)}';
-  var sec = (now ?? DateTime.now()).difference(at).inSeconds;
-  if (sec < 0) sec = 0;
-  if (sec <= 120) return 'Live · $age';
-  if (sec * 1000 <= offlineStaleMs) return age;
-  return 'GPS may be stale · $age';
+  return switch (gpsFreshnessOf(at, now: now)) {
+    GpsFreshness.live => 'Live · $age',
+    GpsFreshness.stale => age,
+    GpsFreshness.offline => 'GPS may be stale · $age',
+  };
 }
 
 /// Age-based GPS line for fleet map / list (matches ERP live-map freshness).

@@ -1,3 +1,7 @@
+import 'gps_freshness_state.dart';
+
+export 'gps_freshness_state.dart' show GpsFreshness;
+
 /// Fleet track status — mirrors ERP `resolveFleetStatus` / backend calculator.
 enum FleetTrackStatus {
   moving,
@@ -168,6 +172,9 @@ class GpsPosition {
   final double longitude;
   final double speed;
   final DateTime timestamp;
+
+  /// Live / Stale / Offline from the fix time (SG-04).
+  GpsFreshness get freshness => gpsFreshnessOf(timestamp);
   final int? driverId;
   final int? bookingId;
   final double? heading;
@@ -454,6 +461,9 @@ class FleetVehicleLocation {
   final double? latitude;
   final double? longitude;
   final DateTime? lastUpdated;
+
+  /// Live / Stale / Offline from the fix time (SG-04).
+  GpsFreshness get freshness => gpsFreshnessOf(lastUpdated);
   final double speed;
   final String? driverName;
   final String? driverPhone;
@@ -696,6 +706,9 @@ class VehicleGpsInfo {
   final double? longitude;
   final double? speed;
   final DateTime? lastUpdate;
+
+  /// Live / Stale / Offline from the last fix, else the last contact.
+  GpsFreshness get freshness => gpsFreshnessOf(lastUpdate ?? lastSeenAt);
   final String? simNumber;
   final String? modelName;
   final String? brandName;
