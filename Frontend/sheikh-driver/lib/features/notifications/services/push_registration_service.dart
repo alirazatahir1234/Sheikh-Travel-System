@@ -191,6 +191,39 @@ class PushRegistrationService {
     clearHint();
   }
 
+  /// Sign-out, part 1. When [notifyApi] is true, asks the API to stop sending
+  /// this user's pushes to this phone. That call needs the access token, so
+  /// run it before storage is cleared and before `/auth/logout` revokes the
+  /// session. [dio] is passed in because a cold-start restore never ran
+  /// [start]. Also stops token-refresh re-registration for the old user.
+  /// The local FCM token is dropped separately by [FcmService.signOut].
+  /// The Settings push preference is kept for the next login.
+  Future<void> signOut(Dio dio, {required bool notifyApi}) async {
+    _dio = null;
+    if (notifyApi) {
+      final token = await FcmService.instance.currentToken();
+      if (token != null && token.isNotEmpty) {
+        try {
+          await dio.post(
+            ApiEndpoints.deviceTokenUnregister,
+            data: {'token': token},
+            options: Options(
+              connectTimeout: const Duration(seconds: 6),
+              sendTimeout: const Duration(seconds: 6),
+              receiveTimeout: const Duration(seconds: 6),
+              extra: {'noRetry': true},
+            ),
+          );
+        } catch (e) {
+          debugPrint('[Push] Device token unregister failed: $e');
+        }
+      }
+    }
+    try {
+      clearHint();
+    } catch (_) {}
+  }
+
   Future<void> _registerToken(String token) async {
     final dio = _dio;
     if (dio == null) return;
