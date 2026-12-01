@@ -328,7 +328,21 @@ class _RetryInterceptor extends Interceptor {
 
 // ── Auth interceptors ──────────────────────────────────────────────────────
 
-bool _isAuthRequest(RequestOptions options) => options.path.contains('/auth/');
+/// Endpoints the API serves anonymously. They must never carry a (possibly
+/// stale) access token and a 401 from them is not a session problem.
+/// `/auth/logout` and `/auth/me` are NOT here: logout revokes the session
+/// named by the token, so it needs the Bearer.
+const _anonymousAuthPaths = <String>{
+  ApiEndpoints.staffLogin,
+  ApiEndpoints.refreshToken,
+  ApiEndpoints.driverLogin,
+  ApiEndpoints.driverForgotPassword,
+  ApiEndpoints.driverResetPassword,
+};
+
+@visibleForTesting
+bool isAnonymousAuthRequest(RequestOptions options) =>
+    _anonymousAuthPaths.contains(options.path);
 
 /// Adds tenant + bearer headers from [AuthHeaderCache]. A plain (non-queued)
 /// interceptor, so parallel requests are not serialised behind storage I/O.
@@ -352,8 +366,9 @@ class _AuthHeaderInterceptor extends Interceptor {
       options.headers.remove('X-Tenant-Slug');
     }
 
-    // Login, logout and token refresh must never carry a stale access token.
-    if (_isAuthRequest(options)) {
+    // Login, token refresh and password reset must never carry a stale
+    // access token.
+    if (isAnonymousAuthRequest(options)) {
       return handler.next(options);
     }
 
@@ -424,7 +439,7 @@ class _AuthRefreshInterceptor extends QueuedInterceptor {
     }
 
     if (err.response?.statusCode != 401 ||
-        _isAuthRequest(err.requestOptions) ||
+        isAnonymousAuthRequest(err.requestOptions) ||
         err.requestOptions.extra['retriedAfterRefresh'] == true) {
       return handler.next(err);
     }
@@ -432,10 +447,16 @@ class _AuthRefreshInterceptor extends QueuedInterceptor {
     final requestOptions = err.requestOptions;
     final sentAuth = requestOptions.headers['Authorization']?.toString();
 
+    // Sent with no token (e.g. a late poll after sign-out): there is no
+    // session to refresh or end, so do not start a second termination.
+    if (sentAuth == null || sentAuth.isEmpty) {
+      return handler.next(err);
+    }
+
     // Another queued 401 may already have refreshed: replay with the newer
     // token instead of rotating the refresh token a second time.
     final current = await AuthHeaderCache.accessToken(_storage);
-    if (current != null && sentAuth != null && sentAuth != 'Bearer $current') {
+    if (current != null && sentAuth != 'Bearer $current') {
       return _replay(requestOptions, current, err, handler);
     }
 
