@@ -9,7 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../../core/errors/error_handler.dart';
 import '../../../features/auth/data/auth_repository.dart';
-import '../data/fleet_api.dart';
+import '../../gps_operator/data/geofence_api.dart';
 import '../domain/fleet_models.dart';
 import 'fleet_hub_notifier.dart';
 import 'fleet_vehicle_filters.dart';
@@ -91,10 +91,12 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
 
   Future<void> _loadGeofences() async {
     try {
-      final rows = await ref.read(fleetApiProvider).getGeofences();
+      final rows = await ref.read(geofenceApiProvider).list();
       if (!mounted) return;
       setState(() => _geofences = rows.where((g) => g.isActive).toList());
-    } catch (_) {}
+    } catch (_) {
+      // Overlay only: no geofences (or the add-on is off) leaves the map as is.
+    }
   }
 
   Set<Circle> _geofenceCircles() {

@@ -448,19 +448,6 @@ class FleetApi {
     return GpsDeviceCommandDetail.fromJson(ApiResponseParser.dataMap(res.data));
   }
 
-  Future<List<GpsGeofenceItem>> getGeofences() async {
-    final res = await _dio.get<Map<String, dynamic>>(ApiEndpoints.gpsGeofences);
-    final data = res.data?['data'];
-    if (data is List) {
-      return data
-          .whereType<Map>()
-          .map((e) => GpsGeofenceItem.fromJson(Map<String, dynamic>.from(e)))
-          .toList();
-    }
-    return ApiResponseParser.pagedItems(res.data)
-        .map(GpsGeofenceItem.fromJson)
-        .toList();
-  }
 }
 
 class ReverseGeocodeInfo {

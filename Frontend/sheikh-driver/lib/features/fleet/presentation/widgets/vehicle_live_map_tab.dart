@@ -18,25 +18,6 @@ import 'vehicle_live_map_sheet.dart';
 import 'vehicle_pulse_icons.dart';
 import '../../../../core/time/tenant_time.dart';
 
-String _formatUpdateAge(DateTime? at) {
-  if (at == null) return 'No recent update';
-  var sec = DateTime.now().difference(at).inSeconds;
-  if (sec < 0) sec = 0;
-  if (sec < 60) return 'Updated ${sec}s ago';
-  if (sec < 3600) return 'Updated ${sec ~/ 60}m ago';
-  if (sec < 86400) return 'Updated ${sec ~/ 3600}h ago';
-  return 'Updated ${sec ~/ 86400}d ago';
-}
-
-String _formatLiveFreshness(DateTime? at) {
-  if (at == null) return 'Awaiting GPS';
-  var sec = DateTime.now().difference(at).inSeconds;
-  if (sec < 0) sec = 0;
-  if (sec <= 120) return 'Live · ${_formatUpdateAge(at)}';
-  if (sec <= 600) return _formatUpdateAge(at);
-  return 'GPS may be stale · ${_formatUpdateAge(at)}';
-}
-
 /// Live tracking tab: map-first with follow/center/fullscreen and compact telemetry.
 class VehicleLiveMapTab extends ConsumerStatefulWidget {
   const VehicleLiveMapTab({
@@ -1214,7 +1195,7 @@ class _LiveMapFullscreenPageState
                               ),
                             ),
                           Text(
-                            _formatLiveFreshness(lastUpdate),
+                            formatLiveFreshness(lastUpdate),
                             style: TextStyle(
                               fontSize: 11,
                               color: context.sg.textMuted,

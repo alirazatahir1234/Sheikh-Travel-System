@@ -23,6 +23,18 @@ String formatRelativeAge(DateTime? at, {DateTime? now}) {
   return '${sec ~/ 86400}d ago';
 }
 
+/// Live / stale line for one vehicle's last fix (SG-04): Live within 2 min,
+/// plain age until the offline threshold, then flagged as stale.
+String formatLiveFreshness(DateTime? at, {DateTime? now}) {
+  if (at == null) return 'Awaiting GPS';
+  final age = 'Updated ${formatRelativeAge(at, now: now)}';
+  var sec = (now ?? DateTime.now()).difference(at).inSeconds;
+  if (sec < 0) sec = 0;
+  if (sec <= 120) return 'Live · $age';
+  if (sec * 1000 <= offlineStaleMs) return age;
+  return 'GPS may be stale · $age';
+}
+
 /// Age-based GPS line for fleet map / list (matches ERP live-map freshness).
 /// Live: update within 2 minutes. Available: valid coords but older. No data: no position.
 String formatGpsFreshness({

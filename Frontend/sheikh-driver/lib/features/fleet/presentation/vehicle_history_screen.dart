@@ -20,6 +20,7 @@ import '../../../shared/widgets/sg_ui.dart';
 import '../data/fleet_api.dart';
 import '../domain/fleet_models.dart';
 import '../domain/fleet_status.dart';
+import '../domain/history_range.dart';
 import '../domain/trip_display.dart';
 import 'fleet_hub_notifier.dart';
 import 'playback/playback_controls.dart';
@@ -768,25 +769,17 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
     late DateTime to;
     switch (preset) {
       case _HistoryPreset.hours6:
-        to = now;
-        from = now.subtract(const Duration(hours: 6));
+        (from, to) = historyRangeUtc(HistoryRange.hours6, now: now);
       case _HistoryPreset.hours24:
-        to = now;
-        from = now.subtract(const Duration(hours: 24));
+        (from, to) = historyRangeUtc(HistoryRange.hours24, now: now);
       case _HistoryPreset.days3:
-        to = now;
-        from = now.subtract(const Duration(days: 3));
+        (from, to) = historyRangeUtc(HistoryRange.days3, now: now);
       case _HistoryPreset.days7:
-        to = now;
-        from = now.subtract(const Duration(days: 7));
-      // Day presets use the company's midnight, not the phone's.
+        (from, to) = historyRangeUtc(HistoryRange.days7, now: now);
       case _HistoryPreset.today:
-        to = now;
-        from = TenantTime.dayBoundsUtc(now).$1;
+        (from, to) = historyRangeUtc(HistoryRange.today, now: now);
       case _HistoryPreset.yesterday:
-        final startToday = TenantTime.dayBoundsUtc(now).$1;
-        to = startToday;
-        from = TenantTime.dayBoundsUtc(startToday.subtract(const Duration(minutes: 1))).$1;
+        (from, to) = historyRangeUtc(HistoryRange.yesterday, now: now);
       case _HistoryPreset.custom:
         from = _from;
         to = _to;

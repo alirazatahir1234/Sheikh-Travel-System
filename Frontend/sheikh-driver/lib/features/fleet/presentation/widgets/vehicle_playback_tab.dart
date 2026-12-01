@@ -11,6 +11,7 @@ import '../../../../features/auth/domain/auth_models.dart';
 import '../../../../shared/widgets/sg_ui.dart';
 import '../../data/fleet_api.dart';
 import '../../domain/fleet_models.dart';
+import '../../domain/history_range.dart';
 import '../../domain/trip_display.dart';
 import '../playback/playback_helpers.dart';
 import '../../../../core/time/tenant_time.dart';
@@ -90,21 +91,15 @@ class _VehiclePlaybackTabState extends ConsumerState<VehiclePlaybackTab> {
     late DateTime to;
     switch (preset) {
       case PlaybackRangePreset.hours6:
-        to = now;
-        from = now.subtract(const Duration(hours: 6));
+        (from, to) = historyRangeUtc(HistoryRange.hours6, now: now);
       case PlaybackRangePreset.today:
-        to = now;
-        from = TenantTime.dayBoundsUtc(now).$1;
+        (from, to) = historyRangeUtc(HistoryRange.today, now: now);
       case PlaybackRangePreset.yesterday:
-        final startToday = TenantTime.dayBoundsUtc(now).$1;
-        to = startToday;
-        from = startToday.subtract(const Duration(days: 1));
+        (from, to) = historyRangeUtc(HistoryRange.yesterday, now: now);
       case PlaybackRangePreset.days3:
-        to = now;
-        from = now.subtract(const Duration(days: 3));
+        (from, to) = historyRangeUtc(HistoryRange.days3, now: now);
       case PlaybackRangePreset.days7:
-        to = now;
-        from = now.subtract(const Duration(days: 7));
+        (from, to) = historyRangeUtc(HistoryRange.days7, now: now);
       case PlaybackRangePreset.custom:
         from = _from;
         to = _to;
