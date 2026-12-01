@@ -19,6 +19,7 @@ import '../../../features/trips/presentation/trips_notifier.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import '../../fleet/domain/fleet_models.dart';
 import '../services/background_gps_tracker.dart';
+import '../services/gps_session_store.dart';
 import '../services/signalr_service.dart';
 import 'background_location_disclosure.dart';
 import '../../../core/time/tenant_time.dart';
@@ -44,6 +45,7 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> {
   String? _serverAddress;
   DateTime? _lastServerFixAt;
   StreamSubscription<String>? _statusSub;
+  StreamSubscription<void>? _sosSub;
   StreamSubscription<LiveLocationUpdate>? _locationSub;
   Timer? _fallbackPoll;
   int? _trackingVehicleId;
@@ -52,7 +54,23 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> {
   @override
   void initState() {
     super.initState();
-    _statusSub = SignalRService.instance.statusStream.listen((status) {
+    // Reopened while background sharing keeps the socket up: start from the
+    // real link state and the vehicle being tracked, not from defaults.
+    final signalR = SignalRService.instance;
+    _signalrStatus = signalR.currentStatus;
+    if (BackgroundGpsTracker.instance.isTracking) {
+      _trackingVehicleId = GpsSessionStore.vehicleId ?? signalR.joinedVehicleId;
+    }
+    _sosSub = signalR.sosAlerts.listen((_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('SOS alert received for this vehicle'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    });
+    _statusSub = signalR.statusStream.listen((status) {
       if (!mounted) return;
       setState(() => _signalrStatus = status);
       if (status == 'connected') {
@@ -78,6 +96,7 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> {
   @override
   void dispose() {
     _statusSub?.cancel();
+    _sosSub?.cancel();
     _locationSub?.cancel();
     _fallbackPoll?.cancel();
     // Keep SignalR alive while background GPS sharing is still active.

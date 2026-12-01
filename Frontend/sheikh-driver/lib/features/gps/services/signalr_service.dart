@@ -65,11 +65,29 @@ class SignalRService {
 
   HubConnection? _connection;
   final _statusController = StreamController<String>.broadcast();
+  final _sosController = StreamController<void>.broadcast();
   final _locationController = StreamController<LiveLocationUpdate>.broadcast();
+  String _lastStatus = 'disconnected';
   CommandCallback? _onCommand;
   int? _joinedVehicleId;
 
+  /// Connection state only: connected / reconnecting / disconnected.
   Stream<String> get statusStream => _statusController.stream;
+
+  /// Latest connection state, so a screen opened later starts correct
+  /// (the status stream is broadcast and does not replay).
+  String get currentStatus => _lastStatus;
+
+  /// SOS alerts received on the vehicle group (kept out of [statusStream]).
+  Stream<void> get sosAlerts => _sosController.stream;
+
+  /// The vehicle group this connection follows, if any.
+  int? get joinedVehicleId => _joinedVehicleId;
+
+  void _emitStatus(String status) {
+    _lastStatus = status;
+    _statusController.add(status);
+  }
 
   Stream<LiveLocationUpdate> get locationUpdates => _locationController.stream;
 
@@ -145,12 +163,11 @@ class SignalRService {
       });
 
       _connection!.on('ReceiveSosAlert', (args) {
-        // Surface SOS as a location-adjacent status for UI chips.
-        _statusController.add('sos');
+        _sosController.add(null);
       });
 
       _connection!.onreconnecting(({error}) {
-        _statusController.add('reconnecting');
+        _emitStatus('reconnecting');
       });
 
       _connection!.onreconnected(({connectionId}) async {
@@ -159,7 +176,7 @@ class SignalRService {
           return;
         }
         _reconnectAttempt = 0;
-        _statusController.add('connected');
+        _emitStatus('connected');
         await _rejoinVehicleGroup();
       });
 
@@ -168,20 +185,20 @@ class SignalRService {
         // purpose — rescheduling then would churn connections forever.
         if (!identical(_connection, connection)) return;
         _connection = null;
-        _statusController.add('disconnected');
+        _emitStatus('disconnected');
         _scheduleReconnect();
       });
 
       await _connection!.start();
       _reconnectAttempt = 0;
-      _statusController.add('connected');
+      _emitStatus('connected');
       if (vehicleId != null) {
         await joinVehicleGroup(vehicleId);
       }
     } catch (e) {
       debugPrint('[SignalR] connect failed: $e');
       _connection = null;
-      _statusController.add('disconnected');
+      _emitStatus('disconnected');
       _scheduleReconnect();
     }
   }
@@ -229,7 +246,7 @@ class SignalRService {
       await connection?.stop();
     } catch (_) {}
     _joinedVehicleId = null;
-    _statusController.add('disconnected');
+    _emitStatus('disconnected');
   }
 
   bool get isConnected => _connection?.state == HubConnectionState.Connected;
