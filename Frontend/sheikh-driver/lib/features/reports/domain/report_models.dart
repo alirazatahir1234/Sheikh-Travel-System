@@ -11,9 +11,9 @@ class FleetReportColumn {
 
   factory FleetReportColumn.fromJson(Map<String, dynamic> json) {
     return FleetReportColumn(
-      key: json['key'] as String? ?? json['Key'] as String? ?? '',
-      label: json['label'] as String? ?? json['Label'] as String? ?? '',
-      format: json['format'] as String? ?? json['Format'] as String? ?? 'text',
+      key: json['key'] as String? ?? '',
+      label: json['label'] as String? ?? '',
+      format: json['format'] as String? ?? 'text',
     );
   }
 }
@@ -34,17 +34,16 @@ class FleetReportRow {
   final Map<String, dynamic> fields;
 
   factory FleetReportRow.fromJson(Map<String, dynamic> json) {
-    final rawFields = json['fields'] ?? json['Fields'];
+    final rawFields = json['fields'];
     final fields = <String, dynamic>{};
     if (rawFields is Map) {
       rawFields.forEach((k, v) => fields[k.toString()] = v);
     }
     return FleetReportRow(
-      key: json['key'] as String? ?? json['Key'] as String? ?? '',
-      label: json['label'] as String? ?? json['Label'] as String? ?? '',
-      count: json['count'] as int? ?? json['Count'] as int? ?? 0,
-      totalValue:
-          (json['totalValue'] as num? ?? json['TotalValue'] as num? ?? 0)
+      key: json['key'] as String? ?? '',
+      label: json['label'] as String? ?? '',
+      count: json['count'] as int? ?? 0,
+      totalValue: (json['totalValue'] as num? ?? 0)
               .toDouble(),
       fields: fields,
     );
@@ -69,17 +68,16 @@ class FleetReport {
   final Map<String, dynamic> summary;
 
   factory FleetReport.fromJson(Map<String, dynamic> json) {
-    final cols = json['columns'] ?? json['Columns'];
-    final rows = json['rows'] ?? json['Rows'];
-    final summaryRaw = json['summary'] ?? json['Summary'];
+    final cols = json['columns'];
+    final rows = json['rows'];
+    final summaryRaw = json['summary'];
     final summary = <String, dynamic>{};
     if (summaryRaw is Map) {
       summaryRaw.forEach((k, v) => summary[k.toString()] = v);
     }
     return FleetReport(
-      reportType:
-          json['reportType'] as String? ?? json['ReportType'] as String? ?? '',
-      title: json['title'] as String? ?? json['Title'] as String? ?? 'Report',
+      reportType: json['reportType'] as String? ?? '',
+      title: json['title'] as String? ?? 'Report',
       columns: cols is List
           ? cols
               .whereType<Map>()
@@ -93,8 +91,7 @@ class FleetReport {
               .map((e) => FleetReportRow.fromJson(Map<String, dynamic>.from(e)))
               .toList()
           : const [],
-      totalValue:
-          (json['totalValue'] as num? ?? json['TotalValue'] as num? ?? 0)
+      totalValue: (json['totalValue'] as num? ?? 0)
               .toDouble(),
       summary: summary,
     );

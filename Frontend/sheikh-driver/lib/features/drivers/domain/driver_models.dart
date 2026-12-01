@@ -43,41 +43,26 @@ class DriverListItem {
 
   factory DriverListItem.fromJson(Map<String, dynamic> json) {
     return DriverListItem(
-      id: json['id'] as int? ?? json['Id'] as int? ?? 0,
+      id: json['id'] as int? ?? 0,
       fullName: resolveDriverDisplayName(json),
-      phone: json['phone'] as String? ?? json['Phone'] as String? ?? '',
-      licenseNumber: json['licenseNumber'] as String? ??
-          json['LicenseNumber'] as String? ??
-          '',
-      status: (json['status'] ?? json['Status'] ?? '').toString(),
-      isActive: json['isActive'] as bool? ?? json['IsActive'] as bool? ?? true,
-      driverCode:
-          json['driverCode'] as String? ?? json['DriverCode'] as String?,
-      licenseExpiryDate:
-          _date(json['licenseExpiryDate'] ?? json['LicenseExpiryDate']),
-      licenseExpired: json['licenseExpired'] as bool? ??
-          json['LicenseExpired'] as bool? ??
-          false,
-      licenseExpiringSoon: json['licenseExpiringSoon'] as bool? ??
-          json['LicenseExpiringSoon'] as bool? ??
-          false,
-      verificationStatus: json['verificationStatus'] as String? ??
-          json['VerificationStatus'] as String?,
-      branchName:
-          json['branchName'] as String? ?? json['BranchName'] as String?,
-      assignedVehicleId: json['assignedVehicleId'] as int? ??
-          json['AssignedVehicleId'] as int?,
+      phone: json['phone'] as String? ?? '',
+      licenseNumber: json['licenseNumber'] as String? ?? '',
+      status: (json['status'] ?? '').toString(),
+      isActive: json['isActive'] as bool? ?? true,
+      driverCode: json['driverCode'] as String?,
+      licenseExpiryDate: _date(json['licenseExpiryDate']),
+      licenseExpired: json['licenseExpired'] as bool? ?? false,
+      licenseExpiringSoon: json['licenseExpiringSoon'] as bool? ?? false,
+      verificationStatus: json['verificationStatus'] as String?,
+      branchName: json['branchName'] as String?,
+      assignedVehicleId: json['assignedVehicleId'] as int?,
       assignedVehicleRegistration:
-          json['assignedVehicleRegistration'] as String? ??
-              json['AssignedVehicleRegistration'] as String?,
-      assignedVehicleName: json['assignedVehicleName'] as String? ??
-          json['AssignedVehicleName'] as String?,
-      rating: (json['rating'] as num? ?? json['Rating'] as num?)?.toDouble(),
-      gpsOnline:
-          json['gpsOnline'] as bool? ?? json['GpsOnline'] as bool? ?? false,
-      availabilityBucket: json['availabilityBucket'] as String? ??
-          json['AvailabilityBucket'] as String?,
-      photoUrl: json['photoUrl'] as String? ?? json['PhotoUrl'] as String?,
+          json['assignedVehicleRegistration'] as String?,
+      assignedVehicleName: json['assignedVehicleName'] as String?,
+      rating: (json['rating'] as num?)?.toDouble(),
+      gpsOnline: json['gpsOnline'] as bool? ?? false,
+      availabilityBucket: json['availabilityBucket'] as String?,
+      photoUrl: json['photoUrl'] as String?,
     );
   }
 }
@@ -153,58 +138,39 @@ class DriverDetail {
 
   factory DriverDetail.fromJson(Map<String, dynamic> json) {
     return DriverDetail(
-      id: json['id'] as int? ?? json['Id'] as int? ?? 0,
+      id: json['id'] as int? ?? 0,
       fullName: resolveDriverDisplayName(json),
-      phone: json['phone'] as String? ?? json['Phone'] as String? ?? '',
-      licenseNumber: json['licenseNumber'] as String? ??
-          json['LicenseNumber'] as String? ??
-          '',
-      status: (json['status'] ?? json['Status'] ?? '').toString(),
-      isActive: json['isActive'] as bool? ?? json['IsActive'] as bool? ?? true,
-      driverCode:
-          json['driverCode'] as String? ?? json['DriverCode'] as String?,
-      firstName: json['firstName'] as String? ?? json['FirstName'] as String?,
-      lastName: json['lastName'] as String? ?? json['LastName'] as String?,
-      email: json['email'] as String? ?? json['Email'] as String?,
-      cnic: json['cnic'] as String? ?? json['CNIC'] as String?,
-      address: json['address'] as String? ?? json['Address'] as String?,
-      nationality:
-          json['nationality'] as String? ?? json['Nationality'] as String?,
-      gender: json['gender'] as String? ?? json['Gender'] as String?,
-      dateOfBirth: _date(json['dateOfBirth'] ?? json['DateOfBirth']),
-      licenseExpiryDate:
-          _date(json['licenseExpiryDate'] ?? json['LicenseExpiryDate']),
-      licenseExpired: json['licenseExpired'] as bool? ??
-          json['LicenseExpired'] as bool? ??
-          false,
-      licenseExpiringSoon: json['licenseExpiringSoon'] as bool? ??
-          json['LicenseExpiringSoon'] as bool? ??
-          false,
-      verificationStatus: json['verificationStatus'] as String? ??
-          json['VerificationStatus'] as String?,
-      branchId: json['branchId'] as int? ?? json['BranchId'] as int?,
-      branchName:
-          json['branchName'] as String? ?? json['BranchName'] as String?,
-      assignedVehicleId: json['assignedVehicleId'] as int? ??
-          json['AssignedVehicleId'] as int?,
+      phone: json['phone'] as String? ?? '',
+      licenseNumber: json['licenseNumber'] as String? ?? '',
+      status: (json['status'] ?? '').toString(),
+      isActive: json['isActive'] as bool? ?? true,
+      driverCode: json['driverCode'] as String?,
+      firstName: json['firstName'] as String?,
+      lastName: json['lastName'] as String?,
+      email: json['email'] as String?,
+      cnic: json['cnic'] as String?,
+      address: json['address'] as String?,
+      nationality: json['nationality'] as String?,
+      gender: json['gender'] as String?,
+      dateOfBirth: _date(json['dateOfBirth']),
+      licenseExpiryDate: _date(json['licenseExpiryDate']),
+      licenseExpired: json['licenseExpired'] as bool? ?? false,
+      licenseExpiringSoon: json['licenseExpiringSoon'] as bool? ?? false,
+      verificationStatus: json['verificationStatus'] as String?,
+      branchId: json['branchId'] as int?,
+      branchName: json['branchName'] as String?,
+      assignedVehicleId: json['assignedVehicleId'] as int?,
       assignedVehicleRegistration:
-          json['assignedVehicleRegistration'] as String? ??
-              json['AssignedVehicleRegistration'] as String?,
-      assignedVehicleName: json['assignedVehicleName'] as String? ??
-          json['AssignedVehicleName'] as String?,
-      rating: (json['rating'] as num? ?? json['Rating'] as num?)?.toDouble(),
-      gpsOnline:
-          json['gpsOnline'] as bool? ?? json['GpsOnline'] as bool? ?? false,
-      availabilityBucket: json['availabilityBucket'] as String? ??
-          json['AvailabilityBucket'] as String?,
-      yearsExperience:
-          json['yearsExperience'] as int? ?? json['YearsExperience'] as int?,
-      hireDate: _date(json['hireDate'] ?? json['HireDate']),
-      emergencyContactName: json['emergencyContactName'] as String? ??
-          json['EmergencyContactName'] as String?,
-      emergencyContact: json['emergencyContact'] as String? ??
-          json['EmergencyContact'] as String?,
-      photoUrl: json['photoUrl'] as String? ?? json['PhotoUrl'] as String?,
+          json['assignedVehicleRegistration'] as String?,
+      assignedVehicleName: json['assignedVehicleName'] as String?,
+      rating: (json['rating'] as num?)?.toDouble(),
+      gpsOnline: json['gpsOnline'] as bool? ?? false,
+      availabilityBucket: json['availabilityBucket'] as String?,
+      yearsExperience: json['yearsExperience'] as int?,
+      hireDate: _date(json['hireDate']),
+      emergencyContactName: json['emergencyContactName'] as String?,
+      emergencyContact: json['emergencyContact'] as String?,
+      photoUrl: json['photoUrl'] as String?,
     );
   }
 }
@@ -363,14 +329,14 @@ List<DriverRankItem> buildTopDriversFromList(
 
 /// Prefer `fullName`; fall back to first/last when demo tenants omit names.
 String resolveDriverDisplayName(Map<String, dynamic> json) {
-  final full = (json['fullName'] ?? json['FullName'])?.toString().trim();
+  final full = (json['fullName'])?.toString().trim();
   if (full != null && full.isNotEmpty) return full;
   final first =
-      (json['firstName'] ?? json['FirstName'])?.toString().trim() ?? '';
-  final last = (json['lastName'] ?? json['LastName'])?.toString().trim() ?? '';
+      (json['firstName'])?.toString().trim() ?? '';
+  final last = (json['lastName'])?.toString().trim() ?? '';
   final combined = '$first $last'.trim();
   if (combined.isNotEmpty) return combined;
-  final code = (json['driverCode'] ?? json['DriverCode'])?.toString().trim();
+  final code = (json['driverCode'])?.toString().trim();
   if (code != null && code.isNotEmpty) return code;
   return 'Driver';
 }
@@ -408,11 +374,9 @@ class DriverPerformanceSummary {
         json[a] as int? ?? (b != null ? json[b] as int? : null) ?? 0;
     return DriverPerformanceSummary(
       driverId: n('driverId', 'DriverId'),
-      driverName:
-          json['driverName'] as String? ?? json['DriverName'] as String? ?? '',
-      rating: (json['rating'] as num? ?? json['Rating'] as num?)?.toDouble(),
-      yearsExperience:
-          json['yearsExperience'] as int? ?? json['YearsExperience'] as int?,
+      driverName: json['driverName'] as String? ?? '',
+      rating: (json['rating'] as num?)?.toDouble(),
+      yearsExperience: json['yearsExperience'] as int?,
       totalTrips: n('totalTrips', 'TotalTrips'),
       completedTrips: n('completedTrips', 'CompletedTrips'),
       totalRevenue: d('totalRevenue', 'TotalRevenue'),
@@ -443,17 +407,13 @@ class DriverViolation {
 
   factory DriverViolation.fromJson(Map<String, dynamic> json) {
     return DriverViolation(
-      id: json['id'] as int? ?? json['Id'] as int? ?? 0,
-      violationType: json['violationType'] as String? ??
-          json['ViolationType'] as String? ??
-          '',
-      severity:
-          json['severity'] as String? ?? json['Severity'] as String? ?? '',
-      occurredAt: _date(json['occurredAt'] ?? json['OccurredAt']) ??
+      id: json['id'] as int? ?? 0,
+      violationType: json['violationType'] as String? ?? '',
+      severity: json['severity'] as String? ?? '',
+      occurredAt: _date(json['occurredAt']) ??
           DateTime.fromMillisecondsSinceEpoch(0),
-      status: (json['status'] ?? json['Status'] ?? '').toString(),
-      description:
-          json['description'] as String? ?? json['Description'] as String?,
+      status: (json['status'] ?? '').toString(),
+      description: json['description'] as String?,
     );
   }
 }
@@ -477,13 +437,13 @@ class DriverAttendanceRow {
 
   factory DriverAttendanceRow.fromJson(Map<String, dynamic> json) {
     return DriverAttendanceRow(
-      id: json['id'] as int? ?? json['Id'] as int? ?? 0,
-      attendanceDate: _date(json['attendanceDate'] ?? json['AttendanceDate']) ??
+      id: json['id'] as int? ?? 0,
+      attendanceDate: _date(json['attendanceDate']) ??
           DateTime.fromMillisecondsSinceEpoch(0),
-      status: (json['status'] ?? json['Status'] ?? '').toString(),
-      checkInAt: _date(json['checkInAt'] ?? json['CheckInAt']),
-      checkOutAt: _date(json['checkOutAt'] ?? json['CheckOutAt']),
-      notes: json['notes'] as String? ?? json['Notes'] as String?,
+      status: (json['status'] ?? '').toString(),
+      checkInAt: _date(json['checkInAt']),
+      checkOutAt: _date(json['checkOutAt']),
+      notes: json['notes'] as String?,
     );
   }
 }
@@ -515,15 +475,12 @@ class DriverDocumentItem {
 
   factory DriverDocumentItem.fromJson(Map<String, dynamic> json) {
     return DriverDocumentItem(
-      id: json['id'] as int? ?? json['Id'] as int? ?? 0,
-      documentType: json['documentType'] as String? ??
-          json['DocumentType'] as String? ??
-          '',
-      status: (json['status'] ?? json['Status'] ?? '').toString(),
-      fileUrl: json['fileUrl'] as String? ?? json['FileUrl'] as String?,
-      expiryDate: _date(json['expiryDate'] ?? json['ExpiryDate']),
-      rejectionReason: json['rejectionReason'] as String? ??
-          json['RejectionReason'] as String?,
+      id: json['id'] as int? ?? 0,
+      documentType: json['documentType'] as String? ?? '',
+      status: (json['status'] ?? '').toString(),
+      fileUrl: json['fileUrl'] as String?,
+      expiryDate: _date(json['expiryDate']),
+      rejectionReason: json['rejectionReason'] as String?,
     );
   }
 }
@@ -549,14 +506,12 @@ class DriverRankItem {
 
   factory DriverRankItem.fromJson(Map<String, dynamic> json) {
     return DriverRankItem(
-      driverId: json['driverId'] as int? ?? json['DriverId'] as int? ?? 0,
-      driverName:
-          json['driverName'] as String? ?? json['DriverName'] as String? ?? '',
-      score: json['score'] as int? ?? json['Score'] as int? ?? 0,
-      rating: (json['rating'] ?? json['Rating'] ?? '').toString(),
-      isPartial:
-          json['isPartial'] as bool? ?? json['IsPartial'] as bool? ?? false,
-      safetyScore: json['score'] as int? ?? json['Score'] as int?,
+      driverId: json['driverId'] as int? ?? 0,
+      driverName: json['driverName'] as String? ?? '',
+      score: json['score'] as int? ?? 0,
+      rating: (json['rating'] ?? '').toString(),
+      isPartial: json['isPartial'] as bool? ?? false,
+      safetyScore: json['score'] as int?,
     );
   }
 }
@@ -608,30 +563,21 @@ class DriverAssignment {
 
   factory DriverAssignment.fromJson(Map<String, dynamic> json) {
     return DriverAssignment(
-      id: json['id'] as int? ?? json['Id'] as int? ?? 0,
-      vehicleId: json['vehicleId'] as int? ?? json['VehicleId'] as int? ?? 0,
-      assignmentType:
-          (json['assignmentType'] ?? json['AssignmentType'] ?? '').toString(),
-      status: (json['status'] ?? json['Status'] ?? '').toString(),
-      startAt: _date(json['startAt'] ?? json['StartAt']) ??
-          DateTime.fromMillisecondsSinceEpoch(0),
-      vehicleRegistration: json['vehicleRegistration'] as String? ??
-          json['VehicleRegistration'] as String?,
-      vehicleCode:
-          json['vehicleCode'] as String? ?? json['VehicleCode'] as String?,
-      vehicleName:
-          json['vehicleName'] as String? ?? json['VehicleName'] as String?,
-      vehicleMake:
-          json['vehicleMake'] as String? ?? json['VehicleMake'] as String?,
-      vehicleModel:
-          json['vehicleModel'] as String? ?? json['VehicleModel'] as String?,
-      vehicleColor:
-          json['vehicleColor'] as String? ?? json['VehicleColor'] as String?,
-      endAt: _date(json['endAt'] ?? json['EndAt']),
-      bookingId: json['bookingId'] as int? ?? json['BookingId'] as int?,
-      assignedBy:
-          json['assignedBy'] as String? ?? json['AssignedBy'] as String?,
-      remarks: json['remarks'] as String? ?? json['Remarks'] as String?,
+      id: json['id'] as int? ?? 0,
+      vehicleId: json['vehicleId'] as int? ?? 0,
+      assignmentType: (json['assignmentType'] ?? '').toString(),
+      status: (json['status'] ?? '').toString(),
+      startAt: _date(json['startAt']) ?? DateTime.fromMillisecondsSinceEpoch(0),
+      vehicleRegistration: json['vehicleRegistration'] as String?,
+      vehicleCode: json['vehicleCode'] as String?,
+      vehicleName: json['vehicleName'] as String?,
+      vehicleMake: json['vehicleMake'] as String?,
+      vehicleModel: json['vehicleModel'] as String?,
+      vehicleColor: json['vehicleColor'] as String?,
+      endAt: _date(json['endAt']),
+      bookingId: json['bookingId'] as int?,
+      assignedBy: json['assignedBy'] as String?,
+      remarks: json['remarks'] as String?,
     );
   }
 }

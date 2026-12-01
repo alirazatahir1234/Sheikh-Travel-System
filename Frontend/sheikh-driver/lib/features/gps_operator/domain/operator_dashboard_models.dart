@@ -72,7 +72,7 @@ class GpsOperatorSummary {
   );
 
   factory GpsOperatorSummary.fromJson(Map<String, dynamic> json) {
-    final fleet = json['fleet'] ?? json['Fleet'];
+    final fleet = json['fleet'];
     final f = fleet is Map ? Map<String, dynamic>.from(fleet) : json;
     return GpsOperatorSummary(
       totalVehicles: _i(f, 'totalVehicles'),

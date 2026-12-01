@@ -26,13 +26,11 @@ class AdminCompanyOption {
 
   factory AdminCompanyOption.fromJson(Map<String, dynamic> json) {
     return AdminCompanyOption(
-      id: json['id'] as int? ?? json['Id'] as int? ?? 0,
-      name: json['name'] as String? ?? json['Name'] as String? ?? 'Company',
-      slug: json['slug'] as String? ?? json['Slug'] as String?,
-      activeVehicleCount: json['activeVehicleCount'] as int? ??
-          json['ActiveVehicleCount'] as int? ??
-          0,
-      isActive: json['isActive'] as bool? ?? json['IsActive'] as bool? ?? true,
+      id: json['id'] as int? ?? 0,
+      name: json['name'] as String? ?? 'Company',
+      slug: json['slug'] as String?,
+      activeVehicleCount: json['activeVehicleCount'] as int? ?? 0,
+      isActive: json['isActive'] as bool? ?? true,
     );
   }
 }
@@ -62,7 +60,7 @@ class AdminCrossTenantApi {
       },
     );
     final data = ApiResponseParser.dataMap(res.data);
-    final items = data['items'] ?? data['Items'];
+    final items = data['items'];
     final list = items is List ? items : const [];
     return list
         .whereType<Map>()
@@ -72,18 +70,16 @@ class AdminCrossTenantApi {
 
   FleetVehicleLocation _mapRow(Map<String, dynamic> json) {
     final companyName =
-        json['companyName'] as String? ?? json['CompanyName'] as String?;
-    final name = json['name'] as String? ?? json['Name'] as String? ?? 'Vehicle';
-    final plate = json['registrationNumber'] as String? ??
-        json['RegistrationNumber'] as String? ??
-        '';
+        json['companyName'] as String?;
+    final name = json['name'] as String? ?? 'Vehicle';
+    final plate = json['registrationNumber'] as String? ?? '';
     final online =
-        json['gpsOnline'] as bool? ?? json['GpsOnline'] as bool? ?? false;
+        json['gpsOnline'] as bool? ?? false;
     final hasGps =
-        json['hasGpsDevice'] as bool? ?? json['HasGpsDevice'] as bool? ?? false;
-    final lat = (json['locationLatitude'] ?? json['LocationLatitude']) as num?;
-    final lng = (json['locationLongitude'] ?? json['LocationLongitude']) as num?;
-    final lastSeen = json['gpsLastSeenAt'] ?? json['GpsLastSeenAt'];
+        json['hasGpsDevice'] as bool? ?? false;
+    final lat = (json['locationLatitude']) as num?;
+    final lng = (json['locationLongitude']) as num?;
+    final lastSeen = json['gpsLastSeenAt'];
     DateTime? lastUpdated;
     if (lastSeen is String) {
       lastUpdated = DateTime.tryParse(lastSeen);
@@ -94,7 +90,7 @@ class AdminCrossTenantApi {
         : '$name · $companyName';
 
     return FleetVehicleLocation(
-      vehicleId: json['id'] as int? ?? json['Id'] as int? ?? 0,
+      vehicleId: json['id'] as int? ?? 0,
       vehicleName: displayName,
       registrationNumber: plate,
       status: online
@@ -103,11 +99,9 @@ class AdminCrossTenantApi {
       latitude: lat?.toDouble(),
       longitude: lng?.toDouble(),
       lastUpdated: lastUpdated,
-      driverName:
-          json['driverName'] as String? ?? json['DriverName'] as String?,
+      driverName: json['driverName'] as String?,
       hasGps: hasGps,
-      vehicleType:
-          json['vehicleType'] as String? ?? json['VehicleType'] as String?,
+      vehicleType: json['vehicleType'] as String?,
       isGpsValid: lat != null && lng != null,
     );
   }

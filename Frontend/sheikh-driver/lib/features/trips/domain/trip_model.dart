@@ -178,13 +178,13 @@ class Trip {
         : <String>[];
 
     return Trip(
-      id: (json['id'] as num?)?.toInt() ?? (json['Id'] as num?)?.toInt() ?? 0,
+      id: (json['id'] as num?)?.toInt() ?? 0,
       bookingNumber: json['bookingNumber'] as String? ?? '',
       customerName: json['customerName'] as String? ?? '',
       routeName: json['routeName'] as String? ?? '',
-      pickupTime: _parseDateTime(json['pickupTime'] ?? json['PickupTime']) ??
+      pickupTime: _parseDateTime(json['pickupTime']) ??
           missingPickupTime,
-      dropoffTime: _parseDateTime(json['dropoffTime'] ?? json['DropoffTime']),
+      dropoffTime: _parseDateTime(json['dropoffTime']),
       status: json['status'] as int? ?? 0,
       statusName: json['statusName'] as String? ?? '',
       vehicleId: json['vehicleId'] as int?,

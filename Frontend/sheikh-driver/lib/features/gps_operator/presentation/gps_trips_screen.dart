@@ -40,26 +40,17 @@ class GpsTripSummary {
 
     return GpsTripSummary(
       tripKey: json['tripKey']?.toString() ??
-          json['TripKey']?.toString() ??
-          json['id']?.toString() ??
-          '',
-      vehicleId: (json['vehicleId'] as num?)?.toInt() ??
-          (json['VehicleId'] as num?)?.toInt() ??
-          0,
+          json['id']?.toString() ?? '',
+      vehicleId: (json['vehicleId'] as num?)?.toInt() ?? 0,
       vehicleName: json['vehicleName'] as String? ??
-          json['VehicleName'] as String? ??
           json['plateNumber'] as String? ??
           'Vehicle',
-      startAt: parseDt(json['startAt'] ?? json['StartAt'] ?? json['startTime']),
-      endAt: parseDt(json['endAt'] ?? json['EndAt'] ?? json['endTime']),
-      distanceKm: (json['distanceKm'] as num? ?? json['DistanceKm'] as num?)
-          ?.toDouble(),
-      maxSpeedKmh: (json['maxSpeedKmh'] as num? ?? json['MaxSpeedKmh'] as num?)
-          ?.toDouble(),
-      avgSpeedKmh: (json['avgSpeedKmh'] as num? ?? json['AvgSpeedKmh'] as num?)
-          ?.toDouble(),
-      durationMinutes:
-          (json['durationMinutes'] as num? ?? json['DurationMinutes'] as num?)
+      startAt: parseDt(json['startAt'] ?? json['startTime']),
+      endAt: parseDt(json['endAt'] ?? json['endTime']),
+      distanceKm: (json['distanceKm'] as num?)?.toDouble(),
+      maxSpeedKmh: (json['maxSpeedKmh'] as num?)?.toDouble(),
+      avgSpeedKmh: (json['avgSpeedKmh'] as num?)?.toDouble(),
+      durationMinutes: (json['durationMinutes'] as num?)
               ?.toInt(),
     );
   }

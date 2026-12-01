@@ -54,30 +54,29 @@ class StaffFuelLog {
 
   factory StaffFuelLog.fromJson(Map<String, dynamic> json) {
     return StaffFuelLog(
-      id: _asInt(json['id'] ?? json['Id']),
-      vehicleId: _asInt(json['vehicleId'] ?? json['VehicleId']),
-      driverId: _asIntOrNull(json['driverId'] ?? json['DriverId']),
-      liters: _asDouble(json['liters'] ?? json['Liters']),
-      pricePerLiter: _asDouble(json['pricePerLiter'] ?? json['PricePerLiter']),
-      totalCost: _asDouble(json['totalCost'] ?? json['TotalCost']),
-      odometerReading:
-          _asDouble(json['odometerReading'] ?? json['OdometerReading']),
-      fuelType: (json['fuelType'] ?? json['FuelType'] ?? '').toString(),
+      id: _asInt(json['id']),
+      vehicleId: _asInt(json['vehicleId']),
+      driverId: _asIntOrNull(json['driverId']),
+      liters: _asDouble(json['liters']),
+      pricePerLiter: _asDouble(json['pricePerLiter']),
+      totalCost: _asDouble(json['totalCost']),
+      odometerReading: _asDouble(json['odometerReading']),
+      fuelType: (json['fuelType'] ?? '').toString(),
       fuelDate: DateTime.tryParse(
-            (json['fuelDate'] ?? json['FuelDate'] ?? '').toString(),
+            (json['fuelDate'] ?? '').toString(),
           ) ??
           DateTime.now(),
-      station: _asStringOrNull(json['station'] ?? json['Station']),
+      station: _asStringOrNull(json['station']),
       createdAt: DateTime.tryParse(
-            (json['createdAt'] ?? json['CreatedAt'] ?? '').toString(),
+            (json['createdAt'] ?? '').toString(),
           ) ??
           DateTime.now(),
-      receiptUrl: _asStringOrNull(json['receiptUrl'] ?? json['ReceiptUrl']),
-      vehicleName: _asStringOrNull(json['vehicleName'] ?? json['VehicleName']),
+      receiptUrl: _asStringOrNull(json['receiptUrl']),
+      vehicleName: _asStringOrNull(json['vehicleName']),
       vehicleRegistration: _asStringOrNull(
-        json['vehicleRegistration'] ?? json['VehicleRegistration'],
+        json['vehicleRegistration'],
       ),
-      driverName: _asStringOrNull(json['driverName'] ?? json['DriverName']),
+      driverName: _asStringOrNull(json['driverName']),
     );
   }
 

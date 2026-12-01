@@ -3,7 +3,7 @@ import 'package:sheikh_go_driver/features/attendance/domain/attendance_model.dar
 
 void main() {
   group('AttendanceRecord', () {
-    test('parses camelCase and PascalCase JSON', () {
+    test('parses the camelCase API JSON', () {
       final a = AttendanceRecord.fromJson({
         'id': 7,
         'attendanceType': 'CheckIn',
@@ -16,13 +16,20 @@ void main() {
       expect(a.isCheckOut, isFalse);
 
       final b = AttendanceRecord.fromJson({
-        'Id': 8,
-        'AttendanceType': 'Check-Out',
-        'RecordedAt': '2026-07-01T18:00:00Z',
+        'id': 8,
+        'attendanceType': 'Check-Out',
+        'recordedAt': '2026-07-01T18:00:00Z',
       });
       expect(b.id, 8);
       expect(b.isCheckOut, isTrue);
       expect(b.isCheckIn, isFalse);
+    });
+
+    test('PascalCase keys are not read: camelCase is the contract (Low #28)',
+        () {
+      final r = AttendanceRecord.fromJson({'Id': 8, 'AttendanceType': 'CheckIn'});
+      expect(r.id, 0);
+      expect(r.isCheckIn, isFalse);
     });
 
     test('does not throw on odd map shapes', () {

@@ -101,7 +101,7 @@ class ErrorHandler {
         if (status == 400 || status == 422) {
           final body = e.response?.data;
           if (body is Map) {
-            final msg = body['message'] ?? body['Message'] ?? body['title'];
+            final msg = body['message'] ?? body['title'];
             final errors = body['errors'];
             if (errors is Map && errors.isNotEmpty) {
               final first = errors.values.first;
@@ -160,7 +160,7 @@ class ErrorHandler {
 
   static String? _bodyMessage(Object? data) {
     if (data is Map) {
-      final msg = data['message'] ?? data['Message'] ?? data['title'];
+      final msg = data['message'] ?? data['title'];
       if (msg != null && msg.toString().trim().isNotEmpty) {
         return msg.toString().trim();
       }

@@ -504,7 +504,7 @@ class DashboardApi {
     final res =
         await _dio.get<Map<String, dynamic>>(ApiEndpoints.maintenanceDashboard);
     final map = ApiResponseParser.dataMap(res.data);
-    final kpis = map['kpis'] ?? map['Kpis'] ?? map;
+    final kpis = map['kpis'] ?? map;
     if (kpis is Map) {
       return MaintenanceKpis.fromJson(Map<String, dynamic>.from(kpis));
     }
@@ -822,19 +822,18 @@ class DashboardApi {
       return items
           .where((raw) {
             final n =
-                (raw['bookingNumber'] ?? raw['BookingNumber'] ?? '').toString();
+                (raw['bookingNumber'] ?? '').toString();
             final c =
-                (raw['customerName'] ?? raw['CustomerName'] ?? '').toString();
+                (raw['customerName'] ?? '').toString();
             return n.toLowerCase().contains(lq) || c.toLowerCase().contains(lq);
           })
           .take(10)
           .map((raw) {
-            final id = raw['id'] as int? ?? raw['Id'] as int? ?? 0;
+            final id = raw['id'] as int? ?? 0;
             final n =
-                (raw['bookingNumber'] ?? raw['BookingNumber'] ?? 'Booking')
-                    .toString();
+                (raw['bookingNumber'] ?? 'Booking').toString();
             final c =
-                (raw['customerName'] ?? raw['CustomerName'] ?? '').toString();
+                (raw['customerName'] ?? '').toString();
             return DashboardSearchHit(
               kind: 'booking',
               title: n,

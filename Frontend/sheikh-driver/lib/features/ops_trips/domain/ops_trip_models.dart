@@ -41,33 +41,24 @@ class OpsTripListItem {
 
   factory OpsTripListItem.fromJson(Map<String, dynamic> json) {
     return OpsTripListItem(
-      id: _asInt(json['id'] ?? json['Id']),
-      tripNumber:
-          json['tripNumber'] as String? ?? json['TripNumber'] as String? ?? '',
-      tripDate: _date(json['tripDate'] ?? json['TripDate']) ?? DateTime.now(),
-      plannedStart:
-          _date(json['plannedStart'] ?? json['PlannedStart']) ?? DateTime.now(),
-      plannedEnd: _date(json['plannedEnd'] ?? json['PlannedEnd']),
-      status: (json['status'] ?? json['Status'] ?? '').toString(),
-      priority: (json['priority'] ?? json['Priority'] ?? 'Normal').toString(),
-      tripType: (json['tripType'] ?? json['TripType'] ?? '').toString(),
-      bookingNumber:
-          json['bookingNumber'] as String? ?? json['BookingNumber'] as String?,
-      customerName:
-          json['customerName'] as String? ?? json['CustomerName'] as String?,
-      driverId: _asIntOrNull(json['driverId'] ?? json['DriverId']),
-      driverName:
-          json['driverName'] as String? ?? json['DriverName'] as String?,
-      vehicleId: _asIntOrNull(json['vehicleId'] ?? json['VehicleId']),
-      vehicleName:
-          json['vehicleName'] as String? ?? json['VehicleName'] as String?,
-      routeName: json['routeName'] as String? ?? json['RouteName'] as String?,
-      pickupAddress:
-          json['pickupAddress'] as String? ?? json['PickupAddress'] as String?,
-      destinationAddress: json['destinationAddress'] as String? ??
-          json['DestinationAddress'] as String?,
-      gpsOnline:
-          json['gpsOnline'] as bool? ?? json['GpsOnline'] as bool? ?? false,
+      id: _asInt(json['id']),
+      tripNumber: json['tripNumber'] as String? ?? '',
+      tripDate: _date(json['tripDate']) ?? DateTime.now(),
+      plannedStart: _date(json['plannedStart']) ?? DateTime.now(),
+      plannedEnd: _date(json['plannedEnd']),
+      status: (json['status'] ?? '').toString(),
+      priority: (json['priority'] ?? 'Normal').toString(),
+      tripType: (json['tripType'] ?? '').toString(),
+      bookingNumber: json['bookingNumber'] as String?,
+      customerName: json['customerName'] as String?,
+      driverId: _asIntOrNull(json['driverId']),
+      driverName: json['driverName'] as String?,
+      vehicleId: _asIntOrNull(json['vehicleId']),
+      vehicleName: json['vehicleName'] as String?,
+      routeName: json['routeName'] as String?,
+      pickupAddress: json['pickupAddress'] as String?,
+      destinationAddress: json['destinationAddress'] as String?,
+      gpsOnline: json['gpsOnline'] as bool? ?? false,
     );
   }
 }
@@ -128,7 +119,7 @@ class OpsTripDetail {
   final List<OpsTripTimelineEvent> timeline;
 
   factory OpsTripDetail.fromJson(Map<String, dynamic> json) {
-    final rawTimeline = json['timeline'] ?? json['Timeline'];
+    final rawTimeline = json['timeline'];
     final timeline = rawTimeline is List
         ? rawTimeline
             .whereType<Map>()
@@ -138,43 +129,30 @@ class OpsTripDetail {
         : const <OpsTripTimelineEvent>[];
 
     return OpsTripDetail(
-      id: json['id'] as int? ?? json['Id'] as int? ?? 0,
-      tripNumber:
-          json['tripNumber'] as String? ?? json['TripNumber'] as String? ?? '',
-      tripName:
-          json['tripName'] as String? ?? json['TripName'] as String? ?? '',
-      status: (json['status'] ?? json['Status'] ?? '').toString(),
-      priority: (json['priority'] ?? json['Priority'] ?? 'Normal').toString(),
-      tripType: (json['tripType'] ?? json['TripType'] ?? '').toString(),
-      tripDate: _date(json['tripDate'] ?? json['TripDate']) ?? DateTime.now(),
-      plannedStart:
-          _date(json['plannedStart'] ?? json['PlannedStart']) ?? DateTime.now(),
-      plannedEnd: _date(json['plannedEnd'] ?? json['PlannedEnd']),
-      actualStart: _date(json['actualStart'] ?? json['ActualStart']),
-      actualEnd: _date(json['actualEnd'] ?? json['ActualEnd']),
-      passengerCount:
-          json['passengerCount'] as int? ?? json['PassengerCount'] as int? ?? 0,
-      openAlertCount:
-          json['openAlertCount'] as int? ?? json['OpenAlertCount'] as int? ?? 0,
-      bookingNumber:
-          json['bookingNumber'] as String? ?? json['BookingNumber'] as String?,
-      customerName:
-          json['customerName'] as String? ?? json['CustomerName'] as String?,
-      driverId: json['driverId'] as int? ?? json['DriverId'] as int?,
-      driverName:
-          json['driverName'] as String? ?? json['DriverName'] as String?,
-      vehicleId: json['vehicleId'] as int? ?? json['VehicleId'] as int?,
-      vehicleName:
-          json['vehicleName'] as String? ?? json['VehicleName'] as String?,
-      routeName: json['routeName'] as String? ?? json['RouteName'] as String?,
-      pickupAddress:
-          json['pickupAddress'] as String? ?? json['PickupAddress'] as String?,
-      destinationAddress: json['destinationAddress'] as String? ??
-          json['DestinationAddress'] as String?,
-      driverNotes:
-          json['driverNotes'] as String? ?? json['DriverNotes'] as String?,
-      gpsOnline:
-          json['gpsOnline'] as bool? ?? json['GpsOnline'] as bool? ?? false,
+      id: json['id'] as int? ?? 0,
+      tripNumber: json['tripNumber'] as String? ?? '',
+      tripName: json['tripName'] as String? ?? '',
+      status: (json['status'] ?? '').toString(),
+      priority: (json['priority'] ?? 'Normal').toString(),
+      tripType: (json['tripType'] ?? '').toString(),
+      tripDate: _date(json['tripDate']) ?? DateTime.now(),
+      plannedStart: _date(json['plannedStart']) ?? DateTime.now(),
+      plannedEnd: _date(json['plannedEnd']),
+      actualStart: _date(json['actualStart']),
+      actualEnd: _date(json['actualEnd']),
+      passengerCount: json['passengerCount'] as int? ?? 0,
+      openAlertCount: json['openAlertCount'] as int? ?? 0,
+      bookingNumber: json['bookingNumber'] as String?,
+      customerName: json['customerName'] as String?,
+      driverId: json['driverId'] as int?,
+      driverName: json['driverName'] as String?,
+      vehicleId: json['vehicleId'] as int?,
+      vehicleName: json['vehicleName'] as String?,
+      routeName: json['routeName'] as String?,
+      pickupAddress: json['pickupAddress'] as String?,
+      destinationAddress: json['destinationAddress'] as String?,
+      driverNotes: json['driverNotes'] as String?,
+      gpsOnline: json['gpsOnline'] as bool? ?? false,
       timeline: timeline,
     );
   }
@@ -199,14 +177,14 @@ class OpsTripTimelineEvent {
 
   factory OpsTripTimelineEvent.fromJson(Map<String, dynamic> json) {
     return OpsTripTimelineEvent(
-      id: json['id'] as int? ?? json['Id'] as int? ?? 0,
+      id: json['id'] as int? ?? 0,
       fromStatus:
-          json['fromStatus']?.toString() ?? json['FromStatus']?.toString(),
-      toStatus: (json['toStatus'] ?? json['ToStatus'] ?? '').toString(),
-      changedAtUtc: _date(json['changedAtUtc'] ?? json['ChangedAtUtc']) ??
+          json['fromStatus']?.toString(),
+      toStatus: (json['toStatus'] ?? '').toString(),
+      changedAtUtc: _date(json['changedAtUtc']) ??
           DateTime.now().toUtc(),
-      changedBy: json['changedBy'] as String? ?? json['ChangedBy'] as String?,
-      note: json['note'] as String? ?? json['Note'] as String?,
+      changedBy: json['changedBy'] as String?,
+      note: json['note'] as String?,
     );
   }
 }

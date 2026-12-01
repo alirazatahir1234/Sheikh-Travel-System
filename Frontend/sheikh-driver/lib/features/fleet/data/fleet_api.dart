@@ -237,30 +237,23 @@ class FleetApi {
       ),
     );
     final data = ApiResponseParser.dataMap(res.data);
-    final formatted = (data['formattedAddress'] as String? ??
-            data['FormattedAddress'] as String?)
-        ?.trim();
+    final formatted = (data['formattedAddress'] as String?)?.trim();
     if (formatted == null || formatted.isEmpty) return null;
-    final road = (data['road'] as String? ?? data['Road'] as String?)?.trim();
+    final road = (data['road'] as String?)?.trim();
     final placeName =
-        (data['placeName'] as String? ?? data['PlaceName'] as String?)?.trim();
+        (data['placeName'] as String?)?.trim();
     final placeType =
-        (data['placeType'] as String? ?? data['PlaceType'] as String?)?.trim();
+        (data['placeType'] as String?)?.trim();
     final primaryAddress =
-        (data['primaryAddress'] as String? ?? data['PrimaryAddress'] as String?)
-            ?.trim();
-    final nearbyPlaceName = (data['nearbyPlaceName'] as String? ??
-            data['NearbyPlaceName'] as String?)
-        ?.trim();
+        (data['primaryAddress'] as String?)?.trim();
+    final nearbyPlaceName = (data['nearbyPlaceName'] as String?)?.trim();
     final localityLine =
-        (data['localityLine'] as String? ?? data['LocalityLine'] as String?)
-            ?.trim();
+        (data['localityLine'] as String?)?.trim();
     final addressQuality =
-        (data['addressQuality'] as String? ?? data['AddressQuality'] as String?)
-            ?.trim();
-    final city = (data['city'] as String? ?? data['City'] as String?)?.trim();
+        (data['addressQuality'] as String?)?.trim();
+    final city = (data['city'] as String?)?.trim();
     final state =
-        (data['state'] as String? ?? data['State'] as String?)?.trim();
+        (data['state'] as String?)?.trim();
 
     var address = formatted;
     if (road != null &&
@@ -325,10 +318,10 @@ class FleetApi {
       },
     );
     final map = ApiResponseParser.dataMap(res.data);
-    final bullets = map['bullets'] ?? map['Bullets'];
+    final bullets = map['bullets'];
     return (
-      title: (map['title'] ?? map['Title'] ?? 'Trip insight').toString(),
-      summary: (map['summary'] ?? map['Summary'] ?? '').toString(),
+      title: (map['title'] ?? 'Trip insight').toString(),
+      summary: (map['summary'] ?? '').toString(),
       bullets: bullets is List
           ? bullets.map((e) => e.toString()).toList()
           : const <String>[],

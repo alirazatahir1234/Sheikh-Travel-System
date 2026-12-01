@@ -84,7 +84,6 @@ class OwnerEarningsSummary {
           .map((e) => OwnerEarningsDay.fromJson(Map<String, dynamic>.from(e)))
           .toList(),
       dailyDriverShareIsEstimate: json['dailyDriverShareIsEstimate'] as bool? ??
-          json['DailyDriverShareIsEstimate'] as bool? ??
           false,
     );
   }

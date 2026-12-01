@@ -44,32 +44,25 @@ class BookingListItem {
 
   factory BookingListItem.fromJson(Map<String, dynamic> json) {
     return BookingListItem(
-      id: json['id'] as int? ?? json['Id'] as int? ?? 0,
-      bookingNumber: json['bookingNumber'] as String? ??
-          json['BookingNumber'] as String? ??
-          '',
-      customerId: json['customerId'] as int? ?? json['CustomerId'] as int? ?? 0,
-      customerName:
-          json['customerName'] as String? ?? json['CustomerName'] as String?,
-      routeId: json['routeId'] as int? ?? json['RouteId'] as int? ?? 0,
-      routeName: json['routeName'] as String? ?? json['RouteName'] as String?,
-      vehicleId: json['vehicleId'] as int? ?? json['VehicleId'] as int?,
-      vehicleName:
-          json['vehicleName'] as String? ?? json['VehicleName'] as String?,
-      driverId: json['driverId'] as int? ?? json['DriverId'] as int?,
-      driverName:
-          json['driverName'] as String? ?? json['DriverName'] as String?,
-      pickupTime: _date(json['pickupTime'] ?? json['PickupTime']) ??
+      id: json['id'] as int? ?? 0,
+      bookingNumber: json['bookingNumber'] as String? ?? '',
+      customerId: json['customerId'] as int? ?? 0,
+      customerName: json['customerName'] as String?,
+      routeId: json['routeId'] as int? ?? 0,
+      routeName: json['routeName'] as String?,
+      vehicleId: json['vehicleId'] as int?,
+      vehicleName: json['vehicleName'] as String?,
+      driverId: json['driverId'] as int?,
+      driverName: json['driverName'] as String?,
+      pickupTime: _date(json['pickupTime']) ??
           DateTime.fromMillisecondsSinceEpoch(0),
-      dropoffTime: _date(json['dropoffTime'] ?? json['DropoffTime']),
-      passengerCount:
-          json['passengerCount'] as int? ?? json['PassengerCount'] as int? ?? 0,
-      totalAmount:
-          (json['totalAmount'] as num? ?? json['TotalAmount'] as num? ?? 0)
+      dropoffTime: _date(json['dropoffTime']),
+      passengerCount: json['passengerCount'] as int? ?? 0,
+      totalAmount: (json['totalAmount'] as num? ?? 0)
               .toDouble(),
-      status: '${json['status'] ?? json['Status'] ?? ''}',
-      notes: json['notes'] as String? ?? json['Notes'] as String?,
-      createdAt: _date(json['createdAt'] ?? json['CreatedAt']) ??
+      status: '${json['status'] ?? ''}',
+      notes: json['notes'] as String?,
+      createdAt: _date(json['createdAt']) ??
           DateTime.fromMillisecondsSinceEpoch(0),
     );
   }
