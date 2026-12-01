@@ -6,6 +6,7 @@ import '../../../core/constants/app_theme.dart';
 import '../../../shared/widgets/sg_keyboard_fields.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import 'ops_trips_notifier.dart';
+import '../../../core/l10n/l10n.dart';
 
 class OpsTripsScreen extends ConsumerStatefulWidget {
   const OpsTripsScreen({super.key});
@@ -31,7 +32,7 @@ class _OpsTripsScreenState extends ConsumerState<OpsTripsScreen> {
     return Scaffold(
       backgroundColor: context.sg.surface,
       appBar: AppBar(
-        title: const Text('Trips'),
+        title: Text(context.l10n.trips),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
@@ -75,7 +76,7 @@ class _OpsTripsScreenState extends ConsumerState<OpsTripsScreen> {
                         Padding(
                           padding: const EdgeInsetsDirectional.only(end: 8),
                           child: FilterChip(
-                            label: const Text('All'),
+                            label: Text(context.l10n.all),
                             selected:
                                 !state.liveOnly && state.statusFilter == null,
                             onSelected: (_) => ref
@@ -86,7 +87,7 @@ class _OpsTripsScreenState extends ConsumerState<OpsTripsScreen> {
                         Padding(
                           padding: const EdgeInsetsDirectional.only(end: 8),
                           child: FilterChip(
-                            label: const Text('Live board'),
+                            label: Text(context.l10n.liveBoard),
                             selected: state.liveOnly,
                             onSelected: (v) => ref
                                 .read(opsTripsProvider.notifier)
@@ -120,7 +121,7 @@ class _OpsTripsScreenState extends ConsumerState<OpsTripsScreen> {
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                     child: SgSearchField(
-                      hintText: 'Search trip, customer, driver…',
+                      hintText: context.l10n.searchTripCustomerDriver,
                       onChanged: (v) =>
                           ref.read(opsTripsProvider.notifier).setSearch(v),
                     ),
@@ -137,8 +138,8 @@ class _OpsTripsScreenState extends ConsumerState<OpsTripsScreen> {
                           children: [
                             Text(
                               state.liveOnly || state.statusFilter != null
-                                  ? 'No trips match this filter'
-                                  : 'No trips found',
+                                  ? context.l10n.noTripsMatchThisFilter
+                                  : context.l10n.noTripsFound,
                               textAlign: TextAlign.center,
                               style: const TextStyle(
                                 fontSize: 16,
@@ -152,7 +153,7 @@ class _OpsTripsScreenState extends ConsumerState<OpsTripsScreen> {
                                 onPressed: () => ref
                                     .read(opsTripsProvider.notifier)
                                     .clearFilters(),
-                                child: const Text('Show all trips'),
+                                child: Text(context.l10n.showAllTrips),
                               ),
                             ],
                           ],
@@ -189,7 +190,7 @@ class _OpsTripsScreenState extends ConsumerState<OpsTripsScreen> {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                t.customerName ?? 'Customer',
+                                t.customerName ?? context.l10n.customer2,
                                 style: TextStyle(
                                   color: context.sg.textSecondary,
                                   fontSize: 13,
