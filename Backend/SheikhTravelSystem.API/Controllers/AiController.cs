@@ -174,16 +174,29 @@ public class AiController(
         turnPreferences.Apply(request.Language, request.PageContext, request.PageVehicleId);
         var vehicleId = request.VehicleId is int vid && vid > 0 ? vid : (int?)null;
         var sessionId = request.SessionId is Guid sid && sid != Guid.Empty ? sid : (Guid?)null;
-        var result = await Mediator.Send(
-            new QueryAiAssistantCommand(
-                tenantId,
-                UserId,
-                request.Question ?? string.Empty,
-                currentUser.IsPlatformSuperAdmin,
-                vehicleId,
-                sessionId),
-            ct);
-        return FromAiResponse(await WithCardsAsync(result, tenantId, answerCards, ct));
+
+        using var turnCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        turnCts.CancelAfter(ChatTurnBudget);
+        try
+        {
+            var result = await Mediator.Send(
+                new QueryAiAssistantCommand(
+                    tenantId,
+                    UserId,
+                    request.Question ?? string.Empty,
+                    currentUser.IsPlatformSuperAdmin,
+                    vehicleId,
+                    sessionId),
+                turnCts.Token);
+            return FromAiResponse(await WithCardsAsync(result, tenantId, answerCards, turnCts.Token));
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return StatusCode(StatusCodes.Status504GatewayTimeout, new
+            {
+                message = "The assistant took too long to answer. Try a shorter or more specific question."
+            });
+        }
     }
 
     /// <summary>
@@ -218,29 +231,42 @@ public class AiController(
 
         var vid = vehicleId is int v && v > 0 ? v : (int?)null;
         var sid = sessionId is Guid s && s != Guid.Empty ? s : (Guid?)null;
-        var result = await Mediator.Send(
-            new QueryAiAssistantCommand(
-                tenantId,
-                UserId,
-                enriched,
-                currentUser.IsPlatformSuperAdmin,
-                vid,
-                sid),
-            ct);
 
-        // Surface attach warnings without failing the turn.
-        if (result.Success && result.Data is not null && attachWarnings.Count > 0)
+        using var turnCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        turnCts.CancelAfter(ChatTurnBudget);
+        try
         {
-            var data = result.Data;
-            var mergedWarnings = (data.Warnings ?? Array.Empty<string>())
-                .Concat(attachWarnings)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToList();
-            result = ApiResponse<AiAssistantQueryResponse>
-                .SuccessResponse(data with { Warnings = mergedWarnings });
-        }
+            var result = await Mediator.Send(
+                new QueryAiAssistantCommand(
+                    tenantId,
+                    UserId,
+                    enriched,
+                    currentUser.IsPlatformSuperAdmin,
+                    vid,
+                    sid),
+                turnCts.Token);
 
-        return FromAiResponse(await WithCardsAsync(result, tenantId, answerCards, ct));
+            // Surface attach warnings without failing the turn.
+            if (result.Success && result.Data is not null && attachWarnings.Count > 0)
+            {
+                var data = result.Data;
+                var mergedWarnings = (data.Warnings ?? Array.Empty<string>())
+                    .Concat(attachWarnings)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+                result = ApiResponse<AiAssistantQueryResponse>
+                    .SuccessResponse(data with { Warnings = mergedWarnings });
+            }
+
+            return FromAiResponse(await WithCardsAsync(result, tenantId, answerCards, turnCts.Token));
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return StatusCode(StatusCodes.Status504GatewayTimeout, new
+            {
+                message = "The assistant took too long to answer. Try a shorter or more specific question."
+            });
+        }
     }
 
     [RequireModule(TenantModuleCatalog.AiAssistantModuleCode)]
