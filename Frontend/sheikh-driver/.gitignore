@@ -54,3 +54,6 @@ android/maps.properties
 **/key.properties
 **/google-services.json
 **/service-account*.json
+
+# Screenshots from manual verification runs (can show tenant data)
+.verify/
