@@ -120,6 +120,39 @@ void main() {
     expect(controller.playing, isFalse);
   });
 
+  testWidgets('skipStops fast-forwards a long parked gap (M065)',
+      (tester) async {
+    late PlaybackController controller;
+    await tester.pumpWidget(_PlaybackHarness(onReady: (c) => controller = c));
+
+    // A 30-minute stationary gap between two fixes.
+    controller.setPoints([
+      _p('2026-07-22T10:00:00Z', lat: 24.0, lng: 67.0),
+      _p('2026-07-22T10:30:00Z', lat: 24.0, lng: 67.0),
+      _p('2026-07-22T10:31:00Z', lat: 24.1, lng: 67.1),
+    ]);
+
+    final start = DateTime.parse('2026-07-22T10:00:00Z');
+    // A moment just inside the stop, past the brief dwell, jumps to the gap end.
+    final deep = controller.compressStopsForTest(
+      start.add(const Duration(minutes: 5)),
+    );
+    expect(deep, DateTime.parse('2026-07-22T10:30:00Z'));
+
+    // The first couple of seconds of the stop still play (brief dwell).
+    final early = controller.compressStopsForTest(
+      start.add(const Duration(seconds: 1)),
+    );
+    expect(early, start.add(const Duration(seconds: 1)));
+
+    // With skip off, nothing is compressed.
+    controller.setSkipStops(false);
+    final kept = controller.compressStopsForTest(
+      start.add(const Duration(minutes: 5)),
+    );
+    expect(kept, start.add(const Duration(minutes: 5)));
+  });
+
   testWidgets('seekToTimestamp moves marker between points', (tester) async {
     late PlaybackController controller;
     await tester.pumpWidget(
