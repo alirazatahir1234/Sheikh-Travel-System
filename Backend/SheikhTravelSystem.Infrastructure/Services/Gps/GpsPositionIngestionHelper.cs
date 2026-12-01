@@ -114,7 +114,13 @@ public sealed class GpsPositionIngestionHelper : IGpsPositionIngestionHelper
             MERGE VehicleCurrentLocation AS target
             USING (SELECT @VehicleId AS VehicleId) AS source
             ON target.VehicleId = source.VehicleId
-            WHEN MATCHED THEN
+            -- The live position only moves forward in time: an older fix
+            -- (phone backlog uploaded late, a tracker's buffered points) still
+            -- goes into history above but must not pull the vehicle back. A
+            -- row stamped in the future (bad clock) is allowed to heal.
+            WHEN MATCHED AND (target.LastUpdate IS NULL
+                              OR target.LastUpdate <= @LastUpdate
+                              OR target.LastUpdate > DATEADD(MINUTE, 5, SYSUTCDATETIME())) THEN
               UPDATE SET GpsDeviceId = @GpsDeviceId, DriverId = @DriverId, BookingId = @BookingId,
                 Latitude = @Latitude, Longitude = @Longitude, Speed = @Speed, Heading = @Heading,
                 Ignition = CASE WHEN @ClearStickyIgnition = 1 THEN NULL ELSE COALESCE(@Ignition, target.Ignition) END,

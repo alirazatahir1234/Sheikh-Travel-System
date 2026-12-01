@@ -9,6 +9,7 @@ import '../../../core/api/dio_client.dart' show applyTransportSecurity;
 import '../../../core/config/app_config.dart';
 import 'gps_session_store.dart';
 import 'location_queue.dart';
+import 'gps_upload_result.dart';
 
 const _drainTaskName = 'gps_queue_drain';
 const _drainTaskTag = 'gps_drain';
@@ -89,9 +90,10 @@ Future<void> _backgroundGpsMaintenance({required bool captureFix}) async {
     for (var round = 0; round < 25; round++) {
       final batch = LocationQueue.peek(kLocationBatchSize);
       if (batch.isEmpty) break;
-      await dio.post('/driver-app/location/batch', data: {
+      final res = await dio.post('/driver-app/location/batch', data: {
         'positions': batch.map((e) => e.location.toApiJson()).toList(),
       });
+      if (!locationBatchStored(res.data)) break;
       await LocationQueue.removeKeys(batch.map((e) => e.key));
     }
   } catch (_) {

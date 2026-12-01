@@ -9,6 +9,7 @@ import 'package:permission_handler/permission_handler.dart';
 import '../../../core/api/api_endpoints.dart';
 import 'gps_session_store.dart';
 import 'location_queue.dart';
+import 'gps_upload_result.dart';
 
 /// Continuous GPS tracking with:
 /// - Android foreground service notification (GeolocatorLocationService)
@@ -303,6 +304,11 @@ class BackgroundGpsTracker extends ChangeNotifier {
     if (_online && canPost) {
       try {
         if (LocationQueue.length > 0) await _drainQueue();
+        // Backlog still waiting: queue this fix behind it so a live point
+        // never reaches the server before older ones.
+        if (LocationQueue.length > 0) {
+          throw StateError('Backlog not drained yet');
+        }
         final dio = _dio;
         if (dio == null) throw StateError('Dio not bound');
         await dio.post(ApiEndpoints.tripLocation, data: loc.toApiJson());
@@ -333,9 +339,17 @@ class BackgroundGpsTracker extends ChangeNotifier {
       for (var round = 0; round < 50; round++) {
         final batch = LocationQueue.peek(kLocationBatchSize);
         if (batch.isEmpty) break;
-        await dio.post(ApiEndpoints.tripLocationBatch, data: {
+        final res = await dio.post(ApiEndpoints.tripLocationBatch, data: {
           'positions': batch.map((e) => e.location.toApiJson()).toList(),
         });
+        if (!locationBatchStored(res.data)) {
+          debugPrint('[GPS] batch refused as a whole; kept for retry');
+          break;
+        }
+        final refused = locationBatchRefusedCount(res.data);
+        if (refused > 0) {
+          debugPrint('[GPS] server refused $refused point(s) for good');
+        }
         await LocationQueue.removeKeys(batch.map((e) => e.key));
         _queuedCount = LocationQueue.length;
         notifyListeners();

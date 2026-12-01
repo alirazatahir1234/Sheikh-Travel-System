@@ -251,13 +251,30 @@ public class DriverPostLocationCommandHandler(
             return ApiResponse<bool>.FailResponse("Driver identity required.");
 
         var tenantId = tenantContext.GetRequiredTenantId();
-        var active = await repository.GetActiveTripVehicleAsync(driverId.Value, tenantId, cancellationToken)
-                     ?? await repository.GetActiveBookingVehicleAsync(driverId.Value, tenantId, cancellationToken);
+        var loc = request.Location;
+        var now = DateTime.UtcNow;
+
+        // A fix time outside the accepted window used to be stamped with the
+        // upload time, which put old backlog at "now" on the map. Refuse it.
+        var fixTime = ClientReportedTime.Resolve(
+            loc.RecordedAtUtc, now, ClientReportedTime.MaxGpsBacklogAge);
+        if (loc.RecordedAtUtc is not null && fixTime is null)
+            return ApiResponse<bool>.FailResponse(
+                "GPS fix time is too old or in the future.", code: DriverLocationCodes.FixTimeOutOfRange);
+
+        // Link backlog to the trip that was running when the point was
+        // recorded, not to whatever trip is active at upload time.
+        var isBacklog = fixTime is { } ft && now - ft > DriverLocationCodes.LiveWindow;
+        var active = isBacklog
+            ? await repository.GetTripVehicleAtAsync(driverId.Value, tenantId, fixTime!.Value, cancellationToken)
+            : await repository.GetActiveTripVehicleAsync(driverId.Value, tenantId, cancellationToken)
+              ?? await repository.GetActiveBookingVehicleAsync(driverId.Value, tenantId, cancellationToken);
 
         if (active is null)
-            return ApiResponse<bool>.FailResponse("No active started trip with a vehicle.");
+            return ApiResponse<bool>.FailResponse(
+                isBacklog ? "No trip was running when this point was recorded." : "No active started trip with a vehicle.",
+                code: DriverLocationCodes.NoTrip);
 
-        var loc = request.Location;
         var heading = loc.Heading is >= 0 and < 360 ? loc.Heading : null;
         var dto = new IngestPositionDto(
             active.Value.VehicleId, driverId.Value, active.Value.BookingId, null,
@@ -266,8 +283,6 @@ public class DriverPostLocationCommandHandler(
         // Only the fix time is forwarded: the Traccar quality rules (zero
         // accuracy, LBS, outdated) are tuned for hardware trackers, and the app
         // already drops fixes worse than 50 m before sending.
-        var fixTime = ClientReportedTime.Resolve(
-            loc.RecordedAtUtc, DateTime.UtcNow, ClientReportedTime.MaxGpsFixAge);
         var source = fixTime is null
             ? null
             : new PositionIngestSourceContext(FixTimeUtc: fixTime);
@@ -282,9 +297,24 @@ public class DriverPostLocationCommandHandler(
 /// <see cref="MaxFutureSkew"/> ahead of the server clock (then clamped to now).
 /// Anything else returns null so callers fall back to receive time.
 /// </summary>
+public static class DriverLocationCodes
+{
+    public const string FixTimeOutOfRange = "GPS_FIX_TIME_OUT_OF_RANGE";
+    public const string NoTrip = "GPS_NO_TRIP";
+
+    /// <summary>Fixes newer than this are live; older ones are backlog.</summary>
+    public static readonly TimeSpan LiveWindow = TimeSpan.FromMinutes(2);
+}
+
 public static class ClientReportedTime
 {
     public static readonly TimeSpan MaxGpsFixAge = TimeSpan.FromHours(24);
+
+    /// <summary>
+    /// Phone GPS backlog kept offline (queue holds up to 20k points) is accepted
+    /// with its real fix time for this long.
+    /// </summary>
+    public static readonly TimeSpan MaxGpsBacklogAge = TimeSpan.FromDays(7);
     public static readonly TimeSpan MaxAttendanceAge = TimeSpan.FromHours(36);
     public static readonly TimeSpan MaxFutureSkew = TimeSpan.FromMinutes(2);
 
@@ -417,16 +447,35 @@ public class DriverAttendanceCorrectionCommandHandler(
     }
 }
 
-public record DriverPostLocationBatchCommand(List<DriverLocationDto> Positions) : IRequest<ApiResponse<bool>>;
+public record DriverPostLocationBatchCommand(List<DriverLocationDto> Positions)
+    : IRequest<ApiResponse<DriverLocationBatchResultDto>>;
 
 public class DriverPostLocationBatchCommandHandler(IMediator mediator)
-    : IRequestHandler<DriverPostLocationBatchCommand, ApiResponse<bool>>
+    : IRequestHandler<DriverPostLocationBatchCommand, ApiResponse<DriverLocationBatchResultDto>>
 {
-    public async Task<ApiResponse<bool>> Handle(DriverPostLocationBatchCommand request, CancellationToken cancellationToken)
+    public async Task<ApiResponse<DriverLocationBatchResultDto>> Handle(
+        DriverPostLocationBatchCommand request, CancellationToken cancellationToken)
     {
-        foreach (var pos in request.Positions)
-            await mediator.Send(new DriverPostLocationCommand(pos), cancellationToken);
-        return ApiResponse<bool>.SuccessResponse(true, $"{request.Positions.Count} positions ingested.");
+        // Oldest first, so the live position ends on the newest point.
+        var ordered = request.Positions
+            .Select((p, i) => (Position: p, Index: i))
+            .OrderBy(x => x.Position.RecordedAtUtc ?? DateTime.MaxValue)
+            .ToList();
+
+        var accepted = 0;
+        var rejected = new List<DriverLocationRejectionDto>();
+        foreach (var (pos, index) in ordered)
+        {
+            // An exception (e.g. database down) fails the whole request so the
+            // phone keeps the batch and retries; a refusal is per point.
+            var result = await mediator.Send(new DriverPostLocationCommand(pos), cancellationToken);
+            if (result.Success) accepted++;
+            else rejected.Add(new DriverLocationRejectionDto(index, result.Code, result.Message));
+        }
+
+        return ApiResponse<DriverLocationBatchResultDto>.SuccessResponse(
+            new DriverLocationBatchResultDto(accepted, rejected),
+            $"{accepted} positions ingested, {rejected.Count} refused.");
     }
 }
 

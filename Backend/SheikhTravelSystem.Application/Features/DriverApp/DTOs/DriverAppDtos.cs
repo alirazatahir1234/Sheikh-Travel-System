@@ -81,6 +81,16 @@ public record DriverLocationDto(
 
 public record DriverLocationBatchDto(List<DriverLocationDto> Positions);
 
+/// <summary>One position the server refused, by its index in the uploaded batch.</summary>
+public record DriverLocationRejectionDto(int Index, string? Code, string Message);
+
+/// <summary>
+/// Batch upload result. Refused positions are permanent refusals (no trip at
+/// that time, out-of-range fix time, wrong vehicle): the app drops them. A
+/// server error fails the whole request instead, so the app keeps the batch.
+/// </summary>
+public record DriverLocationBatchResultDto(int Accepted, List<DriverLocationRejectionDto> Rejected);
+
 public record DriverDashboardDto(
     int AssignedTripsToday,
     int CompletedToday,
