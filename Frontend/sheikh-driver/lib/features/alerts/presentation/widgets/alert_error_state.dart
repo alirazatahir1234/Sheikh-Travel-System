@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/errors/error_handler.dart';
 import 'fleet_alerts_colors.dart';
+import '../../../../core/l10n/l10n.dart';
 
 class AlertErrorState extends StatelessWidget {
   const AlertErrorState({
@@ -76,7 +77,7 @@ class AlertErrorState extends StatelessWidget {
                         ),
                       )
                     : const Icon(Icons.refresh_rounded),
-                label: Text(retrying ? 'Retrying…' : 'Retry'),
+                label: Text(retrying ? context.l10n.retrying : context.l10n.retry),
                 style: FilledButton.styleFrom(
                   backgroundColor: FleetAlertsColors.teal,
                   foregroundColor: Colors.white,

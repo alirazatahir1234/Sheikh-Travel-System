@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../domain/alert_display.dart';
 import 'fleet_alerts_colors.dart';
+import '../../../../core/l10n/l10n.dart';
 
 enum AlertEmptyKind { allClear, filtered, resolvedEmpty }
 
@@ -62,9 +63,9 @@ class AlertEmptyState extends StatelessWidget {
                     vertical: 12,
                   ),
                 ),
-                child: const Text(
-                  'Clear Filters',
-                  style: TextStyle(fontWeight: FontWeight.w700),
+                child: Text(
+                  context.l10n.clearFilters,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
             ],
@@ -78,12 +79,12 @@ class AlertEmptyState extends StatelessWidget {
     switch (kind) {
       case AlertEmptyKind.allClear:
         return (
-          title: 'All Clear!',
+          title: L10n.current.allClear,
           body: 'No active fleet alerts at the moment.',
         );
       case AlertEmptyKind.resolvedEmpty:
         return (
-          title: 'No resolved alerts',
+          title: L10n.current.noResolvedAlerts,
           body: 'Resolved fleet alerts will appear here.',
         );
       case AlertEmptyKind.filtered:
@@ -96,12 +97,12 @@ class AlertEmptyState extends StatelessWidget {
             AlertDisplaySeverity.resolved => 'Resolved',
           };
           return (
-            title: 'No $name Alerts',
+            title: L10n.current.noAlerts(name),
             body: 'There are no active $name alerts for your fleet right now.',
           );
         }
         return (
-          title: 'No matching alerts',
+          title: L10n.current.noMatchingAlerts,
           body: 'There are no alerts matching your selected filters.',
         );
     }
