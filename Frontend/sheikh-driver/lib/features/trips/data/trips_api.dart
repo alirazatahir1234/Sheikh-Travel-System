@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/dio_client.dart';
@@ -57,8 +59,15 @@ class TripsApi {
           _ => throw ArgumentError('Unknown action: $action'),
         };
         if (action == 'Reject') {
-          final res =
-              await _dio.post<Map<String, dynamic>>(path, data: reason ?? '');
+          // Backend expects [FromBody] string reason with Content-Type:
+          // application/json. Dio sends a bare Dart String as text/plain,
+          // which the model binder rejects as 400. jsonEncode wraps it in
+          // JSON quotes so the body is a valid JSON string literal.
+          final res = await _dio.post<Map<String, dynamic>>(
+            path,
+            data: jsonEncode(reason ?? ''),
+            options: Options(contentType: Headers.jsonContentType),
+          );
           ApiResponseParser.ensureSuccess(res.data);
         } else {
           final res = await _dio.post<Map<String, dynamic>>(path);
