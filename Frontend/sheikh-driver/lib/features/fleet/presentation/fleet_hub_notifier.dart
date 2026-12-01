@@ -419,7 +419,7 @@ class FleetHubNotifier extends AutoDisposeAsyncNotifier<FleetHubState> {
 
 final vehicleDetailProvider =
     FutureProvider.autoDispose.family<VehicleDetail, int>((ref, id) {
-  if (ref.keepAliveForSession() == null) {
+  if (ref.keepAliveForSessionFor(kDetailCacheTtl) == null) {
     return Future.error(StateError('Not signed in'));
   }
   return ref.read(fleetApiProvider).getVehicle(id);

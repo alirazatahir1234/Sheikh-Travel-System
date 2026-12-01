@@ -25,7 +25,7 @@ import '../../../features/auth/data/session_scope.dart';
 
 final vehicleFuelProvider =
     FutureProvider.autoDispose.family<VehicleFuelSummary, int>((ref, id) {
-  if (ref.keepAliveForSession() == null) {
+  if (ref.keepAliveForSessionFor(kDetailCacheTtl) == null) {
     return Future.error(StateError('Not signed in'));
   }
   return ref.watch(fleetApiProvider).getVehicleFuel(id);
@@ -33,7 +33,7 @@ final vehicleFuelProvider =
 
 final vehicleGpsInfoProvider =
     FutureProvider.autoDispose.family<VehicleGpsInfo, int>((ref, id) {
-  if (ref.keepAliveForSession() == null) {
+  if (ref.keepAliveForSessionFor(kDetailCacheTtl) == null) {
     return Future.error(StateError('Not signed in'));
   }
   return ref.watch(fleetApiProvider).getVehicleGps(id);
