@@ -16,6 +16,7 @@ import 'dashboard_notifier.dart';
 import 'widgets/command_dashboard_widgets.dart';
 import 'widgets/dashboard_widgets.dart';
 import '../../performance/presentation/driver_performance_card.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// Enterprise fleet command order — matches Ali’s mockup (no Quick Actions).
 const _commandOrder = [
@@ -126,11 +127,11 @@ class DashboardScreen extends ConsumerWidget {
                       ),
                     )
                   else if (_fleetDataMissing(data, forceDriver: forceDriver))
-                    const Padding(
-                      padding: EdgeInsets.only(top: AppSpacing.sm),
+                    Padding(
+                      padding: const EdgeInsets.only(top: AppSpacing.sm),
                       child: SectionErrorHint(
                         message:
-                            'Server unavailable — check your connection and pull to refresh.',
+                            context.l10n.serverUnavailableCheckYourConnectionAnd,
                       ),
                     ),
                 ],
@@ -264,14 +265,14 @@ class DashboardScreen extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Activity',
+                        context.l10n.activity,
                         style: TextStyle(
                           fontWeight: FontWeight.w700,
                           color: context.sg.textPrimary,
                         ),
                       ),
                       Text(
-                        'View your trip and attendance timeline',
+                        context.l10n.viewYourTripAndAttendanceTimeline,
                         style: TextStyle(
                           fontSize: 12,
                           color: context.sg.textSecondary,
@@ -392,7 +393,7 @@ class ContextualOpsActions extends StatelessWidget {
             child: OutlinedButton.icon(
               onPressed: () => context.push('/trips'),
               icon: const Icon(Icons.add_road_rounded, size: 18),
-              label: const Text('Create Trip'),
+              label: Text(context.l10n.createTrip),
             ),
           ),
         if (canCreateTrip && canAssignVehicle) const SizedBox(width: 10),
@@ -401,7 +402,7 @@ class ContextualOpsActions extends StatelessWidget {
             child: OutlinedButton.icon(
               onPressed: () => context.push('/fleet/assignments'),
               icon: const Icon(Icons.event_available_outlined, size: 18),
-              label: const Text('Assign Vehicle'),
+              label: Text(context.l10n.assignVehicle2),
             ),
           ),
       ],

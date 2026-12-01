@@ -10,6 +10,7 @@ import '../../data/dashboard_api.dart';
 import '../../domain/dashboard_models.dart';
 import '../../domain/dashboard_role.dart';
 import 'dashboard_widgets.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// Role-specific 4-KPI strip for Command Dashboard.
 class FleetStatsStrip extends StatelessWidget {
@@ -123,7 +124,7 @@ class OpsKpiGridCard extends StatelessWidget {
         return [
           _gridTile(
             context,
-            title: 'Live trips',
+            title: context.l10n.liveTrips,
             value: '${data.trips?.inProgress ?? data.liveTrips.length}',
             detail: '${data.pendingTrips.length} pending assign',
             color: AppColors.info,
@@ -131,7 +132,7 @@ class OpsKpiGridCard extends StatelessWidget {
           ),
           _gridTile(
             context,
-            title: 'Available drivers',
+            title: context.l10n.availableDrivers,
             value: '${data.driverStats?.available ?? 0}',
             detail: 'Ready to assign',
             color: AppColors.success,
@@ -139,7 +140,7 @@ class OpsKpiGridCard extends StatelessWidget {
           ),
           _gridTile(
             context,
-            title: 'Alerts',
+            title: context.l10n.alerts,
             value: '${data.alerts?.active ?? data.alertEvents.length}',
             detail: 'View all →',
             color: AppColors.error,
@@ -147,7 +148,7 @@ class OpsKpiGridCard extends StatelessWidget {
           ),
           _gridTile(
             context,
-            title: 'Delayed',
+            title: context.l10n.delayed,
             value: '${data.trips?.delayed ?? 0}',
             detail: 'Needs attention',
             color: AppColors.warning,
@@ -160,7 +161,7 @@ class OpsKpiGridCard extends StatelessWidget {
         return [
           _gridTile(
             context,
-            title: 'On Duty',
+            title: context.l10n.onDuty,
             value: '$onDuty Drivers',
             detail: data.attendanceTotal > 0
                 ? '${((onDuty / data.attendanceTotal) * 100).round()}%'
@@ -170,7 +171,7 @@ class OpsKpiGridCard extends StatelessWidget {
           ),
           _gridTile(
             context,
-            title: 'Trips Today',
+            title: context.l10n.tripsToday,
             value: '${data.trips?.total ?? 0} Total',
             detail: '${data.trips?.completed ?? 0} done',
             color: AppColors.primary,
@@ -178,7 +179,7 @@ class OpsKpiGridCard extends StatelessWidget {
           ),
           _gridTile(
             context,
-            title: 'Alerts',
+            title: context.l10n.alerts,
             value: '${data.alerts?.active ?? data.alertEvents.length} Active',
             detail: 'View all →',
             color: AppColors.error,
@@ -186,7 +187,7 @@ class OpsKpiGridCard extends StatelessWidget {
           ),
           _gridTile(
             context,
-            title: 'Maintenance',
+            title: context.l10n.maintenance,
             value:
                 '${data.maintenance?.dueForService ?? data.fleet?.maintenanceDue ?? 0} Due',
             detail: 'View all →',
@@ -276,14 +277,14 @@ class MapSummaryCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '$total Vehicles',
+                      context.l10n.vehicles4(total),
                       style: const TextStyle(
                         fontWeight: FontWeight.w800,
                         fontSize: 16,
                       ),
                     ),
                     Text(
-                      '$online online · tap to open map',
+                      context.l10n.onlineTapToOpenMap(online),
                       style: TextStyle(
                         fontSize: 12,
                         color: context.sg.textSecondary,
@@ -337,7 +338,7 @@ class UniversalSearchBarCard extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Search vehicles, drivers, trips, bookings...',
+                  context.l10n.searchVehiclesDriversTripsBookings,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -430,7 +431,7 @@ class _UniversalSearchSheetState extends ConsumerState<_UniversalSearchSheet> {
                 child: SgSearchField(
                   controller: _ctrl,
                   autofocus: true,
-                  hintText: 'Plate, driver, trip, booking…',
+                  hintText: context.l10n.plateDriverTripBooking,
                   onChanged: _onChanged,
                 ),
               ),
@@ -440,8 +441,8 @@ class _UniversalSearchSheetState extends ConsumerState<_UniversalSearchSheet> {
                     ? Center(
                         child: Text(
                           _ctrl.text.trim().length < 2
-                              ? 'Type at least 2 characters'
-                              : 'No matches',
+                              ? context.l10n.typeAtLeast2Characters
+                              : context.l10n.noMatches,
                           style:
                               TextStyle(color: context.sg.textSecondary),
                         ),
@@ -497,14 +498,14 @@ class AttentionVehiclesCard extends StatelessWidget {
                 foregroundColor: AppColors.primary,
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
               ),
-              child: const Row(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('View fleet',
+                  Text(context.l10n.viewFleet,
                       style:
-                          TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                  SizedBox(width: 2),
-                  Icon(Icons.chevron_right_rounded, size: 16),
+                          const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                  const SizedBox(width: 2),
+                  const Icon(Icons.chevron_right_rounded, size: 16),
                 ],
               ),
             ),
@@ -515,7 +516,7 @@ class AttentionVehiclesCard extends StatelessWidget {
           SgCard(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Text(
-              'No vehicles flagged right now',
+              context.l10n.noVehiclesFlaggedRightNow,
               style: TextStyle(color: context.sg.textSecondary),
             ),
           )

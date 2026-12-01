@@ -7,6 +7,7 @@ import '../../../core/constants/app_theme.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import '../data/dashboard_api.dart';
 import '../domain/dashboard_models.dart';
+import '../../../core/l10n/l10n.dart';
 
 final activitiesListProvider =
     FutureProvider.autoDispose<List<ActivityItem>>((ref) {
@@ -26,18 +27,18 @@ class ActivitiesScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: p.surface,
       appBar: AppBar(
-        title: const Text('Recent Activity'),
+        title: Text(context.l10n.recentActivity),
         actions: [
           IconButton(
-            tooltip: 'Refresh',
+            tooltip: context.l10n.refresh,
             icon: const Icon(Icons.refresh_rounded),
             onPressed: () => ref.invalidate(activitiesListProvider),
           ),
         ],
       ),
       body: async.when(
-        loading: () => const Center(
-          child: SgBrandLoader(message: 'Loading activity…'),
+        loading: () => Center(
+          child: SgBrandLoader(message: context.l10n.loadingActivity),
         ),
         error: (e, _) => Center(
           child: Padding(
@@ -52,7 +53,7 @@ class ActivitiesScreen extends ConsumerWidget {
                 const SizedBox(height: 16),
                 FilledButton(
                   onPressed: () => ref.invalidate(activitiesListProvider),
-                  child: const Text('Retry'),
+                  child: Text(context.l10n.retry),
                 ),
               ],
             ),
@@ -67,7 +68,7 @@ class ActivitiesScreen extends ConsumerWidget {
                   Icon(Icons.timeline_outlined, size: 56, color: p.textMuted),
                   const SizedBox(height: 12),
                   Text(
-                    'No recent activity yet',
+                    context.l10n.noRecentActivityYet,
                     style: TextStyle(color: p.textSecondary, fontSize: 16),
                   ),
                 ],

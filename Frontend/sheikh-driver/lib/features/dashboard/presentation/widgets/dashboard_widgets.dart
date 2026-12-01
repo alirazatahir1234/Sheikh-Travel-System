@@ -18,6 +18,8 @@ import '../../../ops_trips/domain/ops_trip_models.dart';
 import '../../domain/dashboard_layout.dart';
 import '../../domain/dashboard_models.dart';
 import '../../domain/dashboard_role.dart';
+import '../../../../core/l10n/l10n.dart';
+import '../../../../core/l10n/ui_text.dart';
 
 String dashboardGreeting() {
   final h = DateTime.now().hour;
@@ -259,7 +261,7 @@ class OpsHeaderCard extends ConsumerWidget {
                 ),
                 const SizedBox(width: 4),
                 IconButton(
-                  tooltip: 'Settings',
+                  tooltip: context.l10n.settings,
                   visualDensity: VisualDensity.compact,
                   style: IconButton.styleFrom(
                     backgroundColor: p.card,
@@ -269,7 +271,7 @@ class OpsHeaderCard extends ConsumerWidget {
                   icon: Icon(Icons.settings_outlined, color: p.textPrimary),
                 ),
                 IconButton(
-                  tooltip: 'Notifications',
+                  tooltip: context.l10n.notificationsSection,
                   visualDensity: VisualDensity.compact,
                   style: IconButton.styleFrom(
                     backgroundColor: p.card,
@@ -305,8 +307,8 @@ class OpsHeaderCard extends ConsumerWidget {
                       const SizedBox(height: 2),
                       Text(
                         role == DashboardRole.driver
-                            ? "Here's what's on your schedule"
-                            : 'Fleet command overview.',
+                            ? context.l10n.hereSWhatSOnYour
+                            : context.l10n.fleetCommandOverview,
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                               color: p.textSecondary,
                               fontSize: 12,
@@ -366,7 +368,7 @@ class OpsHeaderCard extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Active company',
+              context.l10n.activeCompany,
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
@@ -381,13 +383,13 @@ class OpsHeaderCard extends ConsumerWidget {
             if (branchName != null && branchName!.trim().isNotEmpty) ...[
               const SizedBox(height: 4),
               Text(
-                'Branch · ${branchName!.trim()}',
+                context.l10n.branch(branchName!.trim()),
                 style: TextStyle(fontSize: 13, color: p.textSecondary),
               ),
             ],
             const SizedBox(height: 12),
             Text(
-              'Company switching is managed from your organization settings.',
+              context.l10n.companySwitchingIsManagedFromYour,
               style: TextStyle(fontSize: 12, color: p.textMuted),
             ),
           ],
@@ -470,7 +472,7 @@ class PlatformBannerCard extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              'Platform admin — showing this tenant’s operational view. Multi-tenant KPIs come in a later release.',
+              context.l10n.platformAdminShowingThisTenantS,
               style: TextStyle(fontSize: 12, color: context.sg.textSecondary),
             ),
           ),
@@ -556,7 +558,7 @@ class _PrimaryKpiTile extends StatelessWidget {
               ),
               const Spacer(),
               Text(
-                cell.label,
+                trUi(context.l10n, cell.label),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -624,7 +626,7 @@ class FleetActivityDistributionCard extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                'Fleet Activity',
+                context.l10n.fleetActivity,
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w800,
@@ -634,19 +636,19 @@ class FleetActivityDistributionCard extends StatelessWidget {
             ),
             GestureDetector(
               onTap: () => context.push('/more/reports'),
-              child: const Row(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'View Report',
-                    style: TextStyle(
+                    context.l10n.viewReport,
+                    style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: AppColors.primary,
                     ),
                   ),
-                  SizedBox(width: 2),
-                  Icon(Icons.chevron_right_rounded,
+                  const SizedBox(width: 2),
+                  const Icon(Icons.chevron_right_rounded,
                       size: 16, color: AppColors.primary),
                 ],
               ),
@@ -843,25 +845,25 @@ class FleetHealthCard extends StatelessWidget {
                               _HealthStatRow(
                                 icon: Icons.local_shipping_outlined,
                                 color: AppColors.primary,
-                                label: 'Total Vehicles',
+                                label: context.l10n.totalVehicles,
                                 value: '$total',
                               ),
                               _HealthStatRow(
                                 icon: Icons.person_outline,
                                 color: AppColors.success,
-                                label: 'Active',
+                                label: context.l10n.active,
                                 value: '$active',
                               ),
                               _HealthStatRow(
                                 icon: Icons.signal_wifi_off_outlined,
                                 color: AppColors.error,
-                                label: 'Offline',
+                                label: context.l10n.offline,
                                 value: '$offline',
                               ),
                               _HealthStatRow(
                                 icon: Icons.build_outlined,
                                 color: AppColors.warning,
-                                label: 'Maintenance',
+                                label: context.l10n.maintenance,
                                 value: '$maintenance',
                               ),
                             ],
@@ -896,7 +898,7 @@ class FleetHealthCard extends StatelessWidget {
                             size: 14, color: context.sg.textSecondary),
                         const SizedBox(width: 4),
                         Text(
-                          'Updated $updated',
+                          context.l10n.updated(updated),
                           style: TextStyle(
                             fontSize: 11,
                             color: context.sg.textSecondary,
@@ -929,7 +931,7 @@ class _NoVehiclesPlaceholder extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Text(
-            'No vehicles in fleet',
+            context.l10n.noVehiclesInFleet,
             style: TextStyle(
               fontWeight: FontWeight.w700,
               fontSize: 15,
@@ -938,7 +940,7 @@ class _NoVehiclesPlaceholder extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Add vehicles to see live GPS health and tracking data.',
+            context.l10n.addVehiclesToSeeLiveGps,
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 12,
@@ -954,7 +956,7 @@ class _NoVehiclesPlaceholder extends StatelessWidget {
                   size: 13, color: context.sg.textMuted),
               const SizedBox(width: 4),
               Text(
-                'Updated $updated',
+                context.l10n.updated(updated),
                 style: TextStyle(
                   fontSize: 11,
                   color: context.sg.textMuted,
@@ -1150,7 +1152,7 @@ class _LiveMapPreviewCardState extends State<LiveMapPreviewCard> {
           children: [
             Expanded(
               child: Text(
-                'Live Fleet Map',
+                context.l10n.liveFleetMap,
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w800,
@@ -1160,19 +1162,19 @@ class _LiveMapPreviewCardState extends State<LiveMapPreviewCard> {
             ),
             GestureDetector(
               onTap: () => context.push('/fleet/map'),
-              child: const Row(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'Open Map',
-                    style: TextStyle(
+                    context.l10n.openMap,
+                    style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: AppColors.primary,
                     ),
                   ),
-                  SizedBox(width: 2),
-                  Icon(Icons.chevron_right_rounded,
+                  const SizedBox(width: 2),
+                  const Icon(Icons.chevron_right_rounded,
                       size: 16, color: AppColors.primary),
                 ],
               ),
@@ -1253,7 +1255,7 @@ class _LiveMapPreviewCardState extends State<LiveMapPreviewCard> {
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            '$moving moving · $idle idle',
+                            context.l10n.movingIdle(moving, idle),
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
@@ -1270,7 +1272,7 @@ class _LiveMapPreviewCardState extends State<LiveMapPreviewCard> {
                         color: p.card.withValues(alpha: 0.72),
                         child: Center(
                           child: Text(
-                            'No live positions yet',
+                            context.l10n.noLivePositionsYet,
                             style: TextStyle(color: p.textSecondary),
                           ),
                         ),
@@ -1327,7 +1329,7 @@ class AiCopilotSummaryCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'AI Copilot',
+                  context.l10n.aiCopilot,
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
@@ -1335,7 +1337,7 @@ class AiCopilotSummaryCard extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  'Ask about vehicles, trips, or alerts…',
+                  context.l10n.askAboutVehiclesTripsOrAlerts,
                   style: TextStyle(
                     fontSize: 11,
                     color: context.sg.textSecondary,
@@ -1358,14 +1360,14 @@ class AiCopilotSummaryCard extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               ),
-              child: const Row(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('Ask AI',
+                  Text(context.l10n.askAi,
                       style:
-                          TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-                  SizedBox(width: 2),
-                  Icon(Icons.chevron_right_rounded, size: 16),
+                          const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                  const SizedBox(width: 2),
+                  const Icon(Icons.chevron_right_rounded, size: 16),
                 ],
               ),
             ),
@@ -1403,7 +1405,7 @@ class CriticalAlertsCard extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                'Alerts Requiring Attention',
+                context.l10n.alertsRequiringAttention,
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w800,
@@ -1417,7 +1419,7 @@ class CriticalAlertsCard extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    badge > 0 ? 'View All ($badge)' : 'View All',
+                    badge > 0 ? context.l10n.viewAll2(badge) : context.l10n.viewAll3,
                     style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
@@ -1436,8 +1438,8 @@ class CriticalAlertsCard extends StatelessWidget {
         SgCard(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
           child: events.isEmpty
-              ? const SgInlineEmpty(
-                  message: 'No open alerts requiring attention',
+              ? SgInlineEmpty(
+                  message: context.l10n.noOpenAlertsRequiringAttention,
                   icon: Icons.shield_outlined,
                 )
               : Column(
@@ -1631,14 +1633,14 @@ class TodayOpsKpiRow extends StatelessWidget {
 
     final cards = [
       _MiniKpi(
-        title: "Today's Trips",
+        title: context.l10n.todaySTrips,
         value: '${trips?.total ?? 0}',
         detail:
             '${trips?.completed ?? 0} Completed · ${trips?.inProgress ?? 0} In Progress',
         onTap: () => context.push('/trips'),
       ),
       _MiniKpi(
-        title: 'Fuel (Today)',
+        title: context.l10n.fuelToday2,
         value: formatPkr(fuel?.todayCost ?? 0),
         detail: [
           if ((fuel?.todayLiters ?? 0) > 0)
@@ -1648,14 +1650,14 @@ class TodayOpsKpiRow extends StatelessWidget {
         onTap: () => context.push('/fuel'),
       ),
       _MiniKpi(
-        title: 'Maintenance',
+        title: context.l10n.maintenance,
         value: '${maint?.activeWorkOrders ?? maint?.dueForService ?? 0}',
         detail:
             '${maint?.dueForService ?? 0} Due · ${maint?.overdueServices ?? 0} Overdue',
         onTap: () => context.push('/more/maintenance'),
       ),
       _MiniKpi(
-        title: 'Driver Attendance',
+        title: context.l10n.driverAttendance,
         value: total > 0 ? '$present/$total' : '$present',
         detail: absent > 0 ? 'Present · $absent Absent' : 'Present',
         onTap: () => context.push('/more/drivers'),
@@ -1849,7 +1851,7 @@ class RecentActivitiesCard extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                'Recent Activity',
+                context.l10n.recentActivity,
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w800,
@@ -1863,7 +1865,7 @@ class RecentActivitiesCard extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    badge > 0 ? 'View All ($badge)' : 'View All',
+                    badge > 0 ? context.l10n.viewAll2(badge) : context.l10n.viewAll3,
                     style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
@@ -1882,8 +1884,8 @@ class RecentActivitiesCard extends StatelessWidget {
         SgCard(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
           child: grouped.isEmpty
-              ? const SgInlineEmpty(
-                  message: 'No recent activity yet',
+              ? SgInlineEmpty(
+                  message: context.l10n.noRecentActivityYet,
                   icon: Icons.timeline_outlined,
                 )
               : Column(
@@ -2290,7 +2292,7 @@ class EarningsCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Earnings this week',
+                  context.l10n.earningsThisWeek,
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
@@ -2414,7 +2416,7 @@ class FuelAnalyticsCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Monthly Fuel',
+            context.l10n.monthlyFuel,
             style: TextStyle(
               fontWeight: FontWeight.w700,
               color: context.sg.textPrimary,
@@ -2434,7 +2436,7 @@ class FuelAnalyticsCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  'Today\n${formatPkr(fuel?.todayCost ?? 0)}',
+                  context.l10n.today(formatPkr(fuel?.todayCost ?? 0)),
                   style: TextStyle(
                     fontSize: 12,
                     color: context.sg.textSecondary,
@@ -2443,7 +2445,7 @@ class FuelAnalyticsCard extends StatelessWidget {
               ),
               Expanded(
                 child: Text(
-                  'Efficiency\n${eff == null ? '—' : '${eff.toStringAsFixed(1)} km/L'}',
+                  context.l10n.efficiency(eff == null ? '—' : context.l10n.kmL(eff.toStringAsFixed(1))),
                   style: TextStyle(
                     fontSize: 12,
                     color: context.sg.textSecondary,
@@ -2452,7 +2454,7 @@ class FuelAnalyticsCard extends StatelessWidget {
               ),
               Expanded(
                 child: Text(
-                  'Liters\n${(fuel?.totalLiters ?? 0).toStringAsFixed(0)} L',
+                  context.l10n.litersL((fuel?.totalLiters ?? 0).toStringAsFixed(0)),
                   style: TextStyle(
                     fontSize: 12,
                     color: context.sg.textSecondary,
@@ -2494,7 +2496,7 @@ class LiveTripsPreviewCard extends StatelessWidget {
         if (trips.isEmpty)
           SgCard(
             child: Text(
-              'No live trips right now',
+              context.l10n.noLiveTripsRightNow,
               style: TextStyle(color: context.sg.textSecondary),
             ),
           )
@@ -2516,7 +2518,8 @@ class LiveTripsPreviewCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${t.driverName ?? 'No driver'} · ${t.vehicleName ?? 'No vehicle'}',
+                      '${t.driverName ?? context.l10n.noDriver} · '
+                      '${t.vehicleName ?? context.l10n.noVehicle}',
                       style: TextStyle(
                         fontSize: 12,
                         color: context.sg.textSecondary,
@@ -2557,7 +2560,7 @@ class PendingAssignmentsCard extends StatelessWidget {
         if (trips.isEmpty)
           SgCard(
             child: Text(
-              'All scheduled trips have driver and vehicle',
+              context.l10n.allScheduledTripsHaveDriverAnd,
               style: TextStyle(color: context.sg.textSecondary),
             ),
           )
@@ -2662,14 +2665,14 @@ class QuickActionsGrid extends StatelessWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
                 ),
-                child: const Row(
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('View all',
-                        style: TextStyle(
+                    Text(context.l10n.viewAll,
+                        style: const TextStyle(
                             fontSize: 13, fontWeight: FontWeight.w600)),
-                    SizedBox(width: 2),
-                    Icon(Icons.chevron_right_rounded, size: 16),
+                    const SizedBox(width: 2),
+                    const Icon(Icons.chevron_right_rounded, size: 16),
                   ],
                 ),
               ),
@@ -2700,7 +2703,7 @@ class QuickActionsGrid extends StatelessWidget {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        a.label,
+                        trUi(context.l10n, a.label),
                         textAlign: TextAlign.center,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
