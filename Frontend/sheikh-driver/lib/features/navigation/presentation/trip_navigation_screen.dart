@@ -18,6 +18,7 @@ import '../data/navigation_api.dart';
 import '../domain/gps_eta.dart';
 import '../utils/external_maps.dart';
 import '../utils/gps_geo.dart';
+import '../../gps/services/background_gps_tracker.dart';
 
 class TripNavigationScreen extends ConsumerStatefulWidget {
   const TripNavigationScreen({super.key, required this.tripId});
@@ -118,12 +119,19 @@ class _TripNavigationScreenState extends ConsumerState<TripNavigationScreen> {
     } catch (_) {}
 
     await _refreshEta();
-    _posSub = Geolocator.getPositionStream(
-      locationSettings: const LocationSettings(
-        accuracy: LocationAccuracy.high,
-        distanceFilter: 8,
-      ),
-    ).listen(_onPosition);
+    // While trip tracking runs, follow its fixes: a second geolocator stream
+    // would replace the tracker's settings and, on Android, its
+    // foreground-service notification.
+    final tracker = BackgroundGpsTracker.instance;
+    _posSub = (tracker.isTracking
+            ? tracker.positions
+            : Geolocator.getPositionStream(
+                locationSettings: const LocationSettings(
+                  accuracy: LocationAccuracy.high,
+                  distanceFilter: 8,
+                ),
+              ))
+        .listen(_onPosition);
   }
 
   Future<void> _loadDrivingRoute(Trip trip) async {

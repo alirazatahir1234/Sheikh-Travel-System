@@ -35,6 +35,8 @@ class BackgroundGpsTracker extends ChangeNotifier {
   String? _lastError;
   DateTime? _lastHeartbeatAt;
   DateTime? _lastPostedAt;
+  bool _foregroundOnly = false;
+  final _positions = StreamController<Position>.broadcast();
 
   /// Serialises fix handling so two stream events never post/drain at once.
   Future<void> _fixChain = Future<void>.value();
@@ -51,6 +53,15 @@ class BackgroundGpsTracker extends ChangeNotifier {
   int get queuedCount => _queuedCount;
   String? get lastError => _lastError;
   DateTime? get lastHeartbeatAt => _lastHeartbeatAt;
+
+  /// True when "Always" location was refused: tracking runs, but may stop
+  /// when the app is in the background. The UI offers a Settings link.
+  bool get foregroundOnly => _foregroundOnly;
+
+  /// Every fix the tracker receives. Other screens (navigation) listen here
+  /// instead of opening their own geolocator stream, which on Android would
+  /// replace the tracker's settings and its foreground-service notification.
+  Stream<Position> get positions => _positions.stream;
 
   void bindDio(Dio dio) => _dio = dio;
 
@@ -74,13 +85,14 @@ class BackgroundGpsTracker extends ChangeNotifier {
           return 'Allow “Always” location so tracking continues in the background.';
         }
         final accepted = await onBackgroundLocationDisclosure();
-        if (!accepted) {
-          return 'Background location is required for live trip tracking.';
+        if (accepted) {
+          always = await Permission.locationAlways.request();
         }
-        always = await Permission.locationAlways.request();
-        if (!always.isGranted) {
-          return 'Allow “Always” location so tracking continues in the background.';
-        }
+        // Fall back to while-in-use tracking instead of none at all; the
+        // screens show a warning with a link to Settings.
+        _foregroundOnly = !always.isGranted;
+      } else {
+        _foregroundOnly = false;
       }
     }
 
@@ -181,6 +193,7 @@ class BackgroundGpsTracker extends ChangeNotifier {
     ).listen(
       (pos) {
         _lastPosition = pos;
+        _positions.add(pos);
         notifyListeners();
         _fixChain = _fixChain
             .then((_) => _postOrQueue(pos))

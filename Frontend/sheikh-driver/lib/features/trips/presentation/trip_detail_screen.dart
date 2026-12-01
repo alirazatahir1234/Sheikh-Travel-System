@@ -6,6 +6,10 @@ import '../../../core/constants/app_theme.dart';
 import '../../../core/errors/error_handler.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import '../../../shared/widgets/sg_keyboard_fields.dart';
+import '../../../core/api/dio_client.dart';
+import '../../gps/presentation/background_location_disclosure.dart';
+import '../../gps/services/background_gps_tracker.dart';
+import '../../gps/services/trip_tracking.dart';
 import '../domain/trip_model.dart';
 import 'trips_notifier.dart';
 import 'widgets/trip_map_preview.dart';
@@ -65,6 +69,8 @@ class _TripDetailContentState extends ConsumerState<_TripDetailContent> {
                 offlineMsg != null ? AppColors.warning : AppColors.success,
           ),
         );
+        await _syncTracking(action);
+        if (!mounted) return;
         if (action == 'Complete' && offlineMsg == null) {
           final updated = ref
               .read(tripsProvider)
@@ -90,6 +96,34 @@ class _TripDetailContentState extends ConsumerState<_TripDetailContent> {
       }
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Tracking follows the trip: it starts when the trip starts and stops when
+  /// it is completed or declined (also when the action was queued offline).
+  Future<void> _syncTracking(String action) async {
+    final tracker = BackgroundGpsTracker.instance;
+    if (tripActionEndsTracking(action)) {
+      await stopTripTracking(tracker: tracker, trip: trip);
+      return;
+    }
+    if (!tripActionStartsTracking(action)) return;
+    final err = await startTripTracking(
+      tracker: tracker,
+      trip: trip,
+      dio: ref.read(dioProvider),
+      onBackgroundLocationDisclosure: () async {
+        if (!mounted) return false;
+        return showBackgroundLocationDisclosure(context);
+      },
+    );
+    if (err != null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Trip started, but tracking is off: $err'),
+          backgroundColor: AppColors.error,
+        ),
+      );
     }
   }
 

@@ -18,6 +18,7 @@ import '../../../features/trips/domain/trip_model.dart';
 import '../../../features/trips/presentation/trips_notifier.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import '../../fleet/domain/fleet_models.dart';
+import '../../settings/domain/settings_access.dart';
 import '../services/background_gps_tracker.dart';
 import '../services/signalr_service.dart';
 import 'background_location_disclosure.dart';
@@ -366,14 +367,39 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> {
                 ],
               ),
             ),
+            if (gps.isTracking && gps.foregroundOnly) ...[
+              const SizedBox(height: 12),
+              const Text(
+                '“Always” location is off, so tracking may stop while the app '
+                'is in the background.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: AppColors.warning, fontSize: 12),
+              ),
+              const TextButton(
+                onPressed: openAppSettings,
+                child: Text('Open Settings'),
+              ),
+            ],
             const SizedBox(height: 16),
-            SgPrimaryButton(
-              label: gps.isTracking ? 'Stop sharing' : 'Start sharing',
-              icon: gps.isTracking
-                  ? Icons.stop_rounded
-                  : Icons.play_arrow_rounded,
-              onPressed: gps.isTracking ? _stopTracking : _startTracking,
-            ),
+            // Drivers can't switch off company-mandatory tracking (same rule
+            // as Settings); it stops by itself when the trip is completed.
+            if (!gps.isTracking ||
+                SettingsAccess.canStopBackgroundTracking(
+                  ref.read(authRepositoryProvider).session,
+                ))
+              SgPrimaryButton(
+                label: gps.isTracking ? 'Stop sharing' : 'Start sharing',
+                icon: gps.isTracking
+                    ? Icons.stop_rounded
+                    : Icons.play_arrow_rounded,
+                onPressed: gps.isTracking ? _stopTracking : _startTracking,
+              )
+            else
+              Text(
+                'Tracking stays on until you complete the trip.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12, color: p.textMuted),
+              ),
             const SizedBox(height: 10),
             SgDangerOutlineButton(
               label: 'Emergency SOS',
