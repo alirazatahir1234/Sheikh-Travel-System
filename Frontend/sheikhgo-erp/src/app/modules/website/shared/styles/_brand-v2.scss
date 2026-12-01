@@ -1,0 +1,75 @@
+// Website v2 brand system (homepage, features…) — SheikhGo brand: colours from the logo (#01363C ink, #0DB2A1 teal).
+// #0A7A70 is the text-safe teal on white (5:1); the logo teal is for fills and dark backgrounds.
+$ink: #01363c;
+$ink-deep: #012a2f;
+$ink-panel: #022e33;
+$teal: #0db2a1;
+$teal-text: #0a7a70;
+$teal-light: #5ee3d2;
+$tint: #e6f7f4;
+$bg: #f6faf9;
+$line: #d6e9e5;
+$text: #0b1f22;
+$muted: #4a6266;
+$on-dark: #c2ddd9;
+$on-dark-muted: #a9c9c6;
+$amber: #f5a524;
+$display: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+
+// Use inside a component stylesheet: `@use '../../shared/styles/brand-v2' as *;`
+:host {
+  display: block;
+  background: $bg;
+  color: $text;
+  font-family: 'Inter', system-ui, sans-serif;
+}
+
+.wrap { max-width: 1200px; margin-inline: auto; padding-inline: 24px; box-sizing: border-box; }
+.sec { padding-block: 96px; }
+.sec--white { background: #fff; border-block: 1px solid $line; }
+.sec--dark { background: $ink; color: #fff; }
+.sec__head { max-width: 720px; margin-bottom: 40px; }
+.sec__head--center { text-align: center; margin-inline: auto; }
+.sec__head--row { max-width: none; display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; flex-wrap: wrap; }
+
+.eyebrow { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: 1.6px; text-transform: uppercase; color: $teal-text; }
+.eyebrow--on-dark { color: $teal-light; }
+.h2 { font-family: $display; font-weight: 800; font-size: 44px; line-height: 1.08; letter-spacing: -1.2px; margin: 14px 0 0; color: $text; }
+.h2--on-dark { color: #fff; }
+.h2--sm { font-size: 34px; }
+.lead { font-size: 18px; line-height: 1.65; color: $muted; margin: 16px 0 0; a { font-weight: 700; } }
+.card { background: #fff; border: 1px solid $line; border-radius: 20px; box-sizing: border-box; }
+.gridbg {
+  background-color: $ink-panel;
+  background-image: linear-gradient(#ffffff0f 1px, transparent 1px), linear-gradient(90deg, #ffffff0f 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+// Buttons & links
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 48px; padding: 0 22px; border-radius: 12px; border: 1px solid transparent;
+  font: 700 15px/1 'Inter', sans-serif; text-decoration: none; cursor: pointer;
+  transition: transform .15s ease, background-color .15s ease;
+  &:hover { transform: translateY(-1px); }
+  mat-icon { font-size: 20px; width: 20px; height: 20px; }
+}
+.btn--lg { min-height: 56px; padding: 0 28px; font-size: 16px; }
+.btn--teal { background: $teal; color: $ink; &:hover { background: #12c4b2; } }
+.btn--dark { background: $ink; color: #fff; &:hover { background: #024a52; } }
+.btn--ghost-dark { background: transparent; color: #fff; border-color: #ffffff4d; &:hover { background: #ffffff14; } }
+.link-arrow {
+  display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 16px; color: $teal-text; text-decoration: none;
+  mat-icon { font-size: 18px; width: 18px; height: 18px; transition: transform .15s; }
+  &:hover mat-icon { transform: translateX(3px); }
+}
+:host-context([dir='rtl']) .link-arrow mat-icon { transform: scaleX(-1); }
+.link-arrow--on-dark { color: $teal-light; }
+:focus-visible { outline: 3px solid $teal; outline-offset: 2px; }
+
+.checks {
+  list-style: none; padding: 0; margin: 24px 0 0; display: flex; flex-direction: column; gap: 12px;
+  li { display: flex; gap: 10px; font-size: 16px; line-height: 1.5; }
+  mat-icon { color: $teal-text; flex: none; font-size: 20px; width: 20px; height: 20px; margin-top: 1px; }
+}
+.checks--sm li { font-size: 15px; color: #2f4a4e; }
