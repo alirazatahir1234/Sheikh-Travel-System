@@ -7,7 +7,9 @@ import 'package:geolocator/geolocator.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/errors/error_handler.dart';
+import '../../../core/offline/offline_models.dart';
 import '../data/sos_api.dart';
+import '../domain/sos_position.dart';
 
 class SosScreen extends ConsumerStatefulWidget {
   const SosScreen({super.key});
@@ -38,16 +40,8 @@ class _SosScreenState extends ConsumerState<SosScreen> {
           perm != LocationPermission.whileInUse) {
         return null;
       }
-      final last = await Geolocator.getLastKnownPosition();
-      try {
-        final live = await Geolocator.getCurrentPosition(
-          desiredAccuracy: LocationAccuracy.high,
-          timeLimit: const Duration(seconds: 5),
-        );
-        return live;
-      } catch (_) {
-        return last;
-      }
+      // A fresh fix, or a last-known one only if it is recent.
+      return currentSosPosition();
     } catch (_) {
       return null;
     }
@@ -116,6 +110,13 @@ class _SosScreenState extends ConsumerState<SosScreen> {
         _sending = false;
       });
       _startPolling(result.id);
+    } on OfflineQueuedException {
+      if (!mounted) return;
+      setState(() {
+        _sending = false;
+        _error = 'No connection. Your SOS is saved and will be sent the moment '
+            'the phone is back online. Call for help directly below now.';
+      });
     } catch (e) {
       if (!mounted) return;
       setState(() {

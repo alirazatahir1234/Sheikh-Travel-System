@@ -528,6 +528,18 @@ class OfflineSyncService {
           },
           options: Options(headers: headers),
         );
+      case OfflineOpType.sos:
+        return _dio.post(
+          ApiEndpoints.sos,
+          data: {
+            if (op.payload['latitude'] != null)
+              'latitude': op.payload['latitude'],
+            if (op.payload['longitude'] != null)
+              'longitude': op.payload['longitude'],
+            if (op.payload['message'] != null) 'message': op.payload['message'],
+          },
+          options: Options(headers: headers),
+        );
       case OfflineOpType.voiceCommand:
         return _dio.post(
           ApiEndpoints.voiceCommands,

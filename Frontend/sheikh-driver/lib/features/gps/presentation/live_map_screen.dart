@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:intl/intl.dart';
@@ -11,7 +10,6 @@ import 'package:permission_handler/permission_handler.dart';
 import '../../../core/api/dio_client.dart';
 import '../../../core/api/api_endpoints.dart';
 import '../../../core/constants/app_theme.dart';
-import '../../../core/analytics/analytics_service.dart';
 import '../../../features/auth/data/auth_repository.dart';
 import '../../../features/auth/domain/auth_models.dart';
 import '../../../features/trips/domain/trip_model.dart';
@@ -23,7 +21,6 @@ import '../services/background_gps_tracker.dart';
 import '../services/signalr_service.dart';
 import 'background_location_disclosure.dart';
 import '../../../core/time/tenant_time.dart';
-import '../../../core/errors/error_handler.dart';
 
 final backgroundGpsProvider = ChangeNotifierProvider<BackgroundGpsTracker>(
   (ref) {
@@ -249,7 +246,7 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> {
             const SizedBox(height: 20),
             SgDangerOutlineButton(
               label: 'Emergency SOS',
-              onPressed: () => _showSosDialog(gps.lastPosition),
+              onPressed: () => context.push('/sos'),
             ),
           ] else ...[
             ClipRRect(
@@ -403,7 +400,7 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> {
             const SizedBox(height: 10),
             SgDangerOutlineButton(
               label: 'Emergency SOS',
-              onPressed: () => _showSosDialog(gps.lastPosition),
+              onPressed: () => context.push('/sos'),
             ),
             const SizedBox(height: 8),
             Text(
@@ -415,77 +412,5 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> {
         ],
       ),
     );
-  }
-
-  Future<void> _showSosDialog(Position? position) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: const Row(
-          children: [
-            Icon(Icons.sos, color: AppColors.error),
-            SizedBox(width: 8),
-            Text('Send SOS Alert', style: TextStyle(color: AppColors.error)),
-          ],
-        ),
-        content: const Text(
-          'This will immediately alert your dispatcher with your current location. Only use in an emergency.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
-            child: const Text('Send SOS'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed != true || !mounted) return;
-
-    if (position == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Location required for SOS. Enable GPS and wait for a fix, then try again.',
-          ),
-          backgroundColor: AppColors.error,
-        ),
-      );
-      return;
-    }
-
-    try {
-      await ref.read(dioProvider).post(
-        ApiEndpoints.sos,
-        data: {
-          'latitude': position.latitude,
-          'longitude': position.longitude,
-        },
-      );
-      // ignore: unawaited_futures
-      AnalyticsService.instance.sosSent();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('SOS alert sent to dispatcher'),
-            backgroundColor: AppColors.error,
-            duration: Duration(seconds: 5),
-          ),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text('SOS failed: ${ErrorHandler.message(e)}'),
-              backgroundColor: AppColors.error),
-        );
-      }
-    }
   }
 }
