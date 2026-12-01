@@ -5,6 +5,7 @@ import '../../../core/api/api_response.dart';
 import '../../../core/api/dio_client.dart';
 import '../domain/fleet_models.dart';
 import '../domain/fleet_status.dart';
+import '../../../core/errors/app_exception.dart';
 
 final fleetApiProvider =
     Provider<FleetApi>((ref) => FleetApi(ref.read(dioProvider)));
@@ -398,12 +399,12 @@ class FleetApi {
     );
     ApiResponseParser.ensureSuccess(res.data);
     final message = res.data?['message']?.toString() ?? 'Command submitted';
-    final data = res.data?['data'];
-    final id = data is int
-        ? data
-        : data is num
-            ? data.toInt()
-            : 0;
+    int id;
+    try {
+      id = ApiResponseParser.dataInt(res.data);
+    } on ValidationException {
+      id = 0; // queued without an id
+    }
     return SendDeviceCommandResult(id: id, message: message);
   }
 

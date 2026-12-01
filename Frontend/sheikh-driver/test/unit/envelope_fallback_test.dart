@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sheikh_go_driver/core/errors/app_exception.dart';
 import 'package:sheikh_go_driver/features/fatigue/data/fatigue_api.dart';
+import 'package:sheikh_go_driver/features/notifications/data/notifications_api.dart';
 import 'package:sheikh_go_driver/features/profile/data/profile_api.dart';
 
 /// Answers every request with HTTP 200 and one fixed JSON body.
@@ -89,5 +90,80 @@ void main() {
       }
     }
     expect(offenders, isEmpty);
+  });
+
+  test('notifications: a refused list is an error, not an empty inbox',
+      () async {
+    final api = NotificationsApi(_dio(_failed), () => true);
+    await expectLater(api.list(), throwsA(isA<ValidationException>()));
+  });
+
+  test('notifications: paged and plain list replies both parse', () async {
+    Map<String, dynamic> row(int id) =>
+        {'id': id, 'title': 'T$id', 'createdAt': '2026-12-01T08:00:00Z'};
+    final paged = NotificationsApi(
+      _dio({
+        'success': true,
+        'data': {'items': [row(1), row(2)], 'totalCount': 2},
+      }),
+      () => true,
+    );
+    expect((await paged.list()).length, 2);
+    final plain = NotificationsApi(
+      _dio({'success': true, 'data': [row(3)]}),
+      () => true,
+    );
+    expect((await plain.list()).single.id, 3);
+  });
+
+  test('notifications: unread count without data is 0', () async {
+    final api = NotificationsApi(_dio({'success': true}), () => true);
+    expect(await api.unreadCount(), 0);
+  });
+
+  test('replies are unwrapped by ApiResponseParser only (Low #4)', () {
+    // Reading `data` by hand skipped the success:false check, so a refused
+    // request showed up as an empty list or zeros.
+    const allowed = <String, String>{
+      'lib/core/api/api_response.dart': 'the parser itself',
+      'lib/features/fatigue/data/fatigue_api.dart':
+          'ensureSuccess first; no data means no active prompt',
+      'lib/features/ai/data/ai_chat_api.dart':
+          'reads data inside an AI tool payload, not the API envelope',
+      'lib/features/ai/domain/ai_structured_payload.dart':
+          'reads data inside an AI tool payload, not the API envelope',
+    };
+    // Changed on open High branches (fix/mobile-offline-rejections,
+    // fix/mobile-tracking-trip-lifecycle, fix/mobile-gps-ingest,
+    // fix/mobile-driver-phone-login): converted after they land. This list
+    // may only shrink; the test fails when an entry no longer needs it.
+    const pending = <String>{
+      'lib/core/time/tenant_time.dart',
+      'lib/core/api/dio_client.dart',
+      'lib/features/fuel/data/fuel_api.dart',
+      'lib/features/gps/presentation/live_map_screen.dart',
+      'lib/features/payments/data/payments_api.dart',
+      'lib/features/auth/data/auth_api.dart',
+      'lib/features/subscription/presentation/account_paused_screen.dart',
+      'lib/features/inspection/data/inspection_api.dart',
+      'lib/features/documents/data/documents_api.dart',
+    };
+    final read = RegExp(r"""\[['"][dD]ata['"]\]""");
+    final offenders = <String>[];
+    final stale = <String>{...pending};
+    for (final f in Directory('lib').listSync(recursive: true)) {
+      if (f is! File || !f.path.endsWith('.dart')) continue;
+      final path = f.path.replaceAll(r'\\', '/');
+      if (path.contains('/l10n/') || allowed.containsKey(path)) continue;
+      final hits = read.allMatches(f.readAsStringSync()).length;
+      if (hits == 0) continue;
+      if (pending.contains(path)) {
+        stale.remove(path);
+      } else {
+        offenders.add(path);
+      }
+    }
+    expect(offenders, isEmpty, reason: 'use ApiResponseParser');
+    expect(stale, isEmpty, reason: 'remove these from the pending list');
   });
 }

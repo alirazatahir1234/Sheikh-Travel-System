@@ -4,6 +4,8 @@ import '../../../core/api/api_endpoints.dart';
 import '../../../core/api/dio_client.dart';
 import '../../auth/data/auth_repository.dart';
 import '../domain/notification_models.dart';
+import '../../../core/api/api_response.dart';
+import '../../../core/errors/app_exception.dart';
 
 final notificationsApiProvider = Provider<NotificationsApi>((ref) {
   return NotificationsApi(
@@ -53,27 +55,19 @@ class NotificationsApi {
         if (module != null && module.isNotEmpty) 'module': module,
       },
     );
-    final data = res.data?['data'];
-    List list;
-    if (data is Map<String, dynamic>) {
-      list = (data['items'] as List?) ?? [];
-    } else if (data is List) {
-      list = data;
-    } else {
-      list = const [];
-    }
-    return list
-        .cast<Map<String, dynamic>>()
+    return ApiResponseParser.pagedItems(res.data)
         .map(AppNotification.fromJson)
         .toList();
   }
 
   Future<int> unreadCount() async {
     final res = await _dio.get<Map<String, dynamic>>(_unreadPath);
-    final data = res.data?['data'];
-    if (data is int) return data;
-    if (data is num) return data.toInt();
-    return 0;
+    ApiResponseParser.ensureSuccess(res.data);
+    try {
+      return ApiResponseParser.dataInt(res.data);
+    } on ValidationException {
+      return 0;
+    }
   }
 
   Future<void> markRead(List<int>? ids) async {

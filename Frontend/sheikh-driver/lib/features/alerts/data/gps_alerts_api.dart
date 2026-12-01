@@ -4,6 +4,7 @@ import '../../../core/api/api_endpoints.dart';
 import '../../../core/api/api_response.dart';
 import '../../../core/api/dio_client.dart';
 import '../domain/gps_alert_models.dart';
+import '../../../core/errors/app_exception.dart';
 
 final gpsAlertsApiProvider =
     Provider<GpsAlertsApi>((ref) => GpsAlertsApi(ref.read(dioProvider)));
@@ -49,13 +50,7 @@ class GpsAlertsApi {
     );
     final body = res.data;
     ApiResponseParser.ensureSuccess(body);
-    final data = body?['data'];
-    if (data is List) {
-      return data
-          .whereType<Map>()
-          .map((e) => GpsAlertEvent.fromJson(Map<String, dynamic>.from(e)))
-          .toList();
-    }
+    // pagedItems reads a plain list or a paged {items} object.
     return ApiResponseParser.pagedItems(body)
         .map(GpsAlertEvent.fromJson)
         .toList();
@@ -85,10 +80,7 @@ class GpsAlertsApi {
       ApiEndpoints.gpsAlertBulkAcknowledge,
       data: {'ids': ids},
     );
-    ApiResponseParser.ensureSuccess(res.data);
-    final data = res.data?['data'] ?? res.data?['Data'];
-    if (data is num) return data.toInt();
-    return ids.length;
+    return _countOr(res.data, ids.length);
   }
 
   Future<void> assign(
@@ -119,10 +111,17 @@ class GpsAlertsApi {
         'assignedToName': assignedToName,
       },
     );
-    ApiResponseParser.ensureSuccess(res.data);
-    final data = res.data?['data'] ?? res.data?['Data'];
-    if (data is num) return data.toInt();
-    return ids.length;
+    return _countOr(res.data, ids.length);
+  }
+
+  /// Bulk endpoints return how many rows changed; older APIs sent nothing.
+  static int _countOr(Map<String, dynamic>? body, int fallback) {
+    ApiResponseParser.ensureSuccess(body);
+    try {
+      return ApiResponseParser.dataInt(body);
+    } on ValidationException {
+      return fallback;
+    }
   }
 
   Future<void> markRead(int id) async {
