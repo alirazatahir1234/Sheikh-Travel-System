@@ -14,6 +14,7 @@ import '../data/geofence_api.dart';
 import '../domain/geofence_models.dart';
 import 'geofence_detail_sheet.dart';
 import 'geofence_editor_screen.dart';
+import '../../../core/l10n/l10n.dart';
 
 enum _ZoneView { list, map }
 
@@ -169,11 +170,11 @@ class _GeofenceOperatorScreenState
     return Scaffold(
       backgroundColor: context.sg.surface,
       appBar: AppBar(
-        title: const Text('Geofences'),
+        title: Text(context.l10n.geofences),
         actions: [
           if (_disabledMessage == null)
             IconButton(
-              tooltip: _view == _ZoneView.list ? 'Map view' : 'List view',
+              tooltip: _view == _ZoneView.list ? context.l10n.mapView : context.l10n.listView,
               onPressed: () => setState(() => _view =
                   _view == _ZoneView.list ? _ZoneView.map : _ZoneView.list),
               icon: Icon(
@@ -183,7 +184,7 @@ class _GeofenceOperatorScreenState
               ),
             ),
           IconButton(
-            tooltip: 'Refresh',
+            tooltip: context.l10n.refresh,
             onPressed: _load,
             icon: const Icon(Icons.refresh_rounded),
           ),
@@ -193,15 +194,15 @@ class _GeofenceOperatorScreenState
           ? FloatingActionButton.extended(
               onPressed: () => _openEditor(),
               icon: const Icon(Icons.add_location_alt_outlined),
-              label: const Text('New zone'),
+              label: Text(context.l10n.newZone),
             )
           : null,
       body: _disabledMessage != null
           ? SgEmptyState(
               icon: Icons.lock_outline_rounded,
-              title: 'Geofencing add-on not enabled',
+              title: context.l10n.geofencingAddOnNotEnabled,
               subtitle: _disabledMessage,
-              actionLabel: 'Check again',
+              actionLabel: context.l10n.checkAgain,
               onAction: _load,
             )
           : Column(
@@ -258,7 +259,7 @@ class _GeofenceOperatorScreenState
                   onSubmitted: (_) => _load(),
                   decoration: InputDecoration(
                     isDense: true,
-                    hintText: 'Search zones',
+                    hintText: context.l10n.searchZones,
                     prefixIcon: const Icon(Icons.search_rounded),
                     border: const OutlineInputBorder(),
                     suffixIcon: _search.text.isEmpty
@@ -278,13 +279,13 @@ class _GeofenceOperatorScreenState
                 child: DropdownButtonFormField<int?>(
                   initialValue: _vehicleId,
                   isExpanded: true,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     isDense: true,
-                    labelText: 'Vehicle',
-                    border: OutlineInputBorder(),
+                    labelText: context.l10n.vehicleIdLabel,
+                    border: const OutlineInputBorder(),
                   ),
                   items: [
-                    const DropdownMenuItem(value: null, child: Text('All')),
+                    DropdownMenuItem(value: null, child: Text(context.l10n.all)),
                     ...vehicles.map(
                       (v) => DropdownMenuItem(
                         value: v.vehicleId,
@@ -332,10 +333,10 @@ class _GeofenceOperatorScreenState
     if (_rows.isEmpty) {
       return SgEmptyState(
         icon: Icons.fence_outlined,
-        title: 'No geofences match',
+        title: context.l10n.noGeofencesMatch,
         subtitle: _canManage
-            ? 'Adjust the filters or tap "New zone" to draw one.'
-            : 'Adjust the filters, or ask an admin to create zones.',
+            ? context.l10n.adjustFiltersOrTapNewZone
+            : context.l10n.adjustFiltersOrAskAdminTo,
       );
     }
     return RefreshIndicator(
@@ -493,7 +494,7 @@ class _GeofenceOperatorScreenState
             top: 12,
             child: SgCard(
               child: Text(
-                'No geofences match the current filters.',
+                context.l10n.noGeofencesMatchCurrentFilters,
                 style: TextStyle(color: context.sg.textSecondary),
               ),
             ),

@@ -5,6 +5,7 @@ import '../../../core/constants/app_theme.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import '../data/operator_insights_api.dart';
 import '../../../core/errors/error_handler.dart';
+import '../../../core/l10n/l10n.dart';
 
 const _prompts = [
   'Show all vehicles offline more than 15 minutes',
@@ -45,12 +46,12 @@ class _OperatorAiScreenState extends ConsumerState<OperatorAiScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: context.sg.surface,
-      appBar: AppBar(title: const Text('AI insights')),
+      appBar: AppBar(title: Text(context.l10n.aiInsights)),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           Text(
-            'Scoped fleet queries run on the server. Open Copilot for free-form chat.',
+            context.l10n.scopedFleetQueriesRunOnServer,
             style: TextStyle(color: context.sg.textSecondary),
           ),
           const SizedBox(height: 16),
@@ -68,7 +69,7 @@ class _OperatorAiScreenState extends ConsumerState<OperatorAiScreen> {
           OutlinedButton.icon(
             onPressed: () => context.push('/ai'),
             icon: const Icon(Icons.chat_outlined),
-            label: const Text('Open AI Copilot'),
+            label: Text(context.l10n.openAiCopilot),
           ),
           if (_loading) ...[
             const SizedBox(height: 24),

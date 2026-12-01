@@ -7,6 +7,7 @@ import '../../alerts/domain/gps_alert_models.dart';
 import '../../fleet/domain/fleet_models.dart';
 import '../data/geofence_api.dart';
 import '../domain/geofence_models.dart';
+import '../../../core/l10n/l10n.dart';
 
 Future<void> showGeofenceDetailSheet(
   BuildContext context, {
@@ -128,7 +129,7 @@ class _GeofenceDetailState extends ConsumerState<_GeofenceDetail> {
             ),
             if (widget.canManage)
               IconButton(
-                tooltip: 'Edit zone',
+                tooltip: context.l10n.editZone,
                 onPressed: widget.onEdit,
                 icon: const Icon(Icons.edit_outlined),
               ),
@@ -142,11 +143,11 @@ class _GeofenceDetailState extends ConsumerState<_GeofenceDetail> {
         const SizedBox(height: 4),
         Text(
           z.alertOnEnter || z.alertOnExit
-              ? 'Alerts: ${[
+              ? context.l10n.alerts2([
                   if (z.alertOnEnter) 'enter',
                   if (z.alertOnExit) 'exit',
-                ].join(' & ')}'
-              : 'Alerts off — edit the zone to enable enter/exit alerts.',
+                ].join(' & '))
+              : context.l10n.alertsOffEditZoneToEnable,
           style: TextStyle(
             color: z.alertOnEnter || z.alertOnExit
                 ? p.textSecondary
@@ -175,9 +176,7 @@ class _GeofenceDetailState extends ConsumerState<_GeofenceDetail> {
                 overflow: TextOverflow.ellipsis,
               ),
               subtitle: Text(
-                '${s.isInside ? 'Inside' : 'Outside'} since '
-                '${formatFreshness(s.sinceUtc)} · position '
-                '${formatFreshness(s.lastPositionUtc)}',
+                context.l10n.sincePosition(s.isInside ? context.l10n.inside : context.l10n.outside, formatFreshness(s.sinceUtc), formatFreshness(s.lastPositionUtc)),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: p.textSecondary),
@@ -220,12 +219,12 @@ class _GeofenceDetailState extends ConsumerState<_GeofenceDetail> {
                 color: AppColors.primary,
               ),
               title: Text(
-                e.registrationNumber ?? e.vehicleName ?? 'Vehicle #${e.vehicleId}',
+                e.registrationNumber ?? e.vehicleName ?? context.l10n.vehicle(e.vehicleId),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
               subtitle: Text(
-                '${e.eventType.contains('enter') ? 'Entered' : 'Exited'} · '
+                '${e.eventType.contains('enter') ? context.l10n.entered : context.l10n.exited} · '
                 '${formatFreshness(e.timestamp)}',
                 style: TextStyle(color: p.textSecondary),
               ),

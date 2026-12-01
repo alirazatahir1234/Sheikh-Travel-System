@@ -8,6 +8,7 @@ import '../../../core/constants/app_theme.dart';
 import '../../../core/errors/error_handler.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import '../../../core/time/tenant_time.dart';
+import '../../../core/l10n/l10n.dart';
 
 class GpsTripSummary {
   const GpsTripSummary({
@@ -131,7 +132,7 @@ class _GpsTripsScreenState extends ConsumerState<GpsTripsScreen> {
     return Scaffold(
       backgroundColor: context.sg.surface,
       appBar: AppBar(
-        title: const Text('GPS trips'),
+        title: Text(context.l10n.gpsTrips),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
@@ -173,11 +174,11 @@ class _GpsTripsScreenState extends ConsumerState<GpsTripsScreen> {
                 : _error != null
                     ? SgErrorView(message: _error!, onRetry: _load)
                     : _trips.isEmpty
-                        ? const SgEmptyState(
+                        ? SgEmptyState(
                             icon: Icons.route_outlined,
-                            title: 'No GPS trips in this range',
+                            title: context.l10n.noGpsTripsInThisRange,
                             subtitle:
-                                'Select another date range or pull to refresh.',
+                                context.l10n.selectAnotherDateRangeOrPull,
                           )
                         : RefreshIndicator(
                             onRefresh: _load,
@@ -235,15 +236,15 @@ class _GpsTripsScreenState extends ConsumerState<GpsTripsScreen> {
                                         children: [
                                           if (t.distanceKm != null)
                                             Text(
-                                              '${t.distanceKm!.toStringAsFixed(1)} km',
+                                              context.l10n.km2(t.distanceKm!.toStringAsFixed(1)),
                                               style: const TextStyle(
                                                   fontWeight: FontWeight.w600),
                                             ),
                                           if (t.durationMinutes != null)
-                                            Text('${t.durationMinutes} min'),
+                                            Text(context.l10n.min(t.durationMinutes ?? 0)),
                                           if (t.maxSpeedKmh != null)
                                             Text(
-                                              'max ${t.maxSpeedKmh!.toStringAsFixed(0)} km/h',
+                                              context.l10n.maxKmH(t.maxSpeedKmh!.toStringAsFixed(0)),
                                             ),
                                         ],
                                       ),

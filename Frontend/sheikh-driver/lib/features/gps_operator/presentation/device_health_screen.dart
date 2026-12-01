@@ -8,6 +8,7 @@ import '../../../shared/widgets/sg_ui.dart';
 import '../../fleet/presentation/vehicle_commands_sheet.dart';
 import '../../fleet/presentation/vehicle_detail_screen.dart';
 import '../../../core/time/tenant_time.dart';
+import '../../../core/l10n/l10n.dart';
 
 class DeviceHealthScreen extends ConsumerWidget {
   const DeviceHealthScreen({super.key, required this.vehicleId});
@@ -23,11 +24,11 @@ class DeviceHealthScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: context.sg.surface,
       appBar: AppBar(
-        title: const Text('Device health'),
+        title: Text(context.l10n.deviceHealth),
         actions: [
           if (canCommands)
             IconButton(
-              tooltip: 'Commands',
+              tooltip: context.l10n.commands,
               icon: const Icon(Icons.power_settings_new_outlined),
               onPressed: () => showVehicleCommandsSheet(context, vehicleId),
             ),
@@ -94,7 +95,7 @@ class DeviceHealthScreen extends ConsumerWidget {
                 FilledButton.icon(
                   onPressed: () => showVehicleCommandsSheet(context, vehicleId),
                   icon: const Icon(Icons.terminal_rounded),
-                  label: const Text('Device commands'),
+                  label: Text(context.l10n.deviceCommands),
                 ),
             ],
           );

@@ -8,6 +8,7 @@ import '../../../core/constants/app_theme.dart';
 import '../../../core/errors/error_handler.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import '../../../core/time/tenant_time.dart';
+import '../../../core/l10n/l10n.dart';
 
 class GpsFuelDashboardScreen extends ConsumerStatefulWidget {
   const GpsFuelDashboardScreen({super.key});
@@ -63,7 +64,7 @@ class _GpsFuelDashboardScreenState
     return Scaffold(
       backgroundColor: context.sg.surface,
       appBar: AppBar(
-        title: const Text('Fuel dashboard'),
+        title: Text(context.l10n.fuelDashboard),
         actions: [
           IconButton(
             onPressed: _loading ? null : _load,
@@ -111,7 +112,7 @@ class _GpsFuelDashboardScreenState
                       ),
                       const SizedBox(height: 20),
                       Text(
-                        'Open a vehicle → Fuel tab for per-vehicle history. Theft and refill detection follow GPS analytics when telemetry is available.',
+                        context.l10n.openVehicleFuelTabForPer,
                         style: TextStyle(
                           color: context.sg.textSecondary,
                           height: 1.4,

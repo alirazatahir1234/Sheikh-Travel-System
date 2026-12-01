@@ -6,6 +6,7 @@ import '../../../core/constants/app_theme.dart';
 import '../../../core/errors/error_handler.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import '../../../core/time/tenant_time.dart';
+import '../../../core/l10n/l10n.dart';
 
 class GpsMileageDashboardScreen extends ConsumerStatefulWidget {
   const GpsMileageDashboardScreen({super.key});
@@ -75,7 +76,7 @@ class _GpsMileageDashboardScreenState
     return Scaffold(
       backgroundColor: context.sg.surface,
       appBar: AppBar(
-        title: const Text('Mileage dashboard'),
+        title: Text(context.l10n.mileageDashboard),
         actions: [
           IconButton(
             onPressed: _loading ? null : _load,
@@ -126,13 +127,13 @@ class _GpsMileageDashboardScreenState
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'Distance',
+                                    context.l10n.distance,
                                     style: TextStyle(
                                         color: context.sg.textSecondary),
                                   ),
                                   const SizedBox(height: 6),
                                   Text(
-                                    '${(_n('distanceKm', 'DistanceKm') ?? _n('totalDistanceKm', 'TotalDistanceKm') ?? 0).toStringAsFixed(1)} km',
+                                    context.l10n.km2((_n('distanceKm', 'DistanceKm') ?? _n('totalDistanceKm', 'TotalDistanceKm') ?? 0).toStringAsFixed(1)),
                                     style: const TextStyle(
                                       fontSize: 28,
                                       fontWeight: FontWeight.w800,
@@ -140,13 +141,13 @@ class _GpsMileageDashboardScreenState
                                   ),
                                   const SizedBox(height: 12),
                                   Text(
-                                    'Avg daily: ${(_n('avgDailyKm', 'AvgDailyKm') ?? 0).toStringAsFixed(1)} km',
+                                    context.l10n.avgDailyKm((_n('avgDailyKm', 'AvgDailyKm') ?? 0).toStringAsFixed(1)),
                                     style: TextStyle(
                                       color: context.sg.textSecondary,
                                     ),
                                   ),
                                   Text(
-                                    'Driving: ${(_n('drivingMinutes', 'DrivingMinutes') ?? 0)} min',
+                                    context.l10n.drivingMin((_n('drivingMinutes', 'DrivingMinutes') ?? 0)),
                                     style: TextStyle(
                                       color: context.sg.textSecondary,
                                     ),
@@ -156,7 +157,7 @@ class _GpsMileageDashboardScreenState
                             ),
                             const SizedBox(height: 12),
                             Text(
-                              'Open vehicle history playback for route-level mileage and trip trends.',
+                              context.l10n.openVehicleHistoryPlaybackForRoute,
                               style: TextStyle(
                                 color: context.sg.textSecondary,
                                 height: 1.4,

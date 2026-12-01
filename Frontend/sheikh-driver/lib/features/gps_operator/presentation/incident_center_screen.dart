@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../alerts/presentation/alerts_notifier.dart';
+import '../../../core/l10n/l10n.dart';
 
 const _incidentTypes = [
   ('SOS', 'sos'),
@@ -20,12 +21,12 @@ class IncidentCenterScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
       backgroundColor: context.sg.surface,
-      appBar: AppBar(title: const Text('Incident center')),
+      appBar: AppBar(title: Text(context.l10n.incidentCenter)),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           Text(
-            'Jump to live alert queues filtered by incident type.',
+            context.l10n.jumpToLiveAlertQueuesFiltered,
             style: TextStyle(color: context.sg.textSecondary),
           ),
           const SizedBox(height: 16),
