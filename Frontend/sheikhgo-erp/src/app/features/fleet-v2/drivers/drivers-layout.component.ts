@@ -4,6 +4,8 @@ import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, Router, RouterOutlet } from '@angular/router';
 import { last, take } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
+import { TenantBranding, TenantConfigService } from '../../../core/services/tenant-config.service';
+import { TenantContextService } from '../../../core/services/tenant-context.service';
 import { toZonedDateInput, zonedAddDays } from '../../../core/utils/zoned-time.util';
 import { FleetApi } from '../core/fleet-api.service';
 import { DUTY, downloadBlob } from '../core/format';
@@ -45,6 +47,25 @@ export function driverFormProblems(name: string, d: DriverProfileData, todayIso:
   return p;
 }
 
+/**
+ * The company code a driver types in the app when the same phone and password exist in two companies:
+ * the selected company's slug for a platform user, else the signed-in user's own company slug from branding.
+ * Null (line hidden) for All companies, no company picked, a stale branding of another company, or "default"
+ * (the API treats "default" as no code).
+ */
+export function driverAppCompanyCode(
+  ctx: Pick<TenantContextService, 'isAllCompanies' | 'canUseSwitcher' | 'currentTenantId' | 'currentTenant'>,
+  homeTenantId: number | null | undefined,
+  branding: Pick<TenantBranding, 'id' | 'slug'> | null | undefined,
+): string | null {
+  if (ctx.isAllCompanies) return null;
+  let slug: string | null | undefined;
+  if (ctx.canUseSwitcher) slug = ctx.currentTenant && ctx.currentTenant.id === ctx.currentTenantId ? ctx.currentTenant.slug : null;
+  else slug = branding && homeTenantId != null && branding.id === homeTenantId ? branding.slug : null;
+  const code = (slug ?? '').trim().toLowerCase();
+  return code && code !== 'default' ? code : null;
+}
+
 function csvCell(v: unknown): string {
   let s = v == null ? '' : String(v);
   if (/^[=+\-@]/.test(s)) s = "'" + s;
@@ -61,6 +82,7 @@ function csvCell(v: unknown): string {
       <button type="button" class="btn" (click)="exportExcel()">Export Excel</button>
       @if (canCreate) { <button type="button" class="btn primary" (click)="addOpen.set(true)" [disabled]="tenant.isAllCompanies()">+ Add driver</button> }
     </sg-section-header>
+    @if (companyCode(); as code) { <p class="muted company-code">Driver app company code: <b>{{ code }}</b></p> }
     <router-outlet />
 
     @if (addOpen()) {
@@ -118,7 +140,8 @@ function csvCell(v: unknown): string {
     }
   `,
   styles: [`.form{padding:20px 24px;display:flex;flex-direction:column;gap:14px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
-    .problems{margin:0;padding-left:18px;color:var(--bad-fg);font-size:13px}`],
+    .problems{margin:0;padding-left:18px;color:var(--bad-fg);font-size:13px}
+    .company-code{margin:0 0 8px;font-size:12px}`],
 })
 export class DriversLayoutComponent {
   private api = inject(FleetApi);
@@ -127,9 +150,12 @@ export class DriversLayoutComponent {
   private router = inject(Router);
   private route = inject(ActivatedRoute);
   private dialog = inject(MatDialog);
+  private auth = inject(AuthService);
+  private ctx = inject(TenantContextService);
+  private config = inject(TenantConfigService);
   private addParam = queryParam('add');
   /** As the old /drivers/new route required. */
-  readonly canCreate = inject(AuthService).hasPermission('Driver.Create');
+  readonly canCreate = this.auth.hasPermission('Driver.Create');
   readonly genders = DRIVER_GENDERS;
   readonly nationalities = DRIVER_NATIONALITIES;
 
@@ -141,6 +167,8 @@ export class DriversLayoutComponent {
   choices = signal<FormChoices>({ branches: [], departments: [], currencies: [] });
   tried = signal(false);
   problems = signal<string[]>([]);
+  /** Read-only hint for the rare driver login that asks for a company code. */
+  companyCode = signal<string | null>(null);
   readonly today = toZonedDateInput(new Date());
   readonly tomorrow = toZonedDateInput(zonedAddDays(new Date(), 1));
   readonly dobMax = adultBornBy(this.today);
@@ -152,6 +180,8 @@ export class DriversLayoutComponent {
         // the tab badge needs no safety scores: first answer only
         this.api.roster({}).pipe(take(1)).subscribe((r) => this.tabs.set(this.makeTabs(r.rows.filter((x) => x.verification === 'Pending').length)));
         this.api.formChoices().subscribe((c) => this.choices.set(c));
+        this.config.loadBranding().pipe(take(1)).subscribe((b) =>
+          this.companyCode.set(driverAppCompanyCode(this.ctx, this.auth.getCurrentUser()?.tenantId, b)));
       });
     });
     // The old register page's address (/drivers/new) redirects here with ?add=1.
