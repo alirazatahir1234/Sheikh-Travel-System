@@ -200,8 +200,15 @@ export class AiDockComponent implements OnInit, OnChanges {
 
   /** One-tap questions above the input; on a page with a vehicle they ask about that vehicle. */
   get quickChips(): QuickChip[] {
-    return quickChips(this.lastErpVehicleId);
+    // Same array until the page vehicle changes: a new array on every change detection makes *ngFor
+    // rebuild the buttons, and on pages with Chart.js (whose DOM observer runs in the Angular zone)
+    // that rebuild triggers the next change detection — the tab froze on the dashboard.
+    if (!this.chipsCache || this.chipsCache.vehicleId !== this.lastErpVehicleId) {
+      this.chipsCache = { vehicleId: this.lastErpVehicleId, chips: quickChips(this.lastErpVehicleId) };
+    }
+    return this.chipsCache.chips;
   }
+  private chipsCache: { vehicleId: number | null; chips: QuickChip[] } | null = null;
 
   useQuickChip(chip: QuickChip): void {
     if (chip.send) {
