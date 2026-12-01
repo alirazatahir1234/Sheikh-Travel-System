@@ -82,6 +82,11 @@ Future<void> _backgroundGpsMaintenance({required bool captureFix}) async {
     }
   }
 
+  // The foreground GPS tracker owns the queue while the session is active.
+  // Opening the same Hive box from both isolates concurrently corrupts it, so
+  // WorkManager only drains when the foreground is off (app backgrounded/killed).
+  if (GpsSessionStore.isActive) return;
+
   if (LocationQueue.isEmpty) return;
 
   try {
