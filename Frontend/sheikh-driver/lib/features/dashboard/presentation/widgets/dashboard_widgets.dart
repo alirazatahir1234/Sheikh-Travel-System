@@ -136,17 +136,31 @@ class OpsHeaderCard extends ConsumerWidget {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Image.asset(
-                        AppBrand.logoOnLightAsset,
-                        height: 36,
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, __, ___) => Image.asset(
-                          AppBrand.logoAsset,
+                      Builder(builder: (context) {
+                        // The official logo sits on an opaque white plate, which
+                        // reads as a white tile in dark mode — use the nexus mark
+                        // there instead.
+                        final dark = Theme.of(context).brightness ==
+                            Brightness.dark;
+                        final primary = dark
+                            ? AppBrand.logoAsset
+                            : AppBrand.logoOnLightAsset;
+                        final fallback = dark
+                            ? AppBrand.logoOnLightAsset
+                            : AppBrand.logoAsset;
+                        return Image.asset(
+                          primary,
                           height: 36,
                           fit: BoxFit.contain,
-                          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                        ),
-                      ),
+                          errorBuilder: (_, __, ___) => Image.asset(
+                            fallback,
+                            height: 36,
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, __, ___) =>
+                                const SizedBox.shrink(),
+                          ),
+                        );
+                      }),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(
