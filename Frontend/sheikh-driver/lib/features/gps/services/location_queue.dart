@@ -54,9 +54,17 @@ class QueuedLocation {
         'recordedAtUtc':
             DateTime.fromMillisecondsSinceEpoch(ts, isUtc: true)
                 .toIso8601String(),
-        if (heading != null && heading! >= 0) 'heading': heading,
+        if (hasReliableHeading) 'heading': heading,
         if (accuracy != null) 'accuracy': accuracy,
       };
+
+  /// Minimum speed (km/h, = 1 m/s) for the bearing to mean anything.
+  static const kMinHeadingSpeedKmh = 3.6;
+
+  /// Android reports no bearing as 0.0 ("north"), and a stopped or crawling
+  /// vehicle has no real direction, so heading is only sent while moving.
+  bool get hasReliableHeading =>
+      heading != null && heading! >= 0 && speed >= kMinHeadingSpeedKmh;
 
   factory QueuedLocation.fromMap(Map map) => QueuedLocation(
         vehicleId: map['vehicleId'] as int,

@@ -38,6 +38,22 @@ void main() {
       expect(loc(heading: 90).toApiJson()['heading'], 90);
     });
 
+    test('drops the heading when stopped or crawling (Low #11)', () {
+      QueuedLocation at(double speedKmh) => QueuedLocation(
+            vehicleId: 7,
+            lat: 31.5204,
+            lng: 74.3587,
+            speed: speedKmh,
+            ts: fixAt.millisecondsSinceEpoch,
+            // Android turns "no bearing" into 0.0, which reads as north.
+            heading: 0,
+          );
+      expect(at(0).toApiJson().containsKey('heading'), isFalse);
+      expect(at(3.5).toApiJson().containsKey('heading'), isFalse);
+      expect(at(3.6).toApiJson()['heading'], 0);
+      expect(at(40).toApiJson()['heading'], 0);
+    });
+
     test('reads rows queued by older builds (no heading/accuracy)', () {
       final old = QueuedLocation.fromMap({
         'vehicleId': 3,
