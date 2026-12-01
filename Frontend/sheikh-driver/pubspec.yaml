@@ -87,6 +87,8 @@ flutter:
   generate: true
   uses-material-design: true
   assets:
+    - assets/config.json
+    - assets/config.sample.json
     - assets/icon/app_icon.png
     - assets/branding/sheikhgo_nexus_logo.png
     - assets/branding/sheikhgo_logo_official.png
