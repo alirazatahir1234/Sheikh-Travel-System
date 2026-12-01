@@ -530,9 +530,11 @@ class _ProfileHeaderCard extends StatelessWidget {
               width: double.infinity,
               height: 44,
               child: OutlinedButton.icon(
+                // Opens a read-only sheet: there is no profile edit API on
+                // mobile yet, so the button must not promise editing.
                 onPressed: onEdit,
-                icon: const Icon(Icons.edit_outlined, size: 18),
-                label: const Text('Edit Profile'),
+                icon: const Icon(Icons.badge_outlined, size: 18),
+                label: const Text('View details'),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.primary,
                   side: BorderSide(
