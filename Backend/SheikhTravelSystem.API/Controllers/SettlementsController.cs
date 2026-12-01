@@ -19,6 +19,11 @@ public class SettlementsController : BaseApiController
     public async Task<IActionResult> GetById(int id)
         => Ok(await Mediator.Send(new GetSettlementByIdQuery(id)));
 
+    [HttpGet("owner-earnings")]
+    public async Task<IActionResult> GetOwnerEarnings(
+        [FromQuery] DateTime? from, [FromQuery] DateTime? to)
+        => Ok(await Mediator.Send(new GetOwnerEarningsQuery(from, to)));
+
     [RequirePermission(FinancePermissions.SettlementManage)]
     [HttpPost("generate")]
     public async Task<IActionResult> GenerateDraft([FromBody] GenerateDraftSettlementCommand command)
