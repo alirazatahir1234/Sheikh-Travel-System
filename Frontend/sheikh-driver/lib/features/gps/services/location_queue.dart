@@ -21,6 +21,7 @@ class QueuedLocation {
     this.bookingId,
     this.heading,
     this.accuracy,
+    this.isMocked = false,
   });
 
   final int vehicleId;
@@ -32,6 +33,10 @@ class QueuedLocation {
   final double? heading;
   final double? accuracy;
 
+  /// The OS flagged this fix as a mock location (fake-GPS app). Sent so the
+  /// server can flag or reject spoofed trails rather than trust them.
+  final bool isMocked;
+
   Map<String, dynamic> toMap() => {
         'vehicleId': vehicleId,
         'lat': lat,
@@ -41,6 +46,7 @@ class QueuedLocation {
         if (bookingId != null) 'bookingId': bookingId,
         if (heading != null) 'heading': heading,
         if (accuracy != null) 'accuracy': accuracy,
+        if (isMocked) 'isMocked': true,
       };
 
   /// Body for `POST /driver-app/location` and one item of `/location/batch`.
@@ -57,6 +63,7 @@ class QueuedLocation {
                 .toIso8601String(),
         if (hasReliableHeading) 'heading': heading,
         if (accuracy != null) 'accuracy': accuracy,
+        if (isMocked) 'isMocked': true,
       };
 
   /// Minimum speed (km/h, = 1 m/s) for the bearing to mean anything.
@@ -76,6 +83,7 @@ class QueuedLocation {
         bookingId: map['bookingId'] as int?,
         heading: (map['heading'] as num?)?.toDouble(),
         accuracy: (map['accuracy'] as num?)?.toDouble(),
+        isMocked: map['isMocked'] as bool? ?? false,
       );
 }
 

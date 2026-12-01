@@ -77,6 +77,7 @@ Future<void> _backgroundGpsMaintenance({required bool captureFix}) async {
             bookingId: GpsSessionStore.bookingId,
             heading: pos.heading,
             accuracy: pos.accuracy,
+            isMocked: pos.isMocked,
           ));
         }
       } catch (_) {}

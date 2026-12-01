@@ -242,6 +242,22 @@ void main() {
       expect(out['customerName'], 'Ali');
       expect(out['id'], 1);
     });
+
+    test('drops maps/directions URLs that embed the exact coordinates (M027)',
+        () {
+      final out = TripsCache.sanitizeForDisk({
+        'id': 2,
+        'googleMapsUrl':
+            'https://maps.google.com/?q=31.520412,74.358731',
+        'googleDirectionsUrl':
+            'https://maps.google.com/dir/?destination=31.520412,74.358731',
+        'pickupLatitude': 31.520412,
+      });
+      expect(out.containsKey('googleMapsUrl'), isFalse);
+      expect(out.containsKey('googleDirectionsUrl'), isFalse);
+      // The rounded coordinate still survives for an offline area view.
+      expect(out['pickupLatitude'], 31.52);
+    });
   });
 
   group('ErrorHandler.message (M5)', () {

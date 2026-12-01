@@ -309,6 +309,7 @@ class BackgroundGpsTracker extends ChangeNotifier {
       bookingId: GpsSessionStore.bookingId,
       heading: pos.heading,
       accuracy: pos.accuracy,
+      isMocked: pos.isMocked,
     );
 
     // Throttle posts when power-saving (still queue every fix).
