@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sheikh_go_driver/core/constants/app_theme.dart';
@@ -9,13 +8,13 @@ import 'package:sheikh_go_driver/core/security/secure_screen.dart';
 import 'package:sheikh_go_driver/features/auth/data/auth_repository.dart';
 import 'package:sheikh_go_driver/features/auth/domain/auth_models.dart';
 
-final _owner = FleetSession(
+const _owner = FleetSession(
   accessToken: 'a',
   refreshToken: 'r',
   userId: 7,
   tenantId: 3,
   displayName: 'Owner',
-  roles: const [FleetRole.owner],
+  roles: [FleetRole.owner],
   permissions: FleetPermissions.driverDefaults,
   authMode: AuthMode.staff,
 );

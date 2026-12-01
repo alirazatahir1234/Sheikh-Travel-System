@@ -26,13 +26,13 @@ class _FakeApi implements DashboardApi {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-final _driver = FleetSession(
+const _driver = FleetSession(
   accessToken: 'a',
   refreshToken: 'r',
   userId: 7,
   tenantId: 3,
   displayName: 'Driver',
-  roles: const [FleetRole.driver],
+  roles: [FleetRole.driver],
   permissions: FleetPermissions.driverDefaults,
   authMode: AuthMode.driver,
   driverId: 70,
