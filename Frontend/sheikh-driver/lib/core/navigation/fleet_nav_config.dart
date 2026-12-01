@@ -457,12 +457,8 @@ abstract final class FleetNavConfig {
       route: '/finance',
       isVisible: _financeMenu,
     ),
-    MoreMenuEntry(
-      label: 'Users',
-      icon: Icons.manage_accounts_outlined,
-      route: '/users',
-      isVisible: _usersMenu,
-    ),
+    // 'Users' is hidden until user management exists on mobile (the
+    // /users route still opens the Coming Soon page for old deep links).
     MoreMenuEntry(
       label: 'Attendance',
       icon: Icons.access_time_outlined,
@@ -811,7 +807,6 @@ abstract final class FleetNavConfig {
   static bool _bookingsMenu(FleetSession s) => s.canSeeBookingsTab;
   static bool _financeMenu(FleetSession s) => s.canSeeFinanceTab;
   static bool _ownerFinance(FleetSession s) => s.canSeeOwnerEarnings;
-  static bool _usersMenu(FleetSession s) => s.canSeeUsersTab;
   static bool _aiMenu(FleetSession s) => s.canSeeAiTab;
   static bool _gpsOperatorOps(FleetSession s) =>
       s.isGpsOperator || s.hasRole(FleetRole.superAdmin);
