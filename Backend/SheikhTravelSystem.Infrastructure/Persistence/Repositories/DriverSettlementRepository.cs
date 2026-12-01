@@ -337,6 +337,110 @@ public sealed class DriverSettlementRepository(IDbConnectionFactory dbFactory) :
             cancellationToken: cancellationToken));
     }
 
+    public async Task<OwnerEarningsSummaryDto> GetOwnerEarningsAsync(
+        int tenantId, DateTime from, DateTime to, CancellationToken cancellationToken = default)
+    {
+        using var connection = dbFactory.CreateConnection();
+        var now = DateTime.UtcNow;
+        var today = now.Date;
+        var weekStart = today.AddDays(-(int)today.DayOfWeek);
+        var monthStart = new DateTime(today.Year, today.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+        const int completedBooking = (int)BookingStatus.Completed;
+
+        var grossRevenue = await connection.ExecuteScalarAsync<decimal>(new CommandDefinition(
+            @"SELECT ISNULL(SUM(TotalAmount), 0) FROM Bookings
+              WHERE TenantId = @TenantId AND Status = @Completed AND IsDeleted = 0
+                AND PickupTime BETWEEN @From AND @To",
+            new { TenantId = tenantId, Completed = completedBooking, From = from, To = to },
+            cancellationToken: cancellationToken));
+
+        var (driverShare, settlementCount) = await connection.QuerySingleAsync<(decimal, int)>(new CommandDefinition(
+            @"SELECT ISNULL(SUM(Payable), 0), COUNT(*)
+              FROM DriverSettlements
+              WHERE TenantId = @TenantId AND IsDeleted = 0 AND Status != 'Draft'
+                AND PeriodEnd BETWEEN @From AND @To",
+            new { TenantId = tenantId, From = from, To = to },
+            cancellationToken: cancellationToken));
+
+        var fuelCost = await connection.ExecuteScalarAsync<decimal>(new CommandDefinition(
+            @"SELECT ISNULL(SUM(TotalCost), 0) FROM FuelLogs
+              WHERE TenantId = @TenantId AND IsDeleted = 0
+                AND COALESCE(FuelDate, CreatedAt) BETWEEN @From AND @To",
+            new { TenantId = tenantId, From = from, To = to },
+            cancellationToken: cancellationToken));
+
+        var tripCount = await connection.ExecuteScalarAsync<int>(new CommandDefinition(
+            @"SELECT COUNT(*) FROM Bookings
+              WHERE TenantId = @TenantId AND Status = @Completed AND IsDeleted = 0
+                AND PickupTime BETWEEN @From AND @To",
+            new { TenantId = tenantId, Completed = completedBooking, From = from, To = to },
+            cancellationToken: cancellationToken));
+
+        var todayGross = await connection.ExecuteScalarAsync<decimal>(new CommandDefinition(
+            @"SELECT ISNULL(SUM(TotalAmount), 0) FROM Bookings
+              WHERE TenantId = @TenantId AND Status = @Completed AND IsDeleted = 0
+                AND PickupTime BETWEEN @From AND @To",
+            new { TenantId = tenantId, Completed = completedBooking, From = today, To = now },
+            cancellationToken: cancellationToken));
+
+        var weekGross = await connection.ExecuteScalarAsync<decimal>(new CommandDefinition(
+            @"SELECT ISNULL(SUM(TotalAmount), 0) FROM Bookings
+              WHERE TenantId = @TenantId AND Status = @Completed AND IsDeleted = 0
+                AND PickupTime BETWEEN @From AND @To",
+            new { TenantId = tenantId, Completed = completedBooking, From = weekStart, To = now },
+            cancellationToken: cancellationToken));
+
+        var monthGross = await connection.ExecuteScalarAsync<decimal>(new CommandDefinition(
+            @"SELECT ISNULL(SUM(TotalAmount), 0) FROM Bookings
+              WHERE TenantId = @TenantId AND Status = @Completed AND IsDeleted = 0
+                AND PickupTime BETWEEN @From AND @To",
+            new { TenantId = tenantId, Completed = completedBooking, From = monthStart, To = now },
+            cancellationToken: cancellationToken));
+
+        var dailyRows = (await connection.QueryAsync<(DateTime Date, decimal GrossRevenue, int TripCount)>(new CommandDefinition(
+            @"SELECT CAST(PickupTime AS DATE) AS Date,
+                     ISNULL(SUM(TotalAmount), 0) AS GrossRevenue,
+                     COUNT(*) AS TripCount
+              FROM Bookings
+              WHERE TenantId = @TenantId AND Status = @Completed AND IsDeleted = 0
+                AND PickupTime BETWEEN @From AND @To
+              GROUP BY CAST(PickupTime AS DATE)
+              ORDER BY Date",
+            new { TenantId = tenantId, Completed = completedBooking, From = from, To = to },
+            cancellationToken: cancellationToken))).ToList();
+
+        var ownerRemaining = grossRevenue - driverShare - fuelCost;
+        var ratio = grossRevenue > 0 ? (double)(ownerRemaining / grossRevenue) : 0d;
+        var driverRatio = grossRevenue > 0 ? (double)(driverShare / grossRevenue) : 0d;
+
+        var daily = dailyRows.Select(r =>
+        {
+            var dayDriverShare = Math.Round(r.GrossRevenue * (decimal)driverRatio, 2);
+            var dayOwnerRemaining = Math.Round(r.GrossRevenue * (decimal)ratio, 2);
+            return new OwnerEarningsDayDto(r.Date, r.GrossRevenue, dayDriverShare, dayOwnerRemaining, r.TripCount);
+        }).ToList();
+
+        // Snap period estimates to the actual totals to avoid rounding drift.
+        decimal SnapPeriod(decimal gross) =>
+            grossRevenue > 0 ? Math.Round(gross - gross * driverShare / grossRevenue - gross * fuelCost / grossRevenue, 2) : 0;
+
+        return new OwnerEarningsSummaryDto(
+            FromDate: from,
+            ToDate: to,
+            GrossTripRevenue: grossRevenue,
+            DriverShare: driverShare,
+            OwnerRemaining: ownerRemaining,
+            FuelCost: fuelCost,
+            CompletedTripCount: tripCount,
+            SettlementCount: settlementCount,
+            DriverShareSource: settlementCount > 0 ? "Settlement" : "None",
+            TodayOwnerRemaining: SnapPeriod(todayGross),
+            ThisWeekOwnerRemaining: SnapPeriod(weekGross),
+            ThisMonthOwnerRemaining: SnapPeriod(monthGross),
+            Daily: daily,
+            DailyDriverShareIsEstimate: settlementCount > 0);
+    }
+
     private sealed class SettlementHeaderRow
     {
         public int Id { get; init; }

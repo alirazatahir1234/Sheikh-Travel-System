@@ -56,4 +56,10 @@ public interface IDriverSettlementRepository
         decimal payable,
         string? notes,
         CancellationToken cancellationToken = default);
+
+    Task<OwnerEarningsSummaryDto> GetOwnerEarningsAsync(
+        int tenantId,
+        DateTime from,
+        DateTime to,
+        CancellationToken cancellationToken = default);
 }

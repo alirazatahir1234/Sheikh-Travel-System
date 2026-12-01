@@ -49,6 +49,29 @@ public class GetSettlementByIdQueryHandler(
 public record GetMyDriverSettlementsQuery(int Page = 1, int PageSize = 50)
     : IRequest<ApiResponse<PagedResult<SettlementDto>>>;
 
+public record GetOwnerEarningsQuery(DateTime? FromDate, DateTime? ToDate)
+    : IRequest<ApiResponse<OwnerEarningsSummaryDto>>;
+
+public class GetOwnerEarningsQueryHandler(
+    IDriverSettlementRepository settlementRepository,
+    ITenantContext tenantContext)
+    : IRequestHandler<GetOwnerEarningsQuery, ApiResponse<OwnerEarningsSummaryDto>>
+{
+    public async Task<ApiResponse<OwnerEarningsSummaryDto>> Handle(
+        GetOwnerEarningsQuery request, CancellationToken cancellationToken)
+    {
+        var now = DateTime.UtcNow;
+        var today = now.Date;
+        var weekStart = today.AddDays(-(int)today.DayOfWeek);
+        var monthStart = new DateTime(today.Year, today.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+        var from = request.FromDate ?? weekStart.AddDays(-21);
+        var to = request.ToDate ?? now;
+        var tenantId = tenantContext.GetRequiredTenantId();
+        var result = await settlementRepository.GetOwnerEarningsAsync(tenantId, from, to, cancellationToken);
+        return ApiResponse<OwnerEarningsSummaryDto>.SuccessResponse(result);
+    }
+}
+
 public class GetMyDriverSettlementsQueryHandler(
     IDriverSettlementRepository settlementRepository,
     ITenantContext tenantContext,
