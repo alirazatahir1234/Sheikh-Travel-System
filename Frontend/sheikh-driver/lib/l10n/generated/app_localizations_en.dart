@@ -12,6 +12,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appTitle => 'SheikhGo Tracking';
 
   @override
+  String get pageNotFoundTitle => 'Page not found';
+
+  @override
+  String get pageNotFoundBody =>
+      'This page does not exist or is no longer available.';
+
+  @override
+  String get goToDashboard => 'Go to dashboard';
+
+  @override
   String get settings => 'Settings';
 
   @override

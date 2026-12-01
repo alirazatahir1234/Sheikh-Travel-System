@@ -12,6 +12,15 @@ class AppLocalizationsAr extends AppLocalizations {
   String get appTitle => 'شيخ جو للتتبع';
 
   @override
+  String get pageNotFoundTitle => 'الصفحة غير موجودة';
+
+  @override
+  String get pageNotFoundBody => 'هذه الصفحة غير موجودة أو لم تعد متاحة.';
+
+  @override
+  String get goToDashboard => 'الذهاب إلى لوحة التحكم';
+
+  @override
   String get settings => 'الإعدادات';
 
   @override

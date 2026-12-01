@@ -104,6 +104,24 @@ abstract class AppLocalizations {
   /// **'SheikhGo Tracking'**
   String get appTitle;
 
+  /// No description provided for @pageNotFoundTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Page not found'**
+  String get pageNotFoundTitle;
+
+  /// No description provided for @pageNotFoundBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This page does not exist or is no longer available.'**
+  String get pageNotFoundBody;
+
+  /// No description provided for @goToDashboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to dashboard'**
+  String get goToDashboard;
+
   /// No description provided for @settings.
   ///
   /// In en, this message translates to:

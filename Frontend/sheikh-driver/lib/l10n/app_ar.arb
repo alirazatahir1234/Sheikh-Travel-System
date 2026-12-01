@@ -1,6 +1,9 @@
 {
   "@@locale": "ar",
   "appTitle": "شيخ جو للتتبع",
+  "pageNotFoundTitle": "الصفحة غير موجودة",
+  "pageNotFoundBody": "هذه الصفحة غير موجودة أو لم تعد متاحة.",
+  "goToDashboard": "الذهاب إلى لوحة التحكم",
   "settings": "الإعدادات",
   "account": "الحساب",
   "appearance": "المظهر",
