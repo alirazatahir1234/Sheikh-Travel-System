@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import '../../../core/format/format.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../../core/errors/error_handler.dart';
 import '../../../shared/widgets/sg_keyboard_fields.dart';
@@ -11,14 +12,6 @@ import '../../auth/domain/auth_models.dart';
 import '../data/maintenance_api.dart';
 import 'maintenance_notifier.dart';
 
-String _pkr(num value) {
-  final v = value.toDouble();
-  if (v >= 1000000) return 'PKR ${(v / 1000000).toStringAsFixed(1)}M';
-  if (v >= 1000) {
-    return 'PKR ${NumberFormat('#,##0').format(v.round())}';
-  }
-  return 'PKR ${v.toStringAsFixed(0)}';
-}
 
 class MaintenanceRequestDetailScreen extends ConsumerStatefulWidget {
   const MaintenanceRequestDetailScreen({super.key, required this.requestId});
@@ -324,9 +317,9 @@ class _WorkOrderDetailScreenState extends ConsumerState<WorkOrderDetailScreen> {
                   _Row('Technician', w.technicianName ?? '—'),
                   _Row('Priority', w.priority ?? '—'),
                   _Row('Type', w.maintenanceType ?? '—'),
-                  _Row('Labor', _pkr(w.laborCost)),
-                  _Row('Parts', _pkr(w.partsCost)),
-                  _Row('Total cost', _pkr(w.totalCost)),
+                  _Row('Labor', formatPkr(w.laborCost)),
+                  _Row('Parts', formatPkr(w.partsCost)),
+                  _Row('Total cost', formatPkr(w.totalCost)),
                   _Row('Created', df.format(w.createdAt.toLocal())),
                   if (w.startDate != null)
                     _Row('Start', df.format(w.startDate!.toLocal())),
@@ -366,7 +359,7 @@ class _WorkOrderDetailScreenState extends ConsumerState<WorkOrderDetailScreen> {
                                   ),
                                 ),
                               ),
-                              Text(_pkr(p.totalCost)),
+                              Text(formatPkr(p.totalCost)),
                             ],
                           ),
                         ),

@@ -4,6 +4,25 @@
   "pageNotFoundTitle": "Page not found",
   "pageNotFoundBody": "This page does not exist or is no longer available.",
   "goToDashboard": "Go to dashboard",
+  "relativeJustNow": "just now",
+  "relativeMinutesAgo": "{count} min ago",
+  "@relativeMinutesAgo": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "relativeHoursAgo": "{count} h ago",
+  "@relativeHoursAgo": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "relativeDaysAgo": "{count} d ago",
+  "@relativeDaysAgo": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
   "settings": "Settings",
   "account": "Account",
   "appearance": "Appearance",

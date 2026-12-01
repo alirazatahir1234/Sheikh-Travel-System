@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sheikh_go_driver/l10n/generated/app_localizations.dart';
 import 'package:sheikh_go_driver/l10n/generated/app_localizations_en.dart';
+import '../../../core/format/format.dart';
 import '../../../core/api/api_endpoints.dart';
 import '../../../core/api/dio_client.dart';
 import '../../../core/config/app_config.dart';
@@ -1111,7 +1112,7 @@ class _TrackingSyncCard extends StatelessWidget {
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
-                              'Last successful sync: ${_relativeSyncLabel(lastSyncAt)}',
+                              'Last successful sync: ${lastSyncAt == null ? 'Never' : formatRelativeTime(lastSyncAt!, l10n: l10nOf(context))}',
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w500,
@@ -1185,14 +1186,6 @@ class _TrackingSyncCard extends StatelessWidget {
     );
   }
 
-  String _relativeSyncLabel(DateTime? at) {
-    if (at == null) return 'Never';
-    final diff = DateTime.now().difference(at.toLocal());
-    if (diff.inSeconds < 60) return 'Just now';
-    if (diff.inMinutes < 60) return '${diff.inMinutes} min ago';
-    if (diff.inHours < 24) return '${diff.inHours}h ago';
-    return '${diff.inDays}d ago';
-  }
 }
 
 class _SyncMetric extends StatelessWidget {

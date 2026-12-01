@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import '../../../core/format/format.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import '../data/dashboard_api.dart';
@@ -116,15 +117,6 @@ class _ActivityTile extends StatelessWidget {
         _ => AppColors.info,
       };
 
-  String get _time {
-    final local = item.at.toLocal();
-    final diff = DateTime.now().difference(local);
-    if (diff.inSeconds < 60) return 'just now';
-    if (diff.inMinutes < 60) return '${diff.inMinutes} min ago';
-    if (diff.inHours < 24) return '${diff.inHours}h ago';
-    return DateFormat('dd MMM · HH:mm').format(local);
-  }
-
   @override
   Widget build(BuildContext context) {
     final p = context.sg;
@@ -170,7 +162,11 @@ class _ActivityTile extends StatelessWidget {
                   ],
                   const SizedBox(height: 4),
                   Text(
-                    _time,
+                    formatRelativeTime(
+                      item.at,
+                      l10n: l10nOf(context),
+                      olderFormat: DateFormat('dd MMM · HH:mm'),
+                    ),
                     style: TextStyle(
                       fontSize: 11,
                       color: p.textMuted,

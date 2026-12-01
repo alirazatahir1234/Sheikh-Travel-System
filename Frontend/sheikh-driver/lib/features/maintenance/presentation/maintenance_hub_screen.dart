@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import '../../../core/format/format.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../../core/errors/error_handler.dart';
 import '../../../shared/widgets/sg_keyboard_fields.dart';
@@ -13,14 +14,6 @@ import '../domain/maintenance_models.dart';
 import 'maintenance_forms.dart';
 import 'maintenance_notifier.dart';
 
-String _pkr(num value) {
-  final v = value.toDouble();
-  if (v >= 1000000) return 'PKR ${(v / 1000000).toStringAsFixed(1)}M';
-  if (v >= 1000) {
-    return 'PKR ${NumberFormat('#,##0').format(v.round())}';
-  }
-  return 'PKR ${v.toStringAsFixed(0)}';
-}
 
 class MaintenanceHubScreen extends ConsumerStatefulWidget {
   const MaintenanceHubScreen({super.key});
@@ -193,7 +186,7 @@ class _DashboardTab extends ConsumerWidget {
                         child: Column(
                           children: [
                             Text(
-                              _pkr(kpis.monthlyMaintenanceCost),
+                              formatPkr(kpis.monthlyMaintenanceCost),
                               style: const TextStyle(
                                 fontWeight: FontWeight.w800,
                                 fontSize: 14,
@@ -783,7 +776,7 @@ class _WorkOrdersTab extends ConsumerWidget {
                           [
                             if (w.serviceTypeName != null) w.serviceTypeName!,
                             if (w.workshopName != null) w.workshopName!,
-                            _pkr(w.totalCost),
+                            formatPkr(w.totalCost),
                             df.format(w.createdAt.toLocal()),
                           ].join(' · '),
                           style: TextStyle(

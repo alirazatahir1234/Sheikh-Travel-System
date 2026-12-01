@@ -778,16 +778,6 @@ double? parseSpeedLimitFromMessage(String message) {
   return null;
 }
 
-String formatAlertRelativeTime(DateTime utcOrLocal) {
-  final local = utcOrLocal.toLocal();
-  final d = DateTime.now().difference(local);
-  if (d.inSeconds < 60) return 'Just now';
-  if (d.inMinutes < 60) return '${d.inMinutes}m ago';
-  if (d.inHours < 24) return '${d.inHours}h ago';
-  if (d.inDays < 7) return '${d.inDays}d ago';
-  return '${local.day}/${local.month}';
-}
-
 /// Verbose relative time for Fleet Alerts cards (mockup copy).
 String formatAlertRelativeTimeVerbose(DateTime utcOrLocal) {
   final local = utcOrLocal.toLocal();

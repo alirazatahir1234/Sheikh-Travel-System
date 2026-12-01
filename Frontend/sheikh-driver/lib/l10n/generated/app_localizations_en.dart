@@ -22,6 +22,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get goToDashboard => 'Go to dashboard';
 
   @override
+  String get relativeJustNow => 'just now';
+
+  @override
+  String relativeMinutesAgo(int count) {
+    return '$count min ago';
+  }
+
+  @override
+  String relativeHoursAgo(int count) {
+    return '$count h ago';
+  }
+
+  @override
+  String relativeDaysAgo(int count) {
+    return '$count d ago';
+  }
+
+  @override
   String get settings => 'Settings';
 
   @override

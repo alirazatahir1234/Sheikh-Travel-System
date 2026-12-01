@@ -21,6 +21,24 @@ class AppLocalizationsAr extends AppLocalizations {
   String get goToDashboard => 'الذهاب إلى لوحة التحكم';
 
   @override
+  String get relativeJustNow => 'الآن';
+
+  @override
+  String relativeMinutesAgo(int count) {
+    return 'منذ $count دقيقة';
+  }
+
+  @override
+  String relativeHoursAgo(int count) {
+    return 'منذ $count ساعة';
+  }
+
+  @override
+  String relativeDaysAgo(int count) {
+    return 'منذ $count يوم';
+  }
+
+  @override
   String get settings => 'الإعدادات';
 
   @override

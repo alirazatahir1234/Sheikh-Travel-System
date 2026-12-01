@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
-import 'package:intl/intl.dart';
+import '../../../../core/format/format.dart';
 import '../../../../core/constants/app_brand.dart';
 import '../../../../core/constants/app_theme.dart';
 import '../../../../shared/widgets/sg_ui.dart';
@@ -68,22 +68,6 @@ Color _severityColor(String severity) {
   }
 }
 
-String _relativeTime(DateTime at) {
-  final local = at.toLocal();
-  final diff = DateTime.now().difference(local);
-  if (diff.inSeconds < 60) return 'just now';
-  if (diff.inMinutes < 60) return '${diff.inMinutes} min ago';
-  if (diff.inHours < 24) return '${diff.inHours}h ago';
-  return DateFormat('dd MMM').format(local);
-}
-
-String _money(double v) {
-  if (v >= 1000000) return 'PKR ${(v / 1000000).toStringAsFixed(1)}M';
-  if (v >= 1000) {
-    return 'PKR ${NumberFormat('#,##0').format(v.round())}';
-  }
-  return 'PKR ${v.toStringAsFixed(0)}';
-}
 
 /// Compact enterprise header matching Ali’s mockup.
 class OpsHeaderCard extends ConsumerWidget {
@@ -111,7 +95,8 @@ class OpsHeaderCard extends ConsumerWidget {
     final greeting = dashboardGreeting();
     final syncLabel = lastSyncedAt == null
         ? 'Synced just now'
-        : 'Synced ${_relativeTime(lastSyncedAt!)}';
+        : 'Synced '
+            '${formatRelativeTime(lastSyncedAt!, l10n: l10nOf(context))}';
     final tenantLabel = (companyName != null && companyName!.trim().isNotEmpty)
         ? companyName!.trim()
         : (tenantId != null ? 'Tenant $tenantId' : AppBrand.productName);
@@ -784,7 +769,12 @@ class FleetHealthCard extends StatelessWidget {
     final offline = gps?.offline ?? 0;
     final maintenance = fleet?.maintenanceDue ?? maint?.dueForService ?? 0;
     final updated =
-        data.lastSyncedAt == null ? '—' : _relativeTime(data.lastSyncedAt!);
+        data.lastSyncedAt == null
+            ? '—'
+            : formatRelativeTime(
+                data.lastSyncedAt!,
+                l10n: l10nOf(context),
+              );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1600,7 +1590,7 @@ class _AlertRow extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             Text(
-              _relativeTime(event.timestamp),
+              formatRelativeTime(event.timestamp, l10n: l10nOf(context)),
               style: TextStyle(
                 fontSize: 11,
                 color: p.textSecondary,
@@ -1649,7 +1639,7 @@ class TodayOpsKpiRow extends StatelessWidget {
       ),
       _MiniKpi(
         title: 'Fuel (Today)',
-        value: _money(fuel?.todayCost ?? 0),
+        value: formatPkr(fuel?.todayCost ?? 0),
         detail: [
           if ((fuel?.todayLiters ?? 0) > 0)
             '${fuel!.todayLiters.toStringAsFixed(0)} Ltr',
@@ -1980,7 +1970,10 @@ class RecentActivitiesCard extends StatelessWidget {
                                 ),
                               ),
                               Text(
-                                _relativeTime(grouped[i].item.at),
+                                formatRelativeTime(
+                                  grouped[i].item.at,
+                                  l10n: l10nOf(context),
+                                ),
                                 style: TextStyle(
                                   fontSize: 11,
                                   color: p.textSecondary,
@@ -2306,7 +2299,7 @@ class EarningsCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  _money(driver.earningsThisWeek),
+                  formatPkr(driver.earningsThisWeek),
                   style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.w800,
@@ -2383,7 +2376,7 @@ class MoneySummaryCard extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  _money(amount),
+                  formatPkr(amount),
                   style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w800,
@@ -2429,7 +2422,7 @@ class FuelAnalyticsCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            _money(monthly),
+            formatPkr(monthly),
             style: TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.w800,
@@ -2441,7 +2434,7 @@ class FuelAnalyticsCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  'Today\n${_money(fuel?.todayCost ?? 0)}',
+                  'Today\n${formatPkr(fuel?.todayCost ?? 0)}',
                   style: TextStyle(
                     fontSize: 12,
                     color: context.sg.textSecondary,

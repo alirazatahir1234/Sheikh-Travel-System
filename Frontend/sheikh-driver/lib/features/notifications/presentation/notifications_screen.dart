@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
+import '../../../core/format/format.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import '../../auth/data/auth_repository.dart';
@@ -197,14 +197,6 @@ class _AlertCard extends ConsumerWidget {
   final AppNotification notification;
   final bool archived;
 
-  String _timeAgo(DateTime dt) {
-    final d = DateTime.now().difference(dt);
-    if (d.inMinutes < 1) return 'Just now';
-    if (d.inMinutes < 60) return '${d.inMinutes}m ago';
-    if (d.inHours < 24) return '${d.inHours}h ago';
-    return DateFormat('dd MMM').format(dt);
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final actions = ref.read(notificationsActionsProvider);
@@ -274,7 +266,10 @@ class _AlertCard extends ConsumerWidget {
                 ],
                 const SizedBox(height: 6),
                 Text(
-                  _timeAgo(notification.createdAt.toLocal()),
+                  formatRelativeTime(
+                    notification.createdAt,
+                    l10n: l10nOf(context),
+                  ),
                   style: TextStyle(
                     color: context.sg.textMuted,
                     fontSize: 11,
