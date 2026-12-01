@@ -21,14 +21,21 @@ import 'widgets/vehicle_comms_buttons.dart';
 import 'widgets/vehicle_live_map_tab.dart';
 import 'widgets/vehicle_playback_tab.dart';
 import '../../../core/time/tenant_time.dart';
+import '../../../features/auth/data/session_scope.dart';
 
 final vehicleFuelProvider =
-    FutureProvider.family<VehicleFuelSummary, int>((ref, id) {
+    FutureProvider.autoDispose.family<VehicleFuelSummary, int>((ref, id) {
+  if (ref.keepAliveForSession() == null) {
+    return Future.error(StateError('Not signed in'));
+  }
   return ref.watch(fleetApiProvider).getVehicleFuel(id);
 });
 
 final vehicleGpsInfoProvider =
-    FutureProvider.family<VehicleGpsInfo, int>((ref, id) {
+    FutureProvider.autoDispose.family<VehicleGpsInfo, int>((ref, id) {
+  if (ref.keepAliveForSession() == null) {
+    return Future.error(StateError('Not signed in'));
+  }
   return ref.watch(fleetApiProvider).getVehicleGps(id);
 });
 

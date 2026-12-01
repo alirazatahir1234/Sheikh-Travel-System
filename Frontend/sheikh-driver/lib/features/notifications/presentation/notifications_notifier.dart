@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../dashboard/presentation/dashboard_notifier.dart';
 import '../data/notifications_api.dart';
 import '../domain/notification_models.dart';
+import '../../auth/data/auth_repository.dart';
 
 enum NotificationMailbox { inbox, archived }
 
@@ -71,7 +72,11 @@ final unreadNotificationsCountProvider =
 
 final foregroundBannerProvider =
     StateNotifierProvider<ForegroundBannerNotifier, ForegroundBannerEvent?>(
-  (ref) => ForegroundBannerNotifier(),
+  (ref) {
+    // A new notifier (no banner) when the account signs out or changes.
+    ref.watch(sessionScopeKeyProvider);
+    return ForegroundBannerNotifier();
+  },
 );
 
 class ForegroundBannerNotifier extends StateNotifier<ForegroundBannerEvent?> {

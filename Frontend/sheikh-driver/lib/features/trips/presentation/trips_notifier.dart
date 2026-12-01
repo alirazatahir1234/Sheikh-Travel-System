@@ -12,8 +12,10 @@ final tripsProvider =
 class TripsNotifier extends AutoDisposeAsyncNotifier<List<Trip>> {
   @override
   Future<List<Trip>> build() {
-    // Clear stale trips when auth session changes (login / logout / role switch).
-    ref.watch(fleetSessionProvider);
+    // Clear stale trips when the account changes (login / logout / switch).
+    if (ref.watch(sessionScopeKeyProvider) == null) {
+      return Future.value(const []);
+    }
     return _fetch();
   }
 

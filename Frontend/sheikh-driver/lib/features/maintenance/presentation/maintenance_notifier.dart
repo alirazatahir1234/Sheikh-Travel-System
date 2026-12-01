@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/errors/error_handler.dart';
 import '../data/maintenance_api.dart';
 import '../domain/maintenance_models.dart';
+import '../../auth/data/session_scope.dart';
 
 enum MaintenanceTab { dashboard, requests, workOrders, schedules }
 
@@ -125,14 +126,20 @@ class MaintenanceHubState {
   }
 }
 
-final maintenanceHubProvider =
-    AsyncNotifierProvider<MaintenanceHubNotifier, MaintenanceHubState>(
+final maintenanceHubProvider = AsyncNotifierProvider.autoDispose<
+    MaintenanceHubNotifier, MaintenanceHubState>(
   MaintenanceHubNotifier.new,
 );
 
-class MaintenanceHubNotifier extends AsyncNotifier<MaintenanceHubState> {
+class MaintenanceHubNotifier
+    extends AutoDisposeAsyncNotifier<MaintenanceHubState> {
   @override
-  Future<MaintenanceHubState> build() => _load();
+  Future<MaintenanceHubState> build() {
+    if (ref.keepAliveForSession() == null) {
+      return Future.value(const MaintenanceHubState());
+    }
+    return _load();
+  }
 
   Future<void> _softReload(
       Future<MaintenanceHubState> Function() loader) async {

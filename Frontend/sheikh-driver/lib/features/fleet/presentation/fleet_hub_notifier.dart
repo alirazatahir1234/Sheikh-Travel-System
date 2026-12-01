@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/errors/error_handler.dart';
 import '../../../core/providers/app_lifecycle_provider.dart';
 import '../../auth/data/auth_repository.dart';
+import '../../auth/data/session_scope.dart';
 import '../data/admin_cross_tenant_api.dart';
 import '../data/fleet_api.dart';
 import '../domain/fleet_models.dart';
@@ -111,10 +112,15 @@ class FleetHubState {
   }
 }
 
-final fleetHubProvider = AsyncNotifierProvider<FleetHubNotifier, FleetHubState>(
-    FleetHubNotifier.new);
+final fleetHubProvider =
+    AsyncNotifierProvider.autoDispose<FleetHubNotifier, FleetHubState>(
+        FleetHubNotifier.new);
 
-class FleetHubNotifier extends AsyncNotifier<FleetHubState> {
+class FleetHubNotifier extends AutoDisposeAsyncNotifier<FleetHubState> {
+  /// Account this notifier loads for (`tenantId:userId`); null when signed
+  /// out. Loads started under one account never write state after a switch.
+  String? _scope;
+
   StreamSubscription<GpsPosition>? _liveSub;
   StreamSubscription<String>? _statusSub;
   Timer? _pollTimer;
@@ -159,13 +165,22 @@ class FleetHubNotifier extends AsyncNotifier<FleetHubState> {
 
   @override
   Future<FleetHubState> build() async {
+    final scope = ref.keepAliveForSession();
+    _scope = scope;
     ref.onDispose(() {
+      _scope = null;
       _liveSub?.cancel();
       _statusSub?.cancel();
       _pollTimer?.cancel();
       _liveFlushTimer?.cancel();
+      _liveSub = null;
+      _statusSub = null;
+      _pollTimer = null;
+      _liveFlushTimer = null;
+      _pendingLive.clear();
       unawaited(FleetRealtimeService.instance.disconnect());
     });
+    if (scope == null) return const FleetHubState();
     // Back in the foreground: resync once and make sure realtime is up.
     ref.listen<bool>(appForegroundProvider, (prev, next) {
       if (next && prev == false) {
@@ -179,6 +194,7 @@ class FleetHubNotifier extends AsyncNotifier<FleetHubState> {
       unawaited(refresh());
     });
     final hub = await _load();
+    if (scope != _scope) return const FleetHubState();
     _startRealtime();
     // SignalR-first: HTTP poll starts only if hub is not connected after connect attempt.
     _syncPollWithRealtime(FleetRealtimeService.instance.currentStatus);
@@ -198,7 +214,7 @@ class FleetHubNotifier extends AsyncNotifier<FleetHubState> {
   }
 
   Future<FleetHubState> _load() async {
-    if (!ref.read(authRepositoryProvider).isLoggedIn) {
+    if (_scope == null) {
       return const FleetHubState(loadError: 'Not signed in');
     }
     final api = ref.read(fleetApiProvider);
@@ -267,8 +283,9 @@ class FleetHubNotifier extends AsyncNotifier<FleetHubState> {
   }
 
   void _startRealtime() {
-    if (!ref.read(authRepositoryProvider).isLoggedIn) return;
-    unawaited(FleetRealtimeService.instance.connect());
+    final scope = _scope;
+    if (scope == null) return;
+    unawaited(FleetRealtimeService.instance.connect(identity: scope));
     _liveSub?.cancel();
     _liveSub = FleetRealtimeService.instance.locationUpdates.listen((pos) {
       _pendingLive[pos.vehicleId] = pos;
@@ -306,12 +323,15 @@ class FleetHubNotifier extends AsyncNotifier<FleetHubState> {
   }
 
   Future<void> refresh() async {
+    final scope = _scope;
+    if (scope == null) return;
     final previous = state.valueOrNull;
     if (previous != null) {
       state = AsyncData(previous.copyWith(isRefreshing: true));
     }
     try {
       final hub = await _load();
+      if (scope != _scope) return;
       final current = state.valueOrNull;
       state = AsyncData(
         hub.copyWith(
@@ -327,6 +347,7 @@ class FleetHubNotifier extends AsyncNotifier<FleetHubState> {
       );
       _startRealtime();
     } catch (e, st) {
+      if (scope != _scope) return;
       if (previous != null) {
         state = AsyncData(previous.copyWith(isRefreshing: false));
       } else {
@@ -336,8 +357,11 @@ class FleetHubNotifier extends AsyncNotifier<FleetHubState> {
   }
 
   Future<void> refreshQuiet() async {
+    final scope = _scope;
+    if (scope == null) return;
     try {
       final hub = await _load();
+      if (scope != _scope) return;
       final current = state.valueOrNull;
       state = AsyncData(
         hub.copyWith(
@@ -394,6 +418,9 @@ class FleetHubNotifier extends AsyncNotifier<FleetHubState> {
 }
 
 final vehicleDetailProvider =
-    FutureProvider.family<VehicleDetail, int>((ref, id) {
+    FutureProvider.autoDispose.family<VehicleDetail, int>((ref, id) {
+  if (ref.keepAliveForSession() == null) {
+    return Future.error(StateError('Not signed in'));
+  }
   return ref.read(fleetApiProvider).getVehicle(id);
 });

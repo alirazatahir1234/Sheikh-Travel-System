@@ -11,6 +11,7 @@ import '../../../features/auth/data/auth_repository.dart';
 import '../../settings/domain/settings_access.dart';
 
 final offlineQueueProvider = Provider<List<OfflineOperation>>((ref) {
+  ref.watch(sessionScopeKeyProvider);
   ref.watch(offlinePendingCountProvider);
   ref.watch(offlineOutboxRevisionProvider);
   return OfflineOutbox.all();
