@@ -14,6 +14,7 @@ import '../../../core/constants/app_theme.dart';
 import '../../../core/analytics/analytics_service.dart';
 import '../../../features/auth/data/auth_repository.dart';
 import '../../../features/auth/domain/auth_models.dart';
+import '../../../features/settings/domain/settings_access.dart';
 import '../../../features/trips/domain/trip_model.dart';
 import '../../../features/trips/presentation/trips_notifier.dart';
 import '../../../shared/widgets/sg_ui.dart';
@@ -183,24 +184,34 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(err), backgroundColor: AppColors.error),
       );
-    } else if (err == null &&
-        mounted &&
-        Platform.isAndroid &&
-        !_batteryHintShown) {
-      _batteryHintShown = true;
-      // No REQUEST_IGNORE_BATTERY_OPTIMIZATIONS — optional settings link only.
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'For reliable tracking, allow unrestricted battery use in Settings.',
+    } else if (err == null && mounted) {
+      final tracker = ref.read(backgroundGpsProvider);
+      if (tracker.isBackgroundOnly) {
+        // "Always" permission not granted — tracking works while the screen is
+        // on, but may pause in background.  Offer Settings so the driver can fix it.
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Background location not granted — tracking may pause when the screen is off.',
+            ),
+            backgroundColor: AppColors.warning,
+            action: SnackBarAction(label: 'Settings', onPressed: openAppSettings),
+            duration: Duration(seconds: 8),
           ),
-          action: SnackBarAction(
-            label: 'Settings',
-            onPressed: openAppSettings,
+        );
+      } else if (Platform.isAndroid && !_batteryHintShown) {
+        _batteryHintShown = true;
+        // No REQUEST_IGNORE_BATTERY_OPTIMIZATIONS — optional settings link only.
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'For reliable tracking, allow unrestricted battery use in Settings.',
+            ),
+            action: SnackBarAction(label: 'Settings', onPressed: openAppSettings),
+            duration: Duration(seconds: 6),
           ),
-          duration: Duration(seconds: 6),
-        ),
-      );
+        );
+      }
     }
   }
 
@@ -216,8 +227,10 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> {
   Widget build(BuildContext context) {
     final gps = ref.watch(backgroundGpsProvider);
     final trips = ref.watch(tripsProvider).valueOrNull ?? [];
+    final session = ref.watch(fleetSessionProvider);
     final activeTrip = _activeTripWithVehicle(trips);
     final canShare = gps.isTracking || activeTrip?.vehicleId != null;
+    final canStop = SettingsAccess.canStopBackgroundTracking(session);
     final lastUpdate = gps.lastHeartbeatAt ??
         (gps.lastPosition != null ? DateTime.now() : null);
     final timeFmt = DateFormat('hh:mm a');
@@ -372,7 +385,11 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> {
               icon: gps.isTracking
                   ? Icons.stop_rounded
                   : Icons.play_arrow_rounded,
-              onPressed: gps.isTracking ? _stopTracking : _startTracking,
+              // Drivers with mandatory tracking cannot stop from here; only
+              // admins/managers can. Disabling (not hiding) keeps the state visible.
+              onPressed: gps.isTracking
+                  ? (canStop ? _stopTracking : null)
+                  : _startTracking,
             ),
             const SizedBox(height: 10),
             SgDangerOutlineButton(

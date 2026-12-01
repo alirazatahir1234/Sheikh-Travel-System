@@ -29,6 +29,7 @@ class BackgroundGpsTracker extends ChangeNotifier {
   bool _tracking = false;
   bool _online = true;
   bool _powerSave = false;
+  bool _backgroundOnly = false;
   Position? _lastPosition;
   int _queuedCount = 0;
   String? _lastError;
@@ -46,6 +47,9 @@ class BackgroundGpsTracker extends ChangeNotifier {
   bool get isTracking => _tracking;
   bool get isOnline => _online;
   bool get powerSave => _powerSave;
+  /// True when tracking started with only "when in use" permission.
+  /// Tracking may pause when the screen is off on some devices.
+  bool get isBackgroundOnly => _backgroundOnly;
   Position? get lastPosition => _lastPosition;
   int get queuedCount => _queuedCount;
   String? get lastError => _lastError;
@@ -65,20 +69,26 @@ class BackgroundGpsTracker extends ChangeNotifier {
       return 'Location permission is required for live tracking.';
     }
 
-    // Background / always — required for tracking with screen off.
+    // Background / always — preferred for tracking with screen off.
+    // Foreground-only (“when in use”) is accepted as a fallback; tracking
+    // may pause on some devices when the screen is off.
+    _backgroundOnly = false;
     if (Platform.isAndroid || Platform.isIOS) {
       var always = await Permission.locationAlways.status;
       if (!always.isGranted) {
-        if (onBackgroundLocationDisclosure == null) {
-          return 'Allow “Always” location so tracking continues in the background.';
+        if (onBackgroundLocationDisclosure != null) {
+          final accepted = await onBackgroundLocationDisclosure();
+          if (accepted) {
+            always = await Permission.locationAlways.request();
+          }
         }
-        final accepted = await onBackgroundLocationDisclosure();
-        if (!accepted) {
-          return 'Background location is required for live trip tracking.';
-        }
-        always = await Permission.locationAlways.request();
         if (!always.isGranted) {
-          return 'Allow “Always” location so tracking continues in the background.';
+          _backgroundOnly = true;
+          // Proceed with when-in-use; caller can read isBackgroundOnly and
+          // show a warning with an openAppSettings() action.
+          if (always.isPermanentlyDenied) {
+            debugPrint('[GPS] locationAlways permanently denied — foreground only');
+          }
         }
       }
     }
@@ -139,6 +149,7 @@ class BackgroundGpsTracker extends ChangeNotifier {
     if (clearSession) await GpsSessionStore.clear();
 
     _tracking = false;
+    _backgroundOnly = false;
     _lastPosition = null;
     notifyListeners();
   }

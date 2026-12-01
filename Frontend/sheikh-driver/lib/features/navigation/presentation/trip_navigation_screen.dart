@@ -5,6 +5,7 @@ import '../../../shared/widgets/sg_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import '../../gps/services/background_gps_tracker.dart';
 import '../../../core/api/dio_client.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../../core/offline/trips_cache.dart';
@@ -31,6 +32,9 @@ class TripNavigationScreen extends ConsumerStatefulWidget {
 class _TripNavigationScreenState extends ConsumerState<TripNavigationScreen> {
   GoogleMapController? _map;
   Position? _position;
+  // _posSub is kept only for the initial cold-start getCurrentPosition fallback.
+  // The position stream now comes from BackgroundGpsTracker to avoid overriding
+  // the tracker's shared geolocator singleton settings (M019).
   StreamSubscription<Position>? _posSub;
   final List<LatLng> _trail = [];
   bool _follow = true;
@@ -91,6 +95,7 @@ class _TripNavigationScreenState extends ConsumerState<TripNavigationScreen> {
   void dispose() {
     _trafficRefreshTimer?.cancel();
     _posSub?.cancel();
+    BackgroundGpsTracker.instance.removeListener(_onTrackerUpdate);
     _map?.dispose();
     super.dispose();
   }
@@ -118,12 +123,17 @@ class _TripNavigationScreenState extends ConsumerState<TripNavigationScreen> {
     } catch (_) {}
 
     await _refreshEta();
-    _posSub = Geolocator.getPositionStream(
-      locationSettings: const LocationSettings(
-        accuracy: LocationAccuracy.high,
-        distanceFilter: 8,
-      ),
-    ).listen(_onPosition);
+    // Listen to the shared BackgroundGpsTracker instead of opening a second
+    // geolocator stream, which would override the tracker's settings (M019).
+    BackgroundGpsTracker.instance.addListener(_onTrackerUpdate);
+    // Seed the first position from the tracker if it already has one.
+    final trackerPos = BackgroundGpsTracker.instance.lastPosition;
+    if (trackerPos != null && mounted) _onPosition(trackerPos);
+  }
+
+  void _onTrackerUpdate() {
+    final pos = BackgroundGpsTracker.instance.lastPosition;
+    if (pos != null) _onPosition(pos);
   }
 
   Future<void> _loadDrivingRoute(Trip trip) async {
