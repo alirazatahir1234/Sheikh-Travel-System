@@ -6,6 +6,7 @@ import '../../../core/constants/app_theme.dart';
 import '../../../core/errors/error_handler.dart';
 import '../../../features/auth/data/auth_repository.dart';
 import '../../../features/auth/domain/auth_models.dart';
+import '../../../core/security/pii_mask.dart';
 import '../../../features/bookings/presentation/dispatch_pickers.dart';
 import '../../../features/fleet/presentation/fleet_hub_notifier.dart';
 import '../../../shared/widgets/sg_ui.dart';
@@ -391,7 +392,12 @@ class _DriverDetailScreenState extends ConsumerState<DriverDetailScreen> {
                         d.verificationStatus ?? '—',
                         showDivider: true,
                       ),
-                      SgDetailRow('CNIC', d.cnic ?? '—'),
+                      SgDetailRow(
+                        'CNIC',
+                        (session?.hasRole(FleetRole.superAdmin) ?? false)
+                            ? (d.cnic ?? '—')
+                            : maskTail(d.cnic),
+                      ),
                     ],
                   ),
                 ),

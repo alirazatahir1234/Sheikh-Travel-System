@@ -19,6 +19,7 @@ import 'vehicle_comms_buttons.dart';
 import '../../../../core/time/tenant_time.dart';
 import '../../../auth/data/session_scope.dart';
 import '../../../auth/data/auth_repository.dart';
+import '../../../../core/security/pii_mask.dart';
 
 /// Cached reverse-geocode lookup; keyed by rounded coordinate string so that
 /// small position drift does not trigger a new API call on every update.
@@ -164,6 +165,9 @@ class _VehicleLiveMapSheetState extends ConsumerState<VehicleLiveMapSheet> {
   @override
   Widget build(BuildContext context) {
     final vehicle = widget.vehicle;
+    final canSeeHardware =
+        ref.read(authRepositoryProvider).session?.canSeeTrackerHardware ??
+            false;
     final color = fleetStatusColor(vehicle.status);
     final gpsAsync = ref.watch(vehicleGpsInfoProvider(vehicle.vehicleId));
     final todayAsync =
@@ -620,7 +624,9 @@ class _VehicleLiveMapSheetState extends ConsumerState<VehicleLiveMapSheet> {
                                     ),
                                   ),
                                   _Stat('GPS Tracker', tracker),
-                                  if (imei.isNotEmpty) _Stat('IMEI', imei),
+                                  if (imei.isNotEmpty)
+                                    _Stat('IMEI',
+                                        canSeeHardware ? imei : maskTail(imei)),
                                 ];
                                 return _StatsGrid(items: items);
                               },

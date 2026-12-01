@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/constants/app_theme.dart';
 import '../../../../shared/widgets/sg_ui.dart';
 import '../../../auth/data/auth_repository.dart';
+import '../../../../core/security/pii_mask.dart';
 import '../../domain/fleet_models.dart';
 import '../../domain/fleet_status.dart';
 import '../../domain/gps_freshness.dart';
@@ -696,7 +697,19 @@ class _TelemetryCard extends ConsumerWidget {
                 ? '${gps.totalDistanceKm!.toStringAsFixed(0)} km'
                 : '—',
           ),
-          _metric(context, 'IMEI', gps.uniqueId ?? vehicle.gpsImei ?? '—'),
+          _metric(
+            context,
+            'IMEI',
+            () {
+              final imei = gps.uniqueId ?? vehicle.gpsImei;
+              final canSee = ref
+                      .read(authRepositoryProvider)
+                      .session
+                      ?.canSeeTrackerHardware ??
+                  false;
+              return canSee ? (imei ?? '—') : maskTail(imei);
+            }(),
+          ),
           _metric(
             context,
             context.l10n.address,
