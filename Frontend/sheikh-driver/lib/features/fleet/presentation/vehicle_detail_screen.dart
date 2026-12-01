@@ -166,13 +166,17 @@ class _OverviewTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final status = live?.status ??
-        resolveFleetStatus(
-          speed: vehicle.locationSpeed,
-          ignition: vehicle.engineIgnition,
-          lastUpdated: vehicle.locationLastUpdate,
-          hasGps: vehicle.hasGpsDevice,
-        );
+    // Always compute status from the last-update timestamp so it ages out
+    // correctly as time passes. Using live?.status directly keeps a vehicle
+    // at "Moving 80 km/h" indefinitely once SignalR stops sending updates.
+    final status = resolveFleetStatus(
+      speed: live?.speed ?? vehicle.locationSpeed,
+      ignition: live?.ignition ?? vehicle.engineIgnition,
+      lastUpdated: live?.lastUpdated ?? vehicle.locationLastUpdate,
+      hasGps: vehicle.hasGpsDevice,
+    );
+    final isStale =
+        status == FleetTrackStatus.offline || status == FleetTrackStatus.neverSeen;
     final color = fleetStatusColor(status);
     final df = DateFormat('dd MMM yyyy, HH:mm');
 
@@ -253,19 +257,23 @@ class _OverviewTab extends StatelessWidget {
             children: [
               _Row(
                 'Speed',
-                live != null
-                    ? '${live!.speed.toStringAsFixed(0)} km/h'
-                    : vehicle.locationSpeed != null
-                        ? '${vehicle.locationSpeed!.toStringAsFixed(0)} km/h'
-                        : '—',
+                isStale
+                    ? '— (offline)'
+                    : live != null
+                        ? '${live!.speed.toStringAsFixed(0)} km/h'
+                        : vehicle.locationSpeed != null
+                            ? '${vehicle.locationSpeed!.toStringAsFixed(0)} km/h'
+                            : '—',
               ),
               _Row(
                 'Ignition',
-                (live?.ignition ?? vehicle.engineIgnition) == null
+                isStale
                     ? '—'
-                    : (live?.ignition ?? vehicle.engineIgnition)!
-                        ? 'On'
-                        : 'Off',
+                    : (live?.ignition ?? vehicle.engineIgnition) == null
+                        ? '—'
+                        : (live?.ignition ?? vehicle.engineIgnition)!
+                            ? 'On'
+                            : 'Off',
               ),
               _Row(
                 'Last comms',
