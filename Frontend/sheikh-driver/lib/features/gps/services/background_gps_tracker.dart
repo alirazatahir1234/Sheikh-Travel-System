@@ -9,6 +9,7 @@ import 'package:permission_handler/permission_handler.dart';
 import '../../../core/api/api_endpoints.dart';
 import 'gps_session_store.dart';
 import 'location_queue.dart';
+import 'tracker_liveness.dart';
 
 /// Continuous GPS tracking with:
 /// - Android foreground service notification (GeolocatorLocationService)
@@ -35,6 +36,8 @@ class BackgroundGpsTracker extends ChangeNotifier {
   String? _lastError;
   DateTime? _lastHeartbeatAt;
   DateTime? _lastPostedAt;
+  DateTime? _lastFixAt;
+  DateTime? _trackingStartedAt;
 
   /// Serialises fix handling so two stream events never post/drain at once.
   Future<void> _fixChain = Future<void>.value();
@@ -54,6 +57,41 @@ class BackgroundGpsTracker extends ChangeNotifier {
   int get queuedCount => _queuedCount;
   String? get lastError => _lastError;
   DateTime? get lastHeartbeatAt => _lastHeartbeatAt;
+  DateTime? get lastFixAt => _lastFixAt;
+
+  /// How long tracking may go without a fix before it is treated as stale.
+  /// Covers the slow (power-save) interval with margin.
+  static const Duration _staleAfter = Duration(seconds: 90);
+
+  /// True when we believe tracking is running but no fix has arrived within
+  /// [_staleAfter] — e.g. the OS killed the stream, or "Always" permission was
+  /// revoked and a silent resume produced nothing. The UI shows an honest
+  /// "interrupted" state instead of a green "Active" in this case. Background-
+  /// only sessions are expected to pause with the screen off, so they are not
+  /// counted as stale here. A fresh start gets a grace window before the first
+  /// fix, measured from [_trackingStartedAt].
+  bool get trackingStale => isTrackingStale(
+        tracking: _tracking,
+        backgroundOnly: _backgroundOnly,
+        reference: _lastFixAt ?? _trackingStartedAt,
+        now: DateTime.now(),
+        staleAfter: _staleAfter,
+      );
+
+  /// Pure staleness decision, extracted so it can be unit-tested without the
+  /// platform-driven tracking flow. See [trackingStale].
+  @visibleForTesting
+  static bool isTrackingStale({
+    required bool tracking,
+    required bool backgroundOnly,
+    required DateTime? reference,
+    required DateTime now,
+    required Duration staleAfter,
+  }) {
+    if (!tracking || backgroundOnly) return false;
+    if (reference == null) return false;
+    return now.difference(reference) > staleAfter;
+  }
 
   void bindDio(Dio dio) => _dio = dio;
 
@@ -129,6 +167,7 @@ class BackgroundGpsTracker extends ChangeNotifier {
     _startAdaptLoop();
 
     _tracking = true;
+    _trackingStartedAt = DateTime.now();
     _lastError = null;
     _queuedCount = LocationQueue.length;
     notifyListeners();
@@ -147,10 +186,14 @@ class BackgroundGpsTracker extends ChangeNotifier {
     _adaptTimer = null;
 
     if (clearSession) await GpsSessionStore.clear();
+    // Release queue ownership so the background isolate can drain any backlog.
+    await TrackerLiveness.clear();
 
     _tracking = false;
     _backgroundOnly = false;
     _lastPosition = null;
+    _lastFixAt = null;
+    _trackingStartedAt = null;
     notifyListeners();
   }
 
@@ -191,6 +234,10 @@ class BackgroundGpsTracker extends ChangeNotifier {
     ).listen(
       (pos) {
         _lastPosition = pos;
+        _lastFixAt = DateTime.now();
+        // The foreground stream is alive and owns the queue: keep the
+        // cross-isolate liveness beat fresh so the Workmanager task stays out.
+        unawaited(TrackerLiveness.touch());
         notifyListeners();
         _fixChain = _fixChain
             .then((_) => _postOrQueue(pos))
@@ -278,6 +325,9 @@ class BackgroundGpsTracker extends ChangeNotifier {
     try {
       await dio.post(ApiEndpoints.mobileHeartbeat);
       _lastHeartbeatAt = DateTime.now();
+      // Heartbeat also refreshes the liveness beat so a parked (slow-fix)
+      // vehicle still counts as foreground-owned between position updates.
+      unawaited(TrackerLiveness.touch());
       notifyListeners();
     } catch (e) {
       debugPrint('[GPS] heartbeat failed: $e');

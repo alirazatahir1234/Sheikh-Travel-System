@@ -236,11 +236,19 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> {
     final timeFmt = DateFormat('hh:mm a');
     final p = context.sg;
     final pos = gps.lastPosition;
+    // When tracking is on but no fix has arrived for a while (OS killed the
+    // stream, or "Always" permission was revoked and a silent resume produced
+    // nothing), show the truth instead of a green "Sharing".
+    final stale = gps.trackingStale;
     final statusLabel = gps.isTracking
-        ? (gps.isOnline ? 'Sharing location' : 'Saving offline')
+        ? (stale
+            ? 'Tracking interrupted — reopen the app'
+            : (gps.isOnline ? 'Sharing location' : 'Saving offline'))
         : 'Not sharing';
     final statusColor = gps.isTracking
-        ? (gps.isOnline ? AppColors.success : AppColors.warning)
+        ? (stale
+            ? AppColors.warning
+            : (gps.isOnline ? AppColors.success : AppColors.warning))
         : p.textSecondary;
 
     return Scaffold(

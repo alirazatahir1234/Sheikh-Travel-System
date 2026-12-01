@@ -5,10 +5,17 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:workmanager/workmanager.dart';
+import '../../../core/api/api_endpoints.dart';
 import '../../../core/api/dio_client.dart' show applyTransportSecurity;
 import '../../../core/config/app_config.dart';
 import 'gps_session_store.dart';
 import 'location_queue.dart';
+import 'tracker_liveness.dart';
+
+const _accessTokenKey = 'fleet_access_token';
+const _legacyAccessTokenKey = 'driver_access_token';
+const _refreshTokenKey = 'fleet_refresh_token';
+const _legacyRefreshTokenKey = 'driver_refresh_token';
 
 const _drainTaskName = 'gps_queue_drain';
 const _drainTaskTag = 'gps_drain';
@@ -27,21 +34,19 @@ void callbackDispatcher() {
 }
 
 Future<void> _backgroundGpsMaintenance({required bool captureFix}) async {
-  await Hive.initFlutter();
-  await LocationQueue.init();
-  await GpsSessionStore.init();
-
   const storage = FlutterSecureStorage();
   // `fleet_access_token` is the current key; `driver_access_token` is only
   // present on installs that have not run the session migration yet.
-  final token = await storage.read(key: 'fleet_access_token') ??
-      await storage.read(key: 'driver_access_token');
+  var token = await storage.read(key: _accessTokenKey) ??
+      await storage.read(key: _legacyAccessTokenKey);
   if (token == null || token.isEmpty) return;
 
+  // No fixed Authorization header: the token is passed per request so it can
+  // be swapped after a background refresh (keeps the 15-min fallback working
+  // past the ~1 h access-token lifetime instead of silently dying).
   final dio = Dio(BaseOptions(
     baseUrl: AppConfig.resolvedBaseUrl,
     headers: {
-      'Authorization': 'Bearer $token',
       // JWT tenant_id is authoritative; avoid hardcoding Sheikh's `default` slug.
       if (AppConfig.hasExplicitTenantSlug)
         'X-Tenant-Slug': AppConfig.tenantSlug,
@@ -53,10 +58,43 @@ Future<void> _backgroundGpsMaintenance({required bool captureFix}) async {
   // Same TLS pinning as the foreground client (no unpinned path to the API).
   applyTransportSecurity(dio);
 
-  // Presence heartbeat keeps dispatcher “mobile online”.
-  try {
-    await dio.post('/ai/presence/mobile-heartbeat');
-  } catch (_) {}
+  Options auth() => Options(headers: {'Authorization': 'Bearer $token'});
+
+  /// POST with the current token; on 401 refresh once and retry. Returns false
+  /// when the call could not be completed (session gone / network), so the
+  /// caller leaves the backlog queued.
+  Future<bool> authedPost(String path, {Object? data}) async {
+    try {
+      await dio.post(path, data: data, options: auth());
+      return true;
+    } on DioException catch (e) {
+      if (e.response?.statusCode != 401) return false;
+      final fresh = await _refreshAccessToken(dio, storage);
+      if (fresh == null) return false;
+      token = fresh;
+      try {
+        await dio.post(path, data: data, options: auth());
+        return true;
+      } catch (_) {
+        return false;
+      }
+    } catch (_) {
+      return false;
+    }
+  }
+
+  // Presence heartbeat keeps dispatcher “mobile online”. Safe to run always —
+  // it never touches the GPS queue.
+  await authedPost(ApiEndpoints.mobileHeartbeat);
+
+  // The foreground tracker and this isolate must never open `gps_queue` at the
+  // same time. While the foreground beat is fresh the app owns the queue, so
+  // the background task does nothing more than the heartbeat above.
+  if (await TrackerLiveness.foregroundAlive()) return;
+
+  await Hive.initFlutter();
+  await LocationQueue.init();
+  await GpsSessionStore.init();
 
   if (captureFix && GpsSessionStore.isActive) {
     final vehicleId = GpsSessionStore.vehicleId;
@@ -84,18 +122,44 @@ Future<void> _backgroundGpsMaintenance({required bool captureFix}) async {
 
   if (LocationQueue.isEmpty) return;
 
+  // Batches of kLocationBatchSize; delete only what each request carried.
+  for (var round = 0; round < 25; round++) {
+    final batch = LocationQueue.peek(kLocationBatchSize);
+    if (batch.isEmpty) break;
+    final ok = await authedPost(ApiEndpoints.tripLocationBatch, data: {
+      'positions': batch.map((e) => e.location.toApiJson()).toList(),
+    });
+    // Leave the rest queued on any failure — retried next task run / resume.
+    if (!ok) break;
+    await LocationQueue.removeKeys(batch.map((e) => e.key));
+  }
+}
+
+/// Exchanges the stored refresh token for a new access token and persists both,
+/// mirroring the foreground client's refresh. Returns the new access token, or
+/// null when there is no usable refresh credential or the server rejects it.
+Future<String?> _refreshAccessToken(
+    Dio dio, FlutterSecureStorage storage) async {
+  final refresh = await storage.read(key: _refreshTokenKey) ??
+      await storage.read(key: _legacyRefreshTokenKey);
+  if (refresh == null || refresh.isEmpty) return null;
   try {
-    // Batches of kLocationBatchSize; delete only what each request carried.
-    for (var round = 0; round < 25; round++) {
-      final batch = LocationQueue.peek(kLocationBatchSize);
-      if (batch.isEmpty) break;
-      await dio.post('/driver-app/location/batch', data: {
-        'positions': batch.map((e) => e.location.toApiJson()).toList(),
-      });
-      await LocationQueue.removeKeys(batch.map((e) => e.key));
+    final res = await dio.post<Map<String, dynamic>>(
+      ApiEndpoints.refreshToken,
+      data: {'refreshToken': refresh},
+      options: Options(headers: {'Authorization': null}),
+    );
+    final data = res.data?['data'] as Map<String, dynamic>?;
+    final newToken = data?['accessToken'] as String?;
+    final newRefresh = data?['refreshToken'] as String?;
+    if (newToken == null || newToken.isEmpty) return null;
+    await storage.write(key: _accessTokenKey, value: newToken);
+    if (newRefresh != null && newRefresh.isNotEmpty) {
+      await storage.write(key: _refreshTokenKey, value: newRefresh);
     }
+    return newToken;
   } catch (_) {
-    // Leave the rest queued — retried on the next task run / app resume.
+    return null;
   }
 }
 
