@@ -1,0 +1,55 @@
+<app-ai-area-nav></app-ai-area-nav>
+<div class="page">
+  <section class="brief" aria-labelledby="brief-title">
+    <header class="brief__head">
+      <span class="mark" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.8 4.7L18.5 9l-4.7 1.8L12 15.5l-1.8-4.7L5.5 9l4.7-1.3z"/></svg>
+      </span>
+      <div class="titles">
+        <strong id="brief-title">Morning briefing</strong>
+        <span *ngIf="briefing">Prepared {{ briefing.createdAtUtc | date: 'EEE d MMM, h:mm a' }}</span>
+      </div>
+      <button *ngIf="canGenerate" type="button" class="btn" (click)="generate()" [disabled]="generating">
+        {{ generating ? 'Preparing…' : 'Prepare now' }}
+      </button>
+    </header>
+
+    <div class="brief__body">
+      <p class="hint" *ngIf="loading">Loading the latest briefing…</p>
+      <div class="hint hint--err" *ngIf="error" role="alert">
+        Couldn’t load the briefing. <button type="button" class="link" (click)="load()">Try again</button>
+      </div>
+
+      <div class="empty" *ngIf="!loading && !error && !briefing">
+        <h2>No briefing yet</h2>
+        <p>The briefing is prepared every morning when “Morning digest” is on in AI settings.{{ canGenerate ? ' You can also prepare one now.' : '' }}</p>
+      </div>
+
+      <ng-container *ngIf="briefing">
+        <h2 class="headline">
+          {{ needsYou ? needsYou + (needsYou === 1 ? ' thing needs you today.' : ' things need you today.') : 'Nothing urgent this morning.' }}
+        </h2>
+        <div class="item" *ngFor="let it of items; let i = index" [attr.data-tone]="it.tone">
+          <div class="item__row">
+            <span class="num" aria-hidden="true">{{ i + 1 }}</span>
+            <strong>{{ it.title }}</strong>
+          </div>
+          <div class="item__actions">
+            <button type="button" class="sm sm--primary" (click)="ask(it)" [disabled]="it.tone === 'neutral'">Show me</button>
+          </div>
+        </div>
+
+        <div class="glance" *ngIf="stats.length">
+          <strong>At a glance · from this briefing</strong>
+          <div class="glance__grid">
+            <span *ngFor="let s of stats">{{ s.label }}<strong>{{ s.value }}</strong></span>
+          </div>
+        </div>
+      </ng-container>
+    </div>
+  </section>
+
+  <section class="side" aria-label="Ask about the briefing">
+    <app-ai-dock variant="embedded"></app-ai-dock>
+  </section>
+</div>

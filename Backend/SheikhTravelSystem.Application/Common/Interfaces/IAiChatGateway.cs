@@ -72,6 +72,16 @@ public interface IAiChatGateway
         int userId,
         Guid sessionId,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Discards the session's pending (unconfirmed) write. Scoped to tenant + user so one user
+    /// can never cancel another user's plan. Returns false when nothing was pending.
+    /// </summary>
+    Task<bool> CancelPendingActionAsync(
+        int tenantId,
+        int userId,
+        Guid sessionId,
+        CancellationToken cancellationToken = default);
 }
 
 public record AiChatTurnRequest(
@@ -91,7 +101,34 @@ public record AiChatTurnResponse(
     IReadOnlyList<string> ToolsUsed,
     AiPendingActionDto? PendingAction = null,
     /// <summary>Phase 8 — turn correlation id for support / log linkage.</summary>
-    string? CorrelationId = null);
+    string? CorrelationId = null,
+    /// <summary>Vehicle cards for the vehicles this turn looked up (max 3); null when none.</summary>
+    IReadOnlyList<AiAnswerCardDto>? Cards = null);
+
+/// <summary>
+/// A rich answer card. <c>Kind</c> is <c>vehicle</c> today. <c>Status</c> is one of
+/// Moving | Idle | Parked | Offline | SOS | Unknown (string union <c>AiVehicleCardStatus</c> in the ERP).
+/// </summary>
+public record AiAnswerCardDto(
+    string Kind,
+    int VehicleId,
+    string? Plate,
+    string? Name,
+    string Status,
+    double? Latitude,
+    double? Longitude,
+    string? Address,
+    decimal? SpeedKmh,
+    bool? Ignition,
+    DateTime? LastUpdateUtc,
+    IReadOnlyList<AiAnswerActionDto> Actions);
+
+/// <summary>A button on a card: an ERP route plus its query parameters.</summary>
+public record AiAnswerActionDto(
+    string Kind,
+    string Label,
+    string Route,
+    IReadOnlyDictionary<string, string> QueryParams);
 
 public record AiPendingActionDto(
     string ToolName,
@@ -112,3 +149,10 @@ public record AiProviderHealthDto(
     bool Configured,
     bool Reachable,
     string StatusMessage);
+
+/// <summary>Vehicle cards for the vehicles the current AI turn looked up (scoped per request).</summary>
+public interface IAiAnswerCards
+{
+    /// <summary>Null when the turn looked up no vehicle.</summary>
+    Task<IReadOnlyList<AiAnswerCardDto>?> BuildAsync(int tenantId, CancellationToken cancellationToken = default);
+}

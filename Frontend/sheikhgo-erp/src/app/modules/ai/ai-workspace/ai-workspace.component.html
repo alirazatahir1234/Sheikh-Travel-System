@@ -1,0 +1,62 @@
+<app-ai-area-nav></app-ai-area-nav>
+<div class="ws">
+  <aside class="ws__side" aria-label="Conversations">
+    <button type="button" class="new" (click)="newChat()">
+      <mat-icon aria-hidden="true">add</mat-icon> New chat
+    </button>
+    <label class="search">
+      <mat-icon aria-hidden="true">search</mat-icon>
+      <span class="sr-only">Search conversations</span>
+      <input type="search" [(ngModel)]="search" placeholder="Search conversations" />
+    </label>
+    <p class="hint" *ngIf="loading">Loading conversations…</p>
+    <p class="hint" *ngIf="!loading && !groups.length">{{ search ? 'No matching conversations.' : 'Your conversations will appear here.' }}</p>
+    <section class="group" *ngFor="let g of groups">
+      <span class="lbl">{{ g.label }}</span>
+      <button
+        type="button"
+        class="th"
+        *ngFor="let s of g.sessions"
+        [class.on]="s.id === activeSessionId"
+        [attr.aria-current]="s.id === activeSessionId ? 'true' : null"
+        (click)="open(s)">
+        <strong>{{ s.title || 'Untitled chat' }}</strong>
+        <span>{{ stamp(s) }} · {{ s.messageCount }} messages</span>
+      </button>
+    </section>
+  </aside>
+
+  <section class="ws__chat" aria-label="Conversation">
+    <app-ai-dock
+      variant="embedded"
+      [sessionId]="activeSessionId"
+      (sessionChange)="onSessionChange($event)"
+      (answer)="onAnswer($event)">
+    </app-ai-dock>
+  </section>
+
+  <section class="ws__report" aria-label="Report">
+    <ng-container *ngIf="hasReport; else noReport">
+      <div class="report__head">
+        <span class="lbl lbl--violet">Report · made by SheikhGo AI</span>
+        <span class="report__time">Generated {{ report!.at | date: 'medium' }}</span>
+      </div>
+      <app-ai-assistant-result
+        [answer]="report!.content"
+        [toolUsed]="report!.toolUsed"
+        [data]="report!.data"
+        [warnings]="report!.warnings ?? []"
+        [mode]="showTechnical ? report!.mode : undefined"
+        [workspace]="true">
+      </app-ai-assistant-result>
+      <span class="sources" *ngIf="report!.trace && showTechnical">{{ report!.trace }}</span>
+    </ng-container>
+    <ng-template #noReport>
+      <div class="report__empty">
+        <mat-icon aria-hidden="true">insights</mat-icon>
+        <h2>Reports show up here</h2>
+        <p>Ask for a comparison or a summary — for example “Compare fuel cost per vehicle this month” — and the tables and charts open on this side.</p>
+      </div>
+    </ng-template>
+  </section>
+</div>

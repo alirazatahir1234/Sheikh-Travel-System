@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/constants/app_theme.dart';
+import '../../../fleet/domain/gps_freshness.dart';
 import '../../domain/ai_assistant_theme.dart';
 import '../../domain/ai_chat_models.dart';
 import '../../domain/ai_structured_payload.dart';
@@ -68,6 +69,14 @@ class AiChatBubbleTile extends StatelessWidget {
               ),
             ),
           ],
+          if (!isUser)
+            for (final card in bubble.cards) ...[
+              const SizedBox(height: 8),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: maxWidth),
+                child: AiVehicleCardTile(card: card),
+              ),
+            ],
           if (isUser) ...[
             const SizedBox(height: 4),
             _UserMeta(createdAt: bubble.createdAt ?? DateTime.now()),
@@ -188,6 +197,93 @@ class _PreformattedBlock extends StatelessWidget {
             height: 1.35,
             color: color,
           ),
+        ),
+      ),
+    );
+  }
+}
+
+
+/// Simple vehicle card under an answer: plate, status, address and last update with its
+/// Live / Stale / Offline state. No map and no buttons in the app.
+class AiVehicleCardTile extends StatelessWidget {
+  const AiVehicleCardTile({super.key, required this.card});
+
+  final AiVehicleCard card;
+
+  static Color statusColor(String status) {
+    switch (status) {
+      case 'Moving':
+        return const Color(0xFF15803D);
+      case 'Idle':
+        return const Color(0xFFB45309);
+      case 'Parked':
+        return const Color(0xFF1D4ED8);
+      case 'SOS':
+        return const Color(0xFFB91C1C);
+      default:
+        return const Color(0xFF475569);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final color = statusColor(card.status);
+    final theme = Theme.of(context);
+    final updated = card.lastUpdateUtc;
+    return Semantics(
+      label: '${card.title}, ${card.status}',
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surface,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFD7E5E2)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.local_shipping_outlined,
+                    size: 18, color: Color(0xFF0B7A70)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    card.title,
+                    style: theme.textTheme.titleSmall
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    card.status,
+                    style: theme.textTheme.labelSmall
+                        ?.copyWith(color: color, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+            if (card.address != null) ...[
+              const SizedBox(height: 8),
+              Text(card.address!, style: theme.textTheme.bodySmall),
+            ],
+            if (updated != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                'Last update ${formatRelativeAge(updated.toLocal())} · ${card.freshness()}',
+                style:
+                    theme.textTheme.labelSmall?.copyWith(color: theme.hintColor),
+              ),
+            ],
+          ],
         ),
       ),
     );

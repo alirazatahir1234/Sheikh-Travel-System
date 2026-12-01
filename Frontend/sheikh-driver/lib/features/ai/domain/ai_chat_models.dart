@@ -72,6 +72,7 @@ class AiChatTurnResponse {
     this.model,
     this.suggestedPrompts = const [],
     this.toolsUsed = const [],
+    this.cards = const [],
   });
 
   final String sessionId;
@@ -82,6 +83,9 @@ class AiChatTurnResponse {
   final String? model;
   final List<String> suggestedPrompts;
   final List<String> toolsUsed;
+
+  /// Vehicles this answer looked up (API `cards`, max 3).
+  final List<AiVehicleCard> cards;
 
   bool get pendingConfirmation =>
       toolsUsed.any((t) => t.toLowerCase() == 'pending_confirm');
@@ -111,6 +115,77 @@ class AiChatTurnResponse {
         json['suggestedPrompts'] ?? json['SuggestedPrompts'],
       ),
       toolsUsed: strings(json['toolsUsed'] ?? json['ToolsUsed']),
+      cards: AiVehicleCard.listFromJson(json['cards'] ?? json['Cards']),
+    );
+  }
+}
+
+/// A vehicle the answer is about (API `AiAnswerCardDto`). The driver app shows it as a
+/// small card: plate, status, address and how long ago the last fix was. No map, no buttons.
+class AiVehicleCard {
+  const AiVehicleCard({
+    required this.vehicleId,
+    required this.status,
+    this.plate,
+    this.name,
+    this.address,
+    this.lastUpdateUtc,
+  });
+
+  final int vehicleId;
+  final String? plate;
+  final String? name;
+
+  /// Moving | Idle | Parked | Offline | SOS | Unknown
+  final String status;
+  final String? address;
+  final DateTime? lastUpdateUtc;
+
+  String get title => (plate?.isNotEmpty ?? false)
+      ? plate!
+      : ((name?.isNotEmpty ?? false) ? name! : 'Vehicle $vehicleId');
+
+  /// Same states as the ERP: Live < 5 min, Stale 5–30 min, Offline > 30 min or unknown.
+  String freshness([DateTime? nowUtc]) {
+    final at = lastUpdateUtc;
+    if (at == null) return 'Offline';
+    final mins = (nowUtc ?? DateTime.now().toUtc()).difference(at).inSeconds / 60;
+    if (mins < 5) return 'Live';
+    if (mins <= 30) return 'Stale';
+    return 'Offline';
+  }
+
+  static List<AiVehicleCard> listFromJson(dynamic v) {
+    if (v is! List) return const [];
+    return v
+        .whereType<Map>()
+        .map((m) => AiVehicleCard.fromJson(Map<String, dynamic>.from(m)))
+        .where((c) => c.vehicleId > 0)
+        .take(3)
+        .toList();
+  }
+
+  factory AiVehicleCard.fromJson(Map<String, dynamic> json) {
+    final raw = (json['lastUpdateUtc'] ?? json['LastUpdateUtc'])?.toString();
+    DateTime? at;
+    if (raw != null && raw.isNotEmpty) {
+      final hasZone =
+          raw.endsWith('Z') || RegExp(r'[+-]\d{2}:\d{2}$').hasMatch(raw);
+      at = DateTime.tryParse(hasZone ? raw : '${raw}Z')?.toUtc();
+    }
+    String? text(String a, String b) {
+      final s = (json[a] ?? json[b])?.toString();
+      return (s == null || s.isEmpty) ? null : s;
+    }
+
+    return AiVehicleCard(
+      vehicleId:
+          ((json['vehicleId'] ?? json['VehicleId']) as num?)?.toInt() ?? 0,
+      plate: text('plate', 'Plate'),
+      name: text('name', 'Name'),
+      status: text('status', 'Status') ?? 'Unknown',
+      address: text('address', 'Address'),
+      lastUpdateUtc: at,
     );
   }
 }
@@ -182,6 +257,7 @@ class AiChatBubble {
     this.structuredPayload,
     this.toolUsed,
     this.createdAt,
+    this.cards = const [],
   });
 
   final String role;
@@ -193,6 +269,7 @@ class AiChatBubble {
   final String? structuredPayload;
   final String? toolUsed;
   final DateTime? createdAt;
+  final List<AiVehicleCard> cards;
 
   bool get isUser => role == 'user';
 
@@ -211,6 +288,7 @@ class AiChatBubble {
         structuredPayload: structuredPayload ?? this.structuredPayload,
         toolUsed: toolUsed ?? this.toolUsed,
         createdAt: createdAt ?? this.createdAt,
+        cards: cards,
       );
 }
 

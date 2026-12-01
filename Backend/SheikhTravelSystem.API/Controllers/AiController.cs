@@ -32,7 +32,8 @@ public class AiController(
     IEscalationService escalation,
     ITenantContext tenantContext,
     ICurrentUserService currentUser,
-    IMcpExecutionAmbient executionAmbient) : BaseApiController
+    IMcpExecutionAmbient executionAmbient,
+    IAiTurnPreferences turnPreferences) : BaseApiController
 {
     private static readonly TimeSpan ChatTurnBudget = TimeSpan.FromSeconds(75);
 
@@ -162,11 +163,15 @@ public class AiController(
     [RequireModule(TenantModuleCatalog.AiAssistantModuleCode)]
     [RequirePermission(AiPermissions.Chat)]
     [HttpPost("assistant/query")]
-    public async Task<IActionResult> AssistantQuery([FromBody] AiAskRequest request, CancellationToken ct)
+    public async Task<IActionResult> AssistantQuery(
+        [FromBody] AiAskRequest request,
+        [FromServices] IAiAnswerCards answerCards,
+        CancellationToken ct)
     {
         if (!TryResolveEffectiveTenantId(request.TargetTenantId, out var tenantId, out var error))
             return error!;
 
+        turnPreferences.Apply(request.Language, request.PageContext, request.PageVehicleId);
         var vehicleId = request.VehicleId is int vid && vid > 0 ? vid : (int?)null;
         var sessionId = request.SessionId is Guid sid && sid != Guid.Empty ? sid : (Guid?)null;
         var result = await Mediator.Send(
@@ -178,7 +183,7 @@ public class AiController(
                 vehicleId,
                 sessionId),
             ct);
-        return FromAiResponse(result);
+        return FromAiResponse(await WithCardsAsync(result, tenantId, answerCards, ct));
     }
 
     /// <summary>
@@ -195,10 +200,15 @@ public class AiController(
         [FromForm] int? targetTenantId,
         [FromForm] int? vehicleId,
         [FromForm] List<IFormFile>? files,
+        [FromForm] string? language,
+        [FromForm] string? pageContext,
+        [FromForm] int? pageVehicleId,
+        [FromServices] IAiAnswerCards answerCards,
         CancellationToken ct)
     {
         if (!TryResolveEffectiveTenantId(targetTenantId, out var tenantId, out var error))
             return error!;
+        turnPreferences.Apply(language, pageContext, pageVehicleId);
 
         var (enriched, attachWarnings) = await AiChatAttachmentHelper.EnrichQuestionAsync(
             question ?? string.Empty, files, ct);
@@ -230,7 +240,7 @@ public class AiController(
                 .SuccessResponse(data with { Warnings = mergedWarnings });
         }
 
-        return FromAiResponse(result);
+        return FromAiResponse(await WithCardsAsync(result, tenantId, answerCards, ct));
     }
 
     [RequireModule(TenantModuleCatalog.AiAssistantModuleCode)]
@@ -256,10 +266,14 @@ public class AiController(
     [RequireModule(TenantModuleCatalog.AiAssistantModuleCode)]
     [RequirePermission(AiPermissions.Chat)]
     [HttpPost("chat")]
-    public async Task<IActionResult> Chat([FromBody] AiChatRequest request, CancellationToken ct)
+    public async Task<IActionResult> Chat(
+        [FromBody] AiChatRequest request,
+        [FromServices] IAiAnswerCards answerCards,
+        CancellationToken ct)
     {
         if (!TryResolveEffectiveTenantId(request.TargetTenantId, out var tenantId, out var error))
             return error!;
+        turnPreferences.Apply(request.Language, request.PageContext, request.PageVehicleId);
 
         // Hard turn budget: provider retries × tool rounds can otherwise exceed every
         // client/proxy timeout and leave the caller waiting with no answer.
@@ -276,6 +290,12 @@ public class AiController(
                     request.Title,
                     request.ConfirmWrite),
                 turnCts.Token);
+            if (result.Success && result.Data is not null)
+            {
+                var chatCards = await answerCards.BuildAsync(tenantId, turnCts.Token);
+                if (chatCards is not null)
+                    result = ApiResponse<AiChatTurnResponse>.SuccessResponse(result.Data with { Cards = chatCards });
+            }
             return FromAiResponse(result);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
@@ -295,6 +315,20 @@ public class AiController(
         if (!TryResolveTenantId(out var tenantId, out var error))
             return error!;
         return Ok(await chatGateway.GetPendingActionAsync(tenantId, UserId, sessionId, ct));
+    }
+
+    /// <summary>Cancel the session's unconfirmed AI plan. Nothing in the ERP changes.</summary>
+    [RequireModule(TenantModuleCatalog.AiAssistantModuleCode)]
+    [RequirePermission(AiPermissions.Chat)]
+    [HttpDelete("chat/sessions/{sessionId:guid}/pending")]
+    public async Task<IActionResult> CancelPendingAction(Guid sessionId, CancellationToken ct)
+    {
+        if (!TryResolveTenantId(out var tenantId, out var error))
+            return error!;
+        var result = await Mediator.Send(new CancelAiPendingActionCommand(tenantId, UserId, sessionId), ct);
+        if (!result.Success)
+            return BadRequest(new { message = result.Message });
+        return Ok(new { cancelled = result.Data });
     }
 
     [RequireModule(TenantModuleCatalog.AiAssistantModuleCode)]
@@ -350,6 +384,36 @@ public class AiController(
         if (!TryResolveTenantId(out var tenantId, out var error))
             return error!;
         return Ok(await management.UpsertConfigAsync(tenantId, config, ct));
+    }
+
+    /// <summary>AI settings KPI strip: questions, cost, helpful rating — this month (UTC).</summary>
+    [RequirePermission(AiPermissions.ManageProviders)]
+    [HttpGet("management/usage")]
+    public async Task<IActionResult> GetUsageOverview(CancellationToken ct)
+    {
+        if (!TryResolveTenantId(out var tenantId, out var error))
+            return error!;
+        return FromAiResponse(await Mediator.Send(new GetAiUsageOverviewQuery(tenantId), ct));
+    }
+
+    /// <summary>AI audit log: latest assistant turns for this tenant, this month (UTC).</summary>
+    [RequirePermission(AiPermissions.ManageProviders)]
+    [HttpGet("management/audit")]
+    public async Task<IActionResult> GetAuditLog([FromQuery] int take = 50, CancellationToken ct = default)
+    {
+        if (!TryResolveTenantId(out var tenantId, out var error))
+            return error!;
+        return FromAiResponse(await Mediator.Send(new GetAiAuditLogQuery(tenantId, take), ct));
+    }
+
+    /// <summary>Latest morning briefing for this tenant (null body when none generated yet).</summary>
+    [RequirePermission(AiPermissions.View)]
+    [HttpGet("digest/latest")]
+    public async Task<IActionResult> GetLatestBriefing(CancellationToken ct)
+    {
+        if (!TryResolveTenantId(out var tenantId, out var error))
+            return error!;
+        return FromAiResponse(await Mediator.Send(new GetLatestAiBriefingQuery(tenantId), ct));
     }
 
     [RequirePermission(AiPermissions.Chat)]
@@ -429,6 +493,21 @@ public class AiController(
     }
 
     /// <summary>Preserve pre-CQRS AI response shape (raw payload, not ApiResponse envelope).</summary>
+    /// <summary>Adds the vehicle cards for the vehicles this turn looked up.</summary>
+    private static async Task<ApiResponse<AiAssistantQueryResponse>> WithCardsAsync(
+        ApiResponse<AiAssistantQueryResponse> result,
+        int tenantId,
+        IAiAnswerCards answerCards,
+        CancellationToken ct)
+    {
+        if (!result.Success || result.Data is null)
+            return result;
+        var cards = await answerCards.BuildAsync(tenantId, ct);
+        return cards is null
+            ? result
+            : ApiResponse<AiAssistantQueryResponse>.SuccessResponse(result.Data with { Cards = cards });
+    }
+
     private IActionResult FromAiResponse<T>(ApiResponse<T> response)
     {
         StampCorrelationHeader();
@@ -451,13 +530,22 @@ public record AiAskRequest(
     string Question,
     int? TargetTenantId = null,
     int? VehicleId = null,
-    Guid? SessionId = null);
+    Guid? SessionId = null,
+    /// <summary>Answer language hint: en | ur | roman-ur. Presentation only.</summary>
+    string? Language = null,
+    /// <summary>ERP screen label, e.g. "Vehicles · Live map". Sanitised server-side; never selects data.</summary>
+    string? PageContext = null,
+    /// <summary>Vehicle selected on the user's page. A hint for "where is it?"; tools still filter by the login tenant.</summary>
+    int? PageVehicleId = null);
 public record AiChatRequest(
     string Message,
     Guid? SessionId = null,
     string? Title = null,
     bool ConfirmWrite = false,
     int? TargetTenantId = null,
-    int? VehicleId = null);
+    int? VehicleId = null,
+    string? Language = null,
+    string? PageContext = null,
+    int? PageVehicleId = null);
 public record AiLearningRequest(string EventType, string Action);
 public record RegisterDeviceTokenRequest(string Token, string? Platform = null, string? AppName = null);
