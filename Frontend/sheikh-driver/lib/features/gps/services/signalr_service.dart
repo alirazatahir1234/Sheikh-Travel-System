@@ -5,8 +5,6 @@ import 'package:signalr_netcore/signalr_client.dart';
 import '../../../core/api/dio_client.dart';
 import '../../../core/config/app_config.dart';
 
-typedef CommandCallback = void Function(String commandType, int commandId);
-
 /// Server-pushed location payload from TrackingHub.ReceiveLocationUpdate.
 class LiveLocationUpdate {
   const LiveLocationUpdate({
@@ -68,7 +66,6 @@ class SignalRService {
   final _sosController = StreamController<void>.broadcast();
   final _locationController = StreamController<LiveLocationUpdate>.broadcast();
   String _lastStatus = 'disconnected';
-  CommandCallback? _onCommand;
   int? _joinedVehicleId;
 
   /// Connection state only: connected / reconnecting / disconnected.
@@ -105,21 +102,18 @@ class SignalRService {
   Future<bool> _hasAuthToken() async => (await _currentToken()).isNotEmpty;
 
   void _scheduleReconnect() {
-    final onCommand = _onCommand;
-    if (!_wanted || _reconnectTimer != null || onCommand == null) return;
+    if (!_wanted || _reconnectTimer != null) return;
     final idx = _reconnectAttempt.clamp(0, _reconnectBackoffSeconds.length - 1);
     _reconnectAttempt++;
     _reconnectTimer = Timer(Duration(seconds: _reconnectBackoffSeconds[idx]), () {
       _reconnectTimer = null;
-      if (_wanted) unawaited(connect(onCommand, vehicleId: _joinedVehicleId));
+      if (_wanted) unawaited(connect(vehicleId: _joinedVehicleId));
     });
   }
 
-  Future<void> connect(
-    CommandCallback onCommand, {
+  Future<void> connect({
     int? vehicleId,
   }) async {
-    _onCommand = onCommand;
     _wanted = true;
 
     if (!await _hasAuthToken()) return;
@@ -144,15 +138,6 @@ class SignalRService {
           .withAutomaticReconnect(
               retryDelays: [0, 1000, 2000, 5000, 10000]).build();
       final connection = _connection!;
-
-      _connection!.on('EngineCommand', (args) {
-        if (args == null || args.isEmpty) return;
-        final data = args[0] as Map<String, dynamic>?;
-        if (data == null) return;
-        final type = data['commandType'] as String? ?? '';
-        final id = data['id'] as int? ?? 0;
-        _onCommand?.call(type, id);
-      });
 
       _connection!.on('ReceiveLocationUpdate', (args) {
         if (args == null || args.isEmpty) return;

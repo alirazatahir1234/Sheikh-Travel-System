@@ -136,6 +136,10 @@ void main() {
       'lib/features/ai/domain/ai_chat_models.dart',
       // FCM data can come from a hand-made Firebase console push.
       'lib/features/notifications/services/notification_deep_link.dart',
+      // Offline replay + GPS batch results: defensive casing reads kept until
+      // the batch/replay response casing is pinned backend-side.
+      'lib/core/offline/offline_sync_service.dart',
+      'lib/features/gps/services/gps_upload_result.dart',
     };
     final pair = RegExp(r"\['([a-z]\w*)'\][^;]*?\?\?[^;]*?\['([A-Z]\w*)'\]");
     final offenders = <String>[];

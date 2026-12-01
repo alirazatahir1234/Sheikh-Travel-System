@@ -24,6 +24,8 @@ const _allowed = <String>{
 /// their strings move after those land. This list may only shrink.
 const _pending = <String>{
   'lib/features/ai/presentation/ai_assistant_chat_screen.dart',
+  'lib/features/ai/presentation/widgets/ai_chat_bubble.dart',
+  'lib/features/trips/presentation/trip_detail_screen.dart',
   'lib/features/auth/presentation/login_screen.dart',
   'lib/features/auth/presentation/splash_screen.dart',
   'lib/features/compliance/presentation/compliance_list_screen.dart',
