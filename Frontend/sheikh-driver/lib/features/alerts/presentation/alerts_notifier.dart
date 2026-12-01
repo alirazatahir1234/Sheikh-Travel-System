@@ -140,7 +140,12 @@ class AlertsState {
 
   String? get apiStatus => switch (statusTab) {
         FleetAlertStatusTab.resolved => 'resolved',
-        FleetAlertStatusTab.active => null,
+        // Filter on the server. A null status returned resolved and archived
+        // rows too, so with paging a page could be all-resolved and the Active
+        // tab showed "All clear" while open alerts sat on the next page.
+        // 'active' covers open alerts (acknowledgement is tracked separately,
+        // so an acknowledged-but-open alert keeps Status='active').
+        FleetAlertStatusTab.active => 'active',
       };
 
   AlertsState copyWith({
@@ -519,6 +524,8 @@ class AlertsNotifier extends AutoDisposeAsyncNotifier<AlertsState> {
     for (final id in demo) {
       await acknowledge(id);
     }
+    Object? lastError;
+    var failed = 0;
     if (real.isNotEmpty) {
       try {
         await ref.read(gpsAlertsApiProvider).bulkAcknowledge(real);
@@ -526,11 +533,19 @@ class AlertsNotifier extends AutoDisposeAsyncNotifier<AlertsState> {
         for (final id in real) {
           try {
             await ref.read(gpsAlertsApiProvider).acknowledge(id);
-          } catch (_) {}
+          } catch (e) {
+            failed++;
+            lastError = e;
+          }
         }
       }
     }
     await refresh();
+    // Report a real failure instead of claiming success. Partial success still
+    // refreshes to the true state; a total failure surfaces the error.
+    if (lastError != null && failed == real.length) {
+      throw lastError;
+    }
   }
 
   Future<void> acknowledgeSelected() async {
@@ -566,6 +581,8 @@ class AlertsNotifier extends AutoDisposeAsyncNotifier<AlertsState> {
         ),
       );
     }
+    Object? lastError;
+    var failed = 0;
     if (real.isNotEmpty) {
       try {
         await ref.read(gpsAlertsApiProvider).bulkAssign(
@@ -581,11 +598,17 @@ class AlertsNotifier extends AutoDisposeAsyncNotifier<AlertsState> {
                   assignedToUserId: assignedToUserId,
                   assignedToName: name,
                 );
-          } catch (_) {}
+          } catch (e) {
+            failed++;
+            lastError = e;
+          }
         }
       }
     }
     await refresh();
+    if (lastError != null && failed == real.length) {
+      throw lastError;
+    }
   }
 
   Future<void> assignSelected({

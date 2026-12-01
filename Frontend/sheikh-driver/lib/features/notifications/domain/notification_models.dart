@@ -10,6 +10,8 @@ class AppNotification {
     this.referenceId,
     this.priority = 2,
     this.isArchived = false,
+    this.channel = 'InApp',
+    this.groupIds = const [],
   });
 
   final int id;
@@ -22,6 +24,35 @@ class AppNotification {
   final int? referenceId;
   final int priority;
   final bool isArchived;
+  final String channel;
+
+  /// The inbox shows (and the unread badge counts) only these channels.
+  /// Email / SMS / WhatsApp are delivery records, not inbox items.
+  static const inboxChannels = {'InApp', 'Browser', 'Push'};
+
+  bool get isInboxChannel => inboxChannels.contains(channel);
+
+  /// Ids of every notification collapsed into this row by de-duplication.
+  /// Marking the row read must mark all of them, or the unread badge (which
+  /// counts the hidden duplicates) stays ahead of the visible list.
+  final List<int> groupIds;
+
+  List<int> get allIds => groupIds.isEmpty ? [id] : groupIds;
+
+  AppNotification withGroup(List<int> ids) => AppNotification(
+        id: id,
+        title: title,
+        message: message,
+        type: type,
+        isRead: isRead,
+        createdAt: createdAt,
+        module: module,
+        referenceId: referenceId,
+        priority: priority,
+        isArchived: isArchived,
+        channel: channel,
+        groupIds: ids,
+      );
 
   String get category {
     final m = (module ?? '').trim();
@@ -55,6 +86,9 @@ class AppNotification {
       referenceId: json['referenceId'] as int?,
       priority: (json['priority'] as num?)?.toInt() ?? 2,
       isArchived: json['isArchived'] as bool? ?? false,
+      channel: (json['channel'] as String?)?.trim().isNotEmpty == true
+          ? (json['channel'] as String).trim()
+          : 'InApp',
     );
   }
 

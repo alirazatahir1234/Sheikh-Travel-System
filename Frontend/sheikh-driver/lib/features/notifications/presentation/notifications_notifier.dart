@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../dashboard/presentation/dashboard_notifier.dart';
 import '../data/notifications_api.dart';
@@ -38,15 +39,23 @@ final notificationsListProvider =
   final items = await ref.read(notificationsApiProvider).list(
         archived: filter.mailbox == NotificationMailbox.archived,
       );
-  final deduped = _dedupeByReferenceAndType(items);
+  // Email / SMS / WhatsApp are delivery records, not inbox items. The unread
+  // badge already counts only InApp/Browser/Push, so filter the list to match.
+  final inbox = items.where((n) => n.isInboxChannel).toList();
+  final deduped = _dedupeByReferenceAndType(inbox);
   final cat = filter.category;
   if (cat == null || cat.isEmpty) return deduped;
   return deduped.where((n) => n.category == cat).toList();
 });
 
 /// Keep the newest alert per trip/event so Accept retries don't spam Alerts.
+@visibleForTesting
+List<AppNotification> dedupeNotificationsForInbox(List<AppNotification> items) =>
+    _dedupeByReferenceAndType(items.where((n) => n.isInboxChannel).toList());
+
 List<AppNotification> _dedupeByReferenceAndType(List<AppNotification> items) {
   final best = <String, AppNotification>{};
+  final groupIds = <String, List<int>>{};
   final passthrough = <AppNotification>[];
   for (final n in items) {
     if (n.referenceId == null) {
@@ -54,13 +63,18 @@ List<AppNotification> _dedupeByReferenceAndType(List<AppNotification> items) {
       continue;
     }
     final key = '${n.referenceId}|${n.type}|${n.title}';
+    (groupIds[key] ??= <int>[]).add(n.id);
     final existing = best[key];
     if (existing == null || n.createdAt.isAfter(existing.createdAt)) {
       best[key] = n;
     }
   }
-  final merged = [...best.values, ...passthrough]
-    ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  // Carry every collapsed id on the surviving row so marking it read clears
+  // the whole group and the unread badge stays in step with the list.
+  final merged = [
+    for (final e in best.entries) e.value.withGroup(groupIds[e.key]!),
+    ...passthrough,
+  ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
   return merged;
 }
 
@@ -117,6 +131,13 @@ class NotificationsActions {
 
   Future<void> markRead(int id) async {
     await _api.markRead([id]);
+    _refresh();
+  }
+
+  /// Marks every id collapsed into a de-duplicated row read, so the badge does
+  /// not keep counting the hidden duplicates after the row is opened.
+  Future<void> markReadGroup(AppNotification shown) async {
+    await _api.markRead(shown.allIds);
     _refresh();
   }
 
