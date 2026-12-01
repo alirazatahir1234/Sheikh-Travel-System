@@ -108,7 +108,10 @@ class DashboardApi {
       role: DashboardRole.driver,
       displayName: displayName,
       tenantId: tenantId,
-      lastSyncedAt: DateTime.now(),
+      // Only claim a sync when the driver section actually loaded; otherwise
+      // the header shows an honest offline state instead of "Synced just now"
+      // over zero trips / "No vehicle assigned".
+      lastSyncedAt: errors.containsKey('driver') ? null : DateTime.now(),
       widgets: DashboardLayoutRegistry.widgetsFor(
         DashboardRole.driver,
         overrideKeys: _session()?.companyContext?.dashboard?.widgetKeys,
