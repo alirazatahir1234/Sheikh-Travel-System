@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using SheikhTravelSystem.API.Middleware;
 using SheikhTravelSystem.Application.Common;
 using SheikhTravelSystem.Application.Features.DriverApp.Commands;
 using SheikhTravelSystem.Application.Features.DriverApp.DTOs;
@@ -28,19 +29,36 @@ public class DriverAppController : BaseApiController
     [EnableRateLimiting("auth")]
     [HttpPost("auth/login")]
     public async Task<IActionResult> Login([FromBody] DriverLoginRequest request)
-        => Ok(await Mediator.Send(new DriverLoginCommand(request.Phone, request.Password)));
+        => Ok(await Mediator.Send(new DriverLoginCommand(request.Phone, request.Password, CompanyCodeOf(request.CompanyCode))));
 
     [AllowAnonymous]
     [EnableRateLimiting("auth")]
     [HttpPost("auth/forgot-password")]
     public async Task<IActionResult> ForgotPassword([FromBody] DriverForgotPasswordRequest request)
-        => Ok(await Mediator.Send(new DriverForgotPasswordCommand(request.Phone)));
+        => Ok(await Mediator.Send(new DriverForgotPasswordCommand(request.Phone, CompanyCodeOf(request.CompanyCode))));
 
     [AllowAnonymous]
     [EnableRateLimiting("auth")]
     [HttpPost("auth/reset-password")]
     public async Task<IActionResult> ResetPassword([FromBody] DriverResetPasswordRequest request)
         => Ok(await Mediator.Send(new DriverResetPasswordCommand(request.Token, request.NewPassword)));
+
+    /// <summary>
+    /// The company the driver named: the body's company code, else the raw X-Tenant-Slug header
+    /// (white-label and older app builds). Empty or "default" means no company was named, so the
+    /// handler finds the company from the phone. The resolved tenant on ITenantContext is not used:
+    /// the anonymous fallback sets it even when no company was named.
+    /// </summary>
+    private string? CompanyCodeOf(string? bodyCode)
+    {
+        var code = string.IsNullOrWhiteSpace(bodyCode)
+            ? Request.Headers[TenantResolutionMiddleware.TenantSlugHeader].FirstOrDefault()
+            : bodyCode;
+        code = code?.Trim();
+        return string.IsNullOrEmpty(code) || string.Equals(code, "default", StringComparison.OrdinalIgnoreCase)
+            ? null
+            : code;
+    }
 
     // ── Profile & Dashboard ──────────────────────────────────────────────────
 

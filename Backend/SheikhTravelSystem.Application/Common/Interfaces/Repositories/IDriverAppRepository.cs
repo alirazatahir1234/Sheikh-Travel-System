@@ -10,7 +10,18 @@ namespace SheikhTravelSystem.Application.Common.Interfaces.Repositories;
 public interface IDriverAppRepository
 {
     // Auth / profile / dashboard
-    Task<DriverLoginRow?> GetDriverLoginByPhoneAsync(string phone, int tenantId, CancellationToken ct = default);
+    /// <summary>
+    /// Active driver accounts with this phone in one company (the driver gave a company code).
+    /// The phone is matched in its usual formats (03xx, +92, 92).
+    /// </summary>
+    Task<IReadOnlyList<DriverLoginRow>> GetDriverLoginCandidatesByPhoneAsync(string phone, int tenantId, CancellationToken ct = default);
+    /// <summary>
+    /// PLATFORM-SCOPE: deliberate cross-tenant lookup, for anonymous driver sign-in and
+    /// forgot-password only. Returns at most <paramref name="maxRows"/> active driver accounts with
+    /// this phone in any company. Every row carries its own TenantId; the password (or the SMS
+    /// reaching the phone's owner) decides the account. Never return these rows to the caller.
+    /// </summary>
+    Task<IReadOnlyList<DriverLoginRow>> GetDriverLoginCandidatesByPhoneAcrossTenantsAsync(string phone, int maxRows, CancellationToken ct = default);
     /// <summary>
     /// Currently unused by Application handlers (login uses AuthSessions). Tenant-scoped for SG-01;
     /// see DriverAppRepository XML note for AuthSessionService / AuthRepository follow-up.
@@ -105,6 +116,7 @@ public sealed class DriverLoginRow
     public string PasswordHash { get; set; } = "";
     public string? RefreshToken { get; set; }
     public DateTime? RefreshTokenExpiryTime { get; set; }
+    public string? CompanyName { get; set; }
 }
 
 public sealed class DriverDashboardStatsRow

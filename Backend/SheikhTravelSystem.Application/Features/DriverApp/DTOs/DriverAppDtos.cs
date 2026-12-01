@@ -1,8 +1,8 @@
 namespace SheikhTravelSystem.Application.Features.DriverApp.DTOs;
 
-public record DriverLoginRequest(string Phone, string Password);
+public record DriverLoginRequest(string Phone, string Password, string? CompanyCode = null);
 
-public record DriverForgotPasswordRequest(string Phone);
+public record DriverForgotPasswordRequest(string Phone, string? CompanyCode = null);
 
 public record DriverResetPasswordRequest(string Token, string NewPassword);
 
