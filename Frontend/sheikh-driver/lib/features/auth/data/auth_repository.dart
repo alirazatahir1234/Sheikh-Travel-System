@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import '../../../core/api/dio_client.dart';
+import '../../../core/offline/export_file_store.dart';
 import '../../../core/offline/offline_file_store.dart';
 import '../../../core/offline/offline_outbox.dart';
 import '../../../core/offline/offline_sync_service.dart';
@@ -386,6 +387,7 @@ class AuthRepository extends ChangeNotifier {
       LocationQueue.clear,
       () => _clearUntypedBox('trip_driving_routes'),
       OfflineFileStore.clearAll,
+      ExportFileStore.clearAll,
     ];
     for (final step in steps) {
       try {

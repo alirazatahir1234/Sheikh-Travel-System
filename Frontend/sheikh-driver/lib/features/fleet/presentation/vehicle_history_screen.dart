@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -7,7 +6,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:intl/intl.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -37,6 +35,7 @@ import 'playback/playback_summary_card.dart';
 import 'playback/playback_timeline.dart';
 import 'widgets/pulse_vehicle_overlay.dart';
 import '../../../core/time/tenant_time.dart';
+import '../../../core/offline/export_file_store.dart';
 
 enum _HistoryPreset {
   today,
@@ -1232,14 +1231,16 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
     required String subject,
   }) async {
     try {
-      final dir = await getTemporaryDirectory();
-      final file = File('${dir.path}/$filename');
-      await file.writeAsString(content, flush: true);
-      // Real file share (share_plus ShareParams / formerly shareXFiles).
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [XFile(file.path, mimeType: mimeType, name: filename)],
-          subject: subject,
+      // Real file share (share_plus ShareParams / formerly shareXFiles). The
+      // trail has exact coordinates, so the file is deleted once shared.
+      await ExportFileStore.withTempFile(
+        filename,
+        content,
+        (file) => SharePlus.instance.share(
+          ShareParams(
+            files: [XFile(file.path, mimeType: mimeType, name: filename)],
+            subject: subject,
+          ),
         ),
       );
     } catch (_) {
