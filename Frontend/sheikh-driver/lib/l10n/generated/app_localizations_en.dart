@@ -224,6 +224,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String offlineBannerGpsQueued(int count) {
+    return '$count GPS point(s) waiting to upload';
+  }
+
+  @override
   String offlineBannerPending(int count) {
     return '$count action(s) waiting to sync';
   }

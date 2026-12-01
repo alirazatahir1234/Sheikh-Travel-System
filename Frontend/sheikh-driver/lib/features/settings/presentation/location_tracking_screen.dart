@@ -239,7 +239,7 @@ class _LocationTrackingScreenState
                   ),
                 );
                 if (stop == true) {
-                  await BackgroundGpsTracker.instance.stop();
+                  await BackgroundGpsTracker.instance.stop(flushBacklog: true);
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(content: Text(l10n.backgroundGpsStopped)),

@@ -9,6 +9,7 @@ import 'package:permission_handler/permission_handler.dart';
 import '../../../core/api/api_endpoints.dart';
 import 'gps_session_store.dart';
 import 'location_queue.dart';
+import 'upload_backoff.dart';
 
 /// Continuous GPS tracking with:
 /// - Android foreground service notification (GeolocatorLocationService)
@@ -38,6 +39,10 @@ class BackgroundGpsTracker extends ChangeNotifier {
   /// Serialises fix handling so two stream events never post/drain at once.
   Future<void> _fixChain = Future<void>.value();
   bool _draining = false;
+
+  /// After a failed upload, fixes are queued (no network) until the backoff
+  /// expires, instead of two failing requests on every fix.
+  final UploadBackoff _uploadBackoff = UploadBackoff();
 
   /// Fixes worse than this are ignored (indoor / cold-start jumps draw
   /// spikes on the map and inflate mileage).
@@ -126,7 +131,10 @@ class BackgroundGpsTracker extends ChangeNotifier {
     return null;
   }
 
-  Future<void> stop({bool clearSession = true}) async {
+  /// [flushBacklog] (the driver's own Stop button): keep uploading the queued
+  /// backlog when the phone is or comes back online, until it is empty.
+  /// Sign-out never passes it, so nothing uploads after the session ends.
+  Future<void> stop({bool clearSession = true, bool flushBacklog = false}) async {
     await _posSub?.cancel();
     _posSub = null;
     await _connectivitySub?.cancel();
@@ -141,6 +149,11 @@ class BackgroundGpsTracker extends ChangeNotifier {
     _tracking = false;
     _lastPosition = null;
     notifyListeners();
+
+    if (flushBacklog && LocationQueue.length > 0) {
+      _watchConnectivity();
+      if (_online) unawaited(_drainQueue());
+    }
   }
 
   /// Resume from Hive session after app restart / login.
@@ -300,17 +313,21 @@ class BackgroundGpsTracker extends ChangeNotifier {
     final canPost = _lastPostedAt == null ||
         DateTime.now().difference(_lastPostedAt!) >= minGap;
 
-    if (_online && canPost) {
+    if (_online && canPost && !_uploadBackoff.isWaiting) {
       try {
-        if (LocationQueue.length > 0) await _drainQueue();
-        final dio = _dio;
-        if (dio == null) throw StateError('Dio not bound');
-        await dio.post(ApiEndpoints.tripLocation, data: loc.toApiJson());
-        _lastPostedAt = DateTime.now();
-        _lastError = null;
-        return;
+        final drained = LocationQueue.length == 0 || await _drainQueue();
+        if (drained) {
+          final dio = _dio;
+          if (dio == null) throw StateError('Dio not bound');
+          await dio.post(ApiEndpoints.tripLocation, data: loc.toApiJson());
+          _uploadBackoff.recordSuccess();
+          _lastPostedAt = DateTime.now();
+          _lastError = null;
+          return;
+        }
       } catch (e) {
         _lastError = e.toString();
+        _uploadBackoff.recordFailure();
       }
     }
 
@@ -323,11 +340,14 @@ class BackgroundGpsTracker extends ChangeNotifier {
   /// deleting only the rows each successful request carried. A guard stops
   /// the stream handler and the connectivity listener draining in parallel
   /// (which used to post the same points twice).
-  Future<void> _drainQueue() async {
-    if (_draining) return;
+  ///
+  /// Returns false when an upload failed; that starts the upload backoff.
+  Future<bool> _drainQueue() async {
+    if (_draining) return true;
     final dio = _dio;
-    if (dio == null) return;
+    if (dio == null) return false;
     _draining = true;
+    var ok = true;
     try {
       // Bounded loop: at most ~10k points per drain call, then yield.
       for (var round = 0; round < 50; round++) {
@@ -340,13 +360,24 @@ class BackgroundGpsTracker extends ChangeNotifier {
         _queuedCount = LocationQueue.length;
         notifyListeners();
       }
+      _uploadBackoff.recordSuccess();
     } catch (e) {
-      debugPrint('[GPS] drain failed: $e');
+      ok = false;
+      final wait = _uploadBackoff.recordFailure();
+      debugPrint('[GPS] drain failed, next try in ${wait.inSeconds}s: $e');
     } finally {
       _draining = false;
       _queuedCount = LocationQueue.length;
+      notifyListeners();
+      // A stopped tracker only listened to flush its backlog.
+      if (!_tracking && LocationQueue.length == 0) {
+        unawaited(_connectivitySub?.cancel());
+        _connectivitySub = null;
+      }
     }
+    return ok;
   }
 
+  /// Manual "Sync now": ignores the backoff.
   Future<void> drainNow() => _drainQueue();
 }

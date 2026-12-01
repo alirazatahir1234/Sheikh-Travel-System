@@ -208,7 +208,7 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> {
     _fallbackPoll?.cancel();
     _fallbackPoll = null;
     _trackingVehicleId = null;
-    await ref.read(backgroundGpsProvider).stop();
+    await ref.read(backgroundGpsProvider).stop(flushBacklog: true);
     await SignalRService.instance.disconnect();
   }
 

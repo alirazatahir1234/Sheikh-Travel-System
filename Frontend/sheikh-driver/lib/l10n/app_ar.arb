@@ -67,6 +67,7 @@
   "appInformation": "معلومات التطبيق",
   "offlineBannerOffline": "أنت غير متصل",
   "offlineBannerQueued": "{count} في الانتظار",
+  "offlineBannerGpsQueued": "{count} نقطة GPS بانتظار الرفع",
   "offlineBannerPending": "{count} إجراء بانتظار المزامنة",
   "sync": "مزامنة",
   "syncNow": "مزامنة الآن",

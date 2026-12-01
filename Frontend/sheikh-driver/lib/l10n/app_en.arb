@@ -82,6 +82,12 @@
       "count": { "type": "int" }
     }
   },
+  "offlineBannerGpsQueued": "{count} GPS point(s) waiting to upload",
+  "@offlineBannerGpsQueued": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
   "offlineBannerPending": "{count} action(s) waiting to sync",
   "@offlineBannerPending": {
     "placeholders": {

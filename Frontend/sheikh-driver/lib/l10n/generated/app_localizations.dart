@@ -500,6 +500,12 @@ abstract class AppLocalizations {
   /// **'{count} queued'**
   String offlineBannerQueued(int count);
 
+  /// No description provided for @offlineBannerGpsQueued.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} GPS point(s) waiting to upload'**
+  String offlineBannerGpsQueued(int count);
+
   /// No description provided for @offlineBannerPending.
   ///
   /// In en, this message translates to:

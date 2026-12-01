@@ -222,6 +222,11 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String offlineBannerGpsQueued(int count) {
+    return '$count نقطة GPS بانتظار الرفع';
+  }
+
+  @override
   String offlineBannerPending(int count) {
     return '$count إجراء بانتظار المزامنة';
   }
