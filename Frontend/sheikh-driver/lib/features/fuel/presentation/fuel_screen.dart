@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../inspection/data/inspection_api.dart';
 import '../../inspection/domain/inspection_models.dart';
+import '../domain/fuel_validation.dart';
 import 'fuel_notifier.dart';
 import '../../../shared/widgets/sg_keyboard_fields.dart';
 import '../../../shared/widgets/sg_brand_loader.dart';
@@ -217,6 +218,15 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
       );
       return;
     }
+    final warning = odometerWarning(
+      reading: double.parse(_odoCtrl.text.trim()),
+      last: lastOdometerFor(
+        _vehicleId,
+        ref.read(fuelHistoryProvider).valueOrNull ?? const [],
+      ),
+    );
+    if (warning != null && !await _confirmOdometer(warning)) return;
+    if (!mounted) return;
 
     await ref.read(fuelNotifierProvider.notifier).submit(
           vehicleId: _vehicleId!,
@@ -228,6 +238,27 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
           fuelType: _fuelType,
           receipt: _receiptImage,
         );
+  }
+
+  Future<bool> _confirmOdometer(String warning) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Check the odometer'),
+        content: Text('$warning\n\nSave anyway?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Edit'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Save anyway'),
+          ),
+        ],
+      ),
+    );
+    return ok ?? false;
   }
 
   @override
@@ -445,12 +476,7 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
                     label: 'Price / Liter',
                     unit: 'PKR',
                     helperExample: 'e.g. 280',
-                    validator: (v) {
-                      if (v == null || v.trim().isEmpty) return 'Required';
-                      final n = double.tryParse(v.trim().replaceAll(',', '.'));
-                      if (n == null || n < 0) return 'Invalid price';
-                      return null;
-                    },
+                    validator: validatePricePerLiter,
                   ),
                   const SizedBox(height: 12),
                   ListenableBuilder(
@@ -501,11 +527,7 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
                     unit: 'km',
                     helperExample: 'e.g. 45210',
                     allowDecimal: false,
-                    validator: (v) {
-                      if (v == null || v.trim().isEmpty) return 'Required';
-                      if (int.tryParse(v.trim()) == null) return 'Invalid';
-                      return null;
-                    },
+                    validator: validateOdometer,
                   ),
                   const SizedBox(height: 12),
                   SgSheetTextFormField(
