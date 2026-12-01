@@ -45,6 +45,14 @@ class AuthApi {
       data: request.toDriverJson(),
       options: _loginOptions,
     );
+    final body = res.data;
+    if (ApiResponseParser.isExplicitFailure(body) &&
+        ApiResponseParser.codeOf(body) == CompanyCodeRequiredException.code) {
+      final message = ApiResponseParser.messageOf(body);
+      throw message == null
+          ? const CompanyCodeRequiredException()
+          : CompanyCodeRequiredException(message);
+    }
     final data = _unwrapLoginData(res.data);
     final session = FleetSession.fromDriverJson(data);
     _ensureSessionTokens(session, res.data);

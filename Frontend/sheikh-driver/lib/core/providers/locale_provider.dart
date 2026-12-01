@@ -6,6 +6,10 @@ const localePrefsKey = 'appLocale';
 const biometricLockPrefsKey = 'biometricLockEnabled';
 const rememberMePrefsKey = 'authRememberMe';
 
+/// Last company code a driver signed in with. Only pre-fills the company-code
+/// field after the server asks for it; never sent on its own.
+const lastDriverCompanyCodePrefsKey = 'driverLastCompanyCode';
+
 /// Arabic is hidden until the UI is fully translated (about 95% of screens
 /// were hard-coded English, so Arabic users got RTL layout with English
 /// text). Build with `--dart-define=ENABLE_ARABIC=true` to test it.
