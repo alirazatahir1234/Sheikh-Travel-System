@@ -6,6 +6,7 @@ import '../../../shared/widgets/sg_ui.dart';
 import '../data/auth_api.dart';
 import '../../../shared/widgets/sg_keyboard_fields.dart';
 import '../../../core/errors/error_handler.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// Completes driver password reset with the one-time code from SMS (or DevMode).
 class ResetPasswordScreen extends ConsumerStatefulWidget {
@@ -53,8 +54,8 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
           );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('Password updated. Sign in with your new password.')),
+        SnackBar(
+            content: Text(context.l10n.passwordUpdatedSignInWithYour)),
       );
       context.go('/login');
     } catch (e) {
@@ -70,7 +71,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
     final p = context.sg;
     return Scaffold(
       backgroundColor: p.surface,
-      appBar: AppBar(title: const Text('Reset password')),
+      appBar: AppBar(title: Text(context.l10n.resetPassword)),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
         children: [
@@ -80,7 +81,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'Choose a new password',
+                  context.l10n.chooseNewPassword,
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         color: p.textPrimary,
                         fontWeight: FontWeight.w800,
@@ -89,7 +90,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Enter the reset code from SMS and choose a new password.',
+                  context.l10n.enterResetCodeFromSmsAnd,
                   style: TextStyle(
                     fontSize: 14,
                     color: p.textSecondary,
@@ -103,20 +104,20 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                     children: [
                       SgSheetTextFormField(
                         controller: _token,
-                        label: 'Reset code',
+                        label: context.l10n.resetCode,
                         validator: (v) => (v == null || v.trim().isEmpty)
-                            ? 'Code is required'
+                            ? context.l10n.codeIsRequired
                             : null,
                       ),
                       const SizedBox(height: 12),
                       SgSheetTextFormField(
                         controller: _password,
-                        label: 'New password',
+                        label: context.l10n.newPassword,
                         obscureText: true,
                         keyboardType: TextInputType.visiblePassword,
                         validator: (v) {
                           if (v == null || v.length < 6) {
-                            return 'At least 6 characters';
+                            return context.l10n.atLeast6Characters;
                           }
                           return null;
                         },
@@ -124,12 +125,12 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                       const SizedBox(height: 12),
                       SgSheetTextFormField(
                         controller: _confirm,
-                        label: 'Confirm password',
+                        label: context.l10n.confirmPassword,
                         obscureText: true,
                         keyboardType: TextInputType.visiblePassword,
                         validator: (v) {
                           if (v != _password.text) {
-                            return 'Passwords do not match';
+                            return context.l10n.passwordsDoNotMatch;
                           }
                           return null;
                         },
@@ -173,9 +174,9 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                               color: Colors.white,
                             ),
                           )
-                        : const Text(
-                            'Update password',
-                            style: TextStyle(fontWeight: FontWeight.w700),
+                        : Text(
+                            context.l10n.updatePassword,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
                   ),
                 ),
@@ -186,7 +187,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
           TextButton(
             onPressed: () => context.go('/login'),
             child: Text(
-              'Back to login',
+              context.l10n.backToLogin,
               style: TextStyle(
                 fontWeight: FontWeight.w700,
                 color: p.textSecondary,

@@ -6,6 +6,7 @@ import '../../../core/constants/app_theme.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import '../data/auth_api.dart';
 import '../../../shared/widgets/sg_keyboard_fields.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// Driver-facing forgot-password: request a phone reset code.
 class ForgotPasswordScreen extends ConsumerStatefulWidget {
@@ -59,7 +60,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     final p = context.sg;
     return Scaffold(
       backgroundColor: p.surface,
-      appBar: AppBar(title: const Text('Forgot password')),
+      appBar: AppBar(title: Text(context.l10n.forgotPassword)),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
         children: [
@@ -69,7 +70,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'Reset via phone',
+                  context.l10n.resetViaPhone,
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         color: p.textPrimary,
                         fontWeight: FontWeight.w800,
@@ -78,7 +79,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Enter the phone number on your driver account. If it matches, we send a reset code.',
+                  context.l10n.enterPhoneNumberOnYourDriver,
                   style: TextStyle(
                     fontSize: 14,
                     color: p.textSecondary,
@@ -90,12 +91,12 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                   key: _formKey,
                   child: SgSheetTextFormField(
                     controller: _phone,
-                    label: 'Phone',
+                    label: context.l10n.phone,
                     hint: '+92…',
                     keyboardType: TextInputType.phone,
                     prefixIcon: Icons.phone_outlined,
                     validator: (v) => (v == null || v.trim().isEmpty)
-                        ? 'Phone is required'
+                        ? context.l10n.phoneIsRequired
                         : null,
                   ),
                 ),
@@ -135,9 +136,9 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                               color: Colors.white,
                             ),
                           )
-                        : const Text(
-                            'Send reset code',
-                            style: TextStyle(fontWeight: FontWeight.w700),
+                        : Text(
+                            context.l10n.sendResetCode,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
                   ),
                 ),
@@ -148,7 +149,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
           TextButton(
             onPressed: () => context.go('/login'),
             child: Text(
-              'Back to login',
+              context.l10n.backToLogin,
               style: TextStyle(
                 fontWeight: FontWeight.w700,
                 color: p.textSecondary,
