@@ -8,6 +8,7 @@ import '../../../features/fleet/data/fleet_api.dart';
 import '../../../features/fleet/domain/fleet_models.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import '../../../shared/widgets/sg_keyboard_fields.dart';
+import '../../../core/l10n/l10n.dart';
 
 enum AssignPickerContext { driver, booking, trip, vehicle }
 
@@ -149,7 +150,7 @@ class _DriverPickerSheetState extends ConsumerState<_DriverPickerSheet> {
     }).toList();
 
     return _AssignPickerShell(
-      title: 'Assign driver',
+      title: context.l10n.assignDriver,
       subtitle: widget.subtitle,
       searchHint: 'Search name or phone…',
       query: _query,
@@ -158,7 +159,7 @@ class _DriverPickerSheetState extends ConsumerState<_DriverPickerSheet> {
       error: _error,
       onRetry: _load,
       emptyIcon: Icons.groups_outlined,
-      emptyTitle: 'No drivers available',
+      emptyTitle: context.l10n.noDriversAvailable,
       itemCount: visible.length,
       itemBuilder: (context, i) {
         final d = visible[i];
@@ -268,19 +269,18 @@ class _VehiclePickerSheetState extends ConsumerState<_VehiclePickerSheet> {
       final ok = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Vehicle already assigned'),
+          title: Text(context.l10n.vehicleAlreadyAssigned),
           content: Text(
-            '${v.name} (${v.registrationNumber}) is assigned to $assignee. '
-            'Reassigning will transfer this vehicle to the selected driver.',
+            context.l10n.isAssignedToReassigningWillTransfer(v.name, v.registrationNumber, assignee),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel'),
+              child: Text(context.l10n.cancel),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Transfer'),
+              child: Text(context.l10n.transfer),
             ),
           ],
         ),
@@ -306,7 +306,7 @@ class _VehiclePickerSheetState extends ConsumerState<_VehiclePickerSheet> {
     }).toList();
 
     return _AssignPickerShell(
-      title: 'Assign vehicle',
+      title: context.l10n.assignVehicle,
       subtitle: widget.subtitle,
       searchHint: 'Search name, plate, or driver…',
       query: _query,
@@ -315,7 +315,7 @@ class _VehiclePickerSheetState extends ConsumerState<_VehiclePickerSheet> {
       error: _error,
       onRetry: _load,
       emptyIcon: Icons.local_shipping_outlined,
-      emptyTitle: 'No vehicles available',
+      emptyTitle: context.l10n.noVehiclesAvailable,
       itemCount: visible.length,
       itemBuilder: (context, i) {
         final v = visible[i];
@@ -441,7 +441,7 @@ class _AssignPickerShell extends StatelessWidget {
                                 title: emptyTitle,
                                 subtitle: query.trim().isEmpty
                                     ? null
-                                    : 'No matches for “$query”. Try another search.',
+                                    : context.l10n.noMatchesForTryAnotherSearch(query),
                               )
                             : ListView.separated(
                                 itemCount: itemCount,

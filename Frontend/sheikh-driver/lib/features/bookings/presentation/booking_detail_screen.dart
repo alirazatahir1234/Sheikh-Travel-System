@@ -9,6 +9,7 @@ import '../data/bookings_api.dart';
 import 'bookings_notifier.dart';
 import 'dispatch_pickers.dart';
 import '../../../core/errors/error_handler.dart';
+import '../../../core/l10n/l10n.dart';
 
 class BookingDetailScreen extends ConsumerWidget {
   const BookingDetailScreen({super.key, required this.bookingId});
@@ -27,7 +28,7 @@ class BookingDetailScreen extends ConsumerWidget {
       unawaited(ref.read(bookingsProvider.notifier).refresh());
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Driver assigned')),
+          SnackBar(content: Text(context.l10n.driverAssigned)),
         );
       }
     } catch (e) {
@@ -51,7 +52,7 @@ class BookingDetailScreen extends ConsumerWidget {
       unawaited(ref.read(bookingsProvider.notifier).refresh());
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Vehicle assigned')),
+          SnackBar(content: Text(context.l10n.vehicleAssigned)),
         );
       }
     } catch (e) {
@@ -71,7 +72,7 @@ class BookingDetailScreen extends ConsumerWidget {
         unawaited(context.push('/trips/$tripId'));
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Trip created')),
+          SnackBar(content: Text(context.l10n.tripCreated)),
         );
       }
     } catch (e) {
@@ -89,7 +90,7 @@ class BookingDetailScreen extends ConsumerWidget {
       unawaited(ref.read(bookingsProvider.notifier).refresh());
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Booking confirmed')),
+          SnackBar(content: Text(context.l10n.bookingConfirmed)),
         );
       }
     } catch (e) {
@@ -107,7 +108,7 @@ class BookingDetailScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: context.sg.surface,
-      appBar: AppBar(title: const Text('Booking detail')),
+      appBar: AppBar(title: Text(context.l10n.bookingDetail)),
       body: async.when(
         loading: () => const Center(child: SgBrandLoader()),
         error: (e, _) => Center(
@@ -118,7 +119,7 @@ class BookingDetailScreen extends ConsumerWidget {
               FilledButton(
                 onPressed: () =>
                     ref.invalidate(bookingDetailProvider(bookingId)),
-                child: const Text('Retry'),
+                child: Text(context.l10n.retry),
               ),
             ],
           ),
@@ -146,7 +147,7 @@ class BookingDetailScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    b.customerName ?? 'Customer #${b.customerId}',
+                    b.customerName ?? context.l10n.customer(b.customerId),
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                   Text(
@@ -189,7 +190,7 @@ class BookingDetailScreen extends ConsumerWidget {
               if (b.status.toLowerCase() == 'pending')
                 FilledButton(
                   onPressed: () => _confirm(context, ref),
-                  child: const Text('Confirm booking'),
+                  child: Text(context.l10n.confirmBooking),
                 ),
               const SizedBox(height: 8),
               Row(
@@ -198,7 +199,7 @@ class BookingDetailScreen extends ConsumerWidget {
                     child: OutlinedButton.icon(
                       onPressed: () => _assignDriver(context, ref),
                       icon: const Icon(Icons.person_add_alt_1_outlined),
-                      label: const Text('Driver'),
+                      label: Text(context.l10n.driver),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -206,7 +207,7 @@ class BookingDetailScreen extends ConsumerWidget {
                     child: OutlinedButton.icon(
                       onPressed: () => _assignVehicle(context, ref),
                       icon: const Icon(Icons.local_shipping_outlined),
-                      label: const Text('Vehicle'),
+                      label: Text(context.l10n.vehicleIdLabel),
                     ),
                   ),
                 ],
@@ -215,7 +216,7 @@ class BookingDetailScreen extends ConsumerWidget {
               FilledButton.tonalIcon(
                 onPressed: () => _createTrip(context, ref),
                 icon: const Icon(Icons.route_outlined),
-                label: const Text('Create ops trip'),
+                label: Text(context.l10n.createOpsTrip),
               ),
             ],
           ],
