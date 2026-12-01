@@ -18,6 +18,7 @@ import 'package:sheikh_go_driver/core/offline/offline_sync_service.dart';
 import 'package:sheikh_go_driver/core/offline/trips_cache.dart';
 import 'package:sheikh_go_driver/core/time/tenant_time.dart';
 import 'package:sheikh_go_driver/features/auth/data/auth_repository.dart';
+import 'package:sheikh_go_driver/features/auth/data/crash_identity.dart';
 import 'package:sheikh_go_driver/features/auth/domain/auth_models.dart';
 import 'package:sheikh_go_driver/features/gps/services/location_queue.dart';
 import 'package:sheikh_go_driver/features/notifications/services/fcm_service.dart';
@@ -64,6 +65,26 @@ class _RecordingAdapter implements HttpClientAdapter {
 }
 
 /// Unsigned JWT: the restored session reads user and company from it.
+/// Records what would be sent to Crashlytics (Low #8).
+class _CrashSink implements CrashIdentitySink {
+  String? userIdentifier;
+  Map<String, Object> keys = {};
+  int clears = 0;
+
+  @override
+  void set(String userIdentifier, Map<String, Object> keys) {
+    this.userIdentifier = userIdentifier;
+    this.keys = keys;
+  }
+
+  @override
+  void clear() {
+    clears++;
+    userIdentifier = null;
+    keys = {};
+  }
+}
+
 String _jwt(Map<String, dynamic> claims) {
   String part(Map<String, dynamic> m) =>
       base64Url.encode(utf8.encode(jsonEncode(m))).replaceAll('=', '');
@@ -100,6 +121,7 @@ Future<void> _until(bool Function() condition) async {
 void main() {
   late ProviderContainer container;
   late _RecordingAdapter adapter;
+  late _CrashSink crash;
   late AuthRepository repo;
 
   setUpAll(() async {
@@ -142,6 +164,8 @@ void main() {
       ts: DateTime.utc(2026, 12, 1).millisecondsSinceEpoch,
     ));
 
+    crash = _CrashSink();
+    CrashIdentity.sink = crash;
     adapter = _RecordingAdapter();
     container = ProviderContainer();
     container.read(dioProvider).httpClientAdapter = adapter;
@@ -177,6 +201,20 @@ void main() {
     expect(repo.sessionExpired, isFalse);
     expect(container.read(sessionInvalidationProvider).isTerminating, isFalse);
     expect(FcmService.instance.token, isNull);
+  });
+
+  test('a restored session tags crash reports; sign-out clears them (Low #8)',
+      () async {
+    // Drivers are identified by their driver id, others by user id.
+    expect(crash.userIdentifier, '${_session.driverId ?? 7}');
+    expect(crash.keys['user_id'], 7);
+    expect(crash.keys['tenant_id'], 3);
+
+    await repo.logout();
+
+    expect(crash.clears, 1);
+    expect(crash.userIdentifier, isNull);
+    expect(crash.keys, isEmpty);
   });
 
   test('logout is sent with the Bearer token', () async {

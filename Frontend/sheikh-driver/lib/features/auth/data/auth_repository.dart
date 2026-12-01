@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:dio/dio.dart';
-import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -12,9 +11,9 @@ import '../../../core/offline/offline_outbox.dart';
 import '../../../core/offline/offline_sync_service.dart';
 import '../../../core/offline/trips_cache.dart';
 import '../../gps/services/location_queue.dart';
-import '../../../core/config/app_config.dart';
 import '../domain/auth_models.dart';
 import 'auth_api.dart';
+import 'crash_identity.dart';
 import '../../notifications/services/fcm_service.dart';
 import '../../notifications/services/push_registration_service.dart';
 import '../../fleet/services/fleet_realtime_service.dart';
@@ -131,6 +130,8 @@ class AuthRepository extends ChangeNotifier {
       _hydrateCompanyContext();
     }
     if (_session != null) {
+      // Restored sessions report crashes under this user too, not nobody.
+      CrashIdentity.setFor(_session!);
       // GPS times are shown in the company timezone, not the phone's.
       unawaited(TenantTime.loadCompanyTimeZone(_dio));
     }
@@ -249,6 +250,7 @@ class AuthRepository extends ChangeNotifier {
     // 6. Signed out: the router goes straight to /login.
     _session = null;
     _sessionExpired = !manual;
+    CrashIdentity.clear();
     // ignore: unawaited_futures
     AnalyticsService.instance.logout();
     // ignore: unawaited_futures
@@ -293,7 +295,7 @@ class AuthRepository extends ChangeNotifier {
     await _bindLocalDataOwner(session);
     _session = session;
     AuthHeaderCache.setCrossTenantAllowed(session.canCrossTenantVehicles);
-    _setCrashlyticsIdentity(session);
+    CrashIdentity.setFor(session);
     // ignore: unawaited_futures
     AnalyticsService.instance.setDriverId(session.driverId);
     // ignore: unawaited_futures
@@ -324,24 +326,6 @@ class AuthRepository extends ChangeNotifier {
     await _persist(enriched);
     _session = enriched;
     notifyListeners();
-  }
-
-  void _setCrashlyticsIdentity(FleetSession session) {
-    try {
-      final identifier =
-          session.driverId?.toString() ?? session.userId.toString();
-      FirebaseCrashlytics.instance
-        ..setUserIdentifier(identifier)
-        ..setCustomKey('user_id', session.userId)
-        ..setCustomKey('tenant_id', session.tenantId)
-        ..setCustomKey('env', AppConfig.environmentLabel);
-      if (session.driverId != null) {
-        FirebaseCrashlytics.instance
-            .setCustomKey('driver_id', session.driverId!);
-      }
-    } catch (_) {
-      // Firebase may not be initialized in dev — ignore silently
-    }
   }
 
   /// Manual sign-out. Also deletes this account's on-device offline data
