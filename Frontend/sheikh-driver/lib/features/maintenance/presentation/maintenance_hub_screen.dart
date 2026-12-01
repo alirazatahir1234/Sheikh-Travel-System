@@ -14,6 +14,7 @@ import '../data/maintenance_api.dart';
 import '../domain/maintenance_models.dart';
 import 'maintenance_forms.dart';
 import 'maintenance_notifier.dart';
+import '../../../core/l10n/l10n.dart';
 
 
 class MaintenanceHubScreen extends ConsumerStatefulWidget {
@@ -77,7 +78,7 @@ class _MaintenanceHubScreenState extends ConsumerState<MaintenanceHubScreen>
     return Scaffold(
       backgroundColor: context.sg.surface,
       appBar: AppBar(
-        title: const Text('Maintenance'),
+        title: Text(context.l10n.maintenance),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
@@ -126,14 +127,14 @@ class _MaintenanceHubScreenState extends ConsumerState<MaintenanceHubScreen>
       return FloatingActionButton.extended(
         onPressed: () => showCreateMaintenanceRequestSheet(context, ref),
         icon: const Icon(Icons.add),
-        label: const Text('Request'),
+        label: Text(context.l10n.request),
       );
     }
     if (tab == MaintenanceTab.workOrders && canManageWo) {
       return FloatingActionButton.extended(
         onPressed: () => showCreateWorkOrderSheet(context, ref),
         icon: const Icon(Icons.add),
-        label: const Text('Work order'),
+        label: Text(context.l10n.workOrder),
       );
     }
     return null;
@@ -195,7 +196,7 @@ class _DashboardTab extends ConsumerWidget {
                               textAlign: TextAlign.center,
                             ),
                             Text(
-                              'Month cost',
+                              context.l10n.monthCost,
                               style: TextStyle(
                                 fontSize: 11,
                                 color: context.sg.textMuted,
@@ -208,9 +209,7 @@ class _DashboardTab extends ConsumerWidget {
                   ),
                   const SizedBox(height: 14),
                   Text(
-                    'Requests · Open ${state.requestStats.open} · '
-                    'Pending ${state.requestStats.pendingApproval} · '
-                    'Approved ${state.requestStats.approved}',
+                    context.l10n.requestsOpenPendingApproved(state.requestStats.open, state.requestStats.pendingApproval, state.requestStats.approved),
                     style: TextStyle(
                       fontSize: 12,
                       color: context.sg.textMuted,
@@ -218,9 +217,7 @@ class _DashboardTab extends ConsumerWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Work orders · Open ${state.workOrderStats.open} · '
-                    'In progress ${state.workOrderStats.inProgress} · '
-                    'Done ${state.workOrderStats.completed}',
+                    context.l10n.workOrdersOpenInProgressDone(state.workOrderStats.open, state.workOrderStats.inProgress, state.workOrderStats.completed),
                     style: TextStyle(
                       fontSize: 12,
                       color: context.sg.textMuted,
@@ -231,12 +228,12 @@ class _DashboardTab extends ConsumerWidget {
             ),
           ),
           if (dash.predictiveAlerts.isNotEmpty) ...[
-            const SliverToBoxAdapter(
+            SliverToBoxAdapter(
               child: Padding(
-                padding: EdgeInsets.fromLTRB(16, 14, 16, 6),
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
                 child: Text(
-                  'Predictive alerts',
-                  style: TextStyle(fontWeight: FontWeight.w800),
+                  context.l10n.predictiveAlerts,
+                  style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
               ),
             ),
@@ -305,12 +302,12 @@ class _DashboardTab extends ConsumerWidget {
                 ),
           ],
           if (dash.criticalAlerts.isNotEmpty) ...[
-            const SliverToBoxAdapter(
+            SliverToBoxAdapter(
               child: Padding(
-                padding: EdgeInsets.fromLTRB(16, 12, 16, 6),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
                 child: Text(
-                  'Critical alerts',
-                  style: TextStyle(fontWeight: FontWeight.w800),
+                  context.l10n.criticalAlerts,
+                  style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
               ),
             ),
@@ -354,12 +351,12 @@ class _DashboardTab extends ConsumerWidget {
                 ),
           ],
           if (dash.upcomingServices.isNotEmpty) ...[
-            const SliverToBoxAdapter(
+            SliverToBoxAdapter(
               child: Padding(
-                padding: EdgeInsets.fromLTRB(16, 12, 16, 6),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
                 child: Text(
-                  'Upcoming services',
-                  style: TextStyle(fontWeight: FontWeight.w800),
+                  context.l10n.upcomingServices,
+                  style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
               ),
             ),
@@ -417,12 +414,12 @@ class _DashboardTab extends ConsumerWidget {
                 ),
           ],
           if (dash.recentWorkOrders.isNotEmpty) ...[
-            const SliverToBoxAdapter(
+            SliverToBoxAdapter(
               child: Padding(
-                padding: EdgeInsets.fromLTRB(16, 12, 16, 6),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
                 child: Text(
-                  'Recent work orders',
-                  style: TextStyle(fontWeight: FontWeight.w800),
+                  context.l10n.recentWorkOrders,
+                  style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
               ),
             ),
@@ -496,7 +493,7 @@ class _RequestsTab extends ConsumerWidget {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
               child: SgSearchField(
-                hintText: 'Search requests…',
+                hintText: context.l10n.searchRequests,
                 onChanged: (v) {
                   ref.read(maintenanceHubProvider.notifier).setSearch(v);
                   if (v.trim().isEmpty) {
@@ -516,7 +513,7 @@ class _RequestsTab extends ConsumerWidget {
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4),
                     child: FilterChip(
-                      label: const Text('All'),
+                      label: Text(context.l10n.all),
                       selected: state.requestStatusFilter == null,
                       onSelected: (_) => ref
                           .read(maintenanceHubProvider.notifier)
@@ -548,9 +545,9 @@ class _RequestsTab extends ConsumerWidget {
               ),
             ),
           if (items.isEmpty && state.requestsError == null)
-            const SliverFillRemaining(
+            SliverFillRemaining(
               hasScrollBody: false,
-              child: Center(child: Text('No requests')),
+              child: Center(child: Text(context.l10n.noRequests)),
             )
           else
             SliverPadding(
@@ -569,7 +566,7 @@ class _RequestsTab extends ConsumerWidget {
                                     .read(maintenanceHubProvider.notifier)
                                     .loadMoreRequests(),
                                 child: Text(
-                                  'Load more (${items.length}/${state.requestsTotal})',
+                                  context.l10n.loadMore(items.length, state.requestsTotal),
                                 ),
                               ),
                       ),
@@ -600,7 +597,7 @@ class _RequestsTab extends ConsumerWidget {
                         Text(
                           r.vehicleName ??
                               r.vehicleRegistration ??
-                              'Vehicle #${r.vehicleId}',
+                              context.l10n.vehicle(r.vehicleId),
                           style: TextStyle(
                             color: context.sg.textSecondary,
                           ),
@@ -663,7 +660,7 @@ class _WorkOrdersTab extends ConsumerWidget {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
               child: SgSearchField(
-                hintText: 'Search work orders…',
+                hintText: context.l10n.searchWorkOrders,
                 onChanged: (v) {
                   ref.read(maintenanceHubProvider.notifier).setSearch(v);
                   if (v.trim().isEmpty) {
@@ -683,7 +680,7 @@ class _WorkOrdersTab extends ConsumerWidget {
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4),
                     child: FilterChip(
-                      label: const Text('All'),
+                      label: Text(context.l10n.all),
                       selected: state.workOrderStatusFilter == null,
                       onSelected: (_) => ref
                           .read(maintenanceHubProvider.notifier)
@@ -715,9 +712,9 @@ class _WorkOrdersTab extends ConsumerWidget {
               ),
             ),
           if (items.isEmpty && state.workOrdersError == null)
-            const SliverFillRemaining(
+            SliverFillRemaining(
               hasScrollBody: false,
-              child: Center(child: Text('No work orders')),
+              child: Center(child: Text(context.l10n.noWorkOrders)),
             )
           else
             SliverPadding(
@@ -736,7 +733,7 @@ class _WorkOrdersTab extends ConsumerWidget {
                                     .read(maintenanceHubProvider.notifier)
                                     .loadMoreWorkOrders(),
                                 child: Text(
-                                  'Load more (${items.length}/${state.workOrdersTotal})',
+                                  context.l10n.loadMore(items.length, state.workOrdersTotal),
                                 ),
                               ),
                       ),
@@ -767,7 +764,7 @@ class _WorkOrdersTab extends ConsumerWidget {
                         Text(
                           w.vehicleName ??
                               w.vehicleRegistration ??
-                              'Vehicle #${w.vehicleId}',
+                              context.l10n.vehicle(w.vehicleId),
                           style: TextStyle(
                             color: context.sg.textSecondary,
                           ),
@@ -830,7 +827,7 @@ class _SchedulesTab extends ConsumerWidget {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
               child: SgSearchField(
-                hintText: 'Search schedules…',
+                hintText: context.l10n.searchSchedules,
                 onChanged: (v) {
                   ref.read(maintenanceHubProvider.notifier).setSearch(v);
                   if (v.trim().isEmpty) {
@@ -850,7 +847,7 @@ class _SchedulesTab extends ConsumerWidget {
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4),
                     child: FilterChip(
-                      label: const Text('All'),
+                      label: Text(context.l10n.all),
                       selected: state.scheduleStatusFilter == null,
                       onSelected: (_) => ref
                           .read(maintenanceHubProvider.notifier)
@@ -882,9 +879,9 @@ class _SchedulesTab extends ConsumerWidget {
               ),
             ),
           if (items.isEmpty && state.schedulesError == null)
-            const SliverFillRemaining(
+            SliverFillRemaining(
               hasScrollBody: false,
-              child: Center(child: Text('No schedules')),
+              child: Center(child: Text(context.l10n.noSchedules)),
             )
           else
             SliverPadding(
@@ -916,7 +913,7 @@ class _SchedulesTab extends ConsumerWidget {
                         Text(
                           s.vehicleName ??
                               s.vehicleRegistration ??
-                              'Vehicle #${s.vehicleId}',
+                              context.l10n.vehicle(s.vehicleId),
                           style: TextStyle(
                             color: context.sg.textSecondary,
                           ),
@@ -945,7 +942,7 @@ class _SchedulesTab extends ConsumerWidget {
                                 s,
                               ),
                               icon: const Icon(Icons.build_outlined, size: 16),
-                              label: const Text('Create WO'),
+                              label: Text(context.l10n.createWo),
                             ),
                           ),
                         ],
@@ -972,7 +969,7 @@ class _SchedulesTab extends ConsumerWidget {
       await ref.read(maintenanceHubProvider.notifier).refresh();
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Work order #$id created')),
+          SnackBar(content: Text(context.l10n.workOrderCreated2(id))),
         );
         unawaited(context.push('/fleet/maintenance/work-orders/$id'));
       }
@@ -1058,7 +1055,7 @@ class _SectionError extends StatelessWidget {
               style: TextStyle(color: context.sg.textSecondary),
             ),
             const SizedBox(height: 8),
-            FilledButton(onPressed: onRetry, child: const Text('Retry')),
+            FilledButton(onPressed: onRetry, child: Text(context.l10n.retry)),
           ],
         ),
       ),

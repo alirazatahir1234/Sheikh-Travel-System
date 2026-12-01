@@ -12,6 +12,7 @@ import '../../auth/data/auth_repository.dart';
 import '../../auth/domain/auth_models.dart';
 import '../data/maintenance_api.dart';
 import 'maintenance_notifier.dart';
+import '../../../core/l10n/l10n.dart';
 
 
 class MaintenanceRequestDetailScreen extends ConsumerStatefulWidget {
@@ -50,7 +51,7 @@ class _MaintenanceRequestDetailScreenState
   Future<void> _reject() async {
     final reason = await showSgTextEntrySheet(
       context,
-      title: 'Rejection reason',
+      title: context.l10n.rejectionReason,
       hint: 'Why is this request rejected?',
       maxLines: 3,
     );
@@ -91,7 +92,7 @@ class _MaintenanceRequestDetailScreenState
 
     return Scaffold(
       backgroundColor: context.sg.surface,
-      appBar: AppBar(title: const Text('Service request')),
+      appBar: AppBar(title: Text(context.l10n.serviceRequest)),
       body: async.when(
         loading: () => const Center(child: SgBrandLoader()),
         error: (e, _) => SgErrorView(
@@ -162,7 +163,7 @@ class _MaintenanceRequestDetailScreenState
               const SizedBox(height: 12),
               OutlinedButton(
                 onPressed: () => context.push('/fleet/vehicles/${r.vehicleId}'),
-                child: const Text('Open vehicle'),
+                child: Text(context.l10n.openVehicle),
               ),
             ],
             if (r.workOrderId != null) ...[
@@ -171,7 +172,7 @@ class _MaintenanceRequestDetailScreenState
                 onPressed: () => context.push(
                   '/fleet/maintenance/work-orders/${r.workOrderId}',
                 ),
-                child: const Text('Open work order'),
+                child: Text(context.l10n.openWorkOrder),
               ),
             ],
             if (!_busy &&
@@ -186,19 +187,19 @@ class _MaintenanceRequestDetailScreenState
                         .approveRequest(widget.requestId),
                     ok: 'Request approved',
                   ),
-                  child: const Text('Approve'),
+                  child: Text(context.l10n.approve),
                 ),
                 const SizedBox(height: 8),
                 OutlinedButton(
                   onPressed: _reject,
-                  child: const Text('Reject'),
+                  child: Text(context.l10n.reject),
                 ),
               ],
               if (canConvert && r.canConvert) ...[
                 const SizedBox(height: 8),
                 FilledButton.tonal(
                   onPressed: _convert,
-                  child: const Text('Convert to work order'),
+                  child: Text(context.l10n.convertToWorkOrder),
                 ),
               ],
             ],
@@ -236,7 +237,7 @@ class _WorkOrderDetailScreenState extends ConsumerState<WorkOrderDetailScreen> {
       await ref.read(maintenanceHubProvider.notifier).refresh();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Status → $status')),
+          SnackBar(content: Text(context.l10n.status2(status))),
         );
       }
     } catch (e) {
@@ -262,7 +263,7 @@ class _WorkOrderDetailScreenState extends ConsumerState<WorkOrderDetailScreen> {
 
     return Scaffold(
       backgroundColor: context.sg.surface,
-      appBar: AppBar(title: const Text('Work order')),
+      appBar: AppBar(title: Text(context.l10n.workOrder)),
       body: async.when(
         loading: () => const Center(child: SgBrandLoader()),
         error: (e, _) => SgErrorView(
@@ -339,9 +340,9 @@ class _WorkOrderDetailScreenState extends ConsumerState<WorkOrderDetailScreen> {
             ),
             if (w.partsUsage.isNotEmpty) ...[
               const SizedBox(height: 12),
-              const Text(
-                'Parts used',
-                style: TextStyle(fontWeight: FontWeight.w800),
+              Text(
+                context.l10n.partsUsed,
+                style: const TextStyle(fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 8),
               SgCard(
@@ -373,7 +374,7 @@ class _WorkOrderDetailScreenState extends ConsumerState<WorkOrderDetailScreen> {
               const SizedBox(height: 12),
               OutlinedButton(
                 onPressed: () => context.push('/fleet/vehicles/${w.vehicleId}'),
-                child: const Text('Open vehicle'),
+                child: Text(context.l10n.openVehicle),
               ),
             ],
             if (w.requestId != null) ...[
@@ -382,7 +383,7 @@ class _WorkOrderDetailScreenState extends ConsumerState<WorkOrderDetailScreen> {
                 onPressed: () => context.push(
                   '/fleet/maintenance/requests/${w.requestId}',
                 ),
-                child: const Text('Open service request'),
+                child: Text(context.l10n.openServiceRequest),
               ),
             ],
             if (canManage && w.canComplete && !_busy) ...[
@@ -390,7 +391,7 @@ class _WorkOrderDetailScreenState extends ConsumerState<WorkOrderDetailScreen> {
               if (w.status == 'Draft' || w.status == 'Open')
                 FilledButton.tonal(
                   onPressed: () => _setStatus('InProgress'),
-                  child: const Text('Start work'),
+                  child: Text(context.l10n.startWork),
                 ),
               if (w.status == 'InProgress' ||
                   w.status == 'Assigned' ||
@@ -398,13 +399,13 @@ class _WorkOrderDetailScreenState extends ConsumerState<WorkOrderDetailScreen> {
                 const SizedBox(height: 8),
                 FilledButton(
                   onPressed: () => _setStatus('Completed'),
-                  child: const Text('Mark completed'),
+                  child: Text(context.l10n.markCompleted),
                 ),
               ],
               const SizedBox(height: 8),
               OutlinedButton(
                 onPressed: () => _setStatus('Cancelled'),
-                child: const Text('Cancel'),
+                child: Text(context.l10n.cancel),
               ),
             ],
             if (_busy) ...[

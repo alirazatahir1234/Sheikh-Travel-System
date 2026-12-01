@@ -8,6 +8,7 @@ import '../../auth/domain/auth_models.dart';
 import '../../bookings/presentation/dispatch_pickers.dart';
 import '../data/maintenance_api.dart';
 import 'maintenance_notifier.dart';
+import '../../../core/l10n/l10n.dart';
 
 const _requestTypes = ['Corrective', 'Preventive', 'Breakdown'];
 const _priorities = ['Low', 'Medium', 'High', 'Critical'];
@@ -35,7 +36,7 @@ Future<void> showCreateMaintenanceRequestSheet(
   if (session == null ||
       !session.hasPermission(FleetPermissions.maintenanceRequestCreate)) {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Missing Maintenance.Request.Create')),
+      SnackBar(content: Text(context.l10n.missingMaintenanceRequestCreate)),
     );
     return;
   }
@@ -54,7 +55,7 @@ Future<void> showCreateMaintenanceRequestSheet(
     await ref.read(maintenanceHubProvider.notifier).refresh();
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Service request created')),
+        SnackBar(content: Text(context.l10n.serviceRequestCreated)),
       );
     }
   }
@@ -71,7 +72,7 @@ Future<void> showCreateWorkOrderSheet(
   if (session == null ||
       !session.hasPermission(FleetPermissions.maintenanceWorkOrderManage)) {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Missing Maintenance.WorkOrder.Manage')),
+      SnackBar(content: Text(context.l10n.missingMaintenanceWorkorderManage)),
     );
     return;
   }
@@ -94,7 +95,7 @@ Future<void> showCreateWorkOrderSheet(
     await ref.read(maintenanceHubProvider.notifier).refresh();
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Work order created')),
+        SnackBar(content: Text(context.l10n.workOrderCreated)),
       );
     }
   }
@@ -127,15 +128,15 @@ class _CreateRequestSheetState extends ConsumerState<_CreateRequestSheet> {
   Future<void> _submit() async {
     if (_vehicleId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Select a vehicle')),
+        SnackBar(content: Text(context.l10n.selectVehicle)),
       );
       return;
     }
     final desc = _desc.text.trim();
     if (desc.length < 10) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('Description needs at least 10 characters')),
+        SnackBar(
+            content: Text(context.l10n.descriptionNeedsAtLeast10Characters)),
       );
       return;
     }
@@ -171,15 +172,17 @@ class _CreateRequestSheetState extends ConsumerState<_CreateRequestSheet> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'New service request',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+            Text(
+              context.l10n.newServiceRequest,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 14),
             ListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(
-                _vehicleId == null ? 'Select vehicle' : 'Vehicle #$_vehicleId',
+                _vehicleId == null
+                    ? context.l10n.selectVehicle2
+                    : context.l10n.vehicle(_vehicleId!),
               ),
               trailing: const Icon(Icons.directions_car_outlined),
               onTap: _busy
@@ -198,7 +201,7 @@ class _CreateRequestSheetState extends ConsumerState<_CreateRequestSheet> {
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
               initialValue: _type,
-              decoration: const InputDecoration(labelText: 'Request type'),
+              decoration: InputDecoration(labelText: context.l10n.requestType),
               items: _requestTypes
                   .map((e) => DropdownMenuItem(value: e, child: Text(e)))
                   .toList(),
@@ -207,7 +210,7 @@ class _CreateRequestSheetState extends ConsumerState<_CreateRequestSheet> {
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
               initialValue: _priority,
-              decoration: const InputDecoration(labelText: 'Priority'),
+              decoration: InputDecoration(labelText: context.l10n.priority),
               items: _priorities
                   .map((e) => DropdownMenuItem(value: e, child: Text(e)))
                   .toList(),
@@ -216,7 +219,7 @@ class _CreateRequestSheetState extends ConsumerState<_CreateRequestSheet> {
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
               initialValue: _category,
-              decoration: const InputDecoration(labelText: 'Category'),
+              decoration: InputDecoration(labelText: context.l10n.category),
               items: _categories
                   .map((e) => DropdownMenuItem(value: e, child: Text(e)))
                   .toList(),
@@ -225,14 +228,14 @@ class _CreateRequestSheetState extends ConsumerState<_CreateRequestSheet> {
             const SizedBox(height: 8),
             SgSheetTextFormField(
               controller: _desc,
-              label: 'Description',
+              label: context.l10n.description,
               hint: 'Describe the issue (min 10 chars)',
               maxLines: 4,
             ),
             const SizedBox(height: 8),
             SgSheetTextFormField(
               controller: _location,
-              label: 'Breakdown location (optional)',
+              label: context.l10n.breakdownLocationOptional,
             ),
             const SizedBox(height: 16),
             FilledButton(
@@ -243,7 +246,7 @@ class _CreateRequestSheetState extends ConsumerState<_CreateRequestSheet> {
                       width: 20,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Text('Create request'),
+                  : Text(context.l10n.createRequest),
             ),
           ],
         ),
@@ -292,7 +295,7 @@ class _CreateWorkOrderSheetState extends ConsumerState<_CreateWorkOrderSheet> {
   Future<void> _submit() async {
     if (_vehicleId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Select a vehicle')),
+        SnackBar(content: Text(context.l10n.selectVehicle)),
       );
       return;
     }
@@ -329,15 +332,17 @@ class _CreateWorkOrderSheetState extends ConsumerState<_CreateWorkOrderSheet> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'New work order',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+            Text(
+              context.l10n.newWorkOrder,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 14),
             ListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(
-                _vehicleId == null ? 'Select vehicle' : 'Vehicle #$_vehicleId',
+                _vehicleId == null
+                    ? context.l10n.selectVehicle2
+                    : context.l10n.vehicle(_vehicleId!),
               ),
               trailing: const Icon(Icons.directions_car_outlined),
               onTap: _busy || widget.initialVehicleId != null
@@ -355,7 +360,7 @@ class _CreateWorkOrderSheetState extends ConsumerState<_CreateWorkOrderSheet> {
             ),
             DropdownButtonFormField<String>(
               initialValue: _type,
-              decoration: const InputDecoration(labelText: 'Maintenance type'),
+              decoration: InputDecoration(labelText: context.l10n.maintenanceType),
               items: _maintenanceTypes
                   .map((e) => DropdownMenuItem(value: e, child: Text(e)))
                   .toList(),
@@ -364,7 +369,7 @@ class _CreateWorkOrderSheetState extends ConsumerState<_CreateWorkOrderSheet> {
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
               initialValue: _priority,
-              decoration: const InputDecoration(labelText: 'Priority'),
+              decoration: InputDecoration(labelText: context.l10n.priority),
               items: _priorities
                   .map((e) => DropdownMenuItem(value: e, child: Text(e)))
                   .toList(),
@@ -373,13 +378,13 @@ class _CreateWorkOrderSheetState extends ConsumerState<_CreateWorkOrderSheet> {
             const SizedBox(height: 8),
             SgSheetTextFormField(
               controller: _service,
-              label: 'Service type',
+              label: context.l10n.serviceType,
               hint: 'e.g. Oil Change',
             ),
             const SizedBox(height: 8),
             SgSheetTextFormField(
               controller: _notes,
-              label: 'Notes (optional)',
+              label: context.l10n.notesOptional,
               maxLines: 3,
             ),
             const SizedBox(height: 16),
@@ -391,7 +396,7 @@ class _CreateWorkOrderSheetState extends ConsumerState<_CreateWorkOrderSheet> {
                       width: 20,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Text('Create work order'),
+                  : Text(context.l10n.createWorkOrder),
             ),
           ],
         ),
