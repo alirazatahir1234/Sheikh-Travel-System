@@ -1,6 +1,80 @@
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 enum AppEnvironment { dev, uat, prod }
+
+/// Runtime configuration loaded from `assets/config.json` at startup.
+///
+/// Commit `assets/config.sample.json` (placeholder values). The real
+/// `assets/config.json` is gitignored so secrets never land in version control.
+/// Call [SheikhGoConfig.load] once in `main()` before `runApp`.
+class SheikhGoConfig {
+  static String? _apiBaseUrl;
+  static String? _uatApiUrl;
+
+  /// True after [load] completes.
+  static bool get isLoaded => _apiBaseUrl != null || _uatApiUrl != null;
+
+  /// Runtime API URL. null means fall through to [AppConfig.resolvedBaseUrl].
+  static String? get apiBaseUrl => _apiBaseUrl;
+
+  /// Runtime UAT API URL. null means fall through to prod.
+  static String? get uatApiUrl => _uatApiUrl;
+
+  static const String _placeholder = 'https://YOUR_HOST/api';
+
+  /// Load `assets/config.json` and populate runtime overrides.
+  ///
+  /// In release mode, refuses to run with the placeholder URL and throws a
+  /// [ConfigurationException] so the app shows a blocking error screen rather
+  /// than silently connecting to the wrong host.
+  static Future<void> load() async {
+    try {
+      final raw = await rootBundle.loadString('assets/config.json');
+      final map = jsonDecode(raw) as Map<String, dynamic>;
+      final apiUrl = (map['api_base_url'] as String?)?.trim();
+      final uatUrl = (map['uat_api_url'] as String?)?.trim();
+
+      if (kReleaseMode && AppConfig.isProd) {
+        if (apiUrl == null || apiUrl.isEmpty || apiUrl == _placeholder) {
+          throw const ConfigurationException(
+            'assets/config.json is missing or still contains the placeholder '
+            'api_base_url. The app cannot start in production without a valid URL.',
+          );
+        }
+      }
+      if (kReleaseMode && AppConfig.isUat) {
+        final effectiveUat = uatUrl?.isNotEmpty == true ? uatUrl : apiUrl;
+        if (effectiveUat == null || effectiveUat.isEmpty || effectiveUat == _placeholder) {
+          throw const ConfigurationException(
+            'UAT build requires a non-placeholder uat_api_url (or api_base_url) '
+            'in assets/config.json.',
+          );
+        }
+      }
+
+      if (apiUrl != null && apiUrl.isNotEmpty && apiUrl != _placeholder) {
+        _apiBaseUrl = apiUrl;
+      }
+      if (uatUrl != null && uatUrl.isNotEmpty && uatUrl != _placeholder) {
+        _uatApiUrl = uatUrl;
+      }
+    } on ConfigurationException {
+      rethrow;
+    } catch (_) {
+      // Missing or malformed config.json is not fatal in dev/debug.
+      // Release builds rely on --dart-define=API_BASE_URL as the fallback.
+    }
+  }
+}
+
+class ConfigurationException implements Exception {
+  const ConfigurationException(this.message);
+  final String message;
+  @override
+  String toString() => 'ConfigurationException: $message';
+}
 
 class AppConfig {
   static const _env = String.fromEnvironment('ENV', defaultValue: 'dev');
@@ -61,13 +135,14 @@ class AppConfig {
   ///
   /// Resolution order:
   /// 1. Explicit `--dart-define=API_BASE_URL=...` (full URL wins).
-  /// 2. When `ENV=prod` or `ENV=uat`: [defaultProductionApiBaseUrl].
-  /// 3. Release builds without prod/uat or an HTTPS define → force prod API
+  /// 2. `assets/config.json` → `uat_api_url` (UAT builds) or `api_base_url`.
+  /// 3. When `ENV=prod` or `ENV=uat`: [defaultProductionApiBaseUrl] (HTTPS).
+  /// 4. Release builds without prod/uat or HTTPS define → force prod HTTPS
   ///    (never ship `10.0.2.2` / `localhost` / cleartext LAN to Play).
-  /// 4. `--dart-define=DEV_LAN_HOST=...` → `http://{host}:5082/api`
+  /// 5. `--dart-define=DEV_LAN_HOST=...` → `http://{host}:5082/api`
   ///    (physical Android / iOS on the same Wi‑Fi as the Mac).
-  /// 5. Android (no LAN host): emulator loopback `http://10.0.2.2:5082/api`.
-  /// 6. iOS simulator / desktop: `http://localhost:5082/api`.
+  /// 6. Android (no LAN host): emulator loopback `http://10.0.2.2:5082/api`.
+  /// 7. iOS simulator / desktop: `http://localhost:5082/api`.
   ///
   /// Play/AAB builds must use `./scripts/build_prod.sh` (or equivalent dart-defines).
   static String get resolvedBaseUrl {
@@ -82,6 +157,12 @@ class AppConfig {
       }
       return defined;
     }
+    // Runtime config from assets/config.json (loaded by SheikhGoConfig.load).
+    if (isUat && SheikhGoConfig.uatApiUrl != null) {
+      return SheikhGoConfig.uatApiUrl!;
+    }
+    if (SheikhGoConfig.apiBaseUrl != null) return SheikhGoConfig.apiBaseUrl!;
+
     if (isProd || isUat) return defaultProductionApiBaseUrl;
 
     // Release without ENV=prod|uat and without API_BASE_URL → prod API.

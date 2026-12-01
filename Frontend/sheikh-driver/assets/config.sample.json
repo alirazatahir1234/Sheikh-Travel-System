@@ -1,0 +1,4 @@
+{
+  "api_base_url": "https://YOUR_HOST/api",
+  "uat_api_url": "https://YOUR_UAT_HOST/api"
+}
