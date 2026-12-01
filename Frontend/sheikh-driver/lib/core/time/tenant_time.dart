@@ -5,6 +5,7 @@ import 'package:timezone/data/latest_10y.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../api/api_endpoints.dart';
+import '../api/api_response.dart';
 
 /// Platform default (Pakistan). Mirrors backend `Localization:DefaultTimeZone`; used until the
 /// company's timezone has loaded from `GET /tenants/branding` (`effectiveTimeZone`).
@@ -103,7 +104,8 @@ class TenantTime {
     try {
       final res = await dio.get<Map<String, dynamic>>(ApiEndpoints.tenantBranding);
       final body = res.data;
-      final data = body?['data'] ?? body?['Data'] ?? body;
+      if (ApiResponseParser.isExplicitFailure(body)) return;
+      final data = body?['data'] ?? body?['Data'];
       if (data is Map) {
         setCompanyTimeZone(
           (data['effectiveTimeZone'] ?? data['EffectiveTimeZone'] ?? data['timeZone'] ?? data['TimeZone'])
