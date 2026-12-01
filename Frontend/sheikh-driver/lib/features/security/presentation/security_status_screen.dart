@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/security/security_block_screen.dart';
+import '../../../core/l10n/l10n.dart';
 
 class SecurityStatusScreen extends ConsumerWidget {
   const SecurityStatusScreen({super.key});
@@ -14,7 +15,7 @@ class SecurityStatusScreen extends ConsumerWidget {
     final async = ref.watch(deviceIntegrityProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Security Diagnostics')),
+      appBar: AppBar(title: Text(context.l10n.securityStatus)),
       body: async.when(
         loading: () => const Center(child: SgBrandLoader()),
         error: (e, _) => SgErrorView(message: ErrorHandler.message(e)),
@@ -24,10 +25,10 @@ class SecurityStatusScreen extends ConsumerWidget {
             _StatusCard(
               ok: !r.hasBlockingIssue,
               title:
-                  r.hasBlockingIssue ? 'Blocked on this device' : 'Device OK',
+                  r.hasBlockingIssue ? context.l10n.blockedOnThisDevice : context.l10n.deviceOk,
               subtitle: r.hasBlockingIssue
-                  ? 'Production policy prevents use until issues are resolved'
-                  : 'Integrity checks passed for current policy',
+                  ? context.l10n.productionPolicyPreventsUseUntilIssues
+                  : context.l10n.integrityChecksPassedForCurrentPolicy,
             ),
             const SizedBox(height: 12),
             _FlagTile('Emulator / simulator', r.isEmulator),
@@ -37,8 +38,8 @@ class SecurityStatusScreen extends ConsumerWidget {
             _FlagTile('TLS pinning configured', r.pinningConfigured,
                 invert: true),
             const SizedBox(height: 16),
-            const Text('Device',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+            Text(context.l10n.device,
+                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
             const SizedBox(height: 8),
             _Info('Platform', r.platform),
             _Info('Model', r.model),
@@ -50,8 +51,8 @@ class SecurityStatusScreen extends ConsumerWidget {
             _Info('Environment', AppConfig.environment.name),
             if (r.issues.isNotEmpty) ...[
               const SizedBox(height: 16),
-              const Text('Findings',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+              Text(context.l10n.findings,
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
               const SizedBox(height: 8),
               ...r.issues.map(
                 (i) => ListTile(
@@ -66,7 +67,7 @@ class SecurityStatusScreen extends ConsumerWidget {
             FilledButton.icon(
               onPressed: () => ref.invalidate(deviceIntegrityProvider),
               icon: const Icon(Icons.refresh),
-              label: const Text('Re-run checks'),
+              label: Text(context.l10n.reRunChecks),
             ),
           ],
         ),

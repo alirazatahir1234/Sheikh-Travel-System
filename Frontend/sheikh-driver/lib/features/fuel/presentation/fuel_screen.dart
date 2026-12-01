@@ -12,6 +12,7 @@ import 'fuel_notifier.dart';
 import '../../../shared/widgets/sg_keyboard_fields.dart';
 import '../../../shared/widgets/sg_brand_loader.dart';
 import '../../../core/errors/error_handler.dart';
+import '../../../core/l10n/l10n.dart';
 
 final _fuelVehiclesProvider =
     FutureProvider.autoDispose<List<InspectionVehicle>>(
@@ -78,7 +79,7 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
           children: [
             ListTile(
               leading: const Icon(Icons.camera_alt),
-              title: const Text('Take Photo'),
+              title: Text(context.l10n.takePhoto),
               onTap: () {
                 Navigator.pop(context);
                 _pickImage(ImageSource.camera);
@@ -86,7 +87,7 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
             ),
             ListTile(
               leading: const Icon(Icons.photo_library),
-              title: const Text('Choose from Gallery'),
+              title: Text(context.l10n.chooseFromGallery),
               onTap: () {
                 Navigator.pop(context);
                 _pickImage(ImageSource.gallery);
@@ -96,7 +97,7 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
               ListTile(
                 leading:
                     const Icon(Icons.delete_outline, color: AppColors.error),
-                title: const Text('Remove photo'),
+                title: Text(context.l10n.removePhoto),
                 onTap: () {
                   Navigator.pop(context);
                   setState(() => _receiptImage = null);
@@ -120,7 +121,7 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
   Future<void> _scanOcr() async {
     if (_receiptImage == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Add a receipt photo first')),
+        SnackBar(content: Text(context.l10n.addReceiptPhotoFirst)),
       );
       return;
     }
@@ -129,8 +130,8 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
     if (!mounted || suggestion == null) return;
     if (!suggestion.hasAny) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Could not read amounts — enter details manually'),
+        SnackBar(
+          content: Text(context.l10n.couldNotReadAmountsEnterDetails),
         ),
       );
       return;
@@ -155,7 +156,7 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'OCR filled fields (${suggestion.confidence}% confidence) — review before submit',
+          context.l10n.ocrFilledFieldsConfidenceReviewBefore(suggestion.confidence),
         ),
         backgroundColor: AppColors.success,
       ),
@@ -176,7 +177,7 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
   Future<void> _submitPumpOrder() async {
     if (_vehicleId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Select a vehicle')),
+        SnackBar(content: Text(context.l10n.selectVehicle)),
       );
       return;
     }
@@ -184,7 +185,7 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
         double.tryParse(_pumpLitersCtrl.text.trim().replaceAll(',', '.'));
     if (liters == null || liters <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter liters ordered at the pump')),
+        SnackBar(content: Text(context.l10n.enterLitersOrderedAtPump)),
       );
       return;
     }
@@ -208,13 +209,13 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
     if (!_formKey.currentState!.validate()) return;
     if (_vehicleId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Select a vehicle')),
+        SnackBar(content: Text(context.l10n.selectVehicle)),
       );
       return;
     }
     if (_receiptImage == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Receipt photo is required')),
+        SnackBar(content: Text(context.l10n.receiptPhotoIsRequired)),
       );
       return;
     }
@@ -244,16 +245,16 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Check the odometer'),
-        content: Text('$warning\n\nSave anyway?'),
+        title: Text(context.l10n.checkOdometer),
+        content: Text(context.l10n.saveAnyway(warning)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Edit'),
+            child: Text(context.l10n.edit),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Save anyway'),
+            child: Text(context.l10n.saveAnyway2),
           ),
         ],
       ),
@@ -272,8 +273,8 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(next.queuedOffline
-                ? 'Receipt saved offline — will upload when online'
-                : 'Fuel receipt uploaded'),
+                ? context.l10n.receiptSavedOfflineWillUploadWhen
+                : context.l10n.fuelReceiptUploaded),
             backgroundColor:
                 next.queuedOffline ? AppColors.warning : AppColors.success,
           ),
@@ -291,7 +292,7 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
     return Scaffold(
       backgroundColor: context.sg.surface,
       appBar: AppBar(
-        title: const Text('Fuel'),
+        title: Text(context.l10n.fuel),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -317,14 +318,14 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
               data: (vehicles) {
                 if (vehicles.isEmpty) {
                   return Text(
-                    'No vehicles available. Assign a vehicle to a trip first.',
+                    context.l10n.noVehiclesAvailableAssignVehicleTo,
                     style: TextStyle(color: context.sg.textSecondary),
                   );
                 }
                 _vehicleId ??= vehicles.first.id;
                 return DropdownMenu<int>(
                   initialSelection: _vehicleId,
-                  label: const Text('Vehicle'),
+                  label: Text(context.l10n.vehicleIdLabel),
                   width: double.infinity,
                   dropdownMenuEntries: vehicles
                       .map(
@@ -349,16 +350,16 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Log liters at pump',
-                      style: TextStyle(
+                    Text(
+                      context.l10n.logLitersAtPump,
+                      style: const TextStyle(
                         fontWeight: FontWeight.w700,
                         fontSize: 16,
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'After you leave the station, OBD fuel level is checked against this order.',
+                      context.l10n.afterYouLeaveStationObdFuel,
                       style: TextStyle(
                         color: context.sg.textSecondary,
                         fontSize: 13,
@@ -367,16 +368,16 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
                     const SizedBox(height: 12),
                     SgSheetAmountFormField(
                       controller: _pumpLitersCtrl,
-                      label: 'Liters ordered',
+                      label: context.l10n.litersOrdered,
                       unit: 'L',
                       helperExample: 'e.g. 10',
                     ),
                     const SizedBox(height: 8),
                     TextField(
                       controller: _pumpStationCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Station (optional)',
-                        border: OutlineInputBorder(),
+                      decoration: InputDecoration(
+                        labelText: context.l10n.stationOptional,
+                        border: const OutlineInputBorder(),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -386,7 +387,7 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
                         onPressed: fuel.loading ? null : _submitPumpOrder,
                         icon: const Icon(Icons.local_gas_station),
                         label: Text(
-                          fuel.loading ? 'Saving…' : 'Submit pump order',
+                          fuel.loading ? context.l10n.saving : context.l10n.submitPumpOrder,
                         ),
                       ),
                     ),
@@ -396,7 +397,7 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
             ),
             const SizedBox(height: 20),
             Text(
-              'Full receipt',
+              context.l10n.fullReceipt,
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -430,16 +431,16 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
                                 )
                               : const Icon(Icons.document_scanner_outlined),
                           label: Text(fuel.scanning
-                              ? 'Scanning…'
-                              : 'Scan receipt (OCR)'),
+                              ? context.l10n.scanning
+                              : context.l10n.scanReceiptOcr),
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 16),
-                  const Text('Fuel Type',
+                  Text(context.l10n.fuelType,
                       style:
-                          TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                          const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
@@ -460,20 +461,20 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
                   // toolbar (mic / emoji strip) that covers the left of these fields.
                   SgSheetAmountFormField(
                     controller: _litersCtrl,
-                    label: 'Liters',
+                    label: context.l10n.liters,
                     unit: 'L',
                     helperExample: 'e.g. 35',
                     validator: (v) {
-                      if (v == null || v.trim().isEmpty) return 'Required';
+                      if (v == null || v.trim().isEmpty) return context.l10n.requiredLabel;
                       final n = double.tryParse(v.trim().replaceAll(',', '.'));
-                      if (n == null || n <= 0) return 'Enter liters';
+                      if (n == null || n <= 0) return context.l10n.enterLiters;
                       return null;
                     },
                   ),
                   const SizedBox(height: 12),
                   SgSheetAmountFormField(
                     controller: _priceCtrl,
-                    label: 'Price / Liter',
+                    label: context.l10n.priceLiter,
                     unit: 'PKR',
                     helperExample: 'e.g. 280',
                     validator: validatePricePerLiter,
@@ -498,7 +499,7 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
                         child: Row(
                           children: [
                             Text(
-                              'Total Cost',
+                              context.l10n.totalCost,
                               style: TextStyle(
                                 color: context.sg.textSecondary,
                                 fontSize: 13,
@@ -523,7 +524,7 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
                   const SizedBox(height: 12),
                   SgSheetAmountFormField(
                     controller: _odoCtrl,
-                    label: 'Odometer Reading',
+                    label: context.l10n.odometerReading,
                     unit: 'km',
                     helperExample: 'e.g. 45210',
                     allowDecimal: false,
@@ -532,10 +533,10 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
                   const SizedBox(height: 12),
                   SgSheetTextFormField(
                     controller: _stationCtrl,
-                    label: 'Station Name',
-                    helperExample: 'e.g. PSO Shell Main',
+                    label: context.l10n.stationName,
+                    helperExample: context.l10n.eGPsoShellMain,
                     validator: (v) =>
-                        (v == null || v.trim().isEmpty) ? 'Required' : null,
+                        (v == null || v.trim().isEmpty) ? context.l10n.requiredLabel : null,
                   ),
                   const SizedBox(height: 24),
                   SizedBox(
@@ -550,8 +551,8 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
                               child: CircularProgressIndicator(
                                   strokeWidth: 2, color: Colors.white),
                             )
-                          : const Text('Upload Receipt',
-                              style: TextStyle(
+                          : Text(context.l10n.uploadReceipt,
+                              style: const TextStyle(
                                   fontSize: 16, fontWeight: FontWeight.w600)),
                     ),
                   ),
@@ -560,7 +561,7 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
             ),
             const SizedBox(height: 28),
             Text(
-              'Recent receipts',
+              context.l10n.recentReceipts,
               style: TextStyle(
                 fontWeight: FontWeight.w800,
                 fontSize: 15.5,
@@ -580,7 +581,7 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
                   return Padding(
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     child: Text(
-                      'No fuel receipts yet.',
+                      context.l10n.noFuelReceiptsYet,
                       style: TextStyle(
                         color: context.sg.textSecondary,
                         fontWeight: FontWeight.w600,
@@ -660,7 +661,7 @@ class _HistoryTile extends StatelessWidget {
                 ),
               ),
         title: Text(
-          '${log.liters} L · ${log.fuelType ?? 'Fuel'}',
+          '${log.liters} L · ${log.fuelType ?? context.l10n.fuel}',
           style: TextStyle(
             fontWeight: FontWeight.w800,
             letterSpacing: -0.15,
@@ -739,19 +740,19 @@ class _ReceiptPhotoWidget extends StatelessWidget {
               ],
             ),
           ),
-          const Positioned(
+          Positioned(
             left: 10,
             bottom: 10,
             child: DecoratedBox(
-              decoration: BoxDecoration(
+              decoration: const BoxDecoration(
                 color: Colors.black54,
                 borderRadius: BorderRadius.all(Radius.circular(6)),
               ),
               child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 child: Text(
-                  'Tap to preview · compressed',
-                  style: TextStyle(color: Colors.white, fontSize: 11),
+                  context.l10n.tapToPreviewCompressed,
+                  style: const TextStyle(color: Colors.white, fontSize: 11),
                 ),
               ),
             ),
@@ -779,12 +780,12 @@ class _ReceiptPhotoWidget extends StatelessWidget {
                 size: 36, color: AppColors.primary.withValues(alpha: 0.6)),
             const SizedBox(height: 8),
             Text(
-              'Add receipt photo (required)',
+              context.l10n.addReceiptPhotoRequired,
               style: TextStyle(color: context.sg.textSecondary, fontSize: 13),
             ),
             const SizedBox(height: 4),
             Text(
-              'Camera or gallery · auto-compressed',
+              context.l10n.cameraOrGalleryAutoCompressed,
               style: TextStyle(
                 color: context.sg.textSecondary.withValues(alpha: 0.8),
                 fontSize: 11,
@@ -829,7 +830,7 @@ class _ReceiptPreviewPage extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
-        title: const Text('Receipt preview'),
+        title: Text(context.l10n.receiptPreview),
       ),
       body: Center(
         child: InteractiveViewer(
@@ -851,7 +852,7 @@ class _NetworkPreviewPage extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
-        title: const Text('Receipt'),
+        title: Text(context.l10n.receipt),
       ),
       body: Center(
         child: InteractiveViewer(

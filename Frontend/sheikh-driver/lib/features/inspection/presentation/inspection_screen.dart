@@ -11,6 +11,7 @@ import '../../../core/constants/app_theme.dart';
 import '../../../shared/widgets/sg_keyboard_fields.dart';
 import '../data/inspection_api.dart';
 import '../domain/inspection_models.dart';
+import '../../../core/l10n/l10n.dart';
 
 final _templateProvider = FutureProvider.autoDispose<InspectionTemplate>(
   (ref) => ref.read(inspectionApiProvider).getTemplate(),
@@ -52,7 +53,7 @@ class _InspectionScreenState extends ConsumerState<InspectionScreen>
     return Scaffold(
       backgroundColor: context.sg.surface,
       appBar: AppBar(
-        title: const Text('Vehicle Inspection'),
+        title: Text(context.l10n.vehicleInspection),
         bottom: TabBar(
           controller: _tabs,
           labelColor: AppColors.primary,
@@ -143,14 +144,14 @@ class _NewInspectionTabState extends ConsumerState<_NewInspectionTab> {
   Future<void> _submit(InspectionTemplate template) async {
     if (_vehicleId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Select a vehicle')),
+        SnackBar(content: Text(context.l10n.selectVehicle)),
       );
       return;
     }
     for (final item in template.items.where((i) => i.required)) {
       if (!_results.containsKey(item.key)) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Complete: ${item.label}')),
+          SnackBar(content: Text(context.l10n.complete(item.label))),
         );
         return;
       }
@@ -174,8 +175,8 @@ class _NewInspectionTabState extends ConsumerState<_NewInspectionTab> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(id == 0
-              ? 'Inspection saved offline — will sync when online'
-              : 'Inspection submitted'),
+              ? context.l10n.inspectionSavedOfflineWillSyncWhen
+              : context.l10n.inspectionSubmitted),
           backgroundColor: id == 0 ? AppColors.warning : AppColors.success,
         ),
       );
@@ -229,16 +230,16 @@ class _NewInspectionTabState extends ConsumerState<_NewInspectionTab> {
               error: (e, _) => Text(ErrorHandler.message(e)),
               data: (vehicles) {
                 if (vehicles.isEmpty) {
-                  return const Text(
-                    'No vehicles available. Assign a vehicle to a trip first.',
-                    style: TextStyle(color: AppColors.error),
+                  return Text(
+                    context.l10n.noVehiclesAvailableAssignVehicleTo,
+                    style: const TextStyle(color: AppColors.error),
                   );
                 }
                 _vehicleId ??= vehicles.first.id;
                 return DropdownMenu<int>(
                   width: double.infinity,
                   initialSelection: _vehicleId,
-                  label: const Text('Vehicle'),
+                  label: Text(context.l10n.vehicleIdLabel),
                   dropdownMenuEntries: vehicles
                       .map(
                           (v) => DropdownMenuEntry(value: v.id, label: v.label))
@@ -252,14 +253,14 @@ class _NewInspectionTabState extends ConsumerState<_NewInspectionTab> {
             const SizedBox(height: 12),
             SgSheetAmountFormField(
               controller: _odometerCtrl,
-              label: 'Odometer reading',
+              label: context.l10n.odometerReading2,
               unit: 'km',
               allowDecimal: false,
               helperExample: 'e.g. 45210',
             ),
             const SizedBox(height: 16),
-            const Text('Checklist',
-                style: TextStyle(fontWeight: FontWeight.w700)),
+            Text(context.l10n.checklist,
+                style: const TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             ...template.items.map((item) {
               final result = _results[item.key]!;
@@ -276,10 +277,10 @@ class _NewInspectionTabState extends ConsumerState<_NewInspectionTab> {
                       ),
                       const SizedBox(height: 8),
                       SegmentedButton<String>(
-                        segments: const [
-                          ButtonSegment(value: 'Pass', label: Text('Pass')),
-                          ButtonSegment(value: 'Warning', label: Text('Warn')),
-                          ButtonSegment(value: 'Fail', label: Text('Fail')),
+                        segments: [
+                          ButtonSegment(value: 'Pass', label: Text(context.l10n.pass)),
+                          ButtonSegment(value: 'Warning', label: Text(context.l10n.warn)),
+                          ButtonSegment(value: 'Fail', label: Text(context.l10n.fail)),
                         ],
                         selected: {result.status},
                         onSelectionChanged: (s) =>
@@ -291,7 +292,7 @@ class _NewInspectionTabState extends ConsumerState<_NewInspectionTab> {
               );
             }),
             const SizedBox(height: 8),
-            const Text('Photos', style: TextStyle(fontWeight: FontWeight.w700)),
+            Text(context.l10n.photos, style: const TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -305,18 +306,18 @@ class _NewInspectionTabState extends ConsumerState<_NewInspectionTab> {
                 OutlinedButton.icon(
                   onPressed: () => _pickPhoto(ImageSource.camera),
                   icon: const Icon(Icons.camera_alt),
-                  label: const Text('Camera'),
+                  label: Text(context.l10n.camera),
                 ),
                 OutlinedButton.icon(
                   onPressed: () => _pickPhoto(ImageSource.gallery),
                   icon: const Icon(Icons.photo_library),
-                  label: const Text('Gallery'),
+                  label: Text(context.l10n.gallery),
                 ),
               ],
             ),
             const SizedBox(height: 16),
-            const Text('Signature',
-                style: TextStyle(fontWeight: FontWeight.w700)),
+            Text(context.l10n.signature,
+                style: const TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             Container(
               height: 140,
@@ -347,12 +348,12 @@ class _NewInspectionTabState extends ConsumerState<_NewInspectionTab> {
               alignment: AlignmentDirectional.centerEnd,
               child: TextButton(
                 onPressed: () => setState(() => _strokes.clear()),
-                child: const Text('Clear signature'),
+                child: Text(context.l10n.clearSignature),
               ),
             ),
             SgSheetTextFormField(
               controller: _commentsCtrl,
-              label: 'Comments',
+              label: context.l10n.comments,
               maxLines: 3,
               textCapitalization: TextCapitalization.sentences,
             ),
@@ -366,7 +367,7 @@ class _NewInspectionTabState extends ConsumerState<_NewInspectionTab> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.fact_check),
-              label: const Text('Submit Inspection'),
+              label: Text(context.l10n.submitInspection),
               style: FilledButton.styleFrom(
                   minimumSize: const Size.fromHeight(48)),
             ),
@@ -393,14 +394,14 @@ class _HistoryTab extends ConsumerWidget {
             Text(ErrorHandler.message(e)),
             FilledButton(
               onPressed: () => ref.invalidate(_historyProvider),
-              child: const Text('Retry'),
+              child: Text(context.l10n.retry),
             ),
           ],
         ),
       ),
       data: (items) {
         if (items.isEmpty) {
-          return const Center(child: Text('No inspections yet'));
+          return Center(child: Text(context.l10n.noInspectionsYet));
         }
         final fmt = DateFormat('dd MMM yyyy, HH:mm');
         return RefreshIndicator(
@@ -422,7 +423,7 @@ class _HistoryTab extends ConsumerWidget {
                     backgroundColor: color.withValues(alpha: 0.15),
                     child: Icon(Icons.fact_check, color: color),
                   ),
-                  title: Text(item.vehicleName ?? 'Vehicle #${item.vehicleId}'),
+                  title: Text(item.vehicleName ?? context.l10n.vehicle(item.vehicleId)),
                   subtitle: Text(
                     '${fmt.format(item.inspectionDate.toLocal())}'
                     '${item.photoCount > 0 ? ' · ${item.photoCount} photos' : ''}'

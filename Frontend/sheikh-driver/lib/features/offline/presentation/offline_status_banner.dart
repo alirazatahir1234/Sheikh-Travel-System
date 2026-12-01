@@ -3,12 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:sheikh_go_driver/l10n/generated/app_localizations.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../../core/offline/connectivity_provider.dart';
 import '../../../core/offline/offline_sync_service.dart';
 import '../../gps/presentation/gps_backlog_provider.dart';
 import '../../gps/services/background_gps_tracker.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// Compact status strip: offline warning and/or pending sync count.
 class OfflineStatusBanner extends ConsumerWidget {
@@ -76,7 +76,7 @@ class OfflineStatusBanner extends ConsumerWidget {
                     foregroundColor: Colors.white,
                     visualDensity: VisualDensity.compact,
                   ),
-                  child: Text(l10n?.sync ?? 'Sync'),
+                  child: Text(l10n?.sync ?? context.l10n.sync),
                 ),
               const Icon(Icons.chevron_right, color: Colors.white70, size: 18),
             ],

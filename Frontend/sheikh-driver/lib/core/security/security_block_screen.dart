@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../config/app_config.dart';
 import '../constants/app_theme.dart';
 import 'device_integrity_service.dart';
+import '../l10n/l10n.dart';
 
 /// Retries once on a transient plugin/platform error, and reports the
 /// failure to Crashlytics. If both attempts fail the app still opens (an
@@ -93,8 +94,7 @@ class SecurityBlockScreen extends ConsumerWidget {
               if (kDebugMode) ...[
                 const SizedBox(height: 16),
                 Text(
-                  'Debug tip: blockEmulators=${AppConfig.blockEmulators} '
-                  'ENV=${AppConfig.environmentLabel}',
+                  L10n.current.debugTipBlockemulatorsEnv(AppConfig.blockEmulators, AppConfig.environmentLabel),
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Colors.white38, fontSize: 11),
                 ),
@@ -102,7 +102,7 @@ class SecurityBlockScreen extends ConsumerWidget {
               const Spacer(),
               OutlinedButton(
                 onPressed: () => ref.invalidate(deviceIntegrityProvider),
-                child: const Text('Recheck'),
+                child: Text(L10n.current.recheck),
               ),
             ],
           ),

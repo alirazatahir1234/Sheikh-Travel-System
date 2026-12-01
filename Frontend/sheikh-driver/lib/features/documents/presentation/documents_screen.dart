@@ -10,6 +10,7 @@ import '../data/documents_api.dart';
 import '../domain/document_models.dart';
 import '../../../shared/widgets/sg_brand_loader.dart';
 import '../../../core/errors/error_handler.dart';
+import '../../../core/l10n/l10n.dart';
 
 final documentsProvider = FutureProvider.autoDispose<DocumentsBundle>(
   (ref) => ref.read(documentsApiProvider).getDocuments(),
@@ -25,7 +26,7 @@ class DocumentsScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: context.sg.surface,
       appBar: AppBar(
-        title: const Text('Documents'),
+        title: Text(context.l10n.documents),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -43,7 +44,7 @@ class DocumentsScreen extends ConsumerWidget {
               const SizedBox(height: 12),
               FilledButton(
                 onPressed: () => ref.invalidate(documentsProvider),
-                child: const Text('Retry'),
+                child: Text(context.l10n.retry),
               ),
             ],
           ),
@@ -57,19 +58,19 @@ class DocumentsScreen extends ConsumerWidget {
               if (bundle.cnicNumber != null &&
                   bundle.cnicNumber!.isNotEmpty) ...[
                 const SizedBox(height: 12),
-                Text('CNIC on file: ${bundle.cnicNumber}',
+                Text(context.l10n.cnicOnFile(bundle.cnicNumber ?? ''),
                     style: TextStyle(color: context.sg.textSecondary)),
               ],
               const SizedBox(height: 16),
-              const Text('Driver documents',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+              Text(context.l10n.driverDocuments,
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
               const SizedBox(height: 8),
               ...bundle.documents
                   .where((d) => d.scope == 'Driver')
                   .map((d) => _DocumentCard(doc: d)),
               const SizedBox(height: 16),
-              const Text('Vehicle documents',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+              Text(context.l10n.vehicleDocuments,
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
               const SizedBox(height: 8),
               ...bundle.documents
                   .where((d) => d.scope == 'Vehicle')
@@ -92,17 +93,17 @@ class _SummaryBar extends StatelessWidget {
     return Row(
       children: [
         _Chip(
-            label: 'Missing',
+            label: context.l10n.missing,
             value: bundle.missingCount,
             color: AppColors.warning),
         const SizedBox(width: 8),
         _Chip(
-            label: 'Expiring',
+            label: context.l10n.expiring,
             value: bundle.expiringCount,
             color: AppColors.warning),
         const SizedBox(width: 8),
         _Chip(
-            label: 'Expired',
+            label: context.l10n.expired,
             value: bundle.expiredCount,
             color: AppColors.error),
       ],
@@ -194,10 +195,13 @@ class _DocumentCard extends ConsumerWidget {
               const SizedBox(height: 6),
               Text(
                 doc.isExpired
-                    ? 'Expired ${fmt.format(doc.expiryDate!.toLocal())}'
+                    ? context.l10n.expired3(fmt.format(doc.expiryDate!.toLocal()))
                     : doc.isExpiringSoon
-                        ? 'Expires in ${doc.daysUntilExpiry} days (${fmt.format(doc.expiryDate!.toLocal())})'
-                        : 'Expires ${fmt.format(doc.expiryDate!.toLocal())}',
+                        ? context.l10n.expiresInDays(
+                            doc.daysUntilExpiry ?? 0,
+                            fmt.format(doc.expiryDate!.toLocal()),
+                          )
+                        : context.l10n.expires(fmt.format(doc.expiryDate!.toLocal())),
                 style: TextStyle(
                   fontSize: 12,
                   color: doc.needsAttention
@@ -214,7 +218,7 @@ class _DocumentCard extends ConsumerWidget {
                     child: OutlinedButton.icon(
                       onPressed: () => _openPreview(context, doc.previewUrl!),
                       icon: const Icon(Icons.visibility_outlined, size: 18),
-                      label: const Text('Preview'),
+                      label: Text(context.l10n.preview),
                     ),
                   ),
                 if (doc.hasFile && doc.canUpload) const SizedBox(width: 8),
@@ -223,11 +227,11 @@ class _DocumentCard extends ConsumerWidget {
                     child: FilledButton.icon(
                       onPressed: () => _upload(context, ref, doc),
                       icon: const Icon(Icons.upload_file, size: 18),
-                      label: Text(doc.hasFile ? 'Replace' : 'Upload'),
+                      label: Text(doc.hasFile ? context.l10n.replace : context.l10n.upload),
                     ),
                   ),
                 if (!doc.canUpload && !doc.hasFile)
-                  Text('Assign a vehicle to upload',
+                  Text(context.l10n.assignVehicleToUpload,
                       style: TextStyle(
                           fontSize: 12, color: context.sg.textSecondary)),
               ],
@@ -243,7 +247,7 @@ class _DocumentCard extends ConsumerWidget {
     final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!ok && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open document')),
+        SnackBar(content: Text(context.l10n.couldNotOpenDocument)),
       );
     }
   }
@@ -258,12 +262,12 @@ class _DocumentCard extends ConsumerWidget {
           children: [
             ListTile(
               leading: const Icon(Icons.camera_alt),
-              title: const Text('Camera'),
+              title: Text(context.l10n.camera),
               onTap: () => Navigator.pop(context, ImageSource.camera),
             ),
             ListTile(
               leading: const Icon(Icons.photo_library),
-              title: const Text('Gallery'),
+              title: Text(context.l10n.gallery),
               onTap: () => Navigator.pop(context, ImageSource.gallery),
             ),
           ],
@@ -309,7 +313,7 @@ class _DocumentCard extends ConsumerWidget {
       if (context.mounted) {
         Navigator.pop(context); // dialog
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Document uploaded')),
+          SnackBar(content: Text(context.l10n.documentUploaded)),
         );
       }
     } catch (e) {

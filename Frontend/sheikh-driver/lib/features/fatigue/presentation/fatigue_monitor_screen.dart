@@ -8,6 +8,7 @@ import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import '../domain/fatigue_ear.dart';
 import 'fatigue_response_screen.dart';
 import '../../../core/errors/error_handler.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// On-drive prototype: front camera + ML Kit contours → EAR → ingest API.
 class FatigueMonitorScreen extends ConsumerStatefulWidget {
@@ -134,7 +135,7 @@ class _FatigueMonitorScreenState extends ConsumerState<FatigueMonitorScreen> {
         ? CameraPreview(_camera!)
         : const SizedBox.shrink();
     return Scaffold(
-      appBar: AppBar(title: const Text('Fatigue monitor')),
+      appBar: AppBar(title: Text(context.l10n.fatigueMonitor)),
       body: Column(
         children: [
           Expanded(child: preview),

@@ -1,3 +1,5 @@
+import '../../../core/l10n/l10n.dart';
+
 class FleetReportColumn {
   const FleetReportColumn({
     required this.key,
@@ -77,7 +79,7 @@ class FleetReport {
     }
     return FleetReport(
       reportType: json['reportType'] as String? ?? '',
-      title: json['title'] as String? ?? 'Report',
+      title: json['title'] as String? ?? L10n.current.report,
       columns: cols is List
           ? cols
               .whereType<Map>()
@@ -99,7 +101,7 @@ class FleetReport {
 
   static const empty = FleetReport(
     reportType: '',
-    title: 'Report',
+    title: 'Report', // const placeholder; real reports carry a title
     columns: [],
     rows: [],
     totalValue: 0,

@@ -6,6 +6,7 @@ import '../../../shared/widgets/sg_ui.dart';
 import '../../auth/data/auth_repository.dart';
 import '../data/settlements_api.dart';
 import '../domain/settlement_models.dart';
+import '../../../core/l10n/l10n.dart';
 
 final settlementsProvider =
     FutureProvider.autoDispose<List<DriverSettlementItem>>(
@@ -29,7 +30,7 @@ class SettlementsScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: p.surface,
       appBar: AppBar(
-        title: Text(isOwner ? 'Driver settlements' : 'Settlements'),
+        title: Text(isOwner ? context.l10n.driverSettlements : context.l10n.settlements),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
@@ -63,12 +64,12 @@ class SettlementsScreen extends ConsumerWidget {
                       child: SgEmptyState(
                         icon: Icons.account_balance_wallet_outlined,
                         title: isOwner
-                            ? 'No driver settlements yet'
-                            : 'No settlements yet',
+                            ? context.l10n.noDriverSettlementsYet
+                            : context.l10n.noSettlementsYet,
                         subtitle: isOwner
-                            ? 'Generate drafts in ERP Settlements — this list is payables visibility only.'
-                            : 'Settlements will appear here when payroll drafts are generated.',
-                        actionLabel: 'Refresh',
+                            ? context.l10n.generateDraftsInErpSettlementsThis
+                            : context.l10n.settlementsWillAppearHereWhenPayroll,
+                        actionLabel: context.l10n.refresh,
                         onAction: () => ref.invalidate(settlementsProvider),
                       ),
                     ),
@@ -114,7 +115,7 @@ class SettlementsScreen extends ConsumerWidget {
                             ),
                             if (isOwner && s.grossCollected != null)
                               Text(
-                                'Gross ${money.format(s.grossCollected)}',
+                                context.l10n.gross(money.format(s.grossCollected)),
                                 style: TextStyle(
                                   fontSize: 11,
                                   color: p.textSecondary,

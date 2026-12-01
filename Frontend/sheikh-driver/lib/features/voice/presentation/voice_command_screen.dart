@@ -10,6 +10,7 @@ import '../../../shared/widgets/sg_ui.dart';
 import '../data/voice_command_api.dart';
 import '../domain/voice_speech_locale.dart';
 import 'voice_speech_prefs.dart';
+import '../../../core/l10n/l10n.dart';
 
 class VoiceCommandScreen extends ConsumerStatefulWidget {
   const VoiceCommandScreen({super.key});
@@ -69,16 +70,17 @@ class _VoiceCommandScreenState extends ConsumerState<VoiceCommandScreen> {
     if (!mounted) return false;
     if (!mic.isGranted) {
       _snack(
-        'Microphone permission is needed for voice commands.',
+        context.l10n.microphonePermissionIsNeededForVoice,
         action: mic.isPermanentlyDenied
-            ? const SnackBarAction(label: 'Settings', onPressed: openAppSettings)
+            ? SnackBarAction(label: context.l10n.settings, onPressed: openAppSettings)
             : null,
       );
       return false;
     }
     _available = await _initSpeech();
+    if (!mounted) return false;
     if (!_available) {
-      _snack('Speech recognition is not available on this device.');
+      _snack(context.l10n.speechRecognitionIsNotAvailableOn);
     }
     return _available;
   }
@@ -127,7 +129,7 @@ class _VoiceCommandScreenState extends ConsumerState<VoiceCommandScreen> {
   Future<void> _submit() async {
     final text = _manual.text.trim();
     if (text.isEmpty) {
-      _snack('Say or type a message first.');
+      _snack(context.l10n.sayOrTypeMessageFirst);
       return;
     }
     setState(() => _submitting = true);
@@ -150,12 +152,12 @@ class _VoiceCommandScreenState extends ConsumerState<VoiceCommandScreen> {
 
       if (!mounted) return;
       if (result.queuedOffline) {
-        _snack('Saved offline — will sync when connected.');
+        _snack(context.l10n.savedOfflineWillSyncWhenConnected);
       } else {
         _snack(
           result.resolvedIntent.toLowerCase() == 'sos'
-              ? 'SOS sent to dispatch.'
-              : 'Sent (${result.resolvedIntent}).',
+              ? context.l10n.sosSentToDispatch
+              : context.l10n.sent(result.resolvedIntent),
         );
         _manual.clear();
         setState(() => _partial = '');
@@ -185,22 +187,21 @@ class _VoiceCommandScreenState extends ConsumerState<VoiceCommandScreen> {
     return Scaffold(
       backgroundColor: context.sg.surface,
       appBar: AppBar(
-        title: const Text('Voice commands'),
+        title: Text(context.l10n.voiceCommands),
       ),
       body: _initializing
-          ? const Center(child: SgBrandLoader(message: 'Preparing microphone…'))
+          ? Center(child: SgBrandLoader(message: context.l10n.preparingMicrophone))
           : ListView(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
               children: [
                 Text(
-                  'Speak in Arabic, English, or German to send a dispatch message or alert. '
-                  'Uses on-device speech recognition when available.',
+                  context.l10n.speakInArabicEnglishOrGerman,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: context.sg.textSecondary,
                       ),
                 ),
                 const SizedBox(height: 20),
-                Text('Recognition language',
+                Text(context.l10n.recognitionLanguage,
                     style: Theme.of(context).textTheme.titleSmall),
                 const SizedBox(height: 8),
                 SegmentedButton<VoiceSpeechLocale>(
@@ -221,23 +222,23 @@ class _VoiceCommandScreenState extends ConsumerState<VoiceCommandScreen> {
                   },
                 ),
                 const SizedBox(height: 16),
-                Text('Send as', style: Theme.of(context).textTheme.titleSmall),
+                Text(context.l10n.sendAs, style: Theme.of(context).textTheme.titleSmall),
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
                   children: [
                     ChoiceChip(
-                      label: const Text('Auto'),
+                      label: Text(context.l10n.auto),
                       selected: _intent == null,
                       onSelected: (_) => setState(() => _intent = null),
                     ),
                     ChoiceChip(
-                      label: const Text('Message'),
+                      label: Text(context.l10n.message),
                       selected: _intent == 'message',
                       onSelected: (_) => setState(() => _intent = 'message'),
                     ),
                     ChoiceChip(
-                      label: const Text('Alert'),
+                      label: Text(context.l10n.alert),
                       selected: _intent == 'alert',
                       onSelected: (_) => setState(() => _intent = 'alert'),
                     ),
@@ -275,7 +276,7 @@ class _VoiceCommandScreenState extends ConsumerState<VoiceCommandScreen> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        _listening ? 'Listening…' : 'Tap to speak',
+                        _listening ? context.l10n.listening : context.l10n.tapToSpeak,
                         style: TextStyle(
                           color: context.sg.textSecondary,
                           fontWeight: FontWeight.w600,
@@ -297,10 +298,10 @@ class _VoiceCommandScreenState extends ConsumerState<VoiceCommandScreen> {
                 TextField(
                   controller: _manual,
                   maxLines: 4,
-                  decoration: const InputDecoration(
-                    labelText: 'Transcript',
-                    hintText: 'Edit before sending',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: context.l10n.transcript,
+                    hintText: context.l10n.editBeforeSending,
+                    border: const OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -313,7 +314,7 @@ class _VoiceCommandScreenState extends ConsumerState<VoiceCommandScreen> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Icon(Icons.send_rounded),
-                  label: Text(_submitting ? 'Sending…' : 'Send to dispatch'),
+                  label: Text(_submitting ? context.l10n.sending : context.l10n.sendToDispatch),
                 ),
               ],
             ),

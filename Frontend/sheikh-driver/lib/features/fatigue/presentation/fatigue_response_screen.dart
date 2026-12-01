@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/fatigue_api.dart';
 import '../../../core/api/dio_client.dart';
+import '../../../core/l10n/l10n.dart';
 
 final fatigueApiProvider = Provider<FatigueApi>((ref) {
   return FatigueApi(ref.watch(dioProvider));
@@ -45,7 +46,7 @@ class _FatigueResponseScreenState extends ConsumerState<FatigueResponseScreen> {
     } catch (_) {
       if (!silent && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not load fatigue prompt')),
+          SnackBar(content: Text(context.l10n.couldNotLoadFatiguePrompt)),
         );
       }
     }
@@ -59,7 +60,7 @@ class _FatigueResponseScreenState extends ConsumerState<FatigueResponseScreen> {
       await ref.read(fatigueApiProvider).acknowledge(id);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Acknowledged — stay alert')),
+          SnackBar(content: Text(context.l10n.acknowledgedStayAlert)),
         );
         Navigator.of(context).pop(true);
       }
@@ -72,11 +73,11 @@ class _FatigueResponseScreenState extends ConsumerState<FatigueResponseScreen> {
   Widget build(BuildContext context) {
     final p = _prompt;
     return Scaffold(
-      appBar: AppBar(title: const Text('Fatigue alert')),
+      appBar: AppBar(title: Text(context.l10n.fatigueAlert)),
       body: Padding(
         padding: const EdgeInsets.all(20),
         child: p == null
-            ? const Center(child: Text('No active fatigue prompt'))
+            ? Center(child: Text(context.l10n.noActiveFatiguePrompt))
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -88,13 +89,13 @@ class _FatigueResponseScreenState extends ConsumerState<FatigueResponseScreen> {
                   const SizedBox(height: 8),
                   Text(p.promptBody),
                   const SizedBox(height: 8),
-                  Text('Respond within ${p.secondsRemaining}s',
+                  Text(context.l10n.respondWithinS(p.secondsRemaining),
                       style: Theme.of(context).textTheme.labelLarge),
                   const Spacer(),
                   FilledButton.icon(
                     onPressed: _busy ? null : _ack,
                     icon: const Icon(Icons.check_circle),
-                    label: const Text('I am alert'),
+                    label: Text(context.l10n.iAmAlert),
                   ),
                 ],
               ),

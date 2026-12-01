@@ -5,6 +5,7 @@ import '../../../core/constants/app_theme.dart';
 import '../data/timeline_api.dart';
 import '../domain/timeline_event_model.dart';
 import '../../../shared/widgets/sg_brand_loader.dart';
+import '../../../core/l10n/l10n.dart';
 
 final _timelineProvider = FutureProvider.autoDispose<List<TimelineEvent>>(
   (ref) => ref.read(timelineApiProvider).getTimeline(),
@@ -19,7 +20,7 @@ class TimelineScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Activity Timeline'),
+        title: Text(context.l10n.activityTimeline),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -41,7 +42,7 @@ class TimelineScreen extends ConsumerWidget {
                 children: [
                   Icon(Icons.history, size: 64, color: context.sg.textSecondary),
                   const SizedBox(height: 12),
-                  Text('No activity yet',
+                  Text(context.l10n.noActivityYet,
                       style: TextStyle(
                           color: context.sg.textSecondary, fontSize: 16)),
                 ],
@@ -274,7 +275,7 @@ class _ErrorView extends StatelessWidget {
               FilledButton.icon(
                 onPressed: onRetry,
                 icon: const Icon(Icons.refresh),
-                label: const Text('Retry'),
+                label: Text(context.l10n.retry),
               ),
             ],
           ),

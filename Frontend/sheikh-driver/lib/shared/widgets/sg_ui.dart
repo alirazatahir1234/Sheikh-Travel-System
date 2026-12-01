@@ -3,6 +3,7 @@ export 'sg_brand_loader.dart';
 import 'package:flutter/material.dart';
 import '../../core/constants/app_theme.dart';
 import '../../core/errors/error_handler.dart';
+import '../../core/l10n/l10n.dart';
 
 class SgCard extends StatelessWidget {
   const SgCard({
@@ -63,7 +64,7 @@ class StatusBadge extends StatelessWidget {
     final c = color ?? AppColors.statusColor(label);
     // State is shown by colour too; screen readers get it as words.
     return Semantics(
-      label: 'Status: $label',
+      label: context.l10n.status3(label),
       excludeSemantics: true,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -512,7 +513,7 @@ class SgErrorView extends StatelessWidget {
       icon: icon,
       title: title,
       subtitle: safeMessage,
-      actionLabel: onRetry == null ? null : 'Try again',
+      actionLabel: onRetry == null ? null : context.l10n.tryAgain,
       onAction: onRetry,
     );
   }
