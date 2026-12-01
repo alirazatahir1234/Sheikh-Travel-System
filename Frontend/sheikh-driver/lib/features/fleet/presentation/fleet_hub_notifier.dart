@@ -300,8 +300,13 @@ class FleetHubNotifier extends AutoDisposeAsyncNotifier<FleetHubState> {
       }
       _syncPollWithRealtime(status);
       if (status == 'connected') {
-        // One quiet resync after reconnect, then SignalR-only.
-        unawaited(refreshQuiet());
+        // One quiet resync after reconnect, then SignalR-only — but skip it
+        // when the fleet was just loaded (initial connect), so startup does
+        // not fetch the whole fleet twice.
+        final last = state.valueOrNull?.lastFleetRefreshAt;
+        final justLoaded = last != null &&
+            DateTime.now().difference(last) < const Duration(seconds: 30);
+        if (!justLoaded) unawaited(refreshQuiet());
       }
     });
   }

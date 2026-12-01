@@ -226,7 +226,16 @@ class _DriversListBody extends ConsumerWidget {
               ),
             ),
           ),
-          if (visible.isEmpty)
+          if (visible.isEmpty && hub.loadError != null)
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: SgErrorView(
+                message: hub.loadError!,
+                onRetry: () =>
+                    ref.read(driversHubProvider.notifier).refresh(),
+              ),
+            )
+          else if (visible.isEmpty)
             SliverFillRemaining(
               hasScrollBody: false,
               child: hub.hasActiveFilters
