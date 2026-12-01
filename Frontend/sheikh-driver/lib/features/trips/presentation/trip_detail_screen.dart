@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import 'package:sheikh_go_driver/l10n/generated/app_localizations.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../../core/errors/error_handler.dart';
 import '../../../shared/widgets/sg_ui.dart';
@@ -11,6 +10,7 @@ import '../../../shared/widgets/sg_keyboard_fields.dart';
 import '../domain/trip_model.dart';
 import 'trips_notifier.dart';
 import 'widgets/trip_map_preview.dart';
+import '../../../core/l10n/l10n.dart';
 
 class TripDetailScreen extends ConsumerWidget {
   const TripDetailScreen({super.key, required this.tripId});
@@ -112,7 +112,7 @@ class _TripDetailContentState extends ConsumerState<_TripDetailContent> {
     if (_busy || !latest.canReject) return;
     final reason = await showSgTextEntrySheet(
       context,
-      title: 'Reason for rejection',
+      title: context.l10n.reasonForRejection,
       hint: 'Why are you rejecting this trip?',
       textCapitalization: TextCapitalization.sentences,
       maxLines: 3,
@@ -151,27 +151,27 @@ class _TripDetailContentState extends ConsumerState<_TripDetailContent> {
     if (!latest.isCompleted && !latest.isCancelled) {
       if (latest.canAccept) {
         primaryCta = SgPrimaryButton(
-          label: 'Accept trip',
+          label: context.l10n.acceptTrip,
           loading: _busy,
           onPressed: _busy ? null : () => _run('Accept'),
         );
       } else if (latest.canArrive) {
         primaryCta = SgPrimaryButton(
-          label: 'Arrived at pickup',
+          label: context.l10n.arrivedAtPickup,
           icon: Icons.place_outlined,
           loading: _busy,
           onPressed: _busy ? null : () => _run('Arrived'),
         );
       } else if (latest.canOnboard) {
         primaryCta = SgPrimaryButton(
-          label: 'Start trip',
+          label: context.l10n.startTrip,
           icon: Icons.play_arrow_rounded,
           loading: _busy,
           onPressed: _busy ? null : () => _run('Onboard'),
         );
       } else if (latest.canComplete) {
         primaryCta = SgPrimaryButton(
-          label: 'Complete trip',
+          label: context.l10n.completeTrip,
           icon: Icons.check_circle_outline,
           loading: _busy,
           onPressed: _busy ? null : () => _run('Complete'),
@@ -222,7 +222,7 @@ class _TripDetailContentState extends ConsumerState<_TripDetailContent> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  latest.source.isNotEmpty ? latest.source : 'Transfer',
+                  latest.source.isNotEmpty ? latest.source : context.l10n.transfer,
                   style: TextStyle(
                     color: context.sg.textSecondary,
                     fontWeight: FontWeight.w500,
@@ -238,7 +238,7 @@ class _TripDetailContentState extends ConsumerState<_TripDetailContent> {
             child: Column(
               children: [
                 _TimelineStop(
-                  title: 'Pickup',
+                  title: context.l10n.pickup,
                   subtitle: pickup,
                   time: latest.pickupDateTimeLabel,
                   timeEmphasis: latest.isPickupOverdue,
@@ -246,7 +246,7 @@ class _TripDetailContentState extends ConsumerState<_TripDetailContent> {
                   isFirst: true,
                 ),
                 _TimelineStop(
-                  title: 'Drop-off',
+                  title: context.l10n.dropOff,
                   subtitle: drop,
                   time: latest.dropoffDateTimeLabel,
                   color: AppColors.error,
@@ -318,7 +318,7 @@ class _TripDetailContentState extends ConsumerState<_TripDetailContent> {
                           if (primaryCta != null || showNavigate)
                             const SizedBox(height: 8),
                           SgDangerOutlineButton(
-                            label: 'Reject trip',
+                            label: context.l10n.rejectTrip,
                             onPressed:
                                 _busy ? null : () => _confirmReject(latest),
                           ),

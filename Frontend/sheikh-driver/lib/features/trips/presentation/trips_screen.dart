@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import 'package:sheikh_go_driver/l10n/generated/app_localizations.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../../shared/widgets/sg_keyboard_fields.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import '../domain/trip_model.dart';
 import 'trips_notifier.dart';
+import '../../../core/l10n/l10n.dart';
 
 class TripsScreen extends ConsumerStatefulWidget {
   const TripsScreen({super.key});
@@ -73,7 +73,7 @@ class _TripsScreenState extends ConsumerState<TripsScreen> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: SgSearchField(
               controller: _searchCtrl,
-              hintText: 'Search trips',
+              hintText: context.l10n.searchTrips,
               onChanged: (v) => setState(() => _query = v),
             ),
           ),
@@ -99,11 +99,11 @@ class _TripsScreenState extends ConsumerState<TripsScreen> {
                   return SgEmptyState(
                     icon: Icons.route_outlined,
                     title:
-                        _query.isEmpty ? 'No trips yet' : 'No matching trips',
+                        _query.isEmpty ? context.l10n.noTripsYet : context.l10n.noMatchingTrips,
                     subtitle: _query.isEmpty
-                        ? 'Assigned trips will show up here when dispatch sends them.'
-                        : 'Try a different search.',
-                    actionLabel: _query.isEmpty ? 'Refresh' : null,
+                        ? context.l10n.assignedTripsWillShowUpHere
+                        : context.l10n.tryDifferentSearch,
+                    actionLabel: _query.isEmpty ? context.l10n.refresh : null,
                     onAction: _query.isEmpty
                         ? () => ref.read(tripsProvider.notifier).refresh()
                         : null,
@@ -189,7 +189,7 @@ class _TripCard extends StatelessWidget {
           StatusBadge(status),
           const SizedBox(height: 10),
           Text(
-            trip.source.isNotEmpty ? trip.source : 'Transfer',
+            trip.source.isNotEmpty ? trip.source : context.l10n.transfer,
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,

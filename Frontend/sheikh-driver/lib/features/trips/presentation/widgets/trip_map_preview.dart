@@ -7,6 +7,7 @@ import '../../../navigation/utils/gps_geo.dart';
 import '../../data/trip_route_loader.dart';
 import '../../domain/trip_driving_route.dart';
 import '../../domain/trip_model.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// Fixed-height route preview on Trip Details only.
 ///
@@ -114,7 +115,7 @@ class _TripMapPreviewCardState extends State<TripMapPreviewCard> {
             BitmapDescriptor.hueGreen,
           ),
           infoWindow: InfoWindow(
-            title: 'Pickup',
+            title: context.l10n.pickup,
             snippet: trip.pickupAddress ?? trip.routeName,
           ),
         ),
@@ -129,7 +130,7 @@ class _TripMapPreviewCardState extends State<TripMapPreviewCard> {
             BitmapDescriptor.hueRed,
           ),
           infoWindow: InfoWindow(
-            title: 'Drop-off',
+            title: context.l10n.dropOff,
             snippet: trip.dropoffAddress ?? '',
           ),
         ),
@@ -393,9 +394,9 @@ class _MapUnavailablePlaceholder extends StatelessWidget {
                   color: AppColors.primary,
                 ),
                 const SizedBox(height: 8),
-                const Text(
-                  'Map needs a location',
-                  style: TextStyle(
+                Text(
+                  context.l10n.mapNeedsLocation,
+                  style: const TextStyle(
                     color: AppColors.primaryDark,
                     fontWeight: FontWeight.w800,
                     fontSize: 16,
