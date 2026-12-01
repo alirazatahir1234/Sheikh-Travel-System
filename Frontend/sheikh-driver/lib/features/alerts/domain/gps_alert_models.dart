@@ -109,10 +109,12 @@ class GpsAlertEvent {
       longitude: (json['longitude'] as num? ?? 0).toDouble(),
       speed: (json['speed'] as num? ?? 0).toDouble(),
       message: json['message'] as String? ?? '',
+      // A missing timestamp is "unknown", not "now" — substituting now() made
+      // a stale alert look fresh. The epoch sentinel sorts/ages as very old.
       timestamp: DateTime.tryParse(
             (json['timestamp'] ?? '').toString(),
           ) ??
-          DateTime.now().toUtc(),
+          DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
       isAcknowledged: json['isAcknowledged'] as bool? ?? false,
       severity: json['severity'] as String? ?? '',
       status: json['status'] as String? ?? '',

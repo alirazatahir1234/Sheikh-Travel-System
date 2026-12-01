@@ -189,11 +189,18 @@ class GpsPosition {
   final bool isGpsValid;
   final String? gpsQualityCode;
 
+  /// A payload with no coordinates is a no-fix reading, not a point at 0,0 in
+  /// the Gulf of Guinea. Consumers gate map rendering on this.
+  bool get hasCoordinates => latitude != 0 || longitude != 0;
+
   factory GpsPosition.fromJson(Map<String, dynamic> json) {
+    final lat = (json['latitude'] as num?)?.toDouble();
+    final lng = (json['longitude'] as num?)?.toDouble();
+    final hasCoords = lat != null && lng != null && (lat != 0 || lng != 0);
     return GpsPosition(
       vehicleId: json['vehicleId'] as int? ?? 0,
-      latitude: (json['latitude'] as num? ?? 0).toDouble(),
-      longitude: (json['longitude'] as num? ?? 0).toDouble(),
+      latitude: lat ?? 0,
+      longitude: lng ?? 0,
       speed: (json['speed'] as num? ?? 0).toDouble(),
       timestamp: _parseDate(json['timestamp']) ??
           DateTime.fromMillisecondsSinceEpoch(0),
@@ -208,7 +215,8 @@ class GpsPosition {
       address: json['address'] as String?,
       alarmType: json['alarmType'] as String?,
       driverPhone: json['driverPhone'] as String?,
-      isGpsValid: json['isGpsValid'] as bool? ?? true,
+      // A reading with no coordinates is not a valid fix, whatever the flag says.
+      isGpsValid: (json['isGpsValid'] as bool? ?? true) && hasCoords,
       gpsQualityCode: json['gpsQualityCode'] as String?,
     );
   }
