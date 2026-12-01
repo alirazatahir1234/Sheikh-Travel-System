@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import 'fleet_alerts_colors.dart';
+import '../../../../core/l10n/l10n.dart';
 
 class FleetAlertsHeader extends StatelessWidget {
   const FleetAlertsHeader({
@@ -30,7 +31,7 @@ class FleetAlertsHeader extends StatelessWidget {
             children: [
               if (canPop)
                 IconButton(
-                  tooltip: 'Back',
+                  tooltip: context.l10n.back,
                   onPressed: () => context.pop(),
                   icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
                   color: FleetAlertsColors.navy,
@@ -47,11 +48,11 @@ class FleetAlertsHeader extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Fleet Alerts',
+                      Text(
+                        context.l10n.fleetAlerts,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontSize: 26,
                           fontWeight: FontWeight.w800,
                           color: FleetAlertsColors.navy,
@@ -61,7 +62,7 @@ class FleetAlertsHeader extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        '$companyName • $vehicleCount vehicles',
+                        context.l10n.vehicles3(companyName, vehicleCount),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -75,7 +76,7 @@ class FleetAlertsHeader extends StatelessWidget {
                 ),
               ),
               IconButton(
-                tooltip: 'Notifications',
+                tooltip: context.l10n.notificationsSection,
                 onPressed: onBell,
                 // Stack + Opacity — Material Badge mid-frame toggles dirty
                 // ParentData and can blank the alerts body (see AppShell).

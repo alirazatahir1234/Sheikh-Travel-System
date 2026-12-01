@@ -51,7 +51,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     _logoScale = Tween<double>(begin: 0.92, end: 1).animate(
       CurvedAnimation(parent: _logoCtrl, curve: Curves.easeOutCubic),
     );
-    _logoCtrl.forward();
+    unawaited(_logoCtrl.forward());
     unawaited(_loadVersion());
     WidgetsBinding.instance.addPostFrameCallback((_) => _route());
   }

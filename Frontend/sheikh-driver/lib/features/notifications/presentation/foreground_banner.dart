@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -38,7 +39,7 @@ class ForegroundNotificationBanner extends ConsumerWidget {
                       forDriver: forDriver,
                     ) ??
                     '/notifications';
-                context.push(route);
+                unawaited(context.push(route));
               },
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),

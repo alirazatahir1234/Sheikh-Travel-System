@@ -8,6 +8,7 @@ import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import '../domain/fatigue_ear.dart';
 import 'fatigue_response_screen.dart';
 import '../../../core/errors/error_handler.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// On-drive prototype: front camera + ML Kit contours → EAR → ingest API.
 class FatigueMonitorScreen extends ConsumerStatefulWidget {
@@ -24,15 +25,15 @@ class _FatigueMonitorScreenState extends ConsumerState<FatigueMonitorScreen> {
   bool _running = false;
   int _drowsyFrames = 0;
   DateTime _lastSignal = DateTime.fromMillisecondsSinceEpoch(0);
-  String _status = 'Initializing…';
+  String _status = L10n.current.initializing;
 
   @override
   void initState() {
     super.initState();
     if (kIsWeb) {
-      _status = 'Camera prototype runs on iOS/Android builds.';
+      _status = L10n.current.cameraPrototypeRunsOnIosAndroid;
     } else {
-      _initCamera();
+      unawaited(_initCamera());
     }
   }
 
@@ -52,10 +53,10 @@ class _FatigueMonitorScreenState extends ConsumerState<FatigueMonitorScreen> {
           performanceMode: FaceDetectorMode.fast,
         ),
       );
-      setState(() => _status = 'Monitoring (prototype)');
+      setState(() => _status = context.l10n.monitoringPrototype);
       unawaited(_loop());
     } catch (e) {
-      setState(() => _status = 'Camera unavailable: ${ErrorHandler.message(e)}');
+      setState(() => _status = context.l10n.cameraUnavailable(ErrorHandler.message(e)));
     }
   }
 
@@ -84,7 +85,8 @@ class _FatigueMonitorScreenState extends ConsumerState<FatigueMonitorScreen> {
     final right = face.contours[FaceContourType.rightEye]?.points ?? [];
     if (left.length < 6 || right.length < 6) return;
 
-    Offset map(dynamic p) => Offset(p.x.toDouble(), p.y.toDouble());
+    Offset map(dynamic p) =>
+        Offset((p.x as num).toDouble(), (p.y as num).toDouble());
     final ear = combineEar(
       computeEar(left.map(map).toList()),
       computeEar(right.map(map).toList()),
@@ -123,8 +125,8 @@ class _FatigueMonitorScreenState extends ConsumerState<FatigueMonitorScreen> {
 
   @override
   void dispose() {
-    _detector?.close();
-    _camera?.dispose();
+    unawaited(_detector?.close());
+    unawaited(_camera?.dispose());
     super.dispose();
   }
 
@@ -134,7 +136,7 @@ class _FatigueMonitorScreenState extends ConsumerState<FatigueMonitorScreen> {
         ? CameraPreview(_camera!)
         : const SizedBox.shrink();
     return Scaffold(
-      appBar: AppBar(title: const Text('Fatigue monitor')),
+      appBar: AppBar(title: Text(context.l10n.fatigueMonitor)),
       body: Column(
         children: [
           Expanded(child: preview),

@@ -3,4 +3,4 @@ import 'package:hive/hive.dart';
 
 final darkModeProvider = StateProvider<bool>((ref) => false);
 
-final prefsBoxProvider = Provider<Box>((_) => Hive.box('prefs'));
+final prefsBoxProvider = Provider<Box<dynamic>>((_) => Hive.box('prefs'));

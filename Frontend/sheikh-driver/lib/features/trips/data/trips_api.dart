@@ -90,7 +90,7 @@ class TripsApi {
     double speed = 0,
     int? bookingId,
   }) async {
-    await _dio.post(ApiEndpoints.tripLocation, data: {
+    await _dio.post<dynamic>(ApiEndpoints.tripLocation, data: {
       'vehicleId': vehicleId,
       'latitude': lat,
       'longitude': lng,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../domain/alert_display.dart';
 import 'fleet_alerts_colors.dart';
+import '../../../../core/l10n/l10n.dart';
 
 enum AlertEmptyKind { allClear, filtered, resolvedEmpty }
 
@@ -62,9 +63,9 @@ class AlertEmptyState extends StatelessWidget {
                     vertical: 12,
                   ),
                 ),
-                child: const Text(
-                  'Clear Filters',
-                  style: TextStyle(fontWeight: FontWeight.w700),
+                child: Text(
+                  context.l10n.clearFilters,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
             ],
@@ -78,31 +79,31 @@ class AlertEmptyState extends StatelessWidget {
     switch (kind) {
       case AlertEmptyKind.allClear:
         return (
-          title: 'All Clear!',
-          body: 'No active fleet alerts at the moment.',
+          title: L10n.current.allClear,
+          body: L10n.current.noActiveFleetAlertsAtMoment,
         );
       case AlertEmptyKind.resolvedEmpty:
         return (
-          title: 'No resolved alerts',
-          body: 'Resolved fleet alerts will appear here.',
+          title: L10n.current.noResolvedAlerts,
+          body: L10n.current.resolvedFleetAlertsWillAppearHere,
         );
       case AlertEmptyKind.filtered:
         if (selectedFilters.length == 1) {
           final sev = selectedFilters.first;
           final name = switch (sev) {
-            AlertDisplaySeverity.critical => 'Critical',
-            AlertDisplaySeverity.warning => 'Warning',
-            AlertDisplaySeverity.info => 'Info',
-            AlertDisplaySeverity.resolved => 'Resolved',
+            AlertDisplaySeverity.critical => L10n.current.critical2,
+            AlertDisplaySeverity.warning => L10n.current.warning2,
+            AlertDisplaySeverity.info => L10n.current.info2,
+            AlertDisplaySeverity.resolved => L10n.current.resolved,
           };
           return (
-            title: 'No $name Alerts',
-            body: 'There are no active $name alerts for your fleet right now.',
+            title: L10n.current.noAlerts(name),
+            body: L10n.current.thereAreNoActiveAlertsFor(name),
           );
         }
         return (
-          title: 'No matching alerts',
-          body: 'There are no alerts matching your selected filters.',
+          title: L10n.current.noMatchingAlerts,
+          body: L10n.current.thereAreNoAlertsMatchingYour,
         );
     }
   }

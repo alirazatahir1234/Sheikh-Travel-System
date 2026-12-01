@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../core/constants/app_theme.dart';
+import '../../core/l10n/l10n.dart';
 
 /// Shared keyboard-safe input patterns for sheikh-driver.
 ///
@@ -248,9 +249,9 @@ class _SgTextEntrySheetState extends State<_SgTextEntrySheet> {
             height: 48,
             child: FilledButton(
               onPressed: () => Navigator.pop(context, _ctrl.text.trim()),
-              child: const Text(
-                'Done',
-                style: TextStyle(fontWeight: FontWeight.w700),
+              child: Text(
+                context.l10n.done,
+                style: const TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
           ),
@@ -631,9 +632,9 @@ class _SgAmountPadSheetState extends State<_SgAmountPadSheet> {
             height: 48,
             child: FilledButton(
               onPressed: () => Navigator.pop(context, _value),
-              child: const Text(
-                'Done',
-                style: TextStyle(fontWeight: FontWeight.w700),
+              child: Text(
+                context.l10n.done,
+                style: const TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
           ),
@@ -648,14 +649,16 @@ class SgSearchField extends StatefulWidget {
   const SgSearchField({
     super.key,
     required this.onChanged,
-    this.hintText = 'Search…',
+    this.hintText,
     this.initialQuery = '',
     this.controller,
     this.autofocus = false,
   });
 
   final ValueChanged<String> onChanged;
-  final String hintText;
+
+  /// Defaults to the translated "Search…".
+  final String? hintText;
   final String initialQuery;
 
   /// Optional external controller (e.g. parent clear-all). If null, owned here.
@@ -700,7 +703,7 @@ class _SgSearchFieldState extends State<SgSearchField> {
           textInputAction: TextInputAction.search,
           onChanged: widget.onChanged,
           decoration: InputDecoration(
-            hintText: widget.hintText,
+            hintText: widget.hintText ?? context.l10n.search,
             hintStyle: TextStyle(
               color: p.textMuted,
               fontWeight: FontWeight.w500,
@@ -712,7 +715,7 @@ class _SgSearchFieldState extends State<SgSearchField> {
             ),
             suffixIcon: hasQuery
                 ? IconButton(
-                    tooltip: 'Clear',
+                    tooltip: context.l10n.clear,
                     icon: Icon(Icons.close_rounded, color: p.textSecondary),
                     onPressed: () {
                       _ctrl.clear();

@@ -56,7 +56,7 @@ Future<void> _backgroundGpsMaintenance({required bool captureFix}) async {
 
   // Presence heartbeat keeps dispatcher “mobile online”.
   try {
-    await dio.post('/ai/presence/mobile-heartbeat');
+    await dio.post<dynamic>('/ai/presence/mobile-heartbeat');
   } catch (_) {}
 
   if (captureFix && GpsSessionStore.isActive) {

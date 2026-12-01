@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/constants/app_theme.dart';
 import 'playback_helpers.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// Horizontal event filter chips — scrollable so labels never clip.
 class PlaybackEventFilters extends StatelessWidget {
@@ -24,13 +25,13 @@ class PlaybackEventFilters extends StatelessWidget {
   final List<TripEventFilter> filters;
 
   static String labelFor(TripEventFilter f) => switch (f) {
-        TripEventFilter.all => 'All',
-        TripEventFilter.stops => 'Stops',
-        TripEventFilter.overspeed => 'Overspeed',
-        TripEventFilter.fuel => 'Fuel',
+        TripEventFilter.all => L10n.current.all,
+        TripEventFilter.stops => L10n.current.stops2,
+        TripEventFilter.overspeed => L10n.current.overspeed,
+        TripEventFilter.fuel => L10n.current.fuel,
         TripEventFilter.sos => 'SOS',
-        TripEventFilter.ignition => 'Ignition',
-        TripEventFilter.geofence => 'Geofence',
+        TripEventFilter.ignition => L10n.current.ignition,
+        TripEventFilter.geofence => L10n.current.geofence2,
       };
 
   @override
@@ -49,7 +50,7 @@ class PlaybackEventFilters extends StatelessWidget {
           return Semantics(
             button: true,
             selected: isSelected,
-            label: 'Filter ${labelFor(f)}',
+            label: context.l10n.filter2(labelFor(f)),
             child: Material(
               color: isSelected
                   ? AppColors.primary.withValues(alpha: 0.14)

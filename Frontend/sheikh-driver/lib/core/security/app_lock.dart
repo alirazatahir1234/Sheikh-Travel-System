@@ -143,7 +143,8 @@ class _AppLockLifecycleState extends ConsumerState<AppLockLifecycle>
   DateTime? _pausedAt;
 
   /// Covers the UI while the app is leaving the foreground so the
-  /// app-switcher snapshot does not show live fleet data (lock enabled only).
+  /// app-switcher snapshot does not show live fleet data, customers or
+  /// payments. Applies to every signed-in session, lock enabled or not.
   bool _obscured = false;
 
   @override
@@ -167,7 +168,7 @@ class _AppLockLifecycleState extends ConsumerState<AppLockLifecycle>
 
     final enabled = ref.read(biometricLockEnabledProvider);
     final session = ref.read(fleetSessionProvider);
-    final shouldObscure = enabled && session != null && !foreground;
+    final shouldObscure = session != null && !foreground;
     if (shouldObscure != _obscured && mounted) {
       setState(() => _obscured = shouldObscure);
     }

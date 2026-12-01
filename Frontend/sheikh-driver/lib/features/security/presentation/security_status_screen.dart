@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/security/security_block_screen.dart';
+import '../../../core/l10n/l10n.dart';
 
 class SecurityStatusScreen extends ConsumerWidget {
   const SecurityStatusScreen({super.key});
@@ -14,7 +15,7 @@ class SecurityStatusScreen extends ConsumerWidget {
     final async = ref.watch(deviceIntegrityProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Security Diagnostics')),
+      appBar: AppBar(title: Text(context.l10n.securityStatus)),
       body: async.when(
         loading: () => const Center(child: SgBrandLoader()),
         error: (e, _) => SgErrorView(message: ErrorHandler.message(e)),
@@ -24,34 +25,34 @@ class SecurityStatusScreen extends ConsumerWidget {
             _StatusCard(
               ok: !r.hasBlockingIssue,
               title:
-                  r.hasBlockingIssue ? 'Blocked on this device' : 'Device OK',
+                  r.hasBlockingIssue ? context.l10n.blockedOnThisDevice : context.l10n.deviceOk,
               subtitle: r.hasBlockingIssue
-                  ? 'Production policy prevents use until issues are resolved'
-                  : 'Integrity checks passed for current policy',
+                  ? context.l10n.productionPolicyPreventsUseUntilIssues
+                  : context.l10n.integrityChecksPassedForCurrentPolicy,
             ),
             const SizedBox(height: 12),
-            _FlagTile('Emulator / simulator', r.isEmulator),
-            _FlagTile('Rooted (Android)', r.isRooted),
-            _FlagTile('Jailbroken (iOS)', r.isJailbroken),
-            _FlagTile('Tamper signals', r.isTampered),
-            _FlagTile('TLS pinning configured', r.pinningConfigured,
+            _FlagTile(context.l10n.emulatorSimulator, r.isEmulator),
+            _FlagTile(context.l10n.rootedAndroid, r.isRooted),
+            _FlagTile(context.l10n.jailbrokenIos, r.isJailbroken),
+            _FlagTile(context.l10n.tamperSignals, r.isTampered),
+            _FlagTile(context.l10n.tlsPinningConfigured, r.pinningConfigured,
                 invert: true),
             const SizedBox(height: 16),
-            const Text('Device',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+            Text(context.l10n.device,
+                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
             const SizedBox(height: 8),
-            _Info('Platform', r.platform),
-            _Info('Model', r.model),
+            _Info(context.l10n.platform, r.platform),
+            _Info(context.l10n.model, r.model),
             _Info('OS', r.osVersion),
-            _Info('App', r.appVersion),
-            _Info('Package', r.packageName),
-            _Info('Installer', r.installerStore ?? '—'),
-            _Info('Device id', r.deviceId),
-            _Info('Environment', AppConfig.environment.name),
+            _Info(context.l10n.appSection, r.appVersion),
+            _Info(context.l10n.package, r.packageName),
+            _Info(context.l10n.installer, r.installerStore ?? '—'),
+            _Info(context.l10n.deviceId, r.deviceId),
+            _Info(context.l10n.environment2, AppConfig.environment.name),
             if (r.issues.isNotEmpty) ...[
               const SizedBox(height: 16),
-              const Text('Findings',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+              Text(context.l10n.findings,
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
               const SizedBox(height: 8),
               ...r.issues.map(
                 (i) => ListTile(
@@ -66,7 +67,7 @@ class SecurityStatusScreen extends ConsumerWidget {
             FilledButton.icon(
               onPressed: () => ref.invalidate(deviceIntegrityProvider),
               icon: const Icon(Icons.refresh),
-              label: const Text('Re-run checks'),
+              label: Text(context.l10n.reRunChecks),
             ),
           ],
         ),

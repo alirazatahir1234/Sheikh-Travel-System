@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import '../../../core/format/format.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../../core/errors/error_handler.dart';
 import '../../../shared/widgets/sg_keyboard_fields.dart';
@@ -10,15 +12,8 @@ import '../../auth/data/auth_repository.dart';
 import '../../auth/domain/auth_models.dart';
 import '../data/maintenance_api.dart';
 import 'maintenance_notifier.dart';
+import '../../../core/l10n/l10n.dart';
 
-String _pkr(num value) {
-  final v = value.toDouble();
-  if (v >= 1000000) return 'PKR ${(v / 1000000).toStringAsFixed(1)}M';
-  if (v >= 1000) {
-    return 'PKR ${NumberFormat('#,##0').format(v.round())}';
-  }
-  return 'PKR ${v.toStringAsFixed(0)}';
-}
 
 class MaintenanceRequestDetailScreen extends ConsumerStatefulWidget {
   const MaintenanceRequestDetailScreen({super.key, required this.requestId});
@@ -56,17 +51,17 @@ class _MaintenanceRequestDetailScreenState
   Future<void> _reject() async {
     final reason = await showSgTextEntrySheet(
       context,
-      title: 'Rejection reason',
-      hint: 'Why is this request rejected?',
+      title: context.l10n.rejectionReason,
+      hint: context.l10n.whyIsThisRequestRejected,
       maxLines: 3,
     );
-    if (reason == null || reason.trim().isEmpty) return;
+    if (reason == null || reason.trim().isEmpty || !mounted) return;
     await _run(
       () => ref.read(maintenanceApiProvider).rejectRequest(
             widget.requestId,
             reason: reason.trim(),
           ),
-      ok: 'Request rejected',
+      ok: context.l10n.requestRejected,
     );
   }
 
@@ -76,9 +71,9 @@ class _MaintenanceRequestDetailScreenState
           .read(maintenanceApiProvider)
           .convertRequest(widget.requestId);
       if (mounted) {
-        context.push('/fleet/maintenance/work-orders/$woId');
+        unawaited(context.push('/fleet/maintenance/work-orders/$woId'));
       }
-    }, ok: 'Converted to work order');
+    }, ok: context.l10n.convertedToWorkOrder);
   }
 
   @override
@@ -97,7 +92,7 @@ class _MaintenanceRequestDetailScreenState
 
     return Scaffold(
       backgroundColor: context.sg.surface,
-      appBar: AppBar(title: const Text('Service request')),
+      appBar: AppBar(title: Text(context.l10n.serviceRequest)),
       body: async.when(
         loading: () => const Center(child: SgBrandLoader()),
         error: (e, _) => SgErrorView(
@@ -137,30 +132,30 @@ class _MaintenanceRequestDetailScreenState
               child: Column(
                 children: [
                   _Row(
-                    'Vehicle',
+                    context.l10n.vehicleIdLabel,
                     r.vehicleName ?? r.vehicleRegistration ?? '#${r.vehicleId}',
                   ),
-                  _Row('Driver', r.driverName ?? '—'),
-                  _Row('Type', r.requestType),
-                  _Row('Category', r.issueCategory),
-                  _Row('Priority', r.priority),
-                  _Row('Date', df.format(r.requestDate.toLocal())),
+                  _Row(context.l10n.driver, r.driverName ?? '—'),
+                  _Row(context.l10n.type, r.requestType),
+                  _Row(context.l10n.category, r.issueCategory),
+                  _Row(context.l10n.priority, r.priority),
+                  _Row(context.l10n.date, df.format(r.requestDate.toLocal())),
                   if (r.breakdownLocation != null &&
                       r.breakdownLocation!.isNotEmpty)
-                    _Row('Location', r.breakdownLocation!),
+                    _Row(context.l10n.location, r.breakdownLocation!),
                   if (r.driverRemarks != null && r.driverRemarks!.isNotEmpty)
-                    _Row('Driver notes', r.driverRemarks!),
-                  if (r.branchName != null) _Row('Branch', r.branchName!),
+                    _Row(context.l10n.driverNotes, r.driverRemarks!),
+                  if (r.branchName != null) _Row(context.l10n.branch2, r.branchName!),
                   if (r.workOrderId != null)
-                    _Row('Work order', '#${r.workOrderId}'),
+                    _Row(context.l10n.workOrder, '#${r.workOrderId}'),
                   if (r.approvedBy != null)
                     _Row(
-                      'Approved',
+                      context.l10n.approved,
                       '${r.approvedBy}${r.approvedAt != null ? ' · ${df.format(r.approvedAt!.toLocal())}' : ''}',
                     ),
                   if (r.rejectionReason != null)
-                    _Row('Rejection', r.rejectionReason!),
-                  if (r.rejectedBy != null) _Row('Rejected by', r.rejectedBy!),
+                    _Row(context.l10n.rejection, r.rejectionReason!),
+                  if (r.rejectedBy != null) _Row(context.l10n.rejectedBy, r.rejectedBy!),
                 ],
               ),
             ),
@@ -168,7 +163,7 @@ class _MaintenanceRequestDetailScreenState
               const SizedBox(height: 12),
               OutlinedButton(
                 onPressed: () => context.push('/fleet/vehicles/${r.vehicleId}'),
-                child: const Text('Open vehicle'),
+                child: Text(context.l10n.openVehicle),
               ),
             ],
             if (r.workOrderId != null) ...[
@@ -177,7 +172,7 @@ class _MaintenanceRequestDetailScreenState
                 onPressed: () => context.push(
                   '/fleet/maintenance/work-orders/${r.workOrderId}',
                 ),
-                child: const Text('Open work order'),
+                child: Text(context.l10n.openWorkOrder),
               ),
             ],
             if (!_busy &&
@@ -190,21 +185,21 @@ class _MaintenanceRequestDetailScreenState
                     () => ref
                         .read(maintenanceApiProvider)
                         .approveRequest(widget.requestId),
-                    ok: 'Request approved',
+                    ok: context.l10n.requestApproved,
                   ),
-                  child: const Text('Approve'),
+                  child: Text(context.l10n.approve),
                 ),
                 const SizedBox(height: 8),
                 OutlinedButton(
                   onPressed: _reject,
-                  child: const Text('Reject'),
+                  child: Text(context.l10n.reject),
                 ),
               ],
               if (canConvert && r.canConvert) ...[
                 const SizedBox(height: 8),
                 FilledButton.tonal(
                   onPressed: _convert,
-                  child: const Text('Convert to work order'),
+                  child: Text(context.l10n.convertToWorkOrder),
                 ),
               ],
             ],
@@ -242,7 +237,7 @@ class _WorkOrderDetailScreenState extends ConsumerState<WorkOrderDetailScreen> {
       await ref.read(maintenanceHubProvider.notifier).refresh();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Status → $status')),
+          SnackBar(content: Text(context.l10n.status2(status))),
         );
       }
     } catch (e) {
@@ -268,7 +263,7 @@ class _WorkOrderDetailScreenState extends ConsumerState<WorkOrderDetailScreen> {
 
     return Scaffold(
       backgroundColor: context.sg.surface,
-      appBar: AppBar(title: const Text('Work order')),
+      appBar: AppBar(title: Text(context.l10n.workOrder)),
       body: async.when(
         loading: () => const Center(child: SgBrandLoader()),
         error: (e, _) => SgErrorView(
@@ -316,38 +311,38 @@ class _WorkOrderDetailScreenState extends ConsumerState<WorkOrderDetailScreen> {
               child: Column(
                 children: [
                   _Row(
-                    'Vehicle',
+                    context.l10n.vehicleIdLabel,
                     w.vehicleName ?? w.vehicleRegistration ?? '#${w.vehicleId}',
                   ),
-                  if (w.driverName != null) _Row('Driver', w.driverName!),
-                  _Row('Workshop', w.workshopName ?? '—'),
-                  _Row('Technician', w.technicianName ?? '—'),
-                  _Row('Priority', w.priority ?? '—'),
-                  _Row('Type', w.maintenanceType ?? '—'),
-                  _Row('Labor', _pkr(w.laborCost)),
-                  _Row('Parts', _pkr(w.partsCost)),
-                  _Row('Total cost', _pkr(w.totalCost)),
-                  _Row('Created', df.format(w.createdAt.toLocal())),
+                  if (w.driverName != null) _Row(context.l10n.driver, w.driverName!),
+                  _Row(context.l10n.workshop, w.workshopName ?? '—'),
+                  _Row(context.l10n.technician, w.technicianName ?? '—'),
+                  _Row(context.l10n.priority, w.priority ?? '—'),
+                  _Row(context.l10n.type, w.maintenanceType ?? '—'),
+                  _Row(context.l10n.labor, formatPkr(w.laborCost)),
+                  _Row(context.l10n.parts, formatPkr(w.partsCost)),
+                  _Row(context.l10n.totalCost2, formatPkr(w.totalCost)),
+                  _Row(context.l10n.created, df.format(w.createdAt.toLocal())),
                   if (w.startDate != null)
-                    _Row('Start', df.format(w.startDate!.toLocal())),
+                    _Row(context.l10n.start, df.format(w.startDate!.toLocal())),
                   if (w.estimatedCompletionDate != null)
                     _Row(
                       'ETA',
                       df.format(w.estimatedCompletionDate!.toLocal()),
                     ),
                   if (w.completedAt != null)
-                    _Row('Completed', df.format(w.completedAt!.toLocal())),
+                    _Row(context.l10n.completed, df.format(w.completedAt!.toLocal())),
                   if (w.technicianNotes != null &&
                       w.technicianNotes!.isNotEmpty)
-                    _Row('Tech notes', w.technicianNotes!),
+                    _Row(context.l10n.techNotes, w.technicianNotes!),
                 ],
               ),
             ),
             if (w.partsUsage.isNotEmpty) ...[
               const SizedBox(height: 12),
-              const Text(
-                'Parts used',
-                style: TextStyle(fontWeight: FontWeight.w800),
+              Text(
+                context.l10n.partsUsed,
+                style: const TextStyle(fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 8),
               SgCard(
@@ -366,7 +361,7 @@ class _WorkOrderDetailScreenState extends ConsumerState<WorkOrderDetailScreen> {
                                   ),
                                 ),
                               ),
-                              Text(_pkr(p.totalCost)),
+                              Text(formatPkr(p.totalCost)),
                             ],
                           ),
                         ),
@@ -379,7 +374,7 @@ class _WorkOrderDetailScreenState extends ConsumerState<WorkOrderDetailScreen> {
               const SizedBox(height: 12),
               OutlinedButton(
                 onPressed: () => context.push('/fleet/vehicles/${w.vehicleId}'),
-                child: const Text('Open vehicle'),
+                child: Text(context.l10n.openVehicle),
               ),
             ],
             if (w.requestId != null) ...[
@@ -388,7 +383,7 @@ class _WorkOrderDetailScreenState extends ConsumerState<WorkOrderDetailScreen> {
                 onPressed: () => context.push(
                   '/fleet/maintenance/requests/${w.requestId}',
                 ),
-                child: const Text('Open service request'),
+                child: Text(context.l10n.openServiceRequest),
               ),
             ],
             if (canManage && w.canComplete && !_busy) ...[
@@ -396,7 +391,7 @@ class _WorkOrderDetailScreenState extends ConsumerState<WorkOrderDetailScreen> {
               if (w.status == 'Draft' || w.status == 'Open')
                 FilledButton.tonal(
                   onPressed: () => _setStatus('InProgress'),
-                  child: const Text('Start work'),
+                  child: Text(context.l10n.startWork),
                 ),
               if (w.status == 'InProgress' ||
                   w.status == 'Assigned' ||
@@ -404,13 +399,13 @@ class _WorkOrderDetailScreenState extends ConsumerState<WorkOrderDetailScreen> {
                 const SizedBox(height: 8),
                 FilledButton(
                   onPressed: () => _setStatus('Completed'),
-                  child: const Text('Mark completed'),
+                  child: Text(context.l10n.markCompleted),
                 ),
               ],
               const SizedBox(height: 8),
               OutlinedButton(
                 onPressed: () => _setStatus('Cancelled'),
-                child: const Text('Cancel'),
+                child: Text(context.l10n.cancel),
               ),
             ],
             if (_busy) ...[

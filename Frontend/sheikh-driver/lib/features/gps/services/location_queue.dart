@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:hive_flutter/hive_flutter.dart';
 
 const _boxName = 'gps_queue';
@@ -54,11 +55,19 @@ class QueuedLocation {
         'recordedAtUtc':
             DateTime.fromMillisecondsSinceEpoch(ts, isUtc: true)
                 .toIso8601String(),
-        if (heading != null && heading! >= 0) 'heading': heading,
+        if (hasReliableHeading) 'heading': heading,
         if (accuracy != null) 'accuracy': accuracy,
       };
 
-  factory QueuedLocation.fromMap(Map map) => QueuedLocation(
+  /// Minimum speed (km/h, = 1 m/s) for the bearing to mean anything.
+  static const kMinHeadingSpeedKmh = 3.6;
+
+  /// Android reports no bearing as 0.0 ("north"), and a stopped or crawling
+  /// vehicle has no real direction, so heading is only sent while moving.
+  bool get hasReliableHeading =>
+      heading != null && heading! >= 0 && speed >= kMinHeadingSpeedKmh;
+
+  factory QueuedLocation.fromMap(Map<dynamic, dynamic> map) => QueuedLocation(
         vehicleId: map['vehicleId'] as int,
         lat: (map['lat'] as num).toDouble(),
         lng: (map['lng'] as num).toDouble(),
@@ -79,11 +88,11 @@ class QueuedLocationEntry {
 }
 
 class LocationQueue {
-  static Box<Map>? _box;
+  static Box<Map<dynamic, dynamic>>? _box;
 
   static Future<void> init() async {
     if (_box?.isOpen == true) return;
-    _box = await Hive.openBox<Map>(_boxName);
+    _box = await Hive.openBox<Map<dynamic, dynamic>>(_boxName);
   }
 
   static Future<void> enqueue(QueuedLocation loc) async {
@@ -111,7 +120,7 @@ class LocationQueue {
       } catch (_) {
         // Corrupt row (older app version / partial write) — drop it so it
         // never blocks the head of the queue.
-        box.delete(key);
+        unawaited(box.delete(key));
       }
     }
     return out;

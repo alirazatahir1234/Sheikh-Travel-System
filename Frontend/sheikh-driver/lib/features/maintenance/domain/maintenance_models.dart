@@ -20,9 +20,7 @@ class MaintenanceKpis {
   factory MaintenanceKpis.fromJson(Map<String, dynamic> json) {
     int n(String a, [String? b]) =>
         json[a] as int? ?? (b != null ? json[b] as int? : null) ?? 0;
-    final cost = json['monthlyMaintenanceCost'] as num? ??
-        json['MonthlyMaintenanceCost'] as num? ??
-        0;
+    final cost = json['monthlyMaintenanceCost'] as num? ?? 0;
     return MaintenanceKpis(
       totalVehicles: n('totalVehicles', 'TotalVehicles'),
       dueForService: n('dueForService', 'DueForService'),
@@ -70,20 +68,15 @@ class MaintenanceAlertItem {
 
   factory MaintenanceAlertItem.fromJson(Map<String, dynamic> json) {
     return MaintenanceAlertItem(
-      id: json['id'] as int? ?? json['Id'] as int? ?? 0,
-      vehicleId: json['vehicleId'] as int? ?? json['VehicleId'] as int?,
-      vehicleName:
-          json['vehicleName'] as String? ?? json['VehicleName'] as String?,
-      vehicleRegistration: json['vehicleRegistration'] as String? ??
-          json['VehicleRegistration'] as String?,
-      alertType:
-          json['alertType'] as String? ?? json['AlertType'] as String? ?? '',
-      severity:
-          json['severity'] as String? ?? json['Severity'] as String? ?? '',
-      title: json['title'] as String? ?? json['Title'] as String? ?? '',
-      message: json['message'] as String? ?? json['Message'] as String? ?? '',
-      createdAt:
-          _date(json['createdAt'] ?? json['CreatedAt']) ?? DateTime.now(),
+      id: json['id'] as int? ?? 0,
+      vehicleId: json['vehicleId'] as int?,
+      vehicleName: json['vehicleName'] as String?,
+      vehicleRegistration: json['vehicleRegistration'] as String?,
+      alertType: json['alertType'] as String? ?? '',
+      severity: json['severity'] as String? ?? '',
+      title: json['title'] as String? ?? '',
+      message: json['message'] as String? ?? '',
+      createdAt: _date(json['createdAt']) ?? DateTime.now(),
     );
   }
 }
@@ -111,21 +104,14 @@ class UpcomingServiceItem {
 
   factory UpcomingServiceItem.fromJson(Map<String, dynamic> json) {
     return UpcomingServiceItem(
-      scheduleId: json['scheduleId'] as int? ?? json['ScheduleId'] as int?,
-      vehicleId: json['vehicleId'] as int? ?? json['VehicleId'] as int? ?? 0,
-      vehicleName: json['vehicleName'] as String? ??
-          json['VehicleName'] as String? ??
-          '',
-      vehicleRegistration: json['vehicleRegistration'] as String? ??
-          json['VehicleRegistration'] as String?,
-      serviceType: json['serviceType'] as String? ??
-          json['ServiceType'] as String? ??
-          '',
-      dueDate: _date(json['dueDate'] ?? json['DueDate']),
-      dueMileage: (json['dueMileage'] as num? ?? json['DueMileage'] as num?)
-          ?.toDouble(),
-      priority:
-          json['priority'] as String? ?? json['Priority'] as String? ?? '',
+      scheduleId: json['scheduleId'] as int?,
+      vehicleId: json['vehicleId'] as int? ?? 0,
+      vehicleName: json['vehicleName'] as String? ?? '',
+      vehicleRegistration: json['vehicleRegistration'] as String?,
+      serviceType: json['serviceType'] as String? ?? '',
+      dueDate: _date(json['dueDate']),
+      dueMileage: (json['dueMileage'] as num?)?.toDouble(),
+      priority: json['priority'] as String? ?? '',
     );
   }
 }
@@ -161,27 +147,18 @@ class PredictiveMaintenanceAlert {
 
   factory PredictiveMaintenanceAlert.fromJson(Map<String, dynamic> json) {
     return PredictiveMaintenanceAlert(
-      vehicleId: json['vehicleId'] as int? ?? json['VehicleId'] as int? ?? 0,
-      vehicleName: json['vehicleName'] as String? ??
-          json['VehicleName'] as String? ??
-          '',
-      vehicleRegistration: json['vehicleRegistration'] as String? ??
-          json['VehicleRegistration'] as String?,
-      category:
-          json['category'] as String? ?? json['Category'] as String? ?? '',
-      severity:
-          json['severity'] as String? ?? json['Severity'] as String? ?? '',
-      status: json['status'] as String? ?? json['Status'] as String? ?? '',
-      title: json['title'] as String? ?? json['Title'] as String? ?? '',
-      message: json['message'] as String? ?? json['Message'] as String? ?? '',
-      predictedDueDate:
-          _date(json['predictedDueDate'] ?? json['PredictedDueDate']),
-      dueMileage: (json['dueMileage'] as num? ?? json['DueMileage'] as num?)
-          ?.toDouble(),
-      progressPercent:
-          json['progressPercent'] as int? ?? json['ProgressPercent'] as int?,
-      remainingKm: (json['remainingKm'] as num? ?? json['RemainingKm'] as num?)
-          ?.toDouble(),
+      vehicleId: json['vehicleId'] as int? ?? 0,
+      vehicleName: json['vehicleName'] as String? ?? '',
+      vehicleRegistration: json['vehicleRegistration'] as String?,
+      category: json['category'] as String? ?? '',
+      severity: json['severity'] as String? ?? '',
+      status: json['status'] as String? ?? '',
+      title: json['title'] as String? ?? '',
+      message: json['message'] as String? ?? '',
+      predictedDueDate: _date(json['predictedDueDate']),
+      dueMileage: (json['dueMileage'] as num?)?.toDouble(),
+      progressPercent: json['progressPercent'] as int?,
+      remainingKm: (json['remainingKm'] as num?)?.toDouble(),
     );
   }
 
@@ -209,11 +186,11 @@ class MaintenanceDashboard {
   final List<PredictiveMaintenanceAlert> predictiveAlerts;
 
   factory MaintenanceDashboard.fromJson(Map<String, dynamic> json) {
-    final kpisRaw = json['kpis'] ?? json['Kpis'];
-    final alertsRaw = json['criticalAlerts'] ?? json['CriticalAlerts'];
-    final recentRaw = json['recentWorkOrders'] ?? json['RecentWorkOrders'];
-    final upcomingRaw = json['upcomingServices'] ?? json['UpcomingServices'];
-    final predictiveRaw = json['predictiveAlerts'] ?? json['PredictiveAlerts'];
+    final kpisRaw = json['kpis'];
+    final alertsRaw = json['criticalAlerts'];
+    final recentRaw = json['recentWorkOrders'];
+    final upcomingRaw = json['upcomingServices'];
+    final predictiveRaw = json['predictiveAlerts'];
 
     return MaintenanceDashboard(
       kpis: kpisRaw is Map
@@ -347,49 +324,29 @@ class MaintenanceRequestItem {
 
   factory MaintenanceRequestItem.fromJson(Map<String, dynamic> json) {
     return MaintenanceRequestItem(
-      id: json['id'] as int? ?? json['Id'] as int? ?? 0,
-      requestNumber: json['requestNumber'] as String? ??
-          json['RequestNumber'] as String? ??
-          '',
-      vehicleId: json['vehicleId'] as int? ?? json['VehicleId'] as int? ?? 0,
-      vehicleName:
-          json['vehicleName'] as String? ?? json['VehicleName'] as String?,
-      vehicleRegistration: json['vehicleRegistration'] as String? ??
-          json['VehicleRegistration'] as String?,
-      driverId: json['driverId'] as int? ?? json['DriverId'] as int?,
-      driverName:
-          json['driverName'] as String? ?? json['DriverName'] as String?,
-      requestDate:
-          _date(json['requestDate'] ?? json['RequestDate']) ?? DateTime.now(),
-      requestType: json['requestType'] as String? ??
-          json['RequestType'] as String? ??
-          '',
-      priority:
-          json['priority'] as String? ?? json['Priority'] as String? ?? '',
-      issueCategory: json['issueCategory'] as String? ??
-          json['IssueCategory'] as String? ??
-          '',
-      description: json['description'] as String? ??
-          json['Description'] as String? ??
-          '',
-      breakdownLocation: json['breakdownLocation'] as String? ??
-          json['BreakdownLocation'] as String?,
-      driverRemarks:
-          json['driverRemarks'] as String? ?? json['DriverRemarks'] as String?,
-      status: json['status'] as String? ?? json['Status'] as String? ?? '',
-      workOrderId: json['workOrderId'] as int? ?? json['WorkOrderId'] as int?,
-      createdAt:
-          _date(json['createdAt'] ?? json['CreatedAt']) ?? DateTime.now(),
-      rejectionReason: json['rejectionReason'] as String? ??
-          json['RejectionReason'] as String?,
-      approvedBy:
-          json['approvedBy'] as String? ?? json['ApprovedBy'] as String?,
-      approvedAt: _date(json['approvedAt'] ?? json['ApprovedAt']),
-      rejectedBy:
-          json['rejectedBy'] as String? ?? json['RejectedBy'] as String?,
-      rejectedAt: _date(json['rejectedAt'] ?? json['RejectedAt']),
-      branchName:
-          json['branchName'] as String? ?? json['BranchName'] as String?,
+      id: json['id'] as int? ?? 0,
+      requestNumber: json['requestNumber'] as String? ?? '',
+      vehicleId: json['vehicleId'] as int? ?? 0,
+      vehicleName: json['vehicleName'] as String?,
+      vehicleRegistration: json['vehicleRegistration'] as String?,
+      driverId: json['driverId'] as int?,
+      driverName: json['driverName'] as String?,
+      requestDate: _date(json['requestDate']) ?? DateTime.now(),
+      requestType: json['requestType'] as String? ?? '',
+      priority: json['priority'] as String? ?? '',
+      issueCategory: json['issueCategory'] as String? ?? '',
+      description: json['description'] as String? ?? '',
+      breakdownLocation: json['breakdownLocation'] as String?,
+      driverRemarks: json['driverRemarks'] as String?,
+      status: json['status'] as String? ?? '',
+      workOrderId: json['workOrderId'] as int?,
+      createdAt: _date(json['createdAt']) ?? DateTime.now(),
+      rejectionReason: json['rejectionReason'] as String?,
+      approvedBy: json['approvedBy'] as String?,
+      approvedAt: _date(json['approvedAt']),
+      rejectedBy: json['rejectedBy'] as String?,
+      rejectedAt: _date(json['rejectedAt']),
+      branchName: json['branchName'] as String?,
     );
   }
 
@@ -415,14 +372,11 @@ class WorkOrderPartUsage {
 
   factory WorkOrderPartUsage.fromJson(Map<String, dynamic> json) {
     return WorkOrderPartUsage(
-      partId: json['partId'] as int? ?? json['PartId'] as int? ?? 0,
-      partName:
-          json['partName'] as String? ?? json['PartName'] as String? ?? '',
-      quantity: json['quantity'] as int? ?? json['Quantity'] as int? ?? 0,
-      unitCost: (json['unitCost'] as num? ?? json['UnitCost'] as num? ?? 0)
-          .toDouble(),
-      totalCost: (json['totalCost'] as num? ?? json['TotalCost'] as num? ?? 0)
-          .toDouble(),
+      partId: json['partId'] as int? ?? 0,
+      partName: json['partName'] as String? ?? '',
+      quantity: json['quantity'] as int? ?? 0,
+      unitCost: (json['unitCost'] as num? ?? 0).toDouble(),
+      totalCost: (json['totalCost'] as num? ?? 0).toDouble(),
     );
   }
 }
@@ -479,45 +433,31 @@ class WorkOrderItem {
   final List<WorkOrderPartUsage> partsUsage;
 
   factory WorkOrderItem.fromJson(Map<String, dynamic> json) {
-    final partsRaw = json['partsUsage'] ?? json['PartsUsage'];
+    final partsRaw = json['partsUsage'];
     return WorkOrderItem(
-      id: json['id'] as int? ?? json['Id'] as int? ?? 0,
-      workOrderNumber: json['workOrderNumber'] as String? ??
-          json['WorkOrderNumber'] as String? ??
-          '',
-      requestId: json['requestId'] as int? ?? json['RequestId'] as int?,
-      vehicleId: json['vehicleId'] as int? ?? json['VehicleId'] as int? ?? 0,
-      vehicleName:
-          json['vehicleName'] as String? ?? json['VehicleName'] as String?,
-      vehicleRegistration: json['vehicleRegistration'] as String? ??
-          json['VehicleRegistration'] as String?,
-      driverName:
-          json['driverName'] as String? ?? json['DriverName'] as String?,
-      serviceTypeName: json['serviceTypeName'] as String? ??
-          json['ServiceTypeName'] as String?,
-      status: json['status'] as String? ?? json['Status'] as String? ?? '',
-      priority: json['priority'] as String? ?? json['Priority'] as String?,
-      maintenanceType: json['maintenanceType'] as String? ??
-          json['MaintenanceType'] as String?,
-      laborCost: (json['laborCost'] as num? ?? json['LaborCost'] as num? ?? 0)
-          .toDouble(),
-      partsCost: (json['partsCost'] as num? ?? json['PartsCost'] as num? ?? 0)
-          .toDouble(),
-      totalCost: (json['totalCost'] as num? ?? json['TotalCost'] as num? ?? 0)
-          .toDouble(),
-      workshopName:
-          json['workshopName'] as String? ?? json['WorkshopName'] as String?,
-      technicianName: json['technicianName'] as String? ??
-          json['TechnicianName'] as String?,
-      notes: json['notes'] as String? ?? json['Notes'] as String?,
-      technicianNotes: json['technicianNotes'] as String? ??
-          json['TechnicianNotes'] as String?,
-      startDate: _date(json['startDate'] ?? json['StartDate']),
+      id: json['id'] as int? ?? 0,
+      workOrderNumber: json['workOrderNumber'] as String? ?? '',
+      requestId: json['requestId'] as int?,
+      vehicleId: json['vehicleId'] as int? ?? 0,
+      vehicleName: json['vehicleName'] as String?,
+      vehicleRegistration: json['vehicleRegistration'] as String?,
+      driverName: json['driverName'] as String?,
+      serviceTypeName: json['serviceTypeName'] as String?,
+      status: json['status'] as String? ?? '',
+      priority: json['priority'] as String?,
+      maintenanceType: json['maintenanceType'] as String?,
+      laborCost: (json['laborCost'] as num? ?? 0).toDouble(),
+      partsCost: (json['partsCost'] as num? ?? 0).toDouble(),
+      totalCost: (json['totalCost'] as num? ?? 0).toDouble(),
+      workshopName: json['workshopName'] as String?,
+      technicianName: json['technicianName'] as String?,
+      notes: json['notes'] as String?,
+      technicianNotes: json['technicianNotes'] as String?,
+      startDate: _date(json['startDate']),
       estimatedCompletionDate: _date(
-          json['estimatedCompletionDate'] ?? json['EstimatedCompletionDate']),
-      completedAt: _date(json['completedAt'] ?? json['CompletedAt']),
-      createdAt:
-          _date(json['createdAt'] ?? json['CreatedAt']) ?? DateTime.now(),
+          json['estimatedCompletionDate']),
+      completedAt: _date(json['completedAt']),
+      createdAt: _date(json['createdAt']) ?? DateTime.now(),
       partsUsage: _mapList(partsRaw, WorkOrderPartUsage.fromJson),
     );
   }
@@ -561,34 +501,21 @@ class MaintenanceScheduleItem {
 
   factory MaintenanceScheduleItem.fromJson(Map<String, dynamic> json) {
     return MaintenanceScheduleItem(
-      id: json['id'] as int? ?? json['Id'] as int? ?? 0,
-      vehicleId: json['vehicleId'] as int? ?? json['VehicleId'] as int? ?? 0,
-      vehicleName:
-          json['vehicleName'] as String? ?? json['VehicleName'] as String?,
-      vehicleRegistration: json['vehicleRegistration'] as String? ??
-          json['VehicleRegistration'] as String?,
-      currentMileage: (json['currentMileage'] as num? ??
-              json['CurrentMileage'] as num? ??
-              0)
+      id: json['id'] as int? ?? 0,
+      vehicleId: json['vehicleId'] as int? ?? 0,
+      vehicleName: json['vehicleName'] as String?,
+      vehicleRegistration: json['vehicleRegistration'] as String?,
+      currentMileage: (json['currentMileage'] as num? ?? 0)
           .toDouble(),
-      nextServiceMileage: (json['nextServiceMileage'] as num? ??
-              json['NextServiceMileage'] as num?)
-          ?.toDouble(),
-      dueDate: _date(json['dueDate'] ?? json['DueDate']),
-      serviceTypeName: json['serviceTypeName'] as String? ??
-          json['ServiceTypeName'] as String? ??
-          '',
-      intervalType: json['intervalType'] as String? ??
-          json['IntervalType'] as String? ??
-          '',
-      intervalValue:
-          json['intervalValue'] as int? ?? json['IntervalValue'] as int? ?? 0,
-      status: json['status'] as String? ?? json['Status'] as String? ?? '',
-      priority:
-          json['priority'] as String? ?? json['Priority'] as String? ?? '',
-      isActive: json['isActive'] as bool? ?? json['IsActive'] as bool? ?? true,
-      lastServiceDate:
-          _date(json['lastServiceDate'] ?? json['LastServiceDate']),
+      nextServiceMileage: (json['nextServiceMileage'] as num?)?.toDouble(),
+      dueDate: _date(json['dueDate']),
+      serviceTypeName: json['serviceTypeName'] as String? ?? '',
+      intervalType: json['intervalType'] as String? ?? '',
+      intervalValue: json['intervalValue'] as int? ?? 0,
+      status: json['status'] as String? ?? '',
+      priority: json['priority'] as String? ?? '',
+      isActive: json['isActive'] as bool? ?? true,
+      lastServiceDate: _date(json['lastServiceDate']),
     );
   }
 }
@@ -618,7 +545,7 @@ List<T> _mapList<T>(
 ) {
   if (raw is! List) return <T>[];
   return raw
-      .whereType<Map>()
+      .whereType<Map<dynamic, dynamic>>()
       .map((e) => map(Map<String, dynamic>.from(e)))
       .toList();
 }

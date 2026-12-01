@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/errors/error_handler.dart';
 import 'fleet_alerts_colors.dart';
+import '../../../../core/l10n/l10n.dart';
 
 class AlertErrorState extends StatelessWidget {
   const AlertErrorState({
@@ -20,17 +21,16 @@ class AlertErrorState extends StatelessWidget {
     final kind = ErrorHandler.classify(error);
     final (title, subtitle) = switch (kind) {
       ApiErrorKind.unauthorized => (
-          'Session Expired',
+          context.l10n.sessionExpired2,
           ErrorHandler.message(error!),
         ),
       ApiErrorKind.forbidden => (
-          'Access Restricted',
+          context.l10n.accessRestricted,
           ErrorHandler.message(error!),
         ),
       _ => (
-          "Couldn't Load Alerts",
-          "We couldn't fetch the latest alerts. Please check your "
-              'internet connection and try again.',
+          context.l10n.couldnTLoadAlerts,
+          context.l10n.weCouldnTFetchLatestAlerts,
         ),
     };
 
@@ -76,7 +76,7 @@ class AlertErrorState extends StatelessWidget {
                         ),
                       )
                     : const Icon(Icons.refresh_rounded),
-                label: Text(retrying ? 'Retrying…' : 'Retry'),
+                label: Text(retrying ? context.l10n.retrying : context.l10n.retry),
                 style: FilledButton.styleFrom(
                   backgroundColor: FleetAlertsColors.teal,
                   foregroundColor: Colors.white,

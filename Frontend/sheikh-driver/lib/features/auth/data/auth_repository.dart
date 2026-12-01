@@ -1,21 +1,21 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:dio/dio.dart';
-import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import '../../../core/api/dio_client.dart';
+import '../../../core/offline/export_file_store.dart';
 import '../../../core/offline/offline_file_store.dart';
 import '../../../core/offline/offline_outbox.dart';
 import '../../../core/offline/attendance_cache.dart';
 import '../../../core/offline/offline_sync_service.dart';
 import '../../../core/offline/trips_cache.dart';
 import '../../gps/services/location_queue.dart';
-import '../../../core/config/app_config.dart';
 import '../domain/auth_models.dart';
 import 'auth_api.dart';
+import 'crash_identity.dart';
 import '../../notifications/services/fcm_service.dart';
 import '../../notifications/services/push_registration_service.dart';
 import '../../fleet/services/fleet_realtime_service.dart';
@@ -69,7 +69,7 @@ class AuthRepository extends ChangeNotifier {
     this._sessionInvalidation,
   ) {
     _sessionInvalidation.addListener(_onSessionInvalidated);
-    _restoreSession();
+    unawaited(_restoreSession());
   }
 
   final FlutterSecureStorage _storage;
@@ -132,6 +132,8 @@ class AuthRepository extends ChangeNotifier {
       _hydrateCompanyContext();
     }
     if (_session != null) {
+      // Restored sessions report crashes under this user too, not nobody.
+      CrashIdentity.setFor(_session!);
       // GPS times are shown in the company timezone, not the phone's.
       unawaited(TenantTime.loadCompanyTimeZone(_dio));
     }
@@ -250,6 +252,7 @@ class AuthRepository extends ChangeNotifier {
     // 6. Signed out: the router goes straight to /login.
     _session = null;
     _sessionExpired = !manual;
+    CrashIdentity.clear();
     // ignore: unawaited_futures
     AnalyticsService.instance.logout();
     // ignore: unawaited_futures
@@ -294,7 +297,7 @@ class AuthRepository extends ChangeNotifier {
     await _bindLocalDataOwner(session);
     _session = session;
     AuthHeaderCache.setCrossTenantAllowed(session.canCrossTenantVehicles);
-    _setCrashlyticsIdentity(session);
+    CrashIdentity.setFor(session);
     // ignore: unawaited_futures
     AnalyticsService.instance.setDriverId(session.driverId);
     // ignore: unawaited_futures
@@ -306,8 +309,12 @@ class AuthRepository extends ChangeNotifier {
         : 'fleet';
     // ignore: unawaited_futures
     PushRegistrationService.instance.start(_dio, appName: appName);
-    // ignore: unawaited_futures
-    DeviceRegistrationService(_dio).registerCurrentDevice();
+    // The register endpoint is Driver-only on the API; owner and staff
+    // logins only produced a 403 there.
+    if (shouldRegisterDevice(session)) {
+      // ignore: unawaited_futures
+      DeviceRegistrationService(_dio).registerCurrentDevice();
+    }
     // Sign-out cancels the periodic GPS drain/heartbeat; re-arm it so a
     // re-login in the same app run keeps background sync working.
     unawaited(GpsBackgroundService.registerDrainTask());
@@ -325,24 +332,6 @@ class AuthRepository extends ChangeNotifier {
     await _persist(enriched);
     _session = enriched;
     notifyListeners();
-  }
-
-  void _setCrashlyticsIdentity(FleetSession session) {
-    try {
-      final identifier =
-          session.driverId?.toString() ?? session.userId.toString();
-      FirebaseCrashlytics.instance
-        ..setUserIdentifier(identifier)
-        ..setCustomKey('user_id', session.userId)
-        ..setCustomKey('tenant_id', session.tenantId)
-        ..setCustomKey('env', AppConfig.environmentLabel);
-      if (session.driverId != null) {
-        FirebaseCrashlytics.instance
-            .setCustomKey('driver_id', session.driverId!);
-      }
-    } catch (_) {
-      // Firebase may not be initialized in dev — ignore silently
-    }
   }
 
   /// Manual sign-out. Also deletes this account's on-device offline data
@@ -380,7 +369,7 @@ class AuthRepository extends ChangeNotifier {
   Future<void> _bindLocalDataOwner(FleetSession session) async {
     final owner = '${session.tenantId}:${session.userId}';
     try {
-      final prefs = Hive.isBoxOpen('prefs') ? Hive.box('prefs') : null;
+      final prefs = Hive.isBoxOpen('prefs') ? Hive.box<dynamic>('prefs') : null;
       final previous = prefs?.get(_localDataOwnerKey) as String?;
       if (previous != null && previous != owner) {
         await _wipeLocalUserData();
@@ -400,6 +389,7 @@ class AuthRepository extends ChangeNotifier {
       LocationQueue.clear,
       () => _clearUntypedBox('trip_driving_routes'),
       OfflineFileStore.clearAll,
+      ExportFileStore.clearAll,
     ];
     for (final step in steps) {
       try {
@@ -410,7 +400,7 @@ class AuthRepository extends ChangeNotifier {
     }
     try {
       if (Hive.isBoxOpen('prefs')) {
-        final prefs = Hive.box('prefs');
+        final prefs = Hive.box<dynamic>('prefs');
         await prefs.deleteAll(<dynamic>[
           _localDataOwnerKey,
           lastSuccessfulSyncAtPrefsKey,
@@ -426,7 +416,7 @@ class AuthRepository extends ChangeNotifier {
 
   static Future<void> _clearUntypedBox(String name) async {
     if (Hive.isBoxOpen(name)) {
-      await Hive.box(name).clear();
+      await Hive.box<dynamic>(name).clear();
     } else {
       await Hive.deleteBoxFromDisk(name);
     }

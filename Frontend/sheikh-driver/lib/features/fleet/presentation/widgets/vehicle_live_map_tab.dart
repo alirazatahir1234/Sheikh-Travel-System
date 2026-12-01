@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,25 +18,7 @@ import 'live_map_location.dart';
 import 'vehicle_live_map_sheet.dart';
 import 'vehicle_pulse_icons.dart';
 import '../../../../core/time/tenant_time.dart';
-
-String _formatUpdateAge(DateTime? at) {
-  if (at == null) return 'No recent update';
-  var sec = DateTime.now().difference(at).inSeconds;
-  if (sec < 0) sec = 0;
-  if (sec < 60) return 'Updated ${sec}s ago';
-  if (sec < 3600) return 'Updated ${sec ~/ 60}m ago';
-  if (sec < 86400) return 'Updated ${sec ~/ 3600}h ago';
-  return 'Updated ${sec ~/ 86400}d ago';
-}
-
-String _formatLiveFreshness(DateTime? at) {
-  if (at == null) return 'Awaiting GPS';
-  var sec = DateTime.now().difference(at).inSeconds;
-  if (sec < 0) sec = 0;
-  if (sec <= 120) return 'Live · ${_formatUpdateAge(at)}';
-  if (sec <= 600) return _formatUpdateAge(at);
-  return 'GPS may be stale · ${_formatUpdateAge(at)}';
-}
+import '../../../../core/l10n/l10n.dart';
 
 /// Live tracking tab: map-first with follow/center/fullscreen and compact telemetry.
 class VehicleLiveMapTab extends ConsumerStatefulWidget {
@@ -78,7 +61,7 @@ class _VehicleLiveMapTabState extends ConsumerState<VehicleLiveMapTab> {
   void didUpdateWidget(covariant VehicleLiveMapTab oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (_status != _iconStatus) {
-      _loadIcon();
+      unawaited(_loadIcon());
     }
     final next = _position;
     if (next == null || !_follow || _map == null || !_mapReady) return;
@@ -88,7 +71,7 @@ class _VehicleLiveMapTabState extends ConsumerState<VehicleLiveMapTab> {
       return;
     }
     _lastCameraTarget = next;
-    _animateTo(next);
+    unawaited(_animateTo(next));
   }
 
   @override
@@ -215,7 +198,7 @@ class _VehicleLiveMapTabState extends ConsumerState<VehicleLiveMapTab> {
 
   void _openFullscreen() {
     if (_position == null) return;
-    Navigator.of(context, rootNavigator: true).push(
+    unawaited(Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute<void>(
         fullscreenDialog: true,
         builder: (_) => _LiveMapFullscreenPage(
@@ -230,7 +213,7 @@ class _VehicleLiveMapTabState extends ConsumerState<VehicleLiveMapTab> {
           },
         ),
       ),
-    );
+    ));
   }
 
   FleetVehicleLocation _sheetVehicle(VehicleGpsInfo? gps) {
@@ -292,7 +275,7 @@ class _VehicleLiveMapTabState extends ConsumerState<VehicleLiveMapTab> {
               const SizedBox(height: 12),
               FilledButton(
                 onPressed: widget.onRetryGps,
-                child: const Text('Retry'),
+                child: Text(context.l10n.retry),
               ),
             ],
           ),
@@ -312,16 +295,16 @@ class _VehicleLiveMapTabState extends ConsumerState<VehicleLiveMapTab> {
                   children: [
                     Icon(Icons.gps_off, size: 40, color: context.sg.textMuted),
                     const SizedBox(height: 10),
-                    const Text(
-                      'No live GPS position yet',
-                      style: TextStyle(fontWeight: FontWeight.w700),
+                    Text(
+                      context.l10n.noLiveGpsPositionYet,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 6),
                     Text(
                       gps?.deviceName ??
                           (gpsError != null
-                              ? 'Tracker details unavailable. Pull to retry.'
-                              : 'Tracker may be offline or awaiting first fix.'),
+                              ? context.l10n.trackerDetailsUnavailablePullToRetry
+                              : context.l10n.trackerMayBeOfflineOrAwaiting),
                       textAlign: TextAlign.center,
                       style: TextStyle(color: context.sg.textSecondary),
                     ),
@@ -329,7 +312,7 @@ class _VehicleLiveMapTabState extends ConsumerState<VehicleLiveMapTab> {
                       const SizedBox(height: 12),
                       TextButton(
                         onPressed: widget.onRetryGps,
-                        child: const Text('Retry tracker details'),
+                        child: Text(context.l10n.retryTrackerDetails),
                       ),
                     ],
                   ],
@@ -411,11 +394,11 @@ class _VehicleLiveMapTabState extends ConsumerState<VehicleLiveMapTab> {
                 onZoomOut: () => _zoomBy(-1),
                 onCenter: () {
                   setState(() => _follow = true);
-                  _centerOnVehicle();
+                  unawaited(_centerOnVehicle());
                 },
                 onToggleFollow: () {
                   setState(() => _follow = !_follow);
-                  if (_follow) _centerOnVehicle();
+                  if (_follow) unawaited(_centerOnVehicle());
                 },
                 onToggleMapType: () {
                   setState(() {
@@ -443,7 +426,7 @@ class _VehicleLiveMapTabState extends ConsumerState<VehicleLiveMapTab> {
                       children: [
                         Expanded(
                           child: Text(
-                            'Tracker details failed to load.',
+                            context.l10n.trackerDetailsFailedToLoad,
                             style: TextStyle(
                               fontSize: 12,
                               color: context.sg.textSecondary,
@@ -452,7 +435,7 @@ class _VehicleLiveMapTabState extends ConsumerState<VehicleLiveMapTab> {
                         ),
                         TextButton(
                           onPressed: widget.onRetryGps,
-                          child: const Text('Retry'),
+                          child: Text(context.l10n.retry),
                         ),
                       ],
                     ),
@@ -484,11 +467,11 @@ class _VehicleLiveMapTabState extends ConsumerState<VehicleLiveMapTab> {
                   canCommands: canCommands && gps?.gpsDeviceId != null,
                   onFollowToggle: () {
                     setState(() => _follow = !_follow);
-                    if (_follow) _centerOnVehicle();
+                    if (_follow) unawaited(_centerOnVehicle());
                   },
                   onCenter: () {
                     setState(() => _follow = true);
-                    _centerOnVehicle();
+                    unawaited(_centerOnVehicle());
                   },
                   onNavigate: () => _openExternalNav(),
                   onCommands: canCommands && gps?.gpsDeviceId != null
@@ -530,32 +513,32 @@ class _MapFabColumn extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _MapFab(icon: Icons.add, tooltip: 'Zoom in', onTap: onZoomIn),
+        _MapFab(icon: Icons.add, tooltip: context.l10n.zoomIn, onTap: onZoomIn),
         const SizedBox(height: 6),
-        _MapFab(icon: Icons.remove, tooltip: 'Zoom out', onTap: onZoomOut),
+        _MapFab(icon: Icons.remove, tooltip: context.l10n.zoomOut, onTap: onZoomOut),
         const SizedBox(height: 6),
         _MapFab(
           icon: Icons.my_location,
-          tooltip: 'Center vehicle',
+          tooltip: context.l10n.centerVehicle,
           onTap: onCenter,
         ),
         const SizedBox(height: 6),
         _MapFab(
           icon: follow ? Icons.location_disabled : Icons.directions_run,
-          tooltip: follow ? 'Follow on' : 'Follow off',
+          tooltip: follow ? context.l10n.followOn : context.l10n.followOff,
           active: follow,
           onTap: onToggleFollow,
         ),
         const SizedBox(height: 6),
         _MapFab(
           icon: Icons.layers_outlined,
-          tooltip: 'Map type',
+          tooltip: context.l10n.mapType,
           onTap: onToggleMapType,
         ),
         const SizedBox(height: 6),
         _MapFab(
           icon: Icons.fullscreen,
-          tooltip: 'Full screen',
+          tooltip: context.l10n.fullScreen,
           onTap: onFullscreen,
         ),
       ],
@@ -651,7 +634,7 @@ class _TelemetryCard extends ConsumerWidget {
             children: [
               Expanded(
                 child: Text(
-                  gps.deviceName ?? 'Tracker',
+                  gps.deviceName ?? context.l10n.tracker,
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 15,
@@ -666,7 +649,7 @@ class _TelemetryCard extends ConsumerWidget {
                   borderRadius: BorderRadius.circular(AppRadii.pill),
                 ),
                 child: Text(
-                  online ? 'ONLINE' : 'OFFLINE',
+                  online ? context.l10n.online2 : context.l10n.offline2,
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
@@ -679,18 +662,18 @@ class _TelemetryCard extends ConsumerWidget {
           const SizedBox(height: 10),
           const Divider(height: 1),
           const SizedBox(height: 8),
-          _metric(context, 'Speed', speedLabel),
+          _metric(context, context.l10n.speed, speedLabel),
           _metric(
             context,
-            'Ignition',
+            context.l10n.ignition,
             ignition == null ? 'Not available' : (ignition ? 'ON' : 'OFF'),
           ),
           _metric(
             context,
-            'Battery',
+            context.l10n.battery,
             battery != null
                 ? '${battery.toStringAsFixed(0)}%'
-                : 'Not available',
+                : context.l10n.notAvailable,
           ),
           _metric(
             context,
@@ -703,12 +686,12 @@ class _TelemetryCard extends ConsumerWidget {
           ),
           _metric(
             context,
-            'Last update',
+            context.l10n.lastUpdate,
             last != null ? df.format(TenantTime.inZone(last)) : '—',
           ),
           _metric(
             context,
-            'Odometer',
+            context.l10n.odometer,
             gps.totalDistanceKm != null
                 ? '${gps.totalDistanceKm!.toStringAsFixed(0)} km'
                 : '—',
@@ -716,8 +699,8 @@ class _TelemetryCard extends ConsumerWidget {
           _metric(context, 'IMEI', gps.uniqueId ?? vehicle.gpsImei ?? '—'),
           _metric(
             context,
-            'Address',
-            _telemetryAddress(ref) ?? 'Resolving…',
+            context.l10n.address,
+            _telemetryAddress(ref) ?? context.l10n.resolving,
           ),
         ],
       ),
@@ -819,7 +802,7 @@ class _LiveActions extends StatelessWidget {
       child: OutlinedButton.icon(
         onPressed: () => showVehicleCommandsSheet(context, vehicleId),
         icon: const Icon(Icons.power_settings_new),
-        label: const Text('Engine / GPS commands'),
+        label: Text(context.l10n.engineGpsCommands),
       ),
     );
   }
@@ -866,16 +849,16 @@ class _LiveMapFullscreenPageState
     super.initState();
     _follow = widget.follow;
     _mapType = widget.mapType;
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadIcon());
   }
 
   @override
   void dispose() {
-    SystemChrome.setEnabledSystemUIMode(
+    unawaited(SystemChrome.setEnabledSystemUIMode(
       SystemUiMode.manual,
       overlays: SystemUiOverlay.values,
-    );
+    ));
     _map?.dispose();
     super.dispose();
   }
@@ -993,7 +976,7 @@ class _LiveMapFullscreenPageState
 
     if (_iconStatus != status) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _loadIcon(status);
+        if (mounted) unawaited(_loadIcon(status));
       });
     }
 
@@ -1011,7 +994,7 @@ class _LiveMapFullscreenPageState
         return;
       }
       _lastCameraTarget = nextPos;
-      _animateTo(nextPos);
+      unawaited(_animateTo(nextPos));
     });
 
     final color = fleetStatusColor(status);
@@ -1116,7 +1099,7 @@ class _LiveMapFullscreenPageState
                     color: context.sg.card,
                     shape: const CircleBorder(),
                     child: IconButton(
-                      tooltip: 'Exit full screen',
+                      tooltip: context.l10n.exitFullScreen,
                       icon: const Icon(Icons.fullscreen_exit),
                       onPressed: () => Navigator.of(context).pop(),
                     ),
@@ -1132,7 +1115,7 @@ class _LiveMapFullscreenPageState
               children: [
                 _MapFab(
                   icon: Icons.add,
-                  tooltip: 'Zoom in',
+                  tooltip: context.l10n.zoomIn,
                   onTap: () async {
                     _ignoreCameraMove = true;
                     try {
@@ -1148,7 +1131,7 @@ class _LiveMapFullscreenPageState
                 const SizedBox(height: 6),
                 _MapFab(
                   icon: Icons.remove,
-                  tooltip: 'Zoom out',
+                  tooltip: context.l10n.zoomOut,
                   onTap: () async {
                     _ignoreCameraMove = true;
                     try {
@@ -1164,12 +1147,12 @@ class _LiveMapFullscreenPageState
                 const SizedBox(height: 6),
                 _MapFab(
                   icon: Icons.my_location,
-                  tooltip: 'Center vehicle',
+                  tooltip: context.l10n.centerVehicle,
                   onTap: () {
                     if (pos == null) return;
                     setState(() => _follow = true);
                     widget.onFollowChanged(true);
-                    _centerOnVehicle(pos, heading);
+                    unawaited(_centerOnVehicle(pos, heading));
                   },
                 ),
               ],
@@ -1200,7 +1183,7 @@ class _LiveMapFullscreenPageState
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            '${status.label} · ${speed.toStringAsFixed(0)} km/h',
+                            context.l10n.kmH(status.label, speed.toStringAsFixed(0)),
                             style: const TextStyle(fontWeight: FontWeight.w800),
                           ),
                           if ((address ?? '').trim().isNotEmpty)
@@ -1214,7 +1197,7 @@ class _LiveMapFullscreenPageState
                               ),
                             ),
                           Text(
-                            _formatLiveFreshness(lastUpdate),
+                            formatLiveFreshness(lastUpdate),
                             style: TextStyle(
                               fontSize: 11,
                               color: context.sg.textMuted,
@@ -1224,12 +1207,12 @@ class _LiveMapFullscreenPageState
                       ),
                     ),
                     IconButton(
-                      tooltip: _follow ? 'Following' : 'Follow',
+                      tooltip: _follow ? context.l10n.following : context.l10n.follow,
                       onPressed: () {
                         setState(() => _follow = !_follow);
                         widget.onFollowChanged(_follow);
                         if (_follow && pos != null) {
-                          _centerOnVehicle(pos, heading);
+                          unawaited(_centerOnVehicle(pos, heading));
                         }
                       },
                       icon: Icon(
@@ -1240,7 +1223,7 @@ class _LiveMapFullscreenPageState
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Map type',
+                      tooltip: context.l10n.mapType,
                       onPressed: () {
                         setState(() {
                           _mapType = _mapType == MapType.normal

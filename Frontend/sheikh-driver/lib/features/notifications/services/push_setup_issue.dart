@@ -1,3 +1,5 @@
+import '../../../core/l10n/l10n.dart';
+
 /// Classified push / FCM setup failure for Settings + optional login SnackBar.
 class PushSetupIssue {
   const PushSetupIssue({
@@ -34,9 +36,7 @@ PushSetupIssue classifyPushFailure(
   if (_looksLikeMissingFirebaseConfig(text)) {
     return PushSetupIssue(
       message:
-          'Push needs Firebase config: add android/app/google-services.json '
-          'for package com.sheikhgo.fleet, then rebuild. '
-          'See android/app/GOOGLE_SERVICES.md.',
+          L10n.current.pushNeedsFirebaseConfigAddAndroid,
       reason: PushSetupReason.firebaseNotInitialized,
       showSnackBar: showSnackBar,
     );
@@ -45,17 +45,14 @@ PushSetupIssue classifyPushFailure(
   if (_looksLikeMissingPlayServices(text)) {
     return PushSetupIssue(
       message:
-          'Google Play Services is required for push. Use an Android emulator '
-          'with a Google Play system image (not AOSP/Google APIs-only), '
-          'or a physical device, then retry in Settings.',
+          L10n.current.googlePlayServicesIsRequiredFor,
       reason: PushSetupReason.playServicesUnavailable,
       showSnackBar: showSnackBar,
     );
   }
 
   return PushSetupIssue(
-    message: 'Could not set up push notifications ($error). '
-        'Try the Settings toggle again.',
+    message: L10n.current.couldNotSetUpPushNotifications(error),
     reason: PushSetupReason.initFailed,
     showSnackBar: showSnackBar,
   );

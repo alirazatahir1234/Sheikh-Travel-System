@@ -6,6 +6,8 @@ import '../../../core/constants/app_theme.dart';
 import '../../../shared/widgets/sg_keyboard_fields.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import 'bookings_notifier.dart';
+import '../../../core/l10n/l10n.dart';
+import '../../../core/l10n/ui_text.dart';
 
 class BookingsQueueScreen extends ConsumerWidget {
   const BookingsQueueScreen({super.key});
@@ -18,7 +20,7 @@ class BookingsQueueScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: context.sg.surface,
       appBar: AppBar(
-        title: const Text('Bookings'),
+        title: Text(context.l10n.bookings),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
@@ -44,11 +46,11 @@ class BookingsQueueScreen extends ConsumerWidget {
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
                     child: Row(
                       children: [
-                        _Mini('Queue',
+                        _Mini(context.l10n.queue,
                             '${state.pendingCount + state.confirmedCount}'),
-                        _Mini('Pending', '${state.pendingCount}'),
-                        _Mini('Confirmed', '${state.confirmedCount}'),
-                        _Mini('Unassigned', '${state.unassignedCount}'),
+                        _Mini(context.l10n.pending, '${state.pendingCount}'),
+                        _Mini(context.l10n.confirmed, '${state.confirmedCount}'),
+                        _Mini(context.l10n.unassigned, '${state.unassignedCount}'),
                       ],
                     ),
                   ),
@@ -63,7 +65,7 @@ class BookingsQueueScreen extends ConsumerWidget {
                         Padding(
                           padding: const EdgeInsetsDirectional.only(end: 8),
                           child: FilterChip(
-                            label: const Text('Dispatch queue'),
+                            label: Text(context.l10n.dispatchQueue),
                             selected: state.queueOnly,
                             onSelected: (v) => ref
                                 .read(bookingsProvider.notifier)
@@ -80,7 +82,7 @@ class BookingsQueueScreen extends ConsumerWidget {
                           Padding(
                             padding: const EdgeInsetsDirectional.only(end: 8),
                             child: FilterChip(
-                              label: Text(s),
+                              label: Text(trUi(context.l10n, s)),
                               selected: state.statusFilter == s,
                               onSelected: (_) => ref
                                   .read(bookingsProvider.notifier)
@@ -95,20 +97,20 @@ class BookingsQueueScreen extends ConsumerWidget {
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                     child: SgSearchField(
-                      hintText: 'Search booking, customer, route…',
+                      hintText: context.l10n.searchBookingCustomerRoute,
                       onChanged: (v) =>
                           ref.read(bookingsProvider.notifier).setSearch(v),
                     ),
                   ),
                 ),
                 if (visible.isEmpty)
-                  const SliverFillRemaining(
+                  SliverFillRemaining(
                     hasScrollBody: false,
                     child: SgEmptyState(
                       icon: Icons.event_note_outlined,
-                      title: 'No bookings in queue',
+                      title: context.l10n.noBookingsInQueue,
                       subtitle:
-                          'New or filtered bookings will appear here when created.',
+                          context.l10n.newOrFilteredBookingsWillAppear,
                     ),
                   )
                 else
@@ -140,13 +142,14 @@ class BookingsQueueScreen extends ConsumerWidget {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                b.customerName ?? 'Customer #${b.customerId}',
+                                b.customerName ?? context.l10n.customer(b.customerId),
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
                               Text(
-                                '${b.routeName ?? 'Route'} · ${df.format(b.pickupTime.toLocal())}',
+                                '${b.routeName ?? context.l10n.route} · '
+                                '${df.format(b.pickupTime.toLocal())}',
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: context.sg.textSecondary,
@@ -155,8 +158,8 @@ class BookingsQueueScreen extends ConsumerWidget {
                               const SizedBox(height: 6),
                               Text(
                                 [
-                                  b.driverName ?? 'No driver',
-                                  b.vehicleName ?? 'No vehicle',
+                                  b.driverName ?? context.l10n.noDriver,
+                                  b.vehicleName ?? context.l10n.noVehicle,
                                   '${b.passengerCount} pax',
                                 ].join(' · '),
                                 style: TextStyle(

@@ -8,6 +8,7 @@ import '../../../shared/widgets/sg_ui.dart';
 import '../../fleet/presentation/vehicle_commands_sheet.dart';
 import '../../fleet/presentation/vehicle_detail_screen.dart';
 import '../../../core/time/tenant_time.dart';
+import '../../../core/l10n/l10n.dart';
 
 class DeviceHealthScreen extends ConsumerWidget {
   const DeviceHealthScreen({super.key, required this.vehicleId});
@@ -23,11 +24,11 @@ class DeviceHealthScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: context.sg.surface,
       appBar: AppBar(
-        title: const Text('Device health'),
+        title: Text(context.l10n.deviceHealth),
         actions: [
           if (canCommands)
             IconButton(
-              tooltip: 'Commands',
+              tooltip: context.l10n.commands,
               icon: const Icon(Icons.power_settings_new_outlined),
               onPressed: () => showVehicleCommandsSheet(context, vehicleId),
             ),
@@ -44,48 +45,48 @@ class DeviceHealthScreen extends ConsumerWidget {
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
-              const SgSectionTitle('Tracker'),
+              SgSectionTitle(context.l10n.tracker),
               const SizedBox(height: 8),
               SgCard(
                 child: Column(
                   children: [
-                    _row(context, 'Device', info.deviceName ?? info.uniqueId ?? '—'),
-                    _row(context, 'IMEI / Unique ID', info.uniqueId ?? '—'),
-                    _row(context, 'Model', info.modelName ?? info.brandName ?? '—'),
-                    _row(context, 'Status', info.gpsOnline ? 'Online' : 'Offline'),
+                    _row(context, context.l10n.device, info.deviceName ?? info.uniqueId ?? '—'),
+                    _row(context, context.l10n.imeiUniqueId, info.uniqueId ?? '—'),
+                    _row(context, context.l10n.model, info.modelName ?? info.brandName ?? '—'),
+                    _row(context, context.l10n.status, info.gpsOnline ? context.l10n.online : context.l10n.offline),
                     _row(
                       context,
-                      'Last seen',
+                      context.l10n.lastSeen2,
                       seen != null ? df.format(TenantTime.inZone(seen)) : '—',
                     ),
                     _row(
                       context,
-                      'Battery',
+                      context.l10n.battery,
                       info.batteryLevel != null
                           ? '${info.batteryLevel!.toStringAsFixed(0)}%'
                           : '—',
                     ),
-                    _row(context, 'GSM signal', '${info.gsmSignal ?? '—'}'),
+                    _row(context, context.l10n.gsmSignal, '${info.gsmSignal ?? '—'}'),
                     _row(
                       context,
-                      'Speed',
+                      context.l10n.speed,
                       '${info.speed?.toStringAsFixed(0) ?? '—'} km/h',
                     ),
                     _row(
                       context,
-                      'Ignition',
+                      context.l10n.ignition,
                       info.lastIgnition == null
                           ? '—'
-                          : (info.lastIgnition! ? 'On' : 'Off'),
+                          : (info.lastIgnition! ? context.l10n.onLabel : context.l10n.offLabel),
                     ),
                     _row(
                       context,
-                      'Odometer',
+                      context.l10n.odometer,
                       info.totalDistanceKm != null
                           ? '${info.totalDistanceKm!.toStringAsFixed(1)} km'
                           : '—',
                     ),
-                    _row(context, 'Address', info.address ?? '—'),
+                    _row(context, context.l10n.address, info.address ?? '—'),
                   ],
                 ),
               ),
@@ -94,7 +95,7 @@ class DeviceHealthScreen extends ConsumerWidget {
                 FilledButton.icon(
                   onPressed: () => showVehicleCommandsSheet(context, vehicleId),
                   icon: const Icon(Icons.terminal_rounded),
-                  label: const Text('Device commands'),
+                  label: Text(context.l10n.deviceCommands),
                 ),
             ],
           );

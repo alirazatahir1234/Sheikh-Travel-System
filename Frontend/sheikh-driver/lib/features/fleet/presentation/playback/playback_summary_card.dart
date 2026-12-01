@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/constants/app_theme.dart';
 import '../../domain/fleet_models.dart';
 import 'playback_helpers.dart';
+import '../../../../core/l10n/l10n.dart';
 
 class PlaybackSummaryCard extends StatelessWidget {
   const PlaybackSummaryCard({
@@ -55,13 +56,13 @@ class PlaybackSummaryCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: _primaryCell(context, 'Distance', metrics.distanceLabel),
+                child: _primaryCell(context, context.l10n.distance, metrics.distanceLabel),
               ),
               Expanded(
-                child: _primaryCell(context, 'Moving', metrics.movingLabel),
+                child: _primaryCell(context, context.l10n.moving, metrics.movingLabel),
               ),
               Expanded(
-                child: _primaryCell(context, 'Total', metrics.totalLabel),
+                child: _primaryCell(context, context.l10n.total, metrics.totalLabel),
               ),
             ],
           ),
@@ -71,7 +72,7 @@ class PlaybackSummaryCard extends StatelessWidget {
               Expanded(
                 child: _secondaryCell(
                   context,
-                  'Idle',
+                  context.l10n.idle,
                   metrics.idleLabel,
                   valueColor:
                       nonMovingExceedsAlertThreshold(metrics.idleMinutes)
@@ -82,14 +83,14 @@ class PlaybackSummaryCard extends StatelessWidget {
               Expanded(
                 child: _secondaryCell(
                   context,
-                  'Stops',
+                  context.l10n.stops2,
                   metrics.stopCountLabel,
                 ),
               ),
               Expanded(
                 child: _secondaryCell(
                   context,
-                  'Parking',
+                  context.l10n.parking,
                   parkingCount > 0 ? '$parkingCount' : '—',
                 ),
               ),
@@ -101,14 +102,14 @@ class PlaybackSummaryCard extends StatelessWidget {
               Expanded(
                 child: _secondaryCell(
                   context,
-                  'Avg speed',
+                  context.l10n.avgSpeed,
                   metrics.avgSpeedLabel,
                 ),
               ),
               Expanded(
                 child: _secondaryCell(
                   context,
-                  'Max speed',
+                  context.l10n.maxSpeed,
                   metrics.maxSpeedLabel,
                 ),
               ),
@@ -116,7 +117,7 @@ class PlaybackSummaryCard extends StatelessWidget {
                 Expanded(
                   child: _secondaryCell(
                     context,
-                    'Fuel',
+                    context.l10n.fuel,
                     '${fuel.toStringAsFixed(1)} L',
                   ),
                 )
@@ -124,7 +125,7 @@ class PlaybackSummaryCard extends StatelessWidget {
                 Expanded(
                   child: _secondaryCell(
                     context,
-                    'Engine',
+                    context.l10n.engine,
                     '${engineHours.toStringAsFixed(1)} h',
                   ),
                 )
@@ -142,7 +143,7 @@ class PlaybackSummaryCard extends StatelessWidget {
                   Expanded(
                     child: _secondaryCell(
                       context,
-                      'Overspeed',
+                      context.l10n.overspeed,
                       '${stats.overspeedCount}',
                     ),
                   ),
@@ -150,7 +151,7 @@ class PlaybackSummaryCard extends StatelessWidget {
                   Expanded(
                     child: _secondaryCell(
                       context,
-                      'Harsh brake',
+                      context.l10n.harshBrake,
                       '${bundle.statistics!.harshBrakeCount}',
                     ),
                   ),
@@ -158,7 +159,7 @@ class PlaybackSummaryCard extends StatelessWidget {
                   Expanded(
                     child: _secondaryCell(
                       context,
-                      'Harsh accel',
+                      context.l10n.harshAccel,
                       '${bundle.statistics!.harshAccelCount}',
                     ),
                   ),
@@ -170,18 +171,18 @@ class PlaybackSummaryCard extends StatelessWidget {
           const SizedBox(height: 8),
           _windowCell(
             context,
-            'Start',
+            context.l10n.start,
             formatPlaybackDateTime(metrics.startTime),
           ),
           _windowCell(
             context,
-            'End',
+            context.l10n.end,
             formatPlaybackDateTime(metrics.endTime),
           ),
           if ((metrics.startAddress ?? '').trim().isNotEmpty)
-            _windowCell(context, 'From', metrics.startAddress!.trim()),
+            _windowCell(context, context.l10n.from2, metrics.startAddress!.trim()),
           if ((metrics.endAddress ?? '').trim().isNotEmpty)
-            _windowCell(context, 'To', metrics.endAddress!.trim()),
+            _windowCell(context, context.l10n.to2, metrics.endAddress!.trim()),
         ],
       ),
     );

@@ -87,7 +87,7 @@ class _TripNavigationScreenState extends ConsumerState<TripNavigationScreen> {
       if (!mounted) return;
       unawaited(_loadPulseIcons(MediaQuery.devicePixelRatioOf(context)));
     });
-    _bootstrap();
+    unawaited(_bootstrap());
     _trafficRefreshTimer = Timer.periodic(const Duration(minutes: 3), (_) {
       final trip = _trip;
       if (trip != null && mounted) {
@@ -100,7 +100,7 @@ class _TripNavigationScreenState extends ConsumerState<TripNavigationScreen> {
   @override
   void dispose() {
     _trafficRefreshTimer?.cancel();
-    _posSub?.cancel();
+    unawaited(_posSub?.cancel());
     _map?.dispose();
     super.dispose();
   }
@@ -244,7 +244,7 @@ class _TripNavigationScreenState extends ConsumerState<TripNavigationScreen> {
     setState(() => _position = pos);
 
     if (_follow && _map != null) {
-      _map!.animateCamera(CameraUpdate.newLatLng(latLng));
+      unawaited(_map!.animateCamera(CameraUpdate.newLatLng(latLng)));
     }
   }
 
@@ -663,7 +663,7 @@ class _TripNavigationScreenState extends ConsumerState<TripNavigationScreen> {
             onMapCreated: (c) {
               _map = c;
               Future.delayed(const Duration(milliseconds: 400), () {
-                if (mounted) _fitRoute(trip);
+                if (mounted) unawaited(_fitRoute(trip));
               });
             },
             onCameraMoveStarted: () {

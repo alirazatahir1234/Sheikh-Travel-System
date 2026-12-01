@@ -32,20 +32,17 @@ class AttendanceRecord {
 
   factory AttendanceRecord.fromJson(Map<String, dynamic> json) {
     final type =
-        (json['attendanceType'] ?? json['AttendanceType'] ?? json['type'] ?? '')
-            .toString();
+        (json['attendanceType'] ?? json['type'] ?? '').toString();
     final recordedRaw =
-        json['recordedAt'] ?? json['RecordedAt'] ?? json['eventTime'];
+        json['recordedAt'] ?? json['eventTime'];
     return AttendanceRecord(
-      id: (json['id'] as num?)?.toInt() ?? (json['Id'] as num?)?.toInt() ?? 0,
+      id: (json['id'] as num?)?.toInt() ?? 0,
       attendanceType: type,
       recordedAt:
           DateTime.tryParse(recordedRaw?.toString() ?? '') ?? DateTime.now(),
-      latitude: (json['latitude'] as num?)?.toDouble() ??
-          (json['Latitude'] as num?)?.toDouble(),
-      longitude: (json['longitude'] as num?)?.toDouble() ??
-          (json['Longitude'] as num?)?.toDouble(),
-      notes: (json['notes'] ?? json['Notes'])?.toString(),
+      latitude: (json['latitude'] as num?)?.toDouble(),
+      longitude: (json['longitude'] as num?)?.toDouble(),
+      notes: (json['notes'])?.toString(),
     );
   }
 }
@@ -99,27 +96,22 @@ class TeamAttendanceRow {
         DateTime.tryParse(raw?.toString() ?? '');
 
     return TeamAttendanceRow(
-      driverId: (json['driverId'] as num?)?.toInt() ??
-          (json['DriverId'] as num?)?.toInt() ??
-          0,
-      fullName: (json['fullName'] ?? json['FullName'] ?? 'Driver').toString(),
-      phone: (json['phone'] ?? json['Phone'])?.toString(),
-      branchName: (json['branchName'] ?? json['BranchName'])?.toString(),
-      driverStatus: (json['driverStatus'] ?? json['DriverStatus'])?.toString(),
-      attendanceId: (json['attendanceId'] as num?)?.toInt() ??
-          (json['AttendanceId'] as num?)?.toInt(),
+      driverId: (json['driverId'] as num?)?.toInt() ?? 0,
+      fullName: (json['fullName'] ?? 'Driver').toString(),
+      phone: (json['phone'])?.toString(),
+      branchName: (json['branchName'])?.toString(),
+      driverStatus: (json['driverStatus'])?.toString(),
+      attendanceId: (json['attendanceId'] as num?)?.toInt(),
       attendanceDate: parseDate(
-            json['attendanceDate'] ?? json['AttendanceDate'],
+            json['attendanceDate'],
           ) ??
           DateTime.now(),
-      attendanceStatus:
-          (json['attendanceStatus'] ?? json['AttendanceStatus'] ?? 'Absent')
+      attendanceStatus: (json['attendanceStatus'] ?? 'Absent')
               .toString(),
-      checkInAt: parseDate(json['checkInAt'] ?? json['CheckInAt']),
-      checkOutAt: parseDate(json['checkOutAt'] ?? json['CheckOutAt']),
-      notes: (json['notes'] ?? json['Notes'])?.toString(),
-      hoursWorked: (json['hoursWorked'] as num?)?.toDouble() ??
-          (json['HoursWorked'] as num?)?.toDouble(),
+      checkInAt: parseDate(json['checkInAt']),
+      checkOutAt: parseDate(json['checkOutAt']),
+      notes: (json['notes'])?.toString(),
+      hoursWorked: (json['hoursWorked'] as num?)?.toDouble(),
     );
   }
 }

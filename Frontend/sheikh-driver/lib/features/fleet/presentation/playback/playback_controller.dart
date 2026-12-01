@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:developer' as developer;
 
 import 'package:flutter/scheduler.dart';
@@ -97,7 +98,7 @@ class PlaybackController {
     }
     _playing = true;
     _lastElapsed = null;
-    _ticker.start();
+    unawaited(_ticker.start());
     developer.log(
       'playback_start',
       name: 'playback',

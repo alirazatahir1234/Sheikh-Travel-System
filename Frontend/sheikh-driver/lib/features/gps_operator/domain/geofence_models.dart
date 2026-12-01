@@ -1,3 +1,5 @@
+import '../../../core/format/format.dart';
+
 DateTime? _date(dynamic v) =>
     v is String ? DateTime.tryParse(v.endsWith('Z') ? v : '${v}Z')?.toUtc() : null;
 
@@ -8,14 +10,8 @@ T? _pick<T>(Map<String, dynamic> json, String camel) {
 }
 
 /// "just now" / "5 min ago" / "3 h ago" / "2 d ago" for position freshness.
-String formatFreshness(DateTime? utc, {DateTime? now}) {
-  if (utc == null) return 'no position';
-  final diff = (now ?? DateTime.now().toUtc()).difference(utc.toUtc());
-  if (diff.inMinutes < 1) return 'just now';
-  if (diff.inMinutes < 60) return '${diff.inMinutes} min ago';
-  if (diff.inHours < 24) return '${diff.inHours} h ago';
-  return '${diff.inDays} d ago';
-}
+String formatFreshness(DateTime? utc, {DateTime? now}) =>
+    utc == null ? 'no position' : formatRelativeTime(utc, now: now);
 
 /// Positions older than this are shown as stale.
 const geofenceStaleAfter = Duration(minutes: 15);

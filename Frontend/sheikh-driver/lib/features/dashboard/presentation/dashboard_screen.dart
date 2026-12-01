@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -16,6 +17,7 @@ import 'dashboard_notifier.dart';
 import 'widgets/command_dashboard_widgets.dart';
 import 'widgets/dashboard_widgets.dart';
 import '../../performance/presentation/driver_performance_card.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// Enterprise fleet command order — matches Ali’s mockup (no Quick Actions).
 const _commandOrder = [
@@ -76,7 +78,7 @@ class DashboardScreen extends ConsumerWidget {
           data: (data) {
             if (forceDriver && !data.isDriver) {
               WidgetsBinding.instance.addPostFrameCallback((_) {
-                ref.read(dashboardProvider.notifier).refresh();
+                unawaited(ref.read(dashboardProvider.notifier).refresh());
               });
               return ListView(
                 padding: AppSpacing.screen,
@@ -92,7 +94,13 @@ class DashboardScreen extends ConsumerWidget {
             return RefreshIndicator(
               color: AppColors.primary,
               onRefresh: () async {
-                await ref.read(dashboardProvider.notifier).refresh();
+                final error =
+                    await ref.read(dashboardProvider.notifier).pullToRefresh();
+                if (error != null && context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(formatDioError(error))),
+                  );
+                }
                 await ref.read(offlineSyncProvider).syncNow();
                 ref.invalidate(tripsProvider);
               },
@@ -120,11 +128,11 @@ class DashboardScreen extends ConsumerWidget {
                       ),
                     )
                   else if (_fleetDataMissing(data, forceDriver: forceDriver))
-                    const Padding(
-                      padding: EdgeInsets.only(top: AppSpacing.sm),
+                    Padding(
+                      padding: const EdgeInsets.only(top: AppSpacing.sm),
                       child: SectionErrorHint(
                         message:
-                            'Server unavailable — check your connection and pull to refresh.',
+                            context.l10n.serverUnavailableCheckYourConnectionAnd,
                       ),
                     ),
                 ],
@@ -258,14 +266,14 @@ class DashboardScreen extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Activity',
+                        context.l10n.activity,
                         style: TextStyle(
                           fontWeight: FontWeight.w700,
                           color: context.sg.textPrimary,
                         ),
                       ),
                       Text(
-                        'View your trip and attendance timeline',
+                        context.l10n.viewYourTripAndAttendanceTimeline,
                         style: TextStyle(
                           fontSize: 12,
                           color: context.sg.textSecondary,
@@ -295,10 +303,10 @@ class DashboardScreen extends ConsumerWidget {
             (d.assignedTripsToday - d.completedToday).clamp(0, 999);
         return KpiStrip(
           items: [
-            ('Trips Today', '${d.assignedTripsToday}', AppColors.primary),
-            ('Completed', '${d.completedToday}', AppColors.success),
-            ('Remaining', '$remaining', AppColors.warning),
-            ('Inbox', '${d.unreadNotifications}', AppColors.error),
+            (context.l10n.tripsToday, '${d.assignedTripsToday}', AppColors.primary),
+            (context.l10n.completed, '${d.completedToday}', AppColors.success),
+            (context.l10n.remaining, '$remaining', AppColors.warning),
+            (context.l10n.inbox, '${d.unreadNotifications}', AppColors.error),
           ],
           itemRoutes: const [null, null, null, '/notifications'],
         );
@@ -325,16 +333,15 @@ class DashboardScreen extends ConsumerWidget {
     }
     for (final msg in data.sectionErrors.values) {
       if (ErrorHandler.classifyMessage(msg) == ApiErrorKind.network) {
-        return 'Server unavailable — check your connection. ($msg)';
+        return L10n.current.serverUnavailableCheckYourConnection(msg);
       }
     }
     final keys = data.sectionErrors.keys.toList()..sort();
     final critical = keys.where((k) => k == 'fleet' || k == 'gps').toList();
     if (critical.isNotEmpty) {
-      return 'Could not load ${critical.join(' & ')}: '
-          '${keys.join(', ')}. Pull to refresh.';
+      return L10n.current.couldNotLoadPullToRefresh(critical.join(' & '), keys.join(', '));
     }
-    return 'Some sections could not load: ${keys.join(', ')}. Pull to refresh.';
+    return L10n.current.someSectionsCouldNotLoadPull(keys.join(', '));
   }
 
   static bool _fleetDataMissing(
@@ -386,7 +393,7 @@ class ContextualOpsActions extends StatelessWidget {
             child: OutlinedButton.icon(
               onPressed: () => context.push('/trips'),
               icon: const Icon(Icons.add_road_rounded, size: 18),
-              label: const Text('Create Trip'),
+              label: Text(context.l10n.createTrip),
             ),
           ),
         if (canCreateTrip && canAssignVehicle) const SizedBox(width: 10),
@@ -395,7 +402,7 @@ class ContextualOpsActions extends StatelessWidget {
             child: OutlinedButton.icon(
               onPressed: () => context.push('/fleet/assignments'),
               icon: const Icon(Icons.event_available_outlined, size: 18),
-              label: const Text('Assign Vehicle'),
+              label: Text(context.l10n.assignVehicle2),
             ),
           ),
       ],

@@ -1,15 +1,16 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:sheikh_go_driver/l10n/generated/app_localizations.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../../features/auth/data/auth_repository.dart';
 import '../../gps/services/background_gps_tracker.dart';
 import '../../gps/services/gps_session_store.dart';
 import '../domain/settings_access.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// Location & Tracking — permissions, status, last update, battery guidance.
 /// Does not invent GPS APIs; reuses [BackgroundGpsTracker] + [GpsSessionStore].
@@ -32,7 +33,7 @@ class _LocationTrackingScreenState
   void initState() {
     super.initState();
     BackgroundGpsTracker.instance.addListener(_onTracker);
-    _refreshPermissions();
+    unawaited(_refreshPermissions());
   }
 
   @override
@@ -61,11 +62,11 @@ class _LocationTrackingScreenState
 
   String _statusLabel(PermissionStatus? s) {
     if (s == null) return '…';
-    if (s.isGranted) return 'Granted';
-    if (s.isDenied) return 'Denied';
-    if (s.isPermanentlyDenied) return 'Blocked';
-    if (s.isRestricted) return 'Restricted';
-    if (s.isLimited) return 'Limited';
+    if (s.isGranted) return context.l10n.granted;
+    if (s.isDenied) return context.l10n.denied;
+    if (s.isPermanentlyDenied) return context.l10n.blocked;
+    if (s.isRestricted) return context.l10n.restricted;
+    if (s.isLimited) return context.l10n.limited;
     return s.name;
   }
 
@@ -239,7 +240,7 @@ class _LocationTrackingScreenState
                   ),
                 );
                 if (stop == true) {
-                  await BackgroundGpsTracker.instance.stop();
+                  await BackgroundGpsTracker.instance.stop(flushBacklog: true);
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(content: Text(l10n.backgroundGpsStopped)),
@@ -314,7 +315,7 @@ class _StatusHero extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  tracking ? 'Tracking' : 'Not tracking',
+                  tracking ? context.l10n.tracking : context.l10n.notTracking,
                   style: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w700,

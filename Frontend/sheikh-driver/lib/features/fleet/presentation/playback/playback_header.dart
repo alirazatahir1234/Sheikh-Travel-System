@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/constants/app_theme.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// Compact map-first vehicle header (back + identity + date + actions).
 class PlaybackHeader extends StatelessWidget {
@@ -45,7 +46,7 @@ class PlaybackHeader extends StatelessWidget {
         child: Row(
           children: [
             IconButton(
-              tooltip: 'Back',
+              tooltip: context.l10n.back,
               onPressed: onBack,
               icon: const Icon(Icons.arrow_back_rounded),
               visualDensity: VisualDensity.compact,
@@ -123,7 +124,7 @@ class PlaybackHeader extends StatelessWidget {
               moreButton!
             else if (onMore != null)
               IconButton(
-                tooltip: 'More',
+                tooltip: context.l10n.more,
                 onPressed: onMore,
                 icon: const Icon(Icons.more_vert_rounded),
                 visualDensity: VisualDensity.compact,

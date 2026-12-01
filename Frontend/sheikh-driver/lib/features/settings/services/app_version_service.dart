@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import '../../../core/api/api_endpoints.dart';
 import '../../../core/config/app_config.dart';
+import '../../../core/l10n/l10n.dart';
 
 class _AppVersionInfo {
   const _AppVersionInfo({
@@ -69,14 +70,14 @@ class AppVersionService {
       context: context,
       barrierDismissible: false,
       builder: (_) => AlertDialog(
-        title: const Text('Update Required'),
+        title: Text(L10n.current.updateRequired),
         content: Text(
-          'Version $newVersion is required to continue using SheikhGo Tracking. Please update the app from your app store.',
+          L10n.current.versionIsRequiredToContinueUsing(newVersion),
         ),
         actions: [
           FilledButton(
             onPressed: () {},
-            child: const Text('Update Now'),
+            child: Text(L10n.current.updateNow),
           ),
         ],
       ),
@@ -86,8 +87,8 @@ class AppVersionService {
   static void _showUpdateSnackBar(BuildContext context, String version) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Version $version is available'),
-        action: SnackBarAction(label: 'Update', onPressed: () {}),
+        content: Text(L10n.current.versionIsAvailable(version)),
+        action: SnackBarAction(label: L10n.current.update, onPressed: () {}),
       ),
     );
   }

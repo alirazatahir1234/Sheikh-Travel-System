@@ -11,7 +11,6 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
-  cupertino_icons: ^1.0.8
 
   # State management
   flutter_riverpod: ^2.5.1
@@ -57,12 +56,10 @@ dependencies:
   # UI helpers
   cached_network_image: ^3.3.1
   image_picker: ^1.1.0
-  flutter_native_splash: ^2.4.0
   intl: ^0.20.2
   crypto: ^3.0.0
   device_info_plus: ^13.2.0
   package_info_plus: ^10.2.1
-  google_fonts: ^8.2.1
   speech_to_text: ^7.0.0
   camera: ^0.11.0+2
   google_mlkit_face_detection: ^0.12.0
@@ -74,10 +71,10 @@ dev_dependencies:
   # Omit integration_test for Play release builds: Flutter still registers it in
   # GeneratedPluginRegistrant while excluding it from the release classpath,
   # which fails compileReleaseJavaWithJavac. Re-add when running integration_test/*.
-  flutter_lints: ^3.0.0
+  flutter_lints: ^5.0.0
   flutter_launcher_icons: ^0.13.1
-  mockito: ^5.4.4
-  build_runner: ^2.4.9
+  # CLI only (`dart run flutter_native_splash:create`), not shipped in the app.
+  flutter_native_splash: ^2.4.0
 
 flutter:
   # Plugins (maps/secure_storage/workmanager) are CocoaPods-only on current Flutter.

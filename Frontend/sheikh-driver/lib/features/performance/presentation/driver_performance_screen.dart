@@ -4,6 +4,7 @@ import '../../../core/api/dio_client.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import 'driver_score_notifier.dart';
+import '../../../core/l10n/l10n.dart';
 
 class DriverPerformanceScreen extends ConsumerWidget {
   const DriverPerformanceScreen({super.key});
@@ -12,7 +13,7 @@ class DriverPerformanceScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(myDriverGpsScoreProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('My Performance')),
+      appBar: AppBar(title: Text(context.l10n.myPerformance2)),
       body: async.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => SgErrorView(
@@ -25,30 +26,30 @@ class DriverPerformanceScreen extends ConsumerWidget {
             _ScoreHero(score: s),
             const SizedBox(height: AppSpacing.lg),
             _MetricRow(
-                label: 'Fleet rank',
-                value: s.rank > 0 ? '#${s.rank} of ${s.totalDrivers}' : '—'),
-            _MetricRow(label: 'Safety', value: '${s.safetyScore}'),
+                label: context.l10n.fleetRank,
+                value: s.rank > 0 ? context.l10n.ofLabel(s.rank, s.totalDrivers) : '—'),
+            _MetricRow(label: context.l10n.safety, value: '${s.safetyScore}'),
             _MetricRow(
-                label: 'Fuel efficiency', value: '${s.fuelEfficiencyScore}'),
-            _MetricRow(label: 'On-time delivery', value: '${s.onTimeScore}'),
-            _MetricRow(label: 'Trips in period', value: '${s.tripCount}'),
+                label: context.l10n.fuelEfficiency, value: '${s.fuelEfficiencyScore}'),
+            _MetricRow(label: context.l10n.onTimeDelivery, value: '${s.onTimeScore}'),
+            _MetricRow(label: context.l10n.tripsInPeriod, value: '${s.tripCount}'),
             if (s.rewardEligible)
-              const _NoteCard(
+              _NoteCard(
                 color: AppColors.success,
                 text:
-                    'Top performer — you qualify for fleet rewards this period.',
+                    context.l10n.topPerformerYouQualifyForFleet,
               ),
             if (s.needsTraining)
-              const _NoteCard(
+              _NoteCard(
                 color: AppColors.warning,
                 text:
-                    'Coaching recommended — review safety and on-time targets with dispatch.',
+                    context.l10n.coachingRecommendedReviewSafetyAndOn,
               ),
             if (s.isPartial)
-              const _NoteCard(
+              _NoteCard(
                 color: AppColors.info,
                 text:
-                    'Some telematics inputs were unavailable; score uses trips and alerts only.',
+                    context.l10n.someTelematicsInputsWereUnavailableScore,
               ),
           ],
         ),
@@ -77,7 +78,7 @@ class _ScoreHero extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Overall score', style: Theme.of(context).textTheme.labelLarge),
+          Text(context.l10n.overallScore, style: Theme.of(context).textTheme.labelLarge),
           Text(
             '${score.score}',
             style: Theme.of(context).textTheme.displaySmall?.copyWith(
@@ -85,7 +86,10 @@ class _ScoreHero extends StatelessWidget {
                   color: AppColors.primary,
                 ),
           ),
-          Text(score.rating, style: Theme.of(context).textTheme.titleMedium),
+          Text(
+            '${score.rating}',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
         ],
       ),
     );

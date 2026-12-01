@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,6 +10,7 @@ import '../domain/driver_models.dart';
 import 'drivers_notifier.dart';
 import '../../../shared/widgets/sg_keyboard_fields.dart';
 import '../../../shared/widgets/sg_brand_loader.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// Create or edit a driver (OWNER / staff with Driver.Create|Update).
 class DriverFormScreen extends ConsumerStatefulWidget {
@@ -46,7 +48,7 @@ class _DriverFormScreenState extends ConsumerState<DriverFormScreen> {
   void initState() {
     super.initState();
     if (widget.isEdit) {
-      _loadExisting();
+      unawaited(_loadExisting());
     } else {
       _licenseExpiry = DateTime.now().toUtc().add(const Duration(days: 365));
       _dateOfBirth =
@@ -157,13 +159,13 @@ class _DriverFormScreenState extends ConsumerState<DriverFormScreen> {
     if (!_formKey.currentState!.validate()) return;
     if (_licenseExpiry == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('License expiry is required')),
+        SnackBar(content: Text(context.l10n.licenseExpiryIsRequired)),
       );
       return;
     }
     if (_dateOfBirth == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Date of birth is required')),
+        SnackBar(content: Text(context.l10n.dateOfBirthIsRequired)),
       );
       return;
     }
@@ -177,7 +179,7 @@ class _DriverFormScreenState extends ConsumerState<DriverFormScreen> {
         ref.invalidate(driversHubProvider);
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Driver updated')),
+          SnackBar(content: Text(context.l10n.driverUpdated)),
         );
         context.pop();
       } else {
@@ -185,7 +187,7 @@ class _DriverFormScreenState extends ConsumerState<DriverFormScreen> {
         ref.invalidate(driversHubProvider);
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Driver created')),
+          SnackBar(content: Text(context.l10n.driverCreated)),
         );
         context.go('/more/drivers/$id');
       }
@@ -205,7 +207,7 @@ class _DriverFormScreenState extends ConsumerState<DriverFormScreen> {
     return Scaffold(
       backgroundColor: context.sg.surface,
       appBar: AppBar(
-        title: Text(widget.isEdit ? 'Edit driver' : 'Add driver'),
+        title: Text(widget.isEdit ? context.l10n.editDriver : context.l10n.addDriver),
       ),
       body: _loading
           ? const Center(child: SgBrandLoader())
@@ -220,7 +222,7 @@ class _DriverFormScreenState extends ConsumerState<DriverFormScreen> {
                         const SizedBox(height: 12),
                         FilledButton(
                           onPressed: _loadExisting,
-                          child: const Text('Retry'),
+                          child: Text(context.l10n.retry),
                         ),
                       ],
                     ),
@@ -233,56 +235,56 @@ class _DriverFormScreenState extends ConsumerState<DriverFormScreen> {
                     children: [
                       SgSheetTextFormField(
                         controller: _firstName,
-                        label: 'First name *',
+                        label: context.l10n.firstName,
                         textCapitalization: TextCapitalization.words,
                         validator: (v) =>
-                            (v == null || v.trim().isEmpty) ? 'Required' : null,
+                            (v == null || v.trim().isEmpty) ? context.l10n.requiredLabel : null,
                       ),
                       const SizedBox(height: 12),
                       SgSheetTextFormField(
                         controller: _lastName,
-                        label: 'Last name *',
+                        label: context.l10n.lastName,
                         textCapitalization: TextCapitalization.words,
                         validator: (v) =>
-                            (v == null || v.trim().isEmpty) ? 'Required' : null,
+                            (v == null || v.trim().isEmpty) ? context.l10n.requiredLabel : null,
                       ),
                       const SizedBox(height: 12),
                       SgSheetTextFormField(
                         controller: _phone,
-                        label: 'Phone *',
+                        label: context.l10n.phone2,
                         keyboardType: TextInputType.phone,
                         prefixIcon: Icons.phone_outlined,
                         validator: (v) =>
-                            (v == null || v.trim().isEmpty) ? 'Required' : null,
+                            (v == null || v.trim().isEmpty) ? context.l10n.requiredLabel : null,
                       ),
                       const SizedBox(height: 12),
                       SgSheetTextFormField(
                         controller: _email,
-                        label: 'Email *',
+                        label: context.l10n.email,
                         keyboardType: TextInputType.emailAddress,
                         prefixIcon: Icons.email_outlined,
                         validator: (v) {
                           final t = v?.trim() ?? '';
-                          if (t.isEmpty) return 'Required';
-                          if (!t.contains('@')) return 'Enter a valid email';
+                          if (t.isEmpty) return context.l10n.requiredLabel;
+                          if (!t.contains('@')) return context.l10n.enterValidEmail;
                           return null;
                         },
                       ),
                       const SizedBox(height: 12),
                       SgSheetTextFormField(
                         controller: _license,
-                        label: 'License number *',
+                        label: context.l10n.licenseNumber,
                         validator: (v) =>
-                            (v == null || v.trim().isEmpty) ? 'Required' : null,
+                            (v == null || v.trim().isEmpty) ? context.l10n.requiredLabel : null,
                       ),
                       const SizedBox(height: 12),
                       ListTile(
                         contentPadding: EdgeInsets.zero,
-                        title: const Text('License expiry *'),
+                        title: Text(context.l10n.licenseExpiry),
                         subtitle: Text(
                           _licenseExpiry != null
                               ? df.format(_licenseExpiry!.toLocal())
-                              : 'Select date',
+                              : context.l10n.selectDate,
                         ),
                         trailing: const Icon(Icons.calendar_today_outlined),
                         onTap: () => _pickDate(
@@ -293,11 +295,11 @@ class _DriverFormScreenState extends ConsumerState<DriverFormScreen> {
                       ),
                       ListTile(
                         contentPadding: EdgeInsets.zero,
-                        title: const Text('Date of birth *'),
+                        title: Text(context.l10n.dateOfBirth),
                         subtitle: Text(
                           _dateOfBirth != null
                               ? df.format(_dateOfBirth!.toLocal())
-                              : 'Select date',
+                              : context.l10n.selectDate,
                         ),
                         trailing: const Icon(Icons.cake_outlined),
                         onTap: () => _pickDate(
@@ -316,20 +318,20 @@ class _DriverFormScreenState extends ConsumerState<DriverFormScreen> {
                       const SizedBox(height: 12),
                       SgSheetTextFormField(
                         controller: _address,
-                        label: 'Address',
+                        label: context.l10n.address,
                         maxLines: 2,
                         textCapitalization: TextCapitalization.sentences,
                       ),
                       const SizedBox(height: 12),
                       SgSheetTextFormField(
                         controller: _emergencyName,
-                        label: 'Emergency contact name',
+                        label: context.l10n.emergencyContactName,
                         textCapitalization: TextCapitalization.words,
                       ),
                       const SizedBox(height: 12),
                       SgSheetTextFormField(
                         controller: _emergencyPhone,
-                        label: 'Emergency contact phone',
+                        label: context.l10n.emergencyContactPhone,
                         keyboardType: TextInputType.phone,
                         prefixIcon: Icons.phone_outlined,
                       ),
@@ -337,8 +339,8 @@ class _DriverFormScreenState extends ConsumerState<DriverFormScreen> {
                         const SizedBox(height: 8),
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
-                          title: const Text('Active'),
-                          subtitle: Text('Current status: $_status'),
+                          title: Text(context.l10n.active),
+                          subtitle: Text(context.l10n.currentStatus(_status)),
                           value: _isActive,
                           onChanged: (v) => setState(() => _isActive = v),
                         ),
@@ -354,8 +356,8 @@ class _DriverFormScreenState extends ConsumerState<DriverFormScreen> {
                                     CircularProgressIndicator(strokeWidth: 2),
                               )
                             : Text(widget.isEdit
-                                ? 'Save changes'
-                                : 'Create driver'),
+                                ? context.l10n.saveChanges
+                                : context.l10n.createDriver),
                       ),
                     ],
                   ),

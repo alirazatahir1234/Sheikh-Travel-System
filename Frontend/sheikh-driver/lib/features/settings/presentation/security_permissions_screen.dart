@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:sheikh_go_driver/l10n/generated/app_localizations.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../../features/auth/data/auth_repository.dart';
 import '../../../features/auth/domain/auth_models.dart';
 import '../domain/settings_access.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// Role-leveled Security & Permissions summary (read-only from session).
 class SecurityPermissionsScreen extends ConsumerWidget {
@@ -54,7 +54,7 @@ class SecurityPermissionsScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  session.companyName ?? 'Company #${session.companyId}',
+                  session.companyName ?? context.l10n.company(session.companyId),
                   style: TextStyle(color: p.textSecondary, fontSize: 13),
                 ),
                 const SizedBox(height: 8),
@@ -141,10 +141,10 @@ class SecurityPermissionsScreen extends ConsumerWidget {
   }
 
   String _levelLabel(FleetSession session) {
-    if (session.hasRole(FleetRole.superAdmin)) return 'Platform';
+    if (session.hasRole(FleetRole.superAdmin)) return L10n.current.platform;
     if (session.hasRole(FleetRole.tenantAdmin) ||
         session.hasRole(FleetRole.owner)) {
-      return 'Company';
+      return L10n.current.company2;
     }
     if (session.hasAnyRole(const [
       FleetRole.fleetManager,
@@ -152,9 +152,9 @@ class SecurityPermissionsScreen extends ConsumerWidget {
       FleetRole.dispatcher,
       FleetRole.gpsOperator,
     ])) {
-      return 'Operations';
+      return L10n.current.operations;
     }
-    if (session.isDriverSession) return 'Driver';
-    return 'Standard';
+    if (session.isDriverSession) return L10n.current.driver;
+    return L10n.current.standard;
   }
 }

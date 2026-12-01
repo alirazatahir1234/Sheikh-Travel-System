@@ -5,6 +5,7 @@ import '../../../../shared/widgets/sg_ui.dart';
 import '../../domain/fleet_models.dart';
 import '../../domain/gps_freshness.dart';
 import 'fleet_kpi_strip.dart';
+import '../../../../core/l10n/l10n.dart';
 
 class FleetVehicleTile extends StatelessWidget {
   const FleetVehicleTile({super.key, required this.vehicle});
@@ -43,10 +44,10 @@ class FleetVehicleTile extends StatelessWidget {
   }
 
   static String _badgeLabel(FleetVehicleLocation v) {
-    if (v.status == FleetTrackStatus.neverSeen) return 'Unknown';
+    if (v.status == FleetTrackStatus.neverSeen) return L10n.current.unknown;
     if (v.status == FleetTrackStatus.offline ||
         !hasValidFleetCoords(v.latitude, v.longitude)) {
-      return 'Offline';
+      return L10n.current.offline;
     }
     return v.status.label;
   }
@@ -105,7 +106,7 @@ class _CompactOfflineCard extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(
-          'Driver: ${(vehicle.driverName ?? '').trim().isEmpty ? 'Not assigned' : vehicle.driverName!}',
+          context.l10n.driver2((vehicle.driverName ?? '').trim().isEmpty ? context.l10n.notAssigned : vehicle.driverName!),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
@@ -116,7 +117,7 @@ class _CompactOfflineCard extends StatelessWidget {
         ),
         const SizedBox(height: 2),
         Text(
-          'Last seen: $lastSeen',
+          context.l10n.lastSeen(lastSeen),
           style: TextStyle(
             fontSize: 12,
             color: context.sg.textSecondary,
@@ -128,7 +129,7 @@ class _CompactOfflineCard extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                '⚠ Not reporting recently',
+                context.l10n.notReportingRecently,
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -136,9 +137,9 @@ class _CompactOfflineCard extends StatelessWidget {
                 ),
               ),
             ),
-            const Text(
-              'View →',
-              style: TextStyle(
+            Text(
+              context.l10n.view,
+              style: const TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
                 color: AppColors.primary,
@@ -166,7 +167,7 @@ class _OnlineCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final metrics = <_MetricItem>[
       _MetricItem(
-        'Speed',
+        context.l10n.speed,
         formatDisplaySpeedLabel(
           speed: vehicle.speed,
           ignition: vehicle.ignition,
@@ -177,14 +178,14 @@ class _OnlineCard extends StatelessWidget {
         ),
       ),
       _MetricItem('GPS', _gpsStatusLabel(vehicle)),
-      _MetricItem('Last GPS update', formatRelativeAge(vehicle.lastUpdated)),
+      _MetricItem(context.l10n.lastGpsUpdate, formatRelativeAge(vehicle.lastUpdated)),
       _MetricItem(
-        'Ignition',
+        context.l10n.ignition,
         vehicle.ignition == true
             ? 'ON'
             : vehicle.ignition == false
                 ? 'OFF'
-                : 'Not available',
+                : context.l10n.notAvailable,
       ),
     ];
 
@@ -231,7 +232,7 @@ class _OnlineCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Driver: ${(vehicle.driverName ?? '').trim().isEmpty ? 'Not assigned' : vehicle.driverName!}',
+                    context.l10n.driver2((vehicle.driverName ?? '').trim().isEmpty ? context.l10n.notAssigned : vehicle.driverName!),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -264,11 +265,11 @@ class _OnlineCard extends StatelessWidget {
           ),
         ],
         const SizedBox(height: 8),
-        const Align(
+        Align(
           alignment: AlignmentDirectional.centerEnd,
           child: Text(
-            'View →',
-            style: TextStyle(
+            context.l10n.view,
+            style: const TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w700,
               color: AppColors.primary,
@@ -280,11 +281,11 @@ class _OnlineCard extends StatelessWidget {
   }
 
   static String _gpsStatusLabel(FleetVehicleLocation v) {
-    if (!hasValidFleetCoords(v.latitude, v.longitude)) return 'No GPS data';
-    if (v.lastUpdated == null) return 'Position available';
+    if (!hasValidFleetCoords(v.latitude, v.longitude)) return L10n.current.noGpsData;
+    if (v.lastUpdated == null) return L10n.current.positionAvailable;
     final sec = DateTime.now().difference(v.lastUpdated!).inSeconds;
-    if (sec <= 120) return 'Live';
-    return 'Position available';
+    if (sec <= 120) return L10n.current.live;
+    return L10n.current.positionAvailable;
   }
 }
 

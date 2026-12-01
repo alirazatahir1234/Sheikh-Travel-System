@@ -34,26 +34,14 @@ class DriverDashboardSummary {
 
   factory DriverDashboardSummary.fromJson(Map<String, dynamic> json) {
     return DriverDashboardSummary(
-      assignedTripsToday: json['assignedTripsToday'] as int? ??
-          json['AssignedTripsToday'] as int? ??
-          0,
-      completedToday:
-          json['completedToday'] as int? ?? json['CompletedToday'] as int? ?? 0,
-      clockedIn:
-          json['clockedIn'] as bool? ?? json['ClockedIn'] as bool? ?? false,
-      currentVehicle: json['currentVehicle'] as String? ??
-          json['CurrentVehicle'] as String?,
-      currentVehiclePlate: json['currentVehiclePlate'] as String? ??
-          json['CurrentVehiclePlate'] as String?,
-      earningsThisWeek: (json['earningsThisWeek'] as num?)?.toDouble() ??
-          (json['EarningsThisWeek'] as num?)?.toDouble() ??
-          0.0,
-      unreadNotifications: json['unreadNotifications'] as int? ??
-          json['UnreadNotifications'] as int? ??
-          0,
-      driverStatus: json['driverStatus'] as String? ??
-          json['DriverStatus'] as String? ??
-          'Available',
+      assignedTripsToday: json['assignedTripsToday'] as int? ?? 0,
+      completedToday: json['completedToday'] as int? ?? 0,
+      clockedIn: json['clockedIn'] as bool? ?? false,
+      currentVehicle: json['currentVehicle'] as String?,
+      currentVehiclePlate: json['currentVehiclePlate'] as String?,
+      earningsThisWeek: (json['earningsThisWeek'] as num?)?.toDouble() ?? 0.0,
+      unreadNotifications: json['unreadNotifications'] as int? ?? 0,
+      driverStatus: json['driverStatus'] as String? ?? 'Available',
     );
   }
 
@@ -120,14 +108,14 @@ class FuelAnalyticsSummary {
   }
 
   factory FuelAnalyticsSummary.fromJson(Map<String, dynamic> json) {
-    final dailyRaw = json['daily'] ?? json['Daily'];
+    final dailyRaw = json['daily'];
     double todayLiters = 0;
     double todayCost = 0;
     final today = DateTime.now().toUtc();
     if (dailyRaw is List) {
-      for (final row in dailyRaw.whereType<Map>()) {
+      for (final row in dailyRaw.whereType<Map<dynamic, dynamic>>()) {
         final map = Map<String, dynamic>.from(row);
-        final dateRaw = map['date'] ?? map['Date'];
+        final dateRaw = map['date'];
         final d = dateRaw == null
             ? null
             : DateTime.tryParse(dateRaw.toString())?.toUtc();
@@ -136,22 +124,18 @@ class FuelAnalyticsSummary {
             d.month == today.month &&
             d.day == today.day) {
           todayLiters =
-              (map['liters'] as num? ?? map['Liters'] as num? ?? 0).toDouble();
+              (map['liters'] as num? ?? 0).toDouble();
           todayCost =
-              (map['cost'] as num? ?? map['Cost'] as num? ?? 0).toDouble();
+              (map['cost'] as num? ?? 0).toDouble();
           break;
         }
       }
     }
     return FuelAnalyticsSummary(
-      totalLiters:
-          (json['totalLiters'] as num? ?? json['TotalLiters'] as num? ?? 0)
+      totalLiters: (json['totalLiters'] as num? ?? 0)
               .toDouble(),
-      totalCost: (json['totalCost'] as num? ?? json['TotalCost'] as num? ?? 0)
-          .toDouble(),
-      fleetLitersPer100Km: (json['fleetLitersPer100Km'] as num? ??
-              json['FleetLitersPer100Km'] as num?)
-          ?.toDouble(),
+      totalCost: (json['totalCost'] as num? ?? 0).toDouble(),
+      fleetLitersPer100Km: (json['fleetLitersPer100Km'] as num?)?.toDouble(),
       todayLiters: todayLiters,
       todayCost: todayCost,
     );

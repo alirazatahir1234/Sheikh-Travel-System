@@ -17,6 +17,7 @@ import '../domain/dashboard_layout.dart';
 import '../domain/dashboard_models.dart';
 import '../domain/dashboard_role.dart';
 import '../presentation/dashboard_layout_registry.dart';
+import '../../../core/errors/app_exception.dart';
 
 final dashboardApiProvider = Provider<DashboardApi>(
   (ref) => DashboardApi(
@@ -317,7 +318,9 @@ class DashboardApi {
       ];
 
   Future<GpsOperatorSummary> _getOperatorSummary() async {
-    final res = await _dio.get(ApiEndpoints.gpsOperatorSummary);
+    final res = await _dio.get<Map<String, dynamic>>(
+      ApiEndpoints.gpsOperatorSummary,
+    );
     return GpsOperatorSummary.fromJson(ApiResponseParser.dataMap(res.data));
   }
 
@@ -503,7 +506,7 @@ class DashboardApi {
     final res =
         await _dio.get<Map<String, dynamic>>(ApiEndpoints.maintenanceDashboard);
     final map = ApiResponseParser.dataMap(res.data);
-    final kpis = map['kpis'] ?? map['Kpis'] ?? map;
+    final kpis = map['kpis'] ?? map;
     if (kpis is Map) {
       return MaintenanceKpis.fromJson(Map<String, dynamic>.from(kpis));
     }
@@ -523,18 +526,9 @@ class DashboardApi {
     );
     final body = res.data;
     ApiResponseParser.ensureSuccess(body);
-    final data = body?['data'];
-    List<GpsAlertEvent> events;
-    if (data is List) {
-      events = data
-          .whereType<Map>()
-          .map((e) => GpsAlertEvent.fromJson(Map<String, dynamic>.from(e)))
-          .toList();
-    } else {
-      events = ApiResponseParser.pagedItems(body)
-          .map(GpsAlertEvent.fromJson)
-          .toList();
-    }
+    final events = ApiResponseParser.pagedItems(body)
+        .map(GpsAlertEvent.fromJson)
+        .toList();
     events.sort((a, b) => b.timestamp.compareTo(a.timestamp));
     return events.take(20).toList();
   }
@@ -830,19 +824,18 @@ class DashboardApi {
       return items
           .where((raw) {
             final n =
-                (raw['bookingNumber'] ?? raw['BookingNumber'] ?? '').toString();
+                (raw['bookingNumber'] ?? '').toString();
             final c =
-                (raw['customerName'] ?? raw['CustomerName'] ?? '').toString();
+                (raw['customerName'] ?? '').toString();
             return n.toLowerCase().contains(lq) || c.toLowerCase().contains(lq);
           })
           .take(10)
           .map((raw) {
-            final id = raw['id'] as int? ?? raw['Id'] as int? ?? 0;
+            final id = raw['id'] as int? ?? 0;
             final n =
-                (raw['bookingNumber'] ?? raw['BookingNumber'] ?? 'Booking')
-                    .toString();
+                (raw['bookingNumber'] ?? 'Booking').toString();
             final c =
-                (raw['customerName'] ?? raw['CustomerName'] ?? '').toString();
+                (raw['customerName'] ?? '').toString();
             return DashboardSearchHit(
               kind: 'booking',
               title: n,
@@ -887,13 +880,7 @@ class DashboardApi {
     );
     final body = res.data;
     ApiResponseParser.ensureSuccess(body);
-    final data = body?['data'];
-    if (data is List) {
-      return data
-          .whereType<Map>()
-          .map((e) => OpsTripListItem.fromJson(Map<String, dynamic>.from(e)))
-          .toList();
-    }
+    // pagedItems reads a plain list or a paged {items} object.
     return ApiResponseParser.pagedItems(body)
         .map(OpsTripListItem.fromJson)
         .toList();
@@ -941,18 +928,8 @@ class DashboardApi {
         'archived': false,
       },
     );
-    final data = res.data?['data'];
-    List list;
-    if (data is Map<String, dynamic>) {
-      list = (data['items'] as List?) ?? [];
-    } else if (data is List) {
-      list = data;
-    } else {
-      list = [];
-    }
-    return list
-        .whereType<Map>()
-        .map((e) => AppNotification.fromJson(Map<String, dynamic>.from(e)))
+    return ApiResponseParser.pagedItems(res.data)
+        .map(AppNotification.fromJson)
         .toList();
   }
 
@@ -961,11 +938,13 @@ class DashboardApi {
       final unreadRes = await _dio.get<Map<String, dynamic>>(
         ApiEndpoints.staffNotificationsUnreadCount,
       );
-      final data = unreadRes.data?['data'];
-      if (data is int) return data;
-      if (data is num) return data.toInt();
-      if (data is Map) {
-        final map = Map<String, dynamic>.from(data);
+      final body = unreadRes.data;
+      ApiResponseParser.ensureSuccess(body);
+      try {
+        return ApiResponseParser.dataInt(body);
+      } on ValidationException {
+        // Some versions send {count} / {unreadCount} instead of a number.
+        final map = ApiResponseParser.dataMap(body);
         return (map['count'] as num?)?.toInt() ??
             (map['unreadCount'] as num?)?.toInt() ??
             0;
@@ -1080,10 +1059,7 @@ class DashboardApi {
       ApiEndpoints.timeline,
       queryParameters: {'page': 1, 'pageSize': pageSize},
     );
-    final body = res.data;
-    final list = (body?['data'] as List?) ?? (body?['items'] as List?) ?? [];
-    return list.whereType<Map>().map((raw) {
-      final json = Map<String, dynamic>.from(raw);
+    return ApiResponseParser.pagedItems(res.data).map((json) {
       final at = DateTime.tryParse(json['eventTime']?.toString() ?? '') ??
           DateTime.now();
       return ActivityItem(
@@ -1106,18 +1082,8 @@ class DashboardApi {
         'archived': false,
       },
     );
-    final data = res.data?['data'];
-    List list;
-    if (data is Map<String, dynamic>) {
-      list = (data['items'] as List?) ?? [];
-    } else if (data is List) {
-      list = data;
-    } else {
-      list = [];
-    }
-    return list
-        .whereType<Map>()
-        .map((e) => AppNotification.fromJson(Map<String, dynamic>.from(e)))
+    return ApiResponseParser.pagedItems(res.data)
+        .map(AppNotification.fromJson)
         .toList();
   }
 
@@ -1280,7 +1246,7 @@ class DashboardApi {
   Future<void> setStatus(String status) async {
     final session = _session();
     if (session != null && !session.isDriverOnly) return;
-    await _dio.post(ApiEndpoints.driverStatus, data: {'status': status});
+    await _dio.post<dynamic>(ApiEndpoints.driverStatus, data: {'status': status});
   }
 
   Future<T> _safeTagged<T>(

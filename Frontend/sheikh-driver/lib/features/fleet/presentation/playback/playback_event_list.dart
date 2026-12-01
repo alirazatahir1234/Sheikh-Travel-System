@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/constants/app_theme.dart';
 import '../../domain/fleet_models.dart';
 import 'playback_helpers.dart';
+import '../../../../core/l10n/l10n.dart';
 
 class PlaybackEventList extends StatelessWidget {
   const PlaybackEventList({
@@ -30,8 +31,8 @@ class PlaybackEventList extends StatelessWidget {
         _TimelineItem(
           time: s.startTime,
           label: s.durationMinutes >= 120
-              ? 'Parking (${formatDurationMinutesCompact(s.durationMinutes)})'
-              : 'Stop (${formatDurationMinutesCompact(s.durationMinutes)})',
+              ? context.l10n.parking2(formatDurationMinutesCompact(s.durationMinutes))
+              : context.l10n.stop2(formatDurationMinutesCompact(s.durationMinutes)),
           detail: shortAddressOrCoords(s),
           icon: Icons.stop_circle_outlined,
           color: AppColors.warning,
@@ -47,7 +48,7 @@ class PlaybackEventList extends StatelessWidget {
     ]..sort((a, b) => a.time.compareTo(b.time));
     if (items.isEmpty) {
       return Text(
-        'No events in this trip',
+        context.l10n.noEventsInThisTrip,
         style: TextStyle(
           fontSize: 12,
           color: context.sg.textMuted,

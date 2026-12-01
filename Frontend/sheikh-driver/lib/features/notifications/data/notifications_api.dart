@@ -4,6 +4,8 @@ import '../../../core/api/api_endpoints.dart';
 import '../../../core/api/dio_client.dart';
 import '../../auth/data/auth_repository.dart';
 import '../domain/notification_models.dart';
+import '../../../core/api/api_response.dart';
+import '../../../core/errors/app_exception.dart';
 
 final notificationsApiProvider = Provider<NotificationsApi>((ref) {
   return NotificationsApi(
@@ -53,43 +55,35 @@ class NotificationsApi {
         if (module != null && module.isNotEmpty) 'module': module,
       },
     );
-    final data = res.data?['data'];
-    List list;
-    if (data is Map<String, dynamic>) {
-      list = (data['items'] as List?) ?? [];
-    } else if (data is List) {
-      list = data;
-    } else {
-      list = const [];
-    }
-    return list
-        .cast<Map<String, dynamic>>()
+    return ApiResponseParser.pagedItems(res.data)
         .map(AppNotification.fromJson)
         .toList();
   }
 
   Future<int> unreadCount() async {
     final res = await _dio.get<Map<String, dynamic>>(_unreadPath);
-    final data = res.data?['data'];
-    if (data is int) return data;
-    if (data is num) return data.toInt();
-    return 0;
+    ApiResponseParser.ensureSuccess(res.data);
+    try {
+      return ApiResponseParser.dataInt(res.data);
+    } on ValidationException {
+      return 0;
+    }
   }
 
   Future<void> markRead(List<int>? ids) async {
     // Always send a JSON array. null → [] (mark all); avoids empty-body binding failures.
-    await _dio.put(_readPath, data: ids ?? const <int>[]);
+    await _dio.put<dynamic>(_readPath, data: ids ?? const <int>[]);
   }
 
   Future<void> archive(List<int> ids) async {
-    await _dio.post(_archivePath, data: {'ids': ids});
+    await _dio.post<dynamic>(_archivePath, data: {'ids': ids});
   }
 
   Future<void> restore(List<int> ids) async {
-    await _dio.post(_restorePath, data: {'ids': ids});
+    await _dio.post<dynamic>(_restorePath, data: {'ids': ids});
   }
 
   Future<void> delete(int id) async {
-    await _dio.delete(_byId(id));
+    await _dio.delete<dynamic>(_byId(id));
   }
 }

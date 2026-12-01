@@ -232,7 +232,7 @@ class DriversHubNotifier extends AutoDisposeAsyncNotifier<DriversHubState> {
 
 final driverDetailProvider =
     FutureProvider.autoDispose.family<DriverDetail, int>((ref, id) {
-  if (ref.keepAliveForSession() == null) {
+  if (ref.keepAliveForSessionFor(kDetailCacheTtl) == null) {
     return Future.error(StateError('Not signed in'));
   }
   return ref.read(driversApiProvider).getById(id);
@@ -240,7 +240,7 @@ final driverDetailProvider =
 
 final driverPerformanceProvider = FutureProvider.autoDispose
     .family<DriverPerformanceSummary?, int>((ref, id) async {
-  if (ref.keepAliveForSession() == null) return null;
+  if (ref.keepAliveForSessionFor(kDetailCacheTtl) == null) return null;
   try {
     return await ref.read(driversApiProvider).performance(id);
   } catch (_) {
@@ -250,7 +250,7 @@ final driverPerformanceProvider = FutureProvider.autoDispose
 
 final driverViolationsProvider = FutureProvider.autoDispose
     .family<List<DriverViolation>, int>((ref, id) async {
-  if (ref.keepAliveForSession() == null) return const [];
+  if (ref.keepAliveForSessionFor(kDetailCacheTtl) == null) return const [];
   try {
     return await ref.read(driversApiProvider).violations(id);
   } catch (_) {
@@ -260,7 +260,7 @@ final driverViolationsProvider = FutureProvider.autoDispose
 
 final driverAttendanceProvider = FutureProvider.autoDispose
     .family<List<DriverAttendanceRow>, int>((ref, id) async {
-  if (ref.keepAliveForSession() == null) return const [];
+  if (ref.keepAliveForSessionFor(kDetailCacheTtl) == null) return const [];
   try {
     return await ref.read(driversApiProvider).attendance(id);
   } catch (_) {
@@ -270,7 +270,7 @@ final driverAttendanceProvider = FutureProvider.autoDispose
 
 final driverDocumentsProvider = FutureProvider.autoDispose
     .family<List<DriverDocumentItem>, int>((ref, id) async {
-  if (ref.keepAliveForSession() == null) return const [];
+  if (ref.keepAliveForSessionFor(kDetailCacheTtl) == null) return const [];
   try {
     return await ref.read(driversApiProvider).documents(id);
   } catch (_) {

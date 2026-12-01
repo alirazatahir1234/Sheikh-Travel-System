@@ -18,6 +18,7 @@ import '../../../shared/widgets/sg_ui.dart';
 import '../../fleet/domain/fleet_models.dart';
 import '../../settings/domain/settings_access.dart';
 import '../services/background_gps_tracker.dart';
+import '../services/gps_session_store.dart';
 import '../services/signalr_service.dart';
 import 'background_location_disclosure.dart';
 import '../../../core/time/tenant_time.dart';
@@ -42,6 +43,7 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> {
   String? _serverAddress;
   DateTime? _lastServerFixAt;
   StreamSubscription<String>? _statusSub;
+  StreamSubscription<void>? _sosSub;
   StreamSubscription<LiveLocationUpdate>? _locationSub;
   Timer? _fallbackPoll;
   int? _trackingVehicleId;
@@ -50,7 +52,23 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> {
   @override
   void initState() {
     super.initState();
-    _statusSub = SignalRService.instance.statusStream.listen((status) {
+    // Reopened while background sharing keeps the socket up: start from the
+    // real link state and the vehicle being tracked, not from defaults.
+    final signalR = SignalRService.instance;
+    _signalrStatus = signalR.currentStatus;
+    if (BackgroundGpsTracker.instance.isTracking) {
+      _trackingVehicleId = GpsSessionStore.vehicleId ?? signalR.joinedVehicleId;
+    }
+    _sosSub = signalR.sosAlerts.listen((_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('SOS alert received for this vehicle'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    });
+    _statusSub = signalR.statusStream.listen((status) {
       if (!mounted) return;
       setState(() => _signalrStatus = status);
       if (status == 'connected') {
@@ -75,13 +93,14 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> {
 
   @override
   void dispose() {
-    _statusSub?.cancel();
-    _locationSub?.cancel();
+    unawaited(_statusSub?.cancel());
+    unawaited(_sosSub?.cancel());
+    unawaited(_locationSub?.cancel());
     _fallbackPoll?.cancel();
     // Keep SignalR alive while background GPS sharing is still active.
     // Disconnect only when the user stops sharing (see _stopTracking).
     if (!BackgroundGpsTracker.instance.isTracking) {
-      SignalRService.instance.disconnect();
+      unawaited(SignalRService.instance.disconnect());
     }
     super.dispose();
   }
@@ -105,7 +124,7 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> {
   Future<void> _pollVehicleGps(int vehicleId) async {
     try {
       final res =
-          await ref.read(dioProvider).get(ApiEndpoints.vehicleGps(vehicleId));
+          await ref.read(dioProvider).get<dynamic>(ApiEndpoints.vehicleGps(vehicleId));
       final data = res.data;
       if (data is! Map) return;
       final map = Map<String, dynamic>.from(data);
@@ -150,7 +169,7 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> {
 
     await SignalRService.instance.connect(
       (type, id) async {
-        await ref.read(dioProvider).post(ApiEndpoints.completeCommand(id));
+        await ref.read(dioProvider).post<dynamic>(ApiEndpoints.completeCommand(id));
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -206,7 +225,7 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> {
     _fallbackPoll?.cancel();
     _fallbackPoll = null;
     _trackingVehicleId = null;
-    await ref.read(backgroundGpsProvider).stop();
+    await ref.read(backgroundGpsProvider).stop(flushBacklog: true);
     await SignalRService.instance.disconnect();
   }
 
@@ -412,5 +431,77 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _showSosDialog(Position? position) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.sos, color: AppColors.error),
+            SizedBox(width: 8),
+            Text('Send SOS Alert', style: TextStyle(color: AppColors.error)),
+          ],
+        ),
+        content: const Text(
+          'This will immediately alert your dispatcher with your current location. Only use in an emergency.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+            child: const Text('Send SOS'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    if (position == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Location required for SOS. Enable GPS and wait for a fix, then try again.',
+          ),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
+
+    try {
+      await ref.read(dioProvider).post<dynamic>(
+        ApiEndpoints.sos,
+        data: {
+          'latitude': position.latitude,
+          'longitude': position.longitude,
+        },
+      );
+      // ignore: unawaited_futures
+      AnalyticsService.instance.sosSent();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('SOS alert sent to dispatcher'),
+            backgroundColor: AppColors.error,
+            duration: Duration(seconds: 5),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+              content: Text('SOS failed: ${ErrorHandler.message(e)}'),
+              backgroundColor: AppColors.error),
+        );
+      }
+    }
   }
 }

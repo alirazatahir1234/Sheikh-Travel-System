@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/app_theme.dart';
@@ -8,21 +9,22 @@ import '../../../features/fleet/data/fleet_api.dart';
 import '../../../features/fleet/domain/fleet_models.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import '../../../shared/widgets/sg_keyboard_fields.dart';
+import '../../../core/l10n/l10n.dart';
 
 enum AssignPickerContext { driver, booking, trip, vehicle }
 
 String _vehicleSubtitle(AssignPickerContext ctx) => switch (ctx) {
-      AssignPickerContext.driver => 'Select a vehicle for this driver',
-      AssignPickerContext.booking => 'Select a vehicle for this booking',
-      AssignPickerContext.trip => 'Select a vehicle for this trip',
-      AssignPickerContext.vehicle => 'Select a vehicle',
+      AssignPickerContext.driver => L10n.current.selectVehicleForThisDriver,
+      AssignPickerContext.booking => L10n.current.selectVehicleForThisBooking,
+      AssignPickerContext.trip => L10n.current.selectVehicleForThisTrip,
+      AssignPickerContext.vehicle => L10n.current.selectVehicle,
     };
 
 String _driverSubtitle(AssignPickerContext ctx) => switch (ctx) {
-      AssignPickerContext.driver => 'Select a driver',
-      AssignPickerContext.booking => 'Select a driver for this booking',
-      AssignPickerContext.trip => 'Select a driver for this trip',
-      AssignPickerContext.vehicle => 'Select a driver for this vehicle',
+      AssignPickerContext.driver => L10n.current.selectDriver,
+      AssignPickerContext.booking => L10n.current.selectDriverForThisBooking,
+      AssignPickerContext.trip => L10n.current.selectDriverForThisTrip,
+      AssignPickerContext.vehicle => L10n.current.selectDriverForThisVehicle,
     };
 
 Future<int?> pickDriverId(
@@ -97,7 +99,7 @@ class _DriverPickerSheetState extends ConsumerState<_DriverPickerSheet> {
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
   }
 
   Future<void> _load() async {
@@ -149,20 +151,20 @@ class _DriverPickerSheetState extends ConsumerState<_DriverPickerSheet> {
     }).toList();
 
     return _AssignPickerShell(
-      title: 'Assign driver',
+      title: context.l10n.assignDriver,
       subtitle: widget.subtitle,
-      searchHint: 'Search name or phone…',
+      searchHint: context.l10n.searchNameOrPhone,
       query: _query,
       onQueryChanged: (v) => setState(() => _query = v),
       loading: _loading,
       error: _error,
       onRetry: _load,
       emptyIcon: Icons.groups_outlined,
-      emptyTitle: 'No drivers available',
+      emptyTitle: context.l10n.noDriversAvailable,
       itemCount: visible.length,
       itemBuilder: (context, i) {
         final d = visible[i];
-        final name = d.fullName.trim().isEmpty ? 'Driver' : d.fullName.trim();
+        final name = d.fullName.trim().isEmpty ? context.l10n.driver : d.fullName.trim();
         final block = driverAssignmentBlockReason(
           isActive: d.isActive,
           status: d.status,
@@ -172,7 +174,7 @@ class _DriverPickerSheetState extends ConsumerState<_DriverPickerSheet> {
         );
         final vehicleLine = d.assignedVehicleRegistration ??
             d.assignedVehicleName ??
-            'No vehicle';
+            context.l10n.noVehicle;
         return ListTile(
           enabled: block == null,
           contentPadding:
@@ -228,7 +230,7 @@ class _VehiclePickerSheetState extends ConsumerState<_VehiclePickerSheet> {
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
   }
 
   Future<void> _load() async {
@@ -268,19 +270,18 @@ class _VehiclePickerSheetState extends ConsumerState<_VehiclePickerSheet> {
       final ok = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Vehicle already assigned'),
+          title: Text(context.l10n.vehicleAlreadyAssigned),
           content: Text(
-            '${v.name} (${v.registrationNumber}) is assigned to $assignee. '
-            'Reassigning will transfer this vehicle to the selected driver.',
+            context.l10n.isAssignedToReassigningWillTransfer(v.name, v.registrationNumber, assignee),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel'),
+              child: Text(context.l10n.cancel),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Transfer'),
+              child: Text(context.l10n.transfer),
             ),
           ],
         ),
@@ -306,23 +307,23 @@ class _VehiclePickerSheetState extends ConsumerState<_VehiclePickerSheet> {
     }).toList();
 
     return _AssignPickerShell(
-      title: 'Assign vehicle',
+      title: context.l10n.assignVehicle,
       subtitle: widget.subtitle,
-      searchHint: 'Search name, plate, or driver…',
+      searchHint: context.l10n.searchNamePlateOrDriver,
       query: _query,
       onQueryChanged: (v) => setState(() => _query = v),
       loading: _loading,
       error: _error,
       onRetry: _load,
       emptyIcon: Icons.local_shipping_outlined,
-      emptyTitle: 'No vehicles available',
+      emptyTitle: context.l10n.noVehiclesAvailable,
       itemCount: visible.length,
       itemBuilder: (context, i) {
         final v = visible[i];
         final assignee = v.hasAssignee
             ? (v.driverName?.trim().isNotEmpty == true
                 ? v.driverName!.trim()
-                : 'Driver #${v.driverId}')
+                : context.l10n.driver4(v.driverId ?? 0))
             : null;
         final subtitle = [
           v.registrationNumber,
@@ -441,7 +442,7 @@ class _AssignPickerShell extends StatelessWidget {
                                 title: emptyTitle,
                                 subtitle: query.trim().isEmpty
                                     ? null
-                                    : 'No matches for “$query”. Try another search.',
+                                    : context.l10n.noMatchesForTryAnotherSearch(query),
                               )
                             : ListView.separated(
                                 itemCount: itemCount,

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../../../core/l10n/l10n.dart';
 
 /// Parsed fleet summary for chat cards (from backend JSON only).
 class AiFleetStatusSummary {
@@ -221,7 +222,7 @@ List<AiAssistantAlertCard> _alertsFromFleetHealth(Map<String, dynamic> root) {
   if (critical <= 0) return const [];
   return [
     AiAssistantAlertCard(
-      title: 'Critical alerts',
+      title: L10n.current.criticalAlerts,
       severity: 'Critical',
       timeLabel: '$critical active',
     ),
@@ -235,7 +236,7 @@ List<AiAssistantAlertCard> _alertsFromVehicles(List<AiFleetVehicleRow> vehicles)
       case 'sos':
         out.add(
           AiAssistantAlertCard(
-            title: v.statusLabel ?? 'SOS alert',
+            title: v.statusLabel ?? L10n.current.sosAlert,
             severity: 'Critical',
             vehicleLabel: v.registrationNumber,
             timeLabel: v.lastUpdate,
@@ -246,7 +247,7 @@ List<AiAssistantAlertCard> _alertsFromVehicles(List<AiFleetVehicleRow> vehicles)
         if (speed != null && speed >= 100) {
           out.add(
             AiAssistantAlertCard(
-              title: 'Over speeding',
+              title: L10n.current.overSpeeding,
               severity: 'Critical',
               vehicleLabel: v.registrationNumber,
               timeLabel: v.lastUpdate,

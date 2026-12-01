@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
@@ -7,6 +8,7 @@ import '../../../navigation/utils/gps_geo.dart';
 import '../../data/trip_route_loader.dart';
 import '../../domain/trip_driving_route.dart';
 import '../../domain/trip_model.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// Fixed-height route preview on Trip Details only.
 ///
@@ -61,7 +63,7 @@ class _TripMapPreviewCardState extends State<TripMapPreviewCard> {
       _routeKey = null;
       _routeStarted = false;
       _loadRouteOnce();
-      _fit();
+      unawaited(_fit());
     }
   }
 
@@ -85,7 +87,7 @@ class _TripMapPreviewCardState extends State<TripMapPreviewCard> {
     }
     _routeStarted = true;
     final dio = ProviderScope.containerOf(context).read(dioProvider);
-    TripRouteLoader(dio)
+    unawaited(TripRouteLoader(dio)
         .load(
       originLat: trip.pickupLatitude!,
       originLng: trip.pickupLongitude!,
@@ -98,8 +100,8 @@ class _TripMapPreviewCardState extends State<TripMapPreviewCard> {
         _route = route;
         _fitted = false;
       });
-      _fit();
-    });
+      unawaited(_fit());
+    }));
   }
 
   Set<Marker> _markers() {
@@ -114,7 +116,7 @@ class _TripMapPreviewCardState extends State<TripMapPreviewCard> {
             BitmapDescriptor.hueGreen,
           ),
           infoWindow: InfoWindow(
-            title: 'Pickup',
+            title: context.l10n.pickup,
             snippet: trip.pickupAddress ?? trip.routeName,
           ),
         ),
@@ -129,7 +131,7 @@ class _TripMapPreviewCardState extends State<TripMapPreviewCard> {
             BitmapDescriptor.hueRed,
           ),
           infoWindow: InfoWindow(
-            title: 'Drop-off',
+            title: context.l10n.dropOff,
             snippet: trip.dropoffAddress ?? '',
           ),
         ),
@@ -245,7 +247,7 @@ class _TripMapPreviewCardState extends State<TripMapPreviewCard> {
                     polylines: _polylines(),
                     onMapCreated: (c) {
                       _map = c;
-                      _fit();
+                      unawaited(_fit());
                     },
                   )
                 : _MapUnavailablePlaceholder(
@@ -320,8 +322,8 @@ class _RouteCaption extends StatelessWidget {
     final from = (pickup ?? '').trim();
     final to = (dropoff ?? '').trim();
     final route = from.isEmpty && to.isEmpty
-        ? 'Route'
-        : '${from.isEmpty ? 'Pickup' : from} → ${to.isEmpty ? 'Drop-off' : to}';
+        ? context.l10n.route
+        : '${from.isEmpty ? context.l10n.pickup : from} → ${to.isEmpty ? context.l10n.dropOff : to}';
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
@@ -374,8 +376,8 @@ class _MapUnavailablePlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final subtitle = canNavigate
-        ? 'Navigate still works from the address.'
-        : 'This trip has no pickup or drop-off coordinates.';
+        ? context.l10n.navigateStillWorksFromAddress
+        : context.l10n.thisTripHasNoPickupOr;
     return GestureDetector(
       onTap: onTap,
       child: ColoredBox(
@@ -393,9 +395,9 @@ class _MapUnavailablePlaceholder extends StatelessWidget {
                   color: AppColors.primary,
                 ),
                 const SizedBox(height: 8),
-                const Text(
-                  'Map needs a location',
-                  style: TextStyle(
+                Text(
+                  context.l10n.mapNeedsLocation,
+                  style: const TextStyle(
                     color: AppColors.primaryDark,
                     fontWeight: FontWeight.w800,
                     fontSize: 16,

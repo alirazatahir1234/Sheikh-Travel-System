@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
@@ -32,7 +33,7 @@ class AttendanceScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: _bg,
       appBar: AppBar(
-        title: const Text('Attendance'),
+        title: Text(AppLocalizations.of(context).attendance),
         backgroundColor: Colors.white,
         foregroundColor: _navy,
       ),
@@ -125,6 +126,7 @@ class _DriverAttendanceViewState extends ConsumerState<_DriverAttendanceView> {
           SnackBar(
               content: Text(e.message), backgroundColor: AppColors.warning),
         );
+        unawaited(ref.read(attendanceHistoryProvider.notifier).refresh());
       }
     } catch (e) {
       if (mounted) {
@@ -142,26 +144,27 @@ class _DriverAttendanceViewState extends ConsumerState<_DriverAttendanceView> {
 
   Future<void> _requestCorrection(DateTime day) async {
     final controller = TextEditingController();
+    final l10n = AppLocalizations.of(context);
     final notes = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Request correction'),
+        title: Text(l10n.attendanceRequestCorrection),
         content: TextField(
           controller: controller,
           maxLines: 3,
-          decoration: const InputDecoration(
-            hintText: 'Describe the correction needed',
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            hintText: l10n.attendanceCorrectionHint,
+            border: const OutlineInputBorder(),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
+            child: Text(l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-            child: const Text('Submit'),
+            child: Text(l10n.submit),
           ),
         ],
       ),
@@ -174,8 +177,8 @@ class _DriverAttendanceViewState extends ConsumerState<_DriverAttendanceView> {
           );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Correction request submitted'),
+          SnackBar(
+            content: Text(l10n.attendanceCorrectionSubmitted),
             backgroundColor: AppColors.success,
           ),
         );
@@ -255,7 +258,7 @@ class _DriverAttendanceViewState extends ConsumerState<_DriverAttendanceView> {
                               color: _teal, size: 20),
                           const SizedBox(width: 8),
                           Text(
-                            "Today's Attendance",
+                            l10n.attendanceToday,
                             style: TextStyle(
                               color: context.sg.textPrimary,
                               fontWeight: FontWeight.w700,
@@ -358,7 +361,7 @@ class _DriverAttendanceViewState extends ConsumerState<_DriverAttendanceView> {
                                 size: 16, color: context.sg.textSecondary),
                             const SizedBox(width: 4),
                             Text(
-                              'Location verified at clock-in',
+                              l10n.attendanceLocationVerified,
                               style: TextStyle(
                                 fontSize: 12,
                                 color: context.sg.textSecondary,
@@ -376,7 +379,7 @@ class _DriverAttendanceViewState extends ConsumerState<_DriverAttendanceView> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Overview',
+                        l10n.attendanceOverview,
                         style: TextStyle(
                           color: context.sg.textPrimary,
                           fontWeight: FontWeight.w700,
@@ -427,7 +430,7 @@ class _DriverAttendanceViewState extends ConsumerState<_DriverAttendanceView> {
                       Row(
                         children: [
                           Text(
-                            'History',
+                            l10n.attendanceHistory,
                             style: TextStyle(
                               color: context.sg.textPrimary,
                               fontWeight: FontWeight.w700,
@@ -437,7 +440,7 @@ class _DriverAttendanceViewState extends ConsumerState<_DriverAttendanceView> {
                           const Spacer(),
                           TextButton(
                             onPressed: () => _requestCorrection(DateTime.now()),
-                            child: const Text('Request correction'),
+                            child: Text(l10n.attendanceRequestCorrection),
                           ),
                         ],
                       ),
@@ -517,6 +520,7 @@ class _TeamAttendanceViewState extends ConsumerState<_TeamAttendanceView> {
   }
 
   Future<void> _correct(TeamAttendanceRow row) async {
+    final l10n = AppLocalizations.of(context);
     final session = ref.read(fleetSessionProvider);
     if (session == null ||
         !session.hasPermission(FleetPermissions.driverUpdate)) {
@@ -534,27 +538,36 @@ class _TeamAttendanceViewState extends ConsumerState<_TeamAttendanceView> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) => AlertDialog(
-          title: Text('Correct · ${row.fullName}'),
+          title: Text(l10n.attendanceCorrectTitle(row.fullName)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               DropdownButtonFormField<String>(
                 initialValue: status,
-                items: const [
-                  DropdownMenuItem(value: 'Present', child: Text('Present')),
-                  DropdownMenuItem(value: 'Absent', child: Text('Absent')),
-                  DropdownMenuItem(value: 'Late', child: Text('Late')),
+                items: [
+                  DropdownMenuItem(
+                    value: 'Present',
+                    child: Text(l10n.attendancePresent),
+                  ),
+                  DropdownMenuItem(
+                    value: 'Absent',
+                    child: Text(l10n.attendanceAbsent),
+                  ),
+                  DropdownMenuItem(
+                    value: 'Late',
+                    child: Text(l10n.attendanceLate),
+                  ),
                 ],
                 onChanged: (v) => setLocal(() => status = v ?? status),
-                decoration: const InputDecoration(labelText: 'Status'),
+                decoration: InputDecoration(labelText: l10n.status),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: notesCtrl,
                 maxLines: 2,
-                decoration: const InputDecoration(
-                  labelText: 'Notes',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: l10n.attendanceNotes,
+                  border: const OutlineInputBorder(),
                 ),
               ),
             ],
@@ -562,11 +575,11 @@ class _TeamAttendanceViewState extends ConsumerState<_TeamAttendanceView> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel'),
+              child: Text(l10n.cancel),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Save'),
+              child: Text(l10n.save),
             ),
           ],
         ),
@@ -582,8 +595,8 @@ class _TeamAttendanceViewState extends ConsumerState<_TeamAttendanceView> {
           );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Attendance updated'),
+          SnackBar(
+            content: Text(l10n.attendanceUpdated),
             backgroundColor: AppColors.success,
           ),
         );
@@ -609,7 +622,7 @@ class _TeamAttendanceViewState extends ConsumerState<_TeamAttendanceView> {
     return Scaffold(
       backgroundColor: _bg,
       appBar: AppBar(
-        title: const Text('Team Attendance'),
+        title: Text(AppLocalizations.of(context).teamAttendance),
         backgroundColor: Colors.white,
         foregroundColor: _navy,
         elevation: 0,
@@ -711,7 +724,7 @@ class _TeamAttendanceViewState extends ConsumerState<_TeamAttendanceView> {
                       padding: const EdgeInsets.symmetric(vertical: 28),
                       child: Center(
                         child: Text(
-                          'No drivers for this date',
+                          AppLocalizations.of(context).attendanceNoDrivers,
                           style: TextStyle(color: context.sg.textSecondary),
                         ),
                       ),

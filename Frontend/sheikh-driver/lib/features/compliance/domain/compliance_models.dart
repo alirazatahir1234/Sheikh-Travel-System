@@ -26,24 +26,19 @@ class ComplianceDocument {
 
   factory ComplianceDocument.fromJson(Map<String, dynamic> json) {
     return ComplianceDocument(
-      id: json['id'] as int? ?? json['Id'] as int? ?? 0,
-      entityType:
-          json['entityType'] as String? ?? json['EntityType'] as String? ?? '',
-      entityName:
-          json['entityName'] as String? ?? json['EntityName'] as String?,
-      documentType: json['documentType'] as String? ??
-          json['DocumentType'] as String? ??
-          '',
-      documentNumber: json['documentNumber'] as String? ??
-          json['DocumentNumber'] as String?,
+      id: json['id'] as int? ?? 0,
+      entityType: json['entityType'] as String? ?? '',
+      entityName: json['entityName'] as String?,
+      documentType: json['documentType'] as String? ?? '',
+      documentNumber: json['documentNumber'] as String?,
       issuedDate: DateTime.tryParse(
-        (json['issuedDate'] ?? json['IssuedDate'] ?? '').toString(),
+        (json['issuedDate'] ?? '').toString(),
       ),
       expiryDate: DateTime.tryParse(
-        (json['expiryDate'] ?? json['ExpiryDate'] ?? '').toString(),
+        (json['expiryDate'] ?? '').toString(),
       ),
-      status: json['status'] as String? ?? json['Status'] as String? ?? '',
-      fileUrl: json['fileUrl'] as String? ?? json['FileUrl'] as String?,
+      status: json['status'] as String? ?? '',
+      fileUrl: json['fileUrl'] as String?,
     );
   }
 }

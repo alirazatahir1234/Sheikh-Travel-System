@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -201,7 +202,7 @@ class _VehicleCommandsScreenState extends ConsumerState<VehicleCommandsScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
   }
 
   Future<void> _load() async {
@@ -358,7 +359,7 @@ class _VehicleCommandsScreenState extends ConsumerState<VehicleCommandsScreen> {
           return;
         }
       }
-      HapticFeedback.mediumImpact();
+      unawaited(HapticFeedback.mediumImpact());
     }
     if (!mounted) return;
 
@@ -801,7 +802,7 @@ class _PremiumHeader extends StatelessWidget {
               ),
               IconButton(
                 onPressed: () {
-                  showDialog<void>(
+                  unawaited(showDialog<void>(
                     context: context,
                     builder: (ctx) => AlertDialog(
                       title: const Text('GPS Commands'),
@@ -815,7 +816,7 @@ class _PremiumHeader extends StatelessWidget {
                         ),
                       ],
                     ),
-                  );
+                  ));
                 },
                 tooltip: 'Info',
                 icon: const Icon(Icons.info_outline, color: Colors.white),

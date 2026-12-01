@@ -14,7 +14,9 @@ import '../../../auth/data/session_scope.dart';
 
 final vehicleAlertsTabProvider = FutureProvider.autoDispose
     .family<List<GpsAlertEvent>, ({int vehicleId, String preset})>((ref, args) {
-  if (ref.keepAliveForSession() == null) return Future.value(const []);
+  if (ref.keepAliveForSessionFor(kDetailCacheTtl) == null) {
+    return Future.value(const []);
+  }
   return ref.read(gpsAlertsApiProvider).listEvents(
         vehicleId: args.vehicleId,
         datePreset: args.preset,

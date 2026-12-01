@@ -1,3 +1,7 @@
+import 'gps_freshness_state.dart';
+
+export 'gps_freshness_state.dart' show GpsFreshness;
+
 /// Fleet track status — mirrors ERP `resolveFleetStatus` / backend calculator.
 enum FleetTrackStatus {
   moving,
@@ -120,7 +124,7 @@ class FleetOpsDashboard {
     }
 
     num cost =
-        json['monthlyFuelCost'] as num? ?? json['MonthlyFuelCost'] as num? ?? 0;
+        json['monthlyFuelCost'] as num? ?? 0;
     return FleetOpsDashboard(
       totalVehicles: n('totalVehicles', 'TotalVehicles'),
       activeVehicles: n('activeVehicles', 'ActiveVehicles'),
@@ -168,6 +172,9 @@ class GpsPosition {
   final double longitude;
   final double speed;
   final DateTime timestamp;
+
+  /// Live / Stale / Offline from the fix time (SG-04).
+  GpsFreshness get freshness => gpsFreshnessOf(timestamp);
   final int? driverId;
   final int? bookingId;
   final double? heading;
@@ -184,35 +191,25 @@ class GpsPosition {
 
   factory GpsPosition.fromJson(Map<String, dynamic> json) {
     return GpsPosition(
-      vehicleId: json['vehicleId'] as int? ?? json['VehicleId'] as int? ?? 0,
-      latitude: (json['latitude'] as num? ?? json['Latitude'] as num? ?? 0)
-          .toDouble(),
-      longitude: (json['longitude'] as num? ?? json['Longitude'] as num? ?? 0)
-          .toDouble(),
-      speed: (json['speed'] as num? ?? json['Speed'] as num? ?? 0).toDouble(),
-      timestamp: _parseDate(json['timestamp'] ?? json['Timestamp']) ??
+      vehicleId: json['vehicleId'] as int? ?? 0,
+      latitude: (json['latitude'] as num? ?? 0).toDouble(),
+      longitude: (json['longitude'] as num? ?? 0).toDouble(),
+      speed: (json['speed'] as num? ?? 0).toDouble(),
+      timestamp: _parseDate(json['timestamp']) ??
           DateTime.fromMillisecondsSinceEpoch(0),
-      driverId: json['driverId'] as int? ?? json['DriverId'] as int?,
-      bookingId: json['bookingId'] as int? ?? json['BookingId'] as int?,
-      heading: (json['heading'] as num? ?? json['Heading'] as num?)?.toDouble(),
-      ignition: json['ignition'] as bool? ?? json['Ignition'] as bool?,
-      fuelLevel:
-          (json['fuelLevel'] as num? ?? json['FuelLevel'] as num?)?.toDouble(),
-      batteryLevel:
-          (json['batteryLevel'] as num? ?? json['BatteryLevel'] as num?)
-              ?.toDouble(),
-      gsmSignal: json['gsmSignal'] as int? ?? json['GsmSignal'] as int?,
-      totalDistanceKm:
-          (json['totalDistanceKm'] as num? ?? json['TotalDistanceKm'] as num?)
-              ?.toDouble(),
-      address: json['address'] as String? ?? json['Address'] as String?,
-      alarmType: json['alarmType'] as String? ?? json['AlarmType'] as String?,
-      driverPhone:
-          json['driverPhone'] as String? ?? json['DriverPhone'] as String?,
-      isGpsValid:
-          json['isGpsValid'] as bool? ?? json['IsGpsValid'] as bool? ?? true,
-      gpsQualityCode:
-          json['gpsQualityCode'] as String? ?? json['GpsQualityCode'] as String?,
+      driverId: json['driverId'] as int?,
+      bookingId: json['bookingId'] as int?,
+      heading: (json['heading'] as num?)?.toDouble(),
+      ignition: json['ignition'] as bool?,
+      fuelLevel: (json['fuelLevel'] as num?)?.toDouble(),
+      batteryLevel: (json['batteryLevel'] as num?)?.toDouble(),
+      gsmSignal: json['gsmSignal'] as int?,
+      totalDistanceKm: (json['totalDistanceKm'] as num?)?.toDouble(),
+      address: json['address'] as String?,
+      alarmType: json['alarmType'] as String?,
+      driverPhone: json['driverPhone'] as String?,
+      isGpsValid: json['isGpsValid'] as bool? ?? true,
+      gpsQualityCode: json['gpsQualityCode'] as String?,
     );
   }
 }
@@ -307,44 +304,29 @@ class VehicleListItem {
       driverId != null || (driverName != null && driverName!.trim().isNotEmpty);
 
   factory VehicleListItem.fromJson(Map<String, dynamic> json) {
-    final statusRaw = json['status'] ?? json['Status'];
+    final statusRaw = json['status'];
     return VehicleListItem(
-      id: json['id'] as int? ?? json['Id'] as int? ?? 0,
-      name: json['name'] as String? ?? json['Name'] as String? ?? '',
-      registrationNumber: json['registrationNumber'] as String? ??
-          json['RegistrationNumber'] as String? ??
-          '',
+      id: json['id'] as int? ?? 0,
+      name: json['name'] as String? ?? '',
+      registrationNumber: json['registrationNumber'] as String? ?? '',
       status: statusRaw?.toString() ?? '',
-      make: json['make'] as String? ?? json['Make'] as String?,
-      model: json['model'] as String? ?? json['Model'] as String?,
-      vehicleType:
-          json['vehicleType'] as String? ?? json['VehicleType'] as String?,
-      driverName:
-          json['driverName'] as String? ?? json['DriverName'] as String?,
-      driverId: json['driverId'] as int? ?? json['DriverId'] as int?,
-      driverPhone:
-          json['driverPhone'] as String? ?? json['DriverPhone'] as String?,
-      engineIgnition:
-          json['engineIgnition'] as bool? ?? json['EngineIgnition'] as bool?,
-      gpsLastSeenAt: _parseDate(json['gpsLastSeenAt'] ?? json['GpsLastSeenAt']),
-      gpsOnline:
-          json['gpsOnline'] as bool? ?? json['GpsOnline'] as bool? ?? false,
-      hasGpsDevice: json['hasGpsDevice'] as bool? ??
-          json['HasGpsDevice'] as bool? ??
-          false,
-      locationLatitude:
-          (json['locationLatitude'] as num? ?? json['LocationLatitude'] as num?)
-              ?.toDouble(),
-      locationLongitude: (json['locationLongitude'] as num? ??
-              json['LocationLongitude'] as num?)
-          ?.toDouble(),
-      locationLastUpdate:
-          _parseDate(json['locationLastUpdate'] ?? json['LocationLastUpdate']),
-      serviceAlert:
-          json['serviceAlert'] as String? ?? json['ServiceAlert'] as String?,
-      imageUrl: json['imageUrl'] as String? ?? json['ImageUrl'] as String?,
+      make: json['make'] as String?,
+      model: json['model'] as String?,
+      vehicleType: json['vehicleType'] as String?,
+      driverName: json['driverName'] as String?,
+      driverId: json['driverId'] as int?,
+      driverPhone: json['driverPhone'] as String?,
+      engineIgnition: json['engineIgnition'] as bool?,
+      gpsLastSeenAt: _parseDate(json['gpsLastSeenAt']),
+      gpsOnline: json['gpsOnline'] as bool? ?? false,
+      hasGpsDevice: json['hasGpsDevice'] as bool? ?? false,
+      locationLatitude: (json['locationLatitude'] as num?)?.toDouble(),
+      locationLongitude: (json['locationLongitude'] as num?)?.toDouble(),
+      locationLastUpdate: _parseDate(json['locationLastUpdate']),
+      serviceAlert: json['serviceAlert'] as String?,
+      imageUrl: json['imageUrl'] as String?,
       insuranceExpiryDate: _parseDate(
-        json['insuranceExpiryDate'] ?? json['InsuranceExpiryDate'],
+        json['insuranceExpiryDate'],
       ),
     );
   }
@@ -412,59 +394,36 @@ class VehicleDetail {
   final String? imageUrl;
 
   factory VehicleDetail.fromJson(Map<String, dynamic> json) {
-    final statusRaw = json['status'] ?? json['Status'];
+    final statusRaw = json['status'];
     return VehicleDetail(
-      id: json['id'] as int? ?? json['Id'] as int? ?? 0,
-      name: json['name'] as String? ?? json['Name'] as String? ?? '',
-      registrationNumber: json['registrationNumber'] as String? ??
-          json['RegistrationNumber'] as String? ??
-          '',
+      id: json['id'] as int? ?? 0,
+      name: json['name'] as String? ?? '',
+      registrationNumber: json['registrationNumber'] as String? ?? '',
       status: statusRaw?.toString() ?? '',
-      make: json['make'] as String? ?? json['Make'] as String?,
-      model: json['model'] as String? ?? json['Model'] as String?,
-      year: json['year'] as int? ?? json['Year'] as int?,
-      color: json['color'] as String? ?? json['Color'] as String?,
-      vehicleType:
-          json['vehicleType'] as String? ?? json['VehicleType'] as String?,
-      seatingCapacity:
-          json['seatingCapacity'] as int? ?? json['SeatingCapacity'] as int?,
-      currentMileage:
-          (json['currentMileage'] as num? ?? json['CurrentMileage'] as num?)
-              ?.toDouble(),
-      driverName:
-          json['driverName'] as String? ?? json['DriverName'] as String?,
-      driverId: json['driverId'] as int? ?? json['DriverId'] as int?,
-      driverPhone:
-          json['driverPhone'] as String? ?? json['DriverPhone'] as String?,
-      gpsImei: json['gpsImei'] as String? ?? json['GpsImei'] as String?,
-      gpsOnline:
-          json['gpsOnline'] as bool? ?? json['GpsOnline'] as bool? ?? false,
-      hasGpsDevice: json['hasGpsDevice'] as bool? ??
-          json['HasGpsDevice'] as bool? ??
-          false,
-      engineIgnition:
-          json['engineIgnition'] as bool? ?? json['EngineIgnition'] as bool?,
-      locationLatitude:
-          (json['locationLatitude'] as num? ?? json['LocationLatitude'] as num?)
-              ?.toDouble(),
-      locationLongitude: (json['locationLongitude'] as num? ??
-              json['LocationLongitude'] as num?)
-          ?.toDouble(),
-      locationLastUpdate:
-          _parseDate(json['locationLastUpdate'] ?? json['LocationLastUpdate']),
-      locationSpeed:
-          (json['locationSpeed'] as num? ?? json['LocationSpeed'] as num?)
-              ?.toDouble(),
-      batteryLevel:
-          (json['batteryLevel'] as num? ?? json['BatteryLevel'] as num?)
-              ?.toDouble(),
-      gsmSignal: json['gsmSignal'] as int? ?? json['GsmSignal'] as int?,
-      address: json['address'] as String? ?? json['Address'] as String?,
-      serviceAlert:
-          json['serviceAlert'] as String? ?? json['ServiceAlert'] as String?,
-      nextServiceDue:
-          _parseDate(json['nextServiceDue'] ?? json['NextServiceDue']),
-      imageUrl: json['imageUrl'] as String? ?? json['ImageUrl'] as String?,
+      make: json['make'] as String?,
+      model: json['model'] as String?,
+      year: json['year'] as int?,
+      color: json['color'] as String?,
+      vehicleType: json['vehicleType'] as String?,
+      seatingCapacity: json['seatingCapacity'] as int?,
+      currentMileage: (json['currentMileage'] as num?)?.toDouble(),
+      driverName: json['driverName'] as String?,
+      driverId: json['driverId'] as int?,
+      driverPhone: json['driverPhone'] as String?,
+      gpsImei: json['gpsImei'] as String?,
+      gpsOnline: json['gpsOnline'] as bool? ?? false,
+      hasGpsDevice: json['hasGpsDevice'] as bool? ?? false,
+      engineIgnition: json['engineIgnition'] as bool?,
+      locationLatitude: (json['locationLatitude'] as num?)?.toDouble(),
+      locationLongitude: (json['locationLongitude'] as num?)?.toDouble(),
+      locationLastUpdate: _parseDate(json['locationLastUpdate']),
+      locationSpeed: (json['locationSpeed'] as num?)?.toDouble(),
+      batteryLevel: (json['batteryLevel'] as num?)?.toDouble(),
+      gsmSignal: json['gsmSignal'] as int?,
+      address: json['address'] as String?,
+      serviceAlert: json['serviceAlert'] as String?,
+      nextServiceDue: _parseDate(json['nextServiceDue']),
+      imageUrl: json['imageUrl'] as String?,
     );
   }
 }
@@ -502,6 +461,9 @@ class FleetVehicleLocation {
   final double? latitude;
   final double? longitude;
   final DateTime? lastUpdated;
+
+  /// Live / Stale / Offline from the fix time (SG-04).
+  GpsFreshness get freshness => gpsFreshnessOf(lastUpdated);
   final double speed;
   final String? driverName;
   final String? driverPhone;
@@ -595,14 +557,12 @@ class VehicleDocumentItem {
 
   factory VehicleDocumentItem.fromJson(Map<String, dynamic> json) {
     return VehicleDocumentItem(
-      id: json['id'] as int? ?? json['Id'] as int? ?? 0,
-      vehicleId: json['vehicleId'] as int? ?? json['VehicleId'] as int? ?? 0,
-      documentType: json['documentType'] as String? ??
-          json['DocumentType'] as String? ??
-          '',
-      fileUrl: json['fileUrl'] as String? ?? json['FileUrl'] as String?,
-      expiryDate: _parseDate(json['expiryDate'] ?? json['ExpiryDate']),
-      notes: json['notes'] as String? ?? json['Notes'] as String?,
+      id: json['id'] as int? ?? 0,
+      vehicleId: json['vehicleId'] as int? ?? 0,
+      documentType: json['documentType'] as String? ?? '',
+      fileUrl: json['fileUrl'] as String?,
+      expiryDate: _parseDate(json['expiryDate']),
+      notes: json['notes'] as String?,
     );
   }
 }
@@ -630,20 +590,17 @@ class VehicleMaintenanceItem {
 
   factory VehicleMaintenanceItem.fromJson(Map<String, dynamic> json) {
     return VehicleMaintenanceItem(
-      id: json['id'] as int? ?? json['Id'] as int? ?? 0,
-      vehicleId: json['vehicleId'] as int? ?? json['VehicleId'] as int? ?? 0,
-      description: json['description'] as String? ??
-          json['Description'] as String? ??
-          '',
-      cost: (json['cost'] as num? ?? json['Cost'] as num? ?? 0).toDouble(),
+      id: json['id'] as int? ?? 0,
+      vehicleId: json['vehicleId'] as int? ?? 0,
+      description: json['description'] as String? ?? '',
+      cost: (json['cost'] as num? ?? 0).toDouble(),
       maintenanceDate: _parseDate(
-            json['maintenanceDate'] ?? json['MaintenanceDate'],
+            json['maintenanceDate'],
           ) ??
           DateTime.fromMillisecondsSinceEpoch(0),
-      nextDueDate: _parseDate(json['nextDueDate'] ?? json['NextDueDate']),
-      status: '${json['status'] ?? json['Status'] ?? ''}',
-      serviceProvider: json['serviceProvider'] as String? ??
-          json['ServiceProvider'] as String?,
+      nextDueDate: _parseDate(json['nextDueDate']),
+      status: '${json['status'] ?? ''}',
+      serviceProvider: json['serviceProvider'] as String?,
     );
   }
 }
@@ -671,19 +628,15 @@ class VehicleFuelItem {
 
   factory VehicleFuelItem.fromJson(Map<String, dynamic> json) {
     return VehicleFuelItem(
-      id: json['id'] as int? ?? json['Id'] as int? ?? 0,
-      vehicleId: json['vehicleId'] as int? ?? json['VehicleId'] as int? ?? 0,
-      liters:
-          (json['liters'] as num? ?? json['Liters'] as num? ?? 0).toDouble(),
-      totalCost: (json['totalCost'] as num? ?? json['TotalCost'] as num? ?? 0)
-          .toDouble(),
-      fuelDate: _parseDate(json['fuelDate'] ?? json['FuelDate']) ??
+      id: json['id'] as int? ?? 0,
+      vehicleId: json['vehicleId'] as int? ?? 0,
+      liters: (json['liters'] as num? ?? 0).toDouble(),
+      totalCost: (json['totalCost'] as num? ?? 0).toDouble(),
+      fuelDate: _parseDate(json['fuelDate']) ??
           DateTime.fromMillisecondsSinceEpoch(0),
-      station: json['station'] as String? ?? json['Station'] as String?,
-      odometerReading:
-          (json['odometerReading'] as num? ?? json['OdometerReading'] as num?)
-              ?.toDouble(),
-      fuelType: '${json['fuelType'] ?? json['FuelType'] ?? ''}',
+      station: json['station'] as String?,
+      odometerReading: (json['odometerReading'] as num?)?.toDouble(),
+      fuelType: '${json['fuelType'] ?? ''}',
     );
   }
 }
@@ -702,22 +655,18 @@ class VehicleFuelSummary {
   final int totalCount;
 
   factory VehicleFuelSummary.fromJson(Map<String, dynamic> json) {
-    final raw = json['items'] ?? json['Items'];
+    final raw = json['items'];
     final items = raw is List
         ? raw
-            .whereType<Map>()
+            .whereType<Map<dynamic, dynamic>>()
             .map((e) => VehicleFuelItem.fromJson(Map<String, dynamic>.from(e)))
             .toList()
         : <VehicleFuelItem>[];
     return VehicleFuelSummary(
       items: items,
-      totalLiters:
-          (json['totalLiters'] as num? ?? json['TotalLiters'] as num? ?? 0)
-              .toDouble(),
-      totalCost: (json['totalCost'] as num? ?? json['TotalCost'] as num? ?? 0)
-          .toDouble(),
+      totalLiters: (json['totalLiters'] as num? ?? 0).toDouble(),
+      totalCost: (json['totalCost'] as num? ?? 0).toDouble(),
       totalCount: json['totalCount'] as int? ??
-          json['TotalCount'] as int? ??
           items.length,
     );
   }
@@ -757,6 +706,9 @@ class VehicleGpsInfo {
   final double? longitude;
   final double? speed;
   final DateTime? lastUpdate;
+
+  /// Live / Stale / Offline from the last fix, else the last contact.
+  GpsFreshness get freshness => gpsFreshnessOf(lastUpdate ?? lastSeenAt);
   final String? simNumber;
   final String? modelName;
   final String? brandName;
@@ -770,36 +722,26 @@ class VehicleGpsInfo {
 
   factory VehicleGpsInfo.fromJson(Map<String, dynamic> json) {
     return VehicleGpsInfo(
-      gpsDeviceId: json['gpsDeviceId'] as int? ?? json['GpsDeviceId'] as int?,
-      deviceName:
-          json['deviceName'] as String? ?? json['DeviceName'] as String?,
-      uniqueId: json['uniqueId'] as String? ?? json['UniqueId'] as String?,
-      isActive: json['isActive'] as bool? ?? json['IsActive'] as bool?,
-      lastSeenAt: _parseDate(json['lastSeenAt'] ?? json['LastSeenAt']),
-      lastIgnition:
-          json['lastIgnition'] as bool? ?? json['LastIgnition'] as bool?,
-      latitude:
-          (json['latitude'] as num? ?? json['Latitude'] as num?)?.toDouble(),
-      longitude:
-          (json['longitude'] as num? ?? json['Longitude'] as num?)?.toDouble(),
-      speed: (json['speed'] as num? ?? json['Speed'] as num?)?.toDouble(),
-      lastUpdate: _parseDate(json['lastUpdate'] ?? json['LastUpdate']),
-      simNumber: json['simNumber'] as String? ?? json['SimNumber'] as String?,
-      modelName: json['modelName'] as String? ?? json['ModelName'] as String?,
-      brandName: json['brandName'] as String? ?? json['BrandName'] as String?,
-      totalDistanceKm:
-          (json['totalDistanceKm'] as num? ?? json['TotalDistanceKm'] as num?)
-              ?.toDouble(),
-      batteryLevel:
-          (json['batteryLevel'] as num? ?? json['BatteryLevel'] as num?)
-              ?.toDouble(),
-      gsmSignal: json['gsmSignal'] as int? ?? json['GsmSignal'] as int?,
-      address: json['address'] as String? ?? json['Address'] as String?,
-      gpsOnline:
-          json['gpsOnline'] as bool? ?? json['GpsOnline'] as bool? ?? false,
-      heading: (json['heading'] as num? ?? json['Heading'] as num?)?.toDouble(),
-      fuelLevel:
-          (json['fuelLevel'] as num? ?? json['FuelLevel'] as num?)?.toDouble(),
+      gpsDeviceId: json['gpsDeviceId'] as int?,
+      deviceName: json['deviceName'] as String?,
+      uniqueId: json['uniqueId'] as String?,
+      isActive: json['isActive'] as bool?,
+      lastSeenAt: _parseDate(json['lastSeenAt']),
+      lastIgnition: json['lastIgnition'] as bool?,
+      latitude: (json['latitude'] as num?)?.toDouble(),
+      longitude: (json['longitude'] as num?)?.toDouble(),
+      speed: (json['speed'] as num?)?.toDouble(),
+      lastUpdate: _parseDate(json['lastUpdate']),
+      simNumber: json['simNumber'] as String?,
+      modelName: json['modelName'] as String?,
+      brandName: json['brandName'] as String?,
+      totalDistanceKm: (json['totalDistanceKm'] as num?)?.toDouble(),
+      batteryLevel: (json['batteryLevel'] as num?)?.toDouble(),
+      gsmSignal: json['gsmSignal'] as int?,
+      address: json['address'] as String?,
+      gpsOnline: json['gpsOnline'] as bool? ?? false,
+      heading: (json['heading'] as num?)?.toDouble(),
+      fuelLevel: (json['fuelLevel'] as num?)?.toDouble(),
     );
   }
 }
@@ -833,26 +775,18 @@ class HistoryReplayPoint {
 
   factory HistoryReplayPoint.fromJson(Map<String, dynamic> json) {
     return HistoryReplayPoint(
-      timestamp: _parseDate(json['timestamp'] ?? json['Timestamp']) ??
+      timestamp: _parseDate(json['timestamp']) ??
           DateTime.fromMillisecondsSinceEpoch(0),
-      latitude: (json['latitude'] as num? ?? json['Latitude'] as num? ?? 0)
-          .toDouble(),
-      longitude: (json['longitude'] as num? ?? json['Longitude'] as num? ?? 0)
-          .toDouble(),
-      speedKmh: (json['speedKmh'] as num? ?? json['SpeedKmh'] as num? ?? 0)
-          .toDouble(),
-      heading: (json['heading'] as num? ?? json['Heading'] as num?)?.toDouble(),
-      ignition: json['ignition'] as bool? ?? json['Ignition'] as bool?,
-      address: json['address'] as String? ?? json['Address'] as String?,
-      altitude:
-          (json['altitude'] as num? ?? json['Altitude'] as num?)?.toDouble(),
-      batteryLevel:
-          (json['batteryLevel'] as num? ?? json['BatteryLevel'] as num?)
-              ?.toDouble(),
-      satellites: json['satellites'] as int? ?? json['Satellites'] as int?,
-      totalDistanceKm:
-          (json['totalDistanceKm'] as num? ?? json['TotalDistanceKm'] as num?)
-              ?.toDouble(),
+      latitude: (json['latitude'] as num? ?? 0).toDouble(),
+      longitude: (json['longitude'] as num? ?? 0).toDouble(),
+      speedKmh: (json['speedKmh'] as num? ?? 0).toDouble(),
+      heading: (json['heading'] as num?)?.toDouble(),
+      ignition: json['ignition'] as bool?,
+      address: json['address'] as String?,
+      altitude: (json['altitude'] as num?)?.toDouble(),
+      batteryLevel: (json['batteryLevel'] as num?)?.toDouble(),
+      satellites: json['satellites'] as int?,
+      totalDistanceKm: (json['totalDistanceKm'] as num?)?.toDouble(),
     );
   }
 }
@@ -876,21 +810,12 @@ class TripReplaySummary {
 
   factory TripReplaySummary.fromJson(Map<String, dynamic> json) {
     return TripReplaySummary(
-      distanceKm:
-          (json['distanceKm'] as num? ?? json['DistanceKm'] as num? ?? 0)
-              .toDouble(),
-      drivingMinutes:
-          json['drivingMinutes'] as int? ?? json['DrivingMinutes'] as int? ?? 0,
-      avgSpeedKmh:
-          (json['avgSpeedKmh'] as num? ?? json['AvgSpeedKmh'] as num? ?? 0)
-              .toDouble(),
-      maxSpeedKmh:
-          (json['maxSpeedKmh'] as num? ?? json['MaxSpeedKmh'] as num? ?? 0)
-              .toDouble(),
-      fuelLiters: (json['fuelLiters'] as num? ?? json['FuelLiters'] as num?)
-          ?.toDouble(),
-      engineHours: (json['engineHours'] as num? ?? json['EngineHours'] as num?)
-          ?.toDouble(),
+      distanceKm: (json['distanceKm'] as num? ?? 0).toDouble(),
+      drivingMinutes: json['drivingMinutes'] as int? ?? 0,
+      avgSpeedKmh: (json['avgSpeedKmh'] as num? ?? 0).toDouble(),
+      maxSpeedKmh: (json['maxSpeedKmh'] as num? ?? 0).toDouble(),
+      fuelLiters: (json['fuelLiters'] as num?)?.toDouble(),
+      engineHours: (json['engineHours'] as num?)?.toDouble(),
     );
   }
 }
@@ -926,33 +851,18 @@ class TripAnalyticsSummary {
 
   factory TripAnalyticsSummary.fromJson(Map<String, dynamic> json) {
     return TripAnalyticsSummary(
-      tripCount: json['tripCount'] as int? ?? json['TripCount'] as int? ?? 0,
-      distanceKm:
-          (json['distanceKm'] as num? ?? json['DistanceKm'] as num? ?? 0)
-              .toDouble(),
-      drivingMinutes:
-          json['drivingMinutes'] as int? ?? json['DrivingMinutes'] as int? ?? 0,
-      idleMinutes:
-          json['idleMinutes'] as int? ?? json['IdleMinutes'] as int? ?? 0,
-      avgSpeedKmh:
-          (json['avgSpeedKmh'] as num? ?? json['AvgSpeedKmh'] as num? ?? 0)
-              .toDouble(),
-      maxSpeedKmh:
-          (json['maxSpeedKmh'] as num? ?? json['MaxSpeedKmh'] as num? ?? 0)
-              .toDouble(),
-      stopCount: json['stopCount'] as int? ?? json['StopCount'] as int? ?? 0,
-      overspeedCount:
-          json['overspeedCount'] as int? ?? json['OverspeedCount'] as int? ?? 0,
-      harshBrakeCount: json['harshBrakeCount'] as int? ??
-          json['HarshBrakeCount'] as int? ??
-          0,
-      harshAccelCount: json['harshAccelCount'] as int? ??
-          json['HarshAccelCount'] as int? ??
-          0,
-      fuelLiters: (json['fuelLiters'] as num? ?? json['FuelLiters'] as num?)
-          ?.toDouble(),
-      engineHours: (json['engineHours'] as num? ?? json['EngineHours'] as num?)
-          ?.toDouble(),
+      tripCount: json['tripCount'] as int? ?? 0,
+      distanceKm: (json['distanceKm'] as num? ?? 0).toDouble(),
+      drivingMinutes: json['drivingMinutes'] as int? ?? 0,
+      idleMinutes: json['idleMinutes'] as int? ?? 0,
+      avgSpeedKmh: (json['avgSpeedKmh'] as num? ?? 0).toDouble(),
+      maxSpeedKmh: (json['maxSpeedKmh'] as num? ?? 0).toDouble(),
+      stopCount: json['stopCount'] as int? ?? 0,
+      overspeedCount: json['overspeedCount'] as int? ?? 0,
+      harshBrakeCount: json['harshBrakeCount'] as int? ?? 0,
+      harshAccelCount: json['harshAccelCount'] as int? ?? 0,
+      fuelLiters: (json['fuelLiters'] as num?)?.toDouble(),
+      engineHours: (json['engineHours'] as num?)?.toDouble(),
     );
   }
 }
@@ -969,23 +879,23 @@ class TripAnalyticsBundle {
   final List<TripStop> stops;
 
   factory TripAnalyticsBundle.fromJson(Map<String, dynamic> json) {
-    final summaryRaw = json['summary'] ?? json['Summary'];
+    final summaryRaw = json['summary'];
     final summaryMap = summaryRaw is Map
         ? Map<String, dynamic>.from(summaryRaw)
         : <String, dynamic>{};
-    final eventsRaw = json['events'] ?? json['Events'];
-    final stopsRaw = json['stops'] ?? json['Stops'];
+    final eventsRaw = json['events'];
+    final stopsRaw = json['stops'];
     return TripAnalyticsBundle(
       summary: TripAnalyticsSummary.fromJson(summaryMap),
       events: eventsRaw is List
           ? eventsRaw
-              .whereType<Map>()
+              .whereType<Map<dynamic, dynamic>>()
               .map((e) => TripEvent.fromJson(Map<String, dynamic>.from(e)))
               .toList()
           : const [],
       stops: stopsRaw is List
           ? stopsRaw
-              .whereType<Map>()
+              .whereType<Map<dynamic, dynamic>>()
               .map((e) => TripStop.fromJson(Map<String, dynamic>.from(e)))
               .toList()
           : const [],
@@ -1014,28 +924,20 @@ class TripStop {
     // Prefer latitude/longitude (API TripStopDto / ResolvedLat|Lon); fall back
     // to legacy Traccar lat/lon aliases if a raw payload ever leaks through.
     final lat = (json['latitude'] as num? ??
-            json['Latitude'] as num? ??
-            json['lat'] as num? ??
-            json['Lat'] as num? ??
-            0)
+            json['lat'] as num? ?? 0)
         .toDouble();
     final lon = (json['longitude'] as num? ??
-            json['Longitude'] as num? ??
-            json['lon'] as num? ??
-            json['Lon'] as num? ??
-            0)
+            json['lon'] as num? ?? 0)
         .toDouble();
     return TripStop(
-      startTime: _parseDate(json['startTime'] ?? json['StartTime']) ??
+      startTime: _parseDate(json['startTime']) ??
           DateTime.fromMillisecondsSinceEpoch(0),
-      endTime: _parseDate(json['endTime'] ?? json['EndTime']) ??
+      endTime: _parseDate(json['endTime']) ??
           DateTime.fromMillisecondsSinceEpoch(0),
       latitude: lat,
       longitude: lon,
-      address: json['address'] as String? ?? json['Address'] as String?,
-      durationMinutes: json['durationMinutes'] as int? ??
-          json['DurationMinutes'] as int? ??
-          0,
+      address: json['address'] as String?,
+      durationMinutes: json['durationMinutes'] as int? ?? 0,
     );
   }
 }
@@ -1065,20 +967,15 @@ class TripEvent {
 
   factory TripEvent.fromJson(Map<String, dynamic> json) {
     return TripEvent(
-      time: _parseDate(json['time'] ?? json['Time']) ??
-          DateTime.fromMillisecondsSinceEpoch(0),
-      type: json['type'] as String? ?? json['Type'] as String? ?? '',
-      latitude:
-          (json['latitude'] as num? ?? json['Latitude'] as num?)?.toDouble(),
-      longitude:
-          (json['longitude'] as num? ?? json['Longitude'] as num?)?.toDouble(),
-      address: json['address'] as String? ?? json['Address'] as String?,
-      speedKmh:
-          (json['speedKmh'] as num? ?? json['SpeedKmh'] as num?)?.toDouble(),
-      geofenceId: json['geofenceId'] as int? ?? json['GeofenceId'] as int?,
-      geofenceName:
-          json['geofenceName'] as String? ?? json['GeofenceName'] as String?,
-      label: json['label'] as String? ?? json['Label'] as String?,
+      time: _parseDate(json['time']) ?? DateTime.fromMillisecondsSinceEpoch(0),
+      type: json['type'] as String? ?? '',
+      latitude: (json['latitude'] as num?)?.toDouble(),
+      longitude: (json['longitude'] as num?)?.toDouble(),
+      address: json['address'] as String?,
+      speedKmh: (json['speedKmh'] as num?)?.toDouble(),
+      geofenceId: json['geofenceId'] as int?,
+      geofenceName: json['geofenceName'] as String?,
+      label: json['label'] as String?,
     );
   }
 }
@@ -1118,35 +1015,22 @@ class TripDeviceContext {
 
   factory TripDeviceContext.fromJson(Map<String, dynamic> json) {
     return TripDeviceContext(
-      vehicleId: json['vehicleId'] as int? ?? json['VehicleId'] as int? ?? 0,
-      vehicleName:
-          json['vehicleName'] as String? ?? json['VehicleName'] as String?,
-      plateNumber:
-          json['plateNumber'] as String? ?? json['PlateNumber'] as String?,
-      gpsDeviceId: json['gpsDeviceId'] as int? ?? json['GpsDeviceId'] as int?,
-      deviceName:
-          json['deviceName'] as String? ?? json['DeviceName'] as String?,
-      uniqueId: json['uniqueId'] as String? ?? json['UniqueId'] as String?,
-      hasTraccarLink: json['hasTraccarLink'] as bool? ??
-          json['HasTraccarLink'] as bool? ??
-          false,
-      isOnline: json['isOnline'] as bool? ?? json['IsOnline'] as bool? ?? false,
+      vehicleId: json['vehicleId'] as int? ?? 0,
+      vehicleName: json['vehicleName'] as String?,
+      plateNumber: json['plateNumber'] as String?,
+      gpsDeviceId: json['gpsDeviceId'] as int?,
+      deviceName: json['deviceName'] as String?,
+      uniqueId: json['uniqueId'] as String?,
+      hasTraccarLink: json['hasTraccarLink'] as bool? ?? false,
+      isOnline: json['isOnline'] as bool? ?? false,
       lastPositionAt: _parseDate(
-        json['lastPositionAt'] ?? json['LastPositionAt'],
+        json['lastPositionAt'],
       ),
-      lastLatitude:
-          (json['lastLatitude'] as num? ?? json['LastLatitude'] as num?)
-              ?.toDouble(),
-      lastLongitude:
-          (json['lastLongitude'] as num? ?? json['LastLongitude'] as num?)
-              ?.toDouble(),
-      lastAddress:
-          json['lastAddress'] as String? ?? json['LastAddress'] as String?,
-      lastSpeedKmh:
-          (json['lastSpeedKmh'] as num? ?? json['LastSpeedKmh'] as num?)
-              ?.toDouble(),
-      lastIgnition:
-          json['lastIgnition'] as bool? ?? json['LastIgnition'] as bool?,
+      lastLatitude: (json['lastLatitude'] as num?)?.toDouble(),
+      lastLongitude: (json['lastLongitude'] as num?)?.toDouble(),
+      lastAddress: json['lastAddress'] as String?,
+      lastSpeedKmh: (json['lastSpeedKmh'] as num?)?.toDouble(),
+      lastIgnition: json['lastIgnition'] as bool?,
     );
   }
 }
@@ -1187,7 +1071,7 @@ class HistoryReplayBundle {
     List<HistoryReplayPoint> parsePoints(Object? raw) {
       if (raw is! List) return const [];
       return raw
-          .whereType<Map>()
+          .whereType<Map<dynamic, dynamic>>()
           .map((e) => HistoryReplayPoint.fromJson(Map<String, dynamic>.from(e)))
           .toList();
     }
@@ -1195,7 +1079,7 @@ class HistoryReplayBundle {
     List<TripStop> parseStops(Object? raw) {
       if (raw is! List) return const [];
       return raw
-          .whereType<Map>()
+          .whereType<Map<dynamic, dynamic>>()
           .map((e) => TripStop.fromJson(Map<String, dynamic>.from(e)))
           .toList();
     }
@@ -1203,12 +1087,12 @@ class HistoryReplayBundle {
     List<TripEvent> parseEvents(Object? raw) {
       if (raw is! List) return const [];
       return raw
-          .whereType<Map>()
+          .whereType<Map<dynamic, dynamic>>()
           .map((e) => TripEvent.fromJson(Map<String, dynamic>.from(e)))
           .toList();
     }
 
-    final vehicleRaw = json['vehicle'] ?? json['Vehicle'];
+    final vehicleRaw = json['vehicle'];
     TripDeviceContext? vehicleCtx;
     int? deviceId;
     if (vehicleRaw is Map) {
@@ -1217,25 +1101,24 @@ class HistoryReplayBundle {
       deviceId = vehicleCtx.gpsDeviceId;
     }
 
-    final summaryRaw = json['summary'] ?? json['Summary'];
-    final statsRaw = json['statistics'] ?? json['Statistics'];
+    final summaryRaw = json['summary'];
+    final statsRaw = json['statistics'];
 
     return HistoryReplayBundle(
-      route: parsePoints(json['route'] ?? json['Route']),
-      playback: parsePoints(json['playback'] ?? json['Playback']),
-      stops: parseStops(json['stops'] ?? json['Stops']),
-      events: parseEvents(json['events'] ?? json['Events']),
+      route: parsePoints(json['route']),
+      playback: parsePoints(json['playback']),
+      stops: parseStops(json['stops']),
+      events: parseEvents(json['events']),
       summary: summaryRaw is Map
           ? TripReplaySummary.fromJson(Map<String, dynamic>.from(summaryRaw))
           : null,
       statistics: statsRaw is Map
           ? TripAnalyticsSummary.fromJson(Map<String, dynamic>.from(statsRaw))
           : null,
-      mileageKm:
-          (json['mileageKm'] as num? ?? json['MileageKm'] as num?)?.toDouble(),
+      mileageKm: (json['mileageKm'] as num?)?.toDouble(),
       vehicle: vehicleCtx,
       gpsDeviceId: deviceId,
-      timeZoneId: (json['timeZoneId'] ?? json['TimeZoneId'])?.toString(),
+      timeZoneId: (json['timeZoneId'])?.toString(),
     );
   }
 }
@@ -1302,51 +1185,29 @@ class GpsTrip {
 
   factory GpsTrip.fromJson(Map<String, dynamic> json) {
     return GpsTrip(
-      vehicleId: json['vehicleId'] as int? ?? json['VehicleId'] as int? ?? 0,
-      vehicleName:
-          json['vehicleName'] as String? ?? json['VehicleName'] as String?,
-      gpsDeviceId: json['gpsDeviceId'] as int? ?? json['GpsDeviceId'] as int?,
-      startTime: _parseDate(json['startTime'] ?? json['StartTime']) ??
+      vehicleId: json['vehicleId'] as int? ?? 0,
+      vehicleName: json['vehicleName'] as String?,
+      gpsDeviceId: json['gpsDeviceId'] as int?,
+      startTime: _parseDate(json['startTime']) ??
           DateTime.fromMillisecondsSinceEpoch(0),
-      endTime: _parseDate(json['endTime'] ?? json['EndTime']) ??
+      endTime: _parseDate(json['endTime']) ??
           DateTime.fromMillisecondsSinceEpoch(0),
-      distanceKm:
-          (json['distanceKm'] as num? ?? json['DistanceKm'] as num? ?? 0)
-              .toDouble(),
-      avgSpeedKmh:
-          (json['avgSpeedKmh'] as num? ?? json['AvgSpeedKmh'] as num? ?? 0)
-              .toDouble(),
-      maxSpeedKmh:
-          (json['maxSpeedKmh'] as num? ?? json['MaxSpeedKmh'] as num? ?? 0)
-              .toDouble(),
-      durationMinutes: json['durationMinutes'] as int? ??
-          json['DurationMinutes'] as int? ??
-          0,
-      deviceName:
-          json['deviceName'] as String? ?? json['DeviceName'] as String?,
-      startAddress:
-          json['startAddress'] as String? ?? json['StartAddress'] as String?,
-      endAddress:
-          json['endAddress'] as String? ?? json['EndAddress'] as String?,
-      driverName:
-          json['driverName'] as String? ?? json['DriverName'] as String?,
-      fuelLiters: (json['fuelLiters'] as num? ?? json['FuelLiters'] as num?)
-          ?.toDouble(),
-      plateNumber:
-          json['plateNumber'] as String? ?? json['PlateNumber'] as String?,
-      tripKey: json['tripKey'] as String? ?? json['TripKey'] as String?,
-      status: json['status'] as String? ?? json['Status'] as String?,
-      startLatitude:
-          (json['startLatitude'] as num? ?? json['StartLatitude'] as num?)
-              ?.toDouble(),
-      startLongitude:
-          (json['startLongitude'] as num? ?? json['StartLongitude'] as num?)
-              ?.toDouble(),
-      endLatitude: (json['endLatitude'] as num? ?? json['EndLatitude'] as num?)
-          ?.toDouble(),
-      endLongitude:
-          (json['endLongitude'] as num? ?? json['EndLongitude'] as num?)
-              ?.toDouble(),
+      distanceKm: (json['distanceKm'] as num? ?? 0).toDouble(),
+      avgSpeedKmh: (json['avgSpeedKmh'] as num? ?? 0).toDouble(),
+      maxSpeedKmh: (json['maxSpeedKmh'] as num? ?? 0).toDouble(),
+      durationMinutes: json['durationMinutes'] as int? ?? 0,
+      deviceName: json['deviceName'] as String?,
+      startAddress: json['startAddress'] as String?,
+      endAddress: json['endAddress'] as String?,
+      driverName: json['driverName'] as String?,
+      fuelLiters: (json['fuelLiters'] as num?)?.toDouble(),
+      plateNumber: json['plateNumber'] as String?,
+      tripKey: json['tripKey'] as String?,
+      status: json['status'] as String?,
+      startLatitude: (json['startLatitude'] as num?)?.toDouble(),
+      startLongitude: (json['startLongitude'] as num?)?.toDouble(),
+      endLatitude: (json['endLatitude'] as num?)?.toDouble(),
+      endLongitude: (json['endLongitude'] as num?)?.toDouble(),
     );
   }
 }
@@ -1392,7 +1253,7 @@ class TripDetailBundle {
     List<HistoryReplayPoint> parsePoints(Object? raw) {
       if (raw is! List) return const [];
       return raw
-          .whereType<Map>()
+          .whereType<Map<dynamic, dynamic>>()
           .map((e) => HistoryReplayPoint.fromJson(Map<String, dynamic>.from(e)))
           .toList();
     }
@@ -1400,7 +1261,7 @@ class TripDetailBundle {
     List<TripStop> parseStops(Object? raw) {
       if (raw is! List) return const [];
       return raw
-          .whereType<Map>()
+          .whereType<Map<dynamic, dynamic>>()
           .map((e) => TripStop.fromJson(Map<String, dynamic>.from(e)))
           .toList();
     }
@@ -1408,23 +1269,23 @@ class TripDetailBundle {
     List<TripEvent> parseEvents(Object? raw) {
       if (raw is! List) return const [];
       return raw
-          .whereType<Map>()
+          .whereType<Map<dynamic, dynamic>>()
           .map((e) => TripEvent.fromJson(Map<String, dynamic>.from(e)))
           .toList();
     }
 
-    final tripRaw = json['trip'] ?? json['Trip'];
+    final tripRaw = json['trip'];
     final tripMap = tripRaw is Map
         ? Map<String, dynamic>.from(tripRaw)
         : <String, dynamic>{};
-    final summaryRaw = json['summary'] ?? json['Summary'];
+    final summaryRaw = json['summary'];
 
     return TripDetailBundle(
       trip: GpsTrip.fromJson(tripMap),
-      route: parsePoints(json['route'] ?? json['Route']),
-      playback: parsePoints(json['playback'] ?? json['Playback']),
-      stops: parseStops(json['stops'] ?? json['Stops']),
-      events: parseEvents(json['events'] ?? json['Events']),
+      route: parsePoints(json['route']),
+      playback: parsePoints(json['playback']),
+      stops: parseStops(json['stops']),
+      events: parseEvents(json['events']),
       summary: summaryRaw is Map
           ? TripReplaySummary.fromJson(Map<String, dynamic>.from(summaryRaw))
           : null,
@@ -1447,11 +1308,10 @@ class SupportedGpsCommand {
 
   factory SupportedGpsCommand.fromJson(Map<String, dynamic> json) {
     return SupportedGpsCommand(
-      type: json['type'] as String? ?? json['Type'] as String? ?? '',
-      label: json['label'] as String? ?? json['Label'] as String? ?? '',
-      available:
-          json['available'] as bool? ?? json['Available'] as bool? ?? false,
-      reason: json['reason'] as String? ?? json['Reason'] as String?,
+      type: json['type'] as String? ?? '',
+      label: json['label'] as String? ?? '',
+      available: json['available'] as bool? ?? false,
+      reason: json['reason'] as String?,
     );
   }
 }
@@ -1488,16 +1348,13 @@ class GpsDeviceCommandItem {
 
   factory GpsDeviceCommandItem.fromJson(Map<String, dynamic> json) {
     return GpsDeviceCommandItem(
-      id: json['id'] as int? ?? json['Id'] as int? ?? 0,
-      commandType: json['commandType'] as String? ??
-          json['CommandType'] as String? ??
-          '',
-      status: json['status'] as String? ?? json['Status'] as String? ?? '',
-      requestedAt: _parseDate(json['requestedAt'] ?? json['RequestedAt']) ??
+      id: json['id'] as int? ?? 0,
+      commandType: json['commandType'] as String? ?? '',
+      status: json['status'] as String? ?? '',
+      requestedAt: _parseDate(json['requestedAt']) ??
           DateTime.fromMillisecondsSinceEpoch(0),
-      reason: json['reason'] as String? ?? json['Reason'] as String?,
-      errorMessage:
-          json['errorMessage'] as String? ?? json['ErrorMessage'] as String?,
+      reason: json['reason'] as String?,
+      errorMessage: json['errorMessage'] as String?,
     );
   }
 }
@@ -1519,13 +1376,11 @@ class GpsCommandResponseItem {
 
   factory GpsCommandResponseItem.fromJson(Map<String, dynamic> json) {
     return GpsCommandResponseItem(
-      id: json['id'] as int? ?? json['Id'] as int? ?? 0,
-      source: json['source'] as String? ?? json['Source'] as String? ?? '',
-      responseCode:
-          json['responseCode'] as String? ?? json['ResponseCode'] as String?,
-      responseText:
-          json['responseText'] as String? ?? json['ResponseText'] as String?,
-      receivedAt: _parseDate(json['receivedAt'] ?? json['ReceivedAt']) ??
+      id: json['id'] as int? ?? 0,
+      source: json['source'] as String? ?? '',
+      responseCode: json['responseCode'] as String?,
+      responseText: json['responseText'] as String?,
+      receivedAt: _parseDate(json['receivedAt']) ??
           DateTime.fromMillisecondsSinceEpoch(0),
     );
   }
@@ -1550,14 +1405,14 @@ class GpsDeviceCommandDetail {
   }
 
   factory GpsDeviceCommandDetail.fromJson(Map<String, dynamic> json) {
-    final commandRaw = json['command'] ?? json['Command'];
-    final responsesRaw = json['responses'] ?? json['Responses'];
+    final commandRaw = json['command'];
+    final responsesRaw = json['responses'];
     final commandMap = commandRaw is Map
         ? Map<String, dynamic>.from(commandRaw)
         : <String, dynamic>{};
     final responses = responsesRaw is List
         ? responsesRaw
-            .whereType<Map>()
+            .whereType<Map<dynamic, dynamic>>()
             .map(
               (e) => GpsCommandResponseItem.fromJson(
                 Map<String, dynamic>.from(e),
@@ -1567,8 +1422,7 @@ class GpsDeviceCommandDetail {
         : const <GpsCommandResponseItem>[];
     return GpsDeviceCommandDetail(
       command: GpsDeviceCommandItem.fromJson(commandMap),
-      attributesJson: json['attributesJson'] as String? ??
-          json['AttributesJson'] as String?,
+      attributesJson: json['attributesJson'] as String?,
       responses: responses,
     );
   }
@@ -1632,33 +1486,22 @@ class GpsGeofenceItem {
 
   factory GpsGeofenceItem.fromJson(Map<String, dynamic> json) {
     return GpsGeofenceItem(
-      id: json['id'] as int? ?? json['Id'] as int? ?? 0,
-      name: json['name'] as String? ?? json['Name'] as String? ?? '',
+      id: json['id'] as int? ?? 0,
+      name: json['name'] as String? ?? '',
       areaType: json['areaType'] as String? ??
-          json['AreaType'] as String? ??
           json['type'] as String? ??
           '',
-      centerLat: (json['centerLat'] as num? ?? json['CenterLat'] as num? ?? 0)
-          .toDouble(),
-      centerLng: (json['centerLng'] as num? ?? json['CenterLng'] as num? ?? 0)
-          .toDouble(),
-      radiusMeters:
-          (json['radiusMeters'] as num? ?? json['RadiusMeters'] as num? ?? 0)
-              .toDouble(),
-      geoJson: json['geoJson'] as String? ?? json['GeoJson'] as String?,
-      isActive: json['isActive'] as bool? ?? json['IsActive'] as bool? ?? true,
-      color: json['color'] as String? ?? json['Color'] as String?,
-      category: json['category'] as String? ?? json['Category'] as String?,
-      description:
-          json['description'] as String? ?? json['Description'] as String?,
-      assignedVehicleCount: json['assignedVehicleCount'] as int? ??
-          json['AssignedVehicleCount'] as int? ??
-          0,
-      alertOnEnter: json['alertOnEnter'] as bool? ??
-          json['AlertOnEnter'] as bool? ??
-          false,
-      alertOnExit:
-          json['alertOnExit'] as bool? ?? json['AlertOnExit'] as bool? ?? false,
+      centerLat: (json['centerLat'] as num? ?? 0).toDouble(),
+      centerLng: (json['centerLng'] as num? ?? 0).toDouble(),
+      radiusMeters: (json['radiusMeters'] as num? ?? 0).toDouble(),
+      geoJson: json['geoJson'] as String?,
+      isActive: json['isActive'] as bool? ?? true,
+      color: json['color'] as String?,
+      category: json['category'] as String?,
+      description: json['description'] as String?,
+      assignedVehicleCount: json['assignedVehicleCount'] as int? ?? 0,
+      alertOnEnter: json['alertOnEnter'] as bool? ?? false,
+      alertOnExit: json['alertOnExit'] as bool? ?? false,
     );
   }
 }

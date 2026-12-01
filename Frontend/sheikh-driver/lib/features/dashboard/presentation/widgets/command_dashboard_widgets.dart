@@ -10,6 +10,7 @@ import '../../data/dashboard_api.dart';
 import '../../domain/dashboard_models.dart';
 import '../../domain/dashboard_role.dart';
 import 'dashboard_widgets.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// Role-specific 4-KPI strip for Command Dashboard.
 class FleetStatsStrip extends StatelessWidget {
@@ -29,36 +30,36 @@ class FleetStatsStrip extends StatelessWidget {
             data.gps?.online ?? data.fleet?.activeVehicles ?? 0;
         final delayed = data.trips?.delayed ?? 0;
         return [
-          ('Trips', '${data.trips?.total ?? 0}', AppColors.primary),
-          ('Drivers', '$availDrivers', AppColors.success),
-          ('Available', '$availVehicles', AppColors.info),
-          ('Delayed', '$delayed', AppColors.error),
+          (L10n.current.trips, '${data.trips?.total ?? 0}', AppColors.primary),
+          (L10n.current.drivers, '$availDrivers', AppColors.success),
+          (L10n.current.available, '$availVehicles', AppColors.info),
+          (L10n.current.delayed, '$delayed', AppColors.error),
         ];
       case DashboardRole.driverManager:
         final s = data.driverStats;
         return [
-          ('Drivers', '${s?.totalDrivers ?? 0}', AppColors.primary),
-          ('Active', '${s?.active ?? 0}', AppColors.success),
-          ('On trip', '${s?.onTrip ?? 0}', AppColors.info),
-          ('Lic. soon', '${s?.licensesExpiringSoon ?? 0}', AppColors.warning),
+          (L10n.current.drivers, '${s?.totalDrivers ?? 0}', AppColors.primary),
+          (L10n.current.active, '${s?.active ?? 0}', AppColors.success),
+          (L10n.current.onTrip, '${s?.onTrip ?? 0}', AppColors.info),
+          (L10n.current.licSoon, '${s?.licensesExpiringSoon ?? 0}', AppColors.warning),
         ];
       case DashboardRole.owner:
       case DashboardRole.tenantAdmin:
       case DashboardRole.superAdmin:
         return [
           (
-            'Vehicles',
+            L10n.current.vehicles,
             '${data.fleet?.totalVehicles ?? data.gps?.totalVehicles ?? 0}',
             AppColors.primary
           ),
           (
-            'Drivers',
+            L10n.current.drivers,
             '${data.driverStats?.totalDrivers ?? data.fleet?.driversOnDuty ?? 0}',
             AppColors.info
           ),
-          ('Trips', '${data.trips?.total ?? 0}', AppColors.success),
+          (L10n.current.trips, '${data.trips?.total ?? 0}', AppColors.success),
           (
-            'Fuel',
+            L10n.current.fuel,
             _shortMoney(
               data.fuelAnalytics?.todayCost ?? data.fleet?.monthlyFuelCost ?? 0,
             ),
@@ -69,18 +70,18 @@ class FleetStatsStrip extends StatelessWidget {
       default:
         return [
           (
-            'Vehicles',
+            L10n.current.vehicles,
             '${data.fleet?.totalVehicles ?? data.gps?.totalVehicles ?? 0}',
             AppColors.primary
           ),
           (
-            'Drivers',
+            L10n.current.drivers,
             '${data.driverStats?.totalDrivers ?? data.fleet?.driversOnDuty ?? 0}',
             AppColors.info
           ),
-          ('Trips', '${data.trips?.total ?? 0}', AppColors.success),
+          (L10n.current.trips, '${data.trips?.total ?? 0}', AppColors.success),
           (
-            'Maint.',
+            L10n.current.maint,
             '${data.fleet?.maintenanceDue ?? data.maintenance?.dueForService ?? 0}',
             AppColors.warning
           ),
@@ -105,7 +106,7 @@ class OpsKpiGridCard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SgSectionTitle('Today at a glance'),
+        SgSectionTitle(context.l10n.todayAtGlance),
         const SizedBox(height: 8),
         ChunkedGrid(
           crossAxisCount: 2,
@@ -123,7 +124,7 @@ class OpsKpiGridCard extends StatelessWidget {
         return [
           _gridTile(
             context,
-            title: 'Live trips',
+            title: context.l10n.liveTrips,
             value: '${data.trips?.inProgress ?? data.liveTrips.length}',
             detail: '${data.pendingTrips.length} pending assign',
             color: AppColors.info,
@@ -131,25 +132,25 @@ class OpsKpiGridCard extends StatelessWidget {
           ),
           _gridTile(
             context,
-            title: 'Available drivers',
+            title: context.l10n.availableDrivers,
             value: '${data.driverStats?.available ?? 0}',
-            detail: 'Ready to assign',
+            detail: context.l10n.readyToAssign,
             color: AppColors.success,
             route: '/more/drivers',
           ),
           _gridTile(
             context,
-            title: 'Alerts',
+            title: context.l10n.alerts,
             value: '${data.alerts?.active ?? data.alertEvents.length}',
-            detail: 'View all →',
+            detail: context.l10n.viewAll4,
             color: AppColors.error,
             route: '/alerts',
           ),
           _gridTile(
             context,
-            title: 'Delayed',
+            title: context.l10n.delayed,
             value: '${data.trips?.delayed ?? 0}',
-            detail: 'Needs attention',
+            detail: context.l10n.needsAttention,
             color: AppColors.warning,
             route: '/trips',
           ),
@@ -160,17 +161,17 @@ class OpsKpiGridCard extends StatelessWidget {
         return [
           _gridTile(
             context,
-            title: 'On Duty',
+            title: context.l10n.onDuty,
             value: '$onDuty Drivers',
             detail: data.attendanceTotal > 0
                 ? '${((onDuty / data.attendanceTotal) * 100).round()}%'
-                : 'Active now',
+                : context.l10n.activeNow,
             color: AppColors.info,
             route: '/more/drivers',
           ),
           _gridTile(
             context,
-            title: 'Trips Today',
+            title: context.l10n.tripsToday,
             value: '${data.trips?.total ?? 0} Total',
             detail: '${data.trips?.completed ?? 0} done',
             color: AppColors.primary,
@@ -178,18 +179,18 @@ class OpsKpiGridCard extends StatelessWidget {
           ),
           _gridTile(
             context,
-            title: 'Alerts',
+            title: context.l10n.alerts,
             value: '${data.alerts?.active ?? data.alertEvents.length} Active',
-            detail: 'View all →',
+            detail: context.l10n.viewAll4,
             color: AppColors.error,
             route: '/alerts',
           ),
           _gridTile(
             context,
-            title: 'Maintenance',
+            title: context.l10n.maintenance,
             value:
                 '${data.maintenance?.dueForService ?? data.fleet?.maintenanceDue ?? 0} Due',
-            detail: 'View all →',
+            detail: context.l10n.viewAll4,
             color: AppColors.warning,
             route: '/more/maintenance',
           ),
@@ -255,7 +256,7 @@ class MapSummaryCard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SgSectionTitle('Live fleet'),
+        SgSectionTitle(context.l10n.liveFleet),
         const SizedBox(height: 8),
         SgCard(
           onTap: () => context.push('/fleet/map'),
@@ -276,14 +277,14 @@ class MapSummaryCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '$total Vehicles',
+                      context.l10n.vehicles4(total),
                       style: const TextStyle(
                         fontWeight: FontWeight.w800,
                         fontSize: 16,
                       ),
                     ),
                     Text(
-                      '$online online · tap to open map',
+                      context.l10n.onlineTapToOpenMap(online),
                       style: TextStyle(
                         fontSize: 12,
                         color: context.sg.textSecondary,
@@ -337,7 +338,7 @@ class UniversalSearchBarCard extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Search vehicles, drivers, trips, bookings...',
+                  context.l10n.searchVehiclesDriversTripsBookings,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -430,7 +431,7 @@ class _UniversalSearchSheetState extends ConsumerState<_UniversalSearchSheet> {
                 child: SgSearchField(
                   controller: _ctrl,
                   autofocus: true,
-                  hintText: 'Plate, driver, trip, booking…',
+                  hintText: context.l10n.plateDriverTripBooking,
                   onChanged: _onChanged,
                 ),
               ),
@@ -440,8 +441,8 @@ class _UniversalSearchSheetState extends ConsumerState<_UniversalSearchSheet> {
                     ? Center(
                         child: Text(
                           _ctrl.text.trim().length < 2
-                              ? 'Type at least 2 characters'
-                              : 'No matches',
+                              ? context.l10n.typeAtLeast2Characters
+                              : context.l10n.noMatches,
                           style:
                               TextStyle(color: context.sg.textSecondary),
                         ),
@@ -457,7 +458,7 @@ class _UniversalSearchSheetState extends ConsumerState<_UniversalSearchSheet> {
                             subtitle: Text('${h.kind} · ${h.subtitle}'),
                             onTap: () {
                               Navigator.pop(context);
-                              context.push(h.route);
+                              unawaited(context.push(h.route));
                             },
                           );
                         },
@@ -490,21 +491,21 @@ class AttentionVehiclesCard extends StatelessWidget {
       children: [
         Row(
           children: [
-            const Expanded(child: SgSectionTitle('Vehicles Needing Attention')),
+            Expanded(child: SgSectionTitle(context.l10n.vehiclesNeedingAttention)),
             TextButton(
               onPressed: () => context.push('/fleet'),
               style: TextButton.styleFrom(
                 foregroundColor: AppColors.primary,
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
               ),
-              child: const Row(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('View fleet',
+                  Text(context.l10n.viewFleet,
                       style:
-                          TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                  SizedBox(width: 2),
-                  Icon(Icons.chevron_right_rounded, size: 16),
+                          const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                  const SizedBox(width: 2),
+                  const Icon(Icons.chevron_right_rounded, size: 16),
                 ],
               ),
             ),
@@ -515,7 +516,7 @@ class AttentionVehiclesCard extends StatelessWidget {
           SgCard(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Text(
-              'No vehicles flagged right now',
+              context.l10n.noVehiclesFlaggedRightNow,
               style: TextStyle(color: context.sg.textSecondary),
             ),
           )

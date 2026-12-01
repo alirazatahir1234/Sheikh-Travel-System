@@ -163,9 +163,12 @@ class FcmService {
         return;
       }
 
+      // iOS only. No system banner while the app is open: every foreground
+      // message already shows the in-app banner (onMessage below), so
+      // alert: true showed each push twice.
       await FirebaseMessaging.instance
           .setForegroundNotificationPresentationOptions(
-        alert: true,
+        alert: false,
         badge: true,
         sound: true,
       );
@@ -298,12 +301,12 @@ class FcmService {
             Map<String, dynamic>.from(message.data)));
       });
 
-      FirebaseMessaging.instance.getInitialMessage().then((message) {
+      unawaited(FirebaseMessaging.instance.getInitialMessage().then((message) {
         if (message != null) {
           onTap(NotificationDeepLink.fromData(
               Map<String, dynamic>.from(message.data)));
         }
-      });
+      }));
     } catch (e) {
       // Firebase may be unavailable in tests or when init was skipped.
       debugPrint('[FCM] Tap handlers skipped: $e');

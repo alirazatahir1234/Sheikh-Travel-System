@@ -9,7 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../../core/errors/error_handler.dart';
 import '../../../features/auth/data/auth_repository.dart';
-import '../data/fleet_api.dart';
+import '../../gps_operator/data/geofence_api.dart';
 import '../domain/fleet_models.dart';
 import 'fleet_hub_notifier.dart';
 import 'fleet_vehicle_filters.dart';
@@ -20,6 +20,7 @@ import 'widgets/pulse_vehicle_overlay.dart';
 import 'widgets/vehicle_live_map_sheet.dart';
 import 'widgets/vehicle_pulse_icons.dart';
 import '../../../shared/widgets/sg_ui.dart';
+import '../../../core/l10n/l10n.dart';
 
 class FleetLiveMapScreen extends ConsumerStatefulWidget {
   const FleetLiveMapScreen({super.key});
@@ -59,7 +60,7 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
       _devicePixelRatio = MediaQuery.devicePixelRatioOf(context);
       unawaited(_loadIcons());
     });
-    _loadGeofences();
+    unawaited(_loadGeofences());
   }
 
   Future<void> _loadIcons() async {
@@ -91,10 +92,12 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
 
   Future<void> _loadGeofences() async {
     try {
-      final rows = await ref.read(fleetApiProvider).getGeofences();
+      final rows = await ref.read(geofenceApiProvider).list();
       if (!mounted) return;
       setState(() => _geofences = rows.where((g) => g.isActive).toList());
-    } catch (_) {}
+    } catch (_) {
+      // Overlay only: no geofences (or the add-on is off) leaves the map as is.
+    }
   }
 
   Set<Circle> _geofenceCircles() {
@@ -137,7 +140,7 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
     if (raw == null || raw.isEmpty) return const [];
     try {
       final decoded = jsonDecode(raw);
-      List? ring;
+      List<dynamic>? ring;
       if (decoded is Map) {
         final geom = decoded['geometry'] is Map
             ? Map<String, dynamic>.from(decoded['geometry'] as Map)
@@ -419,7 +422,7 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
     final picked = await showDialog<int>(
       context: context,
       builder: (ctx) => SimpleDialog(
-        title: const Text('Find vehicle'),
+        title: Text(context.l10n.findVehicle),
         children: visible
             .map(
               (v) => SimpleDialogOption(
@@ -469,17 +472,17 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
       appBar: AppBar(
         title: Row(
           children: [
-            const Text('Live map'),
+            Text(context.l10n.liveMap2),
             const SizedBox(width: 8),
             Tooltip(
               message: () {
                 final hub = async.valueOrNull;
-                final status = hub?.realtimeStatus ?? 'disconnected';
+                final status = hub?.realtimeStatus ?? context.l10n.disconnected;
                 final sync = _lastSyncAt;
                 final age = sync == null
-                    ? 'no sync yet'
-                    : '${DateTime.now().difference(sync).inSeconds}s ago';
-                return 'Realtime: $status · Last update $age';
+                    ? context.l10n.noSyncYet
+                    : context.l10n.sAgo(DateTime.now().difference(sync).inSeconds);
+                return context.l10n.realtimeLastUpdate(status, age);
               }(),
               child: Icon(
                 Icons.circle,
@@ -499,7 +502,7 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
         ),
         actions: [
           IconButton(
-            tooltip: _follow ? 'Stop follow' : 'Follow vehicle',
+            tooltip: _follow ? context.l10n.stopFollow : context.l10n.followVehicle,
             icon: Icon(
               _follow ? Icons.location_disabled : Icons.directions_run,
               color: _follow ? AppColors.primary : null,
@@ -530,7 +533,7 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
                   },
           ),
           IconButton(
-            tooltip: 'Refresh & fit',
+            tooltip: context.l10n.refreshFit,
             icon: const Icon(Icons.refresh_rounded),
             onPressed: () => unawaited(_manualRefresh(refit: true)),
           ),
@@ -631,8 +634,8 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
                     child: Padding(
                       padding: const EdgeInsets.all(16),
                       child: hub.loadError == null
-                          ? const Text(
-                              'No vehicles with GPS positions (0 vehicles)')
+                          ? Text(
+                              context.l10n.noVehiclesWithGpsPositions0)
                           : Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
@@ -663,7 +666,7 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
                                       unawaited(_manualRefresh(refit: true)),
                                   icon: const Icon(Icons.refresh_rounded,
                                       size: 18),
-                                  label: const Text('Retry'),
+                                  label: Text(context.l10n.retry),
                                 ),
                               ],
                             ),
@@ -711,19 +714,19 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
             children: [
               _MapFab(
                 icon: Icons.add,
-                tooltip: 'Zoom in',
+                tooltip: context.l10n.zoomIn,
                 onPressed: () => unawaited(_zoomBy(1)),
               ),
               const SizedBox(height: 8),
               _MapFab(
                 icon: Icons.remove,
-                tooltip: 'Zoom out',
+                tooltip: context.l10n.zoomOut,
                 onPressed: () => unawaited(_zoomBy(-1)),
               ),
               const SizedBox(height: 8),
               _MapFab(
                 icon: Icons.layers_outlined,
-                tooltip: 'Map type',
+                tooltip: context.l10n.mapType,
                 onPressed: () => setState(() {
                   _mapType = _mapType == MapType.normal
                       ? MapType.hybrid
@@ -733,7 +736,7 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
               const SizedBox(height: 8),
               _MapFab(
                 icon: Icons.search_rounded,
-                tooltip: 'Search vehicle',
+                tooltip: context.l10n.searchVehicle,
                 onPressed: () => _searchVehicle(visible),
               ),
             ],

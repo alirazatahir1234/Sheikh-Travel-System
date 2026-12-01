@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/constants/app_theme.dart';
+import '../../../../core/l10n/l10n.dart';
 
 class PlaybackControls extends StatelessWidget {
   const PlaybackControls({
@@ -54,24 +55,24 @@ class PlaybackControls extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             _CtrlBtn(
-              tooltip: 'Previous trip',
+              tooltip: context.l10n.previousTrip,
               icon: Icons.skip_previous_rounded,
               onPressed: canPrevTrip ? onPrevTrip : null,
             ),
             _CtrlBtn(
-              tooltip: 'Step back',
+              tooltip: context.l10n.stepBack,
               icon: Icons.chevron_left_rounded,
               onPressed: onPrevPoint,
             ),
             _CtrlBtn(
-              tooltip: 'Previous event',
+              tooltip: context.l10n.previousEvent,
               icon: Icons.fast_rewind_rounded,
               onPressed: onPrevEvent,
               compact: true,
             ),
             Semantics(
               button: true,
-              label: playing ? 'Pause' : (atEnd ? 'Replay from start' : 'Play'),
+              label: playing ? context.l10n.pause : (atEnd ? context.l10n.replayFromStart : context.l10n.play),
               child: Material(
                 color: AppColors.primary,
                 shape: const CircleBorder(),
@@ -97,18 +98,18 @@ class PlaybackControls extends StatelessWidget {
               ),
             ),
             _CtrlBtn(
-              tooltip: 'Next event',
+              tooltip: context.l10n.nextEvent,
               icon: Icons.fast_forward_rounded,
               onPressed: onNextEvent,
               compact: true,
             ),
             _CtrlBtn(
-              tooltip: 'Step forward',
+              tooltip: context.l10n.stepForward,
               icon: Icons.chevron_right_rounded,
               onPressed: onNextPoint,
             ),
             _CtrlBtn(
-              tooltip: 'Next trip',
+              tooltip: context.l10n.nextTrip,
               icon: Icons.skip_next_rounded,
               onPressed: canNextTrip ? onNextTrip : null,
             ),
@@ -128,7 +129,7 @@ class PlaybackControls extends StatelessWidget {
                 return Semantics(
                   button: true,
                   selected: selected,
-                  label: 'Playback speed ${s}x',
+                  label: context.l10n.playbackSpeedX(s),
                   child: Material(
                     color: selected ? AppColors.navy : p.chipBg,
                     borderRadius: BorderRadius.circular(AppRadii.sm),
@@ -158,7 +159,7 @@ class PlaybackControls extends StatelessWidget {
           Align(
             alignment: AlignmentDirectional.centerEnd,
             child: PopupMenuButton<double>(
-              tooltip: 'Playback speed',
+              tooltip: context.l10n.playbackSpeed,
               initialValue: speed,
               onSelected: onSpeed,
               itemBuilder: (_) => speeds

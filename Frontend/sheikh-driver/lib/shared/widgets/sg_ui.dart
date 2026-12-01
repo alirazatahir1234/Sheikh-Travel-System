@@ -1,8 +1,11 @@
+import 'dart:async';
 export 'sg_brand_loader.dart';
 
 import 'package:flutter/material.dart';
 import '../../core/constants/app_theme.dart';
 import '../../core/errors/error_handler.dart';
+import '../../core/l10n/l10n.dart';
+import '../../core/l10n/ui_text.dart';
 
 class SgCard extends StatelessWidget {
   const SgCard({
@@ -60,28 +63,40 @@ class StatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Colour comes from the English API value; the text is translated.
     final c = color ?? AppColors.statusColor(label);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: c.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: c.withValues(alpha: 0.22)),
-      ),
-      child: Text(
-        label,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          color: c,
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.15,
+    final shown = trUi(context.l10n, label);
+    // State is shown by colour too; screen readers get it as words.
+    return Semantics(
+      label: context.l10n.status3(shown),
+      excludeSemantics: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: c.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(radius),
+          border: Border.all(color: c.withValues(alpha: 0.22)),
+        ),
+        child: Text(
+          shown,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: c,
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.15,
+          ),
         ),
       ),
     );
   }
 }
+
+/// Spoken text for an unread badge (TalkBack / VoiceOver).
+String unreadSemanticsLabel(int unread) => unread > 99
+    ? L10n.current.moreThan99UnreadNotifications
+    : '$unread unread notifications';
 
 /// Initials avatar used on driver list / detail / assignment pickers.
 class SgAvatar extends StatelessWidget {
@@ -369,7 +384,8 @@ class _SgSkeletonState extends State<SgSkeleton>
     _ctrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1200),
-    )..repeat();
+    );
+    unawaited(_ctrl.repeat());
   }
 
   @override
@@ -481,28 +497,28 @@ class SgErrorView extends StatelessWidget {
   Widget build(BuildContext context) {
     final cleaned = message.replaceFirst(RegExp(r'^Exception:\s*'), '').trim();
     final safeMessage = cleaned.toLowerCase().contains('dioexception')
-        ? 'Could not complete the request. Please check your connection and try again.'
-        : (cleaned.isEmpty ? 'Please try again.' : cleaned);
+        ? context.l10n.couldNotCompleteRequestPleaseCheck
+        : (cleaned.isEmpty ? context.l10n.pleaseTryAgain : cleaned);
     final kind = ErrorHandler.classifyMessage(safeMessage);
     final (icon, title) = switch (kind) {
       ApiErrorKind.unauthorized => (
           Icons.lock_clock_outlined,
-          'Session expired',
+          context.l10n.sessionExpired,
         ),
       ApiErrorKind.forbidden => (
           Icons.lock_outline_rounded,
-          'Access restricted',
+          context.l10n.accessRestricted2,
         ),
       _ => (
           Icons.cloud_off_rounded,
-          'Something went wrong',
+          context.l10n.somethingWentWrong,
         ),
     };
     return SgEmptyState(
       icon: icon,
       title: title,
       subtitle: safeMessage,
-      actionLabel: onRetry == null ? null : 'Try again',
+      actionLabel: onRetry == null ? null : context.l10n.tryAgain,
       onAction: onRetry,
     );
   }
@@ -526,47 +542,52 @@ class SgNotificationBellIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final showBadge = unreadCount > 0;
     final isOverflow = unreadCount > 99;
-    return SizedBox(
-      width: 28,
-      height: 28,
-      child: Stack(
-        clipBehavior: Clip.none,
-        alignment: Alignment.center,
-        children: [
-          Icon(icon, color: iconColor),
-          Positioned(
-            right: -4,
-            top: -4,
-            child: IgnorePointer(
-              child: Opacity(
-                opacity: showBadge ? 1 : 0,
-                child: Container(
-                  constraints: BoxConstraints(
-                    minWidth: isOverflow ? 20 : 15,
-                  ),
-                  padding: EdgeInsets.symmetric(
-                    horizontal: isOverflow ? 3 : 4,
-                    vertical: 1,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.error,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    isOverflow ? '99+' : '$unreadCount',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: isOverflow ? 8.5 : 9.5,
-                      fontWeight: FontWeight.w700,
-                      height: 1.2,
+    // The Semantics node is always present (only its label changes), so
+    // toggling the badge does not dirty the semantics tree mid-frame.
+    return Semantics(
+      label: showBadge ? unreadSemanticsLabel(unreadCount) : null,
+      child: SizedBox(
+        width: 28,
+        height: 28,
+        child: Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.center,
+          children: [
+            Icon(icon, color: iconColor),
+            Positioned(
+              right: -4,
+              top: -4,
+              child: ExcludeSemantics(child: IgnorePointer(
+                child: Opacity(
+                  opacity: showBadge ? 1 : 0,
+                  child: Container(
+                    constraints: BoxConstraints(
+                      minWidth: isOverflow ? 20 : 15,
+                    ),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: isOverflow ? 3 : 4,
+                      vertical: 1,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.error,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      isOverflow ? '99+' : '$unreadCount',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: isOverflow ? 8.5 : 9.5,
+                        fontWeight: FontWeight.w700,
+                        height: 1.2,
+                      ),
                     ),
                   ),
                 ),
-              ),
+              )),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

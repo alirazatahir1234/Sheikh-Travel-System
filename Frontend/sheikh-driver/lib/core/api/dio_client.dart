@@ -324,12 +324,12 @@ class _RetryInterceptor extends Interceptor {
     var current = err;
 
     while (_shouldRetry(current) && attempt < _maxRetries) {
-      await Future.delayed(Duration(milliseconds: _delays[attempt]));
+      await Future<void>.delayed(Duration(milliseconds: _delays[attempt]));
       attempt += 1;
       current.requestOptions.extra['retryCount'] = attempt;
       current.requestOptions.extra['isRetry'] = true;
       try {
-        final response = await _dio.fetch(current.requestOptions);
+        final response = await _dio.fetch<dynamic>(current.requestOptions);
         return handler.resolve(response);
       } on DioException catch (retryErr) {
         current = retryErr;
@@ -434,7 +434,7 @@ class _AuthRefreshInterceptor extends QueuedInterceptor {
   final Set<CancelToken> _cancelTokens;
 
   @override
-  void onResponse(Response response, ResponseInterceptorHandler handler) {
+  void onResponse(Response<dynamic> response, ResponseInterceptorHandler handler) {
     final cancelToken = response.requestOptions.cancelToken;
     if (cancelToken != null) {
       _cancelTokens.remove(cancelToken);

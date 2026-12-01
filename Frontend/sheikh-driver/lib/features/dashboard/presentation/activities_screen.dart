@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import '../../../core/format/format.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import '../data/dashboard_api.dart';
 import '../domain/dashboard_models.dart';
+import '../../../core/l10n/l10n.dart';
 
 final activitiesListProvider =
     FutureProvider.autoDispose<List<ActivityItem>>((ref) {
@@ -25,18 +27,18 @@ class ActivitiesScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: p.surface,
       appBar: AppBar(
-        title: const Text('Recent Activity'),
+        title: Text(context.l10n.recentActivity),
         actions: [
           IconButton(
-            tooltip: 'Refresh',
+            tooltip: context.l10n.refresh,
             icon: const Icon(Icons.refresh_rounded),
             onPressed: () => ref.invalidate(activitiesListProvider),
           ),
         ],
       ),
       body: async.when(
-        loading: () => const Center(
-          child: SgBrandLoader(message: 'Loading activity…'),
+        loading: () => Center(
+          child: SgBrandLoader(message: context.l10n.loadingActivity),
         ),
         error: (e, _) => Center(
           child: Padding(
@@ -51,7 +53,7 @@ class ActivitiesScreen extends ConsumerWidget {
                 const SizedBox(height: 16),
                 FilledButton(
                   onPressed: () => ref.invalidate(activitiesListProvider),
-                  child: const Text('Retry'),
+                  child: Text(context.l10n.retry),
                 ),
               ],
             ),
@@ -66,7 +68,7 @@ class ActivitiesScreen extends ConsumerWidget {
                   Icon(Icons.timeline_outlined, size: 56, color: p.textMuted),
                   const SizedBox(height: 12),
                   Text(
-                    'No recent activity yet',
+                    context.l10n.noRecentActivityYet,
                     style: TextStyle(color: p.textSecondary, fontSize: 16),
                   ),
                 ],
@@ -116,15 +118,6 @@ class _ActivityTile extends StatelessWidget {
         _ => AppColors.info,
       };
 
-  String get _time {
-    final local = item.at.toLocal();
-    final diff = DateTime.now().difference(local);
-    if (diff.inSeconds < 60) return 'just now';
-    if (diff.inMinutes < 60) return '${diff.inMinutes} min ago';
-    if (diff.inHours < 24) return '${diff.inHours}h ago';
-    return DateFormat('dd MMM · HH:mm').format(local);
-  }
-
   @override
   Widget build(BuildContext context) {
     final p = context.sg;
@@ -170,7 +163,11 @@ class _ActivityTile extends StatelessWidget {
                   ],
                   const SizedBox(height: 4),
                   Text(
-                    _time,
+                    formatRelativeTime(
+                      item.at,
+                      l10n: l10nOf(context),
+                      olderFormat: DateFormat('dd MMM · HH:mm'),
+                    ),
                     style: TextStyle(
                       fontSize: 11,
                       color: p.textMuted,

@@ -343,7 +343,7 @@ class AlertsNotifier extends AutoDisposeAsyncNotifier<AlertsState> {
     state = AsyncData(cur.copyWith(searchQuery: query));
     _searchDebounce?.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 400), () {
-      _run(() => _load(searchQuery: query, page: 1));
+      unawaited(_run(() => _load(searchQuery: query, page: 1)));
     });
   }
 

@@ -4,6 +4,7 @@ import '../../../core/api/api_endpoints.dart';
 import '../../../core/api/api_response.dart';
 import '../../../core/api/dio_client.dart';
 import '../domain/booking_models.dart';
+import '../../../core/errors/app_exception.dart';
 
 final bookingsApiProvider =
     Provider<BookingsApi>((ref) => BookingsApi(ref.read(dioProvider)));
@@ -75,12 +76,15 @@ class BookingsApi {
       ApiEndpoints.opsTripFromBooking(bookingId),
     );
     ApiResponseParser.ensureSuccess(res.data);
-    final data = res.data?['data'];
-    if (data is int) return data;
-    if (data is num) return data.toInt();
-    if (data is Map) {
-      return data['id'] as int? ?? data['Id'] as int? ?? 0;
+    try {
+      return ApiResponseParser.dataInt(res.data);
+    } on ValidationException {
+      // Some API versions return the created trip instead of its id.
+      try {
+        return ApiResponseParser.dataMap(res.data)['id'] as int? ?? 0;
+      } on ValidationException {
+        return 0;
+      }
     }
-    return 0;
   }
 }

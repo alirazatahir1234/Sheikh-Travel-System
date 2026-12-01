@@ -59,7 +59,7 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
   @override
   void initState() {
     super.initState();
-    _bootstrap();
+    unawaited(_bootstrap());
     final q = widget.initialPrompt?.trim();
     if (q != null && q.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _sendInitialIfNeeded(q));
@@ -77,7 +77,7 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
     _chatCancel?.cancel();
     _bootCancel?.cancel();
     _recordTimer?.cancel();
-    if (_recording) _speech.cancel();
+    if (_recording) unawaited(_speech.cancel());
     _draftCtrl.dispose();
     _scrollCtrl.dispose();
     _focusNode.dispose();
@@ -396,7 +396,7 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
   }
 
   void _showChatMenu() {
-    showModalBottomSheet<void>(
+    unawaited(showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
       builder: (ctx) => SafeArea(
@@ -424,17 +424,17 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
               title: const Text('Refresh status'),
               onTap: () {
                 Navigator.pop(ctx);
-                _bootstrap();
+                unawaited(_bootstrap());
               },
             ),
           ],
         ),
       ),
-    );
+    ));
   }
 
   void _showSessionsSheet() {
-    showModalBottomSheet<void>(
+    unawaited(showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
@@ -519,7 +519,7 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
                                 ),
                                 onTap: () {
                                   Navigator.pop(ctx);
-                                  _openSession(s);
+                                  unawaited(_openSession(s));
                                 },
                               ),
                             );
@@ -531,7 +531,7 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
           ),
         );
       },
-    );
+    ));
   }
 
   @override
