@@ -150,6 +150,9 @@ void main() async {
         (ref) => normalizeLocaleCode(localeCode),
       ),
       biometricLockEnabledProvider.overrideWith((ref) => biometricLock),
+      // With biometric lock on, start locked: no fleet data may show before
+      // the session restore finishes (the restored session is then locked).
+      appUnlockedProvider.overrideWith((ref) => !biometricLock),
       pushNotificationsEnabledProvider.overrideWith((ref) => pushNotifications),
     ],
     child: const SheikhGoFleetApp(),
@@ -221,11 +224,10 @@ class _SheikhGoFleetAppState extends ConsumerState<SheikhGoFleetApp> {
       });
       return;
     }
-    final session = auth.session;
-    final bio = ref.read(biometricLockEnabledProvider);
-    if (session != null && bio) {
-      ref.read(appUnlockedProvider.notifier).state = false;
-    }
+    ref.read(appUnlockedProvider.notifier).state = coldStartUnlocked(
+      biometricLock: ref.read(biometricLockEnabledProvider),
+      hasSession: auth.session != null,
+    );
   }
 
   @override

@@ -26,7 +26,18 @@ final appLocaleProvider = Provider<Locale>((ref) {
 final biometricLockEnabledProvider = StateProvider<bool>((ref) => false);
 
 /// When true, the user may use the app. Cleared on background when biometric lock is on.
+/// main() starts it as `!biometricLock`, so a cold start with the lock on is
+/// locked from the first frame.
 final appUnlockedProvider = StateProvider<bool>((ref) => true);
+
+/// Cold start, once the session restore finished: locked only when the lock
+/// is on and a session was restored. With no session the login screen must
+/// not stay covered (and a typed login must not be locked right away).
+bool coldStartUnlocked({
+  required bool biometricLock,
+  required bool hasSession,
+}) =>
+    !(biometricLock && hasSession);
 
 Future<void> setAppLocale(WidgetRef ref, String code) async {
   final normalized = normalizeLocaleCode(code);
