@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -71,7 +72,7 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
   }
 
   void _showImagePicker() {
-    showModalBottomSheet(
+    unawaited(showModalBottomSheet<dynamic>(
       context: context,
       builder: (_) => SafeArea(
         child: Column(
@@ -82,7 +83,7 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
               title: Text(context.l10n.takePhoto),
               onTap: () {
                 Navigator.pop(context);
-                _pickImage(ImageSource.camera);
+                unawaited(_pickImage(ImageSource.camera));
               },
             ),
             ListTile(
@@ -90,7 +91,7 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
               title: Text(context.l10n.chooseFromGallery),
               onTap: () {
                 Navigator.pop(context);
-                _pickImage(ImageSource.gallery);
+                unawaited(_pickImage(ImageSource.gallery));
               },
             ),
             if (_receiptImage != null)
@@ -106,13 +107,13 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
           ],
         ),
       ),
-    );
+    ));
   }
 
   Future<void> _previewImage() async {
     if (_receiptImage == null) return;
     await Navigator.of(context).push(
-      MaterialPageRoute(
+      MaterialPageRoute<void>(
         builder: (_) => _ReceiptPreviewPage(file: _receiptImage!),
       ),
     );
@@ -685,7 +686,7 @@ class _HistoryTile extends StatelessWidget {
         ),
         onTap: log.receiptUrl != null && (log.receiptUrl as String).isNotEmpty
             ? () => Navigator.of(context).push(
-                  MaterialPageRoute(
+                  MaterialPageRoute<void>(
                     builder: (_) =>
                         _NetworkPreviewPage(url: log.receiptUrl as String),
                   ),

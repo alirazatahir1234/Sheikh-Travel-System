@@ -59,9 +59,9 @@ class ApiResponseParser {
   static List<Map<String, dynamic>> dataList(Map<String, dynamic>? body) {
     ensureSuccess(body);
     final data = body?['data'] ?? body?['Data'];
-    final list = data is List ? data : const [];
+    final list = data is List ? data : const <dynamic>[];
     return list
-        .whereType<Map>()
+        .whereType<Map<dynamic, dynamic>>()
         .map((e) => Map<String, dynamic>.from(e))
         .toList();
   }
@@ -78,14 +78,14 @@ class ApiResponseParser {
       final items = data['items'] ?? data['Items'];
       if (items is List) {
         return items
-            .whereType<Map>()
+            .whereType<Map<dynamic, dynamic>>()
             .map((e) => Map<String, dynamic>.from(e))
             .toList();
       }
     }
     if (data is List) {
       return data
-          .whereType<Map>()
+          .whereType<Map<dynamic, dynamic>>()
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
     }

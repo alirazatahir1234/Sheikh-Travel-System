@@ -46,9 +46,9 @@ Future<void> _openStore(String boxName, Future<void> Function() open) =>
 
 /// Opens the Hive boxes the first frame needs. Runs alongside Firebase init.
 /// Box names match the private constants in each store.
-Future<Box> _openLocalStores() async {
+Future<Box<dynamic>> _openLocalStores() async {
   await Hive.initFlutter();
-  await _openStore('prefs', () => Hive.openBox('prefs'));
+  await _openStore('prefs', () => Hive.openBox<dynamic>('prefs'));
   await Future.wait([
     _openStore('gps_queue', LocationQueue.init),
     _openStore('offline_outbox', OfflineOutbox.init),
@@ -92,7 +92,7 @@ void _onFirebaseReady() {
   // stay fatal.
   FlutterError.onError = crashlytics.recordFlutterError;
   PlatformDispatcher.instance.onError = (error, stack) {
-    crashlytics.recordError(error, stack, fatal: true);
+    unawaited(crashlytics.recordError(error, stack, fatal: true));
     return true;
   };
   for (final (error, stack) in _startupStoreErrors) {
@@ -167,8 +167,8 @@ class SheikhGoFleetApp extends ConsumerStatefulWidget {
 }
 
 class _SheikhGoFleetAppState extends ConsumerState<SheikhGoFleetApp> {
-  StreamSubscription? _bannerSub;
-  StreamSubscription? _refreshSub;
+  StreamSubscription<dynamic>? _bannerSub;
+  StreamSubscription<dynamic>? _refreshSub;
   bool _coldLockApplied = false;
 
   @override
@@ -201,12 +201,12 @@ class _SheikhGoFleetAppState extends ConsumerState<SheikhGoFleetApp> {
               forDriver: forDriver,
             ) ??
             '/notifications';
-        router.push(safe);
+        unawaited(router.push(safe));
       });
 
       final dio = ref.read(dioProvider);
       BackgroundGpsTracker.instance.bindDio(dio);
-      BackgroundGpsTracker.instance.resumeIfNeeded(dio: dio);
+      unawaited(BackgroundGpsTracker.instance.resumeIfNeeded(dio: dio));
       _applyColdStartLock();
     });
   }
@@ -232,8 +232,8 @@ class _SheikhGoFleetAppState extends ConsumerState<SheikhGoFleetApp> {
 
   @override
   void dispose() {
-    _bannerSub?.cancel();
-    _refreshSub?.cancel();
+    unawaited(_bannerSub?.cancel());
+    unawaited(_refreshSub?.cancel());
     super.dispose();
   }
 
@@ -358,7 +358,7 @@ class _PushRegistrationHintHostState
             action: SnackBarAction(
               label: L10n.current.settings,
               onPressed: () {
-                ref.read(routerProvider).push('/settings');
+                unawaited(ref.read(routerProvider).push('/settings'));
               },
             ),
           ),

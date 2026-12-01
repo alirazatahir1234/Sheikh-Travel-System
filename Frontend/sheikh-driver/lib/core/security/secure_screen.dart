@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -36,12 +37,12 @@ class _SecureScreenState extends State<SecureScreen> {
   @override
   void initState() {
     super.initState();
-    if (SecureScreen._active++ == 0) SecureScreen._apply(true);
+    if (SecureScreen._active++ == 0) unawaited(SecureScreen._apply(true));
   }
 
   @override
   void dispose() {
-    if (--SecureScreen._active == 0) SecureScreen._apply(false);
+    if (--SecureScreen._active == 0) unawaited(SecureScreen._apply(false));
     super.dispose();
   }
 

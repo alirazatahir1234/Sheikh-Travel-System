@@ -27,7 +27,7 @@ class _FatigueResponseScreenState extends ConsumerState<FatigueResponseScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
     _timer =
         Timer.periodic(const Duration(seconds: 2), (_) => _load(silent: true));
   }

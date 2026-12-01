@@ -68,7 +68,7 @@ class AuthRepository extends ChangeNotifier {
     this._sessionInvalidation,
   ) {
     _sessionInvalidation.addListener(_onSessionInvalidated);
-    _restoreSession();
+    unawaited(_restoreSession());
   }
 
   final FlutterSecureStorage _storage;
@@ -368,7 +368,7 @@ class AuthRepository extends ChangeNotifier {
   Future<void> _bindLocalDataOwner(FleetSession session) async {
     final owner = '${session.tenantId}:${session.userId}';
     try {
-      final prefs = Hive.isBoxOpen('prefs') ? Hive.box('prefs') : null;
+      final prefs = Hive.isBoxOpen('prefs') ? Hive.box<dynamic>('prefs') : null;
       final previous = prefs?.get(_localDataOwnerKey) as String?;
       if (previous != null && previous != owner) {
         await _wipeLocalUserData();
@@ -398,7 +398,7 @@ class AuthRepository extends ChangeNotifier {
     }
     try {
       if (Hive.isBoxOpen('prefs')) {
-        final prefs = Hive.box('prefs');
+        final prefs = Hive.box<dynamic>('prefs');
         await prefs.deleteAll(<dynamic>[
           _localDataOwnerKey,
           lastSuccessfulSyncAtPrefsKey,
@@ -414,7 +414,7 @@ class AuthRepository extends ChangeNotifier {
 
   static Future<void> _clearUntypedBox(String name) async {
     if (Hive.isBoxOpen(name)) {
-      await Hive.box(name).clear();
+      await Hive.box<dynamic>(name).clear();
     } else {
       await Hive.deleteBoxFromDisk(name);
     }

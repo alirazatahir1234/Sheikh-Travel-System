@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -462,14 +463,14 @@ class _LiveBadgeState extends State<_LiveBadge>
     _scale = Tween<double>(begin: 0.85, end: 1.25).animate(
       CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
     );
-    if (widget.pulse) _controller.repeat(reverse: true);
+    if (widget.pulse) unawaited(_controller.repeat(reverse: true));
   }
 
   @override
   void didUpdateWidget(covariant _LiveBadge oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.pulse && !_controller.isAnimating) {
-      _controller.repeat(reverse: true);
+      unawaited(_controller.repeat(reverse: true));
     } else if (!widget.pulse && _controller.isAnimating) {
       _controller.stop();
       _controller.value = 1;

@@ -55,7 +55,7 @@ class AuthApi {
   /// by the auth header interceptor). Short timeouts so sign-out never hangs.
   Future<void> logout() async {
     try {
-      await _dio.post(
+      await _dio.post<dynamic>(
         ApiEndpoints.logout,
         options: Options(
           connectTimeout: const Duration(seconds: 6),

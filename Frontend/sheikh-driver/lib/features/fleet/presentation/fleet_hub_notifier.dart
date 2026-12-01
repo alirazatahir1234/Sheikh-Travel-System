@@ -169,8 +169,8 @@ class FleetHubNotifier extends AutoDisposeAsyncNotifier<FleetHubState> {
     _scope = scope;
     ref.onDispose(() {
       _scope = null;
-      _liveSub?.cancel();
-      _statusSub?.cancel();
+      unawaited(_liveSub?.cancel());
+      unawaited(_statusSub?.cancel());
       _pollTimer?.cancel();
       _liveFlushTimer?.cancel();
       _liveSub = null;
@@ -286,12 +286,12 @@ class FleetHubNotifier extends AutoDisposeAsyncNotifier<FleetHubState> {
     final scope = _scope;
     if (scope == null) return;
     unawaited(FleetRealtimeService.instance.connect(identity: scope));
-    _liveSub?.cancel();
+    unawaited(_liveSub?.cancel());
     _liveSub = FleetRealtimeService.instance.locationUpdates.listen((pos) {
       _pendingLive[pos.vehicleId] = pos;
       _liveFlushTimer ??= Timer(_liveFlushWindow, _flushLive);
     });
-    _statusSub?.cancel();
+    unawaited(_statusSub?.cancel());
     _statusSub =
         FleetRealtimeService.instance.connectionStatus.listen((status) {
       final current = state.valueOrNull;

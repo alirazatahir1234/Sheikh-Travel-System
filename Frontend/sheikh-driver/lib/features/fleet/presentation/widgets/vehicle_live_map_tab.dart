@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -60,7 +61,7 @@ class _VehicleLiveMapTabState extends ConsumerState<VehicleLiveMapTab> {
   void didUpdateWidget(covariant VehicleLiveMapTab oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (_status != _iconStatus) {
-      _loadIcon();
+      unawaited(_loadIcon());
     }
     final next = _position;
     if (next == null || !_follow || _map == null || !_mapReady) return;
@@ -70,7 +71,7 @@ class _VehicleLiveMapTabState extends ConsumerState<VehicleLiveMapTab> {
       return;
     }
     _lastCameraTarget = next;
-    _animateTo(next);
+    unawaited(_animateTo(next));
   }
 
   @override
@@ -197,7 +198,7 @@ class _VehicleLiveMapTabState extends ConsumerState<VehicleLiveMapTab> {
 
   void _openFullscreen() {
     if (_position == null) return;
-    Navigator.of(context, rootNavigator: true).push(
+    unawaited(Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute<void>(
         fullscreenDialog: true,
         builder: (_) => _LiveMapFullscreenPage(
@@ -212,7 +213,7 @@ class _VehicleLiveMapTabState extends ConsumerState<VehicleLiveMapTab> {
           },
         ),
       ),
-    );
+    ));
   }
 
   FleetVehicleLocation _sheetVehicle(VehicleGpsInfo? gps) {
@@ -393,11 +394,11 @@ class _VehicleLiveMapTabState extends ConsumerState<VehicleLiveMapTab> {
                 onZoomOut: () => _zoomBy(-1),
                 onCenter: () {
                   setState(() => _follow = true);
-                  _centerOnVehicle();
+                  unawaited(_centerOnVehicle());
                 },
                 onToggleFollow: () {
                   setState(() => _follow = !_follow);
-                  if (_follow) _centerOnVehicle();
+                  if (_follow) unawaited(_centerOnVehicle());
                 },
                 onToggleMapType: () {
                   setState(() {
@@ -466,11 +467,11 @@ class _VehicleLiveMapTabState extends ConsumerState<VehicleLiveMapTab> {
                   canCommands: canCommands && gps?.gpsDeviceId != null,
                   onFollowToggle: () {
                     setState(() => _follow = !_follow);
-                    if (_follow) _centerOnVehicle();
+                    if (_follow) unawaited(_centerOnVehicle());
                   },
                   onCenter: () {
                     setState(() => _follow = true);
-                    _centerOnVehicle();
+                    unawaited(_centerOnVehicle());
                   },
                   onNavigate: () => _openExternalNav(),
                   onCommands: canCommands && gps?.gpsDeviceId != null
@@ -848,16 +849,16 @@ class _LiveMapFullscreenPageState
     super.initState();
     _follow = widget.follow;
     _mapType = widget.mapType;
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadIcon());
   }
 
   @override
   void dispose() {
-    SystemChrome.setEnabledSystemUIMode(
+    unawaited(SystemChrome.setEnabledSystemUIMode(
       SystemUiMode.manual,
       overlays: SystemUiOverlay.values,
-    );
+    ));
     _map?.dispose();
     super.dispose();
   }
@@ -975,7 +976,7 @@ class _LiveMapFullscreenPageState
 
     if (_iconStatus != status) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _loadIcon(status);
+        if (mounted) unawaited(_loadIcon(status));
       });
     }
 
@@ -993,7 +994,7 @@ class _LiveMapFullscreenPageState
         return;
       }
       _lastCameraTarget = nextPos;
-      _animateTo(nextPos);
+      unawaited(_animateTo(nextPos));
     });
 
     final color = fleetStatusColor(status);
@@ -1151,7 +1152,7 @@ class _LiveMapFullscreenPageState
                     if (pos == null) return;
                     setState(() => _follow = true);
                     widget.onFollowChanged(true);
-                    _centerOnVehicle(pos, heading);
+                    unawaited(_centerOnVehicle(pos, heading));
                   },
                 ),
               ],
@@ -1211,7 +1212,7 @@ class _LiveMapFullscreenPageState
                         setState(() => _follow = !_follow);
                         widget.onFollowChanged(_follow);
                         if (_follow && pos != null) {
-                          _centerOnVehicle(pos, heading);
+                          unawaited(_centerOnVehicle(pos, heading));
                         }
                       },
                       icon: Icon(

@@ -119,11 +119,11 @@ class OfflineSyncService {
 
   final Dio _dio;
   final Ref _ref;
-  StreamSubscription? _connectivitySub;
+  StreamSubscription<dynamic>? _connectivitySub;
   bool _syncing = false;
 
   void dispose() {
-    _connectivitySub?.cancel();
+    unawaited(_connectivitySub?.cancel());
   }
 
   void _notifyCount() {
@@ -315,7 +315,7 @@ class OfflineSyncService {
 
     switch (op.type) {
       case OfflineOpType.attendanceCheckIn:
-        await _dio.post(
+        await _dio.post<dynamic>(
           ApiEndpoints.attendanceCheckIn,
           data: {
             'latitude': op.payload['latitude'],
@@ -326,7 +326,7 @@ class OfflineSyncService {
           options: Options(headers: headers),
         );
       case OfflineOpType.attendanceCheckOut:
-        await _dio.post(
+        await _dio.post<dynamic>(
           ApiEndpoints.attendanceCheckOut,
           data: {
             'latitude': op.payload['latitude'],
@@ -349,10 +349,10 @@ class OfflineSyncService {
           _ => throw StateError('Unknown trip action $action'),
         };
         if (action == 'Reject') {
-          await _dio.post(path,
+          await _dio.post<dynamic>(path,
               data: reason ?? '', options: Options(headers: headers));
         } else {
-          await _dio.post(path, options: Options(headers: headers));
+          await _dio.post<dynamic>(path, options: Options(headers: headers));
         }
       case OfflineOpType.fuelSubmit:
         final form = FormData.fromMap({
@@ -372,7 +372,7 @@ class OfflineSyncService {
             await MultipartFile.fromFile(path, filename: path.split('/').last),
           ));
         }
-        await _dio.post(
+        await _dio.post<dynamic>(
           ApiEndpoints.fuelReceipts,
           data: form,
           options: Options(headers: headers),
@@ -407,7 +407,7 @@ class OfflineSyncService {
             await MultipartFile.fromFile(sig, filename: 'signature.png'),
           ));
         }
-        await _dio.post(
+        await _dio.post<dynamic>(
           ApiEndpoints.inspectionSubmit,
           data: form,
           options: Options(headers: headers),
@@ -430,14 +430,14 @@ class OfflineSyncService {
             filename: filePath.split('/').last,
           ),
         });
-        await _dio.post(
+        await _dio.post<dynamic>(
           ApiEndpoints.documentsUpload,
           data: form,
           options: Options(headers: headers),
         );
       case OfflineOpType.paymentCollect:
         final tripId = op.payload['tripId'] as int;
-        await _dio.post(
+        await _dio.post<dynamic>(
           ApiEndpoints.collectTripPayment(tripId),
           data: {
             'amountReceived': op.payload['amountReceived'],
@@ -448,7 +448,7 @@ class OfflineSyncService {
           options: Options(headers: headers),
         );
       case OfflineOpType.voiceCommand:
-        await _dio.post(
+        await _dio.post<dynamic>(
           ApiEndpoints.voiceCommands,
           data: {
             'transcript': op.payload['transcript'],

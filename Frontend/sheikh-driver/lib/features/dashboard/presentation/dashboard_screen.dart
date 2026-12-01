@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -77,7 +78,7 @@ class DashboardScreen extends ConsumerWidget {
           data: (data) {
             if (forceDriver && !data.isDriver) {
               WidgetsBinding.instance.addPostFrameCallback((_) {
-                ref.read(dashboardProvider.notifier).refresh();
+                unawaited(ref.read(dashboardProvider.notifier).refresh());
               });
               return ListView(
                 padding: AppSpacing.screen,

@@ -35,7 +35,7 @@ Future<void> _settle() async {
 void main() {
   late StateProvider<FleetSession?> current;
   late ProviderContainer container;
-  final prefs = Hive.box('prefs');
+  final prefs = Hive.box<dynamic>('prefs');
   const secure = FlutterSecureStorage();
 
   Future<void> start(FleetSession? session) async {

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -61,7 +62,7 @@ class _PulseVehicleOverlayState extends State<PulseVehicleOverlay>
   void _syncController() {
     if (_shouldPulse) {
       if (!_controller.isAnimating) {
-        _controller.repeat();
+        unawaited(_controller.repeat());
       }
     } else {
       _controller.stop();

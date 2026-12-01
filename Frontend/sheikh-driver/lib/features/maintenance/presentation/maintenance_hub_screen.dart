@@ -497,7 +497,7 @@ class _RequestsTab extends ConsumerWidget {
                 onChanged: (v) {
                   ref.read(maintenanceHubProvider.notifier).setSearch(v);
                   if (v.trim().isEmpty) {
-                    ref.read(maintenanceHubProvider.notifier).applySearch();
+                    unawaited(ref.read(maintenanceHubProvider.notifier).applySearch());
                   }
                 },
               ),
@@ -664,7 +664,7 @@ class _WorkOrdersTab extends ConsumerWidget {
                 onChanged: (v) {
                   ref.read(maintenanceHubProvider.notifier).setSearch(v);
                   if (v.trim().isEmpty) {
-                    ref.read(maintenanceHubProvider.notifier).applySearch();
+                    unawaited(ref.read(maintenanceHubProvider.notifier).applySearch());
                   }
                 },
               ),
@@ -831,7 +831,7 @@ class _SchedulesTab extends ConsumerWidget {
                 onChanged: (v) {
                   ref.read(maintenanceHubProvider.notifier).setSearch(v);
                   if (v.trim().isEmpty) {
-                    ref.read(maintenanceHubProvider.notifier).applySearch();
+                    unawaited(ref.read(maintenanceHubProvider.notifier).applySearch());
                   }
                 },
               ),

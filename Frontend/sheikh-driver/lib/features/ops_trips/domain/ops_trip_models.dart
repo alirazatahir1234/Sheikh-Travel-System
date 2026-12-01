@@ -122,7 +122,7 @@ class OpsTripDetail {
     final rawTimeline = json['timeline'];
     final timeline = rawTimeline is List
         ? rawTimeline
-            .whereType<Map>()
+            .whereType<Map<dynamic, dynamic>>()
             .map((e) =>
                 OpsTripTimelineEvent.fromJson(Map<String, dynamic>.from(e)))
             .toList()

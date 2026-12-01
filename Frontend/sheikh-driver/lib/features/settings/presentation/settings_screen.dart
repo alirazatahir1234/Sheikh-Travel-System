@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -247,19 +248,19 @@ class SettingsScreen extends ConsumerWidget {
   }
 
   void _showChangePasswordSheet(BuildContext context, WidgetRef ref) {
-    showModalBottomSheet(
+    unawaited(showModalBottomSheet<dynamic>(
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) => _ChangePasswordSheet(ref: ref),
-    );
+    ));
   }
 
   void _showThemeSheet(BuildContext context, WidgetRef ref, bool isDark) {
     final l10n = _l10n(context);
-    showModalBottomSheet(
+    unawaited(showModalBottomSheet<dynamic>(
       context: context,
       showDragHandle: true,
       shape: const RoundedRectangleBorder(
@@ -281,14 +282,14 @@ class SettingsScreen extends ConsumerWidget {
               activeTrackColor: AppColors.primaryLight,
               onChanged: (v) {
                 ref.read(darkModeProvider.notifier).state = v;
-                ref.read(prefsBoxProvider).put('darkMode', v);
+                unawaited(ref.read(prefsBoxProvider).put('darkMode', v));
                 Navigator.pop(ctx);
               },
             ),
           ),
         );
       },
-    );
+    ));
   }
 
   void _showLanguageSheet(
@@ -297,7 +298,7 @@ class SettingsScreen extends ConsumerWidget {
     String localeCode,
   ) {
     final l10n = _l10n(context);
-    showModalBottomSheet(
+    unawaited(showModalBottomSheet<dynamic>(
       context: context,
       showDragHandle: true,
       shape: const RoundedRectangleBorder(
@@ -318,7 +319,7 @@ class SettingsScreen extends ConsumerWidget {
                 ),
                 title: Text(l10n.languageEnglish),
                 onTap: () {
-                  setAppLocale(ref, 'en');
+                  unawaited(setAppLocale(ref, 'en'));
                   Navigator.pop(ctx);
                 },
               ),
@@ -332,7 +333,7 @@ class SettingsScreen extends ConsumerWidget {
                 // Language names are shown in their own script.
                 title: const Text('اردو'),
                 onTap: () {
-                  setAppLocale(ref, 'ur');
+                  unawaited(setAppLocale(ref, 'ur'));
                   Navigator.pop(ctx);
                 },
               ),
@@ -346,7 +347,7 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                   title: Text(l10n.languageArabic),
                   onTap: () {
-                    setAppLocale(ref, 'ar');
+                    unawaited(setAppLocale(ref, 'ar'));
                     Navigator.pop(ctx);
                   },
                 ),
@@ -355,14 +356,14 @@ class SettingsScreen extends ConsumerWidget {
           ),
         );
       },
-    );
+    ));
   }
 
   void _showAlertsSheet(BuildContext context, WidgetRef ref) {
     final l10n = _l10n(context);
     final pushOn = ref.read(pushNotificationsEnabledProvider);
     final pushIssue = ref.read(pushRegistrationIssueProvider);
-    showModalBottomSheet(
+    unawaited(showModalBottomSheet<dynamic>(
       context: context,
       showDragHandle: true,
       shape: const RoundedRectangleBorder(
@@ -402,7 +403,7 @@ class SettingsScreen extends ConsumerWidget {
           ),
         );
       },
-    );
+    ));
   }
 
   Future<void> _confirmLogout(BuildContext context, WidgetRef ref) async {
@@ -1481,7 +1482,7 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _loading = true);
     try {
-      await widget.ref.read(dioProvider).put(
+      await widget.ref.read(dioProvider).put<dynamic>(
         ApiEndpoints.changePassword,
         data: {
           'currentPassword': _currentCtrl.text,

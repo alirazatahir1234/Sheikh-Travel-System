@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:hive_flutter/hive_flutter.dart';
@@ -13,7 +14,7 @@ import '../data/admin_cross_tenant_api.dart';
 /// filter, and the saved choice is stored per user.
 class PlatformCompanyFilterNotifier extends StateNotifier<int?> {
   PlatformCompanyFilterNotifier(this._ref, this._scope) : super(null) {
-    _restore();
+    unawaited(_restore());
   }
 
   final Ref _ref;
@@ -33,7 +34,7 @@ class PlatformCompanyFilterNotifier extends StateNotifier<int?> {
       return;
     }
     try {
-      final box = Hive.box('prefs');
+      final box = Hive.box<dynamic>('prefs');
       // The old key was shared by every account on this phone.
       await box.delete(platformCompanyFilterHiveKey);
       final raw = box.get(_hiveKey);
@@ -63,7 +64,7 @@ class PlatformCompanyFilterNotifier extends StateNotifier<int?> {
 
     state = companyId;
     try {
-      final box = Hive.box('prefs');
+      final box = Hive.box<dynamic>('prefs');
       if (companyId == null) {
         await box.delete(_hiveKey);
         await _secure.delete(key: platformCompanyFilterStorageKey);

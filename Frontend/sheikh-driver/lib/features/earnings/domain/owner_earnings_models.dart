@@ -80,7 +80,7 @@ class OwnerEarningsSummary {
       thisMonthOwnerRemaining:
           (json['thisMonthOwnerRemaining'] as num?)?.toDouble() ?? 0,
       daily: dailyRaw
-          .whereType<Map>()
+          .whereType<Map<dynamic, dynamic>>()
           .map((e) => OwnerEarningsDay.fromJson(Map<String, dynamic>.from(e)))
           .toList(),
       dailyDriverShareIsEstimate: json['dailyDriverShareIsEstimate'] as bool? ??

@@ -22,7 +22,7 @@ class DeviceRegistrationService {
   Future<void> registerCurrentDevice() async {
     final report = await DeviceIntegrityService.instance.evaluate();
     try {
-      await _dio.post(ApiEndpoints.deviceRegister, data: {
+      await _dio.post<dynamic>(ApiEndpoints.deviceRegister, data: {
         ...report.toRegistrationPayload(),
         'fingerprintHash': DeviceIntegrityService.fingerprintHash(report),
       });

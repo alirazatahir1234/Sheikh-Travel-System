@@ -144,7 +144,7 @@ void main() {
     await OfflineOutbox.clearAll();
     await TripsCache.clear();
     await LocationQueue.clear();
-    final prefs = Hive.box('prefs');
+    final prefs = Hive.box<dynamic>('prefs');
     await prefs.put('local_data_owner', '3:7');
     await prefs.put(lastSuccessfulSyncAtPrefsKey, '2026-12-01T08:00:00Z');
     await prefs.put(lifetimeSyncedCountPrefsKey, 5);
@@ -192,7 +192,7 @@ void main() {
     expect(OfflineOutbox.all(), isEmpty);
     expect(TripsCache.load(), isEmpty);
     expect(LocationQueue.length, 0);
-    final prefs = Hive.box('prefs');
+    final prefs = Hive.box<dynamic>('prefs');
     expect(prefs.get('local_data_owner'), isNull);
     expect(prefs.get(lastSuccessfulSyncAtPrefsKey), isNull);
     expect(prefs.get(lifetimeSyncedCountPrefsKey), isNull);
@@ -310,7 +310,7 @@ void main() {
 
   test('sign-out drops the company filter, cross-tenant header and timezone',
       () async {
-    final prefs = Hive.box('prefs');
+    final prefs = Hive.box<dynamic>('prefs');
     await prefs.put(platformCompanyFilterHiveKey, 4);
     await prefs.put('$platformCompanyFilterHiveKey:3:7', 9);
     AuthHeaderCache.setCrossTenantAllowed(true);

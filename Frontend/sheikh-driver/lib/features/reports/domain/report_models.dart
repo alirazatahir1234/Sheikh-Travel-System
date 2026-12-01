@@ -82,14 +82,14 @@ class FleetReport {
       title: json['title'] as String? ?? L10n.current.report,
       columns: cols is List
           ? cols
-              .whereType<Map>()
+              .whereType<Map<dynamic, dynamic>>()
               .map((e) =>
                   FleetReportColumn.fromJson(Map<String, dynamic>.from(e)))
               .toList()
           : const [],
       rows: rows is List
           ? rows
-              .whereType<Map>()
+              .whereType<Map<dynamic, dynamic>>()
               .map((e) => FleetReportRow.fromJson(Map<String, dynamic>.from(e)))
               .toList()
           : const [],

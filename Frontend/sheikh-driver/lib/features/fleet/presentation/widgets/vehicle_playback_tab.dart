@@ -221,12 +221,12 @@ class _VehiclePlaybackTabState extends ConsumerState<VehiclePlaybackTab> {
       if (playFull) params['play'] = 'full';
     }
     // Explicit history path (sibling of vehicle detail) — never /fleet/map.
-    context.push(
+    unawaited(context.push(
       Uri(
         path: '/fleet/vehicles/${widget.vehicleId}/history',
         queryParameters: params.isEmpty ? null : params,
       ).toString(),
-    );
+    ));
   }
 
   void _openTrip(GpsTrip trip) {
@@ -236,7 +236,7 @@ class _VehiclePlaybackTabState extends ConsumerState<VehiclePlaybackTab> {
       return;
     }
     // No trip key — open range playback scoped to trip window via custom range.
-    context.push(
+    unawaited(context.push(
       Uri(
         path: '/fleet/vehicles/${widget.vehicleId}/history',
         queryParameters: {
@@ -246,7 +246,7 @@ class _VehiclePlaybackTabState extends ConsumerState<VehiclePlaybackTab> {
           'play': 'full',
         },
       ).toString(),
-    );
+    ));
   }
 
   @override

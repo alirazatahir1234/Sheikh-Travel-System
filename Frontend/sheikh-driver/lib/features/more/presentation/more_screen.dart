@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -78,7 +79,7 @@ class MoreScreen extends ConsumerWidget {
                   if (FleetNavConfig.isShellRoute(entry.route)) {
                     context.go(entry.route);
                   } else {
-                    context.push(entry.route);
+                    unawaited(context.push(entry.route));
                   }
                 },
               );
@@ -90,7 +91,7 @@ class MoreScreen extends ConsumerWidget {
   }
 
   void _showComingSoon(BuildContext context, MoreMenuEntry entry) {
-    showModalBottomSheet<void>(
+    unawaited(showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
       builder: (ctx) => Padding(
@@ -116,7 +117,7 @@ class MoreScreen extends ConsumerWidget {
           ],
         ),
       ),
-    );
+    ));
   }
 }
 

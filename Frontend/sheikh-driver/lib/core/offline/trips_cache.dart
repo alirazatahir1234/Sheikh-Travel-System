@@ -5,7 +5,7 @@ const _tripsCacheBox = 'trips_cache';
 
 /// Last-known trip list for offline viewing.
 class TripsCache {
-  static Box? _box;
+  static Box<dynamic>? _box;
 
   static Future<void> init() async {
     _box = await Hive.openBox(_tripsCacheBox);
@@ -25,7 +25,7 @@ class TripsCache {
     final raw = _box?.get('items');
     if (raw is! List) return [];
     return raw
-        .whereType<Map>()
+        .whereType<Map<dynamic, dynamic>>()
         .map((e) => Map<String, dynamic>.from(e))
         .toList();
   }

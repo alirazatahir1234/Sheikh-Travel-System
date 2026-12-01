@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -26,7 +27,7 @@ class _TripsScreenState extends ConsumerState<TripsScreen> {
     // Dashboard and trips use separate providers — refresh when opening this tab
     // so newly assigned trips appear without requiring a full app restart.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(tripsProvider.notifier).refresh();
+      unawaited(ref.read(tripsProvider.notifier).refresh());
     });
   }
 

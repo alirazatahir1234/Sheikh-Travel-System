@@ -458,7 +458,7 @@ class _UniversalSearchSheetState extends ConsumerState<_UniversalSearchSheet> {
                             subtitle: Text('${h.kind} · ${h.subtitle}'),
                             onTap: () {
                               Navigator.pop(context);
-                              context.push(h.route);
+                              unawaited(context.push(h.route));
                             },
                           );
                         },

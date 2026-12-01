@@ -78,7 +78,7 @@ class OfflineOperation {
         if (ownerTenantId != null) 'ownerTenantId': ownerTenantId,
       };
 
-  factory OfflineOperation.fromMap(Map map) {
+  factory OfflineOperation.fromMap(Map<dynamic, dynamic> map) {
     final typeName = map['type']?.toString() ?? '';
     final statusName = map['status']?.toString() ?? 'pending';
     return OfflineOperation(

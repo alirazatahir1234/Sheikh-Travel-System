@@ -1374,9 +1374,9 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
         ? _playbackPoints[_index.clamp(0, _playbackPoints.length - 1)]
         : null;
     if (p == null) return;
-    Clipboard.setData(
+    unawaited(Clipboard.setData(
       ClipboardData(text: '${p.latitude}, ${p.longitude}'),
-    );
+    ));
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(context.l10n.coordinatesCopied)),
     );
@@ -1400,7 +1400,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
       );
       return;
     }
-    showModalBottomSheet<void>(
+    unawaited(showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       builder: (ctx) => DraggableScrollableSheet(
@@ -1483,7 +1483,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
           },
         ),
       ),
-    );
+    ));
   }
 
   Future<List<String>> _resolveStopAddresses(List<TripStop> stops) async {
@@ -1533,7 +1533,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
   void _showAnalyticsSheet() {
     final b = _bundle;
     if (b == null) return;
-    showModalBottomSheet<void>(
+    unawaited(showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       builder: (ctx) => DraggableScrollableSheet(
@@ -1582,7 +1582,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
           ],
         ),
       ),
-    );
+    ));
   }
 
   /// Selected trip window (not the list date-range `_from`/`_to`).
@@ -1715,7 +1715,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
     final v = b.vehicle;
     final initialAddress = playbackAddressLine(p);
     final status = _statusForPoint(p).name;
-    showModalBottomSheet<void>(
+    unawaited(showModalBottomSheet<void>(
       context: context,
       builder: (ctx) => FutureBuilder<String>(
         future: _resolveAddressLine(p),
@@ -1803,7 +1803,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
           );
         },
       ),
-    );
+    ));
   }
 
   Widget _infoRow(String label, String value, {bool multiline = false}) {

@@ -49,7 +49,7 @@ class FatigueApi {
   }
 
   Future<void> acknowledge(int eventId) async {
-    await _dio.post(ApiEndpoints.fatigueAck(eventId));
+    await _dio.post<dynamic>(ApiEndpoints.fatigueAck(eventId));
   }
 
   Future<void> submitCameraSignal({
@@ -61,7 +61,7 @@ class FatigueApi {
     double? longitude,
     double? obdSpeedKmh,
   }) async {
-    await _dio.post(ApiEndpoints.fatigueSignal, data: {
+    await _dio.post<dynamic>(ApiEndpoints.fatigueSignal, data: {
       'signalType': signalType,
       'source': 'mobile_camera_prototype',
       'confidence': confidence,

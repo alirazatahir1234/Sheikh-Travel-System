@@ -32,11 +32,11 @@ class DashboardNotifier extends AutoDisposeAsyncNotifier<RoleDashboardData> {
       // The owner dashboard fans out to ~12 endpoints; only poll while the
       // app is on screen, and catch up once when it comes back.
       final timer = Timer.periodic(const Duration(seconds: 25), (_) {
-        if (ref.read(appForegroundProvider)) silentRefresh();
+        if (ref.read(appForegroundProvider)) unawaited(silentRefresh());
       });
       ref.onDispose(timer.cancel);
       ref.listen<bool>(appForegroundProvider, (prev, next) {
-        if (next && prev == false) silentRefresh();
+        if (next && prev == false) unawaited(silentRefresh());
       });
     }
     return _fetch();

@@ -545,7 +545,7 @@ List<T> _mapList<T>(
 ) {
   if (raw is! List) return <T>[];
   return raw
-      .whereType<Map>()
+      .whereType<Map<dynamic, dynamic>>()
       .map((e) => map(Map<String, dynamic>.from(e)))
       .toList();
 }

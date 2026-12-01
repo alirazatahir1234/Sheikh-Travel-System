@@ -86,7 +86,10 @@ class _ScoreHero extends StatelessWidget {
                   color: AppColors.primary,
                 ),
           ),
-          Text(score.rating, style: Theme.of(context).textTheme.titleMedium),
+          Text(
+            '${score.rating}',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
         ],
       ),
     );

@@ -4,7 +4,7 @@ const _boxName = 'gps_session';
 
 /// Persists an active background tracking session across app restarts.
 class GpsSessionStore {
-  static Box? _box;
+  static Box<dynamic>? _box;
 
   static Future<void> init() async {
     _box = await Hive.openBox(_boxName);

@@ -55,7 +55,7 @@ Future<void> _backgroundGpsMaintenance({required bool captureFix}) async {
 
   // Presence heartbeat keeps dispatcher “mobile online”.
   try {
-    await dio.post('/ai/presence/mobile-heartbeat');
+    await dio.post<dynamic>('/ai/presence/mobile-heartbeat');
   } catch (_) {}
 
   if (captureFix && GpsSessionStore.isActive) {
@@ -89,7 +89,7 @@ Future<void> _backgroundGpsMaintenance({required bool captureFix}) async {
     for (var round = 0; round < 25; round++) {
       final batch = LocationQueue.peek(kLocationBatchSize);
       if (batch.isEmpty) break;
-      await dio.post('/driver-app/location/batch', data: {
+      await dio.post<dynamic>('/driver-app/location/batch', data: {
         'positions': batch.map((e) => e.location.toApiJson()).toList(),
       });
       await LocationQueue.removeKeys(batch.map((e) => e.key));

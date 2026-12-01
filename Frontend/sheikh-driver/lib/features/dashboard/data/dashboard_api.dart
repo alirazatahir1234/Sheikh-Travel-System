@@ -318,7 +318,9 @@ class DashboardApi {
       ];
 
   Future<GpsOperatorSummary> _getOperatorSummary() async {
-    final res = await _dio.get(ApiEndpoints.gpsOperatorSummary);
+    final res = await _dio.get<Map<String, dynamic>>(
+      ApiEndpoints.gpsOperatorSummary,
+    );
     return GpsOperatorSummary.fromJson(ApiResponseParser.dataMap(res.data));
   }
 
@@ -1244,7 +1246,7 @@ class DashboardApi {
   Future<void> setStatus(String status) async {
     final session = _session();
     if (session != null && !session.isDriverOnly) return;
-    await _dio.post(ApiEndpoints.driverStatus, data: {'status': status});
+    await _dio.post<dynamic>(ApiEndpoints.driverStatus, data: {'status': status});
   }
 
   Future<T> _safeTagged<T>(

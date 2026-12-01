@@ -1,3 +1,4 @@
+import 'dart:async';
 export 'sg_brand_loader.dart';
 
 import 'package:flutter/material.dart';
@@ -380,7 +381,8 @@ class _SgSkeletonState extends State<SgSkeleton>
     _ctrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1200),
-    )..repeat();
+    );
+    unawaited(_ctrl.repeat());
   }
 
   @override

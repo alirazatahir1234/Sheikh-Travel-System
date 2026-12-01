@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -37,8 +38,8 @@ class IncidentCenterScreen extends ConsumerWidget {
                 title: Text(t.$1),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () {
-                  ref.read(alertsProvider.notifier).setEventType(t.$2);
-                  context.push('/alerts');
+                  unawaited(ref.read(alertsProvider.notifier).setEventType(t.$2));
+                  unawaited(context.push('/alerts'));
                 },
               ),
             ),

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -224,7 +225,7 @@ class ProfileScreen extends ConsumerWidget {
     final platformRole = ProfileAccess.platformRoleLabel(session);
     final orgRole = ProfileAccess.organizationRoleLabel(session);
 
-    showModalBottomSheet<void>(
+    unawaited(showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
@@ -288,14 +289,14 @@ class ProfileScreen extends ConsumerWidget {
           ),
         ),
       ),
-    );
+    ));
   }
 
   void _showLanguageAppearanceSheet(BuildContext context, WidgetRef ref) {
     final isDark = ref.read(darkModeProvider);
     final localeCode = normalizeLocaleCode(ref.read(localeCodeProvider));
 
-    showModalBottomSheet<void>(
+    unawaited(showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
       shape: const RoundedRectangleBorder(
@@ -322,7 +323,7 @@ class ProfileScreen extends ConsumerWidget {
                   activeTrackColor: AppColors.primaryLight,
                   onChanged: (v) {
                     ref.read(darkModeProvider.notifier).state = v;
-                    ref.read(prefsBoxProvider).put('darkMode', v);
+                    unawaited(ref.read(prefsBoxProvider).put('darkMode', v));
                     Navigator.pop(ctx);
                   },
                 ),
@@ -335,7 +336,7 @@ class ProfileScreen extends ConsumerWidget {
                   ),
                   title: Text(context.l10n.languageEnglish),
                   onTap: () {
-                    setAppLocale(ref, 'en');
+                    unawaited(setAppLocale(ref, 'en'));
                     Navigator.pop(ctx);
                   },
                 ),
@@ -349,7 +350,7 @@ class ProfileScreen extends ConsumerWidget {
                   ),
                   title: const Text('اردو'),
                   onTap: () {
-                    setAppLocale(ref, 'ur');
+                    unawaited(setAppLocale(ref, 'ur'));
                     Navigator.pop(ctx);
                   },
                 ),
@@ -363,7 +364,7 @@ class ProfileScreen extends ConsumerWidget {
                     ),
                     title: const Text('العربية'),
                     onTap: () {
-                      setAppLocale(ref, 'ar');
+                      unawaited(setAppLocale(ref, 'ar'));
                       Navigator.pop(ctx);
                     },
                   ),
@@ -376,7 +377,7 @@ class ProfileScreen extends ConsumerWidget {
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () {
                     Navigator.pop(ctx);
-                    context.push('/settings');
+                    unawaited(context.push('/settings'));
                   },
                 ),
               ],
@@ -384,7 +385,7 @@ class ProfileScreen extends ConsumerWidget {
           ),
         );
       },
-    );
+    ));
   }
 }
 

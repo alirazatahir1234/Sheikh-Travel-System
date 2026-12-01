@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -32,7 +33,7 @@ class _ParkingScreenState extends ConsumerState<ParkingScreen> {
   @override
   void initState() {
     super.initState();
-    _loadZones();
+    unawaited(_loadZones());
   }
 
   Future<void> _loadZones() async {

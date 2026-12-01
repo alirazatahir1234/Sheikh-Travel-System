@@ -301,12 +301,12 @@ class FcmService {
             Map<String, dynamic>.from(message.data)));
       });
 
-      FirebaseMessaging.instance.getInitialMessage().then((message) {
+      unawaited(FirebaseMessaging.instance.getInitialMessage().then((message) {
         if (message != null) {
           onTap(NotificationDeepLink.fromData(
               Map<String, dynamic>.from(message.data)));
         }
-      });
+      }));
     } catch (e) {
       // Firebase may be unavailable in tests or when init was skipped.
       debugPrint('[FCM] Tap handlers skipped: $e');

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -20,7 +21,7 @@ class _OpsTripsScreenState extends ConsumerState<OpsTripsScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(opsTripsProvider.notifier).refresh();
+      unawaited(ref.read(opsTripsProvider.notifier).refresh());
     });
   }
 

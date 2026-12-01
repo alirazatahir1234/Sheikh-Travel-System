@@ -33,7 +33,7 @@ class _FatigueMonitorScreenState extends ConsumerState<FatigueMonitorScreen> {
     if (kIsWeb) {
       _status = 'Camera prototype runs on iOS/Android builds.';
     } else {
-      _initCamera();
+      unawaited(_initCamera());
     }
   }
 
@@ -85,7 +85,8 @@ class _FatigueMonitorScreenState extends ConsumerState<FatigueMonitorScreen> {
     final right = face.contours[FaceContourType.rightEye]?.points ?? [];
     if (left.length < 6 || right.length < 6) return;
 
-    Offset map(dynamic p) => Offset(p.x.toDouble(), p.y.toDouble());
+    Offset map(dynamic p) =>
+        Offset((p.x as num).toDouble(), (p.y as num).toDouble());
     final ear = combineEar(
       computeEar(left.map(map).toList()),
       computeEar(right.map(map).toList()),
@@ -124,8 +125,8 @@ class _FatigueMonitorScreenState extends ConsumerState<FatigueMonitorScreen> {
 
   @override
   void dispose() {
-    _detector?.close();
-    _camera?.dispose();
+    unawaited(_detector?.close());
+    unawaited(_camera?.dispose());
     super.dispose();
   }
 

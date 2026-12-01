@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/api_response.dart';
@@ -26,7 +27,7 @@ class _GpsMileageDashboardScreenState
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
   }
 
   (DateTime, DateTime) _window() {
@@ -105,7 +106,7 @@ class _GpsMileageDashboardScreenState
                       selected: _range == opt.$1,
                       onSelected: (_) {
                         setState(() => _range = opt.$1);
-                        _load();
+                        unawaited(_load());
                       },
                     ),
                   ),

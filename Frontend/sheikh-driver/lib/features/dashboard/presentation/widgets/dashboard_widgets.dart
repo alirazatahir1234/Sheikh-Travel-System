@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +12,7 @@ import '../../../alerts/domain/gps_alert_models.dart';
 import '../../../auth/data/auth_repository.dart';
 import '../../../fleet/domain/fleet_models.dart';
 import '../../../fleet/domain/fleet_status.dart';
+import '../../../fleet/data/admin_cross_tenant_api.dart';
 import '../../../fleet/presentation/platform_company_filter.dart';
 import '../../../fleet/presentation/widgets/vehicle_pulse_icons.dart';
 import '../../../notifications/presentation/notifications_notifier.dart';
@@ -197,8 +199,8 @@ class OpsHeaderCard extends ConsumerWidget {
                                     ? (ref
                                             .watch(adminCompaniesProvider)
                                             .valueOrNull ??
-                                        const [])
-                                    : const [];
+                                        const <AdminCompanyOption>[])
+                                    : const <AdminCompanyOption>[];
                                 String chipLabel = tenantLabel;
                                 if (cross) {
                                   if (filterId == null) {
@@ -358,7 +360,7 @@ class OpsHeaderCard extends ConsumerWidget {
 
   void _showTenantSheet(BuildContext context, String tenantLabel) {
     final p = context.sg;
-    showModalBottomSheet<void>(
+    unawaited(showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
       builder: (ctx) => Padding(
@@ -395,7 +397,7 @@ class OpsHeaderCard extends ConsumerWidget {
           ],
         ),
       ),
-    );
+    ));
   }
 }
 
@@ -1047,7 +1049,7 @@ class _LiveMapPreviewCardState extends State<LiveMapPreviewCard> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final dpr = MediaQuery.devicePixelRatioOf(context);
-      _loadIcons(dpr);
+      unawaited(_loadIcons(dpr));
     });
   }
 
@@ -1205,7 +1207,7 @@ class _LiveMapPreviewCardState extends State<LiveMapPreviewCard> {
                           defaultTargetPlatform == TargetPlatform.android,
                       onMapCreated: (c) {
                         _map = c;
-                        _fit();
+                        unawaited(_fit());
                       },
                     ),
                   ),
@@ -1350,9 +1352,9 @@ class AiCopilotSummaryCard extends StatelessWidget {
             TextButton(
               onPressed: () {
                 if (firstPrompt != null) {
-                  context.push('/ai?q=${Uri.encodeComponent(firstPrompt)}');
+                  unawaited(context.push('/ai?q=${Uri.encodeComponent(firstPrompt)}'));
                 } else {
-                  context.push('/ai');
+                  unawaited(context.push('/ai'));
                 }
               },
               style: TextButton.styleFrom(

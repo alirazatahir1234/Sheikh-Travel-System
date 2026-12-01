@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -41,7 +42,7 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
     if (id == null) return;
     _appliedVehicleFilter = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(alertsProvider.notifier).setVehicleFilter(id);
+      unawaited(ref.read(alertsProvider.notifier).setVehicleFilter(id));
     });
   }
 
@@ -55,7 +56,7 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
   }
 
   void _openAlert(int id) {
-    context.push('/alerts/$id');
+    unawaited(context.push('/alerts/$id'));
   }
 
   @override

@@ -60,7 +60,7 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
       _devicePixelRatio = MediaQuery.devicePixelRatioOf(context);
       unawaited(_loadIcons());
     });
-    _loadGeofences();
+    unawaited(_loadGeofences());
   }
 
   Future<void> _loadIcons() async {
@@ -140,7 +140,7 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
     if (raw == null || raw.isEmpty) return const [];
     try {
       final decoded = jsonDecode(raw);
-      List? ring;
+      List<dynamic>? ring;
       if (decoded is Map) {
         final geom = decoded['geometry'] is Map
             ? Map<String, dynamic>.from(decoded['geometry'] as Map)

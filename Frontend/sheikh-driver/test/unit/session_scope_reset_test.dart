@@ -97,7 +97,7 @@ void main() {
   setUp(() async {
     FlutterSecureStorage.setMockInitialValues({});
     AuthHeaderCache.invalidate();
-    final prefs = Hive.box('prefs');
+    final prefs = Hive.box<dynamic>('prefs');
     await prefs.deleteAll(
       prefs.keys
           .where(
@@ -139,7 +139,7 @@ void main() {
 
     await _settle(); // filter _restore
     await container.read(platformCompanyFilterProvider.notifier).select(7);
-    expect(Hive.box('prefs').get('$platformCompanyFilterHiveKey:1:10'), 7);
+    expect(Hive.box<dynamic>('prefs').get('$platformCompanyFilterHiveKey:1:10'), 7);
     expect(container.read(platformCompanyFilterProvider), 7);
 
     // Sign out: the shell unmounts, the session goes.

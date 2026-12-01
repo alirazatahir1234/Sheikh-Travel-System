@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -119,7 +120,7 @@ class HelpSupportScreen extends ConsumerWidget {
                             : context.l10n.howLocationIsUsedForTrips,
                         onTap: () {
                           if (canLocation) {
-                            context.push('/settings/location');
+                            unawaited(context.push('/settings/location'));
                           } else {
                             _showInfoSheet(
                               context,
@@ -138,7 +139,7 @@ class HelpSupportScreen extends ConsumerWidget {
                             : context.l10n.howOfflineActionsSync,
                         onTap: () {
                           if (canSync) {
-                            context.push('/offline-queue');
+                            unawaited(context.push('/offline-queue'));
                           } else {
                             _showInfoSheet(
                               context,
@@ -277,7 +278,7 @@ class HelpSupportScreen extends ConsumerWidget {
     required String title,
     required String body,
   }) {
-    showModalBottomSheet<void>(
+    unawaited(showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
       shape: const RoundedRectangleBorder(
@@ -313,7 +314,7 @@ class HelpSupportScreen extends ConsumerWidget {
           ),
         );
       },
-    );
+    ));
   }
 }
 

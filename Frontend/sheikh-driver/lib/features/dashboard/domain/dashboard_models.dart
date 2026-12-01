@@ -113,7 +113,7 @@ class FuelAnalyticsSummary {
     double todayCost = 0;
     final today = DateTime.now().toUtc();
     if (dailyRaw is List) {
-      for (final row in dailyRaw.whereType<Map>()) {
+      for (final row in dailyRaw.whereType<Map<dynamic, dynamic>>()) {
         final map = Map<String, dynamic>.from(row);
         final dateRaw = map['date'];
         final d = dateRaw == null

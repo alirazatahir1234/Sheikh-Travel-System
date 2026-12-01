@@ -61,9 +61,9 @@ class AdminCrossTenantApi {
     );
     final data = ApiResponseParser.dataMap(res.data);
     final items = data['items'];
-    final list = items is List ? items : const [];
+    final list = items is List ? items : const <dynamic>[];
     return list
-        .whereType<Map>()
+        .whereType<Map<dynamic, dynamic>>()
         .map((e) => _mapRow(Map<String, dynamic>.from(e)))
         .toList();
   }

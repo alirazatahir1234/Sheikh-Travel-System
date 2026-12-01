@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
@@ -33,7 +34,7 @@ class _VoiceCommandScreenState extends ConsumerState<VoiceCommandScreen> {
   @override
   void initState() {
     super.initState();
-    _bootstrap();
+    unawaited(_bootstrap());
   }
 
   Future<void> _bootstrap() async {
@@ -90,7 +91,7 @@ class _VoiceCommandScreenState extends ConsumerState<VoiceCommandScreen> {
     _manual.dispose();
     // cancel(), not stop(): stop() can still deliver a final result to a
     // disposed screen.
-    _speech.cancel();
+    unawaited(_speech.cancel());
     super.dispose();
   }
 

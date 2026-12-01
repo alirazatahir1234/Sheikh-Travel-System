@@ -62,7 +62,7 @@ class FuelApi {
                 ),
               ));
             }
-            await _dio.post(ApiEndpoints.fuelReceipts, data: form);
+            await _dio.post<dynamic>(ApiEndpoints.fuelReceipts, data: form);
           },
           type: OfflineOpType.fuelSubmit,
           payload: {

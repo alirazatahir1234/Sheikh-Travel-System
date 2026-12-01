@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
@@ -39,7 +40,7 @@ class PushRegistrationService {
 
   bool get isPreferenceEnabled {
     try {
-      final box = Hive.box('prefs');
+      final box = Hive.box<dynamic>('prefs');
       return box.get(pushNotificationsPrefsKey, defaultValue: true) as bool? ??
           true;
     } catch (_) {
@@ -49,7 +50,7 @@ class PushRegistrationService {
 
   Future<void> _persistPreference(bool enabled) async {
     try {
-      await Hive.box('prefs').put(pushNotificationsPrefsKey, enabled);
+      await Hive.box<dynamic>('prefs').put(pushNotificationsPrefsKey, enabled);
     } catch (e) {
       debugPrint('[Push] Could not persist preference: $e');
     }
@@ -204,7 +205,7 @@ class PushRegistrationService {
       final token = await FcmService.instance.currentToken();
       if (token != null && token.isNotEmpty) {
         try {
-          await dio.post(
+          await dio.post<dynamic>(
             ApiEndpoints.deviceTokenUnregister,
             data: {'token': token},
             options: Options(
@@ -229,12 +230,12 @@ class PushRegistrationService {
     if (dio == null) return;
     if (!isPreferenceEnabled) return;
     try {
-      await dio.post(ApiEndpoints.deviceToken, data: {
+      await dio.post<dynamic>(ApiEndpoints.deviceToken, data: {
         'token': token,
         'platform': Platform.isIOS ? 'ios' : 'android',
         'appName': _appName,
       });
-      await dio.post(ApiEndpoints.mobileHeartbeat);
+      await dio.post<dynamic>(ApiEndpoints.mobileHeartbeat);
       debugPrint('[Push] Device token registered (appName=$_appName)');
       _container?.read(pushRegistrationIssueProvider.notifier).state = null;
     } catch (e) {
@@ -255,10 +256,10 @@ class PushRegistrationService {
   void _reportIssue(PushSetupIssue issue) {
     debugPrint('[Push] Failure (${issue.reason}): ${issue.message}');
     // ignore: unawaited_futures
-    AnalyticsService.instance.log('push_registration_failed', {
+    unawaited(AnalyticsService.instance.log('push_registration_failed', {
       'reason': issue.reason,
       'snackbar': issue.showSnackBar,
-    });
+    }));
     if (_hintQueued) return;
     _hintQueued = true;
     final c = _container;

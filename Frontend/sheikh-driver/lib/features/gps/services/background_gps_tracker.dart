@@ -174,7 +174,7 @@ class BackgroundGpsTracker extends ChangeNotifier {
   }
 
   void _watchConnectivity() {
-    _connectivitySub?.cancel();
+    unawaited(_connectivitySub?.cancel());
     _connectivitySub = Connectivity().onConnectivityChanged.listen((results) {
       final online = results.isNotEmpty &&
           !results.every((r) => r == ConnectivityResult.none);
@@ -198,7 +198,7 @@ class BackgroundGpsTracker extends ChangeNotifier {
             .then((_) => _postOrQueue(pos))
             .catchError((Object e) => debugPrint('[GPS] fix failed: $e'));
       },
-      onError: (e) {
+      onError: (Object e) {
         _lastError = e.toString();
         notifyListeners();
         debugPrint('[GPS] stream error: $e');
@@ -278,7 +278,7 @@ class BackgroundGpsTracker extends ChangeNotifier {
     final dio = _dio;
     if (dio == null || !_online) return;
     try {
-      await dio.post(ApiEndpoints.mobileHeartbeat);
+      await dio.post<dynamic>(ApiEndpoints.mobileHeartbeat);
       _lastHeartbeatAt = DateTime.now();
       notifyListeners();
     } catch (e) {
@@ -319,7 +319,7 @@ class BackgroundGpsTracker extends ChangeNotifier {
         if (drained) {
           final dio = _dio;
           if (dio == null) throw StateError('Dio not bound');
-          await dio.post(ApiEndpoints.tripLocation, data: loc.toApiJson());
+          await dio.post<dynamic>(ApiEndpoints.tripLocation, data: loc.toApiJson());
           _uploadBackoff.recordSuccess();
           _lastPostedAt = DateTime.now();
           _lastError = null;
@@ -353,7 +353,7 @@ class BackgroundGpsTracker extends ChangeNotifier {
       for (var round = 0; round < 50; round++) {
         final batch = LocationQueue.peek(kLocationBatchSize);
         if (batch.isEmpty) break;
-        await dio.post(ApiEndpoints.tripLocationBatch, data: {
+        await dio.post<dynamic>(ApiEndpoints.tripLocationBatch, data: {
           'positions': batch.map((e) => e.location.toApiJson()).toList(),
         });
         await LocationQueue.removeKeys(batch.map((e) => e.key));

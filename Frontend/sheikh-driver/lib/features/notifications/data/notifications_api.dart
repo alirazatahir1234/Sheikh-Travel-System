@@ -72,18 +72,18 @@ class NotificationsApi {
 
   Future<void> markRead(List<int>? ids) async {
     // Always send a JSON array. null → [] (mark all); avoids empty-body binding failures.
-    await _dio.put(_readPath, data: ids ?? const <int>[]);
+    await _dio.put<dynamic>(_readPath, data: ids ?? const <int>[]);
   }
 
   Future<void> archive(List<int> ids) async {
-    await _dio.post(_archivePath, data: {'ids': ids});
+    await _dio.post<dynamic>(_archivePath, data: {'ids': ids});
   }
 
   Future<void> restore(List<int> ids) async {
-    await _dio.post(_restorePath, data: {'ids': ids});
+    await _dio.post<dynamic>(_restorePath, data: {'ids': ids});
   }
 
   Future<void> delete(int id) async {
-    await _dio.delete(_byId(id));
+    await _dio.delete<dynamic>(_byId(id));
   }
 }

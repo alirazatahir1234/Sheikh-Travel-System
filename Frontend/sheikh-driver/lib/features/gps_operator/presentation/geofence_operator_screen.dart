@@ -43,7 +43,7 @@ class _GeofenceOperatorScreenState
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
   }
 
   @override
@@ -117,12 +117,12 @@ class _GeofenceOperatorScreenState
   }
 
   void _openDetails(GpsGeofenceItem g) {
-    showGeofenceDetailSheet(
+    unawaited(showGeofenceDetailSheet(
       context,
       zone: g,
       canManage: _canManage,
       onEdit: () => _openEditor(g),
-    );
+    ));
   }
 
   void _fitMap() {
@@ -148,7 +148,7 @@ class _GeofenceOperatorScreenState
       }
     }
     if (minLat == null) return;
-    map.animateCamera(
+    unawaited(map.animateCamera(
       CameraUpdate.newLatLngBounds(
         LatLngBounds(
           southwest: LatLng(minLat!, minLng!),
@@ -156,7 +156,7 @@ class _GeofenceOperatorScreenState
         ),
         48,
       ),
-    );
+    ));
   }
 
   @override
@@ -239,7 +239,7 @@ class _GeofenceOperatorScreenState
           selected: value == current,
           onSelected: (_) {
             set(value);
-            _load();
+            unawaited(_load());
           },
         ),
       );
@@ -268,7 +268,7 @@ class _GeofenceOperatorScreenState
                             icon: const Icon(Icons.close_rounded),
                             onPressed: () {
                               _search.clear();
-                              _load();
+                              unawaited(_load());
                             },
                           ),
                   ),
@@ -299,7 +299,7 @@ class _GeofenceOperatorScreenState
                   ],
                   onChanged: (v) {
                     setState(() => _vehicleId = v);
-                    _load();
+                    unawaited(_load());
                   },
                 ),
               ),

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -74,7 +75,7 @@ class _GpsTripsScreenState extends ConsumerState<GpsTripsScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
   }
 
   (DateTime, DateTime) _window() {
@@ -161,7 +162,7 @@ class _GpsTripsScreenState extends ConsumerState<GpsTripsScreen> {
                       selected: _range == opt.$1,
                       onSelected: (_) {
                         setState(() => _range = opt.$1);
-                        _load();
+                        unawaited(_load());
                       },
                     ),
                   ),

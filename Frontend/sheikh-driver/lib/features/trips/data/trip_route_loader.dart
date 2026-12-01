@@ -192,7 +192,7 @@ class TripRouteLoader {
     _legacyDiskCachePurged = true;
     try {
       if (Hive.isBoxOpen(_hiveBoxName)) {
-        await Hive.box(_hiveBoxName).deleteFromDisk();
+        await Hive.box<dynamic>(_hiveBoxName).deleteFromDisk();
       } else {
         await Hive.deleteBoxFromDisk(_hiveBoxName);
       }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
@@ -62,7 +63,7 @@ class _TripMapPreviewCardState extends State<TripMapPreviewCard> {
       _routeKey = null;
       _routeStarted = false;
       _loadRouteOnce();
-      _fit();
+      unawaited(_fit());
     }
   }
 
@@ -86,7 +87,7 @@ class _TripMapPreviewCardState extends State<TripMapPreviewCard> {
     }
     _routeStarted = true;
     final dio = ProviderScope.containerOf(context).read(dioProvider);
-    TripRouteLoader(dio)
+    unawaited(TripRouteLoader(dio)
         .load(
       originLat: trip.pickupLatitude!,
       originLng: trip.pickupLongitude!,
@@ -99,8 +100,8 @@ class _TripMapPreviewCardState extends State<TripMapPreviewCard> {
         _route = route;
         _fitted = false;
       });
-      _fit();
-    });
+      unawaited(_fit());
+    }));
   }
 
   Set<Marker> _markers() {
@@ -246,7 +247,7 @@ class _TripMapPreviewCardState extends State<TripMapPreviewCard> {
                     polylines: _polylines(),
                     onMapCreated: (c) {
                       _map = c;
-                      _fit();
+                      unawaited(_fit());
                     },
                   )
                 : _MapUnavailablePlaceholder(

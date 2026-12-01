@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:hive_flutter/hive_flutter.dart';
 
 const _boxName = 'gps_queue';
@@ -66,7 +67,7 @@ class QueuedLocation {
   bool get hasReliableHeading =>
       heading != null && heading! >= 0 && speed >= kMinHeadingSpeedKmh;
 
-  factory QueuedLocation.fromMap(Map map) => QueuedLocation(
+  factory QueuedLocation.fromMap(Map<dynamic, dynamic> map) => QueuedLocation(
         vehicleId: map['vehicleId'] as int,
         lat: (map['lat'] as num).toDouble(),
         lng: (map['lng'] as num).toDouble(),
@@ -87,11 +88,11 @@ class QueuedLocationEntry {
 }
 
 class LocationQueue {
-  static Box<Map>? _box;
+  static Box<Map<dynamic, dynamic>>? _box;
 
   static Future<void> init() async {
     if (_box?.isOpen == true) return;
-    _box = await Hive.openBox<Map>(_boxName);
+    _box = await Hive.openBox<Map<dynamic, dynamic>>(_boxName);
   }
 
   static Future<void> enqueue(QueuedLocation loc) async {
@@ -119,7 +120,7 @@ class LocationQueue {
       } catch (_) {
         // Corrupt row (older app version / partial write) — drop it so it
         // never blocks the head of the queue.
-        box.delete(key);
+        unawaited(box.delete(key));
       }
     }
     return out;

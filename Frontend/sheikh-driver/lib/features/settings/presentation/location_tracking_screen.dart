@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
@@ -32,7 +33,7 @@ class _LocationTrackingScreenState
   void initState() {
     super.initState();
     BackgroundGpsTracker.instance.addListener(_onTracker);
-    _refreshPermissions();
+    unawaited(_refreshPermissions());
   }
 
   @override

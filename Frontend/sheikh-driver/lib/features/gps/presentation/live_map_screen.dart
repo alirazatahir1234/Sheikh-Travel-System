@@ -95,14 +95,14 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> {
 
   @override
   void dispose() {
-    _statusSub?.cancel();
-    _sosSub?.cancel();
-    _locationSub?.cancel();
+    unawaited(_statusSub?.cancel());
+    unawaited(_sosSub?.cancel());
+    unawaited(_locationSub?.cancel());
     _fallbackPoll?.cancel();
     // Keep SignalR alive while background GPS sharing is still active.
     // Disconnect only when the user stops sharing (see _stopTracking).
     if (!BackgroundGpsTracker.instance.isTracking) {
-      SignalRService.instance.disconnect();
+      unawaited(SignalRService.instance.disconnect());
     }
     super.dispose();
   }
@@ -126,7 +126,7 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> {
   Future<void> _pollVehicleGps(int vehicleId) async {
     try {
       final res =
-          await ref.read(dioProvider).get(ApiEndpoints.vehicleGps(vehicleId));
+          await ref.read(dioProvider).get<dynamic>(ApiEndpoints.vehicleGps(vehicleId));
       final data = res.data;
       if (data is! Map) return;
       final map = Map<String, dynamic>.from(data);
@@ -171,7 +171,7 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> {
 
     await SignalRService.instance.connect(
       (type, id) async {
-        await ref.read(dioProvider).post(ApiEndpoints.completeCommand(id));
+        await ref.read(dioProvider).post<dynamic>(ApiEndpoints.completeCommand(id));
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -453,7 +453,7 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> {
     }
 
     try {
-      await ref.read(dioProvider).post(
+      await ref.read(dioProvider).post<dynamic>(
         ApiEndpoints.sos,
         data: {
           'latitude': position.latitude,

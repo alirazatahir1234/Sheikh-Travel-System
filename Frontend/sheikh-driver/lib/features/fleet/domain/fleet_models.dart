@@ -658,7 +658,7 @@ class VehicleFuelSummary {
     final raw = json['items'];
     final items = raw is List
         ? raw
-            .whereType<Map>()
+            .whereType<Map<dynamic, dynamic>>()
             .map((e) => VehicleFuelItem.fromJson(Map<String, dynamic>.from(e)))
             .toList()
         : <VehicleFuelItem>[];
@@ -889,13 +889,13 @@ class TripAnalyticsBundle {
       summary: TripAnalyticsSummary.fromJson(summaryMap),
       events: eventsRaw is List
           ? eventsRaw
-              .whereType<Map>()
+              .whereType<Map<dynamic, dynamic>>()
               .map((e) => TripEvent.fromJson(Map<String, dynamic>.from(e)))
               .toList()
           : const [],
       stops: stopsRaw is List
           ? stopsRaw
-              .whereType<Map>()
+              .whereType<Map<dynamic, dynamic>>()
               .map((e) => TripStop.fromJson(Map<String, dynamic>.from(e)))
               .toList()
           : const [],
@@ -1071,7 +1071,7 @@ class HistoryReplayBundle {
     List<HistoryReplayPoint> parsePoints(Object? raw) {
       if (raw is! List) return const [];
       return raw
-          .whereType<Map>()
+          .whereType<Map<dynamic, dynamic>>()
           .map((e) => HistoryReplayPoint.fromJson(Map<String, dynamic>.from(e)))
           .toList();
     }
@@ -1079,7 +1079,7 @@ class HistoryReplayBundle {
     List<TripStop> parseStops(Object? raw) {
       if (raw is! List) return const [];
       return raw
-          .whereType<Map>()
+          .whereType<Map<dynamic, dynamic>>()
           .map((e) => TripStop.fromJson(Map<String, dynamic>.from(e)))
           .toList();
     }
@@ -1087,7 +1087,7 @@ class HistoryReplayBundle {
     List<TripEvent> parseEvents(Object? raw) {
       if (raw is! List) return const [];
       return raw
-          .whereType<Map>()
+          .whereType<Map<dynamic, dynamic>>()
           .map((e) => TripEvent.fromJson(Map<String, dynamic>.from(e)))
           .toList();
     }
@@ -1253,7 +1253,7 @@ class TripDetailBundle {
     List<HistoryReplayPoint> parsePoints(Object? raw) {
       if (raw is! List) return const [];
       return raw
-          .whereType<Map>()
+          .whereType<Map<dynamic, dynamic>>()
           .map((e) => HistoryReplayPoint.fromJson(Map<String, dynamic>.from(e)))
           .toList();
     }
@@ -1261,7 +1261,7 @@ class TripDetailBundle {
     List<TripStop> parseStops(Object? raw) {
       if (raw is! List) return const [];
       return raw
-          .whereType<Map>()
+          .whereType<Map<dynamic, dynamic>>()
           .map((e) => TripStop.fromJson(Map<String, dynamic>.from(e)))
           .toList();
     }
@@ -1269,7 +1269,7 @@ class TripDetailBundle {
     List<TripEvent> parseEvents(Object? raw) {
       if (raw is! List) return const [];
       return raw
-          .whereType<Map>()
+          .whereType<Map<dynamic, dynamic>>()
           .map((e) => TripEvent.fromJson(Map<String, dynamic>.from(e)))
           .toList();
     }
@@ -1412,7 +1412,7 @@ class GpsDeviceCommandDetail {
         : <String, dynamic>{};
     final responses = responsesRaw is List
         ? responsesRaw
-            .whereType<Map>()
+            .whereType<Map<dynamic, dynamic>>()
             .map(
               (e) => GpsCommandResponseItem.fromJson(
                 Map<String, dynamic>.from(e),

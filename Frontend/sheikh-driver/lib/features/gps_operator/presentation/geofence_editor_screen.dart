@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
@@ -74,7 +75,7 @@ class _GeofenceEditorScreenState extends ConsumerState<GeofenceEditorScreen> {
           ? _Shape.rectangle
           : _Shape.polygon;
     }
-    if (g != null) _loadAssignments(g.id);
+    if (g != null) unawaited(_loadAssignments(g.id));
   }
 
   Future<void> _loadAssignments(int id) async {

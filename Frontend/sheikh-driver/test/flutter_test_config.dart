@@ -9,6 +9,6 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   TestWidgetsFlutterBinding.ensureInitialized();
   final prefsDir = Directory.systemTemp.createTempSync('sg-driver-prefs');
   Hive.init(prefsDir.path);
-  await Hive.openBox('prefs');
+  await Hive.openBox<dynamic>('prefs');
   await testMain();
 }

@@ -202,7 +202,7 @@ class _VehicleCommandsScreenState extends ConsumerState<VehicleCommandsScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
   }
 
   Future<void> _load() async {
@@ -802,7 +802,7 @@ class _PremiumHeader extends StatelessWidget {
               ),
               IconButton(
                 onPressed: () {
-                  showDialog<void>(
+                  unawaited(showDialog<void>(
                     context: context,
                     builder: (ctx) => AlertDialog(
                       title: const Text('GPS Commands'),
@@ -816,7 +816,7 @@ class _PremiumHeader extends StatelessWidget {
                         ),
                       ],
                     ),
-                  );
+                  ));
                 },
                 tooltip: 'Info',
                 icon: const Icon(Icons.info_outline, color: Colors.white),
