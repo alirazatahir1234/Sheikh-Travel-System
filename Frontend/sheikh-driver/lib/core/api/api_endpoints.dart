@@ -56,6 +56,8 @@ abstract class ApiEndpoints {
   static const notificationsRestore = '/driver-app/notifications/restore';
   static String notificationById(int id) => '/driver-app/notifications/$id';
   static const deviceToken = '/ai/device-tokens';
+  /// Sign-out: stop pushes for this user to this phone (body `{token}`).
+  static const deviceTokenUnregister = '/ai/device-tokens/unregister';
   static const mobileHeartbeat = '/ai/presence/mobile-heartbeat';
 
   // Timeline
