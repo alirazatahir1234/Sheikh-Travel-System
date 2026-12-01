@@ -61,7 +61,7 @@ class _InspectionScreenState extends ConsumerState<InspectionScreen>
           indicatorColor: AppColors.primary,
           tabs: [
             Tab(text: context.l10n.newCheck),
-            Tab(text: 'History'),
+            Tab(text: context.l10n.attendanceHistory),
           ],
         ),
       ),

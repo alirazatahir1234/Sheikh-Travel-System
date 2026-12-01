@@ -188,38 +188,38 @@ class _FleetFilterSheetState extends State<_FleetFilterSheet> {
   }
 
   String _statusLabel(FleetStatusFilterOption o) => switch (o) {
-        FleetStatusFilterOption.all => 'All',
-        FleetStatusFilterOption.online => 'Online',
-        FleetStatusFilterOption.moving => 'Moving',
-        FleetStatusFilterOption.idle => 'Idle',
-        FleetStatusFilterOption.parked => 'Parked',
-        FleetStatusFilterOption.offline => 'Offline',
+        FleetStatusFilterOption.all => context.l10n.all,
+        FleetStatusFilterOption.online => context.l10n.online,
+        FleetStatusFilterOption.moving => context.l10n.moving,
+        FleetStatusFilterOption.idle => context.l10n.idle,
+        FleetStatusFilterOption.parked => context.l10n.parked,
+        FleetStatusFilterOption.offline => context.l10n.offline,
       };
 
   String _ignitionLabel(FleetIgnitionFilter o) => switch (o) {
-        FleetIgnitionFilter.all => 'All',
+        FleetIgnitionFilter.all => context.l10n.all,
         FleetIgnitionFilter.on => 'ON',
         FleetIgnitionFilter.off => 'OFF',
-        FleetIgnitionFilter.unknown => 'Unknown',
+        FleetIgnitionFilter.unknown => context.l10n.unknown,
       };
 
   String _signalLabel(FleetSignalFilter o) => switch (o) {
-        FleetSignalFilter.all => 'All',
-        FleetSignalFilter.good => 'Good',
-        FleetSignalFilter.weak => 'Weak',
-        FleetSignalFilter.offline => 'Offline',
+        FleetSignalFilter.all => context.l10n.all,
+        FleetSignalFilter.good => context.l10n.good,
+        FleetSignalFilter.weak => context.l10n.weak,
+        FleetSignalFilter.offline => context.l10n.offline,
       };
 
   String _driverLabel(FleetDriverFilter o) => switch (o) {
-        FleetDriverFilter.all => 'All',
-        FleetDriverFilter.assigned => 'Assigned',
-        FleetDriverFilter.unassigned => 'Unassigned',
+        FleetDriverFilter.all => context.l10n.all,
+        FleetDriverFilter.assigned => context.l10n.assigned,
+        FleetDriverFilter.unassigned => context.l10n.unassigned,
       };
 
   String _alertLabel(FleetAlertFilter o) => switch (o) {
-        FleetAlertFilter.all => 'All',
-        FleetAlertFilter.withAlerts => 'With alerts',
-        FleetAlertFilter.noAlerts => 'No alerts',
+        FleetAlertFilter.all => context.l10n.all,
+        FleetAlertFilter.withAlerts => context.l10n.withAlerts,
+        FleetAlertFilter.noAlerts => context.l10n.noAlerts2,
       };
 }
 

@@ -89,11 +89,11 @@ class _GpsFuelDashboardScreenState
                         runSpacing: 10,
                         children: [
                           _kpi(
-                            'Consumed',
+                            context.l10n.consumed,
                             '${(_n('consumedLiters', 'ConsumedLiters') ?? _n('todayLiters', 'TodayLiters') ?? 0).toStringAsFixed(1)} L',
                           ),
                           _kpi(
-                            'Cost',
+                            context.l10n.cost,
                             currency.format(
                               (_n('todayCost', 'TodayCost') ??
                                       _n('cost', context.l10n.cost) ??
@@ -102,11 +102,11 @@ class _GpsFuelDashboardScreenState
                             ),
                           ),
                           _kpi(
-                            'Refills',
+                            context.l10n.refills,
                             '${_n('refillCount', 'RefillCount') ?? _n('refills', context.l10n.refills) ?? 0}',
                           ),
                           _kpi(
-                            'Efficiency',
+                            context.l10n.efficiency2,
                             '${(_n('avgEfficiency', 'AvgEfficiency') ?? _n('efficiency', context.l10n.efficiency2) ?? 0).toStringAsFixed(1)} km/L',
                           ),
                         ],

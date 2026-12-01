@@ -29,12 +29,12 @@ enum PlaybackRangePreset {
 
 extension on PlaybackRangePreset {
   String get label => switch (this) {
-        PlaybackRangePreset.hours6 => 'Last 6h',
-        PlaybackRangePreset.today => 'Today',
-        PlaybackRangePreset.yesterday => 'Yesterday',
+        PlaybackRangePreset.hours6 => L10n.current.last6h,
+        PlaybackRangePreset.today => L10n.current.today2,
+        PlaybackRangePreset.yesterday => L10n.current.yesterday,
         PlaybackRangePreset.days3 => L10n.current.last3Days,
         PlaybackRangePreset.days7 => L10n.current.last7Days,
-        PlaybackRangePreset.custom => 'Custom',
+        PlaybackRangePreset.custom => L10n.current.custom,
       };
 
   String get queryValue => switch (this) {
@@ -200,8 +200,8 @@ class _VehiclePlaybackTabState extends ConsumerState<VehiclePlaybackTab> {
 
   String get _periodTitle => switch (_preset) {
         PlaybackRangePreset.hours6 => context.l10n.last6Hours,
-        PlaybackRangePreset.today => 'Today',
-        PlaybackRangePreset.yesterday => 'Yesterday',
+        PlaybackRangePreset.today => context.l10n.today2,
+        PlaybackRangePreset.yesterday => context.l10n.yesterday,
         PlaybackRangePreset.days3 => context.l10n.last3Days,
         PlaybackRangePreset.days7 => context.l10n.last7Days,
         PlaybackRangePreset.custom =>

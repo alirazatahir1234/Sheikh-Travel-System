@@ -21,6 +21,87 @@ class AppLocalizationsUr extends AppLocalizations {
   String get goToDashboard => 'ڈیش بورڈ پر جائیں';
 
   @override
+  String get critical2 => 'اہم';
+
+  @override
+  String get warning2 => 'انتباہ';
+
+  @override
+  String get info2 => 'معلومات';
+
+  @override
+  String get upcoming => 'آنے والی';
+
+  @override
+  String get inProgress => 'جاری';
+
+  @override
+  String get wos => 'ورک آرڈرز';
+
+  @override
+  String get expiredDocs => 'ختم شدہ دستاویزات';
+
+  @override
+  String get due7d => '7 دن میں واجب';
+
+  @override
+  String get goodMorning => 'صبح بخیر';
+
+  @override
+  String get goodAfternoon => 'سہ پہر بخیر';
+
+  @override
+  String get goodEvening => 'شام بخیر';
+
+  @override
+  String get vehicle2 => 'گاڑی: ';
+
+  @override
+  String get tow => 'کھینچی گئی';
+
+  @override
+  String get powerCut => 'بجلی منقطع';
+
+  @override
+  String get lowBattery => 'کم بیٹری';
+
+  @override
+  String get consumed => 'استعمال شدہ';
+
+  @override
+  String get dashboard => 'ڈیش بورڈ';
+
+  @override
+  String get stopDuration => 'رکنے کا دورانیہ';
+
+  @override
+  String get accuracy => 'درستگی';
+
+  @override
+  String get geofence2 => 'جیو فینس';
+
+  @override
+  String get parked => 'کھڑی';
+
+  @override
+  String get good => 'اچھا';
+
+  @override
+  String get weak => 'کمزور';
+
+  @override
+  String get withAlerts => 'الرٹس والی';
+
+  @override
+  String get noAlerts2 => 'بغیر الرٹس';
+
+  @override
+  String get last6h => 'پچھلے 6 گھنٹے';
+
+  @override
+  String get custom => 'اپنی مرضی';
+
+  @override
   String get monitoringPrototype => 'نگرانی جاری (پروٹوٹائپ)';
 
   @override

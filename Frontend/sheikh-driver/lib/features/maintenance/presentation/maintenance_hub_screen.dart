@@ -93,7 +93,7 @@ class _MaintenanceHubScreenState extends ConsumerState<MaintenanceHubScreen>
           unselectedLabelColor: context.sg.textSecondary,
           indicatorColor: AppColors.primary,
           tabs: [
-            Tab(text: 'Dashboard'),
+            Tab(text: context.l10n.dashboard),
             Tab(text: context.l10n.serviceRequest),
             Tab(text: context.l10n.workOrder),
             Tab(text: context.l10n.serviceSchedule),

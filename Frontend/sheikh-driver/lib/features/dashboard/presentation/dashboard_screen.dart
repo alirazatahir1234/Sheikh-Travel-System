@@ -303,10 +303,10 @@ class DashboardScreen extends ConsumerWidget {
             (d.assignedTripsToday - d.completedToday).clamp(0, 999);
         return KpiStrip(
           items: [
-            ('Trips Today', '${d.assignedTripsToday}', AppColors.primary),
-            ('Completed', '${d.completedToday}', AppColors.success),
-            ('Remaining', '$remaining', AppColors.warning),
-            ('Inbox', '${d.unreadNotifications}', AppColors.error),
+            (context.l10n.tripsToday, '${d.assignedTripsToday}', AppColors.primary),
+            (context.l10n.completed, '${d.completedToday}', AppColors.success),
+            (context.l10n.remaining, '$remaining', AppColors.warning),
+            (context.l10n.inbox, '${d.unreadNotifications}', AppColors.error),
           ],
           itemRoutes: const [null, null, null, '/notifications'],
         );

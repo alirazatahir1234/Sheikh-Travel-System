@@ -165,7 +165,7 @@ class AiAlertInsightCard extends StatelessWidget {
                       const SizedBox(height: 6),
                       Text.rich(
                         TextSpan(
-                          text: 'Vehicle: ',
+                          text: context.l10n.vehicle2,
                           style: TextStyle(
                             fontSize: 12,
                             color: p.textSecondary,

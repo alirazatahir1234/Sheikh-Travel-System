@@ -6,13 +6,13 @@ import '../../../core/constants/app_theme.dart';
 import '../../alerts/presentation/alerts_notifier.dart';
 import '../../../core/l10n/l10n.dart';
 
-const _incidentTypes = [
+List<(String, String)> get _incidentTypes => [
   ('SOS', 'sos'),
-  ('Tow', 'tow'),
-  ('Power cut', 'power_cut'),
-  ('Low battery', 'low_battery'),
-  ('Offline', 'gps_offline'),
-  ('Overspeed', 'overspeed'),
+  (L10n.current.tow, 'tow'),
+  (L10n.current.powerCut, 'power_cut'),
+  (L10n.current.lowBattery, 'low_battery'),
+  (L10n.current.offline, 'gps_offline'),
+  (L10n.current.overspeed, 'overspeed'),
 ];
 
 class IncidentCenterScreen extends ConsumerWidget {

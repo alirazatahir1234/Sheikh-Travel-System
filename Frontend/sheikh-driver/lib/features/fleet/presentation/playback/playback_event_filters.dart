@@ -25,13 +25,13 @@ class PlaybackEventFilters extends StatelessWidget {
   final List<TripEventFilter> filters;
 
   static String labelFor(TripEventFilter f) => switch (f) {
-        TripEventFilter.all => 'All',
-        TripEventFilter.stops => 'Stops',
-        TripEventFilter.overspeed => 'Overspeed',
-        TripEventFilter.fuel => 'Fuel',
+        TripEventFilter.all => L10n.current.all,
+        TripEventFilter.stops => L10n.current.stops2,
+        TripEventFilter.overspeed => L10n.current.overspeed,
+        TripEventFilter.fuel => L10n.current.fuel,
         TripEventFilter.sos => 'SOS',
-        TripEventFilter.ignition => 'Ignition',
-        TripEventFilter.geofence => 'Geofence',
+        TripEventFilter.ignition => L10n.current.ignition,
+        TripEventFilter.geofence => L10n.current.geofence2,
       };
 
   @override

@@ -91,10 +91,10 @@ class AlertEmptyState extends StatelessWidget {
         if (selectedFilters.length == 1) {
           final sev = selectedFilters.first;
           final name = switch (sev) {
-            AlertDisplaySeverity.critical => 'Critical',
-            AlertDisplaySeverity.warning => 'Warning',
-            AlertDisplaySeverity.info => 'Info',
-            AlertDisplaySeverity.resolved => 'Resolved',
+            AlertDisplaySeverity.critical => L10n.current.critical2,
+            AlertDisplaySeverity.warning => L10n.current.warning2,
+            AlertDisplaySeverity.info => L10n.current.info2,
+            AlertDisplaySeverity.resolved => L10n.current.resolved,
           };
           return (
             title: L10n.current.noAlerts(name),

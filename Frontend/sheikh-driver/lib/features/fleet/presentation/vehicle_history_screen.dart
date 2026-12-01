@@ -1739,7 +1739,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
                   const SizedBox(height: 8),
                   _infoRow('Event', eventLabel ?? eventType),
                   if (stopDurationMinutes != null)
-                    _infoRow('Stop duration', '$stopDurationMinutes min'),
+                    _infoRow(context.l10n.stopDuration, '$stopDurationMinutes min'),
                 ],
                 const SizedBox(height: 12),
                 _infoRow(
@@ -1758,12 +1758,12 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
                   formatPlaybackCoords(p.latitude, p.longitude),
                 ),
                 _infoRow('GPS Time', formatPlaybackDateTime(p.timestamp)),
-                _infoRow('Speed', '${p.speedKmh.toStringAsFixed(0)} km/h'),
+                _infoRow(context.l10n.speed, '${p.speedKmh.toStringAsFixed(0)} km/h'),
                 _infoRow('Heading', headingToCardinal(p.heading)),
                 _infoRow(
                     'Status', status[0].toUpperCase() + status.substring(1)),
                 _infoRow(
-                  'Ignition',
+                  context.l10n.ignition,
                   p.ignition == null ? '—' : (p.ignition! ? 'ON' : 'OFF'),
                 ),
                 if (snap.connectionState == ConnectionState.waiting &&
@@ -1794,9 +1794,9 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
                   ),
                 ),
                 if (p.batteryLevel != null)
-                  _infoRow('Battery', '${p.batteryLevel!.toStringAsFixed(0)}%'),
+                  _infoRow(context.l10n.battery, '${p.batteryLevel!.toStringAsFixed(0)}%'),
                 if (p.satellites != null)
-                  _infoRow('Accuracy', '${p.satellites} satellites'),
+                  _infoRow(context.l10n.accuracy, '${p.satellites} satellites'),
               ],
             ),
           );

@@ -30,34 +30,34 @@ class FleetStatsStrip extends StatelessWidget {
             data.gps?.online ?? data.fleet?.activeVehicles ?? 0;
         final delayed = data.trips?.delayed ?? 0;
         return [
-          ('Trips', '${data.trips?.total ?? 0}', AppColors.primary),
-          ('Drivers', '$availDrivers', AppColors.success),
-          ('Available', '$availVehicles', AppColors.info),
-          ('Delayed', '$delayed', AppColors.error),
+          (L10n.current.trips, '${data.trips?.total ?? 0}', AppColors.primary),
+          (L10n.current.drivers, '$availDrivers', AppColors.success),
+          (L10n.current.available, '$availVehicles', AppColors.info),
+          (L10n.current.delayed, '$delayed', AppColors.error),
         ];
       case DashboardRole.driverManager:
         final s = data.driverStats;
         return [
-          ('Drivers', '${s?.totalDrivers ?? 0}', AppColors.primary),
-          ('Active', '${s?.active ?? 0}', AppColors.success),
-          ('On trip', '${s?.onTrip ?? 0}', AppColors.info),
-          ('Lic. soon', '${s?.licensesExpiringSoon ?? 0}', AppColors.warning),
+          (L10n.current.drivers, '${s?.totalDrivers ?? 0}', AppColors.primary),
+          (L10n.current.active, '${s?.active ?? 0}', AppColors.success),
+          (L10n.current.onTrip, '${s?.onTrip ?? 0}', AppColors.info),
+          (L10n.current.licSoon, '${s?.licensesExpiringSoon ?? 0}', AppColors.warning),
         ];
       case DashboardRole.owner:
       case DashboardRole.tenantAdmin:
       case DashboardRole.superAdmin:
         return [
           (
-            'Vehicles',
+            L10n.current.vehicles,
             '${data.fleet?.totalVehicles ?? data.gps?.totalVehicles ?? 0}',
             AppColors.primary
           ),
           (
-            'Drivers',
+            L10n.current.drivers,
             '${data.driverStats?.totalDrivers ?? data.fleet?.driversOnDuty ?? 0}',
             AppColors.info
           ),
-          ('Trips', '${data.trips?.total ?? 0}', AppColors.success),
+          (L10n.current.trips, '${data.trips?.total ?? 0}', AppColors.success),
           (
             'Fuel',
             _shortMoney(
@@ -70,16 +70,16 @@ class FleetStatsStrip extends StatelessWidget {
       default:
         return [
           (
-            'Vehicles',
+            L10n.current.vehicles,
             '${data.fleet?.totalVehicles ?? data.gps?.totalVehicles ?? 0}',
             AppColors.primary
           ),
           (
-            'Drivers',
+            L10n.current.drivers,
             '${data.driverStats?.totalDrivers ?? data.fleet?.driversOnDuty ?? 0}',
             AppColors.info
           ),
-          ('Trips', '${data.trips?.total ?? 0}', AppColors.success),
+          (L10n.current.trips, '${data.trips?.total ?? 0}', AppColors.success),
           (
             L10n.current.maint,
             '${data.fleet?.maintenanceDue ?? data.maintenance?.dueForService ?? 0}',

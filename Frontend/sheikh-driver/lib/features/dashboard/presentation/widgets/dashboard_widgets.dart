@@ -25,9 +25,9 @@ import '../../../../core/l10n/ui_text.dart';
 
 String dashboardGreeting() {
   final h = DateTime.now().hour;
-  if (h < 12) return 'Good Morning';
-  if (h < 17) return 'Good Afternoon';
-  return 'Good Evening';
+  if (h < 12) return L10n.current.goodMorning;
+  if (h < 17) return L10n.current.goodAfternoon;
+  return L10n.current.goodEvening;
 }
 
 Color _colorKey(String key) => switch (key) {
@@ -2334,10 +2334,10 @@ class MaintenanceKpisCard extends StatelessWidget {
         SgSectionTitle(context.l10n.maintenance),
         const SizedBox(height: 8),
         KpiStrip(items: [
-          ('Upcoming', '${m?.dueForService ?? 0}', AppColors.warning),
-          ('Overdue', '${m?.overdueServices ?? 0}', AppColors.error),
-          ('In Progress', '${m?.underMaintenance ?? 0}', AppColors.info),
-          ('WOs', '${m?.activeWorkOrders ?? 0}', AppColors.primary),
+          (context.l10n.upcoming, '${m?.dueForService ?? 0}', AppColors.warning),
+          (context.l10n.overdue, '${m?.overdueServices ?? 0}', AppColors.error),
+          (context.l10n.inProgress, '${m?.underMaintenance ?? 0}', AppColors.info),
+          (context.l10n.wos, '${m?.activeWorkOrders ?? 0}', AppColors.primary),
         ]),
       ],
     );
@@ -2618,10 +2618,10 @@ class ComplianceDocsCard extends StatelessWidget {
         SgSectionTitle(context.l10n.documentsLicenses),
         const SizedBox(height: 8),
         KpiStrip(items: [
-          ('Expired docs', '${c?.expired ?? 0}', AppColors.error),
-          ('Due 7d', '${c?.expiring7Days ?? 0}', AppColors.warning),
-          ('Lic. soon', '${s?.licensesExpiringSoon ?? 0}', AppColors.warning),
-          ('Lic. expired', '${s?.licensesExpired ?? 0}', AppColors.error),
+          (context.l10n.expiredDocs, '${c?.expired ?? 0}', AppColors.error),
+          (context.l10n.due7d, '${c?.expiring7Days ?? 0}', AppColors.warning),
+          (context.l10n.licSoon, '${s?.licensesExpiringSoon ?? 0}', AppColors.warning),
+          (context.l10n.licExpired, '${s?.licensesExpired ?? 0}', AppColors.error),
         ]),
       ],
     );

@@ -124,6 +124,168 @@ abstract class AppLocalizations {
   /// **'Go to dashboard'**
   String get goToDashboard;
 
+  /// No description provided for @critical2.
+  ///
+  /// In en, this message translates to:
+  /// **'Critical'**
+  String get critical2;
+
+  /// No description provided for @warning2.
+  ///
+  /// In en, this message translates to:
+  /// **'Warning'**
+  String get warning2;
+
+  /// No description provided for @info2.
+  ///
+  /// In en, this message translates to:
+  /// **'Info'**
+  String get info2;
+
+  /// No description provided for @upcoming.
+  ///
+  /// In en, this message translates to:
+  /// **'Upcoming'**
+  String get upcoming;
+
+  /// No description provided for @inProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'In Progress'**
+  String get inProgress;
+
+  /// No description provided for @wos.
+  ///
+  /// In en, this message translates to:
+  /// **'WOs'**
+  String get wos;
+
+  /// No description provided for @expiredDocs.
+  ///
+  /// In en, this message translates to:
+  /// **'Expired docs'**
+  String get expiredDocs;
+
+  /// No description provided for @due7d.
+  ///
+  /// In en, this message translates to:
+  /// **'Due 7d'**
+  String get due7d;
+
+  /// No description provided for @goodMorning.
+  ///
+  /// In en, this message translates to:
+  /// **'Good Morning'**
+  String get goodMorning;
+
+  /// No description provided for @goodAfternoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Good Afternoon'**
+  String get goodAfternoon;
+
+  /// No description provided for @goodEvening.
+  ///
+  /// In en, this message translates to:
+  /// **'Good Evening'**
+  String get goodEvening;
+
+  /// No description provided for @vehicle2.
+  ///
+  /// In en, this message translates to:
+  /// **'Vehicle: '**
+  String get vehicle2;
+
+  /// No description provided for @tow.
+  ///
+  /// In en, this message translates to:
+  /// **'Tow'**
+  String get tow;
+
+  /// No description provided for @powerCut.
+  ///
+  /// In en, this message translates to:
+  /// **'Power cut'**
+  String get powerCut;
+
+  /// No description provided for @lowBattery.
+  ///
+  /// In en, this message translates to:
+  /// **'Low battery'**
+  String get lowBattery;
+
+  /// No description provided for @consumed.
+  ///
+  /// In en, this message translates to:
+  /// **'Consumed'**
+  String get consumed;
+
+  /// No description provided for @dashboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Dashboard'**
+  String get dashboard;
+
+  /// No description provided for @stopDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop duration'**
+  String get stopDuration;
+
+  /// No description provided for @accuracy.
+  ///
+  /// In en, this message translates to:
+  /// **'Accuracy'**
+  String get accuracy;
+
+  /// No description provided for @geofence2.
+  ///
+  /// In en, this message translates to:
+  /// **'Geofence'**
+  String get geofence2;
+
+  /// No description provided for @parked.
+  ///
+  /// In en, this message translates to:
+  /// **'Parked'**
+  String get parked;
+
+  /// No description provided for @good.
+  ///
+  /// In en, this message translates to:
+  /// **'Good'**
+  String get good;
+
+  /// No description provided for @weak.
+  ///
+  /// In en, this message translates to:
+  /// **'Weak'**
+  String get weak;
+
+  /// No description provided for @withAlerts.
+  ///
+  /// In en, this message translates to:
+  /// **'With alerts'**
+  String get withAlerts;
+
+  /// No description provided for @noAlerts2.
+  ///
+  /// In en, this message translates to:
+  /// **'No alerts'**
+  String get noAlerts2;
+
+  /// No description provided for @last6h.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 6h'**
+  String get last6h;
+
+  /// No description provided for @custom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom'**
+  String get custom;
+
   /// No description provided for @monitoringPrototype.
   ///
   /// In en, this message translates to:

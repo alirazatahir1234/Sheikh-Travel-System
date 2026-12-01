@@ -21,6 +21,87 @@ class AppLocalizationsAr extends AppLocalizations {
   String get goToDashboard => 'الذهاب إلى لوحة التحكم';
 
   @override
+  String get critical2 => 'Critical';
+
+  @override
+  String get warning2 => 'Warning';
+
+  @override
+  String get info2 => 'Info';
+
+  @override
+  String get upcoming => 'Upcoming';
+
+  @override
+  String get inProgress => 'In Progress';
+
+  @override
+  String get wos => 'WOs';
+
+  @override
+  String get expiredDocs => 'Expired docs';
+
+  @override
+  String get due7d => 'Due 7d';
+
+  @override
+  String get goodMorning => 'Good Morning';
+
+  @override
+  String get goodAfternoon => 'Good Afternoon';
+
+  @override
+  String get goodEvening => 'Good Evening';
+
+  @override
+  String get vehicle2 => 'Vehicle: ';
+
+  @override
+  String get tow => 'Tow';
+
+  @override
+  String get powerCut => 'Power cut';
+
+  @override
+  String get lowBattery => 'Low battery';
+
+  @override
+  String get consumed => 'Consumed';
+
+  @override
+  String get dashboard => 'Dashboard';
+
+  @override
+  String get stopDuration => 'Stop duration';
+
+  @override
+  String get accuracy => 'Accuracy';
+
+  @override
+  String get geofence2 => 'Geofence';
+
+  @override
+  String get parked => 'Parked';
+
+  @override
+  String get good => 'Good';
+
+  @override
+  String get weak => 'Weak';
+
+  @override
+  String get withAlerts => 'With alerts';
+
+  @override
+  String get noAlerts2 => 'No alerts';
+
+  @override
+  String get last6h => 'Last 6h';
+
+  @override
+  String get custom => 'Custom';
+
+  @override
   String get monitoringPrototype => 'Monitoring (prototype)';
 
   @override
