@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../../core/offline/offline_models.dart';
@@ -36,16 +37,11 @@ class _VoiceCommandScreenState extends ConsumerState<VoiceCommandScreen> {
 
   Future<void> _bootstrap() async {
     final saved = await VoiceSpeechPrefs.loadLocale();
-    _available = await _speech.initialize(
-      onStatus: (s) {
-        if (s == 'done' || s == 'notListening') {
-          if (mounted) setState(() => _listening = false);
-        }
-      },
-      onError: (_) {
-        if (mounted) setState(() => _listening = false);
-      },
-    );
+    // Initialise up front only when the microphone is already allowed, so
+    // opening the screen never shows a permission prompt out of context.
+    if (await Permission.microphone.isGranted) {
+      _available = await _initSpeech();
+    }
     if (mounted) {
       setState(() {
         _locale = saved;
@@ -54,21 +50,54 @@ class _VoiceCommandScreenState extends ConsumerState<VoiceCommandScreen> {
     }
   }
 
+  Future<bool> _initSpeech() => _speech.initialize(
+        onStatus: (s) {
+          if (s == 'done' || s == 'notListening') {
+            if (mounted) setState(() => _listening = false);
+          }
+        },
+        onError: (_) {
+          if (mounted) setState(() => _listening = false);
+        },
+      );
+
+  /// Asks for the microphone first, so a denial is reported as a permission
+  /// problem (with a Settings shortcut) rather than "not available".
+  Future<bool> _ensureSpeech() async {
+    if (_available) return true;
+    final mic = await Permission.microphone.request();
+    if (!mounted) return false;
+    if (!mic.isGranted) {
+      _snack(
+        'Microphone permission is needed for voice commands.',
+        action: mic.isPermanentlyDenied
+            ? const SnackBarAction(label: 'Settings', onPressed: openAppSettings)
+            : null,
+      );
+      return false;
+    }
+    _available = await _initSpeech();
+    if (!_available) {
+      _snack('Speech recognition is not available on this device.');
+    }
+    return _available;
+  }
+
   @override
   void dispose() {
     _manual.dispose();
-    _speech.stop();
+    // cancel(), not stop(): stop() can still deliver a final result to a
+    // disposed screen.
+    _speech.cancel();
     super.dispose();
   }
 
   Future<void> _toggleListen() async {
-    if (!_available) {
-      _snack('Speech recognition is not available on this device.');
-      return;
-    }
+    if (!await _ensureSpeech()) return;
+    if (!mounted) return;
     if (_listening) {
       await _speech.stop();
-      setState(() => _listening = false);
+      if (mounted) setState(() => _listening = false);
       return;
     }
 
@@ -83,6 +112,7 @@ class _VoiceCommandScreenState extends ConsumerState<VoiceCommandScreen> {
         listenMode: ListenMode.confirmation,
       ),
       onResult: (result) {
+        if (!mounted) return;
         setState(() {
           _partial = result.recognizedWords;
           if (result.finalResult) {
@@ -139,9 +169,14 @@ class _VoiceCommandScreenState extends ConsumerState<VoiceCommandScreen> {
     }
   }
 
-  void _snack(String msg) {
+  void _snack(String msg, {SnackBarAction? action}) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), duration: const Duration(seconds: 3)),
+      SnackBar(
+        content: Text(msg),
+        action: action,
+        duration: const Duration(seconds: 3),
+      ),
     );
   }
 
