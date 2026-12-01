@@ -12,6 +12,7 @@ enum AppEnvironment { dev, uat, prod }
 class SheikhGoConfig {
   static String? _apiBaseUrl;
   static String? _uatApiUrl;
+  static String? _iosStoreUrl;
 
   /// True after [load] completes.
   static bool get isLoaded => _apiBaseUrl != null || _uatApiUrl != null;
@@ -21,6 +22,10 @@ class SheikhGoConfig {
 
   /// Runtime UAT API URL. null means fall through to prod.
   static String? get uatApiUrl => _uatApiUrl;
+
+  /// App Store listing URL for the forced-update prompt on iOS. null until an
+  /// App Store ID exists; Android derives its Play URL from the package name.
+  static String? get iosStoreUrl => _iosStoreUrl;
 
   static const String _placeholder = 'https://YOUR_HOST/api';
 
@@ -35,6 +40,7 @@ class SheikhGoConfig {
       final map = jsonDecode(raw) as Map<String, dynamic>;
       final apiUrl = (map['api_base_url'] as String?)?.trim();
       final uatUrl = (map['uat_api_url'] as String?)?.trim();
+      final iosStore = (map['ios_store_url'] as String?)?.trim();
 
       if (kReleaseMode && AppConfig.isProd) {
         if (apiUrl == null || apiUrl.isEmpty || apiUrl == _placeholder) {
@@ -59,6 +65,9 @@ class SheikhGoConfig {
       }
       if (uatUrl != null && uatUrl.isNotEmpty && uatUrl != _placeholder) {
         _uatApiUrl = uatUrl;
+      }
+      if (iosStore != null && iosStore.isNotEmpty) {
+        _iosStoreUrl = iosStore;
       }
     } on ConfigurationException {
       rethrow;
