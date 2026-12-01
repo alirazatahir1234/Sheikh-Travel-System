@@ -64,6 +64,13 @@ public interface IDeviceTokenService
 {
     Task RegisterAsync(int userId, string token, string platform, string appName, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<string>> GetActiveTokensAsync(int userId, int? tenantId = null, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Sign-out: stops push to this token, but only when it belongs to <paramref name="userId"/>
+    /// inside <paramref name="tenantId"/>. Returns the rows changed (0 = already inactive, unknown,
+    /// or owned by someone else).
+    /// </summary>
+    Task<int> DeactivateAsync(int tenantId, int userId, string token, CancellationToken cancellationToken = default);
 }
 
 public interface IAlertNotificationAudit
