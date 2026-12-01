@@ -8,7 +8,10 @@ import { AuthService } from '../services/auth.service';
 import { environment } from '../../../environments/environment';
 import { resolveTenantSlug } from '../utils/tenant-slug';
 import { UiToastService } from '../../shared/components/ui/toast/ui-toast.service';
-import { CompanyScopeService } from '../services/company-scope.service';
+import { TenantContextService } from '../services/tenant-context.service';
+import { AppConfigService } from '../services/app-config.service';
+import { readSubscriptionProblem } from '../subscription/subscription.util';
+import { SubscriptionProblemHandler } from '../subscription/subscription-problem.handler';
 
 @Injectable()
 export class AuthInterceptor implements HttpInterceptor {
@@ -19,33 +22,91 @@ export class AuthInterceptor implements HttpInterceptor {
   constructor(
     private auth: AuthService,
     private injector: Injector,
-    private companyScope: CompanyScopeService) {}
+    private tenantContext: TenantContextService,
+    private config: AppConfigService) {}
 
   intercept(req: HttpRequest<unknown>, next: HttpHandler): Observable<HttpEvent<unknown>> {
     const token = this.auth.getToken();
     const headers: Record<string, string> = {};
     if (token) headers['Authorization'] = `Bearer ${token}`;
+    let authReq = req;
     if (req.url.includes('/api')) {
       // Backend prefers JWT tenant_id; slug is for branding / unauthenticated fallback.
       headers['X-Tenant-Slug'] = resolveTenantSlug(environment.tenantSlug);
-      // Super Admin acting for another company (driver/vehicle wizards). Explicit per-call headers win.
-      const scopedTenantId = this.companyScope.tenantId();
-      if (scopedTenantId != null && !req.headers.has('X-Tenant-Id')) {
-        headers['X-Tenant-Id'] = String(scopedTenantId);
+      // SG-06: interceptor is the only place that sets X-Tenant-Id (no explicit wins).
+      const overrideId = this.tenantContext.overrideTenantId;
+      let nextHeaders = req.headers;
+      if (nextHeaders.has('X-Tenant-Id')) {
+        nextHeaders = nextHeaders.delete('X-Tenant-Id');
       }
+      if (overrideId != null) {
+        headers['X-Tenant-Id'] = String(overrideId);
+      }
+      // SG-54 cookie session: send the HttpOnly session cookies to our own API, with the
+      // custom header the API requires on cookie-authenticated writes (CSRF guard).
+      const cookieSession = this.config.authMode === 'cookie' && this.isOwnApi(req.url);
+      if (cookieSession) headers['X-Requested-With'] = 'XMLHttpRequest';
+      authReq = req.clone({
+        headers: nextHeaders,
+        setHeaders: headers,
+        withCredentials: cookieSession || req.withCredentials
+      });
+    } else if (Object.keys(headers).length) {
+      authReq = req.clone({ setHeaders: headers });
     }
-    const authReq = Object.keys(headers).length
-      ? req.clone({ setHeaders: headers })
-      : req;
 
     return next.handle(authReq).pipe(
       catchError((error: HttpErrorResponse) => {
         if (error.status === 401 && !req.url.includes('/auth/')) {
           return this.handle401(authReq, next, error);
         }
+        if (error.status === 402 || error.status === 403) {
+          this.notifyBillingGateIfNeeded(error);
+        }
         return throwError(() => error);
       })
     );
+  }
+
+  private notifyBillingGateIfNeeded(error: HttpErrorResponse): void {
+    // A 402 from the subscription rules names its case in `code`; the handler decides by that.
+    const problem = readSubscriptionProblem(error);
+    if (problem) {
+      try {
+        this.injector.get(SubscriptionProblemHandler).handle(problem);
+      } catch {
+        /* handler optional */
+      }
+      return;
+    }
+
+    const body = error.error;
+    const code = body && typeof body === 'object'
+      ? String((body as Record<string, unknown>)['code'] ?? '')
+      : '';
+    const message = body && typeof body === 'object'
+      ? String((body as Record<string, unknown>)['message'] ?? '')
+      : '';
+
+    if (error.status === 402
+      || code === 'tenant_deactivated'
+      || code === 'subscription_expired'
+      || /overdue|expired|deactivated|payment/i.test(message)) {
+      try {
+        const toast = this.injector.get(UiToastService);
+        toast.warning(
+          message || (error.status === 402
+            ? 'Subscription payment required. Premium modules are locked.'
+            : 'Account access is restricted. Contact SheikhGo billing.')
+        );
+      } catch {
+        /* toast optional */
+      }
+    }
+
+    if (code === 'tenant_deactivated' || code === 'subscription_expired') {
+      this.auth.logout();
+    }
   }
 
   private handle401(
@@ -71,7 +132,8 @@ export class AuthInterceptor implements HttpInterceptor {
 
     return this.refreshInFlight$.pipe(
       switchMap(accessToken =>
-        next.handle(this.withBearerToken(req, accessToken)).pipe(
+        // Cookie session: there is no token to attach; the refreshed cookie rides along.
+        next.handle(accessToken ? this.withBearerToken(req, accessToken) : req).pipe(
           catchError((retryError: HttpErrorResponse) => {
             // Post-refresh 401 means the session is still invalid — do not leave the user in-app.
             if (retryError.status === 401) {
@@ -117,6 +179,11 @@ export class AuthInterceptor implements HttpInterceptor {
       }
     }
     return false;
+  }
+
+  /** Our API only — never send session cookies to another host whose URL happens to contain /api. */
+  private isOwnApi(url: string): boolean {
+    return url.startsWith(environment.apiUrl) || url.startsWith('/api');
   }
 
   private withBearerToken(req: HttpRequest<unknown>, accessToken: string): HttpRequest<unknown> {

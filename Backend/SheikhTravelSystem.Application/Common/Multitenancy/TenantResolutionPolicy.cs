@@ -6,7 +6,8 @@ public sealed record TenantResolutionDecision(
     string? Slug,
     bool Reject,
     string? RejectReason,
-    string? WarnReason);
+    string? WarnReason,
+    bool CrossTenantBypass = false);
 
 /// <summary>
 /// Enforces JWT-authoritative tenant identity for authenticated users.
@@ -23,8 +24,10 @@ public static class TenantResolutionPolicy
         int? slugResolvedTenantId,
         string? slug,
         bool isAuthenticated,
-        bool isPlatformOperator,
-        bool allowAnonymousDefaultTenant)
+        bool canSwitchTenant,
+        bool allowAnonymousDefaultTenant,
+        bool allowCrossTenantBypass = false,
+        bool? headerTenantAllowed = null)
     {
         if (isAuthenticated)
             return DecideAuthenticated(
@@ -32,7 +35,9 @@ public static class TenantResolutionPolicy
                 headerTenantId,
                 slugResolvedTenantId,
                 slug,
-                isPlatformOperator);
+                canSwitchTenant,
+                allowCrossTenantBypass,
+                headerTenantAllowed);
 
         return DecideAnonymous(
             headerTenantId,
@@ -46,26 +51,40 @@ public static class TenantResolutionPolicy
         int? headerTenantId,
         int? slugResolvedTenantId,
         string? slug,
-        bool isPlatformOperator)
+        bool canSwitchTenant,
+        bool allowCrossTenantBypass,
+        bool? headerTenantAllowed)
     {
         string? warn = null;
 
         if (headerTenantId.HasValue)
         {
-            if (isPlatformOperator)
+            if (canSwitchTenant)
             {
+                if (headerTenantAllowed == false)
+                {
+                    return new TenantResolutionDecision(
+                        null,
+                        slug,
+                        Reject: true,
+                        RejectReason: "X-Tenant-Id is not in the caller's switchable tenant list.",
+                        WarnReason: null);
+                }
+
                 if (jwtTenantId.HasValue && headerTenantId.Value != jwtTenantId.Value)
                 {
                     warn = "Platform operator overridden JWT tenant via X-Tenant-Id.";
                 }
 
                 warn = AppendSlugWarn(warn, jwtTenantId: headerTenantId, slugResolvedTenantId, slug);
+                // Explicit company scope — not a cross-tenant bypass.
                 return new TenantResolutionDecision(
                     headerTenantId.Value,
                     PreferSlug(slug, headerTenantId),
                     Reject: false,
                     RejectReason: null,
-                    WarnReason: warn);
+                    WarnReason: warn,
+                    CrossTenantBypass: false);
             }
 
             if (!jwtTenantId.HasValue)
@@ -91,6 +110,18 @@ public static class TenantResolutionPolicy
 
         if (!jwtTenantId.HasValue)
         {
+            // Opt-in all-companies only (SG-11). Never set bypass by default.
+            if (canSwitchTenant && allowCrossTenantBypass)
+            {
+                return new TenantResolutionDecision(
+                    null,
+                    slug,
+                    Reject: false,
+                    RejectReason: null,
+                    WarnReason: "Platform operator cross-tenant bypass (no working tenant).",
+                    CrossTenantBypass: true);
+            }
+
             return new TenantResolutionDecision(
                 null,
                 slug,
@@ -100,6 +131,22 @@ public static class TenantResolutionPolicy
         }
 
         warn = AppendSlugWarn(warn, jwtTenantId, slugResolvedTenantId, slug);
+
+        // Opt-in: keep JWT tenant as working default and mark bypass for all-companies endpoints.
+        if (canSwitchTenant && allowCrossTenantBypass)
+        {
+            warn = string.IsNullOrEmpty(warn)
+                ? "Platform operator cross-tenant bypass (JWT tenant kept as working default)."
+                : warn + " Platform operator cross-tenant bypass.";
+            return new TenantResolutionDecision(
+                jwtTenantId.Value,
+                PreferSlug(slug, jwtTenantId),
+                Reject: false,
+                RejectReason: null,
+                WarnReason: warn,
+                CrossTenantBypass: true);
+        }
+
         return new TenantResolutionDecision(
             jwtTenantId.Value,
             PreferSlug(slug, jwtTenantId),

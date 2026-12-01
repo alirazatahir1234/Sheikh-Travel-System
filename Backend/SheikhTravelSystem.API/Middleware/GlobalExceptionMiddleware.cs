@@ -27,7 +27,13 @@ public class GlobalExceptionMiddleware(RequestDelegate next, ILogger<GlobalExcep
 
     private async Task HandleExceptionAsync(HttpContext context, Exception exception)
     {
-        logger.LogError(exception, "Unhandled exception: {Message}", exception.Message);
+        // A subscription block is an expected answer, not a fault: 402 with a machine code.
+        if (exception is SheikhTravelSystem.Application.Features.Subscriptions.SubscriptionBlockedException blocked)
+        {
+            logger.LogInformation("Request blocked by subscription: {Code}", blocked.Code);
+            await SubscriptionProblem.WriteAsync(context, blocked);
+            return;
+        }
 
         // Map domain/application exceptions to client-safe status codes/messages.
         var (statusCode, message) = exception switch
@@ -35,6 +41,11 @@ public class GlobalExceptionMiddleware(RequestDelegate next, ILogger<GlobalExcep
             NotFoundException => (HttpStatusCode.NotFound, exception.Message),
             ConflictException => (HttpStatusCode.Conflict, exception.Message),
             ForbiddenException => (HttpStatusCode.Forbidden, exception.Message),
+            // A rule of the subscription model said no: the message is safe to show.
+            SheikhTravelSystem.Application.Features.Subscriptions.SubscriptionRuleException
+                => (HttpStatusCode.UnprocessableEntity, exception.Message),
+            SheikhTravelSystem.Application.Features.Subscriptions.InvalidSubscriptionTransitionException
+                => (HttpStatusCode.UnprocessableEntity, exception.Message),
             FluentValidation.ValidationException validationEx => (HttpStatusCode.BadRequest, FormatValidationMessage(validationEx)),
             UnauthorizedAccessException => (HttpStatusCode.Unauthorized, "Unauthorized"),
             Microsoft.Data.SqlClient.SqlException sqlEx when IsSqlConnectivityFailure(sqlEx)
@@ -42,6 +53,12 @@ public class GlobalExceptionMiddleware(RequestDelegate next, ILogger<GlobalExcep
                     "Database is unreachable. Check SQL Server connectivity (host/firewall/VPN) and restart the API."),
             _ => (HttpStatusCode.InternalServerError, "An unexpected error occurred.")
         };
+
+        // A 422 is a business rule saying no (e.g. below a plan's minimum), not a fault.
+        if (statusCode == HttpStatusCode.UnprocessableEntity)
+            logger.LogWarning("Request refused by a rule: {Message}", exception.Message);
+        else
+            logger.LogError(exception, "Unhandled exception: {Message}", exception.Message);
 
         context.Response.StatusCode = (int)statusCode;
         context.Response.ContentType = "application/json";

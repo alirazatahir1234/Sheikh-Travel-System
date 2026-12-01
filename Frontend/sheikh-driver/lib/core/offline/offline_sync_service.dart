@@ -12,6 +12,7 @@ import 'connectivity_provider.dart';
 import 'offline_file_store.dart';
 import 'offline_models.dart';
 import 'offline_outbox.dart';
+import '../../features/auth/data/auth_repository.dart';
 
 /// Ops that hit max automatic retries and need an explicit requeue.
 bool isOfflineRetryExhausted(OfflineOperation op) =>
@@ -22,8 +23,11 @@ bool isOfflineRetryExhausted(OfflineOperation op) =>
 const lastSuccessfulSyncAtPrefsKey = 'lastSuccessfulSyncAt';
 const lifetimeSyncedCountPrefsKey = 'offlineLifetimeSyncedCount';
 
-final offlinePendingCountProvider =
-    StateProvider<int>((ref) => OfflineOutbox.length);
+final offlinePendingCountProvider = StateProvider<int>((ref) {
+  // Re-read after sign-out / account switch (the outbox may have been wiped).
+  ref.watch(sessionScopeKeyProvider);
+  return OfflineOutbox.length;
+});
 
 /// Bumped on every outbox mutation so queue UIs refresh even when pending count
 /// stays the same (e.g. pending → failed without removing the item).
@@ -31,6 +35,7 @@ final offlineOutboxRevisionProvider = StateProvider<int>((ref) => 0);
 
 /// Wall-clock of last successful offline drain (or empty-queue sync while online).
 final lastSuccessfulSyncAtProvider = StateProvider<DateTime?>((ref) {
+  ref.watch(sessionScopeKeyProvider);
   final raw = ref.read(prefsBoxProvider).get(lastSuccessfulSyncAtPrefsKey);
   if (raw is String) return DateTime.tryParse(raw)?.toLocal();
   return null;
@@ -38,6 +43,7 @@ final lastSuccessfulSyncAtProvider = StateProvider<DateTime?>((ref) {
 
 /// Lifetime count of operations successfully drained from the outbox.
 final lifetimeSyncedCountProvider = StateProvider<int>((ref) {
+  ref.watch(sessionScopeKeyProvider);
   final raw = ref.read(prefsBoxProvider).get(lifetimeSyncedCountPrefsKey);
   if (raw is int) return raw;
   if (raw is num) return raw.toInt();
@@ -46,6 +52,7 @@ final lifetimeSyncedCountProvider = StateProvider<int>((ref) {
 
 /// Live outbox snapshot for Settings / connectivity cards (no dummy figures).
 final offlineSyncStatsProvider = Provider<OfflineSyncStats>((ref) {
+  ref.watch(sessionScopeKeyProvider);
   ref.watch(offlinePendingCountProvider);
   ref.watch(offlineOutboxRevisionProvider);
   final lifetimeSynced = ref.watch(lifetimeSyncedCountProvider);
@@ -197,12 +204,27 @@ class OfflineSyncService {
 
   Future<int> syncNow() async {
     if (_syncing) return 0;
+    // No bound account yet (cold start before session restore, or signed
+    // out): never sync, and never mis-flag the user's own items as foreign.
+    if (OfflineOutbox.ownerUserId == null) return 0;
     _syncing = true;
     var synced = 0;
     final startedEmpty = OfflineOutbox.pending().isEmpty;
     try {
       final pending = OfflineOutbox.pending();
       for (final op in pending) {
+        if (!op.belongsTo(
+          userId: OfflineOutbox.ownerUserId,
+          tenantId: OfflineOutbox.ownerTenantId,
+        )) {
+          // Never replay another account's work under this session's token.
+          if (op.status != OfflineOpStatus.conflict) {
+            op.status = OfflineOpStatus.conflict;
+            op.lastError = 'Queued by another account on this phone — not sent.';
+            await OfflineOutbox.update(op);
+          }
+          continue;
+        }
         if (op.attempts >= 8) {
           op.status = OfflineOpStatus.failed;
           op.lastError = 'Max retries exceeded';
@@ -298,6 +320,8 @@ class OfflineSyncService {
           data: {
             'latitude': op.payload['latitude'],
             'longitude': op.payload['longitude'],
+            // When the driver actually tapped (server bounds it to 36 h).
+            'occurredAtUtc': op.createdAt.toUtc().toIso8601String(),
           },
           options: Options(headers: headers),
         );
@@ -307,6 +331,7 @@ class OfflineSyncService {
           data: {
             'latitude': op.payload['latitude'],
             'longitude': op.payload['longitude'],
+            'occurredAtUtc': op.createdAt.toUtc().toIso8601String(),
           },
           options: Options(headers: headers),
         );

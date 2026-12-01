@@ -1,0 +1,117 @@
+import { TestBed } from '@angular/core/testing';
+import { of, throwError } from 'rxjs';
+import { BILLING_ROUTE, EntitlementStore, PAUSED_ROUTE, blockedLanding, isOpenWhileBlocked } from './entitlement.store';
+import { MyEntitlements } from './subscription.models';
+import { SubscriptionApiService } from './subscription-api.service';
+
+function entitlements(overrides: Partial<MyEntitlements> = {}): MyEntitlements {
+  return {
+    tenantId: 7, status: 'Active', accessLevel: 'Full', readOnly: false, modules: ['DASHBOARD', 'GPS', 'FLEET', 'BILLING'],
+    limits: {}, banner: null, isPlatformStaff: false, isBillingUser: false, planName: 'Starter', suspendsOn: null, version: 'v1',
+    ...overrides
+  };
+}
+
+describe('EntitlementStore', () => {
+  let api: jasmine.SpyObj<SubscriptionApiService>;
+  let store: EntitlementStore;
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    api = jasmine.createSpyObj<SubscriptionApiService>('SubscriptionApiService', ['getMyEntitlements']);
+    TestBed.configureTestingModule({ providers: [{ provide: SubscriptionApiService, useValue: api }] });
+    store = TestBed.inject(EntitlementStore);
+  });
+
+  function load(value: MyEntitlements): void {
+    api.getMyEntitlements.and.returnValue(of(value));
+    store.refresh().subscribe();
+  }
+
+  it('shows everything until the entitlement is known, and never hides anything from platform staff', () => {
+    expect(store.hasModule('CRM')).toBeTrue();
+
+    load(entitlements({ isPlatformStaff: true, accessLevel: 'BillingOnly', status: 'Suspended', modules: ['BILLING'] }));
+    expect(store.hasModule('CRM')).toBeTrue();
+    expect(store.blocked()).toBeFalse();
+    expect(store.readOnly()).toBeFalse();
+  });
+
+  it('knows which modules the plan includes, whatever the letter case', () => {
+    load(entitlements());
+    expect(store.hasModule('fleet')).toBeTrue();
+    expect(store.hasModule('CRM')).toBeFalse();
+  });
+
+  it('is read-only while restricted and blocked while suspended', () => {
+    load(entitlements({ status: 'Restricted', accessLevel: 'ReadOnly', readOnly: true }));
+    expect(store.readOnly()).toBeTrue();
+    expect(store.blocked()).toBeFalse();
+
+    load(entitlements({ status: 'Suspended', accessLevel: 'BillingOnly', readOnly: true, modules: ['BILLING'] }));
+    expect(store.blocked()).toBeTrue();
+  });
+
+  it('keeps the last entitlement when a reload fails', () => {
+    load(entitlements({ status: 'PastDue' }));
+    api.getMyEntitlements.and.returnValue(throwError(() => new Error('offline')));
+    store.refresh().subscribe();
+    expect(store.status()).toBe('PastDue');
+  });
+
+  it('loads once for callers that only need it to be there', () => {
+    load(entitlements());
+    store.ensureLoaded().subscribe();
+    expect(api.getMyEntitlements).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets a trial banner be dismissed, and shows a new message again', () => {
+    const trial = entitlements({
+      status: 'Trial',
+      banner: { level: 'info', code: 'TRIAL', message: 'Your trial ends on 1 Dec.', actionLabel: 'Compare plans', actionRoute: BILLING_ROUTE, dismissible: true }
+    });
+    load(trial);
+    expect(store.banner()).not.toBeNull();
+
+    store.dismissBanner();
+    expect(store.banner()).toBeNull();
+
+    load({ ...trial, banner: { ...trial.banner!, message: 'Your trial ends tomorrow.' } });
+    expect(store.banner()?.message).toBe('Your trial ends tomorrow.');
+  });
+
+  it('never hides a banner that cannot be dismissed', () => {
+    load(entitlements({
+      status: 'Restricted', accessLevel: 'ReadOnly', readOnly: true,
+      banner: { level: 'warning', code: 'RESTRICTED', message: 'Read-only.', actionLabel: 'View invoice', actionRoute: BILLING_ROUTE, dismissible: false }
+    }));
+    store.dismissBanner();
+    expect(store.banner()).not.toBeNull();
+  });
+
+  it('forgets the entitlement on sign-out', () => {
+    load(entitlements());
+    store.clear();
+    expect(store.loaded()).toBeFalse();
+  });
+});
+
+describe('blocked-company routing', () => {
+  it('keeps the billing pages, the notices, the profile and sign-in open', () => {
+    for (const url of ['/settings/billing', '/settings/billing/invoices/141', '/account/paused', '/account/module-locked?module=CRM', '/profile', '/auth/login']) {
+      expect(isOpenWhileBlocked(url)).withContext(url).toBeTrue();
+    }
+  });
+
+  it('closes everything else, including other settings pages', () => {
+    for (const url of ['/dashboard', '/settings', '/settings/billing-old', '/vehicles', '/platform/subscriptions']) {
+      expect(isOpenWhileBlocked(url)).withContext(url).toBeFalse();
+    }
+  });
+
+  it('sends whoever can pay to the invoice and everybody else to the notice', () => {
+    expect(blockedLanding({ isBillingUser: true })).toBe(BILLING_ROUTE);
+    expect(blockedLanding({ isBillingUser: false })).toBe(PAUSED_ROUTE);
+    expect(blockedLanding(null)).toBe(PAUSED_ROUTE);
+  });
+});

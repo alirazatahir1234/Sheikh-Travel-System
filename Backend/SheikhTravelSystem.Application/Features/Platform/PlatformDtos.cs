@@ -288,6 +288,19 @@ public record GetModuleByKeyQuery(string CodeOrId) : IRequest<ApiResponse<Module
 
 public record GetTenantsQuery : IRequest<ApiResponse<IReadOnlyList<TenantListDto>>>;
 
+/// <summary>Tenants the platform caller may act in, including suspended/expired/deactivated (SG-11).</summary>
+public record SwitchableTenantDto(
+    int Id,
+    string Name,
+    string Slug,
+    string? Code,
+    /// <summary>Active | Suspended | Expired | Deactivated</summary>
+    string Status,
+    bool IsActive,
+    string? SubscriptionStatus);
+
+public record GetSwitchableTenantsQuery : IRequest<ApiResponse<IReadOnlyList<SwitchableTenantDto>>>;
+
 public record TenantAdminInfoDto(
     int Id,
     string FullName,
@@ -502,45 +515,10 @@ public record TenantModuleOverviewDto(
     IReadOnlyList<LicenseLimitDto> LicenseLimits);
 
 public record GetTenantModuleOverviewQuery(int TenantId) : IRequest<ApiResponse<TenantModuleOverviewDto>>;
-public record SetTenantModulesCommand(int TenantId, IReadOnlyList<string> ModuleCodes) : IRequest<ApiResponse<bool>>;
+/// <param name="Reason">Required when a module outside the company's plan is switched on.</param>
+public record SetTenantModulesCommand(int TenantId, IReadOnlyList<string> ModuleCodes, string? Reason = null) : IRequest<ApiResponse<bool>>;
 
 // Subscription Management / License (Stage 4)
-public record SubscriptionDetailDto
-{
-    public int TenantId { get; init; }
-    public string TenantName { get; init; } = string.Empty;
-    public string? PlanName { get; init; }
-    public string? SubscriptionCode { get; init; }
-    public string Status { get; init; } = "Active";
-    public string BillingCycle { get; init; } = "Monthly";
-    public decimal? MonthlyAmount { get; init; }
-    public string CurrencyCode { get; init; } = "PKR";
-    public bool AutoRenew { get; init; }
-    public DateTime? SubscriptionStartDate { get; init; }
-    public DateTime? SubscriptionEndDate { get; init; }
-    public DateTime? TrialEndDate { get; init; }
-    public int? MaxUsers { get; init; }
-    public int? MaxVehicles { get; init; }
-    public int? MaxDrivers { get; init; }
-    public int? MaxBranches { get; init; }
-    public int? MaxGpsDevices { get; init; }
-    public int? StorageQuotaGb { get; init; }
-    public int? AICredits { get; init; }
-    public bool GPSEnabled { get; init; } = true;
-    public IReadOnlyList<string> LicensedModuleCodes { get; init; } = [];
-    public bool FeaturesLocked { get; init; }
-    public DateTime? NextBillingDate { get; init; }
-
-    /// <summary>List price per GPS device per year for this plan (PKR).</summary>
-    public decimal YearlyPricePerDevice { get; init; }
-    /// <summary>Devices billed (licensed MaxGpsDevices, minimum 1).</summary>
-    public int BillableGpsDevices { get; init; }
-    /// <summary>Yearly package total = per-device price × billable devices.</summary>
-    public decimal YearlyAmount { get; init; }
-    /// <summary>Amount of the next invoice for the current billing cycle.</summary>
-    public decimal CycleAmount { get; init; }
-}
-
 public record SubscriptionPlanDto(
     string SubscriptionCode,
     string DisplayName,
@@ -612,58 +590,6 @@ public record GetSubscriptionCatalogQuery : IRequest<ApiResponse<IReadOnlyList<S
 public record GetCompanyLicenseQuery(int? TenantId = null) : IRequest<ApiResponse<CompanyLicenseDto>>;
 public record GetLicenseSummaryQuery(int? TenantId = null) : IRequest<ApiResponse<LicenseSummaryDto>>;
 
-public record InvoiceDto(
-    int Id,
-    string InvoiceNumber,
-    string? PlanName,
-    decimal Amount,
-    string CurrencyCode,
-    string Status,
-    DateTime IssuedDate,
-    DateTime? DueDate,
-    DateTime? PaidDate);
-
-public record PaymentDto(
-    int Id,
-    int? InvoiceId,
-    decimal Amount,
-    string CurrencyCode,
-    string? PaymentMethod,
-    string Status,
-    string? Reference,
-    DateTime PaidAt);
-
-/// <summary>Premium paid add-on available for a tenant subscription (not included in base plan modules).</summary>
-public record SubscriptionAddOnDto(
-    string ModuleCode,
-    string DisplayName,
-    string Description,
-    string Category,
-    IReadOnlyList<string> Dependencies,
-    string CurrencyCode,
-    decimal? MonthlyAmount,
-    bool IsSubscribed,
-    int SortOrder);
-
-public record SubscriptionOverviewDto(
-    SubscriptionDetailDto Subscription,
-    IReadOnlyList<InvoiceDto> Invoices,
-    IReadOnlyList<PaymentDto> Payments,
-    CompanyLicenseDto? License = null,
-    IReadOnlyList<SubscriptionAddOnDto>? AvailableAddOns = null);
-
-public record GetSubscriptionOverviewQuery(int TenantId) : IRequest<ApiResponse<SubscriptionOverviewDto>>;
-
-public enum SubscriptionAction { Upgrade, Renew, Suspend, Cancel, Reactivate }
-
-public record UpdateSubscriptionCommand(
-    int TenantId,
-    SubscriptionAction Action,
-    string? PlanName,
-    decimal? MonthlyAmount,
-    bool? AutoRenew,
-    string? BillingCycle) : IRequest<ApiResponse<bool>>;
-
 public record SubscriptionRenewalRowDto(
     int TenantId,
     string TenantName,
@@ -692,15 +618,10 @@ public record SubscriptionRevenueDashboardDto(
     decimal OutstandingAmount,
     decimal CollectedLast30Days,
     IReadOnlyList<SubscriptionRenewalRowDto> UpcomingRenewals,
-    IReadOnlyList<SubscriptionOverdueAccountDto> OverdueAccountRows);
+    IReadOnlyList<SubscriptionOverdueAccountDto> OverdueAccountRows,
+    decimal AnnualRecurringRevenue = 0,
+    int ExpiredSubscriptions = 0,
+    int DeactivatedTenants = 0);
 
 public record GetSubscriptionRevenueDashboardQuery : IRequest<ApiResponse<SubscriptionRevenueDashboardDto>>;
 
-public record MarkTenantSubscriptionInvoicePaidCommand(
-    int TenantId,
-    int InvoiceId,
-    string? PaymentMethod,
-    string? Reference) : IRequest<ApiResponse<bool>>;
-
-public record SendTenantSubscriptionInvoiceEmailCommand(int TenantId, int InvoiceId)
-    : IRequest<ApiResponse<bool>>;

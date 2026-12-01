@@ -276,7 +276,7 @@ class _MiniStat extends StatelessWidget {
             textAlign: TextAlign.center,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 10, color: context.sg.textMuted),
+            style: TextStyle(fontSize: 11, color: context.sg.textMuted),
           ),
         ],
       ),

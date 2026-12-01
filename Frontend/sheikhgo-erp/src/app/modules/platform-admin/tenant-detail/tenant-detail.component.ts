@@ -6,7 +6,8 @@ import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { AuthService } from '../../../core/services/auth.service';
 import { PlatformService } from '../../../core/services/platform.service';
-import { PlatformTenantContextService } from '../../../core/services/platform-tenant-context.service';
+import { SubscriptionApiService } from '../../../core/subscription/subscription-api.service';
+import { TenantContextService } from '../../../core/services/tenant-context.service';
 import { LookupService } from '../../../core/services/lookup.service';
 import { UserService } from '../../../core/services/user.service';
 import { apiErrorMessage } from '../../../core/utils/api-error.util';
@@ -33,6 +34,7 @@ import {
   AuditEventListItem
 } from '../../../core/models/platform.model';
 import { CompanyUserSummary } from '../../../core/models/user.model';
+import { DEFAULT_TIME_ZONE } from '../../../core/constants/time-zone.constants';
 
 const OPTIONAL_HTTP_URL = /^(https?:\/\/)?([\w-]+\.)+[\w-]{2,}(\/\S*)?$/i;
 
@@ -79,7 +81,7 @@ export class TenantDetailComponent implements OnInit {
   adminInfo?: TenantAdminInfo | null;
   /** Configuration | Domains | Limits — Domains empty until a real domains API exists. */
   activeTab: 'configuration' | 'domains' | 'limits' = 'configuration';
-  /** Invoice/subscription rows when overview loads; else license presence drives KPI. */
+  /** 1 when the company has a subscription (any status but Pending); else license presence drives KPI. */
   subscriptionCount = 0;
 
   readonly planTiers = TENANT_PLAN_TIERS;
@@ -104,7 +106,8 @@ export class TenantDetailComponent implements OnInit {
     private lookup: LookupService,
     private toast: UiToastService,
     private auth: AuthService,
-    private tenantContext: PlatformTenantContextService
+    private tenantContext: TenantContextService,
+    private subscriptions: SubscriptionApiService
   ) {
     this.form = this.fb.group({
       name: ['', [Validators.required, Validators.maxLength(200)]],
@@ -121,7 +124,7 @@ export class TenantDetailComponent implements OnInit {
       supportEmail: ['', Validators.email],
       country: ['United Arab Emirates'],
       currencyCode: [DEFAULT_CURRENCY],
-      timeZone: ['Asia/Dubai']
+      timeZone: [DEFAULT_TIME_ZONE]
     });
   }
 
@@ -299,14 +302,14 @@ export class TenantDetailComponent implements OnInit {
           return of([] as AuditEventListItem[]);
         })
       ),
-      subscriptionOverview: this.platform.getSubscriptionOverview(this.tenantId).pipe(
+      subscription: this.subscriptions.getTenant(this.tenantId).pipe(
         catchError(() => of(null))
       ),
       countries: this.lookup.getCountryNames(),
       currencies: this.lookup.getCurrencyCodes(),
       timezones: this.lookup.getTimezoneIds()
     }).subscribe({
-      next: ({ tenant, modules, features, license, userSummary, roles, permissions, menuCatalog, recentActivity, subscriptionOverview, countries, currencies, timezones }) => {
+      next: ({ tenant, modules, features, license, userSummary, roles, permissions, menuCatalog, recentActivity, subscription, countries, currencies, timezones }) => {
         this.countries = countries;
         this.currencies = currencies;
         this.timezones = timezones;
@@ -315,8 +318,7 @@ export class TenantDetailComponent implements OnInit {
         this.userSummary = userSummary;
         this.companyRoles = roles ?? [];
         this.recentActivity = recentActivity ?? [];
-        const invoices = subscriptionOverview?.invoices?.length ?? 0;
-        this.subscriptionCount = invoices > 0 ? invoices : (subscriptionOverview?.subscription ? 1 : 0);
+        this.subscriptionCount = subscription && subscription.status !== 'Pending' ? 1 : 0;
         this.permissionCatalogCount = permissions?.length ?? 0;
         this.permissionCategories = [...new Set(
           (permissions ?? [])
@@ -361,7 +363,7 @@ export class TenantDetailComponent implements OnInit {
       supportEmail: tenant.supportEmail ?? '',
       country: tenant.country ?? 'United Arab Emirates',
       currencyCode: tenant.currencyCode ?? DEFAULT_CURRENCY,
-      timeZone: tenant.timeZone ?? 'Asia/Dubai'
+      timeZone: tenant.timeZone ?? DEFAULT_TIME_ZONE
     });
     if (this.canManage) {
       this.form.enable({ emitEvent: false });
@@ -556,14 +558,18 @@ export class TenantDetailComponent implements OnInit {
     this.form.markAsDirty();
   }
 
-  /** Live yearly price for the plan + licensed devices currently in the form. */
+  /** Live monthly price for the plan + licensed vehicles currently in the form. */
   get yearlyPriceLabel(): string {
     const plan = this.form.controls.subscriptionPlan.value;
     const devices = this.form.controls.maxGpsDevices.value;
-    const perDevice = applyPlanDefaults(plan ?? 'Enterprise').yearlyPricePerDevice;
+    const def = applyPlanDefaults(plan ?? 'Enterprise');
     const count = Math.max(1, Math.floor(devices ?? 1));
-    return `${formatCurrency(perDevice, 'PKR')} × ${count} device${count === 1 ? '' : 's'} = `
-      + `${formatCurrency(planYearlyAmount(plan, count), 'PKR')} / year`;
+    const monthly = def.monthlyPricePerVehicleUsd * count + def.platformFeeMonthlyUsd;
+    const yearly = planYearlyAmount(plan, count);
+    return `${formatCurrency(def.monthlyPricePerVehicleUsd, 'USD')}/veh × ${count}`
+      + (def.platformFeeMonthlyUsd ? ` + ${formatCurrency(def.platformFeeMonthlyUsd, 'USD')} fee` : '')
+      + ` = ${formatCurrency(monthly, 'USD')}/mo`
+      + ` · annual ${formatCurrency(yearly, 'USD')} (15% off)`;
   }
 
   applyPlan(planName: string): void {

@@ -28,12 +28,20 @@ class FcmService {
   Object? get firebaseInitError => _firebaseInitError;
 
   /// True when [Firebase.initializeApp] succeeded (needs `google-services.json` on Android).
-  bool get isFirebaseReady => Firebase.apps.isNotEmpty;
+  bool get isFirebaseReady {
+    try {
+      return Firebase.apps.isNotEmpty;
+    } catch (_) {
+      // Firebase plugin unavailable (tests / init skipped).
+      return false;
+    }
+  }
 
   bool _listenersBound = false;
   bool _tapHandlersBound = false;
   bool _backgroundHandlerBound = false;
   StreamSubscription<String>? _tokenRefreshSub;
+  StreamSubscription<RemoteMessage>? _onMessageSub;
 
   final _foregroundController =
       StreamController<ForegroundBannerEvent>.broadcast();
@@ -203,6 +211,41 @@ class FcmService {
     _token = null;
   }
 
+  /// Sign-out: stop token-refresh re-registration and foreground banners for
+  /// the old account, and invalidate this device's FCM token at Google so a
+  /// later login registers a fresh one. Safe when Firebase never came up.
+  Future<void> signOut() async {
+    try {
+      await _tokenRefreshSub?.cancel();
+    } catch (_) {}
+    _tokenRefreshSub = null;
+    try {
+      await _onMessageSub?.cancel();
+    } catch (_) {}
+    _onMessageSub = null;
+    _listenersBound = false; // the next initialize() binds them again
+    await disable();
+  }
+
+  /// This device's FCM token, for the sign-out unregister call. After a
+  /// cold-start session restore [initialize] never ran, so ask Firebase.
+  Future<String?> currentToken() async {
+    final known = _token;
+    if (known != null && known.isNotEmpty) return known;
+    if (!isFirebaseReady) return null;
+    try {
+      return await FirebaseMessaging.instance
+          .getToken()
+          .timeout(const Duration(seconds: 3));
+    } catch (e) {
+      debugPrint('[FCM] currentToken failed: $e');
+      return null;
+    }
+  }
+
+  @visibleForTesting
+  set debugToken(String? value) => _token = value;
+
   Future<void> _ensureBackgroundHandler() async {
     if (_backgroundHandlerBound) return;
     try {
@@ -216,7 +259,7 @@ class FcmService {
   Future<void> _bindForegroundListeners() async {
     if (_listenersBound) return;
     try {
-      FirebaseMessaging.onMessage.listen((message) {
+      _onMessageSub = FirebaseMessaging.onMessage.listen((message) {
         final title = message.notification?.title ??
             message.data['title']?.toString() ??
             'SheikhGo Tracking';

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:signalr_netcore/signalr_client.dart';
+import '../../../core/api/dio_client.dart';
 import '../../../core/config/app_config.dart';
 import '../domain/fleet_models.dart';
 
@@ -23,6 +24,18 @@ class FleetRealtimeService {
   String get currentStatus => _lastStatus;
   bool get isConnected => _connection?.state == HubConnectionState.Connected;
 
+  /// Account (`tenantId:userId`) the current connection belongs to.
+  String? _identity;
+
+  /// Bumped by [disconnect]; a connect started before it stops itself.
+  int _generation = 0;
+
+  @visibleForTesting
+  String? get identity => _identity;
+
+  @visibleForTesting
+  bool get wantsConnection => _wanted;
+
   String get _hubUrl => AppConfig.hubBaseUrl;
 
   void _emitStatus(String status) {
@@ -30,38 +43,73 @@ class FleetRealtimeService {
     _status.add(status);
   }
 
-  Future<bool> _hasAuthToken() async {
-    const storage = FlutterSecureStorage();
-    final token = await storage.read(key: 'fleet_access_token') ??
-        await storage.read(key: 'driver_access_token');
-    return token != null && token.isNotEmpty;
-  }
+  static const _storage = FlutterSecureStorage();
 
-  Future<void> connect() async {
-    if (_connection != null) return;
+  /// True between [connect] and [disconnect]; drives the manual reconnect
+  /// loop that takes over after SignalR's own automatic retries give up.
+  bool _wanted = false;
+  Timer? _reconnectTimer;
+  int _reconnectAttempt = 0;
+  static const _reconnectBackoffSeconds = [2, 5, 10, 30, 60];
 
-    const storage = FlutterSecureStorage();
-    final token = await storage.read(key: 'fleet_access_token') ??
-        await storage.read(key: 'driver_access_token');
-    if (token == null) {
-      _emitStatus('no_token');
+  Future<String> _currentToken() async =>
+      (await AuthHeaderCache.accessToken(_storage)) ?? '';
+
+  Future<bool> _hasAuthToken() async => (await _currentToken()).isNotEmpty;
+
+  bool _connecting = false;
+
+  /// Connects as [identity] (`tenantId:userId`). A connection that belongs
+  /// to a different account is torn down first, so a new user never reuses
+  /// the previous user's dispatcher socket.
+  Future<void> connect({required String identity}) async {
+    if (_identity != null && _identity != identity) await disconnect();
+    _identity = identity;
+    _wanted = true;
+    final state = _connection?.state;
+    if (_connecting ||
+        state == HubConnectionState.Connected ||
+        state == HubConnectionState.Connecting ||
+        state == HubConnectionState.Reconnecting) {
       return;
     }
+    _connecting = true;
+    final gen = _generation;
+    try {
+      await _connectOnce(gen);
+    } finally {
+      if (gen == _generation) _connecting = false;
+    }
+  }
+
+  Future<void> _connectOnce(int gen) async {
+    if (!await _hasAuthToken()) {
+      if (gen == _generation) _emitStatus('no_token');
+      return;
+    }
+    if (gen != _generation) return;
 
     try {
       debugPrint('[FleetRealtime] connecting to $_hubUrl');
-      _connection = HubConnectionBuilder()
+      // The token is fetched on every (re)connect via accessTokenFactory, so
+      // reconnects after the 2 h access-token expiry use the refreshed token
+      // instead of the one baked into the URL at first connect.
+      final connection = HubConnectionBuilder()
           .withUrl(
-        '$_hubUrl?access_token=$token',
+        _hubUrl,
         options: HttpConnectionOptions(
           transport: HttpTransportType.WebSockets,
+          accessTokenFactory: _currentToken,
           logMessageContent: kDebugMode,
+          // Default is 2 s, too short for negotiate on cellular.
+          requestTimeout: 15000,
         ),
       )
           .withAutomaticReconnect(
               retryDelays: [0, 1000, 2000, 5000, 10000]).build();
+      _connection = connection;
 
-      _connection!.on('ReceiveLocationUpdate', (args) {
+      connection.on('ReceiveLocationUpdate', (args) {
         if (args == null || args.isEmpty) return;
         final raw = args[0];
         if (raw is! Map) return;
@@ -81,33 +129,62 @@ class FleetRealtimeService {
         }
       });
 
-      _connection!.onreconnecting(({error}) {
+      connection.onreconnecting(({error}) {
         debugPrint('[FleetRealtime] reconnecting: $error');
         _emitStatus('reconnecting');
       });
-      _connection!.onreconnected(({connectionId}) async {
+      connection.onreconnected(({connectionId}) async {
+        if (!identical(_connection, connection)) return;
         if (!await _hasAuthToken()) {
           await disconnect();
           return;
         }
         debugPrint('[FleetRealtime] reconnected id=$connectionId');
+        _reconnectAttempt = 0;
         _emitStatus('connected');
         await _joinDispatcher();
       });
-      _connection!.onclose(({error}) {
+      connection.onclose(({error}) {
         debugPrint('[FleetRealtime] closed: $error');
+        // Drop the dead connection so connect() can build a new one. Closes
+        // of a connection already replaced or stopped are ignored.
+        if (!identical(_connection, connection)) return;
+        _connection = null;
         _emitStatus('disconnected');
+        _scheduleReconnect();
       });
 
-      await _connection!.start();
+      await connection.start();
+      if (gen != _generation) {
+        // Signed out (or switched account) while starting: drop it.
+        try {
+          await connection.stop();
+        } catch (_) {}
+        return;
+      }
       await _joinDispatcher();
+      _reconnectAttempt = 0;
       _emitStatus('connected');
       debugPrint('[FleetRealtime] connected');
     } catch (e) {
       debugPrint('[FleetRealtime] connect failed: $e');
+      if (gen != _generation) return;
       _connection = null;
       _emitStatus('disconnected');
+      _scheduleReconnect();
     }
+  }
+
+  void _scheduleReconnect() {
+    if (!_wanted || _reconnectTimer != null) return;
+    final idx = _reconnectAttempt.clamp(0, _reconnectBackoffSeconds.length - 1);
+    final delay = Duration(seconds: _reconnectBackoffSeconds[idx]);
+    _reconnectAttempt++;
+    _reconnectTimer = Timer(delay, () {
+      _reconnectTimer = null;
+      final id = _identity;
+      if (_wanted && id != null) unawaited(connect(identity: id));
+    });
   }
 
   Future<void> _joinDispatcher() async {
@@ -120,8 +197,20 @@ class FleetRealtimeService {
   }
 
   Future<void> disconnect() async {
-    await _connection?.stop();
+    _generation++;
+    _identity = null;
+    _connecting = false;
+    _lastLocationAt = null;
+    _locationCount = 0;
+    _wanted = false;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
+    _reconnectAttempt = 0;
+    final connection = _connection;
     _connection = null;
+    try {
+      await connection?.stop();
+    } catch (_) {}
     _emitStatus('disconnected');
   }
 }

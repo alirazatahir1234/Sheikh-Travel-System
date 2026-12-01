@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using SheikhTravelSystem.API.Middleware;
 using SheikhTravelSystem.Application.Common;
 using SheikhTravelSystem.Application.Features.DriverApp.Commands;
 using SheikhTravelSystem.Application.Features.DriverApp.DTOs;
@@ -28,19 +29,38 @@ public class DriverAppController : BaseApiController
     [EnableRateLimiting("auth")]
     [HttpPost("auth/login")]
     public async Task<IActionResult> Login([FromBody] DriverLoginRequest request)
-        => Ok(await Mediator.Send(new DriverLoginCommand(request.Phone, request.Password)));
+        => Ok(await Mediator.Send(new DriverLoginCommand(request.Phone, request.Password, CompanyCodeOf(request.CompanyCode))));
 
     [AllowAnonymous]
     [EnableRateLimiting("auth")]
     [HttpPost("auth/forgot-password")]
     public async Task<IActionResult> ForgotPassword([FromBody] DriverForgotPasswordRequest request)
-        => Ok(await Mediator.Send(new DriverForgotPasswordCommand(request.Phone)));
+        => Ok(await Mediator.Send(new DriverForgotPasswordCommand(request.Phone, CompanyCodeOf(request.CompanyCode))));
 
     [AllowAnonymous]
     [EnableRateLimiting("auth")]
     [HttpPost("auth/reset-password")]
     public async Task<IActionResult> ResetPassword([FromBody] DriverResetPasswordRequest request)
         => Ok(await Mediator.Send(new DriverResetPasswordCommand(request.Token, request.NewPassword)));
+
+    /// <summary>
+    /// The company the driver named: the body's company code, else the raw X-Tenant-Slug header
+    /// (white-label and older app builds). An empty code, or a header of "default" (older builds
+    /// send it on every request), means no company was named, so the handler finds the company
+    /// from the phone. A typed body code of "default" is kept: it is Sheikh Travel's real slug.
+    /// The resolved tenant on ITenantContext is not used: the anonymous fallback sets it even when
+    /// no company was named.
+    /// </summary>
+    private string? CompanyCodeOf(string? bodyCode)
+    {
+        if (!string.IsNullOrWhiteSpace(bodyCode))
+            return bodyCode.Trim();
+
+        var header = Request.Headers[TenantResolutionMiddleware.TenantSlugHeader].FirstOrDefault()?.Trim();
+        return string.IsNullOrEmpty(header) || string.Equals(header, "default", StringComparison.OrdinalIgnoreCase)
+            ? null
+            : header;
+    }
 
     // ── Profile & Dashboard ──────────────────────────────────────────────────
 
@@ -140,12 +160,12 @@ public class DriverAppController : BaseApiController
     [Authorize(Policy = AttendanceAuthPolicies.DriverSelf)]
     [HttpPost("attendance/check-in")]
     public async Task<IActionResult> CheckIn([FromBody] DriverCheckInRequest request)
-        => Ok(await Mediator.Send(new DriverCheckInCommand(request.Latitude, request.Longitude)));
+        => Ok(await Mediator.Send(new DriverCheckInCommand(request.Latitude, request.Longitude, request.OccurredAtUtc)));
 
     [Authorize(Policy = AttendanceAuthPolicies.DriverSelf)]
     [HttpPost("attendance/check-out")]
     public async Task<IActionResult> CheckOut([FromBody] DriverCheckOutRequest request)
-        => Ok(await Mediator.Send(new DriverCheckOutCommand(request.Latitude, request.Longitude)));
+        => Ok(await Mediator.Send(new DriverCheckOutCommand(request.Latitude, request.Longitude, request.OccurredAtUtc)));
 
     [Authorize(Policy = AttendanceAuthPolicies.DriverSelf)]
     [HttpGet("attendance/history")]

@@ -18,7 +18,8 @@ abstract class AppColors {
   static const cardBg = Color(0xFFFFFFFF);
   static const textPrimary = Color(0xFF0B253B);
   static const textSecondary = Color(0xFF64748B);
-  static const textMuted = Color(0xFF8B97A5);
+  /// 5.4:1 on white, 5.0:1 on [surface] (WCAG AA). Was #8B97A5 (2.97:1).
+  static const textMuted = Color(0xFF5F6B7A);
 
   static const success = Color(0xFF10B981);
   static const warning = Color(0xFFF59E0B);
@@ -81,7 +82,7 @@ class SgPalette extends ThemeExtension<SgPalette> {
     card: Color(0xFFFFFFFF),
     textPrimary: Color(0xFF0B253B),
     textSecondary: Color(0xFF64748B),
-    textMuted: Color(0xFF8B97A5),
+    textMuted: Color(0xFF5F6B7A), // AA on card and surface
     border: Color(0xFFE5EDF2),
     divider: Color(0xFFE5EDF2),
     chipBg: Color(0xFFEEF3F6),
@@ -317,7 +318,10 @@ abstract class AppTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: primary,
+          // White on brand teal #0D9488 is 3.74:1 (fails WCAG AA for 16 px
+          // labels); the darker brand shade is 5.47:1.
+          backgroundColor:
+              brightness == Brightness.light ? AppColors.primaryDark : primary,
           foregroundColor: Colors.white,
           elevation: 0,
           minimumSize: const Size.fromHeight(52),

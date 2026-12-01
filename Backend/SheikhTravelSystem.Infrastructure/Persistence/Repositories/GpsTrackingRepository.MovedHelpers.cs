@@ -2,6 +2,7 @@ using System.Data;
 using System.Globalization;
 using System.Text;
 using Dapper;
+using Microsoft.Extensions.Logging;
 using SheikhTravelSystem.Application.Common;
 using SheikhTravelSystem.Infrastructure.Persistence;
 using SheikhTravelSystem.Application.Common.Interfaces;
@@ -68,9 +69,9 @@ public sealed partial class GpsTrackingRepository
             SELECT COUNT(1) FROM GpsAlertEvents e
             INNER JOIN Vehicles v ON v.Id = e.VehicleId AND v.TenantId = @TenantId
             WHERE e.EventType IN ('overspeed', 'speed_exceeded') AND e.IsDeleted = 0
-              AND e.Timestamp >= CAST(GETUTCDATE() AS DATE)
+              AND e.Timestamp >= @TodayStart
             """,
-            new { TenantId = tenantId },
+            new { TenantId = tenantId, TodayStart = await TenantTodayStartUtcAsync(tenantId, cancellationToken) },
             cancellationToken: cancellationToken));
     }
 
@@ -244,74 +245,48 @@ public sealed partial class GpsTrackingRepository
         return result;
     }
 
+    /// <summary>
+    /// Names each trip's start and end from the address cache only, like the History replay. A place the
+    /// cache does not know keeps what it came with and is queued for the background lookup, so the trips
+    /// list never waits for the rate-limited geocoder (a 7-day list waited on up to 24 provider calls of
+    /// 1–10 s each, and the mobile playback tab gives the list 45 s).
+    /// </summary>
     private async Task<List<GpsTripDto>> EnrichTripAddressesAsync(
         List<GpsTripDto> trips,
         CancellationToken cancellationToken)
     {
-        const int maxLookups = 24;
-        var lookups = 0;
         var result = new List<GpsTripDto>(trips.Count);
+
+        async Task<string?> NameFromCacheAsync(double latitude, double longitude)
+        {
+            var formatted = TripReplayAddressEnricher.FormatResolvedAddress(
+                await geocoder.GetCachedAddressAsync(latitude, longitude, cancellationToken));
+            if (!string.IsNullOrWhiteSpace(formatted)) return formatted;
+            addressLookups.Enqueue(latitude, longitude);
+            return null;
+        }
 
         foreach (var trip in trips)
         {
-            if (lookups >= maxLookups)
-            {
-                result.Add(GpsTripLocationHelper.ApplyDisplayAddresses(trip));
-                continue;
-            }
-
             var start = trip.StartAddress;
             var end = trip.EndAddress;
-            var startNeeds = TripReplayAddressEnricher.IsCoarseAddress(start)
-                             && trip.StartLatitude is not null
-                             && trip.StartLongitude is not null;
-            var endNeeds = TripReplayAddressEnricher.IsCoarseAddress(end)
-                           && trip.EndLatitude is not null
-                           && trip.EndLongitude is not null;
 
-            if (startNeeds)
+            if (TripReplayAddressEnricher.IsCoarseAddress(start)
+                && trip.StartLatitude is { } startLat
+                && trip.StartLongitude is { } startLng)
             {
-                var resolved = await geocoder.GetAddressAsync(
-                    trip.StartLatitude!.Value,
-                    trip.StartLongitude!.Value,
-                    forceRefresh: false,
-                    cancellationToken,
-                    allowGoogle: false);
-                var formatted = TripReplayAddressEnricher.FormatResolvedAddress(resolved);
-                if (!string.IsNullOrWhiteSpace(formatted))
-                {
-                    start = formatted;
-                }
-
-                lookups++;
+                start = await NameFromCacheAsync(startLat, startLng) ?? start;
             }
 
-            if (endNeeds && lookups < maxLookups)
+            if (TripReplayAddressEnricher.IsCoarseAddress(end)
+                && trip.EndLatitude is { } endLat
+                && trip.EndLongitude is { } endLng)
             {
-                // Same point → reuse start (avoids a second provider call).
-                if (startNeeds
-                    && trip.StartLatitude == trip.EndLatitude
-                    && trip.StartLongitude == trip.EndLongitude
-                    && !string.IsNullOrWhiteSpace(start))
-                {
-                    end = start;
-                }
-                else
-                {
-                    var resolved = await geocoder.GetAddressAsync(
-                        trip.EndLatitude!.Value,
-                        trip.EndLongitude!.Value,
-                        forceRefresh: false,
-                        cancellationToken,
-                        allowGoogle: false);
-                    var formatted = TripReplayAddressEnricher.FormatResolvedAddress(resolved);
-                    if (!string.IsNullOrWhiteSpace(formatted))
-                    {
-                        end = formatted;
-                    }
-
-                    lookups++;
-                }
+                // Same point as a named start: reuse it instead of a second lookup.
+                var samePoint = trip.StartLatitude == endLat && trip.StartLongitude == endLng;
+                end = samePoint && !TripReplayAddressEnricher.IsCoarseAddress(start)
+                    ? start
+                    : await NameFromCacheAsync(endLat, endLng) ?? end;
             }
 
             result.Add(GpsTripLocationHelper.ApplyDisplayAddresses(trip with { StartAddress = start, EndAddress = end }));
@@ -419,7 +394,8 @@ public sealed partial class GpsTrackingRepository
         int vehicleId,
         DateTime fromDate,
         DateTime toDate,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool persistedOnly = false)
     {
         var source = await connection.QueryFirstOrDefaultAsync<TripVehicleSourceRow>(new CommandDefinition(
             """
@@ -438,7 +414,7 @@ public sealed partial class GpsTrackingRepository
         }
 
         var opts = traccarOptions.Value;
-        if (opts.IsConfigured && opts.Enabled && source.TraccarDeviceId.HasValue)
+        if (!persistedOnly && opts.IsConfigured && opts.Enabled && source.TraccarDeviceId.HasValue)
         {
             var traccarTrips = await traccar.GetTripsAsync(
                 source.TraccarDeviceId.Value,
@@ -460,7 +436,7 @@ public sealed partial class GpsTrackingRepository
             return ApiResponse<List<GpsTripDto>>.SuccessResponse(TraccarTripMapper.EnrichAll(mapped));
         }
 
-        if (opts.IsConfigured && opts.Enabled && !source.TraccarDeviceId.HasValue)
+        if (!persistedOnly && opts.IsConfigured && opts.Enabled && !source.TraccarDeviceId.HasValue)
         {
             return ApiResponse<List<GpsTripDto>>.FailResponse(
                 "This vehicle has no Traccar-linked GPS device. Install a tracker or link an existing device.");
@@ -581,7 +557,7 @@ public sealed partial class GpsTrackingRepository
         // Prefer Traccar for linked vehicles (matches single-vehicle path). Local GpsTrips has no
         // lat/lng columns — using it first left fleet rows as "Location unavailable".
         var opts = traccarOptions.Value;
-        if (opts.IsConfigured && opts.Enabled)
+        if (!request.PersistedOnly && opts.IsConfigured && opts.Enabled)
         {
             var traccarCandidates = vehicles
                 .Where(v => v.TraccarDeviceId.HasValue)
@@ -684,15 +660,23 @@ public sealed partial class GpsTrackingRepository
         int? routeMaxPoints,
         int? playbackMaxPoints,
         bool includeRaw,
+        TimeZoneInfo timeZone,
         CancellationToken cancellationToken)
     {
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        var timings = new ReplayTimings();
         IReadOnlyDictionary<int, string>? geofenceNames = null;
         var opts = traccarOptions.Value;
         TripReplayBundleDto bundle;
+        var fromTraccar = false;
+        // Every fix of the window, before the route is thinned for drawing.
+        var fullRoute = new List<TripReplayPositionDto>();
 
         if (opts.IsConfigured && opts.Enabled && source.TraccarDeviceId.HasValue)
         {
+            fromTraccar = true;
             geofenceNames = await LoadGeofenceNamesAsync(traccar, cancellationToken);
+            // No Traccar stops report: the replay's stops are the timeline's (HistoryReplayAssembler).
             bundle = await TripReplayLoader.LoadFromTraccarAsync(
                 traccar,
                 source.TraccarDeviceId.Value,
@@ -702,72 +686,71 @@ public sealed partial class GpsTrackingRepository
                 geofenceNames,
                 routeMaxPoints,
                 playbackMaxPoints,
-                includeRaw);
+                includeRaw,
+                fullRoute,
+                includeStops: false,
+                timings);
         }
         else
         {
             bundle = await TripReplayLoader.LoadFromLocalHistoryAsync(
                 mediator, vehicleId, fromDate, toDate, cancellationToken,
-                routeMaxPoints, playbackMaxPoints, includeRaw);
+                routeMaxPoints, playbackMaxPoints, includeRaw, fullRoute);
         }
 
         if (bundle.Route.Count == 0 && bundle.Playback.Count == 0)
         {
             // Traccar reports can lag or fail while sync keeps local history warm.
+            fromTraccar = false;
             bundle = await TripReplayLoader.LoadFromLocalHistoryAsync(
                 mediator, vehicleId, fromDate, toDate, cancellationToken,
-                routeMaxPoints, playbackMaxPoints, includeRaw);
+                routeMaxPoints, playbackMaxPoints, includeRaw, fullRoute);
         }
 
         if (bundle.Route.Count == 0 && bundle.Playback.Count == 0)
             return ApiResponse<HistoryReplayBundleDto>.FailResponse("No tracking points in this period.");
 
-        bundle = await TripReplayAddressEnricher.EnrichAsync(
-            bundle,
-            geocoder,
-            cancellationToken);
+        timings.LoadMs = (long)System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
 
-        // TripReplayLoader already fetched Traccar summary for the route window — do not re-query trips/summary here (60s+ on busy days).
-        TripAnalyticsSummaryDto? rawStats = null;
-
-        var mileageKm = TripAnalyticsMapper.ComputeOdometerMileageKm(bundle.Route)
-            ?? bundle.Summary?.DistanceKm;
-
-        var statistics = TripAnalyticsMapper.BuildHistoryStatistics(
-            rawStats,
-            bundle.Route,
-            bundle.Stops,
-            fromDate,
-            toDate,
-            mileageKm);
-
-        // Keep replay summary driving time consistent with clamped history stats.
-        var summary = bundle.Summary is null
-            ? null
-            : bundle.Summary with
-            {
-                DistanceKm = mileageKm ?? bundle.Summary.DistanceKm,
-                DrivingMinutes = statistics.DrivingMinutes,
-                AvgSpeedKmh = statistics.AvgSpeedKmh,
-                MaxSpeedKmh = statistics.MaxSpeedKmh,
-                EngineHours = statistics.EngineHours
-            };
-
-        return ApiResponse<HistoryReplayBundleDto>.SuccessResponse(
-            HistoryReplayMapper.WithDisplayFields(
-                new HistoryReplayBundleDto(
-                    bundle.Route,
-                    bundle.Playback,
-                    bundle.Stops,
-                    bundle.Events,
-                    summary,
-                    statistics,
-                    mileageKm,
-                    vehicleContext),
-                source.TraccarDeviceId,
-                source.DeviceName ?? source.VehicleName,
+        // Timeline, its stops, names from the address cache (unknown places are looked up after the
+        // response), statistics and display fields. TripReplayLoader already fetched the Traccar
+        // summary for the window — do not re-query trips/summary here (60s+ on busy days).
+        var replay = await HistoryReplayAssembler.AssembleAsync(
+            new HistoryReplayInput(
+                bundle,
+                fullRoute,
+                fromTraccar,
+                vehicleId,
                 fromDate,
-                toDate));
+                toDate,
+                timeZone,
+                DateTime.UtcNow,
+                vehicleContext,
+                source.TraccarDeviceId,
+                source.DeviceName ?? source.VehicleName),
+            geocoder,
+            addressLookups,
+            logger,
+            cancellationToken,
+            timings);
+
+        // One line per build (cache hits are not logged). Counts and timings only: no places, no coordinates.
+        logger.LogInformation(
+            "History replay for vehicle {VehicleId}: {WindowHours:0.#} h, {Fixes} fixes, load {LoadMs} ms (route {RouteMs} ms, events {EventsMs} ms, summary {SummaryMs} ms), timeline {TimelineMs} ms, addresses {AddressesMs} ms ({AddressesNamed} named, {AddressesQueued} queued), total {TotalMs} ms",
+            vehicleId,
+            (toDate - fromDate).TotalHours,
+            fullRoute.Count > 0 ? fullRoute.Count : bundle.Route.Count,
+            timings.LoadMs,
+            timings.RouteMs,
+            timings.EventsMs,
+            timings.SummaryMs,
+            timings.TimelineMs,
+            timings.AddressesMs,
+            timings.Addresses.Named,
+            timings.Addresses.Queued,
+            (long)System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+
+        return ApiResponse<HistoryReplayBundleDto>.SuccessResponse(replay);
     }
 
     private static async Task<IReadOnlyDictionary<int, string>> LoadGeofenceNamesAsync(
@@ -789,6 +772,7 @@ public sealed partial class GpsTrackingRepository
         IDbConnectionFactory dbFactory,
         ITraccarClient traccar,
         TraccarOptions opts,
+        int tenantId,
         int vehicleId,
         DateTime fromDate,
         DateTime toDate,
@@ -804,10 +788,12 @@ public sealed partial class GpsTrackingRepository
                     """
                     SELECT TOP 1 d.Id AS GpsDeviceId, d.TraccarDeviceId
                     FROM GpsDevices d
+                    INNER JOIN Vehicles v ON v.Id = d.VehicleId AND v.TenantId = @TenantId AND v.IsDeleted = 0
                     WHERE d.VehicleId = @VehicleId AND d.IsDeleted = 0 AND d.TraccarDeviceId IS NOT NULL
+                      AND (d.TenantId = v.TenantId OR d.TenantId IS NULL)
                     ORDER BY d.Id DESC
                     """,
-                    new { VehicleId = vehicleId },
+                    new { VehicleId = vehicleId, TenantId = tenantId },
                     cancellationToken: cancellationToken));
 
             if (link.TraccarDeviceId is int traccarDeviceId)
@@ -832,14 +818,15 @@ public sealed partial class GpsTrackingRepository
         }
 
         var localRows = await connection.QueryAsync<GpsPositionHistoryRow>(new CommandDefinition(
-            @"SELECT Id, VehicleId, DriverId, BookingId, GpsDeviceId, Latitude, Longitude, Speed,
-                     Heading, Altitude, Ignition, RecordedAt AS Timestamp, Address
-              FROM GpsPositions
-              WHERE VehicleId = @VehicleId
-                AND RecordedAt >= @FromDate
-                AND RecordedAt < @ToExclusive
-              ORDER BY RecordedAt ASC",
-            new { VehicleId = vehicleId, FromDate = fromDate, ToExclusive = toExclusive },
+            @"SELECT p.Id, p.VehicleId, p.DriverId, p.BookingId, p.GpsDeviceId, p.Latitude, p.Longitude, p.Speed,
+                     p.Heading, p.Altitude, p.Ignition, p.RecordedAt AS Timestamp, p.Address
+              FROM GpsPositions p
+              INNER JOIN Vehicles v ON v.Id = p.VehicleId AND v.TenantId = @TenantId AND v.IsDeleted = 0
+              WHERE p.VehicleId = @VehicleId
+                AND p.RecordedAt >= @FromDate
+                AND p.RecordedAt < @ToExclusive
+              ORDER BY p.RecordedAt ASC",
+            new { VehicleId = vehicleId, TenantId = tenantId, FromDate = fromDate, ToExclusive = toExclusive },
             cancellationToken: cancellationToken));
 
         return localRows.Select(GpsPositionHistoryMapper.ToPositionDto).ToList();

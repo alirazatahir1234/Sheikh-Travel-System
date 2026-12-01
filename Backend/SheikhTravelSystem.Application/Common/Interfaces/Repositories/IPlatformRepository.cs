@@ -50,14 +50,23 @@ public interface IPlatformRepository
     Task<int> CreateRoleForTenantAsync(int tenantId, string name, string code, CancellationToken cancellationToken = default);
     Task<(bool IsSystem, string? Code)?> GetRoleMetaAsync(int tenantId, int roleId, CancellationToken cancellationToken = default);
     Task UpdateRoleForTenantAsync(int tenantId, int roleId, string name, bool isActive, string displayName, string? description, string? category, CancellationToken cancellationToken = default);
-    Task<int> CountUsersWithRoleAsync(int roleId, CancellationToken cancellationToken = default);
+    Task<int> CountUsersWithRoleAsync(int tenantId, int roleId, CancellationToken cancellationToken = default);
     Task<int> DeleteRoleAsync(int tenantId, int roleId, CancellationToken cancellationToken = default);
     Task<bool> RoleExistsAsync(int tenantId, int roleId, CancellationToken cancellationToken = default);
     Task ReplaceRolePermissionsAsync(int roleId, IEnumerable<string> permissionCodes, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<string>> GetRolePermissionCodesAsync(int roleId, CancellationToken cancellationToken = default);
+    /// <summary>SG-07: replace permissions on an open connection/transaction (fail-closed audit enrollment).</summary>
+    Task ReplaceRolePermissionsAsync(
+        System.Data.IDbConnection connection,
+        System.Data.IDbTransaction transaction,
+        int roleId,
+        IEnumerable<string> permissionCodes,
+        CancellationToken cancellationToken = default);
     Task ApplyRoleTemplateAsync(int tenantId, string code, string name, RoleRegistrySeed.Entry? seed, IReadOnlyList<string> permissions, CancellationToken cancellationToken = default);
 
     // ── Tenants ───────────────────────────────────────────────────────────
     Task<IReadOnlyList<TenantListDto>> GetAllTenantsAsync(CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<SwitchableTenantRow>> GetSwitchableTenantsAsync(CancellationToken cancellationToken = default);
     Task<IReadOnlyList<TenantListDto>> GetTenantByScopeAsync(int tenantId, CancellationToken cancellationToken = default);
     Task<TenantDetailDto?> GetTenantDetailRowAsync(int id, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<string>> GetTenantModuleCodesOrderedAsync(int tenantId, CancellationToken cancellationToken = default);
@@ -81,22 +90,11 @@ public interface IPlatformRepository
     Task<CompanyLicenseDto?> LoadCompanyLicenseAsync(int tenantId, CancellationToken cancellationToken = default);
     Task<string?> ResolvePlanNameAsync(int tenantId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<SubscriptionPlanDto>> LoadSubscriptionPlansFromDbAsync(CancellationToken cancellationToken = default);
-    Task<SubscriptionDetailDto?> GetSubscriptionDetailAsync(int tenantId, CancellationToken cancellationToken = default);
-    Task<IReadOnlyList<InvoiceDto>> GetTenantInvoicesAsync(int tenantId, CancellationToken cancellationToken = default);
-    Task<IReadOnlyList<PaymentDto>> GetTenantBillingHistoryAsync(int tenantId, CancellationToken cancellationToken = default);
-    Task ApplySubscriptionActionAsync(int tenantId, SubscriptionAction action, string? planName, decimal? monthlyAmount, string? billingCycle, bool? autoRenew, CancellationToken cancellationToken = default);
-    Task<SubscriptionRevenueDashboardDto> LoadSubscriptionRevenueDashboardAsync(CancellationToken cancellationToken = default);
     Task<int> CountActiveVehiclesAsync(int tenantId, CancellationToken cancellationToken = default);
     Task<string?> ResolveBillingEmailAsync(int tenantId, CancellationToken cancellationToken = default);
-    Task SyncTenantSubscriptionInvoicesAsync(int tenantId, DateTime asOfUtc, CancellationToken cancellationToken = default);
-    Task RefreshSubscriptionFeatureLockAsync(int tenantId, DateTime asOfUtc, CancellationToken cancellationToken = default);
     Task<bool> AreSubscriptionFeaturesLockedAsync(int tenantId, CancellationToken cancellationToken = default);
     Task<decimal> SumOverdueSubscriptionInvoicesAsync(int tenantId, CancellationToken cancellationToken = default);
-    Task<int?> CreateSubscriptionRenewalInvoiceAsync(int tenantId, CancellationToken cancellationToken = default);
-    Task<bool> MarkSubscriptionInvoicePaidAsync(int tenantId, int invoiceId, string? paymentMethod, string? reference, CancellationToken cancellationToken = default);
-    Task<(int Id, string InvoiceNumber, decimal Amount, string CurrencyCode, string? PlanName, DateTime? DueDate)?> GetSubscriptionInvoiceAsync(int tenantId, int invoiceId, CancellationToken cancellationToken = default);
-    Task RecordSubscriptionInvoiceEmailSentAsync(int invoiceId, CancellationToken cancellationToken = default);
-    Task<IReadOnlyList<int>> ListActiveTenantIdsForBillingAsync(CancellationToken cancellationToken = default);
+    Task<(bool TenantIsActive, string SubscriptionStatus, DateTime? PaidThroughUtc, DateTime? AccessExpiresAtUtc)?> GetTenantSubscriptionAccessAsync(int tenantId, CancellationToken cancellationToken = default);
 
     // ── Feature registry ──────────────────────────────────────────────────
     Task<IReadOnlyList<FeatureRegistryQueries.FeatureRow>> LoadVisibleFeaturesAsync(bool activeOnly = false, CancellationToken cancellationToken = default);
@@ -164,3 +162,13 @@ public sealed record PermissionRowData(
 public sealed record TenantModuleLimitsRow(
     int? MaxUsers, int? MaxVehicles, int? MaxDrivers, int? MaxBranches, int? MaxGpsDevices,
     int UsedUsers, int UsedVehicles, int UsedDrivers, int UsedBranches, int UsedGps);
+
+/// <summary>Raw row for SG-11 switchable tenant list (status resolved in application layer).</summary>
+public sealed record SwitchableTenantRow(
+    int Id,
+    string Name,
+    string Slug,
+    string? Code,
+    bool IsActive,
+    string? TenantStatus,
+    string? SubscriptionStatus);

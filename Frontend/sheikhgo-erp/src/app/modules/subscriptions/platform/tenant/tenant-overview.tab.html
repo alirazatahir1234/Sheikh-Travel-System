@@ -1,0 +1,131 @@
+@let t = tenant();
+<sgs-lifecycle-timeline [points]="t.timeline" [trial]="t.status === 'Trial'" />
+
+<div class="sgs-grid cols-3" style="margin-bottom:12px">
+  <div class="sgs-card">
+    <div class="sgs-card-head">
+      <h2 class="sgs-section-title">Plan &amp; pricing</h2>
+      @if (t.plan.planVersionId) { <a class="sgs-link" [routerLink]="['/platform/plans/versions', t.plan.planVersionId]">View plan</a> }
+    </div>
+    <dl class="sgs-kv">
+      <dt>Plan</dt>
+      <dd><b>{{ t.plan.planName }} v{{ t.plan.planVersion }}</b> · {{ t.plan.pricingModel === 'PerUnit' ? 'per vehicle' : 'flat fee' }}</dd>
+      <dt>Unit price</dt><dd>{{ t.plan.unitPrice | sgsMoney:t.plan.currencyCode }}{{ priceUnit() }}</dd>
+      <dt>Licensed units</dt>
+      <dd>{{ t.plan.licensedUnits }} @if (t.plan.licensedUnits <= t.plan.minUnits) { <span class="sgs-muted">(minimum commitment)</span> }</dd>
+      <dt>Billing cycle</dt><dd>{{ t.plan.billingCycle }} · {{ t.plan.currencyCode }}</dd>
+      <dt>Recurring amount</dt><dd><b>{{ t.plan.recurringAmount | sgsMoney:t.plan.currencyCode }}</b> / {{ cycleUnit() }}</dd>
+      <dt>Auto-renew</dt>
+      <dd>
+        <button type="button" class="sgs-switch" [class.on]="t.plan.autoRenew" role="switch" [attr.aria-checked]="t.plan.autoRenew"
+                [disabled]="!canChangePlan || t.status === 'Terminated'" (click)="renewOpen.set(true)">
+          <span class="track"></span> {{ t.plan.autoRenew ? 'On' : 'Off' }}
+        </button>
+        @if (t.plan.cancelAtPeriodEnd) { <span class="sgs-tag violet" style="margin-left:6px">cancels at period end</span> }
+      </dd>
+    </dl>
+  </div>
+
+  <div class="sgs-card">
+    <div class="sgs-card-head"><h2 class="sgs-section-title">Billing dates</h2><span class="sgs-caption">{{ t.dates.timeZoneId }}</span></div>
+    <dl class="sgs-kv">
+      <dt>Current period</dt><dd>{{ t.dates.currentPeriodStart | sgsDay }} – {{ t.dates.currentPeriodEnd | sgsDay:true }}</dd>
+      @if (t.dates.trialEndsOn) {
+        <dt>Trial ends</dt><dd>{{ t.dates.trialEndsOn | sgsDay:true }} <span class="sgs-muted">{{ relative(t.dates.trialEndsOn) }}</span></dd>
+      }
+      <dt>Paid through</dt><dd>{{ t.dates.paidThrough ? (t.dates.paidThrough | sgsDay:true) : '—' }}</dd>
+      @if (t.dates.oldestUnpaidDueOn) {
+        <dt>Oldest unpaid due</dt>
+        <dd>{{ t.dates.oldestUnpaidDueOn | sgsDay:true }} <span class="sgs-warn-text">{{ relative(t.dates.oldestUnpaidDueOn) }}</span></dd>
+        <dt>{{ t.dates.graceExtendedUntil ? 'Grace extended to' : 'Grace ends' }}</dt><dd>{{ t.dates.graceEndsOn | sgsDay:true }}</dd>
+        @if (t.dates.readOnlyFrom) { <dt>Read-only from</dt><dd>{{ t.dates.readOnlyFrom | sgsDay:true }}</dd> }
+        @if (t.dates.suspendsOn) {
+          <dt>Suspends on</dt>
+          <dd><b class="sgs-danger-text">{{ t.dates.suspendsOn | sgsDay:true }}</b>&ngsp;<span class="sgs-muted">{{ relative(t.dates.suspendsOn) }}</span></dd>
+        }
+      }
+      @if (t.dates.ingestStopsOn) { <dt>GPS intake stops</dt><dd>{{ t.dates.ingestStopsOn | sgsDay:true }}</dd> }
+      @if (t.dates.terminationEligibleOn) { <dt>Retention ends</dt><dd>{{ t.dates.terminationEligibleOn | sgsDay:true }}</dd> }
+      <dt>Next invoice</dt>
+      <dd>
+        @if (t.dates.nextInvoiceOn) {
+          {{ t.dates.nextInvoiceOn | sgsDay:true }}
+          @if (t.dates.nextInvoicePeriodStart) {
+            <span class="sgs-muted">for {{ t.dates.nextInvoicePeriodStart | sgsDay }} – {{ t.dates.nextInvoicePeriodEnd | sgsDay }}</span>
+          }
+        } @else { — }
+      </dd>
+    </dl>
+  </div>
+
+  <div class="sgs-card">
+    <div class="sgs-card-head"><h2 class="sgs-section-title">Balance</h2></div>
+    <div style="font-size:20px;line-height:28px;font-weight:700" [class.sgs-danger-text]="t.balance.outstanding > 0">
+      {{ t.balance.outstanding | sgsMoney:t.balance.currencyCode }}
+    </div>
+    <div class="sgs-caption" style="margin-bottom:8px">
+      outstanding · {{ t.balance.openInvoiceCount }} open invoice{{ t.balance.openInvoiceCount === 1 ? '' : 's' }}
+    </div>
+    <dl class="sgs-kv">
+      <dt>Last payment</dt>
+      <dd>
+        @if (t.balance.lastPaymentOn) { {{ t.balance.lastPaymentAmount | sgsMoney:t.balance.currencyCode }} · {{ t.balance.lastPaymentOn | sgsDay:true }} }
+        @else { none recorded }
+      </dd>
+      <dt>Method / ref.</dt>
+      <dd>{{ t.balance.lastPaymentMethod || '—' }}@if (t.balance.lastPaymentReference) { · {{ t.balance.lastPaymentReference }} }</dd>
+      <dt>Reminders sent</dt>
+      <dd>
+        {{ t.balance.remindersSent }}@if (t.balance.lastReminderAtUtc) { · last {{ t.balance.lastReminderAtUtc | tenantDate:'d MMM HH:mm':t.dates.timeZoneId }} }
+      </dd>
+    </dl>
+    <div class="sgs-actions" style="margin-top:12px">
+      @if (canRecordPayment && t.balance.openInvoiceCount > 0) {
+        <button type="button" class="sgs-btn small primary" (click)="payment.emit()">Record payment</button>
+      }
+      @if (t.balance.openInvoiceCount > 0) {
+        <button type="button" class="sgs-btn small" (click)="statement.emit()">Send statement</button>
+      }
+    </div>
+  </div>
+</div>
+
+<div class="sgs-grid cols-3">
+  <div class="sgs-card">
+    <div class="sgs-card-head"><h2 class="sgs-section-title">What the tenant experiences now</h2></div>
+    <dl class="sgs-kv">
+      <dt>Login</dt>
+      <dd><b [class.sgs-good-text]="t.experience.loginAllowed" [class.sgs-danger-text]="!t.experience.loginAllowed">{{ t.experience.loginAllowed ? '✓' : '✗' }}</b> {{ t.experience.login }}</dd>
+      <dt>Modules</dt><dd>{{ t.experience.modules }}</dd>
+      <dt>Create / edit</dt>
+      <dd><b [class.sgs-good-text]="t.experience.writesAllowed" [class.sgs-danger-text]="!t.experience.writesAllowed">{{ t.experience.writesAllowed ? '✓' : '✗' }}</b> {{ t.experience.writes }}</dd>
+      <dt>GPS data</dt>
+      <dd><b [class.sgs-good-text]="t.experience.gpsIntakeOn" [class.sgs-danger-text]="!t.experience.gpsIntakeOn">{{ t.experience.gpsIntakeOn ? '✓' : '✗' }}</b> {{ t.experience.gpsData }}</dd>
+      <dt>Safety alerts</dt>
+      <dd><b [class.sgs-good-text]="t.experience.safetyAlertsDelivered" [class.sgs-danger-text]="!t.experience.safetyAlertsDelivered">{{ t.experience.safetyAlertsDelivered ? '✓' : '✗' }}</b> {{ t.experience.safetyAlerts }}</dd>
+    </dl>
+  </div>
+
+  <div class="sgs-card">
+    <div class="sgs-card-head">
+      <h2 class="sgs-section-title">Usage vs limits</h2>
+      <a class="sgs-link" [routerLink]="['/platform/subscriptions', t.tenantId, 'entitlements']">Entitlements →</a>
+    </div>
+    <div class="sgs-meters">
+      @for (limit of t.usage; track limit.key) { <sgs-usage-meter [limit]="limit" /> }
+    </div>
+  </div>
+
+  <div class="sgs-card">
+    <div class="sgs-card-head">
+      <h2 class="sgs-section-title">Recent activity</h2>
+      <a class="sgs-link" [routerLink]="['/platform/subscriptions', t.tenantId, 'activity']">All →</a>
+    </div>
+    <sgs-activity-list [entries]="t.recentActivity" [timeZone]="t.dates.timeZoneId" [compact]="true" />
+  </div>
+</div>
+
+@if (renewOpen()) {
+  <sgs-reason-dialog [config]="renewConfig()" [busy]="renewBusy()" [error]="renewError()"
+                     (closed)="renewOpen.set(false)" (confirmed)="setAutoRenew($event)" />
+}

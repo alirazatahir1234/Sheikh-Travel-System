@@ -1,0 +1,201 @@
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import { AuthService } from '../../../core/services/auth.service';
+import {
+  PlanCard, PlanCatalog, PlanLimit, PlanVersion, PlanVersionDraft, SUBSCRIPTION_PERMISSIONS
+} from '../../../core/subscription/subscription.models';
+import { SubscriptionApiService } from '../../../core/subscription/subscription-api.service';
+import { formatMoney, formatNumber, subscriptionErrorMessage } from '../../../core/subscription/subscription.util';
+import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
+import { SubscriptionsNavComponent } from './subscriptions-nav.component';
+
+/** S2 — plans as cards (one per plan, older versions below) and the module matrix. */
+@Component({
+  selector: 'app-plan-catalog-page',
+  standalone: true,
+  imports: [FormsModule, RouterLink, SubscriptionsNavComponent],
+  templateUrl: './plan-catalog.page.html'
+})
+export class PlanCatalogPage implements OnInit {
+  private readonly api = inject(SubscriptionApiService);
+  private readonly auth = inject(AuthService);
+  private readonly toast = inject(UiToastService);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly catalog = signal<PlanCatalog | null>(null);
+  readonly loading = signal(true);
+  readonly error = signal<string | null>(null);
+  readonly working = signal(false);
+  readonly showOlder = signal(false);
+
+  readonly canManage = this.auth.hasPermission(SUBSCRIPTION_PERMISSIONS.plansManage);
+
+  // "+ New plan"
+  readonly newOpen = signal(false);
+  readonly newError = signal<string | null>(null);
+  newCode = '';
+  newName = '';
+  newDescription = '';
+  newCurrency = '';
+
+  readonly livePlans = computed(() => (this.catalog()?.plans ?? []).filter(p => !p.isArchived));
+  readonly archivedPlans = computed(() => (this.catalog()?.plans ?? []).filter(p => p.isArchived));
+  readonly olderVersions = computed(() => (this.catalog()?.plans ?? []).flatMap(p => p.olderVersions));
+  /** The plans that have a column in the matrix, in card order. */
+  readonly matrixPlans = computed(() => this.livePlans().filter(p => !!p.current));
+  readonly groups = computed(() => {
+    const rows = this.catalog()?.matrix ?? [];
+    return rows.map((row, index) => ({ row, firstOfGroup: index === 0 || rows[index - 1].group !== row.group }));
+  });
+
+  readonly summary = computed(() => {
+    const c = this.catalog();
+    if (!c) return '';
+    const currencies = [...new Set(c.plans.filter(p => p.current && !p.isArchived).map(p => p.current!.currencyCode))];
+    const parts = [`${c.publishedCount} published`, `${c.archivedCount} archived`];
+    if (currencies.length) parts.push(`billing currency ${currencies.join(', ')}`);
+    return parts.join(' · ');
+  });
+
+  ngOnInit(): void {
+    this.load();
+  }
+
+  load(): void {
+    this.loading.set(true);
+    this.error.set(null);
+    this.api.getCatalog().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: catalog => { this.catalog.set(catalog); this.loading.set(false); },
+      error: err => { this.loading.set(false); this.error.set(subscriptionErrorMessage(err, 'The plan catalog could not be loaded.')); }
+    });
+  }
+
+  price(v: PlanVersion): string {
+    const unit = v.pricingModel === 'PerUnit' ? ' / vehicle / month' : ' / month';
+    return `${formatMoney(v.unitPriceMonthly, v.currencyCode)}${unit}`;
+  }
+
+  priceNote(v: PlanVersion): string {
+    const parts = [`min. ${v.minUnits} vehicle${v.minUnits === 1 ? '' : 's'}`];
+    if (v.offerYearly) {
+      const yearly = v.unitPriceMonthly * 12 * (1 - v.yearlyDiscountPct / 100);
+      parts.push(`yearly ${formatMoney(yearly, v.currencyCode)}${v.pricingModel === 'PerUnit' ? ' / vehicle' : ''}`);
+    }
+    return parts.join(' · ');
+  }
+
+  limit(v: PlanVersion, key: string): string {
+    const found: PlanLimit | undefined = v.limits.find(l => l.key === key);
+    if (!found || found.value === null || found.value === undefined) return '∞';
+    return formatNumber(found.value);
+  }
+
+  aiCredits(v: PlanVersion): string {
+    const found = v.limits.find(l => l.key === 'AI_CREDITS');
+    if (!found || found.value === null || found.value === undefined) return '∞';
+    return found.value === 0 ? '—' : `${formatNumber(found.value)} / mo`;
+  }
+
+  rules(v: PlanVersion): string {
+    return `Trial ${v.trialDays ? v.trialDays + ' d' : '—'} · grace ${v.graceDays} d · restrict ${v.restrictDays} d`;
+  }
+
+  cell(row: { cells: { planCode: string; state: string }[] }, planCode: string): string {
+    const state = row.cells.find(c => c.planCode === planCode)?.state;
+    return state === 'Included' ? '✓' : state === 'AddOn' ? '+' : '—';
+  }
+
+  cellLabel(row: { cells: { planCode: string; state: string }[] }, planCode: string): string {
+    const state = row.cells.find(c => c.planCode === planCode)?.state;
+    return state === 'Included' ? 'Included' : state === 'AddOn' ? 'Paid add-on' : 'Not available';
+  }
+
+  /** Opens the plan's draft, creating one from the published version when there is none. */
+  edit(card: PlanCard): void {
+    if (card.draftVersionId) {
+      void this.router.navigate(['/platform/plans/versions', card.draftVersionId]);
+      return;
+    }
+    if (!this.canManage) {
+      if (card.current) void this.router.navigate(['/platform/plans/versions', card.current.id]);
+      return;
+    }
+    this.working.set(true);
+    this.api.createDraft(card.planCode).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: id => { this.working.set(false); void this.router.navigate(['/platform/plans/versions', id]); },
+      error: err => { this.working.set(false); this.toast.error(subscriptionErrorMessage(err, 'A draft could not be started.')); }
+    });
+  }
+
+  archive(card: PlanCard): void {
+    if (!confirm(`Archive ${card.planName}? It can no longer be assigned; companies on it keep it.`)) return;
+    this.working.set(true);
+    this.api.archivePlan(card.planCode).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => { this.working.set(false); this.toast.success(`${card.planName} archived.`); this.load(); },
+      error: err => { this.working.set(false); this.toast.error(subscriptionErrorMessage(err, 'The plan could not be archived.')); }
+    });
+  }
+
+  openNew(): void {
+    this.newCode = '';
+    this.newName = '';
+    this.newDescription = '';
+    // The currency other plans bill in is the likely choice; it is shown and can be changed.
+    this.newCurrency = this.livePlans().find(p => p.current)?.current?.currencyCode ?? '';
+    this.newError.set(null);
+    this.newOpen.set(true);
+  }
+
+  createPlan(): void {
+    const code = this.newCode.trim().toUpperCase().replace(/[^A-Z0-9_]/g, '_');
+    const currency = this.newCurrency.trim().toUpperCase();
+    if (!code || !this.newName.trim()) { this.newError.set('A code and a name are required.'); return; }
+    if (!/^[A-Z]{3}$/.test(currency)) { this.newError.set('Enter the billing currency as a three-letter code, for example PKR.'); return; }
+
+    const template = this.livePlans().find(p => p.current)?.current;
+    const draft: PlanVersionDraft = {
+      pricingModel: 'PerUnit',
+      currencyCode: currency,
+      unitPriceMonthly: 0,
+      quarterlyDiscountPct: template?.quarterlyDiscountPct ?? 0,
+      yearlyDiscountPct: template?.yearlyDiscountPct ?? 0,
+      offerMonthly: true,
+      offerQuarterly: false,
+      offerYearly: true,
+      minUnits: 1,
+      setupFee: 0,
+      trialDays: template?.trialDays ?? 14,
+      invoiceLeadDays: template?.invoiceLeadDays ?? 7,
+      paymentTermsDays: template?.paymentTermsDays ?? 14,
+      graceDays: template?.graceDays ?? 7,
+      restrictDays: template?.restrictDays ?? 7,
+      suspendedIngestDays: template?.suspendedIngestDays ?? 30,
+      retentionDays: template?.retentionDays ?? 90,
+      reminderDays: template?.reminderDays ?? [-7, -3, 0],
+      planGroup: template?.planGroup ?? 'Standard',
+      allowSelfUpgrade: false,
+      allowSelfDowngrade: false,
+      changeNotes: null,
+      // The API adds the core modules every plan has.
+      modules: ['DASHBOARD'],
+      addOnModules: [],
+      limits: []
+    };
+
+    this.working.set(true);
+    this.newError.set(null);
+    this.api.createPlan(code, this.newName.trim(), this.newDescription.trim() || null, draft)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: id => {
+          this.working.set(false);
+          this.newOpen.set(false);
+          void this.router.navigate(['/platform/plans/versions', id]);
+        },
+        error: err => { this.working.set(false); this.newError.set(subscriptionErrorMessage(err, 'The plan could not be created.')); }
+      });
+  }
+}

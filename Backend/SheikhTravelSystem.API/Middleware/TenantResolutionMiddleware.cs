@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using SheikhTravelSystem.API.Authorization;
 using SheikhTravelSystem.Application.Common;
 using SheikhTravelSystem.Application.Common.Interfaces;
 using SheikhTravelSystem.Application.Common.Multitenancy;
@@ -81,15 +82,35 @@ public class TenantResolutionMiddleware(RequestDelegate next, ILogger<TenantReso
             }
         }
 
-        var isPlatformOperator = PlatformRoleClaims.IsPlatformOperator(context.User);
+        var canSwitchTenant = PlatformPermissionClaims.CanSwitchTenant(context.User);
+        bool? headerTenantAllowed = null;
+        if (canSwitchTenant && headerTenantId.HasValue)
+        {
+            try
+            {
+                headerTenantAllowed = await tenantLookup.IsSwitchableTenantAsync(
+                    headerTenantId.Value, context.RequestAborted);
+            }
+            catch (Microsoft.Data.SqlClient.SqlException)
+            {
+                // Fail closed for act-as: unknown DB state must not grant a foreign tenant.
+                headerTenantAllowed = false;
+            }
+        }
+
+        var allowCrossTenantBypass = canSwitchTenant
+            && context.GetEndpoint()?.Metadata.GetMetadata<AllowCrossTenantBypassAttribute>() is not null;
+
         var decision = TenantResolutionPolicy.Decide(
             jwtTenantId,
             headerTenantId,
             slugResolvedTenantId,
             slug,
             isAuthenticated,
-            isPlatformOperator,
-            allowAnonymousDefault);
+            canSwitchTenant,
+            allowAnonymousDefault,
+            allowCrossTenantBypass,
+            headerTenantAllowed);
 
         if (decision.Reject)
         {
@@ -107,6 +128,9 @@ public class TenantResolutionMiddleware(RequestDelegate next, ILogger<TenantReso
 
         if (decision.TenantId.HasValue)
             tenantContext.SetTenant(decision.TenantId.Value, decision.Slug);
+
+        if (decision.CrossTenantBypass)
+            tenantContext.SetCrossTenantBypass(true);
 
         if (!string.IsNullOrEmpty(decision.WarnReason))
         {

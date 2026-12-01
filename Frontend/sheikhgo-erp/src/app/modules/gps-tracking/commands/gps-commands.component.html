@@ -1,302 +1,501 @@
-<div class="commands-page">
-
+<div class="cc">
   <!-- Header -->
-  <div class="page-header">
+  <header class="cc-head">
     <div>
-      <h2 class="page-title">Device Commands</h2>
-      <p class="page-sub">Send STATUS, URL/location, and other tracker SMS/commands — see every device at a glance</p>
+      <h2 class="cc-title">Command Center</h2>
+      <p class="cc-sub">Send commands to your trackers, watch every request through to the device, and keep vehicle-stopping commands safe.</p>
     </div>
-  </div>
+    <div class="cc-head-stats" *ngIf="devices.length">
+      <span class="hs"><b>{{ rosterCounts.online }}</b>/{{ rosterCounts.all }} online</span>
+      <span class="hs hs-red" *ngIf="rosterCounts.immobilised"><b>{{ rosterCounts.immobilised }}</b> immobilised</span>
+      <span class="hs hs-amber" *ngIf="rosterCounts.waiting"><b>{{ rosterCounts.waiting }}</b> waiting</span>
+    </div>
+  </header>
 
-  <div *ngIf="!canView()" class="empty-state">
-    <mat-icon>lock</mat-icon>
-    <p>Device commands are restricted to Super Admin.</p>
-  </div>
-
-  <div *ngIf="canView() && devices.length === 0" class="empty-state">
-    <mat-icon>sensors_off</mat-icon>
-    <p>No active GPS devices.</p>
-    <p class="sub">Register and activate a device in the Devices section first.</p>
-  </div>
-
-  <ng-container *ngIf="canView() && devices.length > 0">
-
-  <!-- Roster KPIs + search -->
-  <div class="roster-toolbar">
-    <div class="device-kpi-strip">
-      <button type="button" class="device-kpi" *ngFor="let k of deviceKpis"
-        [class.device-kpi--active]="deviceFilter === k.filter"
-        (click)="setDeviceFilter(k.filter)">
-        <span class="device-kpi-value" [style.color]="k.color">{{ k.value }}</span>
-        <span class="device-kpi-label">{{ k.label }}</span>
-      </button>
-    </div>
-    <mat-form-field appearance="outline" class="search-field">
-      <mat-label>Search devices</mat-label>
-      <input matInput [(ngModel)]="deviceSearch" placeholder="Plate, IMEI, vehicle, SIM…">
-      <mat-icon matSuffix>search</mat-icon>
-    </mat-form-field>
-  </div>
-
-  <!-- Device roster -->
-  <div class="section-header">
-    <h3 class="section-title">Devices</h3>
-    <span class="refresh-note">Status refreshes every 15s</span>
-  </div>
-
-  <div class="table-card roster-card" *ngIf="filteredDevices.length > 0">
-    <table class="data-table roster-table">
-      <thead>
-        <tr>
-          <th>Vehicle</th>
-          <th>Plate</th>
-          <th>Device</th>
-          <th>Traccar</th>
-          <th>SIM phone</th>
-          <th>Status</th>
-          <th>Last seen</th>
-          <th>Quick commands</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr *ngFor="let d of filteredDevices"
-            [class.row-selected]="d.id === selectedDeviceId"
-            [ngClass]="deviceStatus(d).rowClass"
-            (click)="selectDevice(d.id)">
-          <td class="fw-med">{{ vehicleLabel(d) }}</td>
-          <td class="mono">{{ d.plateNumber || '—' }}</td>
-          <td>
-            <div class="fw-med">{{ d.name }}</div>
-            <div class="muted small mono">{{ d.uniqueId }}</div>
-            <div class="muted small" *ngIf="d.model">{{ d.model }}</div>
-          </td>
-          <td class="mono muted">{{ d.traccarDeviceId ?? '—' }}</td>
-          <td class="mono" [class.sim-missing]="!hasSim(d)" [class.sim-present]="hasSim(d)"
-              [matTooltip]="hasSim(d) ? 'Tracker SIM / Traccar phone' : 'No SIM phone on SheikhGo or synced Traccar device'">
-            {{ simLabel(d) }}
-          </td>
-          <td>
-            <span class="badge" [ngClass]="deviceStatus(d).badgeClass">{{ deviceStatus(d).label }}</span>
-            <div class="muted small" title="Device ACC/ignition from GPS">
-              ACC {{ d.lastIgnition == null ? 'Unknown' : (d.lastIgnition ? 'On' : 'Off') }}
-            </div>
-          </td>
-          <td class="muted small" [matTooltip]="lastSeenTooltip(d)">{{ lastSeenLabel(d) }}</td>
-          <td class="quick-actions" (click)="$event.stopPropagation()">
-            <button mat-stroked-button class="btn-sm"
-              *ngFor="let a of quickActionsFor(d)"
-              type="button"
-              [disabled]="sending"
-              (click)="sendQuick(d, a.type, $event)">
-              <mat-icon class="btn-icon">{{ a.icon }}</mat-icon>
-              {{ a.label }}
-            </button>
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
-  <div *ngIf="filteredDevices.length === 0" class="empty-state-sm">No devices match this filter.</div>
-
-  <!-- Selected device strip -->
-  <div *ngIf="selectedDevice() as dev" class="device-strip">
-    <div class="device-strip-item">
-      <span class="strip-label">Selected</span>
-      <span class="strip-val">{{ vehicleLabel(dev) }} · {{ dev.name }}</span>
-    </div>
-    <div class="device-strip-item">
-      <span class="strip-label">IMEI</span>
-      <span class="strip-val mono">{{ dev.uniqueId }}</span>
-    </div>
-    <div class="device-strip-item">
-      <span class="strip-label">Traccar ID</span>
-      <span class="strip-val mono">{{ dev.traccarDeviceId ?? '—' }}</span>
-    </div>
-    <div class="device-strip-item">
-      <span class="strip-label">SIM phone</span>
-      <span class="strip-val mono" [class.sim-missing]="!hasSim(dev)" [class.sim-present]="hasSim(dev)">{{ simLabel(dev) }}</span>
-      <span class="muted small" *ngIf="!hasSim(dev)">Set on tracker register / Traccar phone</span>
-    </div>
-    <div class="device-strip-item" title="Device ACC/ignition from GPS. Cut Engine is not blocked when Off.">
-      <span class="strip-label">Ignition</span>
-      <span class="badge" [class.badge-green]="dev.lastIgnition" [class.badge-gray]="dev.lastIgnition == null" [class.badge-red]="dev.lastIgnition === false">
-        {{ dev.lastIgnition == null ? 'Unknown' : (dev.lastIgnition ? 'On' : 'Off') }}
-      </span>
-    </div>
-    <div class="device-strip-item" title="Required for Cut Engine / Engine Resume (RELAY,1# / RELAY,0# on VG03).">
-      <span class="strip-label">Cut-off</span>
-      <span class="badge" [class.badge-green]="dev.supportsEngineCutoff" [class.badge-gray]="!dev.supportsEngineCutoff">
-        {{ dev.supportsEngineCutoff ? 'Supported' : 'Not supported' }}
-      </span>
-    </div>
-    <div class="device-strip-item" title="Immobilizer relay capability (RELAY,1# / RELAY,0#).">
-      <span class="strip-label">Relay</span>
-      <span class="badge" [class.badge-green]="dev.supportsRelay" [class.badge-gray]="!dev.supportsRelay">
-        {{ dev.supportsRelay ? 'Supported' : 'Not supported' }}
-      </span>
-    </div>
-  </div>
-
-  <!-- Last command result -->
-  <div class="last-result" *ngIf="lastCommandDetail as detail">
-    <div class="last-result-head">
-      <mat-icon [class.spin]="isPendingLike(detail.command.status)">{{ isPendingLike(detail.command.status) ? 'hourglass_empty' : 'receipt_long' }}</mat-icon>
-      <div>
-        <div class="last-result-title">
-          Last command: <strong>{{ detail.command.commandType }}</strong>
-          <span class="badge" [ngClass]="statusBadgeClass(detail.command.status)">{{ detail.command.status }}</span>
-        </div>
-        <div class="muted small">
-          {{ detail.command.requestedAt | date:'dd MMM yyyy, HH:mm:ss' }}
-          <span *ngIf="detail.command.reason"> · {{ detail.command.reason }}</span>
-        </div>
-      </div>
-    </div>
-    <div class="last-result-body" *ngIf="lastReplyText() as reply">
-      <span class="strip-label">Reply / result</span>
-      <pre class="reply-text">{{ reply }}</pre>
-    </div>
-    <div class="last-result-body" *ngIf="!lastReplyText() && isPendingLike(detail.command.status)">
-      <span class="muted">Waiting for device reply (SMS replies may not be ingested yet).</span>
-    </div>
-  </div>
-
-  <!-- Inline confirmation panel -->
-  <div class="confirm-panel" *ngIf="pendingCard">
-    <div class="confirm-inner">
-      <mat-icon class="confirm-icon" [class.icon-danger]="pendingCard.type === 'engineStop'">{{ pendingCard.icon }}</mat-icon>
-      <div class="confirm-text">
-        <p class="confirm-title">Send <strong>{{ pendingCard.label }}</strong> to <strong>{{ selectedDevice()?.name }}</strong>?</p>
-        <p class="confirm-sub" *ngIf="pendingCard.type === 'engineStop'">This will cut engine power remotely. Ensure the vehicle is safely stopped and below the configured speed limit.</p>
-        <p class="confirm-sub" *ngIf="pendingCard.type === 'customSms'">No SMS gateway is configured yet — this will be queued and logged as not configured.</p>
-        <p class="confirm-sub" *ngIf="pendingCard.type === 'custom'">Advanced: raw payload is sent as configured by the translator / Traccar custom channel.</p>
-        <p class="confirm-sub" *ngIf="pendingCard.type === 'positionSingle'">VG03 uses URL# (map link SMS); EV26R uses WHERE#.</p>
-      </div>
-    </div>
-    <mat-form-field appearance="outline" class="reason-field">
-      <mat-label>Reason *</mat-label>
-      <mat-select [(ngModel)]="selectedReason">
-        <mat-option *ngFor="let r of REASONS" [value]="r">{{ r }}</mat-option>
-      </mat-select>
-    </mat-form-field>
-    <ng-container *ngIf="pendingCard.type === 'customSms'">
-      <mat-form-field appearance="outline" class="reason-field">
-        <mat-label>Phone number *</mat-label>
-        <input matInput [(ngModel)]="smsPhone" placeholder="+92...">
-      </mat-form-field>
-      <mat-form-field appearance="outline" class="reason-field">
-        <mat-label>Message *</mat-label>
-        <input matInput [(ngModel)]="smsMessage" placeholder="Raw command text">
-      </mat-form-field>
-    </ng-container>
-    <ng-container *ngIf="pendingCard.type === 'custom'">
-      <mat-form-field appearance="outline" class="reason-field">
-        <mat-label>Command data *</mat-label>
-        <input matInput [(ngModel)]="attrData" placeholder="e.g. STATUS# or URL#">
-      </mat-form-field>
-    </ng-container>
-    <ng-container *ngIf="pendingCard.type === 'heartbeat'">
-      <mat-form-field appearance="outline" class="reason-field">
-        <mat-label>Interval (seconds) *</mat-label>
-        <input matInput [(ngModel)]="attrInterval" placeholder="60">
-      </mat-form-field>
-    </ng-container>
-    <ng-container *ngIf="pendingCard.type === 'timezone'">
-      <mat-form-field appearance="outline" class="reason-field">
-        <mat-label>Timezone *</mat-label>
-        <input matInput [(ngModel)]="attrTimezone" placeholder="Asia/Karachi">
-      </mat-form-field>
-    </ng-container>
-    <div class="confirm-actions">
-      <button mat-stroked-button (click)="cancelSend()" [disabled]="sending">Cancel</button>
-      <button mat-raised-button color="warn" (click)="confirmSend()" [disabled]="!canConfirm() || sending">
-        <mat-icon *ngIf="sending" class="spin">hourglass_empty</mat-icon>
-        {{ sending ? 'Sending…' : 'Confirm' }}
-      </button>
-    </div>
-  </div>
-
-  <!-- Command cards -->
-  <div class="section-header" *ngIf="!pendingCard">
-    <h3 class="section-title">All commands for selected device</h3>
-  </div>
-  <div class="command-cards" *ngIf="!pendingCard">
-    <div *ngFor="let card of commandCards" class="command-card" [class]="card.colorClass" [class.disabled]="isCardDisabled(card)"
-      [matTooltip]="cardDisabledReason(card) || ''" [matTooltipDisabled]="!cardDisabledReason(card)"
-      (click)="send(card)">
-      <mat-icon class="card-icon">{{ card.icon }}</mat-icon>
-      <div class="card-body">
-        <div class="card-title">{{ card.label }}</div>
-        <div class="card-desc">{{ card.description }}</div>
-      </div>
-      <mat-icon class="card-arrow">arrow_forward_ios</mat-icon>
-    </div>
-  </div>
-
-  <!-- KPI strip / status filter -->
-  <div class="kpi-strip">
-    <button class="kpi-tile" type="button"
-      *ngFor="let t of kpiTiles"
-      [class.kpi-tile--active]="statusFilter === t.filter"
-      (click)="setStatusFilter(t.filter)">
-      <mat-icon class="kpi-icon" [style.color]="t.color">{{ t.icon }}</mat-icon>
-      <span class="kpi-value">{{ t.value }}</span>
-      <span class="kpi-label">{{ t.label }}</span>
+  <!-- Tabs -->
+  <nav class="cc-tabs" role="tablist">
+    <button type="button" role="tab" [class.on]="tab === 'console'" (click)="setTab('console')">
+      <mat-icon>dashboard</mat-icon>Console
     </button>
+    <button type="button" role="tab" [class.on]="tab === 'activity'" (click)="setTab('activity')">
+      <mat-icon>history</mat-icon>Activity
+    </button>
+    <button type="button" role="tab" *ngIf="canSeeTab('approvals')" [class.on]="tab === 'approvals'" (click)="setTab('approvals')">
+      <mat-icon>how_to_reg</mat-icon>Approvals
+      <span class="tab-count" *ngIf="pendingApprovalCount">{{ pendingApprovalCount }}</span>
+    </button>
+    <button type="button" role="tab" *ngIf="canSeeTab('bulk')" [class.on]="tab === 'bulk'" (click)="setTab('bulk')">
+      <mat-icon>select_all</mat-icon>Bulk send
+    </button>
+    <button type="button" role="tab" [class.on]="tab === 'settings'" (click)="setTab('settings')">
+      <mat-icon>shield</mat-icon>Safety settings
+    </button>
+  </nav>
+
+  <!-- Roster load states (shared) -->
+  <div class="state-box state-error" *ngIf="devicesError && (tab === 'console' || tab === 'bulk')">
+    <mat-icon>{{ devicesForbidden ? 'lock' : 'cloud_off' }}</mat-icon>
+    <div>
+      <b>{{ devicesForbidden ? 'No access to trackers' : 'Vehicles did not load' }}</b>
+      <p>{{ devicesError }}</p>
+    </div>
+    <button type="button" class="btn" *ngIf="!devicesForbidden" (click)="loadDevices()">Try again</button>
   </div>
 
-  <!-- Command history -->
-  <div>
-    <div class="section-header">
-      <h3 class="section-title">Command History</h3>
-      <span class="refresh-note">Auto-refresh every 15s · history is never deleted from this screen</span>
+  <!-- ═════════ CONSOLE ═════════ -->
+  <section class="console" *ngIf="tab === 'console' && !devicesError">
+    <!-- Roster -->
+    <aside class="roster">
+      <div class="roster-search">
+        <mat-icon>search</mat-icon>
+        <input type="search" [(ngModel)]="rosterSearch" placeholder="Vehicle, plate, driver, IMEI…" aria-label="Search vehicles">
+      </div>
+      <div class="chips">
+        <button type="button" class="chip" *ngFor="let f of rosterFilters"
+                [class.on]="rosterFilter === f.key" (click)="rosterFilter = f.key">
+          {{ f.label }} <span>{{ rosterCounts[f.key] }}</span>
+        </button>
+      </div>
+
+      <div class="roster-list">
+        <div class="state-box" *ngIf="devicesLoading && !devices.length">
+          <mat-spinner diameter="22"></mat-spinner><span>Loading vehicles…</span>
+        </div>
+        <div class="state-box" *ngIf="!devicesLoading && !devices.length">
+          <mat-icon>sensors_off</mat-icon>
+          <div><b>No trackers yet</b><p>Trackers linked to your vehicles appear here.</p></div>
+        </div>
+        <div class="state-box" *ngIf="devices.length && !filteredDevices.length">
+          <mat-icon>filter_alt_off</mat-icon><span>No vehicles match.</span>
+        </div>
+
+        <button type="button" class="veh" *ngFor="let d of filteredDevices; trackBy: trackById"
+                [class.on]="d.id === selectedId" (click)="select(d.id)">
+          <span class="dot" [class.dot-on]="d.isOnline" [attr.title]="d.isOnline ? 'Online' : 'Offline'"></span>
+          <span class="veh-main">
+            <span class="veh-name">{{ vehicleTitle(d) }}</span>
+            <span class="veh-meta">
+              {{ d.plateNumber && d.vehicleName ? d.plateNumber + ' · ' : '' }}{{ d.isOnline ? (d.lastSpeed != null ? (d.lastSpeed | number:'1.0-0') + ' km/h' : 'Online') : 'Seen ' + ago(d.lastSeenAt) }}
+            </span>
+          </span>
+          <span class="veh-tags">
+            <span class="tag" [ngClass]="engineClass(d.engineState)" *ngIf="d.engineState !== 'Enabled'">{{ engineLabel(d.engineState) }}</span>
+            <span class="tag tag-count" *ngIf="d.openCommandCount" title="Commands waiting">{{ d.openCommandCount }}</span>
+          </span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Centre: vehicle + commands -->
+    <main class="centre" *ngIf="selected as d; else noVehicle">
+      <div class="vcard">
+        <div class="vcard-top">
+          <div>
+            <div class="vcard-name">{{ vehicleTitle(d) }}</div>
+            <div class="vcard-sub">
+              <span *ngIf="d.plateNumber">{{ d.plateNumber }}</span>
+              <span *ngIf="d.driverName"> · {{ d.driverName }}</span>
+              <span> · {{ d.model || 'Tracker' }} · {{ d.uniqueId }}</span>
+            </div>
+          </div>
+          <span class="engine" [ngClass]="engineClass(d.engineState)">
+            <mat-icon>{{ d.engineState === 'Immobilised' ? 'power_off' : 'power' }}</mat-icon>{{ engineLabel(d.engineState) }}
+          </span>
+        </div>
+        <div class="vstats">
+          <div class="vs"><span>Connection</span><b [class.ok]="d.isOnline" [class.bad]="!d.isOnline">{{ d.isOnline ? 'Online' : 'Offline' }}</b><small>{{ ago(d.lastSeenAt) }}</small></div>
+          <div class="vs"><span>Speed</span><b>{{ d.lastSpeed != null ? (d.lastSpeed | number:'1.0-0') + ' km/h' : '—' }}</b><small>limit {{ settings.engineCutoffMaxSpeedKmh }} km/h for cut-off</small></div>
+          <div class="vs"><span>Ignition</span><b>{{ d.lastIgnition == null ? '—' : (d.lastIgnition ? 'On' : 'Off') }}</b></div>
+          <div class="vs"><span>Last position</span><b>{{ ago(d.lastPositionAt) }}</b></div>
+          <div class="vs"><span>Battery</span><b>{{ d.lastBatteryLevel != null ? (d.lastBatteryLevel | number:'1.0-0') + '%' : '—' }}</b></div>
+          <div class="vs"><span>SIM</span><b class="mono">{{ d.simNumber || '—' }}</b></div>
+        </div>
+        <div class="vwarn" *ngIf="!d.isTraccarLinked">
+          <mat-icon>link_off</mat-icon>This tracker is not linked to the GPS server, so commands cannot reach it over the internet.
+        </div>
+      </div>
+
+      <div class="group" *ngFor="let g of riskGroups">
+        <ng-container *ngIf="commandsFor(g.risk).length">
+          <div class="group-head">
+            <span class="risk" [ngClass]="riskClass(g.risk)">{{ g.risk === 'Safe' ? 'Safe' : g.risk === 'Caution' ? 'Caution' : 'Critical' }}</span>
+            <b>{{ g.title }}</b><span class="group-cap">{{ g.caption }}</span>
+          </div>
+          <div class="cmds">
+            <button type="button" class="cmd" *ngFor="let c of commandsFor(g.risk)"
+                    [ngClass]="riskClass(c.risk)"
+                    [class.off]="!!unavailableReason(c)"
+                    [attr.title]="unavailableReason(c) || c.hint"
+                    (click)="open(c)">
+              <mat-icon>{{ c.icon }}</mat-icon>
+              <span class="cmd-label">{{ c.label }}</span>
+              <span class="cmd-hint">{{ unavailableReason(c) || c.hint }}</span>
+            </button>
+          </div>
+        </ng-container>
+      </div>
+    </main>
+    <ng-template #noVehicle>
+      <main class="centre centre-empty" *ngIf="!devicesLoading">
+        <mat-icon>touch_app</mat-icon><p>Choose a vehicle on the left to send a command.</p>
+      </main>
+    </ng-template>
+
+    <!-- Right: this vehicle's commands -->
+    <aside class="side" *ngIf="selected">
+      <div class="side-head">
+        <b>This vehicle</b>
+        <button type="button" class="link" (click)="activityDeviceId = selectedId; setTab('activity')">All activity</button>
+      </div>
+      <div class="state-box" *ngIf="vehicleActivityLoading && !vehicleActivity.length">
+        <mat-spinner diameter="20"></mat-spinner><span>Loading…</span>
+      </div>
+      <div class="state-box" *ngIf="!vehicleActivityLoading && !vehicleActivity.length">
+        <mat-icon>inbox</mat-icon><span>No commands sent to this vehicle yet.</span>
+      </div>
+      <div class="act" *ngFor="let a of vehicleActivity; trackBy: trackById" (click)="openDrawer(a)">
+        <div class="act-top">
+          <span class="act-label">{{ a.label }}</span>
+          <span class="badge" [ngClass]="statusClass(a.status)">{{ statusLabel(a.status) }}</span>
+        </div>
+        <div class="act-meta">{{ ago(a.requestedAt) }} · {{ a.requestedByName || a.requestedBy || 'system' }}</div>
+        <div class="act-note armed" *ngIf="a.status === 'armed' && a.armedReason"><mat-icon>hourglass_top</mat-icon>{{ a.armedReason }}</div>
+        <div class="act-note" *ngIf="isOpen(a) && a.expiresAt">{{ until(a.expiresAt) }}</div>
+        <div class="act-note err" *ngIf="a.errorMessage && !isOpen(a)">{{ a.errorMessage }}</div>
+        <div class="act-note reply" *ngIf="a.lastResponse">“{{ a.lastResponse }}”</div>
+        <div class="act-actions" *ngIf="canDecide(a) || canCancel(a) || canRetry(a)">
+          <button type="button" class="btn btn-xs btn-primary" *ngIf="canDecide(a) && !isMine(a)" (click)="decide(a, true, $event)">Approve</button>
+          <button type="button" class="btn btn-xs" *ngIf="canDecide(a)" (click)="decide(a, false, $event)">Reject</button>
+          <button type="button" class="btn btn-xs" *ngIf="canCancel(a)" (click)="cancel(a, $event)">Cancel</button>
+          <button type="button" class="btn btn-xs" *ngIf="canRetry(a)" (click)="retry(a, $event)">Retry</button>
+        </div>
+      </div>
+    </aside>
+  </section>
+
+  <!-- ═════════ ACTIVITY ═════════ -->
+  <section class="panel" *ngIf="tab === 'activity'">
+    <div class="status-strip">
+      <button type="button" class="st" [class.on]="!activityStatus" (click)="setActivityStatus('')">
+        <b>{{ activityTotalAll }}</b><span>All</span>
+      </button>
+      <button type="button" class="st" *ngFor="let s of activityStatuses" [class.on]="activityStatus === s"
+              [ngClass]="statusClass(s)" (click)="setActivityStatus(s)">
+        <b>{{ countFor(s) }}</b><span>{{ statusLabel(s) }}</span>
+      </button>
     </div>
 
-    <div *ngIf="loading" class="loading-row"><mat-spinner diameter="28"></mat-spinner></div>
-    <div *ngIf="loadError" class="empty-state-sm">{{ loadError }}</div>
-
-    <div *ngIf="!loading && !loadError && commands.length === 0" class="empty-state-sm">
-      No command history for this device.
+    <div class="filters">
+      <label>Vehicle
+        <select [(ngModel)]="activityDeviceId" (ngModelChange)="applyActivityFilters()">
+          <option [ngValue]="null">All vehicles</option>
+          <option *ngFor="let d of devices" [ngValue]="d.id">{{ vehicleTitle(d) }}</option>
+        </select>
+      </label>
+      <label>Command
+        <select [(ngModel)]="activityCommandType" (ngModelChange)="applyActivityFilters()">
+          <option value="">All commands</option>
+          <option *ngFor="let c of commands" [value]="c.type">{{ c.label }}</option>
+        </select>
+      </label>
+      <label>From <input type="date" [(ngModel)]="activityFrom" (change)="applyActivityFilters()"></label>
+      <label>To <input type="date" [(ngModel)]="activityTo" (change)="applyActivityFilters()"></label>
+      <span class="grow"></span>
+      <button type="button" class="btn" (click)="resetActivityFilters()">Reset</button>
+      <button type="button" class="btn" (click)="exportCsv()" [disabled]="!activity?.items?.length"><mat-icon>download</mat-icon>Export</button>
     </div>
 
-    <div class="table-card" *ngIf="!loading && commands.length > 0">
-      <table class="data-table">
+    <div class="state-box state-error" *ngIf="activityError">
+      <mat-icon>error_outline</mat-icon><span>{{ activityError }}</span>
+      <button type="button" class="btn" (click)="loadActivity()">Try again</button>
+    </div>
+
+    <div class="table-wrap" *ngIf="!activityError">
+      <table class="tbl">
         <thead>
           <tr>
-            <th>Command</th>
-            <th>Status</th>
-            <th>Retries</th>
-            <th>Reason</th>
-            <th>Requested By</th>
-            <th>Requested At</th>
-            <th>Completed At</th>
-            <th>Actions</th>
+            <th>Requested</th><th>Vehicle</th><th>Command</th><th>Status</th><th>Reason</th><th>By</th><th>Result</th><th></th>
           </tr>
         </thead>
         <tbody>
-          <tr *ngFor="let c of commands">
-            <td class="fw-med">{{ c.commandType }}</td>
-            <td>
-              <span class="badge" [ngClass]="statusBadgeClass(c.status)">{{ c.status }}</span>
-              <div class="error-note" *ngIf="c.errorMessage">{{ c.errorMessage }}</div>
-            </td>
-            <td class="muted small">{{ c.retryCount }}/{{ c.maxRetries }}</td>
-            <td class="muted">{{ c.reason || '—' }}</td>
-            <td class="muted">{{ c.requestedBy || '—' }}</td>
-            <td class="muted small">{{ c.requestedAt | date:'dd MMM, HH:mm:ss' }}</td>
-            <td class="muted small">{{ c.completedAt ? (c.completedAt | date:'dd MMM, HH:mm:ss') : '—' }}</td>
+          <tr *ngIf="activityLoading && !activity">
+            <td colspan="8" class="td-state"><mat-spinner diameter="20"></mat-spinner> Loading…</td>
+          </tr>
+          <tr *ngIf="activity && !activity.items.length">
+            <td colspan="8" class="td-state">No commands match these filters.</td>
+          </tr>
+          <tr *ngFor="let a of activity?.items; trackBy: trackById" (click)="openDrawer(a)" class="clickable">
+            <td><span [attr.title]="a.requestedAt | date:'medium'">{{ a.requestedAt | date:'d MMM, HH:mm' }}</span></td>
+            <td><b>{{ a.vehicleName || a.deviceName }}</b><div class="muted">{{ a.plateNumber }}</div></td>
+            <td><span class="risk-dot" [ngClass]="riskClass(a.risk)"></span>{{ a.label }}
+              <div class="muted" *ngIf="a.source && a.source !== 'console'">{{ a.source }}</div></td>
+            <td><span class="badge" [ngClass]="statusClass(a.status)">{{ statusLabel(a.status) }}</span>
+              <div class="muted" *ngIf="isOpen(a) && a.expiresAt">{{ until(a.expiresAt) }}</div></td>
+            <td class="clip">{{ a.reason || '—' }}</td>
+            <td>{{ a.requestedByName || a.requestedBy || 'system' }}
+              <div class="muted" *ngIf="a.approvedByName || a.approvedBy">✓ {{ a.approvedByName || a.approvedBy }}</div></td>
+            <td class="clip">{{ a.status === 'armed' ? a.armedReason : (a.lastResponse || a.errorMessage || '—') }}</td>
             <td class="row-actions">
-              <button mat-stroked-button class="btn-sm" color="primary" *ngIf="canApprove(c)" (click)="approve(c)">Approve</button>
-              <button mat-stroked-button class="btn-sm" *ngIf="canApprove(c)" (click)="reject(c)">Reject</button>
-              <button mat-stroked-button class="btn-sm" *ngIf="canRetry(c)" (click)="retry(c)">Retry</button>
-              <button mat-stroked-button class="btn-sm" *ngIf="canCancel(c)" (click)="cancel(c)">Cancel</button>
+              <button type="button" class="btn btn-xs btn-primary" *ngIf="canDecide(a) && !isMine(a)" (click)="decide(a, true, $event)">Approve</button>
+              <button type="button" class="btn btn-xs" *ngIf="canCancel(a)" (click)="cancel(a, $event)">Cancel</button>
+              <button type="button" class="btn btn-xs" *ngIf="canRetry(a)" (click)="retry(a, $event)">Retry</button>
             </td>
           </tr>
         </tbody>
       </table>
     </div>
+
+    <div class="pager" *ngIf="activity && activity.totalCount > activityPageSize">
+      <button type="button" class="btn btn-xs" [disabled]="activityPage <= 1" (click)="goPage(activityPage - 1)">Previous</button>
+      <span>Page {{ activityPage }} of {{ activityPages }} · {{ activity.totalCount }} commands</span>
+      <button type="button" class="btn btn-xs" [disabled]="activityPage >= activityPages" (click)="goPage(activityPage + 1)">Next</button>
+    </div>
+  </section>
+
+  <!-- ═════════ APPROVALS ═════════ -->
+  <section class="panel" *ngIf="tab === 'approvals'">
+    <p class="panel-intro">Vehicle-stopping commands wait here for a second person. Whoever asked for a command cannot approve it.
+      Unanswered requests expire after {{ settings.approvalTimeoutMinutes }} minutes.</p>
+    <div class="state-box" *ngIf="approvalsLoading && !approvals.length"><mat-spinner diameter="20"></mat-spinner><span>Loading…</span></div>
+    <div class="state-box" *ngIf="!approvalsLoading && !approvals.length">
+      <mat-icon>task_alt</mat-icon><div><b>Nothing to approve</b><p>New requests appear here automatically.</p></div>
+    </div>
+    <div class="appr" *ngFor="let a of approvals; trackBy: trackById">
+      <div class="appr-main" (click)="openDrawer(a)">
+        <span class="risk" [ngClass]="riskClass(a.risk)">{{ a.risk }}</span>
+        <div>
+          <b>{{ a.label }}</b> — {{ a.vehicleName || a.deviceName }} <span class="muted">{{ a.plateNumber }}</span>
+          <div class="muted">Asked by {{ a.requestedByName || a.requestedBy }} · {{ ago(a.requestedAt) }} · {{ until(a.expiresAt) }}</div>
+          <div class="appr-reason"><b>Reason:</b> {{ a.reason || '—' }}<span *ngIf="a.note"> · {{ a.note }}</span></div>
+        </div>
+      </div>
+      <div class="appr-actions">
+        <span class="muted" *ngIf="isMine(a)">You asked for this — someone else must approve.</span>
+        <button type="button" class="btn btn-primary" *ngIf="!isMine(a)" (click)="decide(a, true, $event)">Approve &amp; send</button>
+        <button type="button" class="btn" (click)="decide(a, false, $event)">Reject</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═════════ BULK ═════════ -->
+  <section class="panel bulk" *ngIf="tab === 'bulk' && !devicesError">
+    <div class="bulk-pick">
+      <div class="bulk-tools">
+        <div class="roster-search">
+          <mat-icon>search</mat-icon>
+          <input type="search" [(ngModel)]="bulkSearch" placeholder="Filter vehicles…" aria-label="Filter vehicles">
+        </div>
+        <button type="button" class="btn btn-xs" (click)="bulkSelectVisible(false)">Select shown</button>
+        <button type="button" class="btn btn-xs" (click)="bulkSelectVisible(true)">Online only</button>
+        <button type="button" class="btn btn-xs" (click)="bulkClear()" [disabled]="!bulkSelected.size">Clear</button>
+      </div>
+      <div class="bulk-list">
+        <label class="bulk-row" *ngFor="let d of bulkDevices; trackBy: trackById" [class.dim]="!bulkEligible(d)">
+          <input type="checkbox" [checked]="bulkSelected.has(d.id)" [disabled]="!bulkEligible(d)" (change)="toggleBulk(d)">
+          <span class="dot" [class.dot-on]="d.isOnline"></span>
+          <span class="veh-name">{{ vehicleTitle(d) }}</span>
+          <span class="muted">{{ d.plateNumber }}</span>
+          <span class="muted grow-r" *ngIf="!bulkEligible(d)">not supported</span>
+        </label>
+      </div>
+    </div>
+
+    <div class="bulk-form">
+      <h3>Send to {{ bulkEligibleSelected }} vehicle{{ bulkEligibleSelected === 1 ? '' : 's' }}</h3>
+      <label class="field">Command
+        <select [(ngModel)]="bulkCommandType" (ngModelChange)="onBulkCommandChange()">
+          <option *ngFor="let c of bulkCommands" [value]="c.type">{{ c.label }} ({{ c.risk }})</option>
+        </select>
+      </label>
+      <p class="hint" *ngIf="!can('Platform.Gps.BulkExecute')">Immobilise and relay commands are sent one vehicle at a time, never in bulk.</p>
+      <label class="field" *ngFor="let f of bulkCommand?.fields">{{ f.label }}
+        <input type="text" [(ngModel)]="bulkAttrs[f.key]" [placeholder]="f.placeholder">
+      </label>
+      <label class="field">Reason <span class="req" *ngIf="bulkCommand?.risk !== 'Safe'">required</span>
+        <select [(ngModel)]="bulkReason">
+          <option value="">Choose…</option>
+          <option *ngFor="let r of reasons" [value]="r">{{ r }}</option>
+        </select>
+      </label>
+      <label class="field">Note
+        <textarea rows="2" [(ngModel)]="bulkNote" maxlength="500" placeholder="Optional — saved with every command"></textarea>
+      </label>
+      <div class="confirm-box" *ngIf="bulkConfirm">
+        <mat-icon>warning_amber</mat-icon>
+        Send <b>{{ bulkCommand?.label }}</b> to {{ bulkEligibleSelected }} vehicles? Each one is checked and logged separately.
+      </div>
+      <button type="button" class="btn btn-primary btn-block" [disabled]="!bulkCanSend()" (click)="bulkSend()">
+        <mat-spinner diameter="16" *ngIf="bulkSending"></mat-spinner>
+        {{ bulkConfirm ? 'Yes, send now' : 'Review & send' }}
+      </button>
+
+      <div class="bulk-result" *ngIf="bulkResult">
+        <b>{{ bulkResult.accepted }} accepted · {{ bulkResult.rejected }} refused</b>
+        <div class="br-row" *ngFor="let r of bulkResult.items" [class.bad]="!r.success">
+          <mat-icon>{{ r.success ? 'check_circle' : 'cancel' }}</mat-icon>
+          <span>{{ deviceName(r.gpsDeviceId) }}</span><span class="muted">{{ r.message }}</span>
+        </div>
+        <button type="button" class="link" (click)="setTab('activity')">See them in Activity</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═════════ SETTINGS ═════════ -->
+  <section class="panel settings" *ngIf="tab === 'settings'">
+    <p class="panel-intro">These rules apply to every engine cut-off and immobiliser relay command in your company —
+      from the console, approvals, bulk sends and automations. The server enforces them; this page only edits them.</p>
+    <p class="hint" *ngIf="!canEditSettings"><mat-icon>lock</mat-icon>Only people who can approve commands can change these.</p>
+
+    <div class="set-grid">
+      <label class="set">
+        <span class="set-label">Maximum speed for engine cut-off</span>
+        <span class="set-help">Above this, the command is armed and sent automatically once the vehicle slows down.</span>
+        <span class="set-input"><input type="number" min="3" max="50" step="1" [(ngModel)]="settingsDraft.engineCutoffMaxSpeedKmh" [disabled]="!canEditSettings"> km/h</span>
+      </label>
+      <label class="set">
+        <span class="set-label">Oldest position we trust</span>
+        <span class="set-help">An older fix is treated as unknown — the command waits for a fresh one.</span>
+        <span class="set-input"><input type="number" min="1" max="120" [(ngModel)]="settingsDraft.maxPositionAgeMinutes" [disabled]="!canEditSettings"> min</span>
+      </label>
+      <label class="set set-check">
+        <input type="checkbox" [(ngModel)]="settingsDraft.requireApprovalForCritical" [disabled]="!canEditSettings">
+        <span>
+          <span class="set-label">Second person must approve vehicle-stopping commands</span>
+          <span class="set-help">The person who asks cannot approve their own request.</span>
+        </span>
+      </label>
+      <label class="set">
+        <span class="set-label">Approval window</span>
+        <span class="set-help">Requests nobody approves in this time expire.</span>
+        <span class="set-input"><input type="number" min="5" max="1440" [(ngModel)]="settingsDraft.approvalTimeoutMinutes" [disabled]="!canEditSettings"> min</span>
+      </label>
+      <label class="set">
+        <span class="set-label">Longest an armed command waits</span>
+        <span class="set-help">If the vehicle never slows down in time, the cut-off expires instead of firing later.</span>
+        <span class="set-input"><input type="number" min="10" max="1440" [(ngModel)]="settingsDraft.armedMaxMinutes" [disabled]="!canEditSettings"> min</span>
+      </label>
+      <label class="set">
+        <span class="set-label">Delivery window for cut-off</span>
+        <span class="set-help">A cut-off the tracker has not received in this time expires. Never sent late.</span>
+        <span class="set-input"><input type="number" min="2" max="120" [(ngModel)]="settingsDraft.criticalExpiryMinutes" [disabled]="!canEditSettings"> min</span>
+      </label>
+    </div>
+
+    <div class="set-foot" *ngIf="canEditSettings">
+      <button type="button" class="btn" (click)="resetSettingsDraft()">Use recommended</button>
+      <button type="button" class="btn btn-primary" [disabled]="!settingsDirty || settingsSaving" (click)="saveSettings()">
+        <mat-spinner diameter="16" *ngIf="settingsSaving"></mat-spinner>Save settings
+      </button>
+    </div>
+
+    <div class="set-note">
+      <b>Other commands</b> expire on their own: restore engine, restart and custom commands after 30 minutes,
+      report-interval / server / time-zone changes after 12 hours, information requests after 5 minutes.
+      Asking to restore the engine always cancels a cut-off that is still waiting.
+    </div>
+  </section>
+
+  <!-- ═════════ SEND DIALOG ═════════ -->
+  <div class="overlay" *ngIf="dialog as c" (click)="closeDialog()">
+    <div class="modal" [ngClass]="riskClass(c.risk)" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <mat-icon>{{ c.icon }}</mat-icon>
+        <div>
+          <h3>{{ c.label }}</h3>
+          <p>{{ vehicleTitle(selected) }}<span *ngIf="selected?.plateNumber"> · {{ selected?.plateNumber }}</span></p>
+        </div>
+        <button type="button" class="icon-btn" (click)="closeDialog()" aria-label="Close"><mat-icon>close</mat-icon></button>
+      </div>
+
+      <div class="modal-body">
+        <p class="modal-hint">{{ c.hint }}</p>
+
+        <ng-container *ngIf="c.risk === 'Critical'">
+          <ul class="checks">
+            <li *ngFor="let k of safetyChecks" [class.ok]="k.ok">
+              <mat-icon>{{ k.ok ? 'check_circle' : 'schedule' }}</mat-icon>
+              <span><b>{{ k.label }}</b><small>{{ k.detail }}</small></span>
+            </li>
+          </ul>
+          <div class="callout callout-amber" *ngIf="willArm">
+            <mat-icon>hourglass_top</mat-icon>
+            <span>This will be <b>armed</b>, not sent now. It goes out automatically once a fresh position shows the vehicle below
+              {{ settings.engineCutoffMaxSpeedKmh }} km/h, or expires after {{ settings.armedMaxMinutes }} min.</span>
+          </div>
+          <div class="callout" *ngIf="needsSecondPerson">
+            <mat-icon>how_to_reg</mat-icon>
+            <span>A second person must approve this before anything is sent.</span>
+          </div>
+        </ng-container>
+
+        <label class="field" *ngFor="let f of c.fields">{{ f.label }}
+          <input type="text" [(ngModel)]="dialogAttrs[f.key]" [placeholder]="f.placeholder">
+        </label>
+
+        <label class="field">Reason <span class="req" *ngIf="c.risk !== 'Safe'">required</span>
+          <select [(ngModel)]="dialogReason">
+            <option value="">Choose a reason…</option>
+            <option *ngFor="let r of reasons" [value]="r">{{ r }}</option>
+          </select>
+        </label>
+        <label class="field">Note <span class="req" *ngIf="dialogReason === 'Other'">required</span>
+          <textarea rows="2" [(ngModel)]="dialogNote" maxlength="500" placeholder="Optional — saved in the activity log"></textarea>
+        </label>
+
+        <label class="field" *ngIf="c.risk === 'Critical' && confirmPhrase">
+          Type <b class="mono">{{ confirmPhrase }}</b> to confirm
+          <input type="text" [(ngModel)]="dialogConfirmText" autocomplete="off" [placeholder]="confirmPhrase">
+        </label>
+      </div>
+
+      <div class="modal-foot">
+        <button type="button" class="btn" (click)="closeDialog()" [disabled]="sending">Cancel</button>
+        <button type="button" class="btn" [ngClass]="c.risk === 'Critical' ? 'btn-danger' : 'btn-primary'"
+                [disabled]="!canSubmit()" (click)="submit()">
+          <mat-spinner diameter="16" *ngIf="sending"></mat-spinner>
+          {{ c.risk === 'Critical' ? (needsSecondPerson ? 'Request approval' : (willArm ? 'Arm ' + c.label.toLowerCase() : c.label + ' now')) : 'Send' }}
+        </button>
+      </div>
+    </div>
   </div>
 
-  </ng-container>
-
+  <!-- ═════════ DETAIL DRAWER ═════════ -->
+  <div class="overlay overlay-right" *ngIf="drawer as a" (click)="closeDrawer()">
+    <aside class="drawer" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <span class="risk" [ngClass]="riskClass(a.risk)">{{ a.risk }}</span>
+        <div>
+          <h3>{{ a.label }}</h3>
+          <p>{{ a.vehicleName || a.deviceName }}<span *ngIf="a.plateNumber"> · {{ a.plateNumber }}</span></p>
+        </div>
+        <button type="button" class="icon-btn" (click)="closeDrawer()" aria-label="Close"><mat-icon>close</mat-icon></button>
+      </div>
+      <div class="drawer-body">
+        <span class="badge badge-lg" [ngClass]="statusClass(a.status)">{{ statusLabel(a.status) }}</span>
+        <ol class="timeline">
+          <li><b>Requested</b> {{ a.requestedAt | date:'medium' }} by {{ a.requestedByName || a.requestedBy || 'system' }}<span *ngIf="a.source"> · {{ a.source }}</span></li>
+          <li *ngIf="a.approvedAt"><b>{{ a.status === 'cancelled' && !a.armedAt ? 'Decided' : 'Approved' }}</b> {{ a.approvedAt | date:'medium' }} by {{ a.approvedByName || a.approvedBy }}</li>
+          <li *ngIf="a.armedAt"><b>Armed</b> {{ a.armedAt | date:'medium' }}<span *ngIf="a.armedReason"> — {{ a.armedReason }}</span></li>
+          <li *ngIf="a.lastResponseAt"><b>Device replied</b> {{ a.lastResponseAt | date:'medium' }}</li>
+          <li *ngIf="a.completedAt"><b>Completed</b> {{ a.completedAt | date:'medium' }}</li>
+          <li *ngIf="isOpen(a) && a.expiresAt"><b>Expires</b> {{ a.expiresAt | date:'medium' }} ({{ until(a.expiresAt) }})</li>
+        </ol>
+        <dl class="kv">
+          <dt>Reason</dt><dd>{{ a.reason || '—' }}</dd>
+          <dt>Note</dt><dd>{{ a.note || '—' }}</dd>
+          <dt>Channel</dt><dd>{{ a.transport || '—' }}</dd>
+          <dt>Attempts</dt><dd>{{ a.retryCount }} of {{ a.maxRetries }}</dd>
+          <dt *ngIf="a.batchId">Bulk batch</dt><dd *ngIf="a.batchId" class="mono">{{ a.batchId }}</dd>
+          <dt *ngIf="a.errorMessage">Problem</dt><dd *ngIf="a.errorMessage" class="err">{{ a.errorMessage }}</dd>
+        </dl>
+        <div class="reply-box" *ngIf="a.lastResponse"><small>Device reply</small><pre>{{ a.lastResponse }}</pre></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-primary" *ngIf="canDecide(a) && !isMine(a)" (click)="decide(a, true)">Approve</button>
+        <button type="button" class="btn" *ngIf="canDecide(a)" (click)="decide(a, false)">Reject</button>
+        <button type="button" class="btn" *ngIf="canCancel(a)" (click)="cancel(a)">Cancel command</button>
+        <button type="button" class="btn" *ngIf="canRetry(a)" (click)="retry(a)">Send again</button>
+      </div>
+    </aside>
+  </div>
 </div>

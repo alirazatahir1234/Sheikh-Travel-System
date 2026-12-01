@@ -23,7 +23,24 @@ public static class DependencyInjection
         RegisterValidators(services, assembly);
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(RequestLoggingBehavior<,>));
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
+        // Read-only companies: commands from tenant users stop here with 402.
+        services.AddTransient(typeof(IPipelineBehavior<,>), typeof(Features.Subscriptions.SubscriptionEntitlementBehavior<,>));
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(AuditLoggingBehavior<,>));
+
+        // TravelNexus application services
+        services.AddScoped<Features.TravelNexus.Common.ITravelBranchScopeResolver, Features.TravelNexus.Common.TravelBranchScopeResolver>();
+        services.AddScoped<Features.TravelNexus.Travelers.Commands.TravelTravelerGuard>();
+        services.AddScoped<Features.TravelNexus.Enquiries.Commands.TravelEnquiryGuard>();
+        services.AddScoped<Features.TravelNexus.VisaCases.Commands.TravelVisaCaseGuard>();
+        services.AddScoped<Features.TravelNexus.Documents.TravelDocumentPlanner>();
+        services.AddScoped<Features.TravelNexus.Documents.Commands.TravelDocumentGuard>();
+        services.AddScoped<Features.TravelNexus.Checklists.Commands.TravelChecklistGuard>();
+        services.AddScoped<Features.TravelNexus.Groups.Commands.TravelGroupGuard>();
+        services.AddScoped<Features.TravelNexus.Bookings.Commands.TravelBookingGuard>();
+        services.AddScoped<Features.TravelNexus.Finance.Commands.TravelFinanceGuard>();
+        services.AddScoped<Features.TravelNexus.SupplierFinance.Commands.TravelSupplierFinanceGuard>();
+        services.AddScoped<Features.TravelNexus.Profitability.TravelProfitabilityService>();
+        services.AddScoped<Features.TravelNexus.Reminders.ITravelReminderRunner, Features.TravelNexus.Reminders.TravelReminderDispatcher>();
 
         return services;
     }

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/bookings_api.dart';
 import '../domain/booking_models.dart';
+import '../../auth/data/session_scope.dart';
 
 class BookingsState {
   const BookingsState({
@@ -69,12 +70,18 @@ class BookingsState {
   }
 }
 
-final bookingsProvider = AsyncNotifierProvider<BookingsNotifier, BookingsState>(
-    BookingsNotifier.new);
+final bookingsProvider =
+    AsyncNotifierProvider.autoDispose<BookingsNotifier, BookingsState>(
+        BookingsNotifier.new);
 
-class BookingsNotifier extends AsyncNotifier<BookingsState> {
+class BookingsNotifier extends AutoDisposeAsyncNotifier<BookingsState> {
   @override
-  Future<BookingsState> build() => _load();
+  Future<BookingsState> build() {
+    if (ref.keepAliveForSession() == null) {
+      return Future.value(const BookingsState());
+    }
+    return _load();
+  }
 
   Future<BookingsState> _load() async {
     final items = await ref.read(bookingsApiProvider).list();
@@ -118,6 +125,9 @@ class BookingsNotifier extends AsyncNotifier<BookingsState> {
 }
 
 final bookingDetailProvider =
-    FutureProvider.family<BookingDetail, int>((ref, id) {
+    FutureProvider.autoDispose.family<BookingDetail, int>((ref, id) {
+  if (ref.keepAliveForSession() == null) {
+    return Future.error(StateError('Not signed in'));
+  }
   return ref.watch(bookingsApiProvider).getById(id);
 });

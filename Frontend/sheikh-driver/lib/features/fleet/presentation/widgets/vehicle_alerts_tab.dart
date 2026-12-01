@@ -9,9 +9,12 @@ import '../../../../shared/widgets/sg_ui.dart';
 import '../../../alerts/data/gps_alerts_api.dart';
 import '../../../alerts/domain/alert_display.dart';
 import '../../../alerts/domain/gps_alert_models.dart';
+import '../../../../core/time/tenant_time.dart';
+import '../../../auth/data/session_scope.dart';
 
-final vehicleAlertsTabProvider = FutureProvider.family<List<GpsAlertEvent>,
-    ({int vehicleId, String preset})>((ref, args) {
+final vehicleAlertsTabProvider = FutureProvider.autoDispose
+    .family<List<GpsAlertEvent>, ({int vehicleId, String preset})>((ref, args) {
+  if (ref.keepAliveForSession() == null) return Future.value(const []);
   return ref.read(gpsAlertsApiProvider).listEvents(
         vehicleId: args.vehicleId,
         datePreset: args.preset,
@@ -226,7 +229,7 @@ class _VehicleAlertsTabState extends ConsumerState<VehicleAlertsTab> {
                       (_SeverityFilter.info, 'Info'),
                     ])
                       Padding(
-                        padding: const EdgeInsets.only(right: 8),
+                        padding: const EdgeInsetsDirectional.only(end: 8),
                         child: ChoiceChip(
                           label: Text(lane.$2),
                           selected: _severity == lane.$1,
@@ -525,10 +528,10 @@ class _AlertIncidentCard extends StatelessWidget {
         ? meta.description
         : (a.message.trim().isNotEmpty ? a.message : 'Alert recorded.');
 
-    final startLocal = a.timestamp.toLocal();
+    final startLocal = TenantTime.inZone(a.timestamp);
     String whenLine;
     if (incident.isOfflineIncident && incident.endedAt != null) {
-      final endLocal = incident.endedAt!.toLocal();
+      final endLocal = TenantTime.inZone(incident.endedAt!);
       final sameDay = startLocal.year == endLocal.year &&
           startLocal.month == endLocal.month &&
           startLocal.day == endLocal.day;
@@ -579,7 +582,7 @@ class _AlertIncidentCard extends StatelessWidget {
                 child: Text(
                   alertSeverityLabel(sev),
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: 11,
                     fontWeight: FontWeight.w800,
                     color: sevColor,
                   ),
@@ -651,7 +654,7 @@ class _AlertIncidentCard extends StatelessWidget {
                 const SizedBox(width: 6),
                 Text(
                   a.acknowledgedAt != null
-                      ? 'Acknowledged · ${df.format(a.acknowledgedAt!.toLocal())}'
+                      ? 'Acknowledged · ${df.format(TenantTime.inZone(a.acknowledgedAt!))}'
                       : 'Acknowledged',
                   style: const TextStyle(
                     fontSize: 12,

@@ -16,10 +16,18 @@ import '../vehicle_detail_screen.dart';
 import 'fleet_kpi_strip.dart';
 import 'live_map_location.dart';
 import 'vehicle_comms_buttons.dart';
+import '../../../../core/time/tenant_time.dart';
+import '../../../auth/data/session_scope.dart';
+import '../../../auth/data/auth_repository.dart';
 
 /// Cached reverse-geocode lookup; keyed by rounded coordinate string so that
 /// small position drift does not trigger a new API call on every update.
-final _reverseGeocodeCache = <String, ReverseGeocodeInfo>{};
+/// Lives for the signed-in account only.
+final _reverseGeocodeCacheProvider =
+    Provider.autoDispose<Map<String, ReverseGeocodeInfo>>((ref) {
+  ref.keepAliveForSession();
+  return <String, ReverseGeocodeInfo>{};
+});
 
 /// Resolves a street address for the live-map vehicle sheet.
 ///
@@ -28,8 +36,9 @@ final _reverseGeocodeCache = <String, ReverseGeocodeInfo>{};
 final vehicleLocationProvider = FutureProvider.autoDispose
     .family<ReverseGeocodeInfo?, ({int vehicleId, String coordKey})>(
   (ref, args) async {
+    final reverseGeocodeCache = ref.watch(_reverseGeocodeCacheProvider);
     // 1. Serve from memory cache first (survives rebuild / position drift)
-    final cached = _reverseGeocodeCache[args.coordKey];
+    final cached = reverseGeocodeCache[args.coordKey];
     if (cached != null) return cached;
 
     // Prefer hub roster address when already street-level (no extra API call).
@@ -45,7 +54,7 @@ final vehicleLocationProvider = FutureProvider.autoDispose
         inline.isNotEmpty &&
         !liveMapAddressNeedsReverseGeocode(inline)) {
       final result = ReverseGeocodeInfo(formattedAddress: inline);
-      _reverseGeocodeCache[args.coordKey] = result;
+      reverseGeocodeCache[args.coordKey] = result;
       return result;
     }
 
@@ -68,7 +77,7 @@ final vehicleLocationProvider = FutureProvider.autoDispose
       if (formatted.isEmpty || isLiveMapCoordsOnlyAddress(formatted)) {
         return null;
       }
-      _reverseGeocodeCache[args.coordKey] = info;
+      reverseGeocodeCache[args.coordKey] = info;
       return info;
     } catch (_) {
       return null;
@@ -79,12 +88,14 @@ final vehicleLocationProvider = FutureProvider.autoDispose
 /// Cached today's trip analytics for a vehicle (keyed by vehicle + calendar day).
 final vehicleTodayAnalyticsProvider = FutureProvider.autoDispose
     .family<TripAnalyticsSummary?, int>((ref, vehicleId) async {
+  // Dropped with the session, whatever is left of the 8-minute cache.
+  if (ref.watch(sessionScopeKeyProvider) == null) return null;
   final link = ref.keepAlive();
   final timer = Timer(const Duration(minutes: 8), link.close);
   ref.onDispose(timer.cancel);
 
   final now = DateTime.now();
-  final from = DateTime(now.year, now.month, now.day).toUtc();
+  final from = TenantTime.dayBoundsUtc(now).$1.toUtc();
   final bundle = await ref.read(fleetApiProvider).getTripAnalytics(
         vehicleId,
         from: from,
@@ -318,7 +329,7 @@ class _VehicleLiveMapSheetState extends ConsumerState<VehicleLiveMapSheet> {
                             ),
                             const SizedBox(height: 8),
                             Align(
-                              alignment: Alignment.centerLeft,
+                              alignment: AlignmentDirectional.centerStart,
                               child: Wrap(
                                 spacing: 6,
                                 runSpacing: 6,
@@ -355,7 +366,7 @@ class _VehicleLiveMapSheetState extends ConsumerState<VehicleLiveMapSheet> {
                             ),
                             const SizedBox(height: 10),
                             Align(
-                              alignment: Alignment.centerLeft,
+                              alignment: AlignmentDirectional.centerStart,
                               child: Wrap(
                                 spacing: 8,
                                 runSpacing: 8,
@@ -822,7 +833,7 @@ class _StatsGrid extends StatelessWidget {
                       Text(
                         s.label,
                         style: TextStyle(
-                          fontSize: 10,
+                          fontSize: 11,
                           color: context.sg.textMuted,
                           fontWeight: FontWeight.w600,
                         ),

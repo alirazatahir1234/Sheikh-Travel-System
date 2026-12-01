@@ -1,18 +1,21 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/providers/app_lifecycle_provider.dart';
 import '../../auth/data/auth_repository.dart';
 import '../data/dashboard_api.dart';
 import '../domain/dashboard_models.dart';
 import '../domain/dashboard_role.dart';
+import '../../auth/data/session_scope.dart';
 
 final dashboardProvider =
-    AsyncNotifierProvider<DashboardNotifier, RoleDashboardData>(
+    AsyncNotifierProvider.autoDispose<DashboardNotifier, RoleDashboardData>(
         DashboardNotifier.new);
 
-class DashboardNotifier extends AsyncNotifier<RoleDashboardData> {
+class DashboardNotifier extends AutoDisposeAsyncNotifier<RoleDashboardData> {
   @override
   Future<RoleDashboardData> build() {
+    ref.keepAliveForSession();
     // Re-fetch whenever auth session changes (staff ↔ driver, login/logout).
     final session = ref.watch(fleetSessionProvider);
     if (session == null) {
@@ -26,20 +29,32 @@ class DashboardNotifier extends AsyncNotifier<RoleDashboardData> {
       );
     }
     if (session.isGpsOperator || session.isOwnerTracking) {
+      // The owner dashboard fans out to ~12 endpoints; only poll while the
+      // app is on screen, and catch up once when it comes back.
       final timer = Timer.periodic(const Duration(seconds: 25), (_) {
-        silentRefresh();
+        if (ref.read(appForegroundProvider)) silentRefresh();
       });
       ref.onDispose(timer.cancel);
+      ref.listen<bool>(appForegroundProvider, (prev, next) {
+        if (next && prev == false) silentRefresh();
+      });
     }
     return _fetch();
   }
 
+  bool _silentInFlight = false;
+
   Future<void> silentRefresh() async {
     if (!ref.read(authRepositoryProvider).isLoggedIn) return;
+    if (_silentInFlight) return;
+    _silentInFlight = true;
     try {
       final next = await _fetch();
       state = AsyncData(next);
-    } catch (_) {}
+    } catch (_) {
+    } finally {
+      _silentInFlight = false;
+    }
   }
 
   Future<RoleDashboardData> _fetch() =>

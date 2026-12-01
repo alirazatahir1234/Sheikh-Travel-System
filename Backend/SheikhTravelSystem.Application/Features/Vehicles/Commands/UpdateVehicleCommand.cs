@@ -22,6 +22,11 @@ public class UpdateVehicleCommandValidator : AbstractValidator<UpdateVehicleComm
     public UpdateVehicleCommandValidator()
     {
         RuleFor(x => x.Id).GreaterThan(0);
+        RuleFor(x => x.Vehicle.Year)
+            .Must(VehicleYearRule.IsValid)
+            .When(x => x.Vehicle.Year.HasValue)
+            .WithMessage(VehicleYearRule.Message);
+        RuleFor(x => x.Vehicle.SeatingCapacity).LessThanOrEqualTo(100);
         RuleFor(x => x.Vehicle.Name).NotEmpty().MaximumLength(100);
         RuleFor(x => x.Vehicle.RegistrationNumber)
             .NotEmpty()
@@ -60,7 +65,10 @@ public class UpdateVehicleCommandHandler(
 {
     public async Task<ApiResponse<bool>> Handle(UpdateVehicleCommand request, CancellationToken cancellationToken)
     {
-        var dto = request.Vehicle;
+        var dto = request.Vehicle with
+        {
+            RegistrationNumber = PlateNumberNormalizer.Normalize(request.Vehicle.RegistrationNumber)
+        };
 
         var currentTenantId = await vehicleRepository.GetTenantIdAsync(request.Id, cancellationToken);
         if (!currentTenantId.HasValue)
@@ -82,15 +90,11 @@ public class UpdateVehicleCommandHandler(
 
     private int ResolveTargetTenantId(int currentTenantId, int? companyId)
     {
-        if (!platformScope.IsSuperAdmin)
+        if (companyId is int cid && cid > 0 && cid != currentTenantId)
         {
-            if (companyId is int requested && requested > 0 && requested != currentTenantId)
-                throw new ForbiddenException("You cannot move vehicles to another company.");
-            return currentTenantId;
-        }
-
-        if (companyId is int cid && cid > 0)
+            platformScope.EnsureTenantAccess(cid);
             return cid;
+        }
 
         return currentTenantId;
     }

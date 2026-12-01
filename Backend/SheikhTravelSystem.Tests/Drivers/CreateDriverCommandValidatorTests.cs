@@ -41,6 +41,34 @@ public class CreateDriverCommandValidatorTests
         result.Errors.Should().Contain(e => e.PropertyName.Contains("FirstName"));
     }
 
+    [Theory]
+    [InlineData("abc-xyz")]
+    [InlineData("0300-abc4567")]
+    [InlineData("12")]
+    public void Validate_PhoneThatIsNotANumber_ShouldFail(string phone)
+    {
+        var cmd = new CreateDriverCommand(ValidCommand().Driver with { Phone = phone });
+        _validator.Validate(cmd).Errors.Should().Contain(e => e.PropertyName.Contains("Phone"));
+    }
+
+    [Theory]
+    [InlineData("03001234567")]
+    [InlineData("+92 300 1234567")]
+    [InlineData("0300-1234567")]
+    [InlineData("(042) 3571 0000")]
+    public void Validate_FormattedPhone_ShouldPass(string phone)
+    {
+        var cmd = new CreateDriverCommand(ValidCommand().Driver with { Phone = phone });
+        _validator.Validate(cmd).IsValid.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Validate_FutureHireDate_ShouldFail()
+    {
+        var cmd = new CreateDriverCommand(ValidCommand().Driver with { HireDate = new DateTime(2031, 1, 1) });
+        _validator.Validate(cmd).Errors.Should().Contain(e => e.PropertyName.Contains("HireDate"));
+    }
+
     [Fact]
     public void Validate_ExpiredLicense_ShouldFail()
     {

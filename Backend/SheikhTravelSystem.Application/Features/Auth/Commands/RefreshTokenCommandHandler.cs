@@ -15,6 +15,8 @@ public class RefreshTokenCommandHandler(
     IAuthSessionService authSessions,
     IJwtTokenService jwtTokenService,
     IUserAccessService userAccessService,
+    IPlatformRepository platformRepository,
+    SheikhTravelSystem.Application.Features.Subscriptions.IEntitlementService entitlements,
     IConfiguration configuration) : IRequestHandler<RefreshTokenCommand, ApiResponse<LoginResponse>>
 {
     public async Task<ApiResponse<LoginResponse>> Handle(RefreshTokenCommand request, CancellationToken cancellationToken)
@@ -44,6 +46,13 @@ public class RefreshTokenCommandHandler(
         }
 
         var access = await userAccessService.ResolveAsync(user.Id, user.TenantId, cancellationToken);
+        // The subscription decides who may sign in. Platform staff (a platform-scope permission
+        // on a platform-tenant account) are never blocked by a company's status.
+        var blocked = await SheikhTravelSystem.Application.Features.Subscriptions.SubscriptionLoginGate.CheckAsync(
+            platformRepository, entitlements, user.TenantId, access.Permissions, cancellationToken);
+        if (blocked is { } gate)
+            return ApiResponse<LoginResponse>.FailResponse(gate.Message, code: gate.Code);
+
         var newRefreshToken = jwtTokenService.GenerateRefreshToken();
         var expiryDays = int.TryParse(configuration["JwtSettings:RefreshTokenExpiryDays"], out var days) ? days : 7;
         var refreshExpiry = DateTime.UtcNow.AddDays(expiryDays);

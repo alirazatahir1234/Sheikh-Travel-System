@@ -505,10 +505,10 @@ public class TenantModuleManagementController : BaseApiController
     [RequirePermission(PlatformPermissions.TenantsManage)]
     [HttpPut("modules")]
     public async Task<IActionResult> SetModules(int tenantId, [FromBody] SetTenantModulesRequest request)
-        => Ok(await Mediator.Send(new SetTenantModulesCommand(tenantId, request.ModuleCodes)));
+        => Ok(await Mediator.Send(new SetTenantModulesCommand(tenantId, request.ModuleCodes, request.Reason)));
 }
 
-public record SetTenantModulesRequest(IReadOnlyList<string> ModuleCodes);
+public record SetTenantModulesRequest(IReadOnlyList<string> ModuleCodes, string? Reason = null);
 
 [Authorize]
 [RequirePermission(PlatformPermissions.TenantsManage)]
@@ -516,10 +516,6 @@ public record SetTenantModulesRequest(IReadOnlyList<string> ModuleCodes);
 [Route("api/platform/subscriptions")]
 public class SubscriptionsController : BaseApiController
 {
-    [HttpGet]
-    public async Task<IActionResult> GetAll()
-        => Ok(await Mediator.Send(new GetSubscriptionCatalogQuery()));
-
     [HttpGet("catalog")]
     public async Task<IActionResult> GetCatalog()
         => Ok(await Mediator.Send(new GetSubscriptionCatalogQuery()));
@@ -551,11 +547,6 @@ public class LicenseController : BaseApiController
 public class TenantSubscriptionController : BaseApiController
 {
     [RequirePermission(PlatformPermissions.TenantsManage)]
-    [HttpGet("subscription")]
-    public async Task<IActionResult> GetSubscription(int tenantId)
-        => Ok(await Mediator.Send(new GetSubscriptionOverviewQuery(tenantId)));
-
-    [RequirePermission(PlatformPermissions.TenantsManage)]
     [HttpGet("license")]
     public async Task<IActionResult> GetLicense(int tenantId)
         => Ok(await Mediator.Send(new GetCompanyLicenseQuery(tenantId)));
@@ -564,32 +555,7 @@ public class TenantSubscriptionController : BaseApiController
     [HttpGet("license/summary")]
     public async Task<IActionResult> GetLicenseSummary(int tenantId)
         => Ok(await Mediator.Send(new GetLicenseSummaryQuery(tenantId)));
-
-    [RequirePermission(PlatformPermissions.TenantsManage)]
-    [HttpPost("subscription/action")]
-    public async Task<IActionResult> UpdateSubscription(int tenantId, [FromBody] UpdateSubscriptionRequest request)
-    {
-        if (!Enum.TryParse<SubscriptionAction>(request.Action, ignoreCase: true, out var action))
-            return BadRequest(ApiResponse<bool>.FailResponse($"Unknown action '{request.Action}'."));
-
-        return Ok(await Mediator.Send(new UpdateSubscriptionCommand(
-            tenantId, action, request.PlanName, request.MonthlyAmount, request.AutoRenew, request.BillingCycle)));
-    }
-
-    [RequirePermission(PlatformPermissions.TenantsManage)]
-    [HttpPost("subscription/invoices/{invoiceId:int}/mark-paid")]
-    public async Task<IActionResult> MarkSubscriptionInvoicePaid(
-        int tenantId, int invoiceId, [FromBody] MarkSubscriptionInvoicePaidRequest? request)
-        => Ok(await Mediator.Send(new MarkTenantSubscriptionInvoicePaidCommand(
-            tenantId, invoiceId, request?.PaymentMethod, request?.Reference)));
-
-    [RequirePermission(PlatformPermissions.TenantsManage)]
-    [HttpPost("subscription/invoices/{invoiceId:int}/email")]
-    public async Task<IActionResult> EmailSubscriptionInvoice(int tenantId, int invoiceId)
-        => Ok(await Mediator.Send(new SendTenantSubscriptionInvoiceEmailCommand(tenantId, invoiceId)));
 }
-
-public record MarkSubscriptionInvoicePaidRequest(string? PaymentMethod, string? Reference);
 
 [Authorize]
 [RequirePermission(PlatformPermissions.TenantsManage)]
@@ -601,13 +567,6 @@ public class SubscriptionBillingController : BaseApiController
     public async Task<IActionResult> RevenueDashboard()
         => Ok(await Mediator.Send(new GetSubscriptionRevenueDashboardQuery()));
 }
-
-public record UpdateSubscriptionRequest(
-    string Action,
-    string? PlanName,
-    decimal? MonthlyAmount,
-    bool? AutoRenew,
-    string? BillingCycle);
 
 [Authorize]
 [ApiController]

@@ -91,9 +91,19 @@ public static class DependencyInjection
         services.AddScoped<IDriverPerformanceScoringRepository, DriverPerformanceScoringRepository>();
         services.AddScoped<IAlertModuleGate, SheikhTravelSystem.Infrastructure.Services.Gps.AlertModuleGate>();
         services.AddScoped<IGpsAlertWriter, SheikhTravelSystem.Infrastructure.Services.Gps.GpsAlertWriter>();
+        services.AddScoped<IGeofenceWorkspaceRepository, GeofenceWorkspaceRepository>();
+        services.AddScoped<SheikhTravelSystem.Application.Features.GpsTracking.Services.IGeofenceAlertNotifier,
+            SheikhTravelSystem.Infrastructure.Services.Gps.GeofenceAlertNotifier>();
         services.AddScoped<SheikhTravelSystem.Application.Features.Drivers.Services.IDriverTelematicsEnforcementService,
             SheikhTravelSystem.Infrastructure.Services.Drivers.DriverTelematicsEnforcementService>();
-        services.AddScoped<IGpsPositionIngestionHelper, SheikhTravelSystem.Infrastructure.Services.Gps.GpsPositionIngestionHelper>();
+        services.AddScoped<SheikhTravelSystem.Infrastructure.Services.Gps.GpsPositionIngestionHelper>();
+        // Positions pass the subscription's GPS-intake switch first (a pass-through unless
+        // SubscriptionManagement:GpsIntakeEnforcement is on).
+        services.AddScoped<IGpsPositionIngestionHelper>(sp =>
+            new SheikhTravelSystem.Infrastructure.Services.Subscriptions.SubscriptionAwarePositionIngestion(
+                sp.GetRequiredService<SheikhTravelSystem.Infrastructure.Services.Gps.GpsPositionIngestionHelper>(),
+                sp.GetRequiredService<SheikhTravelSystem.Application.Features.Subscriptions.IEntitlementService>(),
+                sp.GetRequiredService<Microsoft.Extensions.Options.IOptionsMonitor<SheikhTravelSystem.Application.Features.Subscriptions.SubscriptionManagementOptions>>()));
         services.AddScoped<IGpsDeviceTelemetryUpdater, SheikhTravelSystem.Infrastructure.Services.Gps.GpsDeviceTelemetryUpdater>();
         services.AddScoped<IGpsCommandSafetyChecker, SheikhTravelSystem.Infrastructure.Services.Gps.GpsCommandSafetyChecker>();
         services.AddScoped<IGpsFleetStatusCalculator, SheikhTravelSystem.Infrastructure.Services.Gps.GpsFleetStatusCalculator>();
@@ -101,6 +111,9 @@ public static class DependencyInjection
         services.AddScoped<IGpsTraccarFleetFetcher, SheikhTravelSystem.Infrastructure.Services.Gps.GpsTraccarFleetFetcher>();
         services.AddScoped<IGpsTripPersistenceService, SheikhTravelSystem.Infrastructure.Services.Gps.GpsTripPersistenceService>();
         services.AddScoped<IFleetTripModeRepository, FleetTripModeRepository>();
+        services.Configure<SheikhTravelSystem.Application.Common.LocalizationOptions>(
+            configuration.GetSection(SheikhTravelSystem.Application.Common.LocalizationOptions.SectionName));
+        services.AddScoped<ITenantTimeZoneResolver, SheikhTravelSystem.Infrastructure.Services.TenantTimeZoneResolver>();
         services.AddScoped<ITripVehicleQueryHelper, SheikhTravelSystem.Infrastructure.Services.Gps.TripVehicleQueryHelper>();
         services.AddScoped<IPublicLeadRepository, PublicLeadRepository>();
         services.AddScoped<ITrackingRepository, TrackingRepository>();
@@ -118,6 +131,29 @@ public static class DependencyInjection
             SheikhTravelSystem.Application.Features.TripFeedback.TripFeedbackAutomation>();
         services.AddScoped<IDriverSettlementRepository, DriverSettlementRepository>();
         services.AddScoped<IRentalRepository, RentalRepository>();
+        services.AddScoped<ITravelConfigRepository, Persistence.Repositories.TravelNexus.TravelConfigRepository>();
+        services.AddScoped<ITravelCustomerRepository, Persistence.Repositories.TravelNexus.TravelCustomerRepository>();
+        services.AddScoped<ITravelTravelerRepository, Persistence.Repositories.TravelNexus.TravelTravelerRepository>();
+        services.AddScoped<ITravelEnquiryRepository, Persistence.Repositories.TravelNexus.TravelEnquiryRepository>();
+        services.AddScoped<ITravelVisaCaseRepository, Persistence.Repositories.TravelNexus.TravelVisaCaseRepository>();
+        services.AddScoped<ITravelChecklistRepository, Persistence.Repositories.TravelNexus.TravelChecklistRepository>();
+        services.AddScoped<ITravelDocumentRepository, Persistence.Repositories.TravelNexus.TravelDocumentRepository>();
+        services.AddScoped<ITravelHotelRepository, Persistence.Repositories.TravelNexus.TravelHotelRepository>();
+        services.AddScoped<ITravelPackageRepository, Persistence.Repositories.TravelNexus.TravelPackageRepository>();
+        services.AddScoped<ITravelGroupRepository, Persistence.Repositories.TravelNexus.TravelGroupRepository>();
+        services.AddScoped<ITravelSupplierRepository, Persistence.Repositories.TravelNexus.TravelSupplierRepository>();
+        services.AddScoped<ITravelBookingRepository, Persistence.Repositories.TravelNexus.TravelBookingRepository>();
+        services.AddScoped<ITravelInvoiceRepository, Persistence.Repositories.TravelNexus.TravelInvoiceRepository>();
+        services.AddScoped<ITravelPaymentRepository, Persistence.Repositories.TravelNexus.TravelPaymentRepository>();
+        services.AddScoped<ITravelSupplierSetupRepository, Persistence.Repositories.TravelNexus.TravelSupplierSetupRepository>();
+        services.AddScoped<ITravelSupplierBillRepository, Persistence.Repositories.TravelNexus.TravelSupplierBillRepository>();
+        services.AddScoped<ITravelSupplierPaymentRepository, Persistence.Repositories.TravelNexus.TravelSupplierPaymentRepository>();
+        services.AddScoped<ITravelCommissionRepository, Persistence.Repositories.TravelNexus.TravelCommissionRepository>();
+        services.AddScoped<ITravelProfitabilityRepository, Persistence.Repositories.TravelNexus.TravelProfitabilityRepository>();
+        services.AddScoped<ITravelReminderRepository, Persistence.Repositories.TravelNexus.TravelReminderRepository>();
+        services.AddScoped<ITravelDashboardRepository, Persistence.Repositories.TravelNexus.TravelDashboardRepository>();
+        services.AddScoped<ITravelReportRepository, Persistence.Repositories.TravelNexus.TravelReportRepository>();
+        services.AddHostedService<Services.TravelNexus.TravelReminderHostedService>();
         services.AddScoped<IDriverWalletRepository, DriverWalletRepository>();
         services.AddScoped<IDriverCashOutDisbursementService, StubDriverCashOutDisbursementService>();
         services.AddScoped<IPricingRepository, PricingRepository>();
@@ -164,7 +200,6 @@ public static class DependencyInjection
         services.AddScoped<IDataScopeEngine, DataScopeEngine>();
         services.AddScoped<ISecurityEngine, SecurityEngine>();
         services.AddScoped<ITenantModuleService, TenantModuleService>();
-        services.AddScoped<ISubscriptionBillingService, SubscriptionBillingService>();
         services.AddScoped<ITenantRoleSeedService, TenantRoleSeedService>();
         services.AddScoped<ITenantProvisioningService, TenantProvisioningService>();
         services.AddSingleton<IAuthorizationHandler, PermissionAuthorizationHandler>();
@@ -173,6 +208,7 @@ public static class DependencyInjection
         services.AddScoped<IDatabaseResetService, DatabaseResetService>();
         services.AddScoped<IAuditService, AuditService>();
         services.AddScoped<IAuditEngine, AuditEngine>();
+        services.AddScoped<IPiiRevealAudit, PiiRevealAudit>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<NotificationRecipientResolver>();
         services.AddScoped<INotificationRetentionService, NotificationRetentionService>();
@@ -341,7 +377,29 @@ public static class DependencyInjection
         services.AddScoped<IPaymentGatewayProvider, JazzCashPaymentGatewayService>();
         services.AddScoped<IPaymentGatewayProvider, EasyPaisaPaymentGatewayService>();
         services.AddScoped<IPaymentGatewayService, ConfiguredPaymentGatewayService>();
-        services.AddHostedService<SubscriptionBillingHostedService>();
+        // Subscription Management: one stored status per tenant, changed by the hourly lifecycle
+        // engine or by an audited platform command. Replaces the daily billing job.
+        services.Configure<SheikhTravelSystem.Application.Features.Subscriptions.SubscriptionManagementOptions>(
+            configuration.GetSection(SheikhTravelSystem.Application.Features.Subscriptions.SubscriptionManagementOptions.Section));
+        services.AddScoped<SheikhTravelSystem.Application.Features.Subscriptions.ISubscriptionRepository,
+            SheikhTravelSystem.Infrastructure.Persistence.Repositories.SubscriptionRepository>();
+        services.AddScoped<SheikhTravelSystem.Application.Features.Subscriptions.IEntitlementService,
+            SheikhTravelSystem.Infrastructure.Services.Subscriptions.EntitlementService>();
+        services.AddScoped<SheikhTravelSystem.Application.Features.Subscriptions.ISubscriptionModuleSync,
+            SheikhTravelSystem.Infrastructure.Services.Subscriptions.SubscriptionModuleSync>();
+        services.AddScoped<SheikhTravelSystem.Application.Features.Subscriptions.ISubscriptionNotifier,
+            SheikhTravelSystem.Infrastructure.Services.Subscriptions.SubscriptionNotifier>();
+        services.AddScoped<SheikhTravelSystem.Application.Features.Subscriptions.ISubscriptionRequestContext,
+            SheikhTravelSystem.Infrastructure.Authentication.SubscriptionRequestContext>();
+        services.AddScoped<SheikhTravelSystem.Application.Features.Subscriptions.SubscriptionOperations>();
+        services.AddScoped<SheikhTravelSystem.Application.Features.Subscriptions.SubscriptionModuleChoice>();
+        services.AddScoped<SheikhTravelSystem.Application.Features.Subscriptions.ISubscriptionLifecycle>(sp =>
+            sp.GetRequiredService<SheikhTravelSystem.Infrastructure.Services.Subscriptions.SubscriptionLifecycleRunner>());
+        services.AddScoped<SheikhTravelSystem.Infrastructure.Services.Subscriptions.ISubscriptionTraccarSync,
+            SheikhTravelSystem.Infrastructure.Services.Subscriptions.SubscriptionTraccarSync>();
+        services.AddScoped<SheikhTravelSystem.Infrastructure.Services.Subscriptions.SubscriptionLifecycleRunner>();
+        services.AddHostedService<SheikhTravelSystem.Infrastructure.Services.Subscriptions.SubscriptionLifecycleHostedService>();
+        services.AddHostedService<SheikhTravelSystem.Infrastructure.Services.Subscriptions.SubscriptionOutboxDispatcher>();
         services.AddHostedService<ComplianceReminderHostedService>();
         services.AddHostedService<MaintenanceAlertHostedService>();
         services.AddHostedService<PredictiveMaintenanceDriverNotifyHostedService>();
@@ -358,12 +416,15 @@ public static class DependencyInjection
         services.AddHostedService<GpsDailyRollupHostedService>();
         services.AddHostedService<SheikhTravelSystem.Infrastructure.Services.Gps.GpsAutoTripHostedService>();
         services.AddHostedService<GpsOfflineDetectionHostedService>();
+        services.AddHostedService<GeofenceRuleMonitorHostedService>();
         services.AddHostedService<FatigueEscalationHostedService>();
         services.AddHostedService<GpsCommandRetryHostedService>();
+        services.AddHostedService<GpsCommandArmingHostedService>();
         services.Configure<GpsSettings>(configuration.GetSection(GpsSettings.SectionName));
         services.Configure<FatigueDetectionSettings>(configuration.GetSection(FatigueDetectionSettings.SectionName));
         services.Configure<OcrOptions>(configuration.GetSection(OcrOptions.SectionName));
         services.Configure<FileStorageOptions>(configuration.GetSection(FileStorageOptions.SectionName));
+        services.Configure<TravelDocumentStorageOptions>(configuration.GetSection(TravelDocumentStorageOptions.SectionName));
         services.Configure<TranslatorOptions>(configuration.GetSection(TranslatorOptions.SectionName));
         services.AddHttpClient("PaddleOcr");
         services.AddHttpClient("AzureTranslator");
@@ -379,7 +440,7 @@ public static class DependencyInjection
 
         // Traccar GPS integration
         services.Configure<TraccarOptions>(configuration.GetSection(TraccarOptions.SectionName));
-        services.AddHttpClient<ITraccarClient, TraccarClient>((sp, client) =>
+        services.AddHttpClient<TraccarClient>((sp, client) =>
         {
             var opts = sp.GetRequiredService<IOptions<TraccarOptions>>().Value;
             if (opts.TryGetBaseUri(out var baseUri))
@@ -400,6 +461,12 @@ public static class DependencyInjection
             client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
             client.Timeout = TimeSpan.FromSeconds(90);
         });
+        // Trackers with a wrong clock (whole hours off) are corrected for every Traccar read.
+        services.AddSingleton<ITrackerClockSkewRegistry, TrackerClockSkewRegistry>();
+        services.AddTransient<ITraccarClient>(sp => new ClockSkewCorrectingTraccarClient(
+            sp.GetRequiredService<TraccarClient>(),
+            sp.GetRequiredService<ITrackerClockSkewRegistry>(),
+            sp.GetRequiredService<ILogger<ClockSkewCorrectingTraccarClient>>()));
         services.AddHostedService<TraccarSyncService>();
         services.AddSingleton<ITraccarSyncState, TraccarSyncState>();
         // Singleton: FixTime watermark (_lastIngested) must survive each scoped poll tick.
@@ -484,6 +551,10 @@ public static class DependencyInjection
         services.AddSingleton<GpsAddressBackfillHostedService>();
         services.AddSingleton<IGpsAddressBackfillQueue>(sp => sp.GetRequiredService<GpsAddressBackfillHostedService>());
         services.AddHostedService(sp => sp.GetRequiredService<GpsAddressBackfillHostedService>());
+        // Places a History replay could not name from the cache, looked up after the response.
+        services.AddSingleton<GpsAddressLookupHostedService>();
+        services.AddSingleton<IGpsAddressLookupQueue>(sp => sp.GetRequiredService<GpsAddressLookupHostedService>());
+        services.AddHostedService(sp => sp.GetRequiredService<GpsAddressLookupHostedService>());
 
         return services;
     }
@@ -504,10 +575,14 @@ public static class DependencyInjection
             services.AddScoped<IFileStorageService, AzureBlobStorageService>();
             // Dedicated private container + short SAS for GPS playback coordinates (never public).
             services.AddScoped<IPlaybackCoordinateStorage, AzurePlaybackCoordinateStorage>();
+            // TravelNexus passport/visa documents: own private container, streamed only via the API (no URLs).
+            services.AddScoped<ITravelDocumentStorage, AzureTravelDocumentStorage>();
             return;
         }
 
         services.AddScoped<IFileStorageService, LocalFileStorageService>();
         services.AddScoped<IPlaybackCoordinateStorage, LocalPlaybackCoordinateStorage>();
+        // Private local root outside the publicly served uploads folder.
+        services.AddScoped<ITravelDocumentStorage, LocalTravelDocumentStorage>();
     }
 }

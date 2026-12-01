@@ -21,6 +21,7 @@
 #   VERCEL_PROD (optional, default true)
 #   GOOGLE_MAPS_API_KEY (SheikhGo-Frontend browser key — required for ERP live map)
 #   GOOGLE_MAPS_MAP_ID (optional Advanced Markers map ID)
+#   GEOAPIFY_API_KEY (optional secret — geofence editor place search; unset turns the search off)
 # Optional (manual runs): FORCE_FULL_DEPLOY=true to deploy VM+Vercel even if path filter
 # would skip; use after a bad overwrite / recovery.
 
@@ -120,6 +121,28 @@ stages:
               SHEIKHGO_PHASE8_SQL_PASSWORD: $(SHEIKHGO_PHASE8_SQL_PASSWORD)
               MSSQL_SA_PASSWORD: $(MSSQL_SA_PASSWORD)
               SHEIKHGO_MCP_ROOT: $(SHEIKHGO_MCP_ROOT)
+
+          - bash: |
+              set -euo pipefail
+              # Unresolved ADO macros look like $(NAME) — treat as unset (never log values).
+              for v in SHEIKHGO_PHASE8_SQL_PASSWORD MSSQL_SA_PASSWORD; do
+                val="${!v:-}"
+                if [[ -z "$val" || "$val" =~ ^\$\( ]]; then
+                  unset "$v" || true
+                fi
+              done
+              if [[ -z "${SHEIKHGO_PHASE8_SQL_PASSWORD:-}" && -f "$(Build.SourcesDirectory)/docker-compose.db.env" ]]; then
+                MSSQL_SA_PASSWORD="$(grep -E '^MSSQL_SA_PASSWORD=' "$(Build.SourcesDirectory)/docker-compose.db.env" | cut -d= -f2- | tr -d '\r')"
+                export MSSQL_SA_PASSWORD
+                export SHEIKHGO_PHASE8_SQL_PASSWORD="$MSSQL_SA_PASSWORD"
+              fi
+              chmod +x "$(Build.SourcesDirectory)/scripts/ci/travelnexus-live-sql-e2e.sh"
+              "$(Build.SourcesDirectory)/scripts/ci/travelnexus-live-sql-e2e.sh"
+            condition: ne(variables['SKIP_PHASE8'], 'true')
+            displayName: Run TravelNexus live SQL E2E
+            env:
+              SHEIKHGO_PHASE8_SQL_PASSWORD: $(SHEIKHGO_PHASE8_SQL_PASSWORD)
+              MSSQL_SA_PASSWORD: $(MSSQL_SA_PASSWORD)
 
   - stage: Deploy
     displayName: Deploy Backend (Azure VM) and Frontend (Vercel)
@@ -278,3 +301,4 @@ stages:
               VERCEL_PROD: $(VERCEL_PROD)
               GOOGLE_MAPS_API_KEY: $(GOOGLE_MAPS_API_KEY)
               GOOGLE_MAPS_MAP_ID: $(GOOGLE_MAPS_MAP_ID)
+              GEOAPIFY_API_KEY: $(GEOAPIFY_API_KEY)

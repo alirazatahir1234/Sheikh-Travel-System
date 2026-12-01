@@ -12,6 +12,7 @@ using SheikhTravelSystem.Application.Common;
 using SheikhTravelSystem.Application.Common.Interfaces;
 using SheikhTravelSystem.Application.Common.Interfaces.Repositories;
 using SheikhTravelSystem.Application.Features.GpsTracking.Commands;
+using SheikhTravelSystem.Application.Features.GpsTracking.CommandCenter;
 using SheikhTravelSystem.Application.Features.GpsTracking.DTOs;
 using SheikhTravelSystem.Application.Features.GpsTracking.Queries;
 using SheikhTravelSystem.Application.Features.GpsTracking.Trackers;
@@ -68,7 +69,7 @@ public sealed partial class GpsDeviceRepository(
             INNER JOIN GpsDevices d ON d.Id = c.GpsDeviceId
             LEFT JOIN Vehicles v ON v.Id = d.VehicleId AND v.IsDeleted = 0
             WHERE c.Id = @Id
-              AND c.Status IN (N'pending', N'PendingApproval')
+              AND c.Status IN (N'pending', N'PendingApproval', N'armed')
               AND c.IsDeleted = 0
               AND (d.TenantId = @TenantId OR (d.TenantId IS NULL AND v.TenantId = @TenantId))
             """,
@@ -77,7 +78,7 @@ public sealed partial class GpsDeviceRepository(
 
         return rows > 0
             ? ApiResponse<bool>.SuccessResponse(true, "Command cancelled.")
-            : ApiResponse<bool>.FailResponse("Only pending or awaiting-approval commands can be cancelled.");
+            : ApiResponse<bool>.FailResponse("Only commands that are waiting (approval, armed or queued) can be cancelled.");
         }
 
     public async Task<ApiResponse<bool>> ApproveDeviceCommandAsync(
@@ -93,7 +94,8 @@ public sealed partial class GpsDeviceRepository(
         var row = await connection.QueryFirstOrDefaultAsync<PendingCommandRow>(new CommandDefinition(
             $"""
             SELECT c.Id, c.CommandType, c.CommandKey, c.Transport, c.RenderedPayload, c.Attributes,
-                   c.Status, c.Reason, c.TenantId, d.Name AS DeviceName, d.TraccarDeviceId, d.VehicleId
+                   c.Status, c.Reason, c.TenantId, d.Name AS DeviceName, d.TraccarDeviceId, d.VehicleId,
+                   c.RequestedBy, d.RelayPurpose, c.ExpiresAt
             FROM GpsDeviceCommands c
             INNER JOIN GpsDevices d ON d.Id = c.GpsDeviceId
             LEFT JOIN Vehicles v ON v.Id = d.VehicleId AND v.IsDeleted = 0
@@ -106,8 +108,15 @@ public sealed partial class GpsDeviceRepository(
         if (row is null || row.Id == 0)
             return ApiResponse<bool>.FailResponse("Command not found or not awaiting approval.");
 
+        // Two-person rule: whoever asked for a command cannot approve it. Rejecting your own is allowed.
+        var approverId = currentUser.UserId?.ToString();
+        if (request.Approve
+            && !string.IsNullOrWhiteSpace(row.RequestedBy)
+            && string.Equals(row.RequestedBy, approverId, StringComparison.Ordinal))
+            return ApiResponse<bool>.FailResponse("You requested this command, so someone else must approve it.");
+
         return await FinalizeApprovalAndDispatchAsync(
-            connection, row, request.Approve, request.Note, currentUser.UserId?.ToString(), cancellationToken);
+            connection, row, request.Approve, request.Note, approverId, cancellationToken);
     }
 
     public async Task<ApiResponse<bool>> PlatformApproveDeviceCommandAsync(
@@ -117,7 +126,8 @@ public sealed partial class GpsDeviceRepository(
         var row = await connection.QueryFirstOrDefaultAsync<PendingCommandRow>(new CommandDefinition(
             """
             SELECT c.Id, c.CommandType, c.CommandKey, c.Transport, c.RenderedPayload, c.Attributes,
-                   c.Status, c.Reason, c.TenantId, d.Name AS DeviceName, d.TraccarDeviceId, d.VehicleId
+                   c.Status, c.Reason, c.TenantId, d.Name AS DeviceName, d.TraccarDeviceId, d.VehicleId,
+                   c.RequestedBy, d.RelayPurpose, c.ExpiresAt
             FROM GpsDeviceCommands c
             INNER JOIN GpsDevices d ON d.Id = c.GpsDeviceId
             WHERE c.Id = @Id AND c.IsDeleted = 0 AND c.Status = N'PendingApproval'
@@ -161,23 +171,73 @@ public sealed partial class GpsDeviceRepository(
                 : ApiResponse<bool>.FailResponse("Command not found or not awaiting approval.");
         }
 
+        if (row.ExpiresAt is { } approvalDeadline && approvalDeadline <= DateTime.UtcNow)
+            return ApiResponse<bool>.FailResponse("This request has expired. Send the command again if it is still needed.");
+
+        // Automation queues commands without the engine safety check (a geofence exit happens while the vehicle
+        // moves), so it runs here, before anything is sent. A refusal leaves the command waiting for a later approval.
+        if (row.RequestedBy?.StartsWith("system:", StringComparison.OrdinalIgnoreCase) == true
+            && GpsCommandCatalog.Find(row.CommandType)?.RequiresEngineSafetyCheck == true)
+        {
+            var safetyError = await commandSafetyChecker.CheckEngineCutoffPreconditionAsync(row.VehicleId, cancellationToken);
+            if (safetyError is not null)
+            {
+                logger.LogWarning(
+                    "Approval of automated command {CommandId} ({CommandType}) held back: {Reason}",
+                    row.Id, row.CommandType, safetyError);
+                return ApiResponse<bool>.FailResponse($"Not sent yet: {safetyError} Approve again once it is safe.");
+            }
+        }
+
+        // The vehicle may have started moving while the request waited, so the speed interlock is
+        // checked again now. A vehicle that is not safely slow is armed, not refused.
+        var settings = await LoadCommandCenterSettingsAsync(connection, row.TenantId, cancellationToken);
+        CutoffDecision? armDecision = null;
+        if (GpsCommandPolicy.IsEngineSafetyCommand(row.CommandType, row.RelayPurpose))
+        {
+            var decision = await EvaluateCutoffForVehicleAsync(connection, row.VehicleId, settings, cancellationToken);
+            if (!decision.Allowed) armDecision = decision;
+        }
+
+        var nextStatus = armDecision is null ? GpsCommandStatuses.Pending : GpsCommandStatuses.Armed;
+        var expiryMinutes = armDecision is null
+            ? GpsCommandPolicy.ExpiryMinutes(row.CommandType, settings)
+            : settings.ArmedMaxMinutes;
+
         var marked = await connection.ExecuteAsync(new CommandDefinition(
             """
             UPDATE GpsDeviceCommands
             SET ApprovalStatus = N'Approved',
                 ApprovedBy = @By,
                 ApprovedAt = SYSUTCDATETIME(),
-                Status = N'pending',
+                Status = @NextStatus,
+                ArmedAt = CASE WHEN @NextStatus = N'armed' THEN SYSUTCDATETIME() ELSE ArmedAt END,
+                ArmedReason = @ArmedReason,
+                ExpiresAt = DATEADD(MINUTE, @ExpiryMinutes, SYSUTCDATETIME()),
                 UpdatedAt = SYSUTCDATETIME()
             WHERE Id = @Id AND Status = N'PendingApproval' AND IsDeleted = 0
             """,
-            new { Id = row.Id, By = approvedBy },
+            new
+            {
+                Id = row.Id,
+                By = approvedBy,
+                NextStatus = nextStatus,
+                ArmedReason = Trim(armDecision?.Reason, 200),
+                ExpiryMinutes = expiryMinutes
+            },
             cancellationToken: cancellationToken));
 
         if (marked == 0)
             return ApiResponse<bool>.FailResponse("Command not found or not awaiting approval.");
 
-        // Safety was enforced when the command was queued — do not re-block approve.
+        if (armDecision is not null)
+        {
+            logger.LogInformation(
+                "GPS command {CommandId} ({CommandType}) approved and armed: {Reason}",
+                row.Id, row.CommandType, armDecision.Reason);
+            return ApiResponse<bool>.SuccessResponse(true, $"Approved and armed — {armDecision.Reason}");
+        }
+
         var (dispatched, message) = await DispatchStoredCommandAsync(connection, row, cancellationToken);
         logger.LogInformation(
             "GPS command {CommandId} ({CommandType}) approved; Traccar dispatch {Outcome}: {Message}",
@@ -200,6 +260,9 @@ public sealed partial class GpsDeviceRepository(
         public string? DeviceName { get; init; }
         public int? TraccarDeviceId { get; init; }
         public int? VehicleId { get; init; }
+        public string? RequestedBy { get; init; }
+        public string? RelayPurpose { get; init; }
+        public DateTime? ExpiresAt { get; init; }
     }
 
     private async Task<(bool Dispatched, string Message)> DispatchStoredCommandAsync(
@@ -530,6 +593,7 @@ public sealed partial class GpsDeviceRepository(
               FROM GpsDeviceCommands c
               INNER JOIN GpsDevices d ON d.Id = c.GpsDeviceId
               WHERE d.UniqueId = @UniqueId AND c.Status = 'pending' AND c.IsDeleted = 0
+                AND (c.ExpiresAt IS NULL OR c.ExpiresAt > GETUTCDATE())
               ORDER BY c.RequestedAt ASC",
             new { request.UniqueId },
             cancellationToken: cancellationToken));
@@ -637,8 +701,10 @@ public sealed partial class GpsDeviceRepository(
             if (needsSafetyCheck)
             {
                 // Vehicle state may have changed since the original (failed/timed-out) attempt.
-                var safetyError = await commandSafetyChecker.CheckEngineCutoffPreconditionAsync(
-                    row.VehicleId, cancellationToken);
+                // A manual retry is refused (not armed) when unsafe — the operator can send it again.
+                var retrySettings = await LoadCommandCenterSettingsAsync(connection, tenantId, cancellationToken);
+                var retryDecision = await EvaluateCutoffForVehicleAsync(connection, row.VehicleId, retrySettings, cancellationToken);
+                var safetyError = retryDecision.Allowed ? null : $"Not safe to retry now. {retryDecision.Reason}";
                 if (safetyError is not null)
                 {
                     logger.LogWarning(
@@ -1057,23 +1123,33 @@ public sealed partial class GpsDeviceRepository(
                 return ApiResponse<int>.FailResponse($"Device does not support {definition.Label}.");
         }
 
-        if (definition.RequiresEngineSafetyCheck)
+        // Speed interlock (Command Center). Never cut a moving engine and never trust an old fix:
+        // instead of refusing, the command is armed and released by the arming worker once the
+        // vehicle reports a fresh position below the company's speed limit.
+        var commandSettings = await LoadCommandCenterSettingsAsync(connection, tenantId, cancellationToken);
+        var isEngineSafety = definition.RequiresEngineSafetyCheck
+            && GpsCommandPolicy.IsEngineSafetyCommand(request.Command.CommandType, device.RelayPurpose);
+        CutoffDecision? armDecision = null;
+        if (isEngineSafety)
         {
-            var isRelayCommand = request.Command.CommandType is "relayOn" or "relayOff";
-            var needsSafetyCheck = !isRelayCommand
-                || GpsCommandSafetyRules.RelayNeedsEngineSafetyCheck(request.Command.CommandType, device.RelayPurpose);
-
-            if (needsSafetyCheck)
+            var decision = await EvaluateCutoffForVehicleAsync(connection, device.VehicleId, commandSettings, cancellationToken);
+            if (!decision.Allowed)
             {
-                var safetyError = await commandSafetyChecker.CheckEngineCutoffPreconditionAsync(device.VehicleId, cancellationToken);
-                if (safetyError is not null)
-                {
-                    logger.LogWarning(
-                        "Engine cut-off refused for device {DeviceId} vehicle {VehicleId}: {Reason}",
-                        device.Id, device.VehicleId, safetyError);
-                    return ApiResponse<int>.FailResponse(safetyError);
-                }
+                armDecision = decision;
+                logger.LogInformation(
+                    "Engine cut-off for device {DeviceId} vehicle {VehicleId} will be armed: {Reason}",
+                    device.Id, device.VehicleId, decision.Reason);
             }
+        }
+
+        // Restore wins: asking to restore the engine cancels any cut-off still waiting.
+        if (string.Equals(request.Command.CommandType, "engineResume", StringComparison.OrdinalIgnoreCase))
+        {
+            var superseded = await CancelOpenEngineStopsAsync(connection, device.Id, tenantId, cancellationToken);
+            if (superseded > 0)
+                logger.LogInformation(
+                    "Restore engine on device {DeviceId} cancelled {Count} waiting cut-off command(s).",
+                    device.Id, superseded);
         }
 
         var duplicatePending = await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
@@ -1081,10 +1157,11 @@ public sealed partial class GpsDeviceRepository(
             SELECT CASE WHEN EXISTS(
                 SELECT 1 FROM GpsDeviceCommands
                 WHERE GpsDeviceId = @GpsDeviceId AND CommandType = @CommandType
-                  AND Status IN ('pending', 'sent', 'PendingApproval') AND IsDeleted = 0
+                  AND Status IN ('pending', 'sent', 'PendingApproval', 'armed') AND IsDeleted = 0
+                  AND (TenantId = @TenantId OR TenantId IS NULL)
             ) THEN 1 ELSE 0 END
             """,
-            new { request.Command.GpsDeviceId, request.Command.CommandType },
+            new { request.Command.GpsDeviceId, request.Command.CommandType, TenantId = tenantId },
             cancellationToken: cancellationToken));
 
         if (duplicatePending)
@@ -1162,6 +1239,10 @@ public sealed partial class GpsDeviceRepository(
         // CommandApprove is for the approve endpoint only — senders with that permission
         // still queue RequiresApproval commands so a deliberate approve-and-dispatch occurs.
         // Platform.Gps.Approve may bypass (control-center operators).
+        // Company rule: critical (vehicle-stopping) commands need a second person when enabled.
+        if (isEngineSafety && commandSettings.RequireApprovalForCritical)
+            definitionRequiresApproval = true;
+
         var requiresApproval = definitionRequiresApproval
             && !currentUser.HasPermission(PlatformPermissions.GpsApprove);
 
@@ -1172,7 +1253,15 @@ public sealed partial class GpsDeviceRepository(
             ? JsonSerializer.Serialize(request.Command.Attributes)
             : null;
 
-        var initialStatus = requiresApproval ? "PendingApproval" : "pending";
+        var initialStatus = requiresApproval
+            ? GpsCommandStatuses.PendingApproval
+            : armDecision is not null ? GpsCommandStatuses.Armed : GpsCommandStatuses.Pending;
+        var expiryMinutes = initialStatus switch
+        {
+            GpsCommandStatuses.PendingApproval => commandSettings.ApprovalTimeoutMinutes,
+            GpsCommandStatuses.Armed => commandSettings.ArmedMaxMinutes,
+            _ => GpsCommandPolicy.ExpiryMinutes(request.Command.CommandType, commandSettings)
+        };
         var traccarType = translated?.Success == true ? translated.TraccarType : definition.TraccarType;
         var transport = translated?.Success == true ? translated.Transport : (definition.TraccarType is null ? "Sms" : "Traccar");
         var rendered = translated?.Success == true ? translated.RenderedPayload : null;
@@ -1181,11 +1270,15 @@ public sealed partial class GpsDeviceRepository(
             """
             INSERT INTO GpsDeviceCommands
                 (GpsDeviceId, CommandType, CommandKey, Transport, RenderedPayload, Status, ApprovalStatus,
-                 Reason, Attributes, MaxRetries, TenantId, RequestedBy, RequestedAt, CreatedAt, IsDeleted)
+                 Reason, Attributes, MaxRetries, TenantId, RequestedBy, RequestedAt, CreatedAt, IsDeleted,
+                 ExpiresAt, ArmedAt, ArmedReason, Note, Source, BatchId)
             OUTPUT INSERTED.Id
             VALUES
                 (@GpsDeviceId, @CommandType, @CommandKey, @Transport, @RenderedPayload, @Status, @ApprovalStatus,
-                 @Reason, @Attributes, @MaxRetries, @TenantId, @RequestedBy, GETUTCDATE(), GETUTCDATE(), 0)
+                 @Reason, @Attributes, @MaxRetries, @TenantId, @RequestedBy, GETUTCDATE(), GETUTCDATE(), 0,
+                 DATEADD(MINUTE, @ExpiryMinutes, GETUTCDATE()),
+                 CASE WHEN @Status = N'armed' THEN GETUTCDATE() ELSE NULL END,
+                 @ArmedReason, @Note, @Source, @BatchId)
             """,
             new
             {
@@ -1200,12 +1293,20 @@ public sealed partial class GpsDeviceRepository(
                 Attributes = attributesJson,
                 MaxRetries = gpsSettings.Value.CommandMaxRetries,
                 TenantId = tenantContext.TenantId,
-                RequestedBy = currentUser.UserId?.ToString()
+                RequestedBy = currentUser.UserId?.ToString(),
+                ExpiryMinutes = expiryMinutes,
+                ArmedReason = initialStatus == GpsCommandStatuses.Armed ? Trim(armDecision?.Reason, 200) : null,
+                Note = string.IsNullOrWhiteSpace(request.Command.Note) ? null : request.Command.Note.Trim(),
+                Source = string.IsNullOrWhiteSpace(request.Command.Source) ? "console" : request.Command.Source.Trim(),
+                request.Command.BatchId
             },
             cancellationToken: cancellationToken));
 
         if (requiresApproval)
             return ApiResponse<int>.SuccessResponse(id, "Queued for approval.");
+
+        if (initialStatus == GpsCommandStatuses.Armed)
+            return ApiResponse<int>.SuccessResponse(id, $"Armed — {armDecision!.Reason}");
 
         var dispatchSucceeded = false;
 

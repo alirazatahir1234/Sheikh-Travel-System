@@ -23,14 +23,18 @@ import {
   TenantModuleDefinition,
   applyPlanDefaults,
   formatCurrency,
+  planMonthlyAmountUsd,
   planYearlyAmount,
   subscriptionPeriodEnd,
+  usdToPkr,
+  USD_TO_PKR_DEFAULT,
   tenantPlanMeta,
   toIsoDate
 } from '../../../core/models/platform.model';
 import { blockNonOrgNameKey, orgNameListValidator, orgNameValidator } from './org-name.validator';
 import { parseOptionalPositiveInt } from '../../../core/utils/integer-input.util';
 import { UiSelectOption } from '../../../shared/components/ui/types/ui.types';
+import { DEFAULT_TIME_ZONE } from '../../../core/constants/time-zone.constants';
 
 type SectionKey = 'profile' | 'plan' | 'admin' | 'branding' | 'security' | 'organization' | 'billing';
 
@@ -144,7 +148,7 @@ export class TenantProvisionComponent implements OnInit {
       branding: this.fb.group({
         country: ['United Arab Emirates'],
         currencyCode: [DEFAULT_CURRENCY],
-        timeZone: ['Asia/Dubai'],
+        timeZone: [DEFAULT_TIME_ZONE],
         website: [''],
         supportEmail: ['', Validators.email]
       }),
@@ -266,16 +270,33 @@ export class TenantProvisionComponent implements OnInit {
     return Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) : 1;
   }
 
-  get pricePerDevice(): number {
-    return applyPlanDefaults(this.summaryPlanName).yearlyPricePerDevice;
+  get pricePerVehicleMonthlyUsd(): number {
+    return applyPlanDefaults(this.summaryPlanName).monthlyPricePerVehicleUsd;
+  }
+
+  get monthlyTotalUsd(): number {
+    return planMonthlyAmountUsd(this.summaryPlanName, this.licensedDevices, 'Monthly');
   }
 
   get yearlyTotal(): number {
     return planYearlyAmount(this.summaryPlanName, this.licensedDevices);
   }
 
+  /** @deprecated alias — templates may still call pricePerDevice */
+  get pricePerDevice(): number {
+    return this.pricePerVehicleMonthlyUsd;
+  }
+
+  formatUsd(amount: number): string {
+    return formatCurrency(amount, 'USD');
+  }
+
   formatPkr(amount: number): string {
     return formatCurrency(amount, 'PKR');
+  }
+
+  formatUsdWithPkr(usd: number): string {
+    return `${this.formatUsd(usd)} (~${this.formatPkr(usdToPkr(usd, USD_TO_PKR_DEFAULT))})`;
   }
 
   get summaryUserQuota(): string | number {
@@ -307,7 +328,7 @@ export class TenantProvisionComponent implements OnInit {
     const timeZone = this.pickExistingOrDefault(
       this.brandingGroup.get('timeZone')?.value,
       this.timezones,
-      'Asia/Dubai'
+      DEFAULT_TIME_ZONE
     );
 
     this.brandingGroup.patchValue({ country, currencyCode, timeZone }, { emitEvent: false });

@@ -260,6 +260,19 @@
             </td>
           </ng-container>
 
+          <ng-container matColumnDef="subscription">
+            <th mat-header-cell *matHeaderCellDef>Subscription</th>
+            <td mat-cell *matCellDef="let t">
+              <a class="sgs subscription-cell" *ngIf="subscriptionOf(t) as sub; else noSubscription"
+                 [routerLink]="['/platform/subscriptions', t.id]" [attr.aria-label]="'Subscription of ' + t.name">
+                <sgs-status-chip [status]="sub.status" [hold]="sub.isManualHold"></sgs-status-chip>
+                <span class="subscription-line" *ngIf="sub.status !== 'Pending'">{{ sub.unitsUsed }} / {{ sub.licensedUnits }} units</span>
+                <span class="subscription-line" [class.urgent]="sub.keyDateUrgent">{{ subscriptionKeyDate(sub) }}</span>
+              </a>
+              <ng-template #noSubscription>—</ng-template>
+            </td>
+          </ng-container>
+
           <ng-container matColumnDef="usage">
             <th mat-header-cell *matHeaderCellDef>Usage</th>
             <td mat-cell *matCellDef="let t">

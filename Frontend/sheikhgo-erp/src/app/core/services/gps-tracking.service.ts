@@ -3,6 +3,7 @@ import { HttpClient, HttpErrorResponse, HttpHeaders, HttpParams } from '@angular
 import { BehaviorSubject, Observable, forkJoin, of, throwError } from 'rxjs';
 import { map, catchError, switchMap } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
+import { apiMessageOf } from '../interceptors/api-envelope.interceptor';
 import {
   VehicleLocation,
   PositionDto,
@@ -41,6 +42,13 @@ import {
   GpsCommandLibraryItem,
   GpsCommandLibraryParam,
   SupportedCommand,
+  CommandDevice,
+  CommandActivityPage,
+  CommandActivityFilter,
+  CommandCenterSettings,
+  SendCommandRequest,
+  SendCommandResult,
+  BulkSendResult,
   GpsEta,
   NearbyPlace,
   IngestPositionPayload,
@@ -81,7 +89,8 @@ import {
   UpdateAnalyticsReportSchedule,
   GpsLiveFleetVehicleDto,
   FleetTripCreationMode,
-  FleetTripModeSettings
+  FleetTripModeSettings,
+  VehicleActivityReport
 } from '../models/gps-tracking.model';
 import { ApiResponse, PagedResult, normalizePagedResult } from '../models/common.model';
 import {
@@ -94,6 +103,7 @@ import { DriverService } from './driver.service';
 import { VehicleStatus } from '../models/vehicle.model';
 import { resolveFleetStatus } from '../utils/gps-status.util';
 import { parseGpsTimestamp } from '../utils/gps-timestamp.util';
+import { DEFAULT_TIME_ZONE } from '../constants/time-zone.constants';
 
 const STALE_MS = 30 * 60 * 1000;
 const RECENT_MS = STALE_MS;
@@ -818,6 +828,30 @@ export class GpsTrackingService {
     });
   }
 
+  /** Vehicle Activity Report for one vehicle and one period; every figure is worked out by the API. */
+  getVehicleActivityReport(
+    vehicleId: number,
+    from: Date,
+    to: Date,
+    options?: {
+      /** Adds the position log appendix. */
+      includePositionLog?: boolean;
+      /** Super Admin company override via X-Tenant-Id. */
+      tenantScopeId?: number | null;
+    }
+  ): Observable<VehicleActivityReport> {
+    const params: Record<string, string> = {
+      vehicleId: String(vehicleId),
+      from: from.toISOString(),
+      to: to.toISOString()
+    };
+    if (options?.includePositionLog) params['includePositionLog'] = 'true';
+    return this.http.get<VehicleActivityReport>(`${this.base}/history/report`, {
+      params,
+      ...this.tenantScopedHttpOptions(options?.tenantScopeId)
+    });
+  }
+
   exportHistory(
     vehicleId: number,
     from: Date,
@@ -1208,9 +1242,12 @@ export class GpsTrackingService {
     );
   }
 
-  private tenantScopedHttpOptions(tenantScopeId?: number | null): { headers?: HttpHeaders } {
-    if (tenantScopeId == null) return {};
-    return { headers: new HttpHeaders({ 'X-Tenant-Id': String(tenantScopeId) }) };
+  /**
+   * SG-06: X-Tenant-Id is set only by AuthInterceptor from TenantContextService.
+   * Kept as a no-op so call sites can drop the arg later without a mass rename.
+   */
+  private tenantScopedHttpOptions(_tenantScopeId?: number | null): { headers?: HttpHeaders } {
+    return {};
   }
 
   getAlertNotificationSettings(): Observable<GpsAlertNotificationSetting[]> {
@@ -1341,6 +1378,44 @@ export class GpsTrackingService {
     attributes?: Record<string, unknown>
   ): Observable<number> {
     return this.http.post<number>(`${this.base}/commands/send`, { gpsDeviceId, commandType, reason, attributes });
+  }
+
+  // ── Command Center ─────────────────────────────────────────────────────
+  getCommandDevices(): Observable<CommandDevice[]> {
+    return this.http.get<CommandDevice[]>(`${this.base}/commands/devices`);
+  }
+
+  /** Send and keep the server's message (e.g. "Armed — moving at 34 km/h …"). */
+  sendCommandWithResult(body: SendCommandRequest): Observable<SendCommandResult> {
+    return this.http.post<number>(`${this.base}/commands/send`, body, { observe: 'response' }).pipe(
+      map(res => ({ id: Number(res.body ?? 0), message: apiMessageOf(res) }))
+    );
+  }
+
+  getCommandActivity(filter: CommandActivityFilter = {}): Observable<CommandActivityPage> {
+    let params = new HttpParams();
+    Object.entries(filter).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') params = params.set(k, String(v));
+    });
+    return this.http.get<CommandActivityPage>(`${this.base}/commands/activity`, { params });
+  }
+
+  getCommandCenterSettings(): Observable<CommandCenterSettings> {
+    return this.http.get<CommandCenterSettings>(`${this.base}/commands/settings`);
+  }
+
+  updateCommandCenterSettings(settings: CommandCenterSettings): Observable<CommandCenterSettings> {
+    return this.http.put<CommandCenterSettings>(`${this.base}/commands/settings`, settings);
+  }
+
+  bulkSendCommand(body: {
+    gpsDeviceIds: number[];
+    commandType: string;
+    reason?: string;
+    note?: string;
+    attributes?: Record<string, unknown>;
+  }): Observable<BulkSendResult> {
+    return this.http.post<BulkSendResult>(`${this.base}/commands/bulk`, body);
   }
 
   approveCommand(id: number, approve = true, note?: string): Observable<boolean> {
@@ -1657,7 +1732,7 @@ function normalizeFleetTripModeSettings(raw: FleetTripModeSettings | undefined |
     : FleetTripCreationMode.Booking;
   return {
     tripCreationMode: mode,
-    timeZoneId: raw?.timeZoneId ?? (raw as { TimeZoneId?: string })?.TimeZoneId ?? 'Asia/Dubai',
+    timeZoneId: raw?.timeZoneId ?? (raw as { TimeZoneId?: string })?.TimeZoneId ?? DEFAULT_TIME_ZONE,
     modeDescription: raw?.modeDescription ?? (raw as { ModeDescription?: string })?.ModeDescription ?? ''
   };
 }

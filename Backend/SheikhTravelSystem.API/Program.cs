@@ -30,6 +30,11 @@ using SheikhTravelSystem.Infrastructure.SignalR;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Nexus commercial FX (USD → PKR) for Pakistan market display / invoices.
+var usdToPkr = builder.Configuration.GetValue("SubscriptionBilling:UsdToPkr", SubscriptionPlanPricing.DefaultUsdToPkr);
+if (usdToPkr > 0)
+    SubscriptionPlanPricing.UsdToPkrRate = usdToPkr;
+
 // Fail closed in non-Development when required secrets are missing/placeholders.
 ProductionSecretsValidator.EnsureValidOrThrow(builder.Configuration, builder.Environment);
 
@@ -60,7 +65,8 @@ builder.Services.AddHealthChecks()
     .AddCheck<SqlHealthCheck>("sql")
     .AddCheck<RedisHealthCheck>("redis")
     .AddCheck<TraccarHealthCheck>("traccar")
-    .AddCheck<SignalRHealthCheck>("signalr");
+    .AddCheck<SignalRHealthCheck>("signalr")
+    .AddCheck<PlatformOperatorPermissionsHealthCheck>("platform-operator-permissions");
 
 // JWT Authentication
 var jwtSettings = builder.Configuration.GetSection("JwtSettings");
@@ -93,6 +99,10 @@ builder.Services.AddAuthentication(options =>
             {
                 context.Token = accessToken;
             }
+
+            // SG-54: browser sessions carry the access token in an HttpOnly cookie. An explicit
+            // Authorization header (mobile) always wins — the cookie is only read without one.
+            SheikhTravelSystem.API.Authentication.AuthCookies.ApplyCookieToken(context);
 
             return Task.CompletedTask;
         },
@@ -436,6 +446,11 @@ if (app.Environment.IsDevelopment())
 // TLS is terminated at Caddy/Cloudflare in production; local dev uses HTTP on :5082 via the Angular proxy.
 
 app.UseCors("AllowFrontendClients");
+
+// SG-54 CSRF guard: a write authenticated by the session cookie must carry X-Requested-With.
+// Bearer and anonymous requests (mobile, webhooks, device ingest) are not affected.
+SheikhTravelSystem.API.Authentication.AuthCookieApplicationBuilderExtensions.UseAuthCookieCsrfGuard(app);
+
 app.UseResponseCompression();
 app.UseRateLimiter();
 
@@ -451,6 +466,7 @@ app.UseStaticFiles(new StaticFileOptions
 
 app.UseAuthentication();
 app.UseMiddleware<TenantResolutionMiddleware>();
+app.UseMiddleware<TenantSubscriptionAccessMiddleware>();
 app.UseAuthorization();
 app.UseMiddleware<DriverMobileIdempotencyMiddleware>();
 app.MapControllers();

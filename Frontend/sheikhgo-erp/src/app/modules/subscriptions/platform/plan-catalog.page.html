@@ -1,0 +1,175 @@
+<div class="sgs sgs-page">
+  <div class="sgs-crumbs">Platform › Commercial</div>
+  <div class="sgs-head">
+    <div>
+      <h1 class="sgs-title">Plan catalog</h1>
+      <p class="sgs-sub">{{ summary() || 'Plans are commercial templates with versions.' }}</p>
+    </div>
+    <div class="sgs-actions">
+      @if (olderVersions().length) {
+        <button type="button" class="sgs-btn" (click)="showOlder.set(!showOlder())">{{ showOlder() ? 'Hide older versions' : 'Compare versions' }}</button>
+      }
+      @if (canManage) { <button type="button" class="sgs-btn primary" (click)="openNew()">+ New plan</button> }
+    </div>
+  </div>
+
+  <sgs-subscriptions-nav active="plans" />
+
+  @if (error()) {
+    <div class="sgs-error" role="alert">{{ error() }} <button type="button" class="sgs-link" (click)="load()">Try again</button></div>
+  } @else if (loading() && !catalog()) {
+    <div class="sgs-loading">Loading plans…</div>
+  }
+
+  @if (catalog()) {
+    <div class="sgs-notice neutral">
+      <span class="text">Editing a published plan creates a new version. Companies keep their version until renewal or an explicit move.</span>
+    </div>
+
+    <div class="sgs-grid cols-3" style="margin-bottom:16px">
+      @for (card of livePlans(); track card.planCode) {
+        <div class="sgs-card">
+          @if (card.current; as v) {
+            <div class="sgs-card-head">
+              <div class="sgs-title-row">
+                <h2 class="sgs-section-title">{{ card.planName }}</h2>
+                <span class="sgs-tag good">v{{ v.version }} · Published</span>
+                @if (card.draftVersion) { <span class="sgs-tag warn">v{{ card.draftVersion }} draft</span> }
+              </div>
+            </div>
+            <div class="sgs-strong" style="font-size:14px">{{ price(v) }}</div>
+            <div class="sgs-caption" style="margin-bottom:8px">{{ priceNote(v) }}</div>
+            <div>Users {{ limit(v, 'USERS') }} · Drivers {{ limit(v, 'DRIVERS') }} · Branches {{ limit(v, 'BRANCHES') }}</div>
+            <div>History {{ limit(v, 'HISTORY_DAYS') }} days · AI credits {{ aiCredits(v) }}</div>
+            <div class="sgs-muted">{{ rules(v) }}</div>
+          } @else {
+            <div class="sgs-card-head">
+              <div class="sgs-title-row">
+                <h2 class="sgs-section-title">{{ card.planName }}</h2>
+                <span class="sgs-tag warn">v{{ card.draftVersion }} · Draft</span>
+              </div>
+            </div>
+            <div class="sgs-muted">Not published yet. It cannot be assigned until it is.</div>
+          }
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-top:12px;gap:8px">
+            <span class="sgs-caption">{{ card.tenantCount }} tenant{{ card.tenantCount === 1 ? '' : 's' }}</span>
+            <span class="sgs-actions">
+              <button type="button" class="sgs-btn small" (click)="edit(card)" [disabled]="working()">
+                {{ canManage ? (card.draftVersionId ? 'Edit draft' : 'Edit') : 'View' }}
+              </button>
+              @if (canManage && card.current) {
+                <button type="button" class="sgs-btn small" (click)="archive(card)" [disabled]="working()">Archive</button>
+              }
+            </span>
+          </div>
+        </div>
+      }
+
+      @for (card of archivedPlans(); track card.planCode) {
+        <div class="sgs-card" style="background:#f8fafc">
+          <div class="sgs-card-head">
+            <div class="sgs-title-row">
+              <h2 class="sgs-section-title">{{ card.planName }}</h2>
+              <span class="sgs-tag">Archived</span>
+            </div>
+          </div>
+          @if (card.current ?? card.olderVersions[0]; as v) {
+            <div class="sgs-strong">{{ price(v) }}</div>
+          }
+          <div class="sgs-muted">Not assignable. Kept so history stays readable.</div>
+          <div class="sgs-caption" style="margin-top:12px">{{ card.tenantCount }} tenant{{ card.tenantCount === 1 ? '' : 's' }}</div>
+        </div>
+      }
+    </div>
+
+    @if (showOlder() && olderVersions().length) {
+      <div class="sgs-table-wrap" style="margin-bottom:16px">
+        <table class="sgs-table">
+          <thead><tr><th>Plan</th><th>Version</th><th>Status</th><th>Price</th><th>Rules</th><th class="sgs-right">Tenants</th><th></th></tr></thead>
+          <tbody>
+            @for (v of olderVersions(); track v.id) {
+              <tr>
+                <td class="primary-line">{{ v.planName }}</td>
+                <td>v{{ v.version }}</td>
+                <td><span class="sgs-tag">{{ v.status }}</span></td>
+                <td>{{ price(v) }}</td>
+                <td class="sgs-muted">{{ rules(v) }}</td>
+                <td class="sgs-right sgs-num">{{ v.tenantCount }}</td>
+                <td class="sgs-right"><a class="sgs-link" [routerLink]="['/platform/plans/versions', v.id]">View</a></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+    <div class="sgs-card-head" style="margin-bottom:8px">
+      <h2 class="sgs-section-title">Module &amp; feature matrix</h2>
+      <span class="sgs-caption">✓ included · + paid add-on · — not available</span>
+    </div>
+    <div class="sgs-table-wrap">
+      <table class="sgs-table">
+        <thead>
+          <tr>
+            <th>Module / feature</th>
+            <th>Group</th>
+            @for (card of matrixPlans(); track card.planCode) { <th style="text-align:center">{{ card.planName }}</th> }
+          </tr>
+        </thead>
+        <tbody>
+          @for (entry of groups(); track entry.row.code) {
+            <tr>
+              <td><span [title]="entry.row.code">{{ entry.row.name }}</span></td>
+              <td class="sgs-muted">{{ entry.row.group }}</td>
+              @for (card of matrixPlans(); track card.planCode) {
+                <td style="text-align:center" [attr.aria-label]="cellLabel(entry.row, card.planCode)"
+                    [class.sgs-good-text]="cell(entry.row, card.planCode) === '✓'" [class.sgs-warn-text]="cell(entry.row, card.planCode) === '+'"
+                    [class.sgs-muted]="cell(entry.row, card.planCode) === '—'">
+                  <b>{{ cell(entry.row, card.planCode) }}</b>
+                </td>
+              }
+            </tr>
+          } @empty {
+            <tr><td [attr.colspan]="2 + matrixPlans().length" class="sgs-empty">No modules in any published plan yet.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>
+
+@if (newOpen()) {
+  <div class="sgs sgs-backdrop" (mousedown)="$event.target === $event.currentTarget && newOpen.set(false)">
+    <div class="sgs-dialog" role="dialog" aria-modal="true" aria-label="New plan">
+      <div class="head">
+        <h2 class="title">New plan</h2>
+        <p class="context">Created as a draft. Set its price, modules and limits, then publish it.</p>
+      </div>
+      <div class="body">
+        <div class="sgs-field-row">
+          <div class="sgs-field">
+            <label for="sgs-new-code">Code *</label>
+            <input id="sgs-new-code" class="sgs-input" type="text" maxlength="30" placeholder="GROWTH" autocomplete="off" [(ngModel)]="newCode" />
+          </div>
+          <div class="sgs-field">
+            <label for="sgs-new-currency">Billing currency *</label>
+            <input id="sgs-new-currency" class="sgs-input" type="text" maxlength="3" placeholder="ISO code" autocomplete="off" [(ngModel)]="newCurrency" />
+          </div>
+        </div>
+        <div class="sgs-field">
+          <label for="sgs-new-name">Name *</label>
+          <input id="sgs-new-name" class="sgs-input" type="text" maxlength="100" autocomplete="off" [(ngModel)]="newName" />
+        </div>
+        <div class="sgs-field">
+          <label for="sgs-new-desc">Description</label>
+          <textarea id="sgs-new-desc" class="sgs-textarea" rows="2" maxlength="300" [(ngModel)]="newDescription"></textarea>
+        </div>
+        @if (newError()) { <div class="sgs-error" role="alert">{{ newError() }}</div> }
+      </div>
+      <div class="foot">
+        <button type="button" class="sgs-btn" (click)="newOpen.set(false)" [disabled]="working()">Cancel</button>
+        <button type="button" class="sgs-btn primary" (click)="createPlan()" [disabled]="working()">{{ working() ? 'Creating…' : 'Create draft' }}</button>
+      </div>
+    </div>
+  </div>
+}

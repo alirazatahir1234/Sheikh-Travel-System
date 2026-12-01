@@ -16,7 +16,7 @@ public class TenantRoleSeedService(IDbConnectionFactory dbFactory) : ITenantRole
 
     public async Task SeedSuperAdminPermissionsAsync(int tenantId, CancellationToken cancellationToken = default)
     {
-        if (tenantId != 1) return;
+        if (tenantId != PlatformTenant.Id) return;
 
         using var connection = dbFactory.CreateConnection();
         var codes = (await connection.QueryAsync<string>(new CommandDefinition(
@@ -24,5 +24,13 @@ public class TenantRoleSeedService(IDbConnectionFactory dbFactory) : ITenantRole
 
         await TenantRolePermissionSeeder.AssignRolePermissionsForTenantAsync(
             connection, tenantId, "SUPER_ADMIN", codes, cancellationToken);
+    }
+
+    public async Task GrantModulePermissionsAsync(int tenantId, IReadOnlyCollection<string> moduleCodes, CancellationToken cancellationToken = default)
+    {
+        if (moduleCodes.Count == 0) return;
+
+        using var connection = dbFactory.CreateConnection();
+        await TenantRolePermissionSeeder.GrantModulePermissionsForTenantAsync(connection, tenantId, moduleCodes, cancellationToken);
     }
 }

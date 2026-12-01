@@ -24,7 +24,9 @@ public record TripReplayBundleDto(
     IReadOnlyList<TripReplayPositionDto> Playback,
     IReadOnlyList<TripStopDto> Stops,
     IReadOnlyList<TripEventDto> Events,
-    TripReplaySummaryDto? Summary);
+    TripReplaySummaryDto? Summary,
+    /// <summary>IANA zone to display times in: vehicle's branch → tenant → platform default.</summary>
+    string? TimeZoneId = null);
 
 public record TripDetailBundleDto(
     GpsTripDto Trip,
@@ -32,7 +34,9 @@ public record TripDetailBundleDto(
     IReadOnlyList<TripStopDto> Stops,
     IReadOnlyList<TripEventDto> Events,
     IReadOnlyList<TripReplayPositionDto> Route,
-    IReadOnlyList<TripReplayPositionDto> Playback);
+    IReadOnlyList<TripReplayPositionDto> Playback,
+    /// <summary>IANA zone to display times in: vehicle's branch → tenant → platform default.</summary>
+    string? TimeZoneId = null);
 
 public record TripReplaySummaryDto(
     double DistanceKm,
@@ -168,7 +172,11 @@ public record HistoryReplayBundleDto(
     DateTime? To = null,
     HistoryDisplaySummaryDto? DisplaySummary = null,
     IReadOnlyList<HistoryPositionDto>? Positions = null,
-    IReadOnlyList<TripStopDto>? Parking = null);
+    IReadOnlyList<TripStopDto>? Parking = null,
+    /// <summary>IANA zone to display times in: vehicle's branch → tenant → platform default.</summary>
+    string? TimeZoneId = null,
+    /// <summary>Trips, standstills, per-day roll-up and totals from one calculation (History workspace).</summary>
+    HistoryTimelineDto? Timeline = null);
 
 public record TripStopDto(
     DateTime StartTime,

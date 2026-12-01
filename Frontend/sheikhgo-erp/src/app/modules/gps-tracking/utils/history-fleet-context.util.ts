@@ -1,6 +1,7 @@
 import { VehicleListItem } from '../../../core/models/vehicle.model';
 import { VehicleLocation } from '../../../core/models/gps-tracking.model';
 import { MOVING_THRESHOLD_KMH } from './tracker-status.util';
+import { formatInZone } from '../../../core/utils/zoned-time.util';
 
 export const HISTORY_STATIONARY_FILTER_MINUTES = 60;
 export const HISTORY_STATIONARY_ALERT_MINUTES = 24 * 60;
@@ -32,6 +33,22 @@ export function readHistoryPagePrefs(): HistoryPagePrefs {
 
 export function storeHistoryPagePrefs(prefs: HistoryPagePrefs): void {
   localStorage.setItem(HISTORY_PREFS_KEY, JSON.stringify(prefs));
+}
+
+/**
+ * "Notify me when a vehicle is stationary > 24h" is a per-browser preference, set from
+ * Alerts → Rules. GPS History reads it when it refreshes live positions.
+ */
+export function readStationary24hAlertPref(): boolean {
+  return readHistoryPagePrefs().alertStationary24h;
+}
+
+export function storeStationary24hAlertPref(enabled: boolean): void {
+  try {
+    storeHistoryPagePrefs({ ...readHistoryPagePrefs(), alertStationary24h: enabled });
+  } catch {
+    /* storage unavailable (private window) — the preference just does not persist */
+  }
 }
 
 export function resolveLastKnownIso(
@@ -92,7 +109,7 @@ export function formatStalenessLabel(iso: string | null, nowMs: number): string 
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return 'Unknown';
   const diffMin = Math.floor((nowMs - at.getTime()) / 60_000);
-  const clock = at.toLocaleString(undefined, {
+  const clock = formatInZone(at, {
     day: '2-digit',
     month: 'short',
     hour: '2-digit',

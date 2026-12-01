@@ -1,6 +1,8 @@
 using Dapper;
+using SheikhTravelSystem.Application.Common.Exceptions;
 using SheikhTravelSystem.Application.Common.Interfaces;
 using SheikhTravelSystem.Application.Common.Interfaces.Repositories;
+using SheikhTravelSystem.Application.Features.CustomerPortal;
 using SheikhTravelSystem.Application.Features.DriverApp.DTOs;
 using SheikhTravelSystem.Application.Features.DriverApp.Queries;
 using SheikhTravelSystem.Domain.Enums;
@@ -10,27 +12,70 @@ namespace SheikhTravelSystem.Infrastructure.Persistence.Repositories;
 
 public sealed class DriverAppRepository(IDbConnectionFactory dbFactory) : IDriverAppRepository
 {
-    public async Task<DriverLoginRow?> GetDriverLoginByPhoneAsync(string phone, int tenantId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<DriverLoginRow>> GetDriverLoginCandidatesByPhoneAsync(string phone, int tenantId, CancellationToken ct = default)
     {
         using var connection = dbFactory.CreateConnection();
-        return await connection.QuerySingleOrDefaultAsync<DriverLoginRow>(new CommandDefinition(
-            @"SELECT d.Id AS DriverId, u.Id AS UserId, d.TenantId, d.FullName, d.Phone, u.PasswordHash,
-                     u.RefreshToken, u.RefreshTokenExpiryTime
+        var rows = await connection.QueryAsync<DriverLoginRow>(new CommandDefinition(
+            @"SELECT TOP (@Max) d.Id AS DriverId, u.Id AS UserId, d.TenantId, d.FullName, d.Phone, u.PasswordHash,
+                     u.RefreshToken, u.RefreshTokenExpiryTime, t.Name AS CompanyName
               FROM Drivers d
-              INNER JOIN Users u ON u.Id = d.UserId AND u.IsDeleted = 0 AND u.IsActive = 1 AND u.Role = @DriverRole
-              WHERE (d.Phone = @Phone OR u.Phone = @Phone)
-                AND d.IsDeleted = 0 AND d.IsActive = 1 AND d.TenantId = @TenantId",
-            new { Phone = phone.Trim(), TenantId = tenantId, DriverRole = (int)UserRole.Driver },
+              INNER JOIN Users u ON u.Id = d.UserId AND u.TenantId = d.TenantId
+                     AND u.IsDeleted = 0 AND u.IsActive = 1 AND u.Role = @DriverRole
+              INNER JOIN Tenants t ON t.Id = d.TenantId
+              WHERE (d.Phone IN @Phones OR u.Phone IN @Phones)
+                AND d.IsDeleted = 0 AND d.IsActive = 1 AND d.TenantId = @TenantId
+              ORDER BY d.TenantId, d.Id",
+            new { Max = ScopedLoginCandidateCap, Phones = LoginPhoneVariants(phone), TenantId = tenantId, DriverRole = (int)UserRole.Driver },
             cancellationToken: ct));
+        return rows.AsList();
     }
 
-    public async Task UpdateUserRefreshTokenAsync(int userId, string token, DateTime expiry, CancellationToken ct = default)
+    public async Task<IReadOnlyList<DriverLoginRow>> GetDriverLoginCandidatesByPhoneAcrossTenantsAsync(string phone, int maxRows, CancellationToken ct = default)
+    {
+        // PLATFORM-SCOPE: anonymous driver sign-in finds the company from the phone. Each row carries
+        // its own d.TenantId (Users joined on u.TenantId = d.TenantId); the password picks the account.
+        using var connection = dbFactory.CreateConnection();
+        var rows = await connection.QueryAsync<DriverLoginRow>(new CommandDefinition(
+            @"SELECT TOP (@Max) d.Id AS DriverId, u.Id AS UserId, d.TenantId, d.FullName, d.Phone, u.PasswordHash,
+                     u.RefreshToken, u.RefreshTokenExpiryTime, t.Name AS CompanyName
+              FROM Drivers d
+              INNER JOIN Users u ON u.Id = d.UserId AND u.TenantId = d.TenantId
+                     AND u.IsDeleted = 0 AND u.IsActive = 1 AND u.Role = @DriverRole
+              INNER JOIN Tenants t ON t.Id = d.TenantId
+              WHERE (d.Phone IN @Phones OR u.Phone IN @Phones)
+                AND d.IsDeleted = 0 AND d.IsActive = 1
+              ORDER BY d.TenantId, d.Id",
+            new { Max = Math.Max(1, maxRows), Phones = LoginPhoneVariants(phone), DriverRole = (int)UserRole.Driver },
+            cancellationToken: ct));
+        return rows.AsList();
+    }
+
+    /// <summary>Upper bound for the one-company lookup; a real company has one account per phone.</summary>
+    private const int ScopedLoginCandidateCap = 10;
+
+    /// <summary>Phone formats a driver may be stored under (03xx / 3xx / +92 / 92), as the customer portal matches them.</summary>
+    private static IReadOnlyList<string> LoginPhoneVariants(string phone)
+    {
+        var variants = PortalPhoneHelper.LookupVariants(phone);
+        return variants.Count > 0 ? variants : new[] { phone.Trim() };
+    }
+
+    /// <summary>
+    /// SG-01 Step 5 (L1): no Application caller today — driver login persists refresh via
+    /// <c>IAuthSessionService.CreateSessionAsync</c> / AuthSessions, not Users.RefreshToken.
+    /// Kept for IDriverAppRepository compatibility. Separate review: AuthSessionService + AuthRepository
+    /// ownership of refresh tokens vs this Users-column path.
+    /// </summary>
+    public async Task UpdateUserRefreshTokenAsync(int tenantId, int userId, string token, DateTime expiry, CancellationToken ct = default)
     {
         using var connection = dbFactory.CreateConnection();
-        await connection.ExecuteAsync(new CommandDefinition(
-            "UPDATE Users SET RefreshToken = @Token, RefreshTokenExpiryTime = @Expiry WHERE Id = @UserId",
-            new { Token = token, Expiry = expiry, UserId = userId },
+        var affected = await connection.ExecuteAsync(new CommandDefinition(
+            @"UPDATE Users SET RefreshToken = @Token, RefreshTokenExpiryTime = @Expiry
+              WHERE Id = @UserId AND TenantId = @TenantId",
+            new { Token = token, Expiry = expiry, UserId = userId, TenantId = tenantId },
             cancellationToken: ct));
+        if (affected == 0)
+            throw new NotFoundException("User", userId);
     }
 
     public async Task<DriverProfileDto?> GetProfileAsync(int driverId, int tenantId, CancellationToken ct = default)

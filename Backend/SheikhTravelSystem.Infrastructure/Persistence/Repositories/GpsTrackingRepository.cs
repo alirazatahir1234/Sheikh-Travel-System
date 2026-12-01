@@ -1,3 +1,4 @@
+using SheikhTravelSystem.Infrastructure.Services.Gps;
 using System.Globalization;
 using System.Text;
 using SheikhTravelSystem.Application.Features.Notifications;
@@ -47,13 +48,22 @@ public sealed partial class GpsTrackingRepository(
     ITraccarClient traccar,
     IReverseGeocodingService geocoder,
     IGpsAddressBackfillQueue addressBackfill,
+    IGpsAddressLookupQueue addressLookups,
     INotificationDecisionEngine decisionEngine,
     IEscalationService escalation,
     ILocationBroadcastService broadcaster,
     IDriverPerformanceScoringRepository driverPerformanceScoring,
     IPlaybackCoordinateStorage playbackCoordinateStorage,
+    ITenantTimeZoneResolver timeZoneResolver,
+    IGeofenceAlertNotifier geofenceNotifier,
+    IGpsAutomatedCommandService automatedCommands,
     ILogger<GpsTrackingRepository> logger) : IGpsTrackingRepository
 {
+    /// <summary>UTC instant of local midnight "today" in the tenant's timezone (not UTC midnight).</summary>
+    private async Task<DateTime> TenantTodayStartUtcAsync(int tenantId, CancellationToken cancellationToken) =>
+        TenantTimeZoneHelper.LocalTodayStartUtc(
+            await timeZoneResolver.GetTenantTimeZoneAsync(tenantId, cancellationToken), DateTime.UtcNow);
+
     private readonly IGpsAlertWriter _alertWriter = alertWriter;
     private readonly IDriverTelematicsEnforcementService _telematicsEnforcement = telematicsEnforcement;
     private readonly IOptions<TraccarOptions> _traccarOptions = traccarOptions;
@@ -84,7 +94,8 @@ public sealed partial class GpsTrackingRepository(
 
         var normalizedFrequency = AnalyticsReportHelper.NormalizeFrequency(body.Frequency);
         var recipients = AnalyticsReportHelper.NormalizeRecipients(body.Recipients);
-        var nextRun = AnalyticsReportHelper.ComputeNextRunAt(normalizedFrequency);
+        var nextRun = AnalyticsReportHelper.ComputeNextRunAt(
+            normalizedFrequency, timeZone: await timeZoneResolver.GetTenantTimeZoneAsync(tenantId, cancellationToken));
         var filtersJson = AnalyticsReportHelper.SerializeFilters(body.Filters);
         var createdBy = currentUser.UserId?.ToString() ?? "system";
 
@@ -143,7 +154,8 @@ public sealed partial class GpsTrackingRepository(
         }
 
         var nextRun = normalizedFrequency is not null
-            ? AnalyticsReportHelper.ComputeNextRunAt(normalizedFrequency)
+            ? AnalyticsReportHelper.ComputeNextRunAt(
+                normalizedFrequency, timeZone: await timeZoneResolver.GetTenantTimeZoneAsync(tenantId, cancellationToken))
             : (DateTime?)null;
 
         await connection.ExecuteAsync(new CommandDefinition("""
@@ -993,11 +1005,14 @@ public sealed partial class GpsTrackingRepository(
 
     public async Task<ApiResponse<TrendsDto>> GetAnalyticsTrendsAsync(GetAnalyticsTrendsQuery request, CancellationToken cancellationToken = default)
     {
-        var fromDate = (request.FromDate ?? DateTime.UtcNow.AddMonths(-3)).Date;
-        var toDate = (request.ToDate ?? DateTime.UtcNow).Date;
-
         using var connection = dbFactory.CreateConnection();
         var tenantId = tenantContext.GetRequiredTenantId();
+        // StatDate is a tenant-local calendar date: default range ends on the tenant's local today.
+        var tenantToday = TenantTimeZoneHelper.UtcToLocalDate(
+                DateTime.UtcNow, await timeZoneResolver.GetTenantTimeZoneAsync(tenantId, cancellationToken))
+            .ToDateTime(TimeOnly.MinValue);
+        var fromDate = (request.FromDate ?? tenantToday.AddMonths(-3)).Date;
+        var toDate = (request.ToDate ?? tenantToday).Date;
 
         var rows = (await connection.QueryAsync<(DateTime StatDate, decimal DistanceKm, int TripCount, int? OverspeedCount)>(
             new CommandDefinition(
@@ -1330,6 +1345,7 @@ public sealed partial class GpsTrackingRepository(
     {
         using var connection = dbFactory.CreateConnection();
         var tenantId = tenantContext.GetRequiredTenantId();
+        var todayStart = await TenantTodayStartUtcAsync(tenantId, cancellationToken);
 
         // Geofences.TenantId is added by TenantSchemaMigration — Total/Active are tenant-scoped.
         var total = await connection.ExecuteScalarAsync<int>(new CommandDefinition(
@@ -1344,15 +1360,15 @@ public sealed partial class GpsTrackingRepository(
             @"SELECT COUNT(1) FROM GpsAlertEvents e
               INNER JOIN Vehicles v ON v.Id = e.VehicleId AND v.TenantId = @TenantId
               WHERE e.EventType = 'geofence_enter' AND e.IsDeleted = 0
-              AND e.Timestamp >= CAST(GETUTCDATE() AS DATE)",
-            new { TenantId = tenantId },
+              AND e.Timestamp >= @TodayStart",
+            new { TenantId = tenantId, TodayStart = todayStart },
             cancellationToken: cancellationToken));
         var todayExits = await connection.ExecuteScalarAsync<int>(new CommandDefinition(
             @"SELECT COUNT(1) FROM GpsAlertEvents e
               INNER JOIN Vehicles v ON v.Id = e.VehicleId AND v.TenantId = @TenantId
               WHERE e.EventType = 'geofence_exit' AND e.IsDeleted = 0
-              AND e.Timestamp >= CAST(GETUTCDATE() AS DATE)",
-            new { TenantId = tenantId },
+              AND e.Timestamp >= @TodayStart",
+            new { TenantId = tenantId, TodayStart = todayStart },
             cancellationToken: cancellationToken));
         var unacked = await connection.ExecuteScalarAsync<int>(new CommandDefinition(
             @"SELECT COUNT(*) FROM GpsAlertEvents e
@@ -1372,7 +1388,7 @@ public sealed partial class GpsTrackingRepository(
     {
         using var connection = dbFactory.CreateConnection();
         var tenantId = tenantContext.GetRequiredTenantId();
-        var from = request.From ?? DateTime.UtcNow.Date.AddDays(-7);
+        var from = request.From ?? (await TenantTodayStartUtcAsync(tenantId, cancellationToken)).AddDays(-7);
         var to = request.To ?? DateTime.UtcNow.AddDays(1);
 
         var rows = await connection.QueryAsync<GpsAlertEventDto>(new CommandDefinition(
@@ -1517,7 +1533,7 @@ public sealed partial class GpsTrackingRepository(
         using var connection = dbFactory.CreateConnection();
         var tenantId = tenantContext.GetRequiredTenantId();
         var allowedEventTypes = GpsAlertAccess.AllowedEventTypesForRoles(currentUser.Roles);
-        var (from, to) = ResolveDateRange(request.DatePreset, request.From, request.To);
+        var (from, to) = await ResolveDateRangeAsync(request.DatePreset, request.From, request.To, tenantId, cancellationToken);
 
         var clauses = new List<string> { "e.IsDeleted = 0", "v.TenantId = @TenantId" };
         var parameters = new DynamicParameters();
@@ -1738,6 +1754,7 @@ public sealed partial class GpsTrackingRepository(
         };
         var parameters = new DynamicParameters();
         parameters.Add("TenantId", tenantId);
+        parameters.Add("TodayStart", await TenantTodayStartUtcAsync(tenantId, cancellationToken));
 
         if (currentUser.UserId is int userId)
         {
@@ -1754,7 +1771,7 @@ public sealed partial class GpsTrackingRepository(
         var sql = $"""
             SELECT
                 COUNT(*) AS Total,
-                SUM(CASE WHEN CAST(e.Timestamp AS DATE) = CAST(GETUTCDATE() AS DATE) THEN 1 ELSE 0 END) AS Today,
+                SUM(CASE WHEN e.Timestamp >= @TodayStart THEN 1 ELSE 0 END) AS Today,
                 SUM(CASE WHEN e.ReadAt IS NULL AND e.Status <> 'archived' THEN 1 ELSE 0 END) AS Unread,
                 SUM(CASE WHEN e.Status IN ('active', 'acknowledged') THEN 1 ELSE 0 END) AS Active,
                 SUM(CASE WHEN e.Status = 'resolved' THEN 1 ELSE 0 END) AS Resolved,
@@ -1785,7 +1802,7 @@ public sealed partial class GpsTrackingRepository(
 
         using var connection = dbFactory.CreateConnection();
         var allowedEventTypes = GpsAlertAccess.AllowedEventTypesForRoles(currentUser.Roles);
-        var (from, to) = ResolveDateRange(request.DatePreset, request.From, request.To);
+        var (from, to) = await ResolveDateRangeAsync(request.DatePreset, request.From, request.To, request.TenantId, cancellationToken);
 
         var clauses = new List<string> { "e.IsDeleted = 0", "v.IsDeleted = 0" };
         var parameters = new DynamicParameters();
@@ -1920,6 +1937,12 @@ public sealed partial class GpsTrackingRepository(
             clauses.Add("v.TenantId = @TenantId");
             parameters.Add("TenantId", request.TenantId.Value);
         }
+        // Platform view across tenants uses the platform default timezone for "today".
+        parameters.Add("TodayStart", request.TenantId.HasValue
+            ? await TenantTodayStartUtcAsync(request.TenantId.Value, cancellationToken)
+            : TenantTimeZoneHelper.LocalTodayStartUtc(
+                TenantTimeZoneHelper.Resolve(timeZoneResolver.DefaultTimeZoneId, timeZoneResolver.DefaultTimeZoneId),
+                DateTime.UtcNow));
 
         if (allowedEventTypes is not null)
         {
@@ -1930,7 +1953,7 @@ public sealed partial class GpsTrackingRepository(
         var sql = $"""
             SELECT
                 COUNT(*) AS Total,
-                SUM(CASE WHEN CAST(e.Timestamp AS DATE) = CAST(GETUTCDATE() AS DATE) THEN 1 ELSE 0 END) AS Today,
+                SUM(CASE WHEN e.Timestamp >= @TodayStart THEN 1 ELSE 0 END) AS Today,
                 SUM(CASE WHEN e.ReadAt IS NULL AND e.Status <> 'archived' THEN 1 ELSE 0 END) AS Unread,
                 SUM(CASE WHEN e.Status IN ('active', 'acknowledged') THEN 1 ELSE 0 END) AS Active,
                 SUM(CASE WHEN e.Status = 'resolved' THEN 1 ELSE 0 END) AS Resolved,
@@ -1975,14 +1998,19 @@ public sealed partial class GpsTrackingRepository(
     public async Task<ApiResponse<GpsEtaDto>> GetGpsEtaAsync(GetGpsEtaQuery request, CancellationToken cancellationToken = default)
     {
         using var connection = dbFactory.CreateConnection();
+        // SG-01 Step 6a: the booking, its route, trip, vehicle and live position must all be the caller's
+        // tenant. Another company's booking id gets the same "not found" answer as a missing one.
+        var tenantId = tenantContext.GetRequiredTenantId();
         var booking = await connection.QueryFirstOrDefaultAsync<(int Id, int? VehicleId, string? RouteSource, double? PickupLat, double? PickupLng, double? DropLat, double? DropLng, int? TripStatus)>(
             new CommandDefinition(
                 @"SELECT b.Id, b.VehicleId, r.Source AS RouteSource, b.PickupLat, b.PickupLng, b.DropLat, b.DropLng,
-                         (SELECT TOP 1 t.Status FROM Trips t WHERE t.BookingId = b.Id AND t.IsDeleted = 0 ORDER BY t.Id DESC) AS TripStatus
+                         (SELECT TOP 1 t.Status FROM Trips t
+                          WHERE t.BookingId = b.Id AND t.TenantId = b.TenantId AND t.IsDeleted = 0
+                          ORDER BY t.Id DESC) AS TripStatus
                   FROM Bookings b
-                  LEFT JOIN Routes r ON r.Id = b.RouteId
-                  WHERE b.Id = @Id AND b.IsDeleted = 0",
-                new { Id = request.BookingId },
+                  LEFT JOIN Routes r ON r.Id = b.RouteId AND r.TenantId = b.TenantId
+                  WHERE b.Id = @Id AND b.TenantId = @TenantId AND b.IsDeleted = 0",
+                new { Id = request.BookingId, TenantId = tenantId },
                 cancellationToken: cancellationToken));
 
         if (booking.Id == 0 || !booking.VehicleId.HasValue)
@@ -1992,8 +2020,11 @@ public sealed partial class GpsTrackingRepository(
 
         var position = await connection.QueryFirstOrDefaultAsync<(double Lat, double Lng)>(
             new CommandDefinition(
-                @"SELECT Latitude, Longitude FROM VehicleCurrentLocation WHERE VehicleId = @VehicleId",
-                new { VehicleId = booking.VehicleId.Value },
+                @"SELECT vcl.Latitude, vcl.Longitude
+                  FROM VehicleCurrentLocation vcl
+                  INNER JOIN Vehicles v ON v.Id = vcl.VehicleId AND v.TenantId = @TenantId AND v.IsDeleted = 0
+                  WHERE vcl.VehicleId = @VehicleId",
+                new { VehicleId = booking.VehicleId.Value, TenantId = tenantId },
                 cancellationToken: cancellationToken));
 
         if (position.Lat == 0 && position.Lng == 0)
@@ -2017,8 +2048,8 @@ public sealed partial class GpsTrackingRepository(
         var etaMinutes = distanceKm > 0 ? (int)Math.Ceiling(distanceKm / 40.0 * 60) : 0;
 
         var vehicleName = await connection.ExecuteScalarAsync<string?>(new CommandDefinition(
-            "SELECT Name FROM Vehicles WHERE Id = @Id",
-            new { Id = booking.VehicleId.Value },
+            "SELECT Name FROM Vehicles WHERE Id = @Id AND TenantId = @TenantId",
+            new { Id = booking.VehicleId.Value, TenantId = tenantId },
             cancellationToken: cancellationToken));
 
         return ApiResponse<GpsEtaDto>.SuccessResponse(new GpsEtaDto(
@@ -2127,7 +2158,7 @@ public sealed partial class GpsTrackingRepository(
             gpsSettings,
             traccarOptions,
             cancellationToken);
-        var todayStart = DateTime.UtcNow.Date;
+        var todayStart = await TenantTodayStartUtcAsync(tenantId, cancellationToken);
 
         var health = await connection.QuerySingleAsync<(int Healthy, int Offline, int WeakGsm, int LowBattery, int NoGps, int IgnitionOn)>(
             new CommandDefinition(
@@ -2313,7 +2344,7 @@ public sealed partial class GpsTrackingRepository(
 
         if (key.Contains("alert") || key.Contains("summarize"))
         {
-            var todayStart = DateTime.UtcNow.Date;
+            var todayStart = await TenantTodayStartUtcAsync(tenantId, cancellationToken);
             var stats = await connection.QuerySingleAsync<(int Total, int Critical, int Unread)>(
                 new CommandDefinition(
                     """
@@ -2338,7 +2369,7 @@ public sealed partial class GpsTrackingRepository(
 
         if (key.Contains("geofence"))
         {
-            var todayStart = DateTime.UtcNow.Date;
+            var todayStart = await TenantTodayStartUtcAsync(tenantId, cancellationToken);
             var count = await connection.ExecuteScalarAsync<int>(new CommandDefinition(
                 """
                 SELECT COUNT(*) FROM GpsAlertEvents e
@@ -2400,24 +2431,34 @@ public sealed partial class GpsTrackingRepository(
         var dto = request.Position;
         var qualityOptions = gpsSettings.Value.PositionQuality;
 
-        if (currentUser.Role == "Driver")
+        // SG-01 Step 6a: classify the caller (driver identity claim, not role name) and prove that the
+        // vehicle, device, booking and driver all belong to one tenant before anything is read or written.
+        var caller = GpsIngestScopePolicy.Classify(
+            currentUser.UserId,
+            currentUser.DriverId,
+            isTrustedTraccarIngest: SheikhTravelSystem.Infrastructure.Traccar.TraccarIngestProvenance.IsActive);
+
+        if (caller == GpsIngestCaller.Driver)
+            dto = dto with { DriverId = currentUser.DriverId!.Value };
+
+        var callerTenantId = caller is GpsIngestCaller.User or GpsIngestCaller.Driver
+            ? tenantContext.TenantId
+            : null;
+
+        var scope = GpsIngestScopePolicy.Decide(
+            caller,
+            callerTenantId,
+            await GpsIngestScopeSql.LoadAsync(connection, dto, cancellationToken));
+
+        if (!scope.Allowed)
         {
-            var driverId = currentUser.DriverId;
-            if (!driverId.HasValue)
-                return ApiResponse<bool>.FailResponse("Driver identity required.");
-
-            var allowed = await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
-                @"SELECT CASE WHEN EXISTS(
-                    SELECT 1 FROM Bookings
-                    WHERE DriverId = @DriverId AND VehicleId = @VehicleId AND Status = @Started AND IsDeleted = 0) THEN 1 ELSE 0 END",
-                new { DriverId = driverId.Value, dto.VehicleId, Started = (int)BookingStatus.Started },
-                cancellationToken: cancellationToken));
-
-            if (!allowed)
-                return ApiResponse<bool>.FailResponse("GPS ingest only allowed during your active started trip for this vehicle.");
-
-            dto = dto with { DriverId = driverId.Value };
+            logger.LogWarning(
+                "GPS ingest rejected for vehicle {VehicleId} (caller {Caller}): {Reason}",
+                dto.VehicleId, caller, scope.Rejection);
+            return ApiResponse<bool>.FailResponse(scope.Rejection!);
         }
+
+        var tenantId = scope.TenantId;
 
         var recordedAt = request.Source?.FixTimeUtc is { } fixTime
             ? GpsUtcDateTime.AsUtc(fixTime)
@@ -2430,10 +2471,12 @@ public sealed partial class GpsTrackingRepository(
         var previous = await connection.QueryFirstOrDefaultAsync<(
             decimal? Speed, bool? Ignition, double? Latitude, double? Longitude, string? Address,
             int? IdenticalCoordinateStreak, bool? IsGpsValid, DateTime? LastUpdate, double? Heading)>(new CommandDefinition(
-            @"SELECT Speed, Ignition, Latitude, Longitude, Address,
-                     IdenticalCoordinateStreak, IsGpsValid, LastUpdate, Heading
-              FROM VehicleCurrentLocation WHERE VehicleId = @VehicleId",
-            new { dto.VehicleId },
+            @"SELECT vcl.Speed, vcl.Ignition, vcl.Latitude, vcl.Longitude, vcl.Address,
+                     vcl.IdenticalCoordinateStreak, vcl.IsGpsValid, vcl.LastUpdate, vcl.Heading
+              FROM VehicleCurrentLocation vcl
+              INNER JOIN Vehicles v ON v.Id = vcl.VehicleId AND v.TenantId = @TenantId
+              WHERE vcl.VehicleId = @VehicleId",
+            new { dto.VehicleId, TenantId = tenantId },
             cancellationToken: cancellationToken));
         var previousSpeed = previous.Speed;
         var previousIgnition = previous.Ignition;
@@ -2476,6 +2519,7 @@ public sealed partial class GpsTrackingRepository(
                     dto.BatteryLevel,
                     dto.GsmSignal,
                     clearStickyIgnition: ingestPlan.ClearStickyIgnition,
+                    expectedVehicleId: dto.VehicleId,
                     cancellationToken: cancellationToken);
             }
 
@@ -2538,7 +2582,7 @@ public sealed partial class GpsTrackingRepository(
         }
 
         var bookingId = await positionIngestion.ResolveActiveBookingIdAsync(
-            connection, dto.VehicleId, dto.BookingId, cancellationToken);
+            connection, tenantId, dto.VehicleId, dto.BookingId, cancellationToken);
 
         if (dto.GpsDeviceId.HasValue)
         {
@@ -2549,6 +2593,7 @@ public sealed partial class GpsTrackingRepository(
                 dto.Ignition,
                 dto.Speed,
                 clearStickyIgnition: ingestPlan.ClearStickyIgnition,
+                expectedVehicleId: dto.VehicleId,
                 cancellationToken: cancellationToken);
         }
 
@@ -2565,7 +2610,7 @@ public sealed partial class GpsTrackingRepository(
                     ingestPlan.IdenticalCoordinateStreak);
             }
 
-            await EvaluateGpsUnreliableAsync(connection, ingestDto, ingestPlan, recordedAt, cancellationToken);
+            await EvaluateGpsUnreliableAsync(connection, tenantId, ingestDto, ingestPlan, recordedAt, cancellationToken);
         }
 
         if (!ingestPlan.SkipMovementAlerts)
@@ -2583,7 +2628,7 @@ public sealed partial class GpsTrackingRepository(
             await EvaluateSosAsync(connection, ingestDto, recordedAt, cancellationToken);
             await EvaluateHarshBrakingFromPositionAsync(connection, ingestDto, recordedAt, cancellationToken);
             await EvaluateIgnitionTransitionAsync(connection, ingestDto, previousIgnition, recordedAt, cancellationToken);
-            await EvaluateLowFuelAsync(connection, ingestDto, recordedAt, cancellationToken);
+            await EvaluateLowFuelAsync(connection, tenantId, ingestDto, recordedAt, cancellationToken);
             try
             {
                 await fuelStationStopEvaluator.EvaluateAsync(connection, ingestDto, recordedAt, cancellationToken);
@@ -2600,9 +2645,9 @@ public sealed partial class GpsTrackingRepository(
             {
                 logger.LogWarning(ex, "Fuel fraud verification failed for vehicle {VehicleId}", dto.VehicleId);
             }
-            await EvaluateLowBatteryAsync(connection, ingestDto, recordedAt, cancellationToken);
-            await EvaluatePowerCutAsync(connection, ingestDto, recordedAt, cancellationToken);
-            await EvaluateGpsLostAsync(connection, ingestDto, recordedAt, cancellationToken);
+            await EvaluateLowBatteryAsync(connection, tenantId, ingestDto, recordedAt, cancellationToken);
+            await EvaluatePowerCutAsync(connection, tenantId, ingestDto, recordedAt, cancellationToken);
+            await EvaluateGpsLostAsync(connection, tenantId, ingestDto, recordedAt, cancellationToken);
             try
             {
                 await fleetAnomalyEvaluator.EvaluateAsync(
@@ -2630,8 +2675,9 @@ public sealed partial class GpsTrackingRepository(
                   ResolutionNotes = N'Vehicle back online'
               WHERE VehicleId = @VehicleId
                 AND EventType IN ('vehicle_offline', 'offline', 'device_offline', 'gps_offline')
-                AND IsAcknowledged = 0 AND IsDeleted = 0",
-            new { dto.VehicleId },
+                AND IsAcknowledged = 0 AND IsDeleted = 0
+                AND EXISTS (SELECT 1 FROM Vehicles v WHERE v.Id = @VehicleId AND v.TenantId = @TenantId)",
+            new { dto.VehicleId, TenantId = tenantId },
             cancellationToken: cancellationToken));
 
         if (clearedOffline > 0)
@@ -2824,7 +2870,8 @@ public sealed partial class GpsTrackingRepository(
         var toDate = request.ToDate ?? DateTime.UtcNow;
 
         var tripsResponse = await mediator.Send(
-            new GetGpsTripsQuery(request.VehicleId, fromDate, toDate, request.BranchId, request.DepartmentId, null, Unpaged: true),
+            new GetGpsTripsQuery(request.VehicleId, fromDate, toDate, request.BranchId, request.DepartmentId, null, Unpaged: true,
+                PersistedOnly: true),
             cancellationToken);
 
         if (!tripsResponse.Success || tripsResponse.Data is null)
@@ -3177,7 +3224,7 @@ public sealed partial class GpsTrackingRepository(
 
     public async Task<ApiResponse<AnalyticsOverviewDto>> GetAnalyticsOverviewAsync(GetAnalyticsOverviewQuery request, CancellationToken cancellationToken = default)
     {
-        var todayStart = DateTime.UtcNow.Date;
+        var todayStart = await TenantTodayStartUtcAsync(tenantContext.GetRequiredTenantId(), cancellationToken);
         var now = DateTime.UtcNow;
 
         var fleetStatusTask = mediator.Send(new GetGpsFleetStatusLocalQuery(), cancellationToken);
@@ -3552,7 +3599,7 @@ public sealed partial class GpsTrackingRepository(
         List<GpsTripDto> allTrips;
         if (request.VehicleId.HasValue)
         {
-            var single = await HandleSingleVehicleAsync(connection, tenantId, request.VehicleId.Value, fromDate, toDate, cancellationToken);
+            var single = await HandleSingleVehicleAsync(connection, tenantId, request.VehicleId.Value, fromDate, toDate, cancellationToken, request.PersistedOnly);
             if (!single.Success || single.Data is null)
             {
                 return ApiResponse<PagedResult<GpsTripDto>>.FailResponse(single.Message ?? "Failed to load trips.");
@@ -3573,8 +3620,11 @@ public sealed partial class GpsTrackingRepository(
 
         allTrips = ApplyFilters(allTrips, request);
         allTrips = ApplySort(allTrips, request.SortBy, request.SortDir);
-        allTrips = await EnrichTripEndpointsFromPositionsAsync(allTrips, cancellationToken);
-        allTrips = await EnrichTripAddressesAsync(allTrips, cancellationToken);
+        if (!request.PersistedOnly)
+        {
+            allTrips = await EnrichTripEndpointsFromPositionsAsync(allTrips, cancellationToken);
+            allTrips = await EnrichTripAddressesAsync(allTrips, cancellationToken);
+        }
         return ApiResponse<PagedResult<GpsTripDto>>.SuccessResponse(ToPage(allTrips, request));
         }
 
@@ -3589,6 +3639,12 @@ public sealed partial class GpsTrackingRepository(
         var validation = TripVehicleQueryValidation.ValidateHistoryRequest<HistoryReplayBundleDto>(
             request.VehicleId, fromDate, toDate, request.DeviceId);
         if (validation is not null) return validation;
+
+        // Stats run over the elapsed window: a range ending tonight must not count the
+        // hours that have not happened yet as non-moving time.
+        var effectiveTo = GpsUtcDateTime.ClampToNow(toDate, DateTime.UtcNow);
+        if (effectiveTo <= fromDate)
+            return ApiResponse<HistoryReplayBundleDto>.FailResponse("No tracking points in this period.");
 
         VehicleTripSource? source;
         if (request.VehicleId.HasValue)
@@ -3614,9 +3670,17 @@ public sealed partial class GpsTrackingRepository(
         var playbackMaxPoints = request.PlaybackMaxPoints;
         var includeRaw = request.IncludeRaw;
 
-        var cacheKey = $"gps:history-replay:{tenantId}:{vehicleId}:{fromDate:O}:{toDate:O}:{routeMaxPoints?.ToString() ?? "default"}:{playbackMaxPoints?.ToString() ?? "default"}:{includeRaw}";
+        // The timeline's days are the vehicle's local days, so the zone is part of what is cached.
+        var timeZoneId = await timeZoneResolver.GetVehicleTimeZoneIdAsync(vehicleId, tenantId, cancellationToken);
+        var timeZone = TenantTimeZoneHelper.Resolve(timeZoneId, timeZoneResolver.DefaultTimeZoneId);
 
-        return await cache.GetOrCreateAsync(
+        // "Last 7 days" ends at the app's clock, so the exact instant differs on every tap and the
+        // cache never hit, not even on a retry. Keyed to the minute, a retry reuses the bundle.
+        static DateTime ToCacheMinute(DateTime d) =>
+            new(d.Ticks - d.Ticks % TimeSpan.TicksPerMinute, DateTimeKind.Utc);
+        var cacheKey = $"gps:history-replay:{tenantId}:{vehicleId}:{ToCacheMinute(fromDate):O}:{ToCacheMinute(toDate):O}:{routeMaxPoints?.ToString() ?? "default"}:{playbackMaxPoints?.ToString() ?? "default"}:{includeRaw}:{timeZoneId}";
+
+        var response = await cache.GetOrCreateAsync(
             cacheKey,
             ReplayCacheTtl,
             async ct => await BuildReplayResponseAsync(
@@ -3624,12 +3688,20 @@ public sealed partial class GpsTrackingRepository(
                 vehicleContext!,
                 vehicleId,
                 fromDate,
-                toDate,
+                effectiveTo,
                 routeMaxPoints,
                 playbackMaxPoints,
                 includeRaw,
+                timeZone,
                 ct),
             cancellationToken);
+
+        // New object: never mutate the cached response.
+        return response.Success && response.Data is { } data
+            ? ApiResponse<HistoryReplayBundleDto>.SuccessResponse(
+                data with { TimeZoneId = timeZoneId },
+                response.Message)
+            : response;
         }
 
     public async Task<ApiResponse<HistoryExportFileDto>> GetHistoryExportAsync(GetHistoryExportQuery request, CancellationToken cancellationToken = default)
@@ -3648,8 +3720,21 @@ public sealed partial class GpsTrackingRepository(
         if (format is not ("csv" or "gpx" or "geojson" or "kml"))
             return ApiResponse<HistoryExportFileDto>.FailResponse("Format must be csv, gpx, geojson, or kml.");
 
+        // SG-01 Step 6a: export only the caller's own vehicle. Another company's vehicle id gets the same
+        // answer as a non-existent one, before any position or Traccar call is made.
+        var tenantId = tenantContext.GetRequiredTenantId();
+        using (var scopeConnection = dbFactory.CreateConnection())
+        {
+            var ownsVehicle = await scopeConnection.ExecuteScalarAsync<bool>(new CommandDefinition(
+                "SELECT CASE WHEN EXISTS(SELECT 1 FROM Vehicles WHERE Id = @Id AND TenantId = @TenantId AND IsDeleted = 0) THEN 1 ELSE 0 END",
+                new { Id = request.VehicleId, TenantId = tenantId },
+                cancellationToken: cancellationToken));
+            if (!ownsVehicle)
+                return ApiResponse<HistoryExportFileDto>.FailResponse("Vehicle not found.");
+        }
+
         var positions = await LoadFullPositionsAsync(
-            dbFactory, traccar, traccarOptions.Value, request.VehicleId, fromDate, toDate, cancellationToken);
+            dbFactory, traccar, traccarOptions.Value, tenantId, request.VehicleId, fromDate, toDate, cancellationToken);
 
         if (positions.Count == 0)
             return ApiResponse<HistoryExportFileDto>.FailResponse("No tracking points in this period.");
@@ -3689,7 +3774,6 @@ public sealed partial class GpsTrackingRepository(
         // the client requests signed delivery (or when explicitly persisting for archival).
         if (request.PersistToBlob || string.Equals(request.Delivery, "signed", StringComparison.OrdinalIgnoreCase))
         {
-            var tenantId = tenantContext.GetRequiredTenantId();
             var folder = $"tenant-{tenantId}/vehicle-{request.VehicleId}/{fromDate:yyyy}/{fromDate:MM}";
             await using var stream = new MemoryStream(bytes);
             var stored = await playbackCoordinateStorage.SaveAsync(
@@ -3780,7 +3864,11 @@ public sealed partial class GpsTrackingRepository(
                 bundle,
                 geocoder,
                 cancellationToken);
-            return ApiResponse<TripReplayBundleDto>.SuccessResponse(bundle);
+            return ApiResponse<TripReplayBundleDto>.SuccessResponse(bundle with
+            {
+                TimeZoneId = await timeZoneResolver.GetVehicleTimeZoneIdAsync(
+                    vehicleId, tenantContext.GetRequiredTenantId(), cancellationToken)
+            });
         }
 
         var localBundle = await TripReplayLoader.LoadFromLocalHistoryAsync(
@@ -3798,7 +3886,11 @@ public sealed partial class GpsTrackingRepository(
             geocoder,
             cancellationToken);
 
-        return ApiResponse<TripReplayBundleDto>.SuccessResponse(localBundle);
+        return ApiResponse<TripReplayBundleDto>.SuccessResponse(localBundle with
+        {
+            TimeZoneId = await timeZoneResolver.GetVehicleTimeZoneIdAsync(
+                vehicleId, tenantContext.GetRequiredTenantId(), cancellationToken)
+        });
         }
 
     public async Task<ApiResponse<TripAnalyticsSummaryDto>> GetFleetTripSummaryAsync(GetFleetTripSummaryQuery request, CancellationToken cancellationToken = default)

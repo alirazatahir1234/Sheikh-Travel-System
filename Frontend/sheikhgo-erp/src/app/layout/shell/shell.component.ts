@@ -7,6 +7,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { SmartAlertService } from '../../core/services/smart-alert.service';
 import { GlobalSearchService, SearchResult } from '../../core/services/global-search.service';
+import { EntitlementStore } from '../../core/subscription/entitlement.store';
 import {
   Notification,
   NotificationType,
@@ -16,8 +17,10 @@ import {
 } from '../../core/models/notification.model';
 import { HelpDialogComponent } from '../../shared/components/help-dialog/help-dialog.component';
 import { LocalTimeContextService, LocalTimeDisplay } from '../../core/services/local-time-context.service';
+import { TenantTimeService } from '../../core/services/tenant-time.service';
 import { TenantConfigService } from '../../core/services/tenant-config.service';
 import { MenuService } from '../../core/services/menu.service';
+import { LoginResponse } from '../../core/models/auth.model';
 import { NavGroup, NavItem, ResolvedMenu } from '../../core/navigation/nav-models';
 import {
   defaultExpandedGroupIds,
@@ -85,6 +88,7 @@ export class ShellComponent implements OnInit, OnDestroy {
   private sessionSub?: Subscription;
   private routerSub?: Subscription;
   private menuSub?: Subscription;
+  private entitlementSub?: Subscription;
 
   /** Secondary items that share a route with a primary nav entry. */
   private readonly aliasItemIds = new Set([
@@ -100,11 +104,13 @@ export class ShellComponent implements OnInit, OnDestroy {
     private smartAlertService: SmartAlertService,
     private globalSearch: GlobalSearchService,
     private localTime: LocalTimeContextService,
+    private tenantTime: TenantTimeService,
     private router: Router,
     private dialog: MatDialog,
     private tenantConfig: TenantConfigService,
     private menuService: MenuService,
     private http: HttpClient,
+    private entitlements: EntitlementStore,
     private aiAssistantOpenSound: AiAssistantOpenSoundService
   ) {
     this.currentUser$ = auth.currentUser$;
@@ -117,22 +123,34 @@ export class ShellComponent implements OnInit, OnDestroy {
     ]).pipe(map(([a, b]) => (a || 0) + (b || 0)));
     this.timeDisplay$ = this.localTime.clockDisplay$();
 
-    this.menu$ = combineLatest([this.currentUser$, this.enabledModules$]).pipe(
+    // /platform/menus/me is fetched once per signed-in user. Branding's enabledModules arriving
+    // later, or a token refresh with the same roles, re-resolves the modules already loaded —
+    // each of those used to send the request again.
+    const menuSource$ = this.currentUser$.pipe(
+      map(user => ({ user, request: this.menuRequestKey(user) })),
+      distinctUntilChanged((a, b) => a.request.key === b.request.key),
       tap(() => { this.menuLoading = true; }),
-      // switchMap so branding enabledModules (incl. ai) is not dropped while menus/me is in flight.
-      switchMap(([user, enabledModules]) => {
+      switchMap(({ user, request }) =>
+        (request.fetch ? this.menuService.loadMenuModules() : of(null)).pipe(
+          map(modules => ({ user, fetched: request.fetch, modules }))
+        )),
+      shareReplay({ bufferSize: 1, refCount: true })
+    );
+
+    this.menu$ = combineLatest([menuSource$, this.enabledModules$]).pipe(
+      map(([{ user, fetched, modules }, enabledModules]) => {
         const roles = user?.roles ?? [];
         const tenantType = resolveTenantType(roles);
 
         if (this.isDriverUser) {
-          return of(resolveMenu({ tenantType, roles, enabledModules }));
+          return resolveMenu({ tenantType, roles, enabledModules });
         }
 
-        if (!user || !this.auth.getToken()) {
-          return of({ groups: [], standaloneItems: [], isDriverLayout: false });
+        if (!user || !fetched) {
+          return { groups: [], standaloneItems: [], isDriverLayout: false };
         }
 
-        return this.menuService.loadMenu(roles, enabledModules);
+        return this.menuService.resolveMenu(modules, roles, enabledModules);
       }),
       tap(resolved => {
         this.menu = resolved;
@@ -145,6 +163,15 @@ export class ShellComponent implements OnInit, OnDestroy {
 
   get homeRoute(): string {
     return this.isDriverUser ? '/my-trips' : '/dashboard';
+  }
+
+  /** Identity of the menu request: same key = same menu, so no new fetch. */
+  private menuRequestKey(user: LoginResponse | null): { key: string; fetch: boolean } {
+    if (!user || !this.auth.isLoggedIn()) return { key: 'signed-out', fetch: false };
+    const roles = (user.roles ?? []).join(',');
+    if (this.auth.isDriverUser()) return { key: `driver|${user.userId ?? user.email ?? ''}|${roles}`, fetch: false };
+    const permissions = (user.permissions ?? []).join(',');
+    return { key: `user|${user.userId ?? user.email ?? ''}|${roles}|${permissions}`, fetch: true };
   }
 
   get isDriverUser(): boolean {
@@ -161,10 +188,18 @@ export class ShellComponent implements OnInit, OnDestroy {
       this.refreshAiAssistantGate(b?.enabledModules ?? []);
       // Company timezone wins over user preference for display clocks.
       this.localTime.setCompanyTimeZone(b?.timeZone);
+      // Shared date pipe / GPS screens: company zone, or the platform default when none is set.
+      this.tenantTime.setCompanyTimeZone(b?.effectiveTimeZone ?? b?.timeZone);
+    });
+
+    // The server says when a company's subscription changed; the banner and locks follow at once.
+    this.entitlementSub = this.notificationService.entitlementsChanged.subscribe(() => {
+      this.entitlements.refresh().subscribe();
     });
 
     this.sessionSub = this.auth.currentUser$.subscribe(user => {
-      if (user && this.auth.getToken()) {
+      if (user && this.auth.isLoggedIn()) {
+        this.entitlements.refresh().subscribe();
         queueMicrotask(() => {
           this.notificationService.startPolling(120000);
           void this.notificationService.requestBrowserPermission();
@@ -173,6 +208,7 @@ export class ShellComponent implements OnInit, OnDestroy {
           this.refreshAiAssistantGate(this.enabledModules$.value);
         });
       } else {
+        this.entitlements.clear();
         this.notificationService.reset();
         this.localTime.setUserTimeZone(null);
         this.aiAssistantAllowed = false;
@@ -208,6 +244,7 @@ export class ShellComponent implements OnInit, OnDestroy {
     this.searchSub?.unsubscribe();
     this.routerSub?.unsubscribe();
     this.menuSub?.unsubscribe();
+    this.entitlementSub?.unsubscribe();
     this.notificationService.reset();
   }
 

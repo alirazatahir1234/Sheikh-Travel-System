@@ -1,3 +1,4 @@
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,9 +6,23 @@ import '../config/app_config.dart';
 import '../constants/app_theme.dart';
 import 'device_integrity_service.dart';
 
+/// Retries once on a transient plugin/platform error, and reports the
+/// failure to Crashlytics. If both attempts fail the app still opens (an
+/// integrity probe that crashes must not lock every driver out), but the
+/// failure is now visible instead of silently passing.
 final deviceIntegrityProvider =
     FutureProvider<DeviceIntegrityReport>((ref) async {
-  return DeviceIntegrityService.instance.evaluate(force: true);
+  try {
+    return await DeviceIntegrityService.instance.evaluate(force: true);
+  } catch (e, st) {
+    debugPrint('[Security] Integrity check failed, retrying: $e');
+    try {
+      FirebaseCrashlytics.instance
+          .recordError(e, st, reason: 'device_integrity_first_attempt');
+    } catch (_) {}
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    return DeviceIntegrityService.instance.evaluate(force: true);
+  }
 });
 
 /// Full-screen block when a production build detects a compromised device.

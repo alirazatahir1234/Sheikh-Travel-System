@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
- * npm run ng — ensure local Maps secrets, inject into env files, then forward to Angular CLI.
- * Bare `ng s` still works via environment.ts merging environment.secrets.local.ts.
+ * npm run ng — ensure local Maps secrets, then forward to Angular CLI.
+ * environment.ts reads the keys from environment.secrets.local.ts, so nothing is written into the
+ * tracked env files (inject-maps-env.mjs --dev would add duplicate keys there).
  */
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
@@ -20,7 +21,6 @@ const run = (script, args = []) => {
 };
 
 run('ensure-maps-secrets.mjs');
-run('inject-maps-env.mjs', ['--dev']);
 
 const require = createRequire(path.join(root, 'package.json'));
 const ngCli = require.resolve('@angular/cli/bin/ng.js');

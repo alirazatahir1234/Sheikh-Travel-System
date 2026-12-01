@@ -34,7 +34,7 @@ export class GpsTrackingLayoutComponent implements OnInit, OnDestroy {
     { label: 'Trips', icon: 'route', route: 'trips' },
     { label: 'Trip Mode', icon: 'settings', route: 'trip-mode', permission: 'Gps.DeviceManage' },
     { label: 'History', icon: 'history', route: 'history' },
-    { label: 'Device Commands', icon: 'power_settings_new', route: 'commands', superAdminOnly: true },
+    { label: 'Command Center', icon: 'power_settings_new', route: 'commands', permission: 'Gps.CommandView' },
     // Keep scoring next to Analytics so it is not buried at the far end of the scrollable tab strip.
     { label: 'Analytics', icon: 'insights', route: 'analytics' },
     { label: 'Driver Performance', icon: 'speed', route: 'driver-performance' },
@@ -69,9 +69,22 @@ export class GpsTrackingLayoutComponent implements OnInit, OnDestroy {
     return this.activeChild === 'commands';
   }
 
-  /** Company/vehicle scope bar — hidden on Device Commands (no region/scope UI there). */
+  get isHistoryRoute(): boolean {
+    return this.activeChild === 'history';
+  }
+
+  /** Geofences, its editor and its visits report bring their own header and filters. */
+  get isGeofencesRoute(): boolean {
+    return this.activeChild === 'geofences';
+  }
+
+  /**
+   * Company/vehicle scope bar — hidden on Device Commands (no region/scope UI there), on
+   * History, whose toolbar has its own vehicle picker bound to the same scope, and on Geofences,
+   * which never used it (its pages have their own filters).
+   */
   get showScopeFilterBar(): boolean {
-    return !this.isCommandsRoute;
+    return !this.isCommandsRoute && !this.isHistoryRoute && !this.isGeofencesRoute;
   }
 
   /** Hide the generic Fleet Tracking header when a page supplies its own hero. */
@@ -80,7 +93,8 @@ export class GpsTrackingLayoutComponent implements OnInit, OnDestroy {
       this.isAlertsRoute ||
       this.isDriverPerformanceRoute ||
       this.isClientTrackingLinksRoute ||
-      this.isAccidentRiskRoute
+      this.isAccidentRiskRoute ||
+      this.isGeofencesRoute
     );
   }
 

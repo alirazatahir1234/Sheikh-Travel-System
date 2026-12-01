@@ -14,13 +14,11 @@ import {
   PlatformRole,
   RoleSummary,
   RoleTemplate,
-  SubscriptionOverview,
-  SubscriptionRevenueDashboard,
   TenantModuleOverview,
   TenantSecuritySettings,
-  UpdateSubscriptionRequest,
   ProvisionTenantRequest,
   Tenant,
+  SwitchableTenant,
   TenantDetail,
   TenantManagementStats,
   TenantModuleDefinition,
@@ -29,6 +27,7 @@ import {
   CompanyFeature,
   ModuleRegistryEntry,
   CompanyLicense,
+  LicenseSummary,
   MenuCatalog,
   UpdateMenuModulePayload,
   UpdateMenuItemPayload,
@@ -75,6 +74,11 @@ export class PlatformService {
 
   getTenants(): Observable<Tenant[]> {
     return this.http.get<Tenant[]>(`${environment.apiUrl}/tenants`);
+  }
+
+  /** Includes Suspended / Expired / Deactivated for renew and inspect workflows (SG-11). */
+  getSwitchableTenants(): Observable<SwitchableTenant[]> {
+    return this.http.get<SwitchableTenant[]>(`${this.base}/tenants/switchable`);
   }
 
   getTenantById(id: number): Observable<TenantDetail> {
@@ -313,48 +317,31 @@ export class PlatformService {
     return this.http.get<TenantModuleOverview>(`${this.base}/tenants/${tenantId}/module-overview`);
   }
 
-  setTenantModules(tenantId: number, moduleCodes: string[]): Observable<boolean> {
-    return this.http.put<boolean>(`${this.base}/tenants/${tenantId}/modules`, { moduleCodes });
+  /**
+   * Saves a company's module list. Switching on a module its plan does not include becomes a
+   * subscription override, so the API asks for a reason in that case.
+   */
+  setTenantModules(tenantId: number, moduleCodes: string[], reason?: string): Observable<boolean> {
+    return this.http.put<boolean>(`${this.base}/tenants/${tenantId}/modules`, { moduleCodes, reason: reason?.trim() || null });
   }
 
   // Subscription Management (Stage 4)
-
-  getSubscriptionOverview(tenantId: number): Observable<SubscriptionOverview> {
-    return this.http.get<SubscriptionOverview>(`${this.base}/tenants/${tenantId}/subscription`);
-  }
 
   getCompanyLicense(tenantId: number): Observable<CompanyLicense> {
     return this.http.get<CompanyLicense>(`${this.base}/tenants/${tenantId}/license`);
   }
 
-  getLicenseSummary(tenantId: number): Observable<CompanyLicense> {
-    return this.http.get<CompanyLicense>(`${this.base}/tenants/${tenantId}/license/summary`);
+  getLicenseSummary(tenantId: number): Observable<LicenseSummary> {
+    return this.http.get<LicenseSummary>(`${this.base}/tenants/${tenantId}/license/summary`);
+  }
+
+  /** Current tenant license / billing soft-lock summary (Settings.View). */
+  getMyLicenseSummary(): Observable<LicenseSummary> {
+    return this.http.get<LicenseSummary>(`${this.base}/license/summary`);
   }
 
   getSubscriptionCatalog(): Observable<unknown[]> {
     return this.http.get<unknown[]>(`${this.base}/subscriptions/catalog`);
-  }
-
-  updateSubscription(tenantId: number, request: UpdateSubscriptionRequest): Observable<boolean> {
-    return this.http.post<boolean>(`${this.base}/tenants/${tenantId}/subscription/action`, request);
-  }
-
-  getSubscriptionRevenueDashboard(): Observable<SubscriptionRevenueDashboard> {
-    return this.http.get<SubscriptionRevenueDashboard>(`${this.base}/subscription-billing/revenue-dashboard`);
-  }
-
-  markSubscriptionInvoicePaid(tenantId: number, invoiceId: number, paymentMethod?: string): Observable<boolean> {
-    return this.http.post<boolean>(
-      `${this.base}/tenants/${tenantId}/subscription/invoices/${invoiceId}/mark-paid`,
-      { paymentMethod: paymentMethod ?? 'Bank Transfer', reference: null }
-    );
-  }
-
-  emailSubscriptionInvoice(tenantId: number, invoiceId: number): Observable<boolean> {
-    return this.http.post<boolean>(
-      `${this.base}/tenants/${tenantId}/subscription/invoices/${invoiceId}/email`,
-      {}
-    );
   }
 
   // Menu Builder (Stage 9)

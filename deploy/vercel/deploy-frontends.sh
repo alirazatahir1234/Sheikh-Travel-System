@@ -144,6 +144,13 @@ EOF
     if [[ -n "${GOOGLE_MAPS_MAP_ID:-}" ]]; then
       export GOOGLE_MAPS_MAP_ID
     fi
+    # Geoapify place search key (optional). An undefined ADO variable arrives as the text "$(GEOAPIFY_API_KEY)".
+    if [[ "${GEOAPIFY_API_KEY:-}" == '$(GEOAPIFY_API_KEY)' ]]; then
+      unset GEOAPIFY_API_KEY
+    fi
+    if [[ -n "${GEOAPIFY_API_KEY:-}" ]]; then
+      export GEOAPIFY_API_KEY
+    fi
     # Drop leftover app-subdir links so CLI uses repo-root + rootDirectory.
     rm -rf Frontend/sheikhgo-erp/.vercel/project.json Frontend/sheikh-travel-customer-hub/.vercel/project.json 2>/dev/null || true
     vercel pull --yes --environment=production --token "$VERCEL_TOKEN"
@@ -162,6 +169,12 @@ EOF
       grep -vE '^GOOGLE_MAPS_MAP_ID=' "$ENV_LOCAL" > "${ENV_LOCAL}.tmp" || true
       mv "${ENV_LOCAL}.tmp" "$ENV_LOCAL"
       printf 'GOOGLE_MAPS_MAP_ID=%s\n' "$GOOGLE_MAPS_MAP_ID" >> "$ENV_LOCAL"
+    fi
+    if [[ -n "${GEOAPIFY_API_KEY:-}" ]]; then
+      grep -vE '^GEOAPIFY_API_KEY=' "$ENV_LOCAL" > "${ENV_LOCAL}.tmp" || true
+      mv "${ENV_LOCAL}.tmp" "$ENV_LOCAL"
+      printf 'GEOAPIFY_API_KEY=%s\n' "$GEOAPIFY_API_KEY" >> "$ENV_LOCAL"
+      echo "Wrote GEOAPIFY_API_KEY into .vercel/.env.production.local (len=${#GEOAPIFY_API_KEY})"
     fi
     # Patch environment.prod.ts before vercel/ng build (ERP). Prefer inject-maps-env.mjs when
     # present; otherwise sed-replace googleMapsApiKey (Azure repo may lack the inject script).
@@ -226,6 +239,20 @@ EOF
       if [[ "$name" == "sheikhgo-erp" ]] && grep -RqlE 'http://20\.174\.1\.230(:[0-9]+)?' .vercel/output/static --include='*.js' 2>/dev/null; then
         echo "ERROR: Non-HTTPS Azure VM API host still present in ERP build — refusing deploy." >&2
         exit 1
+      fi
+      # SG-09: the ERP reads its API host at runtime from assets/config.json, not from the bundle.
+      # Without the file the SPA would call /api on its own host; over plain HTTP it is Mixed Content.
+      if [[ "$name" == "sheikhgo-erp" ]]; then
+        ERP_CONFIG="$(find .vercel/output/static -type f -name config.json -path '*assets*' 2>/dev/null | head -1 || true)"
+        if [[ -z "$ERP_CONFIG" ]]; then
+          echo "ERROR: assets/config.json missing from the ERP build — refusing deploy." >&2
+          exit 1
+        fi
+        if ! grep -qE '"apiUrl"[[:space:]]*:[[:space:]]*"https://' "$ERP_CONFIG"; then
+          echo "ERROR: ${ERP_CONFIG} apiUrl is not an absolute HTTPS URL — refusing deploy." >&2
+          exit 1
+        fi
+        echo "ERP runtime config: $(tr -d '\n' < "$ERP_CONFIG")"
       fi
       # ERP must not ship an empty Maps key (live map init fails).
       if [[ "$name" == "sheikhgo-erp" ]]; then

@@ -1,12 +1,16 @@
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/errors/error_handler.dart';
+import '../../../core/providers/app_lifecycle_provider.dart';
 import '../../auth/data/auth_repository.dart';
+import '../../auth/data/session_scope.dart';
+import '../data/admin_cross_tenant_api.dart';
 import '../data/fleet_api.dart';
 import '../domain/fleet_models.dart';
 import '../domain/fleet_status.dart';
 import '../services/fleet_realtime_service.dart';
 import 'fleet_vehicle_filters.dart';
+import 'platform_company_filter.dart';
 
 class FleetHubState {
   const FleetHubState({
@@ -108,25 +112,89 @@ class FleetHubState {
   }
 }
 
-final fleetHubProvider = AsyncNotifierProvider<FleetHubNotifier, FleetHubState>(
-    FleetHubNotifier.new);
+final fleetHubProvider =
+    AsyncNotifierProvider.autoDispose<FleetHubNotifier, FleetHubState>(
+        FleetHubNotifier.new);
 
-class FleetHubNotifier extends AsyncNotifier<FleetHubState> {
+class FleetHubNotifier extends AutoDisposeAsyncNotifier<FleetHubState> {
+  /// Account this notifier loads for (`tenantId:userId`); null when signed
+  /// out. Loads started under one account never write state after a switch.
+  String? _scope;
+
   StreamSubscription<GpsPosition>? _liveSub;
   StreamSubscription<String>? _statusSub;
   Timer? _pollTimer;
 
   static const _fallbackPoll = Duration(seconds: 10);
 
+  /// SignalR positions are buffered (latest per vehicle) and applied in one
+  /// state update per window, instead of one full rebuild + KPI pass + marker
+  /// rebuild per message (~20/s for a 200-vehicle fleet).
+  static const _liveFlushWindow = Duration(milliseconds: 750);
+  final Map<int, GpsPosition> _pendingLive = {};
+  Timer? _liveFlushTimer;
+
+  void _flushLive() {
+    _liveFlushTimer = null;
+    final current = state.valueOrNull;
+    if (current == null || _pendingLive.isEmpty) {
+      _pendingLive.clear();
+      return;
+    }
+    var locations = current.locations;
+    DateTime? newest;
+    for (final pos in _pendingLive.values) {
+      locations = applyLiveUpdate(locations, pos);
+      final t = pos.timestamp;
+      if (newest == null || t.isAfter(newest)) newest = t;
+    }
+    _pendingLive.clear();
+    state = AsyncData(
+      current.copyWith(
+        locations: locations,
+        kpis: deriveFleetKpisFromLocations(
+          locations,
+          alertsToday: current.kpis.alertsToday,
+        ),
+        lastGpsAt: newest,
+        realtimeStatus: 'connected',
+        clearLiveFeedWarning: true,
+      ),
+    );
+  }
+
   @override
   Future<FleetHubState> build() async {
+    final scope = ref.keepAliveForSession();
+    _scope = scope;
     ref.onDispose(() {
+      _scope = null;
       _liveSub?.cancel();
       _statusSub?.cancel();
       _pollTimer?.cancel();
+      _liveFlushTimer?.cancel();
+      _liveSub = null;
+      _statusSub = null;
+      _pollTimer = null;
+      _liveFlushTimer = null;
+      _pendingLive.clear();
       unawaited(FleetRealtimeService.instance.disconnect());
     });
+    if (scope == null) return const FleetHubState();
+    // Back in the foreground: resync once and make sure realtime is up.
+    ref.listen<bool>(appForegroundProvider, (prev, next) {
+      if (next && prev == false) {
+        unawaited(refreshQuiet());
+        _startRealtime();
+      }
+    });
+    // Rebuild roster when Super Admin company filter changes.
+    ref.listen<int?>(platformCompanyFilterProvider, (prev, next) {
+      if (prev == next) return;
+      unawaited(refresh());
+    });
     final hub = await _load();
+    if (scope != _scope) return const FleetHubState();
     _startRealtime();
     // SignalR-first: HTTP poll starts only if hub is not connected after connect attempt.
     _syncPollWithRealtime(FleetRealtimeService.instance.currentStatus);
@@ -146,7 +214,7 @@ class FleetHubNotifier extends AsyncNotifier<FleetHubState> {
   }
 
   Future<FleetHubState> _load() async {
-    if (!ref.read(authRepositoryProvider).isLoggedIn) {
+    if (_scope == null) {
       return const FleetHubState(loadError: 'Not signed in');
     }
     final api = ref.read(fleetApiProvider);
@@ -169,8 +237,17 @@ class FleetHubNotifier extends AsyncNotifier<FleetHubState> {
       }(),
       () async {
         try {
-          // Prefer /gps/live/fleet (GPS.View + data-scope) over Vehicles+live merge.
-          locations = await api.getLiveFleet();
+          final session = ref.read(fleetSessionProvider);
+          if (session?.canCrossTenantVehicles == true) {
+            // Platform Super Admin: cross-company admin vehicles API.
+            final companyId = ref.read(platformCompanyFilterProvider);
+            locations = await ref
+                .read(adminCrossTenantApiProvider)
+                .getVehicles(companyId: companyId);
+          } else {
+            // Prefer /gps/live/fleet (GPS.View + data-scope) over Vehicles+live merge.
+            locations = await api.getLiveFleet();
+          }
         } catch (fleetErr) {
           try {
             final vehicles = await api.getVehicles();
@@ -206,25 +283,13 @@ class FleetHubNotifier extends AsyncNotifier<FleetHubState> {
   }
 
   void _startRealtime() {
-    if (!ref.read(authRepositoryProvider).isLoggedIn) return;
-    unawaited(FleetRealtimeService.instance.connect());
+    final scope = _scope;
+    if (scope == null) return;
+    unawaited(FleetRealtimeService.instance.connect(identity: scope));
     _liveSub?.cancel();
     _liveSub = FleetRealtimeService.instance.locationUpdates.listen((pos) {
-      final current = state.valueOrNull;
-      if (current == null) return;
-      final locations = applyLiveUpdate(current.locations, pos);
-      state = AsyncData(
-        current.copyWith(
-          locations: locations,
-          kpis: deriveFleetKpisFromLocations(
-            locations,
-            alertsToday: current.kpis.alertsToday,
-          ),
-          lastGpsAt: pos.timestamp,
-          realtimeStatus: 'connected',
-          clearLiveFeedWarning: true,
-        ),
-      );
+      _pendingLive[pos.vehicleId] = pos;
+      _liveFlushTimer ??= Timer(_liveFlushWindow, _flushLive);
     });
     _statusSub?.cancel();
     _statusSub =
@@ -250,17 +315,23 @@ class FleetHubNotifier extends AsyncNotifier<FleetHubState> {
     }
     if (_pollTimer != null) return;
     _pollTimer = Timer.periodic(_fallbackPoll, (_) {
+      // No background polling: on Android the GPS foreground service keeps
+      // the process (and this timer) alive with the screen off.
+      if (!ref.read(appForegroundProvider)) return;
       unawaited(refreshQuiet());
     });
   }
 
   Future<void> refresh() async {
+    final scope = _scope;
+    if (scope == null) return;
     final previous = state.valueOrNull;
     if (previous != null) {
       state = AsyncData(previous.copyWith(isRefreshing: true));
     }
     try {
       final hub = await _load();
+      if (scope != _scope) return;
       final current = state.valueOrNull;
       state = AsyncData(
         hub.copyWith(
@@ -276,6 +347,7 @@ class FleetHubNotifier extends AsyncNotifier<FleetHubState> {
       );
       _startRealtime();
     } catch (e, st) {
+      if (scope != _scope) return;
       if (previous != null) {
         state = AsyncData(previous.copyWith(isRefreshing: false));
       } else {
@@ -285,8 +357,11 @@ class FleetHubNotifier extends AsyncNotifier<FleetHubState> {
   }
 
   Future<void> refreshQuiet() async {
+    final scope = _scope;
+    if (scope == null) return;
     try {
       final hub = await _load();
+      if (scope != _scope) return;
       final current = state.valueOrNull;
       state = AsyncData(
         hub.copyWith(
@@ -343,6 +418,9 @@ class FleetHubNotifier extends AsyncNotifier<FleetHubState> {
 }
 
 final vehicleDetailProvider =
-    FutureProvider.family<VehicleDetail, int>((ref, id) {
+    FutureProvider.autoDispose.family<VehicleDetail, int>((ref, id) {
+  if (ref.keepAliveForSession() == null) {
+    return Future.error(StateError('Not signed in'));
+  }
   return ref.read(fleetApiProvider).getVehicle(id);
 });

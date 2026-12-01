@@ -1,5 +1,6 @@
 using System.Data;
 using Dapper;
+using Microsoft.Extensions.Options;
 using SheikhTravelSystem.Application.Common;
 using SheikhTravelSystem.Application.Common.Interfaces;
 using SheikhTravelSystem.Application.Features.Tenants;
@@ -10,11 +11,11 @@ namespace SheikhTravelSystem.Infrastructure.Persistence;
 
 public class TenantProvisioningService(
     IDbConnectionFactory dbFactory,
-    IPasswordHasher passwordHasher) : ITenantProvisioningService
+    IPasswordHasher passwordHasher,
+    IOptions<LocalizationOptions> localization) : ITenantProvisioningService
 {
     private static readonly (string Name, string Code)[] DefaultRoles =
     [
-        ("Super Admin", "SUPER_ADMIN"),
         ("Tenant Admin", "TENANT_ADMIN"),
         ("Owner", "OWNER"),
         ("Fleet Manager", "FLEET_MANAGER"),
@@ -27,6 +28,15 @@ public class TenantProvisioningService(
 
     public async Task<int> ProvisionAsync(ProvisionTenantCommand request, int? createdByUserId, CancellationToken cancellationToken = default)
     {
+        // One timezone for branding, the General/Timezone setting and the HQ branch: the requested one,
+        // else the platform default (Localization:DefaultTimeZone). An explicit value (e.g. Asia/Dubai) is kept.
+        request = request with
+        {
+            TimeZone = string.IsNullOrWhiteSpace(request.TimeZone)
+                ? localization.Value.EffectiveDefaultTimeZone
+                : request.TimeZone.Trim()
+        };
+
         using var connection = dbFactory.CreateConnection();
         connection.Open();
         using var transaction = connection.BeginTransaction();
@@ -90,21 +100,25 @@ public class TenantProvisioningService(
                 cancellationToken: cancellationToken));
         }
 
-        // Subscription period: start (default today) → start + one billing cycle (Yearly by default).
+        // Subscription period: start (default today) → start + one billing cycle (Monthly by default).
         // NextBillingDate = start date, so the billing job raises the first-period invoice on the start date;
         // each renewal invoice then advances NextBillingDate / SubscriptionEndDate by one cycle.
         var billingCycle = SubscriptionBillingCycle.Normalize(request.BillingCycle, SubscriptionBillingCycle.Default);
         var startDate = (request.SubscriptionStartDate ?? DateTime.UtcNow).Date;
         var endDate = request.SubscriptionEndDate?.Date ?? SubscriptionBillingCycle.PeriodEnd(startDate, billingCycle);
         var plan = SubscriptionPlanCatalog.Resolve(request.PlanName);
-        // Billed per licensed GPS device per year; blank ⇒ plan default (1 device).
+        // Billed per licensed vehicle/GPS seat / month (USD); Pakistan market stores PKR equivalent.
         var licensedDevices = request.MaxGpsDevices ?? plan.MaxGpsDevices ?? 1;
+        var brandingCurrency = request.CurrencyCode ?? AppConstants.DefaultCurrency;
+        var billingCurrency = SubscriptionPlanPricing.ResolveBillingCurrency(request.Country, brandingCurrency);
+        var monthlyAmount = SubscriptionPlanPricing.ResolveMonthlyAmountInCurrency(
+            request.PlanName, licensedDevices, billingCurrency);
 
         await connection.ExecuteAsync(new CommandDefinition("""
             INSERT INTO TenantSubscriptions (TenantId, PlanName, SubscriptionCode, MaxUsers, MaxVehicles, MaxDrivers, MaxBranches, MaxGpsDevices,
                 Status, SubscriptionStartDate, SubscriptionEndDate, NextBillingDate, BillingCycle, MonthlyAmount, CurrencyCode, AutoRenew)
             VALUES (@TenantId, @PlanName, @SubscriptionCode, @MaxUsers, @MaxVehicles, @MaxDrivers, @MaxBranches, @MaxGpsDevices,
-                @Status, @StartDate, @EndDate, @StartDate, @BillingCycle, @MonthlyAmount, N'PKR', 1);
+                @Status, @StartDate, @EndDate, @StartDate, @BillingCycle, @MonthlyAmount, @CurrencyCode, 1);
             """, new
         {
             TenantId = tenantId,
@@ -119,7 +133,8 @@ public class TenantProvisioningService(
             StartDate = startDate,
             EndDate = endDate,
             BillingCycle = billingCycle,
-            MonthlyAmount = SubscriptionPlanPricing.ResolveMonthlyAmount(request.PlanName, licensedDevices)
+            MonthlyAmount = monthlyAmount,
+            CurrencyCode = billingCurrency
         }, transaction: transaction, cancellationToken: cancellationToken));
 
         foreach (var code in moduleCodes)
@@ -208,6 +223,10 @@ public class TenantProvisioningService(
         await SeedRolesAsync(connection, transaction, tenantId, cancellationToken);
         await TenantRolePermissionSeeder.SeedSystemRolePermissionsForTenantAsync(
             connection, tenantId, cancellationToken, transaction);
+        // Opt-in modules chosen at provisioning (TravelNexus, Rental) are outside the templates — grant them now,
+        // in the same transaction, so the first admin can open the module straight away.
+        await TenantRolePermissionSeeder.GrantModulePermissionsForTenantAsync(
+            connection, tenantId, moduleCodes, cancellationToken, transaction);
         await AssignAdminRoleAsync(connection, transaction, tenantId, adminUserId, cancellationToken);
 
         if (request.GenerateOrganizationStructure)
@@ -228,8 +247,8 @@ public class TenantProvisioningService(
         {
             ("CompanyName", request.Name.Trim()),
             ("DefaultCurrency", request.CurrencyCode ?? AppConstants.DefaultCurrency),
-            ("Timezone", request.TimeZone ?? "Asia/Dubai"),
-            ("Language", "en-AE"),
+            ("Timezone", request.TimeZone),
+            ("Language", "en-PK"),
         };
 
         foreach (var (key, value) in defaults)

@@ -418,7 +418,7 @@ class SgSheetAmountFormField extends StatelessWidget {
                   hintText: helperExample,
                   errorText: state.errorText,
                   suffixIcon: Padding(
-                    padding: const EdgeInsets.only(right: 12),
+                    padding: const EdgeInsetsDirectional.only(end: 12),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [

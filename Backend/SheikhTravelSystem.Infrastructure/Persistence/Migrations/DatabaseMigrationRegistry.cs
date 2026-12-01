@@ -191,6 +191,23 @@ public static class DatabaseMigrationRegistry
             M("HarshBrakingSmsAlertsMigration", HarshBrakingSmsAlertsMigration.ApplyAsync),
             M("GpsDuplicateTraccarDeviceIdMigration", GpsDuplicateTraccarDeviceIdMigration.ApplyAsync),
             M("VehicleDocumentTenantAlignMigration", VehicleDocumentTenantAlignMigration.ApplyAsync),
+            M("TravelNexusFoundationMigration", TravelNexusFoundationMigration.ApplyAsync),
+            M("TravelNexusCrmVisaMigration", TravelNexusCrmVisaMigration.ApplyAsync),
+            M("TravelNexusDocumentsMigration", TravelNexusDocumentsMigration.ApplyAsync),
+            M("TravelNexusUmrahMigration", TravelNexusUmrahMigration.ApplyAsync),
+            M("TravelNexusBookingsMigration", TravelNexusBookingsMigration.ApplyAsync),
+            M("TravelNexusFinanceMigration", TravelNexusFinanceMigration.ApplyAsync),
+            M("TravelNexusSupplierFinanceMigration", TravelNexusSupplierFinanceMigration.ApplyAsync),
+            M("TravelNexusRemindersMigration", TravelNexusRemindersMigration.ApplyAsync),
+            M("TravelNexusModuleGrantBackfillMigration", TravelNexusModuleGrantBackfillMigration.ApplyAsync),
+            M("SubscriptionAccessExpiryMigration", SubscriptionAccessExpiryMigration.ApplyAsync),
+            M("PlatformOperatorPermissionsMigration", PlatformOperatorPermissionsMigration.ApplyAsync),
+            M("Sg07AuditTrailTargetTenantAndAppendOnlyMigration", Sg07AuditTrailTargetTenantAndAppendOnlyMigration.ApplyAsync),
+            M("GeofenceWorkspaceMigration", GeofenceWorkspaceMigration.ApplyAsync),
+            M("SubscriptionManagementMigration", SubscriptionManagementMigration.ApplyAsync),
+            M("GpsCommandCenterMigration", GpsCommandCenterMigration.ApplyAsync),
+            // After every schema migration: closes assignments left open twice / on deleted vehicles (fleet-v2 QA).
+            M("FleetAssignmentRepairMigration", FleetAssignmentRepairMigration.ApplyAsync),
         ];
     }
 }

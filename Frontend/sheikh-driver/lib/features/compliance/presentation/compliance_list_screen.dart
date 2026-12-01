@@ -7,6 +7,8 @@ import '../../../shared/widgets/sg_keyboard_fields.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import '../data/compliance_api.dart';
 import '../domain/compliance_models.dart';
+import '../../../core/errors/error_handler.dart';
+import '../../auth/data/session_scope.dart';
 
 class ComplianceHubState {
   const ComplianceHubState({
@@ -55,14 +57,20 @@ class ComplianceHubState {
   }
 }
 
-final complianceHubProvider =
-    AsyncNotifierProvider<ComplianceHubNotifier, ComplianceHubState>(
+final complianceHubProvider = AsyncNotifierProvider.autoDispose<
+    ComplianceHubNotifier, ComplianceHubState>(
   ComplianceHubNotifier.new,
 );
 
-class ComplianceHubNotifier extends AsyncNotifier<ComplianceHubState> {
+class ComplianceHubNotifier
+    extends AutoDisposeAsyncNotifier<ComplianceHubState> {
   @override
-  Future<ComplianceHubState> build() => _load();
+  Future<ComplianceHubState> build() {
+    if (ref.keepAliveForSession() == null) {
+      return Future.value(const ComplianceHubState());
+    }
+    return _load();
+  }
 
   Future<ComplianceHubState> _load() async {
     final api = ref.read(complianceApiProvider);
@@ -136,7 +144,7 @@ class ComplianceListScreen extends ConsumerWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('$e'),
+              Text(ErrorHandler.message(e)),
               FilledButton(
                 onPressed: () =>
                     ref.read(complianceHubProvider.notifier).refresh(),
@@ -180,7 +188,7 @@ class ComplianceListScreen extends ConsumerWidget {
                           'Valid',
                         ])
                           Padding(
-                            padding: const EdgeInsets.only(right: 8),
+                            padding: const EdgeInsetsDirectional.only(end: 8),
                             child: FilterChip(
                               label: Text(s ?? 'All'),
                               selected: state.statusFilter == s,

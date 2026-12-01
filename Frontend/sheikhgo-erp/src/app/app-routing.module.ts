@@ -4,12 +4,20 @@ import { ShellComponent } from './layout/shell/shell.component';
 import { authGuard } from './core/guards/auth.guard';
 import { driverOnlyGuard, driverWorkspaceGuard } from './core/guards/driver-workspace.guard';
 import { permissionGuard } from './core/guards/permission.guard';
+import { mcpConsoleGuard } from './core/guards/mcp-console.guard';
 import { guestCanMatch } from './core/guards/guest.guard';
+import { subscriptionAccessGuard } from './core/subscription/subscription-access.guard';
 import { WebsiteShellComponent } from './modules/website/website-shell.component';
 
 const routes: Routes = [
   { path: 'auth', loadChildren: () => import('./modules/auth/auth.module').then(m => m.AuthModule) },
   { path: 'login', redirectTo: 'auth/login', pathMatch: 'full' },
+  {
+    // The earlier full-screen preview of the fleet screens: each address redirects to the same screen,
+    // which now opens inside the ERP layout at /vehicles, /drivers or /fleet/assignments.
+    path: 'fleet-v2',
+    loadChildren: () => import('./features/fleet-v2/fleet.routes').then(m => m.FLEET_V2_REDIRECTS)
+  },
 
   {
     path: 'rate/:token',
@@ -247,12 +255,42 @@ const routes: Routes = [
     ],
   },
 
+  // Printable subscription invoices ("PDF" = the browser's Save as PDF): outside the shell, one page each.
+  {
+    path: 'settings/billing/invoices/:invoiceId',
+    canActivate: [authGuard, permissionGuard],
+    data: { permissions: ['Tenant.Billing.View'] },
+    loadComponent: () =>
+      import('./modules/subscriptions/platform/invoice-print.page').then(m => m.SubscriptionInvoicePrintPage),
+    title: 'Invoice'
+  },
+  {
+    path: 'platform/subscriptions/:tenantId/invoices/:invoiceId/print',
+    canActivate: [authGuard, permissionGuard],
+    data: { permissions: ['Platform.Subscriptions.View'] },
+    loadComponent: () =>
+      import('./modules/subscriptions/platform/invoice-print.page').then(m => m.SubscriptionInvoicePrintPage),
+    title: 'Invoice'
+  },
+  // Print-ready Vehicle Activity Report: a full page of its own (no sidebar), opened in a new tab
+  // from History → Export. Declared before the shell so the shell's `gps-tracking` module does
+  // not claim the path.
+  {
+    path: 'gps-tracking/history/report',
+    canActivate: [authGuard, permissionGuard],
+    data: { permissions: ['GPS.View'] },
+    loadComponent: () =>
+      import('./modules/gps-tracking/history/vehicle-activity-report/vehicle-activity-report.page')
+        .then(m => m.VehicleActivityReportPage),
+  },
+
   // Authenticated ERP shell
   {
     path: '',
     component: ShellComponent,
     canActivate: [authGuard],
-    canActivateChild: [driverWorkspaceGuard],
+    // subscriptionAccessGuard: a company with billing-only access reaches only the billing pages.
+    canActivateChild: [driverWorkspaceGuard, subscriptionAccessGuard],
     children: [
       // Signed-in `/` → dashboard (marketing shell is skipped via guestCanMatch)
       { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
@@ -264,6 +302,13 @@ const routes: Routes = [
         loadChildren: () => import('./modules/dashboard/dashboard.module').then(m => m.DashboardModule)
       },
       {
+        // Before 'fleet', so the fleet screens' Assignments wins over the rest of fleet management.
+        path: 'fleet/assignments',
+        canActivate: [permissionGuard],
+        data: { permissions: ['Vehicle.View'] },
+        loadChildren: () => import('./features/fleet-v2/fleet.routes').then(m => m.ASSIGNMENT_ROUTES)
+      },
+      {
         path: 'fleet',
         canActivate: [permissionGuard],
         data: { permissions: ['Vehicle.View'] },
@@ -273,13 +318,13 @@ const routes: Routes = [
         path: 'vehicles',
         canActivate: [permissionGuard],
         data: { permissions: ['Vehicle.View'] },
-        loadChildren: () => import('./modules/vehicles/vehicles.module').then(m => m.VehiclesModule)
+        loadChildren: () => import('./features/fleet-v2/fleet.routes').then(m => m.VEHICLE_ROUTES)
       },
       {
         path: 'drivers',
         canActivate: [permissionGuard],
         data: { permissions: ['Driver.View'] },
-        loadChildren: () => import('./modules/drivers/drivers.module').then(m => m.DriversModule)
+        loadChildren: () => import('./features/fleet-v2/fleet.routes').then(m => m.DRIVER_ROUTES)
       },
       {
         path: 'customers',
@@ -292,6 +337,12 @@ const routes: Routes = [
         canActivate: [permissionGuard],
         data: { permissions: ['Route.View'], modules: ['routes'] },
         loadChildren: () => import('./modules/routes/routes.module').then(m => m.RoutesModule)
+      },
+      {
+        path: 'travel',
+        canActivate: [permissionGuard],
+        data: { permissions: ['Travel.View'], modules: ['travel-agency'] },
+        loadChildren: () => import('./features/travel-nexus/travel-nexus.routes').then(m => m.TRAVEL_NEXUS_ROUTES)
       },
       {
         path: 'rental',
@@ -379,10 +430,30 @@ const routes: Routes = [
             'Platform.Settings.View',
             'Platform.AuditLogs.View',
             'Platform.Migrations.View',
-            'Platform.System.Reset'
+            'Platform.System.Reset',
+            'Platform.Subscriptions.View'
           ]
         },
         loadChildren: () => import('./modules/platform-admin/platform-admin.module').then(m => m.PlatformAdminModule)
+      },
+      // The company's own plan, balance and invoices. Stays reachable while the account is suspended.
+      {
+        path: 'settings/billing',
+        canActivate: [permissionGuard],
+        data: { permissions: ['Tenant.Billing.View'] },
+        loadComponent: () =>
+          import('./modules/subscriptions/tenant/billing.page').then(m => m.BillingSubscriptionPage),
+        title: 'Billing & subscription'
+      },
+      {
+        path: 'account/paused',
+        loadComponent: () => import('./modules/subscriptions/tenant/account-pages').then(m => m.AccountPausedPage),
+        title: 'Account paused'
+      },
+      {
+        path: 'account/module-locked',
+        loadComponent: () => import('./modules/subscriptions/tenant/account-pages').then(m => m.ModuleLockedPage),
+        title: 'Not in your plan'
       },
       {
         path: 'settings',
@@ -428,7 +499,7 @@ const routes: Routes = [
       },
       {
         path: 'mcp',
-        canActivate: [permissionGuard],
+        canActivate: [mcpConsoleGuard, permissionGuard],
         data: { permissions: ['Ai.View', 'Ai.Chat'], modules: ['ai'] },
         loadChildren: () => import('./modules/mcp/mcp.module').then(m => m.McpModule)
       },

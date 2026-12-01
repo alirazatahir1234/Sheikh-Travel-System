@@ -156,7 +156,7 @@ class PlaybackControls extends StatelessWidget {
         ] else ...[
           const SizedBox(height: 6),
           Align(
-            alignment: Alignment.centerRight,
+            alignment: AlignmentDirectional.centerEnd,
             child: PopupMenuButton<double>(
               tooltip: 'Playback speed',
               initialValue: speed,

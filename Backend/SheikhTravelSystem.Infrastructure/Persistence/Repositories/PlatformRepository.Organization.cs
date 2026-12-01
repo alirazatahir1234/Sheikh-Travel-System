@@ -30,7 +30,18 @@ public sealed partial class PlatformRepository
     {
         using var connection = dbFactory.CreateConnection();
         await ValidateBranchAsync(connection, tenantId, null, payload, cancellationToken);
+        // The plan's branch limit; the lock is held until this method returns.
+        await using var capacity = await SubscriptionLimitGuard.AcquireAsync(
+            connection, tenantId, SheikhTravelSystem.Application.Features.Subscriptions.Rules.EntitlementResolver.LimitBranches, cancellationToken);
         var isActive = payload.Status == (int)BranchStatus.Active;
+        // New branch without a timezone inherits the tenant's (UAE tenant → Asia/Dubai), else the platform default.
+        if (string.IsNullOrWhiteSpace(payload.TimeZone))
+        {
+            payload = payload with
+            {
+                TimeZone = await timeZoneResolver.GetTenantTimeZoneIdAsync(tenantId, cancellationToken)
+            };
+        }
         return await connection.ExecuteScalarAsync<int>(new CommandDefinition("""
             INSERT INTO Branches (
                 TenantId, ParentBranchId, BranchCode, Name, BranchType, BranchManagerUserId,

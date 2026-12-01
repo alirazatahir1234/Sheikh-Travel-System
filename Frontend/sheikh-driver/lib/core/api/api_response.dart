@@ -28,6 +28,15 @@ class ApiResponseParser {
     return text.isEmpty ? null : text;
   }
 
+  /// Machine-readable error code from the envelope (`code` / `Code`), if any.
+  static String? codeOf(Map<String, dynamic>? body) {
+    if (body == null) return null;
+    final raw = body['code'] ?? body['Code'];
+    if (raw == null) return null;
+    final text = raw.toString().trim();
+    return text.isEmpty ? null : text;
+  }
+
   /// Throws [ValidationException] when `success == false` (HTTP may still be 200).
   static void ensureSuccess(Map<String, dynamic>? body) {
     if (body == null) return;

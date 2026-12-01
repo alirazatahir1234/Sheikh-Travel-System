@@ -1,0 +1,124 @@
+<div class="sgs sgs-page">
+  <div class="sgs-crumbs">Settings › Billing &amp; subscription</div>
+  <div class="sgs-head">
+    <div>
+      <div class="sgs-title-row">
+        <h1 class="sgs-title">Billing &amp; subscription</h1>
+        @if (data(); as d) { <sgs-status-chip [status]="d.status" /> }
+      </div>
+    </div>
+    @if (data(); as d) {
+      @if (d.canManage) {
+        <div class="sgs-actions">
+          <button type="button" class="sgs-btn" (click)="ask.set('change')" [disabled]="d.hasOpenChangeRequest"
+                  [title]="d.hasOpenChangeRequest ? 'A request is already with SheikhGo billing' : ''">Request plan change</button>
+          @if (d.cancelAtPeriodEnd) {
+            <button type="button" class="sgs-btn primary" (click)="undoCancel()" [disabled]="working()">Keep my subscription</button>
+          } @else if (d.status === 'Active' || d.status === 'Trial' || d.status === 'PastDue') {
+            <button type="button" class="sgs-btn" (click)="ask.set('cancel')">Cancel at period end</button>
+          }
+        </div>
+      }
+    }
+  </div>
+
+  @if (error()) {
+    <div class="sgs-error" role="alert">{{ error() }} <button type="button" class="sgs-link" (click)="load()">Try again</button></div>
+  } @else if (loading() && !data()) {
+    <div class="sgs-loading">Loading your subscription…</div>
+  }
+
+  @if (data(); as d) {
+    @if (paused()) {
+      <div class="sgs-card" style="border-color:#fecaca;margin-bottom:12px">
+        <h2 class="sgs-section-title">{{ d.tenantName }}'s account is paused</h2>
+        <p style="margin:6px 0 12px">
+          @if (d.openInvoiceNumber) { Access is paused because invoice <b>{{ d.openInvoiceNumber }}</b> is unpaid. }
+          @else { Access is paused. }
+          Your vehicles are still being tracked and no data is lost.
+        </p>
+        <div class="sgs-grid cols-2" style="max-width:520px">
+          <div><div class="sgs-caption">Amount due</div><div style="font-size:20px;line-height:28px;font-weight:700">{{ d.outstanding | sgsMoney:d.currencyCode }}</div></div>
+          @if (d.dataKeptUntil) {
+            <div><div class="sgs-caption">Tracking data kept until</div><div style="font-size:20px;line-height:28px;font-weight:700">{{ d.dataKeptUntil | sgsDay:true }}</div></div>
+          }
+        </div>
+        <div class="sgs-actions" style="margin-top:12px">
+          @if (d.openInvoiceId) {
+            <a class="sgs-btn primary" target="_blank" rel="noopener" [routerLink]="['/settings/billing/invoices', d.openInvoiceId]">Download invoice</a>
+          }
+          <span class="sgs-muted">To pay, contact SheikhGo billing for the bank details. Access returns as soon as the payment is recorded.</span>
+        </div>
+      </div>
+    }
+
+    @if (d.hasOpenChangeRequest) {
+      <div class="sgs-notice info" role="status"><span class="text">Your change request is with SheikhGo billing. They will confirm the price before anything changes.</span></div>
+    }
+
+    <div class="sgs-grid cols-3" style="margin-bottom:12px">
+      <div class="sgs-card">
+        <div class="sgs-caption">Your plan</div>
+        <div style="font-size:20px;line-height:28px;font-weight:700">{{ d.planName }}</div>
+        <div>{{ planLine() }}</div>
+        <div class="sgs-muted">{{ renewLine() }}</div>
+      </div>
+
+      <div class="sgs-card">
+        <div class="sgs-caption">Balance due</div>
+        <div style="font-size:20px;line-height:28px;font-weight:700" [class.sgs-danger-text]="d.outstanding > 0">{{ d.outstanding | sgsMoney:d.currencyCode }}</div>
+        @if (d.openInvoiceNumber) {
+          <div>{{ d.openInvoiceNumber }}@if (d.openInvoiceDueOn) { · due {{ d.openInvoiceDueOn | sgsDay }} }</div>
+          @if (d.suspendsOn) { <div class="sgs-warn-text">Service is suspended on {{ d.suspendsOn | sgsDay:true }} unless paid.</div> }
+          @if (d.openInvoiceId) {
+            <a class="sgs-link" target="_blank" rel="noopener" [routerLink]="['/settings/billing/invoices', d.openInvoiceId]">Download PDF</a>
+          }
+        } @else {
+          <div class="sgs-muted">Nothing to pay.</div>
+        }
+      </div>
+
+      <div class="sgs-card">
+        <div class="sgs-caption">Billing contact</div>
+        <div class="sgs-strong" style="overflow-wrap:anywhere">{{ d.billingEmail || 'Not set' }}</div>
+        <div class="sgs-muted">Receipts and reminders go here. To change it, contact SheikhGo billing.</div>
+      </div>
+    </div>
+
+    <div class="sgs-card" style="margin-bottom:12px">
+      <div class="sgs-card-head"><h2 class="sgs-section-title">Usage</h2></div>
+      <div class="sgs-meters" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
+        @for (limit of d.usage; track limit.key) { <sgs-usage-meter [limit]="limit" /> }
+      </div>
+    </div>
+
+    <div class="sgs-card-head" style="margin-bottom:8px"><h2 class="sgs-section-title">Invoices</h2></div>
+    <div class="sgs-table-wrap">
+      <table class="sgs-table">
+        <thead><tr><th>Invoice</th><th>Service period</th><th class="sgs-right">Amount</th><th>Due</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+          @for (invoice of d.invoices; track invoice.id) {
+            <tr>
+              <td class="primary-line">{{ invoice.number }}</td>
+              <td class="sgs-nowrap">
+                @if (invoice.periodStart) { {{ invoice.periodStart | sgsDay }} – {{ invoice.periodEnd | sgsDay }} } @else { <span class="sgs-muted">one-off</span> }
+              </td>
+              <td class="sgs-right sgs-num">{{ invoice.total | sgsMoney:invoice.currencyCode }}</td>
+              <td class="sgs-nowrap">{{ invoice.dueOn | sgsDay:true }}</td>
+              <td><span class="sgs-tag" [class]="'sgs-tag ' + statusTone(invoice)">{{ statusLabel(invoice) }}</span></td>
+              <td class="sgs-right">
+                <a class="sgs-link" target="_blank" rel="noopener" [routerLink]="['/settings/billing/invoices', invoice.id]">PDF</a>
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="6" class="sgs-empty">No invoices yet.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>
+
+@if (ask()) {
+  <sgs-reason-dialog [config]="askConfig()" [busy]="askBusy()" [error]="askError()" (closed)="ask.set(null)" (confirmed)="confirmAsk($event)" />
+}

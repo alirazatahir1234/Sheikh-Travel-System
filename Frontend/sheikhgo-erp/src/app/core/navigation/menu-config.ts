@@ -1,5 +1,6 @@
 import { NavGroup, NavItem, ResolvedMenu } from './nav-models';
 import { TenantType } from './tenant-type';
+import { isMcpConsoleEnabled, stripMcpConsoleFromMenu } from './mcp-console-access.util';
 
 const dashboardGroup: NavGroup = {
   id: 'dashboard',
@@ -68,6 +69,32 @@ const rentalGroup: NavGroup = {
     { id: 'rentals', label: 'Rentals', icon: 'car_rental', route: '/rental', moduleKey: 'rental' },
     { id: 'rental-rates-nav', label: 'Rates', icon: 'payments', route: '/rental/rates', moduleKey: 'rental' },
     { id: 'rental-availability-nav', label: 'Availability', icon: 'event_available', route: '/rental/availability', moduleKey: 'rental' }
+  ]
+};
+
+/** TravelNexus — travel agency / visa / Umrah ERP (module TRAVEL_AGENCY, legacy key travel-agency).
+ *  Mirrors PlatformModules.travel-nexus; later phases add their items here and in their migration. */
+const travelNexusGroup: NavGroup = {
+  id: 'travel-nexus',
+  label: 'TravelNexus',
+  icon: 'flight_takeoff',
+  collapsible: true,
+  items: [
+    { id: 'travel-dashboard', label: 'Dashboard', icon: 'dashboard', route: '/travel/dashboard', moduleKey: 'travel-agency' },
+    { id: 'travel-enquiries', label: 'CRM & Enquiries', icon: 'contact_phone', route: '/travel/enquiries', moduleKey: 'travel-agency' },
+    { id: 'travel-customers', label: 'Customers', icon: 'groups', route: '/travel/customers', moduleKey: 'travel-agency' },
+    { id: 'travel-visa-cases', label: 'Visa Management', icon: 'assignment_ind', route: '/travel/visa-cases', moduleKey: 'travel-agency' },
+    { id: 'travel-checklists', label: 'Document Checklists', icon: 'checklist', route: '/travel/checklists', moduleKey: 'travel-agency' },
+    { id: 'travel-groups', label: 'Umrah Groups', icon: 'groups', route: '/travel/groups', moduleKey: 'travel-agency' },
+    { id: 'travel-packages', label: 'Packages', icon: 'inventory_2', route: '/travel/packages', moduleKey: 'travel-agency' },
+    { id: 'travel-bookings', label: 'Bookings', icon: 'airplane_ticket', route: '/travel/bookings', moduleKey: 'travel-agency' },
+    { id: 'travel-suppliers', label: 'Suppliers', icon: 'storefront', route: '/travel/suppliers', moduleKey: 'travel-agency' },
+    { id: 'travel-finance', label: 'Invoices & Payments', icon: 'receipt_long', route: '/travel/finance', moduleKey: 'travel-agency' },
+    { id: 'travel-commissions', label: 'Commissions', icon: 'handshake', route: '/travel/commissions', moduleKey: 'travel-agency' },
+    { id: 'travel-profitability', label: 'Profitability', icon: 'trending_up', route: '/travel/profitability', moduleKey: 'travel-agency' },
+    { id: 'travel-reminders', label: 'Reminders', icon: 'notifications_active', route: '/travel/reminders', moduleKey: 'travel-agency' },
+    { id: 'travel-reports', label: 'Reports & Analytics', icon: 'analytics', route: '/travel/reports', moduleKey: 'travel-agency' },
+    { id: 'travel-settings', label: 'Settings', icon: 'tune', route: '/travel/settings', moduleKey: 'travel-agency' }
   ]
 };
 
@@ -222,9 +249,9 @@ const platformGroup: NavGroup = {
     { id: 'security-center', label: 'Security Center', icon: 'security', route: '/platform/security-center', adminOnly: true, moduleKey: 'platform' },
     { id: 'audit-logs-platform', label: 'Audit Center', icon: 'history', route: '/platform/audit-center', adminOnly: true, moduleKey: 'audit-logs' },
     { id: 'gps-control-center', label: 'GPS Control Center', icon: 'gps_fixed', route: '/platform/gps-control-center', adminOnly: true, moduleKey: 'platform' },
-    { id: 'plans', label: 'Plans', icon: 'subscriptions', route: '/platform/subscription-management', adminOnly: true, moduleKey: 'platform' },
-    { id: 'billing', label: 'Billing', icon: 'payments', route: '/platform/subscription-management', queryParams: { tab: 'billing' }, adminOnly: true, moduleKey: 'platform' },
-    { id: 'subscription-revenue', label: 'Subscription revenue', icon: 'monitoring', route: '/platform/subscription-revenue', adminOnly: true, moduleKey: 'platform' },
+    { id: 'plans', label: 'Subscriptions', icon: 'subscriptions', route: '/platform/subscriptions', adminOnly: true, moduleKey: 'platform' },
+    { id: 'billing', label: 'Plan catalog', icon: 'sell', route: '/platform/plans', adminOnly: true, moduleKey: 'platform' },
+    { id: 'subscription-revenue', label: 'Revenue', icon: 'monitoring', route: '/platform/subscription-revenue', adminOnly: true, moduleKey: 'platform' },
     { id: 'migration-manager', label: 'Migration Manager', icon: 'storage', route: '/platform/migrations', adminOnly: true, moduleKey: 'platform' },
     { id: 'database-reset', label: 'Database Reset', icon: 'build_circle', route: '/platform/maintenance', adminOnly: true, moduleKey: 'platform' },
     { id: 'settings', label: 'Settings', icon: 'tune', route: '/settings', adminOnly: true, moduleKey: 'platform' }
@@ -281,6 +308,7 @@ const allGroups: NavGroup[] = [
   travelFleetOperationsGroup,
   fleetGroup,
   rentalGroup,
+  travelNexusGroup,
   fleetOperationsGroup,
   fleetResourcesGroup,
   fleetAdminGroup,
@@ -306,7 +334,7 @@ const driverItems: NavItem[] = [
 ];
 
 const tenantGroupIds: Record<TenantType, string[]> = {
-  [TenantType.TravelAgency]: ['dashboard', 'operations', 'travel-fleet-operations', 'rental', 'customers', 'finance', 'analytics', 'website', 'whatsapp', 'organization', 'identity', 'platform', 'access_control', 'administration'],
+  [TenantType.TravelAgency]: ['dashboard', 'operations', 'travel-nexus', 'travel-fleet-operations', 'rental', 'customers', 'finance', 'analytics', 'website', 'whatsapp', 'organization', 'identity', 'platform', 'access_control', 'administration'],
   [TenantType.FleetOperator]: ['dashboard', 'fleet', 'rental', 'fleet-operations', 'fleet-resources', 'fleet-admin', 'analytics', 'whatsapp', 'administration'],
   [TenantType.CorporateCustomer]: ['dashboard', 'travel-fleet-operations', 'customers', 'finance', 'analytics'],
   [TenantType.Driver]: []
@@ -375,14 +403,35 @@ export function isRouteAllowedForPrimaryRole(urlOrRoute: string, primaryRoleCode
     return true;
   }
 
+  // Open to every role here; the route's own permission decides (Tenant.Billing.View, or none
+  // for the notices). A suspended company's owner must always reach the invoice.
+  if (path === '/settings/billing' || path.startsWith('/settings/billing/') || path.startsWith('/account/')) {
+    return true;
+  }
+
+  // Platform finance and support work in the Commercial section; what they may do there is
+  // decided by their Platform.* permissions, which only a platform token can hold.
+  if (role === 'PLATFORM_FINANCE' || role === 'PLATFORM_SUPPORT') {
+    return (
+      path === '/platform' ||
+      path.startsWith('/platform/subscriptions') ||
+      path.startsWith('/platform/plans') ||
+      path.startsWith('/platform/subscription-revenue') ||
+      path.startsWith('/notifications') ||
+      path.startsWith('/profile')
+    );
+  }
+
   // SuperAdmin-only routes (never accessible to tenant roles, including TENANT_ADMIN / OWNER)
+  // (/gps-tracking/commands is no longer listed here: the Command Center route is guarded by
+  // Gps.CommandView, which tenant roles do not hold unless an administrator grants it.)
   if (
-    path.startsWith('/gps-tracking/commands') ||
     path.startsWith('/platform/tenants') ||
     path.startsWith('/platform/companies') ||
     path.startsWith('/platform/module-management') ||
     path.startsWith('/platform/feature-management') ||
     path.startsWith('/platform/subscription') ||
+    path.startsWith('/platform/plans') ||
     path.startsWith('/platform/gps-control-center') ||
     path.startsWith('/platform/migrations') ||
     path.startsWith('/platform/maintenance')
@@ -553,7 +602,9 @@ export function resolveMenu(options: {
     groups.push({ ...group, items });
   }
 
-  return { groups, standaloneItems: [], isDriverLayout: false };
+  const menu: ResolvedMenu = { groups, standaloneItems: [], isDriverLayout: false };
+  // SG-22: strip MCP Console from static fallback layouts when env-gated off.
+  return isMcpConsoleEnabled() ? menu : stripMcpConsoleFromMenu(menu);
 }
 
 export function defaultExpandedGroupIds(_menu: ResolvedMenu): Set<string> {

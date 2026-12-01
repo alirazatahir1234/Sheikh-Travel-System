@@ -89,7 +89,7 @@
           <strong>{{ kpiFeatures ?? 0 }}</strong>
         </div>
       </a>
-      <a class="cc-kpi" routerLink="/platform/subscription-management" [queryParams]="{ tenantId: tenantId }">
+      <a class="cc-kpi" [routerLink]="['/platform/subscriptions', tenantId]">
         <mat-icon>credit_card</mat-icon>
         <div>
           <span class="cc-kpi__label">Subscriptions</span>
@@ -558,7 +558,7 @@
         <button type="button" (click)="reset()" [disabled]="loading || saving">
           Reset Configuration <mat-icon>chevron_right</mat-icon>
         </button>
-        <a [routerLink]="['/platform/subscription-management']" [queryParams]="{ tenantId: tenantId }">
+        <a [routerLink]="['/platform/subscriptions', tenantId, 'billing']">
           Export / Billing <mat-icon>chevron_right</mat-icon>
         </a>
       </section>

@@ -6,11 +6,25 @@ const localePrefsKey = 'appLocale';
 const biometricLockPrefsKey = 'biometricLockEnabled';
 const rememberMePrefsKey = 'authRememberMe';
 
+/// Last company code a driver signed in with. Only pre-fills the company-code
+/// field after the server asks for it; never sent on its own.
+const lastDriverCompanyCodePrefsKey = 'driverLastCompanyCode';
+
+/// Arabic is hidden until the UI is fully translated (about 95% of screens
+/// were hard-coded English, so Arabic users got RTL layout with English
+/// text). Build with `--dart-define=ENABLE_ARABIC=true` to test it.
+const bool kArabicEnabled =
+    bool.fromEnvironment('ENABLE_ARABIC', defaultValue: false);
+
+/// Maps a stored/selected code to a supported one.
+String normalizeLocaleCode(String? code) =>
+    (kArabicEnabled && code == 'ar') ? 'ar' : 'en';
+
 final localeCodeProvider = StateProvider<String>((ref) => 'en');
 
 final appLocaleProvider = Provider<Locale>((ref) {
   final code = ref.watch(localeCodeProvider);
-  return Locale(code == 'ar' ? 'ar' : 'en');
+  return Locale(normalizeLocaleCode(code));
 });
 
 final biometricLockEnabledProvider = StateProvider<bool>((ref) => false);
@@ -19,7 +33,7 @@ final biometricLockEnabledProvider = StateProvider<bool>((ref) => false);
 final appUnlockedProvider = StateProvider<bool>((ref) => true);
 
 Future<void> setAppLocale(WidgetRef ref, String code) async {
-  final normalized = code == 'ar' ? 'ar' : 'en';
+  final normalized = normalizeLocaleCode(code);
   ref.read(localeCodeProvider.notifier).state = normalized;
   await ref.read(prefsBoxProvider).put(localePrefsKey, normalized);
 }

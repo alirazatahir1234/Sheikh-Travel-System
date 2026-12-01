@@ -1,13 +1,12 @@
 export const environment = {
   production: true,
+  /** SG-22: MCP Console is a developer surface — keep out of production ERP. */
+  enableMcpConsole: false,
   /**
-   * Production API host.
-   * Preferred after DNS: https://api.sheikhgo.com/api
-   * Cloudflare quick tunnels die when the process restarts — do not ship a stale
-   * *.trycloudflare.com URL here (ERP assign/update calls fail with opaque toasts).
-   * Current reachable Azure HTTPS endpoint:
+   * Fallback only. The real API host is read at startup from assets/config.json
+   * (src/config/production/config.json, see src/config/README.md) — never bake a host here.
    */
-  apiUrl: 'https://20-174-1-230.sslip.io/api',
+  apiUrl: '/api',
   /** Same host as SPA; absolute API origin used for /uploads when filesBaseUrl is empty. */
   filesBaseUrl: '',
   /**
@@ -28,4 +27,6 @@ export const environment = {
   plausibleDomain: '',
   /** Injected at build via PLAUSIBLE_SCRIPT_SRC (optional self-hosted script). */
   plausibleScriptSrc: '',
+  /** Injected at build via GEOAPIFY_API_KEY (geofence place search). Empty turns the search off. */
+  geoapifyKey: '',
 };

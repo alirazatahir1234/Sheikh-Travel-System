@@ -17,9 +17,22 @@ const _hiveBoxName = 'trip_driving_routes';
 /// One Routes lookup per pickup/drop pair for the Trip Details map.
 ///
 /// Prefers `GET /gps/maps/planned-route` (server key + server memory cache).
-/// Falls back to a single client Routes call only when that fails and
-/// `--dart-define=GOOGLE_MAPS_KEY` is set. Never calls Places or Geocoding.
+/// The client Routes fallback is off by default: it needs an API key that is
+/// not restricted to the app, which anyone can pull from the APK and bill.
+/// Enable only for local testing with `--dart-define=CLIENT_ROUTES_FALLBACK=true`.
+/// Never calls Places or Geocoding.
+///
+/// Routes are cached in memory only. Disk caching keyed pickup/drop
+/// coordinates (exact customer locations) in plain Hive, which CLAUDE.md
+/// forbids; the server already caches planned routes.
 class TripRouteLoader {
+  static const bool clientRoutesFallbackEnabled = bool.fromEnvironment(
+    'CLIENT_ROUTES_FALLBACK',
+    defaultValue: false,
+  );
+
+  static bool _legacyDiskCachePurged = false;
+
   TripRouteLoader(
     this._dio, {
     String? mapsApiKey,
@@ -50,12 +63,16 @@ class TripRouteLoader {
     return route;
   }
 
-  @visibleForTesting
-  static void clearMemory() {
+  /// Drops the in-memory routes (they come from the signed-in account's
+  /// trips); called when a session ends.
+  static void clearSessionMemory() {
     _memory.clear();
     _memoryAt.clear();
     _inflight.clear();
   }
+
+  @visibleForTesting
+  static void clearMemory() => clearSessionMemory();
 
   Future<TripDrivingRoute?> load({
     required double originLat,
@@ -82,17 +99,12 @@ class TripRouteLoader {
     double destLat,
     double destLng,
   ) async {
-    final stored = await _readHive(key);
-    if (stored != null) {
-      _remember(key, stored);
-      return stored;
-    }
+    await _purgeLegacyDiskCache();
 
     final remote = await _fromBackend(originLat, originLng, destLat, destLng) ??
         await _fromClient(originLat, originLng, destLat, destLng);
     if (remote == null) return null;
     _remember(key, remote);
-    await _writeHive(key, remote);
     return remote;
   }
 
@@ -131,6 +143,8 @@ class TripRouteLoader {
     double destLat,
     double destLng,
   ) async {
+    // Injected clients (tests) may still exercise the parser path.
+    if (!clientRoutesFallbackEnabled && _routesClient == null) return null;
     final key = mapsApiKey.trim();
     if (key.isEmpty) return null;
     try {
@@ -172,43 +186,18 @@ class TripRouteLoader {
     }
   }
 
-  Future<TripDrivingRoute?> _readHive(String key) async {
+  /// One-time removal of the old on-disk route cache (customer coordinates).
+  static Future<void> _purgeLegacyDiskCache() async {
+    if (_legacyDiskCachePurged) return;
+    _legacyDiskCachePurged = true;
     try {
-      final box = await Hive.openBox(_hiveBoxName);
-      final raw = box.get(key);
-      if (raw is! Map) return null;
-      final savedAtMs = raw['at'];
-      if (savedAtMs is! int) return null;
-      final savedAt =
-          DateTime.fromMillisecondsSinceEpoch(savedAtMs, isUtc: true);
-      if (_clock().toUtc().difference(savedAt) > tripRouteCacheTtl) {
-        await box.delete(key);
-        return null;
+      if (Hive.isBoxOpen(_hiveBoxName)) {
+        await Hive.box(_hiveBoxName).deleteFromDisk();
+      } else {
+        await Hive.deleteBoxFromDisk(_hiveBoxName);
       }
-      final encoded = raw['encoded'];
-      if (encoded is! String) return null;
-      return parsePlannedRouteData({
-        'encodedPolyline': encoded,
-        'distanceMeters': raw['meters'],
-        'durationSeconds': raw['seconds'],
-      });
     } catch (e) {
-      debugPrint('[TripRoute] local cache read skipped: $e');
-      return null;
-    }
-  }
-
-  Future<void> _writeHive(String key, TripDrivingRoute route) async {
-    try {
-      final box = await Hive.openBox(_hiveBoxName);
-      await box.put(key, {
-        'encoded': route.encodedPolyline,
-        'meters': route.distanceMeters,
-        'seconds': route.durationSeconds,
-        'at': _clock().toUtc().millisecondsSinceEpoch,
-      });
-    } catch (e) {
-      debugPrint('[TripRoute] local cache write skipped: $e');
+      debugPrint('[TripRoute] legacy cache purge skipped: $e');
     }
   }
 }

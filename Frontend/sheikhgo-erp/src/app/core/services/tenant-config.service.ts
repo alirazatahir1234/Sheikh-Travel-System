@@ -12,6 +12,8 @@ export interface TenantBranding {
   enabledModules: string[];
   /** Company IANA timezone from TenantBranding.TimeZone when set. */
   timeZone?: string | null;
+  /** Zone to display company times in: timeZone when valid, else the platform default (Asia/Karachi). */
+  effectiveTimeZone?: string | null;
 }
 
 const MODULE_ROUTE_MAP: Record<string, string> = {
@@ -34,7 +36,9 @@ const MODULE_ROUTE_MAP: Record<string, string> = {
   users: '/users',
   'audit-logs': '/platform/audit-center',
   /** Premium SheikhGo AI Assistant (TenantModuleCatalog code AI / legacy key ai). */
-  ai: '/ai'
+  ai: '/ai',
+  /** TravelNexus (TenantModuleCatalog code TRAVEL_AGENCY). */
+  'travel-agency': '/travel'
 };
 
 @Injectable({ providedIn: 'root' })

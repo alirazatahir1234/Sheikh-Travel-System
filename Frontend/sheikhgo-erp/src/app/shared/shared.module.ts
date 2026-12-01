@@ -46,12 +46,13 @@ import {
 
 import { ConfirmDialogComponent } from './components/confirm-dialog/confirm-dialog.component';
 import { HelpDialogComponent } from './components/help-dialog/help-dialog.component';
-import { TenantPickerComponent } from './components/tenant-picker/tenant-picker.component';
+import { TenantSwitcherComponent } from './components/tenant-switcher/tenant-switcher.component';
 import { CompanySelectComponent } from './components/company-select/company-select.component';
 import { AppBrandLoaderComponent } from './components/app-brand-loader/app-brand-loader.component';
 import { SgProgressLoaderComponent } from './components/sg-progress-loader/sg-progress-loader.component';
 import { PhoneDigitsOnlyDirective } from './directives/phone-digits-only.directive';
 import { PositiveIntegerOnlyDirective } from './directives/positive-integer-only.directive';
+import { TenantDatePipe } from './pipes/tenant-date.pipe';
 
 const MATERIAL = [
   MatButtonModule, MatCardModule, MatFormFieldModule, MatInputModule,
@@ -81,22 +82,23 @@ const UI = [
     ...UI,
     ConfirmDialogComponent,
     HelpDialogComponent,
-    TenantPickerComponent,
+    TenantSwitcherComponent,
     CompanySelectComponent
   ],
-  imports: [CommonModule, ReactiveFormsModule, FormsModule, RouterModule, AppBrandLoaderComponent, SgProgressLoaderComponent, PhoneDigitsOnlyDirective, PositiveIntegerOnlyDirective, ...MATERIAL],
+  imports: [CommonModule, ReactiveFormsModule, FormsModule, RouterModule, AppBrandLoaderComponent, SgProgressLoaderComponent, PhoneDigitsOnlyDirective, PositiveIntegerOnlyDirective, TenantDatePipe, ...MATERIAL],
   exports: [
     CommonModule, ReactiveFormsModule, FormsModule, RouterModule,
     ...MATERIAL,
     ...UI,
     ConfirmDialogComponent,
     HelpDialogComponent,
-    TenantPickerComponent,
+    TenantSwitcherComponent,
     CompanySelectComponent,
     AppBrandLoaderComponent,
     SgProgressLoaderComponent,
     PhoneDigitsOnlyDirective,
     PositiveIntegerOnlyDirective,
+    TenantDatePipe,
   ]
 })
 export class SharedModule {}

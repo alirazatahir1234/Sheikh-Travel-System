@@ -35,6 +35,7 @@ import 'playback/playback_scrub_footer.dart';
 import 'playback/playback_summary_card.dart';
 import 'playback/playback_timeline.dart';
 import 'widgets/pulse_vehicle_overlay.dart';
+import '../../../core/time/tenant_time.dart';
 
 enum _HistoryPreset {
   today,
@@ -113,6 +114,15 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
   double? _displayHeading;
   double _devicePixelRatio = 2;
   int _lastPolylineRefreshMs = 0;
+
+  /// Playback ticks at display refresh rate (60–120 Hz). Rebuilding this
+  /// whole screen and pushing new markers to the map that often wasted
+  /// frames; ~30 fps for the moving marker and ~4 fps for camera follow
+  /// look the same and cost a fraction.
+  static const _playbackFrameMs = 33;
+  static const _followCameraMs = 250;
+  int _lastPlaybackFrameMs = 0;
+  int _lastFollowCameraMs = 0;
   int _lastDistanceIndex = -1;
   int _lastStopVisitSignature = -1;
 
@@ -289,6 +299,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
     _refreshSpinController.dispose();
     _sheetController.dispose();
     _map?.dispose();
+    TenantTime.setScreenTimeZone(null);
     super.dispose();
   }
 
@@ -457,12 +468,20 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
 
   void _onPlaybackControllerChanged() {
     if (!mounted) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final controlsChanged = _playbackController.playing != _playing ||
+        _playbackController.speed != _speed;
+    if (_playbackController.playing &&
+        !controlsChanged &&
+        now - _lastPlaybackFrameMs < _playbackFrameMs) {
+      return;
+    }
+    _lastPlaybackFrameMs = now;
     final points = _playbackPoints;
     final nextIndex = _playbackController.index.clamp(
       0,
       points.isEmpty ? 0 : points.length - 1,
     );
-    final now = DateTime.now().millisecondsSinceEpoch;
     final shouldRefreshPolyline = now - _lastPolylineRefreshMs >= 250;
     final shouldRefreshDistance = nextIndex != _lastDistanceIndex;
     final visitSig = stopVisitSignature(
@@ -496,7 +515,11 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
       _lastStopVisitSignature = visitSig;
       _refreshStaticMarkers();
     }
-    if (_follow && _playbackController.playing && _displayPosition != null) {
+    if (_follow &&
+        _playbackController.playing &&
+        _displayPosition != null &&
+        now - _lastFollowCameraMs >= _followCameraMs) {
+      _lastFollowCameraMs = now;
       unawaited(_animateMap(CameraUpdate.newLatLng(_displayPosition!)));
     }
   }
@@ -756,13 +779,14 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
       case _HistoryPreset.days7:
         to = now;
         from = now.subtract(const Duration(days: 7));
+      // Day presets use the company's midnight, not the phone's.
       case _HistoryPreset.today:
         to = now;
-        from = DateTime(now.year, now.month, now.day);
+        from = TenantTime.dayBoundsUtc(now).$1;
       case _HistoryPreset.yesterday:
-        final startToday = DateTime(now.year, now.month, now.day);
+        final startToday = TenantTime.dayBoundsUtc(now).$1;
         to = startToday;
-        from = startToday.subtract(const Duration(days: 1));
+        from = TenantTime.dayBoundsUtc(startToday.subtract(const Duration(minutes: 1))).$1;
       case _HistoryPreset.custom:
         from = _from;
         to = _to;
@@ -781,10 +805,11 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
   }
 
   Future<void> _pickCustomRange() async {
-    final now = DateTime.now();
+    // Pickers show and return wall-clock time in the company zone.
+    final now = TenantTime.inZone(DateTime.now());
     final fromDate = await showDatePicker(
       context: context,
-      initialDate: _from,
+      initialDate: TenantTime.inZone(_from),
       firstDate: now.subtract(const Duration(days: 365)),
       lastDate: now,
       helpText: 'From date',
@@ -792,37 +817,37 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
     if (fromDate == null || !mounted) return;
     final fromTime = await showTimePicker(
       context: context,
-      initialTime: TimeOfDay.fromDateTime(_from),
+      initialTime: TimeOfDay.fromDateTime(TenantTime.inZone(_from)),
       helpText: 'From time',
     );
     if (!mounted) return;
-    final from = DateTime(
+    final from = TenantTime.fromWallTime(
       fromDate.year,
       fromDate.month,
       fromDate.day,
-      fromTime?.hour ?? 0,
-      fromTime?.minute ?? 0,
+      hour: fromTime?.hour ?? 0,
+      minute: fromTime?.minute ?? 0,
     );
     final toDate = await showDatePicker(
       context: context,
-      initialDate: _to.isAfter(from) ? _to : from,
-      firstDate: from,
+      initialDate: TenantTime.inZone(_to.isAfter(from) ? _to : from),
+      firstDate: TenantTime.inZone(from),
       lastDate: now,
       helpText: 'To date',
     );
     if (toDate == null || !mounted) return;
     final toTime = await showTimePicker(
       context: context,
-      initialTime: TimeOfDay.fromDateTime(_to),
+      initialTime: TimeOfDay.fromDateTime(TenantTime.inZone(_to)),
       helpText: 'To time',
     );
     if (!mounted) return;
-    var to = DateTime(
+    var to = TenantTime.fromWallTime(
       toDate.year,
       toDate.month,
       toDate.day,
-      toTime?.hour ?? 23,
-      toTime?.minute ?? 59,
+      hour: toTime?.hour ?? 23,
+      minute: toTime?.minute ?? 59,
     );
     if (!to.isAfter(from)) to = from.add(const Duration(hours: 1));
     if (to.difference(from) > const Duration(days: 7)) {
@@ -885,7 +910,10 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
       mileageKm: bundle.mileageKm,
       vehicle: bundle.vehicle,
       gpsDeviceId: bundle.gpsDeviceId,
+      timeZoneId: bundle.timeZoneId,
     );
+    // Nested playback widgets format times in this vehicle's zone.
+    TenantTime.setScreenTimeZone(bundle.timeZoneId);
     final playbackPoints = effectivePlaybackPoints(filtered);
     setState(() {
       _bundle = filtered;
@@ -1186,10 +1214,20 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
         lower.contains('do not have permission')) {
       return 'You do not have permission to view GPS trip history.';
     }
-    if (e is DioException &&
-        (e.type == DioExceptionType.receiveTimeout ||
-            e.type == DioExceptionType.connectionTimeout)) {
-      return 'GPS history timed out. Try a shorter range, then Retry.';
+    if (e is DioException) {
+      final status = e.response?.statusCode;
+      final timedOut = e.type == DioExceptionType.receiveTimeout ||
+          e.type == DioExceptionType.connectionTimeout ||
+          e.type == DioExceptionType.sendTimeout ||
+          status == 502 ||
+          status == 503 ||
+          status == 504;
+      if (timedOut) {
+        // Long ranges name their stops on first load; those addresses are kept,
+        // so a retry of the same range is usually much faster.
+        return 'This period is taking longer than usual to load. '
+            'Tap Retry, or choose a shorter range.';
+      }
     }
     return msg;
   }
@@ -1807,7 +1845,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
     final plate =
         b.vehicle?.plateNumber ?? vehicleAsync.valueOrNull?.registrationNumber;
     final metrics = _tripMetrics;
-    final dateLabel = DateFormat('dd MMM').format(metrics.startTime.toLocal());
+    final dateLabel = DateFormat('dd MMM').format(TenantTime.inZone(metrics.startTime));
     final canExport = _canExportReports;
 
     return AnimatedOpacity(
@@ -1951,7 +1989,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
                 Text(
                   '${_speed}x · ${distSoFar.toStringAsFixed(1)} km',
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: 11,
                     fontWeight: FontWeight.w600,
                     color: p.textSecondary,
                   ),
@@ -2282,7 +2320,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
           Text(
             label,
             style: TextStyle(
-              fontSize: 10,
+              fontSize: 11,
               fontWeight: FontWeight.w600,
               color: p.textMuted,
             ),
@@ -2898,7 +2936,7 @@ class _DateBar extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                '${rangeFmt.format(from.toLocal())} → ${rangeFmt.format(to.toLocal())}',
+                '${rangeFmt.format(TenantTime.inZone(from))} → ${rangeFmt.format(TenantTime.inZone(to))}',
                 textAlign: TextAlign.end,
                 maxLines: 1,
                 softWrap: false,
@@ -2936,8 +2974,8 @@ class _TripListCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final start = trip.startTime.toLocal();
-    final end = trip.endTime.toLocal();
+    final start = TenantTime.inZone(trip.startTime);
+    final end = TenantTime.inZone(trip.endTime);
     final sameDay = start.year == end.year &&
         start.month == end.month &&
         start.day == end.day;
@@ -3036,7 +3074,7 @@ class _TripListCard extends StatelessWidget {
             Text(
               idLabel,
               style: TextStyle(
-                fontSize: 10,
+                fontSize: 11,
                 color: context.sg.textMuted,
                 fontWeight: FontWeight.w600,
               ),
@@ -3131,7 +3169,7 @@ class _TripStat extends StatelessWidget {
           label,
           textAlign: TextAlign.center,
           style: TextStyle(
-            fontSize: 10,
+            fontSize: 11,
             color: context.sg.textMuted,
             fontWeight: FontWeight.w600,
           ),

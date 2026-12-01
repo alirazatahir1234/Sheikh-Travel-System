@@ -102,6 +102,10 @@ public sealed class DriverRepository(IDbConnectionFactory dbFactory) : IDriverRe
         using var connection = dbFactory.CreateConnection();
         await EnsureUniqueCoreAsync(connection, tenantId, dto.Phone, dto.Email, dto.LicenseNumber, null, cancellationToken);
 
+        // The plan's driver limit; the lock is held until this method returns.
+        await using var capacity = await SubscriptionLimitGuard.AcquireAsync(
+            connection, tenantId, SheikhTravelSystem.Application.Features.Subscriptions.Rules.EntitlementResolver.LimitDrivers, cancellationToken);
+
         return await connection.ExecuteScalarAsync<int>(
             new CommandDefinition(
                 @"INSERT INTO Drivers (TenantId, FullName, FirstName, LastName, Phone, LicenseNumber, LicenseExpiryDate,

@@ -45,6 +45,29 @@ public static class TenantScopedTableCatalog
         "GpsDeviceRepository.cs",
         "GpsTrackingRepository.cs",
         "VehicleRepository.cs",
-        "DriverRepository.cs"
+        "DriverRepository.cs",
+        // TravelNexus
+        "TravelConfigRepository.cs",
+        "TravelCustomerRepository.cs",
+        "TravelTravelerRepository.cs",
+        "TravelEnquiryRepository.cs",
+        "TravelVisaCaseRepository.cs",
+        "TravelChecklistRepository.cs",
+        "TravelDocumentRepository.cs",
+        "TravelHotelRepository.cs",
+        "TravelPackageRepository.cs",
+        "TravelGroupRepository.cs",
+        "TravelSupplierRepository.cs",
+        "TravelBookingRepository.cs",
+        "TravelInvoiceRepository.cs",
+        "TravelPaymentRepository.cs",
+        "TravelSupplierSetupRepository.cs",
+        "TravelSupplierBillRepository.cs",
+        "TravelSupplierPaymentRepository.cs",
+        "TravelCommissionRepository.cs",
+        "TravelProfitabilityRepository.cs",
+        "TravelReminderRepository.cs",
+        "TravelDashboardRepository.cs",
+        "TravelReportRepository.cs"
     ];
 }

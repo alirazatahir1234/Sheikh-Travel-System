@@ -9,6 +9,8 @@ abstract class ApiEndpoints {
   static const authMe = '/auth/me';
   static const companyContext = '/platform/company/context';
   static const companyContextAlias = '/tenants/me/company-context';
+  /// Company branding incl. `effectiveTimeZone` (display timezone for GPS times).
+  static const tenantBranding = '/tenants/branding';
 
   // Driver profile & dashboard
   static const driverProfile = '/driver-app/profile';
@@ -54,6 +56,8 @@ abstract class ApiEndpoints {
   static const notificationsRestore = '/driver-app/notifications/restore';
   static String notificationById(int id) => '/driver-app/notifications/$id';
   static const deviceToken = '/ai/device-tokens';
+  /// Sign-out: stop pushes for this user to this phone (body `{token}`).
+  static const deviceTokenUnregister = '/ai/device-tokens/unregister';
   static const mobileHeartbeat = '/ai/presence/mobile-heartbeat';
 
   // Timeline
@@ -63,6 +67,9 @@ abstract class ApiEndpoints {
   // Settings
   static const changePassword = '/users/change-password';
   static const appVersion = '/driver-app/app-version';
+
+  // Subscription: what the signed-in user's company may use right now.
+  static const myEntitlements = '/me/entitlements';
 
   // SOS
   static const sos = '/driver-app/sos';
@@ -137,6 +144,10 @@ abstract class ApiEndpoints {
   static String gpsCommandById(int id) => '/gps/commands/item/$id';
   static String gpsCommandApprove(int id) => '/gps/commands/$id/approve';
   static String gpsCommandCancel(int id) => '/gps/commands/$id/cancel';
+
+  // Platform Super Admin — cross-company read
+  static const adminCompanies = '/admin/companies';
+  static const adminVehicles = '/admin/vehicles';
 
   // Fleet ops (staff)
   static const fleetDashboard = '/Fleet/dashboard';

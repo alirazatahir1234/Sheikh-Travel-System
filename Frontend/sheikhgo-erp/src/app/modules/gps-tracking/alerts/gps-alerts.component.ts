@@ -39,6 +39,8 @@ import {
   writeMutedEventTypes,
   writeQuietHours
 } from './gps-alerts.helpers';
+import { formatTimeInZone } from '../../../core/utils/zoned-time.util';
+import { readStationary24hAlertPref, storeStationary24hAlertPref } from '../utils/history-fleet-context.util';
 
 @Component({
   standalone: false,
@@ -64,6 +66,8 @@ export class GpsAlertsComponent implements OnInit, OnDestroy {
   loadError: string | null = null;
   activeTab: 'rules' | 'events' = 'events';
   showRuleForm = false;
+  /** Per-browser preference (moved here from the GPS History filter bar). */
+  alertStationary24h = readStationary24hAlertPref();
   showPrefsPanel = false;
   selectedEvent: GpsAlertEvent | null = null;
 
@@ -607,6 +611,14 @@ export class GpsAlertsComponent implements OnInit, OnDestroy {
     return event.tenantId ?? this.companyFilterId ?? undefined;
   }
 
+  async onAlertStationary24hChange(enabled: boolean): Promise<void> {
+    this.alertStationary24h = enabled;
+    storeStationary24hAlertPref(enabled);
+    if (enabled && typeof Notification !== 'undefined' && Notification.permission === 'default') {
+      await Notification.requestPermission();
+    }
+  }
+
   createRule(): void {
     if (this.ruleForm.invalid) return;
     const v = this.ruleForm.getRawValue();
@@ -851,6 +863,6 @@ export class GpsAlertsComponent implements OnInit, OnDestroy {
 
   lastUpdatedLabel(): string {
     if (!this.lastRefreshedAt) return 'Not loaded yet';
-    return this.lastRefreshedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    return formatTimeInZone(this.lastRefreshedAt, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   }
 }

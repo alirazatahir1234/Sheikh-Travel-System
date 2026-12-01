@@ -8,6 +8,7 @@ import { selectPrimaryRole } from '../auth/role-priority';
 import { normalizeNavMenuRoute } from '../navigation/nav-menu-route.util';
 import { resolveTenantType } from '../navigation/tenant-type';
 import { AuthService } from './auth.service';
+import { isMcpConsoleEnabled, stripMcpConsoleFromMenu } from '../navigation/mcp-console-access.util';
 
 export interface MenuModuleDto {
   id: string;
@@ -87,25 +88,37 @@ export class MenuService {
   ) {}
 
   loadMenu(roles: string[], enabledModules: string[] = []): Observable<ResolvedMenu> {
-    const primaryRole = selectPrimaryRole(roles, '');
+    return this.loadMenuModules().pipe(
+      map(modules => this.resolveMenu(modules, roles, enabledModules))
+    );
+  }
+
+  /**
+   * GET /platform/menus/me — the only HTTP part of building the sidebar.
+   * Emits null when the request fails; {@link resolveMenu} then uses the static fallback.
+   */
+  loadMenuModules(): Observable<MenuModuleDto[] | null> {
     return this.http
       .get<MenuModuleDto[]>(`${environment.apiUrl}/platform/menus/me`)
       .pipe(
-        map(modules => this.filterMenuByRole(
-          this.ensureGpsAnalyticsNav(
-            this.ensureMcpNav(this.fromApi(modules ?? []), enabledModules),
-            enabledModules
-          ),
-          primaryRole
-        )),
-        catchError(() => of(this.filterMenuByRole(
-          this.ensureGpsAnalyticsNav(
-            this.ensureMcpNav(this.fallbackMenu(roles, enabledModules), enabledModules),
-            enabledModules
-          ),
-          primaryRole
-        )))
+        map(modules => modules ?? []),
+        catchError(() => of(null))
       );
+  }
+
+  /**
+   * Builds the sidebar from modules that are already loaded. No HTTP, so the shell can
+   * re-run it when the enabled modules change without fetching menus/me again.
+   */
+  resolveMenu(modules: MenuModuleDto[] | null, roles: string[], enabledModules: string[] = []): ResolvedMenu {
+    const primaryRole = selectPrimaryRole(roles, '');
+    const base = modules ? this.fromApi(modules) : this.fallbackMenu(roles, enabledModules);
+    return this.filterMenuByRole(
+      this.applyMcpConsoleGate(
+        this.ensureGpsAnalyticsNav(this.ensureMcpNav(base, enabledModules), enabledModules)
+      ),
+      primaryRole
+    );
   }
 
   private filterMenuByRole(menu: ResolvedMenu, primaryRole: string): ResolvedMenu {
@@ -143,6 +156,7 @@ export class MenuService {
   /**
    * Align MCP / AI sidebar links with permissionGuard on /mcp and /ai
    * (Ai.View + tenant module legacy key `ai`).
+   * SG-22: MCP Console is only injected when environment.enableMcpConsole is true.
    */
   private ensureMcpNav(menu: ResolvedMenu, enabledModules: string[] = []): ResolvedMenu {
     if (menu.isDriverLayout) return menu;
@@ -151,10 +165,17 @@ export class MenuService {
     }
 
     const groups = menu.groups.map(g => ({ ...g, items: [...g.items] }));
+    const mcpAllowed = isMcpConsoleEnabled();
     const alreadyHasMcp = groups.some(g =>
       g.items.some(i => i.id === 'mcp-console' || i.route === '/mcp' || i.route.startsWith('/mcp/'))
     );
-    if (alreadyHasMcp) return { ...menu, groups };
+    if (alreadyHasMcp || !mcpAllowed) {
+      // Still ensure AI Assistant when MCP is env-gated off.
+      if (!mcpAllowed) {
+        return this.ensureAiAssistantNav({ ...menu, groups });
+      }
+      return { ...menu, groups };
+    }
 
     let admin = groups.find(g =>
       g.id === 'administration' ||
@@ -179,6 +200,37 @@ export class MenuService {
     }
     admin.items.push({ ...MCP_NAV_ITEM });
 
+    return { ...menu, groups };
+  }
+
+  /** SG-22 — drop API-seeded MCP Console rows when the console is env-gated off. */
+  private applyMcpConsoleGate(menu: ResolvedMenu): ResolvedMenu {
+    return isMcpConsoleEnabled() ? menu : stripMcpConsoleFromMenu(menu);
+  }
+
+  private ensureAiAssistantNav(menu: ResolvedMenu): ResolvedMenu {
+    const groups = menu.groups.map(g => ({ ...g, items: [...g.items] }));
+    const hasAi = groups.some(g =>
+      g.items.some(i => i.id === 'ai-center' || i.route === '/ai' || i.route?.startsWith('/ai/'))
+    );
+    if (hasAi) return { ...menu, groups };
+
+    let admin = groups.find(g =>
+      g.id === 'administration' ||
+      g.id === 'fleet-admin' ||
+      g.label.toLowerCase() === 'administration'
+    );
+    if (!admin) {
+      admin = {
+        id: 'administration',
+        label: 'Administration',
+        icon: 'admin_panel_settings',
+        collapsible: true,
+        items: []
+      };
+      groups.push(admin);
+    }
+    admin.items.push({ ...AI_NAV_ITEM });
     return { ...menu, groups };
   }
 

@@ -75,6 +75,7 @@ public interface IGpsTrackingRepository
     Task<ApiResponse<PagedResult<GpsTripDto>>> GetGpsTripsAsync(GetGpsTripsQuery request, CancellationToken cancellationToken = default);
     Task<ApiResponse<HistoryReplayBundleDto>> GetHistoryReplayAsync(GetHistoryReplayQuery request, CancellationToken cancellationToken = default);
     Task<ApiResponse<HistoryExportFileDto>> GetHistoryExportAsync(GetHistoryExportQuery request, CancellationToken cancellationToken = default);
+    Task<ApiResponse<VehicleActivityReportDto>> GetVehicleActivityReportAsync(GetVehicleActivityReportQuery request, CancellationToken cancellationToken = default);
     Task<ApiResponse<TripAnalyticsBundleDto>> GetTripAnalyticsAsync(GetTripAnalyticsQuery request, CancellationToken cancellationToken = default);
     Task<ApiResponse<TripReplayBundleDto>> GetTripReplayAsync(GetTripReplayQuery request, CancellationToken cancellationToken = default);
     Task<ApiResponse<TripAnalyticsSummaryDto>> GetFleetTripSummaryAsync(GetFleetTripSummaryQuery request, CancellationToken cancellationToken = default);

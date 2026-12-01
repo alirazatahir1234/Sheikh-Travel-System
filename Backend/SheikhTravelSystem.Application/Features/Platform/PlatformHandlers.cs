@@ -3,6 +3,7 @@ using SheikhTravelSystem.Application.Common;
 using SheikhTravelSystem.Application.Common.Exceptions;
 using SheikhTravelSystem.Application.Common.Interfaces;
 using SheikhTravelSystem.Application.Common.Interfaces.Repositories;
+using SheikhTravelSystem.Application.Common.Multitenancy;
 
 namespace SheikhTravelSystem.Application.Features.Platform;
 
@@ -318,7 +319,11 @@ public class CreateRoleCommandHandler(IPlatformRepository platformRepository, IT
     }
 }
 
-public class UpdateRolePermissionsCommandHandler(IPlatformRepository platformRepository, ITenantContext tenantContext)
+public class UpdateRolePermissionsCommandHandler(
+    IPlatformRepository platformRepository,
+    ITenantContext tenantContext,
+    IDbConnectionFactory dbFactory,
+    IAuditEngine auditEngine)
     : IRequestHandler<UpdateRolePermissionsCommand, ApiResponse<bool>>
 {
     public async Task<ApiResponse<bool>> Handle(UpdateRolePermissionsCommand request, CancellationToken cancellationToken)
@@ -326,8 +331,52 @@ public class UpdateRolePermissionsCommandHandler(IPlatformRepository platformRep
         var tenantId = tenantContext.GetRequiredTenantId();
         if (!await platformRepository.RoleExistsAsync(tenantId, request.RoleId, cancellationToken))
             throw new NotFoundException("Role", request.RoleId);
-        await platformRepository.ReplaceRolePermissionsAsync(
-            request.RoleId, request.PermissionCodes ?? Array.Empty<string>(), cancellationToken);
+
+        var newCodes = (request.PermissionCodes ?? Array.Empty<string>())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(c => c, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var oldCodes = (await platformRepository.GetRolePermissionCodesAsync(request.RoleId, cancellationToken))
+            .OrderBy(c => c, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        using var connection = dbFactory.CreateConnection();
+        if (connection.State != System.Data.ConnectionState.Open)
+            connection.Open();
+        using var tx = connection.BeginTransaction();
+        try
+        {
+            await platformRepository.ReplaceRolePermissionsAsync(
+                connection, tx, request.RoleId, newCodes, cancellationToken);
+
+            var removed = oldCodes.Except(newCodes, StringComparer.OrdinalIgnoreCase).ToList();
+            var added = newCodes.Except(oldCodes, StringComparer.OrdinalIgnoreCase).ToList();
+            await auditEngine.RecordAsync(new AuditEventWrite(
+                EventKey: AuditEventKeys.RolePermissions,
+                EntityType: "Role",
+                EntityId: request.RoleId,
+                Action: "UpdatePermissions",
+                OldValues: System.Text.Json.JsonSerializer.Serialize(new { permissions = oldCodes }),
+                NewValues: System.Text.Json.JsonSerializer.Serialize(new
+                {
+                    permissions = newCodes,
+                    added,
+                    removed
+                }),
+                Success: true,
+                Message: $"Role {request.RoleId} permissions updated (+{added.Count}/-{removed.Count})",
+                TenantId: tenantId,
+                TargetTenantId: tenantId,
+                FailPolicy: AuditFailPolicy.FailClosed), connection, tx, cancellationToken);
+
+            tx.Commit();
+        }
+        catch
+        {
+            tx.Rollback();
+            throw;
+        }
+
         return ApiResponse<bool>.SuccessResponse(true, "Role permissions updated.");
     }
 }
@@ -339,10 +388,35 @@ public class GetTenantsQueryHandler(
 {
     public async Task<ApiResponse<IReadOnlyList<TenantListDto>>> Handle(GetTenantsQuery request, CancellationToken cancellationToken)
     {
-        var rows = platformScope.IsSuperAdmin
+        var rows = platformScope.HasPermission(PlatformPermissions.TenantsView)
             ? await platformRepository.GetAllTenantsAsync(cancellationToken)
             : await platformRepository.GetTenantByScopeAsync(platformScope.TenantId, cancellationToken);
         return ApiResponse<IReadOnlyList<TenantListDto>>.SuccessResponse(rows.ToList());
+    }
+}
+
+public class GetSwitchableTenantsQueryHandler(
+    IPlatformRepository platformRepository)
+    : IRequestHandler<GetSwitchableTenantsQuery, ApiResponse<IReadOnlyList<SwitchableTenantDto>>>
+{
+    public async Task<ApiResponse<IReadOnlyList<SwitchableTenantDto>>> Handle(
+        GetSwitchableTenantsQuery request,
+        CancellationToken cancellationToken)
+    {
+        // Gate: controller [RequirePermission(Platform.Tenants.View)] (SG-11).
+        var rows = await platformRepository.GetSwitchableTenantsAsync(cancellationToken);
+        var mapped = rows
+            .Select(r => new SwitchableTenantDto(
+                r.Id,
+                r.Name,
+                r.Slug,
+                r.Code,
+                SwitchableTenantStatus.Resolve(r.IsActive, r.TenantStatus, r.SubscriptionStatus),
+                r.IsActive,
+                r.SubscriptionStatus))
+            .OrderBy(t => t.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        return ApiResponse<IReadOnlyList<SwitchableTenantDto>>.SuccessResponse(mapped);
     }
 }
 
@@ -394,7 +468,7 @@ public class GetTenantManagementStatsQueryHandler(
 {
     public async Task<ApiResponse<TenantManagementStatsDto>> Handle(GetTenantManagementStatsQuery request, CancellationToken cancellationToken)
     {
-        if (platformScope.IsSuperAdmin)
+        if (platformScope.HasPermission(PlatformPermissions.TenantsView))
         {
             var stats = await platformRepository.GetTenantManagementStatsGlobalAsync(cancellationToken);
             return ApiResponse<TenantManagementStatsDto>.SuccessResponse(stats);
@@ -408,7 +482,7 @@ public class GetTenantManagementStatsQueryHandler(
 public class UpdateTenantCommandHandler(
     IPlatformRepository platformRepository,
     IPlatformScope platformScope,
-    ITenantModuleService tenantModuleService)
+    SheikhTravelSystem.Application.Features.Subscriptions.SubscriptionModuleChoice moduleChoice)
     : IRequestHandler<UpdateTenantCommand, ApiResponse<bool>>
 {
     public async Task<ApiResponse<bool>> Handle(UpdateTenantCommand request, CancellationToken cancellationToken)
@@ -427,21 +501,26 @@ public class UpdateTenantCommandHandler(
         if (request.ModuleCodes is { Count: 0 } && request.EnabledModules is null or { Count: 0 })
             return ApiResponse<bool>.FailResponse("Select at least one module.");
 
+        // The plan, the licensed units and the limits belong to the subscription (plan version
+        // + overrides) and are changed on Subscriptions, with a reason. This screen keeps the
+        // company's name and whether it is switched on; a module list is turned into overrides.
         await platformRepository.UpdateTenantAsync(
             request.Id,
             request.Name.Trim(),
             request.SubscriptionPlan,
             request.IsActive,
-            request.MaxUsers,
-            request.MaxVehicles,
-            request.MaxDrivers,
-            request.MaxBranches,
-            request.MaxGpsDevices,
-            moduleCodes,
+            null, null, null, null, null,
+            null,
             cancellationToken);
 
         if (moduleCodes is { Count: > 0 })
-            await tenantModuleService.SyncLegacyJsonAsync(request.Id, moduleCodes, cancellationToken);
+        {
+            var expanded = ModuleRegistrySeed.ExpandToggleableWithDependencies(
+                moduleCodes.Concat(TenantModuleCatalog.CoreModuleCodes));
+            var refused = await moduleChoice.ApplyAsync(request.Id, expanded, "Changed in Company Management", cancellationToken);
+            if (refused is not null)
+                return ApiResponse<bool>.FailResponse(refused);
+        }
 
         return ApiResponse<bool>.SuccessResponse(true, "Tenant updated.");
     }
@@ -469,17 +548,15 @@ public class GetUserMenuQueryHandler(
         var (modules, menus) = await platformRepository.LoadNavTablesAsync(activeMenusOnly: true, cancellationToken: cancellationToken);
 
         IReadOnlyList<string>? workspaceModuleKeys = null;
-        // Prefer JWT / platform-operator claim so company deep-links (X-Tenant-Id)
-        // do not lose SuperAdmin when tenant-scoped RolePermissions omit SUPER_ADMIN.
-        var isSuperAdmin = currentUser.IsPlatformSuperAdmin
-            || access.RoleCodes.Any(c =>
-                string.Equals(c, PlatformRoles.SuperAdmin, StringComparison.OrdinalIgnoreCase));
+        // SG-05 B3: full menu catalog is Platform.Tenants.Manage — not a role name.
+        var grantFullCatalog = currentUser.HasPermission(PlatformPermissions.TenantsManage)
+            || currentUser.IsPlatformSuperAdmin;
         var isTenantAdmin = access.RoleCodes.Any(c =>
             string.Equals(c, PlatformRoles.TenantAdmin, StringComparison.OrdinalIgnoreCase));
-        // SuperAdmin + TenantAdmin skip workspace soft-focus (operational roles only).
-        // SuperAdmin alone gets the full active/visible catalog (grantFullCatalog).
+        // Platform Manage + TenantAdmin skip workspace soft-focus (operational roles only).
+        // Manage alone gets the full active/visible catalog (grantFullCatalog).
         // TenantAdmin stays permission + plan/module gated.
-        if (!isSuperAdmin && !isTenantAdmin)
+        if (!grantFullCatalog && !isTenantAdmin)
         {
             try
             {
@@ -505,11 +582,11 @@ public class GetUserMenuQueryHandler(
             enabledModules,
             featureFlags,
             workspaceModuleKeys,
-            grantFullCatalog: isSuperAdmin);
-        var primaryRole = isSuperAdmin
+            grantFullCatalog: grantFullCatalog);
+        var primaryRole = grantFullCatalog
             ? PlatformRoles.SuperAdmin
             : RoleCodePriority.SelectPrimary(access.RoleCodes);
-        result = MenuBuilderQueries.FilterByPrimaryRole(result, primaryRole);
+        result = MenuBuilderQueries.FilterByPrimaryRole(result, primaryRole, grantFullCatalog);
         return ApiResponse<IReadOnlyList<MenuModuleDto>>.SuccessResponse(result);
     }
 }
@@ -718,7 +795,7 @@ public class DeleteRoleForTenantCommandHandler(IPlatformRepository platformRepos
         if (role is null) throw new NotFoundException("Role", request.RoleId);
         if (role.Value.IsSystem) throw new ConflictException("System roles cannot be deleted.");
 
-        var userCount = await platformRepository.CountUsersWithRoleAsync(request.RoleId, cancellationToken);
+        var userCount = await platformRepository.CountUsersWithRoleAsync(request.TenantId, request.RoleId, cancellationToken);
         if (userCount > 0) throw new ConflictException("Cannot delete a role that is assigned to users.");
 
         var affected = await platformRepository.DeleteRoleAsync(request.TenantId, request.RoleId, cancellationToken);
@@ -727,7 +804,12 @@ public class DeleteRoleForTenantCommandHandler(IPlatformRepository platformRepos
     }
 }
 
-public class UpdateRolePermissionsForTenantCommandHandler(IPlatformRepository platformRepository, IPlatformScope platformScope)
+public class UpdateRolePermissionsForTenantCommandHandler(
+    IPlatformRepository platformRepository,
+    IPlatformScope platformScope,
+    IDbConnectionFactory dbFactory,
+    IAuditEngine auditEngine,
+    ITenantContext tenantContext)
     : IRequestHandler<UpdateRolePermissionsForTenantCommand, ApiResponse<bool>>
 {
     public async Task<ApiResponse<bool>> Handle(
@@ -736,8 +818,53 @@ public class UpdateRolePermissionsForTenantCommandHandler(IPlatformRepository pl
         platformScope.EnsureTenantAccess(request.TenantId);
         if (!await platformRepository.RoleExistsAsync(request.TenantId, request.RoleId, cancellationToken))
             throw new NotFoundException("Role", request.RoleId);
-        await platformRepository.ReplaceRolePermissionsAsync(
-            request.RoleId, request.PermissionCodes ?? Array.Empty<string>(), cancellationToken);
+
+        var newCodes = (request.PermissionCodes ?? Array.Empty<string>())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(c => c, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var oldCodes = (await platformRepository.GetRolePermissionCodesAsync(request.RoleId, cancellationToken))
+            .OrderBy(c => c, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        using var connection = dbFactory.CreateConnection();
+        if (connection.State != System.Data.ConnectionState.Open)
+            connection.Open();
+        using var tx = connection.BeginTransaction();
+        try
+        {
+            await platformRepository.ReplaceRolePermissionsAsync(
+                connection, tx, request.RoleId, newCodes, cancellationToken);
+
+            var removed = oldCodes.Except(newCodes, StringComparer.OrdinalIgnoreCase).ToList();
+            var added = newCodes.Except(oldCodes, StringComparer.OrdinalIgnoreCase).ToList();
+            await auditEngine.RecordAsync(new AuditEventWrite(
+                EventKey: AuditEventKeys.RolePermissions,
+                EntityType: "Role",
+                EntityId: request.RoleId,
+                Action: "UpdatePermissions",
+                OldValues: System.Text.Json.JsonSerializer.Serialize(new { permissions = oldCodes }),
+                NewValues: System.Text.Json.JsonSerializer.Serialize(new
+                {
+                    permissions = newCodes,
+                    added,
+                    removed
+                }),
+                Success: true,
+                Message: $"Role {request.RoleId} permissions updated for tenant {request.TenantId} (+{added.Count}/-{removed.Count})",
+                TenantId: request.TenantId,
+                TargetTenantId: request.TenantId,
+                ActorTenantId: tenantContext.TenantId,
+                FailPolicy: AuditFailPolicy.FailClosed), connection, tx, cancellationToken);
+
+            tx.Commit();
+        }
+        catch
+        {
+            tx.Rollback();
+            throw;
+        }
+
         return ApiResponse<bool>.SuccessResponse(true, "Role permissions updated.");
     }
 }
@@ -916,7 +1043,7 @@ public class GetTenantModuleOverviewQueryHandler(IPlatformRepository platformRep
 public class SetTenantModulesCommandHandler(
     IPlatformRepository platformRepository,
     IPlatformScope platformScope,
-    ITenantModuleService tenantModuleService)
+    SheikhTravelSystem.Application.Features.Subscriptions.SubscriptionModuleChoice moduleChoice)
     : IRequestHandler<SetTenantModulesCommand, ApiResponse<bool>>
 {
     public async Task<ApiResponse<bool>> Handle(SetTenantModulesCommand request, CancellationToken cancellationToken)
@@ -948,9 +1075,48 @@ public class SetTenantModulesCommandHandler(
         var moduleCodes = ModuleRegistrySeed.ExpandToggleableWithDependencies(
             requested.Concat(TenantModuleCatalog.CoreModuleCodes));
 
-        await platformRepository.ReplaceTenantModulesAsync(request.TenantId, moduleCodes, cancellationToken);
-        await tenantModuleService.SyncLegacyJsonAsync(request.TenantId, moduleCodes, cancellationToken);
-        return ApiResponse<bool>.SuccessResponse(true, "Modules updated.");
+        // A company's modules are its plan plus overrides: the list is turned into the overrides
+        // that produce it. The module rows, the legacy menu keys and the permission grants for
+        // newly enabled modules follow from that in one place (SubscriptionModuleSync).
+        var refused = await moduleChoice.ApplyAsync(request.TenantId, moduleCodes, request.Reason, cancellationToken);
+        return refused is null
+            ? ApiResponse<bool>.SuccessResponse(true, "Modules updated.")
+            : ApiResponse<bool>.FailResponse(refused);
+    }
+}
+
+public class GetLicenseSummaryQueryHandler(
+    IPlatformRepository platformRepository,
+    SheikhTravelSystem.Application.Features.Subscriptions.IEntitlementService entitlements,
+    ITenantContext tenantContext,
+    IPlatformScope platformScope)
+    : IRequestHandler<GetLicenseSummaryQuery, ApiResponse<LicenseSummaryDto>>
+{
+    public async Task<ApiResponse<LicenseSummaryDto>> Handle(
+        GetLicenseSummaryQuery request, CancellationToken cancellationToken)
+    {
+        var tenantId = request.TenantId ?? tenantContext.GetRequiredTenantId();
+        platformScope.EnsureTenantAccess(tenantId);
+        var license = await platformRepository.LoadCompanyLicenseAsync(tenantId, cancellationToken);
+        if (license is null)
+            return ApiResponse<LicenseSummaryDto>.FailResponse("Company not found.");
+
+        // The status, the lock and the message all come from the one entitlement.
+        var entitlement = await entitlements.GetAsync(tenantId, cancellationToken);
+        var overdue = await platformRepository.SumOverdueSubscriptionInvoicesAsync(tenantId, cancellationToken);
+        var isBillingUser = platformScope.HasPermission(
+            SheikhTravelSystem.Application.Features.Subscriptions.SubscriptionPermissions.TenantBillingView);
+
+        var summary = LicenseQueries.ToSummary(license) with
+        {
+            Status = entitlement.Status.ToString(),
+            FeaturesLocked = entitlement.Access != SheikhTravelSystem.Application.Features.Subscriptions.Rules.AccessLevel.Full,
+            OverdueAmount = overdue,
+            BillingMessage = entitlement.Banner is null
+                ? null
+                : isBillingUser ? entitlement.Banner.BillingMessage : entitlement.Banner.UserMessage
+        };
+        return ApiResponse<LicenseSummaryDto>.SuccessResponse(summary);
     }
 }
 
@@ -993,91 +1159,3 @@ public class GetCompanyLicenseQueryHandler(
     }
 }
 
-public class GetLicenseSummaryQueryHandler(
-    IPlatformRepository platformRepository,
-    ISubscriptionBillingService subscriptionBilling,
-    ITenantContext tenantContext,
-    IPlatformScope platformScope)
-    : IRequestHandler<GetLicenseSummaryQuery, ApiResponse<LicenseSummaryDto>>
-{
-    public async Task<ApiResponse<LicenseSummaryDto>> Handle(
-        GetLicenseSummaryQuery request, CancellationToken cancellationToken)
-    {
-        var tenantId = request.TenantId ?? tenantContext.GetRequiredTenantId();
-        platformScope.EnsureTenantAccess(tenantId);
-        var license = await platformRepository.LoadCompanyLicenseAsync(tenantId, cancellationToken);
-        if (license is null)
-            return ApiResponse<LicenseSummaryDto>.FailResponse("Company not found.");
-
-        var locked = await subscriptionBilling.AreFeaturesLockedAsync(tenantId, cancellationToken);
-        var overdue = await platformRepository.SumOverdueSubscriptionInvoicesAsync(tenantId, cancellationToken);
-        var summary = LicenseQueries.ToSummary(license) with
-        {
-            FeaturesLocked = locked,
-            OverdueAmount = overdue,
-            BillingMessage = locked
-                ? "Subscription payment is overdue. Premium modules are locked until the invoice is settled."
-                : null
-        };
-        return ApiResponse<LicenseSummaryDto>.SuccessResponse(summary);
-    }
-}
-
-public class GetSubscriptionOverviewQueryHandler(IPlatformRepository platformRepository, IPlatformScope platformScope)
-    : IRequestHandler<GetSubscriptionOverviewQuery, ApiResponse<SubscriptionOverviewDto>>
-{
-    public async Task<ApiResponse<SubscriptionOverviewDto>> Handle(
-        GetSubscriptionOverviewQuery request, CancellationToken cancellationToken)
-    {
-        platformScope.EnsureTenantAccess(request.TenantId);
-
-        var subscription = await platformRepository.GetSubscriptionDetailAsync(request.TenantId, cancellationToken);
-        if (subscription is null) throw new NotFoundException("Tenant", request.TenantId);
-
-        var licensed = SubscriptionPlanCatalog.LicensedModuleCodes(
-            subscription.SubscriptionCode ?? subscription.PlanName);
-        subscription = subscription with { LicensedModuleCodes = licensed.ToList() };
-
-        var invoices = await platformRepository.GetTenantInvoicesAsync(request.TenantId, cancellationToken);
-        var payments = await platformRepository.GetTenantBillingHistoryAsync(request.TenantId, cancellationToken);
-        var license = await platformRepository.LoadCompanyLicenseAsync(request.TenantId, cancellationToken);
-
-        var installed = (await platformRepository.GetInstalledModuleCodesAsync(request.TenantId, cancellationToken))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var addOns = SubscriptionAddOnCatalog.All
-            .OrderBy(a => a.SortOrder)
-            .Select(a => new SubscriptionAddOnDto(
-                a.ModuleCode,
-                a.DisplayName,
-                a.Description,
-                a.Category,
-                a.Dependencies,
-                a.CurrencyCode,
-                a.MonthlyAmount,
-                IsSubscribed: installed.Contains(a.ModuleCode),
-                a.SortOrder))
-            .ToList();
-
-        return ApiResponse<SubscriptionOverviewDto>.SuccessResponse(
-            new SubscriptionOverviewDto(subscription, invoices, payments, license, addOns));
-    }
-}
-
-public class UpdateSubscriptionCommandHandler(IPlatformRepository platformRepository, IPlatformScope platformScope)
-    : IRequestHandler<UpdateSubscriptionCommand, ApiResponse<bool>>
-{
-    public async Task<ApiResponse<bool>> Handle(UpdateSubscriptionCommand request, CancellationToken cancellationToken)
-    {
-        platformScope.EnsureTenantAccess(request.TenantId);
-        await platformRepository.EnsureTenantExistsAsync(request.TenantId, cancellationToken);
-        await platformRepository.ApplySubscriptionActionAsync(
-            request.TenantId,
-            request.Action,
-            request.PlanName,
-            request.MonthlyAmount,
-            request.BillingCycle,
-            request.AutoRenew,
-            cancellationToken);
-        return ApiResponse<bool>.SuccessResponse(true, $"Subscription {request.Action.ToString().ToLowerInvariant()}d.");
-    }
-}

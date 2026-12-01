@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/ops_trips_api.dart';
 import '../domain/ops_trip_models.dart';
+import '../../auth/data/session_scope.dart';
 
 class OpsTripsState {
   const OpsTripsState({
@@ -53,12 +54,18 @@ class OpsTripsState {
   }
 }
 
-final opsTripsProvider = AsyncNotifierProvider<OpsTripsNotifier, OpsTripsState>(
-    OpsTripsNotifier.new);
+final opsTripsProvider =
+    AsyncNotifierProvider.autoDispose<OpsTripsNotifier, OpsTripsState>(
+        OpsTripsNotifier.new);
 
-class OpsTripsNotifier extends AsyncNotifier<OpsTripsState> {
+class OpsTripsNotifier extends AutoDisposeAsyncNotifier<OpsTripsState> {
   @override
-  Future<OpsTripsState> build() => _load();
+  Future<OpsTripsState> build() {
+    if (ref.keepAliveForSession() == null) {
+      return Future.value(const OpsTripsState());
+    }
+    return _load();
+  }
 
   Future<OpsTripsState> _load({
     bool? liveOnly,
@@ -128,6 +135,9 @@ class OpsTripsNotifier extends AsyncNotifier<OpsTripsState> {
 }
 
 final opsTripDetailProvider =
-    FutureProvider.family<OpsTripDetail, int>((ref, id) {
+    FutureProvider.autoDispose.family<OpsTripDetail, int>((ref, id) {
+  if (ref.keepAliveForSession() == null) {
+    return Future.error(StateError('Not signed in'));
+  }
   return ref.read(opsTripsApiProvider).getById(id);
 });

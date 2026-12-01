@@ -8,15 +8,20 @@ import '../../../shared/widgets/sg_keyboard_fields.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import '../data/staff_fuel_api.dart';
 import '../domain/staff_fuel_models.dart';
+import '../../auth/data/session_scope.dart';
 
-final staffFuelListProvider =
-    AsyncNotifierProvider<StaffFuelListNotifier, List<StaffFuelLog>>(
+final staffFuelListProvider = AsyncNotifierProvider.autoDispose<
+    StaffFuelListNotifier, List<StaffFuelLog>>(
   StaffFuelListNotifier.new,
 );
 
-class StaffFuelListNotifier extends AsyncNotifier<List<StaffFuelLog>> {
+class StaffFuelListNotifier
+    extends AutoDisposeAsyncNotifier<List<StaffFuelLog>> {
   @override
-  Future<List<StaffFuelLog>> build() => ref.read(staffFuelApiProvider).list();
+  Future<List<StaffFuelLog>> build() {
+    if (ref.keepAliveForSession() == null) return Future.value(const []);
+    return ref.read(staffFuelApiProvider).list();
+  }
 
   Future<void> refresh() async {
     state = const AsyncLoading();
@@ -25,7 +30,10 @@ class StaffFuelListNotifier extends AsyncNotifier<List<StaffFuelLog>> {
 }
 
 final staffFuelDetailProvider =
-    FutureProvider.family<StaffFuelLog, int>((ref, id) {
+    FutureProvider.autoDispose.family<StaffFuelLog, int>((ref, id) {
+  if (ref.keepAliveForSession() == null) {
+    return Future.error(StateError('Not signed in'));
+  }
   return ref.read(staffFuelApiProvider).getById(id);
 });
 
