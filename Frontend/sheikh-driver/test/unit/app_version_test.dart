@@ -36,4 +36,46 @@ void main() {
       );
     });
   });
+
+  group('AppVersionService.storeUrl', () {
+    test('Android builds a Play Store URL from the package name', () {
+      expect(
+        AppVersionService.storeUrl(
+          isIOS: false,
+          packageName: 'com.sheikhgo.driver',
+        ),
+        'https://play.google.com/store/apps/details?id=com.sheikhgo.driver',
+      );
+    });
+
+    test('iOS uses the configured App Store URL', () {
+      expect(
+        AppVersionService.storeUrl(
+          isIOS: true,
+          packageName: 'com.sheikhgo.driver',
+          iosStoreUrl: 'https://apps.apple.com/app/id123456789',
+        ),
+        'https://apps.apple.com/app/id123456789',
+      );
+    });
+
+    test('iOS returns null when no App Store URL is configured', () {
+      expect(
+        AppVersionService.storeUrl(
+          isIOS: true,
+          packageName: 'com.sheikhgo.driver',
+          iosStoreUrl: null,
+        ),
+        isNull,
+      );
+      expect(
+        AppVersionService.storeUrl(
+          isIOS: true,
+          packageName: 'com.sheikhgo.driver',
+          iosStoreUrl: '  ',
+        ),
+        isNull,
+      );
+    });
+  });
 }

@@ -1,6 +1,8 @@
+import 'dart:io' show Platform;
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../core/api/api_endpoints.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/l10n/l10n.dart';
@@ -76,7 +78,7 @@ class AppVersionService {
         ),
         actions: [
           FilledButton(
-            onPressed: () {},
+            onPressed: _openStore,
             child: Text(L10n.current.updateNow),
           ),
         ],
@@ -88,9 +90,44 @@ class AppVersionService {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(L10n.current.versionIsAvailable(version)),
-        action: SnackBarAction(label: L10n.current.update, onPressed: () {}),
+        action: SnackBarAction(label: L10n.current.update, onPressed: _openStore),
       ),
     );
+  }
+
+  /// Opens the platform store listing. Android builds the Play URL from the
+  /// package name; iOS uses the App Store URL from config.json when present.
+  static Future<void> _openStore() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      final url = storeUrl(
+        isIOS: Platform.isIOS,
+        packageName: info.packageName,
+        iosStoreUrl: SheikhGoConfig.iosStoreUrl,
+      );
+      if (url == null) return;
+      final uri = Uri.parse(url);
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      }
+    } catch (_) {
+      // Best effort: the dialog text already tells the user to update manually.
+    }
+  }
+
+  /// Pure store-URL resolution, extracted so it can be unit-tested.
+  /// Returns null on iOS when no App Store URL is configured yet.
+  @visibleForTesting
+  static String? storeUrl({
+    required bool isIOS,
+    required String packageName,
+    String? iosStoreUrl,
+  }) {
+    if (isIOS) {
+      final s = iosStoreUrl?.trim();
+      return (s == null || s.isEmpty) ? null : s;
+    }
+    return 'https://play.google.com/store/apps/details?id=$packageName';
   }
 
   /// Returns true if [current] version is older than [minimum].
