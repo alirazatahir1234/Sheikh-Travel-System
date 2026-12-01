@@ -9,6 +9,7 @@ import '../../../shared/widgets/sg_keyboard_fields.dart';
 import '../domain/driver_models.dart';
 import 'drivers_notifier.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/l10n/ui_text.dart';
 
 class DriversListScreen extends ConsumerStatefulWidget {
   const DriversListScreen({super.key});
@@ -143,7 +144,7 @@ class _DriversListBody extends ConsumerWidget {
         'OnTrip' => L10n.current.onTrip,
         'OffDuty' => L10n.current.offDuty,
         'OnLeave' => L10n.current.onLeave,
-        _ => s,
+        _ => trUi(L10n.current, s),
       };
 
   @override
