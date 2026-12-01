@@ -534,65 +534,68 @@ class _PrimaryKpiTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.sg;
     final color = _colorKey(cell.colorKey);
-    return SgCard(
-      padding: const EdgeInsets.fromLTRB(12, 12, 10, 12),
-      onTap: cell.route == null ? null : () => context.push(cell.route!),
-      child: SizedBox(
-        // Compact bento so Fleet Activity + map stay above the fold.
-        height: 100,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(10),
+    // One spoken node ("Online, 12") that keeps the tap action.
+    return MergeSemantics(
+      child: SgCard(
+        padding: const EdgeInsets.fromLTRB(12, 12, 10, 12),
+        onTap: cell.route == null ? null : () => context.push(cell.route!),
+        child: SizedBox(
+          // Compact bento so Fleet Activity + map stay above the fold.
+          height: 100,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(_icon(cell.label), color: color, size: 18),
                   ),
-                  child: Icon(_icon(cell.label), color: color, size: 18),
-                ),
-                const Spacer(),
-                Container(
-                  width: 6,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    color: color,
-                    shape: BoxShape.circle,
+                  const Spacer(),
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: color,
+                      shape: BoxShape.circle,
+                    ),
                   ),
+                  const SizedBox(width: 4),
+                  Icon(Icons.chevron_right_rounded, size: 16, color: p.textMuted),
+                ],
+              ),
+              const Spacer(),
+              Text(
+                cell.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                  color: p.textSecondary,
                 ),
-                const SizedBox(width: 4),
-                Icon(Icons.chevron_right_rounded, size: 16, color: p.textMuted),
-              ],
-            ),
-            const Spacer(),
-            Text(
-              cell.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w500,
-                color: p.textSecondary,
               ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              cell.value,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.5,
-                color: p.textPrimary,
-                height: 1.05,
-                fontFeatures: const [FontFeature.tabularFigures()],
+              const SizedBox(height: 2),
+              Text(
+                cell.value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.5,
+                  color: p.textPrimary,
+                  height: 1.05,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

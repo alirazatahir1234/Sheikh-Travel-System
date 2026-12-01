@@ -61,27 +61,37 @@ class StatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = color ?? AppColors.statusColor(label);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: c.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: c.withValues(alpha: 0.22)),
-      ),
-      child: Text(
-        label,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          color: c,
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.15,
+    // State is shown by colour too; screen readers get it as words.
+    return Semantics(
+      label: 'Status: $label',
+      excludeSemantics: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: c.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(radius),
+          border: Border.all(color: c.withValues(alpha: 0.22)),
+        ),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: c,
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.15,
+          ),
         ),
       ),
     );
   }
 }
+
+/// Spoken text for an unread badge (TalkBack / VoiceOver).
+String unreadSemanticsLabel(int unread) => unread > 99
+    ? 'More than 99 unread notifications'
+    : '$unread unread notifications';
 
 /// Initials avatar used on driver list / detail / assignment pickers.
 class SgAvatar extends StatelessWidget {
@@ -526,47 +536,52 @@ class SgNotificationBellIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final showBadge = unreadCount > 0;
     final isOverflow = unreadCount > 99;
-    return SizedBox(
-      width: 28,
-      height: 28,
-      child: Stack(
-        clipBehavior: Clip.none,
-        alignment: Alignment.center,
-        children: [
-          Icon(icon, color: iconColor),
-          Positioned(
-            right: -4,
-            top: -4,
-            child: IgnorePointer(
-              child: Opacity(
-                opacity: showBadge ? 1 : 0,
-                child: Container(
-                  constraints: BoxConstraints(
-                    minWidth: isOverflow ? 20 : 15,
-                  ),
-                  padding: EdgeInsets.symmetric(
-                    horizontal: isOverflow ? 3 : 4,
-                    vertical: 1,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.error,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    isOverflow ? '99+' : '$unreadCount',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: isOverflow ? 8.5 : 9.5,
-                      fontWeight: FontWeight.w700,
-                      height: 1.2,
+    // The Semantics node is always present (only its label changes), so
+    // toggling the badge does not dirty the semantics tree mid-frame.
+    return Semantics(
+      label: showBadge ? unreadSemanticsLabel(unreadCount) : null,
+      child: SizedBox(
+        width: 28,
+        height: 28,
+        child: Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.center,
+          children: [
+            Icon(icon, color: iconColor),
+            Positioned(
+              right: -4,
+              top: -4,
+              child: ExcludeSemantics(child: IgnorePointer(
+                child: Opacity(
+                  opacity: showBadge ? 1 : 0,
+                  child: Container(
+                    constraints: BoxConstraints(
+                      minWidth: isOverflow ? 20 : 15,
+                    ),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: isOverflow ? 3 : 4,
+                      vertical: 1,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.error,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      isOverflow ? '99+' : '$unreadCount',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: isOverflow ? 8.5 : 9.5,
+                        fontWeight: FontWeight.w700,
+                        height: 1.2,
+                      ),
                     ),
                   ),
                 ),
-              ),
+              )),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
