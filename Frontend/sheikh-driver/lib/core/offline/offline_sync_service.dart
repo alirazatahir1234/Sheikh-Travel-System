@@ -462,6 +462,26 @@ class OfflineSyncService {
           },
           options: Options(headers: headers),
         );
+      case OfflineOpType.sosSend:
+        await _dio.post(
+          ApiEndpoints.sos,
+          data: {
+            if (op.payload['latitude'] != null)
+              'latitude': op.payload['latitude'],
+            if (op.payload['longitude'] != null)
+              'longitude': op.payload['longitude'],
+            if (op.payload['message'] != null)
+              'message': op.payload['message'],
+            // Let the server know this was recorded offline so it can use
+            // the queue time as the incident time if the fix is stale.
+            'queuedAt': op.createdAt.toUtc().toIso8601String(),
+          },
+          options: Options(headers: {
+            ...headers,
+            'Idempotency-Key': op.id,
+            'X-Client-Op-Id': op.id,
+          }),
+        );
     }
   }
 

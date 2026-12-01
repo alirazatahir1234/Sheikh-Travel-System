@@ -51,6 +51,16 @@ class DashboardScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: context.sg.surface,
+      // Drivers get a one-tap SOS button. Fleet managers and admins do not
+      // need it because they never travel as drivers.
+      floatingActionButton: forceDriver
+          ? FloatingActionButton(
+              onPressed: () => context.push('/sos'),
+              backgroundColor: Colors.red.shade700,
+              tooltip: 'Emergency SOS',
+              child: const Icon(Icons.sos_rounded, color: Colors.white),
+            )
+          : null,
       // Header is composed inside OpsHeaderCard (logo / tenant / bell).
       body: SafeArea(
         bottom: false,

@@ -102,9 +102,28 @@ class _VoiceCommandScreenState extends ConsumerState<VoiceCommandScreen> {
     }
     setState(() => _submitting = true);
     try {
+      // For SOS, attempt a fresh live fix (up to 5 s) so the incident location
+      // is as accurate as possible. For other intents, last-known is fine and
+      // is already fast enough for the submission.
       Position? pos;
       try {
-        pos = await Geolocator.getLastKnownPosition();
+        if (_intent == 'sos') {
+          final perm = await Geolocator.checkPermission();
+          if (perm == LocationPermission.always ||
+              perm == LocationPermission.whileInUse) {
+            pos = await Geolocator.getLastKnownPosition();
+            try {
+              pos = await Geolocator.getCurrentPosition(
+                desiredAccuracy: LocationAccuracy.high,
+                timeLimit: const Duration(seconds: 5),
+              );
+            } catch (_) {
+              // keep last-known
+            }
+          }
+        } else {
+          pos = await Geolocator.getLastKnownPosition();
+        }
       } catch (_) {}
 
       final clientOpId = OfflineOutbox.newId();

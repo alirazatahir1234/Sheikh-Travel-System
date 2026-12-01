@@ -182,7 +182,17 @@ class _TripDetailContentState extends ConsumerState<_TripDetailContent> {
 
     return Scaffold(
       backgroundColor: context.sg.surface,
-      appBar: AppBar(title: const Text('Trip details')),
+      appBar: AppBar(
+        title: const Text('Trip details'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.sos_rounded),
+            color: Colors.red.shade700,
+            tooltip: 'Emergency SOS',
+            onPressed: () => context.push('/sos'),
+          ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         children: [

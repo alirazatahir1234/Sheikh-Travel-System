@@ -7,6 +7,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/errors/error_handler.dart';
+import '../../../core/offline/offline_models.dart';
 import '../data/sos_api.dart';
 
 class SosScreen extends ConsumerStatefulWidget {
@@ -115,7 +116,20 @@ class _SosScreenState extends ConsumerState<SosScreen> {
         _last = result;
         _sending = false;
       });
-      _startPolling(result.id);
+      // Don't poll when queued offline — the id is 0 and the server hasn't
+      // seen it yet.
+      if (!result.queuedOffline) _startPolling(result.id);
+    } on OfflineQueuedException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _sending = false;
+        _last = SosSubmitResult(
+          id: 0,
+          createdAt: DateTime.now(),
+          confirmationMessage: e.message,
+          queuedOffline: true,
+        );
+      });
     } catch (e) {
       if (!mounted) return;
       setState(() {
