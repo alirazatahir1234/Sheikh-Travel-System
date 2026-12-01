@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_theme.dart';
 import '../domain/ai_assistant_catalog.dart';
 import 'widgets/ai_assistant_app_bar.dart';
+import '../../../core/l10n/l10n.dart';
 
 class AiAssistantHomeScreen extends StatefulWidget {
   const AiAssistantHomeScreen({super.key});
@@ -39,7 +40,7 @@ class _AiAssistantHomeScreenState extends State<AiAssistantHomeScreen> {
     final p = context.sg;
     return Scaffold(
       backgroundColor: p.surface,
-      appBar: AiAssistantAppBar(
+      appBar: const AiAssistantAppBar(
         onMenu: null,
       ),
       body: ListView(
@@ -74,7 +75,7 @@ class _AiAssistantHomeScreenState extends State<AiAssistantHomeScreen> {
                   Row(
                     children: [
                       Text(
-                        'Try asking',
+                        context.l10n.tryAsking,
                         style: TextStyle(
                           fontWeight: FontWeight.w800,
                           fontSize: 15,
@@ -83,7 +84,7 @@ class _AiAssistantHomeScreenState extends State<AiAssistantHomeScreen> {
                       ),
                       const Spacer(),
                       IconButton(
-                        tooltip: 'Shuffle suggestions',
+                        tooltip: context.l10n.shuffleSuggestions,
                         visualDensity: VisualDensity.compact,
                         onPressed: () =>
                             setState(() => _tryAsking = _pickTryAsking()),
@@ -149,7 +150,7 @@ class _PromptCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'How can I help you today?',
+                      context.l10n.howCanIHelpYouToday,
                       style: TextStyle(
                         fontWeight: FontWeight.w800,
                         fontSize: 16,
@@ -158,7 +159,7 @@ class _PromptCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Ask anything about your fleet, vehicles, trips, drivers, alerts, or reports.',
+                      context.l10n.askAnythingAboutYourFleetVehicles,
                       style: TextStyle(
                         fontSize: 13,
                         height: 1.4,
@@ -261,7 +262,7 @@ class _TryAskingRow extends StatelessWidget {
                   ),
                 ),
               ),
-              Icon(Icons.north_east_rounded,
+              const Icon(Icons.north_east_rounded,
                   size: 18, color: AppColors.primary),
             ],
           ),

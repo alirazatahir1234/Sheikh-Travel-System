@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_theme.dart';
 import '../../domain/ai_assistant_theme.dart';
 import '../../domain/ai_structured_payload.dart';
+import '../../../../core/l10n/l10n.dart';
 
 class AiFleetSummaryCard extends StatelessWidget {
   const AiFleetSummaryCard({super.key, required this.summary});
@@ -28,12 +29,12 @@ class AiFleetSummaryCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(Icons.directions_car_rounded,
+                const Icon(Icons.directions_car_rounded,
                     size: 20, color: AiAssistantColors.heroBottom),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Fleet summary',
+                    context.l10n.fleetSummary,
                     style: TextStyle(
                       fontWeight: FontWeight.w800,
                       fontSize: 15,
@@ -41,7 +42,7 @@ class AiFleetSummaryCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                _Badge(label: '${summary.total} vehicles'),
+                _Badge(label: context.l10n.vehicles2(summary.total)),
               ],
             ),
             const SizedBox(height: 14),
@@ -49,7 +50,7 @@ class AiFleetSummaryCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: _MetricTile(
-                    label: 'Online',
+                    label: context.l10n.online,
                     value: '${summary.online}',
                     icon: Icons.wifi_rounded,
                     color: AiAssistantColors.online,
@@ -57,7 +58,7 @@ class AiFleetSummaryCard extends StatelessWidget {
                 ),
                 Expanded(
                   child: _MetricTile(
-                    label: 'Offline',
+                    label: context.l10n.offline,
                     value: '${summary.offline}',
                     icon: Icons.wifi_off_rounded,
                     color: p.textMuted,
@@ -65,7 +66,7 @@ class AiFleetSummaryCard extends StatelessWidget {
                 ),
                 Expanded(
                   child: _MetricTile(
-                    label: 'Moving',
+                    label: context.l10n.moving,
                     value: '${summary.moving}',
                     icon: Icons.play_arrow_rounded,
                     color: AiAssistantColors.moving,
@@ -73,7 +74,7 @@ class AiFleetSummaryCard extends StatelessWidget {
                 ),
                 Expanded(
                   child: _MetricTile(
-                    label: 'Idle',
+                    label: context.l10n.idle,
                     value: '${summary.idle}',
                     icon: Icons.pause_rounded,
                     color: AiAssistantColors.idle,
@@ -87,7 +88,7 @@ class AiFleetSummaryCard extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.check_circle_rounded,
+                  const Icon(Icons.check_circle_rounded,
                       size: 18, color: AiAssistantColors.online),
                   const SizedBox(width: 8),
                   Expanded(
