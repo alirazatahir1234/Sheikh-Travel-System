@@ -8,6 +8,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import '../../../core/api/dio_client.dart';
 import '../../../core/offline/offline_outbox.dart';
+import '../../../core/offline/attendance_cache.dart';
 import '../../../core/offline/trips_cache.dart';
 import '../../gps/services/location_queue.dart';
 import '../../../core/config/app_config.dart';
@@ -304,6 +305,7 @@ class AuthRepository extends ChangeNotifier {
     final steps = <Future<void> Function()>[
       OfflineOutbox.clearAll,
       TripsCache.clear,
+      AttendanceCache.clear,
       LocationQueue.clear,
       () => _clearUntypedBox('trip_driving_routes'),
     ];

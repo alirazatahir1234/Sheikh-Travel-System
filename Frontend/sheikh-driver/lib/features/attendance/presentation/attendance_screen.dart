@@ -125,7 +125,6 @@ class _DriverAttendanceViewState extends ConsumerState<_DriverAttendanceView> {
           SnackBar(
               content: Text(e.message), backgroundColor: AppColors.warning),
         );
-        ref.read(attendanceHistoryProvider.notifier).refresh();
       }
     } catch (e) {
       if (mounted) {

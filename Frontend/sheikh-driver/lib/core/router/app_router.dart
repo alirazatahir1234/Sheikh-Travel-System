@@ -76,6 +76,10 @@ import '../../shared/widgets/app_shell.dart';
 int _idParam(GoRouterState state) =>
     int.tryParse(state.pathParameters['id'] ?? '') ?? 0;
 
+/// `/trips/:id?kind=booking`: the id is a booking id, not a trip id.
+bool _bookingKind(GoRouterState state) =>
+    state.uri.queryParameters['kind'] == 'booking';
+
 final routerProvider = Provider<GoRouter>((ref) {
   // `read`, not `watch`: watching the ChangeNotifier rebuilt a brand-new
   // GoRouter (back at /splash) on every auth notification — e.g. right after
@@ -302,6 +306,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/trips/:id/navigate',
         builder: (_, state) => TripNavigationScreen(
           tripId: _idParam(state),
+          isBookingId: _bookingKind(state),
         ),
       ),
       GoRoute(
@@ -420,6 +425,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                 path: ':id',
                 builder: (_, state) => TripDetailEntryScreen(
                   tripId: _idParam(state),
+                  isBookingId: _bookingKind(state),
                 ),
               ),
             ],

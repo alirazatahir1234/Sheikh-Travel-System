@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../api/api_endpoints.dart';
 import '../api/api_response.dart';
 import '../api/dio_client.dart';
+import '../api/trip_action_request.dart';
 import '../providers/theme_provider.dart';
 import 'connectivity_provider.dart';
 import 'offline_file_store.dart';
@@ -424,23 +425,20 @@ class OfflineSyncService {
           options: Options(headers: headers),
         );
       case OfflineOpType.tripAdvance:
-        final id = op.payload['tripId'] as int;
-        final action = op.payload['action'] as String;
-        final reason = op.payload['reason'] as String?;
-        final path = switch (action) {
-          'Accept' => ApiEndpoints.acceptTrip(id),
-          'Start' => ApiEndpoints.startTrip(id),
-          'Arrived' => ApiEndpoints.arrivedTrip(id),
-          'Onboard' => ApiEndpoints.onboardTrip(id),
-          'Complete' => ApiEndpoints.completeTrip(id),
-          'Reject' => ApiEndpoints.rejectTrip(id),
-          _ => throw StateError('Unknown trip action $action'),
-        };
-        if (action == 'Reject') {
-          return _dio.post(path,
-              data: reason ?? '', options: Options(headers: headers));
-        }
-        return _dio.post(path, options: Options(headers: headers));
+        final req = tripActionRequest(
+          id: op.payload['tripId'] as int,
+          action: op.payload['action'] as String,
+          kind: op.payload['kind'] as String?,
+          note: op.payload['reason'] as String?,
+        );
+        return _dio.post(
+          req.path,
+          data: req.body,
+          options: Options(
+            headers: headers,
+            contentType: Headers.jsonContentType,
+          ),
+        );
       case OfflineOpType.fuelSubmit:
         final form = FormData.fromMap({
           'vehicleId': op.payload['vehicleId'],

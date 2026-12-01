@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/dio_client.dart';
 import '../../../core/api/api_endpoints.dart';
+import '../../../core/api/trip_action_request.dart';
 import '../../../core/offline/connectivity_provider.dart';
 import '../../../core/offline/offline_models.dart';
 import '../../../core/offline/offline_sync_service.dart';
@@ -42,34 +43,28 @@ class TripsApi {
     }
   }
 
-  Future<void> advance(int id, String action, {String? reason}) async {
+  /// [kind] is `trip` or `booking` (see [Trip.actionIdKind]). [reason] is the
+  /// Reject reason, or optional remarks on Complete.
+  Future<void> advance(
+    int id,
+    String action, {
+    String? reason,
+    String? kind,
+  }) async {
+    final req = tripActionRequest(
+      id: id,
+      action: action,
+      kind: kind,
+      note: reason,
+    );
     await _ref.read(offlineSyncProvider).runOrQueue(
       online: (idempotent) async {
-        // Backend `/start` is a legacy Accept alias; keep Start distinct so
-        // callers never silently rewrite to Accept in app code.
-        final path = switch (action) {
-          'Accept' => ApiEndpoints.acceptTrip(id),
-          'Start' => ApiEndpoints.startTrip(id),
-          'Arrived' => ApiEndpoints.arrivedTrip(id),
-          'Onboard' => ApiEndpoints.onboardTrip(id),
-          'Complete' => ApiEndpoints.completeTrip(id),
-          'Reject' => ApiEndpoints.rejectTrip(id),
-          _ => throw ArgumentError('Unknown action: $action'),
-        };
-        if (action == 'Reject') {
-          final res = await _dio.post<Map<String, dynamic>>(
-            path,
-            data: reason ?? '',
-            options: idempotent,
-          );
-          ApiResponseParser.ensureSuccess(res.data);
-        } else {
-          final res = await _dio.post<Map<String, dynamic>>(
-            path,
-            options: idempotent,
-          );
-          ApiResponseParser.ensureSuccess(res.data);
-        }
+        final res = await _dio.post<Map<String, dynamic>>(
+          req.path,
+          data: req.body,
+          options: idempotent.copyWith(contentType: Headers.jsonContentType),
+        );
+        ApiResponseParser.ensureSuccess(res.data);
         // ignore: unawaited_futures
         AnalyticsService.instance.tripAction(action, tripId: id);
       },
@@ -77,6 +72,7 @@ class TripsApi {
       payload: {
         'tripId': id,
         'action': action,
+        if (kind != null) 'kind': kind,
         if (reason != null) 'reason': reason,
       },
     );

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.RateLimiting;
 using SheikhTravelSystem.Application.Common;
 using SheikhTravelSystem.Application.Features.DriverApp.Commands;
@@ -81,36 +82,40 @@ public class DriverAppController : BaseApiController
     /// <summary>Accept trip / start driving to pickup (TripStatus.Started).</summary>
     [Authorize(Roles = "Driver")]
     [HttpPost("trips/{id:int}/accept")]
-    public async Task<IActionResult> AcceptTrip(int id)
-        => Ok(await Mediator.Send(new DriverAdvanceTripCommand(id, DriverTripAction.Accept)));
+    public async Task<IActionResult> AcceptTrip(int id, [FromQuery] DriverTripIdKind kind = DriverTripIdKind.Unknown)
+        => Ok(await Mediator.Send(new DriverAdvanceTripCommand(id, DriverTripAction.Accept, IdKind: kind)));
 
     /// <summary>Arrived at pickup (TripStatus.AtPickup).</summary>
     [Authorize(Roles = "Driver")]
     [HttpPost("trips/{id:int}/arrived")]
-    public async Task<IActionResult> ArrivedTrip(int id)
-        => Ok(await Mediator.Send(new DriverAdvanceTripCommand(id, DriverTripAction.Arrived)));
+    public async Task<IActionResult> ArrivedTrip(int id, [FromQuery] DriverTripIdKind kind = DriverTripIdKind.Unknown)
+        => Ok(await Mediator.Send(new DriverAdvanceTripCommand(id, DriverTripAction.Arrived, IdKind: kind)));
 
     /// <summary>Passenger onboard / enroute (TripStatus.Enroute).</summary>
     [Authorize(Roles = "Driver")]
     [HttpPost("trips/{id:int}/onboard")]
-    public async Task<IActionResult> OnboardTrip(int id)
-        => Ok(await Mediator.Send(new DriverAdvanceTripCommand(id, DriverTripAction.Onboard)));
+    public async Task<IActionResult> OnboardTrip(int id, [FromQuery] DriverTripIdKind kind = DriverTripIdKind.Unknown)
+        => Ok(await Mediator.Send(new DriverAdvanceTripCommand(id, DriverTripAction.Onboard, IdKind: kind)));
 
     /// <summary>Legacy alias for Accept (driving to pickup).</summary>
     [Authorize(Roles = "Driver")]
     [HttpPost("trips/{id:int}/start")]
-    public async Task<IActionResult> StartTrip(int id)
-        => Ok(await Mediator.Send(new DriverAdvanceTripCommand(id, DriverTripAction.Accept)));
+    public async Task<IActionResult> StartTrip(int id, [FromQuery] DriverTripIdKind kind = DriverTripIdKind.Unknown)
+        => Ok(await Mediator.Send(new DriverAdvanceTripCommand(id, DriverTripAction.Accept, IdKind: kind)));
 
     [Authorize(Roles = "Driver")]
     [HttpPost("trips/{id:int}/complete")]
-    public async Task<IActionResult> CompleteTrip(int id)
-        => Ok(await Mediator.Send(new DriverAdvanceTripCommand(id, DriverTripAction.Complete)));
+    public async Task<IActionResult> CompleteTrip(
+        int id,
+        [FromQuery] DriverTripIdKind kind = DriverTripIdKind.Unknown,
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] string? remarks = null)
+        => Ok(await Mediator.Send(new DriverAdvanceTripCommand(id, DriverTripAction.Complete, remarks, kind)));
 
     [Authorize(Roles = "Driver")]
     [HttpPost("trips/{id:int}/reject")]
-    public async Task<IActionResult> RejectTrip(int id, [FromBody] string reason)
-        => Ok(await Mediator.Send(new DriverAdvanceTripCommand(id, DriverTripAction.Reject, reason)));
+    public async Task<IActionResult> RejectTrip(
+        int id, [FromBody] string reason, [FromQuery] DriverTripIdKind kind = DriverTripIdKind.Unknown)
+        => Ok(await Mediator.Send(new DriverAdvanceTripCommand(id, DriverTripAction.Reject, reason, kind)));
 
     [Authorize(Roles = "Driver")]
     [HttpGet("trips/{id:int}/payment-summary")]

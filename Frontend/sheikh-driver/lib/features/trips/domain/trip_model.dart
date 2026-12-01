@@ -31,6 +31,7 @@ class Trip {
     this.balanceDue = 0,
     this.paymentRequired = false,
     this.paymentStatus = 'Pending',
+    this.pendingAction,
   });
 
   /// Sentinel used when [pickupTime] is missing from the API payload.
@@ -68,6 +69,12 @@ class Trip {
   final double balanceDue;
   final bool paymentRequired;
   final String paymentStatus;
+
+  /// Driver action saved on the phone and not yet confirmed by the server
+  /// (offline). The status and buttons already show the step as done.
+  final String? pendingAction;
+
+  bool get isPendingSync => pendingAction != null;
 
   // Legacy booking status helpers (kept for list filters)
   bool get isConfirmed =>
@@ -159,17 +166,84 @@ class Trip {
       ? DateFormat('h:mm a').format(dropoffTimeLocal!)
       : 'ETA pending';
 
-  /// Id to use for lifecycle API calls (operational trip id preferred).
+  /// A booking the ERP has not turned into an operational trip yet. Its [id]
+  /// is a booking id, never a trip id.
+  bool get isBookingRow => tripId == null;
+
+  /// Id to use for lifecycle API calls; [actionIdKind] says what it names.
   int get actionId => tripId ?? id;
+
+  /// `trip` or `booking`: sent with every trip action so the server never
+  /// confuses trip 45 with booking 45.
+  String get actionIdKind => isBookingRow ? 'booking' : 'trip';
 
   /// Booking id for ETA / GPS endpoints that require `bookingId`.
   int get etaBookingId => bookingId ?? id;
 
-  /// Stable route id for in-app navigation (list/detail/navigate/payment).
+  /// Route id for in-app navigation (list/detail/navigate/payment).
   int get routeId => id;
 
-  bool matchesRouteId(int routeId) =>
-      id == routeId || bookingId == routeId || tripId == routeId;
+  /// In-app path for this trip, e.g. `/trips/12` or `/trips/45?kind=booking`.
+  /// [suffix] is a sub-page such as `/navigate`.
+  String routePath([String suffix = '']) =>
+      '/trips/$id$suffix${isBookingRow ? '?kind=booking' : ''}';
+
+  /// Whether this row is the one a route points at. A booking route matches
+  /// the booking itself or the trip later made from it; a trip route matches
+  /// only that trip.
+  bool matchesRoute(int routeId, {required bool booking}) => booking
+      ? (bookingId ?? (isBookingRow ? id : null)) == routeId
+      : !isBookingRow && (tripId ?? id) == routeId;
+
+  /// Started and not finished (driving to pickup, at pickup, enroute, or
+  /// delayed after acceptance).
+  bool get isInProgress =>
+      !isCompleted &&
+      !isCancelled &&
+      (lifecycleStatus == 5 ||
+          lifecycleStatus == 6 ||
+          lifecycleStatus == 7 ||
+          (lifecycleStatus == 8 && !canAccept));
+
+  /// Copy with the step of a queued [action] applied locally.
+  Trip withPendingAction(
+    String action, {
+    required int lifecycleStatus,
+    required String lifecycleStatusName,
+    required List<String> nextActions,
+  }) =>
+      Trip(
+        id: id,
+        bookingNumber: bookingNumber,
+        customerName: customerName,
+        routeName: routeName,
+        pickupTime: pickupTime,
+        dropoffTime: dropoffTime,
+        status: status,
+        statusName: statusName,
+        vehicleId: vehicleId,
+        vehicleName: vehicleName,
+        totalAmount: totalAmount,
+        pickupAddress: pickupAddress,
+        pickupLatitude: pickupLatitude,
+        pickupLongitude: pickupLongitude,
+        dropoffAddress: dropoffAddress,
+        dropLatitude: dropLatitude,
+        dropLongitude: dropLongitude,
+        googleMapsUrl: googleMapsUrl,
+        googleDirectionsUrl: googleDirectionsUrl,
+        tripId: tripId,
+        bookingId: bookingId,
+        source: source,
+        lifecycleStatus: lifecycleStatus,
+        lifecycleStatusName: lifecycleStatusName,
+        nextActions: nextActions,
+        paidAmount: paidAmount,
+        balanceDue: balanceDue,
+        paymentRequired: paymentRequired,
+        paymentStatus: paymentStatus,
+        pendingAction: action,
+      );
 
   factory Trip.fromJson(Map<String, dynamic> json) {
     final actionsRaw = json['nextActions'];

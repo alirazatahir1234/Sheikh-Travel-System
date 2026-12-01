@@ -4,6 +4,8 @@ import '../../../core/api/api_response.dart';
 import '../../../core/api/dio_client.dart';
 import '../../../core/api/api_endpoints.dart';
 import '../../../core/errors/app_exception.dart';
+import '../../../core/offline/attendance_cache.dart';
+import '../../../core/offline/connectivity_provider.dart';
 import '../../../core/offline/offline_models.dart';
 import '../../../core/offline/offline_sync_service.dart';
 import '../domain/attendance_model.dart';
@@ -70,6 +72,9 @@ class AttendanceApi {
     int page = 1,
     int pageSize = 30,
   }) async {
+    // Only the default "recent history" view is cached; date-range queries
+    // are always live.
+    final cacheable = from == null && to == null && page == 1;
     try {
       final res = await _dio.get<Map<String, dynamic>>(
         ApiEndpoints.attendanceHistory,
@@ -85,7 +90,9 @@ class AttendanceApi {
       ApiResponseParser.ensureSuccess(body);
       try {
         final list = ApiResponseParser.dataList(body);
-        return list.map(AttendanceRecord.fromJson).toList();
+        final records = list.map(AttendanceRecord.fromJson).toList();
+        if (cacheable) await AttendanceCache.save(list);
+        return records;
       } on AppException {
         rethrow;
       } catch (_) {
@@ -94,6 +101,12 @@ class AttendanceApi {
         );
       }
     } catch (e) {
+      if (cacheable && isOfflineDioError(e)) {
+        final cached = AttendanceCache.load();
+        if (cached.isNotEmpty) {
+          return cached.map(AttendanceRecord.fromJson).toList();
+        }
+      }
       throw toAppException(e);
     }
   }

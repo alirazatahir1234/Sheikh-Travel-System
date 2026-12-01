@@ -21,8 +21,13 @@ import '../utils/gps_geo.dart';
 import '../../gps/services/background_gps_tracker.dart';
 
 class TripNavigationScreen extends ConsumerStatefulWidget {
-  const TripNavigationScreen({super.key, required this.tripId});
+  const TripNavigationScreen({
+    super.key,
+    required this.tripId,
+    this.isBookingId = false,
+  });
   final int tripId;
+  final bool isBookingId;
 
   @override
   ConsumerState<TripNavigationScreen> createState() =>
@@ -169,7 +174,10 @@ class _TripNavigationScreenState extends ConsumerState<TripNavigationScreen> {
 
   Future<void> _refreshEta() async {
     final trip = _findTrip(ref.read(tripsProvider).valueOrNull ?? []);
-    final bookingId = trip?.etaBookingId ?? widget.tripId;
+    // Only a booking route's id is a booking id; never send a trip id as one.
+    final bookingId =
+        trip?.etaBookingId ?? (widget.isBookingId ? widget.tripId : null);
+    if (bookingId == null) return;
     final eta = await ref.read(navigationApiProvider).getEta(bookingId);
     if (mounted) setState(() => _eta = eta);
     if (trip != null) {
@@ -237,14 +245,19 @@ class _TripNavigationScreenState extends ConsumerState<TripNavigationScreen> {
   }
 
   Trip? _findTrip(List<Trip> trips) {
-    return trips.where((t) => t.matchesRouteId(widget.tripId)).firstOrNull;
+    return trips
+        .where(
+            (t) => t.matchesRoute(widget.tripId, booking: widget.isBookingId))
+        .firstOrNull;
   }
 
   Trip? _tripFromCache() {
     try {
       return TripsCache.load()
           .map(Trip.fromJson)
-          .where((t) => t.matchesRouteId(widget.tripId))
+          .where(
+            (t) => t.matchesRoute(widget.tripId, booking: widget.isBookingId),
+          )
           .firstOrNull;
     } catch (_) {
       return null;

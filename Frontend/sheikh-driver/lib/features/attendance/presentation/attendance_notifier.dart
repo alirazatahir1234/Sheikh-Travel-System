@@ -2,11 +2,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/dio_client.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../core/errors/error_handler.dart';
+import '../../../core/offline/offline_models.dart';
+import '../../../core/offline/offline_outbox.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../auth/domain/auth_models.dart';
 import '../../settings/domain/settings_access.dart';
 import '../data/attendance_api.dart';
 import '../domain/attendance_model.dart';
+import '../domain/pending_attendance.dart';
 
 /// True when the signed-in user should see personal clock-in (driver mobile).
 bool attendanceIsPersonalMode(FleetSession? session) =>
@@ -27,9 +30,19 @@ class AttendanceNotifier extends AsyncNotifier<List<AttendanceRecord>> {
   @override
   Future<List<AttendanceRecord>> build() => _fetch();
 
+  /// History (live, or the cached copy offline) plus check-ins / outs still
+  /// waiting in the outbox.
   Future<List<AttendanceRecord>> _fetch() async {
     try {
-      return await ref.read(attendanceApiProvider).getHistory(pageSize: 90);
+      final records =
+          await ref.read(attendanceApiProvider).getHistory(pageSize: 90);
+      final mine = OfflineOutbox.pending().where(
+        (o) => o.belongsTo(
+          userId: OfflineOutbox.ownerUserId,
+          tenantId: OfflineOutbox.ownerTenantId,
+        ),
+      );
+      return withPendingAttendance(records, mine);
     } catch (e) {
       throw toAppException(e);
     }
@@ -41,13 +54,31 @@ class AttendanceNotifier extends AsyncNotifier<List<AttendanceRecord>> {
   }
 
   Future<void> checkIn({double? lat, double? lng}) async {
-    await ref.read(attendanceApiProvider).checkIn(lat: lat, lng: lng);
+    try {
+      await ref.read(attendanceApiProvider).checkIn(lat: lat, lng: lng);
+    } on OfflineQueuedException {
+      await _reloadQuietly();
+      rethrow;
+    }
     await refresh();
   }
 
   Future<void> checkOut({double? lat, double? lng}) async {
-    await ref.read(attendanceApiProvider).checkOut(lat: lat, lng: lng);
+    try {
+      await ref.read(attendanceApiProvider).checkOut(lat: lat, lng: lng);
+    } on OfflineQueuedException {
+      await _reloadQuietly();
+      rethrow;
+    }
     await refresh();
+  }
+
+  /// After a queued clock-in/out: show it from the cache + outbox, and keep
+  /// the current view if even that fails.
+  Future<void> _reloadQuietly() async {
+    try {
+      state = AsyncData(await _fetch());
+    } catch (_) {}
   }
 
   Future<void> requestCorrection({

@@ -14,33 +14,83 @@ import '../domain/trip_model.dart';
 import 'trips_notifier.dart';
 import 'widgets/trip_map_preview.dart';
 
-class TripDetailScreen extends ConsumerWidget {
-  const TripDetailScreen({super.key, required this.tripId});
+class TripDetailScreen extends ConsumerStatefulWidget {
+  const TripDetailScreen({
+    super.key,
+    required this.tripId,
+    this.isBookingId = false,
+  });
   final int tripId;
 
+  /// True for `/trips/<id>?kind=booking`: [tripId] is a booking id.
+  final bool isBookingId;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<TripDetailScreen> createState() => _TripDetailScreenState();
+}
+
+class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
+  /// Last version of this trip seen in the list. Completed and declined
+  /// trips leave the driver list, so this keeps the screen (and its pending
+  /// payment / tracking work) alive and shows a "finished" state instead of
+  /// a bare "Trip not found".
+  Trip? _lastSeen;
+
+  @override
+  Widget build(BuildContext context) {
     final tripsAsync = ref.watch(tripsProvider);
     return tripsAsync.when(
+      skipLoadingOnRefresh: true,
+      skipLoadingOnReload: true,
       loading: () => const Scaffold(body: Center(child: SgBrandLoader())),
       error: (e, _) => Scaffold(
         appBar: AppBar(),
         body: SgErrorView(message: ErrorHandler.message(e)),
       ),
       data: (trips) {
-        final trip = trips.where((t) => t.matchesRouteId(tripId)).firstOrNull;
-        if (trip == null) {
-          return const Scaffold(body: Center(child: Text('Trip not found')));
+        final trip = trips
+            .where(
+              (t) => t.matchesRoute(widget.tripId, booking: widget.isBookingId),
+            )
+            .firstOrNull;
+        if (trip != null) _lastSeen = trip;
+        final shown = trip ?? _lastSeen;
+        if (shown == null) {
+          return Scaffold(
+            appBar: AppBar(title: const Text('Trip details')),
+            body: SgEmptyState(
+              icon: Icons.search_off_rounded,
+              title: 'Trip not found',
+              subtitle:
+                  'It may have been finished, cancelled or given to another driver.',
+              actionLabel: 'Back to trips',
+              onAction: () => context.go('/trips'),
+            ),
+          );
         }
-        return _TripDetailContent(trip: trip);
+        return _TripDetailContent(
+          trip: shown,
+          closed: trip == null,
+          others: trips.where((t) => !identical(t, trip)).toList(),
+        );
       },
     );
   }
 }
 
 class _TripDetailContent extends ConsumerStatefulWidget {
-  const _TripDetailContent({required this.trip});
+  const _TripDetailContent({
+    required this.trip,
+    required this.closed,
+    required this.others,
+  });
   final Trip trip;
+
+  /// The trip has left the driver list (finished, declined or reassigned).
+  final bool closed;
+
+  /// The driver's other trips, to block taking a second trip at once.
+  final List<Trip> others;
 
   @override
   ConsumerState<_TripDetailContent> createState() => _TripDetailContentState();
@@ -49,41 +99,44 @@ class _TripDetailContent extends ConsumerStatefulWidget {
 class _TripDetailContentState extends ConsumerState<_TripDetailContent> {
   bool _busy = false;
 
+  /// Complete / Reject done from this screen (null when the trip left the
+  /// list for another reason, e.g. dispatch cancelled it).
+  String? _finishedBy;
+  bool _finishedOffline = false;
+
   Trip get trip => widget.trip;
 
   Future<void> _run(String action, {String? reason}) async {
     if (_busy) return;
+    // Decide before the call: a completed trip leaves the list, so the
+    // refreshed list can no longer say whether payment is due.
+    final paymentDue = action == 'Complete' && trip.paymentRequired;
+    final paymentPath = '/trips/${trip.actionId}/collect-payment';
+    final router = GoRouter.of(context);
+    final messenger = ScaffoldMessenger.of(context);
     setState(() => _busy = true);
     try {
       final offlineMsg = await ref.read(tripsProvider.notifier).advance(
             trip.actionId,
             action,
             reason: reason,
+            kind: trip.actionIdKind,
           );
-      if (mounted) {
-        final message = offlineMsg ?? _successMessage(action);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(message),
-            backgroundColor:
-                offlineMsg != null ? AppColors.warning : AppColors.success,
-          ),
-        );
-        await _syncTracking(action);
-        if (!mounted) return;
-        if (action == 'Complete' && offlineMsg == null) {
-          final updated = ref
-              .read(tripsProvider)
-              .valueOrNull
-              ?.where((t) => t.matchesRouteId(trip.routeId))
-              .firstOrNull;
-          final paymentRequired = updated?.paymentRequired ?? false;
-          // Payment API resolves trip or booking id; keep routeId for consistency.
-          final targetId = updated?.routeId ?? trip.routeId;
-          if (paymentRequired) {
-            context.push('/trips/$targetId/collect-payment');
-          }
-        }
+      if (action == 'Complete' || action == 'Reject') {
+        _finishedBy = action;
+        _finishedOffline = offlineMsg != null;
+      }
+      final message = offlineMsg ?? _successMessage(action);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor:
+              offlineMsg != null ? AppColors.warning : AppColors.success,
+        ),
+      );
+      await _syncTracking(action);
+      if (paymentDue && offlineMsg == null) {
+        router.push(paymentPath);
       }
     } catch (e) {
       if (mounted) {
@@ -136,6 +189,18 @@ class _TripDetailContentState extends ConsumerState<_TripDetailContent> {
         _ => '$action successful',
       };
 
+  /// Complete asks first and takes optional remarks (tolls, waiting time…).
+  Future<void> _confirmComplete(Trip latest) async {
+    if (_busy || !latest.canComplete) return;
+    final remarks = await showDialog<String>(
+      context: context,
+      builder: (_) => const _CompleteTripDialog(),
+    );
+    if (remarks != null && mounted) {
+      await _run('Complete', reason: remarks.isEmpty ? null : remarks);
+    }
+  }
+
   Future<void> _confirmReject(Trip latest) async {
     if (_busy || !latest.canReject) return;
     final reason = await showSgTextEntrySheet(
@@ -153,17 +218,52 @@ class _TripDetailContentState extends ConsumerState<_TripDetailContent> {
   /// Opens in-app Google Maps navigation (Routes polyline + turn-by-turn CTA).
   Future<void> _openNavigate(Trip latest) async {
     if (_busy) return;
-    context.push('/trips/${latest.routeId}/navigate');
+    context.push(latest.routePath('/navigate'));
+  }
+
+  Widget _buildClosed(BuildContext context) {
+    final (title, subtitle) = switch (_finishedBy) {
+      'Complete' => (
+          'Trip completed',
+          _finishedOffline
+              ? 'Saved on this phone. It will be sent when you are back online.'
+              : 'Good work. This trip is now closed.',
+        ),
+      'Reject' => (
+          'Trip declined',
+          _finishedOffline
+              ? 'Saved on this phone. It will be sent when you are back online.'
+              : 'Dispatch has been told.',
+        ),
+      _ => (
+          'Trip no longer active',
+          'It was finished, cancelled or given to another driver.',
+        ),
+    };
+    return Scaffold(
+      backgroundColor: context.sg.surface,
+      appBar: AppBar(title: Text(trip.bookingNumber)),
+      body: SgEmptyState(
+        icon: _finishedBy == 'Reject'
+            ? Icons.cancel_outlined
+            : Icons.check_circle_outline,
+        title: title,
+        subtitle: subtitle,
+        actionLabel: 'Back to trips',
+        onAction: () => context.go('/trips'),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final latest = ref
-            .watch(tripsProvider)
-            .valueOrNull
-            ?.where((t) => t.matchesRouteId(trip.routeId))
-            .firstOrNull ??
-        trip;
+    if (widget.closed) return _buildClosed(context);
+    final latest = trip;
+    // One trip at a time: while another trip is under way, Accept is replaced
+    // by a link to that trip (the server refuses it too).
+    final activeOther = latest.canAccept
+        ? widget.others.where((t) => t.isInProgress).firstOrNull
+        : null;
 
     final status = latest.lifecycleStatusName.isNotEmpty
         ? latest.lifecycleStatusName
@@ -177,7 +277,12 @@ class _TripDetailContentState extends ConsumerState<_TripDetailContent> {
 
     Widget? primaryCta;
     if (!latest.isCompleted && !latest.isCancelled) {
-      if (latest.canAccept) {
+      if (latest.canAccept && activeOther != null) {
+        primaryCta = _ActiveTripNotice(
+          active: activeOther,
+          onOpen: () => context.push(activeOther.routePath()),
+        );
+      } else if (latest.canAccept) {
         primaryCta = SgPrimaryButton(
           label: 'Accept trip',
           loading: _busy,
@@ -202,7 +307,7 @@ class _TripDetailContentState extends ConsumerState<_TripDetailContent> {
           label: 'Complete trip',
           icon: Icons.check_circle_outline,
           loading: _busy,
-          onPressed: _busy ? null : () => _run('Complete'),
+          onPressed: _busy ? null : () => _confirmComplete(latest),
         );
       }
     }
@@ -248,6 +353,10 @@ class _TripDetailContentState extends ConsumerState<_TripDetailContent> {
                     StatusBadge(status),
                   ],
                 ),
+                if (latest.isPendingSync) ...[
+                  const SizedBox(height: 6),
+                  const _PendingSyncChip(),
+                ],
                 const SizedBox(height: 4),
                 Text(
                   latest.scheduledDateLabel,
@@ -315,14 +424,6 @@ class _TripDetailContentState extends ConsumerState<_TripDetailContent> {
             trip: latest,
             onTap: showNavigate && !_busy ? () => _openNavigate(latest) : null,
           ),
-          if (latest.isCompleted) ...[
-            const SizedBox(height: 16),
-            Text(
-              'This trip is already completed.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: context.sg.textSecondary),
-            ),
-          ],
         ],
       ),
       bottomNavigationBar: showSticky
@@ -362,6 +463,118 @@ class _TripDetailContentState extends ConsumerState<_TripDetailContent> {
                     ),
             )
           : null,
+    );
+  }
+}
+
+/// Shown instead of Accept while the driver has another trip under way.
+class _ActiveTripNotice extends StatelessWidget {
+  const _ActiveTripNotice({required this.active, required this.onOpen});
+  final Trip active;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Finish ${active.bookingNumber} before accepting this trip.',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: context.sg.textSecondary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 8),
+        SgPrimaryButton(
+          label: 'Open current trip',
+          icon: Icons.directions_car_outlined,
+          onPressed: onOpen,
+        ),
+      ],
+    );
+  }
+}
+
+/// The last step was saved on the phone and has not reached the server yet.
+class _PendingSyncChip extends StatelessWidget {
+  const _PendingSyncChip();
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        const Icon(Icons.cloud_upload_outlined,
+            size: 16, color: AppColors.warning),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            'Saved on this phone. Waiting to sync.',
+            style: TextStyle(
+              color: context.sg.textSecondary,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Confirms Complete. Returns the remarks ('' for none), or null on cancel.
+class _CompleteTripDialog extends StatefulWidget {
+  const _CompleteTripDialog();
+
+  @override
+  State<_CompleteTripDialog> createState() => _CompleteTripDialogState();
+}
+
+class _CompleteTripDialogState extends State<_CompleteTripDialog> {
+  final _remarks = TextEditingController();
+
+  @override
+  void dispose() {
+    _remarks.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Complete this trip?'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+              'Only complete it after the passenger has been dropped off.'),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _remarks,
+            maxLength: 400,
+            maxLines: 3,
+            minLines: 1,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(
+              labelText: 'Remarks (optional)',
+              hintText: 'Tolls, waiting time, anything dispatch should know',
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_remarks.text.trim()),
+          child: const Text('Complete trip'),
+        ),
+      ],
     );
   }
 }
