@@ -1103,10 +1103,9 @@ class _LiveMapPreviewCardState extends State<LiveMapPreviewCard> {
               BitmapDescriptor.defaultMarkerWithHue(
                 BitmapDescriptor.hueAzure,
               ),
-          infoWindow: InfoWindow(
-            title: 'Vehicle ${p.vehicleId}',
-            snippet: '${p.speed.toStringAsFixed(0)} km/h',
-          ),
+          // No info window: this preview never receives taps (the whole map
+          // opens /fleet/map), and a cached speed must never read as current
+          // (SG-04). The marker icon already carries the resolved status.
         );
       },
     ).toSet();
