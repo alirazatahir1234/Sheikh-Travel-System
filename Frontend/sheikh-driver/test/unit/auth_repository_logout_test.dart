@@ -16,6 +16,7 @@ import 'package:sheikh_go_driver/core/offline/offline_models.dart';
 import 'package:sheikh_go_driver/core/offline/offline_outbox.dart';
 import 'package:sheikh_go_driver/core/offline/offline_sync_service.dart';
 import 'package:sheikh_go_driver/core/offline/trips_cache.dart';
+import 'package:sheikh_go_driver/core/time/tenant_time.dart';
 import 'package:sheikh_go_driver/features/auth/data/auth_repository.dart';
 import 'package:sheikh_go_driver/features/auth/domain/auth_models.dart';
 import 'package:sheikh_go_driver/features/gps/services/location_queue.dart';
@@ -267,5 +268,32 @@ void main() {
     expect(OfflineOutbox.all(), isEmpty);
     expect(LocationQueue.length, 0);
     expect(signOutCalls(), isEmpty);
+  });
+
+  test('sign-out drops the company filter, cross-tenant header and timezone',
+      () async {
+    final prefs = Hive.box('prefs');
+    await prefs.put(platformCompanyFilterHiveKey, 4);
+    await prefs.put('$platformCompanyFilterHiveKey:3:7', 9);
+    AuthHeaderCache.setCrossTenantAllowed(true);
+    TenantTime.setCompanyTimeZone('Asia/Dubai');
+
+    await repo.logout();
+
+    expect(
+      prefs.keys.where(
+        (k) => k is String && k.startsWith(platformCompanyFilterHiveKey),
+      ),
+      isEmpty,
+    );
+    FlutterSecureStorage.setMockInitialValues(
+      {platformCompanyFilterStorageKey: '9'},
+    );
+    AuthHeaderCache.invalidate();
+    expect(
+      await AuthHeaderCache.companyFilterId(const FlutterSecureStorage()),
+      isNull,
+    );
+    expect(TenantTime.companyTimeZone, kDefaultTimeZone);
   });
 }

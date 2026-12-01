@@ -63,12 +63,16 @@ class TripRouteLoader {
     return route;
   }
 
-  @visibleForTesting
-  static void clearMemory() {
+  /// Drops the in-memory routes (they come from the signed-in account's
+  /// trips); called when a session ends.
+  static void clearSessionMemory() {
     _memory.clear();
     _memoryAt.clear();
     _inflight.clear();
   }
+
+  @visibleForTesting
+  static void clearMemory() => clearSessionMemory();
 
   Future<TripDrivingRoute?> load({
     required double originLat,

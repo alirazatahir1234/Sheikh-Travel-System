@@ -17,7 +17,13 @@ const _refreshTokenKey = 'fleet_refresh_token';
 const _legacyAccessTokenKey = 'driver_access_token';
 const _legacyRefreshTokenKey = 'driver_refresh_token';
 const _sessionKey = 'fleet_session';
-const _platformCompanyFilterKey = 'platform_company_filter_id';
+
+/// Super Admin company filter: secure-storage key read for `X-Tenant-Id`.
+const platformCompanyFilterStorageKey = 'platform_company_filter_id';
+
+/// Super Admin company filter: Hive prefs key prefix (per-user keys are
+/// `platformCompanyFilterId:<tenantId>:<userId>`).
+const platformCompanyFilterHiveKey = 'platformCompanyFilterId';
 
 /// Signals that the server rejected the saved refresh token. Keeping this
 /// separate from the HTTP client avoids a dependency cycle with AuthRepository.
@@ -172,6 +178,7 @@ class AuthHeaderCache {
   static String? _accessToken;
   static String? _tenantSlug;
   static int? _companyFilterId;
+  static bool _crossTenantAllowed = false;
   static bool _loaded = false;
   static int _generation = 0;
   static Future<void>? _loading;
@@ -186,7 +193,7 @@ class AuthHeaderCache {
       final access = await storage.read(key: _accessTokenKey) ??
           await storage.read(key: _legacyAccessTokenKey);
       final session = await storage.read(key: _sessionKey);
-      final filter = await storage.read(key: _platformCompanyFilterKey);
+      final filter = await storage.read(key: platformCompanyFilterStorageKey);
       if (gen != _generation) return; // invalidated while reading
       _accessToken = access;
       _tenantSlug = sessionTenantSlugFromJson(session);
@@ -207,6 +214,13 @@ class AuthHeaderCache {
     _companyFilterId = null;
   }
 
+  /// Set by AuthRepository from the signed-in session
+  /// (`canCrossTenantVehicles`); false when signed out. Only such an account
+  /// may send `X-Tenant-Id`. Not reset by [invalidate].
+  static void setCrossTenantAllowed(bool allowed) {
+    _crossTenantAllowed = allowed;
+  }
+
   /// The refresh path already knows the new token.
   static void setAccessToken(String token) {
     _accessToken = token;
@@ -224,7 +238,7 @@ class AuthHeaderCache {
 
   static Future<int?> companyFilterId(FlutterSecureStorage storage) async {
     await _ensureLoaded(storage);
-    return _companyFilterId;
+    return _crossTenantAllowed ? _companyFilterId : null;
   }
 }
 
