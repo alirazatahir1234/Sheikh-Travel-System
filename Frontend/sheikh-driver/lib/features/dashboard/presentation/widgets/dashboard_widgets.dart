@@ -204,13 +204,13 @@ class OpsHeaderCard extends ConsumerWidget {
                                 String chipLabel = tenantLabel;
                                 if (cross) {
                                   if (filterId == null) {
-                                    chipLabel = 'All Companies';
+                                    chipLabel = context.l10n.allCompanies;
                                   } else {
                                     final match = companies
                                         .where((c) => c.id == filterId)
                                         .toList();
                                     chipLabel = match.isEmpty
-                                        ? 'Company #$filterId'
+                                        ? context.l10n.company3(filterId)
                                         : match.first.name;
                                   }
                                 }

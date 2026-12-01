@@ -21,6 +21,159 @@ class AppLocalizationsUr extends AppLocalizations {
   String get goToDashboard => 'ڈیش بورڈ پر جائیں';
 
   @override
+  String get monitoringPrototype => 'نگرانی جاری (پروٹوٹائپ)';
+
+  @override
+  String cameraUnavailable(Object p0) {
+    return 'کیمرہ دستیاب نہیں: $p0';
+  }
+
+  @override
+  String get licenseExpired => 'لائسنس ختم';
+
+  @override
+  String get licenseExpiring => 'لائسنس ختم ہونے والا';
+
+  @override
+  String get searchNameOrPhone => 'نام یا فون تلاش کریں…';
+
+  @override
+  String get searchNamePlateOrDriver => 'نام، نمبر پلیٹ یا ڈرائیور تلاش کریں…';
+
+  @override
+  String driver4(Object p0) {
+    return 'ڈرائیور #$p0';
+  }
+
+  @override
+  String get newCheck => 'نیا معائنہ';
+
+  @override
+  String company3(Object p0) {
+    return 'کمپنی #$p0';
+  }
+
+  @override
+  String get needsAttention => 'توجہ طلب';
+
+  @override
+  String get activeNow => 'اس وقت فعال';
+
+  @override
+  String get mfaRequired => 'MFA ضروری ہے';
+
+  @override
+  String get passwordExpired => 'پاس ورڈ ختم ہو گیا';
+
+  @override
+  String get assignedVehicle => 'سونپی گئی گاڑی';
+
+  @override
+  String get weekly => 'ہفتہ وار';
+
+  @override
+  String get monthly => 'ماہانہ';
+
+  @override
+  String get yearly => 'سالانہ';
+
+  @override
+  String get rectangle => 'مستطیل';
+
+  @override
+  String get outsideStale => 'باہر · پرانی لوکیشن';
+
+  @override
+  String get cost => 'خرچ';
+
+  @override
+  String get refills => 'ری فِل';
+
+  @override
+  String get efficiency2 => 'کارکردگی';
+
+  @override
+  String get lastSeen2 => 'آخری بار دیکھا گیا';
+
+  @override
+  String get battery => 'بیٹری';
+
+  @override
+  String get gsmSignal => 'GSM سگنل';
+
+  @override
+  String get odometer => 'اوڈومیٹر';
+
+  @override
+  String get serviceSchedule => 'سروس شیڈول';
+
+  @override
+  String get fromDate => 'شروع کی تاریخ';
+
+  @override
+  String get fromTime => 'شروع کا وقت';
+
+  @override
+  String get toDate => 'آخری تاریخ';
+
+  @override
+  String get toTime => 'آخری وقت';
+
+  @override
+  String get avgSpeed => 'اوسط رفتار';
+
+  @override
+  String get maxSpeed => 'زیادہ سے زیادہ رفتار';
+
+  @override
+  String get engine => 'انجن';
+
+  @override
+  String get overspeed => 'تیز رفتاری';
+
+  @override
+  String get harshBrake => 'اچانک بریک';
+
+  @override
+  String get harshAccel => 'اچانک رفتار';
+
+  @override
+  String get end => 'اختتام';
+
+  @override
+  String get from2 => 'از';
+
+  @override
+  String get to2 => 'تا';
+
+  @override
+  String get time => 'وقت';
+
+  @override
+  String get currentSpeed => 'موجودہ رفتار';
+
+  @override
+  String get playRate => 'چلانے کی رفتار';
+
+  @override
+  String maxKmH2(Object p0) {
+    return 'زیادہ سے زیادہ $p0 کلومیٹر فی گھنٹہ';
+  }
+
+  @override
+  String get addressUnavailable => 'پتہ دستیاب نہیں';
+
+  @override
+  String get navigateStillWorksFromAddress => 'پتے سے راستہ پھر بھی ملتا ہے۔';
+
+  @override
+  String get moreThan99UnreadNotifications => '99 سے زیادہ غیر پڑھے نوٹیفکیشنز';
+
+  @override
+  String get couldNotCompleteRequestPleaseCheck =>
+      'درخواست مکمل نہیں ہو سکی۔ کنکشن چیک کر کے دوبارہ کوشش کریں۔';
+
+  @override
   String get granted => 'اجازت ہے';
 
   @override

@@ -805,13 +805,13 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
       initialDate: TenantTime.inZone(_from),
       firstDate: now.subtract(const Duration(days: 365)),
       lastDate: now,
-      helpText: 'From date',
+      helpText: context.l10n.fromDate,
     );
     if (fromDate == null || !mounted) return;
     final fromTime = await showTimePicker(
       context: context,
       initialTime: TimeOfDay.fromDateTime(TenantTime.inZone(_from)),
-      helpText: 'From time',
+      helpText: context.l10n.fromTime,
     );
     if (!mounted) return;
     final from = TenantTime.fromWallTime(
@@ -826,13 +826,13 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
       initialDate: TenantTime.inZone(_to.isAfter(from) ? _to : from),
       firstDate: TenantTime.inZone(from),
       lastDate: now,
-      helpText: 'To date',
+      helpText: context.l10n.toDate,
     );
     if (toDate == null || !mounted) return;
     final toTime = await showTimePicker(
       context: context,
       initialTime: TimeOfDay.fromDateTime(TenantTime.inZone(_to)),
-      helpText: 'To time',
+      helpText: context.l10n.toTime,
     );
     if (!mounted) return;
     var to = TenantTime.fromWallTime(
@@ -2141,15 +2141,15 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
       Row(
         children: [
           Expanded(
-            child: _metricChip(context, 'Distance', metrics.distanceLabel),
+            child: _metricChip(context, context.l10n.distance, metrics.distanceLabel),
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: _metricChip(context, 'Moving', metrics.movingLabel),
+            child: _metricChip(context, context.l10n.moving, metrics.movingLabel),
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: _metricChip(context, 'Max', metrics.maxSpeedLabel),
+            child: _metricChip(context, context.l10n.max, metrics.maxSpeedLabel),
           ),
         ],
       ),

@@ -59,8 +59,8 @@ class _InspectionScreenState extends ConsumerState<InspectionScreen>
           labelColor: AppColors.primary,
           unselectedLabelColor: context.sg.textSecondary,
           indicatorColor: AppColors.primary,
-          tabs: const [
-            Tab(text: 'New check'),
+          tabs: [
+            Tab(text: context.l10n.newCheck),
             Tab(text: 'History'),
           ],
         ),

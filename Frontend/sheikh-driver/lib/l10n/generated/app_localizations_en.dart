@@ -22,6 +22,161 @@ class AppLocalizationsEn extends AppLocalizations {
   String get goToDashboard => 'Go to dashboard';
 
   @override
+  String get monitoringPrototype => 'Monitoring (prototype)';
+
+  @override
+  String cameraUnavailable(Object p0) {
+    return 'Camera unavailable: $p0';
+  }
+
+  @override
+  String get licenseExpired => 'License expired';
+
+  @override
+  String get licenseExpiring => 'License expiring';
+
+  @override
+  String get searchNameOrPhone => 'Search name or phone…';
+
+  @override
+  String get searchNamePlateOrDriver => 'Search name, plate, or driver…';
+
+  @override
+  String driver4(Object p0) {
+    return 'Driver #$p0';
+  }
+
+  @override
+  String get newCheck => 'New check';
+
+  @override
+  String company3(Object p0) {
+    return 'Company #$p0';
+  }
+
+  @override
+  String get needsAttention => 'Needs attention';
+
+  @override
+  String get activeNow => 'Active now';
+
+  @override
+  String get mfaRequired => 'MFA required';
+
+  @override
+  String get passwordExpired => 'Password expired';
+
+  @override
+  String get assignedVehicle => 'Assigned vehicle';
+
+  @override
+  String get weekly => 'Weekly';
+
+  @override
+  String get monthly => 'Monthly';
+
+  @override
+  String get yearly => 'Yearly';
+
+  @override
+  String get rectangle => 'Rectangle';
+
+  @override
+  String get outsideStale => 'Outside · stale';
+
+  @override
+  String get cost => 'Cost';
+
+  @override
+  String get refills => 'Refills';
+
+  @override
+  String get efficiency2 => 'Efficiency';
+
+  @override
+  String get lastSeen2 => 'Last seen';
+
+  @override
+  String get battery => 'Battery';
+
+  @override
+  String get gsmSignal => 'GSM signal';
+
+  @override
+  String get odometer => 'Odometer';
+
+  @override
+  String get serviceSchedule => 'Service schedule';
+
+  @override
+  String get fromDate => 'From date';
+
+  @override
+  String get fromTime => 'From time';
+
+  @override
+  String get toDate => 'To date';
+
+  @override
+  String get toTime => 'To time';
+
+  @override
+  String get avgSpeed => 'Avg speed';
+
+  @override
+  String get maxSpeed => 'Max speed';
+
+  @override
+  String get engine => 'Engine';
+
+  @override
+  String get overspeed => 'Overspeed';
+
+  @override
+  String get harshBrake => 'Harsh brake';
+
+  @override
+  String get harshAccel => 'Harsh accel';
+
+  @override
+  String get end => 'End';
+
+  @override
+  String get from2 => 'From';
+
+  @override
+  String get to2 => 'To';
+
+  @override
+  String get time => 'Time';
+
+  @override
+  String get currentSpeed => 'Current speed';
+
+  @override
+  String get playRate => 'Play rate';
+
+  @override
+  String maxKmH2(Object p0) {
+    return 'Max $p0 km/h';
+  }
+
+  @override
+  String get addressUnavailable => 'Address unavailable';
+
+  @override
+  String get navigateStillWorksFromAddress =>
+      'Navigate still works from the address.';
+
+  @override
+  String get moreThan99UnreadNotifications =>
+      'More than 99 unread notifications';
+
+  @override
+  String get couldNotCompleteRequestPleaseCheck =>
+      'Could not complete the request. Please check your connection and try again.';
+
+  @override
   String get granted => 'Granted';
 
   @override

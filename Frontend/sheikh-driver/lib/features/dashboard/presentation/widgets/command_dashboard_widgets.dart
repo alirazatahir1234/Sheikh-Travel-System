@@ -150,7 +150,7 @@ class OpsKpiGridCard extends StatelessWidget {
             context,
             title: context.l10n.delayed,
             value: '${data.trips?.delayed ?? 0}',
-            detail: 'Needs attention',
+            detail: context.l10n.needsAttention,
             color: AppColors.warning,
             route: '/trips',
           ),
@@ -165,7 +165,7 @@ class OpsKpiGridCard extends StatelessWidget {
             value: '$onDuty Drivers',
             detail: data.attendanceTotal > 0
                 ? '${((onDuty / data.attendanceTotal) * 100).round()}%'
-                : 'Active now',
+                : context.l10n.activeNow,
             color: AppColors.info,
             route: '/more/drivers',
           ),

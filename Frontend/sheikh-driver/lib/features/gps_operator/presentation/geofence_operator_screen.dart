@@ -311,9 +311,9 @@ class _GeofenceOperatorScreenState
             child: Row(
               children: [
                 chip<String?>('All shapes', null, _areaType, (v) => _areaType = v),
-                chip<String?>('Circle', 'circle', _areaType, (v) => _areaType = v),
-                chip<String?>('Polygon', 'polygon', _areaType, (v) => _areaType = v),
-                chip<String?>('Rectangle', 'rectangle', _areaType, (v) => _areaType = v),
+                chip<String?>(context.l10n.circle, 'circle', _areaType, (v) => _areaType = v),
+                chip<String?>(context.l10n.polygon, 'polygon', _areaType, (v) => _areaType = v),
+                chip<String?>(context.l10n.rectangle, 'rectangle', _areaType, (v) => _areaType = v),
                 const SizedBox(width: 8),
                 chip<bool?>('Any status', null, _isActive, (v) => _isActive = v),
                 chip<bool?>('Active', true, _isActive, (v) => _isActive = v),
@@ -531,6 +531,6 @@ class _ZoneStatus {
           geofenceStaleAfter;
 
   String get label => stale
-      ? (inside ? 'Inside · stale' : 'Outside · stale')
+      ? (inside ? 'Inside · stale' : L10n.current.outsideStale)
       : (inside ? 'Inside' : 'Outside');
 }

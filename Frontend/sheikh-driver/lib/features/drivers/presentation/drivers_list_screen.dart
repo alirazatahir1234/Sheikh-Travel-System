@@ -924,8 +924,8 @@ class _DriverTile extends StatelessWidget {
                       if (driver.licenseExpired || driver.licenseExpiringSoon)
                         StatusBadge(
                           driver.licenseExpired
-                              ? 'License expired'
-                              : 'License expiring',
+                              ? context.l10n.licenseExpired
+                              : context.l10n.licenseExpiring,
                           color: driver.licenseExpired
                               ? AppColors.error
                               : AppColors.warning,

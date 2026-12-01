@@ -92,7 +92,7 @@ class StatusBadge extends StatelessWidget {
 
 /// Spoken text for an unread badge (TalkBack / VoiceOver).
 String unreadSemanticsLabel(int unread) => unread > 99
-    ? 'More than 99 unread notifications'
+    ? L10n.current.moreThan99UnreadNotifications
     : '$unread unread notifications';
 
 /// Initials avatar used on driver list / detail / assignment pickers.
@@ -494,7 +494,7 @@ class SgErrorView extends StatelessWidget {
   Widget build(BuildContext context) {
     final cleaned = message.replaceFirst(RegExp(r'^Exception:\s*'), '').trim();
     final safeMessage = cleaned.toLowerCase().contains('dioexception')
-        ? 'Could not complete the request. Please check your connection and try again.'
+        ? context.l10n.couldNotCompleteRequestPleaseCheck
         : (cleaned.isEmpty ? 'Please try again.' : cleaned);
     final kind = ErrorHandler.classifyMessage(safeMessage);
     final (icon, title) = switch (kind) {

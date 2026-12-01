@@ -150,13 +150,13 @@ class _VehiclePlaybackTabState extends ConsumerState<VehiclePlaybackTab> {
       initialDate: TenantTime.inZone(_from),
       firstDate: now.subtract(const Duration(days: 365)),
       lastDate: now,
-      helpText: 'From date',
+      helpText: context.l10n.fromDate,
     );
     if (fromDate == null || !mounted) return;
     final fromTime = await showTimePicker(
       context: context,
       initialTime: TimeOfDay.fromDateTime(TenantTime.inZone(_from)),
-      helpText: 'From time',
+      helpText: context.l10n.fromTime,
     );
     if (!mounted) return;
     final from = TenantTime.fromWallTime(
@@ -171,13 +171,13 @@ class _VehiclePlaybackTabState extends ConsumerState<VehiclePlaybackTab> {
       initialDate: TenantTime.inZone(_to.isAfter(from) ? _to : from),
       firstDate: TenantTime.inZone(from),
       lastDate: now,
-      helpText: 'To date',
+      helpText: context.l10n.toDate,
     );
     if (toDate == null || !mounted) return;
     final toTime = await showTimePicker(
       context: context,
       initialTime: TimeOfDay.fromDateTime(TenantTime.inZone(_to)),
-      helpText: 'To time',
+      helpText: context.l10n.toTime,
     );
     if (!mounted) return;
     var to = TenantTime.fromWallTime(
@@ -589,7 +589,7 @@ class _SummaryCard extends StatelessWidget {
               if (maxSpeedKmh > 0)
                 _metaDot(
                   context,
-                  'Max ${maxSpeedKmh.toStringAsFixed(0)} km/h',
+                  context.l10n.maxKmH2(maxSpeedKmh.toStringAsFixed(0)),
                 ),
             ],
           ),

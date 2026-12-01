@@ -525,7 +525,7 @@ class _PlatformCompanyFilterChip extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final selectedId = ref.watch(platformCompanyFilterProvider);
     final companies = ref.watch(adminCompaniesProvider).valueOrNull ?? const [];
-    String label = 'All Companies';
+    String label = context.l10n.allCompanies;
     if (selectedId != null) {
       final match = companies.where((c) => c.id == selectedId).toList();
       label = match.isEmpty ? 'Company #$selectedId' : match.first.name;

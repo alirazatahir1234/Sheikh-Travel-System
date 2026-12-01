@@ -124,6 +124,294 @@ abstract class AppLocalizations {
   /// **'Go to dashboard'**
   String get goToDashboard;
 
+  /// No description provided for @monitoringPrototype.
+  ///
+  /// In en, this message translates to:
+  /// **'Monitoring (prototype)'**
+  String get monitoringPrototype;
+
+  /// No description provided for @cameraUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera unavailable: {p0}'**
+  String cameraUnavailable(Object p0);
+
+  /// No description provided for @licenseExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'License expired'**
+  String get licenseExpired;
+
+  /// No description provided for @licenseExpiring.
+  ///
+  /// In en, this message translates to:
+  /// **'License expiring'**
+  String get licenseExpiring;
+
+  /// No description provided for @searchNameOrPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Search name or phone…'**
+  String get searchNameOrPhone;
+
+  /// No description provided for @searchNamePlateOrDriver.
+  ///
+  /// In en, this message translates to:
+  /// **'Search name, plate, or driver…'**
+  String get searchNamePlateOrDriver;
+
+  /// No description provided for @driver4.
+  ///
+  /// In en, this message translates to:
+  /// **'Driver #{p0}'**
+  String driver4(Object p0);
+
+  /// No description provided for @newCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'New check'**
+  String get newCheck;
+
+  /// No description provided for @company3.
+  ///
+  /// In en, this message translates to:
+  /// **'Company #{p0}'**
+  String company3(Object p0);
+
+  /// No description provided for @needsAttention.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs attention'**
+  String get needsAttention;
+
+  /// No description provided for @activeNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Active now'**
+  String get activeNow;
+
+  /// No description provided for @mfaRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'MFA required'**
+  String get mfaRequired;
+
+  /// No description provided for @passwordExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Password expired'**
+  String get passwordExpired;
+
+  /// No description provided for @assignedVehicle.
+  ///
+  /// In en, this message translates to:
+  /// **'Assigned vehicle'**
+  String get assignedVehicle;
+
+  /// No description provided for @weekly.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly'**
+  String get weekly;
+
+  /// No description provided for @monthly.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly'**
+  String get monthly;
+
+  /// No description provided for @yearly.
+  ///
+  /// In en, this message translates to:
+  /// **'Yearly'**
+  String get yearly;
+
+  /// No description provided for @rectangle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rectangle'**
+  String get rectangle;
+
+  /// No description provided for @outsideStale.
+  ///
+  /// In en, this message translates to:
+  /// **'Outside · stale'**
+  String get outsideStale;
+
+  /// No description provided for @cost.
+  ///
+  /// In en, this message translates to:
+  /// **'Cost'**
+  String get cost;
+
+  /// No description provided for @refills.
+  ///
+  /// In en, this message translates to:
+  /// **'Refills'**
+  String get refills;
+
+  /// No description provided for @efficiency2.
+  ///
+  /// In en, this message translates to:
+  /// **'Efficiency'**
+  String get efficiency2;
+
+  /// No description provided for @lastSeen2.
+  ///
+  /// In en, this message translates to:
+  /// **'Last seen'**
+  String get lastSeen2;
+
+  /// No description provided for @battery.
+  ///
+  /// In en, this message translates to:
+  /// **'Battery'**
+  String get battery;
+
+  /// No description provided for @gsmSignal.
+  ///
+  /// In en, this message translates to:
+  /// **'GSM signal'**
+  String get gsmSignal;
+
+  /// No description provided for @odometer.
+  ///
+  /// In en, this message translates to:
+  /// **'Odometer'**
+  String get odometer;
+
+  /// No description provided for @serviceSchedule.
+  ///
+  /// In en, this message translates to:
+  /// **'Service schedule'**
+  String get serviceSchedule;
+
+  /// No description provided for @fromDate.
+  ///
+  /// In en, this message translates to:
+  /// **'From date'**
+  String get fromDate;
+
+  /// No description provided for @fromTime.
+  ///
+  /// In en, this message translates to:
+  /// **'From time'**
+  String get fromTime;
+
+  /// No description provided for @toDate.
+  ///
+  /// In en, this message translates to:
+  /// **'To date'**
+  String get toDate;
+
+  /// No description provided for @toTime.
+  ///
+  /// In en, this message translates to:
+  /// **'To time'**
+  String get toTime;
+
+  /// No description provided for @avgSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Avg speed'**
+  String get avgSpeed;
+
+  /// No description provided for @maxSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Max speed'**
+  String get maxSpeed;
+
+  /// No description provided for @engine.
+  ///
+  /// In en, this message translates to:
+  /// **'Engine'**
+  String get engine;
+
+  /// No description provided for @overspeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Overspeed'**
+  String get overspeed;
+
+  /// No description provided for @harshBrake.
+  ///
+  /// In en, this message translates to:
+  /// **'Harsh brake'**
+  String get harshBrake;
+
+  /// No description provided for @harshAccel.
+  ///
+  /// In en, this message translates to:
+  /// **'Harsh accel'**
+  String get harshAccel;
+
+  /// No description provided for @end.
+  ///
+  /// In en, this message translates to:
+  /// **'End'**
+  String get end;
+
+  /// No description provided for @from2.
+  ///
+  /// In en, this message translates to:
+  /// **'From'**
+  String get from2;
+
+  /// No description provided for @to2.
+  ///
+  /// In en, this message translates to:
+  /// **'To'**
+  String get to2;
+
+  /// No description provided for @time.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get time;
+
+  /// No description provided for @currentSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Current speed'**
+  String get currentSpeed;
+
+  /// No description provided for @playRate.
+  ///
+  /// In en, this message translates to:
+  /// **'Play rate'**
+  String get playRate;
+
+  /// No description provided for @maxKmH2.
+  ///
+  /// In en, this message translates to:
+  /// **'Max {p0} km/h'**
+  String maxKmH2(Object p0);
+
+  /// No description provided for @addressUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Address unavailable'**
+  String get addressUnavailable;
+
+  /// No description provided for @navigateStillWorksFromAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Navigate still works from the address.'**
+  String get navigateStillWorksFromAddress;
+
+  /// No description provided for @moreThan99UnreadNotifications.
+  ///
+  /// In en, this message translates to:
+  /// **'More than 99 unread notifications'**
+  String get moreThan99UnreadNotifications;
+
+  /// No description provided for @couldNotCompleteRequestPleaseCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not complete the request. Please check your connection and try again.'**
+  String get couldNotCompleteRequestPleaseCheck;
+
   /// No description provided for @granted.
   ///
   /// In en, this message translates to:

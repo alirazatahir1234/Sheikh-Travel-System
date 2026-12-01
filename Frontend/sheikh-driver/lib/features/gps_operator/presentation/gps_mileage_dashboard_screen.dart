@@ -93,11 +93,11 @@ class _GpsMileageDashboardScreenState
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               children: [
-                for (final opt in const [
-                  ('today', 'Today'),
-                  ('week', 'Weekly'),
-                  ('month', 'Monthly'),
-                  ('year', 'Yearly'),
+                for (final opt in [
+                  ('today', context.l10n.today2),
+                  ('week', context.l10n.weekly),
+                  ('month', context.l10n.monthly),
+                  ('year', context.l10n.yearly),
                 ])
                   Padding(
                     padding: const EdgeInsetsDirectional.only(end: 8),

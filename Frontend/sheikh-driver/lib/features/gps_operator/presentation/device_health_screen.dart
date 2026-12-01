@@ -50,43 +50,43 @@ class DeviceHealthScreen extends ConsumerWidget {
               SgCard(
                 child: Column(
                   children: [
-                    _row(context, 'Device', info.deviceName ?? info.uniqueId ?? '—'),
+                    _row(context, context.l10n.device, info.deviceName ?? info.uniqueId ?? '—'),
                     _row(context, context.l10n.imeiUniqueId, info.uniqueId ?? '—'),
-                    _row(context, 'Model', info.modelName ?? info.brandName ?? '—'),
-                    _row(context, 'Status', info.gpsOnline ? context.l10n.online : context.l10n.offline),
+                    _row(context, context.l10n.model, info.modelName ?? info.brandName ?? '—'),
+                    _row(context, context.l10n.status, info.gpsOnline ? context.l10n.online : context.l10n.offline),
                     _row(
                       context,
-                      'Last seen',
+                      context.l10n.lastSeen2,
                       seen != null ? df.format(TenantTime.inZone(seen)) : '—',
                     ),
                     _row(
                       context,
-                      'Battery',
+                      context.l10n.battery,
                       info.batteryLevel != null
                           ? '${info.batteryLevel!.toStringAsFixed(0)}%'
                           : '—',
                     ),
-                    _row(context, 'GSM signal', '${info.gsmSignal ?? '—'}'),
+                    _row(context, context.l10n.gsmSignal, '${info.gsmSignal ?? '—'}'),
                     _row(
                       context,
-                      'Speed',
+                      context.l10n.speed,
                       '${info.speed?.toStringAsFixed(0) ?? '—'} km/h',
                     ),
                     _row(
                       context,
-                      'Ignition',
+                      context.l10n.ignition,
                       info.lastIgnition == null
                           ? '—'
                           : (info.lastIgnition! ? context.l10n.onLabel : context.l10n.offLabel),
                     ),
                     _row(
                       context,
-                      'Odometer',
+                      context.l10n.odometer,
                       info.totalDistanceKm != null
                           ? '${info.totalDistanceKm!.toStringAsFixed(1)} km'
                           : '—',
                     ),
-                    _row(context, 'Address', info.address ?? '—'),
+                    _row(context, context.l10n.address, info.address ?? '—'),
                   ],
                 ),
               ),

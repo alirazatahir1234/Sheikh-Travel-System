@@ -139,7 +139,7 @@ LiveMapLocationDisplay buildLiveMapLocationDisplay({
   if (address == null || address.isEmpty) {
     return LiveMapLocationDisplay(
       primary: place != null && place.isNotEmpty ? place : null,
-      secondary: 'Address unavailable',
+      secondary: L10n.current.addressUnavailable,
       coords: coords,
       isUnavailable: true,
       isResolving: false,

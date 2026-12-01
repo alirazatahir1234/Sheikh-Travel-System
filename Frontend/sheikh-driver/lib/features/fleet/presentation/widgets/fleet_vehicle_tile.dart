@@ -185,7 +185,7 @@ class _OnlineCard extends StatelessWidget {
             ? 'ON'
             : vehicle.ignition == false
                 ? 'OFF'
-                : 'Not available',
+                : context.l10n.notAvailable,
       ),
     ];
 

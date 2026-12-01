@@ -780,13 +780,13 @@ class _AccountOverviewCard extends StatelessWidget {
         _OverviewRowData(
           icon: Icons.shield_outlined,
           label: context.l10n.securityVerification,
-          value: 'MFA required',
+          value: context.l10n.mfaRequired,
         )
       else if (security != null && security.passwordExpired)
         _OverviewRowData(
           icon: Icons.shield_outlined,
           label: context.l10n.securityVerification,
-          value: 'Password expired',
+          value: context.l10n.passwordExpired,
         )
       else if (security != null && security.passwordDaysRemaining != null)
         _OverviewRowData(
@@ -888,7 +888,7 @@ class _AssignedVehicleCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final name = profile.currentVehicleName?.trim();
     final plate = profile.currentVehiclePlate?.trim();
-    final title = (name != null && name.isNotEmpty) ? name : 'Assigned vehicle';
+    final title = (name != null && name.isNotEmpty) ? name : context.l10n.assignedVehicle;
     final subtitle = [
       if (plate != null && plate.isNotEmpty) plate,
       if (profile.branchName != null && profile.branchName!.trim().isNotEmpty)

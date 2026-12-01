@@ -149,11 +149,11 @@ class _GpsTripsScreenState extends ConsumerState<GpsTripsScreen> {
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               children: [
-                for (final opt in const [
-                  ('today', 'Today'),
-                  ('yesterday', 'Yesterday'),
-                  ('week', 'Weekly'),
-                  ('month', 'Monthly'),
+                for (final opt in [
+                  ('today', context.l10n.today2),
+                  ('yesterday', context.l10n.yesterday),
+                  ('week', context.l10n.weekly),
+                  ('month', context.l10n.monthly),
                 ])
                   Padding(
                     padding: const EdgeInsetsDirectional.only(end: 8),

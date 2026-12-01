@@ -53,10 +53,10 @@ class _FatigueMonitorScreenState extends ConsumerState<FatigueMonitorScreen> {
           performanceMode: FaceDetectorMode.fast,
         ),
       );
-      setState(() => _status = 'Monitoring (prototype)');
+      setState(() => _status = context.l10n.monitoringPrototype);
       unawaited(_loop());
     } catch (e) {
-      setState(() => _status = 'Camera unavailable: ${ErrorHandler.message(e)}');
+      setState(() => _status = context.l10n.cameraUnavailable(ErrorHandler.message(e)));
     }
   }
 

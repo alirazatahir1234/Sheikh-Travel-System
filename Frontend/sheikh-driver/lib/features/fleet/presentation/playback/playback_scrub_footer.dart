@@ -35,14 +35,14 @@ class PlaybackScrubFooter extends StatelessWidget {
           Expanded(
             child: _cell(
               context,
-              'Time',
+              context.l10n.time,
               formatPlaybackClock(time),
             ),
           ),
           Expanded(
             child: _cell(
               context,
-              'Current speed',
+              context.l10n.currentSpeed,
               formatOptionalSpeedKmh(speedKmh),
             ),
           ),
@@ -57,7 +57,7 @@ class PlaybackScrubFooter extends StatelessWidget {
             Expanded(
               child: _cell(
                 context,
-                'Play rate',
+                context.l10n.playRate,
                 '${playbackSpeed}x',
               ),
             ),

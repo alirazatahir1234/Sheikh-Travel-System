@@ -96,18 +96,18 @@ class _GpsFuelDashboardScreenState
                             'Cost',
                             currency.format(
                               (_n('todayCost', 'TodayCost') ??
-                                      _n('cost', 'Cost') ??
+                                      _n('cost', context.l10n.cost) ??
                                       0)
                                   .toDouble(),
                             ),
                           ),
                           _kpi(
                             'Refills',
-                            '${_n('refillCount', 'RefillCount') ?? _n('refills', 'Refills') ?? 0}',
+                            '${_n('refillCount', 'RefillCount') ?? _n('refills', context.l10n.refills) ?? 0}',
                           ),
                           _kpi(
                             'Efficiency',
-                            '${(_n('avgEfficiency', 'AvgEfficiency') ?? _n('efficiency', 'Efficiency') ?? 0).toStringAsFixed(1)} km/L',
+                            '${(_n('avgEfficiency', 'AvgEfficiency') ?? _n('efficiency', context.l10n.efficiency2) ?? 0).toStringAsFixed(1)} km/L',
                           ),
                         ],
                       ),

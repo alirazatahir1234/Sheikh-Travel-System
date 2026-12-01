@@ -662,18 +662,18 @@ class _TelemetryCard extends ConsumerWidget {
           const SizedBox(height: 10),
           const Divider(height: 1),
           const SizedBox(height: 8),
-          _metric(context, 'Speed', speedLabel),
+          _metric(context, context.l10n.speed, speedLabel),
           _metric(
             context,
-            'Ignition',
+            context.l10n.ignition,
             ignition == null ? 'Not available' : (ignition ? 'ON' : 'OFF'),
           ),
           _metric(
             context,
-            'Battery',
+            context.l10n.battery,
             battery != null
                 ? '${battery.toStringAsFixed(0)}%'
-                : 'Not available',
+                : context.l10n.notAvailable,
           ),
           _metric(
             context,
@@ -686,12 +686,12 @@ class _TelemetryCard extends ConsumerWidget {
           ),
           _metric(
             context,
-            'Last update',
+            context.l10n.lastUpdate,
             last != null ? df.format(TenantTime.inZone(last)) : '—',
           ),
           _metric(
             context,
-            'Odometer',
+            context.l10n.odometer,
             gps.totalDistanceKm != null
                 ? '${gps.totalDistanceKm!.toStringAsFixed(0)} km'
                 : '—',
@@ -699,7 +699,7 @@ class _TelemetryCard extends ConsumerWidget {
           _metric(context, 'IMEI', gps.uniqueId ?? vehicle.gpsImei ?? '—'),
           _metric(
             context,
-            'Address',
+            context.l10n.address,
             _telemetryAddress(ref) ?? 'Resolving…',
           ),
         ],

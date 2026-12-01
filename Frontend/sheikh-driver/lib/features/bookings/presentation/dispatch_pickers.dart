@@ -153,7 +153,7 @@ class _DriverPickerSheetState extends ConsumerState<_DriverPickerSheet> {
     return _AssignPickerShell(
       title: context.l10n.assignDriver,
       subtitle: widget.subtitle,
-      searchHint: 'Search name or phone…',
+      searchHint: context.l10n.searchNameOrPhone,
       query: _query,
       onQueryChanged: (v) => setState(() => _query = v),
       loading: _loading,
@@ -309,7 +309,7 @@ class _VehiclePickerSheetState extends ConsumerState<_VehiclePickerSheet> {
     return _AssignPickerShell(
       title: context.l10n.assignVehicle,
       subtitle: widget.subtitle,
-      searchHint: 'Search name, plate, or driver…',
+      searchHint: context.l10n.searchNamePlateOrDriver,
       query: _query,
       onQueryChanged: (v) => setState(() => _query = v),
       loading: _loading,
@@ -323,7 +323,7 @@ class _VehiclePickerSheetState extends ConsumerState<_VehiclePickerSheet> {
         final assignee = v.hasAssignee
             ? (v.driverName?.trim().isNotEmpty == true
                 ? v.driverName!.trim()
-                : 'Driver #${v.driverId}')
+                : context.l10n.driver4(v.driverId ?? 0))
             : null;
         final subtitle = [
           v.registrationNumber,

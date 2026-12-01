@@ -376,7 +376,7 @@ class _MapUnavailablePlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final subtitle = canNavigate
-        ? 'Navigate still works from the address.'
+        ? context.l10n.navigateStillWorksFromAddress
         : context.l10n.thisTripHasNoPickupOr;
     return GestureDetector(
       onTap: onTap,
