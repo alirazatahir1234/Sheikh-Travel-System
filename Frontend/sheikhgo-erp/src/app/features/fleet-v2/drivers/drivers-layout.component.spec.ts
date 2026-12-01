@@ -4,21 +4,25 @@ import { MatDialog } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
+import { TenantConfigService } from '../../../core/services/tenant-config.service';
+import { TenantContextService } from '../../../core/services/tenant-context.service';
 import { FleetApi } from '../core/fleet-api.service';
 import { TenantService } from '../core/tenant.service';
 import { ToastService } from '../core/toast.service';
 import { BulkDriverImportDialogComponent } from './bulk-driver-import-dialog/bulk-driver-import-dialog.component';
-import { DriversLayoutComponent } from './drivers-layout.component';
+import { DriversLayoutComponent, driverAppCompanyCode } from './drivers-layout.component';
 
 describe('DriversLayoutComponent (Add driver and import, as the old driver pages had them)', () => {
   let api: jasmine.SpyObj<FleetApi>;
   let dialog: { open: jasmine.Spy };
+  let branding: { id: number; slug: string } | null;
 
   beforeEach(() => {
     api = jasmine.createSpyObj<FleetApi>('FleetApi', ['roster', 'formChoices', 'createDriver']);
     api.roster.and.returnValue(of({ rows: [] }) as never);
     api.formChoices.and.returnValue(of({ branches: [], departments: [], currencies: [] }));
     api.createDriver.and.returnValue(of(5));
+    branding = { id: 7, slug: 'acme-fleet' };
     dialog = { open: jasmine.createSpy('open').and.returnValue({ afterClosed: () => of(undefined) }) };
     TestBed.configureTestingModule({
       imports: [DriversLayoutComponent],
@@ -27,7 +31,9 @@ describe('DriversLayoutComponent (Add driver and import, as the old driver pages
         { provide: FleetApi, useValue: api },
         { provide: TenantService, useValue: { version: signal(0), isAllCompanies: () => false } },
         { provide: ToastService, useValue: jasmine.createSpyObj('ToastService', ['show', 'error']) },
-        { provide: AuthService, useValue: { hasPermission: () => true } },
+        { provide: AuthService, useValue: { hasPermission: () => true, getCurrentUser: () => ({ tenantId: 7 }) } },
+        { provide: TenantContextService, useValue: { isAllCompanies: false, canUseSwitcher: false, currentTenantId: null, currentTenant: null } },
+        { provide: TenantConfigService, useValue: { loadBranding: () => of(branding) } },
         { provide: MatDialog, useValue: dialog },
       ],
     });
@@ -82,5 +88,46 @@ describe('DriversLayoutComponent (Add driver and import, as the old driver pages
     btn.click();
 
     expect(dialog.open).toHaveBeenCalledWith(BulkDriverImportDialogComponent, jasmine.objectContaining({ width: '800px' }));
+  });
+
+  it('shows the driver app company code (the company slug) as one read-only line', () => {
+    const f = TestBed.createComponent(DriversLayoutComponent);
+    f.detectChanges();
+    expect((f.nativeElement.querySelector('.company-code') as HTMLElement).textContent?.trim()).toBe('Driver app company code: acme-fleet');
+  });
+
+  it('hides the company code line when there is no slug', () => {
+    branding = null;
+    const f = TestBed.createComponent(DriversLayoutComponent);
+    f.detectChanges();
+    expect(f.nativeElement.querySelector('.company-code')).toBeNull();
+  });
+});
+
+describe('driverAppCompanyCode', () => {
+  const user = { isAllCompanies: false, canUseSwitcher: false, currentTenantId: null, currentTenant: null };
+  const platform = (id: number | null, tenant: { id: number; slug: string } | null, all = false) =>
+    ({ isAllCompanies: all, canUseSwitcher: true, currentTenantId: id, currentTenant: tenant as never });
+
+  it('company user: own branding slug, lowercased', () => {
+    expect(driverAppCompanyCode(user, 7, { id: 7, slug: ' Acme ' })).toBe('acme');
+  });
+
+  it('company user: hidden when branding is another company (cached from an earlier sign-in) or missing', () => {
+    expect(driverAppCompanyCode(user, 7, { id: 3, slug: 'other' })).toBeNull();
+    expect(driverAppCompanyCode(user, undefined, { id: 7, slug: 'acme' })).toBeNull();
+    expect(driverAppCompanyCode(user, 7, null)).toBeNull();
+    expect(driverAppCompanyCode(user, 7, { id: 7, slug: '' })).toBeNull();
+  });
+
+  it('hidden for "default", which the API treats as no code', () => {
+    expect(driverAppCompanyCode(user, 1, { id: 1, slug: 'default' })).toBeNull();
+  });
+
+  it('platform user: the selected company, never All companies or an unset pick', () => {
+    expect(driverAppCompanyCode(platform(9, { id: 9, slug: 'beta' }), 1, { id: 1, slug: 'home' })).toBe('beta');
+    expect(driverAppCompanyCode(platform(null, null, true), 1, { id: 1, slug: 'home' })).toBeNull();
+    expect(driverAppCompanyCode(platform(null, null), 1, { id: 1, slug: 'home' })).toBeNull();
+    expect(driverAppCompanyCode(platform(9, { id: 4, slug: 'stale' }), 1, null)).toBeNull();
   });
 });
