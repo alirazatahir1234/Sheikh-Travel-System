@@ -72,6 +72,7 @@ public static class DependencyInjection
         services.AddSingleton<IDbConnectionFactory, SqlConnectionFactory>();
         services.AddScoped<IBookingRepository, BookingRepository>();
         services.AddScoped<IVehicleRepository, VehicleRepository>();
+        services.AddScoped<IAiInsightsRepository, AiInsightsRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<ICompanyRepository, CompanyRepository>();
         services.AddScoped<ICustomerRepository, CustomerRepository>();
@@ -159,6 +160,7 @@ public static class DependencyInjection
         services.AddScoped<IPricingRepository, PricingRepository>();
         services.AddScoped<IMaintenanceRepository, MaintenanceRepository>();
         services.AddScoped<IMaintenanceModuleRepository, MaintenanceModuleRepository>();
+        services.AddScoped<IMaintenanceWorkflowRepository, MaintenanceWorkflowRepository>();
         services.AddScoped<ITripRepository, TripRepository>();
         services.AddScoped<ITripEnhancementsRepository, TripEnhancementsRepository>();
         services.AddScoped<SheikhTravelSystem.Application.Features.Trips.SmartAssignment.ITripSmartAssignmentRepository,
@@ -343,12 +345,27 @@ public static class DependencyInjection
         // Scoped: bridge filters elevated Logs/Audit tools via ICurrentUserService (Phase 3).
         services.AddScoped<IMcpExecutionAmbient, SheikhTravelSystem.Infrastructure.Services.Ai.Mcp.McpExecutionAmbient>();
         services.AddScoped<IMcpToolExecutionLogger, SheikhTravelSystem.Infrastructure.Services.Ai.Mcp.McpToolExecutionLogger>();
+        services.AddScoped<IAiVehicleResolver, SheikhTravelSystem.Infrastructure.Services.Ai.Mcp.AiVehicleResolver>();
+        // Backend GPS tools the model can call next to the MCP tools, plus the per-turn answer cards.
+        services.AddScoped<SheikhTravelSystem.Infrastructure.Services.Ai.Tools.AiTurnVehicleTracker>();
+        services.AddScoped<SheikhTravelSystem.Infrastructure.Services.Ai.Tools.AiFleetSnapshot>();
+        services.AddScoped<SheikhTravelSystem.Infrastructure.Services.Ai.Tools.AiToolClock>();
+        services.AddScoped<SheikhTravelSystem.Infrastructure.Services.Ai.Tools.AiPlaceSearch>();
+        services.AddScoped<IAiCallableTool, SheikhTravelSystem.Infrastructure.Services.Ai.Tools.ResolveVehicleTool>();
+        services.AddScoped<IAiCallableTool, SheikhTravelSystem.Infrastructure.Services.Ai.Tools.VehicleAlertsTool>();
+        services.AddScoped<IAiCallableTool, SheikhTravelSystem.Infrastructure.Services.Ai.Tools.VehicleStopsTool>();
+        services.AddScoped<IAiCallableTool, SheikhTravelSystem.Infrastructure.Services.Ai.Tools.DeviceHealthTool>();
+        services.AddScoped<IAiCallableTool, SheikhTravelSystem.Infrastructure.Services.Ai.Tools.VehicleDaySummaryTool>();
+        services.AddScoped<IAiCallableTool, SheikhTravelSystem.Infrastructure.Services.Ai.Tools.NearestVehiclesTool>();
+        services.AddScoped<SheikhTravelSystem.Infrastructure.Services.Ai.Tools.AiCallableToolRouter>();
+        services.AddScoped<IAiAnswerCards, SheikhTravelSystem.Infrastructure.Services.Ai.Tools.AiAnswerCardBuilder>();
         services.AddScoped<ISheikhGoMcpBridge, SheikhTravelSystem.Infrastructure.Services.Ai.Mcp.SheikhGoMcpBridge>();
         services.AddScoped<IMcpDatabaseRecordRouter, SheikhTravelSystem.Infrastructure.Services.Ai.Mcp.McpDatabaseRecordRouter>();
         services.AddScoped<IAiMcpToolCallingLoop, SheikhTravelSystem.Infrastructure.Services.Ai.AiMcpToolCallingLoop>();
         // Phase 7 — conversation memory + three-layer context (RAG deferred)
         services.AddScoped<IAiConversationMemoryService,
             SheikhTravelSystem.Infrastructure.Services.Ai.Conversation.AiConversationMemoryService>();
+        services.AddScoped<IAiTurnPreferences, SheikhTravelSystem.Infrastructure.Services.Ai.AiTurnPreferences>();
         services.AddScoped<IAiConversationContextBuilder,
             SheikhTravelSystem.Infrastructure.Services.Ai.Conversation.AiConversationContextBuilder>();
         services.AddSingleton<IAiRagRetriever,

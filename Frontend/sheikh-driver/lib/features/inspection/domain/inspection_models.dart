@@ -3,17 +3,37 @@ class ChecklistItem {
     required this.key,
     required this.label,
     required this.required,
+    this.category,
+    this.description,
   });
 
   final String key;
   final String label;
   final bool required;
+  /// Section category: "Exterior & Glass", "Cabin & Chauffeur Protocol",
+  /// "Mechanical & Safety", "Compliance & Verification".
+  final String? category;
+  /// Detail shown below the label (e.g. "Bridgestone Turanza 6.1mm depth").
+  final String? description;
 
   factory ChecklistItem.fromJson(Map<String, dynamic> json) => ChecklistItem(
         key: json['key'] as String? ?? '',
         label: json['label'] as String? ?? '',
         required: json['required'] as bool? ?? false,
+        category: json['category'] as String? ?? json['section'] as String?,
+        description: json['description'] as String?,
       );
+}
+
+/// Groups flat checklist items by [category] for sectioned display.
+/// Items with no category go into "General".
+Map<String, List<ChecklistItem>> groupByCategory(List<ChecklistItem> items) {
+  final map = <String, List<ChecklistItem>>{};
+  for (final item in items) {
+    final cat = item.category ?? 'General';
+    map.putIfAbsent(cat, () => []).add(item);
+  }
+  return map;
 }
 
 class InspectionTemplate {

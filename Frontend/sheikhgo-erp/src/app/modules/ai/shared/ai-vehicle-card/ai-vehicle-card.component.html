@@ -1,0 +1,50 @@
+<article class="vcard" [attr.aria-label]="title + ', ' + meta.label">
+  <header class="vcard__head">
+    <span class="vcard__icon" aria-hidden="true"><mat-icon>local_shipping</mat-icon></span>
+    <div class="vcard__title">
+      <strong>{{ title }}</strong>
+      <span *ngIf="card.plate && card.name">{{ card.name }}</span>
+    </div>
+    <span class="vcard__chip" [style.background]="meta.bg" [style.color]="meta.fg">
+      <span class="vcard__dot" [style.background]="meta.fg"></span>{{ meta.label }}
+    </span>
+  </header>
+
+  <div class="vcard__map" #map *ngIf="hasPosition" role="img" [attr.aria-label]="'Map: ' + (card.address || title)"></div>
+  <div class="vcard__nomap" *ngIf="!hasPosition">
+    <mat-icon aria-hidden="true">location_off</mat-icon> No position reported yet
+  </div>
+
+  <dl class="vcard__facts">
+    <div class="vcard__fact vcard__fact--wide" *ngIf="card.address">
+      <dt>Address</dt>
+      <dd>{{ card.address }}</dd>
+    </div>
+    <div class="vcard__fact">
+      <dt>Speed</dt>
+      <dd>{{ speed }}</dd>
+    </div>
+    <div class="vcard__fact">
+      <dt>Ignition</dt>
+      <dd>{{ ignition }}</dd>
+    </div>
+    <div class="vcard__fact">
+      <dt>Last update</dt>
+      <dd [title]="card.lastUpdateUtc ? (card.lastUpdateUtc | tenantDate: 'medium') : ''">
+        {{ ago || '—' }}
+        <span class="vcard__fresh" [attr.data-fresh]="freshness">{{ freshness }}</span>
+      </dd>
+    </div>
+  </dl>
+
+  <footer class="vcard__actions" *ngIf="actions.length">
+    <a *ngFor="let a of actions"
+       class="vcard__btn"
+       [class.vcard__btn--primary]="a.kind === 'live_map'"
+       [routerLink]="a.route"
+       [queryParams]="a.queryParams"
+       (click)="opened.emit(a)">
+      <mat-icon aria-hidden="true">{{ icon(a) }}</mat-icon>{{ a.label }}
+    </a>
+  </footer>
+</article>

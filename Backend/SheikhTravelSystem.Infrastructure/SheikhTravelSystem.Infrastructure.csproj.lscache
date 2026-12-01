@@ -1,30 +1,33 @@
-version=1
+version=2.3
 
 # This file caches language service data to improve the performance of C# Dev Kit.
 # It is not intended for manual editing. It can safely be deleted and will be
-# regenerated automatically.
+# regenerated automatically. For more information, see https://aka.ms/lscache
 #
-# To exclude from version control, add *.lscache to your .gitignore file.
-#
-# To disable caching, add the following to your VS Code settings:
-#   "dotnet.projectsystem.enableLanguageServiceCache": false
+# To control where cache files are stored, use the following VS Code setting:
+#   "dotnet.projectsystem.cacheInProjectFolder": true
 
 [project]
+project=SheikhTravelSystem.Infrastructure.csproj
 language=C#
 primary
 lastDtbSucceeded
 
 [properties]
 AssemblyName=SheikhTravelSystem.Infrastructure
-CommandLineArgsForDesignTimeEvaluation=-langversion:14.0 -define:TRACE
-CompilerGeneratedFilesOutputPath=
+BaseIntermediateOutputPath=obj/
+BaseOutputPath=bin/
+DebugSymbols=true
+HotReloadBrowserToolsEnabled=false
+IntermediateOutputPath=obj/Debug/net10.0/
 MaxSupportedLangVersion=14.0
+Optimize=false
+OutputType=Library
 ProjectAssetsFile=<PATH>obj/project.assets.json
 RootNamespace=SheikhTravelSystem.Infrastructure
-RunAnalyzers=
-RunAnalyzersDuringLiveAnalysis=
-SolutionPath=*Undefined*
+TargetFramework=net10.0
 TargetFrameworkIdentifier=.NETCoreApp
+TargetFrameworkVersion=v10.0
 TargetPath=<PATH>bin/Debug/net10.0/SheikhTravelSystem.Infrastructure.dll
 TargetRefPath=<PATH>obj/Debug/net10.0/ref/SheikhTravelSystem.Infrastructure.dll
 TemporaryDependencyNodeTargetIdentifier=net10.0
@@ -33,7 +36,7 @@ TemporaryDependencyNodeTargetIdentifier=net10.0
 /noconfig
 /unsafe-
 /checked-
-/nowarn:1701,1702,1701,1702
+/nowarn:1701,1702,1701,1702,8002
 /fullpaths
 /nostdlib+
 /errorreport:prompt
@@ -57,346 +60,564 @@ TemporaryDependencyNodeTargetIdentifier=net10.0
 
 [sourceFiles]
 Authentication/
+ AuditEngine.cs
+ AuthSessionService.cs
  BcryptPasswordHasher.cs
  CurrentUserService.cs
+ DataScopeEngine.cs
  JwtTokenService.cs
-DependencyInjection.cs
+ PermissionAuthorizationHandler.cs
+ PermissionEngine.cs
+ PlatformScope.cs
+ SecurityEngine.cs
+ SubscriptionRequestContext.cs
+ TenantContext.cs
+ UserAccessService.cs
+Caching/
+ AppCacheService.cs
+ CacheOptions.cs
+Health/
+ HealthCheckJsonResponseWriter.cs
+ HealthCheckPlainTextResponseWriter.cs
+ InfrastructureHealthChecks.cs
 obj/Debug/net10.0/
  .NETCoreApp,Version=v10.0.AssemblyAttributes.cs
  SheikhTravelSystem.Infrastructure.AssemblyInfo.cs
  SheikhTravelSystem.Infrastructure.GlobalUsings.g.cs
 Persistence/
+ Migrations/
+  AccessManagementPermissionsMigration.cs
+  AiChatMessagePayloadMigration.cs
+  AiChatPhase1Migration.cs
+  AiConversationContextPhase7Migration.cs
+  AiOperationsPermissionsMigration.cs
+  AiPendingActionsPhase3Migration.cs
+  AiPlatformMigration.cs
+  AiProviderDeepInfraSeedMigration.cs
+  AlertsMenuMigration.cs
+  AssignmentSchemaMigration.cs
+  AuditCenterFoundationMigration.cs
+  AuthSessionsConcurrencyMigration.cs
+  BookingNumberMigration.cs
+  BookingsTripsModuleSplitMigration.cs
+  BranchesViewPermissionMigration.cs
+  ChandTravelsDemoTenantMigration.cs
+  ClientTripBillingMigration.cs
+  CompanyFeatureRegistryMigration.cs
+  CustomerInvoicesMigration.cs
+  DashboardBuilderFoundationMigration.cs
+  DatabaseMigrationRegistry.cs
+  DatabaseMigrationRunner.cs
+  DataScopeFoundationMigration.cs
+  DriverAppSosMigration.cs
+  DriverDeviceRegistrationMigration.cs
+  DriverFuelReceiptMigration.cs
+  DriverInspectionMigration.cs
+  DriverManagerRoleTemplateMigration.cs
+  DriverMobileSyncMigration.cs
+  DriverPerformanceMigration.cs
+  DriverPerformanceNavMenuMigration.cs
+  DriverPerformanceScoringMigration.cs
+  DriverProviderVerificationMigration.cs
+  DriverSettlementsMigration.cs
+  DriverStatsPerformanceIndexesMigration.cs
+  DriverTelematicsEnforcementMigration.cs
+  DriverTripFeedbackMigration.cs
+  DriverVerificationMigration.cs
+  DriverWalletMigration.cs
+  DriverWalletPermissionsMigration.cs
+  DropTenantWhiteLabelBrandingMigration.cs
+  ElectricFleetDemoSeedMigration.cs
+  ElectricFleetNavMenuMigration.cs
+  FatigueDetectionMigration.cs
+  FeatureManagementMigration.cs
+  FleetAlertMaintenancePermissionsMigration.cs
+  FleetAssignmentRepairMigration.cs
+  FleetComplianceMigration.cs
+  FleetEvAnomalyMigration.cs
+  FleetListCompanyScopeMigration.cs
+  FleetSchemaMigration.cs
+  FleetTrackingRenameMigration.cs
+  FuelFraudDetectionMigration.cs
+  FuelObdTelemetryMigration.cs
+  FuelStationAlertModuleMigration.cs
+  GeofenceManageGpsOperatorMigration.cs
+  GeofenceManagePermissionMigration.cs
+  GeofenceWorkspaceMigration.cs
+  GmeetOfflineSosSmsMigration.cs
+  GpsAddressCacheMigration.cs
+  GpsAddressCachePlaceColumnsMigration.cs
+  GpsAlertAssignmentMigration.cs
+  GpsAlertEventTypeNormalizeMigration.cs
+  GpsAlertsLifecycleV2Migration.cs
+  GpsAlertsPhase8Migration.cs
+  GpsAnalyticsPhase10Migration.cs
+  GpsAutoTripModeMigration.cs
+  GpsCommandApprovePermissionMigration.cs
+  GpsCommandCenterMigration.cs
+  GpsCommandsPhase9Migration.cs
+  GpsCommandsSuperAdminOnlyMigration.cs
+  GpsControlCenterFoundationMigration.cs
+  GpsCoreAndAddOnFeaturesMigration.cs
+  GpsDeviceAssignmentMigration.cs
+  GpsDeviceCommandsMigration.cs
+  GpsDeviceInstallationMigration.cs
+  GpsDevicesTenantMigration.cs
+  GpsDeviceTelemetryMigration.cs
+  GpsDeviceUniqueIdMigration.cs
+  GpsDuplicateTraccarDeviceIdMigration.cs
+  GpsFleetStatusHistoryMigration.cs
+  GpsGeofenceModuleMigration.cs
+  GpsOperatorRoleTemplateMigration.cs
+  GpsPositionQualityMigration.cs
+  GpsSchemaMigration.cs
+  GpsTelemetryFieldsMigration.cs
+  GpsTraccarEventMigration.cs
+  GpsTraccarMigration.cs
+  GpsTrackerBusinessMigration.cs
+  Gt06Ev26rCommandTemplatesMigration.cs
+  Gt06Ev26rDiagnosticCommandsMigration.cs
+  Gt06ModelSpecificCommandPanelMigration.cs
+  HarshBrakingSmsAlertsMigration.cs
+  IDatabaseMigration.cs
+  IgnitionSmsAlertsMigration.cs
+  InvoiceSettlementPermissionsMigration.cs
+  MaintenanceModuleMigration.cs
+  MaintenanceWorkflowV2Migration.cs
+  MaintenanceZoneLinkMigration.cs
+  McpConsoleMenuMigration.cs
+  McpToolExecutionsMigration.cs
+  MenuBuilderFoundationMigration.cs
+  ModuleAiAssistantActiveMigration.cs
+  ModuleAlertPremiumTagsMigration.cs
+  ModuleAlertsRestructureMigration.cs
+  ModuleCatalogCleanupMigration.cs
+  ModuleInvoicesActiveMigration.cs
+  ModuleRegistryMigration.cs
+  ModuleRentalHrComingSoonMigration.cs
+  ModuleRoadSpeedAlertsActiveMigration.cs
+  ModuleRoadSpeedAlertsPremiumAddOnMigration.cs
+  NotificationCenterMigration.cs
+  NotificationCenterV2Migration.cs
+  NotificationEmailTemplatesMigration.cs
+  NotificationLifecycleMigration.cs
+  NotificationMessageSizeMigration.cs
+  NotificationTemplatesTenantEnforceMigration.cs
+  NotificationTenantIsolationMigration.cs
+  OrganizationDesignerMigration.cs
+  OwnerDriverCrudPermissionsMigration.cs
+  OwnerRoleTemplateMigration.cs
+  PasswordResetTokenMigration.cs
+  PerformanceIndexesMigration.cs
+  PermissionEngineFoundationMigration.cs
+  PermissionsFeatureKeyMigration.cs
+  PlatformAdminFoundationMigration.cs
+  PlatformNavigationCleanupMigration.cs
+  PlatformOperatorPermissionsMigration.cs
+  PlatformSchemaMigration.cs
+  PlatformSettingsMigration.cs
+  PortalSchemaMigration.cs
+  PredictiveMaintenanceMigration.cs
+  RoadSpeedLimitCacheMigration.cs
+  RoleManagementFoundationMigration.cs
+  RouteWaypointsMigration.cs
+  SecurityCenterFoundationMigration.cs
+  Sg07AuditTrailTargetTenantAndAppendOnlyMigration.cs
+  SinotrackSt901H02ProtocolMigration.cs
+  SmartOperationsAutomationMigration.cs
+  SosAutoDispatchMigration.cs
+  SubscriptionAccessExpiryMigration.cs
+  SubscriptionBillingLifecycleMigration.cs
+  SubscriptionBillingMigration.cs
+  SubscriptionLicenseMigration.cs
+  SubscriptionManagementMigration.cs
+  SubscriptionManagementMigration.Schema.cs
+  SystemRolePermissionSyncMigration.cs
+  TenantNormalizationMigration.cs
+  TenantSchemaMigration.cs
+  TrackerAnnualSubscriptionMigration.cs
+  TrackerCatalogMigration.cs
+  TrackerRelayMigration.cs
+  TrackerStatusMigration.cs
+  TrackerStoreAndForwardNotesMigration.cs
+  TravelFleetOperationsMenuMigration.cs
+  TravelNavMenuFixMigration.cs
+  TravelNexusBookingsMigration.cs
+  TravelNexusCrmVisaMigration.cs
+  TravelNexusDocumentsMigration.cs
+  TravelNexusFinanceMigration.cs
+  TravelNexusFoundationMigration.cs
+  TravelNexusModuleGrantBackfillMigration.cs
+  TravelNexusRemindersMigration.cs
+  TravelNexusSupplierFinanceMigration.cs
+  TravelNexusUmrahMigration.cs
+  TripEnhancementsMigration.cs
+  TripSmartAssignmentMigration.cs
+  TripsMenuRouteFixMigration.cs
+  TripsModuleMigration.cs
+  TripsPhase2Migration.cs
+  TripsPhase4Migration.cs
+  UserManagementFoundationMigration.cs
+  UserPresenceEnsureMigration.cs
+  VehicleDocumentOcrMigration.cs
+  VehicleDocumentTenantAlignMigration.cs
+  VehicleGeofenceStateMigration.cs
+  VehicleRentalModuleMigration.cs
+  Vg03EngineRelayCapabilityMigration.cs
+  WebsiteCmsEnsureMigration.cs
+  WebsiteCmsMigration.cs
+  WhatsAppAccountAdminMigration.cs
+  WhatsAppCrmLeadMigration.cs
+  WhatsAppDomainFoundationMigration.cs
+  WhatsAppInboxMigration.cs
+  WhatsAppMenuConsolidationMigration.cs
+  WhatsAppPakistanDefaultMigration.cs
+  WhatsAppPhase1GapMigration.cs
+  WhatsAppPhase2AutomationsMigration.cs
+  WhatsAppPhase3SelfServiceMigration.cs
+  WhatsAppPhase4AiAssistMigration.cs
+  WhatsAppTemplatesMigration.cs
+  WorkspaceBuilderFoundationMigration.cs
+ Repositories/
+  Sql/
+   AssignmentChangelogWriter.cs
+   AssignmentSql.cs
+   AssignmentValidationSql.cs
+   DriverAppSql.cs
+   DriverAssignmentOps.cs
+   DriverSql.cs
+   FleetReportSql.cs
+   MaintenanceAlertHelper.cs
+   MaintenanceReportSql.cs
+   MaintenanceSql.cs
+   PartStockSql.cs
+   PlatformBranchSql.cs
+   TripLifecycleSql.cs
+   TripSql.cs
+   VehicleSql.cs
+   WebsitePublicSql.cs
+   WorkOrderGateSql.cs
+  TravelNexus/
+   TravelBookingRepository.cs
+   TravelChecklistRepository.cs
+   TravelCommissionRepository.cs
+   TravelConfigRepository.cs
+   TravelCustomerRepository.cs
+   TravelCustomerSql.cs
+   TravelDashboardRepository.cs
+   TravelDocumentRepository.cs
+   TravelDocumentSql.cs
+   TravelEnquiryRepository.cs
+   TravelGroupRepository.cs
+   TravelHotelRepository.cs
+   TravelInvoiceRepository.cs
+   TravelNumberAllocator.cs
+   TravelPackageRepository.cs
+   TravelPaymentRepository.cs
+   TravelProfitabilityRepository.cs
+   TravelReminderRepository.cs
+   TravelReportRepository.cs
+   TravelSql.cs
+   TravelSupplierBillRepository.cs
+   TravelSupplierPaymentRepository.cs
+   TravelSupplierRepository.cs
+   TravelSupplierSetupRepository.cs
+   TravelTravelerRepository.cs
+   TravelVisaCaseRepository.cs
+  AccidentRiskRepository.cs
+  AiInsightsRepository.cs
+  AssignmentRepository.cs
+  AuditLogRepository.cs
+  AuthRepository.cs
+  BookingRepository.cs
+  CompanyRepository.cs
+  CustomerInvoiceRepository.cs
+  CustomerPortalRepository.cs
+  CustomerRepository.cs
+  DashboardRepository.cs
+  DriverAllowanceRepository.cs
+  DriverAppRepository.cs
+  DriverMobileSyncRepository.cs
+  DriverPerformanceScoringRepository.cs
+  DriverRepository.cs
+  DriverSettlementRepository.cs
+  DriverWalletRepository.cs
+  FatigueDetectionRepository.cs
+  FleetEvAnomalyRepository.cs
+  FleetRepository.cs
+  FleetTripModeRepository.cs
+  FuelFraudRepository.cs
+  FuelLogRepository.cs
+  GeofenceWorkspaceRepository.cs
+  GeofenceWorkspaceRepository.Writes.cs
+  GpsDeviceRepository.CommandCenter.cs
+  GpsDeviceRepository.cs
+  GpsTrackingRepository.cs
+  GpsTrackingRepository.GeofenceRules.cs
+  GpsTrackingRepository.Helpers.cs
+  GpsTrackingRepository.Ingest.cs
+  GpsTrackingRepository.MovedHelpers.cs
+  GpsTrackingRepository.VehicleActivityReport.cs
+  GpsTrackingRepository.WhatsAppProximity.cs
+  MaintenanceModuleRepository.cs
+  MaintenanceRepository.cs
+  MaintenanceWorkflowRepository.cs
+  NotificationRepository.cs
+  PaymentRepository.cs
+  PlatformRepository.Access.cs
+  PlatformRepository.cs
+  PlatformRepository.Dashboard.cs
+  PlatformRepository.Features.cs
+  PlatformRepository.Menu.cs
+  PlatformRepository.Misc.cs
+  PlatformRepository.Modules.cs
+  PlatformRepository.Organization.cs
+  PlatformRepository.SubscriptionBilling.cs
+  PlatformRepository.Subscriptions.cs
+  PlatformRepository.Tenants.cs
+  PlatformRepository.Workspace.cs
+  PricingRepository.cs
+  PublicLeadRepository.cs
+  RentalRepository.cs
+  ReportRepository.cs
+  RouteRepository.cs
+  SettingsRepository.cs
+  SmartAlertRepository.cs
+  SosDispatchRepository.cs
+  SubscriptionRepository.Billing.cs
+  SubscriptionRepository.cs
+  SubscriptionRepository.Operations.cs
+  SubscriptionRepository.Plans.cs
+  SubscriptionRepository.Setup.cs
+  TenantRepository.cs
+  TrackingRepository.cs
+  TripEnhancementsRepository.cs
+  TripFeedbackRepository.cs
+  TripRepository.cs
+  TripSmartAssignmentRepository.cs
+  UserRepository.cs
+  VehicleRepository.cs
+  WebsiteRepository.cs
+  WhatsAppAiAssistAuditRepository.cs
+  WhatsAppAutomationRepository.cs
+  WhatsAppInboxRepository.cs
+  WhatsAppSelfServiceRepository.cs
+  WhatsAppTemplateRepository.cs
  AuditService.cs
+ DatabaseResetService.cs
  DatabaseSeeder.cs
+ DataScopeSql.cs
+ DevDataService.cs
+ GpsDeviceAuthService.cs
+ GpsDeviceLicenseGuard.cs
+ PiiRevealAudit.cs
  SqlConnectionFactory.cs
-Services/NotificationService.cs
-SignalR/TrackingHub.cs
+ SubscriptionLimitGuard.cs
+ TenantLookupService.cs
+ TenantModuleService.cs
+ TenantProvisioningService.cs
+ TenantRolePermissionSeeder.cs
+ TenantRoleSeedService.cs
+Services/
+ AccidentRisk/AccidentRiskProactiveScanner.cs
+ Ai/
+  Conversation/
+   AiConversationContextBuilder.cs
+   AiConversationMemoryService.cs
+   DeferredAiRagRetriever.cs
+  Mcp/
+   AiUntrustedContentSanitizer.cs
+   FleetStatusAnalyticsEnricher.cs
+   McpAllowlist.cs
+   McpDatabaseRecordRouter.cs
+   McpExecutionAmbient.cs
+   McpToolExecutionLogger.cs
+   SheikhGoMcpBridge.cs
+   SheikhGoMcpStdioClient.cs
+  Providers/
+   DeepInfraAiProvider.cs
+   OllamaAiProvider.cs
+  Tools/
+   AiEntityResolver.cs
+   AiToolEngine.cs
+   AssistantPlatformTools.cs
+   AssistantPredictiveTools.cs
+   AssistantReportingTools.cs
+  AiAssistantGateway.cs
+  AiChatAttachmentHelper.cs
+  AiChatGateway.cs
+  AiMcpToolCallingLoop.cs
+  AiTurnPreferences.cs
+  EscalationAndJobs.cs
+  FleetIntelligenceServices.cs
+  NotificationDecisionEngine.cs
+  PredictionCopilotManagement.cs
+  PresenceAndTokens.cs
+ Drivers/
+  DriverTelematicsEnforcementService.cs
+  DriverVerificationOrchestrator.cs
+  NadraCnicVerificationClient.cs
+  UaeKycBackgroundScreeningClient.cs
+ Fatigue/
+  FatigueAlertOrchestrator.cs
+  FatigueEscalationHostedService.cs
+ Google/
+  GoogleMapsApiHelper.cs
+  GooglePlacesNearbyService.cs
+  GooglePlacesPhotoService.cs
+  GoogleRoadsService.cs
+  GoogleRouteOptimizationService.cs
+  GoogleRoutesService.cs
+  GoogleStaticMapsService.cs
+  GoogleStreetViewService.cs
+  GoogleTimeZoneService.cs
+ Gps/
+  AlertModuleGate.cs
+  FleetAnomalyEvaluator.cs
+  FuelFraudVerifier.cs
+  FuelStationStopEvaluator.cs
+  GeofenceAlertNotifier.cs
+  GpsAlertWriter.cs
+  GpsAutomatedCommandService.cs
+  GpsAutoTripHostedService.cs
+  GpsCommandSafetyChecker.cs
+  GpsDeviceTelemetryUpdater.cs
+  GpsFleetHealthCalculator.cs
+  GpsFleetStatusCalculator.cs
+  GpsHarshBrakingAlertDispatch.cs
+  GpsIngestScope.cs
+  GpsPositionIngestionHelper.cs
+  GpsTraccarFleetFetcher.cs
+  GpsTripPersistenceService.cs
+  RoadSpeedAlertEvaluator.cs
+  RoadSpeedLimitLookupService.cs
+  TripVehicleQueryHelper.cs
+ GpsControl/
+  GpsCommandResultParsers.cs
+  GpsCommandTranslator.cs
+  GpsControlCenterService.cs
+  GpsTransportProviders.cs
+ Notifications/
+  ChannelSenders.cs
+  EmailRecipientMailabilityGuard.cs
+  EmailTemplateRenderer.cs
+  FcmHttpV1Client.cs
+  NotificationDispatchHostedService.cs
+  NotificationRecipientResolver.cs
+  NotificationRetentionHostedService.cs
+  NotificationRetentionService.cs
+ Ocr/
+  AzureDocumentIntelligenceProvider.cs
+  AzureUrduToEnglishTranslator.cs
+  CnicRawTextIdentityParser.cs
+  HybridIdentityOcrService.cs
+  OcrHeuristics.cs
+  OcrOptions.cs
+  PaddleOcrProvider.cs
+  TranslatorOptions.cs
+ Payments/
+  ConfiguredPaymentGatewayService.cs
+  EasyPaisaPaymentGatewayService.cs
+  IPaymentGatewayProvider.cs
+  JazzCashPaymentGatewayService.cs
+  PaymentGatewayPaymentRecorder.cs
+  StubDriverCashOutDisbursementService.cs
+ SmartOperations/
+  SmartAlertService.cs
+  SmartOperationsHostedService.cs
+  SmartOpsRuleScanner.cs
+ Sos/SosAutoDispatchService.cs
+ Storage/
+  AzureBlobStorageService.cs
+  AzurePlaybackCoordinateStorage.cs
+  AzureTravelDocumentStorage.cs
+  FileStorageOptions.cs
+  LocalFileStorageService.cs
+  LocalPlaybackCoordinateStorage.cs
+  LocalTravelDocumentStorage.cs
+  TravelDocumentStorageKeys.cs
+  TravelDocumentStorageOptions.cs
+ Subscriptions/
+  EntitlementService.cs
+  SubscriptionAwarePositionIngestion.cs
+  SubscriptionLifecycleRunner.cs
+  SubscriptionOutboxDispatcher.cs
+ TravelNexus/TravelReminderHostedService.cs
+ Trips/TripSmartAssignmentService.cs
+ WhatsApp/
+  ChannelWhatsAppWorkQueue.cs
+  TrackingTokenProtector.cs
+  WhatsAppAutomationSchedulerHostedService.cs
+  WhatsAppAutomationWorkerHostedService.cs
+  WhatsAppCloudApiService.cs
+  WhatsAppInboundWorkerHostedService.cs
+  WhatsAppPaymentNotifier.cs
+  WhatsAppRetentionHostedService.cs
+  WhatsAppWebhookSignature.cs
+  WhatsAppWebhookVerifier.cs
+ ComplianceReminderHostedService.cs
+ ConsoleSmsOtpService.cs
+ DriverVerificationExpiryHostedService.cs
+ GeofenceRuleMonitorHostedService.cs
+ GpsAddressBackfillHostedService.cs
+ GpsAddressLookupHostedService.cs
+ GpsCommandArmingHostedService.cs
+ GpsCommandRetryHostedService.cs
+ GpsDailyRollupHostedService.cs
+ GpsFleetStatusSnapshotHostedService.cs
+ GpsOfflineDetectionHostedService.cs
+ LocationBroadcastService.cs
+ MaintenanceAlertHostedService.cs
+ NominatimReverseGeocodingService.cs
+ NotificationService.cs
+ PortalOtpStore.cs
+ PortalPricingService.cs
+ PredictiveMaintenanceDriverNotifyHostedService.cs
+ StripePaymentGatewayService.cs
+ TenantTimeZoneResolver.cs
+SignalR/
+ NotificationHub.cs
+ TrackingHub.cs
+ TrackingHubMetrics.cs
+ WhatsAppHub.cs
+Traccar/
+ ClockSkewCorrectingTraccarClient.cs
+ TraccarClient.cs
+ TraccarSyncOrchestrator.cs
+ TraccarSyncService.cs
+ TraccarSyncState.cs
+ TraccarTrustedIngest.cs
+ TrackerClockSkewRegistry.cs
+ TrackerRegistrationService.cs
+DependencyInjection.cs
+
+[frameworkPacks]
+Microsoft.AspNetCore.App.Ref
+Microsoft.NETCore.App.Ref
 
 [metadataReferences]
-../../../../../../usr/local/share/dotnet/packs/Microsoft.AspNetCore.App.Ref/10.0.3/ref/net10.0/
- Microsoft.AspNetCore.Antiforgery.dll
- Microsoft.AspNetCore.Authentication.Abstractions.dll
- Microsoft.AspNetCore.Authentication.BearerToken.dll
- Microsoft.AspNetCore.Authentication.Cookies.dll
- Microsoft.AspNetCore.Authentication.Core.dll
- Microsoft.AspNetCore.Authentication.dll
- Microsoft.AspNetCore.Authentication.OAuth.dll
- Microsoft.AspNetCore.Authorization.dll
- Microsoft.AspNetCore.Authorization.Policy.dll
- Microsoft.AspNetCore.Components.Authorization.dll
- Microsoft.AspNetCore.Components.dll
- Microsoft.AspNetCore.Components.Endpoints.dll
- Microsoft.AspNetCore.Components.Forms.dll
- Microsoft.AspNetCore.Components.Server.dll
- Microsoft.AspNetCore.Components.Web.dll
- Microsoft.AspNetCore.Connections.Abstractions.dll
- Microsoft.AspNetCore.CookiePolicy.dll
- Microsoft.AspNetCore.Cors.dll
- Microsoft.AspNetCore.Cryptography.Internal.dll
- Microsoft.AspNetCore.Cryptography.KeyDerivation.dll
- Microsoft.AspNetCore.DataProtection.Abstractions.dll
- Microsoft.AspNetCore.DataProtection.dll
- Microsoft.AspNetCore.DataProtection.Extensions.dll
- Microsoft.AspNetCore.Diagnostics.Abstractions.dll
- Microsoft.AspNetCore.Diagnostics.dll
- Microsoft.AspNetCore.Diagnostics.HealthChecks.dll
- Microsoft.AspNetCore.dll
- Microsoft.AspNetCore.HostFiltering.dll
- Microsoft.AspNetCore.Hosting.Abstractions.dll
- Microsoft.AspNetCore.Hosting.dll
- Microsoft.AspNetCore.Hosting.Server.Abstractions.dll
- Microsoft.AspNetCore.Html.Abstractions.dll
- Microsoft.AspNetCore.Http.Abstractions.dll
- Microsoft.AspNetCore.Http.Connections.Common.dll
- Microsoft.AspNetCore.Http.Connections.dll
- Microsoft.AspNetCore.Http.dll
- Microsoft.AspNetCore.Http.Extensions.dll
- Microsoft.AspNetCore.Http.Features.dll
- Microsoft.AspNetCore.Http.Results.dll
- Microsoft.AspNetCore.HttpLogging.dll
- Microsoft.AspNetCore.HttpOverrides.dll
- Microsoft.AspNetCore.HttpsPolicy.dll
- Microsoft.AspNetCore.Identity.dll
- Microsoft.AspNetCore.Localization.dll
- Microsoft.AspNetCore.Localization.Routing.dll
- Microsoft.AspNetCore.Metadata.dll
- Microsoft.AspNetCore.Mvc.Abstractions.dll
- Microsoft.AspNetCore.Mvc.ApiExplorer.dll
- Microsoft.AspNetCore.Mvc.Core.dll
- Microsoft.AspNetCore.Mvc.Cors.dll
- Microsoft.AspNetCore.Mvc.DataAnnotations.dll
- Microsoft.AspNetCore.Mvc.dll
- Microsoft.AspNetCore.Mvc.Formatters.Json.dll
- Microsoft.AspNetCore.Mvc.Formatters.Xml.dll
- Microsoft.AspNetCore.Mvc.Localization.dll
- Microsoft.AspNetCore.Mvc.Razor.dll
- Microsoft.AspNetCore.Mvc.RazorPages.dll
- Microsoft.AspNetCore.Mvc.TagHelpers.dll
- Microsoft.AspNetCore.Mvc.ViewFeatures.dll
- Microsoft.AspNetCore.OutputCaching.dll
- Microsoft.AspNetCore.RateLimiting.dll
- Microsoft.AspNetCore.Razor.dll
- Microsoft.AspNetCore.Razor.Runtime.dll
- Microsoft.AspNetCore.RequestDecompression.dll
- Microsoft.AspNetCore.ResponseCaching.Abstractions.dll
- Microsoft.AspNetCore.ResponseCaching.dll
- Microsoft.AspNetCore.ResponseCompression.dll
- Microsoft.AspNetCore.Rewrite.dll
- Microsoft.AspNetCore.Routing.Abstractions.dll
- Microsoft.AspNetCore.Routing.dll
- Microsoft.AspNetCore.Server.HttpSys.dll
- Microsoft.AspNetCore.Server.IIS.dll
- Microsoft.AspNetCore.Server.IISIntegration.dll
- Microsoft.AspNetCore.Server.Kestrel.Core.dll
- Microsoft.AspNetCore.Server.Kestrel.dll
- Microsoft.AspNetCore.Server.Kestrel.Transport.NamedPipes.dll
- Microsoft.AspNetCore.Server.Kestrel.Transport.Quic.dll
- Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets.dll
- Microsoft.AspNetCore.Session.dll
- Microsoft.AspNetCore.SignalR.Common.dll
- Microsoft.AspNetCore.SignalR.Core.dll
- Microsoft.AspNetCore.SignalR.dll
- Microsoft.AspNetCore.SignalR.Protocols.Json.dll
- Microsoft.AspNetCore.StaticAssets.dll
- Microsoft.AspNetCore.StaticFiles.dll
- Microsoft.AspNetCore.WebSockets.dll
- Microsoft.AspNetCore.WebUtilities.dll
- Microsoft.Extensions.Caching.Abstractions.dll
- Microsoft.Extensions.Caching.Memory.dll
- Microsoft.Extensions.Configuration.Abstractions.dll
- Microsoft.Extensions.Configuration.Binder.dll
- Microsoft.Extensions.Configuration.CommandLine.dll
- Microsoft.Extensions.Configuration.dll
- Microsoft.Extensions.Configuration.EnvironmentVariables.dll
- Microsoft.Extensions.Configuration.FileExtensions.dll
- Microsoft.Extensions.Configuration.Ini.dll
- Microsoft.Extensions.Configuration.Json.dll
- Microsoft.Extensions.Configuration.KeyPerFile.dll
- Microsoft.Extensions.Configuration.UserSecrets.dll
- Microsoft.Extensions.Configuration.Xml.dll
- Microsoft.Extensions.DependencyInjection.Abstractions.dll
- Microsoft.Extensions.DependencyInjection.dll
- Microsoft.Extensions.Diagnostics.Abstractions.dll
- Microsoft.Extensions.Diagnostics.dll
- Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions.dll
- Microsoft.Extensions.Diagnostics.HealthChecks.dll
- Microsoft.Extensions.Features.dll
- Microsoft.Extensions.FileProviders.Abstractions.dll
- Microsoft.Extensions.FileProviders.Composite.dll
- Microsoft.Extensions.FileProviders.Embedded.dll
- Microsoft.Extensions.FileProviders.Physical.dll
- Microsoft.Extensions.FileSystemGlobbing.dll
- Microsoft.Extensions.Hosting.Abstractions.dll
- Microsoft.Extensions.Hosting.dll
- Microsoft.Extensions.Http.dll
- Microsoft.Extensions.Identity.Core.dll
- Microsoft.Extensions.Identity.Stores.dll
- Microsoft.Extensions.Localization.Abstractions.dll
- Microsoft.Extensions.Localization.dll
- Microsoft.Extensions.Logging.Abstractions.dll
- Microsoft.Extensions.Logging.Configuration.dll
- Microsoft.Extensions.Logging.Console.dll
- Microsoft.Extensions.Logging.Debug.dll
- Microsoft.Extensions.Logging.dll
- Microsoft.Extensions.Logging.EventLog.dll
- Microsoft.Extensions.Logging.EventSource.dll
- Microsoft.Extensions.Logging.TraceSource.dll
- Microsoft.Extensions.ObjectPool.dll
- Microsoft.Extensions.Options.ConfigurationExtensions.dll
- Microsoft.Extensions.Options.DataAnnotations.dll
- Microsoft.Extensions.Options.dll
- Microsoft.Extensions.Primitives.dll
- Microsoft.Extensions.Validation.dll
- Microsoft.Extensions.WebEncoders.dll
- Microsoft.JSInterop.dll
- Microsoft.Net.Http.Headers.dll
- System.Diagnostics.EventLog.dll
- System.Formats.Cbor.dll
- System.Security.Cryptography.Xml.dll
- System.Threading.RateLimiting.dll
-../../../../../../usr/local/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.3/ref/net10.0/
- Microsoft.CSharp.dll
- Microsoft.VisualBasic.Core.dll
- Microsoft.VisualBasic.dll
- Microsoft.Win32.Primitives.dll
- Microsoft.Win32.Registry.dll
- mscorlib.dll
- netstandard.dll
- System.AppContext.dll
- System.Buffers.dll
- System.Collections.Concurrent.dll
- System.Collections.dll
- System.Collections.Immutable.dll
- System.Collections.NonGeneric.dll
- System.Collections.Specialized.dll
- System.ComponentModel.Annotations.dll
- System.ComponentModel.DataAnnotations.dll
- System.ComponentModel.dll
- System.ComponentModel.EventBasedAsync.dll
- System.ComponentModel.Primitives.dll
- System.ComponentModel.TypeConverter.dll
- System.Configuration.dll
- System.Console.dll
- System.Core.dll
- System.Data.Common.dll
- System.Data.DataSetExtensions.dll
- System.Data.dll
- System.Diagnostics.Contracts.dll
- System.Diagnostics.Debug.dll
- System.Diagnostics.DiagnosticSource.dll
- System.Diagnostics.FileVersionInfo.dll
- System.Diagnostics.Process.dll
- System.Diagnostics.StackTrace.dll
- System.Diagnostics.TextWriterTraceListener.dll
- System.Diagnostics.Tools.dll
- System.Diagnostics.TraceSource.dll
- System.Diagnostics.Tracing.dll
- System.dll
- System.Drawing.dll
- System.Drawing.Primitives.dll
- System.Dynamic.Runtime.dll
- System.Formats.Asn1.dll
- System.Formats.Tar.dll
- System.Globalization.Calendars.dll
- System.Globalization.dll
- System.Globalization.Extensions.dll
- System.IO.Compression.Brotli.dll
- System.IO.Compression.dll
- System.IO.Compression.FileSystem.dll
- System.IO.Compression.ZipFile.dll
- System.IO.dll
- System.IO.FileSystem.AccessControl.dll
- System.IO.FileSystem.dll
- System.IO.FileSystem.DriveInfo.dll
- System.IO.FileSystem.Primitives.dll
- System.IO.FileSystem.Watcher.dll
- System.IO.IsolatedStorage.dll
- System.IO.MemoryMappedFiles.dll
- System.IO.Pipelines.dll
- System.IO.Pipes.AccessControl.dll
- System.IO.Pipes.dll
- System.IO.UnmanagedMemoryStream.dll
- System.Linq.AsyncEnumerable.dll
- System.Linq.dll
- System.Linq.Expressions.dll
- System.Linq.Parallel.dll
- System.Linq.Queryable.dll
- System.Memory.dll
- System.Net.dll
- System.Net.Http.dll
- System.Net.Http.Json.dll
- System.Net.HttpListener.dll
- System.Net.Mail.dll
- System.Net.NameResolution.dll
- System.Net.NetworkInformation.dll
- System.Net.Ping.dll
- System.Net.Primitives.dll
- System.Net.Quic.dll
- System.Net.Requests.dll
- System.Net.Security.dll
- System.Net.ServerSentEvents.dll
- System.Net.ServicePoint.dll
- System.Net.Sockets.dll
- System.Net.WebClient.dll
- System.Net.WebHeaderCollection.dll
- System.Net.WebProxy.dll
- System.Net.WebSockets.Client.dll
- System.Net.WebSockets.dll
- System.Numerics.dll
- System.Numerics.Vectors.dll
- System.ObjectModel.dll
- System.Reflection.DispatchProxy.dll
- System.Reflection.dll
- System.Reflection.Emit.dll
- System.Reflection.Emit.ILGeneration.dll
- System.Reflection.Emit.Lightweight.dll
- System.Reflection.Extensions.dll
- System.Reflection.Metadata.dll
- System.Reflection.Primitives.dll
- System.Reflection.TypeExtensions.dll
- System.Resources.Reader.dll
- System.Resources.ResourceManager.dll
- System.Resources.Writer.dll
- System.Runtime.CompilerServices.Unsafe.dll
- System.Runtime.CompilerServices.VisualC.dll
- System.Runtime.dll
- System.Runtime.Extensions.dll
- System.Runtime.Handles.dll
- System.Runtime.InteropServices.dll
- System.Runtime.InteropServices.JavaScript.dll
- System.Runtime.InteropServices.RuntimeInformation.dll
- System.Runtime.Intrinsics.dll
- System.Runtime.Loader.dll
- System.Runtime.Numerics.dll
- System.Runtime.Serialization.dll
- System.Runtime.Serialization.Formatters.dll
- System.Runtime.Serialization.Json.dll
- System.Runtime.Serialization.Primitives.dll
- System.Runtime.Serialization.Xml.dll
- System.Security.AccessControl.dll
- System.Security.Claims.dll
- System.Security.Cryptography.Algorithms.dll
- System.Security.Cryptography.Cng.dll
- System.Security.Cryptography.Csp.dll
- System.Security.Cryptography.dll
- System.Security.Cryptography.Encoding.dll
- System.Security.Cryptography.OpenSsl.dll
- System.Security.Cryptography.Primitives.dll
- System.Security.Cryptography.X509Certificates.dll
- System.Security.dll
- System.Security.Principal.dll
- System.Security.Principal.Windows.dll
- System.Security.SecureString.dll
- System.ServiceModel.Web.dll
- System.ServiceProcess.dll
- System.Text.Encoding.CodePages.dll
- System.Text.Encoding.dll
- System.Text.Encoding.Extensions.dll
- System.Text.Encodings.Web.dll
- System.Text.Json.dll
- System.Text.RegularExpressions.dll
- System.Threading.AccessControl.dll
- System.Threading.Channels.dll
- System.Threading.dll
- System.Threading.Overlapped.dll
- System.Threading.Tasks.Dataflow.dll
- System.Threading.Tasks.dll
- System.Threading.Tasks.Extensions.dll
- System.Threading.Tasks.Parallel.dll
- System.Threading.Thread.dll
- System.Threading.ThreadPool.dll
- System.Threading.Timer.dll
- System.Transactions.dll
- System.Transactions.Local.dll
- System.ValueTuple.dll
- System.Web.dll
- System.Web.HttpUtility.dll
- System.Windows.dll
- System.Xml.dll
- System.Xml.Linq.dll
- System.Xml.ReaderWriter.dll
- System.Xml.Serialization.dll
- System.Xml.XDocument.dll
- System.Xml.XmlDocument.dll
- System.Xml.XmlSerializer.dll
- System.Xml.XPath.dll
- System.Xml.XPath.XDocument.dll
- WindowsBase.dll
 ../
  SheikhTravelSystem.Application/obj/Debug/net10.0/ref/SheikhTravelSystem.Application.dll
  SheikhTravelSystem.Domain/obj/Debug/net10.0/ref/SheikhTravelSystem.Domain.dll
 <NUGET>/
- azure.core/1.38.0/lib/net6.0/Azure.Core.dll
+ azure.ai.formrecognizer/4.1.0/lib/netstandard2.0/Azure.AI.FormRecognizer.dll
+ azure.core/1.44.1/lib/net6.0/Azure.Core.dll
  azure.identity/1.11.4/lib/netstandard2.0/Azure.Identity.dll
+ azure.storage.blobs/12.24.0/lib/net8.0/Azure.Storage.Blobs.dll
+ azure.storage.common/12.23.0/lib/net8.0/Azure.Storage.Common.dll
  bcrypt.net-next/4.0.3/lib/net6.0/BCrypt.Net-Next.dll
+ bouncycastle.cryptography/2.6.2/lib/net6.0/BouncyCastle.Cryptography.dll
  dapper/2.0.35/lib/netstandard2.0/Dapper.dll
+ dnsclient/1.8.0/lib/net8.0/DnsClient.dll
  fluentvalidation/11.9.2/lib/net8.0/FluentValidation.dll
+ mailkit/4.17.0/lib/net10.0/MailKit.dll
  mediatr.contracts/1.0.1/lib/netstandard2.0/MediatR.Contracts.dll
  mediatr.extensions.microsoft.dependencyinjection/11.1.0/lib/netstandard2.1/MediatR.Extensions.Microsoft.DependencyInjection.dll
  mediatr/11.1.0/lib/netstandard2.1/MediatR.dll
  microsoft.aspnetcore.authentication.jwtbearer/8.0.19/lib/net8.0/Microsoft.AspNetCore.Authentication.JwtBearer.dll
- microsoft.bcl.asyncinterfaces/1.1.1/ref/netstandard2.1/Microsoft.Bcl.AsyncInterfaces.dll
+ microsoft.bcl.asyncinterfaces/6.0.0/lib/netstandard2.1/Microsoft.Bcl.AsyncInterfaces.dll
  microsoft.data.sqlclient/5.1.6/ref/net6.0/Microsoft.Data.SqlClient.dll
+ microsoft.extensions.caching.stackexchangeredis/9.0.0/lib/net9.0/Microsoft.Extensions.Caching.StackExchangeRedis.dll
  microsoft.identity.client.extensions.msal/4.61.3/lib/net6.0/Microsoft.Identity.Client.Extensions.Msal.dll
  microsoft.identity.client/4.61.3/lib/net6.0/Microsoft.Identity.Client.dll
  microsoft.identitymodel.abstractions/7.1.2/lib/net8.0/Microsoft.IdentityModel.Abstractions.dll
@@ -406,36 +627,41 @@ SignalR/TrackingHub.cs
  microsoft.identitymodel.protocols/7.1.2/lib/net8.0/Microsoft.IdentityModel.Protocols.dll
  microsoft.identitymodel.tokens/7.1.2/lib/net8.0/Microsoft.IdentityModel.Tokens.dll
  microsoft.sqlserver.server/1.0.0/lib/netstandard2.0/Microsoft.SqlServer.Server.dll
+ mimekit/4.17.0/lib/net10.0/MimeKit.dll
+ newtonsoft.json/13.0.3/lib/net6.0/Newtonsoft.Json.dll
+ pipelines.sockets.unofficial/2.2.8/lib/net5.0/Pipelines.Sockets.Unofficial.dll
  serilog.extensions.hosting/10.0.0/lib/net10.0/Serilog.Extensions.Hosting.dll
  serilog.extensions.logging/10.0.0/lib/net10.0/Serilog.Extensions.Logging.dll
  serilog.sinks.console/6.0.0/lib/net8.0/Serilog.Sinks.Console.dll
  serilog.sinks.file/6.0.0/lib/net8.0/Serilog.Sinks.File.dll
  serilog/4.3.0/lib/net9.0/Serilog.dll
- system.clientmodel/1.0.0/lib/net6.0/System.ClientModel.dll
+ stackexchange.redis/2.7.27/lib/net6.0/StackExchange.Redis.dll
+ stripe.net/51.2.0/lib/net9.0/Stripe.net.dll
+ system.clientmodel/1.1.0/lib/net6.0/System.ClientModel.dll
+ system.configuration.configurationmanager/9.0.0/lib/net9.0/System.Configuration.ConfigurationManager.dll
  system.identitymodel.tokens.jwt/7.1.2/lib/net8.0/System.IdentityModel.Tokens.Jwt.dll
- system.memory.data/1.0.2/lib/netstandard2.0/System.Memory.Data.dll
- system.security.cryptography.protecteddata/6.0.0/lib/net6.0/System.Security.Cryptography.ProtectedData.dll
+ system.io.hashing/6.0.0/lib/net6.0/System.IO.Hashing.dll
+ system.memory.data/6.0.0/lib/net6.0/System.Memory.Data.dll
+ system.security.cryptography.pkcs/10.0.14/lib/net10.0/System.Security.Cryptography.Pkcs.dll
+ system.security.cryptography.protecteddata/9.0.0/lib/net9.0/System.Security.Cryptography.ProtectedData.dll
 
 [analyzerReferences]
-../../../../../../usr/local/share/dotnet/packs/Microsoft.AspNetCore.App.Ref/10.0.3/analyzers/dotnet/cs/
- Microsoft.AspNetCore.App.Analyzers.dll
- Microsoft.AspNetCore.App.CodeFixes.dll
- Microsoft.AspNetCore.App.SourceGenerators.dll
- Microsoft.AspNetCore.Components.Analyzers.dll
- Microsoft.Extensions.Logging.Generators.dll
- Microsoft.Extensions.Options.SourceGeneration.dll
- Microsoft.Extensions.Validation.ValidationsGenerator.dll
-../../../../../../usr/local/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.3/analyzers/dotnet/cs/
- Microsoft.Interop.ComInterfaceGenerator.dll
- Microsoft.Interop.JavaScript.JSImportGenerator.dll
- Microsoft.Interop.LibraryImportGenerator.dll
- Microsoft.Interop.SourceGeneration.dll
- System.Text.Json.SourceGeneration.dll
- System.Text.RegularExpressions.Generator.dll
-../../../../../../usr/local/share/dotnet/sdk/10.0.103/Sdks/Microsoft.NET.Sdk/analyzers/
+<NETSDK>/Sdks/Microsoft.NET.Sdk/analyzers/
  Microsoft.CodeAnalysis.CSharp.NetAnalyzers.dll
  Microsoft.CodeAnalysis.NetAnalyzers.dll
 
+[sdkAnalyzerConfigPolicy]
+Microsoft.NET.Sdk/analyzers
+
 [analyzerConfigFiles]
-../../../../../../usr/local/share/dotnet/sdk/10.0.103/Sdks/Microsoft.NET.Sdk/analyzers/build/config/analysislevel_10_default.globalconfig
 obj/Debug/net10.0/SheikhTravelSystem.Infrastructure.GeneratedMSBuildEditorConfig.editorconfig
+
+[projectReferences]
+../
+ SheikhTravelSystem.Application/SheikhTravelSystem.Application.csproj
+ SheikhTravelSystem.Domain/SheikhTravelSystem.Domain.csproj
+
+[capabilities]
+NativeAOT
+Pack
+SupportsHotReload

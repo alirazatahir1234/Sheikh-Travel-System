@@ -105,6 +105,178 @@ class _NewInspectionTabState extends ConsumerState<_NewInspectionTab> {
     super.dispose();
   }
 
+  /// Section label icons per Stitch Teal Velocity design.
+  static const _sectionIcons = <String, IconData>{
+    'Exterior & Glass': Icons.directions_car_outlined,
+    'Cabin & Chauffeur Protocol': Icons.airline_seat_recline_extra_outlined,
+    'Mechanical & Safety': Icons.build_outlined,
+    'Compliance & Verification': Icons.verified_user_outlined,
+    'General': Icons.checklist_rounded,
+  };
+
+  List<Widget> _buildGroupedChecklist(
+    BuildContext context,
+    InspectionTemplate template,
+  ) {
+    final groups = groupByCategory(template.items);
+    final widgets = <Widget>[];
+    var sectionIndex = 0;
+    final sectionLabels = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+
+    for (final entry in groups.entries) {
+      final category = entry.key;
+      final items = entry.value;
+      final checked = items.where((i) =>
+          _results[i.key]?.status == 'Pass').length;
+      final label = sectionIndex < sectionLabels.length
+          ? sectionLabels[sectionIndex]
+          : '${sectionIndex + 1}';
+      final icon = _sectionIcons[category] ?? Icons.checklist_rounded;
+
+      // Section header
+      widgets.add(
+        Container(
+          margin: EdgeInsets.only(bottom: 8, top: sectionIndex > 0 ? 12 : 0),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: AppColors.primary.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(AppRadii.sm),
+          ),
+          child: Row(
+            children: [
+              Icon(icon, size: 18, color: AppColors.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '$label. $category',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: context.sg.textPrimary,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: checked == items.length
+                      ? AppColors.success.withValues(alpha: 0.15)
+                      : AppColors.chipBg,
+                  borderRadius: BorderRadius.circular(AppRadii.pill),
+                ),
+                child: Text(
+                  '$checked / ${items.length} Checked',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: checked == items.length
+                        ? AppColors.success
+                        : context.sg.textSecondary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      // Items in this section
+      for (final item in items) {
+        final result = _results[item.key]!;
+        final isPassed = result.status == 'Pass';
+        widgets.add(
+          Card(
+            margin: const EdgeInsets.only(bottom: 6),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        isPassed
+                            ? Icons.check_box_rounded
+                            : Icons.check_box_outline_blank_rounded,
+                        color: isPassed
+                            ? AppColors.success
+                            : context.sg.textMuted,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          item.required ? '${item.label} *' : item.label,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ),
+                      // Status badge
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _statusBadgeColor(result.status)
+                              .withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(AppRadii.pill),
+                        ),
+                        child: Text(
+                          result.status.toUpperCase(),
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: _statusBadgeColor(result.status),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (item.description != null) ...[
+                    const SizedBox(height: 4),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 28),
+                      child: Text(
+                        item.description!,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: context.sg.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 8),
+                  SegmentedButton<String>(
+                    segments: const [
+                      ButtonSegment(value: 'Pass', label: Text('Pass')),
+                      ButtonSegment(value: 'Warning', label: Text('Warn')),
+                      ButtonSegment(value: 'Fail', label: Text('Fail')),
+                    ],
+                    selected: {result.status},
+                    onSelectionChanged: (s) =>
+                        setState(() => result.status = s.first),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      }
+      sectionIndex++;
+    }
+    return widgets;
+  }
+
+  Color _statusBadgeColor(String status) => switch (status) {
+        'Pass' => AppColors.success,
+        'Warning' => AppColors.warning,
+        'Fail' => AppColors.error,
+        _ => AppColors.primary,
+      };
+
   void _ensureResults(InspectionTemplate template) {
     for (final item in template.items) {
       _results.putIfAbsent(
@@ -258,38 +430,60 @@ class _NewInspectionTabState extends ConsumerState<_NewInspectionTab> {
               helperExample: 'e.g. 45210',
             ),
             const SizedBox(height: 16),
-            const Text('Checklist',
-                style: TextStyle(fontWeight: FontWeight.w700)),
-            const SizedBox(height: 8),
-            ...template.items.map((item) {
-              final result = _results[item.key]!;
-              return Card(
-                margin: const EdgeInsets.only(bottom: 8),
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+            // Progress bar
+            Builder(builder: (context) {
+              final total = template.items.length;
+              final checked = _results.values.where((r) => r.status == 'Pass').length;
+              final pct = total > 0 ? (checked / total * 100).round() : 0;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
                     children: [
                       Text(
-                        item.required ? '${item.label} *' : item.label,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
+                        '$checked of $total Checked',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: context.sg.textPrimary,
+                        ),
                       ),
-                      const SizedBox(height: 8),
-                      SegmentedButton<String>(
-                        segments: const [
-                          ButtonSegment(value: 'Pass', label: Text('Pass')),
-                          ButtonSegment(value: 'Warning', label: Text('Warn')),
-                          ButtonSegment(value: 'Fail', label: Text('Fail')),
-                        ],
-                        selected: {result.status},
-                        onSelectionChanged: (s) =>
-                            setState(() => result.status = s.first),
+                      Text(
+                        '  (${total - checked} remaining)',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: context.sg.textSecondary,
+                        ),
+                      ),
+                      const Spacer(),
+                      Text(
+                        '$pct%',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.primary,
+                        ),
                       ),
                     ],
                   ),
-                ),
+                  const SizedBox(height: 6),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: total > 0 ? checked / total : 0,
+                      minHeight: 6,
+                      backgroundColor: AppColors.chipBg,
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        pct == 100 ? AppColors.success : AppColors.primary,
+                      ),
+                    ),
+                  ),
+                ],
               );
             }),
+            const SizedBox(height: 16),
+            // Grouped checklist sections per Stitch design
+            ..._buildGroupedChecklist(context, template),
             const SizedBox(height: 8),
             const Text('Photos', style: TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),

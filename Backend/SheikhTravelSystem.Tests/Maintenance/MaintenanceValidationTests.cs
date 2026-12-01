@@ -69,8 +69,9 @@ public class MaintenanceValidationTests
     }
 
     [Theory]
-    [InlineData("Open", true)]
+    [InlineData("Open", false)]
     [InlineData("Approved", true)]
+    [InlineData("InProgress", true)]
     [InlineData("Rejected", false)]
     public void CanConvert_MatchesExpected(string status, bool expected)
     {

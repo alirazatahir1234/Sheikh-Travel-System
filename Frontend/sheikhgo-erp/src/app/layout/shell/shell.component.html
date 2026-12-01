@@ -173,7 +173,7 @@
   </aside>
 
   <!-- Main area -->
-  <section class="stb-main">
+  <section class="stb-main" [class.stb-main--ai-docked]="aiChatOpen">
     <header class="stb-topbar">
       <button mat-icon-button
               type="button"
@@ -226,6 +226,17 @@
       </div>
 
       <div class="stb-topbar-actions">
+        <button *ngIf="showAiAssistantChip"
+                type="button"
+                class="stb-ai-chip"
+                [class.is-open]="aiChatOpen"
+                [attr.aria-expanded]="aiChatOpen"
+                aria-controls="sg-ai-dock"
+                (click)="aiChatOpen ? closeAiChat() : openAiChat($event)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9l-4.7 1.8L12 15.5l-1.8-4.7L5.5 9l4.7-1.3z"/></svg>
+          <span class="stb-ai-chip__label">SheikhGo AI</span>
+          <kbd class="stb-ai-chip__kbd">{{ aiShortcutLabel }}</kbd>
+        </button>
         <app-tenant-switcher></app-tenant-switcher>
         <button mat-icon-button class="stb-icon-btn stb-topbar-help" matTooltip="Help" aria-label="Help" (click)="openHelp()">
           <mat-icon>help_outline</mat-icon>
@@ -280,7 +291,7 @@
     *ngIf="showAiAssistantFab"
     type="button"
     class="stb-ai-fab"
-    aria-label="Ask GoFleet AI"
+    aria-label="Ask SheikhGo AI"
     aria-haspopup="dialog"
     (click)="openAiChat($event)">
     <span class="stb-ai-fab__glow" aria-hidden="true"></span>
@@ -298,25 +309,23 @@
         <span class="stb-ai-fab__sparkle stb-ai-fab__sparkle--lg"></span>
         <span class="stb-ai-fab__sparkle stb-ai-fab__sparkle--sm"></span>
       </span>
-      <span class="stb-ai-fab__tooltip-text">Ask GoFleet AI</span>
+      <span class="stb-ai-fab__tooltip-text">Ask SheikhGo AI</span>
     </span>
   </button>
 
-  <div class="stb-ai-chat-backdrop" *ngIf="aiChatOpen" (click)="closeAiChat()" aria-hidden="true"></div>
+  <!-- Docked SheikhGo AI (design canvas screen 1): sits beside the page on wide screens, full screen on phones. -->
+  <div class="stb-ai-dock-backdrop" *ngIf="aiChatOpen" (click)="closeAiChat()" aria-hidden="true"></div>
   <aside
-    class="stb-ai-chat-panel stb-ai-chat-panel--workspace"
+    id="sg-ai-dock"
+    class="stb-ai-dock"
     *ngIf="aiChatOpen"
-    role="dialog"
-    aria-label="SheikhGo AI Assistant"
+    aria-label="SheikhGo AI"
     (click)="$event.stopPropagation()">
-    <div class="stb-ai-chat-panel-body stb-ai-chat-panel-body--workspace">
-      <app-ai-chat
-        [compact]="true"
-        [workspace]="true"
-        (closeWorkspace)="closeAiChat()"
-        (expandWorkspace)="openAiChatFullPage()">
-      </app-ai-chat>
-    </div>
+    <app-ai-dock
+      variant="dock"
+      (closeDock)="closeAiChat()"
+      (expand)="openAiChatFullPage()">
+    </app-ai-dock>
   </aside>
 
   <!-- Floating notification drawer (bell) -->

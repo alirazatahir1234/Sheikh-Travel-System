@@ -57,14 +57,14 @@ abstract class AiAssistantCatalog {
       subtitle: 'Trip status and details',
       prompt: "Summarize today's trips",
       icon: Icons.route_rounded,
-      accent: Color(0xFF0D9488),
+      accent: Color(0xFF0E4B52),
     ),
     AiAssistantFeature(
       title: 'Reports & Insights',
       subtitle: 'Performance and analytics',
       prompt: 'Give me fleet performance insights for this week',
       icon: Icons.bar_chart_rounded,
-      accent: Color(0xFF14B8A6),
+      accent: Color(0xFF26C6B2),
     ),
     AiAssistantFeature(
       title: 'Drivers',

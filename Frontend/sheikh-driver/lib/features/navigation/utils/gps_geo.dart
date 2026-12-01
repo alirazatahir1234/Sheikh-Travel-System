@@ -10,9 +10,9 @@ class GpsStatusColors {
   static const parked = 0xFF3B82F6;
   static const offline = 0xFF64748B;
   static const sos = 0xFFDC2626;
-  static const route = 0xFF0D9488;
+  static const route = 0xFF0E4B52;
   static const pickup = 0xFF10B981;
-  static const dropoff = 0xFFEF4444;
+  static const dropoff = 0xFFDC2626;
 }
 
 /// Matches backend `GpsPositionIngestionHelper.MovingSpeedKmh` / ERP util.

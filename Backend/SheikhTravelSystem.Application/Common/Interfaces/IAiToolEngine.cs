@@ -56,3 +56,27 @@ public record AiToolExecutionResult(
     object? Data = null,
     bool PendingConfirmation = false,
     string? Error = null);
+
+/// <summary>
+/// A backend tool the model may call by name during the tool-calling loop (next to the MCP
+/// tools). Tenant and user always come from the login; arguments come from the model and are
+/// untrusted. Read-only by contract.
+/// </summary>
+public interface IAiCallableTool
+{
+    string Name { get; }
+    string Description { get; }
+    /// <summary>JSON-schema object for the tool's arguments.</summary>
+    object ParametersSchema { get; }
+    /// <summary>Permission the caller needs, e.g. <c>GPS.View</c>.</summary>
+    string RequiredPermission { get; }
+    /// <summary>When true the router resolves <c>vehicle</c> / <c>vehicleId</c> (or the page vehicle) into <see cref="AiToolExecutionContext.VehicleId"/>.</summary>
+    bool TakesVehicle { get; }
+    /// <summary>When true a vehicle is required; without one the tool answers for the whole fleet.</summary>
+    bool RequiresVehicle { get; }
+
+    Task<AiToolExecutionResult> ExecuteAsync(
+        AiToolExecutionContext context,
+        IReadOnlyDictionary<string, object?> args,
+        CancellationToken cancellationToken = default);
+}

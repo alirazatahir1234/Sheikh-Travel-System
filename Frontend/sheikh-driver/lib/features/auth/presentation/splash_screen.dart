@@ -4,24 +4,28 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import '../../../core/constants/app_brand.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../../shared/widgets/sg_brand_loader.dart';
 import '../data/auth_repository.dart';
+import 'onboarding_screen.dart';
 
 /// Long enough for the logo animation to register, short enough not to add
 /// a fixed 2 s to every cold start (it followed the native splash and the
 /// integrity-check loader).
 const kSplashMinDisplay = Duration(milliseconds: 700);
 const kSplashMaxAuthWait = Duration(seconds: 3);
-const kSplashTagline = 'SheikhGo Tracking — owners & drivers';
+const kSplashTagline = 'Executive Fleet Management';
 
 /// Resolves post-splash route (testable).
 String resolveSplashRoute({
   required bool isLoggedIn,
   required bool sessionExpired,
+  required bool onboardingComplete,
 }) {
   if (isLoggedIn) return '/dashboard';
   if (sessionExpired) return '/session-expired';
+  if (!onboardingComplete) return '/onboarding';
   return '/login';
 }
 
@@ -80,9 +84,13 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     }
     if (!mounted) return;
 
+    final onboarded = await isOnboardingComplete();
+    if (!mounted) return;
+
     final destination = resolveSplashRoute(
       isLoggedIn: auth.isLoggedIn,
       sessionExpired: auth.sessionExpired,
+      onboardingComplete: onboarded,
     );
     context.go(destination);
   }
@@ -137,23 +145,28 @@ class SplashBrandPanel extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          if (isDark)
-            Align(
-              alignment: Alignment.bottomCenter,
-              child: Container(
-                height: 220,
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: Alignment.bottomCenter,
-                    radius: 1.1,
-                    colors: [
-                      AppColors.primary.withValues(alpha: 0.22),
-                      Colors.transparent,
-                    ],
-                  ),
+          // Mint glow at bottom — executive ambient light
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: Container(
+              height: 260,
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: Alignment.bottomCenter,
+                  radius: 1.2,
+                  colors: isDark
+                      ? [
+                          AppColors.primaryLight.withValues(alpha: 0.18),
+                          Colors.transparent,
+                        ]
+                      : [
+                          AppColors.primaryLight.withValues(alpha: 0.12),
+                          Colors.transparent,
+                        ],
                 ),
               ),
             ),
+          ),
           SafeArea(
             child: Center(
               child: Padding(
@@ -161,53 +174,65 @@ class SplashBrandPanel extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    // Official SheikhGo logo with fade + scale animation
                     FadeTransition(
                       opacity: logoFade,
                       child: ScaleTransition(
                         scale: logoScale,
-                        child: const SgProgressLoader(size: SgLoaderSize.lg),
+                        child: Image.asset(
+                          isDark
+                              ? AppBrand.logoAsset
+                              : AppBrand.logoOnLightAsset,
+                          width: 140,
+                          height: 140,
+                          fit: BoxFit.contain,
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 20),
                     Text(
-                      'SheikhGo Tracking',
+                      'SheikhGo',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 22,
+                        fontSize: 28,
                         fontWeight: FontWeight.w800,
-                        letterSpacing: -0.3,
+                        letterSpacing: -0.5,
                         color: isDark ? Colors.white : context.sg.textPrimary,
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 6),
+                    // Mint accent divider
+                    Container(
+                      width: 40,
+                      height: 3,
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryLight,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
                     Text(
                       kSplashTagline,
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 15,
+                        fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        letterSpacing: 0.6,
+                        letterSpacing: 1.2,
                         color: isDark
-                            ? Colors.white.withValues(alpha: 0.78)
+                            ? AppColors.primaryLight.withValues(alpha: 0.85)
                             : context.sg.textSecondary,
                       ),
                     ),
-                    const SizedBox(height: 28),
-                    Text(
-                      'Loading…',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: isDark
-                            ? Colors.white.withValues(alpha: 0.45)
-                            : context.sg.textMuted,
-                      ),
-                    ),
+                    const SizedBox(height: 32),
+                    // Animated arc loader below logo
+                    const SgProgressLoader(size: SgLoaderSize.sm),
                     if (versionLabel != null) ...[
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 16),
                       Text(
                         versionLabel!,
                         style: TextStyle(
                           fontSize: 11,
+                          fontWeight: FontWeight.w500,
                           color: isDark
                               ? Colors.white.withValues(alpha: 0.35)
                               : context.sg.textMuted,

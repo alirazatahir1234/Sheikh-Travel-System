@@ -26,8 +26,8 @@ class VehiclePulseIcons {
   static Color colorFor(FleetTrackStatus status) => switch (status) {
         FleetTrackStatus.moving => const Color(0xFF2563EB),
         FleetTrackStatus.idle => const Color(0xFFF59E0B),
-        FleetTrackStatus.parked => const Color(0xFF0D9488),
-        FleetTrackStatus.offline => const Color(0xFFEF4444),
+        FleetTrackStatus.parked => const Color(0xFF0E4B52),
+        FleetTrackStatus.offline => const Color(0xFFDC2626),
         FleetTrackStatus.neverSeen => const Color(0xFF94A3B8),
         FleetTrackStatus.sos => const Color(0xFFDC2626),
         FleetTrackStatus.unknown => const Color(0xFF64748B),

@@ -6,11 +6,43 @@ import '../../../core/constants/app_theme.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../auth/domain/auth_models.dart';
+import '../../../core/errors/error_handler.dart';
+import '../../../shared/widgets/sg_keyboard_fields.dart';
+import '../../trips/presentation/trips_notifier.dart';
 import '../domain/notification_models.dart';
 import '../services/notification_deep_link.dart';
 import 'notifications_notifier.dart';
 
-enum _AlertTab { all, unread, trips, system }
+enum _AlertTab { all, unread, trips, safety, compliance }
+
+/// Tab buckets match the dispatch categories drivers are briefed on.
+/// A notification is matched on both `category` (backend module) and `type`
+/// so alerts still land in the right tab when the module field is absent.
+bool _isTrip(AppNotification n) {
+  final s = '${n.category} ${n.type}'.toLowerCase();
+  return s.contains('trip') || s.contains('booking') || s.contains('dispatch');
+}
+
+bool _isSafety(AppNotification n) {
+  final s = '${n.category} ${n.type}'.toLowerCase();
+  return s.contains('sos') ||
+      s.contains('safety') ||
+      s.contains('fatigue') ||
+      s.contains('accident') ||
+      s.contains('panic') ||
+      s.contains('speed') ||
+      s.contains('alert');
+}
+
+bool _isCompliance(AppNotification n) {
+  final s = '${n.category} ${n.type}'.toLowerCase();
+  return s.contains('compliance') ||
+      s.contains('document') ||
+      s.contains('inspection') ||
+      s.contains('licen') ||
+      s.contains('permit') ||
+      s.contains('expir');
+}
 
 class NotificationsScreen extends ConsumerStatefulWidget {
   const NotificationsScreen({super.key});
@@ -30,21 +62,11 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       case _AlertTab.unread:
         return items.where((n) => !n.isRead).toList();
       case _AlertTab.trips:
-        return items.where((n) {
-          final c = n.category.toLowerCase();
-          final t = n.type.toLowerCase();
-          return c.contains('trip') ||
-              t.contains('trip') ||
-              t.contains('booking');
-        }).toList();
-      case _AlertTab.system:
-        return items.where((n) {
-          final c = n.category.toLowerCase();
-          final t = n.type.toLowerCase();
-          return !(c.contains('trip') ||
-              t.contains('trip') ||
-              t.contains('booking'));
-        }).toList();
+        return items.where(_isTrip).toList();
+      case _AlertTab.safety:
+        return items.where(_isSafety).toList();
+      case _AlertTab.compliance:
+        return items.where(_isCompliance).toList();
     }
   }
 
@@ -102,9 +124,15 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                   ),
                   const SizedBox(width: 8),
                   _TabChip(
-                    label: 'System',
-                    selected: _tab == _AlertTab.system,
-                    onTap: () => setState(() => _tab = _AlertTab.system),
+                    label: 'Safety',
+                    selected: _tab == _AlertTab.safety,
+                    onTap: () => setState(() => _tab = _AlertTab.safety),
+                  ),
+                  const SizedBox(width: 8),
+                  _TabChip(
+                    label: 'Compliance',
+                    selected: _tab == _AlertTab.compliance,
+                    onTap: () => setState(() => _tab = _AlertTab.compliance),
                   ),
                 ],
               ),
@@ -121,9 +149,11 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
               data: (items) {
                 final filtered = _applyTab(items);
                 if (filtered.isEmpty) {
-                  return const SgEmptyState(
+                  return SgEmptyState(
                     icon: Icons.notifications_none_rounded,
-                    title: 'No notifications',
+                    title: _tab == _AlertTab.all
+                        ? 'No notifications'
+                        : 'Nothing in ${_tabLabel(_tab)}',
                     subtitle: 'You are all caught up.',
                   );
                 }
@@ -149,6 +179,14 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     );
   }
 }
+
+String _tabLabel(_AlertTab tab) => switch (tab) {
+      _AlertTab.all => 'All',
+      _AlertTab.unread => 'Unread',
+      _AlertTab.trips => 'Trips',
+      _AlertTab.safety => 'Safety',
+      _AlertTab.compliance => 'Compliance',
+    };
 
 class _TabChip extends StatelessWidget {
   const _TabChip({
@@ -280,6 +318,10 @@ class _AlertCard extends ConsumerWidget {
                     fontSize: 11,
                   ),
                 ),
+                if (!archived &&
+                    notification.referenceId != null &&
+                    notification.type.toLowerCase().contains('driverassigned'))
+                  _DispatchActions(notification: notification),
               ],
             ),
           ),
@@ -308,5 +350,109 @@ class _AlertCard extends ConsumerWidget {
       return Icons.directions_car_outlined;
     }
     return Icons.notifications_outlined;
+  }
+}
+
+/// Inline Accept / Decline for trip-dispatch notifications.
+/// Only rendered while the trip can still be accepted, so stale alerts
+/// never show an action the backend would refuse.
+class _DispatchActions extends ConsumerStatefulWidget {
+  const _DispatchActions({required this.notification});
+  final AppNotification notification;
+
+  @override
+  ConsumerState<_DispatchActions> createState() => _DispatchActionsState();
+}
+
+class _DispatchActionsState extends ConsumerState<_DispatchActions> {
+  bool _busy = false;
+
+  Future<void> _run(int tripId, String action, {String? reason}) async {
+    setState(() => _busy = true);
+    try {
+      final offlineMsg = await ref
+          .read(tripsProvider.notifier)
+          .advance(tripId, action, reason: reason);
+      if (!widget.notification.isRead) {
+        await ref
+            .read(notificationsActionsProvider)
+            .markRead(widget.notification.id);
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(offlineMsg ??
+              (action == 'Accept' ? 'Trip accepted.' : 'Trip declined.')),
+          backgroundColor:
+              offlineMsg != null ? AppColors.warning : AppColors.success,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(ErrorHandler.message(e)),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _decline(int tripId) async {
+    final reason = await showSgTextEntrySheet(
+      context,
+      title: 'Reason for rejection',
+      hint: 'Why are you rejecting this trip?',
+      textCapitalization: TextCapitalization.sentences,
+      maxLines: 3,
+    );
+    if (reason != null && reason.isNotEmpty && mounted) {
+      await _run(tripId, 'Reject', reason: reason);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final refId = widget.notification.referenceId!;
+    final trip = ref
+        .watch(tripsProvider)
+        .valueOrNull
+        ?.where((t) => t.matchesRouteId(refId))
+        .firstOrNull;
+    if (trip == null || !trip.canAccept) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Row(
+        children: [
+          Expanded(
+            child: FilledButton(
+              onPressed: _busy ? null : () => _run(trip.routeId, 'Accept'),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                minimumSize: const Size.fromHeight(40),
+              ),
+              child: const Text('Accept'),
+            ),
+          ),
+          if (trip.canReject) ...[
+            const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton(
+                onPressed: _busy ? null : () => _decline(trip.routeId),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.error,
+                  side: const BorderSide(color: AppColors.error),
+                  minimumSize: const Size.fromHeight(40),
+                ),
+                child: const Text('Decline'),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 }

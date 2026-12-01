@@ -61,14 +61,14 @@ export class FleetShellComponent {
     }
   }
 
-  /** Home/Trips/Service/Fuel/Reports open the ERP's existing modules. */
+  /** Home/Trips/Fuel/Reports open the ERP's existing modules; Service is the redesigned /fleet-v2/service. */
   readonly nav = [
     { label: 'Home', short: 'Home', icon: 'home', link: '/dashboard' },
     { label: 'Vehicles', short: 'Vehicles', icon: 'truck', link: '/fleet-v2/vehicles' },
     { label: 'Drivers', short: 'Drivers', icon: 'user', link: '/fleet-v2/drivers' },
     { label: 'Assignments', short: 'Assign', icon: 'clipboard', link: '/fleet-v2/assignments' },
     { label: 'Trips', short: 'Trips', icon: 'route', link: '/trips' },
-    { label: 'Service', short: 'Service', icon: 'wrench', link: '/maintenance' },
+    { label: 'Service', short: 'Service', icon: 'wrench', link: '/fleet-v2/service' },
     { label: 'Fuel', short: 'Fuel', icon: 'fuel', link: '/fuel-logs' },
     { label: 'Reports', short: 'Reports', icon: 'chart', link: '/reports' },
   ];

@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import '../../features/auth/data/auth_repository.dart';
 import '../../features/auth/domain/auth_models.dart';
 import '../../features/auth/presentation/login_screen.dart';
+import '../../features/auth/presentation/onboarding_screen.dart';
+import '../../features/auth/presentation/otp_verification_screen.dart';
 import '../../features/auth/presentation/splash_screen.dart';
 import '../../features/auth/presentation/session_expired_screen.dart';
 import '../../features/auth/presentation/forgot_password_screen.dart';
@@ -31,12 +33,14 @@ import '../../features/settings/presentation/location_tracking_screen.dart';
 import '../../features/settings/presentation/security_permissions_screen.dart';
 import '../../features/settings/domain/settings_access.dart';
 import '../../features/earnings/presentation/earnings_screen.dart';
+import '../../features/earnings/presentation/instant_payout_screen.dart';
 import '../../features/settlements/presentation/settlements_screen.dart';
 import '../../features/inspection/presentation/inspection_screen.dart';
 import '../../features/navigation/presentation/trip_navigation_screen.dart';
 import '../../features/offline/presentation/offline_queue_screen.dart';
 import '../../features/voice/presentation/voice_command_screen.dart';
 import '../../features/fatigue/presentation/fatigue_monitor_screen.dart';
+import '../../features/safety/presentation/safety_dashboard_screen.dart';
 import '../../features/fatigue/presentation/fatigue_response_screen.dart';
 import '../../features/sos/presentation/sos_screen.dart';
 import '../../features/security/presentation/security_status_screen.dart';
@@ -105,8 +109,11 @@ final routerProvider = Provider<GoRouter>((ref) {
           : state.matchedLocation;
       final onLogin = loc == '/login';
       final onSplash = loc == '/splash';
+      final onOnboarding = loc == '/onboarding';
       final onAuthFlow = onLogin ||
           onSplash ||
+          onOnboarding ||
+          loc == '/verify-otp' ||
           loc == '/forgot-password' ||
           loc == '/reset-password' ||
           loc == '/session-expired';
@@ -241,6 +248,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                 loc == '/sos' ||
                 loc == '/voice' ||
                 loc == '/performance' ||
+                loc == '/safety' ||
                 loc.startsWith('/fatigue/')) &&
             !session.isDriverSession) {
           return '/dashboard';
@@ -277,8 +285,18 @@ final routerProvider = Provider<GoRouter>((ref) {
         redirect: (_, __) => '/splash',
       ),
       GoRoute(
+        path: '/onboarding',
+        builder: (_, __) => const OnboardingScreen(),
+      ),
+      GoRoute(
         path: '/login',
         builder: (_, __) => const LoginScreen(),
+      ),
+      GoRoute(
+        path: '/verify-otp',
+        builder: (_, state) => OtpVerificationScreen(
+          phoneOrEmail: state.uri.queryParameters['id'],
+        ),
       ),
       GoRoute(
         path: '/forgot-password',
@@ -581,6 +599,10 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (_, __) => const EarningsScreen(),
           ),
           GoRoute(
+            path: '/earnings/instant-payout',
+            builder: (_, __) => const InstantPayoutScreen(),
+          ),
+          GoRoute(
             path: '/timeline',
             builder: (_, __) => const TimelineScreen(),
           ),
@@ -607,6 +629,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/voice',
             builder: (_, __) => const VoiceCommandScreen(),
+          ),
+          GoRoute(
+            path: '/safety',
+            builder: (_, __) => const SafetyDashboardScreen(),
           ),
           GoRoute(
             path: '/fatigue/monitor',

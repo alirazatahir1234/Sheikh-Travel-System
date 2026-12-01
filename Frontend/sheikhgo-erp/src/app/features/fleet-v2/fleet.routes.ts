@@ -46,6 +46,29 @@ export const FLEET_V2_ROUTES: Routes = [
       { path: 'drivers/:id/:tab', canActivate: [permissionGuard], data: { permissions: ['Driver.View'] }, title: 'Driver · SheikhGo Nexus', loadComponent: () => import('./drivers/driver-detail.page').then((m) => m.DriverDetailPage) },
       { path: 'drivers/:id', canActivate: [permissionGuard], data: { permissions: ['Driver.View'] }, title: 'Driver · SheikhGo Nexus', loadComponent: () => import('./drivers/driver-detail.page').then((m) => m.DriverDetailPage) },
 
+      /* ---------- service (maintenance, SG-25) ---------- */
+      {
+        path: 'service',
+        canActivate: [permissionGuard],
+        data: { permissions: ['Maintenance.View'] },
+        loadComponent: () => import('./maintenance/service-layout.component').then((m) => m.ServiceLayoutComponent),
+        children: [
+          { path: '', title: 'Maintenance · Overview', loadComponent: () => import('./maintenance/overview.page').then((m) => m.ServiceOverviewPage) },
+          { path: 'issues', title: 'Maintenance · Issues & requests', loadComponent: () => import('./maintenance/issues.page').then((m) => m.ServiceIssuesPage) },
+          {
+            path: 'work-orders',
+            title: 'Maintenance · Work orders',
+            loadComponent: () => import('./maintenance/work-orders.page').then((m) => m.ServiceWorkOrdersPage),
+            children: [
+              { path: ':id', title: 'Work order', loadComponent: () => import('./maintenance/work-order.drawer').then((m) => m.WorkOrderDrawer) },
+            ],
+          },
+          { path: 'programs', title: 'Maintenance · Schedules & programs', loadComponent: () => import('./maintenance/programs.page').then((m) => m.ServiceProgramsPage) },
+          { path: 'predictions', title: 'Maintenance · Predictions', loadComponent: () => import('./maintenance/predictions.page').then((m) => m.ServicePredictionsPage) },
+          { path: 'vehicles/:id', title: 'Vehicle health', loadComponent: () => import('./maintenance/vehicle-health.page').then((m) => m.VehicleHealthPage) },
+        ],
+      },
+
       /* ---------- assignments ---------- */
       {
         path: 'assignments',

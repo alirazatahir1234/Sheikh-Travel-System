@@ -367,7 +367,7 @@ public sealed class MaintenanceModuleRepository(
     
     }
 
-    private static async Task<IReadOnlyList<PredictiveMaintenanceAlertDto>> GetPredictiveAlertsAsync(
+    internal static async Task<IReadOnlyList<PredictiveMaintenanceAlertDto>> GetPredictiveAlertsAsync(
         System.Data.IDbConnection connection,
         int tenantId,
         int? branchId,
@@ -881,6 +881,10 @@ public sealed class MaintenanceModuleRepository(
         if (!MaintenanceValidation.CanTransition(current.Status, newStatus))
             throw new ConflictException($"Cannot transition work order from {current.Status} to {newStatus}.");
 
+        // SG-25: a work order cannot skip approval, check-in, check-out or QA.
+        await WorkOrderGateSql.EnsureCanEnterAsync(connection, tenantId, request.Id, newStatus, cancellationToken);
+        var wasCompleted = current.Status.Equals("Completed", StringComparison.OrdinalIgnoreCase);
+
         var completedAt = MaintenanceValidation.IsTerminalWorkOrderStatus(newStatus) &&
                           newStatus.Equals("Completed", StringComparison.OrdinalIgnoreCase)
             ? DateTime.UtcNow : (DateTime?)null;
@@ -890,6 +894,8 @@ public sealed class MaintenanceModuleRepository(
                 Status = @Status,
                 TechnicianNotes = COALESCE(@TechnicianNotes, TechnicianNotes),
                 CompletedAt = COALESCE(@CompletedAt, CompletedAt),
+                ClosedAt = CASE WHEN @Status = N'Closed' THEN COALESCE(ClosedAt, GETUTCDATE()) ELSE ClosedAt END,
+                ClosedBy = CASE WHEN @Status = N'Closed' THEN COALESCE(ClosedBy, @UpdatedBy) ELSE ClosedBy END,
                 UpdatedBy = @UpdatedBy,
                 UpdatedAt = GETUTCDATE()
             WHERE Id = @Id AND TenantId = @TenantId
@@ -931,8 +937,11 @@ public sealed class MaintenanceModuleRepository(
                     }, cancellationToken: cancellationToken));
             }
 
-            if (newStatus.Equals("Completed", StringComparison.OrdinalIgnoreCase))
+            if (newStatus.Equals("Completed", StringComparison.OrdinalIgnoreCase) && !wasCompleted)
             {
+                // SG-25: completed work resets the PM counters it satisfied and moves the odometer forward.
+                await WorkOrderGateSql.ApplyCompletionAsync(connection, tenantId, request.Id, cancellationToken);
+
                 await MaintenanceAlertHelper.InsertAlertAsync(
                     connection, tenantId, current.VehicleId, "WorkOrderCompleted", "Info",
                     "Work order completed", $"Work order #{request.Id} has been completed.", "WorkOrder", request.Id, cancellationToken);
@@ -962,15 +971,11 @@ public sealed class MaintenanceModuleRepository(
             !MaintenanceValidation.CanTransition(current.Status, newStatus))
             throw new ConflictException($"Cannot transition work order from {current.Status} to {newStatus}.");
 
-        var statusToSet = string.IsNullOrWhiteSpace(newStatus) ? current.Status : newStatus;
-        if (body.WorkshopId.HasValue && statusToSet.Equals("Open", StringComparison.OrdinalIgnoreCase))
-            statusToSet = "Assigned";
-
+        // SG-25: save workshop/technician first, then move status only through the lifecycle gates.
         await connection.ExecuteAsync(new CommandDefinition("""
             UPDATE WorkOrders SET
                 WorkshopId = COALESCE(@WorkshopId, WorkshopId),
                 TechnicianId = COALESCE(@TechnicianId, TechnicianId),
-                Status = @Status,
                 UpdatedBy = @UpdatedBy,
                 UpdatedAt = GETUTCDATE()
             WHERE Id = @Id AND TenantId = @TenantId
@@ -980,9 +985,29 @@ public sealed class MaintenanceModuleRepository(
             TenantId = tenantId,
             body.WorkshopId,
             body.TechnicianId,
-            Status = statusToSet,
             UpdatedBy = currentUser.UserId?.ToString() ?? "system"
         }, cancellationToken: cancellationToken));
+
+        string? statusToSet = null;
+        if (!string.IsNullOrWhiteSpace(newStatus) && !newStatus.Equals(current.Status, StringComparison.OrdinalIgnoreCase))
+        {
+            await WorkOrderGateSql.EnsureCanEnterAsync(connection, tenantId, request.Id, newStatus, cancellationToken);
+            statusToSet = newStatus;
+        }
+        else if (body.WorkshopId.HasValue && current.Status.Equals("Open", StringComparison.OrdinalIgnoreCase))
+        {
+            // Old behaviour promoted Open → Assigned on workshop pick; now only when approval and slot are in place too.
+            var snapshot = await WorkOrderGateSql.LoadSnapshotAsync(connection, tenantId, request.Id, cancellationToken);
+            if (snapshot is not null && WorkOrderLifecycle.MissingFor(snapshot, WorkOrderLifecycle.Assigned).Count == 0)
+                statusToSet = WorkOrderLifecycle.Assigned;
+        }
+
+        if (statusToSet is not null)
+        {
+            await connection.ExecuteAsync(new CommandDefinition(
+                "UPDATE WorkOrders SET Status = @Status, UpdatedAt = GETUTCDATE() WHERE Id = @Id AND TenantId = @TenantId",
+                new { request.Id, TenantId = tenantId, Status = statusToSet }, cancellationToken: cancellationToken));
+        }
 
         return ApiResponse<bool>.SuccessResponse(true);
     
@@ -1258,6 +1283,14 @@ public sealed class MaintenanceModuleRepository(
             await connection.ExecuteAsync(new CommandDefinition(
                 "UPDATE WorkOrders SET WorkOrderNumber = @No WHERE Id = @Id",
                 new { No = woNumber, Id = woId }, transaction: transaction, cancellationToken: cancellationToken));
+
+            // SG-25: the request was approved before conversion — the work order starts approved.
+            await connection.ExecuteAsync(new CommandDefinition("""
+                UPDATE wo SET wo.ApprovedAt = COALESCE(r.ApprovedAt, GETUTCDATE()), wo.ApprovedBy = r.ApprovedBy
+                FROM WorkOrders wo
+                INNER JOIN MaintenanceRequests r ON r.Id = wo.RequestId AND r.TenantId = @TenantId
+                WHERE wo.Id = @Id AND wo.TenantId = @TenantId
+                """, new { Id = woId, TenantId = tenantId }, transaction: transaction, cancellationToken: cancellationToken));
 
             await connection.ExecuteAsync(new CommandDefinition("""
                 UPDATE MaintenanceRequests SET WorkOrderId = @WorkOrderId, Status = N'Converted', UpdatedAt = GETUTCDATE()
@@ -2655,7 +2688,7 @@ public sealed class MaintenanceModuleRepository(
 
         var raw = await connection.QueryAsync<dynamic>(new CommandDefinition("""
             SELECT w.Id, w.Name AS WorkshopName, w.Rating,
-                SUM(CASE WHEN wo.Status = N'Completed' THEN 1 ELSE 0 END) AS CompletedCount,
+                SUM(CASE WHEN wo.Status IN (N'Completed', N'Closed') THEN 1 ELSE 0 END) AS CompletedCount,
                 SUM(CASE WHEN wo.Status IN (N'Open', N'Assigned', N'InProgress', N'WaitingParts') THEN 1 ELSE 0 END) AS OpenCount,
                 AVG(CASE WHEN wo.CompletedAt IS NOT NULL THEN CAST(DATEDIFF(day, wo.CreatedAt, wo.CompletedAt) AS FLOAT) END) AS AvgDays,
                 ISNULL(SUM(wo.LaborCost + wo.PartsCost), 0) AS TotalCost
@@ -2763,7 +2796,7 @@ public sealed class MaintenanceModuleRepository(
             """, p, cancellationToken: ct));
 
         var woClauses = new List<string> { "wo.IsDeleted = 0", "wo.TenantId = @TenantId",
-            "wo.CreatedAt >= @From", "wo.CreatedAt < @To", "wo.Status = N'Completed'" };
+            "wo.CreatedAt >= @From", "wo.CreatedAt < @To", "wo.Status IN (N'Completed', N'Closed')" };
         if (vehicleId.HasValue) woClauses.Add("wo.VehicleId = @VehicleId");
         if (branchId.HasValue)
         {

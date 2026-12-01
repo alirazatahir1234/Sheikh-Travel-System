@@ -229,7 +229,7 @@ class _ParkingZoneCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = _parseColor(zone.color) ?? const Color(0xFF0D9488);
+    final accent = _parseColor(zone.color) ?? const Color(0xFF0E4B52);
     final inside = _vehiclesInsideZone(zone, vehicles);
     final shape = zone.isCircle
         ? 'Circle · ${zone.radiusMeters.toStringAsFixed(0)} m'

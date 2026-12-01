@@ -7,27 +7,50 @@ void main() {
   group('resolveSplashRoute', () {
     test('logged in goes to dashboard', () {
       expect(
-        resolveSplashRoute(isLoggedIn: true, sessionExpired: false),
+        resolveSplashRoute(
+          isLoggedIn: true,
+          sessionExpired: false,
+          onboardingComplete: false,
+        ),
         '/dashboard',
       );
     });
 
     test('session expired goes to session-expired', () {
       expect(
-        resolveSplashRoute(isLoggedIn: false, sessionExpired: true),
+        resolveSplashRoute(
+          isLoggedIn: false,
+          sessionExpired: true,
+          onboardingComplete: true,
+        ),
         '/session-expired',
       );
     });
 
     test('logged out goes to login', () {
       expect(
-        resolveSplashRoute(isLoggedIn: false, sessionExpired: false),
+        resolveSplashRoute(
+          isLoggedIn: false,
+          sessionExpired: false,
+          onboardingComplete: true,
+        ),
         '/login',
+      );
+    });
+
+    test('incomplete onboarding goes to onboarding', () {
+      expect(
+        resolveSplashRoute(
+          isLoggedIn: false,
+          sessionExpired: false,
+          onboardingComplete: false,
+        ),
+        '/onboarding',
       );
     });
   });
 
-  testWidgets('SplashBrandPanel shows Smart GPS Operations tagline',
+  testWidgets('SplashBrandPanel shows branding and animated loader',
       (tester) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -40,8 +63,8 @@ void main() {
       ),
     );
 
+    expect(find.text('SheikhGo'), findsOneWidget);
     expect(find.text(kSplashTagline), findsOneWidget);
-    expect(find.text('Loading…'), findsOneWidget);
     expect(find.byType(SgProgressLoader), findsOneWidget);
   });
 }

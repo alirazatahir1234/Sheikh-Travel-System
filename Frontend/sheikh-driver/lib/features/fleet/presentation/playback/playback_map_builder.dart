@@ -200,7 +200,7 @@ class PlaybackMapAssets {
       case PlaybackMarkerKind.start:
         return const Color(0xFF10B981);
       case PlaybackMarkerKind.finish:
-        return const Color(0xFFEF4444);
+        return const Color(0xFFDC2626);
       case PlaybackMarkerKind.stop:
         // Default / legend fallback — prefer visited/upcoming overrides on map.
         return kPlaybackStopUpcomingColor;

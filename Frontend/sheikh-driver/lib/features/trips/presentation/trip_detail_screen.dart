@@ -182,36 +182,90 @@ class _TripDetailContentState extends ConsumerState<_TripDetailContent> {
 
     return Scaffold(
       backgroundColor: context.sg.surface,
-      appBar: AppBar(title: const Text('Trip details')),
+      appBar: AppBar(
+        title: const Text('Trip Details'),
+        actions: [
+          if (!latest.isCompleted && !latest.isCancelled)
+            Container(
+              margin: const EdgeInsets.only(right: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppColors.error.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(AppRadii.sm),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.sos_rounded, size: 14, color: AppColors.error),
+                  const SizedBox(width: 4),
+                  Text(
+                    'SOS',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.error,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         children: [
+          // Status dispatch banner
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: AppColors.statusColor(status).withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(AppRadii.sm),
+              border: Border.all(
+                color: AppColors.statusColor(status).withValues(alpha: 0.25),
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.circle,
+                  size: 8,
+                  color: AppColors.statusColor(status),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  status.toUpperCase(),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.5,
+                    color: AppColors.statusColor(status),
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  latest.bookingNumber,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: context.sg.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
           SgCard(
             padding: const EdgeInsets.all(AppSpacing.md),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        latest.bookingNumber,
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                              color: context.sg.textPrimary,
-                              fontWeight: FontWeight.w800,
-                            ),
-                      ),
-                    ),
-                    StatusBadge(status),
-                  ],
-                ),
-                const SizedBox(height: 4),
                 Text(
                   latest.scheduledDateLabel,
                   style: TextStyle(
                     color: context.sg.textPrimary,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -267,6 +321,79 @@ class _TripDetailContentState extends ConsumerState<_TripDetailContent> {
               ],
             ),
           ),
+          // Passenger contact card
+          if (latest.customerName.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            SgCard(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 22,
+                    backgroundColor: AppColors.primary.withValues(alpha: 0.12),
+                    child: Text(
+                      latest.customerName.isNotEmpty
+                          ? latest.customerName[0].toUpperCase()
+                          : '?',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primary,
+                        fontSize: 16,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          latest.customerName,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 15,
+                            color: context.sg.textPrimary,
+                          ),
+                        ),
+                        Text(
+                          latest.source.isNotEmpty ? latest.source : 'Passenger',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: context.sg.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(
+                    height: 36,
+                    child: OutlinedButton.icon(
+                      onPressed: () {},
+                      icon: const Icon(Icons.phone_outlined, size: 16),
+                      label: const Text('Call'),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    height: 36,
+                    child: FilledButton.icon(
+                      onPressed: () {},
+                      icon: const Icon(Icons.message_outlined, size: 16),
+                      label: const Text('Message'),
+                      style: FilledButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 10),
           TripMapPreviewCard(
             trip: latest,

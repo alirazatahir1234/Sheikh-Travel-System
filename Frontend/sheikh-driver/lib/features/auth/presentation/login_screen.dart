@@ -100,9 +100,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [
-                  AppColors.splashNavyTop,
-                  AppColors.splashNavyBottom,
-                  Color(0xFF143D38),
+                  AppColors.splashNavyTop,    // Deep Ink #0A2E33
+                  AppColors.splashNavyBottom, // Dark Teal #0E4B52
+                  const Color(0xFF0E4B52),
                 ],
               ),
             ),
@@ -145,7 +145,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'SheikhGo Tracking',
+                            'SheikhGo',
                             style: Theme.of(context)
                                 .textTheme
                                 .headlineMedium
@@ -157,11 +157,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'Owners track the fleet · Drivers run trips',
+                            'Executive Fleet Management',
                             style:
                                 Theme.of(context).textTheme.bodyLarge?.copyWith(
-                                      color:
-                                          Colors.white.withValues(alpha: 0.72),
+                                      color: const Color(0xFF26C6B2)
+                                          .withValues(alpha: 0.85),
+                                      fontWeight: FontWeight.w600,
+                                      letterSpacing: 0.5,
                                     ),
                           ),
                         ],

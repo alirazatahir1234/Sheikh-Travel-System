@@ -317,6 +317,8 @@ class _DriverEarningsBody extends ConsumerWidget {
               const SizedBox(height: 16),
               _PaidPendingRow(summary: summary, fmt: fmt),
               const SizedBox(height: 16),
+              _VipBonusCard(summary: summary),
+              const SizedBox(height: 16),
               const _SettlementsTeaser(ownerMode: false),
               const SizedBox(height: 16),
               _ChartCard(summary: summary, fmt: fmt),
@@ -737,6 +739,110 @@ class _BreakdownRow extends StatelessWidget {
         ),
         if (!isLast) Divider(height: 1, color: p.border),
       ],
+    );
+  }
+}
+
+/// Weekend VIP trips needed to qualify for the chauffeur bonus.
+/// Fleet policy value — move to the earnings payload once the backend
+/// exposes the incentive target per tenant.
+const int kWeekendVipTripTarget = 12;
+
+/// Weekend (Sat/Sun) trips completed in the ISO week containing today,
+/// taken from the real daily breakdown in the earnings payload.
+int weekendVipTripsThisWeek(List<EarningsDay> daily) {
+  final now = DateTime.now();
+  final monday = DateTime(now.year, now.month, now.day)
+      .subtract(Duration(days: now.weekday - 1));
+  final nextMonday = monday.add(const Duration(days: 7));
+  var count = 0;
+  for (final day in daily) {
+    final d = day.date.toLocal();
+    final key = DateTime(d.year, d.month, d.day);
+    if (key.isBefore(monday) || !key.isBefore(nextMonday)) continue;
+    if (key.weekday == DateTime.saturday || key.weekday == DateTime.sunday) {
+      count += day.tripCount;
+    }
+  }
+  return count;
+}
+
+class _VipBonusCard extends StatelessWidget {
+  const _VipBonusCard({required this.summary});
+  final EarningsSummary summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.sg;
+    final done = weekendVipTripsThisWeek(summary.daily);
+    final target = kWeekendVipTripTarget;
+    final remaining = (target - done).clamp(0, target);
+    final reached = done >= target;
+    final color = reached ? AppColors.success : AppColors.accent;
+
+    return SgCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.workspace_premium_outlined, size: 20, color: color),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Weekend VIP chauffeur bonus',
+                  style: TextStyle(
+                    color: p.textPrimary,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                  ),
+                ),
+              ),
+              if (reached) StatusBadge('Qualified', color: AppColors.success),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(
+                '$done',
+                style: TextStyle(
+                  color: color,
+                  fontSize: 28,
+                  fontWeight: FontWeight.w800,
+                  height: 1,
+                ),
+              ),
+              Text(
+                ' / $target weekend trips',
+                style: TextStyle(color: p.textSecondary, fontSize: 13),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadii.pill),
+            child: LinearProgressIndicator(
+              value: target == 0 ? 0 : (done / target).clamp(0.0, 1.0),
+              minHeight: 8,
+              backgroundColor: color.withValues(alpha: 0.15),
+              valueColor: AlwaysStoppedAnimation(color),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            reached
+                ? 'Target met for this week. Dispatch confirms the bonus at settlement.'
+                : remaining == 1
+                    ? '1 more weekend trip to qualify this week.'
+                    : '$remaining more weekend trips to qualify this week.',
+            style: TextStyle(color: p.textMuted, fontSize: 12),
+          ),
+        ],
+      ),
     );
   }
 }

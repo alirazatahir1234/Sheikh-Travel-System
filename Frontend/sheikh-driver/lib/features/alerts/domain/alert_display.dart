@@ -731,7 +731,7 @@ Color alertAckStatusColor(GpsAlertEvent e) {
   if (e.isResolved) return const Color(0xFF10B981);
   if (e.isAssigned && !e.isAcknowledged) return const Color(0xFFF59E0B);
   if (e.isAcknowledged) return const Color(0xFF10B981);
-  return const Color(0xFFEF4444);
+  return const Color(0xFFDC2626);
 }
 
 IconData alertCategoryIcon(GpsAlertEvent event) {

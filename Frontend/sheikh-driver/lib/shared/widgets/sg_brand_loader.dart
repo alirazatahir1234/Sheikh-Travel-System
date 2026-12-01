@@ -116,8 +116,8 @@ class _NexusLoaderPainter extends CustomPainter {
   final double spinTurns;
   final double arcT;
 
-  static const _teal = Color(0xFF0FAF9F);
-  static const _tealLight = Color(0xFF5EEAD4);
+  static const _teal = Color(0xFF0E4B52);
+  static const _tealLight = Color(0xFF26C6B2);
 
   @override
   void paint(Canvas canvas, Size size) {

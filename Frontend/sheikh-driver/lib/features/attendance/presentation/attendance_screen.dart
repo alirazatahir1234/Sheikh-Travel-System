@@ -14,8 +14,8 @@ import '../../../shared/widgets/sg_brand_loader.dart';
 
 const _bg = Color(0xFFF2F6F8);
 const _navy = Color(0xFF071D2E);
-const _teal = Color(0xFF0D9488);
-const _emerald = Color(0xFF14B8A6);
+const _teal = Color(0xFF0E4B52);
+const _emerald = Color(0xFF26C6B2);
 
 class AttendanceScreen extends ConsumerWidget {
   const AttendanceScreen({super.key});

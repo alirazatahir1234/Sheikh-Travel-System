@@ -73,7 +73,41 @@ export interface AiAssistantQueryResponse {
   mode: string;
   /** Phase 7 — persisted conversation id for follow-ups. */
   sessionId?: string | null;
+  /** Phase 8 — turn correlation id (support / "Report" on a failed answer). */
+  correlationId?: string | null;
+  /** Vehicle cards for the vehicles this answer looked up (max 3). */
+  cards?: AiAnswerCard[] | null;
 }
+
+/** Mirrors the API's card status strings (AiAnswerCardDto.Status). */
+export type AiVehicleCardStatus = 'Moving' | 'Idle' | 'Parked' | 'Offline' | 'SOS' | 'Unknown';
+
+/** A button on an answer card: an ERP route plus its query parameters. */
+export interface AiAnswerAction {
+  kind: 'live_map' | 'playback' | 'alerts' | string;
+  label: string;
+  route: string;
+  queryParams: Record<string, string>;
+}
+
+/** A vehicle the answer is about: where it is now and links to the live map, playback and alerts. */
+export interface AiAnswerCard {
+  kind: 'vehicle';
+  vehicleId: number;
+  plate: string | null;
+  name: string | null;
+  status: AiVehicleCardStatus;
+  latitude: number | null;
+  longitude: number | null;
+  address: string | null;
+  speedKmh: number | null;
+  ignition: boolean | null;
+  lastUpdateUtc: string | null;
+  actions: AiAnswerAction[];
+}
+
+/** Learning event for "Report" on a failed answer; the action is the turn's correlation id. */
+export const AI_ERROR_REPORT_EVENT = 'assistant_error_report';
 
 export interface AiChatMessage {
   role: string;
@@ -102,6 +136,9 @@ export interface AiChatTurnResponse {
   suggestedPrompts: string[];
   toolsUsed: string[];
   pendingAction?: AiPendingAction | null;
+  correlationId?: string | null;
+  /** Vehicle cards for the vehicles this answer looked up (max 3). */
+  cards?: AiAnswerCard[] | null;
 }
 
 export interface AiPendingAction {
@@ -141,6 +178,64 @@ export interface EscalationPending {
   createdAt: string;
 }
 
+/** Answer language for one turn. `ur` = Urdu script, `roman-ur` = Urdu in English letters. */
+export type AiAnswerLanguage = 'en' | 'ur' | 'roman-ur';
+
+/** Presentation hints for one AI turn. Never selects a tenant or widens data access. */
+export interface AiTurnOptions {
+  language?: AiAnswerLanguage;
+  /** ERP screen label, e.g. "Vehicles · Live map" (sanitised server-side). */
+  pageContext?: string | null;
+  /** Vehicle selected on the current page (e.g. GPS History `?vehicleId=`), used for "where is it?". */
+  pageVehicleId?: number | null;
+}
+
+/** Mirrors GET /api/ai/chat/tools (AiToolDescriptor). `kind` is "read" | "write". */
+export interface AiToolDescriptor {
+  name: string;
+  description: string;
+  kind: 'read' | 'write' | string;
+  requiresConfirmation: boolean;
+}
+
+/** Mirrors AiUsageOverviewDto — every figure covers windowStartUtc..windowEndUtc. */
+export interface AiUsageOverview {
+  windowStartUtc: string;
+  windowEndUtc: string;
+  windowLabel: string;
+  questions: number;
+  conversations: number;
+  tokensUsed: number;
+  costUsd: number;
+  monthlyBudgetUsd?: number | null;
+  helpfulVotes: number;
+  notHelpfulVotes: number;
+  helpfulPercent?: number | null;
+}
+
+/** Mirrors AiAuditEntryDto.outcome. */
+export type AiAuditOutcome = 'answered' | 'waiting_approval' | 'approved' | 'failed';
+
+export interface AiAuditEntry {
+  atUtc: string;
+  userName: string;
+  request: string;
+  toolsUsed: string[];
+  outcome: AiAuditOutcome;
+}
+
+/** Mirrors AiBriefingDto (latest morning digest). */
+export interface AiBriefing {
+  id: number;
+  title: string;
+  body: string;
+  statsJson?: string | null;
+  createdAtUtc: string;
+}
+
+/** Feedback signal stored in AiLearningSignals (eventType must match AiInsightsRepository.FeedbackEventType). */
+export const AI_FEEDBACK_EVENT = 'assistant_answer';
+
 @Injectable({ providedIn: 'root' })
 export class AiPlatformService {
   private readonly base = `${environment.apiUrl}/ai`;
@@ -173,10 +268,17 @@ export class AiPlatformService {
   }
 
   /** Phase 2 AI Assistant — allowlisted read-only reporting tools. */
-  assistantQuery(question: string, sessionId?: string | null): Observable<AiAssistantQueryResponse> {
+  assistantQuery(
+    question: string,
+    sessionId?: string | null,
+    opts?: AiTurnOptions
+  ): Observable<AiAssistantQueryResponse> {
     return this.http.post<AiAssistantQueryResponse>(`${this.base}/assistant/query`, {
       question,
-      sessionId: sessionId ?? null
+      sessionId: sessionId ?? null,
+      language: opts?.language ?? null,
+      pageContext: opts?.pageContext ?? null,
+      pageVehicleId: opts?.pageVehicleId ?? null
     });
   }
 
@@ -187,11 +289,15 @@ export class AiPlatformService {
   assistantQueryWithFiles(
     question: string,
     files: File[],
-    sessionId?: string | null
+    sessionId?: string | null,
+    opts?: AiTurnOptions
   ): Observable<AiAssistantQueryResponse> {
     const form = new FormData();
     form.append('question', question ?? '');
     if (sessionId) form.append('sessionId', sessionId);
+    if (opts?.language) form.append('language', opts.language);
+    if (opts?.pageContext) form.append('pageContext', opts.pageContext);
+    if (opts?.pageVehicleId) form.append('pageVehicleId', String(opts.pageVehicleId));
     for (const f of files) {
       form.append('files', f, f.name);
     }
@@ -205,13 +311,48 @@ export class AiPlatformService {
   chat(
     message: string,
     sessionId?: string | null,
-    confirmWrite = false
+    confirmWrite = false,
+    opts?: AiTurnOptions
   ): Observable<AiChatTurnResponse> {
     return this.http.post<AiChatTurnResponse>(`${this.base}/chat`, {
       message: confirmWrite ? (message || 'CONFIRM') : message,
       sessionId: sessionId ?? null,
-      confirmWrite
+      confirmWrite,
+      language: opts?.language ?? null,
+      pageContext: opts?.pageContext ?? null,
+      pageVehicleId: opts?.pageVehicleId ?? null
     });
+  }
+
+  /** Discard the session's unconfirmed AI plan. Nothing in the ERP changes. */
+  cancelPendingAction(sessionId: string): Observable<{ cancelled: boolean }> {
+    return this.http.delete<{ cancelled: boolean }>(`${this.base}/chat/sessions/${sessionId}/pending`);
+  }
+
+  listTools(): Observable<AiToolDescriptor[]> {
+    return this.http.get<AiToolDescriptor[]>(`${this.base}/chat/tools`);
+  }
+
+  getUsageOverview(): Observable<AiUsageOverview> {
+    return this.http.get<AiUsageOverview>(`${this.base}/management/usage`);
+  }
+
+  getAuditLog(take = 50): Observable<AiAuditEntry[]> {
+    return this.http.get<AiAuditEntry[]>(`${this.base}/management/audit`, { params: { take } });
+  }
+
+  getLatestBriefing(): Observable<AiBriefing | null> {
+    return this.http.get<AiBriefing | null>(`${this.base}/digest/latest`);
+  }
+
+  recordFeedback(helpful: boolean): Observable<{ recorded: boolean }> {
+    return this.recordLearning(AI_FEEDBACK_EVENT, helpful ? 'helpful' : 'not_helpful');
+  }
+
+  /** "Report" on a failed answer: stores the turn's correlation id so admins can find its logs. */
+  reportFailedAnswer(correlationId: string | null | undefined): Observable<{ recorded: boolean }> {
+    const id = (correlationId ?? '').replace(/[^A-Za-z0-9-]/g, '').slice(0, 40) || 'no-id';
+    return this.recordLearning(AI_ERROR_REPORT_EVENT, id);
   }
 
   getPendingAction(sessionId: string): Observable<AiPendingAction | null> {

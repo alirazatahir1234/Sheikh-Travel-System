@@ -1,30 +1,33 @@
-version=1
+version=2.3
 
 # This file caches language service data to improve the performance of C# Dev Kit.
 # It is not intended for manual editing. It can safely be deleted and will be
-# regenerated automatically.
+# regenerated automatically. For more information, see https://aka.ms/lscache
 #
-# To exclude from version control, add *.lscache to your .gitignore file.
-#
-# To disable caching, add the following to your VS Code settings:
-#   "dotnet.projectsystem.enableLanguageServiceCache": false
+# To control where cache files are stored, use the following VS Code setting:
+#   "dotnet.projectsystem.cacheInProjectFolder": true
 
 [project]
+project=SheikhTravelSystem.Application.csproj
 language=C#
 primary
 lastDtbSucceeded
 
 [properties]
 AssemblyName=SheikhTravelSystem.Application
-CommandLineArgsForDesignTimeEvaluation=-langversion:14.0 -define:TRACE
-CompilerGeneratedFilesOutputPath=
+BaseIntermediateOutputPath=obj/
+BaseOutputPath=bin/
+DebugSymbols=true
+HotReloadBrowserToolsEnabled=false
+IntermediateOutputPath=obj/Debug/net10.0/
 MaxSupportedLangVersion=14.0
+Optimize=false
+OutputType=Library
 ProjectAssetsFile=<PATH>obj/project.assets.json
 RootNamespace=SheikhTravelSystem.Application
-RunAnalyzers=
-RunAnalyzersDuringLiveAnalysis=
-SolutionPath=*Undefined*
+TargetFramework=net10.0
 TargetFrameworkIdentifier=.NETCoreApp
+TargetFrameworkVersion=v10.0
 TargetPath=<PATH>bin/Debug/net10.0/SheikhTravelSystem.Application.dll
 TargetRefPath=<PATH>obj/Debug/net10.0/ref/SheikhTravelSystem.Application.dll
 TemporaryDependencyNodeTargetIdentifier=net10.0
@@ -33,7 +36,7 @@ TemporaryDependencyNodeTargetIdentifier=net10.0
 /noconfig
 /unsafe-
 /checked-
-/nowarn:1701,1702,1701,1702
+/nowarn:1701,1702,1701,1702,8002
 /fullpaths
 /nostdlib+
 /errorreport:prompt
@@ -57,324 +60,1096 @@ TemporaryDependencyNodeTargetIdentifier=net10.0
 
 [sourceFiles]
 Common/
- ApiResponse.cs
  Behaviors/
   AuditLoggingBehavior.cs
   RequestLoggingBehavior.cs
   ValidationBehavior.cs
+ Configuration/ProductionSecretsValidator.cs
  Exceptions/CustomExceptions.cs
  Interfaces/
+  Repositories/
+   IAccidentRiskRepository.cs
+   IAiInsightsRepository.cs
+   IAssignmentRepository.cs
+   IAuditLogRepository.cs
+   IAuthRepository.cs
+   IBookingRepository.cs
+   ICompanyRepository.cs
+   ICustomerInvoiceRepository.cs
+   ICustomerPortalRepository.cs
+   ICustomerRepository.cs
+   IDashboardRepository.cs
+   IDriverAllowanceRepository.cs
+   IDriverAppRepository.cs
+   IDriverMobileSyncRepository.cs
+   IDriverPerformanceScoringRepository.cs
+   IDriverRepository.cs
+   IDriverSettlementRepository.cs
+   IDriverWalletRepository.cs
+   IFatigueDetectionRepository.cs
+   IFleetEvAnomalyRepository.cs
+   IFleetRepository.cs
+   IFleetTripModeRepository.cs
+   IFuelFraudRepository.cs
+   IFuelLogRepository.cs
+   IGeofenceWorkspaceRepository.cs
+   IGpsDeviceRepository.cs
+   IGpsTrackingRepository.cs
+   IMaintenanceModuleRepository.cs
+   IMaintenanceRepository.cs
+   IMaintenanceWorkflowRepository.cs
+   INotificationRepository.cs
+   IPaymentRepository.cs
+   IPlatformRepository.cs
+   IPricingRepository.cs
+   IPublicLeadRepository.cs
+   IRentalRepository.cs
+   IReportRepository.cs
+   IRouteRepository.cs
+   ISettingsRepository.cs
+   ISmartAlertRepository.cs
+   ISosDispatchRepository.cs
+   ITenantRepository.cs
+   ITrackingRepository.cs
+   ITravelBookingRepository.cs
+   ITravelChecklistRepository.cs
+   ITravelCommissionRepository.cs
+   ITravelConfigRepository.cs
+   ITravelCustomerRepository.cs
+   ITravelDashboardRepository.cs
+   ITravelDocumentRepository.cs
+   ITravelEnquiryRepository.cs
+   ITravelGroupRepository.cs
+   ITravelHotelRepository.cs
+   ITravelInvoiceRepository.cs
+   ITravelPackageRepository.cs
+   ITravelPaymentRepository.cs
+   ITravelProfitabilityRepository.cs
+   ITravelReminderRepository.cs
+   ITravelReportRepository.cs
+   ITravelSupplierBillRepository.cs
+   ITravelSupplierPaymentRepository.cs
+   ITravelSupplierRepository.cs
+   ITravelSupplierSetupRepository.cs
+   ITravelTravelerRepository.cs
+   ITravelVisaCaseRepository.cs
+   ITripEnhancementsRepository.cs
+   ITripFeedbackRepository.cs
+   ITripRepository.cs
+   IUserRepository.cs
+   IVehicleRepository.cs
+   IWebsiteRepository.cs
+   IWhatsAppAiAssistAuditRepository.cs
+   IWhatsAppAutomationRepository.cs
+   IWhatsAppInboxExtended.cs
+   IWhatsAppInboxRepository.cs
+   IWhatsAppSelfServiceRepository.cs
+   IWhatsAppTemplateRepository.cs
+  IAiAssistantGateway.cs
+  IAiChatGateway.cs
+  IAiConversationContextBuilder.cs
+  IAiConversationMemoryService.cs
+  IAiMcpToolCallingLoop.cs
+  IAiPlatformServices.cs
+  IAiProviderResolver.cs
+  IAiToolEngine.cs
+  IAiTurnPreferences.cs
+  IAlertModuleGate.cs
+  IAppCache.cs
   IAuditableCommand.cs
+  IAuditEngine.cs
   IAuditService.cs
+  IAuthSessionService.cs
   ICurrentUserService.cs
+  IDatabaseMigrationRunner.cs
+  IDatabaseResetService.cs
   IDatabaseSeeder.cs
+  IDataScopeEngine.cs
   IDbConnectionFactory.cs
+  IDevDataService.cs
+  IDriverCashOutDisbursementService.cs
+  IDriverVerificationOrchestrator.cs
+  IEmailRecipientMailabilityGuard.cs
+  IFatigueAlertOrchestrator.cs
+  IFileStorageService.cs
+  IGpsAutomatedCommandService.cs
+  IGpsControlCenter.cs
+  IGpsDeviceAuthService.cs
+  IIdentityOcrService.cs
   IJwtTokenService.cs
+  ILocationBroadcastService.cs
+  IMcpDatabaseRecordRouter.cs
+  IMcpExecutionAmbient.cs
+  IMcpToolExecutionLogger.cs
+  INotificationRetentionService.cs
   INotificationService.cs
+  IOcrProvider.cs
   IPasswordHasher.cs
+  IPaymentGatewayService.cs
+  IPermissionEngine.cs
+  IPiiRevealAudit.cs
+  IPlatformScope.cs
+  IPlaybackCoordinateStorage.cs
+  IPortalOtpService.cs
+  IPortalPricingService.cs
+  ISecurityEngine.cs
+  ISheikhGoMcpBridge.cs
+  ISmartAlertService.cs
+  ISmsOtpService.cs
+  ISosAutoDispatchService.cs
+  ITenantContext.cs
+  ITenantLookupService.cs
+  ITenantModuleService.cs
+  ITenantProvisioningService.cs
+  ITenantRoleSeedService.cs
+  ITenantTimeZoneResolver.cs
+  ITrackingTokenProtector.cs
+  ITravelDocumentStorage.cs
+  IUrduToEnglishTranslator.cs
+  IUserAccessService.cs
+  IWhatsAppCloudApiExtended.cs
+  IWhatsAppCloudApiService.cs
+  IWhatsAppRealtimePublisher.cs
+  IWhatsAppWorkQueue.cs
+ IO/MaxLengthReadStream.cs
+ Multitenancy/
+  SwitchableTenantStatus.cs
+  TenantResolutionPolicy.cs
+ AiConversationContextOptions.cs
+ AiEffectiveTenantResolver.cs
+ AiMcpBridgeOptions.cs
+ AiPermissions.cs
+ AlertModuleCatalog.cs
+ AnalyticsPermissions.cs
+ ApiResponse.cs
+ AppCacheTtl.cs
+ AttendanceAuthPolicies.cs
+ AuditEngineRules.cs
+ AuditEventRegistrySeed.cs
+ AuditFailPolicy.cs
+ AuditWriteMetrics.cs
+ AuthSessionLimits.cs
+ ConcurrentLoginLimits.cs
+ DashboardRegistrySeed.cs
+ DataScopeResolver.cs
+ DataScopeSql.cs
+ DriverPermissions.cs
+ DriverVerificationOptions.cs
+ DriverWalletPolicy.cs
+ FeatureRegistrySeed.cs
+ FinancePermissions.cs
+ FleetPermissions.cs
+ GeoDistance.cs
+ GpsAddOnFeatureCatalog.cs
+ GpsPermissions.cs
+ LocalizationOptions.cs
+ MaintenancePermissions.cs
+ MapTrafficRegions.cs
+ MenuRegistrySeed.cs
+ ModulePermissionGrants.cs
+ ModuleRegistrySeed.cs
+ NotificationPermissions.cs
+ OperationsPermissions.cs
  Pagination.cs
-DependencyInjection.cs
-Features/AuditLogs/
- DTOs/AuditLogDtos.cs
- Queries/GetAuditLogsQuery.cs
-Features/Auth/Commands/
- LoginCommand.cs
- LoginCommandHandler.cs
- LoginCommandValidator.cs
- LogoutCommand.cs
- RefreshTokenCommand.cs
- RefreshTokenCommandHandler.cs
+ PermissionRegistrySeed.cs
+ PlatformPermissionClaims.cs
+ PlatformPermissions.cs
+ PlatformRoleClaims.cs
+ PlatformTenant.cs
+ RentalPermissions.cs
+ ReportDtos.cs
+ RoleCodePriority.cs
+ RoleRegistrySeed.cs
+ SecurityPolicyRegistrySeed.cs
+ SmartOpsPermissions.cs
+ SubscriptionAddOnCatalog.cs
+ SubscriptionBillingCycle.cs
+ SubscriptionPlanCatalog.cs
+ SubscriptionPlanPricing.cs
+ TenantModuleCatalog.cs
+ TenantRolePermissionTemplates.cs
+ TenantSql.cs
+ TrackerAnnualPlanCatalog.cs
+ TrafficRouteHelper.cs
+ TravelPermissions.cs
+ WebsitePermissions.cs
+ WhatsAppPermissions.cs
+ WorkspaceRegistrySeed.cs
 Features/
- Auth/Queries/GetCurrentUserQuery.cs
- Bookings/Commands/
-  AssignDriverCommand.cs
-  AssignVehicleCommand.cs
-  CreateBookingCommand.cs
-  UpdateBookingCommand.cs
-  UpdateBookingStatusCommand.cs
+ AccidentRisk/
+  Queries/AccidentRiskQueries.cs
+  Services/AccidentRiskCalculator.cs
+  AccidentRiskDtos.cs
+ Admin/AdminCrossTenantQueries.cs
+ AI/
+  Commands/
+   CancelAiPendingActionCommand.cs
+   QueryAiAssistantCommand.cs
+   RefreshAiRecommendationsCommand.cs
+   RunAiPredictionsCommand.cs
+   SendAiChatCommand.cs
+  DTOs/AiInsightsDtos.cs
+  Interfaces/AiBoundedContext.cs
+  Queries/
+   GetAiAuditLogQuery.cs
+   GetAiPredictionsQuery.cs
+   GetAiProviderHealthQuery.cs
+   GetAiRecommendationsQuery.cs
+   GetAiUsageOverviewQuery.cs
+   GetLatestAiBriefingQuery.cs
+  AiInsightsRules.cs
+  PredictiveIntelligenceRuleLogic.cs
+ Assignments/
+  ExtendAssignment/ExtendAssignmentCommand.cs
+  GetAssignmentById/GetAssignmentByIdQuery.cs
+  AssignmentCommands.cs
+  AssignmentDtos.cs
+  AssignmentLifecycleCommands.cs
+  AssignmentQueries.cs
+  AssignmentValidation.cs
+ AuditLogs/
+  DTOs/AuditLogDtos.cs
+  Queries/GetAuditLogsQuery.cs
+ Auth/
+  Commands/
+   ForgotPasswordCommands.cs
+   LoginCommand.cs
+   LoginCommandHandler.cs
+   LoginCommandValidator.cs
+   LogoutCommand.cs
+   RefreshTokenCommand.cs
+   RefreshTokenCommandHandler.cs
+  Queries/GetCurrentUserQuery.cs
  Bookings/
+  Commands/
+   AssignDriverCommand.cs
+   AssignVehicleCommand.cs
+   BulkDeleteBookingsCommand.cs
+   CreateBookingCommand.cs
+   DeleteBookingCommand.cs
+   UnassignDriverCommand.cs
+   UnassignVehicleCommand.cs
+   UpdateBookingCommand.cs
+   UpdateBookingStatusCommand.cs
   DTOs/BookingDtos.cs
   Queries/GetBookingsQuery.cs
- Customers/Commands/
-  CreateCustomerCommand.cs
-  DeleteCustomerCommand.cs
-  UpdateCustomerCommand.cs
+ Company/CompanyContextQueries.cs
+ CustomerPortal/
+  Commands/
+   CreatePortalBookingCommand.cs
+   CreatePortalPaymentCheckoutCommand.cs
+   CreatePortalPaymentCommand.cs
+   PortalAuthCommands.cs
+   PortalFeatureCommands.cs
+   PortalPriceEstimateCommand.cs
+   SavePortalAddressCommand.cs
+  DTOs/PortalDtos.cs
+  Queries/
+   GetPortalBookingDetailQuery.cs
+   GetPortalBookingsByPhoneQuery.cs
+   GetPortalRoutesQuery.cs
+   GetPortalVehiclesQuery.cs
+   PortalExtendedQueries.cs
+   PortalFeatureQueries.cs
+  PortalAuthSettings.cs
+  PortalDynamicPricingHelper.cs
+  PortalEnums.cs
+  PortalPaymentGatewaySettings.cs
+  PortalPayStateHelper.cs
+  PortalPhoneHelper.cs
+  PortalPricingDefaults.cs
+  PortalUserContext.cs
  Customers/
+  Commands/
+   CreateCustomerCommand.cs
+   DeleteCustomerCommand.cs
+   UpdateCustomerCommand.cs
   DTOs/CustomerDtos.cs
   Queries/
    GetCustomerByIdQuery.cs
+   GetCustomerListStatsQuery.cs
    GetCustomersQuery.cs
  Dashboard/
   DTOs/DashboardDtos.cs
   Queries/GetDashboardSummaryQuery.cs
- DriverAllowance/Commands/
-  CreateDriverAllowanceRuleCommand.cs
-  DeleteDriverAllowanceRuleCommand.cs
-  UpdateDriverAllowanceRuleCommand.cs
  DriverAllowance/
+  Commands/
+   CreateDriverAllowanceRuleCommand.cs
+   DeleteDriverAllowanceRuleCommand.cs
+   UpdateDriverAllowanceRuleCommand.cs
   DTOs/DriverAllowanceRuleDtos.cs
   Queries/
    CalculateDriverAllowanceQuery.cs
    GetDriverAllowanceRuleByIdQuery.cs
    GetDriverAllowanceRulesQuery.cs
- Drivers/Commands/
-  CreateDriverCommand.cs
-  DeleteDriverCommand.cs
-  UpdateDriverCommand.cs
- Drivers/
-  DTOs/DriverDtos.cs
+ DriverApp/
+  Commands/
+   DriverAppCommands.cs
+   DriverDeviceCommands.cs
+   DriverDocumentsCommands.cs
+   DriverFuelCommands.cs
+   DriverInspectionCommands.cs
+   DriverMobileSyncCommands.cs
+   DriverPaymentCommands.cs
+   DriverStatusCommands.cs
+   DriverTripLifecycleCommands.cs
+   DriverVoiceCommands.cs
+  DTOs/
+   DriverAppDtos.cs
+   DriverDocumentsDtos.cs
+   DriverInspectionDtos.cs
   Queries/
+   DriverAppQueries.cs
+   DriverDocumentsQueries.cs
+   DriverFuelQueries.cs
+   DriverInspectionQueries.cs
+  Services/
+   DriverMobileIdempotencyHelper.cs
+   DriverVoiceIntentParser.cs
+  DriverAppGeo.cs
+ Drivers/
+  Commands/
+   BulkCreateDriversCommand.cs
+   CreateDriverCommand.cs
+   DeleteDriverCommand.cs
+   DriverAssignmentCommands.cs
+   DriverExtendedCommands.cs
+   DriverPerformanceCommands.cs
+   DriverProviderVerificationCommands.cs
+   DriverStatusCommands.cs
+   DriverVerificationCommands.cs
+   UpdateDriverCommand.cs
+  DTOs/
+   DriverDtos.cs
+   DriverProviderVerificationDtos.cs
+  Queries/
+   CheckDriverAvailabilityQuery.cs
+   DriverExtendedQueries.cs
+   DriverPerformanceQueries.cs
+   DriverProviderVerificationQueries.cs
+   DriverVerificationQueries.cs
    GetDriverByIdQuery.cs
    GetDriversQuery.cs
- FuelLogs/Commands/
-  CreateFuelLogCommand.cs
-  DeleteFuelLogCommand.cs
-  UpdateFuelLogCommand.cs
+  Services/
+   DriverTelematicsEnforcementPolicy.cs
+   IDriverTelematicsEnforcementService.cs
+  DriverAssignmentGuard.cs
+  DriverAssignmentValidation.cs
+  DriverAvailabilityHelper.cs
+  DriverFieldHelper.cs
+ DriverWallets/
+  DTOs/DriverWalletDtos.cs
+  DriverWalletHandlers.cs
+ FatigueDetection/
+  FatigueDetectionDtos.cs
+  FatigueDetectionHandlers.cs
+  FatigueDetectionSettings.cs
+  FatigueRiskScoring.cs
+ Fleet/
+  EvAnomaly/
+   FleetEvAnomalyDtos.cs
+   FleetEvAnomalyHandlers.cs
+  FleetQueries.cs
+ FuelFraud/
+  FuelFraudDtos.cs
+  FuelFraudHandlers.cs
+  FuelFraudVerification.cs
  FuelLogs/
+  Commands/
+   CreateFuelLogCommand.cs
+   DeleteFuelLogCommand.cs
+   UpdateFuelLogCommand.cs
   DTOs/FuelLogDtos.cs
   Queries/
+   FuelModuleQueries.cs
    GetFuelLogByIdQuery.cs
    GetFuelLogsQuery.cs
- Maintenance/Commands/
-  CreateMaintenanceCommand.cs
-  DeleteMaintenanceCommand.cs
-  UpdateMaintenanceCommand.cs
-  UpdateMaintenanceStatusCommand.cs
+ GpsTracking/
+  CommandCenter/GpsCommandCenter.cs
+  Commands/
+   AnalyticsReportScheduleCommands.cs
+   ClientTrackingLinkCommands.cs
+   DriverPerformanceWeightCommands.cs
+   FleetTripModeCommands.cs
+   GeofenceCommands.cs
+   GoogleMapsCommands.cs
+   GpsDeviceCommands.cs
+   GpsManagementCommands.cs
+   IngestPositionCommand.cs
+  DTOs/
+   FleetHealthDtos.cs
+   FleetTripModeDtos.cs
+   GoogleMapsDtos.cs
+   GpsAnalyticsDtos.cs
+   GpsTrackingDtos.cs
+   HistoryTimelineDtos.cs
+   TripAnalyticsDtos.cs
+   VehicleActivityReportDtos.cs
+  Geofences/
+   BulkGeofenceActionCommand.cs
+   CreateGeofenceTypeCommand.cs
+   DeleteGeofenceGroupCommand.cs
+   GeofenceWorkspaceDtos.cs
+   GetGeofenceActivityQuery.cs
+   GetGeofenceDetailQuery.cs
+   GetGeofenceGroupsQuery.cs
+   GetGeofenceInsideQuery.cs
+   GetGeofenceRecipientOptionsQuery.cs
+   GetGeofenceSummaryQuery.cs
+   GetGeofenceTypesQuery.cs
+   GetGeofenceVisitGroupsQuery.cs
+   GetGeofenceVisitsQuery.cs
+   GetGeofenceVisitsSummaryQuery.cs
+   GetGeofenceWorkspaceQuery.cs
+   ImportGeofencesCommand.cs
+   SaveGeofenceCommand.cs
+   SaveGeofenceDtoValidator.cs
+   SaveGeofenceGroupCommand.cs
+   TestGeofenceShapeQuery.cs
+  Queries/
+   AnalyticsCostQueries.cs
+   AnalyticsDriverQueries.cs
+   AnalyticsFleetQueries.cs
+   AnalyticsGeofenceQueries.cs
+   AnalyticsOverviewQueries.cs
+   AnalyticsVehicleQueries.cs
+   DriverPerformanceProfileQueries.cs
+   DriverPerformanceScoringQueries.cs
+   FleetHealthQueries.cs
+   FleetTripModeQueries.cs
+   GeofenceQueries.cs
+   GoogleMapsQueries.cs
+   GpsTrackingQueries.cs
+   HistoryQueries.cs
+   PlatformGpsAlertQueries.cs
+   ReverseGeocodeQuery.cs
+   TripAnalyticsQueries.cs
+   VehicleActivityReportQuery.cs
+  Services/
+   AddressLookupTally.cs
+   AnalyticsReportHelper.cs
+   DriverPerformanceEnricher.cs
+   DriverScoreCalculator.cs
+   GeofenceNotifyChannels.cs
+   GeofenceRuleEvaluator.cs
+   GeofenceSchedule.cs
+   GeofenceStateEvaluator.cs
+   GeofenceTypeCatalog.cs
+   GeofenceVisitTracker.cs
+   GmeetDeviceMatcher.cs
+   GpsCommandCatalog.cs
+   GpsCommandTemplateRenderer.cs
+   GpsDailyTripDetector.cs
+   GpsDeviceSosNumberResolver.cs
+   GpsDurationFormatter.cs
+   GpsEventTypeNormalizer.cs
+   GpsFleetHealthAssessor.cs
+   GpsFleetStatusBuckets.cs
+   GpsGeoHelper.cs
+   GpsGt06CommandMap.cs
+   GpsObdTelemetryMapper.cs
+   GpsPositionHistoryMapper.cs
+   GpsPositionIngestPlan.cs
+   GpsPositionQualityEvaluator.cs
+   GpsTelemetryNormalizer.cs
+   GpsTripDetector.cs
+   GpsTripLocationHelper.cs
+   GpsUtcDateTime.cs
+   HistoryReplayAssembler.cs
+   HistoryReplayMapper.cs
+   HistoryTimelineBuilder.cs
+   IFleetAnomalyEvaluator.cs
+   IFuelFraudVerifier.cs
+   IFuelStationStopEvaluator.cs
+   IGeofenceAlertNotifier.cs
+   IGooglePlacesNearbyService.cs
+   IGooglePlacesPhotoService.cs
+   IGoogleRoadsService.cs
+   IGoogleRouteOptimizationService.cs
+   IGoogleRoutesService.cs
+   IGoogleStaticMapsService.cs
+   IGoogleStreetViewService.cs
+   IGoogleTimeZoneService.cs
+   IGpsAddressBackfillQueue.cs
+   IGpsAddressLookupQueue.cs
+   IGpsAlertWriter.cs
+   IGpsCommandSafetyChecker.cs
+   IGpsDeviceTelemetryUpdater.cs
+   IGpsFleetHealthCalculator.cs
+   IGpsFleetStatusCalculator.cs
+   IGpsPositionIngestionHelper.cs
+   IGpsTraccarFleetFetcher.cs
+   IGpsTripPersistenceService.cs
+   IRoadSpeedAlertEvaluator.cs
+   IRoadSpeedLimitLookup.cs
+   ITripVehicleQueryHelper.cs
+   PositionIngestSourceContext.cs
+   ReplayStopDetector.cs
+   ReplayTimings.cs
+   TenantTimeZoneHelper.cs
+   TraccarAlertEventMapper.cs
+   TraccarDeviceLinkResolver.cs
+   TraccarHarshEventMapper.cs
+   TraccarPositionIngestMapper.cs
+   TraccarTripMapper.cs
+   TrackerClockSkewDetector.cs
+   TripAnalyticsMapper.cs
+   TripKeyHelper.cs
+   TripReplayAddressEnricher.cs
+   TripReplayLoader.cs
+   VehicleActivityReportBuilder.cs
+  Traccar/
+   ITraccarClient.cs
+   ITraccarSyncOrchestrator.cs
+   ITraccarSyncState.cs
+   TraccarAdaptiveInterval.cs
+   TraccarDevicePayload.cs
+   TraccarDtos.cs
+   TraccarOptions.cs
+   TraccarSyncDtos.cs
+  Trackers/
+   Commands/TrackerCommands.cs
+   Queries/
+    TrackerCatalogQueries.cs
+    TrackerQueries.cs
+   ITrackerRegistrationService.cs
+   TrackerCatalogDtos.cs
+   TrackerDtos.cs
+   TrackerTenantSql.cs
+  FleetTripCreationMode.cs
+  GeocodingOptions.cs
+  GoogleMapsOptions.cs
+  GpsAlertAccess.cs
+  GpsSettings.cs
+  IReverseGeocodingService.cs
+  RoadSpeedAlertOptions.cs
+ Invoices/
+  Commands/
+   IssueFromBookingCommand.cs
+   IssueFromTripCommand.cs
+   MarkInvoicePaidCommand.cs
+   SendInvoiceEmailCommand.cs
+   VoidInvoiceCommand.cs
+  DTOs/InvoiceDtos.cs
+  Queries/
+   GetInvoiceBillingSummaryQuery.cs
+   GetInvoiceByIdQuery.cs
+   GetInvoicesQuery.cs
+  Services/
+   InvoiceEmailService.cs
+   InvoiceIssueService.cs
+   TripInvoiceAutomation.cs
+  InvoiceLifecycleHelper.cs
  Maintenance/
+  Commands/
+   CreateMaintenanceCommand.cs
+   DeleteMaintenanceCommand.cs
+   UpdateMaintenanceCommand.cs
+   UpdateMaintenanceStatusCommand.cs
   DTOs/MaintenanceDtos.cs
   Queries/
    GetMaintenanceByIdQuery.cs
    GetMaintenanceQuery.cs
+ MaintenanceModule/
+  MaintenanceDashboardQueries.cs
+  MaintenanceExtendedQueries.cs
+  MaintenanceModuleDtos.cs
+  MaintenanceReportHelper.cs
+  MaintenanceReportQueries.cs
+  MaintenanceReportScheduleCommands.cs
+  MaintenanceRequestCommands.cs
+  MaintenanceRequestLifecycle.cs
+  MaintenanceRequestQueries.cs
+  MaintenanceRequestValidation.cs
+  MaintenanceScheduleCommands.cs
+  MaintenanceScheduleHelper.cs
+  MaintenanceServiceHistoryHelper.cs
+  MaintenanceValidation.cs
+  MaintenanceWorkflowDtos.cs
+  MaintenanceWorkflowRequests.cs
+  PartCommands.cs
+  PartStockHelper.cs
+  PredictiveMaintenanceHelper.cs
+  VendorCommands.cs
+  VendorHelper.cs
+  VendorQueries.cs
+  WorkOrderCommands.cs
+  WorkOrderLifecycle.cs
+  WorkOrderQueries.cs
+  WorkOrderValidation.cs
+  WorkshopCommands.cs
+  WorkshopQueries.cs
  Notifications/
   Commands/MarkNotificationsReadCommand.cs
   DTOs/NotificationDtos.cs
-  Queries/GetNotificationsQuery.cs
- Payments/Commands/
-  CreatePaymentCommand.cs
-  UpdatePaymentStatusCommand.cs
+  Queries/
+   GetNotificationRecipientsQuery.cs
+   GetNotificationsQuery.cs
+  NotificationChannels.cs
+  NotificationRecipientPolicy.cs
+  NotificationRetention.cs
+ Ocr/DTOs/OcrDtos.cs
  Payments/
+  Commands/
+   CreatePaymentCommand.cs
+   UpdatePaymentStatusCommand.cs
   DTOs/PaymentDtos.cs
   Queries/
    GetPaymentByIdQuery.cs
    GetPaymentReportQuery.cs
    GetPaymentsByBookingQuery.cs
    GetPaymentsQuery.cs
+ Platform/
+  AuditCenterHandlers.cs
+  BranchCommandValidators.cs
+  DashboardBuilderHandlers.cs
+  DataScopeHandlers.cs
+  DepartmentCommandValidators.cs
+  FeatureRegistryQueries.cs
+  GpsControlCenterHandlers.cs
+  LicenseQueries.cs
+  MenuBuilderHandlers.cs
+  ModuleRegistryQueries.cs
+  PermissionCoverageClassifier.cs
+  PermissionCoverageDtos.cs
+  PlatformDtos.cs
+  PlatformHandlers.cs
+  SecurityCenterHandlers.cs
+  SubscriptionBillingHandlers.cs
+  WorkspaceBuilderHandlers.cs
  Pricing/
   Commands/CalculatePriceCommand.cs
   DTOs/PricingDtos.cs
+ PublicLeads/Commands/PublicLeadCommands.cs
+ Rentals/
+  Commands/
+   RentalBookingCommands.cs
+   RentalRateCommands.cs
+  DTOs/RentalDtos.cs
+  Queries/RentalQueries.cs
+  RentalPricing.cs
  Reports/
   DTOs/ReportDtos.cs
+  Fleet/
+   FleetReportHelper.cs
+   FleetReportQueries.cs
+   FleetReportQueries.Driver.cs
+   FleetReportQueries.Fuel.cs
+   FleetReportQueries.FuelEfficiency.cs
+   FleetReportQueries.IdleStop.cs
+   FleetReportQueries.Maintenance.cs
+   FleetReportQueries.Speed.cs
+   FleetReportQueries.Vehicle.cs
   Queries/ReportQueries.cs
- Routes/Commands/
-  CreateRouteCommand.cs
-  DeleteRouteCommand.cs
-  UpdateRouteCommand.cs
  Routes/
+  Commands/
+   CreateRouteCommand.cs
+   DeleteRouteCommand.cs
+   UpdateRouteCommand.cs
   DTOs/RouteDtos.cs
   Queries/
    GetRouteByIdQuery.cs
+   GetRouteListStatsQuery.cs
    GetRoutesQuery.cs
+ Settings/
+  SettingsDtos.cs
+  SettingsHandlers.cs
+ Settlements/
+  Commands/
+   AdjustSettlementCommand.cs
+   ApproveSettlementCommand.cs
+   GenerateDraftSettlementCommand.cs
+   MarkSettlementPaidCommand.cs
+  DTOs/SettlementDtos.cs
+  Queries/SettlementQueries.cs
+ SmartOps/
+  Commands/SmartAlertLifecycleCommands.cs
+  Queries/GetSmartAlertsQuery.cs
+  SmartAlertDtos.cs
+  SmartOpsRuleLogic.cs
+ SosDispatch/
+  SosDispatchDtos.cs
+  SosDispatchHandlers.cs
+ Subscriptions/
+  AddOverride/AddSubscriptionOverrideCommand.cs
+  ArchivePlan/ArchivePlanCommand.cs
+  ChangeDeviceLicence/ChangeDeviceLicenceCommand.cs
+  CloseChangeRequest/CloseChangeRequestCommand.cs
+  CreateManualInvoice/CreateManualSubscriptionInvoiceCommand.cs
+  GetInvoiceDocument/GetInvoiceDocumentQuery.cs
+  GetMigrationReview/GetMigrationReviewQuery.cs
+  GetMyEntitlements/GetMyEntitlementsQuery.cs
+  GetMySubscription/GetMySubscriptionQuery.cs
+  GetPlanCatalog/GetPlanCatalogQuery.cs
+  GetPlanVersion/GetPlanVersionQuery.cs
+  GetSubscriptionsPage/GetSubscriptionsPageQuery.cs
+  GetTenantActivity/GetTenantActivityQuery.cs
+  GetTenantBilling/GetTenantBillingQuery.cs
+  GetTenantDeviceLicences/GetTenantDeviceLicencesQuery.cs
+  GetTenantEntitlements/GetTenantEntitlementsQuery.cs
+  GetTenantSubscription/GetTenantSubscriptionQuery.cs
+  IssueCreditNote/IssueSubscriptionCreditNoteCommand.cs
+  PublishPlanVersion/PublishPlanVersionCommand.cs
+  RecordPayment/RecordSubscriptionPaymentCommand.cs
+  Rules/
+   EntitlementResolver.cs
+   LegacySubscriptionMapper.cs
+   LifecycleRules.cs
+   SubscriptionBannerBuilder.cs
+   SubscriptionClock.cs
+   SubscriptionEvaluator.cs
+   SubscriptionInvoiceNumber.cs
+   SubscriptionPricing.cs
+   SubscriptionStatus.cs
+  RunLifecycle/RunSubscriptionLifecycleCommand.cs
+  SavePlanVersion/SavePlanVersionCommand.cs
+  SendInvoice/SendSubscriptionInvoiceCommand.cs
+  SubscriptionAction/SubscriptionActionCommand.cs
+  TenantBillingRequest/TenantBillingRequestCommand.cs
+  UpdateOverride/UpdateSubscriptionOverrideCommand.cs
+  VoidInvoice/VoidSubscriptionInvoiceCommand.cs
+  Entitlements.cs
+  ISubscriptionRepository.cs
+  ISubscriptionRequestContext.cs
+  SubscriptionDecisions.cs
+  SubscriptionDtos.cs
+  SubscriptionEntitlementBehavior.cs
+  SubscriptionLabels.cs
+  SubscriptionLoginGate.cs
+  SubscriptionManagementOptions.cs
+  SubscriptionModel.cs
+  SubscriptionModuleChoice.cs
+  SubscriptionOperations.cs
+  SubscriptionPermissions.cs
+  SubscriptionPlanVersionSeed.cs
+  SubscriptionViewBuilder.cs
+ Tenants/
+  Queries/TenantQueries.cs
+  ProvisionTenantCommand.cs
+  ProvisionTenantCommandHandler.cs
+  ProvisionTenantCommandValidator.cs
  Tracking/
   Commands/UpdateLocationCommand.cs
   DTOs/TrackingDtos.cs
   Queries/GetTrackingQuery.cs
- Users/Commands/
-  ChangePasswordCommand.cs
-  CreateUserCommand.cs
-  DeleteUserCommand.cs
-  ResetUserPasswordCommand.cs
-  UpdateProfileCommand.cs
-  UpdateUserCommand.cs
-  UpdateUserStatusCommand.cs
+ TravelNexus/
+  Bookings/
+   Commands/
+    TravelBookingCommands.cs
+    TravelFlightCommands.cs
+    TravelHotelBookingCommands.cs
+   DTOs/TravelBookingDtos.cs
+   Queries/TravelBookingQueries.cs
+   TravelBookingRules.cs
+   TravelBookingStateMachines.cs
+  Checklists/
+   Commands/
+    ActivateTravelChecklistCommand.cs
+    CreateTravelChecklistCommand.cs
+    DeleteTravelChecklistCommand.cs
+    NewTravelChecklistVersionCommand.cs
+    SaveTravelChecklistItemsCommand.cs
+    TravelChecklistGuard.cs
+    UpdateTravelChecklistCommand.cs
+   DTOs/TravelChecklistDtos.cs
+   Queries/
+    GetTravelChecklistByIdQuery.cs
+    GetTravelChecklistsQuery.cs
+  Commissions/
+   Commands/TravelCommissionCommands.cs
+   DTOs/TravelCommissionDtos.cs
+   Queries/TravelCommissionQueries.cs
+  Common/
+   EnquiryStateMachine.cs
+   TravelBranchScope.cs
+   TravelPii.cs
+   TravelValues.cs
+   VisaCaseStateMachine.cs
+  Configuration/
+   Commands/
+    DeleteTravelDocumentTypeCommand.cs
+    DeleteTravelLeadSourceCommand.cs
+    DeleteTravelLostReasonCommand.cs
+    DeleteTravelVisaTypeCommand.cs
+    SaveTravelDocumentTypeCommand.cs
+    SaveTravelLeadSourceCommand.cs
+    SaveTravelLostReasonCommand.cs
+    SaveTravelVisaTypeCommand.cs
+    UpdateTravelSettingsCommand.cs
+   DTOs/TravelConfigDtos.cs
+   Queries/
+    GetTravelCountriesQuery.cs
+    GetTravelDocumentTypesQuery.cs
+    GetTravelLeadSourcesQuery.cs
+    GetTravelLookupsQuery.cs
+    GetTravelLostReasonsQuery.cs
+    GetTravelSettingsQuery.cs
+    GetTravelVisaTypesQuery.cs
+   TravelAirportCatalog.cs
+   TravelCountryCatalog.cs
+  Customers/
+   Commands/
+    CreateTravelCustomerCommand.cs
+    DeleteTravelCustomerCommand.cs
+    TravelCustomerRules.cs
+    UpdateTravelCustomerCommand.cs
+   DTOs/TravelCustomerDtos.cs
+   Queries/
+    GetTravelCustomerByIdQuery.cs
+    GetTravelCustomersQuery.cs
+  Dashboard/
+   DTOs/TravelDashboardDtos.cs
+   Queries/TravelDashboardQueries.cs
+  Documents/
+   Commands/
+    RemoveTravelDocumentRequirementCommand.cs
+    RequestTravelDocumentCommand.cs
+    ReviewTravelDocumentCommands.cs
+    TravelDocumentGuard.cs
+    UploadTravelDocumentCommand.cs
+   DTOs/TravelDocumentDtos.cs
+   Queries/
+    DownloadTravelDocumentFileQuery.cs
+    GetTravelCaseDocumentsQuery.cs
+    GetTravelMissingDocumentsQuery.cs
+   TravelChecklistRules.cs
+   TravelDocumentFileValidator.cs
+   TravelDocumentPlanner.cs
+  Enquiries/
+   Commands/
+    ChangeTravelEnquiryStatusCommand.cs
+    ConvertTravelEnquiryCommand.cs
+    CreateTravelEnquiryCommand.cs
+    LogTravelEnquiryActivityCommand.cs
+    MarkTravelEnquiryLostCommand.cs
+    TravelEnquiryRules.cs
+    UpdateTravelEnquiryCommand.cs
+   DTOs/TravelEnquiryDtos.cs
+   Queries/
+    GetTravelEnquiriesByCustomerQuery.cs
+    GetTravelEnquiriesQuery.cs
+    GetTravelEnquiryByIdQuery.cs
+    GetTravelEnquirySummaryQuery.cs
+  Finance/
+   Commands/
+    TravelAdjustmentCommands.cs
+    TravelInvoiceCommands.cs
+    TravelPaymentCommands.cs
+   DTOs/TravelFinanceDtos.cs
+   Queries/TravelFinanceQueries.cs
+   TravelFinanceRules.cs
+  Groups/
+   Commands/
+    TravelGroupCommands.cs
+    TravelGroupLogisticsCommands.cs
+    TravelGroupMemberCommands.cs
+   DTOs/TravelGroupDtos.cs
+   Queries/TravelGroupQueries.cs
+   TravelGroupStateMachine.cs
+   TravelRoomAllocator.cs
+  Hotels/
+   Commands/
+    DeleteTravelHotelCommand.cs
+    SaveTravelHotelCommand.cs
+   DTOs/TravelHotelDtos.cs
+   Queries/GetTravelHotelsQuery.cs
+  Packages/
+   Commands/
+    ChangeTravelPackageStatusCommand.cs
+    DeleteTravelPackageCommand.cs
+    SaveTravelPackageCommand.cs
+   DTOs/TravelPackageDtos.cs
+   Queries/GetTravelPackagesQuery.cs
+  Passport/
+   Commands/ScanTravelPassportCommand.cs
+   MrzParser.cs
+  Profitability/
+   DTOs/TravelProfitabilityDtos.cs
+   Queries/TravelProfitabilityQueries.cs
+   TravelCommissionEngine.cs
+   TravelFx.cs
+   TravelProfitabilityEngine.cs
+   TravelProfitabilityService.cs
+  Reminders/
+   Commands/TravelReminderCommands.cs
+   DTOs/TravelReminderDtos.cs
+   Queries/TravelReminderQueries.cs
+   ITravelReminderRunner.cs
+   TravelReminderCatalog.cs
+   TravelReminderDispatcher.cs
+   TravelReminderMessages.cs
+   TravelReminderRules.cs
+  Reports/
+   Queries/GetTravelReportQuery.cs
+   TravelReportBuilder.cs
+  SupplierFinance/
+   Commands/
+    TravelSupplierBillCommands.cs
+    TravelSupplierPaymentCommands.cs
+    TravelSupplierSetupCommands.cs
+   DTOs/TravelSupplierFinanceDtos.cs
+   Queries/TravelSupplierFinanceQueries.cs
+   TravelRateQuote.cs
+   TravelSupplierFinanceRules.cs
+  Suppliers/
+   Commands/TravelSupplierCommands.cs
+   DTOs/TravelSupplierDtos.cs
+   Queries/TravelSupplierQueries.cs
+  Travelers/
+   Commands/
+    CreateTravelTravelerCommand.cs
+    DeleteTravelTravelerCommand.cs
+    TravelTravelerRules.cs
+    UpdateTravelTravelerCommand.cs
+   DTOs/TravelTravelerDtos.cs
+   Queries/
+    GetTravelTravelerByIdQuery.cs
+    GetTravelTravelersByCustomerQuery.cs
+   TravelTravelerPresenter.cs
+  VisaCases/
+   Commands/
+    AddTravelVisaApplicantsCommand.cs
+    CreateTravelVisaCaseCommand.cs
+    RecordTravelVisaDecisionCommand.cs
+    RemoveTravelVisaApplicantCommand.cs
+    SubmitTravelVisaCaseCommand.cs
+    TransitionTravelVisaCaseCommand.cs
+    TravelVisaCaseRules.cs
+    UpdateTravelVisaCaseCommand.cs
+   DTOs/TravelVisaCaseDtos.cs
+   Queries/
+    GetTravelVisaCaseByIdQuery.cs
+    GetTravelVisaCasesByCustomerQuery.cs
+    GetTravelVisaCasesQuery.cs
+    GetTravelVisaCaseSummaryQuery.cs
+ TripFeedback/
+  TripFeedbackDtos.cs
+  TripFeedbackHandlers.cs
+ Trips/
+  Commands/
+   CreateTripCommand.cs
+   TripEnhancementCommands.cs
+   TripLifecycleCommands.cs
+   TripPhase2Commands.cs
+  DTOs/
+   TripDtos.cs
+   TripEnhancementDtos.cs
+  Queries/
+   GetTripsQuery.cs
+   TripEnhancementQueries.cs
+   TripPhase3Queries.cs
+   TripPhase4RouteQueries.cs
+  SmartAssignment/
+   ITripSmartAssignmentRepository.cs
+   ITripSmartAssignmentService.cs
+   SmartAssignmentPolicy.cs
+   TripAssignmentConstraints.cs
+   TripAssignmentScorer.cs
+   TripSmartAssignmentCommands.cs
+   TripSmartAssignmentDtos.cs
+  TripLifecycle.cs
  Users/
+  Commands/
+   BulkCreateUsersCommand.cs
+   ChangePasswordCommand.cs
+   CreateUserCommand.cs
+   DeleteUserCommand.cs
+   ResetUserPasswordCommand.cs
+   UpdateProfileCommand.cs
+   UpdateUserCommand.cs
+   UpdateUserStatusCommand.cs
+   UserRoleCommands.cs
   DTOs/UserDtos.cs
   Queries/
+   GetCurrentUserProfileQuery.cs
    GetUserByIdQuery.cs
+   GetUserPermissionsQuery.cs
    GetUsersQuery.cs
- Vehicles/Commands/
-  CreateVehicleCommand.cs
-  DeleteVehicleCommand.cs
-  ToggleVehicleStatusCommand.cs
-  UpdateVehicleCommand.cs
+  UserRoleAssignment.cs
  Vehicles/
-  DTOs/VehicleDtos.cs
+  Commands/
+   BulkCreateVehiclesCommand.cs
+   CreateVehicleCommand.cs
+   DeleteVehicleCommand.cs
+   SetPrimaryVehicleImageCommand.cs
+   ToggleVehicleStatusCommand.cs
+   UpdateVehicleCommand.cs
+   UploadVehicleDocumentCommand.cs
+   VehicleActionCommands.cs
+  DTOs/
+   VehicleDetailRow.cs
+   VehicleDtos.cs
+   VehicleSummaryDto.cs
   Queries/
+   GetVehicleSummary/GetVehicleSummaryQuery.cs
    GetVehicleByIdQuery.cs
    GetVehiclesQuery.cs
+   VehicleDocumentQueries.cs
+   VehicleTabQueries.cs
+  PlateNumberNormalizer.cs
+  VehicleDescriptiveTextRules.cs
+  VehicleDocumentTypes.cs
+  VehicleImageNotes.cs
+  VehicleUploadLimits.cs
+ Website/
+  Commands/WebsiteAdminCommands.cs
+  DTOs/WebsiteDtos.cs
+  Queries/
+   WebsiteAdminQueries.cs
+   WebsitePublicQueries.cs
+ WhatsApp/
+  AiAssist/
+   WhatsAppAiAssistCommands.cs
+   WhatsAppAiAssistPrompt.cs
+   WhatsAppAiAssistRunner.cs
+  Automation/
+   AutomationMessageComposer.cs
+   AutomationPolicy.cs
+   EvaluateTripProximityCommand.cs
+   GeoMath.cs
+   ProcessAutomationEventCommand.cs
+   TrackingAndRatingCommands.cs
+   TrackingToken.cs
+   WhatsAppAutomationHooks.cs
+   WhatsAppAutomationTrigger.cs
+  Bot/
+   WhatsAppDemoQualificationBot.cs
+   WhatsAppSelfServiceBot.cs
+   WhatsAppSelfServiceModels.cs
+  Commands/
+   SendWhatsAppOutboundCommand.cs
+   SyncWhatsAppTemplatesCommand.cs
+   WhatsAppAccountAdminCommands.cs
+   WhatsAppAutomationAdminCommands.cs
+   WhatsAppCommands.cs
+   WhatsAppConversationCommands.cs
+   WhatsAppTemplateCommands.cs
+   WhatsAppWebhookOpsCommands.cs
+  DTOs/
+   WhatsAppAiAssistDtos.cs
+   WhatsAppDtos.cs
+   WhatsAppTemplateDtos.cs
+  Queries/WhatsAppQueries.cs
+  WhatsAppAccountConfig.cs
+  WhatsAppAccountResolver.cs
+  WhatsAppBotOrchestrator.cs
+  WhatsAppCrmLeadService.cs
+  WhatsAppMessageStatusPrecedence.cs
+  WhatsAppMessagingWindow.cs
+  WhatsAppOptions.cs
+  WhatsAppPhone.cs
+  WhatsAppRoutingOptions.cs
+  WhatsAppRoutingService.cs
 obj/Debug/net10.0/
  .NETCoreApp,Version=v10.0.AssemblyAttributes.cs
  SheikhTravelSystem.Application.AssemblyInfo.cs
  SheikhTravelSystem.Application.GlobalUsings.g.cs
+DependencyInjection.cs
+
+[frameworkPacks]
+Microsoft.NETCore.App.Ref
 
 [metadataReferences]
-../../../../../../usr/local/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.3/ref/net10.0/
- Microsoft.CSharp.dll
- Microsoft.VisualBasic.Core.dll
- Microsoft.VisualBasic.dll
- Microsoft.Win32.Primitives.dll
- Microsoft.Win32.Registry.dll
- mscorlib.dll
- netstandard.dll
- System.AppContext.dll
- System.Buffers.dll
- System.Collections.Concurrent.dll
- System.Collections.dll
- System.Collections.Immutable.dll
- System.Collections.NonGeneric.dll
- System.Collections.Specialized.dll
- System.ComponentModel.Annotations.dll
- System.ComponentModel.DataAnnotations.dll
- System.ComponentModel.dll
- System.ComponentModel.EventBasedAsync.dll
- System.ComponentModel.Primitives.dll
- System.ComponentModel.TypeConverter.dll
- System.Configuration.dll
- System.Console.dll
- System.Core.dll
- System.Data.Common.dll
- System.Data.DataSetExtensions.dll
- System.Data.dll
- System.Diagnostics.Contracts.dll
- System.Diagnostics.Debug.dll
- System.Diagnostics.DiagnosticSource.dll
- System.Diagnostics.FileVersionInfo.dll
- System.Diagnostics.Process.dll
- System.Diagnostics.StackTrace.dll
- System.Diagnostics.TextWriterTraceListener.dll
- System.Diagnostics.Tools.dll
- System.Diagnostics.TraceSource.dll
- System.Diagnostics.Tracing.dll
- System.dll
- System.Drawing.dll
- System.Drawing.Primitives.dll
- System.Dynamic.Runtime.dll
- System.Formats.Asn1.dll
- System.Formats.Tar.dll
- System.Globalization.Calendars.dll
- System.Globalization.dll
- System.Globalization.Extensions.dll
- System.IO.Compression.Brotli.dll
- System.IO.Compression.dll
- System.IO.Compression.FileSystem.dll
- System.IO.Compression.ZipFile.dll
- System.IO.dll
- System.IO.FileSystem.AccessControl.dll
- System.IO.FileSystem.dll
- System.IO.FileSystem.DriveInfo.dll
- System.IO.FileSystem.Primitives.dll
- System.IO.FileSystem.Watcher.dll
- System.IO.IsolatedStorage.dll
- System.IO.MemoryMappedFiles.dll
- System.IO.Pipelines.dll
- System.IO.Pipes.AccessControl.dll
- System.IO.Pipes.dll
- System.IO.UnmanagedMemoryStream.dll
- System.Linq.AsyncEnumerable.dll
- System.Linq.dll
- System.Linq.Expressions.dll
- System.Linq.Parallel.dll
- System.Linq.Queryable.dll
- System.Memory.dll
- System.Net.dll
- System.Net.Http.dll
- System.Net.Http.Json.dll
- System.Net.HttpListener.dll
- System.Net.Mail.dll
- System.Net.NameResolution.dll
- System.Net.NetworkInformation.dll
- System.Net.Ping.dll
- System.Net.Primitives.dll
- System.Net.Quic.dll
- System.Net.Requests.dll
- System.Net.Security.dll
- System.Net.ServerSentEvents.dll
- System.Net.ServicePoint.dll
- System.Net.Sockets.dll
- System.Net.WebClient.dll
- System.Net.WebHeaderCollection.dll
- System.Net.WebProxy.dll
- System.Net.WebSockets.Client.dll
- System.Net.WebSockets.dll
- System.Numerics.dll
- System.Numerics.Vectors.dll
- System.ObjectModel.dll
- System.Reflection.DispatchProxy.dll
- System.Reflection.dll
- System.Reflection.Emit.dll
- System.Reflection.Emit.ILGeneration.dll
- System.Reflection.Emit.Lightweight.dll
- System.Reflection.Extensions.dll
- System.Reflection.Metadata.dll
- System.Reflection.Primitives.dll
- System.Reflection.TypeExtensions.dll
- System.Resources.Reader.dll
- System.Resources.ResourceManager.dll
- System.Resources.Writer.dll
- System.Runtime.CompilerServices.Unsafe.dll
- System.Runtime.CompilerServices.VisualC.dll
- System.Runtime.dll
- System.Runtime.Extensions.dll
- System.Runtime.Handles.dll
- System.Runtime.InteropServices.dll
- System.Runtime.InteropServices.JavaScript.dll
- System.Runtime.InteropServices.RuntimeInformation.dll
- System.Runtime.Intrinsics.dll
- System.Runtime.Loader.dll
- System.Runtime.Numerics.dll
- System.Runtime.Serialization.dll
- System.Runtime.Serialization.Formatters.dll
- System.Runtime.Serialization.Json.dll
- System.Runtime.Serialization.Primitives.dll
- System.Runtime.Serialization.Xml.dll
- System.Security.AccessControl.dll
- System.Security.Claims.dll
- System.Security.Cryptography.Algorithms.dll
- System.Security.Cryptography.Cng.dll
- System.Security.Cryptography.Csp.dll
- System.Security.Cryptography.dll
- System.Security.Cryptography.Encoding.dll
- System.Security.Cryptography.OpenSsl.dll
- System.Security.Cryptography.Primitives.dll
- System.Security.Cryptography.X509Certificates.dll
- System.Security.dll
- System.Security.Principal.dll
- System.Security.Principal.Windows.dll
- System.Security.SecureString.dll
- System.ServiceModel.Web.dll
- System.ServiceProcess.dll
- System.Text.Encoding.CodePages.dll
- System.Text.Encoding.dll
- System.Text.Encoding.Extensions.dll
- System.Text.Encodings.Web.dll
- System.Text.Json.dll
- System.Text.RegularExpressions.dll
- System.Threading.AccessControl.dll
- System.Threading.Channels.dll
- System.Threading.dll
- System.Threading.Overlapped.dll
- System.Threading.Tasks.Dataflow.dll
- System.Threading.Tasks.dll
- System.Threading.Tasks.Extensions.dll
- System.Threading.Tasks.Parallel.dll
- System.Threading.Thread.dll
- System.Threading.ThreadPool.dll
- System.Threading.Timer.dll
- System.Transactions.dll
- System.Transactions.Local.dll
- System.ValueTuple.dll
- System.Web.dll
- System.Web.HttpUtility.dll
- System.Windows.dll
- System.Xml.dll
- System.Xml.Linq.dll
- System.Xml.ReaderWriter.dll
- System.Xml.Serialization.dll
- System.Xml.XDocument.dll
- System.Xml.XmlDocument.dll
- System.Xml.XmlSerializer.dll
- System.Xml.XPath.dll
- System.Xml.XPath.XDocument.dll
- WindowsBase.dll
 ../SheikhTravelSystem.Domain/obj/Debug/net10.0/ref/SheikhTravelSystem.Domain.dll
 <NUGET>/
  dapper/2.0.35/lib/netstandard2.0/Dapper.dll
@@ -382,24 +1157,36 @@ obj/Debug/net10.0/
  mediatr.contracts/1.0.1/lib/netstandard2.0/MediatR.Contracts.dll
  mediatr.extensions.microsoft.dependencyinjection/11.1.0/lib/netstandard2.1/MediatR.Extensions.Microsoft.DependencyInjection.dll
  mediatr/11.1.0/lib/netstandard2.1/MediatR.dll
- microsoft.extensions.configuration.abstractions/9.0.1/lib/net9.0/Microsoft.Extensions.Configuration.Abstractions.dll
+ microsoft.extensions.caching.abstractions/10.0.0/lib/net10.0/Microsoft.Extensions.Caching.Abstractions.dll
+ microsoft.extensions.configuration.abstractions/10.0.0/lib/net10.0/Microsoft.Extensions.Configuration.Abstractions.dll
+ microsoft.extensions.configuration.binder/10.0.0/lib/net10.0/Microsoft.Extensions.Configuration.Binder.dll
+ microsoft.extensions.configuration/10.0.0/lib/net10.0/Microsoft.Extensions.Configuration.dll
  microsoft.extensions.dependencyinjection.abstractions/10.0.0/lib/net10.0/Microsoft.Extensions.DependencyInjection.Abstractions.dll
+ microsoft.extensions.diagnostics.abstractions/10.0.0/lib/net10.0/Microsoft.Extensions.Diagnostics.Abstractions.dll
+ microsoft.extensions.fileproviders.abstractions/10.0.0/lib/net10.0/Microsoft.Extensions.FileProviders.Abstractions.dll
+ microsoft.extensions.hosting.abstractions/10.0.0/lib/net10.0/Microsoft.Extensions.Hosting.Abstractions.dll
  microsoft.extensions.logging.abstractions/10.0.0/lib/net10.0/Microsoft.Extensions.Logging.Abstractions.dll
- microsoft.extensions.primitives/9.0.1/lib/net9.0/Microsoft.Extensions.Primitives.dll
+ microsoft.extensions.options/10.0.0/lib/net10.0/Microsoft.Extensions.Options.dll
+ microsoft.extensions.primitives/10.0.0/lib/net10.0/Microsoft.Extensions.Primitives.dll
 
 [analyzerReferences]
-../../../../../../usr/local/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.3/analyzers/dotnet/cs/
- Microsoft.Interop.ComInterfaceGenerator.dll
- Microsoft.Interop.JavaScript.JSImportGenerator.dll
- Microsoft.Interop.LibraryImportGenerator.dll
- Microsoft.Interop.SourceGeneration.dll
- System.Text.Json.SourceGeneration.dll
- System.Text.RegularExpressions.Generator.dll
-../../../../../../usr/local/share/dotnet/sdk/10.0.103/Sdks/Microsoft.NET.Sdk/analyzers/
+<NETSDK>/Sdks/Microsoft.NET.Sdk/analyzers/
  Microsoft.CodeAnalysis.CSharp.NetAnalyzers.dll
  Microsoft.CodeAnalysis.NetAnalyzers.dll
-<NUGET>/microsoft.extensions.logging.abstractions/10.0.0/analyzers/dotnet/roslyn4.4/cs/Microsoft.Extensions.Logging.Generators.dll
+<NUGET>/
+ microsoft.extensions.logging.abstractions/10.0.0/analyzers/dotnet/roslyn4.4/cs/Microsoft.Extensions.Logging.Generators.dll
+ microsoft.extensions.options/10.0.0/analyzers/dotnet/roslyn4.4/cs/Microsoft.Extensions.Options.SourceGeneration.dll
+
+[sdkAnalyzerConfigPolicy]
+Microsoft.NET.Sdk/analyzers
 
 [analyzerConfigFiles]
-../../../../../../usr/local/share/dotnet/sdk/10.0.103/Sdks/Microsoft.NET.Sdk/analyzers/build/config/analysislevel_10_default.globalconfig
 obj/Debug/net10.0/SheikhTravelSystem.Application.GeneratedMSBuildEditorConfig.editorconfig
+
+[projectReferences]
+../SheikhTravelSystem.Domain/SheikhTravelSystem.Domain.csproj
+
+[capabilities]
+NativeAOT
+Pack
+SupportsHotReload

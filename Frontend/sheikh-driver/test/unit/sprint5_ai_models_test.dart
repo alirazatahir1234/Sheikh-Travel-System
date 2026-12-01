@@ -2,6 +2,46 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sheikh_go_driver/features/ai/domain/ai_chat_models.dart';
 
 void main() {
+  test('AiChatTurnResponse parses vehicle cards (max 3) with Live/Stale/Offline', () {
+    final now = DateTime.utc(2026, 11, 30, 11, 40);
+    final r = AiChatTurnResponse.fromJson({
+      'sessionId': 's',
+      'answer': 'BWY 217 Pasrur mein khari hai.',
+      'mode': 'mcp+llm',
+      'usedLlm': true,
+      'provider': 'DeepInfra',
+      'cards': [
+        {
+          'kind': 'vehicle',
+          'vehicleId': 2005,
+          'plate': 'BWY 217',
+          'status': 'Parked',
+          'address': 'Pasrur, Punjab',
+          'lastUpdateUtc': '2026-11-30T06:40:00Z',
+          'actions': [],
+        },
+        {'vehicleId': 1, 'status': 'Moving', 'lastUpdateUtc': '2026-11-30T11:38:00'},
+        {'vehicleId': 2, 'status': 'Idle', 'lastUpdateUtc': '2026-11-30T11:20:00Z'},
+        {'vehicleId': 3, 'status': 'Idle'},
+      ],
+    });
+
+    expect(r.cards, hasLength(3));
+    final c = r.cards.first;
+    expect(c.title, 'BWY 217');
+    expect(c.status, 'Parked');
+    expect(c.address, 'Pasrur, Punjab');
+    expect(c.freshness(now), 'Offline');
+    expect(r.cards[1].title, 'Vehicle 1');
+    expect(r.cards[1].freshness(now), 'Live', reason: 'no Z = UTC from the API');
+    expect(r.cards[2].freshness(now), 'Stale');
+  });
+
+  test('AiChatTurnResponse without cards keeps an empty list', () {
+    final r = AiChatTurnResponse.fromJson({'sessionId': 's', 'answer': 'ok'});
+    expect(r.cards, isEmpty);
+  });
+
   test('AiChatTurnResponse parses gateway payload and pending confirm', () {
     final r = AiChatTurnResponse.fromJson({
       'sessionId': '11111111-1111-1111-1111-111111111111',

@@ -93,7 +93,7 @@ const _commandCatalog = <_CommandMeta>[
     category: _CommandCategory.device,
     icon: Icons.monitor_heart_outlined,
     iconBg: Color(0xFFCCFBF1),
-    iconColor: Color(0xFF0D9488),
+    iconColor: Color(0xFF0E4B52),
   ),
   _CommandMeta(
     type: 'check',

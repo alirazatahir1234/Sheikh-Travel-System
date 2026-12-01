@@ -97,7 +97,7 @@ public static class MaintenanceSql
         LEFT JOIN Workshops w ON w.Id = wo.WorkshopId AND w.IsDeleted = 0
         LEFT JOIN Technicians t ON t.Id = wo.TechnicianId AND t.IsDeleted = 0
         LEFT JOIN MaintenanceRequests req ON req.Id = wo.RequestId AND req.IsDeleted = 0
-        WHERE wo.IsDeleted = 0 AND wo.TenantId = @TenantId AND wo.Status = N'Completed'
+        WHERE wo.IsDeleted = 0 AND wo.TenantId = @TenantId AND wo.Status IN (N'Completed', N'Closed')
           AND NOT EXISTS (
               SELECT 1 FROM Maintenance m2
               WHERE m2.WorkOrderId = wo.Id AND m2.IsDeleted = 0)
