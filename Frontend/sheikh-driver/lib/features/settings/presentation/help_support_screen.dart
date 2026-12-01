@@ -7,6 +7,7 @@ import '../../../core/constants/app_theme.dart';
 import '../../../core/offline/connectivity_provider.dart';
 import '../../../features/auth/data/auth_repository.dart';
 import '../domain/settings_access.dart';
+import '../../../core/l10n/l10n.dart';
 
 class HelpSupportScreen extends ConsumerWidget {
   const HelpSupportScreen({super.key});
@@ -34,24 +35,24 @@ class HelpSupportScreen extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
               children: [
                 if (!online)
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: 12),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
                     child: _OfflineBanner(
                       message:
-                          'You are offline. Email and phone still open on your device; in-app sync help is available locally.',
+                          context.l10n.youAreOfflineEmailAndPhone,
                     ),
                   ),
                 _HelpCard(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const _HelpCardTitle(
+                      _HelpCardTitle(
                         icon: Icons.headset_mic_outlined,
-                        title: 'Get help',
+                        title: context.l10n.getHelp,
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'Contact SheikhGo support or your fleet administrator for account, fleet, or tracking issues.',
+                        context.l10n.contactSheikhgoSupportOrYourFleet,
                         style: TextStyle(
                           color: context.sg.textSecondary,
                           fontSize: 13,
@@ -62,7 +63,7 @@ class HelpSupportScreen extends ConsumerWidget {
                       if (hasEmail)
                         _ActionRow(
                           icon: Icons.email_outlined,
-                          title: 'Contact Support',
+                          title: context.l10n.contactSupport,
                           subtitle: email,
                           onTap: () => _launchEmail(
                             context,
@@ -78,16 +79,16 @@ class HelpSupportScreen extends ConsumerWidget {
                       if (hasPhone)
                         _ActionRow(
                           icon: Icons.phone_outlined,
-                          title: 'Call Support',
+                          title: context.l10n.callSupport,
                           subtitle: phone,
                           onTap: () => _launchTel(context, phone),
                         ),
                       _ActionRow(
                         icon: Icons.bug_report_outlined,
-                        title: 'Report a Problem',
+                        title: context.l10n.reportProblem,
                         subtitle: hasEmail
-                            ? 'Send details to support'
-                            : 'Email unavailable — ask your administrator',
+                            ? context.l10n.sendDetailsToSupport
+                            : context.l10n.emailUnavailableAskYourAdministrator,
                         onTap: hasEmail
                             ? () => _launchEmail(
                                   context,
@@ -105,24 +106,24 @@ class HelpSupportScreen extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const _HelpCardTitle(
+                      _HelpCardTitle(
                         icon: Icons.explore_outlined,
-                        title: 'Guides',
+                        title: context.l10n.guides,
                       ),
                       const SizedBox(height: 8),
                       _ActionRow(
                         icon: Icons.location_on_outlined,
-                        title: 'GPS & Tracking Help',
+                        title: context.l10n.gpsTrackingHelp,
                         subtitle: canLocation
-                            ? 'Permissions and tracking status'
-                            : 'How location is used for trips',
+                            ? context.l10n.permissionsAndTrackingStatus
+                            : context.l10n.howLocationIsUsedForTrips,
                         onTap: () {
                           if (canLocation) {
                             context.push('/settings/location');
                           } else {
                             _showInfoSheet(
                               context,
-                              title: 'GPS & Tracking',
+                              title: context.l10n.gpsTracking,
                               body:
                                   'Location is used while on duty or on active trips for live tracking, navigation, ETA, and safety. Background GPS can be managed from Settings when your role allows. Denying location permission limits navigation and live tracking.',
                             );
@@ -131,17 +132,17 @@ class HelpSupportScreen extends ConsumerWidget {
                       ),
                       _ActionRow(
                         icon: Icons.sync_outlined,
-                        title: 'Offline Sync Help',
+                        title: context.l10n.offlineSyncHelp,
                         subtitle: canSync
-                            ? 'View queue, retry failed items'
-                            : 'How offline actions sync',
+                            ? context.l10n.viewQueueRetryFailedItems
+                            : context.l10n.howOfflineActionsSync,
                         onTap: () {
                           if (canSync) {
                             context.push('/offline-queue');
                           } else {
                             _showInfoSheet(
                               context,
-                              title: 'Offline Synchronization',
+                              title: context.l10n.offlineSynchronization,
                               body:
                                   'Actions queued offline (attendance, fuel, trips, inspections, documents) sync when connectivity returns. Open Sync & Connectivity from Settings when available to review pending or failed items.',
                             );
@@ -156,9 +157,9 @@ class HelpSupportScreen extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const _HelpCardTitle(
+                      _HelpCardTitle(
                         icon: Icons.help_outline_rounded,
-                        title: 'FAQs',
+                        title: context.l10n.faqs,
                       ),
                       const SizedBox(height: 4),
                       ..._faqs.map(
@@ -172,19 +173,19 @@ class HelpSupportScreen extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const _HelpCardTitle(
+                      _HelpCardTitle(
                         icon: Icons.info_outline_rounded,
-                        title: 'Legal',
+                        title: context.l10n.legal,
                       ),
                       _ActionRow(
                         icon: Icons.privacy_tip_outlined,
-                        title: 'Privacy Policy',
+                        title: context.l10n.privacyPolicy,
                         onTap: () => context.push('/legal/privacy'),
                         dense: true,
                       ),
                       _ActionRow(
                         icon: Icons.description_outlined,
-                        title: 'Terms of Service',
+                        title: context.l10n.termsOfService,
                         onTap: () => context.push('/legal/terms'),
                         dense: true,
                       ),
@@ -248,7 +249,7 @@ class HelpSupportScreen extends ConsumerWidget {
     if (!ok && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Could not open email app for $to'),
+          content: Text(context.l10n.couldNotOpenEmailAppFor(to)),
           backgroundColor: AppColors.error,
         ),
       );
@@ -264,7 +265,7 @@ class HelpSupportScreen extends ConsumerWidget {
     if (!ok && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Could not start a call to $phone'),
+          content: Text(context.l10n.couldNotStartCallTo(phone)),
           backgroundColor: AppColors.error,
         ),
       );
@@ -335,11 +336,11 @@ class _HelpHeader extends StatelessWidget {
             icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
             color: Colors.white,
           ),
-          const Expanded(
+          Expanded(
             child: Text(
-              'Help & Support',
+              context.l10n.helpSupport,
               textAlign: TextAlign.center,
-              style: TextStyle(
+              style: const TextStyle(
                 color: Colors.white,
                 fontSize: 18,
                 fontWeight: FontWeight.w700,

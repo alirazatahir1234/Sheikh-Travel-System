@@ -4,12 +4,12 @@ import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:sheikh_go_driver/l10n/generated/app_localizations.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../../features/auth/data/auth_repository.dart';
 import '../../gps/services/background_gps_tracker.dart';
 import '../../gps/services/gps_session_store.dart';
 import '../domain/settings_access.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// Location & Tracking — permissions, status, last update, battery guidance.
 /// Does not invent GPS APIs; reuses [BackgroundGpsTracker] + [GpsSessionStore].
@@ -314,7 +314,7 @@ class _StatusHero extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  tracking ? 'Tracking' : 'Not tracking',
+                  tracking ? context.l10n.tracking : context.l10n.notTracking,
                   style: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w700,

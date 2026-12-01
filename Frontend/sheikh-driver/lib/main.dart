@@ -8,7 +8,6 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import 'package:sheikh_go_driver/l10n/generated/app_localizations.dart';
 import 'core/constants/app_theme.dart';
 import 'core/providers/locale_provider.dart';
 import 'core/providers/theme_provider.dart';
@@ -33,6 +32,7 @@ import 'core/api/dio_client.dart';
 import 'core/security/security_block_screen.dart';
 import 'core/analytics/analytics_service.dart';
 import 'shared/widgets/sg_brand_loader.dart';
+import 'core/l10n/l10n.dart';
 
 /// Store open failures seen during startup, reported once Crashlytics is up.
 final List<(Object, StackTrace)> _startupStoreErrors = [];
@@ -243,6 +243,7 @@ class _SheikhGoFleetAppState extends ConsumerState<SheikhGoFleetApp> {
     final router = ref.watch(routerProvider);
     final isDark = ref.watch(darkModeProvider);
     final locale = ref.watch(appLocaleProvider);
+    L10n.setLocale(locale);
 
     return integrity.when(
       loading: () => MaterialApp(
@@ -297,7 +298,7 @@ class _SheikhGoFleetAppState extends ConsumerState<SheikhGoFleetApp> {
 
     return AppLockLifecycle(
       child: MaterialApp.router(
-        title: 'SheikhGo Tracking',
+        title: L10n.current.appTitle,
         locale: locale,
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: const [
@@ -355,7 +356,7 @@ class _PushRegistrationHintHostState
             content: Text(next.message),
             duration: const Duration(seconds: 5),
             action: SnackBarAction(
-              label: 'Settings',
+              label: L10n.current.settings,
               onPressed: () {
                 ref.read(routerProvider).push('/settings');
               },

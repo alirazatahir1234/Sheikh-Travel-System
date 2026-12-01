@@ -13,8 +13,11 @@ const bool kArabicEnabled =
     bool.fromEnvironment('ENABLE_ARABIC', defaultValue: false);
 
 /// Maps a stored/selected code to a supported one.
-String normalizeLocaleCode(String? code) =>
-    (kArabicEnabled && code == 'ar') ? 'ar' : 'en';
+String normalizeLocaleCode(String? code) => switch (code) {
+      'ur' => 'ur',
+      'ar' when kArabicEnabled => 'ar',
+      _ => 'en',
+    };
 
 final localeCodeProvider = StateProvider<String>((ref) => 'en');
 

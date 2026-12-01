@@ -9,6 +9,8 @@ import '../../../features/ai/presentation/widgets/ai_assistant_fab.dart';
 import '../../../features/offline/presentation/offline_status_banner.dart';
 import '../../../core/offline/offline_sync_service.dart';
 import 'sg_ui.dart';
+import '../../core/l10n/ui_text.dart';
+import '../../core/l10n/l10n.dart';
 
 class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.child});
@@ -99,7 +101,7 @@ class _ShellBottomBar extends ConsumerWidget {
               BottomNavigationBarItem(
                 icon: _TabIcon(tab: tab, unread: unread, active: false),
                 activeIcon: _TabIcon(tab: tab, unread: unread, active: true),
-                label: tab.label,
+                label: trUi(context.l10n, tab.label),
               ),
           ],
         ),

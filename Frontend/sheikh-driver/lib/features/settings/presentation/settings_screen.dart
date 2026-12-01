@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:sheikh_go_driver/l10n/generated/app_localizations.dart';
 import 'package:sheikh_go_driver/l10n/generated/app_localizations_en.dart';
 import '../../../core/format/format.dart';
 import '../../../core/api/api_endpoints.dart';
@@ -26,6 +25,7 @@ import '../../notifications/services/push_registration_service.dart';
 import '../domain/settings_access.dart';
 import '../services/app_version_service.dart';
 import '../../auth/presentation/sign_out_warning.dart';
+import '../../../core/l10n/l10n.dart';
 
 AppLocalizations _l10n(BuildContext context) =>
     Localizations.of<AppLocalizations>(context, AppLocalizations) ??
@@ -58,7 +58,11 @@ class SettingsScreen extends ConsumerWidget {
     final bodyBg = isDark ? _settingsBodyBgDark : _settingsBodyBg;
     final tracking = BackgroundGpsTracker.instance.isTracking;
     final languageLabel =
-        normalizeLocaleCode(localeCode) == 'ar' ? 'العربية' : 'English';
+        switch (normalizeLocaleCode(localeCode)) {
+          'ar' => 'العربية',
+          'ur' => 'اردو',
+          _ => 'English',
+        };
 
     return Scaffold(
       backgroundColor: bodyBg,
@@ -177,7 +181,7 @@ class SettingsScreen extends ConsumerWidget {
       await PushRegistrationService.instance.disableFromSettings();
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Push notifications turned off')),
+          SnackBar(content: Text(context.l10n.pushNotificationsTurnedOff)),
         );
       }
       return;
@@ -190,8 +194,8 @@ class SettingsScreen extends ConsumerWidget {
     if (!context.mounted) return;
     if (ok) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Push notifications enabled'),
+        SnackBar(
+          content: Text(context.l10n.pushNotificationsEnabled),
           backgroundColor: AppColors.success,
         ),
       );
@@ -201,8 +205,7 @@ class SettingsScreen extends ConsumerWidget {
         SnackBar(
           content: Text(
             issue?.message ??
-                'Could not enable notifications. Allow permission in system Settings, '
-                    'or add android/app/google-services.json and rebuild.',
+                context.l10n.couldNotEnableNotificationsAllowPermission,
           ),
           backgroundColor: AppColors.error,
           duration: const Duration(seconds: 6),
@@ -316,6 +319,20 @@ class SettingsScreen extends ConsumerWidget {
                 title: Text(l10n.languageEnglish),
                 onTap: () {
                   setAppLocale(ref, 'en');
+                  Navigator.pop(ctx);
+                },
+              ),
+              ListTile(
+                leading: Icon(
+                  current == 'ur'
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_off,
+                  color: AppColors.primary,
+                ),
+                // Language names are shown in their own script.
+                title: const Text('اردو'),
+                onTap: () {
+                  setAppLocale(ref, 'ur');
                   Navigator.pop(ctx);
                 },
               ),
@@ -446,7 +463,7 @@ class _SettingsHeader extends StatelessWidget {
             children: [
               if (canPop)
                 IconButton(
-                  tooltip: 'Back',
+                  tooltip: context.l10n.back,
                   onPressed: () => Navigator.of(context).maybePop(),
                   icon: const Icon(
                     Icons.arrow_back_ios_new_rounded,
@@ -454,10 +471,10 @@ class _SettingsHeader extends StatelessWidget {
                     size: 18,
                   ),
                 ),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Settings',
-                  style: TextStyle(
+                  context.l10n.settings,
+                  style: const TextStyle(
                     color: Colors.white,
                     fontSize: 24,
                     fontWeight: FontWeight.w800,
@@ -468,7 +485,7 @@ class _SettingsHeader extends StatelessWidget {
               ),
               IconButton(
                 onPressed: onNotifications,
-                tooltip: 'Notifications',
+                tooltip: context.l10n.notificationsSection,
                 icon: SgNotificationBellIcon(
                   unreadCount: unreadCount,
                   iconColor: Colors.white,
@@ -479,9 +496,9 @@ class _SettingsHeader extends StatelessWidget {
           ),
           Padding(
             padding: EdgeInsetsDirectional.only(start: canPop ? 12 : 0, top: 4),
-            child: const Text(
-              'Manage your account, app and tracking preferences.',
-              style: TextStyle(
+            child: Text(
+              context.l10n.manageYourAccountAppAndTracking,
+              style: const TextStyle(
                 color: Color(0xFF9BB0C0),
                 fontSize: 13.5,
                 fontWeight: FontWeight.w500,
@@ -598,9 +615,9 @@ class _ProfileCard extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(width: 6),
-                            const Text(
-                              'Active',
-                              style: TextStyle(
+                            Text(
+                              context.l10n.active,
+                              style: const TextStyle(
                                 color: _statusPillFg,
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
@@ -714,8 +731,8 @@ class _QuickSettingsCard extends StatelessWidget {
     return _SettingsCard(
       child: Column(
         children: [
-          const _CardHeader(
-            title: 'Quick Settings',
+          _CardHeader(
+            title: context.l10n.quickSettings,
             icon: Icons.bolt_outlined,
           ),
           const SizedBox(height: 12),
@@ -724,7 +741,7 @@ class _QuickSettingsCard extends StatelessWidget {
               Expanded(
                 child: _QuickChip(
                   icon: Icons.dark_mode_outlined,
-                  label: 'Dark Mode',
+                  label: context.l10n.darkMode,
                   status: darkModeOn ? 'On' : 'Off',
                   onTap: onDarkMode,
                 ),
@@ -733,7 +750,7 @@ class _QuickSettingsCard extends StatelessWidget {
               Expanded(
                 child: _QuickChip(
                   icon: Icons.language_outlined,
-                  label: 'Language',
+                  label: context.l10n.language,
                   status: languageLabel,
                   onTap: onLanguage,
                 ),
@@ -742,7 +759,7 @@ class _QuickSettingsCard extends StatelessWidget {
               Expanded(
                 child: _QuickChip(
                   icon: Icons.notifications_outlined,
-                  label: 'Notifications',
+                  label: context.l10n.notificationsSection,
                   status: notificationsOn ? 'On' : 'Off',
                   onTap: onNotifications,
                 ),
@@ -857,15 +874,15 @@ class _AccountSecurityCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const _CardHeader(
-            title: 'Account & Security',
+          _CardHeader(
+            title: context.l10n.accountSecurity,
             icon: Icons.shield_outlined,
           ),
           const SizedBox(height: 8),
           _NavRow(
             icon: Icons.lock_outline_rounded,
             title: changePasswordTitle,
-            subtitle: 'Update your account password',
+            subtitle: context.l10n.updateYourAccountPassword,
             onTap: onChangePassword,
           ),
           Padding(
@@ -894,7 +911,7 @@ class _AccountSecurityCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Biometric Lock',
+                        context.l10n.biometricLock2,
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
@@ -903,7 +920,7 @@ class _AccountSecurityCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Use Face ID / fingerprint to open app',
+                        context.l10n.useFaceIdFingerprintToOpen,
                         style: TextStyle(
                           fontSize: 12,
                           color: context.sg.textSecondary,
@@ -924,8 +941,8 @@ class _AccountSecurityCard extends StatelessWidget {
           if (showSecurityCenter)
             _NavRow(
               icon: Icons.verified_user_outlined,
-              title: 'Security Center',
-              subtitle: 'Device, app and account security',
+              title: context.l10n.securityCenter,
+              subtitle: context.l10n.deviceAppAndAccountSecurity,
               onTap: onSecurityCenter,
             ),
           if (showDiagnostics)
@@ -994,8 +1011,8 @@ class _TrackingSyncCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const _CardHeader(
-            title: 'Tracking & Synchronization',
+          _CardHeader(
+            title: context.l10n.trackingSynchronization,
             icon: Icons.place_outlined,
           ),
           const SizedBox(height: 12),
@@ -1029,7 +1046,7 @@ class _TrackingSyncCard extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Device Connectivity',
+                                  context.l10n.deviceConnectivity,
                                   style: TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w700,
@@ -1037,7 +1054,7 @@ class _TrackingSyncCard extends StatelessWidget {
                                   ),
                                 ),
                                 Text(
-                                  'Synchronization status and data queue',
+                                  context.l10n.synchronizationStatusAndDataQueue,
                                   style: TextStyle(
                                     fontSize: 11,
                                     color: context.sg.textSecondary,
@@ -1078,7 +1095,7 @@ class _TrackingSyncCard extends StatelessWidget {
                               icon: Icons.sync_rounded,
                               iconColor: AppColors.primary,
                               value: '$pending',
-                              label: 'Pending',
+                              label: context.l10n.pending,
                             ),
                           ),
                           Expanded(
@@ -1086,7 +1103,7 @@ class _TrackingSyncCard extends StatelessWidget {
                               icon: Icons.check_circle_outline_rounded,
                               iconColor: AppColors.success,
                               value: '$synced',
-                              label: 'Synced',
+                              label: context.l10n.synced,
                             ),
                           ),
                           Expanded(
@@ -1094,7 +1111,7 @@ class _TrackingSyncCard extends StatelessWidget {
                               icon: Icons.error_outline_rounded,
                               iconColor: AppColors.error,
                               value: '$failed',
-                              label: 'Failed',
+                              label: context.l10n.failed,
                             ),
                           ),
                         ],
@@ -1112,7 +1129,7 @@ class _TrackingSyncCard extends StatelessWidget {
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
-                              'Last successful sync: ${lastSyncAt == null ? 'Never' : formatRelativeTime(lastSyncAt!, l10n: l10nOf(context))}',
+                              context.l10n.lastSuccessfulSync(lastSyncAt == null ? context.l10n.never : formatRelativeTime(lastSyncAt!, l10n: l10nOf(context))),
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w500,
@@ -1140,8 +1157,8 @@ class _TrackingSyncCard extends StatelessWidget {
                           alignment: AlignmentDirectional.centerStart,
                           child: Text(
                             isSyncing
-                                ? 'Syncing…'
-                                : 'Synchronization in progress',
+                                ? context.l10n.syncing
+                                : context.l10n.synchronizationInProgress,
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w500,
@@ -1161,24 +1178,24 @@ class _TrackingSyncCard extends StatelessWidget {
           if (showLocation)
             _NavRow(
               icon: Icons.location_on_outlined,
-              title: 'Location & GPS',
+              title: context.l10n.locationGps,
               subtitle: tracking
-                  ? 'Tracking active'
-                  : 'Permissions and tracking status',
+                  ? context.l10n.trackingActive
+                  : context.l10n.permissionsAndTrackingStatus,
               onTap: onLocation,
             ),
           if (showTimeline)
             _NavRow(
               icon: Icons.history_rounded,
-              title: 'Activity Timeline',
-              subtitle: 'Trips, routes and activity history',
+              title: context.l10n.activityTimeline,
+              subtitle: context.l10n.tripsRoutesAndActivityHistory,
               onTap: onTimeline,
             ),
           if (showAttendance)
             _NavRow(
               icon: Icons.access_time_outlined,
-              title: 'Attendance',
-              subtitle: 'Clock in / clock out and work hours',
+              title: context.l10n.attendance,
+              subtitle: context.l10n.clockInClockOutAndWork,
               onTap: onAttendance,
             ),
         ],
@@ -1255,27 +1272,27 @@ class _SupportInfoCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const _CardHeader(
-            title: 'Support & Information',
+          _CardHeader(
+            title: context.l10n.supportInformation,
             icon: Icons.headset_mic_outlined,
           ),
           const SizedBox(height: 4),
           _NavRow(
             icon: Icons.headset_mic_outlined,
-            title: 'Help & Support',
-            subtitle: 'Get help, contact support or report an issue',
+            title: context.l10n.helpSupport,
+            subtitle: context.l10n.getHelpContactSupportOrReport,
             onTap: onHelp,
           ),
           _NavRow(
             icon: Icons.privacy_tip_outlined,
             title: privacyTitle,
-            subtitle: 'How we collect and use your data',
+            subtitle: context.l10n.howWeCollectAndUseYour,
             onTap: onPrivacy,
           ),
           _NavRow(
             icon: Icons.description_outlined,
             title: termsTitle,
-            subtitle: 'App usage terms and user responsibilities',
+            subtitle: context.l10n.appUsageTermsAndUserResponsibilities,
             onTap: onTerms,
           ),
           FutureBuilder<String>(
@@ -1287,7 +1304,7 @@ class _SupportInfoCard extends StatelessWidget {
                 title: versionTitle,
                 subtitle: null,
                 trailing: Text(
-                  '$version (SheikhGo Nexus)',
+                  context.l10n.sheikhgoNexus(version),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -1300,15 +1317,15 @@ class _SupportInfoCard extends StatelessWidget {
           ),
           _NavRow(
             icon: Icons.system_update_alt_outlined,
-            title: 'Check for Updates',
-            subtitle: 'Look for a newer app version',
+            title: context.l10n.checkForUpdates,
+            subtitle: context.l10n.lookForNewerAppVersion,
             onTap: onCheckUpdates,
             dense: true,
           ),
           if (showEnvironment) ...[
             const SizedBox(height: 4),
             Text(
-              'Environment: ${AppConfig.environmentLabel}',
+              context.l10n.environment(AppConfig.environmentLabel),
               style: TextStyle(
                 fontSize: 11,
                 color: context.sg.textMuted,
@@ -1474,8 +1491,8 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
       if (mounted) {
         Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Password changed successfully'),
+          SnackBar(
+            content: Text(context.l10n.passwordChangedSuccessfully),
             backgroundColor: AppColors.success,
           ),
         );
@@ -1517,7 +1534,7 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
             ),
             const SizedBox(height: 16),
             Text(
-              'Change Password',
+              context.l10n.changePassword,
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
@@ -1527,35 +1544,35 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
             const SizedBox(height: 20),
             SgSheetTextFormField(
               controller: _currentCtrl,
-              label: 'Current Password',
+              label: context.l10n.currentPassword,
               obscureText: true,
               keyboardType: TextInputType.visiblePassword,
               prefixIcon: Icons.lock_outline_rounded,
               validator: (v) =>
-                  (v == null || v.isEmpty) ? 'Enter current password' : null,
+                  (v == null || v.isEmpty) ? context.l10n.enterCurrentPassword : null,
             ),
             const SizedBox(height: 12),
             SgSheetTextFormField(
               controller: _newCtrl,
-              label: 'New Password',
+              label: context.l10n.newPassword2,
               obscureText: true,
               keyboardType: TextInputType.visiblePassword,
               prefixIcon: Icons.lock_outline_rounded,
               validator: (v) {
-                if (v == null || v.isEmpty) return 'Enter new password';
-                if (v.length < 8) return 'Minimum 8 characters';
+                if (v == null || v.isEmpty) return context.l10n.enterNewPassword;
+                if (v.length < 8) return context.l10n.minimum8Characters;
                 return null;
               },
             ),
             const SizedBox(height: 12),
             SgSheetTextFormField(
               controller: _confirmCtrl,
-              label: 'Confirm New Password',
+              label: context.l10n.confirmNewPassword,
               obscureText: true,
               keyboardType: TextInputType.visiblePassword,
               prefixIcon: Icons.lock_outline_rounded,
               validator: (v) =>
-                  v != _newCtrl.text ? 'Passwords do not match' : null,
+                  v != _newCtrl.text ? context.l10n.passwordsDoNotMatch : null,
             ),
             const SizedBox(height: 20),
             SizedBox(
@@ -1572,9 +1589,9 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
                           color: Colors.white,
                         ),
                       )
-                    : const Text(
-                        'Update Password',
-                        style: TextStyle(fontWeight: FontWeight.w600),
+                    : Text(
+                        context.l10n.updatePassword2,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
               ),
             ),
