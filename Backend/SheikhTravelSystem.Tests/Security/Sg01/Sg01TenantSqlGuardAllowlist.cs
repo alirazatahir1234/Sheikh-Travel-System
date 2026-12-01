@@ -86,7 +86,6 @@ public static class Sg01TenantSqlGuardAllowlist
         new("RoadSpeedAlertEvaluator.cs", "EvaluateAsync", "LEAK", "Vehicles by Id"),
         new("GpsCommandTranslator.cs", "TranslateAsync", "LEAK", "GpsDevices by Id"),
         new("LocationBroadcastService.cs", "ResolveTenantIdAsync", "LEAK", "Vehicles by VehicleId"),
-        new("PaymentGatewayPaymentRecorder.cs", "RecordAsync", "LEAK", "Bookings/Payments"),
         new("TraccarSyncOrchestrator.cs", "SyncDevicesAsync", "LEAK", "GpsDevices sync"),
         new("TraccarSyncOrchestrator.cs", "SyncEventsAsync", "LEAK", "GpsAlertEvents sync"),
         new("TraccarSyncOrchestrator.cs", "SyncTrackerAsync", "LEAK", "GpsDevices sync"),

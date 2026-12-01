@@ -27,8 +27,6 @@ public static class TenantGovernanceAllowlist
             "Background GPS alert writer; TenantId backfill deferred beyond Phase 3C method list (ingest path now sets TenantId on GpsPositions)."),
         new("Services/Gps/GpsTripPersistenceService.cs", "GpsTrips", "Insert",
             "Trip persistence helper; TenantId write deferred with GPS analytics hardening."),
-        new("Services/Payments/PaymentGatewayPaymentRecorder.cs", "Payments", "Insert",
-            "Payment gateway recorder — deferred payment-path hardening; primary PaymentRepository already tenant-scoped."),
         new("Traccar/TraccarSyncOrchestrator.cs", "GpsDevices", "Insert",
             "Traccar import may create devices before vehicle link; TrackerTenantSql allows NULL TenantId + vehicle ownership."),
 
