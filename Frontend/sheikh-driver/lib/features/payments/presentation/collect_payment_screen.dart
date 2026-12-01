@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../../core/errors/error_handler.dart';
+import '../../../core/offline/offline_models.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import '../data/payments_api.dart';
 import '../domain/payment_summary_model.dart';
@@ -64,6 +65,19 @@ class _CollectPaymentScreenState extends ConsumerState<CollectPaymentScreen> {
         const SnackBar(
           content: Text('Payment submitted successfully'),
           backgroundColor: AppColors.success,
+        ),
+      );
+      Navigator.pop(context, true);
+    } on OfflineQueuedException {
+      // Saved in the outbox and synced later with the same idempotency key.
+      // Close the form so the driver doesn't collect the same cash twice.
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'No connection. Payment saved on the phone and will be sent '
+            'when you are back online.',
+          ),
         ),
       );
       Navigator.pop(context, true);

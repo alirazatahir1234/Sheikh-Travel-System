@@ -19,13 +19,14 @@ class AttendanceApi {
   Future<void> checkIn({double? lat, double? lng}) async {
     try {
       await _ref.read(offlineSyncProvider).runOrQueue(
-        online: () async {
+        online: (idempotent) async {
           final res = await _dio.post<Map<String, dynamic>>(
             ApiEndpoints.attendanceCheckIn,
             data: {
               'latitude': lat,
               'longitude': lng,
             },
+            options: idempotent,
           );
           ApiResponseParser.ensureSuccess(res.data);
         },
@@ -42,13 +43,14 @@ class AttendanceApi {
   Future<void> checkOut({double? lat, double? lng}) async {
     try {
       await _ref.read(offlineSyncProvider).runOrQueue(
-        online: () async {
+        online: (idempotent) async {
           final res = await _dio.post<Map<String, dynamic>>(
             ApiEndpoints.attendanceCheckOut,
             data: {
               'latitude': lat,
               'longitude': lng,
             },
+            options: idempotent,
           );
           ApiResponseParser.ensureSuccess(res.data);
         },

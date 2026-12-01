@@ -1,11 +1,11 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../api/api_endpoints.dart';
+import '../api/api_response.dart';
 import '../api/dio_client.dart';
 import '../providers/theme_provider.dart';
 import 'connectivity_provider.dart';
@@ -18,6 +18,67 @@ bool isOfflineRetryExhausted(OfflineOperation op) =>
     op.status == OfflineOpStatus.failed &&
     (op.attempts >= 8 ||
         (op.lastError?.toLowerCase().contains('max retries') ?? false));
+
+/// What a replayed outbox item's server answer means for the queue.
+enum ReplayVerdict {
+  /// The server applied it — remove from the outbox.
+  synced,
+
+  /// The server says the effect already exists (e.g. "already checked in",
+  /// "already completed") — safe to remove.
+  alreadyApplied,
+
+  /// The server refused it (HTTP 4xx or 200 with `success:false`) — keep it
+  /// as a visible conflict so the driver knows it never reached the ERP.
+  rejected,
+
+  /// Server error — keep it and retry later.
+  retry,
+}
+
+/// Classifies a replay answer. [status] is the HTTP status (null when unknown),
+/// [body] the decoded response. Only an explicit "already …" message counts as
+/// applied; transition refusals ("not allowed from status Cancelled") are
+/// rejections, not successes.
+ReplayVerdict classifyReplayResponse({int? status, Object? body}) {
+  final code = status ?? 200;
+  final map = body is Map ? Map<String, dynamic>.from(body) : null;
+  final explicitFailure = ApiResponseParser.isExplicitFailure(map);
+  if (code >= 200 && code < 300 && !explicitFailure) {
+    return ReplayVerdict.synced;
+  }
+  if (code >= 500) return ReplayVerdict.retry;
+  if (_saysAlreadyApplied(body)) return ReplayVerdict.alreadyApplied;
+  return ReplayVerdict.rejected;
+}
+
+bool _saysAlreadyApplied(Object? body) {
+  final text = body is Map
+      ? '${body['message'] ?? body['Message'] ?? ''} '
+          '${body['code'] ?? body['Code'] ?? ''} ${body['error'] ?? ''}'
+      : body?.toString() ?? '';
+  final t = text.toLowerCase();
+  return t.contains('already') || t.contains('duplicate_checkin');
+}
+
+/// Reason shown on a rejected outbox item.
+String replayRejectionMessage(Object? body, {String? fallback}) {
+  if (body is Map) {
+    final msg = ApiResponseParser.messageOf(Map<String, dynamic>.from(body));
+    if (msg != null) return msg;
+    final err = body['error'];
+    if (err != null) return err.toString();
+  }
+  return fallback ?? 'The server refused this item.';
+}
+
+/// Headers that make a write idempotent on the server
+/// (DriverMobileIdempotencyMiddleware). The online try and every offline
+/// replay of the same action send the same key.
+Map<String, String> idempotencyHeaders(String opId) => {
+      'Idempotency-Key': opId,
+      'X-Client-Op-Id': opId,
+    };
 
 const lastSuccessfulSyncAtPrefsKey = 'lastSuccessfulSyncAt';
 const lifetimeSyncedCountPrefsKey = 'offlineLifetimeSyncedCount';
@@ -149,26 +210,36 @@ class OfflineSyncService {
     required OfflineOpType type,
     required Map<String, dynamic> payload,
     List<String> filePaths = const [],
+    String? id,
   }) async {
     final op = await OfflineOutbox.enqueue(
       type: type,
       payload: payload,
       filePaths: filePaths,
+      id: id,
     );
     _notifyCount();
     return op;
   }
 
   /// Try online call; on network failure enqueue and throw [OfflineQueuedException].
+  ///
+  /// [online] receives request [Options] carrying an idempotency key. Send them
+  /// with the write: if the request times out after the server applied it, the
+  /// queued replay reuses the same key and the server answers with the stored
+  /// result instead of applying it twice. Pass [opId] to reuse a key the caller
+  /// already created.
   Future<T> runOrQueue<T>({
-    required Future<T> Function() online,
+    required Future<T> Function(Options idempotent) online,
     required OfflineOpType type,
     required Map<String, dynamic> payload,
     List<String> filePaths = const [],
     T? Function(OfflineOperation op)? queuedValue,
+    String? opId,
   }) async {
+    final id = opId ?? OfflineOutbox.newId();
     try {
-      return await online();
+      return await online(Options(headers: idempotencyHeaders(id)));
     } catch (e) {
       if (!isOfflineDioError(e)) rethrow;
       // Copy picker/camera files into documents before enqueue so sync still works
@@ -183,6 +254,7 @@ class OfflineSyncService {
         type: type,
         payload: durablePayload,
         filePaths: durablePaths.isNotEmpty ? durablePaths : filePaths,
+        id: id,
       );
       if (queuedValue != null) {
         final v = queuedValue(op);
@@ -213,7 +285,8 @@ class OfflineSyncService {
           // Never replay another account's work under this session's token.
           if (op.status != OfflineOpStatus.conflict) {
             op.status = OfflineOpStatus.conflict;
-            op.lastError = 'Queued by another account on this phone — not sent.';
+            op.lastError =
+                'Queued by another account on this phone — not sent.';
             await OfflineOutbox.update(op);
           }
           continue;
@@ -230,33 +303,24 @@ class OfflineSyncService {
         await OfflineOutbox.update(op);
 
         try {
-          await _dispatch(op);
-          await OfflineOutbox.remove(op.id);
-          synced++;
+          final res = await _dispatch(op);
+          final verdict = classifyReplayResponse(
+            status: res.statusCode,
+            body: res.data,
+          );
+          if (await _applyVerdict(op, verdict, res.data, null)) synced++;
         } on DioException catch (e) {
-          if (_isAlreadyAppliedConflict(e)) {
-            // Conflict resolution: treat as success (server already has the effect).
-            await OfflineOutbox.remove(op.id);
-            synced++;
-            debugPrint(
-                '[Offline] Conflict resolved (already applied): ${op.label}');
-          } else if (isOfflineDioError(e)) {
+          if (isOfflineDioError(e)) {
             op.status = OfflineOpStatus.pending;
             op.lastError = e.message;
             await OfflineOutbox.update(op);
             break; // still offline — stop draining
-          } else if ((e.response?.statusCode ?? 0) >= 400 &&
-              (e.response?.statusCode ?? 0) < 500) {
-            op.status = OfflineOpStatus.conflict;
-            op.lastError = _errorMessage(e);
-            await OfflineOutbox.update(op);
-            debugPrint(
-                '[Offline] Conflict kept for review: ${op.label} — ${op.lastError}');
-          } else {
-            op.status = OfflineOpStatus.failed;
-            op.lastError = _errorMessage(e);
-            await OfflineOutbox.update(op);
           }
+          final status = e.response?.statusCode;
+          final verdict = status == null
+              ? ReplayVerdict.retry
+              : classifyReplayResponse(status: status, body: e.response?.data);
+          if (await _applyVerdict(op, verdict, e.response?.data, e)) synced++;
         } catch (e) {
           op.status = OfflineOpStatus.failed;
           op.lastError = e.toString();
@@ -275,6 +339,40 @@ class OfflineSyncService {
       }
     }
     return synced;
+  }
+
+  /// Applies [verdict] to [op]; returns true when the op left the outbox as done.
+  Future<bool> _applyVerdict(
+    OfflineOperation op,
+    ReplayVerdict verdict,
+    Object? body,
+    DioException? error,
+  ) async {
+    switch (verdict) {
+      case ReplayVerdict.synced:
+        await OfflineOutbox.remove(op.id);
+        return true;
+      case ReplayVerdict.alreadyApplied:
+        await OfflineOutbox.remove(op.id);
+        debugPrint('[Offline] Already applied on the server: ${op.label}');
+        return true;
+      case ReplayVerdict.rejected:
+        op.status = OfflineOpStatus.conflict;
+        op.lastError = replayRejectionMessage(
+          body,
+          fallback: error != null ? _errorMessage(error) : null,
+        );
+        await OfflineOutbox.update(op);
+        debugPrint('[Offline] Rejected, kept for review: ${op.label}');
+        return false;
+      case ReplayVerdict.retry:
+        op.status = OfflineOpStatus.failed;
+        op.lastError = error != null
+            ? _errorMessage(error)
+            : replayRejectionMessage(body, fallback: 'Server error');
+        await OfflineOutbox.update(op);
+        return false;
+    }
   }
 
   /// Reset a failed/conflict item and attempt sync for that op only.
@@ -300,15 +398,12 @@ class OfflineSyncService {
     return syncNow();
   }
 
-  Future<void> _dispatch(OfflineOperation op) async {
-    final headers = {
-      'Idempotency-Key': op.id,
-      'X-Client-Op-Id': op.id,
-    };
+  Future<Response<dynamic>> _dispatch(OfflineOperation op) async {
+    final headers = idempotencyHeaders(op.id);
 
     switch (op.type) {
       case OfflineOpType.attendanceCheckIn:
-        await _dio.post(
+        return _dio.post(
           ApiEndpoints.attendanceCheckIn,
           data: {
             'latitude': op.payload['latitude'],
@@ -319,7 +414,7 @@ class OfflineSyncService {
           options: Options(headers: headers),
         );
       case OfflineOpType.attendanceCheckOut:
-        await _dio.post(
+        return _dio.post(
           ApiEndpoints.attendanceCheckOut,
           data: {
             'latitude': op.payload['latitude'],
@@ -342,11 +437,10 @@ class OfflineSyncService {
           _ => throw StateError('Unknown trip action $action'),
         };
         if (action == 'Reject') {
-          await _dio.post(path,
+          return _dio.post(path,
               data: reason ?? '', options: Options(headers: headers));
-        } else {
-          await _dio.post(path, options: Options(headers: headers));
         }
+        return _dio.post(path, options: Options(headers: headers));
       case OfflineOpType.fuelSubmit:
         final form = FormData.fromMap({
           'vehicleId': op.payload['vehicleId'],
@@ -365,7 +459,7 @@ class OfflineSyncService {
             await MultipartFile.fromFile(path, filename: path.split('/').last),
           ));
         }
-        await _dio.post(
+        return _dio.post(
           ApiEndpoints.fuelReceipts,
           data: form,
           options: Options(headers: headers),
@@ -380,17 +474,11 @@ class OfflineSyncService {
             'comments': op.payload['comments'],
           'resultsJson': op.payload['resultsJson'] ?? '[]',
         });
-        final photoPaths = (op.payload['photoPaths'] as List?)
-                ?.map((e) => e.toString())
-                .toList() ??
-            [];
-        for (final path in [...photoPaths, ...op.filePaths]) {
+        for (final path in inspectionReplayPhotoPaths(op)) {
           if (!File(path).existsSync()) continue;
-          final name = path.split('/').last;
-          final field = name == 'signature.png' ? 'signature' : 'photos';
           form.files.add(MapEntry(
-            field,
-            await MultipartFile.fromFile(path, filename: name),
+            'photos',
+            await MultipartFile.fromFile(path, filename: path.split('/').last),
           ));
         }
         final sig = op.payload['signaturePath']?.toString();
@@ -400,7 +488,7 @@ class OfflineSyncService {
             await MultipartFile.fromFile(sig, filename: 'signature.png'),
           ));
         }
-        await _dio.post(
+        return _dio.post(
           ApiEndpoints.inspectionSubmit,
           data: form,
           options: Options(headers: headers),
@@ -423,14 +511,14 @@ class OfflineSyncService {
             filename: filePath.split('/').last,
           ),
         });
-        await _dio.post(
+        return _dio.post(
           ApiEndpoints.documentsUpload,
           data: form,
           options: Options(headers: headers),
         );
       case OfflineOpType.paymentCollect:
         final tripId = op.payload['tripId'] as int;
-        await _dio.post(
+        return _dio.post(
           ApiEndpoints.collectTripPayment(tripId),
           data: {
             'amountReceived': op.payload['amountReceived'],
@@ -441,7 +529,7 @@ class OfflineSyncService {
           options: Options(headers: headers),
         );
       case OfflineOpType.voiceCommand:
-        await _dio.post(
+        return _dio.post(
           ApiEndpoints.voiceCommands,
           data: {
             'transcript': op.payload['transcript'],
@@ -458,22 +546,6 @@ class OfflineSyncService {
     }
   }
 
-  static bool _isAlreadyAppliedConflict(DioException e) {
-    final status = e.response?.statusCode ?? 0;
-    if (status == 409) return true;
-    if (status != 400 && status != 422) return false;
-    final raw = e.response?.data;
-    final text = raw is Map
-        ? jsonEncode(raw).toLowerCase()
-        : raw?.toString().toLowerCase() ?? '';
-    return text.contains('already') ||
-        text.contains('invalid transition') ||
-        text.contains('not allowed') ||
-        text.contains('cannot transition') ||
-        text.contains('checked in') ||
-        text.contains('checked out');
-  }
-
   static String _errorMessage(DioException e) {
     final data = e.response?.data;
     if (data is Map && data['message'] != null) {
@@ -482,4 +554,20 @@ class OfflineSyncService {
     if (data is Map && data['error'] != null) return data['error'].toString();
     return e.message ?? e.toString();
   }
+}
+
+/// Photos to upload when replaying a queued inspection: each photo once, at
+/// most 8 (as the online submit), never the signature (sent in its own field).
+List<String> inspectionReplayPhotoPaths(OfflineOperation op) {
+  final sig = op.payload['signaturePath']?.toString();
+  final fromPayload =
+      (op.payload['photoPaths'] as List?)?.map((e) => e.toString()).toList();
+  // Older queued items may only carry filePaths (photos + signature).
+  final source = fromPayload ?? op.filePaths;
+  final seen = <String>{};
+  return source
+      .where((p) => p != sig && p.split('/').last != 'signature.png')
+      .where(seen.add)
+      .take(8)
+      .toList();
 }

@@ -34,7 +34,7 @@ class PaymentsApi {
     String? notes,
   }) async {
     await _ref.read(offlineSyncProvider).runOrQueue(
-      online: () async {
+      online: (idempotent) async {
         final res = await _dio.post<Map<String, dynamic>>(
           ApiEndpoints.collectTripPayment(tripId),
           data: {
@@ -43,6 +43,7 @@ class PaymentsApi {
             'referenceNumber': referenceNumber,
             'notes': notes,
           },
+          options: idempotent,
         );
         ApiResponseParser.ensureSuccess(res.data);
       },
