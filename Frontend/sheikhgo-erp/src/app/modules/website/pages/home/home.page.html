@@ -1,777 +1,354 @@
-<section class="home-hero" id="top">
-  <div class="hero-mesh" aria-hidden="true"></div>
-  <div class="container hero-inner">
-    <div class="hero-copy reveal">
-      <span class="hero-eyebrow">{{ 'home.hero.kicker' | wsTranslate }}</span>
-      <h1>
-        <span class="hero-title-line">{{ 'home.hero.titleLine1' | wsTranslate }}</span>
-        <span class="hero-title-line hero-title-accent">{{ 'home.hero.titleLine2' | wsTranslate }}</span>
+<!-- ═══ HERO ═══ -->
+<section class="hero" id="top">
+  <div class="wrap hero__inner">
+    <div class="hero__copy">
+      <p class="eyebrow eyebrow--on-dark">{{ 'home.v2.hero.eyebrow' | wsTranslate: 'SheikhGo Nexus · Fleet intelligence platform' }}</p>
+      <h1 class="hero__title">
+        {{ 'home.v2.hero.t1' | wsTranslate: 'See every vehicle.' }}<br />
+        <span class="hero__accent">{{ 'home.v2.hero.t2' | wsTranslate: 'Control every cost.' }}</span>
       </h1>
-      <p class="hero-lead">{{ 'home.hero.lead' | wsTranslate }}</p>
-      <div class="hero-actions" id="watch-demo">
-        <a routerLink="/request-demo" class="btn btn-primary hero-cta-primary">
-          {{ 'common.requestDemo' | wsTranslate }}
-          <mat-icon aria-hidden="true">arrow_forward</mat-icon>
+      <p class="hero__lead">
+        {{ 'home.v2.hero.lead' | wsTranslate: 'Live GPS tracking, route playback, fuel monitoring, maintenance and trip billing in one platform, on the web and on your phone.' }}
+      </p>
+      <div class="hero__actions">
+        <a routerLink="/request-demo" class="btn btn--teal btn--lg" (click)="trackCta('hero_demo')">
+          {{ 'home.v2.cta.demo' | wsTranslate: 'Book a free demo' }}
         </a>
-        <a routerLink="/features" class="btn btn-ghost hero-cta-secondary">
-          {{ 'home.hero.explorePlatform' | wsTranslate }}
-        </a>
+        <button type="button" class="btn btn--ghost-dark btn--lg" (click)="openPromoModal()">
+          <mat-icon aria-hidden="true">play_circle</mat-icon>
+          {{ 'home.v2.cta.video' | wsTranslate: 'Watch the product video' }}
+        </button>
       </div>
-      <p class="hero-trust">{{ 'home.hero.trustLine' | wsTranslate }}</p>
-      <ul class="hero-perks">
-        @for (p of heroPerks(); track p.text) {
-          <li class="hero-perk">
-            <span class="hero-perk-icon" aria-hidden="true">
-              <mat-icon>{{ p.icon }}</mat-icon>
-            </span>
-            {{ p.text }}
-          </li>
-        }
+      <ul class="hero__perks">
+        <li><mat-icon aria-hidden="true">check</mat-icon>{{ 'home.v2.hero.p1' | wsTranslate: 'Works with Teltonika, Queclink and Jimi IoT trackers' }}</li>
+        <li><mat-icon aria-hidden="true">check</mat-icon>{{ 'home.v2.hero.p2' | wsTranslate: 'Driver app keeps working when the signal drops' }}</li>
+        <li><mat-icon aria-hidden="true">check</mat-icon>{{ 'home.v2.hero.p3' | wsTranslate: 'Local team in Lahore, serving Pakistan, UAE and KSA' }}</li>
       </ul>
     </div>
 
-    <div class="hero-visual reveal delay">
-      <div class="hero-glow" aria-hidden="true"></div>
-
-      <div class="hero-browser" role="img" [attr.aria-label]="'home.hero.browserAria' | wsTranslate">
-        <div class="hero-browser-chrome" aria-hidden="true">
-          <span class="dot"></span>
-          <span class="dot"></span>
-          <span class="dot"></span>
-          <span class="hero-browser-url">app.sheikhgo.com/nexus</span>
+    <div class="hero__visual">
+      <div class="mock" role="img" [attr.aria-label]="'home.v2.hero.mockAlt' | wsTranslate: 'SheikhGo Nexus live map dashboard with sample data'">
+        <div class="mock__bar">
+          <span class="mock__title">{{ 'home.v2.hero.mockTitle' | wsTranslate: 'Live map' }} <span class="mock__muted">· {{ 'home.v2.sample' | wsTranslate: 'Sample data' }}</span></span>
+          <span class="mock__kpis" aria-hidden="true">
+            <span class="kpi kpi--ok">Moving 18</span><span class="kpi kpi--warn">Idle 4</span><span class="kpi">Parked 9</span>
+          </span>
         </div>
-        <div class="hero-browser-screen">
-          <img
-            [src]="nexusDashboardSrc"
-            [alt]="nexusDashboardAlt"
-            width="1920"
-            height="1080"
-            loading="eager"
-            fetchpriority="high"
-            decoding="async"
-            [class.is-hidden]="nexusImageError"
-            (error)="nexusImageError = true" />
-          @if (nexusImageError) {
-            <div class="hero-browser-fallback">
-              <mat-icon aria-hidden="true">dashboard</mat-icon>
-              <span>SheikhGo Nexus dashboard</span>
-            </div>
-          }
-        </div>
-      </div>
-
-      <div class="hero-phone" aria-hidden="true">
-        <div class="hero-phone-notch"></div>
-        <div class="hero-phone-screen">
-          <img
-            [src]="mobilePromoPosterSrc"
-            alt=""
-            width="720"
-            height="1560"
-            loading="lazy"
-            decoding="async" />
+        <div class="mock__body">
+          <div class="mock__map gridbg">
+            <svg viewBox="0 0 400 330" preserveAspectRatio="none" aria-hidden="true">
+              <rect x="36" y="44" width="120" height="86" rx="12" fill="#0DB2A11a" stroke="#0DB2A1" stroke-dasharray="5 5" />
+              <path d="M30 290 C90 262 120 196 182 182 S270 104 312 122 S362 70 386 44" fill="none" stroke="#0DB2A1" stroke-width="5" stroke-linecap="round" />
+              <path d="M70 70 C130 102 150 160 236 216 S336 274 380 262" fill="none" stroke="#F5A524" stroke-width="3" stroke-dasharray="7 7" stroke-linecap="round" />
+              <circle cx="312" cy="122" r="10" fill="#0DB2A1" stroke="#022E33" stroke-width="4" />
+              <circle cx="236" cy="216" r="9" fill="#F5A524" stroke="#022E33" stroke-width="4" />
+              <circle cx="96" cy="87" r="8" fill="#C2DDD9" stroke="#022E33" stroke-width="4" />
+            </svg>
+            <div class="mock__pin"><strong>LEA-4521</strong><span>62 km/h · Ignition on</span></div>
+          </div>
+          <div class="mock__list" aria-hidden="true">
+            <div class="vcard"><div class="vcard__top"><span>LEA-4521</span><span class="t-ok">Moving</span></div><div class="vcard__sub">GT Road, Gujranwala</div></div>
+            <div class="vcard"><div class="vcard__top"><span>LHR-0917</span><span class="t-warn">Idle</span></div><div class="vcard__sub">Depot geofence · 14 min</div></div>
+            <div class="vcard"><div class="vcard__top"><span>SKT-3380</span><span class="t-muted">Parked</span></div><div class="vcard__sub">Pasrur · 1 h 12 m</div></div>
+            <div class="vcard vcard--ai"><strong>Fleet AI</strong> · Which trucks idled over 30 min today?</div>
+          </div>
         </div>
       </div>
-
-      <div class="hero-float hero-float--gps" aria-hidden="true">
-        <span class="hero-float-pulse"></span>
-        <mat-icon>gps_fixed</mat-icon>
-        <div>
-          <strong>{{ 'home.hero.chipMapTitle' | wsTranslate }}</strong>
-          <span>{{ 'home.hero.chipMapSub' | wsTranslate }}</span>
-        </div>
-      </div>
-      <div class="hero-float hero-float--ops" aria-hidden="true">
-        <mat-icon>route</mat-icon>
-        <div>
-          <strong>{{ 'home.hero.chipOpsTitle' | wsTranslate }}</strong>
-          <span>{{ 'home.hero.chipOpsSub' | wsTranslate }}</span>
-        </div>
+      <div class="toast" aria-hidden="true">
+        <span class="toast__icon"><mat-icon>warning_amber</mat-icon></span>
+        <span><strong>{{ 'home.v2.hero.toastTitle' | wsTranslate: 'Geofence exit' }}</strong><br /><span class="toast__sub">LHR-0917 · Depot · 2 min</span></span>
       </div>
     </div>
   </div>
 </section>
 
-<section class="platform-overview" id="platform-overview" aria-labelledby="platform-overview-heading">
-  <div class="container">
-    <header class="section-head platform-overview-head">
-      <span class="section-kicker">{{ 'home.overview.kicker' | wsTranslate }}</span>
-      <h2 id="platform-overview-heading" class="section-title">{{ 'home.overview.title' | wsTranslate }}</h2>
-      <p class="section-lead">{{ 'home.overview.lead' | wsTranslate }}</p>
-    </header>
-    <div class="platform-overview-grid">
-      @for (card of platformOverviewCards; track card.id) {
-        <a class="platform-overview-card" [routerLink]="card.link">
-          <span class="platform-overview-icon" aria-hidden="true">
-            <mat-icon>{{ card.icon }}</mat-icon>
-          </span>
-          <h3>{{ card.titleKey | wsTranslate }}</h3>
-          <p>{{ card.textKey | wsTranslate }}</p>
-          <span class="platform-overview-link">
-            {{ 'home.overview.explore' | wsTranslate }}
-            <mat-icon aria-hidden="true">arrow_forward</mat-icon>
-          </span>
-        </a>
-      }
+<!-- ═══ HARDWARE + STATS STRIP ═══ -->
+<section class="strip" [attr.aria-label]="'home.v2.strip.aria' | wsTranslate: 'Platform at a glance'">
+  <div class="wrap">
+    <div class="strip__brands">
+      <span class="strip__label">{{ 'home.v2.strip.works' | wsTranslate: 'Works with trackers from' }}</span>
+      <span class="brand-chip">Teltonika</span><span class="brand-chip">Queclink</span><span class="brand-chip">Jimi IoT</span><span class="brand-chip">GT06</span>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="stat__n">3</div><div class="stat__l">{{ 'home.v2.stat.apps' | wsTranslate: 'apps: web portal, Android and iOS' }}</div></div>
+      <div class="stat"><div class="stat__n">10 sec</div><div class="stat__l">{{ 'home.v2.stat.live' | wsTranslate: 'live tracking updates on Pro' }}</div></div>
+      <div class="stat"><div class="stat__n">6</div><div class="stat__l">{{ 'home.v2.stat.exports' | wsTranslate: 'export formats, from PDF to GeoJSON' }}</div></div>
+      <div class="stat"><div class="stat__n">PK · UAE · KSA</div><div class="stat__l">{{ 'home.v2.stat.markets' | wsTranslate: 'local pricing and support' }}</div></div>
     </div>
   </div>
 </section>
 
-<section class="product-showcase" id="product-showcase" aria-labelledby="product-showcase-heading">
-  <div class="product-showcase-bg" aria-hidden="true"></div>
-  <div class="container product-showcase-inner">
-    <header class="section-head product-showcase-head">
-      <span class="section-kicker">{{ 'home.showcaseTabs.kicker' | wsTranslate }}</span>
-      <h2 id="product-showcase-heading" class="section-title">{{ 'home.showcaseTabs.title' | wsTranslate }}</h2>
-      <p class="section-lead">{{ 'home.showcaseTabs.lead' | wsTranslate }}</p>
-    </header>
-
-    <div
-      class="showcase-tablist"
-      role="tablist"
-      [attr.aria-label]="'home.showcaseTabs.tablistLabel' | wsTranslate">
-      @for (tab of productShowcaseTabs; track tab.id; let i = $index) {
-        <button
-          type="button"
-          class="showcase-tab"
-          role="tab"
-          [id]="'showcase-tab-' + tab.id"
-          [attr.aria-selected]="showcaseTabIndex() === i"
-          [attr.aria-controls]="'showcase-panel-' + tab.id"
-          [attr.tabindex]="showcaseTabIndex() === i ? 0 : -1"
-          [class.active]="showcaseTabIndex() === i"
-          (click)="selectShowcaseTab(i)"
-          (keydown)="onShowcaseTabKeydown($event, i)">
-          {{ tab.tabKey | wsTranslate }}
+<!-- ═══ PLATFORM TABS ═══ -->
+<section class="sec" id="platform">
+  <div class="wrap">
+    <div class="sec__head">
+      <p class="eyebrow">{{ 'home.v2.platform.eyebrow' | wsTranslate: 'The platform' }}</p>
+      <h2 class="h2">{{ 'home.v2.platform.title' | wsTranslate: 'One platform for your whole fleet operation' }}</h2>
+      <p class="lead">{{ 'home.v2.platform.lead' | wsTranslate: 'Tracking, safety, fuel, maintenance, trips and AI, connected, so you stop switching between spreadsheets and apps.' }}</p>
+    </div>
+    <div class="tabs" role="tablist" [attr.aria-label]="'home.v2.platform.tabsAria' | wsTranslate: 'Product areas'">
+      @for (t of tabs; track t.id; let i = $index) {
+        <button type="button" role="tab" class="tab" [class.tab--active]="i === tabIndex()"
+          [id]="'home-tab-' + t.id" [attr.aria-selected]="i === tabIndex()" [attr.aria-controls]="'home-panel'"
+          [attr.tabindex]="i === tabIndex() ? 0 : -1" (click)="selectTab(i)" (keydown)="onTabKeydown($event, i)">
+          {{ t.label.k | wsTranslate: t.label.en }}
         </button>
       }
     </div>
-
-    @for (tab of productShowcaseTabs; track tab.id; let i = $index) {
-      <div
-        class="showcase-panel"
-        role="tabpanel"
-        [id]="'showcase-panel-' + tab.id"
-        [attr.aria-labelledby]="'showcase-tab-' + tab.id"
-        [hidden]="showcaseTabIndex() !== i">
-        <div class="showcase-panel-copy">
-          <h3>{{ tab.titleKey | wsTranslate }}</h3>
-          <p>{{ tab.leadKey | wsTranslate }}</p>
-          <ul>
-            @for (bullet of tab.bulletKeys; track bullet) {
-              <li>
-                <mat-icon aria-hidden="true">check_circle</mat-icon>
-                <span>{{ bullet | wsTranslate }}</span>
-              </li>
-            }
-          </ul>
-        </div>
-        <div class="showcase-panel-visual">
-          <div class="showcase-browser" aria-hidden="true">
-            <div class="showcase-browser-chrome">
-              <span class="dot"></span>
-              <span class="dot"></span>
-              <span class="dot"></span>
-            </div>
-            <div class="showcase-browser-screen">
-              <img
-                [src]="tab.image"
-                [alt]="tab.imageAlt"
-                width="1440"
-                height="900"
-                loading="lazy"
-                decoding="async" />
-            </div>
-          </div>
-          <p class="showcase-visual-note">{{ 'home.showcaseTabs.visualNote' | wsTranslate }}</p>
-        </div>
-      </div>
-    }
-  </div>
-</section>
-
-<section class="business-benefits" id="business-benefits" aria-labelledby="business-benefits-heading">
-  <div class="container business-benefits-inner">
-    <div class="business-benefits-copy">
-      <span class="section-kicker">{{ 'home.benefits.kicker' | wsTranslate }}</span>
-      <h2 id="business-benefits-heading" class="section-title">{{ 'home.benefits.title' | wsTranslate }}</h2>
-      <p class="section-lead">{{ 'home.benefits.lead' | wsTranslate }}</p>
-      <ul class="business-benefits-list">
-        @for (item of businessBenefits; track item.id) {
-          <li class="business-benefit-item">
-            <span class="business-benefit-icon" aria-hidden="true">
-              <mat-icon>{{ item.icon }}</mat-icon>
-            </span>
-            <div>
-              <h3>{{ item.titleKey | wsTranslate }}</h3>
-              <p>{{ item.textKey | wsTranslate }}</p>
-            </div>
-          </li>
-        }
-      </ul>
-    </div>
-
-    <div class="business-benefits-visual" role="img" [attr.aria-label]="'home.benefits.visualAria' | wsTranslate">
-      <div class="benefits-visual-frame benefits-visual-primary">
-        <img
-          [src]="benefitsVisual.primary.src"
-          [alt]="benefitsVisual.primary.alt"
-          width="1920"
-          height="1080"
-          loading="lazy"
-          decoding="async" />
-      </div>
-      <div class="benefits-visual-frame benefits-visual-map" aria-hidden="true">
-        <img
-          [src]="benefitsVisual.map.src"
-          [alt]="benefitsVisual.map.alt"
-          width="1440"
-          height="900"
-          loading="lazy"
-          decoding="async" />
-      </div>
-      <div class="benefits-visual-frame benefits-visual-reports" aria-hidden="true">
-        <img
-          [src]="benefitsVisual.reports.src"
-          [alt]="benefitsVisual.reports.alt"
-          width="1440"
-          height="900"
-          loading="lazy"
-          decoding="async" />
-      </div>
-      <p class="benefits-visual-note">{{ 'home.benefits.visualNote' | wsTranslate }}</p>
-    </div>
-  </div>
-</section>
-
-<section class="industries-serve" id="industries-serve" aria-labelledby="industries-serve-heading">
-  <div class="container">
-    <header class="section-head industries-serve-head">
-      <span class="section-kicker">{{ 'home.industriesServe.kicker' | wsTranslate }}</span>
-      <h2 id="industries-serve-heading" class="section-title">{{ 'home.industriesServe.title' | wsTranslate }}</h2>
-      <p class="section-lead">{{ 'home.industriesServe.lead' | wsTranslate }}</p>
-    </header>
-    <div class="industries-serve-grid">
-      @for (card of industryServeCards; track card.id) {
-        <a class="industries-serve-card" [routerLink]="card.link">
-          <span class="industries-serve-icon" aria-hidden="true">
-            <mat-icon>{{ card.icon }}</mat-icon>
-          </span>
-          <h3>{{ card.titleKey | wsTranslate }}</h3>
-          <p>{{ card.textKey | wsTranslate }}</p>
-          <span class="industries-serve-link">
-            {{ 'home.industriesServe.explore' | wsTranslate }}
-            <mat-icon aria-hidden="true">arrow_forward</mat-icon>
-          </span>
-        </a>
-      }
-    </div>
-  </div>
-</section>
-
-<nav class="premium-pill-nav" [attr.aria-label]="'home.pill.explore' | wsTranslate">
-  <div class="container pills">
-    @for (pill of pillLinks(); track pill.label) {
-      @if (pill.link) {
-        <a [routerLink]="pill.link">
-          <mat-icon aria-hidden="true">{{ pill.icon }}</mat-icon>
-          {{ pill.label }}
-        </a>
-      } @else {
-        <a
-          [routerLink]="['/']"
-          [fragment]="pill.fragment"
-          (click)="scrollToHomeSection($event, pill.fragment!)">
-          <mat-icon aria-hidden="true">{{ pill.icon }}</mat-icon>
-          {{ pill.label }}
-        </a>
-      }
-    }
-  </div>
-</nav>
-
-<section class="home-module-jumps" [attr.aria-label]="'home.modules.title' | wsTranslate">
-  <div class="container">
-    <div class="home-module-jumps-grid">
-      @for (mod of homeModuleJumps; track mod.labelKey) {
-        @if (mod.link) {
-          <a class="home-module-jump-card" [routerLink]="mod.link" [attr.aria-label]="mod.labelKey | wsTranslate">
-            <span class="home-module-jump-shot">
-              <img [src]="mod.image" [alt]="mod.alt" width="360" height="225" loading="lazy" decoding="async" />
-            </span>
-            <span class="home-module-jump-label">{{ mod.labelKey | wsTranslate }}</span>
-          </a>
-        } @else {
-          <a
-            class="home-module-jump-card"
-            [routerLink]="['/']"
-            [fragment]="mod.fragment"
-            [attr.aria-label]="mod.labelKey | wsTranslate"
-            (click)="scrollToHomeSection($event, mod.fragment!)">
-            <span class="home-module-jump-shot">
-              <img [src]="mod.image" [alt]="mod.alt" width="360" height="225" loading="lazy" decoding="async" />
-            </span>
-            <span class="home-module-jump-label">{{ mod.labelKey | wsTranslate }}</span>
-          </a>
-        }
-      }
-    </div>
-  </div>
-</section>
-
-<section class="nexus-showcase" id="see-the-platform" aria-labelledby="nexus-showcase-heading">
-  <div class="nexus-showcase-bg" aria-hidden="true"></div>
-  <div class="container nexus-container">
-    <header class="section-head nexus-showcase-head">
-      <span class="section-kicker">{{ 'home.showcase.kicker' | wsTranslate }}</span>
-      <h2 id="nexus-showcase-heading" class="section-title">{{ 'home.showcase.title' | wsTranslate }}</h2>
-      <p class="section-lead">{{ 'home.showcase.lead' | wsTranslate }}</p>
-      <div class="nexus-showcase-actions">
-        <a routerLink="/request-demo" class="btn btn-primary">{{ 'common.requestDemoArrow' | wsTranslate }}</a>
-        <a [routerLink]="brand.loginPath" class="btn btn-outline">{{ brand.signInToProductLabel }}</a>
-      </div>
-    </header>
-
-    <figure class="nexus-frame">
-      <div class="nexus-frame-glow" aria-hidden="true"></div>
-      <div class="nexus-screenshot-wrap">
-        <img
-          [src]="nexusDashboardSrc"
-          [alt]="nexusDashboardAlt"
-          class="nexus-screenshot"
-          width="1920"
-          height="1080"
-          loading="lazy"
-          decoding="async"
-          [class.is-hidden]="nexusImageError"
-          (error)="nexusImageError = true" />
-        @if (nexusImageError) {
-          <div class="nexus-screenshot-placeholder" role="img" aria-label="Platform preview placeholder">
-            <mat-icon aria-hidden="true">dashboard</mat-icon>
-            <span>SheikhGo NEXUS dashboard preview</span>
-            <small>Dashboard image unavailable</small>
-          </div>
-        }
-      </div>
-      @for (callout of nexusCallouts(); track callout.title; let i = $index) {
-        <div class="nexus-callout reveal" [ngClass]="'callout-' + i" aria-hidden="true">
-          <span class="nexus-callout-icon"><mat-icon>{{ callout.icon }}</mat-icon></span>
-          <div>
-            <strong>{{ callout.title }}</strong>
-            <span>{{ callout.text }}</span>
-          </div>
-        </div>
-      }
-      <figcaption class="nexus-caption">{{ 'home.showcase.caption' | wsTranslate }}</figcaption>
-    </figure>
-  </div>
-</section>
-
-<section class="section news-announcements" id="news" aria-labelledby="home-news-heading">
-  <div class="container">
-    <header class="section-head news-head">
-      <span class="section-kicker">{{ 'home.news.kicker' | wsTranslate }}</span>
-      <h2 id="home-news-heading" class="section-title">{{ 'home.news.title' | wsTranslate }}</h2>
-      <p class="section-lead">{{ 'home.news.lead' | wsTranslate }}</p>
-      <a routerLink="/news" class="btn btn-outline news-all-link">{{ 'home.news.viewAll' | wsTranslate }}</a>
-    </header>
-    <div class="news-grid">
-      @for (item of newsPreview; track item.id) {
-        <article class="news-card">
-          <div class="news-card-meta">
-            <span class="news-tag">{{ item.category }}</span>
-            <time>{{ item.date }}</time>
-          </div>
-          <h3>{{ item.title }}</h3>
-          <p>{{ item.excerpt }}</p>
-          <a routerLink="/news" class="news-card-link">{{ 'home.news.cardLink' | wsTranslate }}</a>
-        </article>
-      }
-    </div>
-  </div>
-</section>
-
-<section class="section nexus-modules-showcase" id="platform-modules" aria-labelledby="platform-modules-heading">
-  <div class="container">
-    <header class="section-head">
-      <span class="section-kicker">{{ 'home.modules.kicker' | wsTranslate }}</span>
-      <h2 id="platform-modules-heading" class="section-title">{{ 'home.modules.title' | wsTranslate }}</h2>
-      <p class="section-lead">{{ 'home.modules.lead' | wsTranslate }}</p>
-    </header>
-    <div class="nexus-modules-grid">
-      @for (mod of nexusModuleShots; track mod.caption) {
-        <figure class="nexus-module-card">
-          <div class="nexus-module-shot">
-            <img
-              [src]="mod.src"
-              [alt]="mod.alt"
-              width="720"
-              height="450"
-              loading="lazy"
-              decoding="async" />
-          </div>
-          <figcaption class="nexus-module-caption">{{ mod.caption }}</figcaption>
-        </figure>
-      }
-    </div>
-    <p class="nexus-modules-footnote">{{ 'home.modules.footnote' | wsTranslate }}</p>
-  </div>
-</section>
-
-<section class="section subscription-plans-showcase" id="subscription-plans" aria-labelledby="subscription-plans-heading">
-  <div class="container">
-    <header class="section-head">
-      <span class="section-kicker">{{ 'home.subscriptionPlans.kicker' | wsTranslate }}</span>
-      <h2 id="subscription-plans-heading" class="section-title">{{ 'home.subscriptionPlans.title' | wsTranslate }}</h2>
-      <p class="section-lead">{{ 'home.subscriptionPlans.lead' | wsTranslate }}</p>
-    </header>
-    <div class="subscription-plans-grid">
-      @for (tier of subscriptionTiers(); track tier.id) {
-        <article class="subscription-plan-card" [class.featured]="tier.featured">
-          @if (tier.badge) {
-            <span class="subscription-plan-badge">{{ tier.badge }}</span>
+    @let at = activeTab();
+    <div class="panel card" id="home-panel" role="tabpanel" [attr.aria-labelledby]="'home-tab-' + at.id">
+      <div class="panel__copy">
+        <h3 class="panel__title">{{ at.title.k | wsTranslate: at.title.en }}</h3>
+        <p class="panel__desc">{{ at.desc.k | wsTranslate: at.desc.en }}</p>
+        <ul class="checks">
+          @for (b of at.bullets; track b.k) {
+            <li><mat-icon aria-hidden="true">check</mat-icon>{{ b.k | wsTranslate: b.en }}</li>
           }
-          <h3>{{ tier.name }}</h3>
-          <p class="subscription-plan-fleet">{{ tier.fleet }}</p>
-          <p class="subscription-plan-price">
-            <span class="amount">{{ tier.price }}</span>
-            <span class="period">{{ 'pages.pricing.perVehicleMonth' | wsTranslate }}</span>
-          </p>
-          @if (tier.priceNote) {
-            <p class="subscription-plan-note">{{ tier.priceNote }}</p>
-          }
-        </article>
-      }
-    </div>
-    <p class="subscription-plans-footnote">{{ 'home.subscriptionPlans.footnote' | wsTranslate }}</p>
-    <p class="subscription-plans-footnote calc-hint">{{ 'home.subscriptionPlans.calcHint' | wsTranslate }}</p>
-    <div class="subscription-plans-cta">
-      <a routerLink="/pricing" class="btn btn-ghost">{{ 'home.subscriptionPlans.viewPricing' | wsTranslate }}</a>
-      <a routerLink="/request-demo" class="btn btn-primary">{{ 'common.requestDemoArrow' | wsTranslate }}</a>
-    </div>
-  </div>
-</section>
-
-<section class="section driver-payments-showcase" id="client-billing" aria-labelledby="client-billing-heading">
-  <div class="container">
-    <header class="section-head">
-      <span class="section-kicker">{{ 'home.clientBilling.kicker' | wsTranslate }}</span>
-      <h2 id="client-billing-heading" class="section-title">{{ 'home.clientBilling.title' | wsTranslate }}</h2>
-      <p class="section-lead">{{ 'home.clientBilling.lead' | wsTranslate }}</p>
-    </header>
-    <div class="driver-payments-grid">
-      <article class="driver-payments-card">
-        <mat-icon aria-hidden="true">receipt_long</mat-icon>
-        <h3>{{ 'home.clientBilling.autoTitle' | wsTranslate }}</h3>
-        <p>{{ 'home.clientBilling.autoText' | wsTranslate }}</p>
-      </article>
-      <article class="driver-payments-card">
-        <mat-icon aria-hidden="true">mail</mat-icon>
-        <h3>{{ 'home.clientBilling.emailTitle' | wsTranslate }}</h3>
-        <p>{{ 'home.clientBilling.emailText' | wsTranslate }}</p>
-      </article>
-      <article class="driver-payments-card driver-payments-card--accent">
-        <mat-icon aria-hidden="true">monitoring</mat-icon>
-        <h3>{{ 'home.clientBilling.statusTitle' | wsTranslate }}</h3>
-        <p>{{ 'home.clientBilling.statusText' | wsTranslate }}</p>
-      </article>
-    </div>
-  </div>
-</section>
-
-<section class="section driver-payments-showcase" id="driver-payments" aria-labelledby="driver-payments-heading">
-  <div class="container">
-    <header class="section-head">
-      <span class="section-kicker">{{ 'home.driverPayments.kicker' | wsTranslate }}</span>
-      <h2 id="driver-payments-heading" class="section-title">{{ 'home.driverPayments.title' | wsTranslate }}</h2>
-      <p class="section-lead">{{ 'home.driverPayments.lead' | wsTranslate }}</p>
-    </header>
-    <div class="driver-payments-grid">
-      <article class="driver-payments-card">
-        <mat-icon aria-hidden="true">account_balance_wallet</mat-icon>
-        <h3>{{ 'home.driverPayments.walletTitle' | wsTranslate }}</h3>
-        <p>{{ 'home.driverPayments.walletText' | wsTranslate }}</p>
-      </article>
-      <article class="driver-payments-card">
-        <mat-icon aria-hidden="true">calendar_month</mat-icon>
-        <h3>{{ 'home.driverPayments.cadenceTitle' | wsTranslate }}</h3>
-        <p>{{ 'home.driverPayments.cadenceText' | wsTranslate }}</p>
-      </article>
-      <article class="driver-payments-card driver-payments-card--accent">
-        <mat-icon aria-hidden="true">payments</mat-icon>
-        <h3>{{ 'home.driverPayments.cashOutTitle' | wsTranslate }}</h3>
-        <p>{{ 'home.driverPayments.cashOutText' | wsTranslate }}</p>
-        <ul class="driver-payments-fees">
-          <li>{{ 'home.driverPayments.feeMin' | wsTranslate }}</li>
-          <li>{{ 'home.driverPayments.feePercent' | wsTranslate }}</li>
-          <li>{{ 'home.driverPayments.feeBreakdown' | wsTranslate }}</li>
         </ul>
-      </article>
+        <a class="link-arrow" [routerLink]="at.link">{{ 'home.v2.learnMore' | wsTranslate: 'Learn more' }} <mat-icon aria-hidden="true">arrow_forward</mat-icon></a>
+      </div>
+      <div class="screen" role="img" [attr.aria-label]="(at.window.k | wsTranslate: at.window.en) + ' — ' + ('home.v2.sample' | wsTranslate: 'Sample data')">
+        <div class="screen__bar"><span>{{ at.window.k | wsTranslate: at.window.en }}</span><span class="screen__muted">{{ 'home.v2.sample' | wsTranslate: 'Sample data' }}</span></div>
+        <div class="screen__rows">
+          @for (r of at.rows; track r.a + r.b) {
+            <div class="row"><div class="row__main"><strong>{{ r.a }}</strong><span>{{ r.b }}</span></div><span class="chip" [class]="'chip chip--' + r.tone">{{ r.status }}</span></div>
+          }
+        </div>
+      </div>
     </div>
   </div>
 </section>
 
-<section class="section driver-payments-showcase smart-assignment-showcase" id="smart-assignment" aria-labelledby="smart-assignment-heading">
-  <div class="container">
-    <header class="section-head">
-      <span class="section-kicker">{{ 'home.smartAssignment.kicker' | wsTranslate }}</span>
-      <h2 id="smart-assignment-heading" class="section-title">{{ 'home.smartAssignment.title' | wsTranslate }}</h2>
-      <p class="section-lead">{{ 'home.smartAssignment.lead' | wsTranslate }}</p>
-    </header>
-    <div class="driver-payments-grid">
-      <article class="driver-payments-card">
-        <mat-icon aria-hidden="true">insights</mat-icon>
-        <h3>{{ 'home.smartAssignment.signalsTitle' | wsTranslate }}</h3>
-        <p>{{ 'home.smartAssignment.signalsText' | wsTranslate }}</p>
-      </article>
-      <article class="driver-payments-card">
-        <mat-icon aria-hidden="true">notifications_active</mat-icon>
-        <h3>{{ 'home.smartAssignment.driverTitle' | wsTranslate }}</h3>
-        <p>{{ 'home.smartAssignment.driverText' | wsTranslate }}</p>
-      </article>
-      <article class="driver-payments-card driver-payments-card--accent">
-        <mat-icon aria-hidden="true">admin_panel_settings</mat-icon>
-        <h3>{{ 'home.smartAssignment.adminTitle' | wsTranslate }}</h3>
-        <p>{{ 'home.smartAssignment.adminText' | wsTranslate }}</p>
-      </article>
+<!-- ═══ FEATURE GRID ═══ -->
+<section class="sec sec--white" id="platform-features">
+  <div class="wrap">
+    <div class="sec__head sec__head--row">
+      <div>
+        <p class="eyebrow">{{ 'home.v2.features.eyebrow' | wsTranslate: 'Features' }}</p>
+        <h2 class="h2">{{ 'home.v2.features.title' | wsTranslate: 'Everything fleet managers expect, built in' }}</h2>
+      </div>
+      <a routerLink="/features" class="link-arrow">{{ 'home.v2.features.all' | wsTranslate: 'See all features' }} <mat-icon aria-hidden="true">arrow_forward</mat-icon></a>
     </div>
-  </div>
-</section>
-
-<section class="section driver-payments-showcase" id="live-traffic" aria-labelledby="live-traffic-heading">
-  <div class="container">
-    <header class="section-head">
-      <span class="section-kicker">{{ 'home.liveTraffic.kicker' | wsTranslate }}</span>
-      <h2 id="live-traffic-heading" class="section-title">{{ 'home.liveTraffic.title' | wsTranslate }}</h2>
-      <p class="section-lead">{{ 'home.liveTraffic.lead' | wsTranslate }}</p>
-    </header>
-    <div class="driver-payments-grid">
-      <article class="driver-payments-card">
-        <mat-icon aria-hidden="true">dashboard</mat-icon>
-        <h3>{{ 'home.liveTraffic.erpTitle' | wsTranslate }}</h3>
-        <p>{{ 'home.liveTraffic.erpText' | wsTranslate }}</p>
-      </article>
-      <article class="driver-payments-card">
-        <mat-icon aria-hidden="true">navigation</mat-icon>
-        <h3>{{ 'home.liveTraffic.mobileTitle' | wsTranslate }}</h3>
-        <p>{{ 'home.liveTraffic.mobileText' | wsTranslate }}</p>
-      </article>
-      <article class="driver-payments-card driver-payments-card--accent">
-        <mat-icon aria-hidden="true">link</mat-icon>
-        <h3>{{ 'home.liveTraffic.trackingTitle' | wsTranslate }}</h3>
-        <p>{{ 'home.liveTraffic.trackingText' | wsTranslate }}</p>
-      </article>
-    </div>
-    <p class="section-note muted">{{ 'home.liveTraffic.costNote' | wsTranslate }}</p>
-  </div>
-</section>
-
-<section class="section driver-payments-showcase" id="driver-verification" aria-labelledby="driver-verification-heading">
-  <div class="container">
-    <header class="section-head">
-      <span class="section-kicker">{{ 'home.driverVerification.kicker' | wsTranslate }}</span>
-      <h2 id="driver-verification-heading" class="section-title">{{ 'home.driverVerification.title' | wsTranslate }}</h2>
-      <p class="section-lead">{{ 'home.driverVerification.lead' | wsTranslate }}</p>
-    </header>
-    <div class="driver-payments-grid">
-      <article class="driver-payments-card">
-        <mat-icon aria-hidden="true">upload_file</mat-icon>
-        <h3>{{ 'home.driverVerification.uploadTitle' | wsTranslate }}</h3>
-        <p>{{ 'home.driverVerification.uploadText' | wsTranslate }}</p>
-      </article>
-      <article class="driver-payments-card">
-        <mat-icon aria-hidden="true">policy</mat-icon>
-        <h3>{{ 'home.driverVerification.providersTitle' | wsTranslate }}</h3>
-        <p>{{ 'home.driverVerification.providersText' | wsTranslate }}</p>
-      </article>
-      <article class="driver-payments-card driver-payments-card--accent">
-        <mat-icon aria-hidden="true">block</mat-icon>
-        <h3>{{ 'home.driverVerification.opsTitle' | wsTranslate }}</h3>
-        <p>{{ 'home.driverVerification.opsText' | wsTranslate }}</p>
-      </article>
-    </div>
-  </div>
-</section>
-
-<section class="section driver-payments-showcase" id="driver-voice" aria-labelledby="driver-voice-heading">
-  <div class="container">
-    <header class="section-head">
-      <span class="section-kicker">{{ 'home.driverVoice.kicker' | wsTranslate }}</span>
-      <h2 id="driver-voice-heading" class="section-title">{{ 'home.driverVoice.title' | wsTranslate }}</h2>
-      <p class="section-lead">{{ 'home.driverVoice.lead' | wsTranslate }}</p>
-    </header>
-    <div class="driver-payments-grid">
-      <article class="driver-payments-card">
-        <mat-icon aria-hidden="true">translate</mat-icon>
-        <h3>{{ 'home.driverVoice.langTitle' | wsTranslate }}</h3>
-        <p>{{ 'home.driverVoice.langText' | wsTranslate }}</p>
-      </article>
-      <article class="driver-payments-card">
-        <mat-icon aria-hidden="true">campaign</mat-icon>
-        <h3>{{ 'home.driverVoice.intentTitle' | wsTranslate }}</h3>
-        <p>{{ 'home.driverVoice.intentText' | wsTranslate }}</p>
-      </article>
-      <article class="driver-payments-card driver-payments-card--accent">
-        <mat-icon aria-hidden="true">cloud_off</mat-icon>
-        <h3>{{ 'home.driverVoice.offlineTitle' | wsTranslate }}</h3>
-        <p>{{ 'home.driverVoice.offlineText' | wsTranslate }}</p>
-      </article>
-    </div>
-  </div>
-</section>
-
-<section class="section driver-payments-showcase" id="fatigue-detection" aria-labelledby="fatigue-detection-heading">
-  <div class="container">
-    <header class="section-head">
-      <span class="section-kicker">{{ 'home.fatigueDetection.kicker' | wsTranslate }}</span>
-      <h2 id="fatigue-detection-heading" class="section-title">{{ 'home.fatigueDetection.title' | wsTranslate }}</h2>
-      <p class="section-lead">{{ 'home.fatigueDetection.lead' | wsTranslate }}</p>
-    </header>
-    <div class="driver-payments-grid">
-      <article class="driver-payments-card">
-        <mat-icon aria-hidden="true">videocam</mat-icon>
-        <h3>{{ 'home.fatigueDetection.cameraTitle' | wsTranslate }}</h3>
-        <p>{{ 'home.fatigueDetection.cameraText' | wsTranslate }}</p>
-      </article>
-      <article class="driver-payments-card">
-        <mat-icon aria-hidden="true">speed</mat-icon>
-        <h3>{{ 'home.fatigueDetection.obdTitle' | wsTranslate }}</h3>
-        <p>{{ 'home.fatigueDetection.obdText' | wsTranslate }}</p>
-      </article>
-      <article class="driver-payments-card driver-payments-card--accent">
-        <mat-icon aria-hidden="true">bedtime</mat-icon>
-        <h3>{{ 'home.fatigueDetection.opsTitle' | wsTranslate }}</h3>
-        <p>{{ 'home.fatigueDetection.opsText' | wsTranslate }}</p>
-      </article>
-    </div>
-  </div>
-</section>
-
-<section class="section driver-payments-showcase driver-offline-showcase" id="driver-offline-sync" aria-labelledby="driver-offline-heading">
-  <div class="container">
-    <header class="section-head">
-      <span class="section-kicker">{{ 'home.driverOffline.kicker' | wsTranslate }}</span>
-      <h2 id="driver-offline-heading" class="section-title">{{ 'home.driverOffline.title' | wsTranslate }}</h2>
-      <p class="section-lead">{{ 'home.driverOffline.lead' | wsTranslate }}</p>
-    </header>
-    <div class="driver-payments-grid">
-      <article class="driver-payments-card">
-        <mat-icon aria-hidden="true">inventory_2</mat-icon>
-        <h3>{{ 'home.driverOffline.queueTitle' | wsTranslate }}</h3>
-        <p>{{ 'home.driverOffline.queueText' | wsTranslate }}</p>
-      </article>
-      <article class="driver-payments-card">
-        <mat-icon aria-hidden="true">verified</mat-icon>
-        <h3>{{ 'home.driverOffline.serverTitle' | wsTranslate }}</h3>
-        <p>{{ 'home.driverOffline.serverText' | wsTranslate }}</p>
-      </article>
-      <article class="driver-payments-card driver-payments-card--accent">
-        <mat-icon aria-hidden="true">rule</mat-icon>
-        <h3>{{ 'home.driverOffline.conflictTitle' | wsTranslate }}</h3>
-        <p>{{ 'home.driverOffline.conflictText' | wsTranslate }}</p>
-      </article>
-    </div>
-  </div>
-</section>
-
-<section class="section client-testimonials" id="client-testimonials" aria-labelledby="client-testimonials-heading">
-  <div class="container">
-    <header class="section-head testimonials-head">
-      <span class="section-kicker">{{ 'home.scenarios.kicker' | wsTranslate }}</span>
-      <h2 id="client-testimonials-heading" class="section-title">{{ 'home.scenarios.title' | wsTranslate }}</h2>
-      <p class="section-lead">{{ 'home.scenarios.lead' | wsTranslate }}</p>
-    </header>
-    <div class="testimonials-grid">
-      @for (s of operatorScenarios; track s.id) {
-        <article class="testimonial-card scenario-card">
-          <span class="scenario-icon" aria-hidden="true">
-            <mat-icon>{{ s.icon }}</mat-icon>
-          </span>
-          <h3>{{ s.titleKey | wsTranslate }}</h3>
-          <p>{{ s.textKey | wsTranslate }}</p>
-        </article>
+    <div class="feat-grid">
+      @for (f of features; track f.t.k) {
+        <a class="feat" [routerLink]="f.link">
+          <span class="icon-tile"><mat-icon aria-hidden="true">{{ f.icon }}</mat-icon></span>
+          <span><span class="feat__t">{{ f.t.k | wsTranslate: f.t.en }}</span><span class="feat__d">{{ f.d.k | wsTranslate: f.d.en }}</span></span>
+        </a>
       }
     </div>
   </div>
 </section>
 
-<section class="section platform-capabilities" id="platform-features" aria-labelledby="platform-features-heading">
-  <div class="container">
-    <header class="section-head">
-      <span class="section-kicker">{{ 'home.capabilities.kicker' | wsTranslate }}</span>
-      <h2 id="platform-features-heading" class="section-title">{{ 'home.capabilities.title' | wsTranslate }}</h2>
-      <p class="section-lead">{{ 'home.capabilities.lead' | wsTranslate }}</p>
-    </header>
-    <div class="platform-cap-grid">
-      @for (cap of platformCapabilities(); track cap.title) {
-        <article class="platform-cap-card">
-          <span class="cap-icon" aria-hidden="true"><mat-icon>{{ cap.icon }}</mat-icon></span>
-          <h3>{{ cap.title }}</h3>
-          <p>{{ cap.text }}</p>
-          <a class="cap-link" [routerLink]="cap.link">{{ cap.linkLabel }} →</a>
-        </article>
+<!-- ═══ HOW IT WORKS ═══ -->
+<section class="sec" id="how-it-works">
+  <div class="wrap">
+    <div class="sec__head sec__head--center">
+      <p class="eyebrow">{{ 'home.v2.how.eyebrow' | wsTranslate: 'How it works' }}</p>
+      <h2 class="h2">{{ 'home.v2.how.title' | wsTranslate: 'Live in days, not months' }}</h2>
+    </div>
+    <ol class="steps">
+      <li class="card step"><span class="step__n">1</span><h3>{{ 'home.v2.how.s1.t' | wsTranslate: 'Talk to us' }}</h3><p>{{ 'home.v2.how.s1.d' | wsTranslate: 'Tell us your fleet size and routes. We recommend the right plan and hardware.' }}</p></li>
+      <li class="card step"><span class="step__n">2</span><h3>{{ 'home.v2.how.s2.t' | wsTranslate: 'Fit the trackers' }}</h3><p>{{ 'home.v2.how.s2.d' | wsTranslate: 'A GPS tracker, and a fuel sensor if you need one, is fitted and linked to Nexus.' }}</p></li>
+      <li class="card step"><span class="step__n">3</span><h3>{{ 'home.v2.how.s3.t' | wsTranslate: 'Track and act' }}</h3><p>{{ 'home.v2.how.s3.d' | wsTranslate: 'Log in on web or phone, set your geofences and alerts, and invite your drivers.' }}</p></li>
+      <li class="card step"><span class="step__n step__n--teal">4</span><h3>{{ 'home.v2.how.s4.t' | wsTranslate: 'Grow with support' }}</h3><p>{{ 'home.v2.how.s4.d' | wsTranslate: 'Our Lahore team answers on WhatsApp and helps you add vehicles as you grow.' }}</p></li>
+    </ol>
+  </div>
+</section>
+
+<!-- ═══ INDUSTRIES ═══ -->
+<section class="sec sec--dark" id="industries">
+  <div class="wrap">
+    <div class="sec__head sec__head--row">
+      <div>
+        <p class="eyebrow eyebrow--on-dark">{{ 'home.v2.ind.eyebrow' | wsTranslate: 'Industries' }}</p>
+        <h2 class="h2 h2--on-dark">{{ 'home.v2.ind.title' | wsTranslate: 'Built for businesses that run on vehicles' }}</h2>
+      </div>
+      <a routerLink="/request-demo" class="link-arrow link-arrow--on-dark">{{ 'home.v2.ind.cta' | wsTranslate: 'Talk to an expert' }} <mat-icon aria-hidden="true">arrow_forward</mat-icon></a>
+    </div>
+    <div class="ind-grid">
+      @for (it of industries; track it.t.k) {
+        <a class="ind" [routerLink]="it.link">
+          <mat-icon aria-hidden="true">{{ it.icon }}</mat-icon>
+          <h3>{{ it.t.k | wsTranslate: it.t.en }}</h3>
+          <p>{{ it.d.k | wsTranslate: it.d.en }}</p>
+        </a>
       }
     </div>
   </div>
 </section>
 
-<section class="trust-band" id="trust">
-  <div class="container trust-inner">
-    <mat-icon aria-hidden="true">verified</mat-icon>
+<!-- ═══ WHY SHEIKHGO ═══ -->
+<section class="sec" id="why">
+  <div class="wrap why">
+    <div class="why__intro">
+      <p class="eyebrow">{{ 'home.v2.why.eyebrow' | wsTranslate: 'Why SheikhGo' }}</p>
+      <h2 class="h2">{{ 'home.v2.why.title' | wsTranslate: 'Made for local roads, networks and teams' }}</h2>
+      <p class="lead">{{ 'home.v2.why.lead' | wsTranslate: 'Global platforms are built for other markets. Nexus is built and supported here, for how fleets in Pakistan and the Gulf really work.' }}</p>
+      <a routerLink="/request-demo" class="btn btn--dark btn--lg" (click)="trackCta('why_demo')">{{ 'home.v2.cta.demo' | wsTranslate: 'Book a free demo' }}</a>
+    </div>
+    <div class="why__grid">
+      <div class="card why__item"><h3>{{ 'home.v2.why.w1.t' | wsTranslate: 'Works on weak networks' }}</h3><p>{{ 'home.v2.why.w1.d' | wsTranslate: 'The driver app stores trips offline and syncs safely, without duplicates, when the signal returns.' }}</p></div>
+      <div class="card why__item"><h3>{{ 'home.v2.why.w2.t' | wsTranslate: 'A team you can call' }}</h3><p>{{ 'home.v2.why.w2.d' | wsTranslate: 'Real people in our Lahore office, reachable on WhatsApp, not a ticket queue abroad.' }}</p></div>
+      <div class="card why__item"><h3>{{ 'home.v2.why.w3.t' | wsTranslate: 'Your data stays yours' }}</h3><p>{{ 'home.v2.why.w3.d' | wsTranslate: 'Role-based access, each company\'s data kept separate, and encrypted HTTPS connections.' }}</p></div>
+      <div class="card why__item"><h3>{{ 'home.v2.why.w4.t' | wsTranslate: 'One tool, not five' }}</h3><p>{{ 'home.v2.why.w4.d' | wsTranslate: 'Tracking, fuel, maintenance, trips and invoicing share one login and one set of data.' }}</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ AI + MOBILE ═══ -->
+<section class="sec sec--white" id="mobile-app">
+  <div class="wrap duo">
+    <div class="duo__card duo__card--dark">
+      <p class="eyebrow eyebrow--on-dark">{{ 'home.v2.ai.eyebrow' | wsTranslate: 'Fleet AI' }}</p>
+      <h2 class="h2 h2--on-dark h2--sm">{{ 'home.v2.ai.title' | wsTranslate: 'Ask your fleet a question. Get an answer.' }}</h2>
+      <p class="duo__lead">{{ 'home.v2.ai.lead' | wsTranslate: 'Fleet AI answers from your own trips, stops and alerts, with no report building.' }}</p>
+      <div class="chat" role="img" [attr.aria-label]="'home.v2.ai.chatAlt' | wsTranslate: 'Sample Fleet AI conversation'">
+        <div class="chat__q">Which trucks idled over 30 minutes today?</div>
+        <div class="chat__a">Two vehicles: <strong>LHR-0917</strong> idled 44 min at Depot, and <strong>SKT-3380</strong> 36 min in Pasrur.</div>
+      </div>
+      <a routerLink="/ai-solutions" class="link-arrow link-arrow--on-dark">{{ 'home.v2.ai.cta' | wsTranslate: 'Explore Fleet AI' }} <mat-icon aria-hidden="true">arrow_forward</mat-icon></a>
+    </div>
+    <div class="duo__card duo__card--tint">
+      <div class="duo__text">
+        <p class="eyebrow">{{ 'home.v2.app.eyebrow' | wsTranslate: 'Mobile apps' }}</p>
+        <h2 class="h2 h2--sm">{{ 'home.v2.app.title' | wsTranslate: 'SheikhGo in your pocket' }}</h2>
+        <ul class="checks checks--sm">
+          <li><mat-icon aria-hidden="true">check</mat-icon>{{ 'home.v2.app.b1' | wsTranslate: 'Live map, playback and alerts for managers' }}</li>
+          <li><mat-icon aria-hidden="true">check</mat-icon>{{ 'home.v2.app.b2' | wsTranslate: 'Trips, offline mode and voice commands for drivers' }}</li>
+          <li><mat-icon aria-hidden="true">check</mat-icon>{{ 'home.v2.app.b3' | wsTranslate: 'Driver wallet with cash-out approvals' }}</li>
+        </ul>
+        <a routerLink="/" fragment="watch-mobile" class="btn btn--dark">{{ 'home.v2.app.cta' | wsTranslate: 'Watch the app tour' }}</a>
+      </div>
+      <div class="phone" role="img" [attr.aria-label]="'home.v2.app.phoneAlt' | wsTranslate: 'Driver app screen, sample'">
+        <div class="phone__screen">
+          <strong class="phone__hello">Good morning</strong>
+          <span class="phone__offline">Offline · will sync later</span>
+          <span class="phone__trip"><small>Next trip</small><strong>Lahore → Gujranwala</strong></span>
+          <span class="phone__map gridbg"></span>
+          <span class="phone__btn">Start trip</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ PRICING + CALCULATOR ═══ -->
+<section class="sec" id="subscription-plans">
+  <div class="wrap">
+    <div class="sec__head sec__head--center">
+      <p class="eyebrow">{{ 'home.v2.pricing.eyebrow' | wsTranslate: 'Pricing' }}</p>
+      <h2 class="h2">{{ 'home.v2.pricing.title' | wsTranslate: 'Simple pricing per vehicle' }}</h2>
+      <p class="lead">{{ 'home.v2.pricing.lead' | wsTranslate: 'Pay monthly, or annually and save. Prices shown for your market.' }}</p>
+    </div>
+    <div class="plans">
+      @for (p of plans(); track p.id) {
+        <div class="plan" [class.plan--featured]="p.featured" [class.plan--selected]="p.id === selectedPlan()">
+          <div class="plan__head"><h3>{{ p.name }}</h3>
+            @if (p.featured) { <span class="badge">{{ 'pages.pricing.pro.badge' | wsTranslate: 'Most popular' }}</span> }
+          </div>
+          <p class="plan__fleet">{{ p.fleet }}</p>
+          <div class="plan__price">{{ p.perVehicle }}<small> / {{ 'home.v2.pricing.perVehicle' | wsTranslate: 'vehicle / month' }}</small></div>
+          <ul class="plan__list">
+            @for (f of p.features; track f) { <li>{{ f }}</li> }
+          </ul>
+          <button type="button" class="btn" [class.btn--teal]="p.featured" [class.btn--dark]="!p.featured"
+            [attr.aria-pressed]="p.id === selectedPlan()" (click)="selectedPlan.set(p.id)">
+            {{ p.id === selectedPlan() ? ('home.v2.pricing.selected' | wsTranslate: 'Selected') : ('home.v2.pricing.estimate' | wsTranslate: 'Estimate this plan') }}
+          </button>
+        </div>
+      }
+    </div>
+
+    @let sel = selectedPlanView();
+    <div class="calc">
+      <div class="calc__controls">
+        <h3>{{ 'home.v2.calc.title' | wsTranslate: 'Estimate your monthly cost' }}</h3>
+        <p class="calc__plan">{{ 'home.v2.calc.plan' | wsTranslate: 'Plan' }}: <strong>{{ sel.name }}</strong></p>
+        <div class="calc__row">
+          <span class="calc__label" id="calc-vehicles">{{ 'home.v2.calc.vehicles' | wsTranslate: 'Vehicles' }}</span>
+          <div class="stepper" role="group" aria-labelledby="calc-vehicles">
+            <button type="button" [attr.aria-label]="'home.v2.calc.less' | wsTranslate: 'Fewer vehicles'" (click)="setVehicles(market.vehicleCount() - 1)">−</button>
+            <span aria-live="polite">{{ market.vehicleCount() }}</span>
+            <button type="button" [attr.aria-label]="'home.v2.calc.more' | wsTranslate: 'More vehicles'" (click)="setVehicles(market.vehicleCount() + 1)">+</button>
+          </div>
+          @for (n of vehiclePresets; track n) {
+            <button type="button" class="preset" [class.preset--on]="market.vehicleCount() === n" (click)="setVehicles(n)">{{ n }}</button>
+          }
+        </div>
+        <label class="annual"><input type="checkbox" [checked]="market.isAnnual()" (change)="market.toggleBillingPeriod()" />
+          {{ 'home.v2.calc.annual' | wsTranslate: 'Pay annually' }} (−{{ market.annualDiscountPercent }}%)</label>
+      </div>
+      <div class="calc__result">
+        <span>{{ 'home.v2.calc.total' | wsTranslate: 'Estimated per month' }}</span>
+        <strong>{{ sel.total }}</strong>
+        <a routerLink="/pricing" class="link-arrow link-arrow--on-dark">{{ 'home.v2.pricing.full' | wsTranslate: 'Full pricing & plan details' }} <mat-icon aria-hidden="true">arrow_forward</mat-icon></a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ NEWS ═══ -->
+<section class="sec sec--white" id="news">
+  <div class="wrap">
+    <div class="sec__head sec__head--row">
+      <div>
+        <p class="eyebrow">{{ 'home.v2.news.eyebrow' | wsTranslate: 'What\'s new' }}</p>
+        <h2 class="h2">{{ 'home.v2.news.title' | wsTranslate: 'Product news and updates' }}</h2>
+      </div>
+      <a routerLink="/news" class="link-arrow">{{ 'home.v2.news.all' | wsTranslate: 'All news' }} <mat-icon aria-hidden="true">arrow_forward</mat-icon></a>
+    </div>
+    <div class="news-grid">
+      @for (n of newsPreview; track n.id) {
+        <a class="news card" routerLink="/news" [fragment]="n.id">
+          <span class="news__meta"><span class="news__cat">{{ n.category }}</span>{{ n.date }}</span>
+          <h3>{{ n.title }}</h3>
+          <p>{{ n.excerpt }}</p>
+        </a>
+      }
+    </div>
+  </div>
+</section>
+
+<!-- ═══ FAQ ═══ -->
+<section class="sec" id="faq">
+  <div class="wrap faq">
+    <div class="faq__intro">
+      <p class="eyebrow">FAQ</p>
+      <h2 class="h2">{{ 'home.v2.faq.title' | wsTranslate: 'Questions fleet owners ask us' }}</h2>
+      <p class="lead">{{ 'home.v2.faq.lead' | wsTranslate: 'Can\'t find your answer?' }} <a [href]="whatsappUrl" target="_blank" rel="noopener">{{ 'home.v2.faq.wa' | wsTranslate: 'Message us on WhatsApp' }}</a>.</p>
+    </div>
+    <div class="faq__list">
+      @for (f of faqs(); track f.q.k; let i = $index) {
+        <div class="card faq__item">
+          <h3 class="faq__h">
+            <button type="button" [id]="'faq-q-' + i" [attr.aria-expanded]="openFaq() === i" [attr.aria-controls]="'faq-a-' + i" (click)="toggleFaq(i)">
+              {{ f.q.k | wsTranslate: f.q.en }}
+              <mat-icon aria-hidden="true" [class.rot]="openFaq() === i">expand_more</mat-icon>
+            </button>
+          </h3>
+          @if (openFaq() === i) {
+            <p class="faq__a" [id]="'faq-a-' + i" role="region" [attr.aria-labelledby]="'faq-q-' + i">{{ f.a.k | wsTranslate: f.a.en }}</p>
+          }
+        </div>
+      }
+    </div>
+  </div>
+</section>
+
+<!-- ═══ FINAL CTA ═══ -->
+<section class="sec sec--dark" id="cta">
+  <div class="wrap cta">
     <div>
-      <strong>{{ 'home.trust.title' | wsTranslate }}</strong>
-      <p>{{ 'home.trust.body' | wsTranslate }}</p>
+      <p class="eyebrow eyebrow--on-dark">{{ 'home.v2.cta.eyebrow' | wsTranslate: 'Book a demo' }}</p>
+      <h2 class="h2 h2--on-dark">{{ 'home.v2.cta.title' | wsTranslate: 'See your own fleet on Nexus' }}</h2>
+      <p class="duo__lead">{{ 'home.v2.cta.lead' | wsTranslate: 'A short call with our team, using your vehicles and routes. No obligation.' }}</p>
     </div>
-  </div>
-</section>
-
-<app-mobile-app-promo variant="section" analyticsSource="home" />
-
-<section class="home-ai-spotlight" id="home-ai">
-  <div class="ai-spotlight-bg" aria-hidden="true"></div>
-  <div class="container ai-spotlight-grid">
-    <div class="ai-spotlight-copy">
-      <span class="section-kicker light">{{ 'home.ai.kicker' | wsTranslate }}</span>
-      <h2>{{ 'home.ai.title' | wsTranslate }}</h2>
-      <p>{{ 'home.ai.lead' | wsTranslate }}</p>
-      <ul class="ai-spotlight-list">
-        @for (f of aiFeatures; track f) {
-          <li><mat-icon aria-hidden="true">check_circle</mat-icon><span>{{ f }}</span></li>
-        }
-      </ul>
-      <a routerLink="/ai-solutions" class="btn btn-primary">{{ 'common.exploreAi' | wsTranslate }}</a>
-    </div>
-    <div class="ai-spotlight-cards" aria-hidden="true">
-      @for (card of aiSpotlightCards; track card.title) {
-        <article class="ai-spot-card">
-          <mat-icon>{{ card.icon }}</mat-icon>
-          <strong>{{ card.title }}</strong>
-          <p>{{ card.text }}</p>
-        </article>
-      }
-    </div>
-  </div>
-</section>
-
-<section class="home-final-cta" id="cta">
-  <div class="cta-bg" aria-hidden="true"></div>
-  <div class="container final-cta-inner">
-    <div class="copy">
-      <h2>{{ 'home.final.title' | wsTranslate }}</h2>
-      <p>{{ 'home.final.lead' | wsTranslate }}</p>
-    </div>
-    <div class="actions">
-      <a routerLink="/request-demo" class="btn btn-primary">{{ 'common.requestDemoArrow' | wsTranslate }}</a>
-      <a routerLink="/features" class="btn btn-ghost">{{ 'home.hero.explorePlatform' | wsTranslate }}</a>
-      <button type="button" class="btn btn-ghost" (click)="openDemoModal()">
-        <mat-icon aria-hidden="true">play_circle</mat-icon>
-        {{ 'common.watchDemo' | wsTranslate }}
-      </button>
-      <button type="button" class="btn btn-ghost" (click)="openPromoModal()">
-        <mat-icon aria-hidden="true">movie</mat-icon>
-        {{ 'common.watchPromo' | wsTranslate }}
-      </button>
-      <a routerLink="/contact" class="btn btn-ghost">{{ 'common.contactUs' | wsTranslate }}</a>
+    <div class="cta__actions">
+      <a routerLink="/request-demo" class="btn btn--teal btn--lg" (click)="trackCta('footer_demo')">{{ 'home.v2.cta.demo' | wsTranslate: 'Book a free demo' }}</a>
+      <a [href]="whatsappUrl" target="_blank" rel="noopener" class="btn btn--ghost-dark btn--lg" (click)="trackCta('footer_whatsapp')">
+        <mat-icon aria-hidden="true">chat</mat-icon>{{ 'home.v2.cta.wa' | wsTranslate: 'Chat on WhatsApp' }}
+      </a>
     </div>
   </div>
 </section>

@@ -1,0 +1,156 @@
+@use '../../shared/styles/brand-v2' as *;
+
+$soft: #eef4f3;
+$red: #ff9b8a;
+$yellow: #ffd27a;
+
+.t-ok { color: $teal-light; } .t-warn { color: $yellow; } .t-bad { color: $red; }
+.t-teal { color: $teal-text; } .t-amber { color: #a1430f; font-weight: 700; } .muted { color: $muted; }
+.h2--md { font-size: 36px; line-height: 1.15; }
+.sec--tint { background: $bg; }
+
+// ── Hero ──
+.fhero { background: $ink; color: #fff; overflow: hidden; }
+.fhero__inner { display: flex; flex-wrap: wrap; gap: 48px; align-items: center; padding-block: 72px 80px; }
+.fhero__copy { flex: 1 1 440px; min-width: 0; }
+.fhero__title { font-family: $display; font-weight: 800; font-size: 52px; line-height: 1.05; letter-spacing: -1.5px; margin: 20px 0 0; }
+.fhero__lead { margin: 20px 0 0; font-size: 18px; line-height: 1.6; color: $on-dark; max-width: 520px; }
+.fhero__actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+.fhero__ticks {
+  list-style: none; padding: 0; margin: 24px 0 0; display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 14px; color: #9fc2bd;
+  li { display: flex; align-items: center; gap: 6px; }
+  mat-icon { color: $teal; font-size: 18px; width: 18px; height: 18px; }
+}
+
+.dash { flex: 1 1 520px; min-width: 0; background: $ink-panel; border: 1px solid #1f5a55; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 40px 90px #00000055; }
+.dash__chrome { display: flex; gap: 8px; align-items: center; font-size: 12px; color: #9fc2bd;
+  span { width: 10px; height: 10px; border-radius: 50%; background: #2c6d67; }
+  em { font-style: normal; margin-inline-start: 8px; }
+}
+.dash__kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px;
+  div { background: #104642; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 2px; }
+  small { font-size: 11px; color: #9fc2bd; }
+  strong { font-size: 22px; }
+}
+.dash__body { display: flex; gap: 10px; flex-wrap: wrap; }
+.dash__map { flex: 2 1 260px; height: 250px; border-radius: 12px; position: relative; overflow: hidden;
+  svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+}
+.dot { position: absolute; width: 12px; height: 12px; border-radius: 50%; border: 3px solid $ink; }
+.dot--ok { background: $teal; } .dot--warn { background: $yellow; } .dot--bad { background: $red; }
+.dash__fence { position: absolute; left: 30%; top: 26%; font-size: 10px; color: $yellow; }
+.dash__pop { position: absolute; left: 50%; top: 20%; background: $ink; border: 1px solid #1f5a55; border-radius: 10px; padding: 8px 10px; font-size: 11px; line-height: 1.5; span { color: #9fc2bd; } }
+.dash__alerts { flex: 1 1 160px; display: flex; flex-direction: column; gap: 8px; font-size: 12px;
+  b { color: $on-dark; }
+  div { background: #104642; border-radius: 10px; padding: 10px; line-height: 1.4; color: #9fc2bd; display: flex; flex-direction: column; }
+  span { font-weight: 700; }
+}
+
+// ── Jump bar ──
+.jump { background: #fff; border-bottom: 1px solid $line; position: sticky; top: var(--header-h, 72px); z-index: 5; }
+// Anchored sections land below the fixed site header and the sticky jump bar.
+section[id] { scroll-margin-top: calc(var(--header-h, 72px) + 72px); }
+.jump__inner { display: flex; gap: 8px; padding-block: 12px; overflow-x: auto; scrollbar-width: none; }
+.jump__chip { flex: none; padding: 10px 16px; border-radius: 999px; background: $soft; color: $text; font-weight: 600; font-size: 14px; text-decoration: none; white-space: nowrap;
+  &:hover { background: $tint; color: $teal-text; }
+}
+.jump__chip--on { background: $ink; color: #fff; &:hover { background: $ink; color: #fff; } }
+
+// ── Suites ──
+.suites { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; }
+.suite { padding: 28px; display: flex; flex-direction: column; gap: 14px;
+  h3 { margin: 0; font-family: $display; font-size: 22px; }
+  ul { margin: 0; padding-inline-start: 18px; font-size: 15px; line-height: 1.85; color: #33504d; flex: 1; }
+  .link-arrow { font-size: 15px; }
+}
+
+// ── Deep dives ──
+.dive { background: #fff; padding-block: 48px; }
+.dive--first { padding-top: 96px; border-top: 1px solid $line; }
+.dive--last { padding-bottom: 96px; }
+.dive__inner { display: flex; flex-wrap: wrap; gap: 56px; align-items: center; }
+.dive__inner--reverse { flex-wrap: wrap-reverse; }
+.dive__copy { flex: 1 1 420px; min-width: 0; .link-arrow { margin-top: 24px; } }
+.facts { margin: 24px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px;
+  dt { font-weight: 700; font-size: 15px; } dd { margin: 4px 0 0; color: $muted; font-size: 15px; line-height: 1.5; }
+}
+.panel-light { flex: 1 1 480px; min-width: 0; background: $bg; border: 1px solid $line; border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 10px; }
+.panel-light__head { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; }
+.panel-light__label { font-size: 13px; &:not(:first-child) { padding-top: 8px; } }
+.playmap { height: 220px; border-radius: 14px; position: relative; overflow: hidden; background-color: #e7efed;
+  background-image: linear-gradient(#d6e2df 1px, transparent 1px), linear-gradient(90deg, #d6e2df 1px, transparent 1px); background-size: 28px 28px;
+  svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+}
+.playmap__car { position: absolute; left: 51%; top: 37%; width: 16px; height: 16px; border-radius: 50%; background: $teal-text; border: 3px solid #fff; }
+.progress { height: 6px; border-radius: 99px; background: $line; position: relative; span { position: absolute; inset-block: 0; inset-inline-start: 0; width: 52%; border-radius: 99px; background: $teal-text; } }
+.tripstats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; font-size: 12px; color: $muted;
+  b { display: block; color: $text; font-size: 15px; }
+}
+.svc { background: #fff; border: 1px solid $line; border-radius: 12px; padding: 14px; display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
+.fuel { height: 90px; background: #fff; border: 1px solid $line; border-radius: 12px; position: relative; overflow: hidden;
+  svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+}
+.fuel__flag { position: absolute; left: 40%; top: 8px; font-size: 11px; font-weight: 700; color: #a1430f; }
+.pills { margin-top: 20px; display: flex; flex-wrap: wrap; gap: 8px; span { padding: 8px 12px; border-radius: 999px; background: $soft; font-size: 13px; font-weight: 600; } }
+.aichat { flex: 1 1 480px; min-width: 0; background: $ink; color: #fff; border-radius: 20px; padding: 24px; display: flex; flex-direction: column; gap: 14px; font-size: 14px; }
+.aichat__q { align-self: flex-end; max-width: 80%; background: $teal; color: $ink; font-weight: 600; border-radius: 14px 14px 4px 14px; padding: 12px 16px; }
+.aichat__a { max-width: 90%; background: #104642; border-radius: 14px 14px 14px 4px; padding: 14px 16px; line-height: 1.6; span { color: #9fc2bd; } }
+.aichat__input { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: $ink-panel; border: 1px solid #1f5a55; border-radius: 12px; padding: 6px; padding-inline-start: 14px; color: #7fa9a5;
+  em { font-style: normal; background: $teal; color: $ink; border-radius: 9px; padding: 10px 14px; font-weight: 800; }
+}
+
+// ── Apps ──
+.apps { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+.app { padding: 28px; display: flex; flex-direction: column; gap: 10px;
+  h3 { margin: 0; font-family: $display; font-size: 22px; }
+  p { margin: 0; color: $muted; font-size: 15px; line-height: 1.6; }
+}
+.app__tag { font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: $teal-text; }
+
+// ── Hardware ──
+.hw { display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start; }
+.hw__intro { flex: 1 1 340px; min-width: 0; .link-arrow { margin-top: 20px; } }
+.hw__grid { flex: 2 1 560px; min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.hw__item { border: 1px solid $line; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 4px;
+  b { font-size: 16px; } span { color: $muted; font-size: 14px; }
+}
+
+// ── Enterprise ──
+.ent { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.ent__item { background: $ink-panel; border: 1px solid #1f5a55; border-radius: 16px; padding: 22px;
+  h3 { margin: 0; font-size: 17px; } p { margin: 8px 0 0; font-size: 14px; line-height: 1.6; color: $on-dark; }
+}
+
+// ── Industries + FAQ ──
+.ifaq { display: flex; flex-wrap: wrap; gap: 56px; }
+.ifaq__ind { flex: 1 1 340px; min-width: 0; }
+.ifaq__faq { flex: 1 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 12px; .h2 { margin: 0 0 8px; } }
+.h2--sm { font-size: 32px; }
+.ind-pills { margin-top: 20px; display: flex; flex-wrap: wrap; gap: 8px;
+  a { padding: 10px 16px; border: 1px solid $line; border-radius: 999px; color: $text; font-size: 14px; font-weight: 600; text-decoration: none;
+    &:hover { border-color: $teal; color: $teal-text; } }
+}
+.qa { border: 1px solid $line; border-radius: 14px; padding: 18px 20px; background: #fff;
+  summary { font-weight: 700; font-size: 16px; cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    &::-webkit-details-marker { display: none; }
+    mat-icon { color: $teal-text; transition: transform .2s; flex: none; }
+  }
+  &[open] summary mat-icon { transform: rotate(180deg); }
+  p { margin: 10px 0 0; color: $muted; line-height: 1.6; }
+}
+
+// ── CTA ──
+.fcta { background: $ink-deep; color: #fff; }
+.fcta__inner { display: flex; flex-wrap: wrap; gap: 32px; align-items: center; justify-content: space-between; padding-block: 72px; > div:first-child { flex: 1 1 480px; min-width: 0; } .h2 { margin: 0; font-size: 40px; } }
+.fcta__lead { margin: 12px 0 0; font-size: 17px; color: $on-dark; line-height: 1.6; }
+.fcta__actions { display: flex; flex-wrap: wrap; gap: 12px; }
+
+@media (max-width: 720px) {
+  .fhero__title { font-size: 38px; letter-spacing: -1px; }
+  .h2--md, .h2--sm { font-size: 28px; }
+  .fcta__inner .h2 { font-size: 30px; }
+  .dash__kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dive { padding-block: 40px; }
+  .dive--first { padding-top: 64px; }
+  .dive--last { padding-bottom: 64px; }
+}

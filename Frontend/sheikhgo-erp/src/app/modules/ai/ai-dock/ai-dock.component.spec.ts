@@ -110,6 +110,26 @@ describe('AiDockComponent (cards, errors, technical tags)', () => {
     expect(ai.assistantQuery.calls.mostRecent().args[0]).toBe('BWY 217 kahan hai');
   });
 
+  it('keeps the quick chip buttons between checks, so pages with charts cannot loop (dashboard freeze)', () => {
+    create(false);
+    const dock = fixture.componentInstance;
+    const buttons = () => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.quick__chip'));
+    const before = buttons();
+    const chips = dock.quickChips;
+
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    expect(before.length).toBeGreaterThan(0);
+    expect(dock.quickChips).toBe(chips);
+    expect(buttons()).toEqual(before);
+    buttons().forEach((b, i) => expect(b).toBe(before[i]));
+
+    (dock as any).updateLookingAt('/gps-tracking/history?vehicleId=2005');
+    expect(dock.quickChips).not.toBe(chips);
+    expect(dock.quickChips[0].send).toBeTrue();
+  });
+
   it('a network error also gets Retry', () => {
     create(false);
     ai.assistantQuery.and.returnValue(throwError(() => ({ status: 500 })));
