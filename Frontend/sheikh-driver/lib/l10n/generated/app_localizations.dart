@@ -122,6 +122,18 @@ abstract class AppLocalizations {
   /// **'Go to dashboard'**
   String get goToDashboard;
 
+  /// No description provided for @gpsBacklogHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded while offline or while the server was busy. They upload automatically; you can also upload them now.'**
+  String get gpsBacklogHint;
+
+  /// No description provided for @uploadNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload now'**
+  String get uploadNow;
+
   /// No description provided for @sosSendTitle.
   ///
   /// In en, this message translates to:

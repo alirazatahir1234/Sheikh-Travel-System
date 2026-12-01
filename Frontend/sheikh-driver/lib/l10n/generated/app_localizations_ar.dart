@@ -21,6 +21,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get goToDashboard => 'الذهاب إلى لوحة التحكم';
 
   @override
+  String get gpsBacklogHint =>
+      'Recorded while offline or while the server was busy. They upload automatically; you can also upload them now.';
+
+  @override
+  String get uploadNow => 'Upload now';
+
+  @override
   String get sosSendTitle => 'إرسال نداء استغاثة؟';
 
   @override

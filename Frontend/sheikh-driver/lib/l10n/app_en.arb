@@ -4,6 +4,8 @@
   "pageNotFoundTitle": "Page not found",
   "pageNotFoundBody": "This page does not exist or is no longer available.",
   "goToDashboard": "Go to dashboard",
+  "gpsBacklogHint": "Recorded while offline or while the server was busy. They upload automatically; you can also upload them now.",
+  "uploadNow": "Upload now",
   "sosSendTitle": "Send SOS?",
   "sosSendBody": "This alerts admin, fleet managers, and the nearest verified team with your live location.",
   "sosSend": "Send SOS",

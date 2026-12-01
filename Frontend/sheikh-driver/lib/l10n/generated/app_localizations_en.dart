@@ -22,6 +22,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get goToDashboard => 'Go to dashboard';
 
   @override
+  String get gpsBacklogHint =>
+      'Recorded while offline or while the server was busy. They upload automatically; you can also upload them now.';
+
+  @override
+  String get uploadNow => 'Upload now';
+
+  @override
   String get sosSendTitle => 'Send SOS?';
 
   @override
