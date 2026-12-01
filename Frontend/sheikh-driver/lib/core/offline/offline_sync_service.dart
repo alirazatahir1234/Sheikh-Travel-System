@@ -12,6 +12,7 @@ import 'connectivity_provider.dart';
 import 'offline_file_store.dart';
 import 'offline_models.dart';
 import 'offline_outbox.dart';
+import '../../features/auth/data/auth_repository.dart';
 
 /// Ops that hit max automatic retries and need an explicit requeue.
 bool isOfflineRetryExhausted(OfflineOperation op) =>
@@ -22,8 +23,11 @@ bool isOfflineRetryExhausted(OfflineOperation op) =>
 const lastSuccessfulSyncAtPrefsKey = 'lastSuccessfulSyncAt';
 const lifetimeSyncedCountPrefsKey = 'offlineLifetimeSyncedCount';
 
-final offlinePendingCountProvider =
-    StateProvider<int>((ref) => OfflineOutbox.length);
+final offlinePendingCountProvider = StateProvider<int>((ref) {
+  // Re-read after sign-out / account switch (the outbox may have been wiped).
+  ref.watch(sessionScopeKeyProvider);
+  return OfflineOutbox.length;
+});
 
 /// Bumped on every outbox mutation so queue UIs refresh even when pending count
 /// stays the same (e.g. pending → failed without removing the item).
@@ -31,6 +35,7 @@ final offlineOutboxRevisionProvider = StateProvider<int>((ref) => 0);
 
 /// Wall-clock of last successful offline drain (or empty-queue sync while online).
 final lastSuccessfulSyncAtProvider = StateProvider<DateTime?>((ref) {
+  ref.watch(sessionScopeKeyProvider);
   final raw = ref.read(prefsBoxProvider).get(lastSuccessfulSyncAtPrefsKey);
   if (raw is String) return DateTime.tryParse(raw)?.toLocal();
   return null;
@@ -38,6 +43,7 @@ final lastSuccessfulSyncAtProvider = StateProvider<DateTime?>((ref) {
 
 /// Lifetime count of operations successfully drained from the outbox.
 final lifetimeSyncedCountProvider = StateProvider<int>((ref) {
+  ref.watch(sessionScopeKeyProvider);
   final raw = ref.read(prefsBoxProvider).get(lifetimeSyncedCountPrefsKey);
   if (raw is int) return raw;
   if (raw is num) return raw.toInt();
@@ -46,6 +52,7 @@ final lifetimeSyncedCountProvider = StateProvider<int>((ref) {
 
 /// Live outbox snapshot for Settings / connectivity cards (no dummy figures).
 final offlineSyncStatsProvider = Provider<OfflineSyncStats>((ref) {
+  ref.watch(sessionScopeKeyProvider);
   ref.watch(offlinePendingCountProvider);
   ref.watch(offlineOutboxRevisionProvider);
   final lifetimeSynced = ref.watch(lifetimeSyncedCountProvider);

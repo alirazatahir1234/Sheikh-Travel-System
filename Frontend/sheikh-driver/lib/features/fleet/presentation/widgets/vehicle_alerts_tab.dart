@@ -10,9 +10,11 @@ import '../../../alerts/data/gps_alerts_api.dart';
 import '../../../alerts/domain/alert_display.dart';
 import '../../../alerts/domain/gps_alert_models.dart';
 import '../../../../core/time/tenant_time.dart';
+import '../../../auth/data/session_scope.dart';
 
-final vehicleAlertsTabProvider = FutureProvider.family<List<GpsAlertEvent>,
-    ({int vehicleId, String preset})>((ref, args) {
+final vehicleAlertsTabProvider = FutureProvider.autoDispose
+    .family<List<GpsAlertEvent>, ({int vehicleId, String preset})>((ref, args) {
+  if (ref.keepAliveForSession() == null) return Future.value(const []);
   return ref.read(gpsAlertsApiProvider).listEvents(
         vehicleId: args.vehicleId,
         datePreset: args.preset,

@@ -48,6 +48,17 @@ final fleetSessionProvider = Provider<FleetSession?>((ref) {
   return ref.watch(authRepositoryProvider).session;
 });
 
+/// `tenantId:userId` of [s]; null when signed out.
+String? sessionScopeKeyOf(FleetSession? s) =>
+    s == null ? null : '${s.tenantId}:${s.userId}';
+
+/// `tenantId:userId` of the signed-in account; null when signed out. Changes
+/// only when the account changes (not when company context loads), so
+/// providers that watch it drop their data exactly at sign-out or switch.
+final sessionScopeKeyProvider = Provider<String?>(
+  (ref) => ref.watch(fleetSessionProvider.select(sessionScopeKeyOf)),
+);
+
 class AuthRepository extends ChangeNotifier {
   AuthRepository(
     this._storage,

@@ -8,6 +8,7 @@ import '../../../shared/widgets/sg_ui.dart';
 import '../data/compliance_api.dart';
 import '../domain/compliance_models.dart';
 import '../../../core/errors/error_handler.dart';
+import '../../auth/data/session_scope.dart';
 
 class ComplianceHubState {
   const ComplianceHubState({
@@ -56,14 +57,20 @@ class ComplianceHubState {
   }
 }
 
-final complianceHubProvider =
-    AsyncNotifierProvider<ComplianceHubNotifier, ComplianceHubState>(
+final complianceHubProvider = AsyncNotifierProvider.autoDispose<
+    ComplianceHubNotifier, ComplianceHubState>(
   ComplianceHubNotifier.new,
 );
 
-class ComplianceHubNotifier extends AsyncNotifier<ComplianceHubState> {
+class ComplianceHubNotifier
+    extends AutoDisposeAsyncNotifier<ComplianceHubState> {
   @override
-  Future<ComplianceHubState> build() => _load();
+  Future<ComplianceHubState> build() {
+    if (ref.keepAliveForSession() == null) {
+      return Future.value(const ComplianceHubState());
+    }
+    return _load();
+  }
 
   Future<ComplianceHubState> _load() async {
     final api = ref.read(complianceApiProvider);

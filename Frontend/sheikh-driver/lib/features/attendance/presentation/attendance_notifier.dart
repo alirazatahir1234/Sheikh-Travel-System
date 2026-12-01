@@ -7,6 +7,7 @@ import '../../auth/domain/auth_models.dart';
 import '../../settings/domain/settings_access.dart';
 import '../data/attendance_api.dart';
 import '../domain/attendance_model.dart';
+import '../../auth/data/session_scope.dart';
 
 /// True when the signed-in user should see personal clock-in (driver mobile).
 bool attendanceIsPersonalMode(FleetSession? session) =>
@@ -18,14 +19,18 @@ bool attendanceIsTeamMode(FleetSession? session) =>
     !attendanceIsPersonalMode(session) &&
     SettingsAccess.canSeeAttendance(session);
 
-final attendanceHistoryProvider =
-    AsyncNotifierProvider<AttendanceNotifier, List<AttendanceRecord>>(
+final attendanceHistoryProvider = AsyncNotifierProvider.autoDispose<
+    AttendanceNotifier, List<AttendanceRecord>>(
   AttendanceNotifier.new,
 );
 
-class AttendanceNotifier extends AsyncNotifier<List<AttendanceRecord>> {
+class AttendanceNotifier
+    extends AutoDisposeAsyncNotifier<List<AttendanceRecord>> {
   @override
-  Future<List<AttendanceRecord>> build() => _fetch();
+  Future<List<AttendanceRecord>> build() {
+    if (ref.keepAliveForSession() == null) return Future.value(const []);
+    return _fetch();
+  }
 
   Future<List<AttendanceRecord>> _fetch() async {
     try {
@@ -89,14 +94,22 @@ class TeamAttendanceState {
   }
 }
 
-final teamAttendanceProvider =
-    AsyncNotifierProvider<TeamAttendanceNotifier, TeamAttendanceState>(
+final teamAttendanceProvider = AsyncNotifierProvider.autoDispose<
+    TeamAttendanceNotifier, TeamAttendanceState>(
   TeamAttendanceNotifier.new,
 );
 
-class TeamAttendanceNotifier extends AsyncNotifier<TeamAttendanceState> {
+class TeamAttendanceNotifier
+    extends AutoDisposeAsyncNotifier<TeamAttendanceState> {
   @override
-  Future<TeamAttendanceState> build() => _fetch(DateTime.now());
+  Future<TeamAttendanceState> build() {
+    if (ref.keepAliveForSession() == null) {
+      return Future.value(
+        TeamAttendanceState(date: DateTime.now(), rows: const []),
+      );
+    }
+    return _fetch(DateTime.now());
+  }
 
   Future<TeamAttendanceState> _fetch(DateTime date, {String query = ''}) async {
     try {

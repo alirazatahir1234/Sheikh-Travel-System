@@ -6,14 +6,16 @@ import '../../auth/data/auth_repository.dart';
 import '../data/dashboard_api.dart';
 import '../domain/dashboard_models.dart';
 import '../domain/dashboard_role.dart';
+import '../../auth/data/session_scope.dart';
 
 final dashboardProvider =
-    AsyncNotifierProvider<DashboardNotifier, RoleDashboardData>(
+    AsyncNotifierProvider.autoDispose<DashboardNotifier, RoleDashboardData>(
         DashboardNotifier.new);
 
-class DashboardNotifier extends AsyncNotifier<RoleDashboardData> {
+class DashboardNotifier extends AutoDisposeAsyncNotifier<RoleDashboardData> {
   @override
   Future<RoleDashboardData> build() {
+    ref.keepAliveForSession();
     // Re-fetch whenever auth session changes (staff ↔ driver, login/logout).
     final session = ref.watch(fleetSessionProvider);
     if (session == null) {

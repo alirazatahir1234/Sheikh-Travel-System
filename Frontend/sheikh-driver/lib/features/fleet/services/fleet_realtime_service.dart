@@ -24,6 +24,18 @@ class FleetRealtimeService {
   String get currentStatus => _lastStatus;
   bool get isConnected => _connection?.state == HubConnectionState.Connected;
 
+  /// Account (`tenantId:userId`) the current connection belongs to.
+  String? _identity;
+
+  /// Bumped by [disconnect]; a connect started before it stops itself.
+  int _generation = 0;
+
+  @visibleForTesting
+  String? get identity => _identity;
+
+  @visibleForTesting
+  bool get wantsConnection => _wanted;
+
   String get _hubUrl => AppConfig.hubBaseUrl;
 
   void _emitStatus(String status) {
@@ -47,7 +59,12 @@ class FleetRealtimeService {
 
   bool _connecting = false;
 
-  Future<void> connect() async {
+  /// Connects as [identity] (`tenantId:userId`). A connection that belongs
+  /// to a different account is torn down first, so a new user never reuses
+  /// the previous user's dispatcher socket.
+  Future<void> connect({required String identity}) async {
+    if (_identity != null && _identity != identity) await disconnect();
+    _identity = identity;
     _wanted = true;
     final state = _connection?.state;
     if (_connecting ||
@@ -57,18 +74,20 @@ class FleetRealtimeService {
       return;
     }
     _connecting = true;
+    final gen = _generation;
     try {
-      await _connectOnce();
+      await _connectOnce(gen);
     } finally {
-      _connecting = false;
+      if (gen == _generation) _connecting = false;
     }
   }
 
-  Future<void> _connectOnce() async {
+  Future<void> _connectOnce(int gen) async {
     if (!await _hasAuthToken()) {
-      _emitStatus('no_token');
+      if (gen == _generation) _emitStatus('no_token');
       return;
     }
+    if (gen != _generation) return;
 
     try {
       debugPrint('[FleetRealtime] connecting to $_hubUrl');
@@ -115,6 +134,7 @@ class FleetRealtimeService {
         _emitStatus('reconnecting');
       });
       connection.onreconnected(({connectionId}) async {
+        if (!identical(_connection, connection)) return;
         if (!await _hasAuthToken()) {
           await disconnect();
           return;
@@ -135,12 +155,20 @@ class FleetRealtimeService {
       });
 
       await connection.start();
+      if (gen != _generation) {
+        // Signed out (or switched account) while starting: drop it.
+        try {
+          await connection.stop();
+        } catch (_) {}
+        return;
+      }
       await _joinDispatcher();
       _reconnectAttempt = 0;
       _emitStatus('connected');
       debugPrint('[FleetRealtime] connected');
     } catch (e) {
       debugPrint('[FleetRealtime] connect failed: $e');
+      if (gen != _generation) return;
       _connection = null;
       _emitStatus('disconnected');
       _scheduleReconnect();
@@ -154,7 +182,8 @@ class FleetRealtimeService {
     _reconnectAttempt++;
     _reconnectTimer = Timer(delay, () {
       _reconnectTimer = null;
-      if (_wanted) unawaited(connect());
+      final id = _identity;
+      if (_wanted && id != null) unawaited(connect(identity: id));
     });
   }
 
@@ -168,6 +197,11 @@ class FleetRealtimeService {
   }
 
   Future<void> disconnect() async {
+    _generation++;
+    _identity = null;
+    _connecting = false;
+    _lastLocationAt = null;
+    _locationCount = 0;
     _wanted = false;
     _reconnectTimer?.cancel();
     _reconnectTimer = null;

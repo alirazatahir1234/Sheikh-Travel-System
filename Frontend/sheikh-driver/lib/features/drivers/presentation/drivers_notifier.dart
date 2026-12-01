@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/drivers_api.dart';
 import '../domain/driver_models.dart';
+import '../../auth/data/session_scope.dart';
 
 enum DriverLicenseAlertFilter { none, expiring, expired }
 
@@ -77,13 +78,18 @@ class DriversHubState {
 }
 
 final driversHubProvider =
-    AsyncNotifierProvider<DriversHubNotifier, DriversHubState>(
+    AsyncNotifierProvider.autoDispose<DriversHubNotifier, DriversHubState>(
   DriversHubNotifier.new,
 );
 
-class DriversHubNotifier extends AsyncNotifier<DriversHubState> {
+class DriversHubNotifier extends AutoDisposeAsyncNotifier<DriversHubState> {
   @override
-  Future<DriversHubState> build() => _load();
+  Future<DriversHubState> build() {
+    if (ref.keepAliveForSession() == null) {
+      return Future.value(const DriversHubState());
+    }
+    return _load();
+  }
 
   Future<DriversHubState> _load({
     String? status,
@@ -225,12 +231,16 @@ class DriversHubNotifier extends AsyncNotifier<DriversHubState> {
 }
 
 final driverDetailProvider =
-    FutureProvider.family<DriverDetail, int>((ref, id) {
+    FutureProvider.autoDispose.family<DriverDetail, int>((ref, id) {
+  if (ref.keepAliveForSession() == null) {
+    return Future.error(StateError('Not signed in'));
+  }
   return ref.read(driversApiProvider).getById(id);
 });
 
-final driverPerformanceProvider =
-    FutureProvider.family<DriverPerformanceSummary?, int>((ref, id) async {
+final driverPerformanceProvider = FutureProvider.autoDispose
+    .family<DriverPerformanceSummary?, int>((ref, id) async {
+  if (ref.keepAliveForSession() == null) return null;
   try {
     return await ref.read(driversApiProvider).performance(id);
   } catch (_) {
@@ -238,8 +248,9 @@ final driverPerformanceProvider =
   }
 });
 
-final driverViolationsProvider =
-    FutureProvider.family<List<DriverViolation>, int>((ref, id) async {
+final driverViolationsProvider = FutureProvider.autoDispose
+    .family<List<DriverViolation>, int>((ref, id) async {
+  if (ref.keepAliveForSession() == null) return const [];
   try {
     return await ref.read(driversApiProvider).violations(id);
   } catch (_) {
@@ -247,8 +258,9 @@ final driverViolationsProvider =
   }
 });
 
-final driverAttendanceProvider =
-    FutureProvider.family<List<DriverAttendanceRow>, int>((ref, id) async {
+final driverAttendanceProvider = FutureProvider.autoDispose
+    .family<List<DriverAttendanceRow>, int>((ref, id) async {
+  if (ref.keepAliveForSession() == null) return const [];
   try {
     return await ref.read(driversApiProvider).attendance(id);
   } catch (_) {
@@ -256,8 +268,9 @@ final driverAttendanceProvider =
   }
 });
 
-final driverDocumentsProvider =
-    FutureProvider.family<List<DriverDocumentItem>, int>((ref, id) async {
+final driverDocumentsProvider = FutureProvider.autoDispose
+    .family<List<DriverDocumentItem>, int>((ref, id) async {
+  if (ref.keepAliveForSession() == null) return const [];
   try {
     return await ref.read(driversApiProvider).documents(id);
   } catch (_) {
