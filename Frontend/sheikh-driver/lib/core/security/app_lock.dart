@@ -6,6 +6,7 @@ import '../providers/app_lifecycle_provider.dart';
 import '../providers/locale_provider.dart';
 import 'biometric_auth_service.dart';
 import '../../features/auth/data/auth_repository.dart';
+import '../../features/auth/presentation/sign_out_warning.dart';
 
 /// Full-screen gate shown when a session exists and biometric lock is enabled.
 class AppLockScreen extends ConsumerStatefulWidget {
@@ -17,6 +18,7 @@ class AppLockScreen extends ConsumerStatefulWidget {
 
 class _AppLockScreenState extends ConsumerState<AppLockScreen> {
   bool _busy = false;
+  bool _signingOut = false;
   String? _error;
 
   @override
@@ -45,8 +47,18 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
   }
 
   Future<void> _signOut() async {
-    await ref.read(authRepositoryProvider).logout();
-    ref.read(appUnlockedProvider.notifier).state = true;
+    // Anyone holding the phone can tap this: ask before unsynced work is
+    // deleted.
+    if (!await confirmSignOutIfUnsynced(context) || !mounted) return;
+    setState(() => _signingOut = true);
+    // Read before awaiting: sign-out can unmount this screen.
+    final unlocked = ref.read(appUnlockedProvider.notifier);
+    try {
+      await ref.read(authRepositoryProvider).logout();
+      unlocked.state = true;
+    } finally {
+      if (mounted) setState(() => _signingOut = false);
+    }
   }
 
   @override
@@ -106,7 +118,7 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
               ),
               const SizedBox(height: 12),
               TextButton(
-                onPressed: _busy ? null : _signOut,
+                onPressed: _busy || _signingOut ? null : _signOut,
                 child: Text(l10n.unlockSignOut),
               ),
             ],
