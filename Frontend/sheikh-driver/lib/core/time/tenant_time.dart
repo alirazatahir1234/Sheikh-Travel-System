@@ -52,11 +52,15 @@ class TenantTime {
   /// Nested playback widgets pick it up without passing a zone through every constructor.
   static void setScreenTimeZone(String? zoneId) => _screen = isValid(zoneId) ? zoneId!.trim() : null;
 
-  @visibleForTesting
-  static void resetForTest() {
+  /// Back to the platform default; called when a session ends so the next
+  /// account does not see times in the previous company's zone.
+  static void reset() {
     _company = kDefaultTimeZone;
     _screen = null;
   }
+
+  @visibleForTesting
+  static void resetForTest() => reset();
 
   /// Explicit zone when valid, else the on-screen vehicle's zone, else the company zone.
   static String resolve(String? zoneId) => isValid(zoneId) ? zoneId!.trim() : (_screen ?? _company);

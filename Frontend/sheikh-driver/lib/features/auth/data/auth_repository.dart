@@ -25,6 +25,7 @@ import '../../gps/services/signalr_service.dart';
 import '../../../core/security/device_registration_service.dart';
 import '../../../core/analytics/analytics_service.dart';
 import '../../../core/time/tenant_time.dart';
+import '../../trips/data/trip_route_loader.dart';
 
 const _sessionKey = 'fleet_session';
 const _legacySessionKey = 'driver_session';
@@ -105,6 +106,9 @@ class AuthRepository extends ChangeNotifier {
         try {
           _session = FleetSession.fromJson(
             jsonDecode(raw) as Map<String, dynamic>,
+          );
+          AuthHeaderCache.setCrossTenantAllowed(
+            _session!.canCrossTenantVehicles,
           );
           await _bindLocalDataOwner(_session!);
         } catch (_) {
@@ -206,6 +210,11 @@ class AuthRepository extends ChangeNotifier {
     await _quietly(() => SignalRService.instance.disconnect());
     await _quietly(() => FleetRealtimeService.instance.disconnect());
     await _quietly(GpsSessionStore.clear);
+    // Only a signed-in cross-tenant account may send X-Tenant-Id; static
+    // caches that Riverpod cannot reach go with the session.
+    AuthHeaderCache.setCrossTenantAllowed(false);
+    TripRouteLoader.clearSessionMemory();
+    TenantTime.reset();
 
     // 2. While the access token is still stored: stop this user's pushes to
     //    this phone, then end the server session. Logout revokes the token,
@@ -283,6 +292,7 @@ class AuthRepository extends ChangeNotifier {
     await _persist(session);
     await _bindLocalDataOwner(session);
     _session = session;
+    AuthHeaderCache.setCrossTenantAllowed(session.canCrossTenantVehicles);
     _setCrashlyticsIdentity(session);
     // ignore: unawaited_futures
     AnalyticsService.instance.setDriverId(session.driverId);
@@ -398,10 +408,15 @@ class AuthRepository extends ChangeNotifier {
     }
     try {
       if (Hive.isBoxOpen('prefs')) {
-        await Hive.box('prefs').deleteAll(<String>[
+        final prefs = Hive.box('prefs');
+        await prefs.deleteAll(<dynamic>[
           _localDataOwnerKey,
           lastSuccessfulSyncAtPrefsKey,
           lifetimeSyncedCountPrefsKey,
+          // Super Admin company filter: legacy key and every per-user key.
+          ...prefs.keys.where(
+            (k) => k is String && k.startsWith(platformCompanyFilterHiveKey),
+          ),
         ]);
       }
     } catch (_) {}
@@ -435,6 +450,7 @@ class AuthRepository extends ChangeNotifier {
     await _storage.delete(key: _accessTokenKey);
     await _storage.delete(key: _refreshTokenKey);
     AuthHeaderCache.invalidate();
+    AuthHeaderCache.setCrossTenantAllowed(false);
     _session = null;
   }
 
