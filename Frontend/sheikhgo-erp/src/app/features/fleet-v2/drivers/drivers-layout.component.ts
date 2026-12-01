@@ -50,8 +50,8 @@ export function driverFormProblems(name: string, d: DriverProfileData, todayIso:
 /**
  * The company code a driver types in the app when the same phone and password exist in two companies:
  * the selected company's slug for a platform user, else the signed-in user's own company slug from branding.
- * Null (line hidden) for All companies, no company picked, a stale branding of another company, or "default"
- * (the API treats "default" as no code).
+ * Null (line hidden) for All companies, no company picked, or a stale branding of another company.
+ * "default" is shown: it is Sheikh Travel's real slug, and the API accepts it as a typed code.
  */
 export function driverAppCompanyCode(
   ctx: Pick<TenantContextService, 'isAllCompanies' | 'canUseSwitcher' | 'currentTenantId' | 'currentTenant'>,
@@ -63,7 +63,7 @@ export function driverAppCompanyCode(
   if (ctx.canUseSwitcher) slug = ctx.currentTenant && ctx.currentTenant.id === ctx.currentTenantId ? ctx.currentTenant.slug : null;
   else slug = branding && homeTenantId != null && branding.id === homeTenantId ? branding.slug : null;
   const code = (slug ?? '').trim().toLowerCase();
-  return code && code !== 'default' ? code : null;
+  return code || null;
 }
 
 function csvCell(v: unknown): string {

@@ -120,8 +120,8 @@ describe('driverAppCompanyCode', () => {
     expect(driverAppCompanyCode(user, 7, { id: 7, slug: '' })).toBeNull();
   });
 
-  it('hidden for "default", which the API treats as no code', () => {
-    expect(driverAppCompanyCode(user, 1, { id: 1, slug: 'default' })).toBeNull();
+  it('shows "default" (Sheikh Travel\'s real slug, accepted as a typed code)', () => {
+    expect(driverAppCompanyCode(user, 1, { id: 1, slug: 'default' })).toBe('default');
   });
 
   it('platform user: the selected company, never All companies or an unset pick', () => {
