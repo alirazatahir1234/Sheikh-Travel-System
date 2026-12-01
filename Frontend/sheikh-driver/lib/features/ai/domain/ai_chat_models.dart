@@ -130,6 +130,12 @@ class AiVehicleCard {
     this.name,
     this.address,
     this.lastUpdateUtc,
+    this.latitude,
+    this.longitude,
+    this.speedKmh,
+    this.model,
+    this.driverName,
+    this.driverPhone,
   });
 
   final int vehicleId;
@@ -140,6 +146,70 @@ class AiVehicleCard {
   final String status;
   final String? address;
   final DateTime? lastUpdateUtc;
+  final double? latitude;
+  final double? longitude;
+  final double? speedKmh;
+
+  /// "Toyota Hiace 2022"; null when the vehicle has no make, model or year.
+  final String? model;
+  final String? driverName;
+
+  /// Shown on screen only (call button); never stored with the chat.
+  final String? driverPhone;
+
+  bool get hasPosition => latitude != null && longitude != null;
+
+  /// Second line under the plate: the model, else the vehicle name.
+  String? get subtitle => (model?.isNotEmpty ?? false)
+      ? model
+      : ((plate?.isNotEmpty ?? false) ? name : null);
+
+  /// "32.2614°N, 74.6613°E"; empty without a position.
+  String get coordinatesLabel {
+    final lat = latitude, lng = longitude;
+    if (lat == null || lng == null) return '';
+    return '${lat.abs().toStringAsFixed(4)}°${lat < 0 ? 'S' : 'N'}, '
+        '${lng.abs().toStringAsFixed(4)}°${lng < 0 ? 'W' : 'E'}';
+  }
+
+  /// First [parts] comma-separated pieces of the address ("Pasrur, Punjab").
+  String place(int parts) => (address ?? '')
+      .split(',')
+      .map((p) => p.trim())
+      .where((p) => p.isNotEmpty)
+      .take(parts)
+      .join(', ');
+
+  String get speedLabel =>
+      speedKmh == null ? '—' : '${speedKmh!.round()} km/h';
+
+  /// "Ahmed Khan" → "AK".
+  String get driverInitials {
+    final words = (driverName ?? '')
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .toList();
+    if (words.isEmpty) return '';
+    if (words.length == 1) {
+      final w = words.first;
+      return (w.length > 1 ? w.substring(0, 2) : w).toUpperCase();
+    }
+    return (words.first[0] + words.last[0]).toUpperCase();
+  }
+
+  /// tel: link with digits and a leading + only; null when nothing dialable.
+  Uri? get telUri {
+    final raw = (driverPhone ?? '').trim();
+    final clean = raw.replaceAll(RegExp(r'(?!^\+)[^\d]'), '');
+    return RegExp(r'\d{5,}').hasMatch(clean) ? Uri(scheme: 'tel', path: clean) : null;
+  }
+
+  /// Google Maps at the vehicle's position.
+  String? get externalMapUrl => hasPosition
+      ? 'https://www.google.com/maps/search/?api=1&query='
+          '${latitude!.toStringAsFixed(6)},${longitude!.toStringAsFixed(6)}'
+      : null;
 
   String get title => (plate?.isNotEmpty ?? false)
       ? plate!
@@ -178,6 +248,11 @@ class AiVehicleCard {
       return (s == null || s.isEmpty) ? null : s;
     }
 
+    double? number(String a, String b) {
+      final v = json[a] ?? json[b];
+      return v is num ? v.toDouble() : double.tryParse(v?.toString() ?? '');
+    }
+
     return AiVehicleCard(
       vehicleId:
           ((json['vehicleId'] ?? json['VehicleId']) as num?)?.toInt() ?? 0,
@@ -186,6 +261,12 @@ class AiVehicleCard {
       status: text('status', 'Status') ?? 'Unknown',
       address: text('address', 'Address'),
       lastUpdateUtc: at,
+      latitude: number('latitude', 'Latitude'),
+      longitude: number('longitude', 'Longitude'),
+      speedKmh: number('speedKmh', 'SpeedKmh'),
+      model: text('model', 'Model'),
+      driverName: text('driverName', 'DriverName'),
+      driverPhone: text('driverPhone', 'DriverPhone'),
     );
   }
 }

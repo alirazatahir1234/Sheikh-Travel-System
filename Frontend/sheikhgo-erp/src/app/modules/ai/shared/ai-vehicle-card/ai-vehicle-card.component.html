@@ -1,50 +1,79 @@
 <article class="vcard" [attr.aria-label]="title + ', ' + meta.label">
-  <header class="vcard__head">
-    <span class="vcard__icon" aria-hidden="true"><mat-icon>local_shipping</mat-icon></span>
-    <div class="vcard__title">
-      <strong>{{ title }}</strong>
-      <span *ngIf="card.plate && card.name">{{ card.name }}</span>
-    </div>
-    <span class="vcard__chip" [style.background]="meta.bg" [style.color]="meta.fg">
-      <span class="vcard__dot" [style.background]="meta.fg"></span>{{ meta.label }}
+  <div class="vcard__mapwrap" *ngIf="hasPosition">
+    <div class="vcard__map" #map role="img" [attr.aria-label]="'Map: ' + (card.address || title)"></div>
+    <span class="vcard__place" *ngIf="place" [title]="card.address">
+      <mat-icon aria-hidden="true">place</mat-icon>{{ place }}
     </span>
-  </header>
-
-  <div class="vcard__map" #map *ngIf="hasPosition" role="img" [attr.aria-label]="'Map: ' + (card.address || title)"></div>
+    <a class="vcard__open" [href]="mapUrl" target="_blank" rel="noopener noreferrer">
+      <mat-icon aria-hidden="true">open_in_new</mat-icon>Open map
+    </a>
+  </div>
   <div class="vcard__nomap" *ngIf="!hasPosition">
     <mat-icon aria-hidden="true">location_off</mat-icon> No position reported yet
   </div>
 
-  <dl class="vcard__facts">
-    <div class="vcard__fact vcard__fact--wide" *ngIf="card.address">
-      <dt>Address</dt>
-      <dd>{{ card.address }}</dd>
-    </div>
-    <div class="vcard__fact">
-      <dt>Speed</dt>
-      <dd>{{ speed }}</dd>
-    </div>
-    <div class="vcard__fact">
-      <dt>Ignition</dt>
-      <dd>{{ ignition }}</dd>
-    </div>
-    <div class="vcard__fact">
-      <dt>Last update</dt>
-      <dd [title]="card.lastUpdateUtc ? (card.lastUpdateUtc | tenantDate: 'medium') : ''">
-        {{ ago || '—' }}
-        <span class="vcard__fresh" [attr.data-fresh]="freshness">{{ freshness }}</span>
-      </dd>
-    </div>
-  </dl>
+  <div class="vcard__body">
+    <header class="vcard__head">
+      <span class="vcard__icon" aria-hidden="true"><mat-icon>airport_shuttle</mat-icon></span>
+      <div class="vcard__title">
+        <strong>{{ title }}</strong>
+        <span *ngIf="model">{{ model }}</span>
+      </div>
+      <span class="vcard__chip" [style.background]="meta.bg" [style.color]="meta.fg">
+        <span class="vcard__dot" [style.background]="meta.fg"></span>{{ meta.label }}
+      </span>
+    </header>
 
-  <footer class="vcard__actions" *ngIf="actions.length">
-    <a *ngFor="let a of actions"
-       class="vcard__btn"
-       [class.vcard__btn--primary]="a.kind === 'live_map'"
-       [routerLink]="a.route"
-       [queryParams]="a.queryParams"
-       (click)="opened.emit(a)">
-      <mat-icon aria-hidden="true">{{ icon(a) }}</mat-icon>{{ a.label }}
-    </a>
-  </footer>
+    <dl class="vcard__facts">
+      <div class="vcard__fact">
+        <dt>Location</dt>
+        <dd [title]="card.address || ''">{{ town || '—' }}</dd>
+      </div>
+      <div class="vcard__fact">
+        <dt>Speed</dt>
+        <dd>{{ speed }}</dd>
+      </div>
+      <div class="vcard__fact">
+        <dt>GPS coordinates</dt>
+        <dd class="vcard__coords">{{ coordinates || '—' }}</dd>
+      </div>
+      <div class="vcard__fact">
+        <dt>Last update</dt>
+        <dd [title]="ago">
+          {{ card.lastUpdateUtc ? (card.lastUpdateUtc | tenantDate: 'h:mm a') : '—' }}
+          <span class="vcard__fresh" *ngIf="card.lastUpdateUtc && freshness !== 'Live'" [attr.data-fresh]="freshness">{{ ago }}</span>
+        </dd>
+      </div>
+    </dl>
+
+    <div class="vcard__driver">
+      <ng-container *ngIf="card.driverName; else noDriver">
+        <span class="vcard__avatar" aria-hidden="true">{{ driverInitials }}</span>
+        <div class="vcard__who">
+          <strong>{{ card.driverName }}</strong>
+          <span>Assigned driver</span>
+        </div>
+        <a class="vcard__call" *ngIf="tel" [href]="tel" [attr.aria-label]="'Call ' + card.driverName" [title]="'Call ' + card.driverName">
+          <mat-icon aria-hidden="true">call</mat-icon>
+        </a>
+      </ng-container>
+      <ng-template #noDriver>
+        <span class="vcard__avatar vcard__avatar--empty" aria-hidden="true"><mat-icon>person_off</mat-icon></span>
+        <div class="vcard__who">
+          <strong>No driver assigned</strong>
+        </div>
+      </ng-template>
+    </div>
+
+    <footer class="vcard__actions" *ngIf="actions.length">
+      <a *ngFor="let a of actions"
+         class="vcard__btn"
+         [class.vcard__btn--primary]="a.kind === 'live_map'"
+         [routerLink]="a.route"
+         [queryParams]="a.queryParams"
+         (click)="opened.emit(a)">
+        <mat-icon aria-hidden="true">{{ icon(a) }}</mat-icon>{{ a.label }}
+      </a>
+    </footer>
+  </div>
 </article>

@@ -613,6 +613,8 @@ export class TripFormComponent implements OnInit, OnDestroy {
           this.isEdit = true;
           this.tripId = +idParam;
           this.loadTrip(+idParam);
+        } else {
+          this.prefillFromLink();
         }
         // Places autocomplete initializes when the location step becomes visible.
       },
@@ -621,6 +623,23 @@ export class TripFormComponent implements OnInit, OnDestroy {
         this.toast.error(apiErrorMessage(err, 'Failed to load form data.'));
       }
     });
+  }
+
+  /**
+   * "Assign trip" links (e.g. from an AI vehicle card) open /trips/new?vehicleId=…&driverId=….
+   * Only ids that are in the loaded lists are taken, so a stale or foreign id is ignored.
+   */
+  private prefillFromLink(): void {
+    const q = this.route.snapshot.queryParamMap;
+    const vehicleId = Number(q.get('vehicleId'));
+    const driverId = Number(q.get('driverId'));
+    const patch: Record<string, number> = {};
+    if (this.vehicles.some(v => v.id === vehicleId)) patch['vehicleId'] = vehicleId;
+    if (this.drivers.some(d => d.id === driverId)) patch['driverId'] = driverId;
+    if (Object.keys(patch).length) {
+      this.form.patchValue(patch);
+      this.cdr.detectChanges();
+    }
   }
 
   ngOnDestroy(): void {

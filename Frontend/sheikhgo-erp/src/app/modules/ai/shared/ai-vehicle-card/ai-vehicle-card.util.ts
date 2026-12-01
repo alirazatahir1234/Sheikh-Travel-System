@@ -47,10 +47,52 @@ export function speedLabel(speedKmh: number | null | undefined): string {
 }
 
 const ACTION_ICONS: Record<string, string> = {
-  live_map: 'map',
-  playback: 'play_circle',
-  alerts: 'notifications'
+  live_map: 'my_location',
+  playback: 'history',
+  alerts: 'notifications',
+  assign_trip: 'alt_route'
 };
+
+/** The buttons the card shows, in this order (the design has three; alerts stay on the live map). */
+export const CARD_BUTTONS = ['live_map', 'playback', 'assign_trip'] as const;
+
+/** "32.2614°N, 74.6613°E"; "" without a position. */
+export function coordinatesLabel(lat: number | null | undefined, lng: number | null | undefined): string {
+  if (typeof lat !== 'number' || typeof lng !== 'number' || !Number.isFinite(lat) || !Number.isFinite(lng)) return '';
+  const ns = lat < 0 ? 'S' : 'N';
+  const ew = lng < 0 ? 'W' : 'E';
+  return `${Math.abs(lat).toFixed(4)}°${ns}, ${Math.abs(lng).toFixed(4)}°${ew}`;
+}
+
+/** First `parts` comma-separated pieces of an address: "Pasrur, Punjab, Pakistan" → "Pasrur" / "Pasrur, Punjab". */
+export function placeLabel(address: string | null | undefined, parts: number): string {
+  if (!address) return '';
+  return address
+    .split(',')
+    .map(p => p.trim())
+    .filter(Boolean)
+    .slice(0, parts)
+    .join(', ');
+}
+
+/** "Ahmed Khan" → "AK"; "Ahmed" → "AH"; "" when no name. */
+export function initials(name: string | null | undefined): string {
+  const words = (name ?? '').trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return '';
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return (words[0][0] + words[words.length - 1][0]).toUpperCase();
+}
+
+/** Digits and a leading + only, for a tel: link; "" when nothing dialable is left. */
+export function telHref(phone: string | null | undefined): string {
+  const clean = (phone ?? '').trim().replace(/(?!^\+)[^\d]/g, '');
+  return /\d{5,}/.test(clean) ? `tel:${clean}` : '';
+}
+
+/** Google Maps at the vehicle's position, opened in a new tab by the user. */
+export function externalMapUrl(lat: number, lng: number): string {
+  return `https://www.google.com/maps/search/?api=1&query=${lat.toFixed(6)},${lng.toFixed(6)}`;
+}
 
 export function actionIcon(a: AiAnswerAction): string {
   return ACTION_ICONS[a.kind] ?? 'open_in_new';

@@ -108,6 +108,8 @@ public record AiChatTurnResponse(
 /// <summary>
 /// A rich answer card. <c>Kind</c> is <c>vehicle</c> today. <c>Status</c> is one of
 /// Moving | Idle | Parked | Offline | SOS | Unknown (string union <c>AiVehicleCardStatus</c> in the ERP).
+/// <c>Model</c> is "Make Model Year" (e.g. "Toyota Hiace 2022"). The driver is the one assigned on
+/// the live roster; the phone goes to the screen only and is never stored with the chat.
 /// </summary>
 public record AiAnswerCardDto(
     string Kind,
@@ -121,7 +123,11 @@ public record AiAnswerCardDto(
     decimal? SpeedKmh,
     bool? Ignition,
     DateTime? LastUpdateUtc,
-    IReadOnlyList<AiAnswerActionDto> Actions);
+    IReadOnlyList<AiAnswerActionDto> Actions,
+    string? Model = null,
+    int? DriverId = null,
+    string? DriverName = null,
+    string? DriverPhone = null);
 
 /// <summary>A button on a card: an ERP route plus its query parameters.</summary>
 public record AiAnswerActionDto(

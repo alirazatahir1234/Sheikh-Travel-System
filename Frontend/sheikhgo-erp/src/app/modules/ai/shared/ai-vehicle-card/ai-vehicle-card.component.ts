@@ -7,7 +7,8 @@ import {
   Input,
   OnDestroy,
   Output,
-  ViewChild
+  ViewChild,
+  inject
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
@@ -16,11 +17,30 @@ import type * as Leaflet from 'leaflet';
 import { AiAnswerAction, AiAnswerCard } from '../../../../core/services/ai-platform.service';
 import { MAP_TILE_STACKS } from '../../../../core/leaflet/leaflet-map-tiles';
 import { TenantDatePipe } from '../../../../shared/pipes/tenant-date.pipe';
-import { Freshness, actionIcon, agoLabel, cardStatusMeta, freshness, ignitionLabel, isSafeRoute, speedLabel } from './ai-vehicle-card.util';
+import { AuthService } from '../../../../core/services/auth.service';
+import {
+  CARD_BUTTONS,
+  Freshness,
+  actionIcon,
+  agoLabel,
+  cardStatusMeta,
+  coordinatesLabel,
+  externalMapUrl,
+  freshness,
+  initials,
+  isSafeRoute,
+  placeLabel,
+  speedLabel,
+  telHref
+} from './ai-vehicle-card.util';
+
+/** Assign trip opens the new-trip form; hide it from users who cannot create trips. */
+const BUTTON_PERMISSION: Record<string, string> = { assign_trip: 'Trip.Create' };
 
 /**
- * Answer card for one vehicle: plate and status, a small static map, address, speed, ignition,
- * how long ago the last fix was, and buttons to the live map, playback and alerts.
+ * Answer card for one vehicle: a small map with the place and an "Open map" link, plate, model and
+ * status, location / speed / coordinates / last update, the assigned driver with a call button,
+ * and buttons to track it live, open its history or assign it a trip.
  */
 @Component({
   selector: 'app-ai-vehicle-card',
@@ -40,6 +60,7 @@ export class AiVehicleCardComponent implements AfterViewInit, OnDestroy {
   private destroyed = false;
 
   readonly icon = actionIcon;
+  private readonly auth = inject(AuthService);
 
   get meta() {
     return cardStatusMeta(this.card?.status);
@@ -57,8 +78,32 @@ export class AiVehicleCardComponent implements AfterViewInit, OnDestroy {
     return freshness(this.card?.lastUpdateUtc);
   }
 
-  get ignition(): string {
-    return ignitionLabel(this.card?.ignition);
+  get model(): string {
+    return this.card?.model || (this.card?.plate ? this.card?.name ?? '' : '');
+  }
+
+  get place(): string {
+    return placeLabel(this.card?.address, 2);
+  }
+
+  get town(): string {
+    return placeLabel(this.card?.address, 1);
+  }
+
+  get coordinates(): string {
+    return coordinatesLabel(this.card?.latitude, this.card?.longitude);
+  }
+
+  get mapUrl(): string {
+    return this.hasPosition ? externalMapUrl(this.card.latitude!, this.card.longitude!) : '';
+  }
+
+  get driverInitials(): string {
+    return initials(this.card?.driverName);
+  }
+
+  get tel(): string {
+    return telHref(this.card?.driverPhone);
   }
 
   get speed(): string {
@@ -70,7 +115,10 @@ export class AiVehicleCardComponent implements AfterViewInit, OnDestroy {
   }
 
   get actions(): AiAnswerAction[] {
-    return (this.card?.actions ?? []).filter(a => isSafeRoute(a.route));
+    const safe = (this.card?.actions ?? []).filter(a => isSafeRoute(a.route));
+    return CARD_BUTTONS.map(kind => safe.find(a => a.kind === kind)).filter(
+      (a): a is AiAnswerAction => !!a && (!BUTTON_PERMISSION[a.kind] || this.auth.hasPermission(BUTTON_PERMISSION[a.kind]))
+    );
   }
 
   /** Leaflet is loaded on demand: the dock sits in the startup bundle, the map library does not. */
@@ -89,7 +137,7 @@ export class AiVehicleCardComponent implements AfterViewInit, OnDestroy {
       boxZoom: false,
       keyboard: false,
       touchZoom: false
-    }).setView(at, 14);
+    }).setView(at, 15);
     L.tileLayer(MAP_TILE_STACKS.street[0].url, { maxZoom: 19 }).addTo(this.map);
     const m = this.meta;
     L.marker(at, {

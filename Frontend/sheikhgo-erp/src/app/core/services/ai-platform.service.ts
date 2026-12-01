@@ -84,7 +84,7 @@ export type AiVehicleCardStatus = 'Moving' | 'Idle' | 'Parked' | 'Offline' | 'SO
 
 /** A button on an answer card: an ERP route plus its query parameters. */
 export interface AiAnswerAction {
-  kind: 'live_map' | 'playback' | 'alerts' | string;
+  kind: 'live_map' | 'playback' | 'alerts' | 'assign_trip' | string;
   label: string;
   route: string;
   queryParams: Record<string, string>;
@@ -104,6 +104,12 @@ export interface AiAnswerCard {
   ignition: boolean | null;
   lastUpdateUtc: string | null;
   actions: AiAnswerAction[];
+  /** "Toyota Hiace 2022"; null when the vehicle has no make, model or year. */
+  model?: string | null;
+  driverId?: number | null;
+  driverName?: string | null;
+  /** Shown on screen only (call button); never stored with the chat. */
+  driverPhone?: string | null;
 }
 
 /** Learning event for "Report" on a failed answer; the action is the turn's correlation id. */

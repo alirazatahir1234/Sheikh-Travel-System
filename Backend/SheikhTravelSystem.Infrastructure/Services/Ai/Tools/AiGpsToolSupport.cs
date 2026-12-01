@@ -6,6 +6,7 @@ using SheikhTravelSystem.Application.Features.GpsTracking;
 using SheikhTravelSystem.Application.Features.GpsTracking.DTOs;
 using SheikhTravelSystem.Application.Features.GpsTracking.Queries;
 using SheikhTravelSystem.Application.Features.GpsTracking.Services;
+using SheikhTravelSystem.Application.Features.Vehicles.Queries;
 
 namespace SheikhTravelSystem.Infrastructure.Services.Ai.Tools;
 
@@ -56,6 +57,41 @@ public sealed class AiFleetSnapshot(IMediator mediator)
 
     public async Task<GpsLiveFleetVehicleDto?> FindAsync(int vehicleId, CancellationToken cancellationToken)
         => (await GetAsync(cancellationToken)).FirstOrDefault(v => v.VehicleId == vehicleId);
+
+    /// <summary>
+    /// "Toyota Hiace 2022" for a vehicle on the caller's roster; null when the vehicle has none of
+    /// make, model or year. The vehicle query takes the tenant from the login (no tenant passed).
+    /// </summary>
+    public async Task<string?> ModelLabelAsync(int vehicleId, CancellationToken cancellationToken)
+    {
+        if (await FindAsync(vehicleId, cancellationToken) is null)
+            return null;
+        try
+        {
+            var response = await mediator.Send(new GetVehicleByIdQuery(vehicleId), cancellationToken);
+            return response is { Success: true, Data: { } v } ? ModelLabel(v.Make, v.Model, v.Year) : null;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // The model line is extra: without it the card still shows.
+            return null;
+        }
+    }
+
+    internal static string? ModelLabel(string? make, string? model, int? year)
+    {
+        make = make?.Trim();
+        model = model?.Trim();
+        var parts = new List<string>();
+        if (!string.IsNullOrEmpty(make)
+            && (string.IsNullOrEmpty(model) || !model.StartsWith(make, StringComparison.OrdinalIgnoreCase)))
+            parts.Add(make);
+        if (!string.IsNullOrEmpty(model))
+            parts.Add(model);
+        if (year is > 1900)
+            parts.Add(year.Value.ToString(CultureInfo.InvariantCulture));
+        return parts.Count == 0 ? null : string.Join(' ', parts);
+    }
 }
 
 /// <summary>Tenant clock for one request: local day ranges in, local clock strings out.</summary>

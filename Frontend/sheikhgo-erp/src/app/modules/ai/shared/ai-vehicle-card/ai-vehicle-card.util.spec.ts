@@ -1,4 +1,15 @@
-import { agoLabel, cardStatusMeta, freshness, ignitionLabel, isSafeRoute, speedLabel } from './ai-vehicle-card.util';
+import {
+  agoLabel,
+  cardStatusMeta,
+  coordinatesLabel,
+  freshness,
+  ignitionLabel,
+  initials,
+  isSafeRoute,
+  placeLabel,
+  speedLabel,
+  telHref
+} from './ai-vehicle-card.util';
 
 describe('ai-vehicle-card.util', () => {
   const now = new Date('2026-11-30T11:40:00Z');
@@ -34,5 +45,28 @@ describe('ai-vehicle-card.util', () => {
     expect(isSafeRoute('https://evil.example')).toBeFalse();
     expect(isSafeRoute('//evil.example')).toBeFalse();
     expect(isSafeRoute('javascript:alert(1)')).toBeFalse();
+  });
+
+  it('writes coordinates with hemispheres', () => {
+    expect(coordinatesLabel(32.26137, 74.66131)).toBe('32.2614°N, 74.6613°E');
+    expect(coordinatesLabel(-33.9, -70.65)).toBe('33.9000°S, 70.6500°W');
+    expect(coordinatesLabel(null, 74)).toBe('');
+  });
+
+  it('shortens an address to a place', () => {
+    expect(placeLabel('Pasrur, Punjab, Pakistan', 1)).toBe('Pasrur');
+    expect(placeLabel('Pasrur, Punjab, Pakistan', 2)).toBe('Pasrur, Punjab');
+    expect(placeLabel(' , Sialkot', 2)).toBe('Sialkot');
+    expect(placeLabel(null, 2)).toBe('');
+  });
+
+  it('makes driver initials and a dialable tel: link', () => {
+    expect(initials('Ahmed Khan')).toBe('AK');
+    expect(initials('Muhammad Ali Raza')).toBe('MR');
+    expect(initials('Ahmed')).toBe('AH');
+    expect(initials('  ')).toBe('');
+    expect(telHref('0300-123 4567')).toBe('tel:03001234567');
+    expect(telHref('+92 300 1234567')).toBe('tel:+923001234567');
+    expect(telHref('n/a')).toBe('');
   });
 });

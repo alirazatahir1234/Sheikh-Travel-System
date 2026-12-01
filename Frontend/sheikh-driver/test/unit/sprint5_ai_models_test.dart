@@ -93,4 +93,44 @@ void main() {
     expect(m.structuredPayload, isNotNull);
     expect(m.toolUsed, 'get_fleet_status');
   });
+
+  test('AiVehicleCard reads model, driver and position for the card', () {
+    final c = AiVehicleCard.fromJson({
+      'kind': 'vehicle',
+      'vehicleId': 2005,
+      'plate': 'BWY 217',
+      'name': 'Corolla',
+      'status': 'Parked',
+      'latitude': 32.26137,
+      'longitude': 74.66131,
+      'address': 'Pasrur, Punjab, Pakistan',
+      'speedKmh': 0,
+      'lastUpdateUtc': '2026-12-01T05:56:00Z',
+      'model': 'Toyota Hiace 2022',
+      'driverId': 41,
+      'driverName': 'Ahmed Khan',
+      'driverPhone': '0300-123 4567',
+      'actions': [],
+    });
+    expect(c.subtitle, 'Toyota Hiace 2022');
+    expect(c.place(1), 'Pasrur');
+    expect(c.place(2), 'Pasrur, Punjab');
+    expect(c.coordinatesLabel, '32.2614°N, 74.6613°E');
+    expect(c.speedLabel, '0 km/h');
+    expect(c.driverInitials, 'AK');
+    expect(c.telUri.toString(), 'tel:03001234567');
+    expect(c.externalMapUrl,
+        'https://www.google.com/maps/search/?api=1&query=32.261370,74.661310');
+  });
+
+  test('AiVehicleCard without driver or position stays readable', () {
+    final c = AiVehicleCard.fromJson({'vehicleId': 7, 'plate': 'LEB 1', 'name': 'Van', 'status': 'Offline'});
+    expect(c.hasPosition, isFalse);
+    expect(c.coordinatesLabel, '');
+    expect(c.externalMapUrl, isNull);
+    expect(c.subtitle, 'Van');
+    expect(c.driverInitials, '');
+    expect(c.telUri, isNull);
+    expect(c.speedLabel, '—');
+  });
 }

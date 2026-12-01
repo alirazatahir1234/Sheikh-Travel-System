@@ -1,3 +1,5 @@
+using SheikhTravelSystem.Application.Features.Vehicles.Queries;
+using SheikhTravelSystem.Application.Features.Vehicles.DTOs;
 using FluentAssertions;
 using MediatR;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -286,7 +288,7 @@ public class GpsAssistantToolsTests
 
         card.Status.Should().Be(AiVehicleStatus.Parked);
         card.Plate.Should().Be("BWY 217");
-        card.Actions.Select(a => a.Route).Should().Equal("/gps-tracking/live", "/gps-tracking/history", "/gps-tracking/alerts");
+        card.Actions.Select(a => a.Route).Should().Equal("/gps-tracking/live", "/gps-tracking/history", "/gps-tracking/alerts", "/trips/new");
         var playback = card.Actions.Single(a => a.Kind == "playback").QueryParams;
         playback.Should().Contain("vehicleId", "2005").And.Contain("preset", "custom")
             .And.Contain("from", "2026-11-29T19:00:00Z").And.Contain("to", "2026-11-30T16:40:00Z");
@@ -312,7 +314,94 @@ public class GpsAssistantToolsTests
             .BuildAsync(Tenant, default)).Should().BeNull("no vehicle lookup, no card");
     }
 
+    [Fact]
+    public void Card_carries_the_model_the_driver_and_an_assign_trip_button()
+    {
+        var now = new DateTime(2026, 12, 1, 5, 56, 0, DateTimeKind.Utc);
+        var v = Live(2005, lastUpdate: now.AddMinutes(-1)) with { DriverId = 41, DriverName = " Ahmed Khan ", DriverPhone = "03001234567" };
+
+        var card = AiAnswerCardBuilder.Build(v, now, 30, now.AddHours(-5), now, "Toyota Hiace 2022");
+
+        card.Model.Should().Be("Toyota Hiace 2022");
+        card.DriverId.Should().Be(41);
+        card.DriverName.Should().Be("Ahmed Khan");
+        card.DriverPhone.Should().Be("03001234567");
+        var assign = card.Actions.Single(a => a.Kind == "assign_trip");
+        assign.Label.Should().Be("Assign trip");
+        assign.QueryParams.Should().Contain("vehicleId", "2005").And.Contain("driverId", "41");
+    }
+
+    [Fact]
+    public void Card_without_a_driver_leaves_the_driver_out_of_assign_trip()
+    {
+        var now = DateTime.UtcNow;
+        var card = AiAnswerCardBuilder.Build(Live(2005), now, 30, now.AddHours(-1), now);
+
+        card.DriverName.Should().BeNull();
+        card.DriverPhone.Should().BeNull();
+        card.Model.Should().BeNull();
+        card.Actions.Single(a => a.Kind == "assign_trip").QueryParams.Should().NotContainKey("driverId");
+    }
+
+    [Theory]
+    [InlineData("Toyota", "Hiace", 2022, "Toyota Hiace 2022")]
+    [InlineData("Toyota", "Toyota Hiace", 2022, "Toyota Hiace 2022")]
+    [InlineData(null, "Hiace", null, "Hiace")]
+    [InlineData(" Suzuki ", null, 2019, "Suzuki 2019")]
+    [InlineData(null, " ", 0, null)]
+    public void Model_label_joins_make_model_and_year(string? make, string? model, int? year, string? expected)
+        => AiFleetSnapshot.ModelLabel(make, model, year).Should().Be(expected);
+
+    [Fact]
+    public async Task Model_is_read_with_the_login_tenant_and_only_for_vehicles_in_the_fleet_view()
+    {
+        var mediator = new Mock<IMediator>();
+        mediator.Setup(m => m.Send(It.IsAny<GetGpsLiveFleetQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ApiResponse<List<GpsLiveFleetVehicleDto>>.SuccessResponse([Live(2005)]));
+        mediator.Setup(m => m.Send(It.IsAny<GetVehicleByIdQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ApiResponse<VehicleDto>.SuccessResponse(VehicleWithModel()));
+        var fleet = new AiFleetSnapshot(mediator.Object);
+
+        (await fleet.ModelLabelAsync(2005, default)).Should().Be("Toyota Hiace 2022");
+        // Another tenant's vehicle is not on this caller's roster: nothing is read for it.
+        (await fleet.ModelLabelAsync(9999, default)).Should().BeNull();
+
+        mediator.Verify(m => m.Send(It.Is<GetVehicleByIdQuery>(q => q.Id == 9999), It.IsAny<CancellationToken>()), Times.Never);
+        mediator.Verify(m => m.Send(It.Is<GetVehicleByIdQuery>(q => q.TenantId != null), It.IsAny<CancellationToken>()), Times.Never,
+            "the tenant comes from the login, never from the AI turn");
+    }
+
+    [Fact]
+    public async Task Builder_puts_the_model_on_the_card()
+    {
+        var mediator = new Mock<IMediator>();
+        mediator.Setup(m => m.Send(It.IsAny<GetGpsLiveFleetQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ApiResponse<List<GpsLiveFleetVehicleDto>>.SuccessResponse([Live(2005)]));
+        mediator.Setup(m => m.Send(It.IsAny<GetVehicleByIdQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ApiResponse<VehicleDto>.SuccessResponse(VehicleWithModel()));
+        var tracker = new AiTurnVehicleTracker();
+        tracker.Add(2005);
+        var builder = new AiAnswerCardBuilder(tracker, new AiFleetSnapshot(mediator.Object), Clock(),
+            TenantContext(), Options.Create(new GpsSettings()), NullLogger<AiAnswerCardBuilder>.Instance);
+
+        var cards = await builder.BuildAsync(Tenant, default);
+
+        cards!.Single().Model.Should().Be("Toyota Hiace 2022");
+    }
+
     // ---------- helpers ----------
+
+    private static VehicleDto VehicleWithModel()
+        => new(
+            Id: 2005, Name: "Vehicle 2005", RegistrationNumber: "BWY 217",
+            VehicleCode: null, VIN: null, Make: "Toyota", Model: "Hiace", Year: 2022,
+            Color: null, VehicleType: "Van", SeatingCapacity: 14,
+            FuelAverage: 10m, FuelType: SheikhTravelSystem.Domain.Enums.FuelType.Diesel, EngineNo: null, ChassisNo: null,
+            CurrentMileage: 0m, InsuranceExpiryDate: null,
+            GpsDeviceId: null, PurchaseDate: null, PurchasePrice: null, PurchaseCurrencyCode: null,
+            BranchId: null, DepartmentId: null,
+            Status: SheikhTravelSystem.Domain.Enums.VehicleStatus.Available, IsActive: true,
+            CreatedAt: DateTime.UtcNow, UpdatedAt: null);
 
     private static (AiCallableToolRouter Router, Mock<IAiVehicleResolver> Resolver, AiTurnVehicleTracker Tracker)
         CreateRouter(FakeTool tool) => CreateRouter([tool]);
