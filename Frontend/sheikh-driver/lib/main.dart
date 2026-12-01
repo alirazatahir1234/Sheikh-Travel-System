@@ -5,7 +5,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hive_flutter/hive_flutter.dart';
@@ -120,8 +119,6 @@ void _onFirebaseReady() {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // The brand font is bundled; never fetch it from fonts.gstatic.com at start.
-  GoogleFonts.config.allowRuntimeFetching = false;
   // Phone layouts are portrait-only (landscape was enabled but never designed).
   unawaited(SystemChrome.setPreferredOrientations(
     const [DeviceOrientation.portraitUp],
