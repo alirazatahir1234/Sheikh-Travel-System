@@ -98,7 +98,7 @@ class OpsHeaderCard extends ConsumerWidget {
     final first = name.trim().split(RegExp(r'\s+')).first;
     final greeting = dashboardGreeting();
     final syncLabel = lastSyncedAt == null
-        ? 'Synced just now'
+        ? context.l10n.syncedJustNow
         : 'Synced '
             '${formatRelativeTime(lastSyncedAt!, l10n: l10nOf(context))}';
     final tenantLabel = (companyName != null && companyName!.trim().isNotEmpty)
@@ -610,14 +610,14 @@ class FleetActivityDistributionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.sg;
     final items = [
-      _DistItem('Moving', moving < 0 ? 0 : moving, AppColors.primary,
+      _DistItem(context.l10n.moving, moving < 0 ? 0 : moving, AppColors.primary,
           '/fleet?status=moving'),
       _DistItem(
-          'Idle', idle < 0 ? 0 : idle, AppColors.warning, '/fleet?status=idle'),
-      _DistItem('Offline', offline < 0 ? 0 : offline, AppColors.error,
+          context.l10n.idle, idle < 0 ? 0 : idle, AppColors.warning, '/fleet?status=idle'),
+      _DistItem(context.l10n.offline, offline < 0 ? 0 : offline, AppColors.error,
           '/fleet?status=offline'),
       _DistItem(
-          'Never Seen', neverSeen < 0 ? 0 : neverSeen, p.textMuted, '/fleet'),
+          context.l10n.neverSeen, neverSeen < 0 ? 0 : neverSeen, p.textMuted, '/fleet'),
     ];
     final total = items.fold<int>(0, (s, e) => s + e.count);
 
@@ -783,7 +783,7 @@ class FleetHealthCard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SgSectionTitle('Fleet Health'),
+        SgSectionTitle(context.l10n.fleetHealth),
         const SizedBox(height: 8),
         SgCard(
           child: total == 0
@@ -1638,7 +1638,7 @@ class TodayOpsKpiRow extends StatelessWidget {
         title: context.l10n.todaySTrips,
         value: '${trips?.total ?? 0}',
         detail:
-            '${trips?.completed ?? 0} Completed · ${trips?.inProgress ?? 0} In Progress',
+            context.l10n.completedInProgress(trips?.completed ?? 0, trips?.inProgress ?? 0),
         onTap: () => context.push('/trips'),
       ),
       _MiniKpi(
@@ -1648,14 +1648,14 @@ class TodayOpsKpiRow extends StatelessWidget {
           if ((fuel?.todayLiters ?? 0) > 0)
             '${fuel!.todayLiters.toStringAsFixed(0)} Ltr',
           if (eff != null) '${eff.toStringAsFixed(1)} km/L',
-        ].join(' · ').ifEmpty('No fuel logged today'),
+        ].join(' · ').ifEmpty(context.l10n.noFuelLoggedToday),
         onTap: () => context.push('/fuel'),
       ),
       _MiniKpi(
         title: context.l10n.maintenance,
         value: '${maint?.activeWorkOrders ?? maint?.dueForService ?? 0}',
         detail:
-            '${maint?.dueForService ?? 0} Due · ${maint?.overdueServices ?? 0} Overdue',
+            context.l10n.dueOverdue(maint?.dueForService ?? 0, maint?.overdueServices ?? 0),
         onTap: () => context.push('/more/maintenance'),
       ),
       _MiniKpi(
@@ -1669,7 +1669,7 @@ class TodayOpsKpiRow extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SgSectionTitle("Today's KPIs"),
+        SgSectionTitle(context.l10n.todaySKpis),
         const SizedBox(height: 8),
         LayoutBuilder(
           builder: (context, constraints) {
@@ -2219,14 +2219,14 @@ class MyVehicleCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.sg;
-    final name = driver.currentVehicle ?? 'No vehicle assigned';
+    final name = driver.currentVehicle ?? context.l10n.noVehicleAssigned;
     final plate = driver.currentVehiclePlate;
     final status =
         driver.driverStatus.isNotEmpty ? driver.driverStatus : 'Active';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SgSectionTitle('My vehicle'),
+        SgSectionTitle(context.l10n.myVehicle),
         const SizedBox(height: 8),
         SgCard(
           child: Row(
@@ -2331,7 +2331,7 @@ class MaintenanceKpisCard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SgSectionTitle('Maintenance'),
+        SgSectionTitle(context.l10n.maintenance),
         const SizedBox(height: 8),
         KpiStrip(items: [
           ('Upcoming', '${m?.dueForService ?? 0}', AppColors.warning),
@@ -2493,7 +2493,7 @@ class LiveTripsPreviewCard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SgSectionTitle('Live trips'),
+        SgSectionTitle(context.l10n.liveTrips),
         const SizedBox(height: 8),
         if (trips.isEmpty)
           SgCard(
@@ -2557,7 +2557,7 @@ class PendingAssignmentsCard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SgSectionTitle('Pending assignments'),
+        SgSectionTitle(context.l10n.pendingAssignments),
         const SizedBox(height: 8),
         if (trips.isEmpty)
           SgCard(
@@ -2615,7 +2615,7 @@ class ComplianceDocsCard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SgSectionTitle('Documents & licenses'),
+        SgSectionTitle(context.l10n.documentsLicenses),
         const SizedBox(height: 8),
         KpiStrip(items: [
           ('Expired docs', '${c?.expired ?? 0}', AppColors.error),
@@ -2640,13 +2640,13 @@ class QuickActionsGrid extends StatelessWidget {
   final String? viewAllRoute;
 
   String _subtitle(String iconName) => switch (iconName) {
-        'fleet' => 'Manage vehicles',
-        'map' => 'Track in real-time',
-        'alert' => 'View all alerts',
-        'route' => 'All trips',
-        'reports' => 'Analytics & insights',
-        'drivers' => 'All drivers',
-        'fuel' => 'Fuel logs',
+        'fleet' => L10n.current.manageVehicles,
+        'map' => L10n.current.trackInRealTime,
+        'alert' => L10n.current.viewAllAlerts,
+        'route' => L10n.current.allTrips,
+        'reports' => L10n.current.analyticsInsights,
+        'drivers' => L10n.current.allDrivers,
+        'fuel' => L10n.current.fuelLogs,
         'build' => 'Work orders',
         _ => '',
       };
@@ -2658,7 +2658,7 @@ class QuickActionsGrid extends StatelessWidget {
       children: [
         Row(
           children: [
-            const Expanded(child: SgSectionTitle('Quick Actions')),
+            Expanded(child: SgSectionTitle(context.l10n.quickActions)),
             if (viewAllRoute != null)
               TextButton(
                 onPressed: () => context.push(viewAllRoute!),

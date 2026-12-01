@@ -257,32 +257,32 @@ class ProfileScreen extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 16),
-                _InfoLine('Full name', profile.fullName),
+                _InfoLine(context.l10n.fullName, profile.fullName),
                 if (profile.email != null && profile.email!.trim().isNotEmpty)
-                  _InfoLine('Email', profile.email!),
+                  _InfoLine(context.l10n.email2, profile.email!),
                 if (profile.phone.trim().isNotEmpty)
-                  _InfoLine('Phone', profile.phone),
-                _InfoLine('Account status', profile.statusName),
+                  _InfoLine(context.l10n.phone, profile.phone),
+                _InfoLine(context.l10n.accountStatus, profile.statusName),
                 if (platformRole != null)
-                  _InfoLine('Platform role', platformRole),
+                  _InfoLine(context.l10n.platformRole, platformRole),
                 if (company != null && company.companyName.trim().isNotEmpty)
-                  _InfoLine('Organization', company.companyName),
-                if (orgRole != null) _InfoLine('Organization role', orgRole),
+                  _InfoLine(context.l10n.organization2, company.companyName),
+                if (orgRole != null) _InfoLine(context.l10n.organizationRole2, orgRole),
                 if (company?.branchName != null)
-                  _InfoLine('Branch', company!.branchName!),
+                  _InfoLine(context.l10n.branch2, company!.branchName!),
                 if (company?.departmentName != null)
-                  _InfoLine('Department', company!.departmentName!),
+                  _InfoLine(context.l10n.department, company!.departmentName!),
                 if (company?.jobTitle != null &&
                     company!.jobTitle!.trim().isNotEmpty)
-                  _InfoLine('Job title', company.jobTitle!),
+                  _InfoLine(context.l10n.jobTitle, company.jobTitle!),
                 if (!profile.isStaffProfile) ...[
                   if (profile.licenseNumber.trim().isNotEmpty &&
                       profile.licenseNumber != '—')
-                    _InfoLine('License', profile.licenseNumber),
+                    _InfoLine(context.l10n.license, profile.licenseNumber),
                   if (profile.driverCode.trim().isNotEmpty)
-                    _InfoLine('Driver ID', profile.driverCode),
+                    _InfoLine(context.l10n.driverId, profile.driverCode),
                   if (profile.currentVehicleName != null)
-                    _InfoLine('Vehicle', profile.currentVehicleName!),
+                    _InfoLine(context.l10n.vehicleIdLabel, profile.currentVehicleName!),
                 ],
               ],
             ),
@@ -792,7 +792,9 @@ class _AccountOverviewCard extends StatelessWidget {
         _OverviewRowData(
           icon: Icons.shield_outlined,
           label: context.l10n.securityVerification,
-          value: 'Password expires in ${security.passwordDaysRemaining}d',
+          value: context.l10n.passwordExpiresInD(
+            security.passwordDaysRemaining ?? 0,
+          ),
         ),
     ];
 

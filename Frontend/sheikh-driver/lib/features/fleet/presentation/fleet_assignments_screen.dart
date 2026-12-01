@@ -55,7 +55,7 @@ class _FleetAssignmentsScreenState
     if (!canAssign) return;
 
     if (!vehicle.isAssignableForDriver) {
-      final reason = vehicle.assignBlockReason ?? 'Vehicle cannot be assigned.';
+      final reason = vehicle.assignBlockReason ?? context.l10n.vehicleCannotBeAssigned;
       if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(reason)));
@@ -340,7 +340,7 @@ class _FleetAssignmentsScreenState
                               const SizedBox(height: 10),
                               Text(
                                 v.hasAssignee
-                                    ? context.l10n.driver3(v.driverName ?? 'Assigned')
+                                    ? context.l10n.driver3(v.driverName ?? context.l10n.assigned)
                                     : context.l10n.driverUnassigned2,
                                 style: TextStyle(
                                   fontSize: 13,

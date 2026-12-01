@@ -32,8 +32,8 @@ extension on PlaybackRangePreset {
         PlaybackRangePreset.hours6 => 'Last 6h',
         PlaybackRangePreset.today => 'Today',
         PlaybackRangePreset.yesterday => 'Yesterday',
-        PlaybackRangePreset.days3 => 'Last 3 days',
-        PlaybackRangePreset.days7 => 'Last 7 days',
+        PlaybackRangePreset.days3 => L10n.current.last3Days,
+        PlaybackRangePreset.days7 => L10n.current.last7Days,
         PlaybackRangePreset.custom => 'Custom',
       };
 
@@ -199,11 +199,11 @@ class _VehiclePlaybackTabState extends ConsumerState<VehiclePlaybackTab> {
   }
 
   String get _periodTitle => switch (_preset) {
-        PlaybackRangePreset.hours6 => 'Last 6 hours',
+        PlaybackRangePreset.hours6 => context.l10n.last6Hours,
         PlaybackRangePreset.today => 'Today',
         PlaybackRangePreset.yesterday => 'Yesterday',
-        PlaybackRangePreset.days3 => 'Last 3 days',
-        PlaybackRangePreset.days7 => 'Last 7 days',
+        PlaybackRangePreset.days3 => context.l10n.last3Days,
+        PlaybackRangePreset.days7 => context.l10n.last7Days,
         PlaybackRangePreset.custom =>
           '${_dayFmt.format(TenantTime.inZone(_from))} – ${_dayFmt.format(TenantTime.inZone(_to))}',
       };

@@ -62,11 +62,11 @@ class _LocationTrackingScreenState
 
   String _statusLabel(PermissionStatus? s) {
     if (s == null) return '…';
-    if (s.isGranted) return 'Granted';
-    if (s.isDenied) return 'Denied';
-    if (s.isPermanentlyDenied) return 'Blocked';
-    if (s.isRestricted) return 'Restricted';
-    if (s.isLimited) return 'Limited';
+    if (s.isGranted) return context.l10n.granted;
+    if (s.isDenied) return context.l10n.denied;
+    if (s.isPermanentlyDenied) return context.l10n.blocked;
+    if (s.isRestricted) return context.l10n.restricted;
+    if (s.isLimited) return context.l10n.limited;
     return s.name;
   }
 

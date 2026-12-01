@@ -21,6 +21,697 @@ class AppLocalizationsUr extends AppLocalizations {
   String get goToDashboard => 'ڈیش بورڈ پر جائیں';
 
   @override
+  String get granted => 'اجازت ہے';
+
+  @override
+  String get denied => 'اجازت نہیں';
+
+  @override
+  String get blocked => 'بند';
+
+  @override
+  String get restricted => 'محدود';
+
+  @override
+  String get limited => 'جزوی';
+
+  @override
+  String get company2 => 'کمپنی';
+
+  @override
+  String get whyIsMyLocationShared => 'میری لوکیشن کیوں شیئر ہوتی ہے؟';
+
+  @override
+  String get gpsPointsAreSharedWithYour =>
+      'ڈیوٹی یا فعال ٹرپ کے دوران GPS پوائنٹس آپریشنز اور حفاظت کے لیے آپ کی تنظیم کے ساتھ شیئر ہوتے ہیں۔ ٹریکنگ اسٹیٹس سیٹنگز میں لوکیشن اور GPS کے تحت دیکھ سکتے ہیں۔';
+
+  @override
+  String get whatHappensWhenIAmOffline => 'آف لائن ہونے پر کیا ہوتا ہے؟';
+
+  @override
+  String get attendanceFuelTripsInspectionsAndDocuments =>
+      'حاضری، فیول، ٹرپس، معائنے اور دستاویزات آف لائن قطار میں رکھے جا سکتے ہیں اور کنکشن ملنے پر سنک ہو جاتے ہیں۔ ناکام آئٹمز آف لائن سنک میں دوبارہ کوشش کے اختیار کے ساتھ نظر آتے ہیں۔';
+
+  @override
+  String get howDoITurnNotificationsOn => 'نوٹیفکیشنز کیسے آن یا بند کروں؟';
+
+  @override
+  String get useQuickSettingsNotificationsOrAlerts =>
+      'سیٹنگز اسکرین پر فوری سیٹنگز ← نوٹیفکیشنز (یا الرٹس) استعمال کریں۔ ڈیوائس پر سسٹم کی اجازت بھی درکار ہو سکتی ہے۔';
+
+  @override
+  String get whoDoIContactForAccount =>
+      'اکاؤنٹ تک رسائی کے لیے کس سے رابطہ کروں؟';
+
+  @override
+  String get contactYourFleetAdministratorForCredentials =>
+      'لاگ ان معلومات، درستگی یا رسائی کی درخواست کے لیے اپنے فلیٹ ایڈمنسٹریٹر سے رابطہ کریں۔ ای میل سیٹ ہو تو ایپ کے مسائل کے لیے سپورٹ سے رابطہ کریں۔';
+
+  @override
+  String get initializing => 'شروع ہو رہا ہے…';
+
+  @override
+  String get cameraPrototypeRunsOnIosAndroid =>
+      'کیمرہ پروٹوٹائپ iOS/Android بلڈز پر چلتا ہے۔';
+
+  @override
+  String get couldnTLoadAlerts => 'الرٹس لوڈ نہیں ہو سکے';
+
+  @override
+  String get weCouldnTFetchLatestAlerts =>
+      'تازہ ترین الرٹس نہیں مل سکے۔ انٹرنیٹ کنکشن چیک کر کے دوبارہ کوشش کریں۔';
+
+  @override
+  String get syncedJustNow => 'ابھی سنک ہوا';
+
+  @override
+  String completedInProgress(Object p0, Object p1) {
+    return '$p0 مکمل · $p1 جاری';
+  }
+
+  @override
+  String get noFuelLoggedToday => 'آج کوئی فیول درج نہیں';
+
+  @override
+  String dueOverdue(Object p0, Object p1) {
+    return '$p0 واجب · $p1 تاخیر شدہ';
+  }
+
+  @override
+  String get noVehicleAssigned => 'کوئی گاڑی سونپی نہیں گئی';
+
+  @override
+  String get manageVehicles => 'گاڑیاں سنبھالیں';
+
+  @override
+  String get allTrips => 'تمام ٹرپس';
+
+  @override
+  String get allDrivers => 'تمام ڈرائیورز';
+
+  @override
+  String get fuelLogs => 'فیول ریکارڈ';
+
+  @override
+  String get maint => 'مینٹیننس';
+
+  @override
+  String get readyToAssign => 'سونپنے کے لیے تیار';
+
+  @override
+  String get viewAll4 => 'سب دیکھیں ←';
+
+  @override
+  String passwordExpiresInD(Object p0) {
+    return 'پاس ورڈ $p0 دن میں ختم ہو گا';
+  }
+
+  @override
+  String get whatIsMyFleetStatus => 'میرے فلیٹ کی کیا صورتحال ہے؟';
+
+  @override
+  String get estimatedSettlementsAllocatedByTripGross =>
+      'اندازاً (سیٹلمنٹس ٹرپ کی کل آمدنی کے حساب سے)';
+
+  @override
+  String circleMRadius(Object p0) {
+    return 'دائرہ · $p0 میٹر رداس';
+  }
+
+  @override
+  String get noVehicleStateYetAppearsAfter =>
+      'ابھی گاڑی کی حالت معلوم نہیں — اگلی لوکیشن کے بعد نظر آئے گی۔';
+
+  @override
+  String get notAssignedToAnyVehicleBranch =>
+      'کسی گاڑی، برانچ یا شعبے کو سونپا نہیں گیا۔';
+
+  @override
+  String get noEnterExitEventsInLast =>
+      'پچھلے 7 دنوں میں داخل/نکلنے کا کوئی واقعہ نہیں۔';
+
+  @override
+  String get tapMapToPlaceCentre => 'مرکز رکھنے کے لیے نقشے پر ٹیپ کریں۔';
+
+  @override
+  String get dragPinToMoveSliderSets =>
+      'پن کو کھینچ کر ہٹائیں · سلائیڈر سے رداس بدلیں۔';
+
+  @override
+  String tapToAddPoints3Minimum(Object p0) {
+    return 'پوائنٹس شامل کرنے کے لیے ٹیپ کریں ($p0/3 کم از کم)۔';
+  }
+
+  @override
+  String shapeClosedPointsDragPointsTo(Object p0) {
+    return 'شکل مکمل · $p0 پوائنٹس۔ بدلنے کے لیے پوائنٹس کھینچیں۔';
+  }
+
+  @override
+  String get tapOppositeCorner => 'مخالف کونے پر ٹیپ کریں۔';
+
+  @override
+  String get tapOneCornerThenOppositeCorner =>
+      'ایک کونے پر ٹیپ کریں، پھر مخالف کونے پر۔';
+
+  @override
+  String get dragCornerToResize => 'سائز بدلنے کے لیے کونا کھینچیں۔';
+
+  @override
+  String get showAllVehiclesOfflineMoreThan =>
+      '15 منٹ سے زیادہ آف لائن تمام گاڑیاں دکھائیں';
+
+  @override
+  String get showOverspeedVehiclesRightNow => 'اس وقت تیز رفتار گاڑیاں دکھائیں';
+
+  @override
+  String get summarizeTodaySGpsAlerts => 'آج کے GPS الرٹس کا خلاصہ دیں';
+
+  @override
+  String get whichVehiclesHaveLowBattery => 'کن گاڑیوں کی بیٹری کم ہے؟';
+
+  @override
+  String get listGeofenceViolationsToday =>
+      'آج کی جیو فینس خلاف ورزیوں کی فہرست';
+
+  @override
+  String circleM(Object p0) {
+    return 'دائرہ · $p0 میٹر';
+  }
+
+  @override
+  String get imeiUniqueId => 'IMEI / منفرد ID';
+
+  @override
+  String get expiryDateOptional => 'میعاد ختم ہونے کی تاریخ (اختیاری)';
+
+  @override
+  String get tryClearingSearchOrFilters => 'تلاش یا فلٹرز صاف کر کے دیکھیں۔';
+
+  @override
+  String get n0VehiclesVehiclesForThisTenant =>
+      '0 گاڑیاں — اس کمپنی کی گاڑیاں شامل ہونے پر یہاں نظر آئیں گی۔';
+
+  @override
+  String get sessionExpiredPleaseSignInAgain2 =>
+      'سیشن ختم ہو گیا — براہ کرم دوبارہ سائن ان کریں۔';
+
+  @override
+  String get accessRestrictedYourAccountRoleOr =>
+      'رسائی محدود — آپ کے اکاؤنٹ کے رول یا کمپنی کے پلان میں یہ اجازت شامل نہیں۔ اگر اجازتیں حال ہی میں بدلی ہیں تو سائن آؤٹ کر کے دوبارہ سائن ان کریں۔';
+
+  @override
+  String get couldNotLoadVehicles => 'گاڑیاں لوڈ نہیں ہو سکیں';
+
+  @override
+  String get noLiveVehicles => 'کوئی لائیو گاڑی نہیں';
+
+  @override
+  String get noVehiclesCurrentlyReporting =>
+      'اس وقت کوئی گاڑی رپورٹ نہیں کر رہی';
+
+  @override
+  String get fleetDataNotLoadedYet => 'فلیٹ ڈیٹا ابھی لوڈ نہیں ہوا';
+
+  @override
+  String fleetDataUpdated(Object p0) {
+    return 'فلیٹ ڈیٹا اپ ڈیٹ $p0';
+  }
+
+  @override
+  String get vehicleCannotBeAssigned => 'گاڑی سونپی نہیں جا سکتی۔';
+
+  @override
+  String get avgMax => 'اوسط / زیادہ سے زیادہ';
+
+  @override
+  String get distanceSoFar => 'اب تک کا فاصلہ';
+
+  @override
+  String get unknown => 'نامعلوم';
+
+  @override
+  String get positionAvailable => 'لوکیشن دستیاب';
+
+  @override
+  String sosCouldNotReachServerCall(Object p0) {
+    return 'SOS سرور تک نہیں پہنچ سکا: $p0 نیچے سے براہ راست مدد کے لیے کال کریں۔';
+  }
+
+  @override
+  String get thisTripHasNoPickupOr =>
+      'اس ٹرپ کے پک اپ یا ڈراپ آف کوآرڈینیٹس نہیں ہیں۔';
+
+  @override
+  String get somethingWentWrong => 'کچھ غلط ہو گیا';
+
+  @override
+  String get search => 'تلاش…';
+
+  @override
+  String get noActiveFleetAlertsAtMoment =>
+      'اس وقت فلیٹ کا کوئی فعال الرٹ نہیں۔';
+
+  @override
+  String get resolvedFleetAlertsWillAppearHere =>
+      'حل شدہ فلیٹ الرٹس یہاں نظر آئیں گے۔';
+
+  @override
+  String thereAreNoActiveAlertsFor(Object p0) {
+    return 'اس وقت آپ کے فلیٹ کا کوئی فعال $p0 الرٹ نہیں۔';
+  }
+
+  @override
+  String get thereAreNoAlertsMatchingYour =>
+      'منتخب فلٹرز سے کوئی الرٹ نہیں ملا۔';
+
+  @override
+  String get resolutionNotes2 => 'حل کے نوٹس…';
+
+  @override
+  String get tripInfo => 'ٹرپ کی معلومات';
+
+  @override
+  String route2(Object p0) {
+    return 'روٹ #$p0';
+  }
+
+  @override
+  String get passengers => 'مسافر';
+
+  @override
+  String get amount => 'رقم';
+
+  @override
+  String get dispatch => 'ڈسپیچ';
+
+  @override
+  String get unassigned => 'کسی کو نہیں سونپا';
+
+  @override
+  String get queue => 'قطار';
+
+  @override
+  String get confirmed => 'تصدیق شدہ';
+
+  @override
+  String get selectVehicleForThisDriver => 'اس ڈرائیور کے لیے گاڑی چنیں';
+
+  @override
+  String get selectVehicleForThisBooking => 'اس بکنگ کے لیے گاڑی چنیں';
+
+  @override
+  String get selectVehicleForThisTrip => 'اس ٹرپ کے لیے گاڑی چنیں';
+
+  @override
+  String get selectDriver => 'ڈرائیور چنیں';
+
+  @override
+  String get selectDriverForThisBooking => 'اس بکنگ کے لیے ڈرائیور چنیں';
+
+  @override
+  String get selectDriverForThisTrip => 'اس ٹرپ کے لیے ڈرائیور چنیں';
+
+  @override
+  String get selectDriverForThisVehicle => 'اس گاڑی کے لیے ڈرائیور چنیں';
+
+  @override
+  String serverUnavailableCheckYourConnection(Object p0) {
+    return 'سرور دستیاب نہیں — کنکشن چیک کریں۔ ($p0)';
+  }
+
+  @override
+  String couldNotLoadPullToRefresh(Object p0, Object p1) {
+    return '$p0 لوڈ نہیں ہو سکا: $p1۔ ریفریش کے لیے نیچے کھینچیں۔';
+  }
+
+  @override
+  String someSectionsCouldNotLoadPull(Object p0) {
+    return 'کچھ حصے لوڈ نہیں ہو سکے: $p0۔ ریفریش کے لیے نیچے کھینچیں۔';
+  }
+
+  @override
+  String get todayAtGlance => 'آج ایک نظر میں';
+
+  @override
+  String get liveFleet => 'لائیو فلیٹ';
+
+  @override
+  String get vehiclesNeedingAttention => 'توجہ طلب گاڑیاں';
+
+  @override
+  String get neverSeen => 'کبھی رابطہ نہیں ہوا';
+
+  @override
+  String get fleetHealth => 'فلیٹ کی صحت';
+
+  @override
+  String get todaySKpis => 'آج کے KPIs';
+
+  @override
+  String get myVehicle => 'میری گاڑی';
+
+  @override
+  String get pendingAssignments => 'زیر التوا اسائنمنٹس';
+
+  @override
+  String get documentsLicenses => 'دستاویزات اور لائسنس';
+
+  @override
+  String get trackInRealTime => 'لائیو ٹریک کریں';
+
+  @override
+  String get viewAllAlerts => 'تمام الرٹس دیکھیں';
+
+  @override
+  String get analyticsInsights => 'تجزیہ اور بصیرت';
+
+  @override
+  String get quickActions => 'فوری کام';
+
+  @override
+  String get licenseCompliance => 'لائسنس اور تعمیل';
+
+  @override
+  String get license => 'لائسنس';
+
+  @override
+  String get expiry => 'میعاد';
+
+  @override
+  String get licenseStatus => 'لائسنس اسٹیٹس';
+
+  @override
+  String get expiringSoon => 'جلد ختم ہونے والا';
+
+  @override
+  String get valid => 'درست';
+
+  @override
+  String get verification => 'تصدیق';
+
+  @override
+  String get assignment => 'اسائنمنٹ';
+
+  @override
+  String get plate => 'نمبر پلیٹ';
+
+  @override
+  String get branch2 => 'برانچ';
+
+  @override
+  String get availability => 'دستیابی';
+
+  @override
+  String get rating => 'ریٹنگ';
+
+  @override
+  String get assignmentHistory => 'اسائنمنٹ ہسٹری';
+
+  @override
+  String get performance => 'کارکردگی';
+
+  @override
+  String get violations => 'خلاف ورزیاں';
+
+  @override
+  String get attendance30Days => 'حاضری (30 دن)';
+
+  @override
+  String get hireDate => 'ملازمت کی تاریخ';
+
+  @override
+  String get experience => 'تجربہ';
+
+  @override
+  String get completion => 'تکمیل';
+
+  @override
+  String get revenue => 'آمدنی';
+
+  @override
+  String get presentDays => 'حاضر دن';
+
+  @override
+  String get assigned => 'سونپا گیا';
+
+  @override
+  String realtimeLastUpdate(Object p0, Object p1) {
+    return 'لائیو: $p0 · آخری اپ ڈیٹ $p1';
+  }
+
+  @override
+  String get youDoNotHavePermissionTo3 =>
+      'آپ کو GPS ٹرپ ہسٹری دیکھنے کی اجازت نہیں۔';
+
+  @override
+  String get thisPeriodIsTakingLongerThan =>
+      'یہ مدت معمول سے زیادہ دیر میں لوڈ ہو رہی ہے۔ دوبارہ کوشش کریں یا کم مدت چنیں۔';
+
+  @override
+  String get speed => 'رفتار';
+
+  @override
+  String get lastGpsUpdate => 'آخری GPS اپ ڈیٹ';
+
+  @override
+  String get noGpsData => 'کوئی GPS ڈیٹا نہیں';
+
+  @override
+  String get vehiclesInThisZone => 'اس زون میں گاڑیاں';
+
+  @override
+  String get recentEvents7Days => 'حالیہ واقعات (7 دن)';
+
+  @override
+  String notInsideAnyZone(Object p0) {
+    return 'کسی زون کے اندر نہیں · $p0';
+  }
+
+  @override
+  String notInsideAnyZoneNearestCircle(Object p0, Object p1, Object p2) {
+    return 'کسی زون کے اندر نہیں · قریب ترین دائرہ $p0 ($p1 میٹر) · $p2';
+  }
+
+  @override
+  String get whyIsThisRequestRejected => 'یہ درخواست کیوں مسترد کی جا رہی ہے؟';
+
+  @override
+  String get requestRejected => 'درخواست مسترد ہو گئی';
+
+  @override
+  String get convertedToWorkOrder => 'ورک آرڈر میں بدل دی گئی';
+
+  @override
+  String get type => 'قسم';
+
+  @override
+  String get date => 'تاریخ';
+
+  @override
+  String get location => 'جگہ';
+
+  @override
+  String get driverNotes => 'ڈرائیور کے نوٹس';
+
+  @override
+  String get approved => 'منظور شدہ';
+
+  @override
+  String get rejection => 'مسترد';
+
+  @override
+  String get rejectedBy => 'مسترد کرنے والا';
+
+  @override
+  String get requestApproved => 'درخواست منظور ہو گئی';
+
+  @override
+  String get workshop => 'ورکشاپ';
+
+  @override
+  String get technician => 'ٹیکنیشن';
+
+  @override
+  String get labor => 'مزدوری';
+
+  @override
+  String get parts => 'پرزے';
+
+  @override
+  String get totalCost2 => 'کل خرچ';
+
+  @override
+  String get created => 'بنایا گیا';
+
+  @override
+  String get start => 'شروع';
+
+  @override
+  String get techNotes => 'ٹیکنیشن کے نوٹس';
+
+  @override
+  String get describeIssueMin10Chars => 'مسئلہ بیان کریں (کم از کم 10 حروف)';
+
+  @override
+  String get eGOilChange => 'مثلاً آئل تبدیلی';
+
+  @override
+  String get due => 'واجب';
+
+  @override
+  String get inShop => 'ورکشاپ میں';
+
+  @override
+  String get overdue => 'تاخیر شدہ';
+
+  @override
+  String get activeWo => 'فعال ورک آرڈر';
+
+  @override
+  String get destination => 'منزل';
+
+  @override
+  String get openAlerts => 'کھلے الرٹس';
+
+  @override
+  String get scheduled => 'طے شدہ';
+
+  @override
+  String get live => 'لائیو';
+
+  @override
+  String ofLabel(Object p0, Object p1) {
+    return '#$p0 از $p1';
+  }
+
+  @override
+  String get topPerformerYouQualifyForFleet =>
+      'بہترین کارکردگی — آپ اس مدت کے فلیٹ انعامات کے اہل ہیں۔';
+
+  @override
+  String get coachingRecommendedReviewSafetyAndOn =>
+      'رہنمائی تجویز ہے — ڈسپیچ کے ساتھ حفاظت اور وقت کی پابندی کے اہداف دیکھیں۔';
+
+  @override
+  String get someTelematicsInputsWereUnavailableScore =>
+      'کچھ ٹیلی میٹکس ڈیٹا دستیاب نہیں تھا؛ اسکور صرف ٹرپس اور الرٹس سے بنا ہے۔';
+
+  @override
+  String get fullName => 'پورا نام';
+
+  @override
+  String get email2 => 'ای میل';
+
+  @override
+  String get organization2 => 'تنظیم';
+
+  @override
+  String get organizationRole2 => 'تنظیم میں رول';
+
+  @override
+  String get department => 'شعبہ';
+
+  @override
+  String get jobTitle => 'عہدہ';
+
+  @override
+  String get driverId => 'ڈرائیور ID';
+
+  @override
+  String get youDoNotHavePermissionTo4 => 'آپ کو رپورٹس دیکھنے کی اجازت نہیں۔';
+
+  @override
+  String get sessionExpiredPleaseSignInAgain =>
+      'سیشن ختم ہو گیا۔ براہ کرم دوبارہ سائن ان کریں۔';
+
+  @override
+  String get couldNotReachServerCheckYour =>
+      'سرور تک رسائی نہیں ہو سکی۔ کنکشن چیک کر کے دوبارہ کوشش کریں۔';
+
+  @override
+  String get couldNotLoadThisReportTry =>
+      'یہ رپورٹ لوڈ نہیں ہو سکی۔ دوبارہ کوشش کریں۔';
+
+  @override
+  String get reportType => 'رپورٹ کی قسم';
+
+  @override
+  String get dateRange => 'تاریخ کی مدت';
+
+  @override
+  String get emulatorSimulator => 'ایمولیٹر / سمیولیٹر';
+
+  @override
+  String get rootedAndroid => 'روٹ شدہ (Android)';
+
+  @override
+  String get jailbrokenIos => 'جیل بریک (iOS)';
+
+  @override
+  String get tamperSignals => 'چھیڑ چھاڑ کے اشارے';
+
+  @override
+  String get tlsPinningConfigured => 'TLS پننگ سیٹ ہے';
+
+  @override
+  String get platform => 'پلیٹ فارم';
+
+  @override
+  String get model => 'ماڈل';
+
+  @override
+  String get package => 'پیکیج';
+
+  @override
+  String get installer => 'انسٹالر';
+
+  @override
+  String get deviceId => 'ڈیوائس ID';
+
+  @override
+  String get environment2 => 'ماحول';
+
+  @override
+  String get supportEmailIsNotConfiguredFor =>
+      'اس بلڈ میں سپورٹ ای میل سیٹ نہیں ہے۔';
+
+  @override
+  String get locationIsUsedWhileOnDuty =>
+      'لوکیشن ڈیوٹی یا فعال ٹرپس کے دوران لائیو ٹریکنگ، راستہ، متوقع آمد اور حفاظت کے لیے استعمال ہوتی ہے۔ آپ کا رول اجازت دے تو بیک گراؤنڈ GPS سیٹنگز سے سنبھالا جا سکتا ہے۔ لوکیشن کی اجازت نہ دینے سے راستہ اور لائیو ٹریکنگ محدود ہو جاتے ہیں۔';
+
+  @override
+  String get actionsQueuedOfflineAttendanceFuelTrips =>
+      'آف لائن قطار میں رکھے کام (حاضری، فیول، ٹرپس، معائنے، دستاویزات) کنکشن واپس آنے پر سنک ہو جاتے ہیں۔ زیر التوا یا ناکام آئٹمز دیکھنے کے لیے سیٹنگز سے سنک اور کنیکٹیویٹی کھولیں۔';
+
+  @override
+  String get tripAcceptedNavigateToPickup =>
+      'ٹرپ قبول ہو گیا۔ پک اپ کی طرف جائیں۔';
+
+  @override
+  String get arrivedAtPickupNotifyPassengerTo =>
+      'پک اپ پر پہنچ گئے۔ مسافر کو سوار ہونے کا کہیں۔';
+
+  @override
+  String get passengerOnboardNavigateToDropOff =>
+      'مسافر سوار ہو گیا۔ ڈراپ آف کی طرف جائیں۔';
+
+  @override
+  String get tripCompletedSuccessfully => 'ٹرپ کامیابی سے مکمل ہو گیا۔';
+
+  @override
+  String get tripDeclined => 'ٹرپ مسترد کر دیا گیا۔';
+
+  @override
+  String get whyAreYouRejectingThisTrip => 'آپ یہ ٹرپ کیوں مسترد کر رہے ہیں؟';
+
+  @override
+  String get fare => 'کرایہ';
+
+  @override
+  String get source => 'ذریعہ';
+
+  @override
   String get entered => 'داخل ہوئی';
 
   @override

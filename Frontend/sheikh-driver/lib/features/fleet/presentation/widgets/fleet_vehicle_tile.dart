@@ -44,10 +44,10 @@ class FleetVehicleTile extends StatelessWidget {
   }
 
   static String _badgeLabel(FleetVehicleLocation v) {
-    if (v.status == FleetTrackStatus.neverSeen) return 'Unknown';
+    if (v.status == FleetTrackStatus.neverSeen) return L10n.current.unknown;
     if (v.status == FleetTrackStatus.offline ||
         !hasValidFleetCoords(v.latitude, v.longitude)) {
-      return 'Offline';
+      return L10n.current.offline;
     }
     return v.status.label;
   }
@@ -167,7 +167,7 @@ class _OnlineCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final metrics = <_MetricItem>[
       _MetricItem(
-        'Speed',
+        context.l10n.speed,
         formatDisplaySpeedLabel(
           speed: vehicle.speed,
           ignition: vehicle.ignition,
@@ -178,9 +178,9 @@ class _OnlineCard extends StatelessWidget {
         ),
       ),
       _MetricItem('GPS', _gpsStatusLabel(vehicle)),
-      _MetricItem('Last GPS update', formatRelativeAge(vehicle.lastUpdated)),
+      _MetricItem(context.l10n.lastGpsUpdate, formatRelativeAge(vehicle.lastUpdated)),
       _MetricItem(
-        'Ignition',
+        context.l10n.ignition,
         vehicle.ignition == true
             ? 'ON'
             : vehicle.ignition == false
@@ -281,11 +281,11 @@ class _OnlineCard extends StatelessWidget {
   }
 
   static String _gpsStatusLabel(FleetVehicleLocation v) {
-    if (!hasValidFleetCoords(v.latitude, v.longitude)) return 'No GPS data';
-    if (v.lastUpdated == null) return 'Position available';
+    if (!hasValidFleetCoords(v.latitude, v.longitude)) return L10n.current.noGpsData;
+    if (v.lastUpdated == null) return L10n.current.positionAvailable;
     final sec = DateTime.now().difference(v.lastUpdated!).inSeconds;
-    if (sec <= 120) return 'Live';
-    return 'Position available';
+    if (sec <= 120) return L10n.current.live;
+    return L10n.current.positionAvailable;
   }
 }
 

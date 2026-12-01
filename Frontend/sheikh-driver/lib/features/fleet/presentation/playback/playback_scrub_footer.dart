@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/constants/app_theme.dart';
 import 'playback_helpers.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// Live playback readout — current clock / speed / distance so far.
 /// Distinct from trip max speed and total trip distance.
@@ -48,7 +49,7 @@ class PlaybackScrubFooter extends StatelessWidget {
           Expanded(
             child: _cell(
               context,
-              'Distance so far',
+              context.l10n.distanceSoFar,
               '${distanceKm.toStringAsFixed(1)} km',
             ),
           ),

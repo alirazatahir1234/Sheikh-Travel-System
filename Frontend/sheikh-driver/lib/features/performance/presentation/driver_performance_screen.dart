@@ -27,29 +27,29 @@ class DriverPerformanceScreen extends ConsumerWidget {
             const SizedBox(height: AppSpacing.lg),
             _MetricRow(
                 label: context.l10n.fleetRank,
-                value: s.rank > 0 ? '#${s.rank} of ${s.totalDrivers}' : '—'),
+                value: s.rank > 0 ? context.l10n.ofLabel(s.rank, s.totalDrivers) : '—'),
             _MetricRow(label: context.l10n.safety, value: '${s.safetyScore}'),
             _MetricRow(
                 label: context.l10n.fuelEfficiency, value: '${s.fuelEfficiencyScore}'),
             _MetricRow(label: context.l10n.onTimeDelivery, value: '${s.onTimeScore}'),
             _MetricRow(label: context.l10n.tripsInPeriod, value: '${s.tripCount}'),
             if (s.rewardEligible)
-              const _NoteCard(
+              _NoteCard(
                 color: AppColors.success,
                 text:
-                    'Top performer — you qualify for fleet rewards this period.',
+                    context.l10n.topPerformerYouQualifyForFleet,
               ),
             if (s.needsTraining)
-              const _NoteCard(
+              _NoteCard(
                 color: AppColors.warning,
                 text:
-                    'Coaching recommended — review safety and on-time targets with dispatch.',
+                    context.l10n.coachingRecommendedReviewSafetyAndOn,
               ),
             if (s.isPartial)
-              const _NoteCard(
+              _NoteCard(
                 color: AppColors.info,
                 text:
-                    'Some telematics inputs were unavailable; score uses trips and alerts only.',
+                    context.l10n.someTelematicsInputsWereUnavailableScore,
               ),
           ],
         ),

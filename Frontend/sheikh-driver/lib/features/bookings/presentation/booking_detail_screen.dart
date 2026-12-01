@@ -161,27 +161,27 @@ class BookingDetailScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 12),
-            const SgSectionTitle('Trip info'),
+            SgSectionTitle(context.l10n.tripInfo),
             const SizedBox(height: 8),
             SgCard(
               child: Column(
                 children: [
-                  _Row('Route', b.routeName ?? 'Route #${b.routeId}'),
-                  _Row('Passengers', '${b.passengerCount}'),
-                  _Row('Amount', 'PKR ${b.totalAmount.toStringAsFixed(0)}'),
+                  _Row(context.l10n.route, b.routeName ?? context.l10n.route2(b.routeId)),
+                  _Row(context.l10n.passengers, '${b.passengerCount}'),
+                  _Row(context.l10n.amount, 'PKR ${b.totalAmount.toStringAsFixed(0)}'),
                   if (b.notes != null && b.notes!.isNotEmpty)
-                    _Row('Notes', b.notes!),
+                    _Row(context.l10n.attendanceNotes, b.notes!),
                 ],
               ),
             ),
             const SizedBox(height: 12),
-            const SgSectionTitle('Dispatch'),
+            SgSectionTitle(context.l10n.dispatch),
             const SizedBox(height: 8),
             SgCard(
               child: Column(
                 children: [
-                  _Row('Driver', b.driverName ?? 'Unassigned'),
-                  _Row('Vehicle', b.vehicleName ?? 'Unassigned'),
+                  _Row(context.l10n.driver, b.driverName ?? context.l10n.unassigned),
+                  _Row(context.l10n.vehicleIdLabel, b.vehicleName ?? context.l10n.unassigned),
                 ],
               ),
             ),

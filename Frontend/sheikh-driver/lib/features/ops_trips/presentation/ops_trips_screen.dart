@@ -59,10 +59,10 @@ class _OpsTripsScreenState extends ConsumerState<OpsTripsScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
                     child: Row(
                       children: [
-                        _Mini('Total', '${state.dashboard.total}'),
-                        _Mini('Scheduled', '${state.dashboard.scheduled}'),
-                        _Mini('Live', '${state.dashboard.inProgress}'),
-                        _Mini('Done', '${state.dashboard.completed}'),
+                        _Mini(context.l10n.total, '${state.dashboard.total}'),
+                        _Mini(context.l10n.scheduled, '${state.dashboard.scheduled}'),
+                        _Mini(context.l10n.live, '${state.dashboard.inProgress}'),
+                        _Mini(context.l10n.done, '${state.dashboard.completed}'),
                       ],
                     ),
                   ),

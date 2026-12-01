@@ -291,7 +291,7 @@ class _DocumentCard extends ConsumerWidget {
         firstDate: DateTime.now().subtract(const Duration(days: 30)),
         lastDate: DateTime.now().add(const Duration(days: 365 * 10)),
         initialDate: DateTime.now().add(const Duration(days: 365)),
-        helpText: 'Expiry date (optional)',
+        helpText: context.l10n.expiryDateOptional,
       );
     }
 

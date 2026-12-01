@@ -25,13 +25,13 @@ class _FatigueMonitorScreenState extends ConsumerState<FatigueMonitorScreen> {
   bool _running = false;
   int _drowsyFrames = 0;
   DateTime _lastSignal = DateTime.fromMillisecondsSinceEpoch(0);
-  String _status = 'Initializing…';
+  String _status = L10n.current.initializing;
 
   @override
   void initState() {
     super.initState();
     if (kIsWeb) {
-      _status = 'Camera prototype runs on iOS/Android builds.';
+      _status = L10n.current.cameraPrototypeRunsOnIosAndroid;
     } else {
       unawaited(_initCamera());
     }

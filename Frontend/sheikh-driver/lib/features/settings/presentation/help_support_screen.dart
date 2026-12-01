@@ -74,8 +74,8 @@ class HelpSupportScreen extends ConsumerWidget {
                           ),
                         )
                       else
-                        const _EmptyHint(
-                          'Support email is not configured for this build.',
+                        _EmptyHint(
+                          context.l10n.supportEmailIsNotConfiguredFor,
                         ),
                       if (hasPhone)
                         _ActionRow(
@@ -126,7 +126,7 @@ class HelpSupportScreen extends ConsumerWidget {
                               context,
                               title: context.l10n.gpsTracking,
                               body:
-                                  'Location is used while on duty or on active trips for live tracking, navigation, ETA, and safety. Background GPS can be managed from Settings when your role allows. Denying location permission limits navigation and live tracking.',
+                                  context.l10n.locationIsUsedWhileOnDuty,
                             );
                           }
                         },
@@ -145,7 +145,7 @@ class HelpSupportScreen extends ConsumerWidget {
                               context,
                               title: context.l10n.offlineSynchronization,
                               body:
-                                  'Actions queued offline (attendance, fuel, trips, inspections, documents) sync when connectivity returns. Open Sync & Connectivity from Settings when available to review pending or failed items.',
+                                  context.l10n.actionsQueuedOfflineAttendanceFuelTrips,
                             );
                           }
                         },
@@ -201,22 +201,22 @@ class HelpSupportScreen extends ConsumerWidget {
     );
   }
 
-  static const _faqs = <(String, String)>[
+  static List<(String, String)> get _faqs => [
     (
-      'Why is my location shared?',
-      'GPS points are shared with your organization for operations and safety while you are on duty or on an active trip. You can review tracking status under Location & GPS in Settings.',
+      L10n.current.whyIsMyLocationShared,
+      L10n.current.gpsPointsAreSharedWithYour,
     ),
     (
-      'What happens when I am offline?',
-      'Attendance, fuel, trips, inspections, and documents can be queued offline and sync when you reconnect. Failed items appear under Offline Sync with retry options.',
+      L10n.current.whatHappensWhenIAmOffline,
+      L10n.current.attendanceFuelTripsInspectionsAndDocuments,
     ),
     (
-      'How do I turn notifications on or off?',
-      'Use Quick Settings → Notifications (or Alerts) on the Settings screen. System permission may still be required on your device.',
+      L10n.current.howDoITurnNotificationsOn,
+      L10n.current.useQuickSettingsNotificationsOrAlerts,
     ),
     (
-      'Who do I contact for account access?',
-      'Contact your fleet administrator for credentials, corrections, or access requests. Use Contact Support for product or app issues when email is configured.',
+      L10n.current.whoDoIContactForAccount,
+      L10n.current.contactYourFleetAdministratorForCredentials,
     ),
   ];
 

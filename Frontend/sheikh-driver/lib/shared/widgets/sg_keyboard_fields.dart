@@ -649,14 +649,16 @@ class SgSearchField extends StatefulWidget {
   const SgSearchField({
     super.key,
     required this.onChanged,
-    this.hintText = 'Search…',
+    this.hintText,
     this.initialQuery = '',
     this.controller,
     this.autofocus = false,
   });
 
   final ValueChanged<String> onChanged;
-  final String hintText;
+
+  /// Defaults to the translated "Search…".
+  final String? hintText;
   final String initialQuery;
 
   /// Optional external controller (e.g. parent clear-all). If null, owned here.
@@ -701,7 +703,7 @@ class _SgSearchFieldState extends State<SgSearchField> {
           textInputAction: TextInputAction.search,
           onChanged: widget.onChanged,
           decoration: InputDecoration(
-            hintText: widget.hintText,
+            hintText: widget.hintText ?? context.l10n.search,
             hintStyle: TextStyle(
               color: p.textMuted,
               fontWeight: FontWeight.w500,

@@ -7,12 +7,12 @@ import '../data/operator_insights_api.dart';
 import '../../../core/errors/error_handler.dart';
 import '../../../core/l10n/l10n.dart';
 
-const _prompts = [
-  'Show all vehicles offline more than 15 minutes',
-  'Show overspeed vehicles right now',
-  'Summarize today\'s GPS alerts',
-  'Which vehicles have low battery?',
-  'List geofence violations today',
+List<String> get _prompts => [
+  L10n.current.showAllVehiclesOfflineMoreThan,
+  L10n.current.showOverspeedVehiclesRightNow,
+  L10n.current.summarizeTodaySGpsAlerts,
+  L10n.current.whichVehiclesHaveLowBattery,
+  L10n.current.listGeofenceViolationsToday,
 ];
 
 class OperatorAiScreen extends ConsumerStatefulWidget {

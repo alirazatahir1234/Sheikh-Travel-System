@@ -80,12 +80,12 @@ class AlertEmptyState extends StatelessWidget {
       case AlertEmptyKind.allClear:
         return (
           title: L10n.current.allClear,
-          body: 'No active fleet alerts at the moment.',
+          body: L10n.current.noActiveFleetAlertsAtMoment,
         );
       case AlertEmptyKind.resolvedEmpty:
         return (
           title: L10n.current.noResolvedAlerts,
-          body: 'Resolved fleet alerts will appear here.',
+          body: L10n.current.resolvedFleetAlertsWillAppearHere,
         );
       case AlertEmptyKind.filtered:
         if (selectedFilters.length == 1) {
@@ -98,12 +98,12 @@ class AlertEmptyState extends StatelessWidget {
           };
           return (
             title: L10n.current.noAlerts(name),
-            body: 'There are no active $name alerts for your fleet right now.',
+            body: L10n.current.thereAreNoActiveAlertsFor(name),
           );
         }
         return (
           title: L10n.current.noMatchingAlerts,
-          body: 'There are no alerts matching your selected filters.',
+          body: L10n.current.thereAreNoAlertsMatchingYour,
         );
     }
   }

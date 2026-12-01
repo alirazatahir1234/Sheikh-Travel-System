@@ -361,7 +361,7 @@ class _GeofenceOperatorScreenState
     final insideCount =
         _states.where((s) => s.geofenceId == g.id && s.isInside).length;
     final shape = g.isCircle
-        ? 'Circle · ${g.radiusMeters.toStringAsFixed(0)} m'
+        ? context.l10n.circleM(g.radiusMeters.toStringAsFixed(0))
         : (g.areaType.toLowerCase().contains('rect') ? 'Rectangle' : 'Polygon');
     final subtitle = [
       shape,
@@ -515,9 +515,8 @@ class _GeofenceOperatorScreenState
       lng: v.longitude!,
       fences: _rows.where((g) => g.isActive).toList(),
     );
-    if (nearest == null) return 'Not inside any zone · $fresh';
-    return 'Not inside any zone · nearest circle ${nearest.name} '
-        '(${nearest.distanceMeters.toStringAsFixed(0)} m) · $fresh';
+    if (nearest == null) return context.l10n.notInsideAnyZone(fresh);
+    return context.l10n.notInsideAnyZoneNearestCircle(nearest.name, nearest.distanceMeters.toStringAsFixed(0), fresh);
   }
 }
 

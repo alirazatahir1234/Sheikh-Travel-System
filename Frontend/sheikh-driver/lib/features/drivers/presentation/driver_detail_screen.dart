@@ -249,7 +249,7 @@ class _DriverDetailScreenState extends ConsumerState<DriverDetailScreen> {
           final df = DateFormat('dd MMM yyyy');
           final tf = DateFormat('dd MMM, HH:mm');
           final displayName =
-              d.fullName.trim().isEmpty ? 'Driver' : d.fullName.trim();
+              d.fullName.trim().isEmpty ? context.l10n.driver : d.fullName.trim();
           final verified = _isVerified(d);
           final assignBlock = driverAssignmentBlockReason(
             isActive: d.isActive,
@@ -359,7 +359,7 @@ class _DriverDetailScreenState extends ConsumerState<DriverDetailScreen> {
                 ),
                 const SizedBox(height: 18),
                 SgSectionTitle(
-                  'License & compliance',
+                  context.l10n.licenseCompliance,
                   subtitle: context.l10n.documentsAndVerification,
                 ),
                 const SizedBox(height: 8),
@@ -367,27 +367,27 @@ class _DriverDetailScreenState extends ConsumerState<DriverDetailScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                   child: Column(
                     children: [
-                      SgDetailRow('License', d.licenseNumber,
+                      SgDetailRow(context.l10n.license, d.licenseNumber,
                           showDivider: true),
                       SgDetailRow(
-                        'Expiry',
+                        context.l10n.expiry,
                         d.licenseExpiryDate != null
                             ? df.format(d.licenseExpiryDate!.toLocal())
                             : '—',
                         showDivider: true,
                       ),
                       SgDetailRow(
-                        'License status',
+                        context.l10n.licenseStatus,
                         d.licenseExpired
-                            ? 'Expired'
+                            ? context.l10n.expired
                             : d.licenseExpiringSoon
-                                ? 'Expiring soon'
-                                : 'Valid',
+                                ? context.l10n.expiringSoon
+                                : context.l10n.valid,
                         valueColor: licenseColor,
                         showDivider: true,
                       ),
                       SgDetailRow(
-                        'Verification',
+                        context.l10n.verification,
                         d.verificationStatus ?? '—',
                         showDivider: true,
                       ),
@@ -397,7 +397,7 @@ class _DriverDetailScreenState extends ConsumerState<DriverDetailScreen> {
                 ),
                 const SizedBox(height: 18),
                 SgSectionTitle(
-                  'Assignment',
+                  context.l10n.assignment,
                   subtitle: context.l10n.vehicleBranchAvailability,
                 ),
                 const SizedBox(height: 8),
@@ -410,36 +410,36 @@ class _DriverDetailScreenState extends ConsumerState<DriverDetailScreen> {
                   child: Column(
                     children: [
                       SgDetailRow(
-                        'Vehicle',
+                        context.l10n.vehicleIdLabel,
                         d.assignedVehicleName ??
                             d.assignedVehicleRegistration ??
-                            'Unassigned',
+                            context.l10n.unassigned,
                         showDivider: true,
                       ),
                       SgDetailRow(
-                        'Plate',
+                        context.l10n.plate,
                         d.assignedVehicleRegistration ?? '—',
                         showDivider: true,
                       ),
                       SgDetailRow(
-                        'Branch',
+                        context.l10n.branch2,
                         d.branchName ?? '—',
                         showDivider: true,
                       ),
                       SgDetailRow(
                         'GPS',
-                        d.gpsOnline ? 'Online' : 'Offline',
+                        d.gpsOnline ? context.l10n.online : context.l10n.offline,
                         valueColor:
                             d.gpsOnline ? AppColors.success : p.textMuted,
                         showDivider: true,
                       ),
                       SgDetailRow(
-                        'Availability',
+                        context.l10n.availability,
                         d.availabilityBucket ?? '—',
                         showDivider: true,
                       ),
                       SgDetailRow(
-                        'Rating',
+                        context.l10n.rating,
                         d.rating != null ? d.rating!.toStringAsFixed(1) : '—',
                       ),
                     ],
@@ -510,54 +510,54 @@ class _DriverDetailScreenState extends ConsumerState<DriverDetailScreen> {
                 ],
                 const SizedBox(height: 18),
                 SgSectionTitle(
-                  'Assignment history',
+                  context.l10n.assignmentHistory,
                   subtitle: context.l10n.recentVehicleTransfers,
                 ),
                 const SizedBox(height: 8),
                 _AssignmentsHistoryCard(driverId: driverId, df: df),
                 if (canPerf) ...[
                   const SizedBox(height: 18),
-                  const SgSectionTitle('Performance'),
+                  SgSectionTitle(context.l10n.performance),
                   const SizedBox(height: 8),
                   _PerformanceCard(driverId: driverId),
                   const SizedBox(height: 18),
-                  const SgSectionTitle('Violations'),
+                  SgSectionTitle(context.l10n.violations),
                   const SizedBox(height: 8),
                   _ViolationsCard(driverId: driverId, df: df),
                   const SizedBox(height: 18),
-                  const SgSectionTitle('Attendance (30 days)'),
+                  SgSectionTitle(context.l10n.attendance30Days),
                   const SizedBox(height: 8),
                   _AttendanceCard(driverId: driverId, tf: tf),
                 ],
                 const SizedBox(height: 18),
-                const SgSectionTitle('Documents'),
+                SgSectionTitle(context.l10n.documents),
                 const SizedBox(height: 8),
                 _DocumentsCard(driverId: driverId, df: df),
                 const SizedBox(height: 18),
-                const SgSectionTitle('Profile'),
+                SgSectionTitle(context.l10n.profile),
                 const SizedBox(height: 8),
                 SgCard(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                   child: Column(
                     children: [
-                      SgDetailRow('Address', d.address ?? '—',
+                      SgDetailRow(context.l10n.address, d.address ?? '—',
                           showDivider: true),
                       SgDetailRow(
-                        'Hire date',
+                        context.l10n.hireDate,
                         d.hireDate != null
                             ? df.format(d.hireDate!.toLocal())
                             : '—',
                         showDivider: true,
                       ),
                       SgDetailRow(
-                        'Experience',
+                        context.l10n.experience,
                         d.yearsExperience != null
                             ? '${d.yearsExperience} yrs'
                             : '—',
                         showDivider: true,
                       ),
                       SgDetailRow(
-                        'Emergency',
+                        context.l10n.emergency,
                         [
                           d.emergencyContactName,
                           d.emergencyContact,
@@ -715,32 +715,32 @@ class _PerformanceCard extends ConsumerWidget {
           child: Column(
             children: [
               SgDetailRow(
-                'Trips',
+                context.l10n.trips,
                 '${p.completedTrips} / ${p.totalTrips}',
                 showDivider: true,
               ),
               SgDetailRow(
-                'Completion',
+                context.l10n.completion,
                 '${p.completionRate.toStringAsFixed(0)}%',
                 showDivider: true,
               ),
               SgDetailRow(
-                'Revenue',
+                context.l10n.revenue,
                 p.totalRevenue.toStringAsFixed(0),
                 showDivider: true,
               ),
               SgDetailRow(
-                'Violations',
+                context.l10n.violations,
                 '${p.violationCount}',
                 showDivider: true,
               ),
               SgDetailRow(
-                'Present days',
+                context.l10n.presentDays,
                 '${p.attendancePresentCount}',
                 showDivider: true,
               ),
               SgDetailRow(
-                'Rating',
+                context.l10n.rating,
                 p.rating != null ? p.rating!.toStringAsFixed(1) : '—',
               ),
             ],

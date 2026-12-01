@@ -482,7 +482,7 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
                 final age = sync == null
                     ? context.l10n.noSyncYet
                     : context.l10n.sAgo(DateTime.now().difference(sync).inSeconds);
-                return 'Realtime: $status · Last update $age';
+                return context.l10n.realtimeLastUpdate(status, age);
               }(),
               child: Icon(
                 Icons.circle,

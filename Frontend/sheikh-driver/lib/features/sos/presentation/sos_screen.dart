@@ -5,10 +5,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:sheikh_go_driver/l10n/generated/app_localizations.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/errors/error_handler.dart';
 import '../data/sos_api.dart';
+import '../../../core/l10n/l10n.dart';
 
 class SosScreen extends ConsumerStatefulWidget {
   const SosScreen({super.key});
@@ -120,8 +120,7 @@ class _SosScreenState extends ConsumerState<SosScreen> {
       if (!mounted) return;
       setState(() {
         _sending = false;
-        _error = 'SOS could not reach the server: ${ErrorHandler.message(e)} '
-            'Call for help directly below.';
+        _error = context.l10n.sosCouldNotReachServerCall(ErrorHandler.message(e));
       });
     }
   }

@@ -508,7 +508,7 @@ class SgErrorView extends StatelessWidget {
         ),
       _ => (
           Icons.cloud_off_rounded,
-          'Something went wrong',
+          context.l10n.somethingWentWrong,
         ),
     };
     return SgEmptyState(

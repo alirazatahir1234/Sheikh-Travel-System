@@ -55,7 +55,7 @@ class _AiAssistantHomeScreenState extends State<AiAssistantHomeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _PromptCard(onTap: () => _openChat('What is my fleet status?')),
+                  _PromptCard(onTap: () => _openChat(context.l10n.whatIsMyFleetStatus)),
                   const SizedBox(height: 16),
                   GridView.count(
                     crossAxisCount: 2,

@@ -141,10 +141,10 @@ class SecurityPermissionsScreen extends ConsumerWidget {
   }
 
   String _levelLabel(FleetSession session) {
-    if (session.hasRole(FleetRole.superAdmin)) return 'Platform';
+    if (session.hasRole(FleetRole.superAdmin)) return L10n.current.platform;
     if (session.hasRole(FleetRole.tenantAdmin) ||
         session.hasRole(FleetRole.owner)) {
-      return 'Company';
+      return L10n.current.company2;
     }
     if (session.hasAnyRole(const [
       FleetRole.fleetManager,
@@ -154,7 +154,7 @@ class SecurityPermissionsScreen extends ConsumerWidget {
     ])) {
       return 'Operations';
     }
-    if (session.isDriverSession) return 'Driver';
-    return 'Standard';
+    if (session.isDriverSession) return L10n.current.driver;
+    return L10n.current.standard;
   }
 }

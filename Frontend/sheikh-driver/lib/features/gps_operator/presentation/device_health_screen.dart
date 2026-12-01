@@ -45,15 +45,15 @@ class DeviceHealthScreen extends ConsumerWidget {
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
-              const SgSectionTitle('Tracker'),
+              SgSectionTitle(context.l10n.tracker),
               const SizedBox(height: 8),
               SgCard(
                 child: Column(
                   children: [
                     _row(context, 'Device', info.deviceName ?? info.uniqueId ?? '—'),
-                    _row(context, 'IMEI / Unique ID', info.uniqueId ?? '—'),
+                    _row(context, context.l10n.imeiUniqueId, info.uniqueId ?? '—'),
                     _row(context, 'Model', info.modelName ?? info.brandName ?? '—'),
-                    _row(context, 'Status', info.gpsOnline ? 'Online' : 'Offline'),
+                    _row(context, 'Status', info.gpsOnline ? context.l10n.online : context.l10n.offline),
                     _row(
                       context,
                       'Last seen',
@@ -77,7 +77,7 @@ class DeviceHealthScreen extends ConsumerWidget {
                       'Ignition',
                       info.lastIgnition == null
                           ? '—'
-                          : (info.lastIgnition! ? 'On' : 'Off'),
+                          : (info.lastIgnition! ? context.l10n.onLabel : context.l10n.offLabel),
                     ),
                     _row(
                       context,

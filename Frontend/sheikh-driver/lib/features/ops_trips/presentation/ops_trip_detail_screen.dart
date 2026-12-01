@@ -129,44 +129,44 @@ class OpsTripDetailScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 12),
-            const SgSectionTitle('Route'),
+            SgSectionTitle(context.l10n.route),
             const SizedBox(height: 8),
             SgCard(
               child: Column(
                 children: [
-                  _Row('Pickup', t.pickupAddress ?? '—'),
-                  _Row('Destination', t.destinationAddress ?? '—'),
-                  _Row('Route', t.routeName ?? '—'),
-                  _Row('Type', t.tripType),
-                  _Row('Priority', t.priority),
-                  _Row('Passengers', '${t.passengerCount}'),
+                  _Row(context.l10n.pickup, t.pickupAddress ?? '—'),
+                  _Row(context.l10n.destination, t.destinationAddress ?? '—'),
+                  _Row(context.l10n.route, t.routeName ?? '—'),
+                  _Row(context.l10n.type, t.tripType),
+                  _Row(context.l10n.priority, t.priority),
+                  _Row(context.l10n.passengers, '${t.passengerCount}'),
                 ],
               ),
             ),
             const SizedBox(height: 12),
-            const SgSectionTitle('Assignment'),
+            SgSectionTitle(context.l10n.assignment),
             const SizedBox(height: 8),
             SgCard(
               child: Column(
                 children: [
                   _Row(
-                    'Driver',
-                    t.driverName ?? 'Unassigned',
+                    context.l10n.driver,
+                    t.driverName ?? context.l10n.unassigned,
                     onTap: t.driverId != null
                         ? () => context.push('/more/drivers/${t.driverId}')
                         : null,
                   ),
                   _Row(
-                    'Vehicle',
-                    t.vehicleName ?? 'Unassigned',
+                    context.l10n.vehicleIdLabel,
+                    t.vehicleName ?? context.l10n.unassigned,
                     onTap: t.vehicleId != null
                         ? () => context.push('/fleet/vehicles/${t.vehicleId}')
                         : null,
                   ),
-                  _Row('GPS', t.gpsOnline ? 'Online' : 'Offline'),
-                  _Row('Open alerts', '${t.openAlertCount}'),
+                  _Row('GPS', t.gpsOnline ? context.l10n.online : context.l10n.offline),
+                  _Row(context.l10n.openAlerts, '${t.openAlertCount}'),
                   if (t.driverNotes != null && t.driverNotes!.isNotEmpty)
-                    _Row('Notes', t.driverNotes!),
+                    _Row(context.l10n.attendanceNotes, t.driverNotes!),
                 ],
               ),
             ),
@@ -192,7 +192,7 @@ class OpsTripDetailScreen extends ConsumerWidget {
             ),
             if (t.timeline.isNotEmpty) ...[
               const SizedBox(height: 12),
-              const SgSectionTitle('Timeline'),
+              SgSectionTitle(context.l10n.timeline),
               const SizedBox(height: 8),
               SgCard(
                 child: Column(

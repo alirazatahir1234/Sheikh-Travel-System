@@ -92,7 +92,7 @@ class _GeofenceDetailState extends ConsumerState<_GeofenceDetail> {
     final p = context.sg;
     final z = widget.zone;
     final shape = z.isCircle
-        ? 'Circle · ${z.radiusMeters.toStringAsFixed(0)} m radius'
+        ? context.l10n.circleMRadius(z.radiusMeters.toStringAsFixed(0))
         : (z.areaType.toLowerCase().contains('rect') ? 'Rectangle' : 'Polygon');
 
     return ListView(
@@ -164,10 +164,10 @@ class _GeofenceDetailState extends ConsumerState<_GeofenceDetail> {
           SgErrorView(message: _error!, onRetry: _load),
         ] else ...[
           const SizedBox(height: 16),
-          const SgSectionTitle('Vehicles in this zone'),
+          SgSectionTitle(context.l10n.vehiclesInThisZone),
           ..._section(
             _states,
-            empty: 'No vehicle state yet — appears after the next position.',
+            empty: context.l10n.noVehicleStateYetAppearsAfter,
             build: (s) => ListTile(
               dense: true,
               contentPadding: EdgeInsets.zero,
@@ -189,10 +189,10 @@ class _GeofenceDetailState extends ConsumerState<_GeofenceDetail> {
             ),
           ),
           const SizedBox(height: 12),
-          const SgSectionTitle('Assigned'),
+          SgSectionTitle(context.l10n.assigned),
           ..._section(
             _assignments,
-            empty: 'Not assigned to any vehicle, branch, or department.',
+            empty: context.l10n.notAssignedToAnyVehicleBranch,
             build: (a) => ListTile(
               dense: true,
               contentPadding: EdgeInsets.zero,
@@ -206,10 +206,10 @@ class _GeofenceDetailState extends ConsumerState<_GeofenceDetail> {
             ),
           ),
           const SizedBox(height: 12),
-          const SgSectionTitle('Recent events (7 days)'),
+          SgSectionTitle(context.l10n.recentEvents7Days),
           ..._section(
             _events,
-            empty: 'No enter/exit events in the last 7 days.',
+            empty: context.l10n.noEnterExitEventsInLast,
             build: (e) => ListTile(
               dense: true,
               contentPadding: EdgeInsets.zero,

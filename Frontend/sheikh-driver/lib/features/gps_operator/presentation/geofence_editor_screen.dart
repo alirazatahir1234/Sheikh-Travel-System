@@ -165,16 +165,16 @@ class _GeofenceEditorScreenState extends ConsumerState<GeofenceEditorScreen> {
 
   String get _hint => switch (_shape) {
         _Shape.circle => _center == null
-            ? 'Tap the map to place the centre.'
-            : 'Drag the pin to move · slider sets radius.',
+            ? context.l10n.tapMapToPlaceCentre
+            : context.l10n.dragPinToMoveSliderSets,
         _Shape.polygon => _vertices.length < 3
-            ? 'Tap to add points (${_vertices.length}/3 minimum).'
-            : 'Shape closed · ${_vertices.length} points. Drag points to adjust.',
+            ? context.l10n.tapToAddPoints3Minimum(_vertices.length)
+            : context.l10n.shapeClosedPointsDragPointsTo(_vertices.length),
         _Shape.rectangle => _rectStart != null
-            ? 'Tap the opposite corner.'
+            ? context.l10n.tapOppositeCorner
             : (_vertices.isEmpty
-                ? 'Tap one corner, then the opposite corner.'
-                : 'Drag a corner to resize.'),
+                ? context.l10n.tapOneCornerThenOppositeCorner
+                : context.l10n.dragCornerToResize),
       };
 
   Future<void> _save() async {

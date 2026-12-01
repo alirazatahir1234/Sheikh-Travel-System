@@ -298,29 +298,28 @@ class _EmptyVehiclesSliver extends StatelessWidget {
     final (icon, title, subtitle) = !loadFailed
         ? (
             Icons.directions_car_outlined,
-            hasFilters ? 'No Vehicles Found' : 'No vehicles in fleet',
+            hasFilters ? 'No Vehicles Found' : context.l10n.noVehiclesInFleet,
             hasFilters
-                ? 'Try clearing search or filters.'
-                : '0 vehicles — vehicles for this tenant will appear here once added.',
+                ? context.l10n.tryClearingSearchOrFilters
+                : context.l10n.n0VehiclesVehiclesForThisTenant,
           )
         : switch (kind) {
             ApiErrorKind.unauthorized => (
                 Icons.lock_clock_outlined,
                 'Session expired',
-                loadError ?? 'Session expired — please sign in again.',
+                loadError ?? context.l10n.sessionExpiredPleaseSignInAgain2,
               ),
             ApiErrorKind.forbidden => (
                 Icons.lock_outline_rounded,
                 'Access restricted',
                 loadError ??
-                    'Access restricted — your account role or tenant plan does not include this permission. '
-                        'Try signing out and back in if permissions were recently updated.',
+                    context.l10n.accessRestrictedYourAccountRoleOr,
               ),
             _ => (
                 Icons.cloud_off_outlined,
-                'Could not load vehicles',
+                context.l10n.couldNotLoadVehicles,
                 loadError ??
-                    'Server unavailable — check your connection and pull to refresh.',
+                    context.l10n.serverUnavailableCheckYourConnectionAnd,
               ),
           };
     return SliverFillRemaining(
@@ -375,15 +374,15 @@ class _LiveTrackingHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final hasLive = liveVehicleCount > 0;
     final color = hasLive ? const Color(0xFF16A34A) : const Color(0xFF64748B);
-    final title = hasLive ? 'Live tracking' : 'No live vehicles';
+    final title = hasLive ? 'Live tracking' : context.l10n.noLiveVehicles;
     final subtitle = hasLive
         ? '$liveVehicleCount vehicle${liveVehicleCount == 1 ? '' : 's'} connected'
             '${lastGpsAt != null ? ' · GPS ${_relative(lastGpsAt!)}' : ''}'
-        : 'No vehicles currently reporting';
+        : context.l10n.noVehiclesCurrentlyReporting;
 
     final fleetLine = lastFleetRefreshAt == null
-        ? 'Fleet data not loaded yet'
-        : 'Fleet data updated ${_relative(lastFleetRefreshAt!)}';
+        ? context.l10n.fleetDataNotLoadedYet
+        : context.l10n.fleetDataUpdated(_relative(lastFleetRefreshAt!));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

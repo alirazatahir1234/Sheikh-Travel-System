@@ -229,7 +229,7 @@ class _CreateRequestSheetState extends ConsumerState<_CreateRequestSheet> {
             SgSheetTextFormField(
               controller: _desc,
               label: context.l10n.description,
-              hint: 'Describe the issue (min 10 chars)',
+              hint: context.l10n.describeIssueMin10Chars,
               maxLines: 4,
             ),
             const SizedBox(height: 8),
@@ -379,7 +379,7 @@ class _CreateWorkOrderSheetState extends ConsumerState<_CreateWorkOrderSheet> {
             SgSheetTextFormField(
               controller: _service,
               label: context.l10n.serviceType,
-              hint: 'e.g. Oil Change',
+              hint: context.l10n.eGOilChange,
             ),
             const SizedBox(height: 8),
             SgSheetTextFormField(

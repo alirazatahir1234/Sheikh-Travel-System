@@ -14,17 +14,17 @@ import '../../../core/l10n/l10n.dart';
 enum AssignPickerContext { driver, booking, trip, vehicle }
 
 String _vehicleSubtitle(AssignPickerContext ctx) => switch (ctx) {
-      AssignPickerContext.driver => 'Select a vehicle for this driver',
-      AssignPickerContext.booking => 'Select a vehicle for this booking',
-      AssignPickerContext.trip => 'Select a vehicle for this trip',
-      AssignPickerContext.vehicle => 'Select a vehicle',
+      AssignPickerContext.driver => L10n.current.selectVehicleForThisDriver,
+      AssignPickerContext.booking => L10n.current.selectVehicleForThisBooking,
+      AssignPickerContext.trip => L10n.current.selectVehicleForThisTrip,
+      AssignPickerContext.vehicle => L10n.current.selectVehicle,
     };
 
 String _driverSubtitle(AssignPickerContext ctx) => switch (ctx) {
-      AssignPickerContext.driver => 'Select a driver',
-      AssignPickerContext.booking => 'Select a driver for this booking',
-      AssignPickerContext.trip => 'Select a driver for this trip',
-      AssignPickerContext.vehicle => 'Select a driver for this vehicle',
+      AssignPickerContext.driver => L10n.current.selectDriver,
+      AssignPickerContext.booking => L10n.current.selectDriverForThisBooking,
+      AssignPickerContext.trip => L10n.current.selectDriverForThisTrip,
+      AssignPickerContext.vehicle => L10n.current.selectDriverForThisVehicle,
     };
 
 Future<int?> pickDriverId(

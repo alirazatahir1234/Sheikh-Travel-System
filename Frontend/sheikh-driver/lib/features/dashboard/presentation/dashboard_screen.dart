@@ -333,16 +333,15 @@ class DashboardScreen extends ConsumerWidget {
     }
     for (final msg in data.sectionErrors.values) {
       if (ErrorHandler.classifyMessage(msg) == ApiErrorKind.network) {
-        return 'Server unavailable — check your connection. ($msg)';
+        return L10n.current.serverUnavailableCheckYourConnection(msg);
       }
     }
     final keys = data.sectionErrors.keys.toList()..sort();
     final critical = keys.where((k) => k == 'fleet' || k == 'gps').toList();
     if (critical.isNotEmpty) {
-      return 'Could not load ${critical.join(' & ')}: '
-          '${keys.join(', ')}. Pull to refresh.';
+      return L10n.current.couldNotLoadPullToRefresh(critical.join(' & '), keys.join(', '));
     }
-    return 'Some sections could not load: ${keys.join(', ')}. Pull to refresh.';
+    return L10n.current.someSectionsCouldNotLoadPull(keys.join(', '));
   }
 
   static bool _fleetDataMissing(

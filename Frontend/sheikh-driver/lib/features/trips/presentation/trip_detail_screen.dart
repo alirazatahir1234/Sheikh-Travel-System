@@ -100,11 +100,11 @@ class _TripDetailContentState extends ConsumerState<_TripDetailContent> {
   }
 
   String _successMessage(String action) => switch (action) {
-        'Accept' || 'Start' => 'Trip accepted. Navigate to pickup.',
-        'Arrived' => 'Arrived at pickup. Notify passenger to board.',
-        'Onboard' => 'Passenger onboard. Navigate to drop-off.',
-        'Complete' => 'Trip completed successfully.',
-        'Reject' => 'Trip declined.',
+        'Accept' || 'Start' => context.l10n.tripAcceptedNavigateToPickup,
+        'Arrived' => context.l10n.arrivedAtPickupNotifyPassengerTo,
+        'Onboard' => context.l10n.passengerOnboardNavigateToDropOff,
+        'Complete' => context.l10n.tripCompletedSuccessfully,
+        'Reject' => context.l10n.tripDeclined,
         _ => '$action successful',
       };
 
@@ -113,7 +113,7 @@ class _TripDetailContentState extends ConsumerState<_TripDetailContent> {
     final reason = await showSgTextEntrySheet(
       context,
       title: context.l10n.reasonForRejection,
-      hint: 'Why are you rejecting this trip?',
+      hint: context.l10n.whyAreYouRejectingThisTrip,
       textCapitalization: TextCapitalization.sentences,
       maxLines: 3,
     );
@@ -260,16 +260,16 @@ class _TripDetailContentState extends ConsumerState<_TripDetailContent> {
             padding: const EdgeInsets.all(AppSpacing.md),
             child: Column(
               children: [
-                _InfoGridRow('Customer', latest.customerName),
+                _InfoGridRow(context.l10n.customer2, latest.customerName),
                 _InfoGridRow(
-                  'Vehicle',
-                  latest.vehicleName ?? 'Not assigned',
+                  context.l10n.vehicleIdLabel,
+                  latest.vehicleName ?? context.l10n.notAssigned,
                 ),
                 _InfoGridRow(
-                  'Fare',
+                  context.l10n.fare,
                   'PKR ${NumberFormat('#,##0.00').format(latest.totalAmount)}',
                 ),
-                _InfoGridRow('Source', latest.source, isLast: true),
+                _InfoGridRow(context.l10n.source, latest.source, isLast: true),
               ],
             ),
           ),

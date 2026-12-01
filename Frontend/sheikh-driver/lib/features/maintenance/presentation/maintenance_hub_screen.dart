@@ -173,17 +173,17 @@ class _DashboardTab extends ConsumerWidget {
                 children: [
                   Row(
                     children: [
-                      _Kpi('Due', '${kpis.dueForService}'),
-                      _Kpi('In shop', '${kpis.underMaintenance}'),
-                      _Kpi('Overdue', '${kpis.overdueServices}'),
-                      _Kpi('Pending', '${kpis.pendingRequests}'),
+                      _Kpi(context.l10n.due, '${kpis.dueForService}'),
+                      _Kpi(context.l10n.inShop, '${kpis.underMaintenance}'),
+                      _Kpi(context.l10n.overdue, '${kpis.overdueServices}'),
+                      _Kpi(context.l10n.pending, '${kpis.pendingRequests}'),
                     ],
                   ),
                   const SizedBox(height: 10),
                   Row(
                     children: [
-                      _Kpi('Active WO', '${kpis.activeWorkOrders}'),
-                      _Kpi('Vehicles', '${kpis.totalVehicles}'),
+                      _Kpi(context.l10n.activeWo, '${kpis.activeWorkOrders}'),
+                      _Kpi(context.l10n.vehicles, '${kpis.totalVehicles}'),
                       Expanded(
                         child: Column(
                           children: [

@@ -81,7 +81,7 @@ class FleetStatsStrip extends StatelessWidget {
           ),
           ('Trips', '${data.trips?.total ?? 0}', AppColors.success),
           (
-            'Maint.',
+            L10n.current.maint,
             '${data.fleet?.maintenanceDue ?? data.maintenance?.dueForService ?? 0}',
             AppColors.warning
           ),
@@ -106,7 +106,7 @@ class OpsKpiGridCard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SgSectionTitle('Today at a glance'),
+        SgSectionTitle(context.l10n.todayAtGlance),
         const SizedBox(height: 8),
         ChunkedGrid(
           crossAxisCount: 2,
@@ -134,7 +134,7 @@ class OpsKpiGridCard extends StatelessWidget {
             context,
             title: context.l10n.availableDrivers,
             value: '${data.driverStats?.available ?? 0}',
-            detail: 'Ready to assign',
+            detail: context.l10n.readyToAssign,
             color: AppColors.success,
             route: '/more/drivers',
           ),
@@ -142,7 +142,7 @@ class OpsKpiGridCard extends StatelessWidget {
             context,
             title: context.l10n.alerts,
             value: '${data.alerts?.active ?? data.alertEvents.length}',
-            detail: 'View all →',
+            detail: context.l10n.viewAll4,
             color: AppColors.error,
             route: '/alerts',
           ),
@@ -181,7 +181,7 @@ class OpsKpiGridCard extends StatelessWidget {
             context,
             title: context.l10n.alerts,
             value: '${data.alerts?.active ?? data.alertEvents.length} Active',
-            detail: 'View all →',
+            detail: context.l10n.viewAll4,
             color: AppColors.error,
             route: '/alerts',
           ),
@@ -190,7 +190,7 @@ class OpsKpiGridCard extends StatelessWidget {
             title: context.l10n.maintenance,
             value:
                 '${data.maintenance?.dueForService ?? data.fleet?.maintenanceDue ?? 0} Due',
-            detail: 'View all →',
+            detail: context.l10n.viewAll4,
             color: AppColors.warning,
             route: '/more/maintenance',
           ),
@@ -256,7 +256,7 @@ class MapSummaryCard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SgSectionTitle('Live fleet'),
+        SgSectionTitle(context.l10n.liveFleet),
         const SizedBox(height: 8),
         SgCard(
           onTap: () => context.push('/fleet/map'),
@@ -491,7 +491,7 @@ class AttentionVehiclesCard extends StatelessWidget {
       children: [
         Row(
           children: [
-            const Expanded(child: SgSectionTitle('Vehicles Needing Attention')),
+            Expanded(child: SgSectionTitle(context.l10n.vehiclesNeedingAttention)),
             TextButton(
               onPressed: () => context.push('/fleet'),
               style: TextButton.styleFrom(

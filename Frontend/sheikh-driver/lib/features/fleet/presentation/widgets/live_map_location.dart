@@ -1,5 +1,6 @@
 import '../../data/fleet_api.dart';
 import '../../domain/fleet_models.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// Rounds a coordinate to ~10 m resolution so the geocode cache isn't
 /// invalidated by tiny GPS drift between consecutive position updates.
@@ -128,7 +129,7 @@ LiveMapLocationDisplay buildLiveMapLocationDisplay({
   if (waiting && (address == null || address.isEmpty)) {
     return LiveMapLocationDisplay(
       primary: null,
-      secondary: 'Resolving exact location…',
+      secondary: L10n.current.resolvingExactLocation,
       coords: coords,
       isUnavailable: false,
       isResolving: true,

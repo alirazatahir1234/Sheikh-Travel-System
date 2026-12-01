@@ -377,7 +377,7 @@ class _MapUnavailablePlaceholder extends StatelessWidget {
   Widget build(BuildContext context) {
     final subtitle = canNavigate
         ? 'Navigate still works from the address.'
-        : 'This trip has no pickup or drop-off coordinates.';
+        : context.l10n.thisTripHasNoPickupOr;
     return GestureDetector(
       onTap: onTap,
       child: ColoredBox(

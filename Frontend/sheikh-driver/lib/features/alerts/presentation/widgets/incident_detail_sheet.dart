@@ -307,7 +307,7 @@ class _IncidentDetailSheetState extends ConsumerState<IncidentDetailSheet> {
             SgSheetTextFormField(
               controller: _notes,
               label: context.l10n.resolutionNotes,
-              hint: 'Resolution notes…',
+              hint: context.l10n.resolutionNotes2,
               maxLines: 3,
               textCapitalization: TextCapitalization.sentences,
             ),

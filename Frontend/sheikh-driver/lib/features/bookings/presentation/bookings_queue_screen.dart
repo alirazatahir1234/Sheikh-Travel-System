@@ -45,11 +45,11 @@ class BookingsQueueScreen extends ConsumerWidget {
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
                     child: Row(
                       children: [
-                        _Mini('Queue',
+                        _Mini(context.l10n.queue,
                             '${state.pendingCount + state.confirmedCount}'),
-                        _Mini('Pending', '${state.pendingCount}'),
-                        _Mini('Confirmed', '${state.confirmedCount}'),
-                        _Mini('Unassigned', '${state.unassignedCount}'),
+                        _Mini(context.l10n.pending, '${state.pendingCount}'),
+                        _Mini(context.l10n.confirmed, '${state.confirmedCount}'),
+                        _Mini(context.l10n.unassigned, '${state.unassignedCount}'),
                       ],
                     ),
                   ),

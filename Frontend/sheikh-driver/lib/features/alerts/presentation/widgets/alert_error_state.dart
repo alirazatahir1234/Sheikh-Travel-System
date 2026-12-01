@@ -29,9 +29,8 @@ class AlertErrorState extends StatelessWidget {
           ErrorHandler.message(error!),
         ),
       _ => (
-          "Couldn't Load Alerts",
-          "We couldn't fetch the latest alerts. Please check your "
-              'internet connection and try again.',
+          context.l10n.couldnTLoadAlerts,
+          context.l10n.weCouldnTFetchLatestAlerts,
         ),
     };
 

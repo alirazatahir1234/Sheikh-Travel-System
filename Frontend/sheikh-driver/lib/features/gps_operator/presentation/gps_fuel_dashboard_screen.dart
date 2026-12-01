@@ -82,7 +82,7 @@ class _GpsFuelDashboardScreenState
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                     children: [
-                      const SgSectionTitle('Today'),
+                      SgSectionTitle(context.l10n.today2),
                       const SizedBox(height: 8),
                       Wrap(
                         spacing: 10,

@@ -165,19 +165,19 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
   String _presetLabel(_HistoryPreset preset) {
     switch (preset) {
       case _HistoryPreset.today:
-        return 'Today';
+        return context.l10n.today2;
       case _HistoryPreset.yesterday:
-        return 'Yesterday';
+        return context.l10n.yesterday;
       case _HistoryPreset.hours24:
-        return 'Last 24 hours';
+        return context.l10n.last24Hours;
       case _HistoryPreset.days3:
-        return 'Last 3 days';
+        return context.l10n.last3Days;
       case _HistoryPreset.days7:
-        return 'Last 7 days';
+        return context.l10n.last7Days;
       case _HistoryPreset.hours6:
-        return 'Last 6 hours';
+        return context.l10n.last6Hours;
       case _HistoryPreset.custom:
-        return 'Custom range';
+        return context.l10n.customRange;
     }
   }
 
@@ -1088,7 +1088,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
           _bundle = null;
           _playbackPoints = const [];
           _error =
-              'No GPS positions were recorded for this vehicle during the selected period.';
+              context.l10n.noGpsPositionsWereRecordedFor;
         });
         _refreshSpinController.stop();
         _refreshSpinController.value = 0;
@@ -1198,14 +1198,14 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
 
   String _friendlyError(Object e) {
     if (e is ForbiddenException) {
-      return 'You do not have permission to view GPS trip history.';
+      return context.l10n.youDoNotHavePermissionTo3;
     }
     final msg = ErrorHandler.message(e);
     final lower = msg.toLowerCase();
     if (lower.contains('403') ||
         lower.contains('forbidden') ||
         lower.contains('do not have permission')) {
-      return 'You do not have permission to view GPS trip history.';
+      return context.l10n.youDoNotHavePermissionTo3;
     }
     if (e is DioException) {
       final status = e.response?.statusCode;
@@ -1218,8 +1218,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
       if (timedOut) {
         // Long ranges name their stops on first load; those addresses are kept,
         // so a retry of the same range is usually much faster.
-        return 'This period is taking longer than usual to load. '
-            'Tap Retry, or choose a shorter range.';
+        return context.l10n.thisPeriodIsTakingLongerThan;
       }
     }
     return msg;
@@ -2282,7 +2281,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
           _infoRow('Heading', headingToCardinal(current.heading)),
           _infoRow('Address', playbackAddressLine(current)),
           _infoRow(
-            'Avg / Max',
+            context.l10n.avgMax,
             '${metrics.avgSpeedLabel} / ${metrics.maxSpeedLabel}',
           ),
         ],

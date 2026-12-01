@@ -139,10 +139,10 @@ class _DriversListBody extends ConsumerWidget {
   final Future<void> Function() onClearFilters;
 
   static String _statusLabel(String? s) => switch (s) {
-        null => 'All',
-        'OnTrip' => 'On trip',
-        'OffDuty' => 'Off duty',
-        'OnLeave' => 'On leave',
+        null => L10n.current.all,
+        'OnTrip' => L10n.current.onTrip,
+        'OffDuty' => L10n.current.offDuty,
+        'OnLeave' => L10n.current.onLeave,
         _ => s,
       };
 

@@ -262,7 +262,7 @@ class _OwnerBreakdownCard extends StatelessWidget {
               _BreakdownRow(
                 icon: Icons.timeline_outlined,
                 label: context.l10n.dailySplit,
-                value: 'Estimated (settlements allocated by trip gross)',
+                value: context.l10n.estimatedSettlementsAllocatedByTripGross,
                 isLast: true,
               ),
           ],

@@ -52,16 +52,16 @@ class _MaintenanceRequestDetailScreenState
     final reason = await showSgTextEntrySheet(
       context,
       title: context.l10n.rejectionReason,
-      hint: 'Why is this request rejected?',
+      hint: context.l10n.whyIsThisRequestRejected,
       maxLines: 3,
     );
-    if (reason == null || reason.trim().isEmpty) return;
+    if (reason == null || reason.trim().isEmpty || !mounted) return;
     await _run(
       () => ref.read(maintenanceApiProvider).rejectRequest(
             widget.requestId,
             reason: reason.trim(),
           ),
-      ok: 'Request rejected',
+      ok: context.l10n.requestRejected,
     );
   }
 
@@ -73,7 +73,7 @@ class _MaintenanceRequestDetailScreenState
       if (mounted) {
         unawaited(context.push('/fleet/maintenance/work-orders/$woId'));
       }
-    }, ok: 'Converted to work order');
+    }, ok: context.l10n.convertedToWorkOrder);
   }
 
   @override
@@ -132,30 +132,30 @@ class _MaintenanceRequestDetailScreenState
               child: Column(
                 children: [
                   _Row(
-                    'Vehicle',
+                    context.l10n.vehicleIdLabel,
                     r.vehicleName ?? r.vehicleRegistration ?? '#${r.vehicleId}',
                   ),
-                  _Row('Driver', r.driverName ?? '—'),
-                  _Row('Type', r.requestType),
-                  _Row('Category', r.issueCategory),
-                  _Row('Priority', r.priority),
-                  _Row('Date', df.format(r.requestDate.toLocal())),
+                  _Row(context.l10n.driver, r.driverName ?? '—'),
+                  _Row(context.l10n.type, r.requestType),
+                  _Row(context.l10n.category, r.issueCategory),
+                  _Row(context.l10n.priority, r.priority),
+                  _Row(context.l10n.date, df.format(r.requestDate.toLocal())),
                   if (r.breakdownLocation != null &&
                       r.breakdownLocation!.isNotEmpty)
-                    _Row('Location', r.breakdownLocation!),
+                    _Row(context.l10n.location, r.breakdownLocation!),
                   if (r.driverRemarks != null && r.driverRemarks!.isNotEmpty)
-                    _Row('Driver notes', r.driverRemarks!),
-                  if (r.branchName != null) _Row('Branch', r.branchName!),
+                    _Row(context.l10n.driverNotes, r.driverRemarks!),
+                  if (r.branchName != null) _Row(context.l10n.branch2, r.branchName!),
                   if (r.workOrderId != null)
-                    _Row('Work order', '#${r.workOrderId}'),
+                    _Row(context.l10n.workOrder, '#${r.workOrderId}'),
                   if (r.approvedBy != null)
                     _Row(
-                      'Approved',
+                      context.l10n.approved,
                       '${r.approvedBy}${r.approvedAt != null ? ' · ${df.format(r.approvedAt!.toLocal())}' : ''}',
                     ),
                   if (r.rejectionReason != null)
-                    _Row('Rejection', r.rejectionReason!),
-                  if (r.rejectedBy != null) _Row('Rejected by', r.rejectedBy!),
+                    _Row(context.l10n.rejection, r.rejectionReason!),
+                  if (r.rejectedBy != null) _Row(context.l10n.rejectedBy, r.rejectedBy!),
                 ],
               ),
             ),
@@ -185,7 +185,7 @@ class _MaintenanceRequestDetailScreenState
                     () => ref
                         .read(maintenanceApiProvider)
                         .approveRequest(widget.requestId),
-                    ok: 'Request approved',
+                    ok: context.l10n.requestApproved,
                   ),
                   child: Text(context.l10n.approve),
                 ),
@@ -311,30 +311,30 @@ class _WorkOrderDetailScreenState extends ConsumerState<WorkOrderDetailScreen> {
               child: Column(
                 children: [
                   _Row(
-                    'Vehicle',
+                    context.l10n.vehicleIdLabel,
                     w.vehicleName ?? w.vehicleRegistration ?? '#${w.vehicleId}',
                   ),
-                  if (w.driverName != null) _Row('Driver', w.driverName!),
-                  _Row('Workshop', w.workshopName ?? '—'),
-                  _Row('Technician', w.technicianName ?? '—'),
-                  _Row('Priority', w.priority ?? '—'),
-                  _Row('Type', w.maintenanceType ?? '—'),
-                  _Row('Labor', formatPkr(w.laborCost)),
-                  _Row('Parts', formatPkr(w.partsCost)),
-                  _Row('Total cost', formatPkr(w.totalCost)),
-                  _Row('Created', df.format(w.createdAt.toLocal())),
+                  if (w.driverName != null) _Row(context.l10n.driver, w.driverName!),
+                  _Row(context.l10n.workshop, w.workshopName ?? '—'),
+                  _Row(context.l10n.technician, w.technicianName ?? '—'),
+                  _Row(context.l10n.priority, w.priority ?? '—'),
+                  _Row(context.l10n.type, w.maintenanceType ?? '—'),
+                  _Row(context.l10n.labor, formatPkr(w.laborCost)),
+                  _Row(context.l10n.parts, formatPkr(w.partsCost)),
+                  _Row(context.l10n.totalCost2, formatPkr(w.totalCost)),
+                  _Row(context.l10n.created, df.format(w.createdAt.toLocal())),
                   if (w.startDate != null)
-                    _Row('Start', df.format(w.startDate!.toLocal())),
+                    _Row(context.l10n.start, df.format(w.startDate!.toLocal())),
                   if (w.estimatedCompletionDate != null)
                     _Row(
                       'ETA',
                       df.format(w.estimatedCompletionDate!.toLocal()),
                     ),
                   if (w.completedAt != null)
-                    _Row('Completed', df.format(w.completedAt!.toLocal())),
+                    _Row(context.l10n.completed, df.format(w.completedAt!.toLocal())),
                   if (w.technicianNotes != null &&
                       w.technicianNotes!.isNotEmpty)
-                    _Row('Tech notes', w.technicianNotes!),
+                    _Row(context.l10n.techNotes, w.technicianNotes!),
                 ],
               ),
             ),

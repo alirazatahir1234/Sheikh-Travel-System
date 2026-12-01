@@ -124,6 +124,1242 @@ abstract class AppLocalizations {
   /// **'Go to dashboard'**
   String get goToDashboard;
 
+  /// No description provided for @granted.
+  ///
+  /// In en, this message translates to:
+  /// **'Granted'**
+  String get granted;
+
+  /// No description provided for @denied.
+  ///
+  /// In en, this message translates to:
+  /// **'Denied'**
+  String get denied;
+
+  /// No description provided for @blocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked'**
+  String get blocked;
+
+  /// No description provided for @restricted.
+  ///
+  /// In en, this message translates to:
+  /// **'Restricted'**
+  String get restricted;
+
+  /// No description provided for @limited.
+  ///
+  /// In en, this message translates to:
+  /// **'Limited'**
+  String get limited;
+
+  /// No description provided for @company2.
+  ///
+  /// In en, this message translates to:
+  /// **'Company'**
+  String get company2;
+
+  /// No description provided for @whyIsMyLocationShared.
+  ///
+  /// In en, this message translates to:
+  /// **'Why is my location shared?'**
+  String get whyIsMyLocationShared;
+
+  /// No description provided for @gpsPointsAreSharedWithYour.
+  ///
+  /// In en, this message translates to:
+  /// **'GPS points are shared with your organization for operations and safety while you are on duty or on an active trip. You can review tracking status under Location & GPS in Settings.'**
+  String get gpsPointsAreSharedWithYour;
+
+  /// No description provided for @whatHappensWhenIAmOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'What happens when I am offline?'**
+  String get whatHappensWhenIAmOffline;
+
+  /// No description provided for @attendanceFuelTripsInspectionsAndDocuments.
+  ///
+  /// In en, this message translates to:
+  /// **'Attendance, fuel, trips, inspections, and documents can be queued offline and sync when you reconnect. Failed items appear under Offline Sync with retry options.'**
+  String get attendanceFuelTripsInspectionsAndDocuments;
+
+  /// No description provided for @howDoITurnNotificationsOn.
+  ///
+  /// In en, this message translates to:
+  /// **'How do I turn notifications on or off?'**
+  String get howDoITurnNotificationsOn;
+
+  /// No description provided for @useQuickSettingsNotificationsOrAlerts.
+  ///
+  /// In en, this message translates to:
+  /// **'Use Quick Settings → Notifications (or Alerts) on the Settings screen. System permission may still be required on your device.'**
+  String get useQuickSettingsNotificationsOrAlerts;
+
+  /// No description provided for @whoDoIContactForAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Who do I contact for account access?'**
+  String get whoDoIContactForAccount;
+
+  /// No description provided for @contactYourFleetAdministratorForCredentials.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact your fleet administrator for credentials, corrections, or access requests. Use Contact Support for product or app issues when email is configured.'**
+  String get contactYourFleetAdministratorForCredentials;
+
+  /// No description provided for @initializing.
+  ///
+  /// In en, this message translates to:
+  /// **'Initializing…'**
+  String get initializing;
+
+  /// No description provided for @cameraPrototypeRunsOnIosAndroid.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera prototype runs on iOS/Android builds.'**
+  String get cameraPrototypeRunsOnIosAndroid;
+
+  /// No description provided for @couldnTLoadAlerts.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t Load Alerts'**
+  String get couldnTLoadAlerts;
+
+  /// No description provided for @weCouldnTFetchLatestAlerts.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t fetch the latest alerts. Please check your internet connection and try again.'**
+  String get weCouldnTFetchLatestAlerts;
+
+  /// No description provided for @syncedJustNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced just now'**
+  String get syncedJustNow;
+
+  /// No description provided for @completedInProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'{p0} Completed · {p1} In Progress'**
+  String completedInProgress(Object p0, Object p1);
+
+  /// No description provided for @noFuelLoggedToday.
+  ///
+  /// In en, this message translates to:
+  /// **'No fuel logged today'**
+  String get noFuelLoggedToday;
+
+  /// No description provided for @dueOverdue.
+  ///
+  /// In en, this message translates to:
+  /// **'{p0} Due · {p1} Overdue'**
+  String dueOverdue(Object p0, Object p1);
+
+  /// No description provided for @noVehicleAssigned.
+  ///
+  /// In en, this message translates to:
+  /// **'No vehicle assigned'**
+  String get noVehicleAssigned;
+
+  /// No description provided for @manageVehicles.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage vehicles'**
+  String get manageVehicles;
+
+  /// No description provided for @allTrips.
+  ///
+  /// In en, this message translates to:
+  /// **'All trips'**
+  String get allTrips;
+
+  /// No description provided for @allDrivers.
+  ///
+  /// In en, this message translates to:
+  /// **'All drivers'**
+  String get allDrivers;
+
+  /// No description provided for @fuelLogs.
+  ///
+  /// In en, this message translates to:
+  /// **'Fuel logs'**
+  String get fuelLogs;
+
+  /// No description provided for @maint.
+  ///
+  /// In en, this message translates to:
+  /// **'Maint.'**
+  String get maint;
+
+  /// No description provided for @readyToAssign.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready to assign'**
+  String get readyToAssign;
+
+  /// No description provided for @viewAll4.
+  ///
+  /// In en, this message translates to:
+  /// **'View all →'**
+  String get viewAll4;
+
+  /// No description provided for @passwordExpiresInD.
+  ///
+  /// In en, this message translates to:
+  /// **'Password expires in {p0}d'**
+  String passwordExpiresInD(Object p0);
+
+  /// No description provided for @whatIsMyFleetStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'What is my fleet status?'**
+  String get whatIsMyFleetStatus;
+
+  /// No description provided for @estimatedSettlementsAllocatedByTripGross.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated (settlements allocated by trip gross)'**
+  String get estimatedSettlementsAllocatedByTripGross;
+
+  /// No description provided for @circleMRadius.
+  ///
+  /// In en, this message translates to:
+  /// **'Circle · {p0} m radius'**
+  String circleMRadius(Object p0);
+
+  /// No description provided for @noVehicleStateYetAppearsAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'No vehicle state yet — appears after the next position.'**
+  String get noVehicleStateYetAppearsAfter;
+
+  /// No description provided for @notAssignedToAnyVehicleBranch.
+  ///
+  /// In en, this message translates to:
+  /// **'Not assigned to any vehicle, branch, or department.'**
+  String get notAssignedToAnyVehicleBranch;
+
+  /// No description provided for @noEnterExitEventsInLast.
+  ///
+  /// In en, this message translates to:
+  /// **'No enter/exit events in the last 7 days.'**
+  String get noEnterExitEventsInLast;
+
+  /// No description provided for @tapMapToPlaceCentre.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the map to place the centre.'**
+  String get tapMapToPlaceCentre;
+
+  /// No description provided for @dragPinToMoveSliderSets.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag the pin to move · slider sets radius.'**
+  String get dragPinToMoveSliderSets;
+
+  /// No description provided for @tapToAddPoints3Minimum.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to add points ({p0}/3 minimum).'**
+  String tapToAddPoints3Minimum(Object p0);
+
+  /// No description provided for @shapeClosedPointsDragPointsTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Shape closed · {p0} points. Drag points to adjust.'**
+  String shapeClosedPointsDragPointsTo(Object p0);
+
+  /// No description provided for @tapOppositeCorner.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the opposite corner.'**
+  String get tapOppositeCorner;
+
+  /// No description provided for @tapOneCornerThenOppositeCorner.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap one corner, then the opposite corner.'**
+  String get tapOneCornerThenOppositeCorner;
+
+  /// No description provided for @dragCornerToResize.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag a corner to resize.'**
+  String get dragCornerToResize;
+
+  /// No description provided for @showAllVehiclesOfflineMoreThan.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all vehicles offline more than 15 minutes'**
+  String get showAllVehiclesOfflineMoreThan;
+
+  /// No description provided for @showOverspeedVehiclesRightNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show overspeed vehicles right now'**
+  String get showOverspeedVehiclesRightNow;
+
+  /// No description provided for @summarizeTodaySGpsAlerts.
+  ///
+  /// In en, this message translates to:
+  /// **'Summarize today\'s GPS alerts'**
+  String get summarizeTodaySGpsAlerts;
+
+  /// No description provided for @whichVehiclesHaveLowBattery.
+  ///
+  /// In en, this message translates to:
+  /// **'Which vehicles have low battery?'**
+  String get whichVehiclesHaveLowBattery;
+
+  /// No description provided for @listGeofenceViolationsToday.
+  ///
+  /// In en, this message translates to:
+  /// **'List geofence violations today'**
+  String get listGeofenceViolationsToday;
+
+  /// No description provided for @circleM.
+  ///
+  /// In en, this message translates to:
+  /// **'Circle · {p0} m'**
+  String circleM(Object p0);
+
+  /// No description provided for @imeiUniqueId.
+  ///
+  /// In en, this message translates to:
+  /// **'IMEI / Unique ID'**
+  String get imeiUniqueId;
+
+  /// No description provided for @expiryDateOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Expiry date (optional)'**
+  String get expiryDateOptional;
+
+  /// No description provided for @tryClearingSearchOrFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Try clearing search or filters.'**
+  String get tryClearingSearchOrFilters;
+
+  /// No description provided for @n0VehiclesVehiclesForThisTenant.
+  ///
+  /// In en, this message translates to:
+  /// **'0 vehicles — vehicles for this tenant will appear here once added.'**
+  String get n0VehiclesVehiclesForThisTenant;
+
+  /// No description provided for @sessionExpiredPleaseSignInAgain2.
+  ///
+  /// In en, this message translates to:
+  /// **'Session expired — please sign in again.'**
+  String get sessionExpiredPleaseSignInAgain2;
+
+  /// No description provided for @accessRestrictedYourAccountRoleOr.
+  ///
+  /// In en, this message translates to:
+  /// **'Access restricted — your account role or tenant plan does not include this permission. Try signing out and back in if permissions were recently updated.'**
+  String get accessRestrictedYourAccountRoleOr;
+
+  /// No description provided for @couldNotLoadVehicles.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load vehicles'**
+  String get couldNotLoadVehicles;
+
+  /// No description provided for @noLiveVehicles.
+  ///
+  /// In en, this message translates to:
+  /// **'No live vehicles'**
+  String get noLiveVehicles;
+
+  /// No description provided for @noVehiclesCurrentlyReporting.
+  ///
+  /// In en, this message translates to:
+  /// **'No vehicles currently reporting'**
+  String get noVehiclesCurrentlyReporting;
+
+  /// No description provided for @fleetDataNotLoadedYet.
+  ///
+  /// In en, this message translates to:
+  /// **'Fleet data not loaded yet'**
+  String get fleetDataNotLoadedYet;
+
+  /// No description provided for @fleetDataUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Fleet data updated {p0}'**
+  String fleetDataUpdated(Object p0);
+
+  /// No description provided for @vehicleCannotBeAssigned.
+  ///
+  /// In en, this message translates to:
+  /// **'Vehicle cannot be assigned.'**
+  String get vehicleCannotBeAssigned;
+
+  /// No description provided for @avgMax.
+  ///
+  /// In en, this message translates to:
+  /// **'Avg / Max'**
+  String get avgMax;
+
+  /// No description provided for @distanceSoFar.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance so far'**
+  String get distanceSoFar;
+
+  /// No description provided for @unknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get unknown;
+
+  /// No description provided for @positionAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Position available'**
+  String get positionAvailable;
+
+  /// No description provided for @sosCouldNotReachServerCall.
+  ///
+  /// In en, this message translates to:
+  /// **'SOS could not reach the server: {p0} Call for help directly below.'**
+  String sosCouldNotReachServerCall(Object p0);
+
+  /// No description provided for @thisTripHasNoPickupOr.
+  ///
+  /// In en, this message translates to:
+  /// **'This trip has no pickup or drop-off coordinates.'**
+  String get thisTripHasNoPickupOr;
+
+  /// No description provided for @somethingWentWrong.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong'**
+  String get somethingWentWrong;
+
+  /// No description provided for @search.
+  ///
+  /// In en, this message translates to:
+  /// **'Search…'**
+  String get search;
+
+  /// No description provided for @noActiveFleetAlertsAtMoment.
+  ///
+  /// In en, this message translates to:
+  /// **'No active fleet alerts at the moment.'**
+  String get noActiveFleetAlertsAtMoment;
+
+  /// No description provided for @resolvedFleetAlertsWillAppearHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Resolved fleet alerts will appear here.'**
+  String get resolvedFleetAlertsWillAppearHere;
+
+  /// No description provided for @thereAreNoActiveAlertsFor.
+  ///
+  /// In en, this message translates to:
+  /// **'There are no active {p0} alerts for your fleet right now.'**
+  String thereAreNoActiveAlertsFor(Object p0);
+
+  /// No description provided for @thereAreNoAlertsMatchingYour.
+  ///
+  /// In en, this message translates to:
+  /// **'There are no alerts matching your selected filters.'**
+  String get thereAreNoAlertsMatchingYour;
+
+  /// No description provided for @resolutionNotes2.
+  ///
+  /// In en, this message translates to:
+  /// **'Resolution notes…'**
+  String get resolutionNotes2;
+
+  /// No description provided for @tripInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Trip info'**
+  String get tripInfo;
+
+  /// No description provided for @route2.
+  ///
+  /// In en, this message translates to:
+  /// **'Route #{p0}'**
+  String route2(Object p0);
+
+  /// No description provided for @passengers.
+  ///
+  /// In en, this message translates to:
+  /// **'Passengers'**
+  String get passengers;
+
+  /// No description provided for @amount.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount'**
+  String get amount;
+
+  /// No description provided for @dispatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Dispatch'**
+  String get dispatch;
+
+  /// No description provided for @unassigned.
+  ///
+  /// In en, this message translates to:
+  /// **'Unassigned'**
+  String get unassigned;
+
+  /// No description provided for @queue.
+  ///
+  /// In en, this message translates to:
+  /// **'Queue'**
+  String get queue;
+
+  /// No description provided for @confirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmed'**
+  String get confirmed;
+
+  /// No description provided for @selectVehicleForThisDriver.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a vehicle for this driver'**
+  String get selectVehicleForThisDriver;
+
+  /// No description provided for @selectVehicleForThisBooking.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a vehicle for this booking'**
+  String get selectVehicleForThisBooking;
+
+  /// No description provided for @selectVehicleForThisTrip.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a vehicle for this trip'**
+  String get selectVehicleForThisTrip;
+
+  /// No description provided for @selectDriver.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a driver'**
+  String get selectDriver;
+
+  /// No description provided for @selectDriverForThisBooking.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a driver for this booking'**
+  String get selectDriverForThisBooking;
+
+  /// No description provided for @selectDriverForThisTrip.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a driver for this trip'**
+  String get selectDriverForThisTrip;
+
+  /// No description provided for @selectDriverForThisVehicle.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a driver for this vehicle'**
+  String get selectDriverForThisVehicle;
+
+  /// No description provided for @serverUnavailableCheckYourConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Server unavailable — check your connection. ({p0})'**
+  String serverUnavailableCheckYourConnection(Object p0);
+
+  /// No description provided for @couldNotLoadPullToRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load {p0}: {p1}. Pull to refresh.'**
+  String couldNotLoadPullToRefresh(Object p0, Object p1);
+
+  /// No description provided for @someSectionsCouldNotLoadPull.
+  ///
+  /// In en, this message translates to:
+  /// **'Some sections could not load: {p0}. Pull to refresh.'**
+  String someSectionsCouldNotLoadPull(Object p0);
+
+  /// No description provided for @todayAtGlance.
+  ///
+  /// In en, this message translates to:
+  /// **'Today at a glance'**
+  String get todayAtGlance;
+
+  /// No description provided for @liveFleet.
+  ///
+  /// In en, this message translates to:
+  /// **'Live fleet'**
+  String get liveFleet;
+
+  /// No description provided for @vehiclesNeedingAttention.
+  ///
+  /// In en, this message translates to:
+  /// **'Vehicles Needing Attention'**
+  String get vehiclesNeedingAttention;
+
+  /// No description provided for @neverSeen.
+  ///
+  /// In en, this message translates to:
+  /// **'Never Seen'**
+  String get neverSeen;
+
+  /// No description provided for @fleetHealth.
+  ///
+  /// In en, this message translates to:
+  /// **'Fleet Health'**
+  String get fleetHealth;
+
+  /// No description provided for @todaySKpis.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s KPIs'**
+  String get todaySKpis;
+
+  /// No description provided for @myVehicle.
+  ///
+  /// In en, this message translates to:
+  /// **'My vehicle'**
+  String get myVehicle;
+
+  /// No description provided for @pendingAssignments.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending assignments'**
+  String get pendingAssignments;
+
+  /// No description provided for @documentsLicenses.
+  ///
+  /// In en, this message translates to:
+  /// **'Documents & licenses'**
+  String get documentsLicenses;
+
+  /// No description provided for @trackInRealTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Track in real-time'**
+  String get trackInRealTime;
+
+  /// No description provided for @viewAllAlerts.
+  ///
+  /// In en, this message translates to:
+  /// **'View all alerts'**
+  String get viewAllAlerts;
+
+  /// No description provided for @analyticsInsights.
+  ///
+  /// In en, this message translates to:
+  /// **'Analytics & insights'**
+  String get analyticsInsights;
+
+  /// No description provided for @quickActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick Actions'**
+  String get quickActions;
+
+  /// No description provided for @licenseCompliance.
+  ///
+  /// In en, this message translates to:
+  /// **'License & compliance'**
+  String get licenseCompliance;
+
+  /// No description provided for @license.
+  ///
+  /// In en, this message translates to:
+  /// **'License'**
+  String get license;
+
+  /// No description provided for @expiry.
+  ///
+  /// In en, this message translates to:
+  /// **'Expiry'**
+  String get expiry;
+
+  /// No description provided for @licenseStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'License status'**
+  String get licenseStatus;
+
+  /// No description provided for @expiringSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Expiring soon'**
+  String get expiringSoon;
+
+  /// No description provided for @valid.
+  ///
+  /// In en, this message translates to:
+  /// **'Valid'**
+  String get valid;
+
+  /// No description provided for @verification.
+  ///
+  /// In en, this message translates to:
+  /// **'Verification'**
+  String get verification;
+
+  /// No description provided for @assignment.
+  ///
+  /// In en, this message translates to:
+  /// **'Assignment'**
+  String get assignment;
+
+  /// No description provided for @plate.
+  ///
+  /// In en, this message translates to:
+  /// **'Plate'**
+  String get plate;
+
+  /// No description provided for @branch2.
+  ///
+  /// In en, this message translates to:
+  /// **'Branch'**
+  String get branch2;
+
+  /// No description provided for @availability.
+  ///
+  /// In en, this message translates to:
+  /// **'Availability'**
+  String get availability;
+
+  /// No description provided for @rating.
+  ///
+  /// In en, this message translates to:
+  /// **'Rating'**
+  String get rating;
+
+  /// No description provided for @assignmentHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Assignment history'**
+  String get assignmentHistory;
+
+  /// No description provided for @performance.
+  ///
+  /// In en, this message translates to:
+  /// **'Performance'**
+  String get performance;
+
+  /// No description provided for @violations.
+  ///
+  /// In en, this message translates to:
+  /// **'Violations'**
+  String get violations;
+
+  /// No description provided for @attendance30Days.
+  ///
+  /// In en, this message translates to:
+  /// **'Attendance (30 days)'**
+  String get attendance30Days;
+
+  /// No description provided for @hireDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Hire date'**
+  String get hireDate;
+
+  /// No description provided for @experience.
+  ///
+  /// In en, this message translates to:
+  /// **'Experience'**
+  String get experience;
+
+  /// No description provided for @completion.
+  ///
+  /// In en, this message translates to:
+  /// **'Completion'**
+  String get completion;
+
+  /// No description provided for @revenue.
+  ///
+  /// In en, this message translates to:
+  /// **'Revenue'**
+  String get revenue;
+
+  /// No description provided for @presentDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Present days'**
+  String get presentDays;
+
+  /// No description provided for @assigned.
+  ///
+  /// In en, this message translates to:
+  /// **'Assigned'**
+  String get assigned;
+
+  /// No description provided for @realtimeLastUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Realtime: {p0} · Last update {p1}'**
+  String realtimeLastUpdate(Object p0, Object p1);
+
+  /// No description provided for @youDoNotHavePermissionTo3.
+  ///
+  /// In en, this message translates to:
+  /// **'You do not have permission to view GPS trip history.'**
+  String get youDoNotHavePermissionTo3;
+
+  /// No description provided for @thisPeriodIsTakingLongerThan.
+  ///
+  /// In en, this message translates to:
+  /// **'This period is taking longer than usual to load. Tap Retry, or choose a shorter range.'**
+  String get thisPeriodIsTakingLongerThan;
+
+  /// No description provided for @speed.
+  ///
+  /// In en, this message translates to:
+  /// **'Speed'**
+  String get speed;
+
+  /// No description provided for @lastGpsUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Last GPS update'**
+  String get lastGpsUpdate;
+
+  /// No description provided for @noGpsData.
+  ///
+  /// In en, this message translates to:
+  /// **'No GPS data'**
+  String get noGpsData;
+
+  /// No description provided for @vehiclesInThisZone.
+  ///
+  /// In en, this message translates to:
+  /// **'Vehicles in this zone'**
+  String get vehiclesInThisZone;
+
+  /// No description provided for @recentEvents7Days.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent events (7 days)'**
+  String get recentEvents7Days;
+
+  /// No description provided for @notInsideAnyZone.
+  ///
+  /// In en, this message translates to:
+  /// **'Not inside any zone · {p0}'**
+  String notInsideAnyZone(Object p0);
+
+  /// No description provided for @notInsideAnyZoneNearestCircle.
+  ///
+  /// In en, this message translates to:
+  /// **'Not inside any zone · nearest circle {p0} ({p1} m) · {p2}'**
+  String notInsideAnyZoneNearestCircle(Object p0, Object p1, Object p2);
+
+  /// No description provided for @whyIsThisRequestRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Why is this request rejected?'**
+  String get whyIsThisRequestRejected;
+
+  /// No description provided for @requestRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Request rejected'**
+  String get requestRejected;
+
+  /// No description provided for @convertedToWorkOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'Converted to work order'**
+  String get convertedToWorkOrder;
+
+  /// No description provided for @type.
+  ///
+  /// In en, this message translates to:
+  /// **'Type'**
+  String get type;
+
+  /// No description provided for @date.
+  ///
+  /// In en, this message translates to:
+  /// **'Date'**
+  String get date;
+
+  /// No description provided for @location.
+  ///
+  /// In en, this message translates to:
+  /// **'Location'**
+  String get location;
+
+  /// No description provided for @driverNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Driver notes'**
+  String get driverNotes;
+
+  /// No description provided for @approved.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved'**
+  String get approved;
+
+  /// No description provided for @rejection.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejection'**
+  String get rejection;
+
+  /// No description provided for @rejectedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected by'**
+  String get rejectedBy;
+
+  /// No description provided for @requestApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Request approved'**
+  String get requestApproved;
+
+  /// No description provided for @workshop.
+  ///
+  /// In en, this message translates to:
+  /// **'Workshop'**
+  String get workshop;
+
+  /// No description provided for @technician.
+  ///
+  /// In en, this message translates to:
+  /// **'Technician'**
+  String get technician;
+
+  /// No description provided for @labor.
+  ///
+  /// In en, this message translates to:
+  /// **'Labor'**
+  String get labor;
+
+  /// No description provided for @parts.
+  ///
+  /// In en, this message translates to:
+  /// **'Parts'**
+  String get parts;
+
+  /// No description provided for @totalCost2.
+  ///
+  /// In en, this message translates to:
+  /// **'Total cost'**
+  String get totalCost2;
+
+  /// No description provided for @created.
+  ///
+  /// In en, this message translates to:
+  /// **'Created'**
+  String get created;
+
+  /// No description provided for @start.
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get start;
+
+  /// No description provided for @techNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Tech notes'**
+  String get techNotes;
+
+  /// No description provided for @describeIssueMin10Chars.
+  ///
+  /// In en, this message translates to:
+  /// **'Describe the issue (min 10 chars)'**
+  String get describeIssueMin10Chars;
+
+  /// No description provided for @eGOilChange.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Oil Change'**
+  String get eGOilChange;
+
+  /// No description provided for @due.
+  ///
+  /// In en, this message translates to:
+  /// **'Due'**
+  String get due;
+
+  /// No description provided for @inShop.
+  ///
+  /// In en, this message translates to:
+  /// **'In shop'**
+  String get inShop;
+
+  /// No description provided for @overdue.
+  ///
+  /// In en, this message translates to:
+  /// **'Overdue'**
+  String get overdue;
+
+  /// No description provided for @activeWo.
+  ///
+  /// In en, this message translates to:
+  /// **'Active WO'**
+  String get activeWo;
+
+  /// No description provided for @destination.
+  ///
+  /// In en, this message translates to:
+  /// **'Destination'**
+  String get destination;
+
+  /// No description provided for @openAlerts.
+  ///
+  /// In en, this message translates to:
+  /// **'Open alerts'**
+  String get openAlerts;
+
+  /// No description provided for @scheduled.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled'**
+  String get scheduled;
+
+  /// No description provided for @live.
+  ///
+  /// In en, this message translates to:
+  /// **'Live'**
+  String get live;
+
+  /// No description provided for @ofLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'#{p0} of {p1}'**
+  String ofLabel(Object p0, Object p1);
+
+  /// No description provided for @topPerformerYouQualifyForFleet.
+  ///
+  /// In en, this message translates to:
+  /// **'Top performer — you qualify for fleet rewards this period.'**
+  String get topPerformerYouQualifyForFleet;
+
+  /// No description provided for @coachingRecommendedReviewSafetyAndOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Coaching recommended — review safety and on-time targets with dispatch.'**
+  String get coachingRecommendedReviewSafetyAndOn;
+
+  /// No description provided for @someTelematicsInputsWereUnavailableScore.
+  ///
+  /// In en, this message translates to:
+  /// **'Some telematics inputs were unavailable; score uses trips and alerts only.'**
+  String get someTelematicsInputsWereUnavailableScore;
+
+  /// No description provided for @fullName.
+  ///
+  /// In en, this message translates to:
+  /// **'Full name'**
+  String get fullName;
+
+  /// No description provided for @email2.
+  ///
+  /// In en, this message translates to:
+  /// **'Email'**
+  String get email2;
+
+  /// No description provided for @organization2.
+  ///
+  /// In en, this message translates to:
+  /// **'Organization'**
+  String get organization2;
+
+  /// No description provided for @organizationRole2.
+  ///
+  /// In en, this message translates to:
+  /// **'Organization role'**
+  String get organizationRole2;
+
+  /// No description provided for @department.
+  ///
+  /// In en, this message translates to:
+  /// **'Department'**
+  String get department;
+
+  /// No description provided for @jobTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Job title'**
+  String get jobTitle;
+
+  /// No description provided for @driverId.
+  ///
+  /// In en, this message translates to:
+  /// **'Driver ID'**
+  String get driverId;
+
+  /// No description provided for @youDoNotHavePermissionTo4.
+  ///
+  /// In en, this message translates to:
+  /// **'You do not have permission to view reports.'**
+  String get youDoNotHavePermissionTo4;
+
+  /// No description provided for @sessionExpiredPleaseSignInAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Session expired. Please sign in again.'**
+  String get sessionExpiredPleaseSignInAgain;
+
+  /// No description provided for @couldNotReachServerCheckYour.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reach the server. Check your connection and try again.'**
+  String get couldNotReachServerCheckYour;
+
+  /// No description provided for @couldNotLoadThisReportTry.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load this report. Try again.'**
+  String get couldNotLoadThisReportTry;
+
+  /// No description provided for @reportType.
+  ///
+  /// In en, this message translates to:
+  /// **'Report type'**
+  String get reportType;
+
+  /// No description provided for @dateRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Date range'**
+  String get dateRange;
+
+  /// No description provided for @emulatorSimulator.
+  ///
+  /// In en, this message translates to:
+  /// **'Emulator / simulator'**
+  String get emulatorSimulator;
+
+  /// No description provided for @rootedAndroid.
+  ///
+  /// In en, this message translates to:
+  /// **'Rooted (Android)'**
+  String get rootedAndroid;
+
+  /// No description provided for @jailbrokenIos.
+  ///
+  /// In en, this message translates to:
+  /// **'Jailbroken (iOS)'**
+  String get jailbrokenIos;
+
+  /// No description provided for @tamperSignals.
+  ///
+  /// In en, this message translates to:
+  /// **'Tamper signals'**
+  String get tamperSignals;
+
+  /// No description provided for @tlsPinningConfigured.
+  ///
+  /// In en, this message translates to:
+  /// **'TLS pinning configured'**
+  String get tlsPinningConfigured;
+
+  /// No description provided for @platform.
+  ///
+  /// In en, this message translates to:
+  /// **'Platform'**
+  String get platform;
+
+  /// No description provided for @model.
+  ///
+  /// In en, this message translates to:
+  /// **'Model'**
+  String get model;
+
+  /// No description provided for @package.
+  ///
+  /// In en, this message translates to:
+  /// **'Package'**
+  String get package;
+
+  /// No description provided for @installer.
+  ///
+  /// In en, this message translates to:
+  /// **'Installer'**
+  String get installer;
+
+  /// No description provided for @deviceId.
+  ///
+  /// In en, this message translates to:
+  /// **'Device id'**
+  String get deviceId;
+
+  /// No description provided for @environment2.
+  ///
+  /// In en, this message translates to:
+  /// **'Environment'**
+  String get environment2;
+
+  /// No description provided for @supportEmailIsNotConfiguredFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Support email is not configured for this build.'**
+  String get supportEmailIsNotConfiguredFor;
+
+  /// No description provided for @locationIsUsedWhileOnDuty.
+  ///
+  /// In en, this message translates to:
+  /// **'Location is used while on duty or on active trips for live tracking, navigation, ETA, and safety. Background GPS can be managed from Settings when your role allows. Denying location permission limits navigation and live tracking.'**
+  String get locationIsUsedWhileOnDuty;
+
+  /// No description provided for @actionsQueuedOfflineAttendanceFuelTrips.
+  ///
+  /// In en, this message translates to:
+  /// **'Actions queued offline (attendance, fuel, trips, inspections, documents) sync when connectivity returns. Open Sync & Connectivity from Settings when available to review pending or failed items.'**
+  String get actionsQueuedOfflineAttendanceFuelTrips;
+
+  /// No description provided for @tripAcceptedNavigateToPickup.
+  ///
+  /// In en, this message translates to:
+  /// **'Trip accepted. Navigate to pickup.'**
+  String get tripAcceptedNavigateToPickup;
+
+  /// No description provided for @arrivedAtPickupNotifyPassengerTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Arrived at pickup. Notify passenger to board.'**
+  String get arrivedAtPickupNotifyPassengerTo;
+
+  /// No description provided for @passengerOnboardNavigateToDropOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Passenger onboard. Navigate to drop-off.'**
+  String get passengerOnboardNavigateToDropOff;
+
+  /// No description provided for @tripCompletedSuccessfully.
+  ///
+  /// In en, this message translates to:
+  /// **'Trip completed successfully.'**
+  String get tripCompletedSuccessfully;
+
+  /// No description provided for @tripDeclined.
+  ///
+  /// In en, this message translates to:
+  /// **'Trip declined.'**
+  String get tripDeclined;
+
+  /// No description provided for @whyAreYouRejectingThisTrip.
+  ///
+  /// In en, this message translates to:
+  /// **'Why are you rejecting this trip?'**
+  String get whyAreYouRejectingThisTrip;
+
+  /// No description provided for @fare.
+  ///
+  /// In en, this message translates to:
+  /// **'Fare'**
+  String get fare;
+
+  /// No description provided for @source.
+  ///
+  /// In en, this message translates to:
+  /// **'Source'**
+  String get source;
+
   /// No description provided for @entered.
   ///
   /// In en, this message translates to:

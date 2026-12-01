@@ -21,6 +21,697 @@ class AppLocalizationsAr extends AppLocalizations {
   String get goToDashboard => 'الذهاب إلى لوحة التحكم';
 
   @override
+  String get granted => 'Granted';
+
+  @override
+  String get denied => 'Denied';
+
+  @override
+  String get blocked => 'Blocked';
+
+  @override
+  String get restricted => 'Restricted';
+
+  @override
+  String get limited => 'Limited';
+
+  @override
+  String get company2 => 'Company';
+
+  @override
+  String get whyIsMyLocationShared => 'Why is my location shared?';
+
+  @override
+  String get gpsPointsAreSharedWithYour =>
+      'GPS points are shared with your organization for operations and safety while you are on duty or on an active trip. You can review tracking status under Location & GPS in Settings.';
+
+  @override
+  String get whatHappensWhenIAmOffline => 'What happens when I am offline?';
+
+  @override
+  String get attendanceFuelTripsInspectionsAndDocuments =>
+      'Attendance, fuel, trips, inspections, and documents can be queued offline and sync when you reconnect. Failed items appear under Offline Sync with retry options.';
+
+  @override
+  String get howDoITurnNotificationsOn =>
+      'How do I turn notifications on or off?';
+
+  @override
+  String get useQuickSettingsNotificationsOrAlerts =>
+      'Use Quick Settings → Notifications (or Alerts) on the Settings screen. System permission may still be required on your device.';
+
+  @override
+  String get whoDoIContactForAccount => 'Who do I contact for account access?';
+
+  @override
+  String get contactYourFleetAdministratorForCredentials =>
+      'Contact your fleet administrator for credentials, corrections, or access requests. Use Contact Support for product or app issues when email is configured.';
+
+  @override
+  String get initializing => 'Initializing…';
+
+  @override
+  String get cameraPrototypeRunsOnIosAndroid =>
+      'Camera prototype runs on iOS/Android builds.';
+
+  @override
+  String get couldnTLoadAlerts => 'Couldn\'t Load Alerts';
+
+  @override
+  String get weCouldnTFetchLatestAlerts =>
+      'We couldn\'t fetch the latest alerts. Please check your internet connection and try again.';
+
+  @override
+  String get syncedJustNow => 'Synced just now';
+
+  @override
+  String completedInProgress(Object p0, Object p1) {
+    return '$p0 Completed · $p1 In Progress';
+  }
+
+  @override
+  String get noFuelLoggedToday => 'No fuel logged today';
+
+  @override
+  String dueOverdue(Object p0, Object p1) {
+    return '$p0 Due · $p1 Overdue';
+  }
+
+  @override
+  String get noVehicleAssigned => 'No vehicle assigned';
+
+  @override
+  String get manageVehicles => 'Manage vehicles';
+
+  @override
+  String get allTrips => 'All trips';
+
+  @override
+  String get allDrivers => 'All drivers';
+
+  @override
+  String get fuelLogs => 'Fuel logs';
+
+  @override
+  String get maint => 'Maint.';
+
+  @override
+  String get readyToAssign => 'Ready to assign';
+
+  @override
+  String get viewAll4 => 'View all →';
+
+  @override
+  String passwordExpiresInD(Object p0) {
+    return 'Password expires in ${p0}d';
+  }
+
+  @override
+  String get whatIsMyFleetStatus => 'What is my fleet status?';
+
+  @override
+  String get estimatedSettlementsAllocatedByTripGross =>
+      'Estimated (settlements allocated by trip gross)';
+
+  @override
+  String circleMRadius(Object p0) {
+    return 'Circle · $p0 m radius';
+  }
+
+  @override
+  String get noVehicleStateYetAppearsAfter =>
+      'No vehicle state yet — appears after the next position.';
+
+  @override
+  String get notAssignedToAnyVehicleBranch =>
+      'Not assigned to any vehicle, branch, or department.';
+
+  @override
+  String get noEnterExitEventsInLast =>
+      'No enter/exit events in the last 7 days.';
+
+  @override
+  String get tapMapToPlaceCentre => 'Tap the map to place the centre.';
+
+  @override
+  String get dragPinToMoveSliderSets =>
+      'Drag the pin to move · slider sets radius.';
+
+  @override
+  String tapToAddPoints3Minimum(Object p0) {
+    return 'Tap to add points ($p0/3 minimum).';
+  }
+
+  @override
+  String shapeClosedPointsDragPointsTo(Object p0) {
+    return 'Shape closed · $p0 points. Drag points to adjust.';
+  }
+
+  @override
+  String get tapOppositeCorner => 'Tap the opposite corner.';
+
+  @override
+  String get tapOneCornerThenOppositeCorner =>
+      'Tap one corner, then the opposite corner.';
+
+  @override
+  String get dragCornerToResize => 'Drag a corner to resize.';
+
+  @override
+  String get showAllVehiclesOfflineMoreThan =>
+      'Show all vehicles offline more than 15 minutes';
+
+  @override
+  String get showOverspeedVehiclesRightNow =>
+      'Show overspeed vehicles right now';
+
+  @override
+  String get summarizeTodaySGpsAlerts => 'Summarize today\'s GPS alerts';
+
+  @override
+  String get whichVehiclesHaveLowBattery => 'Which vehicles have low battery?';
+
+  @override
+  String get listGeofenceViolationsToday => 'List geofence violations today';
+
+  @override
+  String circleM(Object p0) {
+    return 'Circle · $p0 m';
+  }
+
+  @override
+  String get imeiUniqueId => 'IMEI / Unique ID';
+
+  @override
+  String get expiryDateOptional => 'Expiry date (optional)';
+
+  @override
+  String get tryClearingSearchOrFilters => 'Try clearing search or filters.';
+
+  @override
+  String get n0VehiclesVehiclesForThisTenant =>
+      '0 vehicles — vehicles for this tenant will appear here once added.';
+
+  @override
+  String get sessionExpiredPleaseSignInAgain2 =>
+      'Session expired — please sign in again.';
+
+  @override
+  String get accessRestrictedYourAccountRoleOr =>
+      'Access restricted — your account role or tenant plan does not include this permission. Try signing out and back in if permissions were recently updated.';
+
+  @override
+  String get couldNotLoadVehicles => 'Could not load vehicles';
+
+  @override
+  String get noLiveVehicles => 'No live vehicles';
+
+  @override
+  String get noVehiclesCurrentlyReporting => 'No vehicles currently reporting';
+
+  @override
+  String get fleetDataNotLoadedYet => 'Fleet data not loaded yet';
+
+  @override
+  String fleetDataUpdated(Object p0) {
+    return 'Fleet data updated $p0';
+  }
+
+  @override
+  String get vehicleCannotBeAssigned => 'Vehicle cannot be assigned.';
+
+  @override
+  String get avgMax => 'Avg / Max';
+
+  @override
+  String get distanceSoFar => 'Distance so far';
+
+  @override
+  String get unknown => 'Unknown';
+
+  @override
+  String get positionAvailable => 'Position available';
+
+  @override
+  String sosCouldNotReachServerCall(Object p0) {
+    return 'SOS could not reach the server: $p0 Call for help directly below.';
+  }
+
+  @override
+  String get thisTripHasNoPickupOr =>
+      'This trip has no pickup or drop-off coordinates.';
+
+  @override
+  String get somethingWentWrong => 'Something went wrong';
+
+  @override
+  String get search => 'Search…';
+
+  @override
+  String get noActiveFleetAlertsAtMoment =>
+      'No active fleet alerts at the moment.';
+
+  @override
+  String get resolvedFleetAlertsWillAppearHere =>
+      'Resolved fleet alerts will appear here.';
+
+  @override
+  String thereAreNoActiveAlertsFor(Object p0) {
+    return 'There are no active $p0 alerts for your fleet right now.';
+  }
+
+  @override
+  String get thereAreNoAlertsMatchingYour =>
+      'There are no alerts matching your selected filters.';
+
+  @override
+  String get resolutionNotes2 => 'Resolution notes…';
+
+  @override
+  String get tripInfo => 'Trip info';
+
+  @override
+  String route2(Object p0) {
+    return 'Route #$p0';
+  }
+
+  @override
+  String get passengers => 'Passengers';
+
+  @override
+  String get amount => 'Amount';
+
+  @override
+  String get dispatch => 'Dispatch';
+
+  @override
+  String get unassigned => 'Unassigned';
+
+  @override
+  String get queue => 'Queue';
+
+  @override
+  String get confirmed => 'Confirmed';
+
+  @override
+  String get selectVehicleForThisDriver => 'Select a vehicle for this driver';
+
+  @override
+  String get selectVehicleForThisBooking => 'Select a vehicle for this booking';
+
+  @override
+  String get selectVehicleForThisTrip => 'Select a vehicle for this trip';
+
+  @override
+  String get selectDriver => 'Select a driver';
+
+  @override
+  String get selectDriverForThisBooking => 'Select a driver for this booking';
+
+  @override
+  String get selectDriverForThisTrip => 'Select a driver for this trip';
+
+  @override
+  String get selectDriverForThisVehicle => 'Select a driver for this vehicle';
+
+  @override
+  String serverUnavailableCheckYourConnection(Object p0) {
+    return 'Server unavailable — check your connection. ($p0)';
+  }
+
+  @override
+  String couldNotLoadPullToRefresh(Object p0, Object p1) {
+    return 'Could not load $p0: $p1. Pull to refresh.';
+  }
+
+  @override
+  String someSectionsCouldNotLoadPull(Object p0) {
+    return 'Some sections could not load: $p0. Pull to refresh.';
+  }
+
+  @override
+  String get todayAtGlance => 'Today at a glance';
+
+  @override
+  String get liveFleet => 'Live fleet';
+
+  @override
+  String get vehiclesNeedingAttention => 'Vehicles Needing Attention';
+
+  @override
+  String get neverSeen => 'Never Seen';
+
+  @override
+  String get fleetHealth => 'Fleet Health';
+
+  @override
+  String get todaySKpis => 'Today\'s KPIs';
+
+  @override
+  String get myVehicle => 'My vehicle';
+
+  @override
+  String get pendingAssignments => 'Pending assignments';
+
+  @override
+  String get documentsLicenses => 'Documents & licenses';
+
+  @override
+  String get trackInRealTime => 'Track in real-time';
+
+  @override
+  String get viewAllAlerts => 'View all alerts';
+
+  @override
+  String get analyticsInsights => 'Analytics & insights';
+
+  @override
+  String get quickActions => 'Quick Actions';
+
+  @override
+  String get licenseCompliance => 'License & compliance';
+
+  @override
+  String get license => 'License';
+
+  @override
+  String get expiry => 'Expiry';
+
+  @override
+  String get licenseStatus => 'License status';
+
+  @override
+  String get expiringSoon => 'Expiring soon';
+
+  @override
+  String get valid => 'Valid';
+
+  @override
+  String get verification => 'Verification';
+
+  @override
+  String get assignment => 'Assignment';
+
+  @override
+  String get plate => 'Plate';
+
+  @override
+  String get branch2 => 'Branch';
+
+  @override
+  String get availability => 'Availability';
+
+  @override
+  String get rating => 'Rating';
+
+  @override
+  String get assignmentHistory => 'Assignment history';
+
+  @override
+  String get performance => 'Performance';
+
+  @override
+  String get violations => 'Violations';
+
+  @override
+  String get attendance30Days => 'Attendance (30 days)';
+
+  @override
+  String get hireDate => 'Hire date';
+
+  @override
+  String get experience => 'Experience';
+
+  @override
+  String get completion => 'Completion';
+
+  @override
+  String get revenue => 'Revenue';
+
+  @override
+  String get presentDays => 'Present days';
+
+  @override
+  String get assigned => 'Assigned';
+
+  @override
+  String realtimeLastUpdate(Object p0, Object p1) {
+    return 'Realtime: $p0 · Last update $p1';
+  }
+
+  @override
+  String get youDoNotHavePermissionTo3 =>
+      'You do not have permission to view GPS trip history.';
+
+  @override
+  String get thisPeriodIsTakingLongerThan =>
+      'This period is taking longer than usual to load. Tap Retry, or choose a shorter range.';
+
+  @override
+  String get speed => 'Speed';
+
+  @override
+  String get lastGpsUpdate => 'Last GPS update';
+
+  @override
+  String get noGpsData => 'No GPS data';
+
+  @override
+  String get vehiclesInThisZone => 'Vehicles in this zone';
+
+  @override
+  String get recentEvents7Days => 'Recent events (7 days)';
+
+  @override
+  String notInsideAnyZone(Object p0) {
+    return 'Not inside any zone · $p0';
+  }
+
+  @override
+  String notInsideAnyZoneNearestCircle(Object p0, Object p1, Object p2) {
+    return 'Not inside any zone · nearest circle $p0 ($p1 m) · $p2';
+  }
+
+  @override
+  String get whyIsThisRequestRejected => 'Why is this request rejected?';
+
+  @override
+  String get requestRejected => 'Request rejected';
+
+  @override
+  String get convertedToWorkOrder => 'Converted to work order';
+
+  @override
+  String get type => 'Type';
+
+  @override
+  String get date => 'Date';
+
+  @override
+  String get location => 'Location';
+
+  @override
+  String get driverNotes => 'Driver notes';
+
+  @override
+  String get approved => 'Approved';
+
+  @override
+  String get rejection => 'Rejection';
+
+  @override
+  String get rejectedBy => 'Rejected by';
+
+  @override
+  String get requestApproved => 'Request approved';
+
+  @override
+  String get workshop => 'Workshop';
+
+  @override
+  String get technician => 'Technician';
+
+  @override
+  String get labor => 'Labor';
+
+  @override
+  String get parts => 'Parts';
+
+  @override
+  String get totalCost2 => 'Total cost';
+
+  @override
+  String get created => 'Created';
+
+  @override
+  String get start => 'Start';
+
+  @override
+  String get techNotes => 'Tech notes';
+
+  @override
+  String get describeIssueMin10Chars => 'Describe the issue (min 10 chars)';
+
+  @override
+  String get eGOilChange => 'e.g. Oil Change';
+
+  @override
+  String get due => 'Due';
+
+  @override
+  String get inShop => 'In shop';
+
+  @override
+  String get overdue => 'Overdue';
+
+  @override
+  String get activeWo => 'Active WO';
+
+  @override
+  String get destination => 'Destination';
+
+  @override
+  String get openAlerts => 'Open alerts';
+
+  @override
+  String get scheduled => 'Scheduled';
+
+  @override
+  String get live => 'Live';
+
+  @override
+  String ofLabel(Object p0, Object p1) {
+    return '#$p0 of $p1';
+  }
+
+  @override
+  String get topPerformerYouQualifyForFleet =>
+      'Top performer — you qualify for fleet rewards this period.';
+
+  @override
+  String get coachingRecommendedReviewSafetyAndOn =>
+      'Coaching recommended — review safety and on-time targets with dispatch.';
+
+  @override
+  String get someTelematicsInputsWereUnavailableScore =>
+      'Some telematics inputs were unavailable; score uses trips and alerts only.';
+
+  @override
+  String get fullName => 'Full name';
+
+  @override
+  String get email2 => 'Email';
+
+  @override
+  String get organization2 => 'Organization';
+
+  @override
+  String get organizationRole2 => 'Organization role';
+
+  @override
+  String get department => 'Department';
+
+  @override
+  String get jobTitle => 'Job title';
+
+  @override
+  String get driverId => 'Driver ID';
+
+  @override
+  String get youDoNotHavePermissionTo4 =>
+      'You do not have permission to view reports.';
+
+  @override
+  String get sessionExpiredPleaseSignInAgain =>
+      'Session expired. Please sign in again.';
+
+  @override
+  String get couldNotReachServerCheckYour =>
+      'Could not reach the server. Check your connection and try again.';
+
+  @override
+  String get couldNotLoadThisReportTry =>
+      'Could not load this report. Try again.';
+
+  @override
+  String get reportType => 'Report type';
+
+  @override
+  String get dateRange => 'Date range';
+
+  @override
+  String get emulatorSimulator => 'Emulator / simulator';
+
+  @override
+  String get rootedAndroid => 'Rooted (Android)';
+
+  @override
+  String get jailbrokenIos => 'Jailbroken (iOS)';
+
+  @override
+  String get tamperSignals => 'Tamper signals';
+
+  @override
+  String get tlsPinningConfigured => 'TLS pinning configured';
+
+  @override
+  String get platform => 'Platform';
+
+  @override
+  String get model => 'Model';
+
+  @override
+  String get package => 'Package';
+
+  @override
+  String get installer => 'Installer';
+
+  @override
+  String get deviceId => 'Device id';
+
+  @override
+  String get environment2 => 'Environment';
+
+  @override
+  String get supportEmailIsNotConfiguredFor =>
+      'Support email is not configured for this build.';
+
+  @override
+  String get locationIsUsedWhileOnDuty =>
+      'Location is used while on duty or on active trips for live tracking, navigation, ETA, and safety. Background GPS can be managed from Settings when your role allows. Denying location permission limits navigation and live tracking.';
+
+  @override
+  String get actionsQueuedOfflineAttendanceFuelTrips =>
+      'Actions queued offline (attendance, fuel, trips, inspections, documents) sync when connectivity returns. Open Sync & Connectivity from Settings when available to review pending or failed items.';
+
+  @override
+  String get tripAcceptedNavigateToPickup =>
+      'Trip accepted. Navigate to pickup.';
+
+  @override
+  String get arrivedAtPickupNotifyPassengerTo =>
+      'Arrived at pickup. Notify passenger to board.';
+
+  @override
+  String get passengerOnboardNavigateToDropOff =>
+      'Passenger onboard. Navigate to drop-off.';
+
+  @override
+  String get tripCompletedSuccessfully => 'Trip completed successfully.';
+
+  @override
+  String get tripDeclined => 'Trip declined.';
+
+  @override
+  String get whyAreYouRejectingThisTrip => 'Why are you rejecting this trip?';
+
+  @override
+  String get fare => 'Fare';
+
+  @override
+  String get source => 'Source';
+
+  @override
   String get entered => 'Entered';
 
   @override
