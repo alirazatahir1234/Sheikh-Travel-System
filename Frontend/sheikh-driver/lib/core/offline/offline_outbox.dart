@@ -33,9 +33,10 @@ class OfflineOutbox {
     required OfflineOpType type,
     required Map<String, dynamic> payload,
     List<String> filePaths = const [],
+    String? id,
   }) async {
     final op = OfflineOperation(
-      id: newId(),
+      id: id ?? newId(),
       type: type,
       payload: payload,
       filePaths: filePaths,

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../../core/offline/offline_models.dart';
@@ -9,6 +8,7 @@ import '../../../shared/widgets/sg_ui.dart';
 import '../data/voice_command_api.dart';
 import '../domain/voice_speech_locale.dart';
 import 'voice_speech_prefs.dart';
+import '../../sos/domain/sos_position.dart';
 
 class VoiceCommandScreen extends ConsumerStatefulWidget {
   const VoiceCommandScreen({super.key});
@@ -102,10 +102,9 @@ class _VoiceCommandScreenState extends ConsumerState<VoiceCommandScreen> {
     }
     setState(() => _submitting = true);
     try {
-      Position? pos;
-      try {
-        pos = await Geolocator.getLastKnownPosition();
-      } catch (_) {}
+      // A fresh fix (or a recent cached one): an hours-old position would
+      // send an SOS to the wrong place.
+      final pos = await currentSosPosition();
 
       final clientOpId = OfflineOutbox.newId();
       final api = ref.read(voiceCommandApiProvider);

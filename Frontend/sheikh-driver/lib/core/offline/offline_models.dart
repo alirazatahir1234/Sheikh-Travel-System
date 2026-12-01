@@ -7,6 +7,7 @@ enum OfflineOpType {
   documentUpload,
   paymentCollect,
   voiceCommand,
+  sos,
 }
 
 enum OfflineOpStatus {
@@ -63,6 +64,7 @@ class OfflineOperation {
         OfflineOpType.paymentCollect =>
           'Payment collect (#${payload['tripId'] ?? '?'})',
         OfflineOpType.voiceCommand => 'Voice command',
+        OfflineOpType.sos => 'Emergency SOS',
       };
 
   Map<String, dynamic> toMap() => {

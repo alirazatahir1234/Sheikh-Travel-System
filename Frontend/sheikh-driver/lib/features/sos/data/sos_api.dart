@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/api_endpoints.dart';
 import '../../../core/api/api_response.dart';
 import '../../../core/api/dio_client.dart';
+import '../../../core/offline/offline_models.dart';
+import '../../../core/offline/offline_sync_service.dart';
 
 final sosApiProvider = Provider<SosApi>((ref) {
-  return SosApi(ref.read(dioProvider));
+  return SosApi(ref.read(dioProvider), ref);
 });
 
 class SosSubmitResult {
@@ -43,26 +45,39 @@ class SosStatusResult {
 }
 
 class SosApi {
-  SosApi(this._dio);
+  SosApi(this._dio, this._ref);
 
   final Dio _dio;
+  final Ref _ref;
+
+  /// Sends an SOS. Without a connection it is saved in the outbox (sent as soon
+  /// as the phone is back online, with the same idempotency key) and
+  /// [OfflineQueuedException] is thrown so the screen can offer call/SMS.
   Future<SosSubmitResult> sendSos({
     double? latitude,
     double? longitude,
     String? message,
-  }) async {
-    final clientOpId = 'sos-${DateTime.now().toUtc().millisecondsSinceEpoch}';
+  }) {
+    final payload = {
+      if (latitude != null) 'latitude': latitude,
+      if (longitude != null) 'longitude': longitude,
+      if (message != null && message.isNotEmpty) 'message': message,
+    };
+    return _ref.read(offlineSyncProvider).runOrQueue<SosSubmitResult>(
+          type: OfflineOpType.sos,
+          payload: payload,
+          online: (idempotent) => _post(payload, idempotent),
+        );
+  }
+
+  Future<SosSubmitResult> _post(
+    Map<String, dynamic> payload,
+    Options idempotent,
+  ) async {
     final response = await _dio.post<Map<String, dynamic>>(
       ApiEndpoints.sos,
-      data: {
-        if (latitude != null) 'latitude': latitude,
-        if (longitude != null) 'longitude': longitude,
-        if (message != null && message.isNotEmpty) 'message': message,
-      },
-      options: Options(headers: {
-        'Idempotency-Key': clientOpId,
-        'X-Client-Op-Id': clientOpId,
-      }),
+      data: payload,
+      options: idempotent,
     );
     ApiResponseParser.ensureSuccess(response.data);
     final d = ApiResponseParser.requireDataMap(response.data);

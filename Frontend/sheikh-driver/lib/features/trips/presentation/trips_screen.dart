@@ -146,7 +146,7 @@ class _TripCard extends StatelessWidget {
         : trip.customerName;
 
     return SgCard(
-      onTap: () => context.go('/trips/${trip.routeId}'),
+      onTap: () => context.go(trip.routePath()),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

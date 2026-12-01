@@ -43,6 +43,13 @@ public interface IDriverAppRepository
     Task<(int VehicleId, int? BookingId)?> GetActiveTripVehicleAsync(int driverId, int tenantId, CancellationToken ct = default);
     Task<(int VehicleId, int? BookingId)?> GetActiveBookingVehicleAsync(int driverId, int tenantId, CancellationToken ct = default);
 
+    /// <summary>
+    /// The driver's trip that was running at <paramref name="atUtc"/> (started at or
+    /// before it, not yet ended at it), whatever its status is now. Used for GPS
+    /// backlog uploaded after the trip ended.
+    /// </summary>
+    Task<(int VehicleId, int? BookingId)?> GetTripVehicleAtAsync(int driverId, int tenantId, DateTime atUtc, CancellationToken ct = default);
+
     // Attendance
     Task<(bool HasOpenCheckIn, bool HasAnyCheckIn)> GetTodayAttendanceStateAsync(int driverId, int tenantId, DateTime attendanceDate, CancellationToken ct = default);
     Task<int> UpdateCheckInAsync(int driverId, int tenantId, DateTime attendanceDate, DateTime now, double? lat, double? lng, CancellationToken ct = default);
@@ -102,6 +109,8 @@ public interface IDriverAppRepository
     Task<bool> OwnsBookingForTenantAsync(int bookingId, int driverId, int tenantId, CancellationToken ct = default);
     Task<DriverTripRef?> FindTripByBookingAsync(int bookingId, int driverId, int tenantId, CancellationToken ct = default);
     Task<DriverTripRef?> GetTripRefAsync(int tripId, int driverId, int tenantId, CancellationToken ct = default);
+    /// <summary>Another trip of this driver that is in progress (started and not finished), if any.</summary>
+    Task<DriverTripRef?> FindOtherActiveTripAsync(int driverId, int tenantId, int excludeTripId, CancellationToken ct = default);
     Task EnsureTripVehicleAsync(int tripId, int? bookingId, int driverId, int tenantId, CancellationToken ct = default);
     Task<int?> GetBookingStatusAsync(int bookingId, int tenantId, CancellationToken ct = default);
 }
@@ -160,6 +169,7 @@ public sealed class DriverOpTripRow
     public double? DropLongitude { get; init; }
     public string? RouteSource { get; init; }
     public string? RouteDestination { get; init; }
+    public DateTime? ActualStart { get; init; }
 }
 
 public sealed class DriverLegacyTripRow
@@ -273,4 +283,6 @@ public sealed class DriverTripRef
     public int Status { get; init; }
     public int? BookingId { get; init; }
     public int? VehicleId { get; init; }
+    /// <summary>Set when the trip was first started; tells a Delayed trip in progress from one not yet accepted.</summary>
+    public DateTime? ActualStart { get; init; }
 }

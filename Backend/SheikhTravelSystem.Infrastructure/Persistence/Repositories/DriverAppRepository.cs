@@ -248,6 +248,20 @@ public sealed class DriverAppRepository(IDbConnectionFactory dbFactory) : IDrive
             cancellationToken: ct));
     }
 
+    public async Task<(int VehicleId, int? BookingId)?> GetTripVehicleAtAsync(int driverId, int tenantId, DateTime atUtc, CancellationToken ct = default)
+    {
+        using var connection = dbFactory.CreateConnection();
+        return await connection.QuerySingleOrDefaultAsync<(int VehicleId, int? BookingId)?>(new CommandDefinition(
+            @"SELECT TOP 1 VehicleId, BookingId FROM Trips
+              WHERE DriverId = @DriverId AND TenantId = @TenantId AND IsDeleted = 0
+                AND VehicleId IS NOT NULL
+                AND ActualStart IS NOT NULL AND ActualStart <= @At
+                AND (ActualEnd IS NULL OR ActualEnd >= @At)
+              ORDER BY ActualStart DESC",
+            new { DriverId = driverId, TenantId = tenantId, At = atUtc },
+            cancellationToken: ct));
+    }
+
     public async Task<(int VehicleId, int? BookingId)?> GetActiveBookingVehicleAsync(int driverId, int tenantId, CancellationToken ct = default)
     {
         using var connection = dbFactory.CreateConnection();
@@ -441,7 +455,8 @@ public sealed class DriverAppRepository(IDbConnectionFactory dbFactory) : IDrive
                      t.DestinationAddress AS DropoffAddress,
                      t.DestinationLatitude AS DropLatitude,
                      t.DestinationLongitude AS DropLongitude,
-                     r.Source AS RouteSource, r.Destination AS RouteDestination
+                     r.Source AS RouteSource, r.Destination AS RouteDestination,
+                     t.ActualStart
               FROM Trips t
               LEFT JOIN Bookings b ON b.Id = t.BookingId
               LEFT JOIN Customers c ON c.Id = t.CustomerId
@@ -1015,7 +1030,7 @@ public sealed class DriverAppRepository(IDbConnectionFactory dbFactory) : IDrive
     {
         using var connection = dbFactory.CreateConnection();
         return await connection.QuerySingleOrDefaultAsync<DriverTripRef>(new CommandDefinition(
-            @"SELECT TOP 1 Id, Status, BookingId, VehicleId
+            @"SELECT TOP 1 Id, Status, BookingId, VehicleId, ActualStart
               FROM Trips
               WHERE TenantId = @TenantId AND DriverId = @DriverId AND IsDeleted = 0
                 AND (Id = @Id OR BookingId = @Id)
@@ -1040,7 +1055,7 @@ public sealed class DriverAppRepository(IDbConnectionFactory dbFactory) : IDrive
     {
         using var connection = dbFactory.CreateConnection();
         return await connection.QuerySingleOrDefaultAsync<DriverTripRef>(new CommandDefinition(
-            @"SELECT TOP 1 Id, Status, BookingId, VehicleId
+            @"SELECT TOP 1 Id, Status, BookingId, VehicleId, ActualStart
               FROM Trips
               WHERE BookingId = @BookingId AND TenantId = @TenantId AND DriverId = @DriverId AND IsDeleted = 0
               ORDER BY Id DESC",
@@ -1052,10 +1067,34 @@ public sealed class DriverAppRepository(IDbConnectionFactory dbFactory) : IDrive
     {
         using var connection = dbFactory.CreateConnection();
         return await connection.QuerySingleOrDefaultAsync<DriverTripRef>(new CommandDefinition(
-            @"SELECT Id, Status, BookingId, VehicleId
+            @"SELECT Id, Status, BookingId, VehicleId, ActualStart
               FROM Trips
               WHERE Id = @Id AND TenantId = @TenantId AND DriverId = @DriverId AND IsDeleted = 0",
             new { Id = tripId, TenantId = tenantId, DriverId = driverId },
+            cancellationToken: ct));
+    }
+
+    public async Task<DriverTripRef?> FindOtherActiveTripAsync(int driverId, int tenantId, int excludeTripId, CancellationToken ct = default)
+    {
+        using var connection = dbFactory.CreateConnection();
+        return await connection.QueryFirstOrDefaultAsync<DriverTripRef>(new CommandDefinition(
+            @"SELECT TOP 1 Id, Status, BookingId, VehicleId, ActualStart
+              FROM Trips
+              WHERE DriverId = @DriverId AND TenantId = @TenantId AND IsDeleted = 0
+                AND Id <> @ExcludeId
+                AND (Status IN (@Started, @AtPickup, @Enroute)
+                     OR (Status = @Delayed AND ActualStart IS NOT NULL))
+              ORDER BY Id DESC",
+            new
+            {
+                DriverId = driverId,
+                TenantId = tenantId,
+                ExcludeId = excludeTripId,
+                Started = (int)TripStatus.Started,
+                AtPickup = (int)TripStatus.AtPickup,
+                Enroute = (int)TripStatus.Enroute,
+                Delayed = (int)TripStatus.Delayed
+            },
             cancellationToken: ct));
     }
 

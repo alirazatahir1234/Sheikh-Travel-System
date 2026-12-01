@@ -29,7 +29,9 @@ class NotificationDeepLink {
 
     final bookingId = int.tryParse(
         data['bookingId']?.toString() ?? data['BookingId']?.toString() ?? '');
-    if (bookingId != null && bookingId > 0) return '/trips/$bookingId';
+    if (bookingId != null && bookingId > 0) {
+      return '/trips/$bookingId?kind=booking';
+    }
 
     final driverId = int.tryParse(
         data['driverId']?.toString() ?? data['DriverId']?.toString() ?? '');
@@ -107,7 +109,13 @@ class NotificationDeepLink {
         t.contains('trip') ||
         t.contains('booking');
     if (isTrip && referenceId != null && referenceId > 0) {
-      return '/trips/$referenceId';
+      // A booking notification's reference is a booking id.
+      final isBooking = !m.contains('trip') &&
+          !t.contains('trip') &&
+          (m.contains('booking') || t.contains('booking'));
+      return isBooking
+          ? '/trips/$referenceId?kind=booking'
+          : '/trips/$referenceId';
     }
     if (isTrip) return '/trips';
 

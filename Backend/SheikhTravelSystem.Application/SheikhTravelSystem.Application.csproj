@@ -26,6 +26,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="SheikhTravelSystem.Infrastructure" />
+    <InternalsVisibleTo Include="SheikhTravelSystem.Tests" />
   </ItemGroup>
 
 </Project>

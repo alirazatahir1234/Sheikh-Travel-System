@@ -28,6 +28,7 @@ import 'features/notifications/services/fcm_service.dart';
 import 'features/notifications/services/notification_deep_link.dart';
 import 'features/notifications/services/push_registration_service.dart';
 import 'core/offline/offline_outbox.dart';
+import 'core/offline/attendance_cache.dart';
 import 'core/offline/trips_cache.dart';
 import 'core/api/dio_client.dart';
 import 'core/security/security_block_screen.dart';
@@ -42,6 +43,7 @@ Future<Box> _openLocalStores() async {
     LocationQueue.init(),
     OfflineOutbox.init(),
     TripsCache.init(),
+    AttendanceCache.init(),
     GpsSessionStore.init(),
   ]);
   return prefsBox;
