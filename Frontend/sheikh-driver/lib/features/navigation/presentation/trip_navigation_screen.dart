@@ -55,6 +55,10 @@ class _TripNavigationScreenState extends ConsumerState<TripNavigationScreen> {
   bool _iconsReady = false;
   Timer? _trafficRefreshTimer;
 
+  /// Rebuilds while a fix ages, so speed / status don't freeze at the last
+  /// moving value when no new fix arrives (M034).
+  Timer? _fixAgeTick;
+
   static const _trailCap = 14; // ERP live-map trail length
 
   Future<void> _loadPulseIcons(double dpr) async {
@@ -88,6 +92,9 @@ class _TripNavigationScreenState extends ConsumerState<TripNavigationScreen> {
       unawaited(_loadPulseIcons(MediaQuery.devicePixelRatioOf(context)));
     });
     _bootstrap();
+    _fixAgeTick = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (mounted && _position != null) setState(() {});
+    });
     _trafficRefreshTimer = Timer.periodic(const Duration(minutes: 3), (_) {
       final trip = _trip;
       if (trip != null && mounted) {
@@ -100,6 +107,7 @@ class _TripNavigationScreenState extends ConsumerState<TripNavigationScreen> {
   @override
   void dispose() {
     _trafficRefreshTimer?.cancel();
+    _fixAgeTick?.cancel();
     _posSub?.cancel();
     _map?.dispose();
     super.dispose();
@@ -313,7 +321,7 @@ class _TripNavigationScreenState extends ConsumerState<TripNavigationScreen> {
     }
     if (_position != null) {
       final status = resolveFleetStatus(
-        speedKmh: (_position!.speed * 3.6).clamp(0, 200).toDouble(),
+        speedKmh: navSpeedKmh(_position!.speed, _position!.timestamp),
       );
       final fleetStatus = _toFleetStatus(status);
       markers.add(Marker(
@@ -339,7 +347,7 @@ class _TripNavigationScreenState extends ConsumerState<TripNavigationScreen> {
     final status = resolveFleetStatus(
       speedKmh: _position == null
           ? 0.0
-          : (_position!.speed * 3.6).clamp(0, 200).toDouble(),
+          : navSpeedKmh(_position!.speed, _position!.timestamp),
     );
     if (_trail.length >= 2) {
       lines.add(Polyline(
@@ -623,7 +631,7 @@ class _TripNavigationScreenState extends ConsumerState<TripNavigationScreen> {
   Widget _buildMapScaffold(Trip trip) {
     final speedKmh = _position == null
         ? 0.0
-        : (_position!.speed * 3.6).clamp(0, 200).toDouble();
+        : navSpeedKmh(_position!.speed, _position!.timestamp);
     final status = resolveFleetStatus(speedKmh: speedKmh);
     final localEta = _computeLocalEta(trip);
 
@@ -694,6 +702,7 @@ class _TripNavigationScreenState extends ConsumerState<TripNavigationScreen> {
               trip: trip,
               status: status,
               speedKmh: speedKmh,
+              fixAt: _position?.timestamp,
               eta: _eta,
               localDistanceKm: localEta.$1,
               localEtaMinutes: localEta.$2,
@@ -753,6 +762,7 @@ class _BottomPanel extends StatelessWidget {
     required this.trip,
     required this.status,
     required this.speedKmh,
+    this.fixAt,
     required this.eta,
     required this.localDistanceKm,
     required this.localEtaMinutes,
@@ -772,6 +782,9 @@ class _BottomPanel extends StatelessWidget {
   final Trip trip;
   final FleetTrackStatus status;
   final double speedKmh;
+
+  /// When the phone's last fix was taken (null before the first one).
+  final DateTime? fixAt;
   final GpsEta? eta;
   final double? localDistanceKm;
   final int? localEtaMinutes;
@@ -786,6 +799,15 @@ class _BottomPanel extends StatelessWidget {
   final VoidCallback onWaze;
   final bool stepBusy;
   final VoidCallback onStep;
+
+  String _statusText() {
+    final at = fixAt;
+    if (at != null) {
+      final age = DateTime.now().difference(at);
+      if (age > navFixLostAfter) return 'NO GPS FIX · ${age.inMinutes} MIN';
+    }
+    return status.name.toUpperCase();
+  }
 
   static String? _stepLabel(String? action) => switch (action) {
         'Accept' => 'ACCEPT TRIP',
@@ -828,7 +850,7 @@ class _BottomPanel extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  status.name.toUpperCase(),
+                  _statusText(),
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
                     fontSize: 12,

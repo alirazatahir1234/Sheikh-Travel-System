@@ -21,6 +21,7 @@ import '../services/background_gps_tracker.dart';
 import '../services/signalr_service.dart';
 import 'background_location_disclosure.dart';
 import '../../../core/time/tenant_time.dart';
+import '../domain/tracking_status.dart';
 
 final backgroundGpsProvider = ChangeNotifierProvider<BackgroundGpsTracker>(
   (ref) {
@@ -216,17 +217,26 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> {
     final trips = ref.watch(tripsProvider).valueOrNull ?? [];
     final activeTrip = _activeTripWithVehicle(trips);
     final canShare = gps.isTracking || activeTrip?.vehicleId != null;
-    final lastUpdate = gps.lastHeartbeatAt ??
-        (gps.lastPosition != null ? DateTime.now() : null);
+    // M018: the time shown is when the server last accepted a point, and
+    // the status comes from that, the backlog and GPS errors.
+    final lastUpdate = gps.lastSentAt;
     final timeFmt = DateFormat('hh:mm a');
     final p = context.sg;
     final pos = gps.lastPosition;
-    final statusLabel = gps.isTracking
-        ? (gps.isOnline ? 'Sharing location' : 'Saving offline')
-        : 'Not sharing';
-    final statusColor = gps.isTracking
-        ? (gps.isOnline ? AppColors.success : AppColors.warning)
-        : p.textSecondary;
+    final tracking = describeTracking(
+      tracking: gps.isTracking,
+      online: gps.isOnline,
+      lastSentAt: gps.lastSentAt,
+      queued: gps.queuedCount,
+      streamError: gps.streamError,
+    );
+    final statusLabel = tracking.label;
+    final statusColor = switch (tracking.level) {
+      TrackingLevel.ok => AppColors.success,
+      TrackingLevel.warning => AppColors.warning,
+      TrackingLevel.error => AppColors.error,
+      TrackingLevel.idle => p.textSecondary,
+    };
 
     return Scaffold(
       backgroundColor: p.surface,
@@ -315,8 +325,8 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> {
                       const Spacer(),
                       Text(
                         lastUpdate != null
-                            ? timeFmt.format(TenantTime.inZone(lastUpdate))
-                            : '—',
+                            ? 'Sent ${timeFmt.format(TenantTime.inZone(lastUpdate))}'
+                            : 'Nothing sent yet',
                         style: TextStyle(color: p.textMuted, fontSize: 12),
                       ),
                     ],

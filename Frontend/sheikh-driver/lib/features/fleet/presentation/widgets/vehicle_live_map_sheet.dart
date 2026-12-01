@@ -335,6 +335,7 @@ class _VehicleLiveMapSheetState extends ConsumerState<VehicleLiveMapSheet> {
                                       latitude: vehicle.latitude,
                                       longitude: vehicle.longitude,
                                       isGpsValid: vehicle.isGpsValid,
+                                      lastUpdated: vehicle.lastUpdated,
                                     ),
                                   ),
                                   _Chip(

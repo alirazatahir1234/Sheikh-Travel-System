@@ -30,11 +30,8 @@ String _formatUpdateAge(DateTime? at) {
 
 String _formatLiveFreshness(DateTime? at) {
   if (at == null) return 'Awaiting GPS';
-  var sec = DateTime.now().difference(at).inSeconds;
-  if (sec < 0) sec = 0;
-  if (sec <= 120) return 'Live · ${_formatUpdateAge(at)}';
-  if (sec <= 600) return _formatUpdateAge(at);
-  return 'GPS may be stale · ${_formatUpdateAge(at)}';
+  // SG-04: same Live / Stale / Offline thresholds as every other screen.
+  return '${gpsFreshnessOf(at).label} · ${_formatUpdateAge(at)}';
 }
 
 /// Live tracking tab: map-first with follow/center/fullscreen and compact telemetry.
@@ -162,6 +159,8 @@ class _VehicleLiveMapTabState extends ConsumerState<VehicleLiveMapTab> {
         longitude: widget.live?.longitude ??
             widget.gpsAsync.valueOrNull?.longitude,
         isGpsValid: widget.live?.isGpsValid ?? true,
+        lastUpdated:
+            widget.live?.lastUpdated ?? widget.gpsAsync.valueOrNull?.lastUpdate,
       );
 
   LatLng? get _position {
@@ -630,9 +629,11 @@ class _TelemetryCard extends ConsumerWidget {
         );
     final battery = live?.batteryLevel ?? gps.batteryLevel;
     final last = live?.lastUpdated ?? gps.lastUpdate;
-    final online = gps.gpsOnline ||
-        vehicle.gpsOnline ||
-        (last != null && DateTime.now().difference(last).inMinutes <= 10);
+    // SG-04: the last report's age decides; a cached "online" flag only
+    // counts when there is no report time at all.
+    final online = last != null
+        ? gpsFreshnessOf(last) != GpsFreshness.offline
+        : (gps.gpsOnline || vehicle.gpsOnline);
     final df = DateFormat('dd MMM yyyy, HH:mm');
     final speedLabel = formatDisplaySpeedLabel(
       speed: speed,
@@ -641,6 +642,7 @@ class _TelemetryCard extends ConsumerWidget {
       latitude: live?.latitude ?? gps.latitude,
       longitude: live?.longitude ?? gps.longitude,
       isGpsValid: live?.isGpsValid ?? true,
+      lastUpdated: last,
     );
 
     return SgCard(

@@ -40,6 +40,21 @@ FleetTrackStatus resolveFleetStatus({
   return FleetTrackStatus.parked;
 }
 
+/// A phone fix older than this no longer says how fast the vehicle goes:
+/// with a distance filter, a stopped vehicle simply gets no new fixes.
+const navSpeedMaxAge = Duration(seconds: 15);
+
+/// After this long without a fix the screen says so instead of a status.
+const navFixLostAfter = Duration(minutes: 2);
+
+/// Speed to show for a fix taken at [fixAt] (SG-04 / M034): the fix's own
+/// speed while it is recent, 0 once it is older than [navSpeedMaxAge].
+double navSpeedKmh(double speedMs, DateTime fixAt, {DateTime? now}) {
+  final age = (now ?? DateTime.now()).difference(fixAt);
+  if (age > navSpeedMaxAge) return 0;
+  return (speedMs * 3.6).clamp(0, 200).toDouble();
+}
+
 int colorForStatus(FleetTrackStatus status) => switch (status) {
       FleetTrackStatus.moving => GpsStatusColors.moving,
       FleetTrackStatus.idle => GpsStatusColors.idle,

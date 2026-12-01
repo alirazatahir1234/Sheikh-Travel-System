@@ -10,6 +10,7 @@ import '../../../features/auth/data/auth_repository.dart';
 import '../../gps/services/background_gps_tracker.dart';
 import '../../gps/services/gps_session_store.dart';
 import '../domain/settings_access.dart';
+import '../../gps/domain/tracking_status.dart';
 
 /// Location & Tracking — permissions, status, last update, battery guidance.
 /// Does not invent GPS APIs; reuses [BackgroundGpsTracker] + [GpsSessionStore].
@@ -84,10 +85,16 @@ class _LocationTrackingScreenState
     final tracker = BackgroundGpsTracker.instance;
     final tracking = tracker.isTracking || GpsSessionStore.isActive;
     final canStop = SettingsAccess.canStopBackgroundTracking(session);
-    final lastPos = tracker.lastPosition;
     final fmt = DateFormat('dd MMM, HH:mm:ss');
-    final lastUpdate = tracker.lastHeartbeatAt ??
-        (lastPos != null ? DateTime.now() : GpsSessionStore.startedAt);
+    // M018: the last point the server accepted, never the heartbeat or "now".
+    final lastUpdate = tracker.lastSentAt;
+    final health = describeTracking(
+      tracking: tracker.isTracking,
+      online: tracker.isOnline,
+      lastSentAt: tracker.lastSentAt,
+      queued: tracker.queuedCount,
+      streamError: tracker.streamError,
+    );
 
     return Scaffold(
       backgroundColor: p.surface,
@@ -153,8 +160,16 @@ class _LocationTrackingScreenState
             children: [
               _InfoRow(
                 label: l10n.status,
-                value: tracking ? l10n.active : l10n.inactive,
-                valueColor: tracking ? AppColors.success : p.textSecondary,
+                value: tracker.isTracking
+                    ? health.label
+                    : (tracking ? l10n.active : l10n.inactive),
+                valueColor: switch (health.level) {
+                  TrackingLevel.ok => AppColors.success,
+                  TrackingLevel.warning => AppColors.warning,
+                  TrackingLevel.error => AppColors.error,
+                  TrackingLevel.idle =>
+                    tracking ? AppColors.success : p.textSecondary,
+                },
               ),
               _InfoRow(
                 label: l10n.lastUpdate,

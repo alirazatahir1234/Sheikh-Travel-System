@@ -125,6 +125,10 @@ class FleetHubNotifier extends AsyncNotifier<FleetHubState> {
   /// state update per window, instead of one full rebuild + KPI pass + marker
   /// rebuild per message (~20/s for a 200-vehicle fleet).
   static const _liveFlushWindow = Duration(milliseconds: 750);
+
+  /// How often statuses are re-derived from report age (SG-04).
+  static const _reageEvery = Duration(seconds: 30);
+  Timer? _reageTimer;
   final Map<int, GpsPosition> _pendingLive = {};
   Timer? _liveFlushTimer;
 
@@ -151,7 +155,7 @@ class FleetHubNotifier extends AsyncNotifier<FleetHubState> {
           alertsToday: current.kpis.alertsToday,
         ),
         lastGpsAt: newest,
-        realtimeStatus: 'connected',
+        realtimeStatus: FleetRealtimeService.instance.currentStatus,
         clearLiveFeedWarning: true,
       ),
     );
@@ -164,15 +168,21 @@ class FleetHubNotifier extends AsyncNotifier<FleetHubState> {
       _statusSub?.cancel();
       _pollTimer?.cancel();
       _liveFlushTimer?.cancel();
+      _reageTimer?.cancel();
       unawaited(FleetRealtimeService.instance.disconnect());
     });
     // Back in the foreground: resync once and make sure realtime is up.
+    // In the background the live feed stops (M070): the GPS foreground
+    // service keeps the process alive, and nobody is looking at the fleet.
     ref.listen<bool>(appForegroundProvider, (prev, next) {
       if (next && prev == false) {
         unawaited(refreshQuiet());
         _startRealtime();
+      } else if (!next && prev == true) {
+        _pauseRealtime();
       }
     });
+    _reageTimer ??= Timer.periodic(_reageEvery, (_) => _reage());
     // Rebuild roster when Super Admin company filter changes.
     ref.listen<int?>(platformCompanyFilterProvider, (prev, next) {
       if (prev == next) return;
@@ -289,8 +299,49 @@ class FleetHubNotifier extends AsyncNotifier<FleetHubState> {
     });
   }
 
+  /// App in the background: stop the live feed and its flush timer.
+  void _pauseRealtime() {
+    _liveSub?.cancel();
+    _liveSub = null;
+    _statusSub?.cancel();
+    _statusSub = null;
+    _liveFlushTimer?.cancel();
+    _liveFlushTimer = null;
+    _pendingLive.clear();
+    unawaited(FleetRealtimeService.instance.disconnect());
+  }
+
+  /// SG-04: re-derive statuses from report age, so a silent tracker turns
+  /// Unknown / Offline even while SignalR is connected and nothing polls.
+  void _reage() {
+    if (!ref.read(appForegroundProvider)) return;
+    final current = state.valueOrNull;
+    if (current == null) return;
+    final locations = reageFleetLocations(current.locations);
+    if (identical(locations, current.locations)) return;
+    state = AsyncData(
+      current.copyWith(
+        locations: locations,
+        kpis: deriveFleetKpisFromLocations(
+          locations,
+          alertsToday: current.kpis.alertsToday,
+        ),
+      ),
+    );
+  }
+
+  /// SignalR only feeds this list when the dispatcher group was joined and
+  /// the group is the one whose vehicles are shown. A Super Admin viewing
+  /// companies through the cross-tenant API joins only their own tenant's
+  /// group, so that view always keeps the HTTP poll.
+  bool _realtimeCoversList(String status) {
+    if (status != 'connected') return false;
+    final session = ref.read(fleetSessionProvider);
+    return session?.canCrossTenantVehicles != true;
+  }
+
   void _syncPollWithRealtime(String status) {
-    final needPoll = status != 'connected';
+    final needPoll = !_realtimeCoversList(status);
     if (!needPoll) {
       _pollTimer?.cancel();
       _pollTimer = null;

@@ -23,8 +23,8 @@ String formatRelativeAge(DateTime? at, {DateTime? now}) {
   return '${sec ~/ 86400}d ago';
 }
 
-/// Age-based GPS line for fleet map / list (matches ERP live-map freshness).
-/// Live: update within 2 minutes. Available: valid coords but older. No data: no position.
+/// Age-based GPS line for fleet map / list (SG-04): Live under 5 min,
+/// Stale up to 30 min, Offline after — see [gpsFreshnessOf].
 String formatGpsFreshness({
   required double? latitude,
   required double? longitude,
@@ -40,14 +40,11 @@ String formatGpsFreshness({
   }
 
   final age = formatRelativeAge(lastUpdated, now: now);
-
-  var sec = (now ?? DateTime.now()).difference(lastUpdated).inSeconds;
-  if (sec < 0) sec = 0;
-
-  if (sec <= 120) {
-    return 'Live GPS · Last update: $age';
-  }
-  return 'GPS position available · Last update: $age';
+  return switch (gpsFreshnessOf(lastUpdated, now: now)) {
+    GpsFreshness.live => 'Live GPS · Last update: $age',
+    GpsFreshness.stale => 'Stale GPS · Last update: $age',
+    _ => 'Offline · Last known position · Last update: $age',
+  };
 }
 
 /// Ignition OFF / Parked: hide GPS drift (under moving threshold) as movement.
@@ -74,6 +71,8 @@ String formatDisplaySpeedLabel({
   double? latitude,
   double? longitude,
   bool isGpsValid = true,
+  DateTime? lastUpdated,
+  DateTime? now,
 }) {
   // Without a valid position, never claim "Stationary" / 0 km/h.
   if (!hasValidFleetCoords(latitude, longitude) ||
@@ -91,7 +90,13 @@ String formatDisplaySpeedLabel({
     status: status,
     isGpsValid: isGpsValid,
   );
-  if (display > 0) return '${display.toStringAsFixed(0)} km/h';
+  if (display > 0) {
+    final kmh = '${display.toStringAsFixed(0)} km/h';
+    // SG-04: an old speed is never shown as the current one.
+    final fresh = lastUpdated == null ||
+        gpsFreshnessOf(lastUpdated, now: now) == GpsFreshness.live;
+    return fresh ? kmh : 'Last known $kmh';
+  }
   if (status == FleetTrackStatus.offline) {
     return 'Last known: stationary';
   }

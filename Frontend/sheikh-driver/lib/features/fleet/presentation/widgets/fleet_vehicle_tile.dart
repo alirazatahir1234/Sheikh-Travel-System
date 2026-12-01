@@ -174,6 +174,7 @@ class _OnlineCard extends StatelessWidget {
           latitude: vehicle.latitude,
           longitude: vehicle.longitude,
           isGpsValid: vehicle.isGpsValid,
+          lastUpdated: vehicle.lastUpdated,
         ),
       ),
       _MetricItem('GPS', _gpsStatusLabel(vehicle)),

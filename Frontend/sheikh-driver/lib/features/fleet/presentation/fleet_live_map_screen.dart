@@ -294,7 +294,9 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
     final hub = ref.read(fleetHubProvider).valueOrNull;
     final status = hub?.realtimeStatus ?? 'disconnected';
     if (status == 'connected') return AppColors.success;
-    if (status == 'reconnecting') return AppColors.warning;
+    if (status == 'reconnecting' || status == 'degraded') {
+      return AppColors.warning;
+    }
     if (status == 'no_token') return context.sg.textMuted;
     return AppColors.error;
   }

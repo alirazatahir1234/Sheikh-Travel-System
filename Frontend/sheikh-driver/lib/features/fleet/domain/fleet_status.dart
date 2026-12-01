@@ -1,7 +1,33 @@
 import '../domain/fleet_models.dart';
 
-/// Matches backend GpsSettings.OfflineStaleMinutes (default 10).
-const offlineStaleMs = 10 * 60 * 1000;
+/// SG-04: one set of freshness thresholds for every owner screen.
+/// Live: last report under 5 minutes old.
+const liveWindowMs = 5 * 60 * 1000;
+
+/// Offline after 30 minutes: backend GpsSettings.OfflineStaleMinutes
+/// (default 30), which the fleet KPI buckets use. Between the two: Stale.
+const offlineStaleMs = 30 * 60 * 1000;
+
+/// How current a tracker's last report is.
+enum GpsFreshness { live, stale, offline, none }
+
+GpsFreshness gpsFreshnessOf(DateTime? lastUpdated, {DateTime? now}) {
+  if (lastUpdated == null) return GpsFreshness.none;
+  var ageMs = (now ?? DateTime.now()).difference(lastUpdated).inMilliseconds;
+  if (ageMs < 0) ageMs = 0;
+  if (ageMs <= liveWindowMs) return GpsFreshness.live;
+  if (ageMs <= offlineStaleMs) return GpsFreshness.stale;
+  return GpsFreshness.offline;
+}
+
+extension GpsFreshnessX on GpsFreshness {
+  String get label => switch (this) {
+        GpsFreshness.live => 'Live',
+        GpsFreshness.stale => 'Stale',
+        GpsFreshness.offline => 'Offline',
+        GpsFreshness.none => 'No data',
+      };
+}
 
 /// Matches TraccarOptions.MovingSpeedKmh / ERP MOVING_THRESHOLD_KMH.
 const movingThresholdKmh = 10.0;
@@ -40,6 +66,12 @@ FleetTrackStatus resolveFleetStatus({
   if (isGpsValid == false) return FleetTrackStatus.unknown;
 
   final spd = speed ?? 0;
+
+  // Stale report (over 5 min): an old speed can't claim the vehicle is
+  // moving now (matches the ERP's "stale high-speed samples" rule).
+  if (ageMs > liveWindowMs && spd >= movingThresholdKmh) {
+    return FleetTrackStatus.unknown;
+  }
 
   // Explicit ACC OFF + low speed → Parked. High speed with ACC off → Unknown.
   if (ignition == false) {
@@ -274,6 +306,34 @@ List<FleetVehicleLocation> applyLiveUpdate(
     gpsQualityCode: update.gpsQualityCode,
   );
   return next;
+}
+
+/// Re-derives each tracked vehicle's status from the age of its last
+/// report. Statuses are otherwise computed only when a report arrives, so
+/// while SignalR is connected (no poll) a tracker that went silent stayed
+/// "Moving" at its last speed. Returns [current] itself when nothing changed.
+List<FleetVehicleLocation> reageFleetLocations(
+  List<FleetVehicleLocation> current, {
+  DateTime? now,
+}) {
+  List<FleetVehicleLocation>? next;
+  for (var i = 0; i < current.length; i++) {
+    final v = current[i];
+    if (!v.hasGps || v.lastUpdated == null) continue;
+    final status = resolveFleetStatus(
+      speed: v.speed,
+      ignition: v.ignition,
+      lastUpdated: v.lastUpdated,
+      hasGps: true,
+      alarmType: v.alarmType,
+      isGpsValid: v.isGpsValid,
+      now: now,
+    );
+    if (status == v.status) continue;
+    next ??= List<FleetVehicleLocation>.of(current);
+    next[i] = v.copyWith(status: status);
+  }
+  return next ?? current;
 }
 
 /// Keep a good resolved address when a live poll/SignalR payload omits or clears it.

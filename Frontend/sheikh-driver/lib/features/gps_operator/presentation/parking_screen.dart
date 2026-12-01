@@ -470,6 +470,7 @@ class _ParkedVehicleCard extends StatelessWidget {
                   status: vehicle.status,
                   latitude: vehicle.latitude,
                   longitude: vehicle.longitude,
+                  lastUpdated: vehicle.lastUpdated,
                 ),
               ),
               _MetricItem(

@@ -121,8 +121,7 @@ class FleetRealtimeService {
         }
         debugPrint('[FleetRealtime] reconnected id=$connectionId');
         _reconnectAttempt = 0;
-        _emitStatus('connected');
-        await _joinDispatcher();
+        _emitStatus(await _joinDispatcher() ? 'connected' : 'degraded');
       });
       connection.onclose(({error}) {
         debugPrint('[FleetRealtime] closed: $error');
@@ -135,9 +134,11 @@ class FleetRealtimeService {
       });
 
       await connection.start();
-      await _joinDispatcher();
+      final joined = await _joinDispatcher();
       _reconnectAttempt = 0;
-      _emitStatus('connected');
+      // 'degraded': the socket is up but the dispatcher group was refused,
+      // so no positions will arrive — the HTTP poll must keep running.
+      _emitStatus(joined ? 'connected' : 'degraded');
       debugPrint('[FleetRealtime] connected');
     } catch (e) {
       debugPrint('[FleetRealtime] connect failed: $e');
@@ -158,12 +159,14 @@ class FleetRealtimeService {
     });
   }
 
-  Future<void> _joinDispatcher() async {
+  Future<bool> _joinDispatcher() async {
     try {
       await _connection?.invoke('JoinDispatcherGroup');
       debugPrint('[FleetRealtime] JoinDispatcherGroup ok');
+      return true;
     } catch (e) {
       debugPrint('[FleetRealtime] JoinDispatcherGroup failed: $e');
+      return false;
     }
   }
 

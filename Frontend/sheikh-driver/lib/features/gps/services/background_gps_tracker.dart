@@ -35,6 +35,8 @@ class BackgroundGpsTracker extends ChangeNotifier {
   String? _lastError;
   DateTime? _lastHeartbeatAt;
   DateTime? _lastPostedAt;
+  DateTime? _lastSentAt;
+  String? _streamError;
   bool _foregroundOnly = false;
   final _positions = StreamController<Position>.broadcast();
 
@@ -53,6 +55,12 @@ class BackgroundGpsTracker extends ChangeNotifier {
   int get queuedCount => _queuedCount;
   String? get lastError => _lastError;
   DateTime? get lastHeartbeatAt => _lastHeartbeatAt;
+
+  /// When the server last accepted a point (live post or backlog batch).
+  DateTime? get lastSentAt => _lastSentAt;
+
+  /// Last error from the GPS stream itself; cleared by the next fix.
+  String? get streamError => _streamError;
 
   /// True when "Always" location was refused: tracking runs, but may stop
   /// when the app is in the background. The UI offers a Settings link.
@@ -153,6 +161,8 @@ class BackgroundGpsTracker extends ChangeNotifier {
 
     _tracking = false;
     _lastPosition = null;
+    _lastSentAt = null;
+    _streamError = null;
     notifyListeners();
   }
 
@@ -193,6 +203,7 @@ class BackgroundGpsTracker extends ChangeNotifier {
     ).listen(
       (pos) {
         _lastPosition = pos;
+        _streamError = null;
         _positions.add(pos);
         notifyListeners();
         _fixChain = _fixChain
@@ -201,6 +212,7 @@ class BackgroundGpsTracker extends ChangeNotifier {
       },
       onError: (e) {
         _lastError = e.toString();
+        _streamError = e.toString();
         notifyListeners();
         debugPrint('[GPS] stream error: $e');
       },
@@ -326,7 +338,9 @@ class BackgroundGpsTracker extends ChangeNotifier {
         if (dio == null) throw StateError('Dio not bound');
         await dio.post(ApiEndpoints.tripLocation, data: loc.toApiJson());
         _lastPostedAt = DateTime.now();
+        _lastSentAt = _lastPostedAt;
         _lastError = null;
+        notifyListeners();
         return;
       } catch (e) {
         _lastError = e.toString();
@@ -364,6 +378,7 @@ class BackgroundGpsTracker extends ChangeNotifier {
           debugPrint('[GPS] server refused $refused point(s) for good');
         }
         await LocationQueue.removeKeys(batch.map((e) => e.key));
+        _lastSentAt = DateTime.now();
         _queuedCount = LocationQueue.length;
         notifyListeners();
       }
