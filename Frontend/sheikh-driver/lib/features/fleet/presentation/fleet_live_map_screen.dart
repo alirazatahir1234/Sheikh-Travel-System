@@ -37,13 +37,20 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
   bool _programmaticCamera = false;
   bool _follow = false;
   List<GpsGeofenceItem> _geofences = const [];
+  // Geofence shapes are parsed once when the list loads, not re-decoded from
+  // GeoJSON on every rebuild / camera-move frame.
+  Set<Circle> _geofenceCircleCache = const {};
+  Set<Polygon> _geofencePolygonCache = const {};
   MapType _mapType = MapType.normal;
   double _devicePixelRatio = 2;
   final Map<FleetTrackStatus, BitmapDescriptor> _icons = {};
   final Map<FleetTrackStatus, BitmapDescriptor> _selectedIcons = {};
   bool _iconsReady = false;
   LatLng? _lastFollowPos;
-  Offset? _pulseScreenPos;
+  // The selected-vehicle pulse position follows the camera. Holding it in a
+  // ValueNotifier lets a camera move repaint only the pulse overlay, instead
+  // of setState rebuilding the whole map and every marker each frame.
+  final ValueNotifier<Offset?> _pulseScreenPos = ValueNotifier<Offset?>(null);
   final GlobalKey _mapStackKey = GlobalKey();
   bool _pulseSyncScheduled = false;
 
@@ -94,13 +101,19 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
     try {
       final rows = await ref.read(geofenceApiProvider).list();
       if (!mounted) return;
-      setState(() => _geofences = rows.where((g) => g.isActive).toList());
+      final active = rows.where((g) => g.isActive).toList();
+      setState(() {
+        _geofences = active;
+        // Parse the GeoJSON rings and build the shape sets once here.
+        _geofenceCircleCache = _buildGeofenceCircles();
+        _geofencePolygonCache = _buildGeofencePolygons();
+      });
     } catch (_) {
       // Overlay only: no geofences (or the add-on is off) leaves the map as is.
     }
   }
 
-  Set<Circle> _geofenceCircles() {
+  Set<Circle> _buildGeofenceCircles() {
     return _geofences
         .where((g) => g.isCircle && g.radiusMeters > 0)
         .map(
@@ -116,7 +129,7 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
         .toSet();
   }
 
-  Set<Polygon> _geofencePolygons() {
+  Set<Polygon> _buildGeofencePolygons() {
     final out = <Polygon>{};
     for (final g in _geofences.where((x) => x.isPolygon)) {
       final points = _parseGeoJsonRing(g.geoJson);
@@ -182,6 +195,7 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
 
   @override
   void dispose() {
+    _pulseScreenPos.dispose();
     _map?.dispose();
     super.dispose();
   }
@@ -271,18 +285,17 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
         devicePixelRatio: _devicePixelRatio,
       );
       if (!mounted) return;
-      if (offset != _pulseScreenPos) {
-        setState(() => _pulseScreenPos = offset);
-      }
+      // Only the pulse overlay listens to this — no full rebuild on camera move.
+      _pulseScreenPos.value = offset;
     });
   }
 
   void _selectVehicle(int id) {
+    _pulseScreenPos.value = null;
     setState(() {
       _selectedId = id;
       _follow = true;
       _userMovedCamera = false;
-      _pulseScreenPos = null;
     });
     final hub = ref.read(fleetHubProvider).valueOrNull;
     final v = hub?.locations.where((e) => e.vehicleId == id).firstOrNull;
@@ -574,8 +587,8 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
           child: GoogleMap(
             initialCameraPosition: _initialCamera(visible),
             markers: markers,
-            circles: _geofenceCircles(),
-            polygons: _geofencePolygons(),
+            circles: _geofenceCircleCache,
+            polygons: _geofencePolygonCache,
             mapType: _mapType,
             myLocationButtonEnabled: false,
             zoomControlsEnabled: false,
@@ -605,23 +618,28 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
                 }
               }
             },
-            onTap: (_) => setState(() {
-              _selectedId = null;
-              _follow = false;
-              _lastFollowPos = null;
-              _pulseScreenPos = null;
-            }),
+            onTap: (_) {
+              _pulseScreenPos.value = null;
+              setState(() {
+                _selectedId = null;
+                _follow = false;
+                _lastFollowPos = null;
+              });
+            },
           ),
         ),
         if (selected != null && selected.hasMapCoords)
-          PulseVehicleOverlay(
-            screenPosition: _pulseScreenPos,
-            status: selected.status,
-            headingDegrees: selected.heading ?? 0,
-            visible: true,
-            // Rings only — Google marker keeps the ERP glyph (matches ERP pulse HTML).
-            showDisc: false,
-            discRadius: 16,
+          ValueListenableBuilder<Offset?>(
+            valueListenable: _pulseScreenPos,
+            builder: (_, pos, __) => PulseVehicleOverlay(
+              screenPosition: pos,
+              status: selected.status,
+              headingDegrees: selected.heading ?? 0,
+              visible: true,
+              // Rings only — Google marker keeps the ERP glyph (matches ERP pulse HTML).
+              showDisc: false,
+              discRadius: 16,
+            ),
           ),
         if (visible.isEmpty)
           Positioned.fill(
@@ -786,12 +804,14 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
                           selected.vehicleId,
                         )
                     : null,
-                onClose: () => setState(() {
-                  _selectedId = null;
-                  _follow = false;
-                  _lastFollowPos = null;
-                  _pulseScreenPos = null;
-                }),
+                onClose: () {
+                  _pulseScreenPos.value = null;
+                  setState(() {
+                    _selectedId = null;
+                    _follow = false;
+                    _lastFollowPos = null;
+                  });
+                },
               ),
             ),
           ),
