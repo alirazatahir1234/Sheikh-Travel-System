@@ -131,7 +131,9 @@ public sealed class NotificationRepository(IDbConnectionFactory dbFactory) : INo
         };
 
         var items = (await connection.QueryAsync<NotificationDto>(
-            new CommandDefinition(sql, param, cancellationToken: cancellationToken))).ToList();
+            new CommandDefinition(sql, param, cancellationToken: cancellationToken)))
+            .Select(MarkTimesUtc)
+            .ToList();
         var total = await connection.ExecuteScalarAsync<int>(
             new CommandDefinition(countSql, param, cancellationToken: cancellationToken));
 
@@ -143,6 +145,17 @@ public sealed class NotificationRepository(IDbConnectionFactory dbFactory) : INo
             PageSize = pageSize
         };
     }
+
+    /// <summary>
+    /// Notification times are stored as UTC (DateTime.UtcNow / GETUTCDATE()), but Dapper reads them
+    /// back as DateTimeKind.Unspecified, so the JSON carries no "Z" and browsers show them as local time.
+    /// </summary>
+    internal static NotificationDto MarkTimesUtc(NotificationDto n) => n with
+    {
+        CreatedAt = DateTime.SpecifyKind(n.CreatedAt, DateTimeKind.Utc),
+        SentDate = n.SentDate is { } sent ? DateTime.SpecifyKind(sent, DateTimeKind.Utc) : null,
+        ReadDate = n.ReadDate is { } read ? DateTime.SpecifyKind(read, DateTimeKind.Utc) : null
+    };
 
     public async Task<NotificationStatsDto> GetStatsAsync(
         int tenantId,
