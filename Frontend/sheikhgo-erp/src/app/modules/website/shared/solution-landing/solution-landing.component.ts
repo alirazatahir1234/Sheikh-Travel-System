@@ -6,31 +6,33 @@ import {
   CHANNEL_C_CTAS,
   ChannelCSolutionPage,
 } from '../../core/channel-c-solutions';
+import { WebsiteI18nService } from '../../core/website-i18n.service';
+import { WebsiteTranslatePipe } from '../website-translate.pipe';
 import { WebsiteGoogleAnalyticsService } from '../../core/website-google-analytics.service';
 import { WebsitePlausibleAnalyticsService } from '../../core/website-plausible-analytics.service';
 
 @Component({
   selector: 'app-solution-landing',
   standalone: true,
-  imports: [RouterLink, MatIconModule, CtaBandComponent],
+  imports: [RouterLink, MatIconModule, CtaBandComponent, WebsiteTranslatePipe],
   template: `
     <section class="page-hero page-hero-cinematic" [style.--hero-image]="'url(' + page.heroImage + ')'">
       <div class="container">
-        <span class="section-kicker" style="color:#99f6e4">{{ page.kicker }}</span>
-        <h1>{{ page.title }}</h1>
-        <p class="hero-lead">{{ page.lead }}</p>
+        <span class="section-kicker" style="color:#99f6e4">{{ tr('kicker', page.kicker) }}</span>
+        <h1>{{ tr('title', page.title) }}</h1>
+        <p class="hero-lead">{{ tr('lead', page.lead) }}</p>
         <div class="hero-actions">
           <a
             [routerLink]="ctas.primary.url"
             class="btn btn-primary"
             (click)="trackCta('book_demo', 'hero')"
-            >{{ ctas.primary.text }}</a
+            >{{ 'solution.cta.primary' | wsTranslate: ctas.primary.text }}</a
           >
           <a
             [routerLink]="ctas.secondary.url"
             class="btn btn-ghost"
             (click)="trackCta('fleet_assessment', 'hero')"
-            >{{ ctas.secondary.text }}</a
+            >{{ 'solution.cta.secondary' | wsTranslate: ctas.secondary.text }}</a
           >
         </div>
       </div>
@@ -41,7 +43,7 @@ import { WebsitePlausibleAnalyticsService } from '../../core/website-plausible-a
         <div class="container">
           <aside class="honesty-note" role="note">
             <mat-icon aria-hidden="true">info</mat-icon>
-            <p>{{ page.honestyNote }}</p>
+            <p>{{ tr('honestyNote', page.honestyNote!) }}</p>
           </aside>
         </div>
       </section>
@@ -50,22 +52,22 @@ import { WebsitePlausibleAnalyticsService } from '../../core/website-plausible-a
     <section class="section section-band-white">
       <div class="container split">
         <article>
-          <span class="section-kicker">Target customer</span>
-          <h2 class="section-title">{{ page.targetCustomer.title }}</h2>
-          <p class="section-lead">{{ page.targetCustomer.lead }}</p>
+          <span class="section-kicker">{{ 'solution.kicker.target' | wsTranslate: 'Target customer' }}</span>
+          <h2 class="section-title">{{ tr('targetCustomer.title', page.targetCustomer.title) }}</h2>
+          <p class="section-lead">{{ tr('targetCustomer.lead', page.targetCustomer.lead) }}</p>
           <ul class="bullets">
-            @for (b of page.targetCustomer.bullets; track b) {
-              <li>{{ b }}</li>
+            @for (b of page.targetCustomer.bullets; track b; let i = $index) {
+              <li>{{ tr('targetCustomer.b' + (i + 1), b) }}</li>
             }
           </ul>
         </article>
         <article>
-          <span class="section-kicker">Problem solved</span>
-          <h2 class="section-title">{{ page.problem.title }}</h2>
-          <p class="section-lead">{{ page.problem.lead }}</p>
+          <span class="section-kicker">{{ 'solution.kicker.problem' | wsTranslate: 'Problem solved' }}</span>
+          <h2 class="section-title">{{ tr('problem.title', page.problem.title) }}</h2>
+          <p class="section-lead">{{ tr('problem.lead', page.problem.lead) }}</p>
           <ul class="bullets">
-            @for (b of page.problem.bullets; track b) {
-              <li>{{ b }}</li>
+            @for (b of page.problem.bullets; track b; let i = $index) {
+              <li>{{ tr('problem.b' + (i + 1), b) }}</li>
             }
           </ul>
         </article>
@@ -75,25 +77,25 @@ import { WebsitePlausibleAnalyticsService } from '../../core/website-plausible-a
     <section class="section">
       <div class="container">
         <div class="section-head">
-          <span class="section-kicker">Features</span>
-          <h2 class="section-title">{{ page.featuresTitle }}</h2>
-          <p class="section-lead">{{ page.featuresLead }}</p>
+          <span class="section-kicker">{{ 'solution.kicker.features' | wsTranslate: 'Features' }}</span>
+          <h2 class="section-title">{{ tr('featuresTitle', page.featuresTitle) }}</h2>
+          <p class="section-lead">{{ tr('featuresLead', page.featuresLead) }}</p>
         </div>
         <div class="feature-grid">
-          @for (f of page.features; track f.title) {
+          @for (f of page.features; track f.title; let i = $index) {
             <article class="feature-card">
               @if (f.icon) {
                 <mat-icon aria-hidden="true">{{ f.icon }}</mat-icon>
               }
-              <h3>{{ f.title }}</h3>
-              <p>{{ f.text }}</p>
+              <h3>{{ tr('feature' + (i + 1) + '.t', f.title) }}</h3>
+              <p>{{ tr('feature' + (i + 1) + '.d', f.text) }}</p>
             </article>
           }
         </div>
         @if (relatedLinks.length) {
           <div class="related">
             @for (link of relatedLinks; track link.url) {
-              <a [routerLink]="link.url" class="btn btn-outline">{{ link.label }}</a>
+              <a [routerLink]="link.url" class="btn btn-outline">{{ trLink(link) }}</a>
             }
           </div>
         }
@@ -104,20 +106,20 @@ import { WebsitePlausibleAnalyticsService } from '../../core/website-plausible-a
       <section class="section section-band-alt">
         <div class="container">
           <div class="section-head">
-            <span class="section-kicker">Use cases</span>
-            <h2 class="section-title">{{ page.useCasesTitle || 'Use cases' }}</h2>
+            <span class="section-kicker">{{ 'solution.kicker.useCases' | wsTranslate: 'Use cases' }}</span>
+            <h2 class="section-title">{{ tr('useCasesTitle', page.useCasesTitle || 'Use cases') }}</h2>
             @if (page.useCasesLead) {
-              <p class="section-lead">{{ page.useCasesLead }}</p>
+              <p class="section-lead">{{ tr('useCasesLead', page.useCasesLead!) }}</p>
             }
           </div>
           <div class="feature-grid">
-            @for (u of page.useCases!; track u.title) {
+            @for (u of page.useCases!; track u.title; let i = $index) {
               <article class="feature-card">
                 @if (u.icon) {
                   <mat-icon aria-hidden="true">{{ u.icon }}</mat-icon>
                 }
-                <h3>{{ u.title }}</h3>
-                <p>{{ u.text }}</p>
+                <h3>{{ tr('useCase' + (i + 1) + '.t', u.title) }}</h3>
+                <p>{{ tr('useCase' + (i + 1) + '.d', u.text) }}</p>
               </article>
             }
           </div>
@@ -129,20 +131,20 @@ import { WebsitePlausibleAnalyticsService } from '../../core/website-plausible-a
       <section class="section section-band-white">
         <div class="container">
           <div class="section-head">
-            <span class="section-kicker">Benefits</span>
-            <h2 class="section-title">{{ page.benefitsTitle || 'Benefits' }}</h2>
+            <span class="section-kicker">{{ 'solution.kicker.benefits' | wsTranslate: 'Benefits' }}</span>
+            <h2 class="section-title">{{ tr('benefitsTitle', page.benefitsTitle || 'Benefits') }}</h2>
             @if (page.benefitsLead) {
-              <p class="section-lead">{{ page.benefitsLead }}</p>
+              <p class="section-lead">{{ tr('benefitsLead', page.benefitsLead!) }}</p>
             }
           </div>
           <div class="feature-grid">
-            @for (b of page.benefits!; track b.title) {
+            @for (b of page.benefits!; track b.title; let i = $index) {
               <article class="feature-card">
                 @if (b.icon) {
                   <mat-icon aria-hidden="true">{{ b.icon }}</mat-icon>
                 }
-                <h3>{{ b.title }}</h3>
-                <p>{{ b.text }}</p>
+                <h3>{{ tr('benefit' + (i + 1) + '.t', b.title) }}</h3>
+                <p>{{ tr('benefit' + (i + 1) + '.d', b.text) }}</p>
               </article>
             }
           </div>
@@ -154,26 +156,26 @@ import { WebsitePlausibleAnalyticsService } from '../../core/website-plausible-a
       <section class="section tour">
         <div class="container">
           <div class="section-head">
-            <span class="section-kicker">Product</span>
-            <h2 class="section-title">{{ page.shotsTitle || 'Inside the platform' }}</h2>
+            <span class="section-kicker">{{ 'solution.kicker.product' | wsTranslate: 'Product' }}</span>
+            <h2 class="section-title">{{ tr('shotsTitle', page.shotsTitle || 'Inside the platform') }}</h2>
             @if (page.shotsLead) {
-              <p class="section-lead">{{ page.shotsLead }}</p>
+              <p class="section-lead">{{ tr('shotsLead', page.shotsLead!) }}</p>
             }
           </div>
           <figure class="shot shot-lead">
-            <img [src]="page.shots![0].src" [alt]="page.shots![0].alt" width="1440" height="900" />
+            <img [src]="page.shots![0].src" [alt]="tr('shot1.alt', page.shots![0].alt)" width="1440" height="900" />
             <figcaption>
-              <strong>{{ page.shots![0].title }}</strong>
-              <span>{{ page.shots![0].text }}</span>
+              <strong>{{ tr('shot1.t', page.shots![0].title) }}</strong>
+              <span>{{ tr('shot1.d', page.shots![0].text) }}</span>
             </figcaption>
           </figure>
           <div class="shot-grid">
-            @for (s of page.shots!.slice(1); track s.src) {
+            @for (s of page.shots!.slice(1); track s.src; let i = $index) {
               <figure class="shot">
-                <img [src]="s.src" [alt]="s.alt" width="1440" height="900" loading="lazy" />
+                <img [src]="s.src" [alt]="tr('shot' + (i + 2) + '.alt', s.alt)" width="1440" height="900" loading="lazy" />
                 <figcaption>
-                  <strong>{{ s.title }}</strong>
-                  <span>{{ s.text }}</span>
+                  <strong>{{ tr('shot' + (i + 2) + '.t', s.title) }}</strong>
+                  <span>{{ tr('shot' + (i + 2) + '.d', s.text) }}</span>
                 </figcaption>
               </figure>
             }
@@ -185,33 +187,33 @@ import { WebsitePlausibleAnalyticsService } from '../../core/website-plausible-a
     <section class="section section-band-alt next-step">
       <div class="container next-inner">
         <div>
-          <span class="section-kicker">Next step</span>
-          <h2 class="section-title">{{ page.nextStep.title }}</h2>
-          <p class="section-lead">{{ page.nextStep.lead }}</p>
+          <span class="section-kicker">{{ 'solution.kicker.nextStep' | wsTranslate: 'Next step' }}</span>
+          <h2 class="section-title">{{ tr('nextStep.title', page.nextStep.title) }}</h2>
+          <p class="section-lead">{{ tr('nextStep.lead', page.nextStep.lead) }}</p>
         </div>
         <div class="hero-actions">
           <a
             [routerLink]="ctas.primary.url"
             class="btn btn-primary"
             (click)="trackCta('book_demo', 'next_step')"
-            >{{ ctas.primary.text }}</a
+            >{{ 'solution.cta.primary' | wsTranslate: ctas.primary.text }}</a
           >
           <a
             [routerLink]="ctas.secondary.url"
             class="btn btn-outline"
             (click)="trackCta('fleet_assessment', 'next_step')"
-            >{{ ctas.secondary.text }}</a
+            >{{ 'solution.cta.secondary' | wsTranslate: ctas.secondary.text }}</a
           >
         </div>
       </div>
     </section>
 
     <app-cta-band
-      [title]="ctaTitle"
-      [lead]="ctaLead"
-      [primaryText]="ctas.primary.text"
+      [title]="tr('cta.title', ctaTitle)"
+      [lead]="tr('cta.lead', ctaLead)"
+      [primaryText]="t('solution.cta.primary', ctas.primary.text)"
       [primaryUrl]="ctas.primary.url"
-      [secondaryText]="ctas.secondary.text"
+      [secondaryText]="t('solution.cta.secondary', ctas.secondary.text)"
       [secondaryUrl]="ctas.secondary.url"
     />
   `,
@@ -295,6 +297,7 @@ import { WebsitePlausibleAnalyticsService } from '../../core/website-plausible-a
   `,
 })
 export class SolutionLandingComponent {
+  private readonly i18n = inject(WebsiteI18nService);
   private readonly ga = inject(WebsiteGoogleAnalyticsService);
   private readonly plausible = inject(WebsitePlausibleAnalyticsService);
 
@@ -305,6 +308,21 @@ export class SolutionLandingComponent {
     'Book a product demo for your fleet workflows, or request a structured fleet assessment before you buy ads or commit to a pilot.';
 
   readonly ctas = CHANNEL_C_CTAS;
+
+  /** Translate a field of the current solution page, falling back to its English text. */
+  tr(suffix: string, fallback: string): string {
+    return this.i18n.t(`solution.${this.page.path.replace(/^\//, '')}.${suffix}`, fallback);
+  }
+
+  /** Translate a key shared by every solution page. */
+  t(key: string, fallback: string): string {
+    return this.i18n.t(key, fallback);
+  }
+
+  /** Related-link labels are keyed by their target path, so they translate once site-wide. */
+  trLink(link: { label: string; url: string }): string {
+    return this.i18n.t(`solution.related.${link.url.replace(/^\//, '')}`, link.label);
+  }
 
   trackCta(kind: 'book_demo' | 'fleet_assessment', placement: string): void {
     const event = kind === 'book_demo' ? 'cta_book_demo_click' : 'cta_fleet_assessment_click';

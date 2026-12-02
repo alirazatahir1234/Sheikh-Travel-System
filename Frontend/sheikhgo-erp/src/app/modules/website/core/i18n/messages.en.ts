@@ -1215,4 +1215,363 @@ export const MESSAGES_EN: WebsiteMessageDictionary = {
     'Device data flows through Traccar into SheikhGo and reaches the map in real time, so status changes appear without refreshing.',
   'features.v2.track.mockAlt': 'Trip playback with sample data',
   'features.v2.track.title': 'Know where every vehicle is, and where it has been.',
+
+  /* Solution landing pages (shared SolutionLandingComponent) */
+  'solution.ai-fleet-insights.cta.lead':
+    'Book a demo of SheikhGo AI on Nexus — or request a fleet assessment of which insight workflows matter first.',
+  'solution.ai-fleet-insights.cta.title': 'See AI grounded in your fleet data',
+  'solution.ai-fleet-insights.feature1.d':
+    'Answers grounded in fleet tools — vehicles, trips, GPS, and more.',
+  'solution.ai-fleet-insights.feature1.t': 'Tool-first assistant',
+  'solution.ai-fleet-insights.feature2.d':
+    'Heuristic scores and recommendations from rules on your operational data.',
+  'solution.ai-fleet-insights.feature2.t': 'Fleet health signals',
+  'solution.ai-fleet-insights.feature3.d': 'Summaries that help managers start the day with priorities.',
+  'solution.ai-fleet-insights.feature3.t': 'Morning digests',
+  'solution.ai-fleet-insights.feature4.d': 'Draft replies for staff review — nothing sends automatically.',
+  'solution.ai-fleet-insights.feature4.t': 'WhatsApp assist',
+  'solution.ai-fleet-insights.feature5.d':
+    'Driver and fleet app surfaces with the same intelligence in context.',
+  'solution.ai-fleet-insights.feature5.t': 'Mobile copilots',
+  'solution.ai-fleet-insights.feature6.d': 'Browse every listed capability on the AI Solutions page.',
+  'solution.ai-fleet-insights.feature6.t': 'Full AI inventory',
+  'solution.ai-fleet-insights.featuresLead':
+    'See the full capability inventory on AI Solutions — this page is the buyer-facing insights summary.',
+  'solution.ai-fleet-insights.featuresTitle': 'Insights you can explore',
+  'solution.ai-fleet-insights.honestyNote':
+    'SheikhGo AI uses operational tools and heuristics on your tenant data. Optional language-model polish requires a provider you configure — we do not invent accuracy guarantees or unnamed customer results.',
+  'solution.ai-fleet-insights.kicker': 'AI fleet insights',
+  'solution.ai-fleet-insights.lead':
+    'Ask questions and surface fleet health signals from the same GPS and operations data your team already runs — transparent tools, not black-box marketing claims.',
+  'solution.ai-fleet-insights.nextStep.lead':
+    'Book a demo of SheikhGo AI on Nexus data — or request a fleet assessment that includes which insight workflows matter for your operation.',
+  'solution.ai-fleet-insights.nextStep.title': 'Next step',
+  'solution.ai-fleet-insights.problem.b1': 'Too many alerts without a clear morning summary',
+  'solution.ai-fleet-insights.problem.b2': 'Questions that require three screens and a spreadsheet',
+  'solution.ai-fleet-insights.problem.b3': 'AI demos that cannot show real tool calls on fleet data',
+  'solution.ai-fleet-insights.problem.b4': 'Fear of opaque models making unverifiable claims',
+  'solution.ai-fleet-insights.problem.lead':
+    'Dashboards alone still force managers to hunt across modules for “what needs attention today?”',
+  'solution.ai-fleet-insights.problem.title': 'Problem we solve',
+  'solution.ai-fleet-insights.targetCustomer.b1': 'Operators already on (or evaluating) SheikhGo Nexus',
+  'solution.ai-fleet-insights.targetCustomer.b2': 'Teams drowning in alerts who need prioritised digests',
+  'solution.ai-fleet-insights.targetCustomer.b3': 'Managers who want plain-language answers from fleet tools',
+  'solution.ai-fleet-insights.targetCustomer.b4': 'Buyers comparing “AI fleet” vendors who need honest scope',
+  'solution.ai-fleet-insights.targetCustomer.lead':
+    'Fleet managers and owners who want faster answers from live data without replacing operational systems.',
+  'solution.ai-fleet-insights.targetCustomer.title': 'Who it’s for',
+  'solution.ai-fleet-insights.title': 'AI Fleet Insights',
+  'solution.cta.primary': 'Book a Demo',
+  'solution.cta.secondary': 'Request a Fleet Assessment',
+  'solution.fleet-management.cta.lead':
+    'Book a demo of fleet management, GPS, and ops modules — or request a fleet assessment before you spend on ads.',
+  'solution.fleet-management.cta.title': 'Ready to run your fleet on Nexus?',
+  'solution.fleet-management.feature1.d':
+    'Operational overview of vehicles, drivers, online status, trips, and alerts.',
+  'solution.fleet-management.feature1.t': 'Fleet dashboard',
+  'solution.fleet-management.feature2.d':
+    'Registry with plates, status, GPS device linkage, and document records.',
+  'solution.fleet-management.feature2.t': 'Vehicles & documents',
+  'solution.fleet-management.feature3.d': 'Profiles, duty status, and clear vehicle/driver ownership.',
+  'solution.fleet-management.feature3.t': 'Drivers & assignments',
+  'solution.fleet-management.feature4.d': 'Plan, monitor, and close trips with GPS history behind each job.',
+  'solution.fleet-management.feature4.t': 'Trips & bookings',
+  'solution.fleet-management.feature5.d': 'Fuel logs, service schedules, and cost visibility for managers.',
+  'solution.fleet-management.feature5.t': 'Fuel & maintenance',
+  'solution.fleet-management.feature6.d':
+    'Actionable GPS and ops alerts plus utilisation and distance reports.',
+  'solution.fleet-management.feature6.t': 'Alerts & reports',
+  'solution.fleet-management.featuresLead':
+    'Modules your team can walk through in a demo today — enabled per tenant.',
+  'solution.fleet-management.featuresTitle': 'Available in SheikhGo Nexus',
+  'solution.fleet-management.kicker': 'Fleet management software',
+  'solution.fleet-management.lead':
+    'Run vehicles, drivers, assignments, trips, fuel, and maintenance from one SheikhGo Nexus workspace — with live GPS when devices are connected.',
+  'solution.fleet-management.nextStep.lead':
+    'Book a demo of SheikhGo Nexus on your fleet size and workflows — or request a fleet assessment so we can map gaps before a pilot.',
+  'solution.fleet-management.nextStep.title': 'Next step',
+  'solution.fleet-management.problem.b1': 'No single view of vehicles, drivers, and trip status',
+  'solution.fleet-management.problem.b2': 'Assignments and ownership unclear across shifts',
+  'solution.fleet-management.problem.b3': 'Fuel and maintenance costs hard to reconcile',
+  'solution.fleet-management.problem.b4': 'GPS and ops data live in separate systems',
+  'solution.fleet-management.problem.lead':
+    'Spreadsheets, radio calls, and disconnected tools leave managers guessing about utilisation, compliance, and cost.',
+  'solution.fleet-management.problem.title': 'Problem we solve',
+  'solution.fleet-management.shot1.alt': 'SheikhGo Fleet live GPS map showing tracked vehicles',
+  'solution.fleet-management.shot1.d': 'Every vehicle on one map with online state, speed and last update.',
+  'solution.fleet-management.shot1.t': 'Live GPS map',
+  'solution.fleet-management.shot2.alt': 'SheikhGo Fleet operations dashboard',
+  'solution.fleet-management.shot2.d': 'Fleet health, active trips, alerts and utilisation at a glance.',
+  'solution.fleet-management.shot2.t': 'Operations dashboard',
+  'solution.fleet-management.shot3.alt': 'SheikhGo Fleet vehicle register',
+  'solution.fleet-management.shot3.d': 'Plates, status, documents and the GPS device linked to each vehicle.',
+  'solution.fleet-management.shot3.t': 'Vehicle register',
+  'solution.fleet-management.shot4.alt': 'SheikhGo Fleet trip management screen',
+  'solution.fleet-management.shot4.d': 'Plan, monitor and close trips with full GPS history behind each one.',
+  'solution.fleet-management.shot4.t': 'Trips',
+  'solution.fleet-management.shot5.alt': 'SheikhGo Fleet driver management screen',
+  'solution.fleet-management.shot5.d': 'Profiles, assignments, duty status and activity history.',
+  'solution.fleet-management.shot5.t': 'Drivers',
+  'solution.fleet-management.shot6.alt': 'SheikhGo Fleet reports and analytics',
+  'solution.fleet-management.shot6.d': 'Utilisation, distance, fuel and cost reporting for managers.',
+  'solution.fleet-management.shot6.t': 'Reports',
+  'solution.fleet-management.shotsLead': 'Screens from SheikhGo Nexus — not mockups.',
+  'solution.fleet-management.shotsTitle': 'Inside the platform',
+  'solution.fleet-management.targetCustomer.b1': 'Logistics and fleet operators',
+  'solution.fleet-management.targetCustomer.b2': 'Travel and ground-transport companies',
+  'solution.fleet-management.targetCustomer.b3': 'Corporate fleets and staff transport',
+  'solution.fleet-management.targetCustomer.b4':
+    'Vehicle rental businesses preparing for deeper rental workflows',
+  'solution.fleet-management.targetCustomer.lead':
+    'B2B operators who need operational control — not a consumer tracker app.',
+  'solution.fleet-management.targetCustomer.title': 'Who it’s for',
+  'solution.fleet-management.title': 'Fleet Management Software',
+  'solution.gps-tracking.cta.lead':
+    'Book a demo of live tracking, geofences, and alerts — or request a fleet assessment of device coverage.',
+  'solution.gps-tracking.cta.title': 'See live GPS on your fleet?',
+  'solution.gps-tracking.feature1.d':
+    'Online / offline / moving / idle / parked with speed, ignition, and last update.',
+  'solution.gps-tracking.feature1.t': 'Live positions',
+  'solution.gps-tracking.feature2.d':
+    'Road and area context so operators see where the vehicle is in plain language.',
+  'solution.gps-tracking.feature2.t': 'Human-readable addresses',
+  'solution.gps-tracking.feature3.d': 'Trip history, stops, parking, and route playback for reviews.',
+  'solution.gps-tracking.feature3.t': 'History & playback',
+  'solution.gps-tracking.feature4.d':
+    'Zone entry and exit for yards, airports, customer sites, and restricted areas.',
+  'solution.gps-tracking.feature4.t': 'Geofencing',
+  'solution.gps-tracking.feature5.d':
+    'Speed, SOS, ignition, fuel, device health, and more — see the GPS Alerts page.',
+  'solution.gps-tracking.feature5.t': 'GPS alerts',
+  'solution.gps-tracking.feature6.d': 'Link vehicles to tracking devices and keep connectivity visible.',
+  'solution.gps-tracking.feature6.t': 'Device registry',
+  'solution.gps-tracking.featuresLead':
+    'GPS depth that sits beside fleet operations in the same Nexus sign-in.',
+  'solution.gps-tracking.featuresTitle': 'Tracking capabilities',
+  'solution.gps-tracking.kicker': 'GPS vehicle tracking',
+  'solution.gps-tracking.lead':
+    'Know where each vehicle is — with live status, road-level addresses, journey playback, geofences, and alerts that reach your team.',
+  'solution.gps-tracking.nextStep.lead':
+    'Book a demo to see live tracking and alerts on a sample fleet — or request a fleet assessment covering device coverage and alert priorities.',
+  'solution.gps-tracking.nextStep.title': 'Next step',
+  'solution.gps-tracking.problem.b1': 'No shared live map for the whole fleet',
+  'solution.gps-tracking.problem.b2': 'Coordinates without street context confuse desk staff',
+  'solution.gps-tracking.problem.b3': 'Missed speeding, zone exit, or device offline events',
+  'solution.gps-tracking.problem.b4': 'Hard to replay a disputed trip after the fact',
+  'solution.gps-tracking.problem.lead':
+    'Calling drivers for location wastes time and still leaves gaps when something goes wrong on the road.',
+  'solution.gps-tracking.problem.title': 'Problem we solve',
+  'solution.gps-tracking.targetCustomer.b1':
+    'Fleet operators with OBD / GPS devices (e.g. Traccar-connected fleets)',
+  'solution.gps-tracking.targetCustomer.b2': 'Travel companies monitoring passenger trips',
+  'solution.gps-tracking.targetCustomer.b3': 'Rental operators watching assets between handovers',
+  'solution.gps-tracking.targetCustomer.b4': 'Managers who need speed, geofence, and device health alerts',
+  'solution.gps-tracking.targetCustomer.lead':
+    'Dispatchers, fleet owners, and compliance teams who need evidence — not vanity pins.',
+  'solution.gps-tracking.targetCustomer.title': 'Who it’s for',
+  'solution.gps-tracking.title': 'GPS Vehicle Tracking',
+  'solution.kicker.benefits': 'Benefits',
+  'solution.kicker.features': 'Features',
+  'solution.kicker.nextStep': 'Next step',
+  'solution.kicker.problem': 'Problem solved',
+  'solution.kicker.product': 'Product',
+  'solution.kicker.target': 'Target customer',
+  'solution.kicker.useCases': 'Use cases',
+  'solution.logistics-fleet.benefit1.d':
+    'Vehicles, drivers, trips, GPS, fuel, and maintenance share the same tenant workspace.',
+  'solution.logistics-fleet.benefit1.t': 'One operational picture',
+  'solution.logistics-fleet.benefit2.d':
+    'Live positions, geofences, and trip playback support reviews and dispute handling.',
+  'solution.logistics-fleet.benefit2.t': 'Evidence when you need it',
+  'solution.logistics-fleet.benefit3.d':
+    'Fewer radio chases and spreadsheet reconciliations for location, duty, and cost questions.',
+  'solution.logistics-fleet.benefit3.t': 'Lower day-to-day friction',
+  'solution.logistics-fleet.benefit4.d':
+    'Multi-tenant SaaS oriented to Pakistan and Gulf transport fleets — demoable on real Nexus modules.',
+  'solution.logistics-fleet.benefit4.t': 'Built for regional operators',
+  'solution.logistics-fleet.benefitsLead':
+    'Practical outcomes from running fleet ops and GPS in one sign-in — not a stack of disconnected tools.',
+  'solution.logistics-fleet.benefitsTitle': 'Why logistics teams choose Nexus',
+  'solution.logistics-fleet.cta.lead':
+    'Book a demo of fleet inventory, GPS, drivers, fuel, and maintenance — or request a fleet assessment of your logistics stack.',
+  'solution.logistics-fleet.cta.title': 'Run logistics on SheikhGo Nexus',
+  'solution.logistics-fleet.feature1.d':
+    'Vehicle registry with plates, status, documents, and GPS device linkage in one place.',
+  'solution.logistics-fleet.feature1.t': 'Fleet inventory',
+  'solution.logistics-fleet.feature2.d':
+    'Driver profiles, duty status, and clear vehicle/driver ownership across shifts.',
+  'solution.logistics-fleet.feature2.t': 'Drivers & assignments',
+  'solution.logistics-fleet.feature3.d':
+    'Live positions, geofences, playback, and trip trails for reviews and disputes.',
+  'solution.logistics-fleet.feature3.t': 'Live GPS & trip history',
+  'solution.logistics-fleet.feature4.d':
+    'Fuel logs, service schedules, and cost visibility so workshop and road stay aligned.',
+  'solution.logistics-fleet.feature4.t': 'Fuel & maintenance',
+  'solution.logistics-fleet.feature5.d':
+    'Speed, geofence, device, and ops alerts — plus document and compliance tracking for the fleet.',
+  'solution.logistics-fleet.feature5.t': 'Alerts & compliance',
+  'solution.logistics-fleet.feature6.d':
+    'Fleet health, active trips, utilisation, and alert inbox for managers starting the day.',
+  'solution.logistics-fleet.feature6.t': 'Operations dashboard',
+  'solution.logistics-fleet.featuresLead':
+    'Product capabilities you can walk through in a demo — enabled per tenant, grounded in real Nexus modules.',
+  'solution.logistics-fleet.featuresTitle': 'What logistics teams run on Nexus',
+  'solution.logistics-fleet.kicker': 'Industry · Logistics & fleet',
+  'solution.logistics-fleet.lead':
+    'One SheikhGo Nexus workspace for fleet inventory, drivers, assignments, live GPS, trip history, fuel, maintenance, alerts, and compliance — built for logistics and transport operators across Pakistan and the Gulf.',
+  'solution.logistics-fleet.nextStep.lead':
+    'Book a demo focused on logistics workflows — inventory, assignments, GPS, fuel, and maintenance — or request a fleet assessment of your current stack.',
+  'solution.logistics-fleet.nextStep.title': 'Next step',
+  'solution.logistics-fleet.problem.b1': 'No single register of vehicles, drivers, and who owns each shift',
+  'solution.logistics-fleet.problem.b2': 'Live location and trip history disconnected from ops records',
+  'solution.logistics-fleet.problem.b3': 'Fuel and workshop costs hard to reconcile against distance driven',
+  'solution.logistics-fleet.problem.b4': 'Alerts and document expiry buried until something goes wrong',
+  'solution.logistics-fleet.problem.lead':
+    'When inventory, assignments, GPS, fuel, and maintenance live in separate tools, utilisation and cost stay guesswork.',
+  'solution.logistics-fleet.problem.title': 'Problem we solve',
+  'solution.logistics-fleet.shot1.alt': 'SheikhGo Nexus live GPS map for logistics fleets',
+  'solution.logistics-fleet.shot1.d': 'See the whole fleet with online state, speed, and last update.',
+  'solution.logistics-fleet.shot1.t': 'Live GPS map',
+  'solution.logistics-fleet.shot2.alt': 'SheikhGo Nexus fleet operations dashboard',
+  'solution.logistics-fleet.shot2.d':
+    'Active trips, alerts, and utilisation at a glance for dispatch and managers.',
+  'solution.logistics-fleet.shot2.t': 'Fleet dashboard',
+  'solution.logistics-fleet.shot3.alt': 'SheikhGo Nexus vehicle inventory register',
+  'solution.logistics-fleet.shot3.d': 'Plates, status, documents, and the GPS device linked to each asset.',
+  'solution.logistics-fleet.shot3.t': 'Vehicle inventory',
+  'solution.logistics-fleet.shot4.alt': 'SheikhGo Nexus driver and assignment management',
+  'solution.logistics-fleet.shot4.d':
+    'Profiles, duty status, and assignment history for who is on which vehicle.',
+  'solution.logistics-fleet.shot4.t': 'Drivers & assignments',
+  'solution.logistics-fleet.shot5.alt': 'SheikhGo Nexus trip history for logistics jobs',
+  'solution.logistics-fleet.shot5.d': 'Plan, monitor, and close jobs with GPS history behind each trip.',
+  'solution.logistics-fleet.shot5.t': 'Trips & history',
+  'solution.logistics-fleet.shot6.alt': 'SheikhGo Nexus fleet reports for logistics managers',
+  'solution.logistics-fleet.shot6.d': 'Distance, utilisation, fuel, and operational reports for managers.',
+  'solution.logistics-fleet.shot6.t': 'Reports',
+  'solution.logistics-fleet.shotsLead': 'Screens from SheikhGo Nexus — the same modules your team would run.',
+  'solution.logistics-fleet.shotsTitle': 'Inside logistics ops',
+  'solution.logistics-fleet.targetCustomer.b1': 'Logistics companies and freight / last-mile fleets',
+  'solution.logistics-fleet.targetCustomer.b2': 'Corporate and staff-transport fleets',
+  'solution.logistics-fleet.targetCustomer.b3': 'Regional operators with mixed vehicle types and shifts',
+  'solution.logistics-fleet.targetCustomer.b4': 'Fleet managers who need GPS evidence beside ERP records',
+  'solution.logistics-fleet.targetCustomer.lead':
+    'Operators who move goods or people at scale and need desk-to-road control — not a consumer tracker.',
+  'solution.logistics-fleet.targetCustomer.title': 'Who it’s for',
+  'solution.logistics-fleet.title': 'Logistics & Fleet',
+  'solution.logistics-fleet.useCase1.d':
+    'Know which driver is on which vehicle, what is on the road, and what still needs assignment.',
+  'solution.logistics-fleet.useCase1.t': 'Daily dispatch & ownership',
+  'solution.logistics-fleet.useCase2.d':
+    'Replay GPS history and trip state when a customer, insurer, or manager asks what happened.',
+  'solution.logistics-fleet.useCase2.t': 'Prove the trip after the fact',
+  'solution.logistics-fleet.useCase3.d':
+    'Tie fuel logs and maintenance schedules to the same fleet register your dispatchers already use.',
+  'solution.logistics-fleet.useCase3.t': 'Control fuel and workshop spend',
+  'solution.logistics-fleet.useCase4.d':
+    'Surface document and alert issues before a vehicle goes out with expired papers or a silent device.',
+  'solution.logistics-fleet.useCase4.t': 'Stay ahead of compliance gaps',
+  'solution.logistics-fleet.useCasesLead':
+    'Typical logistics and fleet workflows SheikhGo Nexus is built to support.',
+  'solution.logistics-fleet.useCasesTitle': 'Where operators use it',
+  'solution.related.ai-fleet-insights': 'AI Fleet Insights →',
+  'solution.related.ai-solutions': 'Full AI Solutions inventory →',
+  'solution.related.features': 'Platform Features →',
+  'solution.related.fleet-management': 'Fleet Management →',
+  'solution.related.gps-alerts': 'GPS Alerts →',
+  'solution.related.gps-tracking': 'GPS Vehicle Tracking →',
+  'solution.related.live-tracking': 'Live Tracking →',
+  'solution.related.transportation-operations': 'Transportation Operations →',
+  'solution.transportation-operations.cta.lead':
+    'Book a demo of bookings, trips, drivers, and live GPS — or request a fleet assessment of your dispatch flow.',
+  'solution.transportation-operations.cta.title': 'Run transport ops on Nexus',
+  'solution.transportation-operations.feature1.d':
+    'Capture and manage passenger or job bookings in the operations workspace.',
+  'solution.transportation-operations.feature1.t': 'Bookings',
+  'solution.transportation-operations.feature2.d':
+    'Assign, start, monitor, and complete trips with operational history.',
+  'solution.transportation-operations.feature2.t': 'Trip lifecycle',
+  'solution.transportation-operations.feature3.d':
+    'Drivers see assigned trips and update status from the SheikhGo mobile apps.',
+  'solution.transportation-operations.feature3.t': 'Driver mobile app',
+  'solution.transportation-operations.feature4.d':
+    'Follow active trips on the fleet map with connectivity and speed context.',
+  'solution.transportation-operations.feature4.t': 'Live tracking',
+  'solution.transportation-operations.feature5.d': 'Keep customer records close to bookings and trips.',
+  'solution.transportation-operations.feature5.t': 'Customers',
+  'solution.transportation-operations.feature6.d':
+    'Operational reporting for managers — distance, utilisation, and activity.',
+  'solution.transportation-operations.feature6.t': 'Reports',
+  'solution.transportation-operations.featuresLead':
+    'Day-to-day transport workflows that sit beside GPS in SheikhGo Nexus.',
+  'solution.transportation-operations.featuresTitle': 'Operations modules',
+  'solution.transportation-operations.kicker': 'Transportation operations',
+  'solution.transportation-operations.lead':
+    'Coordinate bookings, trips, drivers, and vehicles in one operations platform — with live tracking when your fleet is on the road.',
+  'solution.transportation-operations.nextStep.lead':
+    'Book a demo focused on bookings → assignment → trip → GPS. Or request a fleet assessment of your current dispatch process.',
+  'solution.transportation-operations.nextStep.title': 'Next step',
+  'solution.transportation-operations.problem.b1': 'Bookings disconnected from vehicle and driver assignment',
+  'solution.transportation-operations.problem.b2': 'Trip status unclear between desk and road',
+  'solution.transportation-operations.problem.b3': 'Hard to prove what happened on a completed job',
+  'solution.transportation-operations.problem.b4': 'Reports assembled manually after the shift',
+  'solution.transportation-operations.problem.lead':
+    'Dispatch without shared trip state creates no-shows, double-assignments, and weak customer communication.',
+  'solution.transportation-operations.problem.title': 'Problem we solve',
+  'solution.transportation-operations.targetCustomer.b1': 'Travel and tourism ground transport',
+  'solution.transportation-operations.targetCustomer.b2': 'Staff and corporate shuttle operators',
+  'solution.transportation-operations.targetCustomer.b3': 'Logistics teams running planned trips',
+  'solution.transportation-operations.targetCustomer.b4':
+    'Multi-tenant agencies that need company-level control',
+  'solution.transportation-operations.targetCustomer.lead':
+    'Travel agencies, transport companies, and operators who move people or goods on a schedule.',
+  'solution.transportation-operations.targetCustomer.title': 'Who it’s for',
+  'solution.transportation-operations.title': 'Transportation Operations',
+  'solution.vehicle-rental.cta.lead':
+    'Book a demo of Vehicle Rental rates, bookings, and fleet GPS in SheikhGo Nexus.',
+  'solution.vehicle-rental.cta.title': 'Rental ops on SheikhGo Nexus',
+  'solution.vehicle-rental.feature1.d':
+    'Per-vehicle rate cards, deposits, and currency for how you price rentals.',
+  'solution.vehicle-rental.feature1.t': 'Rental rates',
+  'solution.vehicle-rental.feature2.d':
+    'Rental numbers, customer linkage, lifecycle status, and payment recording.',
+  'solution.vehicle-rental.feature2.t': 'Rental bookings',
+  'solution.vehicle-rental.feature3.d': 'See whether a vehicle is free for a requested rental window.',
+  'solution.vehicle-rental.feature3.t': 'Availability checks',
+  'solution.vehicle-rental.feature4.d':
+    'Vehicle registry, live tracking, geofences, and alerts for assets on rent or idle.',
+  'solution.vehicle-rental.feature4.t': 'Fleet & GPS',
+  'solution.vehicle-rental.feature5.d':
+    'Customer records and trip operations for transfers and related jobs.',
+  'solution.vehicle-rental.feature5.t': 'Customers & trips',
+  'solution.vehicle-rental.feature6.d':
+    'Keep rental units serviceable with fuel logs and maintenance schedules.',
+  'solution.vehicle-rental.feature6.t': 'Fuel & maintenance',
+  'solution.vehicle-rental.featuresLead':
+    'Product truth: rental ERP workflows plus the fleet/GPS stack rental operators already need.',
+  'solution.vehicle-rental.featuresTitle': 'What you can demo in Nexus',
+  'solution.vehicle-rental.honestyNote':
+    'Honest status: Nexus includes an ERP Vehicle Rental module (rates, bookings, availability, payments) plus fleet GPS and ops. This is an operator workspace for rental fleets — not a consumer car-rental marketplace or white-label public booking site.',
+  'solution.vehicle-rental.kicker': 'Vehicle rental',
+  'solution.vehicle-rental.lead':
+    'Run rental rates, bookings, and availability inside SheikhGo Nexus — alongside fleet GPS, vehicles, customers, and maintenance for every asset on rent.',
+  'solution.vehicle-rental.nextStep.lead':
+    'Book a demo of Vehicle Rental + fleet GPS in SheikhGo Nexus. Prefer a structured review first? Request a fleet assessment.',
+  'solution.vehicle-rental.nextStep.title': 'Next step',
+  'solution.vehicle-rental.problem.b1': 'Unclear vehicle availability vs. “out on rent”',
+  'solution.vehicle-rental.problem.b2': 'No GPS trail for misuse, late returns, or disputes',
+  'solution.vehicle-rental.problem.b3': 'Customer and payment context scattered across tools',
+  'solution.vehicle-rental.problem.b4': 'Ops teams juggling rental paperwork separately from live tracking',
+  'solution.vehicle-rental.problem.lead':
+    'Rental desks lose money when vehicles go dark, handovers lack evidence, or rates and bookings live outside the fleet system.',
+  'solution.vehicle-rental.problem.title': 'Problem we solve',
+  'solution.vehicle-rental.targetCustomer.b1': 'Car rental and luxury rental fleets',
+  'solution.vehicle-rental.targetCustomer.b2': 'Commercial / utility vehicle rental',
+  'solution.vehicle-rental.targetCustomer.b3': 'Operators mixing rental with staff or tourism transport',
+  'solution.vehicle-rental.targetCustomer.b4':
+    'Teams that want GPS proof of where assets were between contracts',
+  'solution.vehicle-rental.targetCustomer.lead':
+    'Car rental and fleet rental companies that need asset control before and after every handover.',
+  'solution.vehicle-rental.targetCustomer.title': 'Who it’s for',
+  'solution.vehicle-rental.title': 'Vehicle Rental Management',
 };
