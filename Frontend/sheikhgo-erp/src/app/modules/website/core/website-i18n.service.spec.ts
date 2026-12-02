@@ -78,14 +78,29 @@ describe('WebsiteI18nService', () => {
     expect(doc.documentElement.dir).toBe('rtl');
   });
 
-  it('translates a key and falls back to English for a missing one', () => {
+  it('serves English until a lazily loaded dictionary arrives, then the translation', async () => {
     const i18n = make();
+    const english = i18n.t('nav.home');
     i18n.setLanguage('ar');
-    expect(i18n.t('nav.home')).not.toBe('nav.home');
-    // German has no 'home.v2.*' keys, so it must fall back to the English text.
+
+    // Arabic is a lazy chunk, so the very first read still returns English.
+    expect(i18n.t('nav.home')).toBe(english);
+
+    await i18n.whenLanguageReady('ar');
+
+    const arabic = i18n.t('nav.home');
+    expect(arabic).not.toBe(english);
+    expect(arabic).toMatch(/[\u0600-\u06FF]/);
+  });
+
+  it('falls back to English for a key the active language does not define', async () => {
+    const i18n = make();
     i18n.setLanguage('de');
+    await i18n.whenLanguageReady('de');
+    // German has no 'home.v2.*' keys, so it must fall back to the English text.
     expect(i18n.t('home.v2.hero.mockTitle')).toBe('Live map');
   });
+
 
   it('returns the supplied fallback for a key no dictionary defines', () => {
     expect(make().t('nope.not.a.key', 'Fallback text')).toBe('Fallback text');

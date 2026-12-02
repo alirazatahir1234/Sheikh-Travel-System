@@ -1,6 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { Injectable, inject, signal } from '@angular/core';
-import { WEBSITE_MESSAGES } from './i18n/messages';
+import { MESSAGES_EAGER, WEBSITE_MESSAGE_LOADERS } from './i18n/messages';
 import {
   DEFAULT_WEBSITE_LANGUAGE,
   WEBSITE_LANGUAGE_STORAGE_KEY,
@@ -15,8 +15,21 @@ export class WebsiteI18nService {
   /** Current UI language — read in templates/computed for reactive copy. */
   readonly lang = signal<WebsiteLanguage>(DEFAULT_WEBSITE_LANGUAGE);
 
+  /**
+   * Dictionaries loaded so far. Reading this in `t()` is what re-renders the
+   * page once a lazily fetched language arrives, since `lang` has already
+   * settled by then.
+   */
+  private readonly dictionaries = signal<Partial<Record<WebsiteLanguage, WebsiteMessageDictionary>>>(
+    MESSAGES_EAGER,
+  );
+
+  private readonly pending = new Map<WebsiteLanguage, Promise<void>>();
+
   constructor() {
-    this.lang.set(this.readStoredLanguage());
+    const stored = this.readStoredLanguage();
+    this.lang.set(stored);
+    void this.load(stored);
   }
 
   /**
@@ -26,6 +39,33 @@ export class WebsiteI18nService {
    */
   applyToDocument(): void {
     this.applyDocumentLanguage(this.lang());
+    void this.load(this.lang());
+  }
+
+  /** Resolves once the given language's copy is in memory (immediately if it already is). */
+  whenLanguageReady(code: WebsiteLanguage): Promise<void> {
+    return this.load(code);
+  }
+
+  /** Fetches a language's copy once, then serves it from memory. */
+  private load(code: WebsiteLanguage): Promise<void> {
+    if (this.dictionaries()[code]) return Promise.resolve();
+    const inFlight = this.pending.get(code);
+    if (inFlight) return inFlight;
+
+    const task = WEBSITE_MESSAGE_LOADERS[code]()
+      .then(dict => {
+        this.dictionaries.update(current => ({ ...current, [code]: dict }));
+      })
+      .catch(() => {
+        // A failed chunk must not blank the site — English copy stays on screen.
+      })
+      .finally(() => {
+        this.pending.delete(code);
+      });
+
+    this.pending.set(code, task);
+    return task;
   }
 
   /** Restores the document to the ERP's English, left-to-right default. */
@@ -36,14 +76,16 @@ export class WebsiteI18nService {
   }
 
   t(key: string, fallback?: string): string {
-    this.lang();
-    const dict = WEBSITE_MESSAGES[this.lang()];
-    return dict[key] ?? WEBSITE_MESSAGES.en[key] ?? fallback ?? key;
+    const dicts = this.dictionaries();
+    const active = dicts[this.lang()];
+    // English stands in for the brief moment before a lazy dictionary lands.
+    return active?.[key] ?? dicts.en?.[key] ?? fallback ?? key;
   }
 
   setLanguage(code: WebsiteLanguage): void {
     if (this.lang() === code) return;
     this.lang.set(code);
+    void this.load(code);
     try {
       localStorage.setItem(WEBSITE_LANGUAGE_STORAGE_KEY, code);
     } catch {
