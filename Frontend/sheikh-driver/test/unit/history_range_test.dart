@@ -52,7 +52,7 @@ void main() {
   });
 
   group('formatLiveFreshness (SG-04)', () {
-    test('Live within 2 minutes', () {
+    test('Live within 5 minutes', () {
       expect(
         formatLiveFreshness(now.subtract(const Duration(seconds: 40)), now: now),
         'Live · Updated 40s ago',
@@ -64,7 +64,7 @@ void main() {
         'Updated 7m ago',
       );
     });
-    test('flagged as stale after 10 minutes', () {
+    test('flagged as stale after 30 minutes', () {
       expect(
         formatLiveFreshness(now.subtract(const Duration(hours: 2)), now: now),
         'GPS may be stale · Updated 2h ago',

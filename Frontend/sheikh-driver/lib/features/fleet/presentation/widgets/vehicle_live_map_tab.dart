@@ -12,6 +12,7 @@ import '../../../../core/security/pii_mask.dart';
 import '../../domain/fleet_models.dart';
 import '../../domain/fleet_status.dart';
 import '../../domain/gps_freshness.dart';
+import '../../domain/gps_freshness_state.dart';
 import '../fleet_hub_notifier.dart';
 import '../vehicle_commands_sheet.dart';
 import 'fleet_kpi_strip.dart';
@@ -146,6 +147,8 @@ class _VehicleLiveMapTabState extends ConsumerState<VehicleLiveMapTab> {
         longitude: widget.live?.longitude ??
             widget.gpsAsync.valueOrNull?.longitude,
         isGpsValid: widget.live?.isGpsValid ?? true,
+        lastUpdated:
+            widget.live?.lastUpdated ?? widget.gpsAsync.valueOrNull?.lastUpdate,
       );
 
   LatLng? get _position {
@@ -614,9 +617,11 @@ class _TelemetryCard extends ConsumerWidget {
         );
     final battery = live?.batteryLevel ?? gps.batteryLevel;
     final last = live?.lastUpdated ?? gps.lastUpdate;
-    final online = gps.gpsOnline ||
-        vehicle.gpsOnline ||
-        (last != null && DateTime.now().difference(last).inMinutes <= 10);
+    // SG-04: the last report's age decides; a cached "online" flag only
+    // counts when there is no report time at all.
+    final online = last != null
+        ? gpsFreshnessOf(last) != GpsFreshness.offline
+        : (gps.gpsOnline || vehicle.gpsOnline);
     final df = DateFormat('dd MMM yyyy, HH:mm');
     final speedLabel = formatDisplaySpeedLabel(
       speed: speed,
@@ -625,6 +630,7 @@ class _TelemetryCard extends ConsumerWidget {
       latitude: live?.latitude ?? gps.latitude,
       longitude: live?.longitude ?? gps.longitude,
       isGpsValid: live?.isGpsValid ?? true,
+      lastUpdated: last,
     );
 
     return SgCard(
