@@ -1,0 +1,21 @@
+<section class="not-found" aria-labelledby="not-found-title">
+  <div class="container">
+    <div class="not-found-inner">
+      <p class="not-found-code" aria-hidden="true">404</p>
+      <h1 id="not-found-title">{{ 'notFound.title' | wsTranslate }}</h1>
+      <p class="not-found-lead">{{ 'notFound.lead' | wsTranslate }}</p>
+      <a routerLink="/" class="btn btn-primary">{{ 'notFound.home' | wsTranslate }}</a>
+
+      <nav class="not-found-links" aria-labelledby="not-found-links-label">
+        <p id="not-found-links-label" class="not-found-links-label">{{ 'notFound.linksLabel' | wsTranslate }}</p>
+        <ul>
+          @for (link of links; track link.path) {
+            <li>
+              <a [routerLink]="link.path">{{ link.labelKey | wsTranslate }}</a>
+            </li>
+          }
+        </ul>
+      </nav>
+    </div>
+  </div>
+</section>

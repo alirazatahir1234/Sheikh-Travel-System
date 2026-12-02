@@ -102,6 +102,14 @@ export const MESSAGES_AR: WebsiteMessageDictionary = {
   'footer.ind.manufacturing': 'التصنيع',
   'footer.ind.more': 'قطاعات أخرى',
 
+  'notFound.metaTitle': 'الصفحة غير موجودة',
+  'notFound.metaDescription':
+    'الصفحة التي تبحث عنها غير موجودة أو تم نقلها. عد إلى الصفحة الرئيسية لـ SheikhGo أو جرّب إحدى الصفحات الشائعة.',
+  'notFound.title': 'لم نتمكن من العثور على هذه الصفحة',
+  'notFound.lead': 'ربما يكون الرابط غير صحيح أو تم نقل الصفحة. تحقّق من العنوان أو استخدم أحد الروابط أدناه.',
+  'notFound.home': 'العودة إلى الرئيسية',
+  'notFound.linksLabel': 'صفحات شائعة',
+
   'catalog.nexus-overview.title': 'SheikhGo Nexus',
   'catalog.nexus-overview.text': 'منصة أسطول وسفر تشغيلية رائدة.',
   'catalog.fleet-intelligence.title': 'لوحة ذكاء الأسطول',

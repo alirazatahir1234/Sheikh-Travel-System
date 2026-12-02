@@ -101,6 +101,14 @@ export const MESSAGES_DE: WebsiteMessageDictionary = {
   'footer.ind.manufacturing': 'Fertigung',
   'footer.ind.more': 'Weitere Branchen',
 
+  'notFound.metaTitle': 'Seite nicht gefunden',
+  'notFound.metaDescription':
+    'Die gesuchte Seite existiert nicht oder wurde verschoben. Zurück zur SheikhGo-Startseite oder weiter zu einer der beliebten Seiten.',
+  'notFound.title': 'Diese Seite finden wir nicht',
+  'notFound.lead': 'Der Link ist vielleicht fehlerhaft, oder die Seite wurde verschoben. Prüfen Sie die Adresse oder nutzen Sie einen der Links unten.',
+  'notFound.home': 'Zur Startseite',
+  'notFound.linksLabel': 'Beliebte Seiten',
+
   'catalog.nexus-overview.title': 'SheikhGo Nexus',
   'catalog.nexus-overview.text': 'Flaggschiff-Plattform für Flotten- und Reisebetrieb.',
   'catalog.fleet-intelligence.title': 'Flotten-Intelligence-Dashboard',

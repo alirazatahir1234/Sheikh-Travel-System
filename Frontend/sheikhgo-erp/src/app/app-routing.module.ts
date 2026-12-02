@@ -9,7 +9,7 @@ import { guestCanMatch } from './core/guards/guest.guard';
 import { subscriptionAccessGuard } from './core/subscription/subscription-access.guard';
 import { WebsiteShellComponent } from './modules/website/website-shell.component';
 
-const routes: Routes = [
+export const routes: Routes = [
   { path: 'auth', loadChildren: () => import('./modules/auth/auth.module').then(m => m.AuthModule) },
   { path: 'login', redirectTo: 'auth/login', pathMatch: 'full' },
   {
@@ -511,6 +511,18 @@ const routes: Routes = [
       },
       { path: 'profile', loadChildren: () => import('./modules/profile/profile.module').then(m => m.ProfileModule) }
     ]
+  },
+  // Unknown URL, guest: branded 404 page (the URL is kept). Signed-in users fall through to the redirect below.
+  {
+    path: '**',
+    component: WebsiteShellComponent,
+    canMatch: [guestCanMatch],
+    children: [
+      {
+        path: '',
+        loadComponent: () => import('./modules/website/pages/not-found/not-found.page').then(m => m.NotFoundPage),
+      },
+    ],
   },
   { path: '**', redirectTo: '' }
 ];
