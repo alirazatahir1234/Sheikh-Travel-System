@@ -145,3 +145,5 @@ Compliance-related OK examples: `DriverRepository.GetDocumentsAsync`, `DriverApp
 | Suggested order | (1) FleetRepository compliance/assignment joins, (2) CustomerPortal tenant scoping, (3) FleetIntelligence Maintenance/GpsAlertEvents, (4) User IDOR reads, (5) GPS/Traccar/ingest Id-only reads, (6) tighten Platform/Users request-TenantId paths |
 
 **Do not start Pass 2 until this sweep is reviewed.**
+
+**SG-29 (next after SG-01, do not implement here):** keep SG-29 immediately after this work. The migration runner `Apply` + `RecordApplied` is not transactional — a mid-migration failure can leave schema half-applied. Do not fold that into SG-01.
