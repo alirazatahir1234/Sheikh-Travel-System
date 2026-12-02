@@ -6,6 +6,7 @@ import { MobileAppPromoComponent } from '../../shared/mobile-app-promo/mobile-ap
 import { WEBSITE_DEMO_MAP_ADDRESS_SHORT, WEBSITE_DEMO_MAP_COORDINATES } from '../../core/brand';
 import { WebsiteSeoService } from '../../core/seo.service';
 import { WebsiteTranslatePipe } from '../../shared/website-translate.pipe';
+import { WebsiteI18nService } from '../../core/website-i18n.service';
 import { websiteCssUrl } from '../../core/website-media';
 
 interface FeatureItem {
@@ -43,24 +44,24 @@ interface FeatureGroup {
             <a routerLink="/gps-alerts" class="btn btn-ghost">{{ 'common.gpsAlertsArrow' | wsTranslate }}</a>
           </div>
         </div>
-        <aside class="hero-panel" aria-label="Live tracking at a glance">
+        <aside class="hero-panel" [attr.aria-label]="'pages.liveTracking.panelAria' | wsTranslate: 'Live tracking at a glance'">
           <div class="hero-panel-glow" aria-hidden="true"></div>
           <div class="stat-chip">
-            <span class="stat-num">Live</span>
-            <span class="stat-label">Fleet map</span>
+            <span class="stat-num">{{ 'pages.liveTracking.chip.live' | wsTranslate: 'Live' }}</span>
+            <span class="stat-label">{{ 'pages.liveTracking.chip.fleetMap' | wsTranslate: 'Fleet map' }}</span>
           </div>
           <div class="stat-chip">
-            <span class="stat-num">Map</span>
-            <span class="stat-label">Geofence layers</span>
+            <span class="stat-num">{{ 'pages.liveTracking.chip.map' | wsTranslate: 'Map' }}</span>
+            <span class="stat-label">{{ 'pages.liveTracking.chip.geofenceLayers' | wsTranslate: 'Geofence layers' }}</span>
           </div>
           <div class="stat-chip wide">
             <mat-icon aria-hidden="true">history</mat-icon>
-            <span class="stat-label">History · Playback · Fleet Health</span>
+            <span class="stat-label">{{ 'pages.liveTracking.chip.history' | wsTranslate: 'History · Playback · Fleet Health' }}</span>
           </div>
           <ul class="hero-pulse" aria-hidden="true">
-            <li><span class="dot ok"></span> Moving · 62 km/h</li>
-            <li><span class="dot warn"></span> Idle · Ignition on</li>
-            <li><span class="dot danger"></span> Offline · Stale fix</li>
+            <li><span class="dot ok"></span> {{ 'pages.liveTracking.pulse.moving' | wsTranslate: 'Moving · 62 km/h' }}</li>
+            <li><span class="dot warn"></span> {{ 'pages.liveTracking.pulse.idle' | wsTranslate: 'Idle · Ignition on' }}</li>
+            <li><span class="dot danger"></span> {{ 'pages.liveTracking.pulse.offline' | wsTranslate: 'Offline · Stale fix' }}</li>
           </ul>
         </aside>
       </div>
@@ -74,8 +75,7 @@ interface FeatureGroup {
           <span class="section-kicker">{{ 'pages.liveTracking.overviewKicker' | wsTranslate }}</span>
           <h2 class="section-title">{{ 'pages.liveTracking.overviewTitle' | wsTranslate }}</h2>
           <p class="section-lead">
-            Alerts tell you when something breaks the rules. Live Tracking shows you what is happening
-            right now — and gives you the context to investigate with history and geofences.
+            {{ 'pages.liveTracking.overviewLead' | wsTranslate: 'Alerts tell you when something breaks the rules. Live Tracking shows you what is happening right now — and gives you the context to investigate with history and geofences.' }}
           </p>
         </header>
         <div class="cat-grid">
@@ -83,9 +83,9 @@ interface FeatureGroup {
             <a class="cat-card" [attr.data-accent]="g.accent" [routerLink]="[]" [fragment]="g.id">
               <span class="cat-icon" aria-hidden="true"><mat-icon>{{ g.icon }}</mat-icon></span>
               <div class="cat-meta">
-                <span class="cat-count">{{ g.count }} capabilities</span>
-                <h3>{{ g.title }}</h3>
-                <p>{{ g.lead }}</p>
+                <span class="cat-count">{{ g.count }} {{ 'pages.liveTracking.capabilities' | wsTranslate: 'capabilities' }}</span>
+                <h3>{{ gt(g, 'title', g.title) }}</h3>
+                <p>{{ gt(g, 'lead', g.lead) }}</p>
               </div>
               <span class="cat-arrow" aria-hidden="true">→</span>
             </a>
@@ -112,12 +112,12 @@ interface FeatureGroup {
       </div>
     </section>
 
-    <nav class="jump-wrap" aria-label="Live tracking groups">
+    <nav class="jump-wrap" [attr.aria-label]="'pages.liveTracking.jumpAria' | wsTranslate: 'Live tracking groups'">
       <div class="container jump">
         @for (g of groups; track g.id) {
           <a [routerLink]="[]" [fragment]="g.id">
             <mat-icon aria-hidden="true">{{ g.icon }}</mat-icon>
-            {{ g.title }}
+            {{ gt(g, 'title', g.title) }}
           </a>
         }
       </div>
@@ -129,26 +129,26 @@ interface FeatureGroup {
           <header class="group-head">
             <span class="group-badge" aria-hidden="true"><mat-icon>{{ g.icon }}</mat-icon></span>
             <div>
-              <span class="section-kicker">{{ g.kicker }}</span>
-              <h2 class="section-title">{{ g.title }}</h2>
-              <p class="section-lead">{{ g.lead }}</p>
+              <span class="section-kicker">{{ gt(g, 'kicker', g.kicker) }}</span>
+              <h2 class="section-title">{{ gt(g, 'title', g.title) }}</h2>
+              <p class="section-lead">{{ gt(g, 'lead', g.lead) }}</p>
             </div>
           </header>
           <div class="alert-grid">
-            @for (a of g.items; track a.title) {
+            @for (a of g.items; track a.title; let i = $index) {
               <article class="alert-card">
                 <div class="alert-top">
                   <span class="alert-icon" aria-hidden="true"><mat-icon>{{ a.icon }}</mat-icon></span>
-                  <h3>{{ a.title }}</h3>
+                  <h3>{{ gt(g, 'item' + (i + 1) + '.title', a.title) }}</h3>
                 </div>
                 <div class="alert-body">
                   <p class="what">
-                    <span class="label">What you get</span>
-                    {{ a.what }}
+                    <span class="label">{{ 'pages.liveTracking.whatLabel' | wsTranslate: 'What you get' }}</span>
+                    {{ gt(g, 'item' + (i + 1) + '.what', a.what) }}
                   </p>
                   <p class="why">
-                    <span class="label">Why it matters</span>
-                    {{ a.why }}
+                    <span class="label">{{ 'pages.aiSolutions.whyLabel' | wsTranslate: 'Why it matters' }}</span>
+                    {{ gt(g, 'item' + (i + 1) + '.why', a.why) }}
                   </p>
                 </div>
               </article>
@@ -164,26 +164,24 @@ interface FeatureGroup {
           <div class="road-card">
             <mat-icon>place</mat-icon>
             <div class="road-meta">
-              <strong>Toyota Corolla · LEC-8825</strong>
+              <strong>{{ 'pages.liveTracking.road.vehicle' | wsTranslate: 'Toyota Corolla · LEC-8825' }}</strong>
               <span>{{ demoMapCoordinates }} · {{ demoMapAddressLine }}</span>
             </div>
-            <span class="road-badge">Live</span>
+            <span class="road-badge">{{ 'pages.liveTracking.chip.live' | wsTranslate: 'Live' }}</span>
           </div>
           <div class="road-card dim">
             <mat-icon>speed</mat-icon>
             <div class="road-meta">
-              <strong>22 km/h · Ignition off</strong>
-              <span>GPS active · Updated moments ago</span>
+              <strong>{{ 'pages.liveTracking.road.speed' | wsTranslate: '22 km/h · Ignition off' }}</strong>
+              <span>{{ 'pages.liveTracking.road.gps' | wsTranslate: 'GPS active · Updated moments ago' }}</span>
             </div>
           </div>
         </div>
         <div class="highlight-copy">
-          <span class="section-kicker">Plain-language location</span>
-          <h2 class="section-title">Addresses, not just coordinates</h2>
+          <span class="section-kicker">{{ 'pages.liveTracking.highlight.kicker' | wsTranslate: 'Plain-language location' }}</span>
+          <h2 class="section-title">{{ 'pages.liveTracking.highlight.title' | wsTranslate: 'Addresses, not just coordinates' }}</h2>
           <p>
-            Operators need to know where a vehicle is in words they can act on. SheikhGo resolves
-            road and area context on the map and in vehicle detail — speed, ignition, battery and last
-            update sit beside the address so dispatch and owners share the same picture.
+            {{ 'pages.liveTracking.highlight.body' | wsTranslate: 'Operators need to know where a vehicle is in words they can act on. SheikhGo resolves road and area context on the map and in vehicle detail — speed, ignition, battery and last update sit beside the address so dispatch and owners share the same picture.' }}
           </p>
         </div>
       </div>
@@ -192,7 +190,7 @@ interface FeatureGroup {
     <app-cta-band
       [title]="'pages.liveTracking.ctaBand.title' | wsTranslate: 'Ready to see Live Tracking on your fleet?'"
       [lead]="'pages.liveTracking.ctaBand.lead' | wsTranslate: 'Book a short demo. We will walk through the fleet map, status filters, geofences and history playback for your vehicles.'"
-      primaryText="Request a Demo"
+      [primaryText]="'common.requestDemo' | wsTranslate: 'Request a Demo'"
       primaryUrl="/request-demo"
       secondaryText="Explore GPS Alerts →"
       secondaryUrl="/gps-alerts"
@@ -650,10 +648,16 @@ export class LiveTrackingPage implements OnInit, AfterViewInit {
   readonly heroImageCss = websiteCssUrl('/website/product/live-map.png');
 
   private readonly seo = inject(WebsiteSeoService);
+  private readonly i18n = inject(WebsiteI18nService);
   private readonly route = inject(ActivatedRoute);
 
   readonly demoMapCoordinates = WEBSITE_DEMO_MAP_COORDINATES;
   readonly demoMapAddressLine = WEBSITE_DEMO_MAP_ADDRESS_SHORT;
+
+  /** Group copy lives in this component as English data, keyed off the group id. */
+  gt(group: { id: string }, suffix: string, fallback: string): string {
+    return this.i18n.t(`pages.liveTracking.group.${group.id}.${suffix}`, fallback);
+  }
 
   readonly groups: FeatureGroup[] = [
     {

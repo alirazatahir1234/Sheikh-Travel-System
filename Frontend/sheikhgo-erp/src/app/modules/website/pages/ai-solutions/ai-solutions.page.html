@@ -21,23 +21,23 @@
       <div class="float-chip">
         <mat-icon>local_gas_station</mat-icon>
         <div>
-          <strong>Fuel this week</strong>
-          <span>Tool-backed answer · 3 vehicles flagged</span>
+          <strong>{{ 'pages.aiSolutions.mock.fuelTitle' | wsTranslate: 'Fuel this week' }}</strong>
+          <span>{{ 'pages.aiSolutions.mock.fuelSub' | wsTranslate: 'Tool-backed answer · 3 vehicles flagged' }}</span>
         </div>
       </div>
       <div class="chat-shell">
         <div class="chat-head">
           <mat-icon>auto_awesome</mat-icon>
-          <span>AI Assistant</span>
-          <span class="live">Session active</span>
+          <span>{{ 'pages.aiSolutions.mock.assistant' | wsTranslate: 'AI Assistant' }}</span>
+          <span class="live">{{ 'pages.aiSolutions.mock.session' | wsTranslate: 'Session active' }}</span>
         </div>
         <div class="chat-body">
-          <div class="bubble user">Which units had overspeed alerts yesterday?</div>
+          <div class="bubble user">{{ 'pages.aiSolutions.mock.q' | wsTranslate: 'Which units had overspeed alerts yesterday?' }}</div>
           <div class="bubble bot">
-            <span class="tool-tag">trips · alerts</span>
-            2 vehicles — Hiace LEC-8825 (3 events), Corolla ABC-1044 (1 event). Open playback?
+            <span class="tool-tag">{{ 'pages.aiSolutions.mock.toolTag' | wsTranslate: 'trips · alerts' }}</span>
+            {{ 'pages.aiSolutions.mock.a' | wsTranslate: '2 vehicles — Hiace LEC-8825 (3 events), Corolla ABC-1044 (1 event). Open playback?' }}
           </div>
-          <div class="bubble bot dim">Powered by your configured provider when LLM is enabled.</div>
+          <div class="bubble bot dim">{{ 'pages.aiSolutions.mock.provider' | wsTranslate: 'Powered by your configured provider when LLM is enabled.' }}</div>
         </div>
       </div>
     </div>
@@ -48,11 +48,9 @@
   <div class="container trust-inner">
     <mat-icon aria-hidden="true">verified</mat-icon>
     <div>
-      <strong>Built for operators, described honestly</strong>
+      <strong>{{ 'pages.aiSolutions.trust.title' | wsTranslate: 'Built for operators, described honestly' }}</strong>
       <p>
-        Recommendations and “predictions” are <em>heuristic and rule-based</em> on your fleet signals — not
-        undisclosed trained ML. WhatsApp AI <em>never auto-sends</em>. LLM features need a provider you
-        configure (Ollama, DeepInfra, or compatible endpoints).
+        {{ 'pages.aiSolutions.trust.body' | wsTranslate: 'Recommendations and “predictions” are heuristic and rule-based on your fleet signals — not undisclosed trained ML. WhatsApp AI never auto-sends. LLM features need a provider you configure (Ollama, DeepInfra, or compatible endpoints).' }}
       </p>
     </div>
   </div>
@@ -61,11 +59,10 @@
 <section class="section platform">
   <div class="container">
     <header class="section-head">
-      <span class="section-kicker">Platform</span>
-      <h2 class="section-title">AI that sits on real fleet data</h2>
+      <span class="section-kicker">{{ 'pages.aiSolutions.platform.kicker' | wsTranslate: 'Platform' }}</span>
+      <h2 class="section-title">{{ 'pages.aiSolutions.platform.title' | wsTranslate: 'AI that sits on real fleet data' }}</h2>
       <p class="section-lead">
-        Every assistant path is designed to call SheikhGo tools — live tracking, alerts, trips, fuel, and
-        operations records — so answers match what you see on the map and in reports.
+        {{ 'pages.aiSolutions.platform.lead' | wsTranslate: 'Every assistant path is designed to call SheikhGo tools — live tracking, alerts, trips, fuel, and operations records — so answers match what you see on the map and in reports.' }}
       </p>
     </header>
     <div class="platform-grid">
@@ -98,10 +95,10 @@
   <div class="container">
     <div class="coverage-split">
       <div>
-        <span class="section-kicker">Overview</span>
-        <h2 class="section-title">Four pillars of SheikhGo AI</h2>
+        <span class="section-kicker">{{ 'pages.aiSolutions.pillars.kicker' | wsTranslate: 'Overview' }}</span>
+        <h2 class="section-title">{{ 'pages.aiSolutions.pillars.title' | wsTranslate: 'Four pillars of SheikhGo AI' }}</h2>
         <p class="section-lead">
-          From conversational assistants to morning digests and WhatsApp drafts — one platform, clear boundaries.
+          {{ 'pages.aiSolutions.pillars.lead' | wsTranslate: 'From conversational assistants to morning digests and WhatsApp drafts — one platform, clear boundaries.' }}
           Every item below is implemented in SheikhGo today, described without RAG or MCP marketing hype.
         </p>
       </div>
@@ -133,7 +130,7 @@
   </div>
 </section>
 
-<nav class="jump-wrap" aria-label="AI solution groups">
+<nav class="jump-wrap" [attr.aria-label]="'pages.aiSolutions.jumpAria' | wsTranslate: 'AI solution groups'">
   <div class="container jump">
     @for (link of jumpLinks; track link.id) {
       <a
@@ -143,7 +140,7 @@
         (click)="setActive(link.id)"
       >
         <mat-icon aria-hidden="true">{{ link.icon }}</mat-icon>
-        {{ link.title }}
+        {{ linkTitle(link) }}
       </a>
     }
   </div>
@@ -156,37 +153,37 @@
         <header class="group-head">
           <span class="group-badge" aria-hidden="true"><mat-icon>{{ g.icon }}</mat-icon></span>
           <div>
-            <span class="section-kicker">{{ g.kicker }}</span>
-            <h2 class="section-title">{{ g.title }}</h2>
-            <p class="section-lead">{{ g.lead }}</p>
+            <span class="section-kicker">{{ gt(g, 'kicker', g.kicker) }}</span>
+            <h2 class="section-title">{{ gt(g, 'title', g.title) }}</h2>
+            <p class="section-lead">{{ gt(g, 'lead', g.lead) }}</p>
           </div>
         </header>
         <figure class="scene">
-          <img [src]="g.sceneImage" [alt]="g.title + ' in SheikhGo'" loading="lazy" width="640" height="400" />
+          <img [src]="g.sceneImage" [alt]="gt(g, 'sceneAlt', g.title + ' in SheikhGo')" loading="lazy" width="640" height="400" />
           <div class="scene-toast" [attr.data-tone]="g.sceneToast.tone">
             <mat-icon aria-hidden="true">{{ g.sceneToast.icon }}</mat-icon>
             <div>
-              <strong>{{ g.sceneToast.title }}</strong>
-              <span>{{ g.sceneToast.detail }}</span>
+              <strong>{{ gt(g, 'toastTitle', g.sceneToast.title) }}</strong>
+              <span>{{ gt(g, 'toastDetail', g.sceneToast.detail) }}</span>
             </div>
           </div>
         </figure>
       </div>
       <div class="solution-grid">
-        @for (item of g.items; track item.title) {
+        @for (item of g.items; track item.title; let i = $index) {
           <article class="solution-card">
             <div class="solution-top">
               <span class="solution-icon" aria-hidden="true"><mat-icon>{{ item.icon }}</mat-icon></span>
-              <h3>{{ item.title }}</h3>
+              <h3>{{ gt(g, 'item' + (i + 1) + '.title', item.title) }}</h3>
             </div>
             <div class="solution-body">
               <p class="what">
-                <span class="label">What it does</span>
-                {{ item.what }}
+                <span class="label">{{ 'pages.aiSolutions.whatLabel' | wsTranslate: 'What it does' }}</span>
+                {{ gt(g, 'item' + (i + 1) + '.what', item.what) }}
               </p>
               <p class="why">
-                <span class="label">Why it matters</span>
-                {{ item.why }}
+                <span class="label">{{ 'pages.aiSolutions.whyLabel' | wsTranslate: 'Why it matters' }}</span>
+                {{ gt(g, 'item' + (i + 1) + '.why', item.why) }}
               </p>
             </div>
           </article>
@@ -199,11 +196,10 @@
 <section class="section workflow" id="workflow">
   <div class="container">
     <header class="section-head center">
-      <span class="section-kicker">How teams adopt it</span>
-      <h2 class="section-title">From live data to daily decisions</h2>
+      <span class="section-kicker">{{ 'pages.aiSolutions.workflow.kicker' | wsTranslate: 'How teams adopt it' }}</span>
+      <h2 class="section-title">{{ 'pages.aiSolutions.workflow.title' | wsTranslate: 'From live data to daily decisions' }}</h2>
       <p class="section-lead">
-        SheikhGo AI is designed for transport operators who already run GPS and operations on SheikhGo Nexus — not a separate
-        chatbot SKU.
+        {{ 'pages.aiSolutions.workflow.lead' | wsTranslate: 'SheikhGo AI is designed for transport operators who already run GPS and operations on SheikhGo Nexus — not a separate chatbot SKU.' }}
       </p>
     </header>
     <ol class="workflow-grid">
@@ -221,11 +217,10 @@
 <section class="section honesty" id="how-it-works">
   <div class="container">
     <header class="section-head center">
-      <span class="section-kicker">Transparency</span>
-      <h2 class="section-title">What we promise — and what we do not</h2>
+      <span class="section-kicker">{{ 'pages.aiSolutions.transparency.kicker' | wsTranslate: 'Transparency' }}</span>
+      <h2 class="section-title">{{ 'pages.aiSolutions.transparency.title' | wsTranslate: 'What we promise — and what we do not' }}</h2>
       <p class="section-lead">
-        SheikhGo AI is production-ready where it ships in Nexus and mobile apps. We avoid hype labels so your
-        team and customers know exactly what is automated and what is not.
+        {{ 'pages.aiSolutions.transparency.lead' | wsTranslate: 'SheikhGo AI is production-ready where it ships in Nexus and mobile apps. We avoid hype labels so your team and customers know exactly what is automated and what is not.' }}
       </p>
     </header>
     <div class="honesty-grid">
@@ -238,8 +233,8 @@
       }
     </div>
     <div class="pair-cta">
-      <a routerLink="/gps-alerts" class="btn btn-outline">Pair with GPS Alerts →</a>
-      <a routerLink="/live-tracking" class="btn btn-outline">Live Tracking →</a>
+      <a routerLink="/gps-alerts" class="btn btn-outline">{{ 'pages.aiSolutions.pairAlerts' | wsTranslate: 'Pair with GPS Alerts →' }}</a>
+      <a routerLink="/live-tracking" class="btn btn-outline">{{ 'solution.related.live-tracking' | wsTranslate: 'Live Tracking →' }}</a>
     </div>
   </div>
 </section>

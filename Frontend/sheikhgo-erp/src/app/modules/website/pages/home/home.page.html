@@ -31,7 +31,9 @@
         <div class="mock__bar">
           <span class="mock__title">{{ 'home.v2.hero.mockTitle' | wsTranslate: 'Live map' }} <span class="mock__muted">· {{ 'home.v2.sample' | wsTranslate: 'Sample data' }}</span></span>
           <span class="mock__kpis" aria-hidden="true">
-            <span class="kpi kpi--ok">Moving 18</span><span class="kpi kpi--warn">Idle 4</span><span class="kpi">Parked 9</span>
+            <span class="kpi kpi--ok">{{ 'home.v2.mock.kpiMoving' | wsTranslate: 'Moving 18' }}</span
+            ><span class="kpi kpi--warn">{{ 'home.v2.mock.kpiIdle' | wsTranslate: 'Idle 4' }}</span
+            ><span class="kpi">{{ 'home.v2.mock.kpiParked' | wsTranslate: 'Parked 9' }}</span>
           </span>
         </div>
         <div class="mock__body">
@@ -44,19 +46,19 @@
               <circle cx="236" cy="216" r="9" fill="#F5A524" stroke="#022E33" stroke-width="4" />
               <circle cx="96" cy="87" r="8" fill="#C2DDD9" stroke="#022E33" stroke-width="4" />
             </svg>
-            <div class="mock__pin"><strong>LEA-4521</strong><span>62 km/h · Ignition on</span></div>
+            <div class="mock__pin"><strong>LEA-4521</strong><span>{{ 'home.v2.mock.pinStatus' | wsTranslate: '62 km/h · Ignition on' }}</span></div>
           </div>
           <div class="mock__list" aria-hidden="true">
-            <div class="vcard"><div class="vcard__top"><span>LEA-4521</span><span class="t-ok">Moving</span></div><div class="vcard__sub">GT Road, Gujranwala</div></div>
-            <div class="vcard"><div class="vcard__top"><span>LHR-0917</span><span class="t-warn">Idle</span></div><div class="vcard__sub">Depot geofence · 14 min</div></div>
-            <div class="vcard"><div class="vcard__top"><span>SKT-3380</span><span class="t-muted">Parked</span></div><div class="vcard__sub">Pasrur · 1 h 12 m</div></div>
-            <div class="vcard vcard--ai"><strong>Fleet AI</strong> · Which trucks idled over 30 min today?</div>
+            <div class="vcard"><div class="vcard__top"><span>LEA-4521</span><span class="t-ok">{{ 'mock.status.moving' | wsTranslate: 'Moving' }}</span></div><div class="vcard__sub">{{ 'home.v2.mock.loc1' | wsTranslate: 'GT Road, Gujranwala' }}</div></div>
+            <div class="vcard"><div class="vcard__top"><span>LHR-0917</span><span class="t-warn">{{ 'mock.status.idle' | wsTranslate: 'Idle' }}</span></div><div class="vcard__sub">{{ 'home.v2.mock.loc2' | wsTranslate: 'Depot geofence · 14 min' }}</div></div>
+            <div class="vcard"><div class="vcard__top"><span>SKT-3380</span><span class="t-muted">{{ 'mock.status.parked' | wsTranslate: 'Parked' }}</span></div><div class="vcard__sub">{{ 'home.v2.mock.loc3' | wsTranslate: 'Pasrur · 1 h 12 m' }}</div></div>
+            <div class="vcard vcard--ai"><strong>{{ 'home.v2.tab.ai.label' | wsTranslate: 'Fleet AI' }}</strong> · {{ 'home.v2.mock.aiShort' | wsTranslate: 'Which trucks idled over 30 min today?' }}</div>
           </div>
         </div>
       </div>
       <div class="toast" aria-hidden="true">
         <span class="toast__icon"><mat-icon>warning_amber</mat-icon></span>
-        <span><strong>{{ 'home.v2.hero.toastTitle' | wsTranslate: 'Geofence exit' }}</strong><br /><span class="toast__sub">LHR-0917 · Depot · 2 min</span></span>
+        <span><strong>{{ 'home.v2.hero.toastTitle' | wsTranslate: 'Geofence exit' }}</strong><br /><span class="toast__sub">{{ 'home.v2.mock.toastSub' | wsTranslate: 'LHR-0917 · Depot · 2 min' }}</span></span>
       </div>
     </div>
   </div>
@@ -204,8 +206,8 @@
       <h2 class="h2 h2--on-dark h2--sm">{{ 'home.v2.ai.title' | wsTranslate: 'Ask your fleet a question. Get an answer.' }}</h2>
       <p class="duo__lead">{{ 'home.v2.ai.lead' | wsTranslate: 'Fleet AI answers from your own trips, stops and alerts, with no report building.' }}</p>
       <div class="chat" role="img" [attr.aria-label]="'home.v2.ai.chatAlt' | wsTranslate: 'Sample Fleet AI conversation'">
-        <div class="chat__q">Which trucks idled over 30 minutes today?</div>
-        <div class="chat__a">Two vehicles: <strong>LHR-0917</strong> idled 44 min at Depot, and <strong>SKT-3380</strong> 36 min in Pasrur.</div>
+        <div class="chat__q">{{ 'home.v2.mock.chatQ' | wsTranslate: 'Which trucks idled over 30 minutes today?' }}</div>
+        <div class="chat__a">{{ 'home.v2.mock.chatA' | wsTranslate: 'Two vehicles: LHR-0917 idled 44 min at Depot, and SKT-3380 36 min in Pasrur.' }}</div>
       </div>
       <a routerLink="/ai-solutions" class="link-arrow link-arrow--on-dark">{{ 'home.v2.ai.cta' | wsTranslate: 'Explore Fleet AI' }} <mat-icon aria-hidden="true">arrow_forward</mat-icon></a>
     </div>
@@ -222,11 +224,11 @@
       </div>
       <div class="phone" role="img" [attr.aria-label]="'home.v2.app.phoneAlt' | wsTranslate: 'Driver app screen, sample'">
         <div class="phone__screen">
-          <strong class="phone__hello">Good morning</strong>
-          <span class="phone__offline">Offline · will sync later</span>
-          <span class="phone__trip"><small>Next trip</small><strong>Lahore → Gujranwala</strong></span>
+          <strong class="phone__hello">{{ 'home.v2.mock.greeting' | wsTranslate: 'Good morning' }}</strong>
+          <span class="phone__offline">{{ 'home.v2.mock.offline' | wsTranslate: 'Offline · will sync later' }}</span>
+          <span class="phone__trip"><small>{{ 'home.v2.mock.nextTrip' | wsTranslate: 'Next trip' }}</small><strong>{{ 'home.v2.mock.route' | wsTranslate: 'Lahore → Gujranwala' }}</strong></span>
           <span class="phone__map gridbg"></span>
-          <span class="phone__btn">Start trip</span>
+          <span class="phone__btn">{{ 'home.v2.mock.startTrip' | wsTranslate: 'Start trip' }}</span>
         </div>
       </div>
     </div>

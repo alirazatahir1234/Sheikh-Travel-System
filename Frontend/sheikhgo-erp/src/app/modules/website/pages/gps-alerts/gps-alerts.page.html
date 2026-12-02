@@ -22,8 +22,8 @@
       <div class="float-alert">
         <span class="warn-icon"><mat-icon>speed</mat-icon></span>
         <div>
-          <strong>Speed Alert</strong>
-          <span>Vehicle exceeded 120 km/h · 2 min ago</span>
+          <strong>{{ 'pages.gpsAlerts.mock.speedAlert' | wsTranslate: 'Speed Alert' }}</strong>
+          <span>{{ 'pages.gpsAlerts.mock.speedAlertSub' | wsTranslate: 'Vehicle exceeded 120 km/h · 2 min ago' }}</span>
         </div>
       </div>
       <div class="phone-shell">
@@ -31,8 +31,8 @@
         <div class="phone-screen">
           <div class="phone-map-pin"></div>
           <div class="phone-card">
-            Toyota Hiace · LEC-8825
-            <span>Moving · 118 km/h · Alert zone</span>
+            {{ 'pages.gpsAlerts.mock.vehicle' | wsTranslate: 'Toyota Hiace · LEC-8825' }}
+            <span>{{ 'pages.gpsAlerts.mock.vehicleSub' | wsTranslate: 'Moving · 118 km/h · Alert zone' }}</span>
           </div>
         </div>
       </div>
@@ -70,21 +70,20 @@
 <section class="section platform">
   <div class="container">
     <header class="section-head">
-      <span class="section-kicker">Built on SheikhGo GPS</span>
-      <h2 class="section-title">Alerts sit on top of live fleet visibility</h2>
+      <span class="section-kicker">{{ 'pages.gpsAlerts.platform.kicker' | wsTranslate: 'Built on SheikhGo GPS' }}</span>
+      <h2 class="section-title">{{ 'pages.gpsAlerts.platform.title' | wsTranslate: 'Alerts sit on top of live fleet visibility' }}</h2>
       <p class="section-lead">
-        Notifications are only as good as the map and history behind them. SheikhGo connects alerts with live
-        tracking, geofencing, playback, and reliable sync when devices come back online.
+        {{ 'pages.gpsAlerts.platform.lead' | wsTranslate: 'Notifications are only as good as the map and history behind them. SheikhGo connects alerts with live tracking, geofencing, playback, and reliable sync when devices come back online.' }}
       </p>
     </header>
     <div class="platform-grid">
-      @for (cap of platformCapabilities; track cap.title) {
+      @for (cap of platformCapabilities; track cap.title; let ci = $index) {
         <article class="platform-card">
           <span class="platform-icon" aria-hidden="true"><mat-icon>{{ cap.icon }}</mat-icon></span>
-          <h3>{{ cap.title }}</h3>
-          <p>{{ cap.text }}</p>
+          <h3>{{ capField(ci, 'title', cap.title) }}</h3>
+          <p>{{ capField(ci, 'text', cap.text) }}</p>
           @if (cap.link) {
-            <a class="platform-link" [routerLink]="cap.link">{{ cap.linkLabel }}</a>
+            <a class="platform-link" [routerLink]="cap.link">{{ capField(ci, 'linkLabel', cap.linkLabel!) }}</a>
           }
         </article>
       }
@@ -96,20 +95,19 @@
   <div class="container">
     <div class="coverage-split">
       <div>
-        <span class="section-kicker">Coverage</span>
-        <h2 class="section-title">Live map is not enough</h2>
+        <span class="section-kicker">{{ 'pages.gpsAlerts.coverage.kicker' | wsTranslate: 'Coverage' }}</span>
+        <h2 class="section-title">{{ 'pages.gpsAlerts.coverage.title' | wsTranslate: 'Live map is not enough' }}</h2>
         <p class="section-lead">
-          SheikhGo turns critical moments into clear notifications — so you know which vehicle, what happened, and
-          when. Pair alerts with geofencing and playback history when you need the full story.
+          {{ 'pages.gpsAlerts.coverage.lead' | wsTranslate: 'SheikhGo turns critical moments into clear notifications — so you know which vehicle, what happened, and when. Pair alerts with geofencing and playback history when you need the full story.' }}
         </p>
       </div>
       <div class="benefit-stack">
-        @for (row of benefitRows; track row.title) {
+        @for (row of benefitRows; track row.title; let bi = $index) {
           <div class="benefit-row">
             <mat-icon aria-hidden="true">{{ row.icon }}</mat-icon>
             <div>
-              <strong>{{ row.title }}</strong>
-              <span>{{ row.text }}</span>
+              <strong>{{ benefitField(bi, 'title', row.title) }}</strong>
+              <span>{{ benefitField(bi, 'text', row.text) }}</span>
             </div>
           </div>
         }
@@ -121,7 +119,7 @@
           <span class="cat-icon" aria-hidden="true"><mat-icon>{{ g.icon }}</mat-icon></span>
           <div class="cat-meta">
             <span class="cat-count">{{ g.count }} alerts</span>
-            <h3>{{ g.title }}</h3>
+            <h3>{{ gt(g, 'title', g.title) }}</h3>
             <p>{{ g.lead }}</p>
           </div>
           <span class="cat-arrow" aria-hidden="true">→</span>
@@ -131,7 +129,7 @@
   </div>
 </section>
 
-<nav class="jump-wrap" aria-label="Alert groups">
+<nav class="jump-wrap" [attr.aria-label]="'pages.gpsAlerts.jumpAria' | wsTranslate: 'Alert groups'">
   <div class="container jump">
     @for (link of jumpLinks; track link.id) {
       <a
@@ -141,7 +139,7 @@
         (click)="setActive(link.id)"
       >
         <mat-icon aria-hidden="true">{{ link.icon }}</mat-icon>
-        {{ link.title }}
+        {{ linkTitle(link) }}
       </a>
     }
   </div>
@@ -171,20 +169,20 @@
         </figure>
       </div>
       <div class="alert-grid">
-        @for (a of g.items; track a.title) {
+        @for (a of g.items; track a.title; let i = $index) {
           <article class="alert-card">
             <div class="alert-top">
               <span class="alert-icon" aria-hidden="true"><mat-icon>{{ a.icon }}</mat-icon></span>
-              <h3>{{ a.title }}</h3>
+              <h3>{{ gt(g, 'item' + (i + 1) + '.title', a.title) }}</h3>
             </div>
             <div class="alert-body">
               <p class="what">
-                <span class="label">What it does</span>
-                {{ a.what }}
+                <span class="label">{{ 'pages.aiSolutions.whatLabel' | wsTranslate: 'What it does' }}</span>
+                {{ gt(g, 'item' + (i + 1) + '.what', a.what) }}
               </p>
               <p class="why">
-                <span class="label">Why it matters</span>
-                {{ a.why }}
+                <span class="label">{{ 'pages.aiSolutions.whyLabel' | wsTranslate: 'Why it matters' }}</span>
+                {{ gt(g, 'item' + (i + 1) + '.why', a.why) }}
               </p>
             </div>
           </article>
@@ -199,7 +197,7 @@
     <figure class="highlight-scene">
       <img
         [src]="roadSpeedSceneSrc"
-        alt="Vehicle on road with speed limit context"
+        [alt]="'pages.gpsAlerts.road.sceneAlt' | wsTranslate: 'Vehicle on road with speed limit context'"
         loading="lazy"
         width="640"
         height="480"
@@ -208,32 +206,29 @@
         <div class="road-card">
           <mat-icon>add_road</mat-icon>
           <div class="road-meta">
-            <strong>Road Speed Alert</strong>
-            <span>City street · 50 km/h</span>
+            <strong>{{ 'pages.gpsAlerts.road.roadAlert' | wsTranslate: 'Road Speed Alert' }}</strong>
+            <span>{{ 'pages.gpsAlerts.road.cityStreet' | wsTranslate: 'City street · 50 km/h' }}</span>
           </div>
-          <span class="road-badge">+ buffer</span>
+          <span class="road-badge">{{ 'pages.gpsAlerts.road.buffer' | wsTranslate: '+ buffer' }}</span>
         </div>
         <div class="road-card dim">
           <mat-icon>speed</mat-icon>
           <div class="road-meta">
-            <strong>Fixed Speed Limit</strong>
-            <span>Fleet rule · 100 km/h</span>
+            <strong>{{ 'pages.gpsAlerts.road.fixedLimit' | wsTranslate: 'Fixed Speed Limit' }}</strong>
+            <span>{{ 'pages.gpsAlerts.road.fleetRule' | wsTranslate: 'Fleet rule · 100 km/h' }}</span>
           </div>
         </div>
       </div>
     </figure>
     <div class="highlight-copy">
-      <span class="section-kicker">Road Speed Alert</span>
-      <h2 class="section-title">Legal road limit — not one fixed number</h2>
+      <span class="section-kicker">{{ 'pages.gpsAlerts.road.roadAlert' | wsTranslate: 'Road Speed Alert' }}</span>
+      <h2 class="section-title">{{ 'pages.gpsAlerts.road.title' | wsTranslate: 'Legal road limit — not one fixed number' }}</h2>
       <p>
-        Fixed Speed Limit alerts when a vehicle crosses a limit you set (for example 100 km/h everywhere).
-        <strong> Road Speed Alert</strong> goes further: it checks the vehicle against the posted speed limit of
-        the road it is on right now. City street, highway, or service road — the alert follows the actual limit
-        for that stretch, with a buffer you can set so minor overspeeds do not flood your inbox.
+        {{ 'pages.gpsAlerts.road.body' | wsTranslate: 'Fixed Speed Limit alerts when a vehicle crosses a limit you set (for example 100 km/h everywhere). Road Speed Alert goes further: it checks the vehicle against the posted speed limit of the road it is on right now. City street, highway, or service road — the alert follows the actual limit for that stretch, with a buffer you can set so minor overspeeds do not flood your inbox.' }}
       </p>
       <div class="highlight-actions">
-        <a routerLink="/request-demo" class="btn btn-primary">Request a Demo →</a>
-        <a routerLink="/live-tracking" class="btn btn-outline">Live Tracking →</a>
+        <a routerLink="/request-demo" class="btn btn-primary">{{ 'common.requestDemoArrow' | wsTranslate: 'Request a Demo →' }}</a>
+        <a routerLink="/live-tracking" class="btn btn-outline">{{ 'solution.related.live-tracking' | wsTranslate: 'Live Tracking →' }}</a>
       </div>
     </div>
   </div>

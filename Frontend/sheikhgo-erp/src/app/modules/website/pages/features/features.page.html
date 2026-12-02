@@ -19,10 +19,10 @@
     <div class="dash" role="img" [attr.aria-label]="'features.v2.hero.mockAlt' | wsTranslate: 'SheikhGo Nexus live tracking dashboard with sample data'">
       <div class="dash__chrome" aria-hidden="true"><span></span><span></span><span></span><em>Nexus / live-tracking · {{ 'home.v2.sample' | wsTranslate: 'Sample data' }}</em></div>
       <div class="dash__kpis" aria-hidden="true">
-        <div><small>Moving</small><strong class="t-ok">24</strong></div>
-        <div><small>Idle</small><strong class="t-warn">6</strong></div>
-        <div><small>Offline</small><strong class="t-bad">2</strong></div>
-        <div><small>Trips today</small><strong>41</strong></div>
+        <div><small>{{ 'mock.status.moving' | wsTranslate: 'Moving' }}</small><strong class="t-ok">24</strong></div>
+        <div><small>{{ 'mock.status.idle' | wsTranslate: 'Idle' }}</small><strong class="t-warn">6</strong></div>
+        <div><small>{{ 'mock.status.offline' | wsTranslate: 'Offline' }}</small><strong class="t-bad">2</strong></div>
+        <div><small>{{ 'features.v2.mock.tripsToday' | wsTranslate: 'Trips today' }}</small><strong>41</strong></div>
       </div>
       <div class="dash__body" aria-hidden="true">
         <div class="dash__map gridbg">
@@ -31,15 +31,15 @@
           <span class="dot dot--ok" style="left:18%;top:72%"></span>
           <span class="dot dot--warn" style="left:78%;top:22%"></span>
           <span class="dot dot--bad" style="left:62%;top:70%"></span>
-          <span class="dash__fence">Geofence: Depot</span>
-          <div class="dash__pop"><strong>LHR-2041</strong> · 62 km/h<br /><span>Trip #1042</span></div>
+          <span class="dash__fence">{{ 'features.v2.mock.fence' | wsTranslate: 'Geofence: Depot' }}</span>
+          <div class="dash__pop"><strong>LHR-2041</strong> · {{ 'features.v2.mock.popSpeed' | wsTranslate: '62 km/h' }}<br /><span>{{ 'features.v2.mock.popTrip' | wsTranslate: 'Trip #1042' }}</span></div>
         </div>
         <div class="dash__alerts">
-          <b>Live alerts</b>
-          <div><span class="t-bad">Overspeed</span>LHR-1187 · 94 km/h</div>
-          <div><span class="t-warn">Geofence exit</span>KHI-0552 · Depot</div>
-          <div><span class="t-ok">Service due</span>ISB-3310 · Oil change</div>
-          <div><span class="t-bad">Fuel drop</span>LHR-2041 · sensor</div>
+          <b>{{ 'features.v2.mock.liveAlerts' | wsTranslate: 'Live alerts' }}</b>
+          <div><span class="t-bad">{{ 'features.v2.mock.alertOverspeed' | wsTranslate: 'Overspeed' }}</span>{{ 'features.v2.mock.alertOverspeedSub' | wsTranslate: 'LHR-1187 · 94 km/h' }}</div>
+          <div><span class="t-warn">{{ 'home.v2.hero.toastTitle' | wsTranslate: 'Geofence exit' }}</span>{{ 'features.v2.mock.alertFenceSub' | wsTranslate: 'KHI-0552 · Depot' }}</div>
+          <div><span class="t-ok">{{ 'features.v2.mock.alertService' | wsTranslate: 'Service due' }}</span>{{ 'features.v2.mock.alertServiceSub' | wsTranslate: 'ISB-3310 · Oil change' }}</div>
+          <div><span class="t-bad">{{ 'features.v2.mock.alertFuel' | wsTranslate: 'Fuel drop' }}</span>{{ 'features.v2.mock.alertFuelSub' | wsTranslate: 'LHR-2041 · sensor' }}</div>
         </div>
       </div>
     </div>
@@ -94,14 +94,14 @@
       <a class="link-arrow" routerLink="/live-tracking">{{ 'features.v2.track.cta' | wsTranslate: 'More on live tracking' }} <mat-icon aria-hidden="true">arrow_forward</mat-icon></a>
     </div>
     <div class="panel-light" role="img" [attr.aria-label]="'features.v2.track.mockAlt' | wsTranslate: 'Trip playback with sample data'">
-      <div class="panel-light__head" aria-hidden="true"><span>Trip playback · LHR-2041</span><span class="t-teal">▶ 4×</span></div>
+      <div class="panel-light__head" aria-hidden="true"><span>{{ 'features.v2.mock.playbackHead' | wsTranslate: 'Trip playback · LHR-2041' }}</span><span class="t-teal">▶ 4×</span></div>
       <div class="playmap" aria-hidden="true">
         <svg viewBox="0 0 480 220" preserveAspectRatio="none"><path d="M30 190 L 120 150 L 170 160 L 250 90 L 330 100 L 440 30" fill="none" stroke="#0A7A70" stroke-width="4" stroke-linejoin="round" /></svg>
         <span class="playmap__car"></span>
       </div>
       <div class="progress" aria-hidden="true"><span></span></div>
       <div class="tripstats" aria-hidden="true">
-        <div><b>48 km</b>Distance</div><div><b>1h 22m</b>Drive time</div><div><b>3</b>Stops</div><div><b>87 km/h</b>Max speed</div>
+        <div><b>{{ 'features.v2.mock.distanceVal' | wsTranslate: '48 km' }}</b>{{ 'features.v2.mock.distance' | wsTranslate: 'Distance' }}</div><div><b>{{ 'features.v2.mock.driveTimeVal' | wsTranslate: '1h 22m' }}</b>{{ 'features.v2.mock.driveTime' | wsTranslate: 'Drive time' }}</div><div><b>3</b>{{ 'features.v2.mock.stops' | wsTranslate: 'Stops' }}</div><div><b>{{ 'features.v2.mock.maxSpeedVal' | wsTranslate: '87 km/h' }}</b>{{ 'features.v2.mock.maxSpeed' | wsTranslate: 'Max speed' }}</div>
       </div>
     </div>
   </div>
@@ -111,14 +111,14 @@
 <section class="dive" id="maintenance">
   <div class="wrap dive__inner dive__inner--reverse">
     <div class="panel-light" role="img" [attr.aria-label]="'features.v2.maint.mockAlt' | wsTranslate: 'Service schedule and fuel level chart with sample data'">
-      <b class="panel-light__label" aria-hidden="true">Upcoming service</b>
-      <div class="svc" aria-hidden="true"><span><b>ISB-3310</b> · Oil &amp; filter</span><span class="t-amber">Due in 300 km</span></div>
-      <div class="svc" aria-hidden="true"><span><b>KHI-0552</b> · Tyre rotation</span><span class="muted">12 Dec</span></div>
-      <div class="svc" aria-hidden="true"><span><b>LHR-1187</b> · Registration renewal</span><span class="muted">20 Dec</span></div>
-      <b class="panel-light__label" aria-hidden="true">Fuel level · LHR-2041 (sensor)</b>
+      <b class="panel-light__label" aria-hidden="true">{{ 'features.v2.mock.upcomingService' | wsTranslate: 'Upcoming service' }}</b>
+      <div class="svc" aria-hidden="true"><span><b>ISB-3310</b> · {{ 'features.v2.mock.svc1' | wsTranslate: 'Oil & filter' }}</span><span class="t-amber">{{ 'features.v2.mock.svc1Due' | wsTranslate: 'Due in 300 km' }}</span></div>
+      <div class="svc" aria-hidden="true"><span><b>KHI-0552</b> · {{ 'features.v2.mock.svc2' | wsTranslate: 'Tyre rotation' }}</span><span class="muted">{{ 'features.v2.mock.svc2Due' | wsTranslate: '12 Dec' }}</span></div>
+      <div class="svc" aria-hidden="true"><span><b>LHR-1187</b> · {{ 'features.v2.mock.svc3' | wsTranslate: 'Registration renewal' }}</span><span class="muted">{{ 'features.v2.mock.svc3Due' | wsTranslate: '20 Dec' }}</span></div>
+      <b class="panel-light__label" aria-hidden="true">{{ 'features.v2.mock.fuelLevel' | wsTranslate: 'Fuel level · LHR-2041 (sensor)' }}</b>
       <div class="fuel" aria-hidden="true">
         <svg viewBox="0 0 480 90" preserveAspectRatio="none"><path d="M0 20 L 140 40 L 200 48 L 205 78 L 330 80 L 340 22 L 480 34" fill="none" stroke="#0A7A70" stroke-width="2.5" /></svg>
-        <span class="fuel__flag">Sudden drop flagged</span>
+        <span class="fuel__flag">{{ 'features.v2.mock.fuelFlag' | wsTranslate: 'Sudden drop flagged' }}</span>
       </div>
     </div>
     <div class="dive__copy">
@@ -148,9 +148,11 @@
       <a class="link-arrow" routerLink="/ai-solutions">{{ 'features.v2.ai.cta' | wsTranslate: 'More on SheikhGo AI' }} <mat-icon aria-hidden="true">arrow_forward</mat-icon></a>
     </div>
     <div class="aichat" role="img" [attr.aria-label]="'features.v2.ai.mockAlt' | wsTranslate: 'Sample SheikhGo AI conversation'">
-      <div class="aichat__q">Which vehicles idled the most last week?</div>
-      <div class="aichat__a">Top 3 by idle time last week:<br />1. LHR-1187 · 6h 40m<br />2. KHI-0552 · 5h 12m<br />3. ISB-3310 · 4h 05m<br /><span>Want an idle-time alert for these?</span></div>
-      <div class="aichat__input" aria-hidden="true"><span>Ask about trips, fuel, drivers…</span><em>Ask</em></div>
+      <div class="aichat__q">{{ 'features.v2.mock.aiQ' | wsTranslate: 'Which vehicles idled the most last week?' }}</div>
+      <div class="aichat__a">
+        {{ 'features.v2.mock.aiAHead' | wsTranslate: 'Top 3 by idle time last week:' }}<br />{{ 'features.v2.mock.aiA1' | wsTranslate: '1. LHR-1187 · 6h 40m' }}<br />{{ 'features.v2.mock.aiA2' | wsTranslate: '2. KHI-0552 · 5h 12m' }}<br />{{ 'features.v2.mock.aiA3' | wsTranslate: '3. ISB-3310 · 4h 05m' }}<br /><span>{{ 'features.v2.mock.aiAFollow' | wsTranslate: 'Want an idle-time alert for these?' }}</span>
+      </div>
+      <div class="aichat__input" aria-hidden="true"><span>{{ 'features.v2.mock.aiPlaceholder' | wsTranslate: 'Ask about trips, fuel, drivers…' }}</span><em>{{ 'features.v2.mock.aiAsk' | wsTranslate: 'Ask' }}</em></div>
     </div>
   </div>
 </section>

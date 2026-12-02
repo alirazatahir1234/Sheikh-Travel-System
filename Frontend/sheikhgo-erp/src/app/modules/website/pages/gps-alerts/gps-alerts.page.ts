@@ -5,6 +5,7 @@ import { Subscription } from 'rxjs';
 import { CtaBandComponent } from '../../shared/cta-band.component';
 import { WebsiteSeoService } from '../../core/seo.service';
 import { WebsiteTranslatePipe } from '../../shared/website-translate.pipe';
+import { WebsiteI18nService } from '../../core/website-i18n.service';
 import { websiteAssetUrl } from '../../core/website-media';
 
 interface AlertItem {
@@ -47,6 +48,26 @@ export class GpsAlertsPage implements OnInit, AfterViewInit, OnDestroy {
   private fragmentSub?: Subscription;
 
   activeSection = 'safety';
+
+  private readonly i18n = inject(WebsiteI18nService);
+
+  /** Alert-group copy is English data in this component, keyed off the group id. */
+  gt(group: { id: string }, suffix: string, fallback: string): string {
+    return this.i18n.t(`pages.gpsAlerts.group.${group.id}.${suffix}`, fallback);
+  }
+
+  /** Jump-nav labels reuse each group's own title key. */
+  linkTitle(link: { id: string; title: string }): string {
+    return this.i18n.t(`pages.gpsAlerts.group.${link.id}.title`, link.title);
+  }
+
+  capField(index: number, field: 'title' | 'text' | 'linkLabel', fallback: string): string {
+    return this.i18n.t(`pages.gpsAlerts.capability${index + 1}.${field}`, fallback);
+  }
+
+  benefitField(index: number, field: 'title' | 'text', fallback: string): string {
+    return this.i18n.t(`pages.gpsAlerts.benefit${index + 1}.${field}`, fallback);
+  }
 
   readonly platformCapabilities: {
     icon: string;

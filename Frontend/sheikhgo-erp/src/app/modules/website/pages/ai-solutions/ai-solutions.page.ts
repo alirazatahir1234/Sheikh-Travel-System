@@ -178,6 +178,19 @@ export class AiSolutionsPage implements OnInit, AfterViewInit, OnDestroy {
     },
   ];
 
+  /**
+   * The AI catalogue lives in this component as English data. Each field is keyed
+   * off the group id so the English text stays the fallback.
+   */
+  gt(group: { id: string }, suffix: string, fallback: string): string {
+    return this.i18n.t(`pages.aiSolutions.group.${group.id}.${suffix}`, fallback);
+  }
+
+  /** Jump-nav labels reuse each group's own title key. */
+  linkTitle(link: { id: string; title: string }): string {
+    return this.i18n.t(`pages.aiSolutions.group.${link.id}.title`, link.title);
+  }
+
   readonly groups: SolutionGroup[] = [
     {
       id: 'assistant-chat',

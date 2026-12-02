@@ -1574,4 +1574,528 @@ export const MESSAGES_EN: WebsiteMessageDictionary = {
     'Car rental and fleet rental companies that need asset control before and after every handover.',
   'solution.vehicle-rental.targetCustomer.title': 'Who it’s for',
   'solution.vehicle-rental.title': 'Vehicle Rental Management',
+
+  /* Mock panels, catalogue data and UI chrome keyed in the Arabic pass */
+  'common.close': 'Close',
+  'common.contactGroup': 'Contact',
+  'cookieConsent.acceptAll': 'Accept All',
+  'cookieConsent.alwaysActive': 'Always active',
+  'cookieConsent.analytics.text': 'Help us understand how visitors use our website so we can improve it.',
+  'cookieConsent.analytics.title': 'Analytics Cookies',
+  'cookieConsent.body':
+    'SheikhGo uses cookies to provide essential website functionality, understand how visitors use our website, and improve your experience.',
+  'cookieConsent.dialogAria': 'Cookie consent',
+  'cookieConsent.functional.text': 'Remember preferences and settings to personalize your experience.',
+  'cookieConsent.functional.title': 'Functional Cookies',
+  'cookieConsent.manage': 'Manage Preferences',
+  'cookieConsent.marketing.text': 'Used to deliver relevant campaigns and measure advertising performance.',
+  'cookieConsent.marketing.title': 'Marketing Cookies',
+  'cookieConsent.necessary.text': 'Required for login, security, sessions, and basic website functionality.',
+  'cookieConsent.necessary.title': 'Necessary Cookies',
+  'cookieConsent.policyLink': 'Cookie Policy',
+  'cookieConsent.prefLead':
+    'Choose which cookies SheikhGo may use. Necessary cookies are always active because they are required for the website to work.',
+  'cookieConsent.prefTitle': 'Cookie Preferences',
+  'cookieConsent.reject': 'Reject Non-Essential',
+  'cookieConsent.save': 'Save Preferences',
+  'cookieConsent.title': 'We value your privacy',
+  'demoModal.close': 'Close demo video',
+  'features.v2.mock.aiA1': '1. LHR-1187 · 6h 40m',
+  'features.v2.mock.aiA2': '2. KHI-0552 · 5h 12m',
+  'features.v2.mock.aiA3': '3. ISB-3310 · 4h 05m',
+  'features.v2.mock.aiAFollow': 'Want an idle-time alert for these?',
+  'features.v2.mock.aiAHead': 'Top 3 by idle time last week:',
+  'features.v2.mock.aiAsk': 'Ask',
+  'features.v2.mock.aiPlaceholder': 'Ask about trips, fuel, drivers…',
+  'features.v2.mock.aiQ': 'Which vehicles idled the most last week?',
+  'features.v2.mock.alertFenceSub': 'KHI-0552 · Depot',
+  'features.v2.mock.alertFuel': 'Fuel drop',
+  'features.v2.mock.alertFuelSub': 'LHR-2041 · sensor',
+  'features.v2.mock.alertOverspeed': 'Overspeed',
+  'features.v2.mock.alertOverspeedSub': 'LHR-1187 · 94 km/h',
+  'features.v2.mock.alertService': 'Service due',
+  'features.v2.mock.alertServiceSub': 'ISB-3310 · Oil change',
+  'features.v2.mock.distance': 'Distance',
+  'features.v2.mock.distanceVal': '48 km',
+  'features.v2.mock.driveTime': 'Drive time',
+  'features.v2.mock.driveTimeVal': '1h 22m',
+  'features.v2.mock.fence': 'Geofence: Depot',
+  'features.v2.mock.fuelFlag': 'Sudden drop flagged',
+  'features.v2.mock.fuelLevel': 'Fuel level · LHR-2041 (sensor)',
+  'features.v2.mock.liveAlerts': 'Live alerts',
+  'features.v2.mock.maxSpeed': 'Max speed',
+  'features.v2.mock.maxSpeedVal': '87 km/h',
+  'features.v2.mock.playbackHead': 'Trip playback · LHR-2041',
+  'features.v2.mock.popSpeed': '62 km/h',
+  'features.v2.mock.popTrip': 'Trip #1042',
+  'features.v2.mock.stops': 'Stops',
+  'features.v2.mock.svc1': 'Oil & filter',
+  'features.v2.mock.svc1Due': 'Due in 300 km',
+  'features.v2.mock.svc2': 'Tyre rotation',
+  'features.v2.mock.svc2Due': '12 Dec',
+  'features.v2.mock.svc3': 'Registration renewal',
+  'features.v2.mock.svc3Due': '20 Dec',
+  'features.v2.mock.tripsToday': 'Trips today',
+  'features.v2.mock.upcomingService': 'Upcoming service',
+  'form.errContact': 'Could not send your message. Please email us directly.',
+  'form.errDemo': 'Could not submit your request. Please try again or email sales.',
+  'form.errRequired': 'Please complete the required fields.',
+  'form.interest.ai': 'AI',
+  'form.interest.ai-fleet-insights': 'AI Fleet Insights',
+  'form.interest.enterprise': 'Enterprise',
+  'form.interest.fleet-management': 'Fleet Management',
+  'form.interest.gps-alerts': 'GPS Alerts',
+  'form.interest.gps-tracking': 'GPS Tracking',
+  'form.interest.live-tracking': 'Live Tracking',
+  'form.interest.other': 'Other',
+  'form.interest.reports': 'Reports',
+  'form.interest.transportation-operations': 'Transportation Operations',
+  'form.interest.travel-management': 'Travel Management',
+  'form.interest.trip-management': 'Trip Management',
+  'form.interest.vehicle-rental': 'Vehicle Rental',
+  'form.okAssessment': 'Fleet assessment request received. We will contact you soon.',
+  'form.okContact': 'Thanks — our team will get back to you shortly.',
+  'form.okDemo': 'Demo request received. We will contact you soon.',
+  'home.v2.mock.aiShort': 'Which trucks idled over 30 min today?',
+  'home.v2.mock.chatA': 'Two vehicles: LHR-0917 idled 44 min at Depot, and SKT-3380 36 min in Pasrur.',
+  'home.v2.mock.chatQ': 'Which trucks idled over 30 minutes today?',
+  'home.v2.mock.greeting': 'Good morning',
+  'home.v2.mock.kpiIdle': 'Idle 4',
+  'home.v2.mock.kpiMoving': 'Moving 18',
+  'home.v2.mock.kpiParked': 'Parked 9',
+  'home.v2.mock.loc1': 'GT Road, Gujranwala',
+  'home.v2.mock.loc2': 'Depot geofence · 14 min',
+  'home.v2.mock.loc3': 'Pasrur · 1 h 12 m',
+  'home.v2.mock.nextTrip': 'Next trip',
+  'home.v2.mock.offline': 'Offline · will sync later',
+  'home.v2.mock.pinStatus': '62 km/h · Ignition on',
+  'home.v2.mock.route': 'Lahore → Gujranwala',
+  'home.v2.mock.startTrip': 'Start trip',
+  'home.v2.mock.toastSub': 'LHR-0917 · Depot · 2 min',
+  'mock.status.idle': 'Idle',
+  'mock.status.moving': 'Moving',
+  'mock.status.offline': 'Offline',
+  'mock.status.parked': 'Parked',
+  'nexus.module.ai-assistant.alt': 'SheikhGo AI assistant in Nexus',
+  'nexus.module.ai-assistant.caption': 'AI Assistant',
+  'nexus.module.customers.alt': 'Customer records in SheikhGo Nexus',
+  'nexus.module.customers.caption': 'Customers',
+  'nexus.module.dashboard.alt': 'SheikhGo Nexus operations dashboard',
+  'nexus.module.dashboard.caption': 'Dashboard',
+  'nexus.module.drivers.alt': 'Driver management in SheikhGo Nexus',
+  'nexus.module.drivers.caption': 'Drivers',
+  'nexus.module.fuel.alt': 'Fuel logs in SheikhGo Nexus',
+  'nexus.module.fuel.caption': 'Fuel',
+  'nexus.module.geofencing.alt': 'Geofence editor in SheikhGo Nexus',
+  'nexus.module.geofencing.caption': 'Geofencing',
+  'nexus.module.gps-alerts.alt': 'GPS alerts inbox in SheikhGo Nexus',
+  'nexus.module.gps-alerts.caption': 'GPS Alerts',
+  'nexus.module.live-tracking.alt': 'Live GPS fleet map in SheikhGo Nexus',
+  'nexus.module.live-tracking.caption': 'Live Tracking',
+  'nexus.module.maintenance.alt': 'Fleet maintenance in SheikhGo Nexus',
+  'nexus.module.maintenance.caption': 'Maintenance',
+  'nexus.module.notifications.alt': 'Notification center in SheikhGo Nexus',
+  'nexus.module.notifications.caption': 'Notifications',
+  'nexus.module.reports.alt': 'Operational reports in SheikhGo Nexus',
+  'nexus.module.reports.caption': 'Reports',
+  'nexus.module.trip-history.alt': 'GPS trip history and playback in SheikhGo Nexus',
+  'nexus.module.trip-history.caption': 'Trip History',
+  'nexus.module.trips.alt': 'Trip operations in SheikhGo Nexus',
+  'nexus.module.trips.caption': 'Trips',
+  'nexus.module.vehicles.alt': 'Vehicle registry in SheikhGo Nexus',
+  'nexus.module.vehicles.caption': 'Vehicles',
+  'pages.about.aboutTitle': 'About SheikhGo',
+  'pages.about.kicker': 'Company',
+  'pages.about.missionBody':
+    'To simplify transportation and fleet operations through intelligent technology, real-time data and automation.',
+  'pages.about.missionTitle': 'Mission',
+  'pages.about.techBody':
+    'SheikhGo connects GPS devices through Traccar into a dedicated GPS engine, then surfaces live tracking, history, alerts and operational workflows in SheikhGo Nexus and mobile apps — with role-based access and tenant isolation.',
+  'pages.about.techTitle': 'Technology',
+  'pages.about.visionBody':
+    'A single platform where fleet operators, travel businesses and enterprise teams run day-to-day operations with clarity, control and trustworthy location intelligence.',
+  'pages.about.visionTitle': 'Vision',
+  'pages.aiSolutions.ctaBand.lead':
+    'Book a demo. We will walk through the Nexus AI Management Center, assistant tools, digests, WhatsApp Assist, and mobile copilot — with clear answers on LLM setup and data boundaries.',
+  'pages.aiSolutions.ctaBand.title': 'See SheikhGo AI on your fleet',
+  'pages.aiSolutions.group.assistant-chat.item1.title': 'AI Assistant',
+  'pages.aiSolutions.group.assistant-chat.item1.what':
+    'A structured fleet assistant that answers operational questions by calling tools — vehicles, trips, fuel usage, alerts, and related reporting — instead of guessing.',
+  'pages.aiSolutions.group.assistant-chat.item1.why':
+    'Managers get fast, account-specific answers without exporting spreadsheets or clicking through every screen.',
+  'pages.aiSolutions.group.assistant-chat.item2.title': 'AI Chat Gateway',
+  'pages.aiSolutions.group.assistant-chat.item2.what':
+    'Session-based chat with tool access and an optional LLM layer. Keeps conversation state, routes requests safely, and supports the same fleet capabilities across clients.',
+  'pages.aiSolutions.group.assistant-chat.item2.why':
+    'One consistent chat backbone for Nexus, integrations, and future channels — with guardrails around what the assistant can do.',
+  'pages.aiSolutions.group.assistant-chat.item3.title': 'AI Copilot',
+  'pages.aiSolutions.group.assistant-chat.item3.what':
+    'Lightweight quick Q&A for everyday questions — status checks, summaries, and “what should I look at?” prompts without opening a full analytics view.',
+  'pages.aiSolutions.group.assistant-chat.item3.why':
+    'Reduces friction for busy dispatchers and owners who need a straight answer in seconds.',
+  'pages.aiSolutions.group.assistant-chat.item4.title': 'Configurable AI providers',
+  'pages.aiSolutions.group.assistant-chat.item4.what':
+    'Power natural-language responses with providers you configure — including Ollama for on-prem style setups and DeepInfra for hosted models. No provider configured? Tool-based and heuristic flows still run.',
+  'pages.aiSolutions.group.assistant-chat.item4.why':
+    'You choose cost, privacy, and model fit; SheikhGo does not lock you into a single vendor narrative.',
+  'pages.aiSolutions.group.assistant-chat.item5.title': 'Conversation memory & context',
+  'pages.aiSolutions.group.assistant-chat.item5.what':
+    'Recent messages and session context carry forward so “What about yesterday?” or “Same vehicle” makes sense in ongoing chats.',
+  'pages.aiSolutions.group.assistant-chat.item5.why':
+    'Feels like a real working conversation — not a string of one-off queries.',
+  'pages.aiSolutions.group.assistant-chat.kicker': 'Talk to your fleet',
+  'pages.aiSolutions.group.assistant-chat.lead':
+    'SheikhGo AI is built for fleet operators: structured Q&A, session-based chat, and quick copilot prompts — all wired to the same tools and data your team already trusts.',
+  'pages.aiSolutions.group.assistant-chat.sceneAlt': 'Assistant & chat in SheikhGo',
+  'pages.aiSolutions.group.assistant-chat.title': 'Assistant & chat',
+  'pages.aiSolutions.group.assistant-chat.toastDetail': 'Tool-backed answer · trips & alerts',
+  'pages.aiSolutions.group.assistant-chat.toastTitle': 'AI Assistant',
+  'pages.aiSolutions.group.fleet-intelligence.item1.title': 'Fleet health scoring',
+  'pages.aiSolutions.group.fleet-intelligence.item1.what':
+    'Rolls up connectivity, alert patterns, idle time, and related signals into an at-a-glance health view for vehicles and the fleet as a whole.',
+  'pages.aiSolutions.group.fleet-intelligence.item1.why':
+    'Spot weak links before they become breakdowns, theft events, or compliance headaches.',
+  'pages.aiSolutions.group.fleet-intelligence.item2.title': 'AI recommendations',
+  'pages.aiSolutions.group.fleet-intelligence.item2.what':
+    'Actionable suggestions — review this driver, check this vehicle, adjust this geofence — generated from thresholds and fleet rules you can reason about.',
+  'pages.aiSolutions.group.fleet-intelligence.item2.why':
+    'Turns raw GPS and alert noise into a short list of what to do next.',
+  'pages.aiSolutions.group.fleet-intelligence.item3.title': 'Heuristic predictions',
+  'pages.aiSolutions.group.fleet-intelligence.item3.what':
+    'Maintenance hints, driver-risk flags, and fuel anomaly signals based on patterns in your data. These are rule-based estimates, not trained machine-learning forecasts.',
+  'pages.aiSolutions.group.fleet-intelligence.item3.why':
+    'Honest early warnings that help planning without over-promising predictive accuracy.',
+  'pages.aiSolutions.group.fleet-intelligence.item4.title': 'Morning fleet digest',
+  'pages.aiSolutions.group.fleet-intelligence.item4.what':
+    'A concise start-of-day summary — overnight alerts, offline units, trips worth reviewing — delivered in a format your team can scan in minutes.',
+  'pages.aiSolutions.group.fleet-intelligence.item4.why':
+    'Owners and managers start aligned instead of digging through logs first thing.',
+  'pages.aiSolutions.group.fleet-intelligence.item5.title': 'Notification decision engine',
+  'pages.aiSolutions.group.fleet-intelligence.item5.what':
+    'Decides which events become push, email, SMS, or in-app notifications based on severity, quiet hours, and your escalation policy.',
+  'pages.aiSolutions.group.fleet-intelligence.item5.why':
+    'Fewer alert floods; more attention on what actually needs a human.',
+  'pages.aiSolutions.group.fleet-intelligence.item6.title': 'Alert escalation',
+  'pages.aiSolutions.group.fleet-intelligence.item6.what':
+    'When conditions persist or worsen — repeated overspeed, prolonged offline, unresolved panic — escalation paths notify the right roles.',
+  'pages.aiSolutions.group.fleet-intelligence.item6.why':
+    'Critical situations do not stall because the first notification was missed.',
+  'pages.aiSolutions.group.fleet-intelligence.kicker': 'Clear logic, honest labels',
+  'pages.aiSolutions.group.fleet-intelligence.lead':
+    'Scores, digests, and recommendations are computed from your fleet signals using transparent rules and heuristics — not undisclosed “AI models” trained on your data.',
+  'pages.aiSolutions.group.fleet-intelligence.sceneAlt': 'Deterministic fleet intelligence in SheikhGo',
+  'pages.aiSolutions.group.fleet-intelligence.title': 'Deterministic fleet intelligence',
+  'pages.aiSolutions.group.fleet-intelligence.toastDetail': 'Rule-based score · 82 / 100',
+  'pages.aiSolutions.group.fleet-intelligence.toastTitle': 'Fleet health',
+  'pages.aiSolutions.group.surfaces.item1.title': 'Nexus AI Management Center',
+  'pages.aiSolutions.group.surfaces.item1.what':
+    'The `/ai` area in SheikhGo Nexus centralizes AI settings, provider configuration, session oversight, and management tools — plus in-app chat and a floating action button for quick questions.',
+  'pages.aiSolutions.group.surfaces.item1.why':
+    'Administrators configure and monitor AI in one place; operators chat without leaving Nexus.',
+  'pages.aiSolutions.group.surfaces.item2.title': 'Driver & Fleet mobile copilot',
+  'pages.aiSolutions.group.surfaces.item2.what':
+    'Copilot-style Q&A in the Driver and Fleet mobile apps — vehicle status, trip context, and guided prompts sized for small screens and field use.',
+  'pages.aiSolutions.group.surfaces.item2.why':
+    'Drivers and supervisors get answers on the road without calling the office for every detail.',
+  'pages.aiSolutions.group.surfaces.kicker': 'Same brain, right screen',
+  'pages.aiSolutions.group.surfaces.lead':
+    'Fleet AI is not a separate product bolted on — it lives where your team already works: Nexus management, floating chat, and mobile apps for drivers and fleet managers.',
+  'pages.aiSolutions.group.surfaces.sceneAlt': 'Surfaces & access in SheikhGo',
+  'pages.aiSolutions.group.surfaces.title': 'Surfaces & access',
+  'pages.aiSolutions.group.surfaces.toastDetail': 'Management Center + mobile copilot',
+  'pages.aiSolutions.group.surfaces.toastTitle': 'Nexus · /ai',
+  'pages.aiSolutions.group.whatsapp.item1.title': 'WhatsApp Agent AI Assist',
+  'pages.aiSolutions.group.whatsapp.item1.what':
+    'Suggests replies and summarizes long WhatsApp threads for agents handling bookings, support, or fleet coordination. The system never auto-sends messages on your behalf.',
+  'pages.aiSolutions.group.whatsapp.item1.why':
+    'Speeds up consistent, professional responses while keeping brand and compliance control with your team.',
+  'pages.aiSolutions.group.whatsapp.kicker': 'Suggest, never send alone',
+  'pages.aiSolutions.group.whatsapp.lead':
+    'Help your front-line staff respond faster on WhatsApp with AI-generated draft replies and thread summaries — always reviewed by a person before anything goes to a customer.',
+  'pages.aiSolutions.group.whatsapp.sceneAlt': 'WhatsApp Agent AI Assist in SheikhGo',
+  'pages.aiSolutions.group.whatsapp.title': 'WhatsApp Agent AI Assist',
+  'pages.aiSolutions.group.whatsapp.toastDetail': 'Draft only — agent sends',
+  'pages.aiSolutions.group.whatsapp.toastTitle': 'Suggested reply',
+  'pages.aiSolutions.jumpAria': 'AI solution groups',
+  'pages.aiSolutions.mock.a':
+    '2 vehicles — Hiace LEC-8825 (3 events), Corolla ABC-1044 (1 event). Open playback?',
+  'pages.aiSolutions.mock.assistant': 'AI Assistant',
+  'pages.aiSolutions.mock.fuelSub': 'Tool-backed answer · 3 vehicles flagged',
+  'pages.aiSolutions.mock.fuelTitle': 'Fuel this week',
+  'pages.aiSolutions.mock.provider': 'Powered by your configured provider when LLM is enabled.',
+  'pages.aiSolutions.mock.q': 'Which units had overspeed alerts yesterday?',
+  'pages.aiSolutions.mock.session': 'Session active',
+  'pages.aiSolutions.mock.toolTag': 'trips · alerts',
+  'pages.aiSolutions.pairAlerts': 'Pair with GPS Alerts →',
+  'pages.aiSolutions.pillars.kicker': 'Overview',
+  'pages.aiSolutions.pillars.lead':
+    'From conversational assistants to morning digests and WhatsApp drafts — one platform, clear boundaries.',
+  'pages.aiSolutions.pillars.title': 'Four pillars of SheikhGo AI',
+  'pages.aiSolutions.platform.kicker': 'Platform',
+  'pages.aiSolutions.platform.lead':
+    'Every assistant path is designed to call SheikhGo tools — live tracking, alerts, trips, fuel, and operations records — so answers match what you see on the map and in reports.',
+  'pages.aiSolutions.platform.title': 'AI that sits on real fleet data',
+  'pages.aiSolutions.transparency.kicker': 'Transparency',
+  'pages.aiSolutions.transparency.lead':
+    'SheikhGo AI is production-ready where it ships in Nexus and mobile apps. We avoid hype labels so your team and customers know exactly what is automated and what is not.',
+  'pages.aiSolutions.transparency.title': 'What we promise — and what we do not',
+  'pages.aiSolutions.trust.body':
+    'Recommendations and “predictions” are heuristic and rule-based on your fleet signals — not undisclosed trained ML. WhatsApp AI never auto-sends. LLM features need a provider you configure (Ollama, DeepInfra, or compatible endpoints).',
+  'pages.aiSolutions.trust.title': 'Built for operators, described honestly',
+  'pages.aiSolutions.whatLabel': 'What it does',
+  'pages.aiSolutions.whyLabel': 'Why it matters',
+  'pages.aiSolutions.workflow.kicker': 'How teams adopt it',
+  'pages.aiSolutions.workflow.lead':
+    'SheikhGo AI is designed for transport operators who already run GPS and operations on SheikhGo Nexus — not a separate chatbot SKU.',
+  'pages.aiSolutions.workflow.title': 'From live data to daily decisions',
+  'pages.contact.emailLabel': 'Email',
+  'pages.contact.officeLabel': 'Office',
+  'pages.contact.phoneLabel': 'Phone',
+  'pages.gpsAlerts.benefit1.text': 'Safety, tracking and vehicle health — turn on what you need.',
+  'pages.gpsAlerts.benefit1.title': '13 alert types',
+  'pages.gpsAlerts.benefit2.text': 'What happened and when — without calling the driver first.',
+  'pages.gpsAlerts.benefit2.title': 'Know which vehicle',
+  'pages.gpsAlerts.benefit3.text': 'Rental, transport, logistics and staff transport fleets stay ahead.',
+  'pages.gpsAlerts.benefit3.title': 'Fewer surprises',
+  'pages.gpsAlerts.benefit4.text': 'Enable the alerts that fit your operation; leave the rest off.',
+  'pages.gpsAlerts.benefit4.title': 'Turn on what matters',
+  'pages.gpsAlerts.capability1.linkLabel': 'Live map & zones',
+  'pages.gpsAlerts.capability1.text':
+    'Draw enter and exit zones on the map. Get alerts when vehicles arrive at depots, job sites or leave restricted areas.',
+  'pages.gpsAlerts.capability1.title': 'Geofencing',
+  'pages.gpsAlerts.capability2.linkLabel': 'History playback',
+  'pages.gpsAlerts.capability2.text':
+    'Review routes after the fact with GPS history playback — see speed, stops and context alongside alert timelines.',
+  'pages.gpsAlerts.capability2.title': 'Playback history',
+  'pages.gpsAlerts.capability3.linkLabel': 'Explore live map',
+  'pages.gpsAlerts.capability3.text':
+    'Every alert ties back to a live fleet map with speed, ignition and connectivity — so you know which vehicle needs action.',
+  'pages.gpsAlerts.capability3.title': 'Live tracking',
+  'pages.gpsAlerts.capability4.text':
+    'When a data package expires or the vehicle goes offline, the device buffers logs locally. Once internet returns, stored positions sync automatically to live.',
+  'pages.gpsAlerts.capability4.title': 'Offline log sync',
+  'pages.gpsAlerts.coverage.kicker': 'Coverage',
+  'pages.gpsAlerts.coverage.lead':
+    'SheikhGo turns critical moments into clear notifications — so you know which vehicle, what happened, and when. Pair alerts with geofencing and playback history when you need the full story.',
+  'pages.gpsAlerts.coverage.title': 'Live map is not enough',
+  'pages.gpsAlerts.ctaBand.lead':
+    'Book a short demo. We will walk through live tracking, geofencing, playback history, and the alert types that matter for your vehicles.',
+  'pages.gpsAlerts.ctaBand.title': 'Ready to see GPS Alerts on your fleet?',
+  'pages.gpsAlerts.group.safety.item1.title': 'SOS Panic',
+  'pages.gpsAlerts.group.safety.item1.what':
+    'Sends an urgent alert when the driver presses the panic button in the vehicle or on the app.',
+  'pages.gpsAlerts.group.safety.item1.why':
+    'Gives your team a chance to respond immediately to threats, accidents or medical emergencies.',
+  'pages.gpsAlerts.group.safety.item2.title': 'Fixed Speed Limit',
+  'pages.gpsAlerts.group.safety.item2.what':
+    'Alerts when a vehicle goes faster than a speed you set for the fleet or that vehicle (for example 100 km/h).',
+  'pages.gpsAlerts.group.safety.item2.why':
+    'Simple company rule — one clear ceiling for drivers who ignore your policy.',
+  'pages.gpsAlerts.group.safety.item3.title': 'Road Speed Alert',
+  'pages.gpsAlerts.group.safety.item3.what':
+    'Compares the vehicle’s current speed with the legal speed limit of the road it is on, plus a small buffer you can set.',
+  'pages.gpsAlerts.group.safety.item3.why':
+    'City roads and highways have different limits. You catch real overspeeding on that street — not just against one blanket number.',
+  'pages.gpsAlerts.group.safety.item4.title': 'Geofence Enter',
+  'pages.gpsAlerts.group.safety.item4.what':
+    'Notifies when a vehicle enters an area you defined (depot, customer site, restricted area, or city boundary).',
+  'pages.gpsAlerts.group.safety.item4.why':
+    'Confirm arrivals and site visits without waiting for a driver phone call.',
+  'pages.gpsAlerts.group.safety.item5.title': 'Geofence Exit',
+  'pages.gpsAlerts.group.safety.item5.what': 'Notifies when a vehicle leaves an allowed or restricted area.',
+  'pages.gpsAlerts.group.safety.item5.why':
+    'Spot unauthorized movement, early departures or vehicles leaving a job site before the trip is done.',
+  'pages.gpsAlerts.group.safety.kicker': 'Protect people',
+  'pages.gpsAlerts.group.safety.lead':
+    'Protect drivers, passengers and your reputation. These alerts surface the moments that need a quick response.',
+  'pages.gpsAlerts.group.safety.title': 'Safety Alerts',
+  'pages.gpsAlerts.group.tracking.item1.title': 'Vehicle Online',
+  'pages.gpsAlerts.group.tracking.item1.what':
+    'Tells you when a vehicle reconnects and starts sharing live location again.',
+  'pages.gpsAlerts.group.tracking.item1.why':
+    'You know it is back on the map after night parking, a tunnel, or a temporary signal gap.',
+  'pages.gpsAlerts.group.tracking.item2.title': 'Vehicle Offline',
+  'pages.gpsAlerts.group.tracking.item2.what':
+    'Alerts when a vehicle stops sharing location for longer than you allow.',
+  'pages.gpsAlerts.group.tracking.item2.why':
+    'Catch dead batteries, covered devices, network issues or suspicious disconnects early.',
+  'pages.gpsAlerts.group.tracking.item3.title': 'Ignition On',
+  'pages.gpsAlerts.group.tracking.item3.what': 'Fires when the vehicle’s engine is switched on.',
+  'pages.gpsAlerts.group.tracking.item3.why':
+    'See when a trip actually starts — useful for duty hours, rental handovers and night movements.',
+  'pages.gpsAlerts.group.tracking.item4.title': 'Ignition Off',
+  'pages.gpsAlerts.group.tracking.item4.what': 'Fires when the engine is switched off.',
+  'pages.gpsAlerts.group.tracking.item4.why':
+    'Confirm parking, end of trip, or unexpected stops during an active job.',
+  'pages.gpsAlerts.group.tracking.item5.title': 'GPS Lost',
+  'pages.gpsAlerts.group.tracking.item5.what':
+    'Warns when the device cannot get a clear location from satellites (signal blocked or weak).',
+  'pages.gpsAlerts.group.tracking.item5.why':
+    'You will not trust an old pin on the map when the vehicle is no longer reporting a real position.',
+  'pages.gpsAlerts.group.tracking.kicker': 'Stay in control',
+  'pages.gpsAlerts.group.tracking.lead':
+    'Stay in control of where each vehicle is — and whether it is still visible on the map.',
+  'pages.gpsAlerts.group.tracking.title': 'Tracking Alerts',
+  'pages.gpsAlerts.group.vehicle-health.item1.title': 'Low Battery',
+  'pages.gpsAlerts.group.vehicle-health.item1.what':
+    'Alerts when the backup battery or vehicle battery drops below a safe level.',
+  'pages.gpsAlerts.group.vehicle-health.item1.why':
+    'Charge or replace it before you lose visibility mid-route.',
+  'pages.gpsAlerts.group.vehicle-health.item2.title': 'Power Cut',
+  'pages.gpsAlerts.group.vehicle-health.item2.what':
+    'Notifies when main power to the tracking device is disconnected.',
+  'pages.gpsAlerts.group.vehicle-health.item2.why':
+    'A common theft or tampering warning — act while there is still time to respond.',
+  'pages.gpsAlerts.group.vehicle-health.item3.title': 'Fuel',
+  'pages.gpsAlerts.group.vehicle-health.item3.what':
+    'Flags unusual fuel drops or refill patterns when your setup supports fuel monitoring.',
+  'pages.gpsAlerts.group.vehicle-health.item3.why':
+    'Help reduce fuel theft and unexplained consumption across commercial fleets.',
+  'pages.gpsAlerts.group.vehicle-health.kicker': 'Protect the asset',
+  'pages.gpsAlerts.group.vehicle-health.lead':
+    'Protect the vehicle itself — power, battery and fuel — before a roadside failure or theft attempt.',
+  'pages.gpsAlerts.group.vehicle-health.title': 'Vehicle Health Alerts',
+  'pages.gpsAlerts.jumpAria': 'Alert groups',
+  'pages.gpsAlerts.mock.speedAlert': 'Speed Alert',
+  'pages.gpsAlerts.mock.speedAlertSub': 'Vehicle exceeded 120 km/h · 2 min ago',
+  'pages.gpsAlerts.mock.vehicle': 'Toyota Hiace · LEC-8825',
+  'pages.gpsAlerts.mock.vehicleSub': 'Moving · 118 km/h · Alert zone',
+  'pages.gpsAlerts.platform.kicker': 'Built on SheikhGo GPS',
+  'pages.gpsAlerts.platform.lead':
+    'Notifications are only as good as the map and history behind them. SheikhGo connects alerts with live tracking, geofencing, playback, and reliable sync when devices come back online.',
+  'pages.gpsAlerts.platform.title': 'Alerts sit on top of live fleet visibility',
+  'pages.gpsAlerts.road.body':
+    'Fixed Speed Limit alerts when a vehicle crosses a limit you set (for example 100 km/h everywhere). Road Speed Alert goes further: it checks the vehicle against the posted speed limit of the road it is on right now. City street, highway, or service road — the alert follows the actual limit for that stretch, with a buffer you can set so minor overspeeds do not flood your inbox.',
+  'pages.gpsAlerts.road.buffer': '+ buffer',
+  'pages.gpsAlerts.road.cityStreet': 'City street · 50 km/h',
+  'pages.gpsAlerts.road.fixedLimit': 'Fixed Speed Limit',
+  'pages.gpsAlerts.road.fleetRule': 'Fleet rule · 100 km/h',
+  'pages.gpsAlerts.road.roadAlert': 'Road Speed Alert',
+  'pages.gpsAlerts.road.sceneAlt': 'Vehicle on road with speed limit context',
+  'pages.gpsAlerts.road.title': 'Legal road limit — not one fixed number',
+  'pages.liveTracking.capabilities': 'capabilities',
+  'pages.liveTracking.chip.fleetMap': 'Fleet map',
+  'pages.liveTracking.chip.geofenceLayers': 'Geofence layers',
+  'pages.liveTracking.chip.history': 'History · Playback · Fleet Health',
+  'pages.liveTracking.chip.live': 'Live',
+  'pages.liveTracking.chip.map': 'Map',
+  'pages.liveTracking.ctaBand.lead':
+    'Book a short demo. We will walk through the fleet map, status filters, geofences and history playback for your vehicles.',
+  'pages.liveTracking.ctaBand.title': 'Ready to see Live Tracking on your fleet?',
+  'pages.liveTracking.group.map.item1.title': 'Real-Time Location',
+  'pages.liveTracking.group.map.item1.what':
+    'Vehicle positions update on the map as GPS devices and supported apps report new fixes.',
+  'pages.liveTracking.group.map.item1.why':
+    'Dispatch and owners work from the same live picture instead of chasing phone updates.',
+  'pages.liveTracking.group.map.item2.title': 'Multi-Vehicle View',
+  'pages.liveTracking.group.map.item2.what':
+    'Clustered markers, KPI tiles and filters for moving, idle, parked, offline and more.',
+  'pages.liveTracking.group.map.item2.why':
+    'Spot gaps in coverage or unusual patterns across rental, logistics and staff transport fleets.',
+  'pages.liveTracking.group.map.item3.title': 'Follow Vehicle',
+  'pages.liveTracking.group.map.item3.what':
+    'Lock the map on a selected vehicle while it moves — or pause live updates when you need a steady view.',
+  'pages.liveTracking.group.map.item3.why':
+    'Track one high-priority trip without losing the rest of the fleet in the sidebar.',
+  'pages.liveTracking.group.map.item4.title': 'Map Controls',
+  'pages.liveTracking.group.map.item4.what':
+    'Refresh, fullscreen, map theme and search by plate, driver name or device identifier.',
+  'pages.liveTracking.group.map.item4.why': 'Operators find the right unit quickly during busy shifts.',
+  'pages.liveTracking.group.map.kicker': 'See the whole operation',
+  'pages.liveTracking.group.map.lead':
+    'One interactive map for every tracked vehicle — zoom out for the fleet or focus on a single unit.',
+  'pages.liveTracking.group.map.title': 'Fleet Map',
+  'pages.liveTracking.group.review.item1.title': 'Geofence Layers',
+  'pages.liveTracking.group.review.item1.what':
+    'Toggle active geofence boundaries on the live map to see enter and exit context visually.',
+  'pages.liveTracking.group.review.item1.why':
+    'Confirm site arrivals and restricted-area compliance while you watch the fleet.',
+  'pages.liveTracking.group.review.item2.title': 'GPS History',
+  'pages.liveTracking.group.review.item2.what':
+    'Jump from a vehicle to GPS History for a chosen date range — positions, stops and trip detail.',
+  'pages.liveTracking.group.review.item2.why':
+    'Settle disputes, audit driver routes and document customer visits with evidence.',
+  'pages.liveTracking.group.review.item3.title': 'Trip Playback',
+  'pages.liveTracking.group.review.item3.what':
+    'Replay recorded movement on the map to see how a journey unfolded over time.',
+  'pages.liveTracking.group.review.item3.why':
+    'Understand delays, detours and idle time without reconstructing the day manually.',
+  'pages.liveTracking.group.review.item4.title': 'Works With GPS Alerts',
+  'pages.liveTracking.group.review.item4.what':
+    'Live map focuses on visibility; GPS Alerts handles SOS, speed, geofence, ignition and vehicle-health notifications.',
+  'pages.liveTracking.group.review.item4.why':
+    'Watch the fleet in real time and get pinged when rules break — two views, one platform.',
+  'pages.liveTracking.group.review.kicker': 'Review and investigate',
+  'pages.liveTracking.group.review.lead':
+    'Overlay zones on the map, then open history when you need stops, routes and playback — not just the last pin.',
+  'pages.liveTracking.group.review.title': 'Geofences & History',
+  'pages.liveTracking.group.status.item1.title': 'Movement States',
+  'pages.liveTracking.group.status.item1.what':
+    'Moving, idle, parked and offline labels derived from speed, ignition and last reported time.',
+  'pages.liveTracking.group.status.item1.why':
+    'Answer “is it still on the road?” without opening a spreadsheet.',
+  'pages.liveTracking.group.status.item2.title': 'Speed & Ignition',
+  'pages.liveTracking.group.status.item2.what':
+    'Current speed and ignition on/off when the device reports them, shown in the map popup and detail panel.',
+  'pages.liveTracking.group.status.item2.why':
+    'Separate a parked engine-off stop from idle time with the engine running.',
+  'pages.liveTracking.group.status.item3.title': 'Connectivity',
+  'pages.liveTracking.group.status.item3.what':
+    'Online and offline indicators when a vehicle stops sharing location for longer than you allow.',
+  'pages.liveTracking.group.status.item3.why':
+    'Catch stale fixes, dead batteries or coverage gaps before a customer calls.',
+  'pages.liveTracking.group.status.item4.title': 'Fleet Health',
+  'pages.liveTracking.group.status.item4.what':
+    'A fleet-level health snapshot from real tracker signals — GPS freshness, battery, GSM and open critical alerts.',
+  'pages.liveTracking.group.status.item4.why':
+    'Prioritize which vehicles need attention before they drop off the map entirely.',
+  'pages.liveTracking.group.status.kicker': 'Context at a glance',
+  'pages.liveTracking.group.status.lead':
+    'Operational state, speed and device health — so you know whether a vehicle is working, waiting or unreachable.',
+  'pages.liveTracking.group.status.title': 'Speed & Status',
+  'pages.liveTracking.highlight.body':
+    'Operators need to know where a vehicle is in words they can act on. SheikhGo resolves road and area context on the map and in vehicle detail — speed, ignition, battery and last update sit beside the address so dispatch and owners share the same picture.',
+  'pages.liveTracking.highlight.kicker': 'Plain-language location',
+  'pages.liveTracking.highlight.title': 'Addresses, not just coordinates',
+  'pages.liveTracking.jumpAria': 'Live tracking groups',
+  'pages.liveTracking.overviewLead':
+    'Alerts tell you when something breaks the rules. Live Tracking shows you what is happening right now — and gives you the context to investigate with history and geofences.',
+  'pages.liveTracking.panelAria': 'Live tracking at a glance',
+  'pages.liveTracking.pulse.idle': 'Idle · Ignition on',
+  'pages.liveTracking.pulse.moving': 'Moving · 62 km/h',
+  'pages.liveTracking.pulse.offline': 'Offline · Stale fix',
+  'pages.liveTracking.road.gps': 'GPS active · Updated moments ago',
+  'pages.liveTracking.road.speed': '22 km/h · Ignition off',
+  'pages.liveTracking.road.vehicle': 'Toyota Corolla · LEC-8825',
+  'pages.liveTracking.whatLabel': 'What you get',
+  'pages.requestDemo.assessment.step1': 'Submit fleet assessment details',
+  'pages.requestDemo.assessment.step2': 'We review fleet size and workflows',
+  'pages.requestDemo.assessment.step3': 'Structured gap / fit discussion',
+  'pages.requestDemo.assessment.step4': 'Recommended next step (demo or pilot)',
+  'pages.requestDemo.assessment.step5': 'Optional paid campaign readiness',
+  'pages.requestDemo.demo.step1': 'Submit your demo request',
+  'pages.requestDemo.demo.step2': 'Our team contacts you',
+  'pages.requestDemo.demo.step3': 'Discovery walkthrough of Nexus',
+  'pages.requestDemo.demo.step4': 'Scope & commercial discussion',
+  'pages.requestDemo.demo.step5': 'Pilot or kickoff with SheikhGo',
+  'pages.requestDemo.interestsLegend': 'What are you interested in?',
+  'pages.requestDemo.nextTitle': 'What happens next?',
+  'pages.services.dashPlaceholder': 'Dashboard preview placeholder',
+  'pages.services.dashPreview': 'SheikhGo Nexus dashboard preview',
+  'pages.services.footnoteDemo': 'Request a demo',
+  'pages.services.footnoteHome': 'view on the homepage',
+  'pages.services.footnoteJoin': 'to walk through your workflow, or',
+  'pages.services.jumpAria': 'SheikhGo Nexus portfolio',
+  'pages.services.modulesFootnote': 'Bookings and other modules appear when enabled for your tenant.',
+  'pages.services.modulesKicker': 'SheikhGo Nexus · Product UI',
+  'pages.services.modulesTitle': 'Platform modules from the live app',
+  'wa.fabAria': 'Chat with SheikhGo on WhatsApp',
+  'wa.fabLabel': 'WhatsApp',
+  'wa.fabTitle': 'Chat on WhatsApp',
+
+  /* About page — strings built in TypeScript */
+  'pages.about.aboutBody':
+    'SheikhGo is an intelligent fleet and travel management platform from {company}. It brings vehicles, drivers, trips, GPS tracking, maintenance, fuel and operations together so teams can move smarter and travel further.',
+  'pages.about.lead': 'Building intelligent technology for transportation and fleet operations.',
+  'pages.about.title': 'About SheikhGo Technologies',
 };

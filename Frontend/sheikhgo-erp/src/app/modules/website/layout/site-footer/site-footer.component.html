@@ -7,7 +7,7 @@
       <p class="company-name">{{ brand.companyName }}</p>
       <p class="tagline">{{ brand.tagline }}</p>
       <p class="blurb">{{ brand.footerBlurb }}</p>
-      <div class="socials" [attr.aria-label]="'common.contactUs' | wsTranslate: 'Contact'">
+      <div class="socials" [attr.aria-label]="'common.contactGroup' | wsTranslate: 'Contact'">
         <a [href]="'mailto:' + contactEmail">{{ contactEmail }}</a>
         @for (p of contactPhones; track p.tel) {
           <a [href]="'tel:' + p.tel">{{ p.label }} · {{ p.display }}</a>
