@@ -11,6 +11,7 @@ import 'drivers_notifier.dart';
 import '../../../shared/widgets/sg_keyboard_fields.dart';
 import '../../../shared/widgets/sg_brand_loader.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/l10n/ui_text.dart';
 
 /// Create or edit a driver (OWNER / staff with Driver.Create|Update).
 class DriverFormScreen extends ConsumerStatefulWidget {
@@ -340,7 +341,7 @@ class _DriverFormScreenState extends ConsumerState<DriverFormScreen> {
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
                           title: Text(context.l10n.active),
-                          subtitle: Text(context.l10n.currentStatus(_status)),
+                          subtitle: Text(context.l10n.currentStatus(trUi(context.l10n, _status))),
                           value: _isActive,
                           onChanged: (v) => setState(() => _isActive = v),
                         ),
