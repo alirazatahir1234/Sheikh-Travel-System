@@ -230,8 +230,10 @@ export class ShellComponent implements OnInit, OnDestroy {
 
     this.sessionSub = this.auth.currentUser$.subscribe(user => {
       if (user && this.auth.isLoggedIn()) {
+        // The route guard has usually loaded it already; sign-out clears the cache, so a new
+        // login still fetches. Real changes arrive through entitlementsChanged above.
         // Operations alerts are fleet alerts: a company without Fleet has none, and the API refuses the call.
-        this.entitlements.refresh().subscribe(() => {
+        this.entitlements.ensureLoaded().subscribe(() => {
           if (this.entitlements.companyHasModule('FLEET')) this.smartAlertService.refresh();
         });
         queueMicrotask(() => {

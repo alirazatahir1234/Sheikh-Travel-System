@@ -29,6 +29,7 @@ export class StatTileComponent implements AfterViewInit, OnChanges {
   @Input() loading = false;
   @Input() trend?: string;
   @Input() trendUp?: boolean;
+  @Input() trendIcon?: string;
   @Input() trendDetail?: string;
   @Input() sparkline?: number[];
   @Input() variant: StatVariant = 'default';

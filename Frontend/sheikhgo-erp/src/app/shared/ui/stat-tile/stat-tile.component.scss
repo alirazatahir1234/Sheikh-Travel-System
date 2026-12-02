@@ -107,8 +107,11 @@
   letter-spacing: -0.03em;
   line-height: 1.1;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   min-height: 2.25rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .st-skeleton-value {
@@ -147,6 +150,7 @@
   mat-icon { font-size: 15px; width: 15px; height: 15px; }
   &.is-up { color: var(--stb-success); }
   &.is-down { color: var(--stb-danger); }
+  &:not(.is-up):not(.is-down) { color: var(--stb-text-muted); }
 }
 
 .st-trend-detail {
