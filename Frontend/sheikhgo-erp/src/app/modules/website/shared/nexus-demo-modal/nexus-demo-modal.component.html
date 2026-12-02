@@ -49,7 +49,7 @@
           </button>
         </div>
       </div>
-      <button type="button" class="demo-modal-close" (click)="close()" aria-label="Close demo video">
+      <button type="button" class="demo-modal-close" (click)="close()" [attr.aria-label]="'demoModal.close' | wsTranslate: 'Close demo video'">
         <mat-icon aria-hidden="true">close</mat-icon>
       </button>
     </header>

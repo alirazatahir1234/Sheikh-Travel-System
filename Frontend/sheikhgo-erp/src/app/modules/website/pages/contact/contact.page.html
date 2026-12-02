@@ -48,7 +48,7 @@
           <label for="interestedIn">{{ 'form.interestedIn' | wsTranslate }}</label>
           <select id="interestedIn" formControlName="interestedIn">
             @for (i of interests; track i) {
-              <option [value]="i">{{ i }}</option>
+              <option [value]="i">{{ interestLabel(i) }}</option>
             }
           </select>
         </div>
@@ -71,11 +71,11 @@
     <aside class="aside">
       <h2>{{ brand.companyName }}</h2>
       <p class="contact-block">
-        <strong>Email</strong><br />
+        <strong>{{ 'pages.contact.emailLabel' | wsTranslate: 'Email' }}</strong><br />
         <a [href]="'mailto:' + brand.salesEmail">{{ brand.salesEmail }}</a>
       </p>
       <p class="contact-block">
-        <strong>Phone</strong>
+        <strong>{{ 'pages.contact.phoneLabel' | wsTranslate: 'Phone' }}</strong>
       </p>
       @for (p of contactPhones; track p.tel) {
         <p class="phone-line">
@@ -85,7 +85,7 @@
       }
       @if (officeAddress) {
         <p class="contact-block office-block">
-          <strong>Office</strong>
+          <strong>{{ 'pages.contact.officeLabel' | wsTranslate: 'Office' }}</strong>
           <a
             class="office-pin"
             [href]="officeMapsUrl"

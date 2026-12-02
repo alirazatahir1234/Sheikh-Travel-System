@@ -1,5 +1,14 @@
-import { Component, Input } from '@angular/core';
+import { Component, Input, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { WebsiteI18nService } from '../core/website-i18n.service';
+
+/** The default copy, kept here so the component can tell a default from an override. */
+const CTA_BAND_DEFAULTS = {
+  title: "Ready to build what's next?",
+  lead: 'Partner with SheikhGo Technologies for software, AI, and digital products that move your business forward.',
+  primary: 'Request a Quote',
+  secondary: 'Contact Us →',
+} as const;
 
 @Component({
   selector: 'app-cta-band',
@@ -10,12 +19,12 @@ import { RouterLink } from '@angular/router';
       <div class="cta-bg" aria-hidden="true"></div>
       <div class="container inner">
         <div class="copy">
-          <h2>{{ title }}</h2>
-          <p>{{ lead }}</p>
+          <h2>{{ tr('title', title) }}</h2>
+          <p>{{ tr('lead', lead) }}</p>
         </div>
         <div class="actions">
-          <a [routerLink]="primaryUrl" class="btn btn-primary">{{ primaryText }}</a>
-          <a [routerLink]="secondaryUrl" class="btn btn-ghost">{{ secondaryText }}</a>
+          <a [routerLink]="primaryUrl" class="btn btn-primary">{{ tr('primary', primaryText) }}</a>
+          <a [routerLink]="secondaryUrl" class="btn btn-ghost">{{ tr('secondary', secondaryText) }}</a>
         </div>
       </div>
     </section>
@@ -80,11 +89,20 @@ import { RouterLink } from '@angular/router';
   `,
 })
 export class CtaBandComponent {
-  @Input() title = "Ready to build what's next?";
-  @Input() lead =
-    'Partner with SheikhGo Technologies for software, AI, and digital products that move your business forward.';
-  @Input() primaryText = 'Request a Quote';
+  private readonly i18n = inject(WebsiteI18nService);
+
+  @Input() title: string = CTA_BAND_DEFAULTS.title;
+  @Input() lead: string = CTA_BAND_DEFAULTS.lead;
+  @Input() primaryText: string = CTA_BAND_DEFAULTS.primary;
   @Input() primaryUrl = '/request-demo';
-  @Input() secondaryText = 'Contact Us →';
+  @Input() secondaryText: string = CTA_BAND_DEFAULTS.secondary;
   @Input() secondaryUrl = '/contact';
+
+  /**
+   * Translates only the default copy. A page that passes its own text has already
+   * translated it (or deliberately wants that exact string), so it is left alone.
+   */
+  tr(slot: keyof typeof CTA_BAND_DEFAULTS, value: string): string {
+    return value === CTA_BAND_DEFAULTS[slot] ? this.i18n.t(`ctaBand.${slot}`, value) : value;
+  }
 }

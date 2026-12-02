@@ -16,6 +16,7 @@ import {
 } from '../../core/brand';
 import { PublicWebsiteSettings, WebsitePublicContentService } from '../../core/website-public-content.service';
 import { WebsiteTranslatePipe } from '../../shared/website-translate.pipe';
+import { WebsiteI18nService } from '../../core/website-i18n.service';
 
 @Component({
   selector: 'app-contact-page',
@@ -33,6 +34,7 @@ export class ContactPage implements OnInit {
   readonly officeMapsEmbedSrc: SafeResourceUrl;
   private readonly seo = inject(WebsiteSeoService);
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly i18n = inject(WebsiteI18nService);
 
   constructor() {
     this.officeMapsEmbedSrc = this.sanitizer.bypassSecurityTrustResourceUrl(WEBSITE_OFFICE_MAPS_EMBED_URL);
@@ -57,6 +59,16 @@ export class ContactPage implements OnInit {
     'Other',
   ];
 
+
+  /**
+   * The option value is submitted to the CRM, so it stays English; only the
+   * label the visitor reads is translated.
+   */
+  interestLabel(option: string): string {
+    const slug = option.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    return this.i18n.t(`form.interest.${slug}`, option);
+  }
+
   readonly form = this.fb.nonNullable.group({
     firstName: ['', Validators.required],
     lastName: ['', Validators.required],
@@ -80,7 +92,10 @@ export class ContactPage implements OnInit {
   submit(): void {
     this.form.markAllAsTouched();
     if (this.form.invalid) {
-      this.status.set({ type: 'err', text: 'Please complete the required fields.' });
+      this.status.set({
+        type: 'err',
+        text: this.i18n.t('form.errRequired', 'Please complete the required fields.'),
+      });
       return;
     }
     this.submitting.set(true);
@@ -88,14 +103,19 @@ export class ContactPage implements OnInit {
     this.leads.contact(this.form.getRawValue()).subscribe({
       next: () => {
         this.submitting.set(false);
-        this.status.set({ type: 'ok', text: 'Thanks — our team will get back to you shortly.' });
+        this.status.set({
+          type: 'ok',
+          text: this.i18n.t('form.okContact', 'Thanks — our team will get back to you shortly.'),
+        });
         this.form.reset({ interestedIn: 'Fleet Management', website: '' });
       },
       error: err => {
         this.submitting.set(false);
         this.status.set({
           type: 'err',
-          text: err?.error?.message || 'Could not send your message. Please email us directly.',
+          text:
+            err?.error?.message ||
+            this.i18n.t('form.errContact', 'Could not send your message. Please email us directly.'),
         });
       },
     });

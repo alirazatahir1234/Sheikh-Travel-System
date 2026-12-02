@@ -190,8 +190,8 @@ interface FeatureGroup {
     </section>
 
     <app-cta-band
-      title="Ready to see Live Tracking on your fleet?"
-      lead="Book a short demo. We will walk through the fleet map, status filters, geofences and history playback for your vehicles."
+      [title]="'pages.liveTracking.ctaBand.title' | wsTranslate: 'Ready to see Live Tracking on your fleet?'"
+      [lead]="'pages.liveTracking.ctaBand.lead' | wsTranslate: 'Book a short demo. We will walk through the fleet map, status filters, geofences and history playback for your vehicles.'"
       primaryText="Request a Demo"
       primaryUrl="/request-demo"
       secondaryText="Explore GPS Alerts →"

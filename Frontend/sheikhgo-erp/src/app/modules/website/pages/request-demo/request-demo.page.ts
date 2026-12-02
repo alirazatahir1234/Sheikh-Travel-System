@@ -12,6 +12,7 @@ import { CHANNEL_C_CTAS } from '../../core/channel-c-solutions';
 import { WebsiteGoogleAnalyticsService } from '../../core/website-google-analytics.service';
 import { WebsitePlausibleAnalyticsService } from '../../core/website-plausible-analytics.service';
 import { WebsiteTranslatePipe } from '../../shared/website-translate.pipe';
+import { WebsiteI18nService } from '../../core/website-i18n.service';
 
 export type LeadFormIntent = 'demo' | 'assessment';
 
@@ -24,6 +25,7 @@ export type LeadFormIntent = 'demo' | 'assessment';
 })
 export class RequestDemoPage implements OnInit {
   private readonly seo = inject(WebsiteSeoService);
+  private readonly i18n = inject(WebsiteI18nService);
   private readonly leads = inject(WebsiteLeadsService);
   private readonly fb = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute);
@@ -53,6 +55,21 @@ export class RequestDemoPage implements OnInit {
     'Live Tracking',
     'Enterprise',
   ];
+
+  /**
+   * The option value is submitted to the CRM, so it stays English; only the
+   * label the visitor reads is translated.
+   */
+  interestLabel(option: string): string {
+    const slug = option.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    return this.i18n.t(`form.interest.${slug}`, option);
+  }
+
+  /** Steps are positional, so they key off the flow and the index. */
+  stepLabel(step: string, index: number): string {
+    const flow = this.isAssessment() ? 'assessment' : 'demo';
+    return this.i18n.t(`pages.requestDemo.${flow}.step${index + 1}`, step);
+  }
 
   readonly demoSteps = [
     'Submit your demo request',
@@ -126,7 +143,10 @@ export class RequestDemoPage implements OnInit {
   submit(): void {
     this.form.markAllAsTouched();
     if (this.form.invalid) {
-      this.status.set({ type: 'err', text: 'Please complete the required fields.' });
+      this.status.set({
+        type: 'err',
+        text: this.i18n.t('form.errRequired', 'Please complete the required fields.'),
+      });
       return;
     }
 
@@ -168,8 +188,11 @@ export class RequestDemoPage implements OnInit {
           this.status.set({
             type: 'ok',
             text: this.isAssessment()
-              ? 'Fleet assessment request received. We will contact you soon.'
-              : 'Demo request received. We will contact you soon.',
+              ? this.i18n.t(
+                  'form.okAssessment',
+                  'Fleet assessment request received. We will contact you soon.',
+                )
+              : this.i18n.t('form.okDemo', 'Demo request received. We will contact you soon.'),
           });
           this.form.reset({ interests: [], website: '', vehicleCount: '' });
         },
@@ -177,7 +200,12 @@ export class RequestDemoPage implements OnInit {
           this.submitting.set(false);
           this.status.set({
             type: 'err',
-            text: err?.error?.message || 'Could not submit your request. Please try again or email sales.',
+            text:
+              err?.error?.message ||
+              this.i18n.t(
+                'form.errDemo',
+                'Could not submit your request. Please try again or email sales.',
+              ),
           });
         },
       });

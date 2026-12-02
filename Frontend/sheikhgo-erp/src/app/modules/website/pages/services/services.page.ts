@@ -49,6 +49,15 @@ export class ServicesPage implements OnInit, AfterViewInit {
 
   dashboardImageError = false;
 
+  /**
+   * Module-shot captions and alt text live in the shared catalogue as English
+   * strings, so they are keyed off the caption slug at render time.
+   */
+  shotField(caption: string, field: 'caption' | 'alt', fallback: string): string {
+    const slug = caption.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    return this.i18n.t(`nexus.module.${slug}.${field}`, fallback);
+  }
+
   get moduleSection() {
     return this.portfolio.find(s => s.slug === 'platform-modules')!;
   }

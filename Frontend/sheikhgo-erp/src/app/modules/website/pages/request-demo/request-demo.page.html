@@ -67,7 +67,7 @@
       </div>
 
       <fieldset class="interests">
-        <legend>What are you interested in?</legend>
+        <legend>{{ 'pages.requestDemo.interestsLegend' | wsTranslate: 'What are you interested in?' }}</legend>
         <div class="interest-grid">
           @for (opt of interestOptions; track opt) {
             <label class="check">
@@ -76,7 +76,7 @@
                 [checked]="isInterestChecked(opt)"
                 (change)="toggleInterest(opt, $any($event.target).checked)"
               />
-              <span>{{ opt }}</span>
+              <span>{{ interestLabel(opt) }}</span>
             </label>
           }
         </div>
@@ -93,7 +93,7 @@
         @if (submitting()) {
           {{ 'common.submittingQuote' | wsTranslate }}
         } @else if (isAssessment()) {
-          Request a Fleet Assessment
+          {{ 'solution.cta.secondary' | wsTranslate: 'Request a Fleet Assessment' }}
         } @else {
           {{ 'nav.bookDemo' | wsTranslate }}
         }
@@ -104,10 +104,10 @@
     </form>
 
     <aside class="aside">
-      <h2>What happens next?</h2>
+      <h2>{{ 'pages.requestDemo.nextTitle' | wsTranslate: 'What happens next?' }}</h2>
       <ol>
         @for (step of isAssessment() ? assessmentSteps : demoSteps; track step; let i = $index) {
-          <li><span>{{ i + 1 }}</span>{{ step }}</li>
+          <li><span>{{ i + 1 }}</span>{{ stepLabel(step, i) }}</li>
         }
       </ol>
 

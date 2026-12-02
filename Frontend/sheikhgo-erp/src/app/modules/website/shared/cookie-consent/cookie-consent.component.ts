@@ -1,11 +1,12 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CookieConsentService } from '../../core/cookie-consent.service';
+import { WebsiteTranslatePipe } from '../website-translate.pipe';
 
 @Component({
   selector: 'app-cookie-consent',
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, WebsiteTranslatePipe],
   templateUrl: './cookie-consent.component.html',
   styleUrl: './cookie-consent.component.scss',
 })
