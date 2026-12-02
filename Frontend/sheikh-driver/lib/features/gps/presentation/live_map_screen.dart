@@ -238,13 +238,22 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> {
       queued: gps.queuedCount,
       streamError: gps.streamError,
     );
-    final statusLabel = tracking.label;
-    final statusColor = switch (tracking.level) {
-      TrackingLevel.ok => AppColors.success,
-      TrackingLevel.warning => AppColors.warning,
-      TrackingLevel.error => AppColors.error,
-      TrackingLevel.idle => p.textSecondary,
-    };
+    // When tracking is on but no fix has arrived for a while (OS killed the
+    // stream, or "Always" permission was revoked and a silent resume produced
+    // nothing), show the truth instead of a green "Sharing". A GPS stream
+    // error keeps its own, more specific message.
+    final interrupted =
+        gps.trackingStale && tracking.level != TrackingLevel.error;
+    final statusLabel =
+        interrupted ? 'Tracking interrupted — reopen the app' : tracking.label;
+    final statusColor = interrupted
+        ? AppColors.warning
+        : switch (tracking.level) {
+            TrackingLevel.ok => AppColors.success,
+            TrackingLevel.warning => AppColors.warning,
+            TrackingLevel.error => AppColors.error,
+            TrackingLevel.idle => p.textSecondary,
+          };
 
     return Scaffold(
       backgroundColor: p.surface,
