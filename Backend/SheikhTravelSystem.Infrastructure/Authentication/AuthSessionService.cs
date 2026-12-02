@@ -73,15 +73,9 @@ public sealed class AuthSessionService(
             transaction: tx,
             cancellationToken: cancellationToken));
 
-        // Mirror onto Users for legacy single-token callers / driver refresh paths.
-        await connection.ExecuteAsync(new CommandDefinition("""
-            UPDATE dbo.Users
-            SET RefreshToken = @RefreshToken, RefreshTokenExpiryTime = @Expiry
-            WHERE Id = @UserId
-            """,
-            new { RefreshToken = refreshToken, Expiry = refreshExpiryUtc, UserId = userId },
-            transaction: tx,
-            cancellationToken: cancellationToken));
+        // Only the hash is stored. A plaintext copy on Users would let the legacy refresh
+        // path revive a session that AuthSessions has revoked or superseded.
+        await ClearLegacyUserTokenAsync(connection, tx, userId, cancellationToken);
 
         tx.Commit();
         return AuthSessionCreateResult.Created(sessionId);
@@ -133,17 +127,24 @@ public sealed class AuthSessionService(
             transaction: tx,
             cancellationToken: cancellationToken));
 
-        await connection.ExecuteAsync(new CommandDefinition("""
-            UPDATE dbo.Users
-            SET RefreshToken = @RefreshToken, RefreshTokenExpiryTime = @Expiry
-            WHERE Id = @UserId
-            """,
-            new { RefreshToken = newRefreshToken, Expiry = refreshExpiryUtc, UserId = userId },
-            transaction: tx,
-            cancellationToken: cancellationToken));
+        await ClearLegacyUserTokenAsync(connection, tx, userId, cancellationToken);
 
         tx.Commit();
     }
+
+    private static Task ClearLegacyUserTokenAsync(
+        System.Data.IDbConnection connection,
+        System.Data.IDbTransaction tx,
+        int userId,
+        CancellationToken cancellationToken)
+        => connection.ExecuteAsync(new CommandDefinition("""
+            UPDATE dbo.Users
+            SET RefreshToken = NULL, RefreshTokenExpiryTime = NULL
+            WHERE Id = @UserId AND RefreshToken IS NOT NULL
+            """,
+            new { UserId = userId },
+            transaction: tx,
+            cancellationToken: cancellationToken));
 
     public async Task RevokeSessionAsync(
         Guid sessionId,

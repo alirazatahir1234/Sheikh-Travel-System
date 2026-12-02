@@ -239,62 +239,15 @@ builder.Services.AddRateLimiter(options =>
     }
 });
 
-// CORS — production frontends at https://sheikhgo.com (+ subdomains); Vercel previews + local dev below.
+// CORS — production frontends at https://sheikhgo.com (+ subdomains) and Vercel previews;
+// localhost origins in Development only.
+var allowLocalhostOrigins = builder.Environment.IsDevelopment();
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowFrontendClients", policy =>
         policy
             .SetIsOriginAllowed(origin =>
-            {
-                if (string.IsNullOrWhiteSpace(origin))
-                {
-                    return false;
-                }
-
-                if (origin is "https://sheikhgo.com"
-                    or "https://www.sheikhgo.com"
-                    or "https://sheikh-customer-portal.vercel.app"
-                    or "https://sheikh-travel-control-center.vercel.app"
-                    or "https://sheikhgo-erp.vercel.app"
-                    or "https://sheikh-travel-customer-hub.vercel.app"
-                    or "http://localhost:4200"
-                    or "http://127.0.0.1:4200"
-                    or "http://localhost:4300"
-                    or "http://127.0.0.1:4300")
-                {
-                    return true;
-                }
-
-                if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri))
-                {
-                    return false;
-                }
-
-                // Production: apex + any HTTPS subdomain of sheikhgo.com (e.g. portal.sheikhgo.com).
-                if (uri.Scheme == Uri.UriSchemeHttps
-                    && (uri.Host.Equals("sheikhgo.com", StringComparison.OrdinalIgnoreCase)
-                        || uri.Host.EndsWith(".sheikhgo.com", StringComparison.OrdinalIgnoreCase)))
-                {
-                    return true;
-                }
-
-                // Flutter web / local dev (driver app, etc.)
-                if (uri.Scheme is "http" or "https"
-                    && uri.Host is "localhost" or "127.0.0.1")
-                {
-                    return true;
-                }
-
-                // Vercel preview deployments for SheikhGo frontends.
-                return uri.Scheme == Uri.UriSchemeHttps
-                    && uri.Host.EndsWith(".vercel.app", StringComparison.OrdinalIgnoreCase)
-                    && (uri.Host.Contains("sheikhgo", StringComparison.OrdinalIgnoreCase)
-                        || uri.Host.Contains("sheikh-travel-system", StringComparison.OrdinalIgnoreCase)
-                        || uri.Host.Contains("sheikh-customer-portal", StringComparison.OrdinalIgnoreCase)
-                        || uri.Host.Contains("sheikh-travel-control-center", StringComparison.OrdinalIgnoreCase)
-                        || uri.Host.Contains("sheikhgo-erp", StringComparison.OrdinalIgnoreCase)
-                        || uri.Host.Contains("sheikh-travel-customer-hub", StringComparison.OrdinalIgnoreCase));
-            })
+                SheikhTravelSystem.API.Authentication.CorsOriginPolicy.IsAllowed(origin, allowLocalhostOrigins))
             .AllowAnyMethod()
             // Explicit headers: browsers reject Access-Control-Allow-Headers: * for
             // credentialed requests when Authorization / SignalR negotiate headers are sent.
