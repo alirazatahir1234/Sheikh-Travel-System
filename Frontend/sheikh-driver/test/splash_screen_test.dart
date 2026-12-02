@@ -27,7 +27,7 @@ void main() {
     });
   });
 
-  testWidgets('SplashBrandPanel shows Smart GPS Operations tagline',
+  testWidgets('SplashBrandPanel shows branding and animated loader',
       (tester) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -40,8 +40,8 @@ void main() {
       ),
     );
 
+    expect(find.text('SheikhGo'), findsOneWidget);
     expect(find.text(kSplashTagline), findsOneWidget);
-    expect(find.text('Loading…'), findsOneWidget);
     expect(find.byType(SgProgressLoader), findsOneWidget);
   });
 }

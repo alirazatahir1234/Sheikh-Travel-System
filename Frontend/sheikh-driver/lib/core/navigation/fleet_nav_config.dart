@@ -485,6 +485,12 @@ abstract final class FleetNavConfig {
       isVisible: _driverWorkflow,
     ),
     MoreMenuEntry(
+      label: 'Safety & fatigue',
+      icon: Icons.health_and_safety_outlined,
+      route: '/safety',
+      isVisible: _driverWorkflow,
+    ),
+    MoreMenuEntry(
       label: 'My performance',
       icon: Icons.speed_outlined,
       route: '/performance',
@@ -781,6 +787,7 @@ abstract final class FleetNavConfig {
     '/ai',
     '/gps/',
     '/performance',
+    '/safety',
     '/sos',
     '/voice',
     '/fatigue/',

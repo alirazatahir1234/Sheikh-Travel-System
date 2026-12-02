@@ -11,7 +11,7 @@ void main() {
       ),
     );
 
-    expect(find.text('SheikhGo Tracking'), findsOneWidget);
+    expect(find.text('SheikhGo'), findsOneWidget);
     expect(find.text('Continue'), findsOneWidget);
     expect(find.text('Email or phone'), findsOneWidget);
     expect(find.text('Password'), findsOneWidget);

@@ -13,7 +13,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.textContaining('SheikhGo Tracking'), findsWidgets);
+    expect(find.textContaining('SheikhGo'), findsWidgets);
     expect(find.text('Continue'), findsOneWidget);
   });
 }

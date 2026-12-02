@@ -12,7 +12,36 @@ import '../services/notification_deep_link.dart';
 import 'notifications_notifier.dart';
 import '../../../core/l10n/l10n.dart';
 
-enum _AlertTab { all, unread, trips, system }
+enum _AlertTab { all, unread, trips, safety, compliance }
+
+/// Tab buckets match the dispatch categories drivers are briefed on.
+/// A notification is matched on both `category` (backend module) and `type`
+/// so alerts still land in the right tab when the module field is absent.
+bool _isTrip(AppNotification n) {
+  final s = '${n.category} ${n.type}'.toLowerCase();
+  return s.contains('trip') || s.contains('booking') || s.contains('dispatch');
+}
+
+bool _isSafety(AppNotification n) {
+  final s = '${n.category} ${n.type}'.toLowerCase();
+  return s.contains('sos') ||
+      s.contains('safety') ||
+      s.contains('fatigue') ||
+      s.contains('accident') ||
+      s.contains('panic') ||
+      s.contains('speed') ||
+      s.contains('alert');
+}
+
+bool _isCompliance(AppNotification n) {
+  final s = '${n.category} ${n.type}'.toLowerCase();
+  return s.contains('compliance') ||
+      s.contains('document') ||
+      s.contains('inspection') ||
+      s.contains('licen') ||
+      s.contains('permit') ||
+      s.contains('expir');
+}
 
 class NotificationsScreen extends ConsumerStatefulWidget {
   const NotificationsScreen({super.key});
@@ -32,21 +61,11 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       case _AlertTab.unread:
         return items.where((n) => !n.isRead).toList();
       case _AlertTab.trips:
-        return items.where((n) {
-          final c = n.category.toLowerCase();
-          final t = n.type.toLowerCase();
-          return c.contains('trip') ||
-              t.contains('trip') ||
-              t.contains('booking');
-        }).toList();
-      case _AlertTab.system:
-        return items.where((n) {
-          final c = n.category.toLowerCase();
-          final t = n.type.toLowerCase();
-          return !(c.contains('trip') ||
-              t.contains('trip') ||
-              t.contains('booking'));
-        }).toList();
+        return items.where(_isTrip).toList();
+      case _AlertTab.safety:
+        return items.where(_isSafety).toList();
+      case _AlertTab.compliance:
+        return items.where(_isCompliance).toList();
     }
   }
 
@@ -104,9 +123,15 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                   ),
                   const SizedBox(width: 8),
                   _TabChip(
-                    label: context.l10n.system,
-                    selected: _tab == _AlertTab.system,
-                    onTap: () => setState(() => _tab = _AlertTab.system),
+                    label: context.l10n.safety,
+                    selected: _tab == _AlertTab.safety,
+                    onTap: () => setState(() => _tab = _AlertTab.safety),
+                  ),
+                  const SizedBox(width: 8),
+                  _TabChip(
+                    label: context.l10n.licenseCompliance,
+                    selected: _tab == _AlertTab.compliance,
+                    onTap: () => setState(() => _tab = _AlertTab.compliance),
                   ),
                 ],
               ),

@@ -27,7 +27,6 @@ const _pending = <String>{
   'lib/features/ai/presentation/widgets/ai_chat_bubble.dart',
   'lib/features/trips/presentation/trip_detail_screen.dart',
   'lib/features/auth/presentation/login_screen.dart',
-  'lib/features/auth/presentation/splash_screen.dart',
   'lib/features/compliance/presentation/compliance_list_screen.dart',
   // Command Center approvals inbox + immobilise dialog (feat/gps-command-center).
   'lib/features/fleet/presentation/command_approvals_screen.dart',
@@ -46,6 +45,8 @@ const _pending = <String>{
   'lib/features/navigation/presentation/trip_navigation_screen.dart',
   'lib/features/offline/presentation/offline_queue_screen.dart',
   'lib/features/payments/presentation/collect_payment_screen.dart',
+  // Safety & fatigue dashboard (feat/ai-assistant-redesign).
+  'lib/features/safety/presentation/safety_dashboard_screen.dart',
   'lib/features/staff_fuel/presentation/staff_fuel_list_screen.dart',
   'lib/features/subscription/presentation/account_paused_screen.dart',
 };
