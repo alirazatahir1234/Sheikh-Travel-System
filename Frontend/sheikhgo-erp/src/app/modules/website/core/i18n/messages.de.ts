@@ -5,6 +5,7 @@ export const MESSAGES_DE: WebsiteMessageDictionary = {
   'lang.convertTo.en': 'Auf Englisch umschalten',
   'lang.convertTo.ar': 'Auf Arabisch umschalten',
   'lang.convertTo.de': 'Auf Deutsch umschalten',
+  'a11y.skipToContent': 'Zum Hauptinhalt springen',
 
   'common.requestDemo': 'Demo anfragen',
   'common.requestDemoArrow': 'Demo anfragen →',
