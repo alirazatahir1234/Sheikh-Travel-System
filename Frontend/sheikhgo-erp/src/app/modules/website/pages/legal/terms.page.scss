@@ -93,7 +93,7 @@
 }
 
 .legal-section-body {
-  padding-left: calc(32px + 0.85rem);
+  padding-inline-start: calc(32px + 0.85rem);
 }
 
 .legal-section-body p,
@@ -197,7 +197,7 @@
   }
 
   .legal-section-body {
-    padding-left: 0;
+    padding-inline-start: 0;
   }
 
   .legal-card-foot {

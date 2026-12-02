@@ -84,7 +84,7 @@ import { websiteCssUrl } from '../../core/website-media';
     }
     .integration ul {
       margin: 1rem 0 0;
-      padding-left: 1.1rem;
+      padding-inline-start: 1.1rem;
       color: var(--sg-muted);
     }
     .integration li + li {

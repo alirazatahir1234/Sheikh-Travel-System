@@ -1,0 +1,69 @@
+import { TestBed } from '@angular/core/testing';
+import { DOCUMENT } from '@angular/common';
+import { WebsiteI18nService } from './website-i18n.service';
+import { WEBSITE_LANGUAGE_STORAGE_KEY } from './i18n/website-language';
+
+describe('WebsiteI18nService', () => {
+  let doc: Document;
+
+  const make = (): WebsiteI18nService => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [WebsiteI18nService] });
+    return TestBed.inject(WebsiteI18nService);
+  };
+
+  beforeEach(() => {
+    localStorage.removeItem(WEBSITE_LANGUAGE_STORAGE_KEY);
+    doc = TestBed.inject(DOCUMENT);
+    doc.documentElement.dir = 'ltr';
+    doc.documentElement.lang = 'en';
+  });
+
+  afterEach(() => {
+    localStorage.removeItem(WEBSITE_LANGUAGE_STORAGE_KEY);
+    doc.documentElement.dir = 'ltr';
+    doc.documentElement.lang = 'en';
+  });
+
+  it('starts in English and left-to-right', () => {
+    const i18n = make();
+    expect(i18n.lang()).toBe('en');
+    expect(doc.documentElement.dir).toBe('ltr');
+  });
+
+  it('switches the document to Arabic and right-to-left', () => {
+    const i18n = make();
+    i18n.setLanguage('ar');
+    expect(i18n.lang()).toBe('ar');
+    expect(doc.documentElement.lang).toBe('ar');
+    expect(doc.documentElement.dir).toBe('rtl');
+  });
+
+  it('returns to left-to-right when leaving Arabic', () => {
+    const i18n = make();
+    i18n.setLanguage('ar');
+    i18n.setLanguage('en');
+    expect(doc.documentElement.dir).toBe('ltr');
+    expect(doc.documentElement.lang).toBe('en');
+  });
+
+  it('remembers the choice for the next visit', () => {
+    make().setLanguage('ar');
+    const next = make();
+    expect(next.lang()).toBe('ar');
+    expect(doc.documentElement.dir).toBe('rtl');
+  });
+
+  it('translates a key and falls back to English for a missing one', () => {
+    const i18n = make();
+    i18n.setLanguage('ar');
+    expect(i18n.t('nav.home')).not.toBe('nav.home');
+    // German has no 'home.v2.*' keys, so it must fall back to the English text.
+    i18n.setLanguage('de');
+    expect(i18n.t('home.v2.hero.mockTitle')).toBe('Live map');
+  });
+
+  it('returns the supplied fallback for a key no dictionary defines', () => {
+    expect(make().t('nope.not.a.key', 'Fallback text')).toBe('Fallback text');
+  });
+});

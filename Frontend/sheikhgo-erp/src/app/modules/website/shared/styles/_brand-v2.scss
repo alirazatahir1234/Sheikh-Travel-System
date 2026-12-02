@@ -64,6 +64,7 @@ $display: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
   &:hover mat-icon { transform: translateX(3px); }
 }
 :host-context([dir='rtl']) .link-arrow mat-icon { transform: scaleX(-1); }
+:host-context([dir='rtl']) .link-arrow:hover mat-icon { transform: scaleX(-1) translateX(3px); }
 .link-arrow--on-dark { color: $teal-light; }
 :focus-visible { outline: 3px solid $teal; outline-offset: 2px; }
 

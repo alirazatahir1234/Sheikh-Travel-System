@@ -56,7 +56,7 @@ import { websiteCssUrl } from '../../core/website-media';
     .rank { font-weight: 700; color: #0f766e; }
     .meta { display: flex; flex-direction: column; gap: .15rem; }
     .stars { display: flex; align-items: center; gap: .1rem; color: #f59e0b; }
-    .avg { margin-left: .35rem; font-weight: 600; color: #0f172a; }
+    .avg { margin-inline-start: .35rem; font-weight: 600; color: #0f172a; }
     .muted { color: #64748b; }
     .privacy-note { margin-top: 1.5rem; font-size: .9rem; color: #64748b; max-width: 40rem; }
   `],

@@ -351,7 +351,7 @@
   }
 
   .legal-doc ul {
-    padding-left: 1.2rem;
+    padding-inline-start: 1.2rem;
   }
 
   .legal-doc li + li {
@@ -434,3 +434,38 @@
 }
 
 @import 'website-premium';
+
+/* ===== Arabic / RTL typography =====
+   Inter, DM Sans and Syne have no Arabic glyphs, so Arabic would fall back to
+   whatever the OS offers (Geeza Pro, Tahoma, Noto) and render inconsistently.
+   Noto Sans Arabic is loaded in index.html and takes precedence when dir=rtl.
+   Arabic needs a little more leading than Latin at the same size. */
+[dir='rtl'] {
+  --font-body: 'Noto Sans Arabic', 'Inter', system-ui, sans-serif;
+  --font-display: 'Noto Sans Arabic', 'Syne', system-ui, sans-serif;
+}
+
+[dir='rtl'] body,
+[dir='rtl'] .website-public {
+  font-family: var(--font-body);
+  line-height: 1.75;
+}
+
+/* Arabic has no uppercase, so the Latin-only tracking tricks only hurt it. */
+[dir='rtl'] .section-kicker,
+[dir='rtl'] .eyebrow,
+[dir='rtl'] .cat-count,
+[dir='rtl'] .road-badge,
+[dir='rtl'] .live {
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+[dir='rtl'] .h2,
+[dir='rtl'] h1,
+[dir='rtl'] h2,
+[dir='rtl'] h3 {
+  font-family: var(--font-display);
+  letter-spacing: normal;
+  line-height: 1.3;
+}

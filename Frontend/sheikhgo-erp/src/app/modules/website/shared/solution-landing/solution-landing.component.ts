@@ -240,7 +240,7 @@ import { WebsitePlausibleAnalyticsService } from '../../core/website-plausible-a
     }
     .bullets {
       margin: 1rem 0 0;
-      padding-left: 1.15rem;
+      padding-inline-start: 1.15rem;
       color: var(--sg-muted);
     }
     .bullets li + li { margin-top: 0.45rem; }

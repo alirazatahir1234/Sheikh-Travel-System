@@ -454,7 +454,7 @@
 
 .scene-toast {
   position: absolute;
-  left: 1rem;
+  inset-inline-start: 1rem;
   bottom: 1rem;
   display: flex;
   gap: 0.55rem;
@@ -606,7 +606,7 @@
 }
 
 .road-badge {
-  margin-left: auto;
+  margin-inline-start: auto;
   font-size: 0.68rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -649,4 +649,9 @@
   .hero-visual {
     animation: none;
   }
+}
+
+/* RTL: hover nudges follow the reading direction. */
+:host-context([dir='rtl']) .benefit-row:hover {
+  transform: translateX(-4px);
 }
