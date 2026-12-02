@@ -5,7 +5,6 @@ import '../../features/auth/data/auth_repository.dart';
 import '../../features/auth/domain/auth_models.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/onboarding_screen.dart';
-import '../../features/auth/presentation/otp_verification_screen.dart';
 import '../../features/auth/presentation/splash_screen.dart';
 import '../../features/auth/presentation/session_expired_screen.dart';
 import '../../features/auth/presentation/forgot_password_screen.dart';
@@ -33,7 +32,6 @@ import '../../features/settings/presentation/location_tracking_screen.dart';
 import '../../features/settings/presentation/security_permissions_screen.dart';
 import '../../features/settings/domain/settings_access.dart';
 import '../../features/earnings/presentation/earnings_screen.dart';
-import '../../features/earnings/presentation/instant_payout_screen.dart';
 import '../../features/settlements/presentation/settlements_screen.dart';
 import '../../features/inspection/presentation/inspection_screen.dart';
 import '../../features/navigation/presentation/trip_navigation_screen.dart';
@@ -113,7 +111,6 @@ final routerProvider = Provider<GoRouter>((ref) {
       final onAuthFlow = onLogin ||
           onSplash ||
           onOnboarding ||
-          loc == '/verify-otp' ||
           loc == '/forgot-password' ||
           loc == '/reset-password' ||
           loc == '/session-expired';
@@ -229,6 +226,12 @@ final routerProvider = Provider<GoRouter>((ref) {
             !session.canSeeGpsOperatorScreens) {
           return '/dashboard';
         }
+        // Per-vehicle fuel level / history are fleet screens, not driver ones.
+        if ((loc.startsWith('/fuel-level/') ||
+                loc.startsWith('/fuel-history/')) &&
+            session.isDriverOnly) {
+          return '/dashboard';
+        }
         if (loc.startsWith('/fuel') &&
             (session.isGpsOperator ||
                 (!session.isDriverSession &&
@@ -291,12 +294,6 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/login',
         builder: (_, __) => const LoginScreen(),
-      ),
-      GoRoute(
-        path: '/verify-otp',
-        builder: (_, state) => OtpVerificationScreen(
-          phoneOrEmail: state.uri.queryParameters['id'],
-        ),
       ),
       GoRoute(
         path: '/forgot-password',
@@ -597,10 +594,6 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/earnings',
             builder: (_, __) => const EarningsScreen(),
-          ),
-          GoRoute(
-            path: '/earnings/instant-payout',
-            builder: (_, __) => const InstantPayoutScreen(),
           ),
           GoRoute(
             path: '/timeline',
