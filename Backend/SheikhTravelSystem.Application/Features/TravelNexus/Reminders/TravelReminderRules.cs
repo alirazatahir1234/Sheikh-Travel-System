@@ -47,7 +47,7 @@ public static class TravelReminderRules
     public static (DateTime From, DateTime To) Window(TravelReminderDefinition d, int leadDays, DateTime nowUtc) => d.Kind switch
     {
         TravelReminderKind.Upcoming => (nowUtc, nowUtc.AddDays(leadDays).Date.AddDays(1).AddTicks(-1)),
-        TravelReminderKind.Overdue => (DateTime.MinValue, nowUtc),
+        TravelReminderKind.Overdue => (new DateTime(1753, 1, 1, 0, 0, 0, DateTimeKind.Utc), nowUtc),
         _ => (nowUtc.AddHours(-48), nowUtc)
     };
 

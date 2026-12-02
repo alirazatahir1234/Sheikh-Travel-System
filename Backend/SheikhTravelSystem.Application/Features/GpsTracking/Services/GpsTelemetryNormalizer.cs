@@ -35,8 +35,12 @@ public static class GpsTelemetryNormalizer
     }
 
     /// <summary>
-    /// Sparse GT06 packets omit ACC. When Traccar reports settled (motion=false) at low speed,
-    /// clear a prior sticky ON via COALESCE bypass — store null, not false.
+    /// Sparse GT06 packets omit ACC. Clear stale ignition to NULL when the device
+    /// does not report ACC so the UI can derive state from speed instead:
+    /// <list type="bullet">
+    /// <item>Settled at rest (motion=false, low speed) → clears stale ON.</item>
+    /// <item>Moving above threshold → clears stale OFF so UI shows "ON (est.)".</item>
+    /// </list>
     /// </summary>
     public static bool ShouldClearStickyIgnition(
         bool? ignition,
@@ -47,6 +51,12 @@ public static class GpsTelemetryNormalizer
         if (ignition.HasValue)
             return false;
 
-        return motion == false && speedKmh < movingThresholdKmh;
+        if (motion == false && speedKmh < movingThresholdKmh)
+            return true;
+
+        if (speedKmh >= movingThresholdKmh)
+            return true;
+
+        return false;
     }
 }

@@ -1,0 +1,66 @@
+<div class="config-page">
+  <div class="page-header">
+    <h1>Fuel Detection Configuration</h1>
+  </div>
+
+  <mat-card *ngIf="!loading">
+    <mat-card-content>
+      <h3>Refueling Detection</h3>
+      <div class="form-row">
+        <mat-form-field>
+          <mat-label>Refill Threshold (Liters)</mat-label>
+          <input matInput type="number" [(ngModel)]="form.refillThresholdLiters" step="0.5">
+          <mat-hint>Minimum fuel increase to count as a refill</mat-hint>
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>Stability Period (Seconds)</mat-label>
+          <input matInput type="number" [(ngModel)]="form.refillStabilitySeconds" step="30">
+          <mat-hint>Level must stay stable for this long after increase</mat-hint>
+        </mat-form-field>
+      </div>
+
+      <h3>Theft Detection</h3>
+      <div class="form-row">
+        <mat-form-field>
+          <mat-label>Drop Threshold (Liters)</mat-label>
+          <input matInput type="number" [(ngModel)]="form.theftDropThresholdLiters" step="0.5">
+          <mat-hint>Minimum sudden drop to flag as potential theft</mat-hint>
+        </mat-form-field>
+        <div class="toggle-field">
+          <mat-slide-toggle [(ngModel)]="form.theftIgnitionOffOnly">
+            Only alert when ignition is OFF
+          </mat-slide-toggle>
+        </div>
+      </div>
+
+      <h3>Sensor Settings</h3>
+      <div class="form-row">
+        <mat-form-field>
+          <mat-label>Noise Tolerance (Liters)</mat-label>
+          <input matInput type="number" [(ngModel)]="form.sensorNoiseToleranceLiters" step="0.5">
+          <mat-hint>Ignore fluctuations smaller than this</mat-hint>
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>Smoothing Window Size</mat-label>
+          <input matInput type="number" [(ngModel)]="form.smoothingWindowSize" min="1" max="10">
+          <mat-hint>Moving average over N readings</mat-hint>
+        </mat-form-field>
+      </div>
+
+      <h3>Data Retention</h3>
+      <div class="form-row">
+        <mat-form-field>
+          <mat-label>Reading Retention (Days)</mat-label>
+          <input matInput type="number" [(ngModel)]="form.readingRetentionDays" min="7" max="365">
+          <mat-hint>Auto-purge raw readings older than this</mat-hint>
+        </mat-form-field>
+      </div>
+
+      <div class="form-actions">
+        <button mat-raised-button color="primary" (click)="save()" [disabled]="saving">
+          {{ saving ? 'Saving...' : 'Save Configuration' }}
+        </button>
+      </div>
+    </mat-card-content>
+  </mat-card>
+</div>

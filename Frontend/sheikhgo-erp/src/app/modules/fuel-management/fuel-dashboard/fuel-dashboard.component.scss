@@ -1,0 +1,106 @@
+.fuel-dashboard {
+  padding: 24px;
+}
+
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+
+  h1 { margin: 0; font-size: 24px; font-weight: 500; }
+}
+
+.stat-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.stat-card {
+  display: flex;
+  align-items: center;
+  padding: 20px;
+  gap: 16px;
+
+  .tile-icon { font-size: 36px; width: 36px; height: 36px; opacity: 0.8; }
+  .tile-content { display: flex; flex-direction: column; }
+  .tile-value { font-size: 22px; font-weight: 600; line-height: 1.2; }
+  .tile-label { font-size: 13px; opacity: 0.7; margin-top: 2px; }
+
+  &.warn .tile-icon { color: #e53935; }
+  &.accent .tile-icon { color: #ff9800; }
+  &.primary .tile-icon { color: #1976d2; }
+}
+
+.sensor-coverage { margin-bottom: 16px; }
+
+.fleet-table-card {
+  mat-card-header { margin-bottom: 12px; }
+}
+
+.full-width { width: 100%; }
+
+.fuel-bar-container {
+  width: 80px;
+  height: 8px;
+  background: #e0e0e0;
+  border-radius: 4px;
+  overflow: hidden;
+  margin-bottom: 4px;
+}
+
+.fuel-bar {
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.5s ease;
+
+  &.bar-full { background: #4caf50; }
+  &.bar-medium { background: #ff9800; }
+  &.bar-low { background: #ff5722; }
+  &.bar-critical { background: #e53935; animation: pulse 1.5s infinite; }
+  &.bar-empty { background: #bdbdbd; }
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+.status-badge {
+  padding: 2px 10px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 500;
+
+  &.status-ok { background: #e8f5e9; color: #2e7d32; }
+  &.status-warn { background: #fff3e0; color: #e65100; }
+  &.status-danger { background: #ffebee; color: #c62828; }
+  &.status-muted { background: #f5f5f5; color: #757575; }
+}
+
+.ignition-on { color: #4caf50; }
+.ignition-off { color: #bdbdbd; }
+
+.muted { color: #757575; }
+
+.empty-state {
+  text-align: center;
+  padding: 48px 24px;
+  mat-icon { font-size: 48px; width: 48px; height: 48px; color: #bdbdbd; }
+  p { margin: 16px 0; color: #757575; }
+}
+
+.skeleton { min-height: 80px; }
+.skeleton-line {
+  height: 14px;
+  background: #e0e0e0;
+  border-radius: 4px;
+  margin-bottom: 8px;
+  &.wide { width: 60%; }
+  &.narrow { width: 40%; }
+}
+
+tr[mat-row] { cursor: pointer; }
+tr[mat-row]:hover { background: rgba(0, 0, 0, 0.04); }

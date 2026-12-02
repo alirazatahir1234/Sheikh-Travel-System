@@ -462,6 +462,12 @@ const routes: Routes = [
         data: { permissions: ['Fuel.View'] },
         loadChildren: () => import('./modules/fuel-logs/fuel-logs.module').then(m => m.FuelLogsModule)
       },
+      {
+        path: 'fuel-management',
+        canActivate: [permissionGuard],
+        data: { permissions: ['Fuel.View'] },
+        loadChildren: () => import('./modules/fuel-management/fuel-management.module').then(m => m.FuelManagementModule)
+      },
       { path: 'maintenance', redirectTo: 'fleet/maintenance', pathMatch: 'full' },
       {
         path: 'maintenance/service-records',

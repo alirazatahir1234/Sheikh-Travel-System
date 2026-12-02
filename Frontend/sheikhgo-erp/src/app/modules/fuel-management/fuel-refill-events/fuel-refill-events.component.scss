@@ -1,0 +1,11 @@
+.events-page { padding: 24px; }
+.page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; h1 { margin: 0; } }
+.full-width { width: 100%; }
+.fuel-added { color: #2e7d32; font-weight: 600; }
+.verify-badge { padding: 2px 10px; border-radius: 12px; font-size: 12px;
+  &.verified { background: #e8f5e9; color: #2e7d32; }
+  &.pending { background: #fff3e0; color: #e65100; }
+  &.disputed { background: #ffebee; color: #c62828; }
+}
+.linked-icon { font-size: 16px; width: 16px; height: 16px; vertical-align: middle; color: #1976d2; margin-left: 4px; }
+.empty-state { text-align: center; padding: 48px; color: #757575; }

@@ -53,4 +53,19 @@ public class GpsTelemetryNormalizerTests
         Assert.True(GpsTelemetryNormalizer.ResolveIgnition(true, true, 40));
         Assert.True(GpsTelemetryNormalizer.ResolveIgnition(true, false, 40));
     }
+
+    [Fact]
+    public void Acc_omitted_while_moving_clears_stale_off()
+    {
+        Assert.Null(GpsTelemetryNormalizer.ResolveIgnition(null, true, 40));
+        Assert.True(GpsTelemetryNormalizer.ShouldClearStickyIgnition(null, true, 40));
+        Assert.True(GpsTelemetryNormalizer.ShouldClearStickyIgnition(null, null, 40));
+    }
+
+    [Fact]
+    public void Acc_present_while_moving_never_clears()
+    {
+        Assert.False(GpsTelemetryNormalizer.ShouldClearStickyIgnition(true, true, 40));
+        Assert.False(GpsTelemetryNormalizer.ShouldClearStickyIgnition(false, true, 40));
+    }
 }

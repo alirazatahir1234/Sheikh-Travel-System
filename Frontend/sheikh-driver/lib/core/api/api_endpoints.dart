@@ -200,6 +200,15 @@ abstract class ApiEndpoints {
   static const gpsAlertEvents = '/gps/alerts/events';
   static const gpsAlertStats = '/gps/alerts/stats';
   static const gpsFuelAnalytics = '/gps/analytics/fuel';
+  // Fuel Management (sensor-based monitoring)
+  static const fuelDashboard = '/fuel/dashboard';
+  static const fuelFleetStatus = '/fuel/fleet-status';
+  static String fuelVehicleCurrent(int id) => '/fuel/vehicles/$id/current';
+  static String fuelVehicleHistory(int id) => '/fuel/vehicles/$id/history';
+  static const fuelRefillEvents = '/fuel/refill-events';
+  static const fuelTheftAlerts = '/fuel/alerts';
+  static const fuelSensors = '/fuel/sensors';
+  static const fuelConfig = '/fuel/config';
   static String gpsAlertEventById(int id) => '/gps/alerts/events/$id';
   static String gpsAlertRead(int id) => '/gps/alerts/events/$id/read';
   static String gpsAlertAcknowledge(int id) =>

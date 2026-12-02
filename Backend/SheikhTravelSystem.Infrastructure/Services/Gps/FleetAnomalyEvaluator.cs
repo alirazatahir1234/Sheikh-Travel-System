@@ -78,7 +78,7 @@ public sealed class FleetAnomalyEvaluator(
                              ELSE 1 END
                   )) < 3000
             ) THEN 1 ELSE 0 END
-            """, new { dto.VehicleId, dto.Latitude, dto.Longitude, Now = timestampUtc },
+            """, new { dto.VehicleId, Lat = dto.Latitude, Lng = dto.Longitude, Now = timestampUtc },
             cancellationToken: cancellationToken));
 
         if (known)

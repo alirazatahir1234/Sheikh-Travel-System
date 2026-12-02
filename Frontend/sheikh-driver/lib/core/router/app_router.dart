@@ -13,6 +13,8 @@ import '../../features/dashboard/presentation/dashboard_screen.dart';
 import '../../features/dashboard/presentation/activities_screen.dart';
 import '../../features/gps_operator/presentation/gps_trips_screen.dart';
 import '../../features/gps_operator/presentation/gps_fuel_dashboard_screen.dart';
+import '../../features/fuel_management/presentation/fuel_level_screen.dart';
+import '../../features/fuel_management/presentation/fuel_history_screen.dart';
 import '../../features/gps_operator/presentation/gps_mileage_dashboard_screen.dart';
 import '../../features/gps_operator/presentation/device_health_screen.dart';
 import '../../features/gps_operator/presentation/gps_commands_hub_screen.dart';
@@ -402,6 +404,18 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/gps/fuel',
             builder: (_, __) => const GpsFuelDashboardScreen(),
+          ),
+          GoRoute(
+            path: '/fuel-level/:vehicleId',
+            builder: (_, state) => FuelLevelScreen(
+              vehicleId: int.tryParse(state.pathParameters['vehicleId'] ?? '') ?? 0,
+            ),
+          ),
+          GoRoute(
+            path: '/fuel-history/:vehicleId',
+            builder: (_, state) => FuelHistoryScreen(
+              vehicleId: int.tryParse(state.pathParameters['vehicleId'] ?? '') ?? 0,
+            ),
           ),
           GoRoute(
             path: '/gps/mileage',

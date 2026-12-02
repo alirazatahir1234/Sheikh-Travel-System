@@ -1,0 +1,123 @@
+<div class="sensors-page">
+  <div class="page-header">
+    <h1>Fuel Sensors</h1>
+    <button mat-raised-button color="primary" (click)="showRegisterForm = !showRegisterForm">
+      <mat-icon>add</mat-icon> Register Sensor
+    </button>
+  </div>
+
+  <!-- Register Form -->
+  <mat-card *ngIf="showRegisterForm" class="register-form">
+    <mat-card-header><mat-card-title>Register New Fuel Sensor</mat-card-title></mat-card-header>
+    <mat-card-content>
+      <div class="form-row">
+        <mat-form-field>
+          <mat-label>Vehicle</mat-label>
+          <mat-select [(ngModel)]="newSensor.vehicleId">
+            <mat-option *ngFor="let v of vehicles" [value]="v.id">
+              {{ v.registration }} — {{ v.name }}
+            </mat-option>
+          </mat-select>
+        </mat-form-field>
+
+        <mat-form-field>
+          <mat-label>Sensor Type</mat-label>
+          <mat-select [(ngModel)]="newSensor.sensorType">
+            <mat-option *ngFor="let t of sensorTypes" [value]="t.value">{{ t.label }}</mat-option>
+          </mat-select>
+        </mat-form-field>
+
+        <mat-form-field>
+          <mat-label>Tank Capacity (Liters)</mat-label>
+          <input matInput type="number" [(ngModel)]="newSensor.tankCapacityLiters">
+        </mat-form-field>
+      </div>
+
+      <div class="form-row" *ngIf="newSensor.sensorType === 'Analog'">
+        <mat-form-field>
+          <mat-label>Sensor Model</mat-label>
+          <input matInput [(ngModel)]="newSensor.sensorModel" placeholder="e.g. GLTV7 700mm">
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>Min Voltage (Empty)</mat-label>
+          <input matInput type="number" step="0.1" [(ngModel)]="newSensor.minVoltage">
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>Max Voltage (Full)</mat-label>
+          <input matInput type="number" step="0.1" [(ngModel)]="newSensor.maxVoltage">
+        </mat-form-field>
+      </div>
+
+      <div class="form-actions">
+        <button mat-button (click)="showRegisterForm = false">Cancel</button>
+        <button mat-raised-button color="primary" (click)="registerSensor()">Register</button>
+      </div>
+    </mat-card-content>
+  </mat-card>
+
+  <!-- Sensors Table -->
+  <mat-card>
+    <table mat-table [dataSource]="dataSource" class="full-width" *ngIf="!loading">
+      <ng-container matColumnDef="vehicle">
+        <th mat-header-cell *matHeaderCellDef>Vehicle</th>
+        <td mat-cell *matCellDef="let s">
+          <strong>{{ s.vehicleRegistration || s.vehicleName }}</strong>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="sensorType">
+        <th mat-header-cell *matHeaderCellDef>Type</th>
+        <td mat-cell *matCellDef="let s">{{ s.sensorType }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="tankCapacity">
+        <th mat-header-cell *matHeaderCellDef>Tank (L)</th>
+        <td mat-cell *matCellDef="let s">{{ s.tankCapacityLiters }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="voltage">
+        <th mat-header-cell *matHeaderCellDef>Voltage Range</th>
+        <td mat-cell *matCellDef="let s">
+          <span *ngIf="s.minVoltage != null">{{ s.minVoltage }}V – {{ s.maxVoltage }}V</span>
+          <span *ngIf="s.minVoltage == null" class="muted">—</span>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="latestReading">
+        <th mat-header-cell *matHeaderCellDef>Latest Reading</th>
+        <td mat-cell *matCellDef="let s">
+          <span *ngIf="s.latestFuelLiters != null">
+            {{ s.latestFuelLiters | number:'1.0-1' }} L ({{ s.latestFuelPercentage | number:'1.0-0' }}%)
+          </span>
+          <span *ngIf="s.latestFuelLiters == null" class="muted">No data</span>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="installedAt">
+        <th mat-header-cell *matHeaderCellDef>Installed</th>
+        <td mat-cell *matCellDef="let s">{{ s.installedAt | date:'mediumDate' }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="status">
+        <th mat-header-cell *matHeaderCellDef>Status</th>
+        <td mat-cell *matCellDef="let s">
+          <span class="status-badge" [class.active]="s.isActive" [class.inactive]="!s.isActive">
+            {{ s.isActive ? 'Active' : 'Inactive' }}
+          </span>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="actions">
+        <th mat-header-cell *matHeaderCellDef></th>
+        <td mat-cell *matCellDef="let s">
+          <button mat-icon-button (click)="toggleActive(s)" [matTooltip]="s.isActive ? 'Deactivate' : 'Activate'">
+            <mat-icon>{{ s.isActive ? 'toggle_on' : 'toggle_off' }}</mat-icon>
+          </button>
+        </td>
+      </ng-container>
+
+      <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+      <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
+    </table>
+  </mat-card>
+</div>

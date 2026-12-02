@@ -209,6 +209,10 @@ public static class DatabaseMigrationRegistry
             M("MaintenanceWorkflowV2Migration", MaintenanceWorkflowV2Migration.ApplyAsync),
             M("SheikhTravelOwnerMaintenancePermissionsMigration", SheikhTravelOwnerMaintenancePermissionsMigration.ApplyAsync),
             // After every schema migration: closes assignments left open twice / on deleted vehicles (fleet-v2 QA).
+            M("FuelManagementFoundationMigration", FuelManagementFoundationMigration.ApplyAsync),
+            M("FuelReadingPipelineMigration", FuelReadingPipelineMigration.ApplyAsync),
+            M("FuelEventDetectionMigration", FuelEventDetectionMigration.ApplyAsync),
+            // After every schema migration: closes assignments left open twice / on deleted vehicles (fleet-v2 QA).
             M("FleetAssignmentRepairMigration", FleetAssignmentRepairMigration.ApplyAsync),
         ];
     }

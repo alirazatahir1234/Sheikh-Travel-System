@@ -558,6 +558,14 @@ public static class DependencyInjection
         services.AddScoped<IFuelStationStopEvaluator, SheikhTravelSystem.Infrastructure.Services.Gps.FuelStationStopEvaluator>();
         services.AddScoped<IFuelFraudVerifier, SheikhTravelSystem.Infrastructure.Services.Gps.FuelFraudVerifier>();
         services.AddScoped<IFuelFraudRepository, FuelFraudRepository>();
+        services.AddScoped<SheikhTravelSystem.Application.Features.FuelManagement.Services.IFuelCalibrationService, SheikhTravelSystem.Infrastructure.Services.Fuel.FuelCalibrationService>();
+        services.AddScoped<SheikhTravelSystem.Application.Features.FuelManagement.Services.IFuelReadingProcessor, SheikhTravelSystem.Infrastructure.Services.Fuel.FuelReadingProcessor>();
+        services.AddHostedService<SheikhTravelSystem.Infrastructure.Services.Fuel.FuelReadingProcessorHostedService>();
+        services.AddScoped<SheikhTravelSystem.Application.Features.FuelManagement.Services.IFuelEventDetector, SheikhTravelSystem.Infrastructure.Services.Fuel.FuelEventDetectionService>();
+        services.AddHostedService<SheikhTravelSystem.Infrastructure.Services.Fuel.FuelEventDetectionHostedService>();
+        services.AddScoped<SheikhTravelSystem.Application.Features.FuelManagement.Services.IFuelConsumptionRollup, SheikhTravelSystem.Infrastructure.Services.Fuel.FuelConsumptionRollupService>();
+        services.AddHostedService<SheikhTravelSystem.Infrastructure.Services.Fuel.FuelConsumptionRollupHostedService>();
+        services.AddHostedService<SheikhTravelSystem.Infrastructure.Services.Fuel.FuelReadingPurgeHostedService>();
         services.AddScoped<IFleetAnomalyEvaluator, SheikhTravelSystem.Infrastructure.Services.Gps.FleetAnomalyEvaluator>();
         services.AddScoped<IGoogleTimeZoneService, GoogleTimeZoneService>();
         services.AddScoped<IGoogleStaticMapsService, GoogleStaticMapsService>();

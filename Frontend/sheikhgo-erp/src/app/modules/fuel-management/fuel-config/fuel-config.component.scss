@@ -1,0 +1,6 @@
+.config-page { padding: 24px; max-width: 800px; }
+.page-header { margin-bottom: 24px; h1 { margin: 0; } }
+h3 { margin-top: 24px; margin-bottom: 12px; font-weight: 500; color: #424242; }
+.form-row { display: flex; gap: 16px; flex-wrap: wrap; mat-form-field { flex: 1; min-width: 240px; } }
+.toggle-field { display: flex; align-items: center; min-height: 56px; }
+.form-actions { margin-top: 32px; display: flex; justify-content: flex-end; }

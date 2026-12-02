@@ -1,0 +1,118 @@
+<div class="fuel-dashboard">
+  <div class="page-header">
+    <h1>Fuel Management Dashboard</h1>
+    <button mat-stroked-button (click)="loadDashboard()">
+      <mat-icon>refresh</mat-icon> Refresh
+    </button>
+  </div>
+
+  <!-- Summary Cards -->
+  <div class="stat-tiles" *ngIf="!loading">
+    <mat-card *ngFor="let tile of statTiles" class="stat-card" [ngClass]="tile.color">
+      <mat-icon class="tile-icon">{{ tile.icon }}</mat-icon>
+      <div class="tile-content">
+        <span class="tile-value">{{ tile.value }}</span>
+        <span class="tile-label">{{ tile.label }}</span>
+      </div>
+    </mat-card>
+  </div>
+
+  <div class="stat-tiles" *ngIf="loading">
+    <mat-card *ngFor="let _ of [1,2,3,4,5,6]" class="stat-card skeleton">
+      <div class="skeleton-line wide"></div>
+      <div class="skeleton-line narrow"></div>
+    </mat-card>
+  </div>
+
+  <!-- Sensor Coverage -->
+  <div class="sensor-coverage" *ngIf="dashboard">
+    <small class="muted">
+      Sensor coverage: {{ dashboard.vehiclesWithSensors }} of {{ dashboard.totalVehicles }} vehicles
+    </small>
+  </div>
+
+  <!-- Live Fleet Fuel Table -->
+  <mat-card class="fleet-table-card">
+    <mat-card-header>
+      <mat-card-title>Live Vehicle Fuel Monitoring</mat-card-title>
+    </mat-card-header>
+    <mat-card-content>
+      <table mat-table [dataSource]="fleetStatus" class="full-width">
+
+        <ng-container matColumnDef="vehicle">
+          <th mat-header-cell *matHeaderCellDef>Vehicle</th>
+          <td mat-cell *matCellDef="let v">
+            <strong>{{ v.vehicleRegistration || v.vehicleName }}</strong>
+            <br><small class="muted">{{ v.vehicleName }}</small>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="driver">
+          <th mat-header-cell *matHeaderCellDef>Driver</th>
+          <td mat-cell *matCellDef="let v">{{ v.driverName || '—' }}</td>
+        </ng-container>
+
+        <ng-container matColumnDef="fuelLevel">
+          <th mat-header-cell *matHeaderCellDef>Fuel Level</th>
+          <td mat-cell *matCellDef="let v">
+            <div class="fuel-bar-container" *ngIf="v.currentFuelLiters != null">
+              <div class="fuel-bar" [style.width.%]="getFuelBarWidth(v)"
+                   [ngClass]="getFuelBarClass(v.fuelPercentage)"></div>
+            </div>
+            <span *ngIf="v.currentFuelLiters != null">{{ v.currentFuelLiters | number:'1.0-1' }} L</span>
+            <span *ngIf="v.currentFuelLiters == null" class="muted">—</span>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="tankCapacity">
+          <th mat-header-cell *matHeaderCellDef>Tank</th>
+          <td mat-cell *matCellDef="let v">{{ v.tankCapacityLiters | number:'1.0-0' }} L</td>
+        </ng-container>
+
+        <ng-container matColumnDef="percentage">
+          <th mat-header-cell *matHeaderCellDef>%</th>
+          <td mat-cell *matCellDef="let v" [ngClass]="getStatusClass(v.status)">
+            {{ v.fuelPercentage != null ? (v.fuelPercentage | number:'1.0-0') + '%' : '—' }}
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="lastUpdate">
+          <th mat-header-cell *matHeaderCellDef>Last Update</th>
+          <td mat-cell *matCellDef="let v">
+            {{ v.lastFuelUpdate ? (v.lastFuelUpdate | date:'short') : '—' }}
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="ignition">
+          <th mat-header-cell *matHeaderCellDef>Ignition</th>
+          <td mat-cell *matCellDef="let v">
+            <mat-icon [class]="v.ignitionStatus ? 'ignition-on' : 'ignition-off'">
+              {{ v.ignitionStatus ? 'power' : 'power_off' }}
+            </mat-icon>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="status">
+          <th mat-header-cell *matHeaderCellDef>Status</th>
+          <td mat-cell *matCellDef="let v">
+            <span class="status-badge" [ngClass]="getStatusClass(v.status)">
+              {{ v.status }}
+            </span>
+          </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+        <tr mat-row *matRowDef="let row; columns: displayedColumns;"
+            [routerLink]="['/fuel-management/vehicles', row.vehicleId, 'history']"></tr>
+      </table>
+
+      <div *ngIf="fleetStatus.length === 0" class="empty-state">
+        <mat-icon>local_gas_station</mat-icon>
+        <p>No vehicles with fuel data yet. Register a fuel sensor to get started.</p>
+        <a mat-raised-button color="primary" routerLink="/fuel-management/sensors">
+          Manage Sensors
+        </a>
+      </div>
+    </mat-card-content>
+  </mat-card>
+</div>

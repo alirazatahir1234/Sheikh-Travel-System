@@ -1,0 +1,57 @@
+<div class="reports-page">
+  <div class="page-header">
+    <h1>Fuel Consumption Report</h1>
+    <div class="header-actions">
+      <mat-form-field appearance="outline" class="period-select">
+        <mat-label>Period</mat-label>
+        <mat-select [(ngModel)]="periodType" (selectionChange)="load()">
+          <mat-option value="Daily">Daily</mat-option>
+          <mat-option value="Weekly">Weekly</mat-option>
+          <mat-option value="Monthly">Monthly</mat-option>
+        </mat-select>
+      </mat-form-field>
+    </div>
+  </div>
+
+  <mat-card>
+    <table mat-table [dataSource]="dataSource" class="full-width" *ngIf="!loading">
+      <ng-container matColumnDef="periodStart">
+        <th mat-header-cell *matHeaderCellDef>Period</th>
+        <td mat-cell *matCellDef="let r">{{ r.periodStart | date:'mediumDate' }}</td>
+      </ng-container>
+      <ng-container matColumnDef="vehicle">
+        <th mat-header-cell *matHeaderCellDef>Vehicle</th>
+        <td mat-cell *matCellDef="let r"><strong>{{ r.vehicleRegistration || r.vehicleName }}</strong></td>
+      </ng-container>
+      <ng-container matColumnDef="driver">
+        <th mat-header-cell *matHeaderCellDef>Driver</th>
+        <td mat-cell *matCellDef="let r">{{ r.driverName || '—' }}</td>
+      </ng-container>
+      <ng-container matColumnDef="consumed">
+        <th mat-header-cell *matHeaderCellDef>Consumed (L)</th>
+        <td mat-cell *matCellDef="let r">{{ r.fuelConsumedLiters != null ? (r.fuelConsumedLiters | number:'1.0-1') : '—' }}</td>
+      </ng-container>
+      <ng-container matColumnDef="distance">
+        <th mat-header-cell *matHeaderCellDef>Distance (KM)</th>
+        <td mat-cell *matCellDef="let r">{{ r.distanceKm != null ? (r.distanceKm | number:'1.0-1') : '—' }}</td>
+      </ng-container>
+      <ng-container matColumnDef="kmPerLiter">
+        <th mat-header-cell *matHeaderCellDef>KM/L</th>
+        <td mat-cell *matCellDef="let r" [class.efficient]="r.kmPerLiter > 10" [class.inefficient]="r.kmPerLiter < 5 && r.kmPerLiter != null">
+          {{ r.kmPerLiter != null ? (r.kmPerLiter | number:'1.0-1') : '—' }}
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="litersPer100Km">
+        <th mat-header-cell *matHeaderCellDef>L/100KM</th>
+        <td mat-cell *matCellDef="let r">{{ r.litersPer100Km != null ? (r.litersPer100Km | number:'1.0-1') : '—' }}</td>
+      </ng-container>
+      <ng-container matColumnDef="method">
+        <th mat-header-cell *matHeaderCellDef>Method</th>
+        <td mat-cell *matCellDef="let r"><small>{{ r.calculationMethod }}</small></td>
+      </ng-container>
+      <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+      <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
+    </table>
+    <div *ngIf="!loading && dataSource.data.length === 0" class="empty-state"><p>No consumption data yet.</p></div>
+  </mat-card>
+</div>
