@@ -81,7 +81,11 @@ public static class PlatformPermissions
             || permission.StartsWith("Platform.Billing.", StringComparison.OrdinalIgnoreCase)
             || permission.StartsWith("Platform.Devices.", StringComparison.OrdinalIgnoreCase)
             || permission.StartsWith("Platform.Migrations.", StringComparison.OrdinalIgnoreCase)
-            || permission.StartsWith("Platform.System.", StringComparison.OrdinalIgnoreCase);
+            || permission.StartsWith("Platform.System.", StringComparison.OrdinalIgnoreCase)
+            // Menus and dashboard definitions are global tables (no TenantId): editing them
+            // changes every company. Dashboards.View stays tenant-level (user form picks a default).
+            || permission.StartsWith("Platform.Menus.", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(permission, DashboardsManage, StringComparison.OrdinalIgnoreCase);
     }
 }
 

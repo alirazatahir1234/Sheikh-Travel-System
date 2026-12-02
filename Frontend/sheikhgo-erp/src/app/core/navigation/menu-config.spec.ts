@@ -31,6 +31,39 @@ describe('resolveMenu Fleet Operations (travel)', () => {
   });
 });
 
+describe('resolveMenu sidebar cleanup', () => {
+  const platformTools = ['menus', 'workspaces', 'dashboards', 'migration-manager', 'database-reset'];
+  const itemIds = (roles: string[], tenantType = TenantType.TravelAgency) =>
+    resolveMenu({ tenantType, roles, enabledModules: [] })
+      .groups.flatMap(g => g.items.map(i => i.id));
+
+  it('shows platform tools to SUPER_ADMIN only, not to company admins', () => {
+    expect(itemIds(['SUPER_ADMIN'])).toEqual(jasmine.arrayContaining(platformTools));
+    for (const role of ['ADMIN', 'TENANT_ADMIN']) {
+      const ids = itemIds([role]);
+      platformTools.forEach(id => expect(ids).withContext(`${role} sees ${id}`).not.toContain(id));
+    }
+  });
+
+  it('has no Roles / Permissions links (tabs on the Access Control page)', () => {
+    const menu = resolveMenu({ tenantType: TenantType.TravelAgency, roles: ['SUPER_ADMIN'], enabledModules: [] });
+    const links = menu.groups.flatMap(g => g.items)
+      .filter(i => i.route === '/platform/access-control' && i.queryParams);
+    expect(links).toEqual([]);
+    expect(menu.groups.find(g => g.id === 'access_control')?.icon).not.toBe('admin_panel_settings');
+  });
+
+  it('has no Rental Rates / Availability links (tabs on every rental page)', () => {
+    for (const tenantType of [TenantType.TravelAgency, TenantType.FleetOperator]) {
+      const routes = resolveMenu({ tenantType, roles: ['SUPER_ADMIN'], enabledModules: [] })
+        .groups.flatMap(g => g.items.map(i => i.route));
+      expect(routes).toContain('/rental');
+      expect(routes).not.toContain('/rental/rates');
+      expect(routes).not.toContain('/rental/availability');
+    }
+  });
+});
+
 describe('groupContainingRoute', () => {
   const menu: ResolvedMenu = {
     isDriverLayout: false,

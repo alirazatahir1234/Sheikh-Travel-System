@@ -206,6 +206,8 @@ public static class DatabaseMigrationRegistry
             M("GeofenceWorkspaceMigration", GeofenceWorkspaceMigration.ApplyAsync),
             M("SubscriptionManagementMigration", SubscriptionManagementMigration.ApplyAsync),
             M("GpsCommandCenterMigration", GpsCommandCenterMigration.ApplyAsync),
+            // Sidebar review: hide duplicate links, Workspaces platform-only, Access Control icon.
+            M("SidebarCleanupMigration", SidebarCleanupMigration.ApplyAsync),
             // After every schema migration: closes assignments left open twice / on deleted vehicles (fleet-v2 QA).
             M("FleetAssignmentRepairMigration", FleetAssignmentRepairMigration.ApplyAsync),
         ];

@@ -201,17 +201,20 @@ public class PlatformWorkspacesController : BaseApiController
             request.EnabledWorkspaceKeys ?? Array.Empty<string>())));
 
     [HttpPut("{key}")]
-    [RequirePermission(PlatformPermissions.WorkspacesManage)]
+    // Workspace definitions are global (no TenantId): platform operators only.
+    [RequirePermission(PlatformPermissions.TenantsManage)]
     public async Task<IActionResult> Update(string key, [FromBody] UpdateWorkspaceDefinitionPayload payload)
         => Ok(await Mediator.Send(new UpdateWorkspaceDefinitionCommand(key, payload)));
 
     [HttpPost]
-    [RequirePermission(PlatformPermissions.WorkspacesManage)]
+    // Workspace definitions are global (no TenantId): platform operators only.
+    [RequirePermission(PlatformPermissions.TenantsManage)]
     public async Task<IActionResult> Create([FromBody] CreateWorkspaceDefinitionPayload payload)
         => Ok(await Mediator.Send(new CreateWorkspaceDefinitionCommand(payload)));
 
     [HttpDelete("{key}")]
-    [RequirePermission(PlatformPermissions.WorkspacesManage)]
+    // Workspace definitions are global (no TenantId): platform operators only.
+    [RequirePermission(PlatformPermissions.TenantsManage)]
     public async Task<IActionResult> Deactivate(string key)
         => Ok(await Mediator.Send(new DeactivateWorkspaceDefinitionCommand(key)));
 }

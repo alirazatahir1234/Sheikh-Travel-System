@@ -54,9 +54,7 @@ const fleetGroup: NavGroup = {
       moduleKey: 'drivers',
     },
     { id: 'assignments', label: 'Assignments', icon: 'event_available', route: '/fleet/assignments', moduleKey: 'vehicles' },
-    { id: 'vehicle-rentals', label: 'Vehicle Rentals', icon: 'car_rental', route: '/rental', moduleKey: 'rental' },
-    { id: 'rental-rates', label: 'Rental Rates', icon: 'payments', route: '/rental/rates', moduleKey: 'rental' },
-    { id: 'rental-availability', label: 'Rental Availability', icon: 'event_available', route: '/rental/availability', moduleKey: 'rental' }
+    { id: 'vehicle-rentals', label: 'Vehicle Rentals', icon: 'car_rental', route: '/rental', moduleKey: 'rental' }
   ]
 };
 
@@ -66,9 +64,8 @@ const rentalGroup: NavGroup = {
   icon: 'car_rental',
   collapsible: true,
   items: [
-    { id: 'rentals', label: 'Rentals', icon: 'car_rental', route: '/rental', moduleKey: 'rental' },
-    { id: 'rental-rates-nav', label: 'Rates', icon: 'payments', route: '/rental/rates', moduleKey: 'rental' },
-    { id: 'rental-availability-nav', label: 'Availability', icon: 'event_available', route: '/rental/availability', moduleKey: 'rental' }
+    // Rates and Availability are tabs on every rental page.
+    { id: 'rentals', label: 'Rentals', icon: 'car_rental', route: '/rental', moduleKey: 'rental' }
   ]
 };
 
@@ -229,7 +226,6 @@ const identityGroup: NavGroup = {
   collapsible: true,
   items: [
     { id: 'users', label: 'Users', icon: 'manage_accounts', route: '/users', adminOnly: true, moduleKey: 'access_control' },
-    { id: 'roles', label: 'Roles', icon: 'security', route: '/platform/access-control', queryParams: { tab: 'roles' }, adminOnly: true, moduleKey: 'access_control' },
     { id: 'permissions', label: 'Access Control', icon: 'verified_user', route: '/platform/access-control', adminOnly: true, moduleKey: 'access_control' },
     { id: 'access-policies', label: 'Access Policies', icon: 'policy', route: '/platform/security-center', adminOnly: true, moduleKey: 'access_control' }
   ]
@@ -243,17 +239,17 @@ const platformGroup: NavGroup = {
   items: [
     { id: 'platform-home', label: 'Platform Home', icon: 'settings_applications', route: '/platform', adminOnly: true, moduleKey: 'platform' },
     { id: 'modules', label: 'Modules', icon: 'extension', route: '/platform/module-management', adminOnly: true, moduleKey: 'platform' },
-    { id: 'menus', label: 'Menus', icon: 'menu', route: '/platform/menu-management', adminOnly: true, moduleKey: 'platform' },
-    { id: 'workspaces', label: 'Workspaces', icon: 'workspaces', route: '/platform/workspace-management', adminOnly: true, moduleKey: 'platform' },
-    { id: 'dashboards', label: 'Dashboards', icon: 'dashboard_customize', route: '/platform/dashboard-management', adminOnly: true, moduleKey: 'platform' },
+    { id: 'menus', label: 'Menus', icon: 'menu', route: '/platform/menu-management', adminOnly: true, superAdminOnly: true, moduleKey: 'platform' },
+    { id: 'workspaces', label: 'Workspaces', icon: 'workspaces', route: '/platform/workspace-management', adminOnly: true, superAdminOnly: true, moduleKey: 'platform' },
+    { id: 'dashboards', label: 'Dashboards', icon: 'dashboard_customize', route: '/platform/dashboard-management', adminOnly: true, superAdminOnly: true, moduleKey: 'platform' },
     { id: 'security-center', label: 'Security Center', icon: 'security', route: '/platform/security-center', adminOnly: true, moduleKey: 'platform' },
     { id: 'audit-logs-platform', label: 'Audit Center', icon: 'history', route: '/platform/audit-center', adminOnly: true, moduleKey: 'audit-logs' },
     { id: 'gps-control-center', label: 'GPS Control Center', icon: 'gps_fixed', route: '/platform/gps-control-center', adminOnly: true, moduleKey: 'platform' },
     { id: 'plans', label: 'Subscriptions', icon: 'subscriptions', route: '/platform/subscriptions', adminOnly: true, moduleKey: 'platform' },
     { id: 'billing', label: 'Plan catalog', icon: 'sell', route: '/platform/plans', adminOnly: true, moduleKey: 'platform' },
     { id: 'subscription-revenue', label: 'Revenue', icon: 'monitoring', route: '/platform/subscription-revenue', adminOnly: true, moduleKey: 'platform' },
-    { id: 'migration-manager', label: 'Migration Manager', icon: 'storage', route: '/platform/migrations', adminOnly: true, moduleKey: 'platform' },
-    { id: 'database-reset', label: 'Database Reset', icon: 'build_circle', route: '/platform/maintenance', adminOnly: true, moduleKey: 'platform' },
+    { id: 'migration-manager', label: 'Migration Manager', icon: 'storage', route: '/platform/migrations', adminOnly: true, superAdminOnly: true, moduleKey: 'platform' },
+    { id: 'database-reset', label: 'Database Reset', icon: 'build_circle', route: '/platform/maintenance', adminOnly: true, superAdminOnly: true, moduleKey: 'platform' },
     { id: 'settings', label: 'Settings', icon: 'tune', route: '/settings', adminOnly: true, moduleKey: 'platform' }
   ]
 };
@@ -261,12 +257,10 @@ const platformGroup: NavGroup = {
 const accessControlGroup: NavGroup = {
   id: 'access_control',
   label: 'Access Control',
-  icon: 'admin_panel_settings',
+  icon: 'shield_person',
   collapsible: true,
   items: [
     { id: 'users', label: 'Users', icon: 'manage_accounts', route: '/users', adminOnly: true, moduleKey: 'access_control' },
-    { id: 'roles', label: 'Roles', icon: 'security', route: '/platform/access-control', queryParams: { tab: 'roles' }, adminOnly: true, moduleKey: 'access_control' },
-    { id: 'permissions', label: 'Permissions', icon: 'verified_user', route: '/platform/access-control', queryParams: { tab: 'permissions' }, adminOnly: true, moduleKey: 'access_control' },
     { id: 'allowance-rules', label: 'Allowance Rules', icon: 'rule', route: '/driver-allowance-rules', adminOnly: true, moduleKey: 'driver-allowance-rules' }
   ]
 };
@@ -358,11 +352,7 @@ const tenantItemIds: Partial<Record<TenantType, Set<string>>> = {
     'driver-client-ratings',
     'assignments',
     'vehicle-rentals',
-    'rental-rates',
-    'rental-availability',
     'rentals',
-    'rental-rates-nav',
-    'rental-availability-nav',
     'live-tracking',
     'gps-trips',
     'gps-tracking',
@@ -557,12 +547,14 @@ function moduleKeyMatches(item: NavItem, enabledModules: string[]): boolean {
 function filterItems(
   items: NavItem[],
   isAdmin: boolean,
+  isSuperAdmin: boolean,
   primaryRole: string,
   itemFilter: Set<string> | undefined,
   enabledModules: string[]
 ): NavItem[] {
   return items.filter(item => {
     if (item.adminOnly && !isAdmin) return false;
+    if (item.superAdminOnly && !isSuperAdmin) return false;
     if (itemFilter && !itemFilter.has(item.id)) return false;
     if (enabledModules.length && !moduleKeyMatches(item, enabledModules)) return false;
     if (primaryRole && !isRouteAllowedForPrimaryRole(item.route, primaryRole)) return false;
@@ -588,6 +580,10 @@ export function resolveMenu(options: {
       || code === 'TENANT_ADMIN'
       || code === 'SUPERADMIN';
   });
+  const isSuperAdmin = roles.some(r => {
+    const code = r.toUpperCase();
+    return code === 'SUPER_ADMIN' || code === 'SUPERADMIN';
+  });
   const primaryRole = (roles[0] || '').toUpperCase();
   const groupIds = tenantGroupIds[tenantType] ?? tenantGroupIds[TenantType.TravelAgency];
   const itemFilter = tenantItemIds[tenantType];
@@ -596,7 +592,7 @@ export function resolveMenu(options: {
   for (const group of allGroups) {
     if (!groupIds.includes(group.id)) continue;
 
-    const items = filterItems(group.items, isAdmin, primaryRole, itemFilter, enabledModules);
+    const items = filterItems(group.items, isAdmin, isSuperAdmin, primaryRole, itemFilter, enabledModules);
     if (!items.length) continue;
 
     groups.push({ ...group, items });

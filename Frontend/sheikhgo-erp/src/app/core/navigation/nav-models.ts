@@ -4,6 +4,8 @@ export interface NavItem {
   icon: string;
   route: string;
   adminOnly?: boolean;
+  /** Platform tools (Menus, Migrations, Database Reset…): SUPER_ADMIN only, not company admins. */
+  superAdminOnly?: boolean;
   moduleKey?: string;
   queryParams?: Record<string, string>;
 }

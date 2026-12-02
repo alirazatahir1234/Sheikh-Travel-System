@@ -531,7 +531,8 @@ public class GetUserMenuQueryHandler(
     ITenantContext tenantContext,
     ICurrentUserService currentUser,
     IUserAccessService userAccessService,
-    ITenantModuleService tenantModuleService)
+    ITenantModuleService tenantModuleService,
+    IPlatformScope platformScope)
     : IRequestHandler<GetUserMenuQuery, ApiResponse<IReadOnlyList<MenuModuleDto>>>
 {
     public async Task<ApiResponse<IReadOnlyList<MenuModuleDto>>> Handle(GetUserMenuQuery request, CancellationToken cancellationToken)
@@ -542,6 +543,10 @@ public class GetUserMenuQueryHandler(
 
         var access = await userAccessService.ResolveAsync(userId, tenantId, cancellationToken);
         var permissionSet = access.Permissions.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // Same rule as the API (claim + platform-tenant token): company users don't see
+        // links (Menus, Dashboards, …) whose endpoints would refuse them.
+        permissionSet.RemoveWhere(p =>
+            PlatformPermissions.IsPlatformScopePermission(p) && !platformScope.HasPermission(p));
 
         var enabledModules = await tenantModuleService.GetLegacyModuleKeysAsync(tenantId, cancellationToken);
         var featureFlags = await platformRepository.LoadTenantFeatureFlagsAsync(tenantId, cancellationToken);
