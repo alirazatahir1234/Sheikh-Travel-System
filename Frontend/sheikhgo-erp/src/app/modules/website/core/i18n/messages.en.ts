@@ -2098,4 +2098,195 @@ export const MESSAGES_EN: WebsiteMessageDictionary = {
     'SheikhGo is an intelligent fleet and travel management platform from {company}. It brings vehicles, drivers, trips, GPS tracking, maintenance, fuel and operations together so teams can move smarter and travel further.',
   'pages.about.lead': 'Building intelligent technology for transportation and fleet operations.',
   'pages.about.title': 'About SheikhGo Technologies',
+
+  /* Legal pages */
+  'legal.terms.title1': 'Terms & Conditions',
+  'legal.terms.p1':
+    'By accessing or using SheikhGo, you agree to these Terms. If you do not agree, do not use the services.',
+  'legal.terms.h1': 'Use of Services',
+  'legal.terms.p2':
+    'You may use SheikhGo only for lawful business and fleet-management purposes and in accordance with these Terms, applicable law, and any organization policies that apply to your account.',
+  'legal.terms.h2': 'Accounts & Access',
+  'legal.terms.p3':
+    'You are responsible for safeguarding login credentials and for activity under your account. Notify us promptly of unauthorized access. Organization administrators may control user roles and access within their fleet.',
+  'legal.terms.h3': 'Fleet, Driver & GPS Data',
+  'legal.terms.p4':
+    'SheikhGo may process vehicle, driver, trip, and GPS location data to provide tracking and fleet operations features. GPS accuracy depends on device, network, and environmental conditions and is provided on an as-available basis.',
+  'legal.terms.h4': 'Acceptable Use',
+  'legal.terms.p5':
+    'You must not misuse the services, attempt unauthorized access, interfere with platform integrity, reverse engineer protected components except where permitted by law, or use SheikhGo to violate the rights or privacy of others.',
+  'legal.terms.h5': 'Intellectual Property',
+  'legal.terms.h6': 'Third-Party Services',
+  'legal.terms.p6':
+    'SheikhGo may integrate mapping, hosting, notifications, and other third-party services. Those services are subject to their own terms and availability.',
+  'legal.terms.h7': 'Disclaimer of Warranties',
+  'legal.terms.p7':
+    'Services are provided “as is” and “as available.” To the fullest extent permitted by law, we disclaim warranties of merchantability, fitness for a particular purpose, and uninterrupted or error-free operation.',
+  'legal.terms.h8': 'Limitation of Liability',
+  'legal.terms.p8':
+    'To the fullest extent permitted by law, SheikhGo is not liable for indirect, incidental, special, consequential, or punitive damages, or for losses arising from GPS inaccuracy, downtime, or unauthorized account use, except where liability cannot be excluded.',
+  'legal.terms.h9': 'Changes & Termination',
+  'legal.terms.p9':
+    'We may update these Terms or modify the services from time to time. Continued use after changes become effective constitutes acceptance. We may suspend or terminate access for breach of these Terms or to protect the platform and users.',
+  'legal.terms.h10': 'Contact',
+  'legal.terms.p10': 'Questions about these Terms can be sent to:',
+  'legal.privacy.title1': 'Privacy Policy',
+  'legal.privacy.p1': 'SheikhGo Fleet',
+  'legal.privacy.p2':
+    'This Privacy Policy explains how we collect, use, store, protect, and share information when you use SheikhGo Fleet. By using the application and related services, you acknowledge that you have read and understood this Privacy Policy.',
+  'legal.privacy.h1': 'Information We Collect',
+  'legal.privacy.p3':
+    'Depending on how you use SheikhGo Fleet, we may collect account, fleet, location, and device information.',
+  'legal.privacy.p4': 'Account and authentication:',
+  'legal.privacy.li1': 'Name and contact details',
+  'legal.privacy.li2': 'Email address',
+  'legal.privacy.li3': 'Phone number',
+  'legal.privacy.li4': 'Account credentials / tokens',
+  'legal.privacy.li5': 'Driver information',
+  'legal.privacy.li6': 'Vehicle information',
+  'legal.privacy.li7': 'Trip and operational data',
+  'legal.privacy.li8': 'GPS and location information',
+  'legal.privacy.li9': 'Device information',
+  'legal.privacy.li10': 'App usage / log data',
+  'legal.privacy.li11': 'Crash / diagnostic data',
+  'legal.privacy.li12': 'Organization / fleet details',
+  'legal.privacy.h2': 'How We Use Your Information',
+  'legal.privacy.p5': 'We may use collected information to:',
+  'legal.privacy.li13': 'Create and manage user accounts',
+  'legal.privacy.li14': 'Authenticate users',
+  'legal.privacy.li15': 'Provide fleet-management services',
+  'legal.privacy.li16': 'Provide GPS and location tracking',
+  'legal.privacy.li17': 'Manage drivers, vehicles, and trips',
+  'legal.privacy.li18': 'Send notifications and alerts',
+  'legal.privacy.li19': 'Provide customer and technical support',
+  'legal.privacy.li20': 'Maintain security and detect misuse',
+  'legal.privacy.li21': 'Troubleshoot and improve performance',
+  'legal.privacy.li22': 'Generate operational reports',
+  'legal.privacy.li23': 'Comply with legal obligations',
+  'legal.privacy.li24': 'Protect SheikhGo, customers, and users',
+  'legal.privacy.h3': 'Location and GPS Information',
+  'legal.privacy.p6':
+    'SheikhGo Fleet may collect precise location information when location functionality is enabled, including GPS coordinates, timestamps, movement, and route data.',
+  'legal.privacy.p7':
+    'Location may be used to display vehicle positions, monitor trips, support safety, record history, and help administrators manage fleet operations. Location access may continue while a trip or tracking feature is active, including background operation where required.',
+  'legal.privacy.h4': 'How We Share Information',
+  'legal.privacy.p8': 'We do not sell your personal information.',
+  'legal.privacy.p9':
+    'Information may be shared with fleet/organization administrators where your account is provided by an employer or operator, with trusted service providers (hosting, authentication, maps, notifications, monitoring), and where required by law.',
+  'legal.privacy.h5': 'Data Security',
+  'legal.privacy.p10':
+    'We use reasonable technical and organizational measures designed to protect information against unauthorized access, disclosure, loss, misuse, alteration, and destruction, including encrypted communications, authentication, role-based access, monitoring, and security updates. No method of transmission or storage is completely secure.',
+  'legal.privacy.h6': 'Data Retention',
+  'legal.privacy.p11':
+    'We retain information only as long as reasonably necessary to provide services, maintain operational records, meet legal/contractual obligations, resolve disputes, prevent fraud, and maintain security. When no longer required, we may delete or anonymize the information.',
+  'legal.privacy.h7': 'Account and Data Deletion',
+  'legal.privacy.p12':
+    'We will process valid requests within a reasonable period. Some information may be retained where required for legal, security, fraud-prevention, dispute, or accounting purposes.',
+  'legal.privacy.h8': 'Children’s Privacy',
+  'legal.privacy.p13':
+    'SheikhGo Fleet is intended for business and professional fleet use and is not directed toward children. We do not knowingly collect personal information from children where prohibited by law.',
+  'legal.privacy.h9': 'Third-Party Services & Cookies',
+  'legal.privacy.p14':
+    'SheikhGo Fleet may use third-party services for maps, hosting, authentication, push notifications, analytics, crash reporting, and security. Those providers may process data under their own privacy policies.',
+  'legal.privacy.p15':
+    'Our website may use cookies or similar technologies to maintain sessions, improve functionality and security, and remember preferences.',
+  'legal.privacy.h10': 'Your Rights & Contact',
+  'legal.privacy.p16':
+    'Depending on applicable law, you may request access, correction, deletion, or restriction of certain processing. Contact us for privacy questions or requests:',
+  'legal.cookie.p1': 'Legal',
+  'legal.cookie.title1': 'Cookie Policy',
+  'legal.cookie.h1': '1. What Are Cookies?',
+  'legal.cookie.p2':
+    'Cookies are small text files stored on your device when you visit a website. They help websites remember your actions and preferences, keep sessions secure, and understand how the site is used.',
+  'legal.cookie.h2': '2. How We Use Cookies',
+  'legal.cookie.p3':
+    'SheikhGo uses cookies to provide essential website functionality, improve reliability and security, remember preferences where allowed, and — only with your consent — understand usage and support marketing activities.',
+  'legal.cookie.h3': '3. Types of Cookies We Use',
+  'legal.cookie.h4': '3.1 Necessary Cookies',
+  'legal.cookie.p4':
+    'Required for the website to function properly. These support login/session continuity, security, load balancing, and basic navigation. Necessary cookies are always active and cannot be switched off in our preference center.',
+  'legal.cookie.h5': '3.2 Analytics Cookies',
+  'legal.cookie.p5':
+    'Help us understand how visitors use SheikhGo (for example, which pages are visited and how often). These load only if you accept analytics cookies.',
+  'legal.cookie.h6': '3.3 Functional Cookies',
+  'legal.cookie.p6':
+    'Remember choices such as language or UI preferences to improve your experience. These load only if you enable functional cookies.',
+  'legal.cookie.h7': '3.4 Marketing Cookies',
+  'legal.cookie.p7':
+    'May be used to deliver relevant campaigns and measure advertising performance. These load only if you enable marketing cookies.',
+  'legal.cookie.h8': '4. Third-Party Cookies & Services',
+  'legal.cookie.p8':
+    'Some cookies may be set by trusted third parties that help us operate maps, hosting, analytics, or communications. Those providers process information under their own privacy policies. Non-essential third-party tags are not loaded until you give consent.',
+  'legal.cookie.h9': '5. Managing Your Consent',
+  'legal.cookie.p9':
+    'When you first visit SheikhGo, you can Accept All, Reject Non-Essential, or Manage Preferences. You can change your decision at any time using Cookie Settings.',
+  'legal.cookie.h10': '6. Browser Controls',
+  'legal.cookie.p10':
+    'Most browsers let you block or delete cookies through their settings. If you block necessary cookies, parts of SheikhGo may not work correctly.',
+  'legal.cookie.h11': '7. Retention',
+  'legal.cookie.p11':
+    'Cookie lifetimes vary by purpose. Session cookies expire when you close your browser. Persistent cookies remain for a defined period or until deleted. Your consent choice is stored locally so we remember your preferences on return visits.',
+  'legal.cookie.h12': '8. Contact Us',
+  'legal.cookie.p12': 'Need Help?',
+  'legal.cookie.p13': 'If you have any questions about our Cookie Policy, feel free to contact us.',
+  'legal.deleteAccount.p1': 'SheikhGo Fleet',
+  'legal.deleteAccount.title1': 'Request Account Deletion',
+  'legal.deleteAccount.p2':
+    'Use this page to request deletion of your SheikhGo Fleet account and associated personal information. This supports Google Play account-deletion requirements.',
+  'legal.deleteAccount.h1': 'Deletion request form',
+  'legal.deleteAccount.p3':
+    'Submit the details below. We will verify your identity and process valid requests within a reasonable period.',
+  'legal.deleteAccount.h2': 'What happens next',
+  'legal.deleteAccount.li1': 'We receive and review your request.',
+  'legal.deleteAccount.li2': 'We may contact you to verify account ownership.',
+  'legal.deleteAccount.li3': 'We delete or anonymize personal information where permitted.',
+  'legal.deleteAccount.li4':
+    'Some records may be retained for legal, security, fraud-prevention, or accounting purposes.',
+  'legal.deleteAccount.h3': 'Prefer email?',
+  'legal.deleteAccount.p4': 'SheikhGo Fleet – Account Deletion Request',
+  'legal.versionLabel': 'Version',
+  'legal.lastUpdatedLabel': 'Last updated:',
+  'legal.terms.draftNote':
+    'These Terms & Conditions are a product draft for SheikhGo accuracy — have counsel review before production publish.',
+  'legal.privacy.draftNote':
+    'This Privacy Policy is a product draft for SheikhGo Fleet accuracy — have counsel review before production publish.',
+  'legal.cookie.contactLead': 'Questions about this Cookie Policy can be sent to',
+  'legal.deleteAccount.sendTo': 'Send a message to',
+  'legal.deleteAccount.withSubject': 'with subject:',
+  'legal.deleteAccount.alsoSee': 'Also see our',
+  'nav.privacyPolicy': 'Privacy Policy',
+  'legal.deleteAccount.retainNote': 'for how we collect, use, and retain information.',
+  'legal.terms.intro':
+    'These Terms & Conditions govern your access to and use of SheikhGo, including the SheikhGo Fleet application, website, and related services operated by {company} / SheikhGo.',
+
+  /* Legal pages — inline markup, form fields and status messages */
+  'legal.privacy.deleteLead':
+    'You may request deletion of your SheikhGo Fleet account and associated personal information via our',
+  'legal.privacy.deletePageLink': 'account deletion page',
+  'legal.privacy.orByEmail': 'or by emailing',
+  'legal.privacy.withSubject': 'with subject',
+  'legal.deletionSubject': 'SheikhGo Fleet – Account Deletion Request',
+  'legal.terms.ipBody':
+    'SheikhGo software, branding, and related materials remain the property of {company} / SheikhGo or its licensors. You receive a limited, non-exclusive right to use the services as provided.',
+  'legal.deleteAccount.fullName': 'Full name *',
+  'legal.deleteAccount.email': 'Account email *',
+  'legal.deleteAccount.phone': 'Phone (optional)',
+  'legal.deleteAccount.organization': 'Organization / fleet (optional)',
+  'legal.deleteAccount.reason': 'Additional details (optional)',
+  'common.sending': 'Sending…',
+  'legal.deleteAccount.submit': 'Submit Deletion Request',
+  'legal.deleteAccount.reasonPlaceholder': 'Anything that helps us identify your account',
+  'legal.deleteAccount.okRecorded':
+    'Your deletion request has been recorded. We will follow up by email if needed.',
+  'legal.deleteAccount.okMailto':
+    'Your email app should open with a pre-filled deletion request. Send it to complete the request.',
+
+  /* Final leftovers */
+  'pages.liveTracking.bullet1': 'See every vehicle on one map — search by plate, driver or device',
+  'pages.liveTracking.bullet2': 'Human-readable addresses alongside coordinates, not pins alone',
+  'pages.liveTracking.bullet3': 'Moving, idle, parked and offline states at a glance',
+  'pages.liveTracking.bullet4': 'Open GPS History for route playback when you need the full picture',
+  'legal.navAria': 'Legal',
+  'home.v2.stat.liveVal': '10 sec',
+  'legal.privacy.heroAlt': 'SheikhGo Fleet — smart fleet management and GPS tracking',
 };

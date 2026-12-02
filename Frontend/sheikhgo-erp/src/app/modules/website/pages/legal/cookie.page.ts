@@ -3,6 +3,7 @@ import { NgIf } from '@angular/common';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { DomSanitizer } from '@angular/platform-browser';
 import { WebsiteSeoService } from '../../core/seo.service';
+import { WebsiteTranslatePipe } from '../../shared/website-translate.pipe';
 import { WEBSITE_BRAND } from '../../core/brand';
 import { CookieConsentService } from '../../core/cookie-consent.service';
 import { WebsitePublicContentService } from '../../core/website-public-content.service';
@@ -10,7 +11,7 @@ import { WebsitePublicContentService } from '../../core/website-public-content.s
 @Component({
   selector: 'app-cookie-page',
   standalone: true,
-  imports: [RouterLink, RouterLinkActive, NgIf],
+  imports: [RouterLink, RouterLinkActive, NgIf, WebsiteTranslatePipe],
   templateUrl: './cookie.page.html',
   styleUrl: './cookie.page.scss',
 })

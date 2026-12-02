@@ -2,16 +2,19 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { WebsiteSeoService } from '../../core/seo.service';
+import { WebsiteTranslatePipe } from '../../shared/website-translate.pipe';
+import { WebsiteI18nService } from '../../core/website-i18n.service';
 import { WEBSITE_BRAND } from '../../core/brand';
 
 @Component({
   selector: 'app-delete-account-page',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, WebsiteTranslatePipe],
   templateUrl: './delete-account.page.html',
   styleUrl: './delete-account.page.scss',
 })
 export class DeleteAccountPage implements OnInit {
+  private readonly i18n = inject(WebsiteI18nService);
   readonly brand = WEBSITE_BRAND;
   private readonly seo = inject(WebsiteSeoService);
   private readonly fb = inject(FormBuilder);
@@ -47,7 +50,10 @@ export class DeleteAccountPage implements OnInit {
     if (this.form.controls.website.value) {
       this.status.set({
         type: 'ok',
-        text: 'Your deletion request has been recorded. We will follow up by email if needed.',
+        text: this.i18n.t(
+          'legal.deleteAccount.okRecorded',
+          'Your deletion request has been recorded. We will follow up by email if needed.',
+        ),
       });
       this.form.reset({ confirm: false, website: '' });
       return;
@@ -55,7 +61,10 @@ export class DeleteAccountPage implements OnInit {
 
     if (this.form.invalid) {
       this.form.markAllAsTouched();
-      this.status.set({ type: 'err', text: 'Please complete the required fields.' });
+      this.status.set({
+        type: 'err',
+        text: this.i18n.t('form.errRequired', 'Please complete the required fields.'),
+      });
       return;
     }
 
@@ -81,7 +90,10 @@ export class DeleteAccountPage implements OnInit {
     this.submitting.set(false);
     this.status.set({
       type: 'ok',
-      text: 'Your email app should open with a pre-filled deletion request. Send it to complete the request.',
+      text: this.i18n.t(
+        'legal.deleteAccount.okMailto',
+        'Your email app should open with a pre-filled deletion request. Send it to complete the request.',
+      ),
     });
   }
 }

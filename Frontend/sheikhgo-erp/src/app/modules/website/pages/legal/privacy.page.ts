@@ -3,6 +3,7 @@ import { NgIf } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { DomSanitizer } from '@angular/platform-browser';
 import { WebsiteSeoService } from '../../core/seo.service';
+import { WebsiteTranslatePipe } from '../../shared/website-translate.pipe';
 import { WEBSITE_BRAND } from '../../core/brand';
 import { WebsitePublicContentService } from '../../core/website-public-content.service';
 import { websiteAssetUrl } from '../../core/website-media';
@@ -10,7 +11,7 @@ import { websiteAssetUrl } from '../../core/website-media';
 @Component({
   selector: 'app-privacy-page',
   standalone: true,
-  imports: [RouterLink, NgIf],
+  imports: [RouterLink, NgIf, WebsiteTranslatePipe],
   templateUrl: './privacy.page.html',
   styleUrl: './privacy.page.scss',
 })

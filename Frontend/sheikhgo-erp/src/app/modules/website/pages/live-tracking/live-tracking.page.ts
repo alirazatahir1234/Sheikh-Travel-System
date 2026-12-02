@@ -94,19 +94,19 @@ interface FeatureGroup {
         <ul class="intro-points">
           <li>
             <mat-icon aria-hidden="true">check_circle</mat-icon>
-            <span>See every vehicle on one map — search by plate, driver or device</span>
+            <span>{{ 'pages.liveTracking.bullet1' | wsTranslate: 'See every vehicle on one map — search by plate, driver or device' }}</span>
           </li>
           <li>
             <mat-icon aria-hidden="true">check_circle</mat-icon>
-            <span>Human-readable addresses alongside coordinates, not pins alone</span>
+            <span>{{ 'pages.liveTracking.bullet2' | wsTranslate: 'Human-readable addresses alongside coordinates, not pins alone' }}</span>
           </li>
           <li>
             <mat-icon aria-hidden="true">check_circle</mat-icon>
-            <span>Moving, idle, parked and offline states at a glance</span>
+            <span>{{ 'pages.liveTracking.bullet3' | wsTranslate: 'Moving, idle, parked and offline states at a glance' }}</span>
           </li>
           <li>
             <mat-icon aria-hidden="true">check_circle</mat-icon>
-            <span>Open GPS History for route playback when you need the full picture</span>
+            <span>{{ 'pages.liveTracking.bullet4' | wsTranslate: 'Open GPS History for route playback when you need the full picture' }}</span>
           </li>
         </ul>
       </div>

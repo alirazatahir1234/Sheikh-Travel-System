@@ -1,51 +1,45 @@
 <section class="page-hero">
   <div class="container">
-    <p class="section-kicker">SheikhGo Fleet</p>
-    <h1>Request Account Deletion</h1>
-    <p>
-      Use this page to request deletion of your SheikhGo Fleet account and associated personal
-      information. This supports Google Play account-deletion requirements.
-    </p>
+    <p class="section-kicker">{{ 'legal.deleteAccount.p1' | wsTranslate: 'SheikhGo Fleet' }}</p>
+    <h1>{{ 'legal.deleteAccount.title1' | wsTranslate: 'Request Account Deletion' }}</h1>
+    <p>{{ 'legal.deleteAccount.p2' | wsTranslate: 'Use this page to request deletion of your SheikhGo Fleet account and associated personal information. This supports Google Play account-deletion requirements.' }}</p>
   </div>
 </section>
 
 <section class="section delete-section">
   <div class="container delete-layout">
     <form class="panel" [formGroup]="form" (ngSubmit)="submit()">
-      <h2>Deletion request form</h2>
-      <p class="lead">
-        Submit the details below. We will verify your identity and process valid requests within a
-        reasonable period.
-      </p>
+      <h2>{{ 'legal.deleteAccount.h1' | wsTranslate: 'Deletion request form' }}</h2>
+      <p class="lead">{{ 'legal.deleteAccount.p3' | wsTranslate: 'Submit the details below. We will verify your identity and process valid requests within a reasonable period.' }}</p>
 
       <div class="form-grid two">
         <div class="field">
-          <label for="fullName">Full name *</label>
+          <label for="fullName">{{ 'legal.deleteAccount.fullName' | wsTranslate: 'Full name *' }}</label>
           <input id="fullName" formControlName="fullName" autocomplete="name" />
         </div>
         <div class="field">
-          <label for="email">Account email *</label>
+          <label for="email">{{ 'legal.deleteAccount.email' | wsTranslate: 'Account email *' }}</label>
           <input id="email" type="email" formControlName="email" autocomplete="email" />
         </div>
       </div>
 
       <div class="form-grid two">
         <div class="field">
-          <label for="phone">Phone (optional)</label>
+          <label for="phone">{{ 'legal.deleteAccount.phone' | wsTranslate: 'Phone (optional)' }}</label>
           <input id="phone" formControlName="phone" autocomplete="tel" />
         </div>
         <div class="field">
-          <label for="organization">Organization / fleet (optional)</label>
+          <label for="organization">{{ 'legal.deleteAccount.organization' | wsTranslate: 'Organization / fleet (optional)' }}</label>
           <input id="organization" formControlName="organization" />
         </div>
       </div>
 
       <div class="field">
-        <label for="reason">Additional details (optional)</label>
+        <label for="reason">{{ 'legal.deleteAccount.reason' | wsTranslate: 'Additional details (optional)' }}</label>
         <textarea
           id="reason"
           formControlName="reason"
-          placeholder="Anything that helps us identify your account"
+          [placeholder]="'legal.deleteAccount.reasonPlaceholder' | wsTranslate: 'Anything that helps us identify your account'"
         ></textarea>
       </div>
 
@@ -62,7 +56,11 @@
       </div>
 
       <button class="btn btn-primary" type="submit" [disabled]="submitting() || form.invalid">
-        {{ submitting() ? 'Sending…' : 'Submit Deletion Request' }}
+        {{
+          submitting()
+            ? ('common.sending' | wsTranslate: 'Sending…')
+            : ('legal.deleteAccount.submit' | wsTranslate: 'Submit Deletion Request')
+        }}
       </button>
 
       @if (status(); as s) {
@@ -73,29 +71,26 @@
     </form>
 
     <aside class="aside panel">
-      <h2>What happens next</h2>
+      <h2>{{ 'legal.deleteAccount.h2' | wsTranslate: 'What happens next' }}</h2>
       <ol>
-        <li>We receive and review your request.</li>
-        <li>We may contact you to verify account ownership.</li>
-        <li>We delete or anonymize personal information where permitted.</li>
-        <li>
-          Some records may be retained for legal, security, fraud-prevention, or accounting
-          purposes.
-        </li>
+        <li>{{ 'legal.deleteAccount.li1' | wsTranslate: 'We receive and review your request.' }}</li>
+        <li>{{ 'legal.deleteAccount.li2' | wsTranslate: 'We may contact you to verify account ownership.' }}</li>
+        <li>{{ 'legal.deleteAccount.li3' | wsTranslate: 'We delete or anonymize personal information where permitted.' }}</li>
+        <li>{{ 'legal.deleteAccount.li4' | wsTranslate: 'Some records may be retained for legal, security, fraud-prevention, or accounting purposes.' }}</li>
       </ol>
 
-      <h3>Prefer email?</h3>
+      <h3>{{ 'legal.deleteAccount.h3' | wsTranslate: 'Prefer email?' }}</h3>
       <p>
-        Send a message to
+        {{ 'legal.deleteAccount.sendTo' | wsTranslate: 'Send a message to' }}
         <a [href]="mailtoHref">{{ brand.privacyEmail }}</a>
-        with subject:
+        {{ 'legal.deleteAccount.withSubject' | wsTranslate: 'with subject:' }}
       </p>
-      <p><strong>SheikhGo Fleet – Account Deletion Request</strong></p>
+      <p><strong>{{ 'legal.deleteAccount.p4' | wsTranslate: 'SheikhGo Fleet – Account Deletion Request' }}</strong></p>
 
       <p class="note">
-        Also see our
-        <a routerLink="/privacy-policy">Privacy Policy</a>
-        for how we collect, use, and retain information.
+        {{ 'legal.deleteAccount.alsoSee' | wsTranslate: 'Also see our' }}
+        <a routerLink="/privacy-policy">{{ 'nav.privacyPolicy' | wsTranslate: 'Privacy Policy' }}</a>
+        {{ 'legal.deleteAccount.retainNote' | wsTranslate: 'for how we collect, use, and retain information.' }}
       </p>
     </aside>
   </div>
