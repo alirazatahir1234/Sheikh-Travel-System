@@ -118,6 +118,10 @@ export const MESSAGES_AR: WebsiteMessageDictionary = {
   'industry.logistics-fleet.title': 'اللوجستيات والأسطول',
   'industry.logistics-fleet.text':
     'مركبات وسائقون وGPS ووقود وصيانة وامتثال في منصة تشغيل واحدة.',
+  'industry.vehicle-rental.title': 'تأجير المركبات',
+  'industry.vehicle-rental.text': 'الأسعار والحجوزات والتوافر وأساطيل تأجير متتبَّعة بنظام GPS.',
+  'industry.professional-services.title': 'الخدمات المهنية',
+  'industry.professional-services.text': 'بوابات العملاء وأتمتة سير العمل وأنظمة الأعمال.',
   'industry.travel-tourism.title': 'السفر والسياحة',
   'industry.travel-tourism.text': 'حجوزات ومركبات وعمليات ركاب من البداية للنهاية.',
   'industry.healthcare.title': 'الرعاية الصحية',
@@ -626,9 +630,9 @@ export const MESSAGES_AR: WebsiteMessageDictionary = {
   'pages.pricing.tracker.kicker': 'جهاز واحد · باكستان',
   'pages.pricing.tracker.title': 'منصة GPS سنوية (جهاز واحد)',
   'pages.pricing.tracker.lead':
-    'اشتراك برمجيات فقط على SheikhGo Nexus — متوافق مع AMC محلي (~8,000–10,000 PKR/سنة). شراء الجهاز والتركيب منفصلان.',
+    'اشتراك سنوي للبرمجيات فقط على SheikhGo Nexus لكل جهاز GPS. شراء الجهاز والتركيب منفصلان.',
   'pages.pricing.tracker.note':
-    'مرجع السوق: AMC المراقب في باكستان عادة 8,000–10,000 PKR/سنة (GoTrack، Sky Track)؛ المراقبة الذاتية من ~4,600 PKR/سنة.',
+    'الأسعار لا تشمل الضرائب. تُسعَّر أحجام الرسائل النصية الكبيرة بشكل منفصل.',
   'pages.pricing.trackerEssential.name': 'Essential',
   'pages.pricing.trackerEssential.subtitle': 'خريطة مباشرة، سياج، تنبيهات قياسية',
   'pages.pricing.trackerEssential.feature1': 'تتبع مباشر عبر الويب والجوال وتشغيل المسار',
@@ -851,4 +855,43 @@ export const MESSAGES_AR: WebsiteMessageDictionary = {
   'home.driverVerification.opsTitle': 'بوابة الأسطول والتنبيهات',
   'home.driverVerification.opsText':
     'الرحلات للسائقين Verified فقط. المراجعون في Verification Hub مع إعادة التحقق يدوياً وتنبيهات push عند الرفض أو قرب انتهاء المستندات.',
+
+  // ---- Two-division redesign ----
+  'cta.freeConsultation': 'احصل على استشارة مجانية',
+  'cta.fleetDemo': 'اطلب عرضاً للأسطول',
+
+  'nav.software': 'حلول البرمجيات',
+  'nav.fleet': 'ذكاء الأسطول',
+  'nav.allSoftware': 'جميع خدمات البرمجيات ←',
+  'nav.allFleet': 'استكشف SheikhGo Nexus ←',
+  'footer.software': 'حلول البرمجيات',
+  'footer.fleet': 'ذكاء الأسطول',
+
+  'software.consulting.title': 'استشارات البرمجيات',
+  'software.consulting.text': 'تصميم البنية التقنية، واستراتيجية التكنولوجيا، ودراسات الجدوى، وتخطيط التحديث.',
+  'software.custom.title': 'تطوير برمجيات مخصصة',
+  'software.custom.text': 'أنظمة ERP وCRM والمخزون والحجوزات وسير العمل، مبنية حول طريقة عمل شركتك.',
+  'software.web.title': 'تطوير الويب',
+  'software.web.text': 'مواقع الشركات وتطبيقات الويب والبوابات وواجهات REST API.',
+  'software.mobile.title': 'تطوير تطبيقات الجوال',
+  'software.mobile.text': 'تطبيقات Android وiOS باستخدام Flutter أو React Native، متصلة بأنظمتك الخلفية.',
+  'software.ecommerce.title': 'تطوير التجارة الإلكترونية',
+  'software.ecommerce.text': 'متاجر Shopify ومتاجر إلكترونية مخصصة، وإدارة الكتالوج، وتكامل الدفع.',
+  'software.ai.title': 'الذكاء الاصطناعي وأتمتة الأعمال',
+  'software.ai.text': 'مساعدات ذكاء اصطناعي، وتكامل OpenAI والنماذج اللغوية الكبيرة، وسير عمل وتقارير مؤتمتة.',
+  'software.maintenance.title': 'صيانة البرمجيات',
+  'software.maintenance.text': 'إصلاح الأخطاء وتحسين الأداء والترقيات وتحديث الأنظمة القديمة.',
+
+  'fleetNav.fleetManagement.title': 'برنامج إدارة الأسطول',
+  'fleetNav.fleetManagement.text': 'المركبات والسائقون والرحلات والوقود والصيانة والمستندات في منصة واحدة.',
+  'fleetNav.gpsTracking.title': 'تتبع مركبات GPS',
+  'fleetNav.gpsTracking.text': 'المواقع المباشرة وسجل الرحلات والأسوار الجغرافية والتنبيهات.',
+  'fleetNav.liveMonitoring.title': 'مراقبة الأسطول في الوقت الفعلي',
+  'fleetNav.liveMonitoring.text': 'تابع كل مركبة على خريطة مباشرة مع السرعة وحالة الإشعال.',
+  'fleetNav.hardware.title': 'تكامل أجهزة GPS',
+  'fleetNav.hardware.text': 'أجهزة تتبع Teltonika وQueclink وJimi IoT وConcox عبر Traccar.',
+  'fleetNav.vehicleRental.title': 'إدارة تأجير المركبات',
+  'fleetNav.vehicleRental.text': 'أسعار التأجير والحجوزات والتوافر لأساطيل التأجير.',
+  'fleetNav.mobileApp.title': 'تطبيق الأسطول للجوال',
+  'fleetNav.mobileApp.text': 'تطبيق السائق للرحلات ومشاركة الموقع والتنبيهات.',
 };

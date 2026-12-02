@@ -117,6 +117,10 @@ export const MESSAGES_DE: WebsiteMessageDictionary = {
   'industry.logistics-fleet.title': 'Logistik & Flotte',
   'industry.logistics-fleet.text':
     'Fahrzeuge, Fahrer, GPS, Kraftstoff, Wartung und Compliance in einer Ops-Plattform.',
+  'industry.vehicle-rental.title': 'Fahrzeugvermietung',
+  'industry.vehicle-rental.text': 'Tarife, Buchungen, Verfügbarkeit und GPS-getrackte Mietflotten.',
+  'industry.professional-services.title': 'Professionelle Dienstleistungen',
+  'industry.professional-services.text': 'Kundenportale, Workflow-Automatisierung und Geschäftssysteme.',
   'industry.travel-tourism.title': 'Reisen & Tourismus',
   'industry.travel-tourism.text': 'Buchungen, Fahrzeuge und Passagierbetrieb end-to-end.',
   'industry.healthcare.title': 'Gesundheitswesen',
@@ -631,9 +635,9 @@ export const MESSAGES_DE: WebsiteMessageDictionary = {
   'pages.pricing.tracker.kicker': 'Einzeltracker · Pakistan',
   'pages.pricing.tracker.title': 'Jährliche GPS-Plattform (ein Gerät)',
   'pages.pricing.tracker.lead':
-    'Nur Software auf SheikhGo Nexus — an GoTrack- und Sky-Track-AMC (PKR 8.000–10.000/Jahr) angeglichen. Gerät und Installation separat.',
+    'Reines Software-Jahresabo auf SheikhGo Nexus pro GPS-Gerät. Gerät und Installation separat.',
   'pages.pricing.tracker.note':
-    'Marktreferenz: überwachtes AMC in Pakistan typisch PKR 8.000–10.000/Jahr; Self-Monitoring ab ~PKR 4.600/Jahr.',
+    'Preise ohne Steuern. Hohe SMS-Volumen werden separat angeboten.',
   'pages.pricing.trackerEssential.name': 'Essential',
   'pages.pricing.trackerEssential.subtitle': 'Live-Karte, Geofence, Standardalarme',
   'pages.pricing.trackerEssential.feature1': 'Live-Tracking Web + Mobil, Routen-Playback',
@@ -856,4 +860,43 @@ export const MESSAGES_DE: WebsiteMessageDictionary = {
     'Öffentliche /t/{token}-Seiten mit verkehrsangepasster ETA (leicht/mittel/stark), wenn Routes aktiv ist.',
   'home.liveTraffic.costNote':
     'Saudi-Arabien: gleiche Routes-Pro-SKU wie VAE/PK. Schätzung: ca. +24–72 USD/Monat für 10–30 SA-Fahrzeuge bei moderatem Routing — siehe LIVE_TRAFFIC_REGIONS.md.',
+
+  // ---- Two-division redesign ----
+  'cta.freeConsultation': 'Kostenlose Beratung anfragen',
+  'cta.fleetDemo': 'Flotten-Demo anfragen',
+
+  'nav.software': 'Software-Lösungen',
+  'nav.fleet': 'Flotten-Intelligence',
+  'nav.allSoftware': 'Alle Software-Leistungen →',
+  'nav.allFleet': 'SheikhGo Nexus entdecken →',
+  'footer.software': 'Software-Lösungen',
+  'footer.fleet': 'Flotten-Intelligence',
+
+  'software.consulting.title': 'Software-Beratung',
+  'software.consulting.text': 'Architektur, Technologiestrategie, Machbarkeit und Modernisierungsplanung.',
+  'software.custom.title': 'Individuelle Softwareentwicklung',
+  'software.custom.text': 'ERP-, CRM-, Lager-, Buchungs- und Workflow-Systeme, zugeschnitten auf Ihr Unternehmen.',
+  'software.web.title': 'Webentwicklung',
+  'software.web.text': 'Unternehmenswebsites, Webanwendungen, Portale und REST-APIs.',
+  'software.mobile.title': 'Mobile-App-Entwicklung',
+  'software.mobile.text': 'Android- und iOS-Apps mit Flutter oder React Native, angebunden an Ihr Backend.',
+  'software.ecommerce.title': 'E-Commerce-Entwicklung',
+  'software.ecommerce.text': 'Shopify- und individuelle Onlineshops, Katalogverwaltung und Zahlungsintegration.',
+  'software.ai.title': 'KI & Geschäftsautomatisierung',
+  'software.ai.text': 'KI-Assistenten, OpenAI-/LLM-Integration, automatisierte Workflows und Reporting.',
+  'software.maintenance.title': 'Software-Wartung',
+  'software.maintenance.text': 'Fehlerbehebung, Performance-Optimierung, Upgrades und Modernisierung von Altsystemen.',
+
+  'fleetNav.fleetManagement.title': 'Flottenmanagement-Software',
+  'fleetNav.fleetManagement.text': 'Fahrzeuge, Fahrer, Fahrten, Kraftstoff, Wartung und Dokumente auf einer Plattform.',
+  'fleetNav.gpsTracking.title': 'GPS-Fahrzeugtracking',
+  'fleetNav.gpsTracking.text': 'Live-Positionen, Fahrtenverlauf, Geofences und Alarme.',
+  'fleetNav.liveMonitoring.title': 'Flottenüberwachung in Echtzeit',
+  'fleetNav.liveMonitoring.text': 'Verfolgen Sie jedes Fahrzeug auf einer Live-Karte mit Geschwindigkeit und Zündstatus.',
+  'fleetNav.hardware.title': 'GPS-Hardware-Integration',
+  'fleetNav.hardware.text': 'Tracker von Teltonika, Queclink, Jimi IoT und Concox über Traccar.',
+  'fleetNav.vehicleRental.title': 'Fahrzeugvermietung',
+  'fleetNav.vehicleRental.text': 'Mietpreise, Buchungen und Verfügbarkeit für Mietflotten.',
+  'fleetNav.mobileApp.title': 'Mobile Flotten-App',
+  'fleetNav.mobileApp.text': 'Fahrer-App für Fahrten, Standortfreigabe und Alarme.',
 };

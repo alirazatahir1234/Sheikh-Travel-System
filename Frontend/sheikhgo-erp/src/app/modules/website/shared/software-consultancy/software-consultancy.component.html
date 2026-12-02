@@ -12,7 +12,7 @@
 
     <div class="consultancy-grid">
       @for (service of services; track service.id) {
-        <article class="consultancy-card">
+        <article class="consultancy-card" [id]="'svc-' + service.id">
           <span class="consultancy-icon" aria-hidden="true">
             <mat-icon>{{ service.icon }}</mat-icon>
           </span>

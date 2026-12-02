@@ -31,39 +31,33 @@
     </div>
 
     <div>
-      <h3>{{ 'footer.nexus' | wsTranslate }}</h3>
-      @for (s of serviceLinks; track s.slug) {
-        <a routerLink="/services" [fragment]="s.slug">{{ i18n.catalogField(s.slug, 'title') }}</a>
+      <h3>{{ 'footer.software' | wsTranslate }}</h3>
+      @for (s of softwareLinks; track s.id) {
+        <a [routerLink]="s.link" [fragment]="s.fragment || undefined">{{ s.titleKey | wsTranslate }}</a>
       }
+      <a routerLink="/contact">{{ 'cta.freeConsultation' | wsTranslate }}</a>
     </div>
 
     <div>
-      <h3>{{ 'footer.industries' | wsTranslate }}</h3>
-      <a routerLink="/logistics-fleet">{{ 'footer.ind.logistics' | wsTranslate }}</a>
-      <a routerLink="/contact">{{ 'footer.ind.retail' | wsTranslate }}</a>
-      <a routerLink="/contact">{{ 'footer.ind.healthcare' | wsTranslate }}</a>
-      <a routerLink="/contact">{{ 'footer.ind.education' | wsTranslate }}</a>
-      <a routerLink="/contact">{{ 'footer.ind.finance' | wsTranslate }}</a>
-      <a routerLink="/transportation-operations">{{ 'footer.ind.travel' | wsTranslate }}</a>
-      <a routerLink="/contact">{{ 'footer.ind.manufacturing' | wsTranslate }}</a>
-      <a routerLink="/request-demo">{{ 'footer.ind.more' | wsTranslate }}</a>
+      <h3>{{ 'footer.fleet' | wsTranslate }}</h3>
+      <a routerLink="/fleet-management">{{ 'footer.fleetManagement' | wsTranslate }}</a>
+      <a routerLink="/gps-tracking">{{ 'footer.gpsTracking' | wsTranslate }}</a>
+      <a routerLink="/live-tracking">{{ 'footer.liveTracking' | wsTranslate }}</a>
+      <a routerLink="/gps-alerts">{{ 'footer.gpsAlerts' | wsTranslate }}</a>
+      <a routerLink="/vehicle-rental">{{ 'footer.vehicleRental' | wsTranslate }}</a>
+      <a routerLink="/transportation-operations">{{ 'footer.transportOps' | wsTranslate }}</a>
+      <a routerLink="/ai-fleet-insights">{{ 'footer.aiFleetInsights' | wsTranslate }}</a>
+      <a routerLink="/ai-solutions">{{ 'footer.aiSolutions' | wsTranslate }}</a>
+      <a routerLink="/features">{{ 'footer.platformFeatures' | wsTranslate }}</a>
+      <a routerLink="/pricing">{{ 'nav.pricing' | wsTranslate }}</a>
+      <a routerLink="/request-demo">{{ 'cta.fleetDemo' | wsTranslate }}</a>
+      <a routerLink="/fleet-assessment">{{ 'footer.fleetAssessment' | wsTranslate }}</a>
     </div>
 
     <div>
       <h3>{{ 'footer.company' | wsTranslate }}</h3>
       <a routerLink="/about">{{ 'footer.aboutUs' | wsTranslate }}</a>
       <a routerLink="/news">{{ 'footer.news' | wsTranslate }}</a>
-      <a routerLink="/fleet-management">{{ 'footer.fleetManagement' | wsTranslate }}</a>
-      <a routerLink="/gps-tracking">{{ 'footer.gpsTracking' | wsTranslate }}</a>
-      <a routerLink="/vehicle-rental">{{ 'footer.vehicleRental' | wsTranslate }}</a>
-      <a routerLink="/transportation-operations">{{ 'footer.transportOps' | wsTranslate }}</a>
-      <a routerLink="/ai-fleet-insights">{{ 'footer.aiFleetInsights' | wsTranslate }}</a>
-      <a routerLink="/live-tracking">{{ 'footer.liveTracking' | wsTranslate }}</a>
-      <a routerLink="/gps-alerts">{{ 'footer.gpsAlerts' | wsTranslate }}</a>
-      <a routerLink="/ai-solutions">{{ 'footer.aiSolutions' | wsTranslate }}</a>
-      <a routerLink="/features">{{ 'footer.platformFeatures' | wsTranslate }}</a>
-      <a routerLink="/request-demo">{{ 'nav.bookDemo' | wsTranslate }}</a>
-      <a routerLink="/fleet-assessment">{{ 'footer.fleetAssessment' | wsTranslate }}</a>
       <a routerLink="/contact">{{ 'nav.contact' | wsTranslate }}</a>
       <a [routerLink]="brand.loginPath">{{ 'footer.signIn' | wsTranslate }}</a>
     </div>
