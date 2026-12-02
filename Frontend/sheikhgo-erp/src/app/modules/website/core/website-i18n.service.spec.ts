@@ -27,8 +27,31 @@ describe('WebsiteI18nService', () => {
 
   it('starts in English and left-to-right', () => {
     const i18n = make();
+    i18n.applyToDocument();
     expect(i18n.lang()).toBe('en');
     expect(doc.documentElement.dir).toBe('ltr');
+  });
+
+  it('does not touch the document until the website shell asks it to', () => {
+    localStorage.setItem(WEBSITE_LANGUAGE_STORAGE_KEY, 'ar');
+    const i18n = make();
+    // The ERP is English-only, so merely constructing the service must not
+    // mirror the whole app.
+    expect(i18n.lang()).toBe('ar');
+    expect(doc.documentElement.dir).toBe('ltr');
+    i18n.applyToDocument();
+    expect(doc.documentElement.dir).toBe('rtl');
+  });
+
+  it('restores the ERP default when the website shell is left', () => {
+    const i18n = make();
+    i18n.setLanguage('ar');
+    expect(doc.documentElement.dir).toBe('rtl');
+    i18n.resetDocument();
+    expect(doc.documentElement.dir).toBe('ltr');
+    expect(doc.documentElement.lang).toBe('en');
+    // The visitor's choice is remembered even though the document was reset.
+    expect(i18n.lang()).toBe('ar');
   });
 
   it('switches the document to Arabic and right-to-left', () => {
@@ -50,6 +73,7 @@ describe('WebsiteI18nService', () => {
   it('remembers the choice for the next visit', () => {
     make().setLanguage('ar');
     const next = make();
+    next.applyToDocument();
     expect(next.lang()).toBe('ar');
     expect(doc.documentElement.dir).toBe('rtl');
   });

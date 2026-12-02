@@ -17,7 +17,22 @@ export class WebsiteI18nService {
 
   constructor() {
     this.lang.set(this.readStoredLanguage());
+  }
+
+  /**
+   * Applies the current language to <html>. Called by the website shell on
+   * entry, because `dir` is global: the ERP is English-only and left-to-right,
+   * so an Arabic marketing visit must not leave the admin app mirrored.
+   */
+  applyToDocument(): void {
     this.applyDocumentLanguage(this.lang());
+  }
+
+  /** Restores the document to the ERP's English, left-to-right default. */
+  resetDocument(): void {
+    const root = this.document.documentElement;
+    root.lang = 'en';
+    root.dir = 'ltr';
   }
 
   t(key: string, fallback?: string): string {

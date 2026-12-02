@@ -7,6 +7,7 @@ import { CookieConsentService } from './core/cookie-consent.service';
 import { WebsiteGoogleAnalyticsService } from './core/website-google-analytics.service';
 import { WebsitePlausibleAnalyticsService } from './core/website-plausible-analytics.service';
 import { WebsitePublicContentService } from './core/website-public-content.service';
+import { WebsiteI18nService } from './core/website-i18n.service';
 import { SiteHeaderComponent } from './layout/site-header/site-header.component';
 import { SiteFooterComponent } from './layout/site-footer/site-footer.component';
 import { CookieConsentComponent } from './shared/cookie-consent/cookie-consent.component';
@@ -45,6 +46,7 @@ export class WebsiteShellComponent implements OnInit, OnDestroy {
   private readonly plausible = inject(WebsitePlausibleAnalyticsService);
   private readonly content = inject(WebsitePublicContentService);
   private readonly doc = inject(DOCUMENT);
+  private readonly i18n = inject(WebsiteI18nService);
   private navSub?: Subscription;
 
   ngOnInit(): void {
@@ -52,6 +54,10 @@ export class WebsiteShellComponent implements OnInit, OnDestroy {
     // marketing nav and causes deeper-page scroll flicker — restore window scroll.
     this.doc.documentElement.classList.add(WEBSITE_SCROLL_CLASS);
     this.doc.body.classList.add(WEBSITE_SCROLL_CLASS);
+
+    // lang/dir live on <html>, so they are scoped to the marketing shell the
+    // same way the scroll class is — the ERP stays English and left-to-right.
+    this.i18n.applyToDocument();
 
     this.analytics.configure(environment.googleAnalyticsMeasurementId);
     this.plausible.configure(environment.plausibleDomain, environment.plausibleScriptSrc);
@@ -74,5 +80,6 @@ export class WebsiteShellComponent implements OnInit, OnDestroy {
     this.navSub?.unsubscribe();
     this.doc.documentElement.classList.remove(WEBSITE_SCROLL_CLASS);
     this.doc.body.classList.remove(WEBSITE_SCROLL_CLASS);
+    this.i18n.resetDocument();
   }
 }
