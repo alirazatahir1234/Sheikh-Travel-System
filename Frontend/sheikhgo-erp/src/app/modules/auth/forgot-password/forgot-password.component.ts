@@ -3,6 +3,7 @@ import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
+import { noIndexThisPage } from '../no-index-page';
 
 @Component({
   standalone: false,
@@ -22,6 +23,7 @@ export class ForgotPasswordComponent {
     private router: Router,
     private toast: UiToastService
   ) {
+    noIndexThisPage();
     this.form = this.fb.group({
       email: ['', [Validators.required, Validators.email]]
     });

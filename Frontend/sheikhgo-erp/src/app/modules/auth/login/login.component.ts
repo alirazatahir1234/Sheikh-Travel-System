@@ -5,6 +5,7 @@ import { catchError, of, switchMap } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { PlatformService } from '../../../core/services/platform.service';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
+import { noIndexThisPage } from '../no-index-page';
 
 @Component({
   standalone: false,
@@ -27,6 +28,7 @@ export class LoginComponent implements OnInit {
     private router: Router,
     private toast: UiToastService
   ) {
+    noIndexThisPage();
     this.form = this.fb.group({
       email: ['', [Validators.required, Validators.email]],
       password: ['', Validators.required]

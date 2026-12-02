@@ -97,7 +97,7 @@ export class TripFeedbackPage implements OnInit {
   ];
 
   ngOnInit(): void {
-    this.seo.setPage({ title: 'Rate your trip', description: 'Post-trip driver feedback', path: '/rate' });
+    this.seo.setPage({ title: 'Rate your trip', description: 'Post-trip driver feedback', path: '/rate', noindex: true });
     this.token = this.route.snapshot.paramMap.get('token') ?? '';
     if (!this.token) {
       this.error = 'Invalid link.';
