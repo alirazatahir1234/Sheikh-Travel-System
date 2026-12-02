@@ -108,6 +108,23 @@ builder.Services.AddAuthentication(options =>
         },
         OnTokenValidated = async context =>
         {
+            // "Act as" tokens are checked against their own table on every request, so "Exit"
+            // takes effect at once.
+            var impersonationSid = context.Principal?.FindFirst(Impersonation.SessionClaim)?.Value;
+            if (impersonationSid is not null)
+            {
+                var repository = context.HttpContext.RequestServices
+                    .GetRequiredService<SheikhTravelSystem.Application.Common.Interfaces.Repositories.IImpersonationRepository>();
+                if (!Guid.TryParse(impersonationSid, out var impersonationId)
+                    || !int.TryParse(context.Principal?.FindFirst("tenant_id")?.Value, out var viewedTenantId)
+                    || !await repository.IsActiveAsync(impersonationId, viewedTenantId, context.HttpContext.RequestAborted))
+                {
+                    context.Fail("The support session has ended.");
+                }
+
+                return;
+            }
+
             var sid = context.Principal?.FindFirst(AuthSessionLimits.ClaimSessionId)?.Value;
             if (!Guid.TryParse(sid, out var sessionId))
                 return; // Legacy tokens without sid remain valid until expiry.
@@ -465,6 +482,8 @@ app.UseStaticFiles(new StaticFileOptions
 });
 
 app.UseAuthentication();
+// "Act as" sessions: record every request, allow reads only.
+app.UseMiddleware<ImpersonationGuardMiddleware>();
 app.UseMiddleware<TenantResolutionMiddleware>();
 app.UseMiddleware<TenantSubscriptionAccessMiddleware>();
 app.UseAuthorization();

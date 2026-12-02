@@ -30,7 +30,7 @@ export class WhatsAppRealtimeService implements OnDestroy {
   constructor(private auth: AuthService) {}
 
   async start(): Promise<void> {
-    if (this.hub) return;
+    if (this.hub || this.auth.acting) return; // live channels are off in a support session
     const hubUrl = environment.apiUrl.replace('/api', '/hubs/whatsapp');
     this.hub = new signalR.HubConnectionBuilder()
       .withUrl(hubUrl, {

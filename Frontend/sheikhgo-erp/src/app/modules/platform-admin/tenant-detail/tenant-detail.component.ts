@@ -129,6 +129,7 @@ export class TenantDetailComponent implements OnInit {
   readonly planTiers = TENANT_PLAN_TIERS;
   readonly tenantTypes = TENANT_TYPES;
   suspendOpen = false;
+  actAsOpen = false;
   statusBusy = false;
 
   // ---------- Custom domains ----------
@@ -188,6 +189,11 @@ export class TenantDetailComponent implements OnInit {
       currencyCode: [DEFAULT_CURRENCY, inListValidator(() => this.currencies)],
       timeZone: [DEFAULT_TIME_ZONE, inListValidator(() => this.timezones)]
     });
+  }
+
+  /** Read-only support view of one of this company's users; never SheikhGo's own company (id 1). */
+  get canActAs(): boolean {
+    return !!this.tenantId && this.tenantId !== 1 && this.auth.hasPermission('Platform.Tenants.Impersonate');
   }
 
   /** Route opens with View; mutations require Manage. */

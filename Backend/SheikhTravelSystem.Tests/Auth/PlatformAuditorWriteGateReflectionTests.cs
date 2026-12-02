@@ -36,6 +36,8 @@ public class PlatformAuditorWriteGateReflectionTests
         "AiController.UnregisterDeviceToken",
         "ProfileController.ChangePassword",
         "ProfileController.UpdateProfile",
+        // Ends only the caller's own "Act as" session; that token holds view permissions only.
+        "ImpersonationController.Stop",
     };
 
     /// <summary>

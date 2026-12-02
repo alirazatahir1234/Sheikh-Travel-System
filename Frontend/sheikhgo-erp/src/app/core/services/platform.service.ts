@@ -63,7 +63,9 @@ import {
   GpsTranslateRequest,
   GpsTranslateResult,
   GpsSimulateResult,
-  TenantDomain
+  TenantDomain,
+  ImpersonationUser,
+  ImpersonationStarted
 } from '../models/platform.model';
 import { PagedResult } from '../models/common.model';
 
@@ -127,6 +129,14 @@ export class PlatformService {
 
   updateTenant(id: number, payload: UpdateTenantPayload): Observable<boolean> {
     return this.http.put<boolean>(`${environment.apiUrl}/tenants/${id}`, payload);
+  }
+
+  getImpersonationUsers(tenantId: number): Observable<ImpersonationUser[]> {
+    return this.http.get<ImpersonationUser[]>(`${environment.apiUrl}/tenants/${tenantId}/impersonation/users`);
+  }
+
+  startImpersonation(tenantId: number, userId: number, reason: string): Observable<ImpersonationStarted> {
+    return this.http.post<ImpersonationStarted>(`${environment.apiUrl}/tenants/${tenantId}/impersonation`, { userId, reason });
   }
 
   getTenantDomains(tenantId: number): Observable<TenantDomain[]> {

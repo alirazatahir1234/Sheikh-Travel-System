@@ -138,6 +138,8 @@ export class TenantContextService {
   }
 
   private loadIdFromStorage(): number | null {
+    // A support session never inherits the operator's company choice.
+    if (this.auth.acting) return null;
     const stored = localStorage.getItem(STORAGE_KEY);
     if (!stored || stored === ALL_SENTINEL) return null;
     const parsed = parseInt(stored, 10);
@@ -145,6 +147,7 @@ export class TenantContextService {
   }
 
   private loadAllFromStorage(): boolean {
+    if (this.auth.acting) return false;
     return localStorage.getItem(STORAGE_KEY) === ALL_SENTINEL;
   }
 

@@ -5,6 +5,7 @@ import { permissionGuard } from '../../core/guards/permission.guard';
 import { TenantListComponent } from './tenant-list/tenant-list.component';
 import { TenantProvisionComponent } from './tenant-provision/tenant-provision.component';
 import { TenantDetailComponent } from './tenant-detail/tenant-detail.component';
+import { ActAsDialogComponent } from './act-as-dialog/act-as-dialog.component';
 import { BranchListComponent } from './branch-list/branch-list.component';
 import { BranchFormComponent } from './branch-form/branch-form.component';
 import { DepartmentListComponent } from './department-list/department-list.component';
@@ -276,6 +277,7 @@ const routes: Routes = [
     ResetDatabaseDialogComponent
   ],
   imports: [
+    ActAsDialogComponent,
     SharedModule,
     RouterModule.forChild(routes),
     UiButtonComponent,

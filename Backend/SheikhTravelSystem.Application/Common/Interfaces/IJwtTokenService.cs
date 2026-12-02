@@ -23,5 +23,11 @@ public interface IJwtTokenService
     /// </summary>
     string GeneratePortalAccessToken(string phone, string fullName, int tenantId, int? customerId = null);
 
+    /// <summary>
+    /// "Act as" token: the user's identity with the permissions given, no refresh token and no
+    /// auth session. <c>imp_sid</c> is checked against its own table on every request.
+    /// </summary>
+    string GenerateImpersonationToken(User user, UserAccessContext access, Guid impersonationSessionId, int actorUserId, DateTime expiresAtUtc);
+
     string GenerateDriverAccessToken(int driverId, int userId, int tenantId, string fullName, string phone, Guid? sessionId = null);
 }

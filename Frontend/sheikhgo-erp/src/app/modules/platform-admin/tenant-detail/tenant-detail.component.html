@@ -28,6 +28,9 @@
         <a class="oc-btn" routerLink="/platform/organization-designer" [queryParams]="{ tenantId: tenantId }">
           <mat-icon>account_tree</mat-icon><span>Hierarchy</span>
         </a>
+        <button *ngIf="canActAs" type="button" class="oc-btn" (click)="actAsOpen = true">
+          <mat-icon>visibility</mat-icon><span>Act as</span>
+        </button>
         <button *ngIf="canManage" type="button" class="oc-btn" [class.oc-btn--danger-ghost]="tenant.isActive"
                 (click)="toggleStatus()" [disabled]="saving">
           <mat-icon>{{ tenant.isActive ? 'pause_circle' : 'play_circle' }}</mat-icon>
@@ -561,3 +564,6 @@
 
 <app-suspend-company-drawer [(open)]="suspendOpen" [names]="tenant ? [tenant.name] : []" [busy]="statusBusy"
                             (confirmed)="onSuspendConfirmed($event)"></app-suspend-company-drawer>
+
+<sg-act-as-dialog *ngIf="actAsOpen && tenant && tenantId" [tenantId]="tenantId" [companyName]="tenant.name"
+                  (closed)="actAsOpen = false"></sg-act-as-dialog>
