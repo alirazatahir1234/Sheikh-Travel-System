@@ -10,6 +10,7 @@ import 'package:intl/intl.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../../shared/widgets/sg_keyboard_fields.dart';
 import '../data/inspection_api.dart';
+import '../domain/inspection_defect_advice.dart';
 import '../domain/inspection_models.dart';
 import '../../../core/l10n/l10n.dart';
 
@@ -115,6 +116,13 @@ class _NewInspectionTabState extends ConsumerState<_NewInspectionTab> {
     }
   }
 
+  /// The tracker's odometer for the chosen vehicle, when the driver has not typed one.
+  void _prefillOdometer(List<InspectionVehicle> vehicles) {
+    if (_odometerCtrl.text.trim().isNotEmpty) return;
+    final v = vehicles.where((x) => x.id == _vehicleId).firstOrNull;
+    if (v?.odometer case final km? when km > 0) _odometerCtrl.text = km.round().toString();
+  }
+
   Future<void> _pickPhoto(ImageSource source) async {
     final picker = ImagePicker();
     final x = await picker.pickImage(
@@ -212,6 +220,7 @@ class _NewInspectionTabState extends ConsumerState<_NewInspectionTab> {
       error: (e, _) => SgErrorView(message: ErrorHandler.message(e)),
       data: (template) {
         _ensureResults(template);
+        final defects = inspectionDefectCount(_results.values.map((r) => r.status));
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
@@ -236,6 +245,7 @@ class _NewInspectionTabState extends ConsumerState<_NewInspectionTab> {
                   );
                 }
                 _vehicleId ??= vehicles.first.id;
+                _prefillOdometer(vehicles);
                 return DropdownMenu<int>(
                   width: double.infinity,
                   initialSelection: _vehicleId,
@@ -245,7 +255,13 @@ class _NewInspectionTabState extends ConsumerState<_NewInspectionTab> {
                           (v) => DropdownMenuEntry(value: v.id, label: v.label))
                       .toList(),
                   onSelected: (v) {
-                    if (v != null) setState(() => _vehicleId = v);
+                    if (v != null) {
+                      setState(() {
+                        _vehicleId = v;
+                        _odometerCtrl.clear();
+                        _prefillOdometer(vehicles);
+                      });
+                    }
                   },
                 );
               },
@@ -259,8 +275,12 @@ class _NewInspectionTabState extends ConsumerState<_NewInspectionTab> {
               helperExample: 'e.g. 45210',
             ),
             const SizedBox(height: 16),
-            Text(context.l10n.checklist,
-                style: const TextStyle(fontWeight: FontWeight.w700)),
+            Text(
+              defects == 0
+                  ? context.l10n.checklist
+                  : '${context.l10n.checklist} · $defects to fix',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
             const SizedBox(height: 8),
             ...template.items.map((item) {
               final result = _results[item.key]!;
@@ -286,6 +306,28 @@ class _NewInspectionTabState extends ConsumerState<_NewInspectionTab> {
                         onSelectionChanged: (s) =>
                             setState(() => result.status = s.first),
                       ),
+                      if (result.status != 'Pass') ...[
+                        const SizedBox(height: 8),
+                        TextFormField(
+                          key: ValueKey('defect-note-${item.key}'),
+                          initialValue: result.comment,
+                          maxLength: 300,
+                          decoration: const InputDecoration(
+                            labelText: 'What is wrong?',
+                            hintText: 'e.g. Front-left tread looks thin',
+                          ),
+                          onChanged: (v) => result.comment = v.trim().isEmpty ? null : v.trim(),
+                        ),
+                        if (inspectionDefectAdvice(item.label, result.status) case final advice?)
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Icon(Icons.info_outline, size: 16, color: AppColors.warning),
+                              const SizedBox(width: 6),
+                              Expanded(child: Text(advice, style: const TextStyle(fontSize: 12.5))),
+                            ],
+                          ),
+                      ],
                     ],
                   ),
                 ),
@@ -367,7 +409,9 @@ class _NewInspectionTabState extends ConsumerState<_NewInspectionTab> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.fact_check),
-              label: Text(context.l10n.submitInspection),
+              label: Text(defects == 0
+                  ? context.l10n.submitInspection
+                  : '${context.l10n.submitInspection} · $defects to fix'),
               style: FilledButton.styleFrom(
                   minimumSize: const Size.fromHeight(48)),
             ),

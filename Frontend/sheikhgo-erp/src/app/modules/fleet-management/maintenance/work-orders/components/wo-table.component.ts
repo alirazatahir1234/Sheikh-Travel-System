@@ -1,3 +1,5 @@
+import { TenantDatePipe } from '../../../../../shared/pipes/tenant-date.pipe';
+import { CompanyMoneyPipe } from '../../../../../shared/pipes/company-money.pipe';
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { WorkOrderListItem, WorkOrderStatusLabels } from '../../../../../core/models/maintenance.model';
@@ -7,7 +9,7 @@ import { AppBrandLoaderComponent } from '../../../../../shared/components/app-br
 @Component({
   selector: 'wo-table',
   standalone: true,
-  imports: [CurrencyPipe, DatePipe, AppBrandLoaderComponent],
+  imports: [CompanyMoneyPipe, TenantDatePipe, CurrencyPipe, DatePipe, AppBrandLoaderComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="table-wrap">
@@ -44,10 +46,10 @@ import { AppBrandLoaderComponent } from '../../../../../shared/components/app-br
                 <td>{{ wo.serviceTypeName || '—' }}</td>
                 <td>{{ wo.workshopName || '—' }}</td>
                 <td>{{ wo.technicianName || '—' }}</td>
-                <td>{{ estimated(wo) | currency }}</td>
-                <td>{{ actual(wo) | currency }}</td>
-                <td>{{ wo.startDate ? (wo.startDate | date:'MMM d, y') : '—' }}</td>
-                <td>{{ wo.completedAt ? (wo.completedAt | date:'MMM d, y') : '—' }}</td>
+                <td>{{ estimated(wo) | companyMoney }}</td>
+                <td>{{ actual(wo) | companyMoney }}</td>
+                <td>{{ wo.startDate ? (wo.startDate | tenantDate:'MMM d, y') : '—' }}</td>
+                <td>{{ wo.completedAt ? (wo.completedAt | tenantDate:'MMM d, y') : '—' }}</td>
                 <td>
                   <span class="badge badge--{{ statusClass(wo.status) }}">{{ statusLabel(wo.status) }}</span>
                 </td>
@@ -93,9 +95,9 @@ export class WoTableComponent {
   }
 
   statusClass(s: string): string {
-    if (s === 'InProgress' || s === 'WaitingParts') return 'warning';
-    if (s === 'Open' || s === 'Assigned' || s === 'Draft') return 'info';
-    if (s === 'Completed' || s === 'Closed') return 'done';
+    if (s === 'InShop' || s === 'QaCheck') return 'warning';
+    if (s === 'Requested' || s === 'Approved' || s === 'Scheduled') return 'info';
+    if (s === 'Closed') return 'done';
     if (s === 'Cancelled') return 'danger';
     return 'muted';
   }

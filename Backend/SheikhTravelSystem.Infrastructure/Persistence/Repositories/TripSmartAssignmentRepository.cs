@@ -89,7 +89,7 @@ public sealed class TripSmartAssignmentRepository(IDbConnectionFactory dbFactory
                 FROM WorkOrders wo
                 WHERE wo.VehicleId = v.Id AND wo.TenantId = @TenantId AND wo.IsDeleted = 0
                   AND wo.Priority = N'Critical'
-                  AND wo.Status IN (N'Draft', N'Open', N'Assigned', N'InProgress', N'WaitingParts')
+                  AND wo.Status IN (N'Requested', N'Approved', N'Scheduled', N'InShop', N'QaCheck')
             ) crit
             OUTER APPLY (
                 SELECT TOP 1 1 AS HasConflict

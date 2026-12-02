@@ -38,6 +38,11 @@ const _pending = <String>{
   'lib/features/fleet/presentation/widgets/vehicle_live_map_sheet.dart',
   'lib/features/gps/presentation/live_map_screen.dart',
   'lib/features/gps_operator/presentation/parking_screen.dart',
+  // Work order stage buttons, stage-gate dialog and Report a problem
+  // (feat/maintenance-redesign).
+  'lib/features/maintenance/presentation/maintenance_detail_screens.dart',
+  'lib/features/maintenance/presentation/report_issue_screen.dart',
+  'lib/features/maintenance/presentation/stage_gate_dialog.dart',
   'lib/features/navigation/presentation/trip_navigation_screen.dart',
   'lib/features/offline/presentation/offline_queue_screen.dart',
   'lib/features/payments/presentation/collect_payment_screen.dart',

@@ -309,6 +309,13 @@ export const routes: Routes = [
         loadChildren: () => import('./features/fleet-v2/fleet.routes').then(m => m.ASSIGNMENT_ROUTES)
       },
       {
+        // Service (maintenance redesign); also before 'fleet'.
+        path: 'fleet/service',
+        canActivate: [permissionGuard],
+        data: { permissions: ['Maintenance.View'] },
+        loadChildren: () => import('./features/fleet-v2/fleet.routes').then(m => m.SERVICE_ROUTES)
+      },
+      {
         path: 'fleet',
         canActivate: [permissionGuard],
         data: { permissions: ['Vehicle.View'] },

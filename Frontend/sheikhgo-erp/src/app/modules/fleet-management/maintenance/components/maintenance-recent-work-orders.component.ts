@@ -1,3 +1,4 @@
+import { TenantDatePipe } from '../../../../shared/pipes/tenant-date.pipe';
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
@@ -6,7 +7,7 @@ import { WorkOrderListItem, WorkOrderStatusLabels } from '../../../../core/model
 @Component({
   selector: 'maintenance-recent-work-orders',
   standalone: true,
-  imports: [DatePipe, RouterLink],
+  imports: [TenantDatePipe, DatePipe, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="card">
@@ -30,7 +31,7 @@ import { WorkOrderListItem, WorkOrderStatusLabels } from '../../../../core/model
                 <td>{{ wo.serviceTypeName || '—' }}</td>
                 <td><span class="prio prio--{{ prioClass(wo.priority) }}">{{ wo.priority || '—' }}</span></td>
                 <td>{{ wo.workshopName || '—' }}</td>
-                <td>{{ wo.estimatedCompletionDate ? (wo.estimatedCompletionDate | date:'MMM d, y') : '—' }}</td>
+                <td>{{ wo.estimatedCompletionDate ? (wo.estimatedCompletionDate | tenantDate:'MMM d, y') : '—' }}</td>
                 <td><span class="badge badge--{{ statusClass(wo.status) }}">{{ statusLabel(wo.status) }}</span></td>
               </tr>
             } @empty {
@@ -77,9 +78,9 @@ export class MaintenanceRecentWorkOrdersComponent {
   }
 
   statusClass(s: string): string {
-    if (s === 'InProgress' || s === 'WaitingParts') return 'progress';
-    if (s === 'Open' || s === 'Assigned' || s === 'Draft') return 'pending';
-    if (s === 'Completed') return 'done';
+    if (s === 'InShop' || s === 'QaCheck') return 'progress';
+    if (s === 'Requested' || s === 'Approved' || s === 'Scheduled') return 'pending';
+    if (s === 'Closed') return 'done';
     return 'muted';
   }
 

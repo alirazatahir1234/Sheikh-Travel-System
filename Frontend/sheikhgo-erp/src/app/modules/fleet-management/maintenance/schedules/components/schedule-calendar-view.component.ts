@@ -1,3 +1,4 @@
+import { TenantDatePipe } from '../../../../../shared/pipes/tenant-date.pipe';
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { MaintenanceScheduleCalendarItem, ScheduleStatus } from '../../../../../core/models/maintenance.model';
@@ -12,7 +13,7 @@ interface CalendarDay {
 @Component({
   selector: 'schedule-calendar-view',
   standalone: true,
-  imports: [DatePipe, DecimalPipe],
+  imports: [TenantDatePipe, DatePipe, DecimalPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="cal">
@@ -46,7 +47,7 @@ interface CalendarDay {
 
       @if (selectedItems().length) {
         <aside class="cal__panel">
-          <h4>{{ selectedDate() | date:'fullDate' }}</h4>
+          <h4>{{ selectedDate() | tenantDate:'fullDate' }}</h4>
           <ul>
             @for (item of selectedItems(); track item.scheduleId) {
               <li>

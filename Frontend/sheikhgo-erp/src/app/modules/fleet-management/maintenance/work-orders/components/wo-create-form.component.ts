@@ -1,3 +1,4 @@
+import { CompanyMoneyPipe } from '../../../../../shared/pipes/company-money.pipe';
 import {
   ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, effect, inject, input, output, signal
 } from '@angular/core';
@@ -33,7 +34,7 @@ const MAINT_TYPE_ICONS: Record<string, string> = {
 @Component({
   selector: 'wo-create-form',
   standalone: true,
-  imports: [ReactiveFormsModule, MatIconModule, CurrencyPipe],
+  imports: [CompanyMoneyPipe, ReactiveFormsModule, MatIconModule, CurrencyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './wo-create-form.component.html',
   styleUrls: ['./wo-create-form.component.scss']

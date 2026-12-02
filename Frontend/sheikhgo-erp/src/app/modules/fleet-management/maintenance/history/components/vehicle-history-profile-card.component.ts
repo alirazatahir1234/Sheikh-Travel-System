@@ -1,3 +1,4 @@
+import { TenantDatePipe } from '../../../../../shared/pipes/tenant-date.pipe';
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
@@ -7,7 +8,7 @@ import { resolveVehicleImageUrl } from '../../../../../core/utils/upload-url.uti
 @Component({
   selector: 'vehicle-history-profile-card',
   standalone: true,
-  imports: [DecimalPipe, DatePipe, MatIconModule],
+  imports: [TenantDatePipe, DecimalPipe, DatePipe, MatIconModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (vehicle(); as v) {
@@ -44,7 +45,7 @@ import { resolveVehicleImageUrl } from '../../../../../core/utils/upload-url.uti
                 <span class="stat-label">Last Service</span>
                 <span class="stat-value">
                   @if (lastServiceDate()) {
-                    {{ lastServiceDate() | date:'mediumDate' }}
+                    {{ lastServiceDate() | tenantDate:'mediumDate' }}
                   } @else { — }
                 </span>
               </div>
@@ -53,7 +54,7 @@ import { resolveVehicleImageUrl } from '../../../../../core/utils/upload-url.uti
                 <span class="stat-label">Next Service</span>
                 <span class="stat-value stat-value--brand">
                   @if (nextServiceDue()) {
-                    {{ nextServiceDue() | date:'mediumDate' }}
+                    {{ nextServiceDue() | tenantDate:'mediumDate' }}
                     @if (nextDueMileage()) {
                       <small>· {{ nextDueMileage() | number:'1.0-0' }} km</small>
                     }

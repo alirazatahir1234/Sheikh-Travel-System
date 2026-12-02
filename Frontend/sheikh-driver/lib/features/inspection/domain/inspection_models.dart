@@ -46,11 +46,15 @@ class InspectionVehicle {
     required this.id,
     required this.name,
     this.plate,
+    this.odometer,
   });
 
   final int id;
   final String name;
   final String? plate;
+
+  /// The tracker's odometer (km), when the vehicle has one.
+  final double? odometer;
 
   String get label => plate == null || plate!.isEmpty ? name : '$name ($plate)';
 
@@ -59,6 +63,7 @@ class InspectionVehicle {
         id: json['id'] as int,
         name: json['name'] as String? ?? '',
         plate: json['plate'] as String?,
+        odometer: (json['odometer'] as num?)?.toDouble(),
       );
 }
 

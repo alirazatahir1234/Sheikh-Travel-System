@@ -1,3 +1,5 @@
+import { TenantDatePipe } from '../../../../../shared/pipes/tenant-date.pipe';
+import { CompanyMoneyPipe } from '../../../../../shared/pipes/company-money.pipe';
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
@@ -7,7 +9,7 @@ import { serviceTypeBadgeClass, serviceTypeIcon, serviceTypeTone } from '../util
 @Component({
   selector: 'service-history-timeline',
   standalone: true,
-  imports: [CurrencyPipe, DatePipe, MatIconModule],
+  imports: [CompanyMoneyPipe, TenantDatePipe, CurrencyPipe, DatePipe, MatIconModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
   <section class="timeline-section">
@@ -39,7 +41,7 @@ import { serviceTypeBadgeClass, serviceTypeIcon, serviceTypeTone } from '../util
               <div class="service-card__body">
                 <div class="info-item">
                   <span class="info-label"><mat-icon>event</mat-icon> Date</span>
-                  <span class="info-value">{{ item.serviceDate | date:'mediumDate' }}</span>
+                  <span class="info-value">{{ item.serviceDate | tenantDate:'mediumDate' }}</span>
                 </div>
                 <div class="info-item">
                   <span class="info-label"><mat-icon>store</mat-icon> Workshop</span>
@@ -51,7 +53,7 @@ import { serviceTypeBadgeClass, serviceTypeIcon, serviceTypeTone } from '../util
                 </div>
                 <div class="info-item">
                   <span class="info-label"><mat-icon>payments</mat-icon> Total Cost</span>
-                  <span class="info-value info-value--price">{{ item.totalCost | currency }}</span>
+                  <span class="info-value info-value--price">{{ item.totalCost | companyMoney }}</span>
                 </div>
               </div>
               <footer class="service-card__footer">

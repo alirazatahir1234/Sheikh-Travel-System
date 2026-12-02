@@ -225,29 +225,26 @@ public sealed class MaintenanceModuleRepository(
         var branchClause = request.BranchId.HasValue ? " AND v.BranchId = @BranchId" : "";
         var p = new { TenantId = tenantId, From = from, To = to, BranchId = request.BranchId };
 
+        // Fleet = not deleted, not a draft, not retired. "Due" and "overdue" use the one service-due rule
+        // (ServiceDueSql), the same the vehicle register shows.
+        var vehicleState = $"""
+            SELECT v.Id, v.Status, svc.ServiceRank,
+                   CASE WHEN v.Status = @Maintenance OR EXISTS (
+                       SELECT 1 FROM WorkOrders wo WHERE wo.VehicleId = v.Id AND wo.TenantId = @TenantId AND wo.IsDeleted = 0
+                         AND wo.Status IN ({SheikhTravelSystem.Application.Features.MaintenanceModule.Lifecycle.WorkOrderStages.SqlInWorkshop}))
+                   THEN 1 ELSE 0 END AS InWorkshop
+            FROM Vehicles v
+            {ServiceDueSql.VehicleServiceState}
+            WHERE v.TenantId = @TenantId AND v.IsDeleted = 0 AND v.Status NOT IN (@Retired, @Draft) {branchClause}
+            """;
+
         var kpis = await connection.QuerySingleAsync<MaintenanceKpiDto>(new CommandDefinition($"""
+            WITH fleet AS ({vehicleState})
             SELECT
-                (SELECT COUNT(*) FROM Vehicles v WHERE v.IsDeleted = 0 AND v.TenantId = @TenantId AND v.Status <> @Retired {branchClause}) AS TotalVehicles,
-                (SELECT COUNT(DISTINCT v.Id) FROM Vehicles v
-                    LEFT JOIN Maintenance m ON m.VehicleId = v.Id AND m.IsDeleted = 0 AND m.Status IN (1, 2)
-                    LEFT JOIN VehicleMaintenanceSchedules s ON s.VehicleId = v.Id AND s.IsDeleted = 0 AND s.IsActive = 1
-                    WHERE v.IsDeleted = 0 AND v.TenantId = @TenantId {branchClause}
-                      AND (
-                        (m.NextDueDate IS NOT NULL AND m.NextDueDate <= DATEADD(DAY, 15, GETUTCDATE()) AND m.NextDueDate >= GETUTCDATE())
-                        OR (s.NextDueDate IS NOT NULL AND s.NextDueDate <= DATEADD(DAY, 15, GETUTCDATE()) AND s.NextDueDate >= GETUTCDATE())
-                      )) AS DueForService,
-                (SELECT COUNT(DISTINCT v.Id) FROM Vehicles v
-                    LEFT JOIN WorkOrders wo ON wo.VehicleId = v.Id AND wo.IsDeleted = 0 AND wo.Status IN (N'Assigned', N'InProgress', N'WaitingParts')
-                    WHERE v.IsDeleted = 0 AND v.TenantId = @TenantId {branchClause}
-                      AND (v.Status = @Maintenance OR wo.Id IS NOT NULL)) AS UnderMaintenance,
-                (SELECT COUNT(DISTINCT v.Id) FROM Vehicles v
-                    LEFT JOIN Maintenance m ON m.VehicleId = v.Id AND m.IsDeleted = 0 AND m.Status IN (1, 2)
-                    LEFT JOIN VehicleMaintenanceSchedules s ON s.VehicleId = v.Id AND s.IsDeleted = 0 AND s.IsActive = 1
-                    WHERE v.IsDeleted = 0 AND v.TenantId = @TenantId {branchClause}
-                      AND (
-                        (m.NextDueDate IS NOT NULL AND m.NextDueDate < GETUTCDATE())
-                        OR (s.NextDueDate IS NOT NULL AND s.NextDueDate < GETUTCDATE())
-                      )) AS OverdueServices,
+                (SELECT COUNT(*) FROM fleet) AS TotalVehicles,
+                (SELECT COUNT(*) FROM fleet WHERE ServiceRank = 2) AS DueForService,
+                (SELECT COUNT(*) FROM fleet WHERE InWorkshop = 1) AS UnderMaintenance,
+                (SELECT COUNT(*) FROM fleet WHERE ServiceRank = 3) AS OverdueServices,
                 (SELECT ISNULL(SUM(ISNULL(m.Cost,0) + ISNULL(m.LaborCost,0) + ISNULL(m.PartsCost,0)), 0)
                     FROM Maintenance m
                     INNER JOIN Vehicles v ON v.Id = m.VehicleId
@@ -256,16 +253,16 @@ public sealed class MaintenanceModuleRepository(
                   + (SELECT ISNULL(SUM(wo.LaborCost + wo.PartsCost), 0)
                     FROM WorkOrders wo
                     INNER JOIN Vehicles v ON v.Id = wo.VehicleId
-                    WHERE wo.IsDeleted = 0 AND v.TenantId = @TenantId
-                      AND wo.CreatedAt >= @From AND wo.CreatedAt < @To {branchClause}) AS MonthlyMaintenanceCost,
+                    WHERE wo.IsDeleted = 0 AND wo.TenantId = @TenantId AND v.TenantId = @TenantId AND wo.Status = N'Closed'
+                      AND wo.ClosedAt >= @From AND wo.ClosedAt < @To {branchClause}) AS MonthlyMaintenanceCost,
                 (SELECT COUNT(*) FROM WorkOrders wo
-                    INNER JOIN Vehicles v ON v.Id = wo.VehicleId
-                    WHERE wo.IsDeleted = 0 AND v.TenantId = @TenantId
-                      AND wo.Status IN (N'Draft', N'Open', N'Assigned', N'InProgress', N'WaitingParts') {branchClause}) AS ActiveWorkOrders,
+                    INNER JOIN Vehicles v ON v.Id = wo.VehicleId AND v.IsDeleted = 0
+                    WHERE wo.IsDeleted = 0 AND wo.TenantId = @TenantId AND v.TenantId = @TenantId
+                      AND wo.Status IN ({SheikhTravelSystem.Application.Features.MaintenanceModule.Lifecycle.WorkOrderStages.SqlOpen}) {branchClause}) AS ActiveWorkOrders,
                 (SELECT COUNT(*) FROM MaintenanceRequests r
-                    INNER JOIN Vehicles v ON v.Id = r.VehicleId
+                    INNER JOIN Vehicles v ON v.Id = r.VehicleId AND v.IsDeleted = 0
                     WHERE r.IsDeleted = 0 AND r.TenantId = @TenantId
-                      AND r.Status IN (N'Open', N'PendingApproval') {branchClause.Replace("v.", "v.")}) AS PendingRequests
+                      AND r.Status IN (N'Open', N'PendingApproval') {branchClause}) AS PendingRequests
             """, new
         {
             TenantId = tenantId,
@@ -273,59 +270,35 @@ public sealed class MaintenanceModuleRepository(
             To = to,
             BranchId = request.BranchId,
             Retired = (int)VehicleStatus.Retired,
+            Draft = (int)VehicleStatus.Draft,
             Maintenance = (int)VehicleStatus.Maintenance
         }, cancellationToken: cancellationToken));
 
         var costTrend = await GetCostTrendAsync(connection, tenantId, from, to, request.Granularity, request.BranchId, cancellationToken);
 
         var health = await connection.QuerySingleAsync<VehicleHealthDto>(new CommandDefinition($"""
+            WITH fleet AS ({vehicleState})
             SELECT
-                (SELECT COUNT(*) FROM Vehicles v WHERE v.IsDeleted = 0 AND v.TenantId = @TenantId {branchClause}
-                    AND v.Status NOT IN (@Maintenance, @Retired)
-                    AND NOT EXISTS (
-                        SELECT 1 FROM Maintenance m WHERE m.VehicleId = v.Id AND m.IsDeleted = 0 AND m.Status IN (1,2)
-                          AND m.NextDueDate IS NOT NULL AND m.NextDueDate <= DATEADD(DAY, 15, GETUTCDATE()))
-                    AND NOT EXISTS (
-                        SELECT 1 FROM VehicleMaintenanceSchedules s WHERE s.VehicleId = v.Id AND s.IsDeleted = 0 AND s.IsActive = 1
-                          AND s.NextDueDate IS NOT NULL AND s.NextDueDate <= DATEADD(DAY, 15, GETUTCDATE()))
-                    AND NOT EXISTS (
-                        SELECT 1 FROM WorkOrders wo WHERE wo.VehicleId = v.Id AND wo.IsDeleted = 0
-                          AND wo.Status IN (N'Assigned', N'InProgress', N'WaitingParts'))) AS Healthy,
-                (SELECT COUNT(DISTINCT v.Id) FROM Vehicles v
-                    LEFT JOIN Maintenance m ON m.VehicleId = v.Id AND m.IsDeleted = 0 AND m.Status IN (1,2)
-                    LEFT JOIN VehicleMaintenanceSchedules s ON s.VehicleId = v.Id AND s.IsDeleted = 0 AND s.IsActive = 1
-                    WHERE v.IsDeleted = 0 AND v.TenantId = @TenantId {branchClause}
-                      AND v.Status NOT IN (@Maintenance, @Retired)
-                      AND (
-                        (m.NextDueDate IS NOT NULL AND m.NextDueDate <= DATEADD(DAY, 15, GETUTCDATE()) AND m.NextDueDate >= GETUTCDATE())
-                        OR (s.NextDueDate IS NOT NULL AND s.NextDueDate <= DATEADD(DAY, 15, GETUTCDATE()) AND s.NextDueDate >= GETUTCDATE())
-                      )) AS ServiceDueSoon,
-                (SELECT COUNT(DISTINCT v.Id) FROM Vehicles v
-                    LEFT JOIN Maintenance m ON m.VehicleId = v.Id AND m.IsDeleted = 0 AND m.Status IN (1,2)
-                    LEFT JOIN VehicleMaintenanceSchedules s ON s.VehicleId = v.Id AND s.IsDeleted = 0 AND s.IsActive = 1
-                    WHERE v.IsDeleted = 0 AND v.TenantId = @TenantId {branchClause}
-                      AND (
-                        (m.NextDueDate IS NOT NULL AND m.NextDueDate < GETUTCDATE())
-                        OR (s.NextDueDate IS NOT NULL AND s.NextDueDate < GETUTCDATE())
-                      )) AS Overdue,
-                (SELECT COUNT(DISTINCT v.Id) FROM Vehicles v
-                    LEFT JOIN WorkOrders wo ON wo.VehicleId = v.Id AND wo.IsDeleted = 0 AND wo.Status IN (N'Assigned', N'InProgress', N'WaitingParts')
-                    WHERE v.IsDeleted = 0 AND v.TenantId = @TenantId {branchClause}
-                      AND (v.Status = @Maintenance OR wo.Id IS NOT NULL)) AS InWorkshop
+                (SELECT COUNT(*) FROM fleet WHERE InWorkshop = 0 AND ISNULL(ServiceRank, 1) <= 1) AS Healthy,
+                (SELECT COUNT(*) FROM fleet WHERE InWorkshop = 0 AND ServiceRank = 2) AS ServiceDueSoon,
+                (SELECT COUNT(*) FROM fleet WHERE InWorkshop = 0 AND ServiceRank = 3) AS Overdue,
+                (SELECT COUNT(*) FROM fleet WHERE InWorkshop = 1) AS InWorkshop
             """, new
         {
             TenantId = tenantId,
             BranchId = request.BranchId,
             Maintenance = (int)VehicleStatus.Maintenance,
-            Retired = (int)VehicleStatus.Retired
+            Retired = (int)VehicleStatus.Retired,
+            Draft = (int)VehicleStatus.Draft
         }, cancellationToken: cancellationToken));
 
         var alerts = await connection.QueryAsync<MaintenanceAlertDto>(new CommandDefinition($"""
             SELECT TOP 10 a.Id, a.VehicleId, v.Name AS VehicleName, v.RegistrationNumber AS VehicleRegistration,
                    a.AlertType, a.Severity, a.Title, a.Message, a.CreatedAt
             FROM MaintenanceAlerts a
-            LEFT JOIN Vehicles v ON v.Id = a.VehicleId
+            LEFT JOIN Vehicles v ON v.Id = a.VehicleId AND v.TenantId = @TenantId
             WHERE a.TenantId = @TenantId AND a.IsDismissed = 0
+              AND (a.VehicleId IS NULL OR (v.Id IS NOT NULL AND v.IsDeleted = 0))
               AND a.Severity IN (N'Critical', N'Error', N'Warning')
             ORDER BY a.CreatedAt DESC
             """, new { TenantId = tenantId }, cancellationToken: cancellationToken));
@@ -365,6 +338,15 @@ public sealed class MaintenanceModuleRepository(
             kpis, costTrend, health, alerts.ToList(), recentWorkOrders.ToList(), upcoming.ToList(),
             fuelSummary, predictiveAlerts));
     
+    }
+
+    public async Task<ApiResponse<IReadOnlyList<PredictiveMaintenanceAlertDto>>> GetMaintenancePredictionsAsync(
+        SheikhTravelSystem.Application.Features.MaintenanceModule.Lifecycle.GetMaintenancePredictionsQuery request, CancellationToken cancellationToken = default)
+    {
+        var tenantId = tenantContext.GetRequiredTenantId();
+        using var connection = dbFactory.CreateConnection();
+        return ApiResponse<IReadOnlyList<PredictiveMaintenanceAlertDto>>.SuccessResponse(
+            await GetPredictiveAlertsAsync(connection, tenantId, request.BranchId, cancellationToken));
     }
 
     private static async Task<IReadOnlyList<PredictiveMaintenanceAlertDto>> GetPredictiveAlertsAsync(
@@ -493,8 +475,9 @@ public sealed class MaintenanceModuleRepository(
             SELECT TOP (@Limit) a.Id, a.VehicleId, v.Name AS VehicleName, v.RegistrationNumber AS VehicleRegistration,
                    a.AlertType, a.Severity, a.Title, a.Message, a.CreatedAt
             FROM MaintenanceAlerts a
-            LEFT JOIN Vehicles v ON v.Id = a.VehicleId
+            LEFT JOIN Vehicles v ON v.Id = a.VehicleId AND v.TenantId = @TenantId
             WHERE a.TenantId = @TenantId AND a.IsDismissed = 0
+              AND (a.VehicleId IS NULL OR (v.Id IS NOT NULL AND v.IsDeleted = 0))
             ORDER BY a.CreatedAt DESC
             """, new { TenantId = tenantId, request.Limit }, cancellationToken: cancellationToken));
 
@@ -827,12 +810,12 @@ public sealed class MaintenanceModuleRepository(
                 (TenantId, WorkOrderNumber, RequestId, ScheduleId, VehicleId, WorkshopId, TechnicianId,
                  ServiceTypeId, ServiceTypeName, MaintenanceType, StartDate, EstimatedCompletionDate,
                  LaborCost, PartsCost, EstimatedLaborCost, EstimatedPartsCost,
-                 Priority, Notes, Status, CreatedBy, CreatedAt)
+                 Priority, Notes, Status, CurrencyCode, CreatedBy, CreatedAt)
             VALUES
                 (@TenantId, N'WO-PENDING', @RequestId, @ScheduleId, @VehicleId, @WorkshopId, @TechnicianId,
                  @ServiceTypeId, @ServiceTypeName, @MaintenanceType, @StartDate, @EstimatedCompletionDate,
-                 @LaborCost, @PartsCost, @EstimatedLaborCost, @EstimatedPartsCost,
-                 @Priority, @Notes, N'Open', @CreatedBy, GETUTCDATE());
+                 0, 0, @EstimatedLaborCost, @EstimatedPartsCost,
+                 @Priority, @Notes, N'Requested', (SELECT TOP 1 c.CurrencyCode FROM (SELECT NULLIF(LTRIM(RTRIM(tb.CurrencyCode)), N'') AS CurrencyCode, 0 AS Pref FROM TenantBranding tb WHERE tb.TenantId = @TenantId UNION ALL SELECT NULLIF(LTRIM(RTRIM(b.CurrencyCode)), N''), 1 FROM Branches b WHERE b.TenantId = @TenantId AND b.IsActive = 1) c WHERE c.CurrencyCode IS NOT NULL ORDER BY c.Pref), @CreatedBy, GETUTCDATE());
             SELECT CAST(SCOPE_IDENTITY() AS INT);
             """, new
         {
@@ -857,120 +840,50 @@ public sealed class MaintenanceModuleRepository(
         }, cancellationToken: cancellationToken));
 
         await connection.ExecuteAsync(new CommandDefinition(
-            "UPDATE WorkOrders SET WorkOrderNumber = @No WHERE Id = @Id",
-            new { No = $"WO-{id:D5}", Id = id }, cancellationToken: cancellationToken));
+            "UPDATE WorkOrders SET WorkOrderNumber = @No WHERE Id = @Id AND TenantId = @TenantId",
+            new { No = $"WO-{id:D5}", Id = id, TenantId = tenantId }, cancellationToken: cancellationToken));
+
+        // The typed costs are the estimate; actual costs come from the lines posted in the shop.
+        await connection.ExecuteAsync(new CommandDefinition("""
+            INSERT INTO WorkOrderActivity (TenantId, WorkOrderId, ActorUserId, ActorName, Action)
+            SELECT @TenantId, @Id, @UserId, COALESCE((SELECT FullName FROM Users WHERE Id = @UserId AND TenantId = @TenantId), N'System'), N'Created'
+            """, new { TenantId = tenantId, Id = id, UserId = currentUser.UserId }, cancellationToken: cancellationToken));
 
         return ApiResponse<int>.SuccessResponse(id);
     
     }
 
-    public async Task<ApiResponse<bool>> UpdateWorkOrderStatusAsync(UpdateWorkOrderStatusCommand request, CancellationToken cancellationToken = default)
-    {
-        var tenantId = tenantContext.GetRequiredTenantId();
-        using var connection = dbFactory.CreateConnection();
-
-        var current = await connection.QuerySingleOrDefaultAsync<(string Status, int VehicleId)>(
-            new CommandDefinition(
-                "SELECT Status, VehicleId FROM WorkOrders WHERE Id = @Id AND TenantId = @TenantId AND IsDeleted = 0",
-                new { request.Id, TenantId = tenantId }, cancellationToken: cancellationToken));
-
-        if (string.IsNullOrEmpty(current.Status))
-            throw new NotFoundException("WorkOrder", request.Id);
-
-        var newStatus = request.Body.Status.Trim();
-        if (!MaintenanceValidation.CanTransition(current.Status, newStatus))
-            throw new ConflictException($"Cannot transition work order from {current.Status} to {newStatus}.");
-
-        var completedAt = MaintenanceValidation.IsTerminalWorkOrderStatus(newStatus) &&
-                          newStatus.Equals("Completed", StringComparison.OrdinalIgnoreCase)
-            ? DateTime.UtcNow : (DateTime?)null;
-
-        await connection.ExecuteAsync(new CommandDefinition("""
-            UPDATE WorkOrders SET
-                Status = @Status,
-                TechnicianNotes = COALESCE(@TechnicianNotes, TechnicianNotes),
-                CompletedAt = COALESCE(@CompletedAt, CompletedAt),
-                UpdatedBy = @UpdatedBy,
-                UpdatedAt = GETUTCDATE()
-            WHERE Id = @Id AND TenantId = @TenantId
-            """, new
-        {
-            request.Id,
-            TenantId = tenantId,
-            Status = newStatus,
-            request.Body.TechnicianNotes,
-            CompletedAt = completedAt,
-            UpdatedBy = currentUser.UserId?.ToString() ?? "system"
-        }, cancellationToken: cancellationToken));
-
-        if (MaintenanceValidation.ShouldSetVehicleMaintenance(newStatus))
-        {
-            await connection.ExecuteAsync(new CommandDefinition(
-                "UPDATE Vehicles SET Status = @Status, UpdatedAt = GETUTCDATE() WHERE Id = @VehicleId AND TenantId = @TenantId",
-                new { Status = MaintenanceValidation.VehicleMaintenanceStatus, current.VehicleId, TenantId = tenantId },
-                cancellationToken: cancellationToken));
-        }
-        else if (MaintenanceValidation.IsTerminalWorkOrderStatus(newStatus))
-        {
-            var openCount = await connection.ExecuteScalarAsync<int>(new CommandDefinition("""
-                SELECT COUNT(*) FROM WorkOrders
-                WHERE VehicleId = @VehicleId AND TenantId = @TenantId AND IsDeleted = 0
-                  AND Id <> @Id AND Status IN (N'Assigned', N'InProgress', N'WaitingParts')
-                """, new { current.VehicleId, TenantId = tenantId, request.Id }, cancellationToken: cancellationToken));
-
-            if (openCount == 0)
-            {
-                await connection.ExecuteAsync(new CommandDefinition(
-                    "UPDATE Vehicles SET Status = @Status, UpdatedAt = GETUTCDATE() WHERE Id = @VehicleId AND TenantId = @TenantId AND Status = @Maintenance",
-                    new
-                    {
-                        Status = MaintenanceValidation.VehicleAvailableStatus,
-                        current.VehicleId,
-                        TenantId = tenantId,
-                        Maintenance = MaintenanceValidation.VehicleMaintenanceStatus
-                    }, cancellationToken: cancellationToken));
-            }
-
-            if (newStatus.Equals("Completed", StringComparison.OrdinalIgnoreCase))
-            {
-                await MaintenanceAlertHelper.InsertAlertAsync(
-                    connection, tenantId, current.VehicleId, "WorkOrderCompleted", "Info",
-                    "Work order completed", $"Work order #{request.Id} has been completed.", "WorkOrder", request.Id, cancellationToken);
-            }
-        }
-
-        return ApiResponse<bool>.SuccessResponse(true);
-    
-    }
-
+    /// <summary>Workshop and technician only; stage moves go through the lifecycle gates (see the handler).</summary>
     public async Task<ApiResponse<bool>> UpdateWorkOrderAsync(UpdateWorkOrderCommand request, CancellationToken cancellationToken = default)
     {
         var tenantId = tenantContext.GetRequiredTenantId();
         using var connection = dbFactory.CreateConnection();
 
-        var current = await connection.QuerySingleOrDefaultAsync<(string Status, int VehicleId)>(
-            new CommandDefinition(
-                "SELECT Status, VehicleId FROM WorkOrders WHERE Id = @Id AND TenantId = @TenantId AND IsDeleted = 0",
-                new { request.Id, TenantId = tenantId }, cancellationToken: cancellationToken));
-
-        if (string.IsNullOrEmpty(current.Status))
+        var status = await connection.ExecuteScalarAsync<string?>(new CommandDefinition(
+            "SELECT Status FROM WorkOrders WHERE Id = @Id AND TenantId = @TenantId AND IsDeleted = 0",
+            new { request.Id, TenantId = tenantId }, cancellationToken: cancellationToken));
+        if (status is null)
             throw new NotFoundException("WorkOrder", request.Id);
 
         var body = request.Body;
-        var newStatus = body.Status?.Trim();
-        if (!string.IsNullOrWhiteSpace(newStatus) &&
-            !MaintenanceValidation.CanTransition(current.Status, newStatus))
-            throw new ConflictException($"Cannot transition work order from {current.Status} to {newStatus}.");
+        if (body.WorkshopId is null && body.TechnicianId is null)
+            return ApiResponse<bool>.SuccessResponse(true);
+        if (!SheikhTravelSystem.Application.Features.MaintenanceModule.Lifecycle.WorkOrderStages.IsOpen(status))
+            throw new ConflictException("This work order is closed and can no longer change.");
 
-        var statusToSet = string.IsNullOrWhiteSpace(newStatus) ? current.Status : newStatus;
-        if (body.WorkshopId.HasValue && statusToSet.Equals("Open", StringComparison.OrdinalIgnoreCase))
-            statusToSet = "Assigned";
+        if (body.WorkshopId is > 0 && await connection.ExecuteScalarAsync<int?>(new CommandDefinition(
+                "SELECT 1 FROM Workshops WHERE Id = @Id AND TenantId = @TenantId AND IsDeleted = 0",
+                new { Id = body.WorkshopId, TenantId = tenantId }, cancellationToken: cancellationToken)) is null)
+            throw new NotFoundException("Workshop", body.WorkshopId.Value);
+        if (body.TechnicianId is > 0 && await connection.ExecuteScalarAsync<int?>(new CommandDefinition(
+                "SELECT 1 FROM Technicians WHERE Id = @Id AND TenantId = @TenantId AND IsDeleted = 0",
+                new { Id = body.TechnicianId, TenantId = tenantId }, cancellationToken: cancellationToken)) is null)
+            throw new NotFoundException("Technician", body.TechnicianId.Value);
 
         await connection.ExecuteAsync(new CommandDefinition("""
             UPDATE WorkOrders SET
                 WorkshopId = COALESCE(@WorkshopId, WorkshopId),
                 TechnicianId = COALESCE(@TechnicianId, TechnicianId),
-                Status = @Status,
                 UpdatedBy = @UpdatedBy,
                 UpdatedAt = GETUTCDATE()
             WHERE Id = @Id AND TenantId = @TenantId
@@ -978,14 +891,12 @@ public sealed class MaintenanceModuleRepository(
         {
             request.Id,
             TenantId = tenantId,
-            body.WorkshopId,
-            body.TechnicianId,
-            Status = statusToSet,
+            WorkshopId = body.WorkshopId is > 0 ? body.WorkshopId : null,
+            TechnicianId = body.TechnicianId is > 0 ? body.TechnicianId : null,
             UpdatedBy = currentUser.UserId?.ToString() ?? "system"
         }, cancellationToken: cancellationToken));
 
         return ApiResponse<bool>.SuccessResponse(true);
-    
     }
 
     public async Task<ApiResponse<WorkshopDto>> GetWorkshopByIdAsync(GetWorkshopByIdQuery request, CancellationToken cancellationToken = default)
@@ -1102,19 +1013,28 @@ public sealed class MaintenanceModuleRepository(
                 "SELECT BranchId, DepartmentId FROM Vehicles WHERE Id = @VehicleId AND TenantId = @TenantId",
                 new { body.VehicleId, TenantId = tenantId }, cancellationToken: cancellationToken));
 
+        // The driver defaults to whoever is assigned to the vehicle right now.
+        var driverId = body.DriverId is > 0 ? body.DriverId : await connection.ExecuteScalarAsync<int?>(new CommandDefinition("""
+            SELECT TOP 1 ah.DriverId FROM AssignmentHistory ah
+            INNER JOIN Drivers d ON d.Id = ah.DriverId AND d.TenantId = @TenantId AND d.IsDeleted = 0
+            WHERE ah.VehicleId = @VehicleId AND ah.TenantId = @TenantId AND ah.IsDeleted = 0 AND ah.Status = N'Active'
+            ORDER BY ah.StartAt DESC
+            """, new { body.VehicleId, TenantId = tenantId }, cancellationToken: cancellationToken));
+
         var id = await connection.ExecuteScalarAsync<int>(new CommandDefinition("""
             INSERT INTO MaintenanceRequests
                 (TenantId, RequestNumber, VehicleId, DriverId, BranchId, DepartmentId, RequestType, Priority, IssueCategory,
-                 Description, BreakdownLocation, DriverRemarks, PhotosJson, DocumentsJson, Status, CreatedBy, CreatedAt)
+                 Description, BreakdownLocation, DriverRemarks, PhotosJson, DocumentsJson, OdometerKm, Status, CreatedBy, CreatedAt)
             VALUES
                 (@TenantId, N'MR-PENDING', @VehicleId, @DriverId, @BranchId, @DepartmentId, @RequestType, @Priority, @IssueCategory,
-                 @Description, @BreakdownLocation, @DriverRemarks, @PhotosJson, @DocumentsJson, N'Open', @CreatedBy, GETUTCDATE());
+                 @Description, @BreakdownLocation, @DriverRemarks, @PhotosJson, @DocumentsJson, @OdometerKm, N'Open', @CreatedBy, GETUTCDATE());
             SELECT CAST(SCOPE_IDENTITY() AS INT);
             """, new
         {
             TenantId = tenantId,
             body.VehicleId,
-            body.DriverId,
+            DriverId = driverId,
+            body.OdometerKm,
             BranchId = vehicleMeta.BranchId,
             DepartmentId = vehicleMeta.DepartmentId,
             RequestType = body.RequestType.Trim(),
@@ -1218,7 +1138,9 @@ public sealed class MaintenanceModuleRepository(
             throw new ConflictException("This request has already been converted to a work order.");
 
         if (!MaintenanceRequestValidation.CanConvert(req.Status))
-            throw new ConflictException($"Cannot convert request in status {req.Status}.");
+            throw new ConflictException(req.Status.Equals("Open", StringComparison.OrdinalIgnoreCase) || req.Status.Equals("PendingApproval", StringComparison.OrdinalIgnoreCase)
+                ? "Approve the request before creating its work order."
+                : $"Cannot convert request in status {req.Status}.");
 
         var body = request.Body;
         var serviceType = body.ServiceTypeName ?? req.IssueCategory;
@@ -1231,11 +1153,11 @@ public sealed class MaintenanceModuleRepository(
                 INSERT INTO WorkOrders
                     (TenantId, WorkOrderNumber, RequestId, VehicleId, WorkshopId, TechnicianId,
                      ServiceTypeId, ServiceTypeName, StartDate, EstimatedCompletionDate,
-                     Priority, Notes, Status, CreatedBy, CreatedAt)
+                     Priority, Notes, Status, CurrencyCode, MaintenanceType, CreatedBy, CreatedAt)
                 VALUES
                     (@TenantId, N'WO-PENDING', @RequestId, @VehicleId, @WorkshopId, @TechnicianId,
                      @ServiceTypeId, @ServiceTypeName, @StartDate, @EstimatedCompletionDate,
-                     @Priority, @Description, N'Open', @CreatedBy, GETUTCDATE());
+                     @Priority, @Description, N'Requested', (SELECT TOP 1 c.CurrencyCode FROM (SELECT NULLIF(LTRIM(RTRIM(tb.CurrencyCode)), N'') AS CurrencyCode, 0 AS Pref FROM TenantBranding tb WHERE tb.TenantId = @TenantId UNION ALL SELECT NULLIF(LTRIM(RTRIM(b.CurrencyCode)), N''), 1 FROM Branches b WHERE b.TenantId = @TenantId AND b.IsActive = 1) c WHERE c.CurrencyCode IS NOT NULL ORDER BY c.Pref), N'Corrective', @CreatedBy, GETUTCDATE());
                 SELECT CAST(SCOPE_IDENTITY() AS INT);
                 """, new
             {
@@ -1256,13 +1178,24 @@ public sealed class MaintenanceModuleRepository(
             var woNumber = $"WO-{woId:D5}";
 
             await connection.ExecuteAsync(new CommandDefinition(
-                "UPDATE WorkOrders SET WorkOrderNumber = @No WHERE Id = @Id",
-                new { No = woNumber, Id = woId }, transaction: transaction, cancellationToken: cancellationToken));
+                "UPDATE WorkOrders SET WorkOrderNumber = @No WHERE Id = @Id AND TenantId = @TenantId",
+                new { No = woNumber, Id = woId, TenantId = tenantId }, transaction: transaction, cancellationToken: cancellationToken));
 
             await connection.ExecuteAsync(new CommandDefinition("""
                 UPDATE MaintenanceRequests SET WorkOrderId = @WorkOrderId, Status = N'Converted', UpdatedAt = GETUTCDATE()
                 WHERE Id = @Id AND TenantId = @TenantId
                 """, new { WorkOrderId = woId, request.Id, TenantId = tenantId },
+                transaction: transaction, cancellationToken: cancellationToken));
+
+            await connection.ExecuteAsync(new CommandDefinition("""
+                INSERT INTO WorkOrderLinks (TenantId, WorkOrderId, LinkType, RefId, Title, Detail)
+                SELECT @TenantId, @WorkOrderId, N'Request', r.Id, LEFT(CONCAT(r.RequestNumber, N' · ', r.IssueCategory), 300), LEFT(r.Description, 500)
+                FROM MaintenanceRequests r WHERE r.Id = @Id AND r.TenantId = @TenantId;
+                INSERT INTO WorkOrderActivity (TenantId, WorkOrderId, ActorUserId, ActorName, Action, Detail)
+                SELECT @TenantId, @WorkOrderId, @UserId, COALESCE((SELECT FullName FROM Users WHERE Id = @UserId AND TenantId = @TenantId), N'System'),
+                       N'Created from a request', r.RequestNumber
+                FROM MaintenanceRequests r WHERE r.Id = @Id AND r.TenantId = @TenantId;
+                """, new { WorkOrderId = woId, request.Id, TenantId = tenantId, UserId = currentUser.UserId },
                 transaction: transaction, cancellationToken: cancellationToken));
 
             transaction.Commit();
@@ -2002,13 +1935,13 @@ public sealed class MaintenanceModuleRepository(
             SELECT
                 (SELECT COUNT(*) FROM WorkOrders wo
                     WHERE wo.TenantId = @TenantId AND wo.IsDeleted = 0
-                      AND wo.Status IN (N'Draft', N'Open', N'Assigned')) AS [Open],
+                      AND wo.Status IN (N'Requested', N'Approved', N'Scheduled')) AS [Open],
                 (SELECT COUNT(*) FROM WorkOrders wo
                     WHERE wo.TenantId = @TenantId AND wo.IsDeleted = 0
-                      AND wo.Status IN (N'InProgress', N'WaitingParts')) AS [InProgress],
+                      AND wo.Status IN (N'InShop', N'QaCheck')) AS [InProgress],
                 (SELECT COUNT(*) FROM WorkOrders wo
                     WHERE wo.TenantId = @TenantId AND wo.IsDeleted = 0
-                      AND wo.Status IN (N'Completed', N'Closed')) AS [Completed],
+                      AND wo.Status = N'Closed') AS [Completed],
                 (SELECT COUNT(*) FROM WorkOrders wo
                     WHERE wo.TenantId = @TenantId AND wo.IsDeleted = 0
                       AND wo.Status = N'Cancelled') AS [Cancelled]
@@ -2103,7 +2036,7 @@ public sealed class MaintenanceModuleRepository(
                    wo.StartDate, wo.EstimatedCompletionDate, wo.CompletedAt,
                    wo.LaborCost, wo.PartsCost, wo.TotalCost,
                    wo.EstimatedLaborCost, wo.EstimatedPartsCost,
-                   wo.Status, wo.Priority, wo.Notes, wo.TechnicianNotes, wo.CreatedAt
+                   wo.Status, wo.Priority, wo.Notes, wo.TechnicianNotes, wo.CreatedAt, wo.CurrencyCode
             FROM WorkOrders wo
             INNER JOIN Vehicles v ON v.Id = wo.VehicleId
             LEFT JOIN MaintenanceRequests r ON r.Id = wo.RequestId
@@ -2135,7 +2068,7 @@ public sealed class MaintenanceModuleRepository(
             row.LaborCost, row.PartsCost, row.TotalCost,
             row.EstimatedLaborCost, row.EstimatedPartsCost,
             row.Status, row.Priority, row.Notes, row.TechnicianNotes, row.CreatedAt,
-            parts.ToList());
+            parts.ToList(), row.CurrencyCode);
         return ApiResponse<WorkOrderDetailDto>.SuccessResponse(detail);
     
     }
@@ -2397,50 +2330,6 @@ public sealed class MaintenanceModuleRepository(
     
     }
 
-    public async Task<ApiResponse<int>> CreateWorkOrderFromScheduleAsync(CreateWorkOrderFromScheduleCommand request, CancellationToken cancellationToken = default)
-    {
-        var tenantId = tenantContext.GetRequiredTenantId();
-        using var connection = dbFactory.CreateConnection();
-
-        var schedule = await connection.QuerySingleOrDefaultAsync<(
-            int VehicleId, int? ServiceTypeId, string ServiceTypeName, string Priority)>(
-            new CommandDefinition("""
-                SELECT VehicleId, ServiceTypeId, ServiceTypeName, Priority
-                FROM VehicleMaintenanceSchedules
-                WHERE Id = @Id AND TenantId = @TenantId AND IsDeleted = 0 AND IsActive = 1
-                """, new { Id = request.ScheduleId, TenantId = tenantId }, cancellationToken: cancellationToken));
-
-        if (string.IsNullOrEmpty(schedule.ServiceTypeName))
-            throw new NotFoundException("MaintenanceSchedule", request.ScheduleId);
-
-        var seq = await connection.ExecuteScalarAsync<int>(new CommandDefinition(
-            "SELECT COUNT(*) + 1 FROM WorkOrders WHERE TenantId = @TenantId",
-            new { TenantId = tenantId }, cancellationToken: cancellationToken));
-
-        var id = await connection.ExecuteScalarAsync<int>(new CommandDefinition("""
-            INSERT INTO WorkOrders
-                (TenantId, WorkOrderNumber, ScheduleId, VehicleId, ServiceTypeId, ServiceTypeName,
-                 Priority, Notes, Status, CreatedBy, CreatedAt)
-            VALUES
-                (@TenantId, @WorkOrderNumber, @ScheduleId, @VehicleId, @ServiceTypeId, @ServiceTypeName,
-                 @Priority, @Notes, N'Open', @CreatedBy, GETUTCDATE());
-            SELECT CAST(SCOPE_IDENTITY() AS INT);
-            """, new
-        {
-            TenantId = tenantId,
-            WorkOrderNumber = $"WO-{seq:D5}",
-            ScheduleId = request.ScheduleId,
-            schedule.VehicleId,
-            schedule.ServiceTypeId,
-            schedule.ServiceTypeName,
-            schedule.Priority,
-            Notes = $"Created from preventive schedule #{request.ScheduleId}",
-            CreatedBy = currentUser.UserId?.ToString() ?? "system"
-        }, cancellationToken: cancellationToken));
-
-        return ApiResponse<int>.SuccessResponse(id);
-    
-    }
 
     public async Task<ApiResponse<PartsInventoryStatsDto>> GetPartsInventoryStatsAsync(GetPartsInventoryStatsQuery request, CancellationToken cancellationToken = default)
     {
@@ -2499,7 +2388,7 @@ public sealed class MaintenanceModuleRepository(
                 CASE WHEN EXISTS (
                     SELECT 1 FROM WorkOrders wo
                     WHERE wo.VehicleId = v.Id AND wo.IsDeleted = 0
-                      AND wo.Status IN (N'Open', N'Assigned', N'InProgress', N'WaitingParts')
+                      AND wo.Status IN (N'Requested', N'Approved', N'Scheduled', N'InShop', N'QaCheck')
                 ) THEN N'Open' ELSE N'Completed' END AS RowStatus
             FROM Vehicles v
             LEFT JOIN Branches b ON b.Id = v.BranchId
@@ -2655,8 +2544,8 @@ public sealed class MaintenanceModuleRepository(
 
         var raw = await connection.QueryAsync<dynamic>(new CommandDefinition("""
             SELECT w.Id, w.Name AS WorkshopName, w.Rating,
-                SUM(CASE WHEN wo.Status = N'Completed' THEN 1 ELSE 0 END) AS CompletedCount,
-                SUM(CASE WHEN wo.Status IN (N'Open', N'Assigned', N'InProgress', N'WaitingParts') THEN 1 ELSE 0 END) AS OpenCount,
+                SUM(CASE WHEN wo.Status = N'Closed' THEN 1 ELSE 0 END) AS CompletedCount,
+                SUM(CASE WHEN wo.Status IN (N'Requested', N'Approved', N'Scheduled', N'InShop', N'QaCheck') THEN 1 ELSE 0 END) AS OpenCount,
                 AVG(CASE WHEN wo.CompletedAt IS NOT NULL THEN CAST(DATEDIFF(day, wo.CreatedAt, wo.CompletedAt) AS FLOAT) END) AS AvgDays,
                 ISNULL(SUM(wo.LaborCost + wo.PartsCost), 0) AS TotalCost
             FROM Workshops w
@@ -2763,7 +2652,7 @@ public sealed class MaintenanceModuleRepository(
             """, p, cancellationToken: ct));
 
         var woClauses = new List<string> { "wo.IsDeleted = 0", "wo.TenantId = @TenantId",
-            "wo.CreatedAt >= @From", "wo.CreatedAt < @To", "wo.Status = N'Completed'" };
+            "wo.CreatedAt >= @From", "wo.CreatedAt < @To", "wo.Status = N'Closed'" };
         if (vehicleId.HasValue) woClauses.Add("wo.VehicleId = @VehicleId");
         if (branchId.HasValue)
         {
@@ -2857,9 +2746,14 @@ public sealed class MaintenanceModuleRepository(
 
     internal static MaintenanceScheduleListItemDto MapListItem(ScheduleListRow row)
     {
-        var status = MaintenanceScheduleHelper.ComputeStatus(
-            row.IntervalType, row.DueDate, row.NextServiceMileage, row.NextDueEngineHours,
-            row.CurrentMileage, row.CurrentEngineHours);
+        // Program tasks are due on every dimension they have (km / months / engine hours, whichever first).
+        var interval = row.EveryKm is > 0 || row.EveryMonths is > 0 || row.EveryEngineHours is > 0
+            ? new SheikhTravelSystem.Application.Features.MaintenanceModule.Lifecycle.ServiceInterval(
+                row.EveryKm, row.EveryMonths, row.EveryEngineHours, row.DueSoonKm, row.DueSoonDays)
+            : SheikhTravelSystem.Application.Features.MaintenanceModule.Lifecycle.ServiceInterval.FromLegacy(row.IntervalType, row.IntervalValue);
+        var status = SheikhTravelSystem.Application.Features.MaintenanceModule.Lifecycle.ServiceTaskRules.Status(
+            new SheikhTravelSystem.Application.Features.MaintenanceModule.Lifecycle.ServiceDue(row.DueDate, row.NextServiceMileage, row.NextDueEngineHours),
+            row.CurrentMileage, row.CurrentEngineHours, DateTime.UtcNow, interval);
 
         return new MaintenanceScheduleListItemDto(
             row.Id, row.VehicleId, row.VehicleName, row.VehicleRegistration,

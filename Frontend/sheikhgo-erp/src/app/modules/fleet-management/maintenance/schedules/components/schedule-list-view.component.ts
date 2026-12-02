@@ -1,3 +1,4 @@
+import { TenantDatePipe } from '../../../../../shared/pipes/tenant-date.pipe';
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { MaintenanceScheduleListItem } from '../../../../../core/models/maintenance.model';
@@ -7,7 +8,7 @@ import { ScheduleActionMenuComponent } from './schedule-action-menu.component';
 @Component({
   selector: 'schedule-list-view',
   standalone: true,
-  imports: [DatePipe, DecimalPipe, ScheduleStatusBadgeComponent, ScheduleActionMenuComponent],
+  imports: [TenantDatePipe, DatePipe, DecimalPipe, ScheduleStatusBadgeComponent, ScheduleActionMenuComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="table-wrap">
@@ -40,7 +41,7 @@ import { ScheduleActionMenuComponent } from './schedule-action-menu.component';
                   —
                 }
               </td>
-              <td>{{ s.dueDate ? (s.dueDate | date:'mediumDate') : '—' }}</td>
+              <td>{{ s.dueDate ? (s.dueDate | tenantDate:'mediumDate') : '—' }}</td>
               <td>{{ s.serviceTypeName }}</td>
               <td><schedule-status-badge [status]="s.status" /></td>
               <td>

@@ -28,7 +28,7 @@ internal static class VehicleSql
         v.DepartmentId
         """;
 
-    internal const string ListFrom = """
+    internal const string ListFrom = $"""
         FROM Vehicles v
         OUTER APPLY (
             SELECT TOP 1 ah.DriverId
@@ -39,19 +39,7 @@ internal static class VehicleSql
         LEFT JOIN Drivers d ON d.Id = activeAssign.DriverId AND d.IsDeleted = 0
         LEFT JOIN GpsDevices gd ON gd.Id = v.GpsDeviceId AND gd.IsDeleted = 0
         LEFT JOIN VehicleCurrentLocation vcl ON vcl.VehicleId = v.Id
-        OUTER APPLY (
-            SELECT TOP 1 m.NextDueDate, m.NextDueMileage,
-                CASE
-                    WHEN m.NextDueDate IS NOT NULL AND m.NextDueDate < GETUTCDATE() THEN N'Service Due'
-                    WHEN m.Status IN (1, 2) THEN N'Service Due'
-                    ELSE NULL
-                END AS ServiceAlert
-            FROM Maintenance m
-            WHERE m.VehicleId = v.Id AND m.IsDeleted = 0
-            ORDER BY
-                CASE WHEN m.NextDueDate IS NOT NULL AND m.NextDueDate < GETUTCDATE() THEN 0 ELSE 1 END,
-                m.NextDueDate ASC
-        ) svc
+        {ServiceDueSql.VehicleServiceState}
         OUTER APPLY (
             SELECT TOP 1 vd.FileUrl
             FROM VehicleDocuments vd
@@ -110,7 +98,7 @@ internal static class VehicleSql
         svc.ServiceAlert AS ServiceAlert
         """;
 
-    internal const string DetailFrom = """
+    internal const string DetailFrom = $"""
         FROM Vehicles v
         LEFT JOIN Tenants t ON t.Id = v.TenantId
         OUTER APPLY (
@@ -124,19 +112,7 @@ internal static class VehicleSql
         LEFT JOIN TrackerModels tm ON tm.Id = gd.TrackerModelId
         LEFT JOIN TrackerBrands tb ON tb.Id = tm.TrackerBrandId
         LEFT JOIN VehicleCurrentLocation vcl ON vcl.VehicleId = v.Id
-        OUTER APPLY (
-            SELECT TOP 1 m.NextDueDate, m.NextDueMileage,
-                CASE
-                    WHEN m.NextDueDate IS NOT NULL AND m.NextDueDate < GETUTCDATE() THEN N'Service Due'
-                    WHEN m.Status IN (1, 2) THEN N'Service Due'
-                    ELSE NULL
-                END AS ServiceAlert
-            FROM Maintenance m
-            WHERE m.VehicleId = v.Id AND m.IsDeleted = 0
-            ORDER BY
-                CASE WHEN m.NextDueDate IS NOT NULL AND m.NextDueDate < GETUTCDATE() THEN 0 ELSE 1 END,
-                m.NextDueDate ASC
-        ) svc
+        {ServiceDueSql.VehicleServiceState}
         OUTER APPLY (
             SELECT TOP 1 vd.FileUrl
             FROM VehicleDocuments vd

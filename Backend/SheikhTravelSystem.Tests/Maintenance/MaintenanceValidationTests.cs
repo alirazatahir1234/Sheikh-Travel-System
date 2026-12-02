@@ -69,7 +69,9 @@ public class MaintenanceValidationTests
     }
 
     [Theory]
-    [InlineData("Open", true)]
+    [InlineData("Open", false)] // approval is never skipped (maintenance audit #3)
+    [InlineData("PendingApproval", false)]
+    [InlineData("InProgress", false)]
     [InlineData("Approved", true)]
     [InlineData("Rejected", false)]
     public void CanConvert_MatchesExpected(string status, bool expected)

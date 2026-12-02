@@ -4,7 +4,8 @@ using Microsoft.Extensions.Logging;
 using Dapper;
 using SheikhTravelSystem.Application.Common.Interfaces;
 using SheikhTravelSystem.Application.Features.MaintenanceModule;
-using SheikhTravelSystem.Infrastructure.Persistence.Repositories.Sql;
+using SheikhTravelSystem.Application.Common.Interfaces.Repositories;
+using SheikhTravelSystem.Application.Features.MaintenanceModule.Lifecycle;
 using SheikhTravelSystem.Infrastructure.Persistence.Repositories.Sql;
 
 namespace SheikhTravelSystem.Infrastructure.Services;
@@ -54,6 +55,7 @@ public class MaintenanceAlertHostedService(
         var dbFactory = scope.ServiceProvider.GetRequiredService<IDbConnectionFactory>();
         using var connection = dbFactory.CreateConnection();
 
+        // Platform scope: only the list of companies that have vehicles; every scan below is per company.
         var tenants = await connection.QueryAsync<int>(new CommandDefinition(
             "SELECT DISTINCT TenantId FROM Vehicles WHERE TenantId IS NOT NULL AND IsDeleted = 0",
             cancellationToken: cancellationToken));
@@ -63,105 +65,114 @@ public class MaintenanceAlertHostedService(
             await ScanSchedulesAsync(connection, tenantId, cancellationToken);
             await ScanComplianceAsync(connection, tenantId, cancellationToken);
         }
+
+        var service = scope.ServiceProvider.GetRequiredService<IMaintenanceServiceRepository>();
+        foreach (var tenantId in await service.TenantsWithAutoDraftAsync(cancellationToken))
+        {
+            var drafted = await service.AutoDraftDueWorkOrdersAsync(tenantId, DateTime.UtcNow, cancellationToken);
+            if (drafted > 0)
+                logger.LogInformation("Auto-drafted {Count} maintenance work orders for tenant {TenantId}", drafted, tenantId);
+        }
     }
 
+    /// <summary>One open alert per due task (not per vehicle); closed again once the task is no longer due.</summary>
     private static async Task ScanSchedulesAsync(System.Data.IDbConnection connection, int tenantId, CancellationToken ct)
     {
         var schedules = await connection.QueryAsync<ScheduleListRow>(new CommandDefinition(
             $"""
             SELECT {MaintenanceSql.ScheduleListSelect}
             {MaintenanceSql.ScheduleListFrom}
-            WHERE s.TenantId = @TenantId AND s.IsDeleted = 0 AND s.IsActive = 1
+            WHERE s.TenantId = @TenantId AND s.IsDeleted = 0 AND s.IsActive = 1 AND v.TenantId = @TenantId AND v.Status NOT IN (4, 5)
             """, new { TenantId = tenantId }, cancellationToken: ct));
 
         var today = DateTime.UtcNow.Date;
 
         foreach (var row in schedules)
         {
-            var status = MaintenanceScheduleHelper.ComputeStatus(
-                row.IntervalType, row.DueDate, row.NextServiceMileage, row.NextDueEngineHours,
-                row.CurrentMileage, row.CurrentEngineHours, today);
+            var due = new ServiceDue(row.DueDate, row.NextServiceMileage, row.NextDueEngineHours);
+            var interval = row.EveryKm is > 0 || row.EveryMonths is > 0 || row.EveryEngineHours is > 0
+                ? new ServiceInterval(row.EveryKm, row.EveryMonths, row.EveryEngineHours, row.DueSoonKm, row.DueSoonDays)
+                : ServiceInterval.FromLegacy(row.IntervalType, row.IntervalValue);
+            var status = ServiceTaskRules.Status(due, row.CurrentMileage, row.CurrentEngineHours, today, interval);
 
-            if (status is not (MaintenanceScheduleHelper.StatusDueSoon or MaintenanceScheduleHelper.StatusOverdue))
+            var open = (await connection.QueryAsync<(int Id, string Title)>(new CommandDefinition("""
+                SELECT Id, Title FROM MaintenanceAlerts
+                WHERE TenantId = @TenantId AND ReferenceType = N'Schedule' AND ReferenceId = @ScheduleId AND IsDismissed = 0
+                """, new { TenantId = tenantId, ScheduleId = row.Id }, cancellationToken: ct))).ToList();
+
+            if (status == ServiceTaskRules.Upcoming)
+            {
+                await DismissAsync(connection, tenantId, open.Select(o => o.Id), ct);
                 continue;
+            }
 
-            var exists = await connection.ExecuteScalarAsync<int>(new CommandDefinition("""
-                SELECT COUNT(*) FROM MaintenanceAlerts
-                WHERE TenantId = @TenantId AND VehicleId = @VehicleId AND AlertType = N'ServiceDue'
-                  AND ReferenceType = N'Schedule' AND IsDismissed = 0
-                  AND CreatedAt > DATEADD(DAY, -7, GETUTCDATE())
-                """, new { TenantId = tenantId, row.VehicleId }, cancellationToken: ct));
+            var overdue = status == ServiceTaskRules.Overdue;
+            var title = overdue ? $"{row.ServiceTypeName} overdue" : $"{row.ServiceTypeName} due soon";
+            if (open.Any(o => o.Title == title))
+            {
+                await DismissAsync(connection, tenantId, open.Where(o => o.Title != title).Select(o => o.Id), ct);
+                continue;
+            }
 
-            if (exists > 0) continue;
-
-            var overdue = status == MaintenanceScheduleHelper.StatusOverdue;
-            var severity = overdue ? "Critical" : "Warning";
-            var title = overdue ? "Service overdue" : "Service due soon";
-            var detail = MaintenanceScheduleHelper.IsMileageInterval(row.IntervalType) && row.NextServiceMileage.HasValue
-                ? $"{row.ServiceTypeName} for {row.VehicleName} due at {row.NextServiceMileage:N0} km (current {row.CurrentMileage:N0} km)"
-                : MaintenanceScheduleHelper.IsEngineHoursInterval(row.IntervalType) && row.NextDueEngineHours.HasValue
-                    ? $"{row.ServiceTypeName} for {row.VehicleName} due at {row.NextDueEngineHours:N0} hrs"
-                    : $"{row.ServiceTypeName} for {row.VehicleName} due {(row.DueDate?.ToString("yyyy-MM-dd") ?? "soon")}";
-
+            await DismissAsync(connection, tenantId, open.Select(o => o.Id), ct);
+            var detail = $"{row.ServiceTypeName} for {row.VehicleRegistration ?? row.VehicleName}: {ServiceTaskRules.DueText(due, row.CurrentMileage, today)}";
             await MaintenanceAlertHelper.InsertAlertAsync(
-                connection, tenantId, row.VehicleId, "ServiceDue", severity, title,
+                connection, tenantId, row.VehicleId, "ServiceDue", overdue ? "Critical" : "Warning", title,
                 detail, "Schedule", row.Id, ct);
         }
     }
 
+    /// <summary>
+    /// One open alert per vehicle document. The alert changes when the document passes a threshold, and closes when it
+    /// is renewed. Deleted vehicles are skipped.
+    /// </summary>
     private static async Task ScanComplianceAsync(System.Data.IDbConnection connection, int tenantId, CancellationToken ct)
     {
-        var thresholds = new[] { (30, "Warning"), (15, "Warning"), (7, "Critical"), (0, "Critical") };
-
-        foreach (var (days, severity) in thresholds)
-        {
-            var docs = await connection.QueryAsync<(int EntityId, string EntityType, string DocType, DateTime Expiry, string? VehicleName)>(
-                new CommandDefinition("""
-                    SELECT d.EntityId, d.EntityType, d.DocumentType, d.ExpiryDate,
-                           CASE WHEN d.EntityType = N'Vehicle' THEN v.Name ELSE NULL END
-                    FROM ComplianceDocuments d
-                    LEFT JOIN Vehicles v ON d.EntityType = N'Vehicle' AND v.Id = d.EntityId
-                    WHERE d.TenantId = @TenantId AND d.IsDeleted = 0 AND d.ExpiryDate IS NOT NULL
-                      AND d.EntityType = N'Vehicle'
-                      AND d.ExpiryDate <= DATEADD(DAY, @Days, GETUTCDATE())
-                      AND d.ExpiryDate > DATEADD(DAY, @Days - 1, GETUTCDATE())
-                    """, new { TenantId = tenantId, Days = days }, cancellationToken: ct));
-
-            foreach (var doc in docs)
-            {
-                var title = days == 0 ? $"{doc.DocType} expired" : $"{doc.DocType} expiring in {days} days";
-                await MaintenanceAlertHelper.InsertAlertAsync(
-                    connection, tenantId, doc.EntityId, "Compliance", severity, title,
-                    $"{doc.DocType} for vehicle {doc.VehicleName ?? doc.EntityId.ToString()} expires {doc.Expiry:yyyy-MM-dd}",
-                    "ComplianceDocument", null, ct);
-            }
-        }
-
-        var expired = await connection.QueryAsync<(int EntityId, string DocType, string? VehicleName, DateTime Expiry)>(
+        var docs = await connection.QueryAsync<(int Id, int VehicleId, string DocType, DateTime Expiry, string? Plate)>(
             new CommandDefinition("""
-                SELECT d.EntityId, d.DocumentType, v.Name, d.ExpiryDate
+                SELECT d.Id, d.EntityId, d.DocumentType, d.ExpiryDate, COALESCE(NULLIF(v.RegistrationNumber, N''), v.Name)
                 FROM ComplianceDocuments d
-                LEFT JOIN Vehicles v ON v.Id = d.EntityId
-                WHERE d.TenantId = @TenantId AND d.IsDeleted = 0 AND d.EntityType = N'Vehicle'
-                  AND d.ExpiryDate < GETUTCDATE()
+                INNER JOIN Vehicles v ON v.Id = d.EntityId AND v.TenantId = @TenantId AND v.IsDeleted = 0
+                WHERE d.TenantId = @TenantId AND d.IsDeleted = 0 AND d.EntityType = N'Vehicle' AND d.ExpiryDate IS NOT NULL
                 """, new { TenantId = tenantId }, cancellationToken: ct));
 
-        foreach (var doc in expired)
+        var today = DateTime.UtcNow.Date;
+        foreach (var doc in docs)
         {
-            var exists = await connection.ExecuteScalarAsync<int>(new CommandDefinition("""
-                SELECT COUNT(*) FROM MaintenanceAlerts
-                WHERE TenantId = @TenantId AND VehicleId = @VehicleId AND AlertType = N'Compliance'
-                  AND Title LIKE @Title AND IsDismissed = 0
-                """, new { TenantId = tenantId, VehicleId = doc.EntityId, Title = $"%{doc.DocType} expired%" },
-                cancellationToken: ct));
+            var open = (await connection.QueryAsync<(int Id, string Title)>(new CommandDefinition("""
+                SELECT Id, Title FROM MaintenanceAlerts
+                WHERE TenantId = @TenantId AND AlertType = N'Compliance' AND IsDismissed = 0
+                  AND ((ReferenceType = N'ComplianceDocument' AND ReferenceId = @DocId)
+                       OR (ReferenceId IS NULL AND VehicleId = @VehicleId AND Title LIKE @Prefix))
+                """, new { TenantId = tenantId, DocId = doc.Id, doc.VehicleId, Prefix = doc.DocType + " %" }, cancellationToken: ct))).ToList();
 
-            if (exists > 0) continue;
+            var wanted = MaintenanceAlertRules.ForDocument(doc.DocType, doc.Expiry, today);
+            if (wanted is null)
+            {
+                await DismissAsync(connection, tenantId, open.Select(o => o.Id), ct);
+                continue;
+            }
+            if (open.Any(o => o.Title == wanted.Title))
+            {
+                await DismissAsync(connection, tenantId, open.Where(o => o.Title != wanted.Title).Select(o => o.Id), ct);
+                continue;
+            }
 
+            await DismissAsync(connection, tenantId, open.Select(o => o.Id), ct);
+            var verb = doc.Expiry.Date < today ? "expired on" : "expires";
             await MaintenanceAlertHelper.InsertAlertAsync(
-                connection, tenantId, doc.EntityId, "Compliance", "Critical",
-                $"{doc.DocType} expired",
-                $"{doc.DocType} for {doc.VehicleName ?? doc.EntityId.ToString()} expired on {doc.Expiry:yyyy-MM-dd}",
-                "ComplianceDocument", null, ct);
+                connection, tenantId, doc.VehicleId, "Compliance", wanted.Severity, wanted.Title,
+                $"{doc.DocType} for {doc.Plate ?? doc.VehicleId.ToString()} {verb} {doc.Expiry:yyyy-MM-dd}",
+                "ComplianceDocument", doc.Id, ct);
         }
+    }
+
+    private static async Task DismissAsync(System.Data.IDbConnection connection, int tenantId, IEnumerable<int> ids, CancellationToken ct)
+    {
+        var list = ids.ToArray();
+        if (list.Length == 0) return;
+        await connection.ExecuteAsync(new CommandDefinition(
+            "UPDATE MaintenanceAlerts SET IsDismissed = 1 WHERE TenantId = @TenantId AND Id IN @Ids",
+            new { TenantId = tenantId, Ids = list }, cancellationToken: ct));
     }
 }

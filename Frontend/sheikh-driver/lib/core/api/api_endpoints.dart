@@ -87,6 +87,7 @@ abstract class ApiEndpoints {
   static const inspectionVehicles = '/driver-app/inspection/vehicles';
   static const inspectionHistory = '/driver-app/inspection/history';
   static const inspectionSubmit = '/driver-app/inspection';
+  static const driverReportIssue = '/driver-app/maintenance/report-issue';
 
   // Documents
   static const documents = '/driver-app/documents';
@@ -231,6 +232,9 @@ abstract class ApiEndpoints {
   static const workOrders = '/WorkOrders';
   static String workOrderById(int id) => '/WorkOrders/$id';
   static String workOrderStatus(int id) => '/WorkOrders/$id/status';
+  static String workOrderAdvance(int id) => '/Maintenance/work-orders/$id/advance';
+  static String workOrderApprove(int id) => '/Maintenance/work-orders/$id/approve';
+  static String workOrderCancel(int id) => '/Maintenance/work-orders/$id/cancel';
   static const workOrderStats = '/WorkOrders/stats';
 
   // Staff fuel

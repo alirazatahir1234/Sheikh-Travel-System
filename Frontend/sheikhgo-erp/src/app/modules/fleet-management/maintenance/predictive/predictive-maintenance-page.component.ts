@@ -1,3 +1,4 @@
+import { TenantDatePipe } from '../../../../shared/pipes/tenant-date.pipe';
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
@@ -10,7 +11,7 @@ import { apiErrorMessage } from '../../../../core/utils/api-error.util';
 @Component({
   selector: 'app-predictive-maintenance-page',
   standalone: true,
-  imports: [CommonModule, RouterLink, MatButtonModule, MatIconModule],
+  imports: [TenantDatePipe, CommonModule, RouterLink, MatButtonModule, MatIconModule],
   templateUrl: './predictive-maintenance-page.component.html',
   styleUrls: ['./predictive-maintenance-page.component.scss']
 })
@@ -27,9 +28,9 @@ export class PredictiveMaintenancePageComponent implements OnInit {
   load(): void {
     this.loading = true;
     this.error = null;
-    this.maintenance.getDashboard().subscribe({
-      next: dash => {
-        this.alerts = dash.predictiveAlerts ?? [];
+    this.maintenance.getPredictions().subscribe({
+      next: alerts => {
+        this.alerts = alerts ?? [];
         this.loading = false;
       },
       error: err => {

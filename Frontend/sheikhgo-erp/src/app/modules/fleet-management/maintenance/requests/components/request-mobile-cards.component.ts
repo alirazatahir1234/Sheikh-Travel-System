@@ -1,3 +1,4 @@
+import { TenantDatePipe } from '../../../../../shared/pipes/tenant-date.pipe';
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { MaintenanceRequest } from '../../../../../core/models/maintenance.model';
@@ -5,7 +6,7 @@ import { MaintenanceRequest } from '../../../../../core/models/maintenance.model
 @Component({
   selector: 'request-mobile-cards',
   standalone: true,
-  imports: [DatePipe],
+  imports: [TenantDatePipe, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="cards">
@@ -16,7 +17,7 @@ import { MaintenanceRequest } from '../../../../../core/models/maintenance.model
             <span class="status status--{{ r.status.toLowerCase() }}">{{ r.status }}</span>
           </div>
           <p class="vehicle">{{ r.vehicleName }} @if (r.vehicleRegistration) { · {{ r.vehicleRegistration }} }</p>
-          <p class="meta">{{ r.issueCategory }} · {{ r.requestType }} · {{ r.priority }} · {{ r.requestDate | date:'MMM d' }}</p>
+          <p class="meta">{{ r.issueCategory }} · {{ r.requestType }} · {{ r.priority }} · {{ r.requestDate | tenantDate:'MMM d' }}</p>
         </button>
       } @empty {
         <p class="empty">No requests found.</p>

@@ -14,7 +14,8 @@ public static class MaintenanceSql
         wo.EstimatedLaborCost, wo.EstimatedPartsCost,
         wo.WorkshopId, w.Name AS WorkshopName,
         wo.TechnicianId, t.FullName AS TechnicianName,
-        wo.StartDate, wo.EstimatedCompletionDate, wo.CompletedAt, wo.CreatedAt
+        wo.StartDate, wo.EstimatedCompletionDate, wo.CompletedAt, wo.CreatedAt,
+        wo.CurrencyCode, wo.WaitingParts
         """;
 
     public const string WorkOrderListFrom = """
@@ -33,7 +34,8 @@ public static class MaintenanceSql
         r.PhotosJson, r.DocumentsJson,
         b.Name AS BranchName, dep.Name AS DepartmentName,
         r.RejectionReason,
-        r.ApprovedBy, r.ApprovedAt, r.RejectedBy, r.RejectedAt
+        r.ApprovedBy, r.ApprovedAt, r.RejectedBy, r.RejectedAt,
+        r.OdometerKm
         """;
 
     public const string ScheduleListSelect = """
@@ -41,7 +43,8 @@ public static class MaintenanceSql
         v.CurrentMileage, s.NextDueMileage AS NextServiceMileage, s.NextDueDate AS DueDate,
         s.ServiceTypeName, s.IntervalType, s.IntervalValue, s.Priority, s.IsActive,
         v.CurrentEngineHours, s.NextDueEngineHours,
-        s.LastServiceMileage, s.LastServiceDate, s.LastServiceEngineHours
+        s.LastServiceMileage, s.LastServiceDate, s.LastServiceEngineHours,
+        s.EveryKm, s.EveryMonths, s.EveryEngineHours, s.DueSoonKm, s.DueSoonDays
         """;
 
     public const string ScheduleListFrom = """
@@ -97,7 +100,7 @@ public static class MaintenanceSql
         LEFT JOIN Workshops w ON w.Id = wo.WorkshopId AND w.IsDeleted = 0
         LEFT JOIN Technicians t ON t.Id = wo.TechnicianId AND t.IsDeleted = 0
         LEFT JOIN MaintenanceRequests req ON req.Id = wo.RequestId AND req.IsDeleted = 0
-        WHERE wo.IsDeleted = 0 AND wo.TenantId = @TenantId AND wo.Status = N'Completed'
+        WHERE wo.IsDeleted = 0 AND wo.TenantId = @TenantId AND wo.Status = N'Closed'
           AND NOT EXISTS (
               SELECT 1 FROM Maintenance m2
               WHERE m2.WorkOrderId = wo.Id AND m2.IsDeleted = 0)

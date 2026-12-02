@@ -93,6 +93,33 @@ export const ASSIGNMENT_ROUTES: Routes = [
   },
 ];
 
+/**
+ * Service (maintenance redesign) at /fleet/service, inside the ERP layout like the screens above
+ * (app-routing.module.ts mounts it before /fleet and guards it with Maintenance.View).
+ */
+export const SERVICE_ROUTES: Routes = [
+  {
+    path: '',
+    loadComponent: host,
+    children: [
+      {
+        path: '',
+        loadComponent: () => import('./service/service-layout.component').then((m) => m.ServiceLayoutComponent),
+        children: [
+          { path: '', title: 'Service · Overview', loadComponent: () => import('./service/command-center.page').then((m) => m.ServiceCommandCenterPage) },
+          { path: 'work-orders', title: 'Service · Work orders', loadComponent: () => import('./service/work-orders.page').then((m) => m.ServiceWorkOrdersPage) },
+          { path: 'requests', title: 'Service · Requests', loadComponent: () => import('./service/requests.page').then((m) => m.ServiceRequestsPage) },
+          { path: 'programs', title: 'Service · Schedules', loadComponent: () => import('./service/programs.page').then((m) => m.ServiceProgramsPage) },
+          { path: 'predictions', title: 'Service · AI predictions', loadComponent: () => import('./service/predictions.page').then((m) => m.ServicePredictionsPage) },
+          { path: 'settings', title: 'Service · Settings', loadComponent: () => import('./service/settings.page').then((m) => m.ServiceSettingsPage) },
+        ],
+      },
+      { path: 'vehicles/:id', title: 'Vehicle health · SheikhGo Nexus', loadComponent: () => import('./service/vehicle-health.page').then((m) => m.ServiceVehicleHealthPage) },
+      { path: 'work-orders/:id', title: 'Work order · SheikhGo Nexus', loadComponent: () => import('./service/work-order.page').then((m) => m.ServiceWorkOrderPage) },
+    ],
+  },
+];
+
 /** Where an address of the earlier /fleet-v2 preview lives now (segments after /fleet-v2). */
 export function fleetV2Target(segments: string[]): string[] {
   const [first, ...rest] = segments;
@@ -100,6 +127,7 @@ export function fleetV2Target(segments: string[]): string[] {
   if (first === 'assignments') return ['/fleet/assignments', ...rest];
   if (first === 'alerts') return ['/vehicles', 'alerts'];
   if (first === 'vehicles') return ['/vehicles', ...rest];
+  if (first === 'service') return ['/fleet/service', ...rest];
   return ['/vehicles'];
 }
 

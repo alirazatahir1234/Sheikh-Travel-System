@@ -46,22 +46,22 @@ export interface UpdateMaintenanceStatusRequest {
 
 // ── Fleet Maintenance Module ──────────────────────────────────────────────────
 
+/** The six work order stages (API: WorkOrderStages). Every stage has a gate; nothing skips a stage. */
 export type WorkOrderStatus =
-  | 'Draft' | 'Open' | 'Assigned' | 'InProgress' | 'WaitingParts' | 'Completed' | 'Closed' | 'Cancelled';
+  | 'Requested' | 'Approved' | 'Scheduled' | 'InShop' | 'QaCheck' | 'Closed' | 'Cancelled';
 
 export const WorkOrderStatusLabels: Record<WorkOrderStatus, string> = {
-  Draft: 'Draft',
-  Open: 'Open',
-  Assigned: 'Assigned',
-  InProgress: 'In Progress',
-  WaitingParts: 'Waiting Parts',
-  Completed: 'Completed',
+  Requested: 'Requested',
+  Approved: 'Approved',
+  Scheduled: 'Scheduled',
+  InShop: 'In shop',
+  QaCheck: 'QA check',
   Closed: 'Closed',
   Cancelled: 'Cancelled'
 };
 
 export const WORK_ORDER_WORKFLOW_STEPS = [
-  'Draft', 'Open', 'Assigned', 'InProgress', 'Completed', 'Closed'
+  'Requested', 'Approved', 'Scheduled', 'InShop', 'QaCheck', 'Closed'
 ] as const;
 
 export type MaintenanceType = 'Preventive' | 'Corrective' | 'Emergency';

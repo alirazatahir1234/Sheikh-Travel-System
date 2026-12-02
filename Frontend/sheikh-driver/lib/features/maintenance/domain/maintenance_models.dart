@@ -1,3 +1,4 @@
+import 'work_order_stages.dart';
 class MaintenanceKpis {
   const MaintenanceKpis({
     required this.totalVehicles,
@@ -351,8 +352,8 @@ class MaintenanceRequestItem {
   }
 
   bool get canApprove => status == 'Open' || status == 'PendingApproval';
-  bool get canConvert =>
-      status == 'Approved' || status == 'Open' || status == 'PendingApproval';
+  /// Only an approved request becomes a work order (approval is never skipped).
+  bool get canConvert => status == 'Approved';
 }
 
 class WorkOrderPartUsage {
@@ -462,8 +463,8 @@ class WorkOrderItem {
     );
   }
 
-  bool get canComplete =>
-      status != 'Completed' && status != 'Closed' && status != 'Cancelled';
+  /// Still moving through the stages (not Closed / Cancelled).
+  bool get canComplete => isWorkOrderOpen(status);
 }
 
 class MaintenanceScheduleItem {
