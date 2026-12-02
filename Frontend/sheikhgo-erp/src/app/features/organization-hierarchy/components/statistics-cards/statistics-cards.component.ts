@@ -8,9 +8,10 @@ import { Branch } from '../../models/organization.models';
 
 interface StatCard {
   label: string;
-  value: number;
+  /** Null = the API does not report this per branch yet; rendered as an honest "—". */
+  value: number | null;
   suffix?: string;
-  icon: 'users' | 'vehicles' | 'drivers' | 'compliance';
+  icon: 'users' | 'vehicles' | 'drivers' | 'compliance' | 'departments';
 }
 
 @Component({
@@ -23,14 +24,18 @@ interface StatCard {
       @for (stat of stats(); track stat.label) {
         <div class="bg-surface-alt rounded-lg border border-border p-3 md:p-4">
           <div class="flex items-center justify-between mb-2">
-            <span class="text-xs font-semibold text-text-muted uppercase tracking-wide">
+            <span class="text-xs font-semibold text-text-muted uppercase tracking-wide truncate">
               {{ stat.label }}
             </span>
           </div>
           <div class="flex items-end justify-between gap-2">
-            <span class="text-xl md:text-2xl font-bold text-text">
-              {{ stat.value }}{{ stat.suffix || '' }}
-            </span>
+            @if (stat.value !== null) {
+              <span class="text-xl md:text-2xl font-bold text-text">
+                {{ stat.value }}{{ stat.suffix || '' }}
+              </span>
+            } @else {
+              <span class="text-xl md:text-2xl font-bold text-text-soft" title="Not tracked per branch yet">—</span>
+            }
             <div [class]="getIconContainerClass(stat.icon)">
               @switch (stat.icon) {
                 @case ('users') {
@@ -47,6 +52,11 @@ interface StatCard {
                 @case ('drivers') {
                   <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                  </svg>
+                }
+                @case ('departments') {
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
                   </svg>
                 }
                 @case ('compliance') {
@@ -68,10 +78,11 @@ export class StatisticsCardsComponent {
   stats(): StatCard[] {
     const b = this.branch();
     return [
-      { label: 'Users', value: b.userCount, icon: 'users' },
+      { label: 'Staff', value: b.userCount, icon: 'users' },
+      { label: 'Departments', value: b.departmentCount, icon: 'departments' },
+      // Null when the API predates per-branch counts — rendered as "—", never as a fake 0.
       { label: 'Vehicles', value: b.vehicleCount, icon: 'vehicles' },
       { label: 'Drivers', value: b.driverCount, icon: 'drivers' },
-      { label: 'Compliance', value: b.complianceScore, suffix: '%', icon: 'compliance' },
     ];
   }
 
@@ -85,6 +96,8 @@ export class StatisticsCardsComponent {
       case 'drivers':
         return `${base} bg-amber-50 text-amber-600`;
       case 'compliance':
+        return `${base} bg-emerald-50 text-emerald-600`;
+      case 'departments':
         return `${base} bg-emerald-50 text-emerald-600`;
       default:
         return `${base} bg-gray-50 text-gray-600`;

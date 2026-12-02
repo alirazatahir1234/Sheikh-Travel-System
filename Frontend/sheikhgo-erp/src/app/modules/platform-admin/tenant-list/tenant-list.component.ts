@@ -30,9 +30,13 @@ import {
 } from '../../../core/models/platform.model';
 import { apiErrorMessage } from '../../../core/utils/api-error.util';
 
+type HealthTab = 'all' | 'Healthy' | 'Trial Ending' | 'Expired' | 'Suspended';
+type ListView = 'table' | 'grid';
+const VIEW_KEY = 'sg.companies.view';
+
 interface TenantFilters {
   search: string;
-  status: string;
+  status: HealthTab;
   country: string;
   tenantType: string;
   module: string;
@@ -46,7 +50,27 @@ interface TenantFilters {
   styleUrls: ['./tenant-list.component.scss']
 })
 export class TenantListComponent implements OnInit {
-  @ViewChild(MatPaginator) paginator?: MatPaginator;
+  /**
+   * The paginator lives inside an *ngIf, so it is created after data loads and
+   * re-created when filters empty/refill the list. A setter re-attaches it every
+   * time; the old setTimeout attach left the range label stuck on "0 of 0".
+   */
+  paginator?: MatPaginator;
+  @ViewChild(MatPaginator) set paginatorRef(p: MatPaginator | undefined) {
+    this.paginator = p;
+    if (p && this.dataSource.paginator !== p) this.dataSource.paginator = p;
+  }
+
+  readonly healthTabs: { id: HealthTab; label: string }[] = [
+    { id: 'all', label: 'All' },
+    { id: 'Healthy', label: 'Healthy' },
+    { id: 'Trial Ending', label: 'Renewal due' },
+    { id: 'Expired', label: 'Expired' },
+    { id: 'Suspended', label: 'Suspended' }
+  ];
+  view: ListView = this.loadView();
+  quickView: Tenant | null = null;
+  quickViewOpen = false;
 
   loading = true;
   tenants: Tenant[] = [];
@@ -64,7 +88,7 @@ export class TenantListComponent implements OnInit {
 
   filters: TenantFilters = {
     search: '',
-    status: 'all',
+    status: 'all' as HealthTab,
     country: 'all',
     tenantType: 'all',
     module: 'all',
@@ -98,8 +122,8 @@ export class TenantListComponent implements OnInit {
     this.dataSource.filterPredicate = (tenant, raw) => this.matchesFilters(tenant, raw);
     this.canViewSubscriptions = this.auth.hasPermission(SUBSCRIPTION_PERMISSIONS.view);
     this.displayedColumns = this.canViewSubscriptions
-      ? ['select', 'tenant', 'type', 'country', 'modules', 'plan', 'subscription', 'usage', 'health', 'actions']
-      : ['select', 'tenant', 'type', 'country', 'modules', 'plan', 'usage', 'health', 'actions'];
+      ? ['select', 'tenant', 'plan', 'subscription', 'fleet', 'usage', 'modules', 'country', 'health', 'actions']
+      : ['select', 'tenant', 'plan', 'fleet', 'usage', 'modules', 'country', 'health', 'actions'];
   }
 
   subscriptionOf(tenant: Tenant): SubscriptionListRow | null {
@@ -141,7 +165,6 @@ export class TenantListComponent implements OnInit {
         this.modules = modules;
         this.dataSource.data = tenants;
         this.applyFilters();
-        setTimeout(() => { if (this.paginator) this.dataSource.paginator = this.paginator; });
         this.loading = false;
       },
       error: (err) => {
@@ -174,8 +197,7 @@ export class TenantListComponent implements OnInit {
       if (!haystack.includes(q)) return false;
     }
 
-    if (f.status === 'active' && !tenant.isActive) return false;
-    if (f.status === 'inactive' && tenant.isActive) return false;
+    if (f.status !== 'all' && tenantHealthStatus(tenant) !== f.status) return false;
 
     if (f.country !== 'all' && (tenant.country ?? '') !== f.country) return false;
 
@@ -241,23 +263,52 @@ export class TenantListComponent implements OnInit {
     this.selectedRow = tenant;
   }
 
+  /** Suspend asks for a reason first (drawer); activate goes straight through. Both are audited server-side. */
   toggleActive(tenant: Tenant): void {
     if (!this.canManage) {
       this.toast.error('You do not have permission to update companies.');
       return;
     }
-    this.platform.updateTenant(tenant.id, {
-      name: tenant.name,
-      subscriptionPlan: tenant.subscriptionPlan ?? undefined,
-      isActive: !tenant.isActive
-    }).subscribe({
-      next: () => {
-        tenant.isActive = !tenant.isActive;
-        this.dataSource.data = [...this.tenants];
-        this.applyFilters();
-        this.toast.success(tenant.isActive ? 'Company activated.' : 'Company suspended.');
-      },
-      error: (err) => this.toast.error(apiErrorMessage(err, 'Update failed.'))
+    if (tenant.isActive) {
+      this.suspendTargets = [tenant];
+      this.suspendOpen = true;
+    } else {
+      this.applyStatus([tenant], true, null);
+    }
+  }
+
+  suspendTargets: Tenant[] = [];
+  suspendOpen = false;
+  statusBusy = false;
+
+  get suspendNames(): string[] {
+    return this.suspendTargets.map(t => t.name);
+  }
+
+  onSuspendConfirmed(reason: string): void {
+    this.applyStatus(this.suspendTargets, false, reason);
+  }
+
+  private applyStatus(targets: Tenant[], activate: boolean, reason: string | null): void {
+    if (!targets.length || this.statusBusy) return;
+    this.statusBusy = true;
+    forkJoin(targets.map(t => this.platform.setTenantStatus(t.id, activate, reason).pipe(
+      map(() => ({ t, ok: true, err: null as unknown })),
+      catchError(err => of({ t, ok: false, err: err as unknown }))
+    ))).subscribe(results => {
+      this.statusBusy = false;
+      this.suspendOpen = false;
+      const done = results.filter(r => r.ok);
+      done.forEach(r => { r.t.isActive = activate; });
+      this.dataSource.data = [...this.tenants];
+      this.applyFilters();
+      const verb = activate ? 'activated' : 'suspended';
+      const failed = results.filter(r => !r.ok);
+      if (failed.length) {
+        this.toast.error(`${done.length} ${verb}, ${failed.length} failed: ${apiErrorMessage(failed[0].err, 'Update failed.')}`);
+      } else {
+        this.toast.success(done.length === 1 ? `${done[0].t.name} ${verb}.` : `${done.length} companies ${verb}.`);
+      }
     });
   }
 
@@ -319,39 +370,14 @@ export class TenantListComponent implements OnInit {
     }
     const targets = this.tenants.filter(t => this.selectedIds.has(t.id) && t.isActive !== active);
     if (!targets.length) {
-      this.toast.warning('No companies selected for this action.');
+      this.toast.warning(active ? 'Selected companies are already active.' : 'Selected companies are already suspended.');
       return;
     }
-
-    let done = 0;
-    let failed = 0;
-    targets.forEach(tenant => {
-      this.platform.updateTenant(tenant.id, {
-        name: tenant.name,
-        subscriptionPlan: tenant.subscriptionPlan ?? undefined,
-        isActive: active
-      }).subscribe({
-        next: () => {
-          tenant.isActive = active;
-          done++;
-          if (done + failed === targets.length) this.finishBulk(done, failed, active);
-        },
-        error: () => {
-          failed++;
-          if (done + failed === targets.length) this.finishBulk(done, failed, active);
-        }
-      });
-    });
-  }
-
-  private finishBulk(done: number, failed: number, active: boolean): void {
-    this.dataSource.data = [...this.tenants];
-    this.applyFilters();
-    const action = active ? 'activated' : 'suspended';
-    if (failed) {
-      this.toast.error(`${done} company(ies) ${action}, ${failed} failed.`);
+    if (active) {
+      this.applyStatus(targets, true, null);
     } else {
-      this.toast.success(`${done} company(ies) ${action}.`);
+      this.suspendTargets = targets;
+      this.suspendOpen = true;
     }
   }
 
@@ -412,6 +438,136 @@ export class TenantListComponent implements OnInit {
     } else {
       void this.router.navigate(['/platform/subscriptions']);
     }
+  }
+
+  // ---------- Redesign helpers ----------
+
+  setTab(tab: HealthTab): void {
+    this.filters.status = tab;
+    this.applyFilters();
+  }
+
+  readonly healthColors: Record<Exclude<HealthTab, 'all'>, string> = {
+    'Healthy': '#0f766e',
+    'Trial Ending': '#f59e0b',
+    'Expired': '#e11d48',
+    'Suspended': '#94a3b8'
+  };
+
+  /** Segments of the health roster bar — one per health state that has companies. */
+  get rosterSegments(): { id: Exclude<HealthTab, 'all'>; label: string; count: number; color: string; pct: number }[] {
+    const total = this.tenants.length || 1;
+    return this.healthTabs
+      .filter((t): t is { id: Exclude<HealthTab, 'all'>; label: string } => t.id !== 'all')
+      .map(t => {
+        const count = this.tabCount(t.id);
+        return { id: t.id, label: t.label, count, color: this.healthColors[t.id], pct: (count / total) * 100 };
+      });
+  }
+
+  toggleTab(tab: HealthTab): void {
+    this.setTab(this.filters.status === tab ? 'all' : tab);
+  }
+
+  tabCount(tab: HealthTab): number {
+    if (tab === 'all') return this.tenants.length;
+    return this.tenants.filter(t => tenantHealthStatus(t) === tab).length;
+  }
+
+  get hasActiveFilters(): boolean {
+    const f = this.filters;
+    return !!f.search.trim() || f.country !== 'all' || f.tenantType !== 'all' || f.module !== 'all' || f.plan !== 'all';
+  }
+
+  clearFilters(): void {
+    this.filters = { ...this.filters, search: '', country: 'all', tenantType: 'all', module: 'all', plan: 'all' };
+    this.applyFilters();
+  }
+
+  setView(view: ListView): void {
+    this.view = view;
+    try { localStorage.setItem(VIEW_KEY, view); } catch { /* storage unavailable */ }
+  }
+
+  private loadView(): ListView {
+    try { return localStorage.getItem(VIEW_KEY) === 'grid' ? 'grid' : 'table'; } catch { return 'table'; }
+  }
+
+  openQuickView(tenant: Tenant): void {
+    this.quickView = tenant;
+    this.quickViewOpen = true;
+  }
+
+  /** Row click opens the quick view, but not when the click came from a control inside the row. */
+  onRowClick(tenant: Tenant, event: MouseEvent): void {
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('button, a, input, mat-checkbox, .mat-mdc-checkbox')) return;
+    this.openQuickView(tenant);
+  }
+
+  /** True for alert/event toggles that are stored alongside real modules (ALERT_*). */
+  isAlertCode(code: string): boolean {
+    const def = this.moduleDef(code);
+    return code.toUpperCase().startsWith('ALERT_') || (def?.category ?? '').toLowerCase().includes('alert');
+  }
+
+  moduleName(code: string): string {
+    const def = this.moduleDef(code);
+    if (def) return def.displayName?.trim() || def.name;
+    const known = formatModuleBadge(code);
+    if (known !== code) return known;
+    return code.replace(/^ALERT_/i, '').toLowerCase().split('_')
+      .map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+  }
+
+  productModules(tenant: Tenant): string[] {
+    return tenantModuleList(tenant).filter(c => !this.isAlertCode(c));
+  }
+
+  alertModules(tenant: Tenant): string[] {
+    return tenantModuleList(tenant).filter(c => this.isAlertCode(c));
+  }
+
+  moduleTooltip(tenant: Tenant): string {
+    return this.productModules(tenant).map(c => this.moduleName(c)).join(', ');
+  }
+
+  fleetUsage(tenant: Tenant): { used: number; max: number | null; pct: number } {
+    const used = tenant.activeVehicleCount ?? 0;
+    const max = tenant.maxVehicles && tenant.maxVehicles > 0 ? tenant.maxVehicles : null;
+    return { used, max, pct: max ? Math.min(100, Math.round((used / max) * 100)) : 0 };
+  }
+
+  meterClass(pct: number): string {
+    if (pct >= 95) return 'oc-meter__fill--danger';
+    if (pct >= 80) return 'oc-meter__fill--warn';
+    return '';
+  }
+
+  healthPill(health: TenantHealthStatus): string {
+    switch (health) {
+      case 'Healthy': return 'oc-pill--ok';
+      case 'Trial Ending': return 'oc-pill--warn';
+      case 'Expired': return 'oc-pill--danger';
+      default: return 'oc-pill--muted';
+    }
+  }
+
+  healthLabel(health: TenantHealthStatus): string {
+    return health === 'Trial Ending' ? 'Renewal due' : health;
+  }
+
+  openHierarchy(tenant: Tenant): void {
+    void this.router.navigate(['/platform/organization-designer'], { queryParams: { tenantId: tenant.id } });
+  }
+
+  openBranches(tenant: Tenant): void {
+    void this.router.navigate(['/platform/branches'], { queryParams: { tenantId: tenant.id } });
+  }
+
+  private moduleDef(code: string): TenantModuleDefinition | undefined {
+    const c = code.toUpperCase();
+    return this.modules.find(m => m.code.toUpperCase() === c || (m.legacyKeys ?? []).some(k => k.toUpperCase() === c));
   }
 
   planFor(tenant: Tenant): TenantPlanMeta {

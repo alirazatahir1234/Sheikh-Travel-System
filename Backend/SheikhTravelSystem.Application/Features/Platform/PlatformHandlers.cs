@@ -608,7 +608,9 @@ public class GetOrganizationTreeQueryHandler(
 
         var branchDtos = branches.Select(b => new OrganizationBranchDto(
             b.Id, b.ParentBranchId, b.BranchCode, b.Name, b.BranchType, b.City, b.Country, b.IsActive, b.Status,
-            deptLookup[b.Id].Select(d => new OrganizationDepartmentDto(d.Id, d.BranchId, d.Name, d.DepartmentHeadName, d.StaffCount, d.IsActive)).ToList()
+            deptLookup[b.Id].Select(d => new OrganizationDepartmentDto(d.Id, d.BranchId, d.Name, d.DepartmentHeadName, d.StaffCount, d.IsActive)).ToList(),
+            b.VehicleCount,
+            b.DriverCount
         )).ToList();
 
         var unassignedDepts = deptLookup[null]

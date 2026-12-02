@@ -1,19 +1,18 @@
-import { Component, OnInit, ViewChild } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { AbstractControl, FormBuilder, ValidationErrors, Validators } from '@angular/forms';
-import { MatPaginator } from '@angular/material/paginator';
+import { catchError, combineLatest, distinctUntilChanged, forkJoin, map, Observable, of, startWith, Subject, switchMap, takeUntil } from 'rxjs';
+import { ActivatedRoute } from '@angular/router';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
-import { MatTableDataSource } from '@angular/material/table';
+import { UiConfirmService } from '../../../shared/components/ui/confirm-dialog/ui-confirm.service';
 import { PlatformService } from '../../../core/services/platform.service';
+import { TenantContextService } from '../../../core/services/tenant-context.service';
 import { UserService } from '../../../core/services/user.service';
-import { Department } from '../../../core/models/platform.model';
+import { Branch, Department, normalizeBranch } from '../../../core/models/platform.model';
 import { apiErrorMessage } from '../../../core/utils/api-error.util';
 
 type DeptStatusFilter = 'all' | 'active' | 'inactive';
-
-interface DepartmentFilters {
-  search: string;
-  status: DeptStatusFilter;
-}
+/** 'all' | 'none' (not linked to a branch) | branch id as string */
+type BranchFilter = string;
 
 interface ManagerOption {
   id: number;
@@ -32,62 +31,128 @@ function requiredTrimmed(control: AbstractControl): ValidationErrors | null {
   templateUrl: './department-list.component.html',
   styleUrls: ['./department-list.component.scss']
 })
-export class DepartmentListComponent implements OnInit {
-  private _paginator?: MatPaginator;
-
-  /** Re-bind whenever *ngIf recreates the paginator after filter changes. */
-  @ViewChild(MatPaginator)
-  set paginator(p: MatPaginator | undefined) {
-    this._paginator = p;
-    if (p) {
-      this.dataSource.paginator = p;
-    }
-  }
-
+export class DepartmentListComponent implements OnInit, OnDestroy {
   loading = true;
   saving = false;
-  showFilters = false;
   /** Row id with an in-flight activate/deactivate or delete. */
   busyId: number | null = null;
-  /** When set, sidebar form updates this department instead of creating. */
+  /** When set, the drawer updates this department instead of creating. */
   editingId: number | null = null;
+  drawerOpen = false;
+  /** Platform user without a concrete company picked in the header. */
+  needsCompany = false;
+  /** Concrete company for tenant-scoped endpoints (null for ordinary tenant users). */
+  tenantId: number | null = null;
+
   managers: ManagerOption[] = [];
   departments: Department[] = [];
-  dataSource = new MatTableDataSource<Department>([]);
-  readonly pageSize = 5;
-  readonly displayedColumns = ['name', 'staffCount', 'status', 'actions'];
+  branches: Branch[] = [];
 
-  filters: DepartmentFilters = {
-    search: '',
-    status: 'all'
-  };
+  search = '';
+  status: DeptStatusFilter = 'all';
+  branchFilter: BranchFilter = 'all';
 
-  form;
+  readonly form;
+
+  private readonly destroy$ = new Subject<void>();
+  private readonly reload$ = new Subject<void>();
 
   constructor(
     private fb: FormBuilder,
     private platform: PlatformService,
     private userService: UserService,
-    private toast: UiToastService
+    private toast: UiToastService,
+    private confirm: UiConfirmService,
+    private tenantContext: TenantContextService,
+    private route: ActivatedRoute
   ) {
     this.form = this.fb.group({
       name: ['', [requiredTrimmed, Validators.maxLength(100)]],
+      branchId: [null as number | null],
       departmentHeadUserId: [null as number | null]
     });
-    this.dataSource.filterPredicate = (dept, raw) => this.matchesFilters(dept, raw);
   }
 
   ngOnInit(): void {
-    this.userService.getAll(1, 500).subscribe({
-      next: res => {
-        // Active users only; inactive/missing heads are injected in startEdit when needed.
-        this.managers = res.items
-          .filter(u => u.isActive)
-          .map(u => ({ id: u.id, fullName: u.fullName, isActive: u.isActive }));
-      },
-      error: (err) => this.toast.error(apiErrorMessage(err, 'Failed to load managers.'))
+    this.route.queryParamMap.pipe(
+      map(p => Number(p.get('tenantId'))),
+      distinctUntilChanged(),
+      takeUntil(this.destroy$)
+    ).subscribe(id => {
+      if (Number.isFinite(id) && id > 0 && this.tenantContext.canUseSwitcher
+          && (this.tenantContext.currentTenantId !== id || this.tenantContext.isAllCompanies)) {
+        this.tenantContext.selectTenantById(id);
+      }
     });
-    this.load();
+
+    combineLatest([
+      this.tenantContext.tenantId$.pipe(distinctUntilChanged()),
+      this.tenantContext.isAllCompanies$.pipe(distinctUntilChanged())
+    ]).pipe(
+      switchMap(() => this.reload$.pipe(startWith(undefined))),
+      switchMap(() => {
+        const switcher = this.tenantContext.canUseSwitcher;
+        this.needsCompany = switcher && !this.tenantContext.hasConcreteTenant;
+        this.tenantId = switcher ? this.tenantContext.currentTenantId : null;
+        if (this.needsCompany) {
+          this.loading = false;
+          return of(null);
+        }
+        this.loading = true;
+        const id = this.tenantId;
+        return forkJoin({
+          departments: (id != null ? this.platform.getDepartmentsForTenant(id) : this.platform.getDepartments()).pipe(
+            catchError(err => {
+              this.toast.error(apiErrorMessage(err, 'Failed to load departments.'));
+              return of([] as Department[]);
+            })
+          ),
+          branches: (id != null ? this.platform.getBranchesForTenant(id) : this.platform.getBranches()).pipe(
+            catchError(() => of([] as Branch[]))
+          ),
+          // Head picker: active users of this company only (tenant header / tenantId scoped).
+          users: this.userService.getAll(1, 500, id).pipe(
+            map(res => res.items),
+            catchError(() => of([]))
+          )
+        });
+      }),
+      takeUntil(this.destroy$)
+    ).subscribe(result => {
+      if (result) {
+        this.departments = result.departments ?? [];
+        this.branches = (result.branches ?? []).map(normalizeBranch);
+        this.managers = result.users
+          .filter(u => u.isActive)
+          .map(u => ({ id: u.id, fullName: u.fullName, isActive: u.isActive }))
+          .sort((a, b) => a.fullName.localeCompare(b.fullName));
+      } else {
+        this.departments = [];
+        this.branches = [];
+        this.managers = [];
+      }
+      this.loading = false;
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
+  }
+
+  load(): void {
+    this.reload$.next();
+  }
+
+  // ---------- derived ----------
+
+  get companyName(): string | null {
+    return this.tenantContext.currentTenant?.name ?? null;
+  }
+
+  /** Branch assignment needs the tenant-scoped endpoints (platform users with a concrete company). */
+  get canAssignBranch(): boolean {
+    return this.tenantId != null;
   }
 
   get isEditing(): boolean {
@@ -98,6 +163,18 @@ export class DepartmentListComponent implements OnInit {
     return this.departments.filter(d => d.isActive).length;
   }
 
+  get unassignedCount(): number {
+    return this.departments.filter(d => d.branchId == null).length;
+  }
+
+  get withoutHeadCount(): number {
+    return this.departments.filter(d => !d.departmentHeadName?.trim()).length;
+  }
+
+  get staffTotal(): number {
+    return this.departments.reduce((sum, d) => sum + (d.staffCount ?? 0), 0);
+  }
+
   get addedThisMonth(): number {
     const now = new Date();
     return this.departments.filter(d => {
@@ -106,188 +183,132 @@ export class DepartmentListComponent implements OnInit {
     }).length;
   }
 
-  get filteredDepartments(): Department[] {
-    return this.dataSource.filteredData;
+  tabCount(tab: DeptStatusFilter): number {
+    if (tab === 'all') return this.departments.length;
+    return this.departments.filter(d => (tab === 'active') === d.isActive).length;
   }
 
-  get filteredCount(): number {
-    return this.dataSource.filteredData.length;
-  }
-
-  get hasActiveFilters(): boolean {
-    return this.filters.status !== 'all' || !!this.filters.search.trim();
-  }
-
-  load(): void {
-    this.loading = true;
-    this.platform.getDepartments().subscribe({
-      next: rows => {
-        this.departments = rows;
-        this.dataSource.data = rows;
-        this.applyFilters();
-        this.loading = false;
-      },
-      error: (err) => {
-        this.loading = false;
-        this.toast.error(apiErrorMessage(err, 'Failed to load departments.'));
-      }
+  get filtered(): Department[] {
+    const q = this.search.trim().toLowerCase();
+    return this.departments.filter(d => {
+      if (this.status === 'active' && !d.isActive) return false;
+      if (this.status === 'inactive' && d.isActive) return false;
+      if (this.branchFilter === 'none' && d.branchId != null) return false;
+      if (this.branchFilter !== 'all' && this.branchFilter !== 'none' && String(d.branchId) !== this.branchFilter) return false;
+      if (!q) return true;
+      return `${d.name} ${d.departmentHeadName ?? ''} ${this.branchName(d.branchId) ?? ''}`.toLowerCase().includes(q);
     });
   }
 
-  toggleFilters(): void {
-    this.showFilters = !this.showFilters;
-  }
-
-  applyFilters(): void {
-    this.dataSource.filter = JSON.stringify(this.filters);
-    if (this._paginator) {
-      this._paginator.firstPage();
-    }
+  get hasActiveFilters(): boolean {
+    return this.status !== 'all' || this.branchFilter !== 'all' || !!this.search.trim();
   }
 
   clearFilters(): void {
-    this.filters = { search: '', status: 'all' };
-    this.applyFilters();
+    this.search = '';
+    this.status = 'all';
+    this.branchFilter = 'all';
   }
 
-  private matchesFilters(dept: Department, raw: string): boolean {
-    let f: DepartmentFilters;
-    try {
-      f = JSON.parse(raw || '{}') as DepartmentFilters;
-    } catch {
-      return true;
-    }
+  branchName(id: number | null | undefined): string | null {
+    if (id == null) return null;
+    return this.branches.find(b => b.id === id)?.name ?? null;
+  }
 
-    const q = (f.search || '').trim().toLowerCase();
-    if (q) {
-      const haystack = `${dept.name} ${dept.departmentHeadName || ''}`.toLowerCase();
-      if (!haystack.includes(q)) return false;
-    }
+  // ---------- drawer form ----------
 
-    if (f.status === 'active' && !dept.isActive) return false;
-    if (f.status === 'inactive' && dept.isActive) return false;
-
-    return true;
+  openCreate(): void {
+    this.editingId = null;
+    this.form.reset({ name: '', branchId: null, departmentHeadUserId: null });
+    this.drawerOpen = true;
   }
 
   startEdit(dept: Department): void {
     this.editingId = dept.id;
     this.form.reset({
       name: dept.name,
+      branchId: dept.branchId ?? null,
       departmentHeadUserId: dept.departmentHeadUserId ?? null
     });
-    // Ensure current head remains selectable even if inactive / not in the user page.
-    if (
-      dept.departmentHeadUserId != null &&
-      !this.managers.some(u => u.id === dept.departmentHeadUserId)
-    ) {
+    // Keep the current head selectable even if inactive / outside the first user page.
+    if (dept.departmentHeadUserId != null && !this.managers.some(u => u.id === dept.departmentHeadUserId)) {
       this.managers = [
         ...this.managers,
-        {
-          id: dept.departmentHeadUserId,
-          fullName: dept.departmentHeadName || `User #${dept.departmentHeadUserId}`,
-          isActive: false
-        }
+        { id: dept.departmentHeadUserId, fullName: dept.departmentHeadName || `User #${dept.departmentHeadUserId}`, isActive: false }
       ];
     }
-    // Mobile: list is above the form — bring the editor into view.
-    setTimeout(() => {
-      const el = document.getElementById('dept-name');
-      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      el?.focus();
-    });
+    this.drawerOpen = true;
   }
 
-  cancelEdit(): void {
+  closeDrawer(): void {
+    this.drawerOpen = false;
     this.editingId = null;
-    this.form.reset({ name: '', departmentHeadUserId: null });
   }
 
   submit(): void {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
-      if (this.form.get('name')?.hasError('maxlength')) {
-        this.toast.warning('Department name must be 100 characters or fewer.');
-      } else {
-        this.toast.warning('Department name is required.');
-      }
       return;
     }
     if (this.saving) return;
 
-    if (this.editingId != null) {
-      this.saveEdit();
-    } else {
-      this.create();
-    }
-  }
-
-  private create(): void {
     const v = this.form.getRawValue();
-    const payload = {
-      name: v.name!.trim(),
-      departmentHeadUserId: v.departmentHeadUserId ?? null
-    };
+    const name = v.name!.trim();
+    const head = v.departmentHeadUserId ?? null;
+    const branchId = this.canAssignBranch ? (v.branchId ?? null) : undefined;
+    const existing = this.editingId != null ? this.departments.find(d => d.id === this.editingId) : null;
 
-    this.saving = true;
-    this.platform.createDepartment(payload).subscribe({
-      next: () => {
-        this.form.reset({ name: '', departmentHeadUserId: null });
-        this.saving = false;
-        this.toast.success('Department created.');
-        this.load();
-      },
-      error: (err) => {
-        this.saving = false;
-        this.toast.error(apiErrorMessage(err, 'Create failed.'));
-      }
-    });
-  }
-
-  private saveEdit(): void {
-    const id = this.editingId;
-    if (id == null) return;
-
-    const existing = this.departments.find(d => d.id === id);
-    if (!existing) {
-      this.cancelEdit();
+    if (this.editingId != null && !existing) {
+      this.closeDrawer();
       this.toast.error('Department no longer exists. Refresh and try again.');
       return;
     }
 
-    const v = this.form.getRawValue();
-    const payload = {
-      name: v.name!.trim(),
-      departmentHeadUserId: v.departmentHeadUserId ?? null
-    };
+    const req: Observable<unknown> = this.tenantId != null
+      ? (existing
+        ? this.platform.updateDepartmentForTenant(this.tenantId, existing.id, { name, departmentHeadUserId: head, branchId }, existing.isActive)
+        : this.platform.createDepartmentForTenant(this.tenantId, { name, departmentHeadUserId: head, branchId }))
+      : (existing
+        ? this.platform.updateDepartment(existing.id, { name, departmentHeadUserId: head }, existing.isActive)
+        : this.platform.createDepartment({ name, departmentHeadUserId: head }));
 
     this.saving = true;
-    this.platform.updateDepartment(id, payload, existing.isActive).subscribe({
+    req.subscribe({
       next: () => {
         this.saving = false;
-        this.editingId = null;
-        this.form.reset({ name: '', departmentHeadUserId: null });
-        this.toast.success('Department updated.');
+        this.toast.success(existing ? 'Department updated.' : 'Department created.');
+        this.closeDrawer();
         this.load();
       },
-      error: (err) => {
+      error: (err: unknown) => {
         this.saving = false;
-        this.toast.error(apiErrorMessage(err, 'Update failed.'));
+        this.toast.error(apiErrorMessage(err, existing ? 'Update failed.' : 'Create failed.'));
       }
     });
   }
 
-  toggleActive(dept: Department): void {
+  // ---------- row actions ----------
+
+  async toggleActive(dept: Department): Promise<void> {
     if (this.busyId != null) return;
+    if (dept.isActive && dept.staffCount > 0) {
+      const ok = await this.confirm.open({
+        variant: 'warning',
+        title: `Deactivate ${dept.name}?`,
+        message: `${dept.staffCount} staff member(s) stay assigned but the department is hidden from pickers.`,
+        confirmText: 'Deactivate'
+      });
+      if (!ok) return;
+    }
     this.busyId = dept.id;
-    this.platform.updateDepartment(dept.id, {
-      name: dept.name,
-      departmentHeadUserId: dept.departmentHeadUserId ?? null
-    }, !dept.isActive).subscribe({
+    const payload = { name: dept.name, departmentHeadUserId: dept.departmentHeadUserId ?? null };
+    const req = this.tenantId != null
+      ? this.platform.updateDepartmentForTenant(this.tenantId, dept.id, { ...payload, branchId: dept.branchId ?? null }, !dept.isActive)
+      : this.platform.updateDepartment(dept.id, payload, !dept.isActive);
+    req.subscribe({
       next: () => {
         dept.isActive = !dept.isActive;
-        this.dataSource.data = [...this.departments];
-        this.applyFilters();
+        this.departments = [...this.departments];
         this.busyId = null;
         this.toast.success(dept.isActive ? 'Department activated.' : 'Department deactivated.');
       },
@@ -298,15 +319,22 @@ export class DepartmentListComponent implements OnInit {
     });
   }
 
-  remove(dept: Department): void {
+  async remove(dept: Department): Promise<void> {
     if (this.busyId != null) return;
-    if (!confirm(`Delete department "${dept.name}"?`)) return;
+    const ok = await this.confirm.confirmDelete(
+      dept.staffCount > 0
+        ? `Delete "${dept.name}"? ${dept.staffCount} staff member(s) will lose their department. This cannot be undone.`
+        : `Delete "${dept.name}"? This cannot be undone.`,
+      'Delete department'
+    );
+    if (!ok) return;
     this.busyId = dept.id;
-    this.platform.deleteDepartment(dept.id).subscribe({
+    const req = this.tenantId != null
+      ? this.platform.deleteDepartmentForTenant(this.tenantId, dept.id)
+      : this.platform.deleteDepartment(dept.id);
+    req.subscribe({
       next: () => {
-        if (this.editingId === dept.id) {
-          this.cancelEdit();
-        }
+        if (this.editingId === dept.id) this.closeDrawer();
         this.busyId = null;
         this.toast.success('Department deleted.');
         this.load();
@@ -318,10 +346,6 @@ export class DepartmentListComponent implements OnInit {
     });
   }
 
-  bulkImportHint(): void {
-    this.toast.warning('Bulk import will be available in a future release.');
-  }
-
   managerLabel(u: ManagerOption): string {
     return u.isActive ? u.fullName : `${u.fullName} (inactive)`;
   }
@@ -331,7 +355,6 @@ export class DepartmentListComponent implements OnInit {
   }
 
   avatarColor(name: string): string {
-    // Teal-first ERP palette (matches --stb-primary family; avoids purple-on-white drift)
     const palette = ['#0F766E', '#0D6B64', '#1B7F75', '#115E59', '#0E7490', '#155E75'];
     let hash = 0;
     for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);

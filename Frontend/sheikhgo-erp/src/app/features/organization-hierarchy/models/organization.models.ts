@@ -21,10 +21,12 @@ export interface Branch {
   city?: string;
   country?: string;
   userCount: number;
-  vehicleCount: number;
-  driverCount: number;
+  /** Null = API did not report it (older backend). */
+  vehicleCount: number | null;
+  driverCount: number | null;
   departmentCount: number;
-  complianceScore: number;
+  /** Null until a per-branch compliance API exists. */
+  complianceScore: number | null;
   isGpsEnabled: boolean;
   createdAt: string;
   updatedAt: string;

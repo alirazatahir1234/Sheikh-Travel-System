@@ -14,7 +14,9 @@ public record UpdateTenantBrandingCommand(
     string? SupportEmail,
     string? Country,
     string? CurrencyCode,
-    string? TimeZone) : IRequest<ApiResponse<bool>>;
+    string? TimeZone,
+    string? TenantType = null,
+    string? IndustryType = null) : IRequest<ApiResponse<bool>>;
 
 public record TenantBrandingDto(
     int Id,
@@ -55,6 +57,7 @@ public class GetTenantBrandingQueryHandler(
 
 public class UpdateTenantBrandingCommandHandler(
     ITenantRepository tenantRepository,
+    IPlatformRepository platformRepository,
     IPlatformScope platformScope)
     : IRequestHandler<UpdateTenantBrandingCommand, ApiResponse<bool>>
 {
@@ -70,6 +73,9 @@ public class UpdateTenantBrandingCommandHandler(
             request.CurrencyCode,
             request.TimeZone,
             cancellationToken);
+
+        await platformRepository.UpdateTenantClassificationAsync(
+            request.TenantId, request.TenantType, request.IndustryType, cancellationToken);
 
         return ApiResponse<bool>.SuccessResponse(true, "Company contact & locale updated.");
     }

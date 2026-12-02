@@ -1,308 +1,183 @@
-<div class="dept-page stb-page">
+<div class="oc-page">
   <ui-page-header
-    title="Department Management"
-    subtitle="Organizational departments for the current tenant."
-    [breadcrumbs]="[{ label: 'Organization' }, { label: 'Department Management' }]">
-    <div class="dept-header-actions">
-      <ui-button variant="outline" icon="refresh" (clicked)="load()">Refresh</ui-button>
-      <ui-button variant="primary" icon="upload" (clicked)="bulkImportHint()">Bulk Import</ui-button>
-    </div>
+    title="Departments"
+    [subtitle]="companyName ? 'Teams of ' + companyName + ', who leads them and which branch they sit in.' : 'Teams, their heads and the branch they sit in.'"
+    [breadcrumbs]="[{ label: 'Organization' }, { label: 'Departments' }]">
+    <button type="button" class="oc-btn oc-btn--primary" (click)="openCreate()" [disabled]="needsCompany">
+      <mat-icon>add</mat-icon><span>Add department</span>
+    </button>
   </ui-page-header>
 
-  <div *ngIf="loading" class="dept-loading" aria-busy="true" aria-label="Loading departments">
-    <div class="dept-skeleton dept-skeleton--main">
-      <span class="stb-shimmer-block dept-skeleton__title"></span>
-      <span class="stb-shimmer-block dept-skeleton__row"></span>
-      <span class="stb-shimmer-block dept-skeleton__row"></span>
-      <span class="stb-shimmer-block dept-skeleton__row"></span>
+  <section class="oc-panel" *ngIf="needsCompany">
+    <div class="oc-empty">
+      <mat-icon>domain</mat-icon>
+      <strong>Pick a company first</strong>
+      <span>Departments belong to one company. Choose it in the <b>Company</b> switcher at the top of the page.</span>
     </div>
-    <div class="dept-skeleton dept-skeleton--sidebar">
-      <span class="stb-shimmer-block dept-skeleton__title"></span>
-      <span class="stb-shimmer-block dept-skeleton__field"></span>
-      <span class="stb-shimmer-block dept-skeleton__field"></span>
-      <span class="stb-shimmer-block dept-skeleton__btn"></span>
+  </section>
+
+  <ng-container *ngIf="!needsCompany">
+    <div class="oc-kpis">
+      <ng-container *ngIf="loading; else kpis">
+        <span class="oc-skel" style="height:66px" *ngFor="let i of [1,2,3,4]"></span>
+      </ng-container>
+      <ng-template #kpis>
+        <div class="oc-kpi">
+          <span class="oc-kpi__icon"><mat-icon>group_work</mat-icon></span>
+          <span class="oc-kpi__body"><span class="oc-kpi__label">Departments</span><span class="oc-kpi__value">{{ departments.length }}</span>
+            <span class="oc-kpi__hint">{{ activeCount }} active · {{ addedThisMonth }} added this month</span></span>
+        </div>
+        <div class="oc-kpi">
+          <span class="oc-kpi__icon oc-kpi__icon--blue"><mat-icon>groups</mat-icon></span>
+          <span class="oc-kpi__body"><span class="oc-kpi__label">Staff assigned</span><span class="oc-kpi__value">{{ staffTotal }}</span></span>
+        </div>
+        <button type="button" class="oc-kpi oc-kpi--link" (click)="branchFilter = 'none'">
+          <span class="oc-kpi__icon oc-kpi__icon--amber"><mat-icon>link_off</mat-icon></span>
+          <span class="oc-kpi__body"><span class="oc-kpi__label">Not linked to a branch</span><span class="oc-kpi__value">{{ unassignedCount }}</span>
+            <span class="oc-kpi__hint" [class.oc-kpi__hint--danger]="unassignedCount > 0">{{ unassignedCount ? 'Click to review' : 'All linked' }}</span></span>
+        </button>
+        <div class="oc-kpi">
+          <span class="oc-kpi__icon oc-kpi__icon--rose"><mat-icon>person_off</mat-icon></span>
+          <span class="oc-kpi__body"><span class="oc-kpi__label">Without a head</span><span class="oc-kpi__value">{{ withoutHeadCount }}</span></span>
+        </div>
+      </ng-template>
     </div>
-  </div>
 
-  <div *ngIf="!loading" class="dept-layout">
-    <section class="dept-main">
-      <mat-card class="table-card">
-        <div class="table-header">
-          <div class="table-title">
-            <h3 class="dept-section-title">All Departments</h3>
-            <span class="count-badge">{{ filteredCount }} TOTAL</span>
-          </div>
-          <div class="table-header-actions">
-            <ui-button
-              class="dept-filter-btn"
-              [class.dept-filter-btn--open]="showFilters"
-              [class.dept-filter-btn--active]="hasActiveFilters"
-              variant="ghost"
-              size="sm"
-              icon="filter_list"
-              [attr.aria-expanded]="showFilters"
-              title="Filter"
-              (clicked)="toggleFilters()">
-              Filter
-            </ui-button>
-          </div>
+    <section class="oc-panel">
+      <nav class="oc-tabs" aria-label="Filter by status">
+        <button type="button" class="oc-tab" *ngFor="let t of ['all', 'active', 'inactive']"
+                [class.oc-tab--active]="status === t" (click)="status = $any(t)">
+          {{ t === 'all' ? 'All' : t === 'active' ? 'Active' : 'Inactive' }}
+          <span class="oc-tab__count">{{ loading ? '–' : tabCount($any(t)) }}</span>
+        </button>
+      </nav>
+
+      <div class="oc-toolbar">
+        <label class="oc-search">
+          <mat-icon>search</mat-icon>
+          <input type="search" placeholder="Search department, head or branch…" aria-label="Search departments" [(ngModel)]="search" />
+        </label>
+        <select class="oc-select" aria-label="Branch" [class.oc-select--set]="branchFilter !== 'all'" [(ngModel)]="branchFilter">
+          <option value="all">All branches</option>
+          <option value="none">Not linked to a branch</option>
+          <option *ngFor="let b of branches" [value]="'' + b.id">{{ b.name }}</option>
+        </select>
+        <button *ngIf="hasActiveFilters" type="button" class="oc-link-btn" (click)="clearFilters()">Clear filters</button>
+        <span class="oc-spacer"></span>
+        <button type="button" class="oc-icon-btn" (click)="load()" aria-label="Refresh" title="Refresh"><mat-icon>refresh</mat-icon></button>
+      </div>
+
+      <div *ngIf="loading" class="skel-rows"><span class="oc-skel" style="height:48px" *ngFor="let i of [1,2,3]"></span></div>
+
+      <ng-container *ngIf="!loading">
+        <div class="oc-empty" *ngIf="!departments.length">
+          <mat-icon>group_work</mat-icon>
+          <strong>No departments yet</strong>
+          <span>Create teams like Operations, Dispatch or Maintenance, then link each one to a branch.</span>
+          <button type="button" class="oc-btn oc-btn--primary oc-btn--sm" (click)="openCreate()"><mat-icon>add</mat-icon>Add department</button>
+        </div>
+        <div class="oc-empty" *ngIf="departments.length && !filtered.length">
+          <mat-icon>filter_alt_off</mat-icon>
+          <strong>No departments match</strong>
+          <button type="button" class="oc-btn oc-btn--sm" (click)="clearFilters()">Clear filters</button>
         </div>
 
-        <div class="dept-filter-panel" *ngIf="showFilters">
-          <div class="stb-field dept-filter-field">
-            <label for="dept-filter-search">Search</label>
-            <input
-              id="dept-filter-search"
-              class="stb-input"
-              type="search"
-              placeholder="Name or department head…"
-              [(ngModel)]="filters.search"
-              (ngModelChange)="applyFilters()"
-              autocomplete="off" />
-          </div>
-          <div class="stb-field dept-filter-field">
-            <label for="dept-filter-status">Status</label>
-            <select
-              id="dept-filter-status"
-              class="stb-select"
-              [(ngModel)]="filters.status"
-              (ngModelChange)="applyFilters()">
-              <option value="all">All</option>
-              <option value="active">Active</option>
-              <option value="inactive">Inactive</option>
-            </select>
-          </div>
-          <div class="dept-filter-actions">
-            <ui-button variant="outline" size="sm" [disabled]="!hasActiveFilters" (clicked)="clearFilters()">
-              Clear
-            </ui-button>
-          </div>
-        </div>
-
-        <div *ngIf="filteredDepartments.length" class="dept-mobile-cards">
-          <article
-            class="dept-mobile-card"
-            *ngFor="let d of filteredDepartments"
-            [class.dept-mobile-card--editing]="editingId === d.id">
-            <div class="dept-mobile-card__head">
-              <div class="dept-name-cell">
-                <span class="dept-avatar" [style.background]="avatarColor(d.name)">{{ initials(d.name) }}</span>
-                <div class="dept-mobile-card__identity">
-                  <strong class="dept-mobile-card__name">{{ d.name }}</strong>
-                  <span class="head-name">{{ d.departmentHeadName || 'No manager assigned' }}</span>
-                </div>
-              </div>
-              <span class="status-pill" [class.ok]="d.isActive" [class.off]="!d.isActive">
-                {{ d.isActive ? 'Active' : 'Inactive' }}
-              </span>
-            </div>
-
-            <dl class="dept-mobile-card__meta">
-              <div class="dept-mobile-card__field">
-                <dt>Staff count</dt>
-                <dd>{{ d.staffCount }} {{ d.staffCount === 1 ? 'Member' : 'Members' }}</dd>
-              </div>
-              <div class="dept-mobile-card__field">
-                <dt>Department head</dt>
-                <dd>{{ d.departmentHeadName || '—' }}</dd>
-              </div>
-            </dl>
-
-            <div class="dept-mobile-card__actions">
-              <ui-button
-                variant="outline"
-                size="sm"
-                icon="edit"
-                [fullWidth]="true"
-                [disabled]="busyId === d.id"
-                (clicked)="startEdit(d)">
-                Edit
-              </ui-button>
-              <ui-button
-                variant="outline"
-                size="sm"
-                [fullWidth]="true"
-                [disabled]="busyId === d.id"
-                [loading]="busyId === d.id"
-                (clicked)="toggleActive(d)">
-                {{ d.isActive ? 'Deactivate' : 'Activate' }}
-              </ui-button>
-              <ui-button
-                variant="danger"
-                size="sm"
-                icon="delete"
-                [fullWidth]="true"
-                [disabled]="busyId === d.id"
-                (clicked)="remove(d)">
-                Delete
-              </ui-button>
-            </div>
-          </article>
-        </div>
-
-        <div *ngIf="filteredDepartments.length" class="dept-table-wrap stb-table-scroll">
-          <table mat-table [dataSource]="dataSource" class="admin-table">
-            <ng-container matColumnDef="name">
-              <th mat-header-cell *matHeaderCellDef>Name</th>
-              <td mat-cell *matCellDef="let d">
-                <div class="dept-name-cell">
-                  <span class="dept-avatar" [style.background]="avatarColor(d.name)">{{ initials(d.name) }}</span>
-                  <div>
-                    <strong>{{ d.name }}</strong>
-                    <span class="head-name" *ngIf="d.departmentHeadName">{{ d.departmentHeadName }}</span>
+        <div class="oc-table-wrap" *ngIf="filtered.length">
+          <table class="oc-table dept-table">
+            <thead>
+              <tr>
+                <th>Department</th>
+                <th>Branch</th>
+                <th>Head</th>
+                <th class="oc-num">Staff</th>
+                <th>Status</th>
+                <th class="oc-col-actions"><span class="cdk-visually-hidden">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let d of filtered" class="oc-row--click" (click)="startEdit(d)" [class.row-off]="!d.isActive">
+                <td>
+                  <div class="oc-ident">
+                    <span class="oc-ident__avatar" [style.background]="avatarColor(d.name)">{{ initials(d.name) }}</span>
+                    <span class="oc-ident__text">
+                      <span class="oc-ident__name">{{ d.name }}</span>
+                      <span class="oc-ident__sub">Since {{ d.createdAt | date:'mediumDate' }}</span>
+                    </span>
                   </div>
-                </div>
-              </td>
-            </ng-container>
-            <ng-container matColumnDef="staffCount">
-              <th mat-header-cell *matHeaderCellDef>Staff Count</th>
-              <td mat-cell *matCellDef="let d">{{ d.staffCount }} {{ d.staffCount === 1 ? 'Member' : 'Members' }}</td>
-            </ng-container>
-            <ng-container matColumnDef="status">
-              <th mat-header-cell *matHeaderCellDef>Status</th>
-              <td mat-cell *matCellDef="let d">
-                <span class="status-pill" [class.ok]="d.isActive" [class.off]="!d.isActive">
-                  {{ d.isActive ? 'Active' : 'Inactive' }}
-                </span>
-              </td>
-            </ng-container>
-            <ng-container matColumnDef="actions">
-              <th mat-header-cell *matHeaderCellDef>Actions</th>
-              <td mat-cell *matCellDef="let d">
-                <div class="dept-table-actions">
-                  <ui-button
-                    variant="outline"
-                    size="sm"
-                    icon="edit"
-                    [disabled]="busyId === d.id"
-                    (clicked)="startEdit(d)">
-                    Edit
-                  </ui-button>
-                  <ui-button
-                    variant="outline"
-                    size="sm"
-                    [disabled]="busyId === d.id"
-                    [loading]="busyId === d.id"
-                    (clicked)="toggleActive(d)">
-                    {{ d.isActive ? 'Deactivate' : 'Activate' }}
-                  </ui-button>
-                  <ui-button
-                    variant="danger"
-                    size="sm"
-                    icon="delete"
-                    [disabled]="busyId === d.id"
-                    (clicked)="remove(d)">
-                    Delete
-                  </ui-button>
-                </div>
-              </td>
-            </ng-container>
-            <tr mat-header-row *matHeaderRowDef="displayedColumns" class="dept-table-head-row"></tr>
-            <tr mat-row *matRowDef="let row; columns: displayedColumns;"
-                [class.dept-row--editing]="editingId === row.id"></tr>
+                </td>
+                <td>
+                  <span *ngIf="branchName(d.branchId) as bn; else noBranch" class="with-ico"><mat-icon>location_city</mat-icon>{{ bn }}</span>
+                  <ng-template #noBranch><span class="oc-pill oc-pill--warn oc-pill--plain">Not linked</span></ng-template>
+                </td>
+                <td>
+                  <span *ngIf="d.departmentHeadName; else noHead">{{ d.departmentHeadName }}</span>
+                  <ng-template #noHead><span class="oc-muted">No head</span></ng-template>
+                </td>
+                <td class="oc-num">{{ d.staffCount }}</td>
+                <td><span class="oc-pill" [ngClass]="d.isActive ? 'oc-pill--ok' : 'oc-pill--muted'">{{ d.isActive ? 'Active' : 'Inactive' }}</span></td>
+                <td class="oc-col-actions">
+                  <button type="button" class="oc-icon-btn oc-icon-btn--ghost" (click)="$event.stopPropagation(); startEdit(d)" aria-label="Edit department" title="Edit">
+                    <mat-icon>edit</mat-icon>
+                  </button>
+                  <button type="button" class="oc-icon-btn oc-icon-btn--ghost" [matMenuTriggerFor]="rowMenu" [matMenuTriggerData]="{ d: d }"
+                          (click)="$event.stopPropagation()" aria-label="More actions" [disabled]="busyId === d.id">
+                    <mat-icon>more_vert</mat-icon>
+                  </button>
+                </td>
+              </tr>
+            </tbody>
           </table>
         </div>
 
-        <div *ngIf="!filteredDepartments.length" class="empty dept-empty">
-          <div class="dept-empty__icon" aria-hidden="true">
-            <mat-icon>{{ departments.length ? 'search_off' : 'domain' }}</mat-icon>
-          </div>
-          <p *ngIf="!departments.length">No departments yet.</p>
-          <p *ngIf="departments.length">No departments match your filters.</p>
-          <span *ngIf="!departments.length">Add one using the form on this page.</span>
-          <span *ngIf="departments.length">Try adjusting search or status, or clear filters.</span>
-          <ui-button *ngIf="departments.length && hasActiveFilters" variant="outline" size="sm" (clicked)="clearFilters()">
-            Clear filters
-          </ui-button>
-        </div>
-
-        <mat-paginator
-          *ngIf="filteredDepartments.length > pageSize"
-          class="dept-paginator"
-          [pageSize]="pageSize"
-          [pageSizeOptions]="[5, 10, 25]"
-          showFirstLastButtons>
-        </mat-paginator>
-      </mat-card>
+        <div class="oc-footer" *ngIf="filtered.length"><span>{{ filtered.length }} of {{ departments.length }} departments</span></div>
+      </ng-container>
     </section>
+  </ng-container>
 
-    <aside class="dept-sidebar">
-      <mat-card class="add-card">
-        <div class="card-title">
-          <mat-icon>{{ isEditing ? 'edit' : 'add_circle' }}</mat-icon>
-          <h3 class="dept-section-title">{{ isEditing ? 'Edit department' : 'Add department' }}</h3>
-        </div>
-        <form [formGroup]="form" (ngSubmit)="submit()" class="dept-form">
-          <div class="stb-field full">
-            <label for="dept-name">Department Name</label>
-            <input id="dept-name" class="stb-input" type="text" formControlName="name"
-                   placeholder="e.g. Logistics Support" />
-            <span class="stb-error" *ngIf="form.get('name')?.hasError('required') && form.get('name')?.touched">Name is required</span>
-            <span class="stb-error" *ngIf="form.get('name')?.hasError('maxlength') && form.get('name')?.touched">Max 100 characters</span>
-          </div>
-          <div class="stb-field full">
-            <label for="dept-head">Department Head</label>
-            <select id="dept-head" class="stb-select" formControlName="departmentHeadUserId">
-              <option [ngValue]="null">Select manager…</option>
-              <option *ngFor="let u of managers" [ngValue]="u.id">{{ managerLabel(u) }}</option>
-            </select>
-          </div>
-          <div class="dept-form-actions">
-            <ui-button
-              *ngIf="isEditing"
-              variant="outline"
-              type="button"
-              [fullWidth]="true"
-              [disabled]="saving"
-              (clicked)="cancelEdit()">
-              Cancel
-            </ui-button>
-            <ui-button
-              variant="primary"
-              type="submit"
-              [icon]="isEditing ? 'save' : 'add'"
-              [fullWidth]="true"
-              [loading]="saving"
-              [disabled]="saving">
-              {{ saving ? (isEditing ? 'Saving…' : 'Adding…') : (isEditing ? 'Save changes' : 'Add Department') }}
-            </ui-button>
-          </div>
-        </form>
-      </mat-card>
-
-      <mat-card class="stats-card">
-        <div class="stats-content">
-          <div>
-            <p class="stats-label">Total Active Departments</p>
-            <p class="stats-value">{{ activeCount }}</p>
-            <span class="stats-trend" *ngIf="addedThisMonth > 0">
-              <mat-icon>trending_up</mat-icon> +{{ addedThisMonth }} this month
-            </span>
-          </div>
-          <mat-icon class="stats-icon" aria-hidden="true">corporate_fare</mat-icon>
-        </div>
-      </mat-card>
-    </aside>
-  </div>
-
-  <div *ngIf="!loading" class="info-cards">
-    <mat-card class="info-card">
-      <div class="info-card__icon" aria-hidden="true">
-        <mat-icon>account_tree</mat-icon>
-      </div>
-      <div>
-        <strong>Team Hierarchy</strong>
-        <p>Visualize and manage your departmental structure and reporting lines seamlessly.</p>
-      </div>
-    </mat-card>
-    <mat-card class="info-card">
-      <div class="info-card__icon" aria-hidden="true">
-        <mat-icon>security</mat-icon>
-      </div>
-      <div>
-        <strong>Access Control</strong>
-        <p>Set department-level permissions and security protocols with enterprise precision.</p>
-      </div>
-    </mat-card>
-  </div>
+  <mat-menu #rowMenu="matMenu" xPosition="before">
+    <ng-template matMenuContent let-d="d">
+      <button mat-menu-item type="button" (click)="startEdit(d)"><mat-icon>edit</mat-icon><span>Edit</span></button>
+      <button mat-menu-item type="button" (click)="toggleActive(d)">
+        <mat-icon>{{ d.isActive ? 'toggle_off' : 'toggle_on' }}</mat-icon><span>{{ d.isActive ? 'Deactivate' : 'Activate' }}</span>
+      </button>
+      <mat-divider></mat-divider>
+      <button mat-menu-item type="button" (click)="remove(d)"><mat-icon>delete</mat-icon><span>Delete</span></button>
+    </ng-template>
+  </mat-menu>
 </div>
+
+<ui-drawer [(open)]="drawerOpen" width="420px" [title]="isEditing ? 'Edit department' : 'New department'" (closed)="editingId = null">
+  <form [formGroup]="form" (ngSubmit)="submit()" class="dept-form">
+    <label class="fld">
+      <span>Name <b>*</b></span>
+      <input id="dept-name" class="fld__input" type="text" formControlName="name" placeholder="e.g. Dispatch, Maintenance" maxlength="100" />
+      <em *ngIf="form.get('name')?.touched && form.get('name')?.hasError('required')">Name is required</em>
+      <em *ngIf="form.get('name')?.hasError('maxlength')">100 characters at most</em>
+    </label>
+
+    <label class="fld" *ngIf="canAssignBranch">
+      <span>Branch</span>
+      <select class="fld__input" formControlName="branchId">
+        <option [ngValue]="null">Not linked to a branch</option>
+        <option *ngFor="let b of branches" [ngValue]="b.id">{{ b.name }} ({{ b.branchCode }})</option>
+      </select>
+      <small>Staff and vehicles of this department roll up to the branch.</small>
+    </label>
+
+    <label class="fld">
+      <span>Department head</span>
+      <select class="fld__input" formControlName="departmentHeadUserId">
+        <option [ngValue]="null">No head yet</option>
+        <option *ngFor="let u of managers" [ngValue]="u.id">{{ managerLabel(u) }}</option>
+      </select>
+      <small *ngIf="!managers.length">No active users found for this company.</small>
+    </label>
+
+    <div class="dept-form__actions">
+      <button type="button" class="oc-btn" (click)="closeDrawer()" [disabled]="saving">Cancel</button>
+      <button type="submit" class="oc-btn oc-btn--primary" [disabled]="saving">
+        {{ saving ? 'Saving…' : (isEditing ? 'Save changes' : 'Create department') }}
+      </button>
+    </div>
+  </form>
+</ui-drawer>

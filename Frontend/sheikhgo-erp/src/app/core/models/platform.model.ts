@@ -67,6 +67,10 @@ export interface TenantDetail extends Omit<Tenant, 'moduleCodes'> {
   currencyCode?: string | null;
   timeZone?: string | null;
   adminInfo?: TenantAdminInfo | null;
+  /** Suspension trail (TenantLifecycleMigration); null while active. */
+  suspendedReason?: string | null;
+  suspendedAtUtc?: string | null;
+  suspendedByName?: string | null;
   /** Company aliases (optional; API may omit — id/name remain canonical). */
   companyId?: number;
   companyName?: string;
@@ -123,6 +127,23 @@ export interface UpdateTenantBrandingPayload {
   country?: string | null;
   currencyCode?: string | null;
   timeZone?: string | null;
+  /** Null/omitted = leave unchanged; '' = clear. */
+  tenantType?: string | null;
+  industryType?: string | null;
+}
+
+/** Custom sign-in domain of a company (TenantDomainsMigration). */
+export interface TenantDomain {
+  id: number;
+  hostname: string;
+  status: 'Pending' | 'Verified' | 'Failed';
+  isPrimary: boolean;
+  createdAt: string;
+  verifiedAtUtc?: string | null;
+  lastCheckedAtUtc?: string | null;
+  lastCheckError?: string | null;
+  verificationRecordName: string;
+  verificationRecordValue: string;
 }
 
 export interface TenantManagementStats {
@@ -925,6 +946,9 @@ export interface OrganizationBranch {
   isActive: boolean;
   status: number;
   departments: OrganizationDepartment[];
+  /** Vehicles / drivers assigned to this branch. Absent on older APIs → treat as unknown, not 0. */
+  vehicleCount?: number;
+  driverCount?: number;
 }
 
 export interface OrganizationDepartment {
