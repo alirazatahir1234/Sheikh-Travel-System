@@ -165,7 +165,7 @@ interface FeatureGroup {
             <mat-icon>place</mat-icon>
             <div class="road-meta">
               <strong>{{ 'pages.liveTracking.road.vehicle' | wsTranslate: 'Toyota Corolla · LEC-8825' }}</strong>
-              <span>{{ demoMapCoordinates }} · {{ demoMapAddressLine }}</span>
+              <span>{{ demoMapCoordinates }} · {{ localisedDemoAddress }}</span>
             </div>
             <span class="road-badge">{{ 'pages.liveTracking.chip.live' | wsTranslate: 'Live' }}</span>
           </div>
@@ -192,7 +192,7 @@ interface FeatureGroup {
       [lead]="'pages.liveTracking.ctaBand.lead' | wsTranslate: 'Book a short demo. We will walk through the fleet map, status filters, geofences and history playback for your vehicles.'"
       [primaryText]="'common.requestDemo' | wsTranslate: 'Request a Demo'"
       primaryUrl="/request-demo"
-      secondaryText="Explore GPS Alerts →"
+      [secondaryText]="'pages.liveTracking.exploreAlerts' | wsTranslate: 'Explore GPS Alerts →'"
       secondaryUrl="/gps-alerts"
     />
   `,
@@ -653,6 +653,10 @@ export class LiveTrackingPage implements OnInit, AfterViewInit {
 
   readonly demoMapCoordinates = WEBSITE_DEMO_MAP_COORDINATES;
   readonly demoMapAddressLine = WEBSITE_DEMO_MAP_ADDRESS_SHORT;
+
+  get localisedDemoAddress(): string {
+    return this.i18n.t('brand.demoMapAddress', this.demoMapAddressLine);
+  }
 
   /** Group copy lives in this component as English data, keyed off the group id. */
   gt(group: { id: string }, suffix: string, fallback: string): string {

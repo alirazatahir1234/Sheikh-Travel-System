@@ -206,3 +206,14 @@ section[id] { scroll-margin-top: calc(var(--header-h, 72px) + 16px); }
   * { transition: none !important; }
   .btn:hover { transform: none; }
 }
+
+
+/* Arabic headings: see the rtl-display mixin in _brand-v2. */
+:host-context([dir='rtl']) {
+  .hero__title { @include rtl-display(1.35); }
+  .panel__title { @include rtl-display(1.4); }
+  .calc__controls h3 { @include rtl-display(1.4); }
+  .plan__price { @include rtl-display(1.3); }
+  .stat__n,
+  .phone__hello { font-family: $display-ar; letter-spacing: normal; }
+}

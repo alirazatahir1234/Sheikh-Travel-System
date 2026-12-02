@@ -3,6 +3,7 @@ import { NgIf } from '@angular/common';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { DomSanitizer } from '@angular/platform-browser';
 import { WebsiteSeoService } from '../../core/seo.service';
+import { WebsiteI18nService } from '../../core/website-i18n.service';
 import { WebsiteTranslatePipe } from '../../shared/website-translate.pipe';
 import { WEBSITE_BRAND } from '../../core/brand';
 import { CookieConsentService } from '../../core/cookie-consent.service';
@@ -16,6 +17,7 @@ import { WebsitePublicContentService } from '../../core/website-public-content.s
   styleUrl: './cookie.page.scss',
 })
 export class CookiePage implements OnInit {
+  private readonly i18n = inject(WebsiteI18nService);
   readonly brand = WEBSITE_BRAND;
   private readonly seo = inject(WebsiteSeoService);
   private readonly cookies = inject(CookieConsentService);
@@ -27,6 +29,11 @@ export class CookiePage implements OnInit {
   cmsTitle: string | null = null;
   cmsHtml: string | null = null;
   cmsVersion: string | null = null;
+
+  /** The legal side-nav labels are keyed off each route. */
+  legalLinkLabel(link: { path: string; label: string }): string {
+    return this.i18n.t(`legal.nav.${link.path.replace(/^\//, '')}`, link.label);
+  }
 
   readonly legalLinks = [
     { path: '/privacy-policy', label: 'Privacy Policy' },

@@ -4,7 +4,11 @@
       {{ isAssessment() ? 'Fleet assessment' : ('pages.requestDemo.kicker' | wsTranslate) }}
     </span>
     <h1>
-      {{ isAssessment() ? 'Request a Fleet Assessment' : ('nav.bookDemo' | wsTranslate) }}
+      {{
+        isAssessment()
+          ? ('solution.cta.secondary' | wsTranslate: 'Request a Fleet Assessment')
+          : ('nav.bookDemo' | wsTranslate)
+      }}
     </h1>
     <p>
       @if (isAssessment()) {

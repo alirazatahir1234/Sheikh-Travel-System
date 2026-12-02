@@ -44,8 +44,8 @@
 
       <div class="mobile-app-meta">
         <div class="mobile-app-identity">
-          <p class="mobile-app-name">{{ appName }}</p>
-          <p class="mobile-app-benefit">{{ appBenefit }}</p>
+          <p class="mobile-app-name">{{ localisedAppName }}</p>
+          <p class="mobile-app-benefit">{{ localisedAppBenefit }}</p>
         </div>
         <div class="mobile-app-stores" role="group" [attr.aria-label]="'mobileApp.storesLabel' | wsTranslate">
           @for (link of storeLinks; track link.id) {
@@ -90,8 +90,8 @@
       </button>
       <div class="mobile-banner-copy">
         <p class="mobile-banner-kicker">{{ 'mobileApp.banner.kicker' | wsTranslate }}</p>
-        <h2 id="mobile-app-banner-title">{{ appName }}</h2>
-        <p>{{ appBenefit }}</p>
+        <h2 id="mobile-app-banner-title">{{ localisedAppName }}</h2>
+        <p>{{ localisedAppBenefit }}</p>
       </div>
       <div class="mobile-banner-actions">
         <button type="button" class="btn btn-ghost btn-compact" (click)="openVideo()">

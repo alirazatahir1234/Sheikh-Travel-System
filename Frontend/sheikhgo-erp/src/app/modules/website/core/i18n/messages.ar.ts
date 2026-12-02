@@ -531,7 +531,7 @@ export const MESSAGES_AR: WebsiteMessageDictionary = {
   'pages.aiSolutions.perk.tools': 'أدوات + LLM اختياري',
   'pages.aiSolutions.perk.control': 'الإنسان يبقى مسيطراً',
 
-  'pages.pricing.kicker': 'SheikhGo Fleet Intelligence',
+  'pages.pricing.kicker': 'SheikhGo — ذكاء الأسطول',
   'pages.pricing.title': 'تسعير شفاف لكل حجم أسطول',
   'pages.pricing.metaDescription':
     'SheikhGo Nexus — Starter وPro وEnterprise بسعر 6 / 12 / 20 دولار لكل مركبة / شهر، مع عرض AED وPKR.',
@@ -2227,4 +2227,300 @@ export const MESSAGES_AR: WebsiteMessageDictionary = {
   'pages.liveTracking.bullet2': 'عناوين مفهومة بجانب الإحداثيات، لا مؤشرات فقط',
   'pages.liveTracking.bullet3': 'حالات متحركة ومتباطئة ومتوقفة وغير متصلة في لمحة',
   'pages.liveTracking.bullet4': 'افتح سجل GPS لإعادة تشغيل المسار عندما تحتاج الصورة الكاملة',
+
+  /* Brand lines (names themselves stay Latin) */
+  'brand.footerBlurb': 'تقدم SheikhGo Technologies حلول تقنية معلومات وبرمجيات وذكاء اصطناعي مبتكرة للأعمال الحديثة.',
+  'brand.positioning': 'شريكك التقني نحو مستقبل أذكى',
+  'brand.signIn': 'تسجيل الدخول إلى Nexus',
+  'brand.tagline': 'تقنية اليوم. وغدٌ أذكى.',
+
+  /* Contact — office map */
+  'pages.contact.mapAria': 'خريطة المكتب',
+  'pages.contact.officeHeading': 'مكتبنا في لاهور',
+  'pages.contact.openInMaps': 'افتح في خرائط Google',
+
+  /* Hardware names (brands stay Latin) */
+  'features.v2.hw.name.fuelSensors': 'مستشعرات الوقود',
+  'features.v2.hw.name.googleMaps': 'Google Maps',
+  'features.v2.hw.name.gt06': 'GT06',
+  'features.v2.hw.name.jimi': 'Jimi IoT',
+  'features.v2.hw.name.queclink': 'Queclink',
+  'features.v2.hw.name.restApi': 'REST API',
+  'features.v2.hw.name.teltonika': 'Teltonika',
+  'features.v2.hw.name.traccar': 'Traccar',
+
+  /* Home FAQ */
+  'home.v2.faq.what.q': 'ما هو SheikhGo Nexus؟',
+  'home.v2.faq.what.a':
+    'منصة لإدارة الأسطول: تتبع GPS مباشر، وإعادة تشغيل المسار، وأسوار جغرافية، ووقود وصيانة، ورحلات وفواتير، مع بوابة ويب وتطبيقي Android و iOS.',
+  'home.v2.faq.devices.q': 'مع أي أجهزة تتبع GPS يعمل؟',
+  'home.v2.faq.devices.a':
+    'أجهزة Teltonika و Queclink و Jimi IoT والمتوافقة مع GT06. وإن كانت لديك أجهزة تتبع بالفعل، يمكننا فحص طرازك.',
+  'home.v2.faq.price.q': 'كيف يعمل التسعير؟',
+  'home.v2.faq.price.a':
+    'التسعير لكل مركبة شهرياً. ادفع سنوياً ووفّر {discount}%. اطلع على صفحة الأسعار لكل الخطط.',
+  'home.v2.faq.offline.q': 'هل يعمل تطبيق السائق دون إنترنت؟',
+  'home.v2.faq.offline.a':
+    'نعم. تُحفظ الرحلات والتحديثات على الهاتف وتُزامن بأمان، دون تكرار، عند عودة الاتصال.',
+  'home.v2.faq.export.q': 'هل يمكنني تصدير بياناتي؟',
+  'home.v2.faq.export.a':
+    'نعم. تُصدَّر الرحلات والوقفات والسجل إلى PDF و Excel و CSV و GPX و KML و GeoJSON، أو تُطبع مباشرة.',
+  'home.v2.faq.where.q': 'أي الدول تخدمون؟',
+  'home.v2.faq.where.a': 'نعمل مع أساطيل في باكستان والإمارات والسعودية من مكتبنا في لاهور.',
+
+  /* Nexus value pillars (services page) */
+  'nexus.pillar1.title': 'منصة واحدة',
+  'nexus.pillar1.text': 'GPS والعمليات والذكاء الاصطناعي في مستأجر واحد — تكاملات أقل تحتاج متابعة.',
+  'nexus.pillar2.title': 'مبني للمشغّلين',
+  'nexus.pillar2.text': 'مسارات عمل للتوزيع والصيانة والمالية — لا إضافة تتبع على نظام آخر.',
+  'nexus.pillar3.title': 'واجهة منتج متميزة',
+  'nexus.pillar3.text': 'مساحة عمل Nexus متقنة بعمق وحدات يمكنك عرضها اليوم.',
+  'nexus.pillar4.title': 'ذكاء اصطناعي شفاف',
+  'nexus.pillar4.text': 'المساعدون يستخدمون أدواتك، والوعود تطابق ما يُسلَّم فعلاً.',
+
+  /* Services portfolio */
+  'catalog.nexus-overview.detail':
+    'SheikhGo Nexus منتج مبني ومُسلَّم لمشغّلي النقل، لا كتيّب شركة برمجيات عامة. مساحة عمل واحدة متعددة المستأجرين لـ GPS والأسطول والرحلات والوقود والصيانة والحجوزات والتقارير والإشعارات، مع SheikhGo AI اختيارياً فوق أدوات تشغيلية حية.',
+  'catalog.nexus-overview.exploreLabel': 'اطلب عرضاً',
+  'catalog.nexus-overview.highlight1': 'نظام SaaS متعدد المستأجرين جاهز لأسطولك',
+  'catalog.nexus-overview.highlight2': 'عمق GPS والنظام الإداري بتسجيل دخول واحد',
+  'catalog.nexus-overview.highlight3': 'وصف منتج صادق يضع المشغّل أولاً',
+  'catalog.nexus-overview.highlight4': 'واجهة مستأجر تجريبي يمكنك استعراضها اليوم',
+  'catalog.fleet-intelligence.detail':
+    'لوحة NEXUS هي محور المنصة: خريطة أسطول مباشرة، وتنبيهات GPS الأخيرة، وأسوار جغرافية، وإعادة تشغيل الرحلات، ومؤشرات صحة الأسطول، ولوحة مساعد تجيب من الأدوات المتصلة — التجربة نفسها المعروضة في الصفحة الرئيسية.',
+  'catalog.fleet-intelligence.exploreLabel': 'شاهد عرض الصفحة الرئيسية',
+  'catalog.fleet-intelligence.highlight1': 'خريطة مباشرة وحالة الرحلات',
+  'catalog.fleet-intelligence.highlight2': 'صندوق التنبيهات والأسوار الجغرافية',
+  'catalog.fleet-intelligence.highlight3': 'صحة الأسطول في لمحة',
+  'catalog.fleet-intelligence.highlight4': 'لوحة ذكاء اصطناعي بجانب العمليات',
+  'catalog.gps-tracking-suite.detail':
+    'سجل الأجهزة، والمواقع المباشرة، ومحرر الأسوار الجغرافية، وسجل الرحلات مع إعادة التشغيل، وتوجيه التنبيهات — مصممة للمرسلين وفرق الالتزام الذين يحتاجون أدلة، لا مؤشرات شكلية.',
+  'catalog.gps-tracking-suite.exploreLabel': 'تتبع GPS',
+  'catalog.gps-tracking-suite.highlight1': 'خريطة تتبع مباشرة',
+  'catalog.gps-tracking-suite.highlight2': 'الدخول والخروج من الأسوار الجغرافية',
+  'catalog.gps-tracking-suite.highlight3': 'إعادة تشغيل المسار والوقفات',
+  'catalog.gps-tracking-suite.highlight4': 'تنبيهات السرعة والوقود والأجهزة',
+  'catalog.operations-modules.detail':
+    'تعيش عمليات الأسطول اليومية في Nexus: سجلات المركبات والسائقين، ودورة حياة الرحلة، وسجلات الوقود، وجداول الصيانة، والعملاء، والتقارير التشغيلية — وتظهر الوحدات بحسب ما يفعّله مستأجرك.',
+  'catalog.operations-modules.exploreLabel': 'إدارة الأسطول',
+  'catalog.operations-modules.highlight1': 'سجل المركبات والسائقين',
+  'catalog.operations-modules.highlight2': 'عمليات الرحلات',
+  'catalog.operations-modules.highlight3': 'الوقود والصيانة',
+  'catalog.operations-modules.highlight4': 'التقارير والعملاء',
+  'catalog.vehicle-rental.detail':
+    'يستخدم مشغّلو التأجير وحدة تأجير المركبات في Nexus (الأسعار والحجوزات والتوفر) مع GPS الأسطول والمركبات والعملاء والرحلات — نظام إداري للمشغّل، لا سوقاً إلكترونياً للأفراد. راجع صفحة تأجير المركبات لمعرفة النطاق.',
+  'catalog.vehicle-rental.exploreLabel': 'تأجير المركبات',
+  'catalog.vehicle-rental.highlight1': 'أسعار التأجير والحجوزات',
+  'catalog.vehicle-rental.highlight2': 'التحقق من التوفر',
+  'catalog.vehicle-rental.highlight3': 'GPS للأصول المؤجرة',
+  'catalog.vehicle-rental.highlight4': 'نظام إداري للمشغّل — لا موقع حجز عام',
+  'catalog.sheikhgo-ai.detail':
+    'يقوم SheikhGo AI على بيانات Nexus و GPS: مساعدون يستدعون أدوات تشغيلية، وصحة أسطول استدلالية، وملخصات صباحية، ومساعدون على الجوال. موصوف بشفافية في صفحة حلول الذكاء الاصطناعي المخصصة، دون ادعاءات تسويقية غامضة.',
+  'catalog.sheikhgo-ai.exploreLabel': 'رؤى الأسطول بالذكاء الاصطناعي',
+  'catalog.sheikhgo-ai.highlight1': 'مساعد ذكي يعتمد على الأدوات',
+  'catalog.sheikhgo-ai.highlight2': 'صحة الأسطول والملخصات',
+  'catalog.sheikhgo-ai.highlight3': 'مساعدة WhatsApp (بموافقة بشرية)',
+  'catalog.sheikhgo-ai.highlight4': 'نموذج لغوي اختياري تضبطه أنت',
+  'catalog.platform-modules.detail':
+    'اللقطات أدناه من مساحة عمل Nexus التي يسجّل فريقك الدخول إليها — مجموعة الوحدات نفسها المعروضة في الصفحة الرئيسية تحت وحدات المنصة.',
+  'catalog.platform-modules.exploreLabel': 'شاهدها في الصفحة الرئيسية',
+  'catalog.platform-modules.highlight1': 'لوحة المعلومات والخريطة المباشرة',
+  'catalog.platform-modules.highlight2': 'التنبيهات والأسوار الجغرافية والسجل',
+  'catalog.platform-modules.highlight3': 'الوقود والصيانة والرحلات',
+  'catalog.platform-modules.highlight4': 'المساعد الذكي والإشعارات',
+
+  /* News announcements (placeholder content) */
+  'news.item.nexus-erp-demo.category': 'منتج',
+  'news.item.nexus-erp-demo.date': '27 أكتوبر 2026',
+  'news.item.nexus-erp-demo.title': 'جولة جديدة في نظام Nexus للمبيعات والتهيئة',
+  'news.item.nexus-erp-demo.excerpt':
+    'يُبرز «شاهد العرض» الآن النظام بعد تسجيل الدخول — التتبع المباشر والتنبيهات ومحافظ السائقين والذكاء الاصطناعي — مع ترجمة ومؤثرات موسيقية احترافية.',
+  'news.item.driver-wallet.category': 'ميزة',
+  'news.item.driver-wallet.date': '20 أكتوبر 2026',
+  'news.item.driver-wallet.title': 'محفظة مدفوعات السائقين والموافقة الجماعية على السحب النقدي',
+  'news.item.driver-wallet.excerpt':
+    'تُضاف التحصيلات إلى محافظ داخل التطبيق، وتوافق الفرق المالية على الصرف برسوم شفافة وضوابط للوتيرة في Nexus.',
+  'news.item.gps-alerts-marketing.category': 'ميزة',
+  'news.item.gps-alerts-marketing.date': '12 أكتوبر 2026',
+  'news.item.gps-alerts-marketing.title': 'صفحات تنبيهات GPS التسويقية تتوافق مع وحدات النظام',
+  'news.item.gps-alerts-marketing.excerpt':
+    'صفحات السرعة وصحة الأجهزة والسلامة باتت تعكس مساحة عمل التنبيهات التي يستخدمها المرسلون داخل Nexus.',
+  'news.item.sheikhgo-ai-tools.category': 'الشركة',
+  'news.item.sheikhgo-ai-tools.date': '28 سبتمبر 2026',
+  'news.item.sheikhgo-ai-tools.title': 'SheikhGo AI يبقى معتمداً على الأدوات لمشغّلي الأساطيل',
+  'news.item.sheikhgo-ai-tools.excerpt':
+    'يستدعي المساعدون أدوات تشغيلية — الخرائط والرحلات والتنبيهات وسجلات النظام — لتبقى الإجابات مبنية على بيانات مستأجرك.',
+  'catalog.vehicle-rental.title': 'تأجير المركبات',
+  'catalog.vehicle-rental.text': 'الأسعار والحجوزات والتوفر و GPS الأسطول.',
+
+  /* CTA band defaults, office details and the services sample note */
+  'ctaBand.title': 'جاهز لبناء ما هو قادم؟',
+  'ctaBand.lead':
+    'اعمل مع SheikhGo Technologies في البرمجيات والذكاء الاصطناعي والمنتجات الرقمية التي تدفع أعمالك إلى الأمام.',
+  'ctaBand.primary': 'اطلب عرض سعر',
+  'ctaBand.secondary': 'اتصل بنا ←',
+  'country.pakistan': 'باكستان',
+  'brand.officeAddress':
+    'بارك فيو سيتي، الطابق الأول 08 روز كوميرشال، مقابل بنك سونيري، الشارع الرئيسي، طريق ملتان، لاهور، 54000، باكستان',
+  'pages.services.sampleNote': 'واجهة المنتج — المؤشرات المعروضة للتوضيح فقط، وليست بيانات عملاء حقيقية.',
+
+  /* AI Solutions — pillars, stats, workflow and transparency */
+  'pages.aiSolutions.pillar.assistant-chat.count': '5 قدرات',
+  'pages.aiSolutions.pillar.assistant-chat.title': 'المساعد والمحادثة',
+  'pages.aiSolutions.pillar.assistant-chat.lead':
+    'اطرح أسئلتك بلغة طبيعية. تأتي الإجابات من أدوات الأسطول الحية، مع تحسين لغوي اختياري عند ضبط مزود.',
+  'pages.aiSolutions.pillar.fleet-intelligence.count': '6 قدرات',
+  'pages.aiSolutions.pillar.fleet-intelligence.title': 'ذكاء الأسطول',
+  'pages.aiSolutions.pillar.fleet-intelligence.lead':
+    'درجات وملخصات وتوصيات مبنية على قواعد واستدلالات تُطبَّق على بيانات GPS والأسطول لديك — شفافة، لا تعلّماً آلياً غامضاً.',
+  'pages.aiSolutions.pillar.whatsapp.count': 'قدرة واحدة',
+  'pages.aiSolutions.pillar.whatsapp.title': 'مساعدة WhatsApp',
+  'pages.aiSolutions.pillar.whatsapp.lead':
+    'مسوّدات ردود وملخصات لفريقك. ولا يُرسل شيء تلقائياً — موظفوك يراجعون ثم يضغطون إرسال.',
+  'pages.aiSolutions.pillar.surfaces.count': 'واجهتان',
+  'pages.aiSolutions.pillar.surfaces.title': 'أين تستخدمه',
+  'pages.aiSolutions.pillar.surfaces.lead':
+    'مركز إدارة الذكاء الاصطناعي في Nexus، والمحادثة داخل التطبيق والزر العائم، مع المساعد على تطبيقي السائق والأسطول — الذكاء نفسه في سياقه الصحيح.',
+  'pages.aiSolutions.stat1.value': '14',
+  'pages.aiSolutions.stat1.label': 'قدرة ذكاء اصطناعي مُسلَّمة',
+  'pages.aiSolutions.stat2.value': '4',
+  'pages.aiSolutions.stat2.label': 'ركائز للمنتج',
+  'pages.aiSolutions.stat3.value': '0',
+  'pages.aiSolutions.stat3.label': 'رسائل WhatsApp تُرسل تلقائياً',
+  'pages.aiSolutions.benefit1.title': 'إجابات تعتمد على الأدوات',
+  'pages.aiSolutions.benefit1.text': 'يستدعي المساعدون أدوات الأسطول الحية، لا تخمينات محادثة عامة.',
+  'pages.aiSolutions.benefit2.title': 'تسميات صادقة للذكاء',
+  'pages.aiSolutions.benefit2.text': 'الدرجات و«التنبؤات» استدلالات قائمة على قواعد، لا تعلّماً آلياً خفياً.',
+  'pages.aiSolutions.benefit3.title': 'مراسلة بموافقة بشرية',
+  'pages.aiSolutions.benefit3.text': 'مساعد WhatsApp يكتب المسوّدات فقط؛ وفريقك يرسل كل رسالة.',
+  'pages.aiSolutions.benefit4.title': 'واجهات Nexus والجوال',
+  'pages.aiSolutions.benefit4.text': 'مركز الإدارة، والمحادثة داخل التطبيق، والزر العائم، ومساعد السائق والأسطول.',
+  'pages.aiSolutions.step1.step': '1',
+  'pages.aiSolutions.step1.title': 'اربط بيانات أسطولك',
+  'pages.aiSolutions.step1.text':
+    'بيانات GPS والرحلات والتنبيهات والوقود وسجلات العمليات موجودة أصلاً في SheikhGo Nexus — ويقرأ الذكاء الاصطناعي المصادر نفسها التي تستخدمها خرائطك وتقاريرك.',
+  'pages.aiSolutions.step2.step': '2',
+  'pages.aiSolutions.step2.title': 'اضبط مزودي نماذج اللغة اختيارياً',
+  'pages.aiSolutions.step2.text':
+    'أضف Ollama أو DeepInfra أو أي نقطة نهاية متوافقة عندما تريد تحسيناً لغوياً. أما مسارات الأدوات والملخصات فتعمل دون أي منها.',
+  'pages.aiSolutions.step3.step': '3',
+  'pages.aiSolutions.step3.title': 'اسأل، وراجع، وتصرّف',
+  'pages.aiSolutions.step3.text':
+    'تحدّث في Nexus أو من مساعد الجوال، واطّلع على الملخصات الصباحية، واتبع التوصيات، ووافق على مسوّدات WhatsApp قبل إرسال أي شيء.',
+  'pages.aiSolutions.highlight1.title': 'إجابات تعتمد على الأدوات',
+  'pages.aiSolutions.highlight1.text':
+    'يستدعي المساعد الذكي أدوات أسطول منظمة — الرحلات والوقود والتنبيهات والمركبات — لتعكس الردود حسابك أنت، لا نصوص محادثة عامة.',
+  'pages.aiSolutions.highlight2.title': 'سياق المحادثة',
+  'pages.aiSolutions.highlight2.text':
+    'تتذكر الجلسات الرسائل الأخيرة لتبقى الأسئلة المتتابعة مترابطة عبر محادثة Nexus والبوابة وتجربة المساعد.',
+  'pages.aiSolutions.highlight3.title': 'مزودون قابلون للضبط',
+  'pages.aiSolutions.highlight3.text':
+    'اربط Ollama أو DeepInfra (أو نقطة النهاية التي تختارها) عندما تريد توليد لغة طبيعية؛ أما المسارات الحتمية فتعمل دون نموذج لغوي.',
+  'pages.aiSolutions.highlight4.title': 'إشعارات أذكى',
+  'pages.aiSolutions.highlight4.text':
+    'محرك قرار وقواعد تصعيد يساعدان في ترتيب ما يصل إلى المالكين والمديرين، مقترناً بتنبيهات GPS على الخريطة.',
+  'pages.aiSolutions.highlight4.linkLabel': 'تنبيهات GPS',
+  'pages.aiSolutions.honesty1.title': 'استدلالات، لا تعلّماً آلياً خفياً',
+  'pages.aiSolutions.honesty1.text':
+    'درجات الصحة والتوصيات و«التنبؤات» تستخدم قواعد صريحة على بيانات أسطولك — ولا ندّعي نماذج مدرَّبة خاصة حيث لا وجود لها.',
+  'pages.aiSolutions.honesty2.title': 'WhatsApp يبقى بإرسال بشري',
+  'pages.aiSolutions.honesty2.text':
+    'يقترح المساعد النص؛ ووكيلك يوافق ويرسل. لا ردود تلقائية صامتة إلى العملاء أو السائقين.',
+  'pages.aiSolutions.honesty3.title': 'نموذج اللغة اختياري',
+  'pages.aiSolutions.honesty3.text':
+    'يتطلب التحسين اللغوي مزوداً مضبوطاً (مثل Ollama أو DeepInfra). أما الأدوات الأساسية والملخصات ومنطق الإشعارات فتعمل دونه.',
+  'pages.aiSolutions.honesty4.title': 'غير معروضة كمتاحة اليوم',
+  'pages.aiSolutions.honesty4.text':
+    'استرجاع المستندات (RAG) وتنفيذ وحدة تحكم MCP وجسر MCP الدائم كلها توجهات للمنصة — وليست منتجات معروضة على هذه الصفحة.',
+
+  /* GPS Alerts — scene previews */
+  'pages.gpsAlerts.group.safety.toastTitle': 'تنبيه استغاثة',
+  'pages.gpsAlerts.group.safety.toastDetail': 'السائق ضغط زر الاستغاثة · للتو',
+  'pages.gpsAlerts.group.safety.sceneAlt': 'تنبيهات السلامة في الميدان',
+  'pages.gpsAlerts.group.tracking.toastTitle': 'المركبة غير متصلة',
+  'pages.gpsAlerts.group.tracking.toastDetail': 'لا موقع منذ 12 دقيقة',
+  'pages.gpsAlerts.group.tracking.sceneAlt': 'تنبيهات التتبع في الميدان',
+  'pages.gpsAlerts.group.vehicle-health.toastTitle': 'بطارية منخفضة',
+  'pages.gpsAlerts.group.vehicle-health.toastDetail': 'الاحتياطية دون المستوى الآمن',
+  'pages.gpsAlerts.group.vehicle-health.sceneAlt': 'تنبيهات صحة المركبة في الميدان',
+  'pages.gpsAlerts.alertsWord': 'تنبيهات',
+
+  /* Home — illustrative rows in each product tab */
+  'home.v2.tab.tracking.row1.a': 'LEA-4521',
+  'home.v2.tab.tracking.row1.b': 'جي تي رود، غوجرانوالا',
+  'home.v2.tab.tracking.row1.status': 'متحركة · 62 كم/س',
+  'home.v2.tab.tracking.row2.a': 'LHR-0917',
+  'home.v2.tab.tracking.row2.b': 'سور المستودع',
+  'home.v2.tab.tracking.row2.status': 'متباطئة · 14 دقيقة',
+  'home.v2.tab.tracking.row3.a': 'SKT-3380',
+  'home.v2.tab.tracking.row3.b': 'باسرور',
+  'home.v2.tab.tracking.row3.status': 'متوقفة · 1 س 12 د',
+  'home.v2.tab.tracking.row4.a': 'MUX-2210',
+  'home.v2.tab.tracking.row4.b': 'طريق ملتان، لاهور',
+  'home.v2.tab.tracking.row4.status': 'متحركة · 48 كم/س',
+  'home.v2.tab.safety.row1.a': 'السائق أ',
+  'home.v2.tab.safety.row1.b': 'لا تنبيهات هذا الأسبوع',
+  'home.v2.tab.safety.row1.status': 'الدرجة 92',
+  'home.v2.tab.safety.row2.a': 'السائق ب',
+  'home.v2.tab.safety.row2.b': '3 تنبيهات تجاوز سرعة',
+  'home.v2.tab.safety.row2.status': 'تدريب',
+  'home.v2.tab.safety.row3.a': 'السائق ج',
+  'home.v2.tab.safety.row3.b': 'تم الإقرار بتنبيه الإجهاد',
+  'home.v2.tab.safety.row3.status': 'مراجعة',
+  'home.v2.tab.fuel.row1.a': 'LEA-4521',
+  'home.v2.tab.fuel.row1.b': 'تزويد +45 لتر · 09:12',
+  'home.v2.tab.fuel.row1.status': 'طبيعي',
+  'home.v2.tab.fuel.row2.a': 'LHR-0917',
+  'home.v2.tab.fuel.row2.b': 'انخفاض مفاجئ −18 لتر · 02:40',
+  'home.v2.tab.fuel.row2.status': 'افحص',
+  'home.v2.tab.fuel.row3.a': 'SKT-3380',
+  'home.v2.tab.fuel.row3.b': 'هذا الأسبوع',
+  'home.v2.tab.fuel.row3.status': '11.2 كم/لتر',
+  'home.v2.tab.maintenance.row1.a': 'LEA-4521',
+  'home.v2.tab.maintenance.row1.b': 'تغيير الزيت',
+  'home.v2.tab.maintenance.row1.status': 'مستحق بعد 320 كم',
+  'home.v2.tab.maintenance.row2.a': 'MUX-2210',
+  'home.v2.tab.maintenance.row2.b': 'تبديل الإطارات',
+  'home.v2.tab.maintenance.row2.status': 'منجز',
+  'home.v2.tab.maintenance.row3.a': 'LHR-0917',
+  'home.v2.tab.maintenance.row3.b': 'شهادة الفحص الفني',
+  'home.v2.tab.maintenance.row3.status': 'مستحقة 12 ديسمبر',
+  'home.v2.tab.trips.row1.a': 'TRP-1042',
+  'home.v2.tab.trips.row1.b': 'لاهور ← غوجرانوالا',
+  'home.v2.tab.trips.row1.status': 'جارية',
+  'home.v2.tab.trips.row2.a': 'TRP-1041',
+  'home.v2.tab.trips.row2.b': 'سيالكوت ← لاهور',
+  'home.v2.tab.trips.row2.status': 'مفوترة',
+  'home.v2.tab.trips.row3.a': 'TRP-1039',
+  'home.v2.tab.trips.row3.b': 'ملتان ← لاهور',
+  'home.v2.tab.trips.row3.status': 'مدفوعة',
+  'home.v2.tab.ai.row1.a': 'سؤالك',
+  'home.v2.tab.ai.row1.b': 'أي الشاحنات تباطأت أكثر من 30 دقيقة اليوم؟',
+  'home.v2.tab.ai.row1.status': 'سؤال',
+  'home.v2.tab.ai.row2.a': 'LHR-0917',
+  'home.v2.tab.ai.row2.b': 'تباطأت في المستودع',
+  'home.v2.tab.ai.row2.status': '44 دقيقة',
+  'home.v2.tab.ai.row3.a': 'SKT-3380',
+  'home.v2.tab.ai.row3.b': 'تباطأت في باسرور',
+  'home.v2.tab.ai.row3.status': '36 دقيقة',
+
+  /* Mobile app */
+  'mobileApp.name': 'SheikhGo Tracking',
+  'mobileApp.benefit': 'تطبيق سائقي الأسطول للرحلات و GPS والحضور والوقود والسلامة.',
+
+  /* Jump-nav sections that are not groups, and the remaining address line */
+  'pages.aiSolutions.jump.whatsapp': 'WhatsApp',
+  'pages.aiSolutions.jump.surfaces': 'الواجهات',
+  'pages.aiSolutions.jump.how-it-works': 'كيف يعمل',
+  'pages.gpsAlerts.jump.road-speed': 'تنبيه سرعة الطريق',
+  'pages.liveTracking.exploreAlerts': 'استكشف تنبيهات GPS ←',
+  'brand.demoMapAddress': 'بارك فيو سيتي، طريق ملتان، لاهور',
+
+  /* Legal side-nav and the deletion confirmation */
+  'legal.nav.privacy-policy': 'سياسة الخصوصية',
+  'legal.nav.cookie-policy': 'سياسة ملفات تعريف الارتباط',
+  'legal.nav.terms-and-conditions': 'الشروط والأحكام',
+  'legal.nav.delete-account': 'حذف الحساب',
+  'legal.deleteAccount.confirm':
+    'أفهم أن حذف حسابي قد يلغي وصولي إلى SheikhGo Fleet والبيانات الشخصية المرتبطة به، إلا حيث يقتضي القانون الاحتفاظ بها.',
 };

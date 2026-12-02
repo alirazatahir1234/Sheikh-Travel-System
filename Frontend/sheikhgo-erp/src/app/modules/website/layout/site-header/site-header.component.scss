@@ -555,7 +555,8 @@
     }
 
     .actions .login,
-    .actions .header-cta {
+    .actions .header-cta,
+    .actions .lang-switch-desktop {
       display: none;
     }
 
@@ -566,6 +567,13 @@
     }
 
     .header-demo-cta.mobile-stack.mobile-only {
+      display: flex;
+      width: 100%;
+    }
+
+    /* The desktop copy is hidden with the rest of .actions on small screens,
+       so the mobile menu carries its own language switcher. */
+    .lang-switch-mobile.mobile-only {
       display: flex;
       width: 100%;
     }

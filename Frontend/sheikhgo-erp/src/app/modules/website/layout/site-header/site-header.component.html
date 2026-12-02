@@ -93,6 +93,7 @@
       <a routerLink="/about" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" class="nav-link" (click)="closeMenu()">{{ 'nav.aboutUs' | wsTranslate }}</a>
       <a routerLink="/contact" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" class="nav-link" (click)="closeMenu()">{{ 'nav.contact' | wsTranslate }}</a>
 
+      <app-website-language-switcher class="lang-switch-mobile mobile-only" />
       <div class="header-demo-cta mobile-stack mobile-only">
         <a routerLink="/request-demo" class="btn btn-primary" (click)="closeMenu()">
           {{ 'nav.requestDemo' | wsTranslate }}

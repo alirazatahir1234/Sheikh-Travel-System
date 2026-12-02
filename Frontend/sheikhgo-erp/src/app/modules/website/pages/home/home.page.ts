@@ -7,7 +7,7 @@ import { WEBSITE_BRAND, WEBSITE_WHATSAPP_DIGITS } from '../../core/brand';
 import { WebsitePublicContentService } from '../../core/website-public-content.service';
 import { WebsiteI18nService } from '../../core/website-i18n.service';
 import { PublicPricingTier, WebsiteMarketService } from '../../core/website-market.service';
-import { NEWS_ANNOUNCEMENTS } from '../../core/news-items';
+import { NEWS_ANNOUNCEMENTS, NewsAnnouncement } from '../../core/news-items';
 import { WebsiteTranslatePipe } from '../../shared/website-translate.pipe';
 import { NexusDemoModalComponent } from '../../shared/nexus-demo-modal/nexus-demo-modal.component';
 import { NexusDemoModalMode } from '../../core/demo-media';
@@ -22,6 +22,11 @@ import { HOME_FEATURES, HOME_INDUSTRIES, HOME_TABS, Copy, c } from './home.conte
   styleUrl: './home.page.scss',
 })
 export class HomePage implements OnInit, AfterViewInit, OnDestroy {
+
+  /** News copy is placeholder data keyed off each announcement's stable id. */
+  newsField(item: NewsAnnouncement, field: 'category' | 'date' | 'title' | 'excerpt'): string {
+    return this.i18n.t(`news.item.${item.id}.${field}`, item[field]);
+  }
   readonly brand = WEBSITE_BRAND;
   readonly i18n = inject(WebsiteI18nService);
   readonly market = inject(WebsiteMarketService);
@@ -103,12 +108,24 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
   }
 
   // ── FAQ ────────────────────────────────────────────────────────────────────
+  /** Illustrative rows inside each product tab's mock screen. */
+  rowField(tab: { id: string }, index: number, field: 'a' | 'b' | 'status', fallback: string): string {
+    return this.i18n.t(`home.v2.tab.${tab.id}.row${index + 1}.${field}`, fallback);
+  }
+
+  /** The pricing answer carries the live annual-discount figure. */
+  faqAnswer(faq: { a: Copy }): string {
+    return this.i18n
+      .t(faq.a.k, faq.a.en)
+      .replace('{discount}', String(this.market.annualDiscountPercent));
+  }
+
   readonly faqs = computed((): { q: Copy; a: Copy }[] => {
     this.i18n.lang();
     return [
       { q: c('faq.what.q', 'What is SheikhGo Nexus?'), a: c('faq.what.a', 'A fleet management platform: live GPS tracking, route playback, geofences, fuel and maintenance, trips and invoicing, with a web portal and Android and iOS apps.') },
       { q: c('faq.devices.q', 'Which GPS trackers does it work with?'), a: c('faq.devices.a', 'Teltonika, Queclink, Jimi IoT and GT06-compatible devices. If you already have trackers, we can check your model.') },
-      { q: c('faq.price.q', 'How does pricing work?'), a: c('faq.price.a', `Pricing is per vehicle per month. Pay annually and save ${this.market.annualDiscountPercent}%. See the pricing page for every plan.`) },
+      { q: c('faq.price.q', 'How does pricing work?'), a: c('faq.price.a', 'Pricing is per vehicle per month. Pay annually and save {discount}%. See the pricing page for every plan.') },
       { q: c('faq.offline.q', 'Does the driver app work without internet?'), a: c('faq.offline.a', 'Yes. Trips and updates are saved on the phone and sync safely, without duplicates, when the connection returns.') },
       { q: c('faq.export.q', 'Can I export my data?'), a: c('faq.export.a', 'Yes. Trips, stops and history export to PDF, Excel, CSV, GPX, KML and GeoJSON, or print directly.') },
       { q: c('faq.where.q', 'Which countries do you serve?'), a: c('faq.where.a', 'We work with fleets in Pakistan, the UAE and Saudi Arabia from our office in Lahore.') },

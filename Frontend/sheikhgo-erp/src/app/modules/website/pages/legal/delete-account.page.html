@@ -46,8 +46,11 @@
       <div class="field check">
         <label>
           <input type="checkbox" formControlName="confirm" />
-          I understand that deleting my account may remove access to SheikhGo Fleet and associated
-          personal data, except where retention is required by law.
+          {{
+            'legal.deleteAccount.confirm'
+              | wsTranslate
+                : 'I understand that deleting my account may remove access to SheikhGo Fleet and associated personal data, except where retention is required by law.'
+          }}
         </label>
       </div>
 

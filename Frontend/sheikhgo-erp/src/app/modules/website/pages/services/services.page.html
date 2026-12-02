@@ -5,7 +5,7 @@
     <p>{{ pageLead() }}</p>
     <div class="hero-actions">
       <a routerLink="/request-demo" class="btn btn-primary">{{ 'common.requestDemoArrow' | wsTranslate }}</a>
-      <a [routerLink]="brand.loginPath" class="btn btn-ghost">{{ brand.signInToProductLabel }}</a>
+      <a [routerLink]="brand.loginPath" class="btn btn-ghost">{{ 'brand.signIn' | wsTranslate: 'Sign in to Nexus' }}</a>
     </div>
     <nav class="jump" [attr.aria-label]="'pages.services.jumpAria' | wsTranslate: 'SheikhGo Nexus portfolio'">
       @for (s of portfolio; track s.slug) {
@@ -24,11 +24,11 @@
       <p class="section-lead">{{ 'pages.services.portfolioLead' | wsTranslate }}</p>
     </header>
     <div class="value-pillar-grid">
-      @for (p of valuePillars; track p.title) {
+      @for (p of valuePillars; track p.title; let pi = $index) {
         <article class="value-pillar">
           <span class="pillar-icon" aria-hidden="true"><mat-icon>{{ p.icon }}</mat-icon></span>
-          <h3>{{ p.title }}</h3>
-          <p>{{ p.text }}</p>
+          <h3>{{ pillarField(pi, 'title', p.title) }}</h3>
+          <p>{{ pillarField(pi, 'text', p.text) }}</p>
         </article>
       }
     </div>
@@ -46,22 +46,24 @@
       <div class="container detail-grid">
         <div class="detail-copy">
           <span class="detail-icon" aria-hidden="true"><mat-icon>{{ s.icon }}</mat-icon></span>
-          <h2>{{ s.title }}</h2>
-          <p class="detail-lead">{{ s.text }}</p>
-          <p>{{ s.detail }}</p>
+          <h2>{{ i18n.catalogField(s.slug, 'title') }}</h2>
+          <p class="detail-lead">{{ i18n.catalogField(s.slug, 'text') }}</p>
+          <p>{{ detailField(s.slug, 'detail', s.detail) }}</p>
           @if (s.exploreLink) {
             @if (s.exploreFragment) {
               <a class="btn btn-primary" [routerLink]="s.exploreLink" [fragment]="s.exploreFragment">
-                {{ s.exploreLabel ?? 'Explore' }} →
+                {{ detailField(s.slug, 'exploreLabel', s.exploreLabel ?? 'Explore') }} →
               </a>
             } @else {
-              <a class="btn btn-primary" [routerLink]="s.exploreLink">{{ s.exploreLabel ?? 'Explore' }} →</a>
+              <a class="btn btn-primary" [routerLink]="s.exploreLink">{{
+                detailField(s.slug, 'exploreLabel', s.exploreLabel ?? 'Explore')
+              }} →</a>
             }
           }
         </div>
         <ul class="detail-points">
-          @for (h of s.highlights; track h) {
-            <li>{{ h }}</li>
+          @for (h of s.highlights; track h; let hi = $index) {
+            <li>{{ detailField(s.slug, 'highlight' + (hi + 1), h) }}</li>
           }
         </ul>
       </div>
@@ -89,7 +91,10 @@
               }
             </div>
             <figcaption class="dashboard-caption">
-              Product UI — sample metrics are for demonstration, not live customer data.
+              {{
+                'pages.services.sampleNote'
+                  | wsTranslate: 'Product UI — sample metrics are for demonstration, not live customer data.'
+              }}
             </figcaption>
           </figure>
         </div>
@@ -106,7 +111,7 @@
         {{ 'pages.services.modulesTitle' | wsTranslate: 'Platform modules from the live app' }}
       </h2>
       <p class="section-lead">
-        {{ moduleSection.detail }}
+        {{ detailField(moduleSection.slug, 'detail', moduleSection.detail) }}
       </p>
     </header>
     <div class="modules-grid">

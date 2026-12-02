@@ -5,12 +5,12 @@
         <app-sg-logo variant="footer" [showWordmark]="true" [wordmark]="siteName" [alt]="brand.companyName" />
       </div>
       <p class="company-name">{{ brand.companyName }}</p>
-      <p class="tagline">{{ brand.tagline }}</p>
-      <p class="blurb">{{ brand.footerBlurb }}</p>
+      <p class="tagline">{{ 'brand.tagline' | wsTranslate: 'Technology Today. A Smarter Tomorrow.' }}</p>
+      <p class="blurb">{{ 'brand.footerBlurb' | wsTranslate: 'SheikhGo Technologies delivers innovative IT, software and AI solutions for modern businesses.' }}</p>
       <div class="socials" [attr.aria-label]="'common.contactGroup' | wsTranslate: 'Contact'">
         <a [href]="'mailto:' + contactEmail">{{ contactEmail }}</a>
         @for (p of contactPhones; track p.tel) {
-          <a [href]="'tel:' + p.tel">{{ p.label }} · {{ p.display }}</a>
+          <a [href]="'tel:' + p.tel">{{ phoneLabel(p) }} · {{ p.display }}</a>
         }
         @if (officeAddress) {
           <div class="office-block">
@@ -24,7 +24,7 @@
             >
               <mat-icon aria-hidden="true">location_on</mat-icon>
             </a>
-            <a class="office-address" [href]="officeMapsUrl" target="_blank" rel="noopener noreferrer">{{ officeAddress }}</a>
+            <a class="office-address" [href]="officeMapsUrl" target="_blank" rel="noopener noreferrer">{{ localisedAddress }}</a>
           </div>
         }
       </div>
@@ -80,6 +80,6 @@
 
   <div class="container bottom">
     <p>© {{ brand.year }} {{ brand.companyName }}. {{ 'footer.rights' | wsTranslate }}</p>
-    <p class="note">{{ brand.positioning }}</p>
+    <p class="note">{{ 'brand.positioning' | wsTranslate: 'Your Technology Partner for a Smarter Future' }}</p>
   </div>
 </footer>

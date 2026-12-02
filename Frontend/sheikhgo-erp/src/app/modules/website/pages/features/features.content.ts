@@ -91,15 +91,20 @@ export const FEATURE_APPS = [
   { tag: c('apps.customer.tag', 'Web · Customer portal'), t: c('apps.customer.t', 'Your customers'), d: c('apps.customer.d', 'Book trips or rentals, follow vehicles live and download invoices without calling your office.') },
 ] as const;
 
+/**
+ * `t` is keyed like everything else so the one non-brand entry ("Fuel sensors")
+ * can be translated; the brand and protocol names keep their Latin spelling in
+ * Arabic, so their keys simply resolve back to the same string.
+ */
 export const FEATURE_HARDWARE = [
-  { t: 'Teltonika', d: c('hw.teltonika', 'GPS trackers') },
-  { t: 'Queclink', d: c('hw.queclink', 'GPS trackers') },
-  { t: 'Jimi IoT', d: c('hw.jimi', 'GPS trackers') },
-  { t: 'GT06', d: c('hw.gt06', 'Compatible devices') },
-  { t: 'Traccar', d: c('hw.traccar', 'Device gateway') },
-  { t: 'Fuel sensors', d: c('hw.fuel', 'Level & theft alerts') },
-  { t: 'Google Maps', d: c('hw.maps', 'Maps & addresses') },
-  { t: 'REST API', d: c('hw.api', 'Connect your ERP') },
+  { t: c('hw.name.teltonika', 'Teltonika'), d: c('hw.teltonika', 'GPS trackers') },
+  { t: c('hw.name.queclink', 'Queclink'), d: c('hw.queclink', 'GPS trackers') },
+  { t: c('hw.name.jimi', 'Jimi IoT'), d: c('hw.jimi', 'GPS trackers') },
+  { t: c('hw.name.gt06', 'GT06'), d: c('hw.gt06', 'Compatible devices') },
+  { t: c('hw.name.traccar', 'Traccar'), d: c('hw.traccar', 'Device gateway') },
+  { t: c('hw.name.fuelSensors', 'Fuel sensors'), d: c('hw.fuel', 'Level & theft alerts') },
+  { t: c('hw.name.googleMaps', 'Google Maps'), d: c('hw.maps', 'Maps & addresses') },
+  { t: c('hw.name.restApi', 'REST API'), d: c('hw.api', 'Connect your ERP') },
 ] as const;
 
 export const FEATURE_ENTERPRISE = [

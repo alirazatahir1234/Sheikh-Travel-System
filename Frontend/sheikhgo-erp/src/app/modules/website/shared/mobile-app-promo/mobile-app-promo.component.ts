@@ -13,6 +13,7 @@ import {
   MobileAppStoreLink,
 } from '../../core/mobile-app';
 import { WebsiteGoogleAnalyticsService } from '../../core/website-google-analytics.service';
+import { WebsiteI18nService } from '../../core/website-i18n.service';
 import { WebsiteTranslatePipe } from '../website-translate.pipe';
 import { NexusDemoModalComponent } from '../nexus-demo-modal/nexus-demo-modal.component';
 
@@ -31,8 +32,18 @@ export class MobileAppPromoComponent {
   /** Analytics `source` param (home | live-tracking | gps-tracking). */
   readonly analyticsSource = input<string>('home');
 
+  private readonly i18n = inject(WebsiteI18nService);
   readonly appName = MOBILE_APP_NAME;
   readonly appBenefit = MOBILE_APP_BENEFIT;
+
+  /** The app's name stays Latin; its one-line benefit is translated. */
+  get localisedAppName(): string {
+    return this.i18n.t('mobileApp.name', this.appName);
+  }
+
+  get localisedAppBenefit(): string {
+    return this.i18n.t('mobileApp.benefit', this.appBenefit);
+  }
   readonly storeLinks = MOBILE_APP_STORE_LINKS;
   readonly posterSrc = NEXUS_MOBILE_PROMO_POSTER;
   readonly videoTitle = NEXUS_MOBILE_PROMO_TITLE;

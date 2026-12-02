@@ -26,6 +26,16 @@ import { WebsiteI18nService } from '../../core/website-i18n.service';
   styleUrl: './contact.page.scss',
 })
 export class ContactPage implements OnInit {
+
+  /** The country label on a phone number and the office address are display-only. */
+  phoneLabel(phone: { label: string }): string {
+    const slug = phone.label.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    return this.i18n.t(`country.${slug}`, phone.label);
+  }
+
+  get localisedAddress(): string {
+    return this.i18n.t('brand.officeAddress', this.officeAddress);
+  }
   readonly brand = WEBSITE_BRAND;
   readonly contactPhones: readonly WebsiteContactPhone[] = WEBSITE_CONTACT_PHONES;
   officeAddress: string = WEBSITE_OFFICE_ADDRESS;

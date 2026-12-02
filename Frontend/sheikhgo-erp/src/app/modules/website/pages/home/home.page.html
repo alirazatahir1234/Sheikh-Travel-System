@@ -112,8 +112,13 @@
       <div class="screen" role="img" [attr.aria-label]="(at.window.k | wsTranslate: at.window.en) + ' — ' + ('home.v2.sample' | wsTranslate: 'Sample data')">
         <div class="screen__bar"><span>{{ at.window.k | wsTranslate: at.window.en }}</span><span class="screen__muted">{{ 'home.v2.sample' | wsTranslate: 'Sample data' }}</span></div>
         <div class="screen__rows">
-          @for (r of at.rows; track r.a + r.b) {
-            <div class="row"><div class="row__main"><strong>{{ r.a }}</strong><span>{{ r.b }}</span></div><span class="chip" [class]="'chip chip--' + r.tone">{{ r.status }}</span></div>
+          @for (r of at.rows; track r.a + r.b; let ri = $index) {
+            <div class="row">
+              <div class="row__main">
+                <strong>{{ rowField(at, ri, 'a', r.a) }}</strong><span>{{ rowField(at, ri, 'b', r.b) }}</span>
+              </div
+              ><span class="chip" [class]="'chip chip--' + r.tone">{{ rowField(at, ri, 'status', r.status) }}</span>
+            </div>
           }
         </div>
       </div>
@@ -303,9 +308,9 @@
     <div class="news-grid">
       @for (n of newsPreview; track n.id) {
         <a class="news card" routerLink="/news" [fragment]="n.id">
-          <span class="news__meta"><span class="news__cat">{{ n.category }}</span>{{ n.date }}</span>
-          <h3>{{ n.title }}</h3>
-          <p>{{ n.excerpt }}</p>
+          <span class="news__meta"><span class="news__cat">{{ newsField(n, 'category') }}</span>{{ newsField(n, 'date') }}</span>
+          <h3>{{ newsField(n, 'title') }}</h3>
+          <p>{{ newsField(n, 'excerpt') }}</p>
         </a>
       }
     </div>
@@ -330,7 +335,7 @@
             </button>
           </h3>
           @if (openFaq() === i) {
-            <p class="faq__a" [id]="'faq-a-' + i" role="region" [attr.aria-labelledby]="'faq-q-' + i">{{ f.a.k | wsTranslate: f.a.en }}</p>
+            <p class="faq__a" [id]="'faq-a-' + i" role="region" [attr.aria-labelledby]="'faq-q-' + i">{{ faqAnswer(f) }}</p>
           }
         </div>
       }

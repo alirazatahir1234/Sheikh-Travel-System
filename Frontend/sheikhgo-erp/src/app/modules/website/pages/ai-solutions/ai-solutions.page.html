@@ -8,7 +8,7 @@
       <p class="hero-lead">{{ 'pages.aiSolutions.lead' | wsTranslate }}</p>
       <div class="hero-actions">
         <a routerLink="/request-demo" class="btn btn-primary">{{ 'common.requestDemoArrow' | wsTranslate }}</a>
-        <a [routerLink]="brand.loginPath" class="btn btn-ghost">{{ brand.signInToProductLabel }}</a>
+        <a [routerLink]="brand.loginPath" class="btn btn-ghost">{{ 'brand.signIn' | wsTranslate: 'Sign in to Nexus' }}</a>
       </div>
       <ul class="hero-perks">
         @for (p of heroPerks(); track p.text) {
@@ -66,13 +66,15 @@
       </p>
     </header>
     <div class="platform-grid">
-      @for (cap of platformHighlights; track cap.title) {
+      @for (cap of platformHighlights; track cap.title; let ci = $index) {
         <article class="platform-card">
           <span class="platform-icon" aria-hidden="true"><mat-icon>{{ cap.icon }}</mat-icon></span>
-          <h3>{{ cap.title }}</h3>
-          <p>{{ cap.text }}</p>
+          <h3>{{ ai('highlight' + (ci + 1) + '.title', cap.title) }}</h3>
+          <p>{{ ai('highlight' + (ci + 1) + '.text', cap.text) }}</p>
           @if (cap.link) {
-            <a class="platform-link" [routerLink]="cap.link">{{ cap.linkLabel }} →</a>
+            <a class="platform-link" [routerLink]="cap.link">{{
+              ai('highlight' + (ci + 1) + '.linkLabel', cap.linkLabel!)
+            }} →</a>
           }
         </article>
       }
@@ -82,10 +84,10 @@
 
 <section class="section stats-band">
   <div class="container stats-row">
-    @for (s of inventoryStats; track s.label) {
+    @for (s of inventoryStats; track s.label; let si = $index) {
       <div class="stat">
-        <strong>{{ s.value }}</strong>
-        <span>{{ s.label }}</span>
+        <strong>{{ ai('stat' + (si + 1) + '.value', s.value) }}</strong>
+        <span>{{ ai('stat' + (si + 1) + '.label', s.label) }}</span>
       </div>
     }
   </div>
@@ -103,12 +105,12 @@
         </p>
       </div>
       <div class="benefit-stack">
-        @for (row of benefitRows; track row.title) {
+        @for (row of benefitRows; track row.title; let bi = $index) {
           <div class="benefit-row">
             <mat-icon aria-hidden="true">{{ row.icon }}</mat-icon>
             <div>
-              <strong>{{ row.title }}</strong>
-              <span>{{ row.text }}</span>
+              <strong>{{ ai('benefit' + (bi + 1) + '.title', row.title) }}</strong>
+              <span>{{ ai('benefit' + (bi + 1) + '.text', row.text) }}</span>
             </div>
           </div>
         }
@@ -119,9 +121,9 @@
         <a class="cat-card" [attr.data-accent]="p.id" [routerLink]="[]" [fragment]="p.id">
           <span class="cat-icon" aria-hidden="true"><mat-icon>{{ p.icon }}</mat-icon></span>
           <div class="cat-meta">
-            <span class="cat-count">{{ p.count }}</span>
-            <h3>{{ p.title }}</h3>
-            <p>{{ p.lead }}</p>
+            <span class="cat-count">{{ ai('pillar.' + p.id + '.count', p.count) }}</span>
+            <h3>{{ ai('pillar.' + p.id + '.title', p.title) }}</h3>
+            <p>{{ ai('pillar.' + p.id + '.lead', p.lead) }}</p>
           </div>
           <span class="cat-arrow" aria-hidden="true">→</span>
         </a>
@@ -203,11 +205,11 @@
       </p>
     </header>
     <ol class="workflow-grid">
-      @for (w of workflowSteps; track w.step) {
+      @for (w of workflowSteps; track w.step; let wi = $index) {
         <li class="workflow-card">
-          <span class="workflow-step">{{ w.step }}</span>
-          <h3>{{ w.title }}</h3>
-          <p>{{ w.text }}</p>
+          <span class="workflow-step">{{ ai('step' + (wi + 1) + '.step', w.step) }}</span>
+          <h3>{{ ai('step' + (wi + 1) + '.title', w.title) }}</h3>
+          <p>{{ ai('step' + (wi + 1) + '.text', w.text) }}</p>
         </li>
       }
     </ol>
@@ -224,11 +226,11 @@
       </p>
     </header>
     <div class="honesty-grid">
-      @for (h of honestyPoints; track h.title) {
+      @for (h of honestyPoints; track h.title; let oi = $index) {
         <article class="honesty-card">
           <mat-icon aria-hidden="true">{{ h.icon }}</mat-icon>
-          <h3>{{ h.title }}</h3>
-          <p>{{ h.text }}</p>
+          <h3>{{ ai('honesty' + (oi + 1) + '.title', h.title) }}</h3>
+          <p>{{ ai('honesty' + (oi + 1) + '.text', h.text) }}</p>
         </article>
       }
     </div>
@@ -242,8 +244,8 @@
 <app-cta-band
   [title]="'pages.aiSolutions.ctaBand.title' | wsTranslate: 'See SheikhGo AI on your fleet'"
   [lead]="'pages.aiSolutions.ctaBand.lead' | wsTranslate: 'Book a demo. We will walk through the Nexus AI Management Center, assistant tools, digests, WhatsApp Assist, and mobile copilot — with clear answers on LLM setup and data boundaries.'"
-  primaryText="Request a Demo"
+  [primaryText]="'common.requestDemo' | wsTranslate: 'Request a Demo'"
   primaryUrl="/request-demo"
-  secondaryText="Contact Us →"
+  [secondaryText]="'common.contactUsArrow' | wsTranslate: 'Contact Us →'"
   secondaryUrl="/contact"
 />

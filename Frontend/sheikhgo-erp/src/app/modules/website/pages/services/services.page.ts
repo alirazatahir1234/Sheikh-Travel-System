@@ -49,6 +49,16 @@ export class ServicesPage implements OnInit, AfterViewInit {
 
   dashboardImageError = false;
 
+  /** The four platform value pillars are plain English data in the catalogue. */
+  pillarField(index: number, field: 'title' | 'text', fallback: string): string {
+    return this.i18n.t(`nexus.pillar${index + 1}.${field}`, fallback);
+  }
+
+  /** Portfolio body copy, bullets and CTA label, keyed off the item's slug. */
+  detailField(slug: string, field: string, fallback: string): string {
+    return this.i18n.t(`catalog.${slug}.${field}`, fallback);
+  }
+
   /**
    * Module-shot captions and alt text live in the shared catalogue as English
    * strings, so they are keyed off the caption slug at render time.

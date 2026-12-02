@@ -118,9 +118,9 @@
         <a class="cat-card" [attr.data-accent]="g.accent" [routerLink]="[]" [fragment]="g.id">
           <span class="cat-icon" aria-hidden="true"><mat-icon>{{ g.icon }}</mat-icon></span>
           <div class="cat-meta">
-            <span class="cat-count">{{ g.count }} alerts</span>
+            <span class="cat-count">{{ g.count }} {{ 'pages.gpsAlerts.alertsWord' | wsTranslate: 'alerts' }}</span>
             <h3>{{ gt(g, 'title', g.title) }}</h3>
-            <p>{{ g.lead }}</p>
+            <p>{{ gt(g, 'lead', g.lead) }}</p>
           </div>
           <span class="cat-arrow" aria-hidden="true">→</span>
         </a>
@@ -152,18 +152,18 @@
         <header class="group-head">
           <span class="group-badge" aria-hidden="true"><mat-icon>{{ g.icon }}</mat-icon></span>
           <div>
-            <span class="section-kicker">{{ g.kicker }}</span>
-            <h2 class="section-title">{{ g.title }}</h2>
-            <p class="section-lead">{{ g.lead }}</p>
+            <span class="section-kicker">{{ gt(g, 'kicker', g.kicker) }}</span>
+            <h2 class="section-title">{{ gt(g, 'title', g.title) }}</h2>
+            <p class="section-lead">{{ gt(g, 'lead', g.lead) }}</p>
           </div>
         </header>
         <figure class="scene">
-          <img [src]="g.sceneImage" [alt]="g.title + ' in the field'" loading="lazy" width="640" height="400" />
+          <img [src]="g.sceneImage" [alt]="gt(g, 'sceneAlt', g.title + ' in the field')" loading="lazy" width="640" height="400" />
           <div class="scene-toast" [attr.data-tone]="g.sceneToast.tone">
             <mat-icon aria-hidden="true">{{ g.sceneToast.icon }}</mat-icon>
             <div>
-              <strong>{{ g.sceneToast.title }}</strong>
-              <span>{{ g.sceneToast.detail }}</span>
+              <strong>{{ gt(g, 'toastTitle', g.sceneToast.title) }}</strong>
+              <span>{{ gt(g, 'toastDetail', g.sceneToast.detail) }}</span>
             </div>
           </div>
         </figure>
@@ -237,8 +237,8 @@
 <app-cta-band
   [title]="'pages.gpsAlerts.ctaBand.title' | wsTranslate: 'Ready to see GPS Alerts on your fleet?'"
   [lead]="'pages.gpsAlerts.ctaBand.lead' | wsTranslate: 'Book a short demo. We will walk through live tracking, geofencing, playback history, and the alert types that matter for your vehicles.'"
-  primaryText="Request a Demo"
+  [primaryText]="'common.requestDemo' | wsTranslate: 'Request a Demo'"
   primaryUrl="/request-demo"
-  secondaryText="Contact Us →"
+  [secondaryText]="'common.contactUsArrow' | wsTranslate: 'Contact Us →'"
   secondaryUrl="/contact"
 />

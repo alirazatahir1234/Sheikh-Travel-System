@@ -56,9 +56,13 @@ export class GpsAlertsPage implements OnInit, AfterViewInit, OnDestroy {
     return this.i18n.t(`pages.gpsAlerts.group.${group.id}.${suffix}`, fallback);
   }
 
-  /** Jump-nav labels reuse each group's own title key. */
+  /**
+   * Jump-nav labels reuse each group's own title key where the target is a
+   * group, and fall back to a jump-specific key for the sections that are not.
+   */
   linkTitle(link: { id: string; title: string }): string {
-    return this.i18n.t(`pages.gpsAlerts.group.${link.id}.title`, link.title);
+    const grouped = this.i18n.t(`pages.gpsAlerts.group.${link.id}.title`, '');
+    return grouped || this.i18n.t(`pages.gpsAlerts.jump.${link.id}`, link.title);
   }
 
   capField(index: number, field: 'title' | 'text' | 'linkLabel', fallback: string): string {

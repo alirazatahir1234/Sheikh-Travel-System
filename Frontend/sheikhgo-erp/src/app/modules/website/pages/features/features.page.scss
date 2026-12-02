@@ -154,3 +154,10 @@ section[id] { scroll-margin-top: calc(var(--header-h, 72px) + 72px); }
   .dive--first { padding-top: 64px; }
   .dive--last { padding-bottom: 64px; }
 }
+
+
+/* Arabic headings: see the rtl-display mixin in _brand-v2. */
+:host-context([dir='rtl']) {
+  .fhero__title { @include rtl-display(1.35); }
+  h3 { font-family: $display-ar; letter-spacing: normal; line-height: 1.45; }
+}

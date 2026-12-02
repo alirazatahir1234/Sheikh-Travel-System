@@ -79,7 +79,7 @@
       </p>
       @for (p of contactPhones; track p.tel) {
         <p class="phone-line">
-          <span class="region">{{ p.label }}</span>
+          <span class="region">{{ phoneLabel(p) }}</span>
           <a [href]="'tel:' + p.tel">{{ p.display }}</a>
         </p>
       }
@@ -96,7 +96,7 @@
           >
             <mat-icon aria-hidden="true">location_on</mat-icon>
           </a>
-          <a class="office-address" [href]="officeMapsUrl" target="_blank" rel="noopener noreferrer">{{ officeAddress }}</a>
+          <a class="office-address" [href]="officeMapsUrl" target="_blank" rel="noopener noreferrer">{{ localisedAddress }}</a>
         </p>
       }
     </aside>
@@ -104,9 +104,11 @@
 </section>
 
 @if (officeAddress) {
-  <section class="section section-band-alt office-map-section" [attr.aria-label]="officeLocationLabel + ' map'">
+  <section class="section section-band-alt office-map-section" [attr.aria-label]="officeLocationLabel + ' ' + ('pages.contact.mapAria' | wsTranslate: 'office map')">
     <div class="container">
-      <h2 class="office-map-heading">Our Lahore office — {{ officeLocationLabel }}</h2>
+      <h2 class="office-map-heading">
+        {{ 'pages.contact.officeHeading' | wsTranslate: 'Our Lahore office' }} — {{ officeLocationLabel }}
+      </h2>
       <div class="office-map-wrap">
         <iframe
           [title]="'SheikhGo office — ' + officeLocationLabel"
@@ -117,7 +119,9 @@
         ></iframe>
       </div>
       <p class="office-map-link">
-        <a [href]="officeMapsUrl" target="_blank" rel="noopener noreferrer">Open {{ officeLocationLabel }} in Google Maps</a>
+        <a [href]="officeMapsUrl" target="_blank" rel="noopener noreferrer">{{
+          'pages.contact.openInMaps' | wsTranslate: 'Open in Google Maps'
+        }}</a>
       </p>
     </div>
   </section>

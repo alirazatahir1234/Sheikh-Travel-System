@@ -12,11 +12,11 @@
       @for (item of items; track item.id) {
         <article class="news-card">
           <div class="news-card-meta">
-            <span class="news-tag">{{ item.category }}</span>
-            <time>{{ item.date }}</time>
+            <span class="news-tag">{{ newsField(item, 'category') }}</span>
+            <time>{{ newsField(item, 'date') }}</time>
           </div>
-          <h2>{{ item.title }}</h2>
-          <p>{{ item.excerpt }}</p>
+          <h2>{{ newsField(item, 'title') }}</h2>
+          <p>{{ newsField(item, 'excerpt') }}</p>
           <a routerLink="/request-demo" class="news-card-link">{{ 'news.readCta' | wsTranslate }}</a>
         </article>
       }

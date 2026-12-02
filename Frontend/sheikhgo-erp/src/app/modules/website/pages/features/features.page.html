@@ -186,8 +186,11 @@
       <a class="link-arrow" routerLink="/pricing">{{ 'features.v2.hw.cta' | wsTranslate: 'See plans' }} <mat-icon aria-hidden="true">arrow_forward</mat-icon></a>
     </div>
     <div class="hw__grid">
-      @for (h of hardware; track h.t) {
-        <div class="hw__item"><b>{{ h.t }}</b><span>{{ h.d.k | wsTranslate: h.d.en }}</span></div>
+      @for (h of hardware; track h.t.k) {
+        <div class="hw__item">
+          <b>{{ h.t.k | wsTranslate: h.t.en }}</b
+          ><span>{{ h.d.k | wsTranslate: h.d.en }}</span>
+        </div>
       }
     </div>
   </div>
