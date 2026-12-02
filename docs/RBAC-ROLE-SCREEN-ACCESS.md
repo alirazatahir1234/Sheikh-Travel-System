@@ -61,7 +61,7 @@ Login
 1. Angular ERP routes are **not** permission-gated (only auth + driver workspace guard). Menu hide + API `[RequirePermission]` enforce access.
 2. Fallback `menu-config.ts` uses `adminOnly` = legacy role string `'Admin'` (not `TENANT_ADMIN` / `SUPER_ADMIN`).
 3. Flutter Fleet app resolves a **primary nav role** for bottom tabs; More menu entries stay permission-gated.
-4. AI Management (`/ai`) in ERP uses `Platform.Dashboard.View` (same as Dashboard / Notifications); Flutter AI tab is role-gated to Admin + Fleet Manager.
+4. AI Management (`/ai`) in ERP uses `Platform.Dashboard.View` (same as Dashboard / Notifications); Flutter AI tab is role-gated to Admin + Fleet Manager (`Ai.View` alone is not enough).
 ---
 
 ## 3. Screen ↔ permission matrix (ERP)
@@ -235,7 +235,7 @@ Dashboard widgets are composed via `DashboardLayoutRegistry` + `DashboardVisibil
 | Trips | `/trips` | `Trip.View` or driver session | Y | Y | Y | Y | Y | — | Y |
 | AI Copilot | `/ai` | FAB for SUPER_ADMIN / TENANT_ADMIN / FLEET_MANAGER (`canSeeAiTab`) | Y | Y | Y | — | — | — | — |
 | Bookings queue / detail | `/bookings` | `Booking.View` | Y | Y | — | — | Y | — | — |
-| Finance (stub) | `/finance` | Payment/Invoice/Report view | Y | Y | — | — | — | Y | — |
+| Finance | `/finance` | Owner/admin shell **or** `Payment.View` / `Invoice.Manage` / `Settlement.View` (not `Report.View` or bare `Invoice.View`) | Y | Y | — | — | — | Y | — |
 | Users (stub) | `/users` | `Platform.Users.View` | Y | Y | — | — | — | — | — |
 | More | `/more` | Staff shells / always for ops | Y | Y | Y | Y | Y | Y | —† |
 | My tracking | `/live` | Driver session only | — | — | — | — | — | — | Y |
@@ -247,6 +247,11 @@ Dashboard widgets are composed via `DashboardLayoutRegistry` + `DashboardVisibil
 | Documents | `/documents` | Driver session **or** `Vehicle.View` | Y | Y | Y | Y | Y | — | Y |
 | Attendance / Inspection / Earnings / Timeline | various | Driver session only | — | — | — | — | — | — | Y |
 | Notifications / Profile / Settings | various | Always | Y | Y | Y | Y | Y | Y | Y |
+
+**More menu notes (Dec 2026)**
+- AI Copilot is **role-gated** (SUPER_ADMIN / TENANT_ADMIN / FLEET_MANAGER + AI module). `Ai.View` alone (e.g. DISPATCHER) does not show it.
+- Finance requires money permissions; FLEET_MANAGER / DRIVER_MANAGER do not see it.
+- Owner Tracking More (OWNER / TENANT_ADMIN / SUPER_ADMIN) lists Fuel analytics and GPS trips only — the plain Fuel and Trips tiles were removed as duplicates. GPS tiles stay for owners. GPS commands is SUPER_ADMIN only.
 
 † Driver shell uses Profile instead of More; Settings remain reachable from Profile.
 

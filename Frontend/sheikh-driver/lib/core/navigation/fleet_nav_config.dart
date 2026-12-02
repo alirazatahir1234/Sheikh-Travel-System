@@ -218,25 +218,14 @@ abstract final class FleetNavConfig {
     users,
   ];
 
-  /// Owner Tracking More — Fuel/ops live here (not on bottom nav).
+  /// Owner Tracking More — Fuel analytics and GPS trips cover fuel and trips
+  /// (plain Fuel / Trips tiles removed as duplicates).
   static const ownerMoreEntries = [
-    MoreMenuEntry(
-      label: 'Fuel',
-      icon: Icons.local_gas_station_outlined,
-      route: '/fuel',
-      isVisible: _fuelMenu,
-    ),
     MoreMenuEntry(
       label: 'Fuel analytics',
       icon: Icons.local_gas_station_outlined,
       route: '/gps/fuel',
       isVisible: _ownerTrackerOps,
-    ),
-    MoreMenuEntry(
-      label: 'Trips',
-      icon: Icons.route_outlined,
-      route: '/trips',
-      isVisible: _tripsMenu,
     ),
     MoreMenuEntry(
       label: 'Assignments',

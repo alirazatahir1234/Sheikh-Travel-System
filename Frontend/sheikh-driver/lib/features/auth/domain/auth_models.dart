@@ -324,12 +324,13 @@ class FleetSession {
           FleetRole.fleetManager,
         ]);
     if (isPureOwner) return false;
-    return hasPermission(FleetPermissions.aiView) ||
-        hasAnyRole(const [
-          FleetRole.superAdmin,
-          FleetRole.tenantAdmin,
-          FleetRole.fleetManager,
-        ]);
+    // Role-gated (Admin + Fleet Manager only). Ai.View alone is not enough:
+    // DISPATCHER is seeded with Ai.View for the ERP but must not see Co-pilot.
+    return hasAnyRole(const [
+      FleetRole.superAdmin,
+      FleetRole.tenantAdmin,
+      FleetRole.fleetManager,
+    ]);
   }
 
   bool get canSeeBookingsTab =>
@@ -338,10 +339,11 @@ class FleetSession {
   bool get canSeeFinanceTab =>
       !isDriverOnly &&
       (isOwnerTracking ||
+          // Money permissions only. Report.View / bare Invoice.View are held by
+          // FLEET_MANAGER and DRIVER_MANAGER, who must not see Finance.
           hasAnyPermission(const [
             FleetPermissions.paymentView,
-            FleetPermissions.invoiceView,
-            FleetPermissions.reportView,
+            'Invoice.Manage',
             'Settlement.View',
           ]));
 
