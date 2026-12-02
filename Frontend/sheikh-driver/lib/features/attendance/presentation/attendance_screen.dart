@@ -13,8 +13,6 @@ import '../domain/attendance_model.dart';
 import 'attendance_notifier.dart';
 import '../../../shared/widgets/sg_brand_loader.dart';
 
-const _bg = Color(0xFFF2F6F8);
-const _navy = Color(0xFF071D2E);
 const _teal = Color(0xFF0D9488);
 const _emerald = Color(0xFF14B8A6);
 
@@ -31,11 +29,9 @@ class AttendanceScreen extends ConsumerWidget {
       return const _TeamAttendanceView();
     }
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: context.sg.surface,
       appBar: AppBar(
         title: Text(AppLocalizations.of(context).attendance),
-        backgroundColor: Colors.white,
-        foregroundColor: _navy,
       ),
       body: _AttendanceErrorBody(
         message: ForbiddenException.attendance.message,
@@ -202,11 +198,9 @@ class _DriverAttendanceViewState extends ConsumerState<_DriverAttendanceView> {
     final dateLabel = DateFormat('EEEE, d MMMM yyyy').format(DateTime.now());
 
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: context.sg.surface,
       appBar: AppBar(
         title: Text(l10n.attendance),
-        backgroundColor: Colors.white,
-        foregroundColor: _navy,
         elevation: 0,
         actions: [
           IconButton(
@@ -620,11 +614,9 @@ class _TeamAttendanceViewState extends ConsumerState<_TeamAttendanceView> {
     final timeFmt = DateFormat('HH:mm');
 
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: context.sg.surface,
       appBar: AppBar(
         title: Text(AppLocalizations.of(context).teamAttendance),
-        backgroundColor: Colors.white,
-        foregroundColor: _navy,
         elevation: 0,
         actions: [
           IconButton(
@@ -672,7 +664,7 @@ class _TeamAttendanceViewState extends ConsumerState<_TeamAttendanceView> {
                         child: _OverviewStat(
                           label: 'Total',
                           value: '${overview.total}',
-                          color: _navy,
+                          color: context.sg.textPrimary,
                         ),
                       ),
                       Expanded(
@@ -709,7 +701,7 @@ class _TeamAttendanceViewState extends ConsumerState<_TeamAttendanceView> {
                   decoration: InputDecoration(
                     hintText: 'Search drivers',
                     filled: true,
-                    fillColor: Colors.white,
+                    fillColor: context.sg.card,
                     prefixIcon: const Icon(Icons.search_outlined),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
@@ -754,9 +746,9 @@ class _TeamAttendanceViewState extends ConsumerState<_TeamAttendanceView> {
                                   children: [
                                     Text(
                                       r.fullName,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontWeight: FontWeight.w700,
-                                        color: _navy,
+                                        color: context.sg.textPrimary,
                                       ),
                                     ),
                                     const SizedBox(height: 2),
@@ -811,11 +803,12 @@ class _Card extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.sg.card,
         borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: context.sg.divider),
         boxShadow: [
           BoxShadow(
-            color: _navy.withValues(alpha: 0.06),
+            color: Colors.black.withValues(alpha: 0.06),
             blurRadius: 16,
             offset: const Offset(0, 6),
           ),
@@ -869,10 +862,10 @@ class _MetricTile extends StatelessWidget {
         const SizedBox(height: 6),
         Text(
           value,
-          style: const TextStyle(
+          style: TextStyle(
             fontWeight: FontWeight.w700,
             fontSize: 16,
-            color: _navy,
+            color: context.sg.textPrimary,
           ),
         ),
         Text(
@@ -942,7 +935,8 @@ class _HistoryTile extends StatelessWidget {
       ),
       title: Text(
         dateFmt.format(day.date),
-        style: const TextStyle(fontWeight: FontWeight.w600, color: _navy),
+        style: TextStyle(
+            fontWeight: FontWeight.w600, color: context.sg.textPrimary),
       ),
       subtitle: Text(
         [
@@ -996,9 +990,9 @@ class _MonthCalendar extends StatelessWidget {
               child: Text(
                 label,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w700,
-                  color: _navy,
+                  color: context.sg.textPrimary,
                 ),
               ),
             ),
@@ -1041,7 +1035,7 @@ class _MonthCalendar extends StatelessWidget {
             final dayNum = index - startWeekday + 1;
             final summary = byDay[dayNum];
             Color? bg;
-            Color fg = _navy;
+            Color fg = context.sg.textPrimary;
             if (summary != null) {
               if (summary.isPresent) {
                 bg = _emerald.withValues(alpha: 0.18);

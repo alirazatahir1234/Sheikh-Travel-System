@@ -318,6 +318,76 @@ class DashboardScreen extends ConsumerWidget {
       case DashboardWidgetId.earnings:
         return EarningsCard(driver: data.driver!);
 
+      // Role widgets (driver‑manager, accountant, GPS operator) — previously
+      // fell through to a blank, leaving those dashboards empty.
+      case DashboardWidgetId.complianceDocs:
+        return ComplianceDocsCard(data: data);
+      case DashboardWidgetId.fuelSummary:
+      case DashboardWidgetId.fuelCost:
+        return FuelAnalyticsCard(data: data);
+      case DashboardWidgetId.maintenanceCost:
+      case DashboardWidgetId.maintenanceKpis:
+        return MaintenanceKpisCard(data: data);
+      case DashboardWidgetId.fleetStatsStrip:
+        return FleetStatsStrip(data: data);
+      case DashboardWidgetId.opsKpiGrid:
+        return OpsKpiGridCard(data: data);
+      case DashboardWidgetId.mapSummaryCard:
+        return MapSummaryCard(data: data);
+      case DashboardWidgetId.attentionVehicles:
+        return AttentionVehiclesCard(data: data);
+      case DashboardWidgetId.todayOpsKpis:
+        return TodayOpsKpiRow(data: data);
+      case DashboardWidgetId.fleetHealthHeader:
+        return FleetHealthHeader(data: data);
+      case DashboardWidgetId.liveTripsPreview:
+        return LiveTripsPreviewCard(trips: data.liveTrips);
+      case DashboardWidgetId.pendingAssignments:
+        return PendingAssignmentsCard(trips: data.pendingTrips);
+      case DashboardWidgetId.quickActions:
+        return QuickActionsGrid(actions: data.quickActions);
+      case DashboardWidgetId.recentGpsAlertsFeed:
+        return CriticalAlertsCard(
+          events: data.alertEvents,
+          criticalCount: data.alerts?.critical ?? 0,
+          activeCount: data.alerts?.active ?? data.alertEvents.length,
+        );
+      case DashboardWidgetId.driverKpis:
+        final s = data.driverStats;
+        return KpiStrip(
+          title: 'Drivers',
+          showDistribution: false,
+          items: [
+            ('Total', '${s?.totalDrivers ?? 0}', AppColors.primary),
+            ('On trip', '${s?.onTrip ?? 0}', AppColors.success),
+            ('Available', '${s?.available ?? 0}', AppColors.info),
+            ('Off duty', '${s?.offDuty ?? 0}', AppColors.warning),
+          ],
+        );
+      case DashboardWidgetId.gpsExceptionKpiGrid:
+        final g = data.gps;
+        return KpiStrip(
+          title: 'GPS exceptions',
+          showDistribution: false,
+          items: [
+            ('Offline', '${g?.offline ?? 0}', AppColors.error),
+            ('Idle', '${g?.idle ?? 0}', AppColors.warning),
+            ('SOS', '${g?.sos ?? 0}', AppColors.error),
+            ('Never seen', '${g?.neverSeen ?? 0}', AppColors.textMuted),
+          ],
+        );
+      case DashboardWidgetId.trackerHealthCard:
+        final g = data.gps;
+        return KpiStrip(
+          title: 'Tracker health',
+          showDistribution: false,
+          items: [
+            ('Online', '${g?.online ?? 0}', AppColors.success),
+            ('Offline', '${g?.offline ?? 0}', AppColors.error),
+            ('Moving', '${g?.moving ?? 0}', AppColors.info),
+          ],
+        );
+
       default:
         return const SizedBox.shrink();
     }
