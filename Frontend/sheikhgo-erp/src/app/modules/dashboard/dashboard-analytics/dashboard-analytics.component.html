@@ -17,10 +17,14 @@
         </span>
       </div>
       <div class="chart-meta-skeleton stb-shimmer-block" *ngIf="loading" aria-hidden="true"></div>
-      <div class="chart-wrap" *ngIf="!loading; else revenueSkeleton">
-        <canvas #revenueCanvas aria-label="Weekly revenue chart"></canvas>
-      </div>
-      <p class="chart-empty-hint stb-muted" *ngIf="!loading && revenueTotal === 0">No booking revenue in the last 7 days yet.</p>
+      <ng-container *ngIf="!loading; else revenueSkeleton">
+        <div class="chart-wrap" *ngIf="revenueTotal > 0; else revenueEmpty">
+          <canvas #revenueCanvas aria-label="Weekly revenue chart"></canvas>
+        </div>
+      </ng-container>
+      <ng-template #revenueEmpty>
+        <p class="chart-empty-hint stb-muted">No bookings this week.</p>
+      </ng-template>
     </stb-info-card>
 
     <stb-info-card title="Bookings by status" subtitle="Last 30 days" icon="pie_chart" class="chart-card chart-card--donut">

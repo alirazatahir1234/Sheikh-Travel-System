@@ -101,13 +101,14 @@ export class DefaultDashboardComponent implements OnInit, OnDestroy {
   assignedFilters = ['Today', 'Upcoming', 'All'];
   assignedFilter = 'Today';
 
+  // One brand colour: accent colours are reserved for status, so actions must not look like warnings.
   quickActions: QuickLaunchApp[] = [
     { id: 'new-booking', label: 'New Booking', icon: 'add_circle', route: '/bookings/new', color: 'teal' },
-    { id: 'live-map', label: 'Live Map', icon: 'map', route: '/gps-tracking/live', color: 'blue' },
-    { id: 'trips', label: 'Trips', icon: 'route', route: '/trips', color: 'sky' },
-    { id: 'assign', label: 'Assignments', icon: 'assignment_ind', route: '/fleet/assignments', color: 'orange' },
-    { id: 'fuel', label: 'Fuel Logs', icon: 'local_gas_station', route: '/fuel-logs', color: 'amber' },
-    { id: 'reports', label: 'Reports', icon: 'assessment', route: '/reports', color: 'green' }
+    { id: 'live-map', label: 'Live Map', icon: 'map', route: '/gps-tracking/live', color: 'teal' },
+    { id: 'trips', label: 'Trips', icon: 'route', route: '/trips', color: 'teal' },
+    { id: 'assign', label: 'Assignments', icon: 'assignment_ind', route: '/fleet/assignments', color: 'teal' },
+    { id: 'fuel', label: 'Fuel Logs', icon: 'local_gas_station', route: '/fuel-logs', color: 'teal' },
+    { id: 'reports', label: 'Reports', icon: 'assessment', route: '/reports', color: 'teal' }
   ];
 
   /** Recent bookings table. */
@@ -606,7 +607,7 @@ export class DefaultDashboardComponent implements OnInit, OnDestroy {
         color: 'teal',
         hint: 'Bookings currently in progress',
         trend: s.activeTrips > 0 ? 'Live' : 'Idle',
-        trendUp: s.activeTrips > 0,
+        trendUp: s.activeTrips > 0 ? true : undefined,
         trendDetail: 'right now',
         sparkline: this.sparkFromRevenue(bookings).every(v => v === 0)
           ? undefined
@@ -621,8 +622,9 @@ export class DefaultDashboardComponent implements OnInit, OnDestroy {
         hint: 'Awaiting confirmation',
         variant: s.pendingBookings > 3 ? 'warning' : 'default',
         trend: s.pendingBookings > 0 ? `${s.pendingBookings} open` : 'Clear',
-        trendUp: false,
-        trendDetail: 'needs action'
+        trendUp: s.pendingBookings > 0 ? false : true,
+        trendIcon: s.pendingBookings > 0 ? undefined : 'check',
+        trendDetail: s.pendingBookings > 0 ? 'needs action' : undefined
       },
       {
         key: 'totalVehicles',
@@ -631,9 +633,9 @@ export class DefaultDashboardComponent implements OnInit, OnDestroy {
         icon: 'directions_bus',
         color: 'blue',
         hint: 'Active fleet (excludes drafts)',
-        trend: `${this.calcFleetUtilization(s)}% used`,
-        trendUp: this.calcFleetUtilization(s) > 0,
-        trendDetail: 'utilization'
+        trend: `${Math.min(s.activeTrips, s.totalVehicles)} of ${s.totalVehicles} in use`,
+        trendUp: s.activeTrips > 0 ? true : undefined,
+        trendDetail: 'right now'
       },
       {
         key: 'totalRevenue',

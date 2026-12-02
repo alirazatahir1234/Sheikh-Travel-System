@@ -202,7 +202,9 @@ export class ShellComponent implements OnInit, OnDestroy {
 
     this.sessionSub = this.auth.currentUser$.subscribe(user => {
       if (user && this.auth.isLoggedIn()) {
-        this.entitlements.refresh().subscribe();
+        // The route guard has usually loaded it already; sign-out clears the cache, so a new
+        // login still fetches. Real changes arrive through entitlementsChanged above.
+        this.entitlements.ensureLoaded().subscribe();
         queueMicrotask(() => {
           this.notificationService.startPolling(120000);
           void this.notificationService.requestBrowserPermission();
