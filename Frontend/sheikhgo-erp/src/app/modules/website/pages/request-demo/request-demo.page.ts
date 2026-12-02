@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { WebsiteSeoService } from '../../core/seo.service';
@@ -11,14 +11,16 @@ import {
 import { CHANNEL_C_CTAS } from '../../core/channel-c-solutions';
 import { WebsiteGoogleAnalyticsService } from '../../core/website-google-analytics.service';
 import { WebsitePlausibleAnalyticsService } from '../../core/website-plausible-analytics.service';
+import { WebsiteI18nService } from '../../core/website-i18n.service';
 import { WebsiteTranslatePipe } from '../../shared/website-translate.pipe';
+import { FieldErrorComponent, FieldErrorIdDirective, focusFirstInvalidField } from '../../shared/field-error/field-error';
 
 export type LeadFormIntent = 'demo' | 'assessment';
 
 @Component({
   selector: 'app-request-demo-page',
   standalone: true,
-  imports: [ReactiveFormsModule, WebsiteTranslatePipe, RouterLink],
+  imports: [ReactiveFormsModule, WebsiteTranslatePipe, RouterLink, FieldErrorComponent, FieldErrorIdDirective],
   templateUrl: './request-demo.page.html',
   styleUrl: './request-demo.page.scss',
 })
@@ -29,6 +31,8 @@ export class RequestDemoPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly ga = inject(WebsiteGoogleAnalyticsService);
   private readonly plausible = inject(WebsitePlausibleAnalyticsService);
+  private readonly i18n = inject(WebsiteI18nService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly promoSrc = NEXUS_PROMO_120S_SRC;
   readonly promoCaptionsSrc = NEXUS_PROMO_120S_CAPTIONS_VTT;
@@ -126,7 +130,8 @@ export class RequestDemoPage implements OnInit {
   submit(): void {
     this.form.markAllAsTouched();
     if (this.form.invalid) {
-      this.status.set({ type: 'err', text: 'Please complete the required fields.' });
+      this.status.set({ type: 'err', text: this.i18n.t('form.error.summary') });
+      focusFirstInvalidField(this.form, this.host.nativeElement);
       return;
     }
 

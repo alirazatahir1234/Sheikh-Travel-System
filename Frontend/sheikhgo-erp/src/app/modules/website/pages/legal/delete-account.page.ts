@@ -1,13 +1,15 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { WebsiteSeoService } from '../../core/seo.service';
 import { WEBSITE_BRAND } from '../../core/brand';
+import { WebsiteI18nService } from '../../core/website-i18n.service';
+import { FieldErrorComponent, FieldErrorIdDirective, focusFirstInvalidField } from '../../shared/field-error/field-error';
 
 @Component({
   selector: 'app-delete-account-page',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, FieldErrorComponent, FieldErrorIdDirective],
   templateUrl: './delete-account.page.html',
   styleUrl: './delete-account.page.scss',
 })
@@ -15,6 +17,8 @@ export class DeleteAccountPage implements OnInit {
   readonly brand = WEBSITE_BRAND;
   private readonly seo = inject(WebsiteSeoService);
   private readonly fb = inject(FormBuilder);
+  private readonly i18n = inject(WebsiteI18nService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly submitting = signal(false);
   readonly status = signal<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -55,7 +59,8 @@ export class DeleteAccountPage implements OnInit {
 
     if (this.form.invalid) {
       this.form.markAllAsTouched();
-      this.status.set({ type: 'err', text: 'Please complete the required fields.' });
+      this.status.set({ type: 'err', text: this.i18n.t('form.error.summary') });
+      focusFirstInvalidField(this.form, this.host.nativeElement);
       return;
     }
 
