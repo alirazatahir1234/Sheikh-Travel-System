@@ -355,8 +355,8 @@ void main() {
       // Bottom tab already exposes Vehicles + Drivers — no duplicates in More.
       expect(routes, isNot(contains('/fleet')));
       expect(routes, isNot(contains('/more/drivers')));
-      // Fuel moved off bottom nav into More.
-      expect(routes, contains('/fuel'));
+      // Owner tracking shell uses the GPS fuel analytics route.
+      expect(routes, contains('/gps/fuel'));
     });
 
     test('super admin can use GPS commands', () {
