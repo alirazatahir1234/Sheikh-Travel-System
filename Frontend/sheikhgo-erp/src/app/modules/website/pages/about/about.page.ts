@@ -67,7 +67,7 @@ export class AboutPage implements OnInit {
 
   ngOnInit(): void {
     this.seo.set(
-      'About',
+      'About Us: Fleet & Software Experts',
       `About ${WEBSITE_BRAND.companyName} — fleet software and software consultancy for websites, web apps, ERP, e-commerce, and mobile.`,
       '/about',
     );

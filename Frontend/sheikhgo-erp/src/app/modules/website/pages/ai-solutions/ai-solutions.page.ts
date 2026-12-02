@@ -398,8 +398,8 @@ export class AiSolutionsPage implements OnInit, AfterViewInit, OnDestroy {
 
   ngOnInit(): void {
     this.seo.set(
-      'AI Solutions',
-      'SheikhGo AI for fleets — assistant & chat with fleet tools, heuristic intelligence, WhatsApp AI Assist (human-approved), Nexus AI Management Center, and mobile copilot. Honest, configurable, tool-first.',
+      'AI Solutions for Fleets',
+      'SheikhGo AI for fleets: an assistant that uses your live fleet data, fleet health insights, human-approved WhatsApp replies and a mobile copilot.',
       '/ai-solutions',
     );
   }
