@@ -29,6 +29,9 @@ const _pending = <String>{
   'lib/features/auth/presentation/login_screen.dart',
   'lib/features/auth/presentation/splash_screen.dart',
   'lib/features/compliance/presentation/compliance_list_screen.dart',
+  // Command Center approvals inbox + immobilise dialog (feat/gps-command-center).
+  'lib/features/fleet/presentation/command_approvals_screen.dart',
+  'lib/features/fleet/presentation/immobilise_confirm_dialog.dart',
   'lib/features/fleet/presentation/vehicle_commands_sheet.dart',
   'lib/features/fleet/presentation/vehicle_detail_screen.dart',
   'lib/features/fleet/presentation/widgets/vehicle_alerts_tab.dart',

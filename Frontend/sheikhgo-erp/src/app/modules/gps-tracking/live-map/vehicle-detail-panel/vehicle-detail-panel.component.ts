@@ -42,13 +42,14 @@ export class VehicleDetailPanelComponent implements OnChanges {
   @Input() eta: GpsEta | null = null;
   @Input() followSelected = false;
   @Input() activeTab: DetailTab = 'overview';
-  /** SUPER_ADMIN only — hide device command actions for fleet owners/managers. */
+  /** Shown to users who may view device commands (Gps.CommandView); the console checks each command. */
   @Input() canCommands = false;
 
   @Output() tabChange = new EventEmitter<DetailTab>();
   @Output() track = new EventEmitter<void>();
   @Output() follow = new EventEmitter<void>();
-  @Output() command = new EventEmitter<void>();
+  /** A command to open in the Command Center for this vehicle, or null for the console itself. */
+  @Output() command = new EventEmitter<string | null>();
   @Output() history = new EventEmitter<void>();
   @Output() profile = new EventEmitter<number>();
   @Output() closePanel = new EventEmitter<void>();

@@ -320,6 +320,8 @@ public sealed class PushNotificationSender(
         if (!string.IsNullOrWhiteSpace(request.Module)) data["module"] = request.Module!;
         if (request.ReferenceId is int refId && refId > 0)
             data["referenceId"] = refId.ToString();
+        // Command Center notices share one module and type; the app picks the screen by template key.
+        if (!string.IsNullOrWhiteSpace(request.TemplateKey)) data["templateKey"] = request.TemplateKey!;
         return data;
     }
 

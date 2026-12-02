@@ -5,8 +5,12 @@
       <h2 class="cc-title">Command Center</h2>
       <p class="cc-sub">Send commands to your trackers, watch every request through to the device, and keep vehicle-stopping commands safe.</p>
     </div>
-    <div class="cc-head-stats" *ngIf="devices.length">
-      <span class="hs"><b>{{ rosterCounts.online }}</b>/{{ rosterCounts.all }} online</span>
+    <div class="cc-head-stats" *ngIf="devices.length || channels">
+      <span class="hs" *ngIf="channels" title="How commands reach the trackers">
+        <span class="chan-dot on"></span>GPRS online ·
+        <span class="chan-dot" [class.on]="channels.sms"></span>SMS {{ channels.sms ? 'connected' : 'not connected' }}
+      </span>
+      <span class="hs" *ngIf="devices.length"><b>{{ rosterCounts.online }}</b>/{{ rosterCounts.all }} online</span>
       <span class="hs hs-red" *ngIf="rosterCounts.immobilised"><b>{{ rosterCounts.immobilised }}</b> immobilised</span>
       <span class="hs hs-amber" *ngIf="rosterCounts.waiting"><b>{{ rosterCounts.waiting }}</b> waiting</span>
     </div>
@@ -25,7 +29,10 @@
       <span class="tab-count" *ngIf="pendingApprovalCount">{{ pendingApprovalCount }}</span>
     </button>
     <button type="button" role="tab" *ngIf="canSeeTab('bulk')" [class.on]="tab === 'bulk'" (click)="setTab('bulk')">
-      <mat-icon>select_all</mat-icon>Bulk send
+      <mat-icon>select_all</mat-icon>Bulk &amp; schedules
+    </button>
+    <button type="button" role="tab" [class.on]="tab === 'automations'" (click)="setTab('automations')">
+      <mat-icon>bolt</mat-icon>Automations
     </button>
     <button type="button" role="tab" [class.on]="tab === 'settings'" (click)="setTab('settings')">
       <mat-icon>shield</mat-icon>Safety settings
@@ -301,7 +308,40 @@
     </div>
 
     <div class="bulk-form">
-      <h3>Send to {{ bulkEligibleSelected }} vehicle{{ bulkEligibleSelected === 1 ? '' : 's' }}</h3>
+      <h3 *ngIf="bulkWhen === 'now'">Send to {{ bulkEligibleSelected }} vehicle{{ bulkEligibleSelected === 1 ? '' : 's' }}</h3>
+      <h3 *ngIf="bulkWhen !== 'now'">Schedule for {{ bulkAllVehicles ? 'all vehicles' : bulkEligibleSelected + ' vehicle' + (bulkEligibleSelected === 1 ? '' : 's') }}</h3>
+
+      <div class="field">When
+        <div class="chips">
+          <button type="button" class="chip" [class.on]="bulkWhen === 'now'" (click)="setBulkWhen('now')">Now</button>
+          <ng-container *ngIf="canSchedule">
+            <button type="button" class="chip" [class.on]="bulkWhen === 'once'" (click)="setBulkWhen('once')">Once at…</button>
+            <button type="button" class="chip" [class.on]="bulkWhen === 'daily'" (click)="setBulkWhen('daily')">Every day</button>
+            <button type="button" class="chip" [class.on]="bulkWhen === 'weekly'" (click)="setBulkWhen('weekly')">Weekly</button>
+          </ng-container>
+        </div>
+      </div>
+      <ng-container *ngIf="bulkWhen !== 'now'">
+        <label class="field">Schedule name <span class="req">required</span>
+          <input type="text" [(ngModel)]="bulkScheduleName" maxlength="100" placeholder="e.g. Nightly health check">
+        </label>
+        <label class="field" *ngIf="bulkWhen === 'once'">Date and time (company time)
+          <input type="datetime-local" [(ngModel)]="bulkOnceAt">
+        </label>
+        <label class="field" *ngIf="bulkWhen !== 'once'">Time (company time)
+          <input type="time" [(ngModel)]="bulkTime">
+        </label>
+        <div class="field" *ngIf="bulkWhen === 'weekly'">Days
+          <div class="chips">
+            <button type="button" class="chip" *ngFor="let d of weekdays" [class.on]="bulkDays.has(d.value)" (click)="toggleBulkDay(d.value)">{{ d.short }}</button>
+          </div>
+        </div>
+        <label class="set-check field-check">
+          <input type="checkbox" [(ngModel)]="bulkAllVehicles">
+          <span>All vehicles, including ones added later</span>
+        </label>
+        <p class="hint">Offline trackers get the command queued with an expiry. Vehicles whose tracker lacks the command are skipped.</p>
+      </ng-container>
       <label class="field">Command
         <select [(ngModel)]="bulkCommandType" (ngModelChange)="onBulkCommandChange()">
           <option *ngFor="let c of bulkCommands" [value]="c.type">{{ c.label }} ({{ c.risk }})</option>
@@ -311,7 +351,7 @@
       <label class="field" *ngFor="let f of bulkCommand?.fields">{{ f.label }}
         <input type="text" [(ngModel)]="bulkAttrs[f.key]" [placeholder]="f.placeholder">
       </label>
-      <label class="field">Reason <span class="req" *ngIf="bulkCommand?.risk !== 'Safe'">required</span>
+      <label class="field">Reason <span class="req" *ngIf="bulkWhen === 'now' && bulkCommand?.risk !== 'Safe'">required</span>
         <select [(ngModel)]="bulkReason">
           <option value="">Choose…</option>
           <option *ngFor="let r of reasons" [value]="r">{{ r }}</option>
@@ -326,7 +366,7 @@
       </div>
       <button type="button" class="btn btn-primary btn-block" [disabled]="!bulkCanSend()" (click)="bulkSend()">
         <mat-spinner diameter="16" *ngIf="bulkSending"></mat-spinner>
-        {{ bulkConfirm ? 'Yes, send now' : 'Review & send' }}
+        {{ bulkWhen !== 'now' ? 'Save schedule' : (bulkConfirm ? 'Yes, send now' : 'Review & send') }}
       </button>
 
       <div class="bulk-result" *ngIf="bulkResult">
@@ -337,6 +377,82 @@
         </div>
         <button type="button" class="link" (click)="setTab('activity')">See them in Activity</button>
       </div>
+    </div>
+  </section>
+
+  <section class="panel" *ngIf="tab === 'bulk'">
+    <div class="side-head"><b>Schedules</b><span class="muted">Times are in the company's timezone.</span></div>
+    <div class="state-box" *ngIf="schedulesLoading && !schedules.length"><mat-spinner diameter="20"></mat-spinner><span>Loading…</span></div>
+    <div class="state-box" *ngIf="!schedulesLoading && !schedules.length">
+      <mat-icon>event_repeat</mat-icon>
+      <div><b>No schedules yet</b><p>Choose "Every day", "Weekly" or "Once at…" above to send a command later or on repeat.</p></div>
+    </div>
+    <div class="table-wrap" *ngIf="schedules.length">
+      <table class="tbl">
+        <thead><tr><th>Name</th><th>Command</th><th>When</th><th>Vehicles</th><th>Next run</th><th>Last result</th><th></th></tr></thead>
+        <tbody>
+          <tr *ngFor="let sch of schedules; trackBy: trackById" [class.dim]="!sch.isEnabled">
+            <td><b>{{ sch.name }}</b><div class="muted" *ngIf="sch.createdByName">by {{ sch.createdByName }}</div></td>
+            <td>{{ sch.commandLabel }}</td>
+            <td>{{ scheduleText(sch) }}</td>
+            <td>{{ sch.target === 'All' ? 'All vehicles' : sch.target === 'Branch' ? (sch.branchName || 'Branch') : sch.vehicleCount }}</td>
+            <td>
+              <span *ngIf="sch.isEnabled && sch.nextRunUtc">{{ sch.nextRunUtc | tenantDate:'d MMM, HH:mm' }}</span>
+              <span class="badge b-gray" *ngIf="!sch.isEnabled">Paused</span>
+            </td>
+            <td class="clip">{{ sch.lastResult || '—' }}<div class="muted" *ngIf="sch.lastRunUtc">{{ sch.lastRunUtc | tenantDate:'d MMM, HH:mm' }}</div></td>
+            <td class="row-actions">
+              <ng-container *ngIf="canSchedule">
+                <button type="button" class="btn btn-xs" [disabled]="scheduleBusy === sch.id" (click)="runScheduleNow(sch)">Run now</button>
+                <button type="button" class="btn btn-xs" [disabled]="scheduleBusy === sch.id" (click)="toggleSchedule(sch)">{{ sch.isEnabled ? 'Pause' : 'Resume' }}</button>
+                <button type="button" class="btn btn-xs" [disabled]="scheduleBusy === sch.id" (click)="deleteSchedule(sch)">Delete</button>
+              </ng-container>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ═════════ AUTOMATIONS ═════════ -->
+  <section class="panel" *ngIf="tab === 'automations'">
+    <div class="filters">
+      <p class="panel-intro grow">When something happens, send a command. Immobilise and relay commands from an automation always stop at
+        <b>Awaiting approval</b> and still pass the speed interlock.</p>
+      <button type="button" class="btn btn-primary" *ngIf="canAutomate" (click)="newAutomation()"><mat-icon>add</mat-icon>New automation</button>
+    </div>
+    <p class="hint" *ngIf="!canAutomate"><mat-icon>lock</mat-icon>Only people who may manage automations can change these.</p>
+
+    <div class="state-box state-error" *ngIf="automationsError">
+      <mat-icon>error_outline</mat-icon><span>{{ automationsError }}</span>
+      <button type="button" class="btn" (click)="loadAutomations()">Try again</button>
+    </div>
+    <div class="state-box" *ngIf="automationsLoading && !automations.length"><mat-spinner diameter="20"></mat-spinner><span>Loading…</span></div>
+    <div class="state-box" *ngIf="!automationsLoading && !automationsError && !automations.length">
+      <mat-icon>bolt</mat-icon>
+      <div><b>No automations yet</b><p>For example: when a vehicle leaves the depot at night, request its location every 2 minutes for 30 minutes.</p></div>
+    </div>
+
+    <div class="table-wrap" *ngIf="automations.length">
+      <table class="tbl">
+        <thead><tr><th>Name</th><th>When</th><th>Then</th><th>Guard</th><th>Last 24 h</th><th></th></tr></thead>
+        <tbody>
+          <tr *ngFor="let a of automations; trackBy: trackById" [class.dim]="!a.isEnabled">
+            <td><b>{{ a.name }}</b><div class="muted">{{ a.isEnabled ? 'On' : 'Off' }}</div></td>
+            <td>{{ triggerText(a) }}</td>
+            <td>{{ actionText(a) }}</td>
+            <td><span class="badge" [ngClass]="a.guard === 'NeedsApproval' ? 'b-amber' : 'b-green'">{{ a.guard === 'NeedsApproval' ? 'Needs approval' : 'Auto' }}</span></td>
+            <td><button type="button" class="link" (click)="openRuns(a)">{{ a.runsLast24h }} run{{ a.runsLast24h === 1 ? '' : 's' }}</button></td>
+            <td class="row-actions">
+              <ng-container *ngIf="canAutomate">
+                <button type="button" class="btn btn-xs" [disabled]="autoBusy === a.id" (click)="editAutomation(a)">Edit</button>
+                <button type="button" class="btn btn-xs" [disabled]="autoBusy === a.id" (click)="toggleAutomation(a)">{{ a.isEnabled ? 'Turn off' : 'Turn on' }}</button>
+                <button type="button" class="btn btn-xs" [disabled]="autoBusy === a.id" (click)="deleteAutomation(a)">Delete</button>
+              </ng-container>
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </div>
   </section>
 
@@ -394,6 +510,105 @@
       Asking to restore the engine always cancels a cut-off that is still waiting.
     </div>
   </section>
+
+  <!-- ═════════ AUTOMATION EDITOR ═════════ -->
+  <div class="overlay" *ngIf="autoEditor as e" (click)="autoEditor = null">
+    <div class="modal" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-label="Automation">
+      <div class="modal-head">
+        <mat-icon>bolt</mat-icon>
+        <div><h3>{{ e.id ? 'Edit automation' : 'New automation' }}</h3><p>When this happens, send that command.</p></div>
+        <button type="button" class="icon-btn" (click)="autoEditor = null" aria-label="Close"><mat-icon>close</mat-icon></button>
+      </div>
+      <div class="modal-body">
+        <label class="field">Name <span class="req">required</span>
+          <input type="text" [(ngModel)]="e.name" maxlength="100" placeholder="e.g. Night exit from depot">
+        </label>
+
+        <div class="field">When
+          <div class="chips">
+            <button type="button" class="chip" [class.on]="e.trigger === 'Alert'" (click)="e.trigger = 'Alert'">An alert fires</button>
+            <button type="button" class="chip" [class.on]="e.trigger === 'RentalOverdue'" (click)="e.trigger = 'RentalOverdue'">A rental is overdue and unpaid</button>
+          </div>
+        </div>
+
+        <ng-container *ngIf="e.trigger === 'Alert'">
+          <div class="field">Alerts
+            <div class="chips">
+              <button type="button" class="chip" *ngFor="let t of alertTypes" [class.on]="(e.alertTypes || []).includes(t)" (click)="toggleAlertType(t)">{{ alertLabel(t) }}</button>
+            </div>
+          </div>
+          <label class="field">Geofence (optional)
+            <select [(ngModel)]="e.geofenceId">
+              <option [ngValue]="null">Any geofence</option>
+              <option *ngFor="let g of geofences" [ngValue]="g.id">{{ g.name }}</option>
+            </select>
+          </label>
+          <div class="field">Only between (company time, optional)
+            <span class="set-input"><input type="time" [(ngModel)]="e.windowStart"> – <input type="time" [(ngModel)]="e.windowEnd">
+              <button type="button" class="link" (click)="e.windowStart = null; e.windowEnd = null">All day</button></span>
+          </div>
+          <label class="field" *ngIf="(e.alertTypes || []).includes('offline')">Only if still offline after (hours)
+            <input type="number" min="1" max="168" [(ngModel)]="e.offlineHours" placeholder="e.g. 6">
+          </label>
+        </ng-container>
+        <label class="field" *ngIf="e.trigger === 'RentalOverdue'">Hours after the rental end
+          <input type="number" min="0" max="720" [(ngModel)]="e.rentalGraceHours">
+          <span class="hint">The car is still out, not returned, and the rental is not paid in full.</span>
+        </label>
+
+        <label class="field">Then send
+          <select [(ngModel)]="e.commandType">
+            <option *ngFor="let c of automationCommands" [value]="c.type">{{ c.label }} ({{ c.risk }})</option>
+          </select>
+        </label>
+        <div class="callout callout-amber" *ngIf="autoIsCritical">
+          <mat-icon>how_to_reg</mat-icon>
+          <span>This prepares a request. A person must approve it, and it is still sent only when the vehicle is below the speed limit.</span>
+        </div>
+        <div class="field" *ngIf="!autoIsCritical">Repeat (optional)
+          <span class="set-input">every <input type="number" min="1" max="1440" [(ngModel)]="e.repeatEveryMinutes"> min
+            for <input type="number" min="1" max="1440" [(ngModel)]="e.repeatForMinutes"> min</span>
+        </div>
+        <label class="set-check field-check">
+          <input type="checkbox" [(ngModel)]="e.notifySupervisors">
+          <span>Alert supervisors (people who can approve commands)</span>
+        </label>
+        <label class="field">Reason for the change
+          <input type="text" [(ngModel)]="e.reason" maxlength="200" placeholder="Saved in the audit log">
+        </label>
+        <div class="callout"><mat-icon>info</mat-icon><span>{{ autoPreview }}<span *ngIf="autoSendCount > 1"> — {{ autoSendCount }} sends per alert</span>.</span></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn" (click)="autoEditor = null" [disabled]="autoSaving">Cancel</button>
+        <button type="button" class="btn btn-primary" [disabled]="!autoCanSave()" (click)="saveAutomation()">
+          <mat-spinner diameter="16" *ngIf="autoSaving"></mat-spinner>Save automation
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═════════ AUTOMATION RUNS ═════════ -->
+  <div class="overlay overlay-right" *ngIf="autoRunsFor as a" (click)="autoRunsFor = null">
+    <aside class="drawer" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-label="Automation runs">
+      <div class="modal-head">
+        <mat-icon>bolt</mat-icon>
+        <div><h3>{{ a.name }}</h3><p>{{ triggerText(a) }}</p></div>
+        <button type="button" class="icon-btn" (click)="autoRunsFor = null" aria-label="Close"><mat-icon>close</mat-icon></button>
+      </div>
+      <div class="drawer-body">
+        <div class="state-box" *ngIf="autoRunsLoading"><mat-spinner diameter="20"></mat-spinner><span>Loading…</span></div>
+        <div class="state-box" *ngIf="!autoRunsLoading && !autoRuns.length"><mat-icon>inbox</mat-icon><span>This automation has not run yet.</span></div>
+        <div class="act" *ngFor="let r of autoRuns; trackBy: trackById">
+          <div class="act-top">
+            <span class="act-label">{{ r.plateNumber || ('Vehicle #' + r.vehicleId) }}</span>
+            <span class="badge" [ngClass]="runClass(r.status)">{{ r.status }}</span>
+          </div>
+          <div class="act-meta">{{ r.dueAtUtc | tenantDate:'d MMM, HH:mm' }} · {{ r.triggerKey }}<span *ngIf="r.sequence"> · repeat {{ r.sequence }}</span></div>
+          <div class="act-note" *ngIf="r.message">{{ r.message }}</div>
+        </div>
+      </div>
+    </aside>
+  </div>
 
   <!-- ═════════ SEND DIALOG ═════════ -->
   <div class="overlay" *ngIf="dialog as c" (click)="closeDialog()">

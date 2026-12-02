@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { CommandAutomation, CommandAutomationRun, CommandChannels, CommandSchedule, SaveCommandAutomation, SaveCommandSchedule } from '../models/gps-command-jobs.model';
 import { HttpClient, HttpErrorResponse, HttpHeaders, HttpParams } from '@angular/common/http';
 import { BehaviorSubject, Observable, forkJoin, of, throwError } from 'rxjs';
 import { map, catchError, switchMap } from 'rxjs/operators';
@@ -1398,6 +1399,55 @@ export class GpsTrackingService {
       if (v !== undefined && v !== null && v !== '') params = params.set(k, String(v));
     });
     return this.http.get<CommandActivityPage>(`${this.base}/commands/activity`, { params });
+  }
+
+  // ── Command Center: schedules, automations, channels ──
+  getCommandChannels(): Observable<CommandChannels> {
+    return this.http.get<CommandChannels>(`${this.base}/commands/channels`);
+  }
+
+  getCommandSchedules(): Observable<CommandSchedule[]> {
+    return this.http.get<CommandSchedule[]>(`${this.base}/commands/schedules`);
+  }
+
+  saveCommandSchedule(id: number | null, body: SaveCommandSchedule): Observable<CommandSchedule> {
+    return id
+      ? this.http.put<CommandSchedule>(`${this.base}/commands/schedules/${id}`, body)
+      : this.http.post<CommandSchedule>(`${this.base}/commands/schedules`, body);
+  }
+
+  setCommandScheduleEnabled(id: number, enabled: boolean): Observable<boolean> {
+    return this.http.post<boolean>(`${this.base}/commands/schedules/${id}/${enabled ? 'resume' : 'pause'}`, {});
+  }
+
+  runCommandScheduleNow(id: number): Observable<BulkSendResult> {
+    return this.http.post<BulkSendResult>(`${this.base}/commands/schedules/${id}/run-now`, {});
+  }
+
+  deleteCommandSchedule(id: number): Observable<boolean> {
+    return this.http.delete<boolean>(`${this.base}/commands/schedules/${id}`);
+  }
+
+  getCommandAutomations(): Observable<CommandAutomation[]> {
+    return this.http.get<CommandAutomation[]>(`${this.base}/commands/automations`);
+  }
+
+  saveCommandAutomation(id: number | null, body: SaveCommandAutomation): Observable<CommandAutomation> {
+    return id
+      ? this.http.put<CommandAutomation>(`${this.base}/commands/automations/${id}`, body)
+      : this.http.post<CommandAutomation>(`${this.base}/commands/automations`, body);
+  }
+
+  setCommandAutomationEnabled(id: number, enabled: boolean): Observable<boolean> {
+    return this.http.post<boolean>(`${this.base}/commands/automations/${id}/${enabled ? 'enable' : 'disable'}`, {});
+  }
+
+  deleteCommandAutomation(id: number): Observable<boolean> {
+    return this.http.delete<boolean>(`${this.base}/commands/automations/${id}`);
+  }
+
+  getCommandAutomationRuns(id: number, take = 100): Observable<CommandAutomationRun[]> {
+    return this.http.get<CommandAutomationRun[]>(`${this.base}/commands/automations/${id}/runs`, { params: { take } });
   }
 
   getCommandCenterSettings(): Observable<CommandCenterSettings> {

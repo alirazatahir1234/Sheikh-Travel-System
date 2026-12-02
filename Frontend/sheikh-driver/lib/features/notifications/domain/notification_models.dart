@@ -12,6 +12,7 @@ class AppNotification {
     this.isArchived = false,
     this.channel = 'InApp',
     this.groupIds = const [],
+    this.templateKey,
   });
 
   final int id;
@@ -52,7 +53,11 @@ class AppNotification {
         isArchived: isArchived,
         channel: channel,
         groupIds: ids,
+        templateKey: templateKey,
       );
+
+  /// e.g. `gps.command.approval` — tells notices of one module apart.
+  final String? templateKey;
 
   String get category {
     final m = (module ?? '').trim();
@@ -89,6 +94,7 @@ class AppNotification {
       channel: (json['channel'] as String?)?.trim().isNotEmpty == true
           ? (json['channel'] as String).trim()
           : 'InApp',
+      templateKey: json['templateKey'] as String?,
     );
   }
 

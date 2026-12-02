@@ -359,7 +359,7 @@ public sealed partial class GpsDeviceRepository
             """
             SELECT TOP 200 c.Id, c.CommandType, c.CommandKey, c.Transport, c.RenderedPayload, c.Attributes,
                    c.Status, c.Reason, COALESCE(c.TenantId, d.TenantId) AS TenantId, d.Name AS DeviceName,
-                   d.TraccarDeviceId, d.VehicleId, c.ArmedReason,
+                   d.TraccarDeviceId, d.VehicleId, c.ArmedReason, d.SimNumber,
                    CAST(vcl.Speed AS DECIMAL(9,2)) AS Speed, vcl.LastUpdate
             FROM GpsDeviceCommands c
             INNER JOIN GpsDevices d ON d.Id = c.GpsDeviceId AND d.IsDeleted = 0
@@ -517,6 +517,7 @@ public sealed partial class GpsDeviceRepository
         public int? TraccarDeviceId { get; set; }
         public int? VehicleId { get; set; }
         public string? ArmedReason { get; set; }
+        public string? SimNumber { get; set; }
         public decimal? Speed { get; set; }
         public DateTime? LastUpdate { get; set; }
 
@@ -533,7 +534,8 @@ public sealed partial class GpsDeviceRepository
             TenantId = TenantId,
             DeviceName = DeviceName,
             TraccarDeviceId = TraccarDeviceId,
-            VehicleId = VehicleId
+            VehicleId = VehicleId,
+            SimNumber = SimNumber
         };
     }
 }

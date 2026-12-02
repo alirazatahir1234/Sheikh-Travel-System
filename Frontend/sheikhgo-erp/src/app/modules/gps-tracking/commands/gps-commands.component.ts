@@ -1,9 +1,29 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { of } from 'rxjs';
-import { catchError, finalize } from 'rxjs/operators';
+import { Subscription, of } from 'rxjs';
+import { catchError, debounceTime, finalize } from 'rxjs/operators';
 import { GpsTrackingService } from '../../../core/services/gps-tracking.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { NotificationService } from '../../../core/services/notification.service';
+import {
+  CommandAutomation,
+  CommandAutomationRun,
+  CommandChannels,
+  CommandSchedule,
+  SaveCommandAutomation
+} from '../../../core/models/gps-command-jobs.model';
+import {
+  AUTOMATION_ALERT_TYPES,
+  CRITICAL_COMMANDS,
+  NOT_AUTOMATABLE,
+  NOT_SCHEDULABLE,
+  WEEKDAYS,
+  alertTypeLabel,
+  describeAction,
+  describeSchedule,
+  describeTrigger,
+  plannedSendCount
+} from './command-jobs.util';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
 import {
   BulkSendResult,
@@ -12,6 +32,7 @@ import {
   CommandCenterSettings,
   CommandDevice,
   CommandRiskLevel,
+  Geofence,
   SupportedCommand
 } from '../../../core/models/gps-tracking.model';
 
@@ -33,7 +54,8 @@ interface AttributeField {
   placeholder: string;
 }
 
-type Tab = 'console' | 'activity' | 'approvals' | 'bulk' | 'settings';
+type Tab = 'console' | 'activity' | 'approvals' | 'bulk' | 'automations' | 'settings';
+type BulkWhen = 'now' | 'once' | 'daily' | 'weekly';
 type RosterFilter = 'all' | 'online' | 'offline' | 'immobilised' | 'waiting';
 
 interface SafetyCheck {
@@ -173,6 +195,34 @@ export class GpsCommandsComponent implements OnInit, OnDestroy {
   bulkResult: BulkSendResult | null = null;
   bulkConfirm = false;
 
+  // Bulk → "When" (design step 3) and the schedules list
+  readonly weekdays = WEEKDAYS;
+  bulkWhen: BulkWhen = 'now';
+  bulkOnceAt = '';
+  bulkTime = '03:00';
+  bulkDays = new Set<number>([1, 2, 3, 4, 5]);
+  bulkScheduleName = '';
+  bulkAllVehicles = false;
+  schedules: CommandSchedule[] = [];
+  schedulesLoading = false;
+  scheduleBusy: number | null = null;
+
+  // Automations
+  readonly alertTypes = AUTOMATION_ALERT_TYPES;
+  automations: CommandAutomation[] = [];
+  automationsLoading = false;
+  automationsError: string | null = null;
+  autoEditor: (SaveCommandAutomation & { id: number | null }) | null = null;
+  autoSaving = false;
+  autoBusy: number | null = null;
+  autoRunsFor: CommandAutomation | null = null;
+  autoRuns: CommandAutomationRun[] = [];
+  autoRunsLoading = false;
+  geofences: Geofence[] = [];
+
+  // Delivery channels (header)
+  channels: CommandChannels | null = null;
+
   // Settings
   settings: CommandCenterSettings = { ...DEFAULT_SETTINGS };
   settingsDraft: CommandCenterSettings = { ...DEFAULT_SETTINGS };
@@ -181,19 +231,25 @@ export class GpsCommandsComponent implements OnInit, OnDestroy {
   now = Date.now();
   private timers: ReturnType<typeof setInterval>[] = [];
   private deepLinkCommand: string | null = null;
+  private deepLinkVehicleId: number | null = null;
+  private deepLinkNote: string | null = null;
+  private liveSub?: Subscription;
 
   constructor(
     private gps: GpsTrackingService,
     private auth: AuthService,
     private toast: UiToastService,
     private route: ActivatedRoute,
-    private router: Router
+    private router: Router,
+    private notifications: NotificationService
   ) {}
 
   ngOnInit(): void {
     const params = this.route.snapshot.queryParamMap;
     const deepDevice = Number(params.get('deviceId')) || null;
+    this.deepLinkVehicleId = Number(params.get('vehicleId')) || null;
     this.deepLinkCommand = params.get('command');
+    this.deepLinkNote = params.get('note');
     const tabParam = params.get('tab') as Tab | null;
     if (tabParam && this.canSeeTab(tabParam)) this.tab = tabParam;
 
@@ -202,13 +258,19 @@ export class GpsCommandsComponent implements OnInit, OnDestroy {
     this.loadApprovalCount();
     if (this.tab === 'activity') this.loadActivity();
     if (this.tab === 'approvals') this.loadApprovals();
+    if (this.tab === 'bulk') this.loadSchedules();
+    if (this.tab === 'automations') this.loadAutomations();
+    this.gps.getCommandChannels().pipe(catchError(() => of(null))).subscribe(c => { this.channels = c; });
 
-    this.timers.push(setInterval(() => this.refreshTick(), 15_000));
+    // The server says when a command changed (SignalR); polling stays as a slow fallback.
+    this.liveSub = this.notifications.commandUpdated.pipe(debounceTime(800)).subscribe(() => this.refreshTick());
+    this.timers.push(setInterval(() => this.refreshTick(), 60_000));
     this.timers.push(setInterval(() => { this.now = Date.now(); }, 10_000));
   }
 
   ngOnDestroy(): void {
     this.timers.forEach(t => clearInterval(t));
+    this.liveSub?.unsubscribe();
   }
 
   private refreshTick(): void {
@@ -217,6 +279,7 @@ export class GpsCommandsComponent implements OnInit, OnDestroy {
     if (this.tab === 'console' && this.selectedId) this.loadVehicleActivity(true);
     if (this.tab === 'activity' && !this.drawer) this.loadActivity(true);
     if (this.tab === 'approvals') this.loadApprovals(true);
+    if (this.tab === 'bulk') this.loadSchedules(true);
   }
 
   // ── Permissions & tabs ──────────────────────────────────────────────────
@@ -227,7 +290,7 @@ export class GpsCommandsComponent implements OnInit, OnDestroy {
   canSeeTab(tab: Tab): boolean {
     switch (tab) {
       case 'approvals': return this.can('Gps.CommandApprove');
-      case 'bulk': return this.can('Gps.CommandSend');
+      case 'bulk': return this.can('Gps.CommandSend') || this.can('Gps.CommandSchedule');
       default: return true;
     }
   }
@@ -240,6 +303,8 @@ export class GpsCommandsComponent implements OnInit, OnDestroy {
     if (tab === 'approvals') this.loadApprovals();
     if (tab === 'console' && this.selectedId) this.loadVehicleActivity();
     if (tab === 'settings') this.settingsDraft = { ...this.settings };
+    if (tab === 'bulk') this.loadSchedules();
+    if (tab === 'automations') this.loadAutomations();
   }
 
   // ── Roster ──────────────────────────────────────────────────────────────
@@ -250,6 +315,13 @@ export class GpsCommandsComponent implements OnInit, OnDestroy {
         this.devicesError = null;
         this.devicesForbidden = false;
         this.devices = (list || []).filter(d => d.isActive);
+        // Deep link by vehicle (live map, alerts, vehicle page): open that vehicle's tracker.
+        if (this.deepLinkVehicleId) {
+          const byVehicle = this.devices.find(d => d.vehicleId === this.deepLinkVehicleId);
+          this.deepLinkVehicleId = null;
+          if (byVehicle) selectId = byVehicle.id;
+          else this.toast.warning('This vehicle has no active tracker for commands.');
+        }
         const wanted = selectId ?? this.selectedId;
         if (wanted && this.devices.some(d => d.id === wanted)) {
           if (this.selectedId !== wanted) this.select(wanted);
@@ -469,8 +541,17 @@ export class GpsCommandsComponent implements OnInit, OnDestroy {
     const c = this.commands.find(x => x.type === key);
     if (!c) { this.toast.warning(`Unknown command "${key}".`); return; }
     this.tab = 'console';
+    const note = this.deepLinkNote;
+    this.deepLinkNote = null;
     // Wait for the supported-commands lookup of the selected vehicle.
-    setTimeout(() => this.open(c), 400);
+    setTimeout(() => {
+      this.open(c);
+      // From an alert: the alert is the reason.
+      if (note && this.dialog === c) {
+        this.dialogReason = 'Other';
+        this.dialogNote = note.slice(0, 500);
+      }
+    }, 400);
   }
 
   loadVehicleActivity(silent = false): void {
@@ -651,7 +732,25 @@ export class GpsCommandsComponent implements OnInit, OnDestroy {
   // ── Bulk tab ────────────────────────────────────────────────────────────
   get bulkCommands(): CommandOption[] {
     const platform = this.can('Platform.Gps.BulkExecute');
-    return this.commands.filter(c => this.can(c.permission) && (platform || c.risk !== 'Critical'));
+    const scheduling = this.bulkWhen !== 'now';
+    return this.commands.filter(c => this.can(c.permission)
+      && (scheduling ? !NOT_SCHEDULABLE.has(c.type) : (platform || c.risk !== 'Critical')));
+  }
+
+  get canSchedule(): boolean { return this.can('Gps.CommandSchedule'); }
+
+  setBulkWhen(when: BulkWhen): void {
+    if (when !== 'now' && !this.canSchedule) return;
+    this.bulkWhen = when;
+    this.bulkConfirm = false;
+    if (!this.bulkCommands.some(c => c.type === this.bulkCommandType)) {
+      this.bulkCommandType = this.bulkCommands[0]?.type ?? 'status';
+      this.onBulkCommandChange();
+    }
+  }
+
+  toggleBulkDay(day: number): void {
+    if (this.bulkDays.has(day)) this.bulkDays.delete(day); else this.bulkDays.add(day);
   }
 
   get bulkCommand(): CommandOption | undefined {
@@ -701,15 +800,25 @@ export class GpsCommandsComponent implements OnInit, OnDestroy {
 
   bulkCanSend(): boolean {
     const c = this.bulkCommand;
-    if (!c || this.bulkSending || this.bulkEligibleSelected === 0) return false;
-    if (c.risk !== 'Safe' && !this.bulkReason) return false;
+    if (!c || this.bulkSending) return false;
     for (const f of c.fields ?? []) if (!(this.bulkAttrs[f.key] || '').trim()) return false;
+    if (this.bulkWhen !== 'now') {
+      if (!this.bulkScheduleName.trim()) return false;
+      if (!this.bulkAllVehicles && this.bulkEligibleSelected === 0) return false;
+      if (this.bulkWhen === 'once' && !this.bulkOnceAt) return false;
+      if (this.bulkWhen !== 'once' && !this.bulkTime) return false;
+      if (this.bulkWhen === 'weekly' && this.bulkDays.size === 0) return false;
+      return true;
+    }
+    if (this.bulkEligibleSelected === 0) return false;
+    if (c.risk !== 'Safe' && !this.bulkReason) return false;
     return true;
   }
 
   bulkSend(): void {
     const c = this.bulkCommand;
     if (!c || !this.bulkCanSend()) return;
+    if (this.bulkWhen !== 'now') { this.saveSchedule(c); return; }
     if (!this.bulkConfirm) { this.bulkConfirm = true; return; }
     const ids = this.devices.filter(d => this.bulkSelected.has(d.id) && this.bulkEligible(d)).map(d => d.id);
     this.bulkSending = true;
@@ -730,6 +839,207 @@ export class GpsCommandsComponent implements OnInit, OnDestroy {
       },
       error: err => this.toast.error(this.errorText(err, 'Bulk send failed'))
     });
+  }
+
+  private saveSchedule(c: CommandOption): void {
+    const ids = this.devices.filter(d => this.bulkSelected.has(d.id) && this.bulkEligible(d)).map(d => d.id);
+    this.bulkSending = true;
+    this.gps.saveCommandSchedule(null, {
+      name: this.bulkScheduleName.trim(),
+      commandType: c.type,
+      attributes: c.fields?.length
+        ? Object.fromEntries(c.fields.map(f => [f.key, (this.bulkAttrs[f.key] || '').trim()]))
+        : null,
+      target: this.bulkAllVehicles ? 'All' : 'Devices',
+      deviceIds: this.bulkAllVehicles ? null : ids,
+      recurrence: this.bulkWhen === 'once' ? 'Once' : this.bulkWhen === 'daily' ? 'Daily' : 'Weekly',
+      onceAtLocal: this.bulkWhen === 'once' ? this.bulkOnceAt : null,
+      timeOfDay: this.bulkWhen === 'once' ? null : this.bulkTime,
+      days: this.bulkWhen === 'weekly' ? [...this.bulkDays] : null,
+      reason: this.bulkReason || null
+    }).pipe(finalize(() => { this.bulkSending = false; })).subscribe({
+      next: saved => {
+        this.toast.success(`Schedule "${saved.name}" saved — ${describeSchedule(saved)}.`);
+        this.bulkScheduleName = '';
+        this.loadSchedules();
+      },
+      error: err => this.toast.error(this.errorText(err, 'The schedule could not be saved'))
+    });
+  }
+
+  // ── Schedules list ──────────────────────────────────────────────────────
+  scheduleText(s: CommandSchedule): string { return describeSchedule(s); }
+
+  loadSchedules(silent = false): void {
+    if (!silent) this.schedulesLoading = true;
+    this.gps.getCommandSchedules().pipe(finalize(() => { this.schedulesLoading = false; })).subscribe({
+      next: list => { this.schedules = list ?? []; },
+      error: () => { if (!silent) this.schedules = []; }
+    });
+  }
+
+  toggleSchedule(s: CommandSchedule): void {
+    this.scheduleBusy = s.id;
+    this.gps.setCommandScheduleEnabled(s.id, !s.isEnabled).pipe(finalize(() => { this.scheduleBusy = null; })).subscribe({
+      next: () => { this.toast.success(s.isEnabled ? 'Schedule paused' : 'Schedule resumed'); this.loadSchedules(true); },
+      error: err => this.toast.error(this.errorText(err, 'Could not change the schedule'))
+    });
+  }
+
+  runScheduleNow(s: CommandSchedule): void {
+    if (!confirm(`Send "${s.commandLabel}" to ${s.vehicleCount} vehicle(s) now?`)) return;
+    this.scheduleBusy = s.id;
+    this.gps.runCommandScheduleNow(s.id).pipe(finalize(() => { this.scheduleBusy = null; })).subscribe({
+      next: res => { this.toast.success(`${res.accepted} of ${res.requested} vehicles accepted the command.`); this.loadSchedules(true); },
+      error: err => this.toast.error(this.errorText(err, 'Run now failed'))
+    });
+  }
+
+  deleteSchedule(s: CommandSchedule): void {
+    if (!confirm(`Delete the schedule "${s.name}"? Commands it already sent stay in Activity.`)) return;
+    this.scheduleBusy = s.id;
+    this.gps.deleteCommandSchedule(s.id).pipe(finalize(() => { this.scheduleBusy = null; })).subscribe({
+      next: () => { this.toast.success('Schedule deleted'); this.loadSchedules(true); },
+      error: err => this.toast.error(this.errorText(err, 'Could not delete the schedule'))
+    });
+  }
+
+  // ── Automations ─────────────────────────────────────────────────────────
+  get canAutomate(): boolean { return this.can('Gps.CommandAutomate'); }
+  get automationCommands(): CommandOption[] {
+    return this.commands.filter(c => this.can(c.permission) && !NOT_AUTOMATABLE.has(c.type));
+  }
+  alertLabel(type: string): string { return alertTypeLabel(type); }
+  triggerText(a: CommandAutomation): string { return describeTrigger(a); }
+  actionText(a: CommandAutomation): string { return describeAction(a); }
+
+  loadAutomations(silent = false): void {
+    if (!silent) this.automationsLoading = true;
+    this.gps.getCommandAutomations().pipe(finalize(() => { this.automationsLoading = false; })).subscribe({
+      next: list => { this.automations = list ?? []; this.automationsError = null; },
+      error: err => { if (!silent) this.automationsError = this.errorText(err, 'Could not load automations.'); }
+    });
+  }
+
+  newAutomation(): void {
+    this.loadGeofences();
+    this.autoEditor = {
+      id: null, name: '', trigger: 'Alert', alertTypes: ['geofence_exit'], geofenceId: null,
+      windowStart: '23:00', windowEnd: '05:00', offlineHours: null, rentalGraceHours: 24, branchId: null,
+      commandType: 'positionSingle', repeatEveryMinutes: 2, repeatForMinutes: 30, notifySupervisors: true, reason: null
+    };
+  }
+
+  editAutomation(a: CommandAutomation): void {
+    this.loadGeofences();
+    this.autoEditor = {
+      id: a.id, name: a.name, trigger: a.trigger, alertTypes: [...a.alertTypes], geofenceId: a.geofenceId ?? null,
+      windowStart: a.windowStart ?? null, windowEnd: a.windowEnd ?? null, offlineHours: a.offlineHours ?? null,
+      rentalGraceHours: a.rentalGraceHours, branchId: a.branchId ?? null, commandType: a.commandType,
+      repeatEveryMinutes: a.repeatEveryMinutes ?? null, repeatForMinutes: a.repeatForMinutes ?? null,
+      notifySupervisors: a.notifySupervisors, reason: null
+    };
+  }
+
+  private loadGeofences(): void {
+    if (this.geofences.length) return;
+    this.gps.getGeofences({ isActive: true }).pipe(catchError(() => of([] as Geofence[]))).subscribe(list => { this.geofences = list ?? []; });
+  }
+
+  toggleAlertType(type: string): void {
+    const e = this.autoEditor;
+    if (!e) return;
+    const list = e.alertTypes ?? [];
+    e.alertTypes = list.includes(type) ? list.filter(t => t !== type) : [...list, type];
+  }
+
+  get autoIsCritical(): boolean { return !!this.autoEditor && CRITICAL_COMMANDS.has(this.autoEditor.commandType); }
+  get autoSendCount(): number {
+    const e = this.autoEditor;
+    return e && !this.autoIsCritical ? plannedSendCount(e.repeatEveryMinutes, e.repeatForMinutes) : 1;
+  }
+  get autoPreview(): string {
+    const e = this.autoEditor;
+    if (!e) return '';
+    const c = this.commands.find(x => x.type === e.commandType);
+    return describeAction({
+      commandLabel: c?.label ?? e.commandType, guard: this.autoIsCritical ? 'NeedsApproval' : 'Auto',
+      repeatEveryMinutes: this.autoIsCritical ? null : e.repeatEveryMinutes,
+      repeatForMinutes: this.autoIsCritical ? null : e.repeatForMinutes,
+      notifySupervisors: e.notifySupervisors
+    });
+  }
+
+  autoCanSave(): boolean {
+    const e = this.autoEditor;
+    if (!e || this.autoSaving || !e.name.trim()) return false;
+    if (e.trigger === 'Alert' && !(e.alertTypes ?? []).length) return false;
+    if (!!e.windowStart !== !!e.windowEnd) return false;
+    return true;
+  }
+
+  saveAutomation(): void {
+    const e = this.autoEditor;
+    if (!e || !this.autoCanSave()) return;
+    const critical = this.autoIsCritical;
+    const repeat = !critical && !!e.repeatEveryMinutes && !!e.repeatForMinutes;
+    this.autoSaving = true;
+    this.gps.saveCommandAutomation(e.id, {
+      name: e.name.trim(), trigger: e.trigger,
+      alertTypes: e.trigger === 'Alert' ? e.alertTypes : null,
+      geofenceId: e.trigger === 'Alert' ? e.geofenceId : null,
+      windowStart: e.trigger === 'Alert' ? (e.windowStart || null) : null,
+      windowEnd: e.trigger === 'Alert' ? (e.windowEnd || null) : null,
+      offlineHours: e.trigger === 'Alert' && (e.alertTypes ?? []).includes('offline') ? (e.offlineHours || null) : null,
+      rentalGraceHours: e.trigger === 'RentalOverdue' ? e.rentalGraceHours : null,
+      branchId: e.branchId, commandType: e.commandType,
+      repeatEveryMinutes: repeat ? Number(e.repeatEveryMinutes) : null,
+      repeatForMinutes: repeat ? Number(e.repeatForMinutes) : null,
+      notifySupervisors: e.notifySupervisors, reason: e.reason
+    }).pipe(finalize(() => { this.autoSaving = false; })).subscribe({
+      next: saved => {
+        this.toast.success(`Automation "${saved.name}" saved.`);
+        this.autoEditor = null;
+        this.loadAutomations(true);
+      },
+      error: err => this.toast.error(this.errorText(err, 'The automation could not be saved'))
+    });
+  }
+
+  toggleAutomation(a: CommandAutomation): void {
+    this.autoBusy = a.id;
+    this.gps.setCommandAutomationEnabled(a.id, !a.isEnabled).pipe(finalize(() => { this.autoBusy = null; })).subscribe({
+      next: () => { this.toast.success(a.isEnabled ? 'Automation off' : 'Automation on'); this.loadAutomations(true); },
+      error: err => this.toast.error(this.errorText(err, 'Could not change the automation'))
+    });
+  }
+
+  deleteAutomation(a: CommandAutomation): void {
+    if (!confirm(`Delete the automation "${a.name}"? Commands it already sent stay in Activity.`)) return;
+    this.autoBusy = a.id;
+    this.gps.deleteCommandAutomation(a.id).pipe(finalize(() => { this.autoBusy = null; })).subscribe({
+      next: () => { this.toast.success('Automation deleted'); this.loadAutomations(true); },
+      error: err => this.toast.error(this.errorText(err, 'Could not delete the automation'))
+    });
+  }
+
+  openRuns(a: CommandAutomation): void {
+    this.autoRunsFor = a;
+    this.autoRuns = [];
+    this.autoRunsLoading = true;
+    this.gps.getCommandAutomationRuns(a.id, 100).pipe(finalize(() => { this.autoRunsLoading = false; })).subscribe({
+      next: runs => { this.autoRuns = runs ?? []; },
+      error: () => { this.autoRuns = []; }
+    });
+  }
+
+  runClass(status: string): string {
+    switch (status) {
+      case 'Queued': return 'b-green';
+      case 'Failed': return 'b-red';
+      case 'Due': case 'Running': return 'b-blue';
+      default: return 'b-gray';
+    }
   }
 
   deviceName(id: number): string {

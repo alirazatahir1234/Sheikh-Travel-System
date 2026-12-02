@@ -43,4 +43,16 @@ public class PushDeepLinkDataTests
         data.Should().NotContainKey("module");
         data.Should().NotContainKey("referenceId");
     }
+
+    [Fact]
+    public void Command_Center_notices_carry_their_template_key_next_to_the_type()
+    {
+        var data = PushNotificationSender.BuildDeepLinkData(
+            Request(typeName: "EngineCommandSent", module: "gps-commands", referenceId: 12)
+                with { TemplateKey = "gps.command.approval" });
+
+        data["type"].Should().Be("EngineCommandSent");
+        data["module"].Should().Be("gps-commands");
+        data["templateKey"].Should().Be("gps.command.approval");
+    }
 }
