@@ -35,6 +35,9 @@ export class NotificationService implements OnDestroy {
 
   private pollSub: Subscription | null = null;
   private hub?: signalR.HubConnection;
+  /** title|message → time shown. One alert reaches us once per channel (InApp, Browser, Push). */
+  private readonly recentPopups = new Map<string, number>();
+  private static readonly POPUP_DEDUP_MS = 10_000;
 
   readonly unreadCount = this.unreadCount$.asObservable();
   readonly notifications = this.notifications$.asObservable();
@@ -340,8 +343,7 @@ export class NotificationService implements OnDestroy {
       }
 
       if (payload?.kind === 'browser') {
-        void this.showBrowserToast(payload.title, payload.message);
-        this.toast.info(payload.message || '', payload.title || 'Notification');
+        this.popup(payload.title, payload.message);
         return;
       }
 
@@ -356,8 +358,7 @@ export class NotificationService implements OnDestroy {
       }
       this.refreshUnreadCount();
       this.realtime$.next(payload);
-      this.toast.info(payload.message || '', payload.title || 'Notification');
-      void this.showBrowserToast(payload.title, payload.message);
+      this.popup(payload.title, payload.message);
     });
 
     try {
@@ -371,6 +372,25 @@ export class NotificationService implements OnDestroy {
     if (!this.hub) return;
     try { await this.hub.stop(); } catch { /* ignore */ }
     this.hub = undefined;
+  }
+
+  /**
+   * One popup per alert: an in-page toast while the tab is visible, an OS notification when it
+   * is in the background. Copies of the same alert arriving on other channels are dropped.
+   */
+  popup(title?: string, message?: string, now = Date.now()): void {
+    const key = `${title ?? ''}|${message ?? ''}`;
+    for (const [k, at] of this.recentPopups) {
+      if (now - at > NotificationService.POPUP_DEDUP_MS) this.recentPopups.delete(k);
+    }
+    if (this.recentPopups.has(key)) return;
+    this.recentPopups.set(key, now);
+
+    if (document.visibilityState === 'visible') {
+      this.toast.info(message || '', title || 'Notification');
+    } else {
+      void this.showBrowserToast(title, message);
+    }
   }
 
   private async showBrowserToast(title?: string, body?: string): Promise<void> {

@@ -374,18 +374,9 @@ public class NotificationService : INotificationService
 
             if (result.Success)
             {
+                // BrowserNotificationSender already published the SignalR event; publishing again here
+                // made every browser alert pop up twice.
                 await MarkDeliveryAsync(notificationId, true, result.Status, result.Response, result.Provider ?? channel, currentRetry, ct);
-
-                if (channel == NotificationChannels.Browser && options.UserId is int browserUser)
-                {
-                    await _realtime.PublishToUserAsync(browserUser, new
-                    {
-                        kind = "browser",
-                        title = options.Title,
-                        message = options.Message,
-                        notificationId
-                    }, ct);
-                }
             }
             else
             {

@@ -725,6 +725,33 @@ public sealed class TraccarSyncOrchestrator(
 
                     imported++;
 
+                    // Parked ACC edges often arrive with a frozen fixTime, so position sync treats them as
+                    // heartbeats and never sees the change. This event is then the only signal: notify here.
+                    if (GpsIgnitionAlertDispatch.IsIgnitionEvent(eventType)
+                        && GpsIgnitionAlertDispatch.IsFreshEnough(timestamp, DateTime.UtcNow))
+                    {
+                        try
+                        {
+                            if (!await GpsIgnitionAlertDispatch.HasRecentSameAsync(
+                                    connection, device.VehicleId, eventType, timestamp, excludeAlertId: alertId, ct))
+                            {
+                                await GpsIgnitionAlertDispatch.DispatchAsync(
+                                    scope.ServiceProvider.GetRequiredService<INotificationDecisionEngine>(),
+                                    connection,
+                                    device.VehicleId,
+                                    alertId,
+                                    ignitionOn: string.Equals(eventType, GpsIgnitionAlertDispatch.IgnitionOn, StringComparison.OrdinalIgnoreCase),
+                                    ct);
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            logger.LogWarning(ex,
+                                "Ignition notification failed for alert {AlertId} vehicle {VehicleId}",
+                                alertId, device.VehicleId);
+                        }
+                    }
+
                     if (string.Equals(eventType, TraccarHarshEventMapper.HarshBraking, StringComparison.OrdinalIgnoreCase))
                     {
                         var decisionEngine = scope.ServiceProvider.GetRequiredService<INotificationDecisionEngine>();
