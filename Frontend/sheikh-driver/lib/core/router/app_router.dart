@@ -228,6 +228,12 @@ final routerProvider = Provider<GoRouter>((ref) {
             !session.canSeeGpsOperatorScreens) {
           return '/dashboard';
         }
+        // Per-vehicle fuel level / history are fleet screens, not driver ones.
+        if ((loc.startsWith('/fuel-level/') ||
+                loc.startsWith('/fuel-history/')) &&
+            session.isDriverOnly) {
+          return '/dashboard';
+        }
         if (loc.startsWith('/fuel') &&
             (session.isGpsOperator ||
                 (!session.isDriverSession &&
