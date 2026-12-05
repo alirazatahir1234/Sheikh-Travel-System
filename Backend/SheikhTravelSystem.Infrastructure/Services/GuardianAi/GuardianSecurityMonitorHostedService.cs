@@ -11,11 +11,11 @@ using SheikhTravelSystem.Infrastructure.SignalR;
 namespace SheikhTravelSystem.Infrastructure.Services.GuardianAi;
 
 /// <summary>
-/// Phase 4 live Guardian AI background worker:
+/// Live Guardian AI background worker:
 /// 1) Mirrors armed-vehicle GpsAlertEvents into Guardian SecurityEvents &amp; Risk Scoring.
 /// 2) Appends IncidentLocations for active TheftIncidents.
 /// 3) Dispatches verified stationary ImmobilizationCommands to Traccar.
-/// 4) Processes queued NotificationDeliveries and broadcasts SignalR updates.
+/// 4) Dispatches Queued/RetryPending NotificationDeliveries through real SMS, WhatsApp, Push, Voice, and SignalR providers.
 /// </summary>
 public sealed class GuardianSecurityMonitorHostedService(
     IServiceScopeFactory scopeFactory,
@@ -51,16 +51,17 @@ public sealed class GuardianSecurityMonitorHostedService(
         using var scope = scopeFactory.CreateScope();
         var dbFactory = scope.ServiceProvider.GetRequiredService<IDbConnectionFactory>();
         var phase1Repo = scope.ServiceProvider.GetRequiredService<IGuardianSecurityRepository>();
+        var deliveryDispatcher = scope.ServiceProvider.GetRequiredService<IGuardianDeliveryDispatcher>();
         var realtime = scope.ServiceProvider.GetRequiredService<IGuardianRealtimePublisher>();
         var traccar = scope.ServiceProvider.GetService<ITraccarClient>();
 
         using var connection = dbFactory.CreateConnection();
 
-        // Guard if Phase 1-3 tables have not migrated yet.
         var ready = await connection.ExecuteScalarAsync<int>(new CommandDefinition("""
             SELECT CASE WHEN OBJECT_ID('dbo.VehicleSecurityProfiles', 'U') IS NOT NULL
                          AND OBJECT_ID('dbo.ImmobilizationCommands', 'U') IS NOT NULL
                          AND OBJECT_ID('dbo.TheftIncidents', 'U') IS NOT NULL
+                         AND OBJECT_ID('dbo.NotificationDeliveries', 'U') IS NOT NULL
                 THEN 1 ELSE 0 END
             """, cancellationToken: ct)) == 1;
         if (!ready)
@@ -69,7 +70,7 @@ public sealed class GuardianSecurityMonitorHostedService(
         await ProcessArmedVehicleAlertsAsync(connection, phase1Repo, realtime, ct);
         await AppendActiveIncidentLocationsAsync(connection, ct);
         await DispatchQueuedImmobilizationCommandsAsync(connection, traccar, realtime, ct);
-        await ProcessQueuedDeliveriesAsync(connection, ct);
+        await ProcessQueuedDeliveriesAsync(connection, deliveryDispatcher, ct);
     }
 
     private async Task ProcessArmedVehicleAlertsAsync(
@@ -182,15 +183,47 @@ public sealed class GuardianSecurityMonitorHostedService(
         }
     }
 
-    private static async Task ProcessQueuedDeliveriesAsync(System.Data.IDbConnection connection, CancellationToken ct)
+    private static async Task ProcessQueuedDeliveriesAsync(
+        System.Data.IDbConnection connection,
+        IGuardianDeliveryDispatcher dispatcher,
+        CancellationToken ct)
     {
-        await connection.ExecuteAsync(new CommandDefinition("""
-            UPDATE dbo.NotificationDeliveries
-            SET Status = N'Sent',
-                LastAttemptAt = SYSUTCDATETIME(),
-                ProviderReference = COALESCE(ProviderReference, N'guardian-auto-' + CAST(Id AS NVARCHAR(20)))
-            WHERE IsDeleted = 0 AND Status = N'Queued';
-            """, cancellationToken: ct));
+        var pending = (await connection.QueryAsync<QueuedGuardianDelivery>(new CommandDefinition("""
+            SELECT TOP 25
+                Id, TenantId, SecurityAlertId, TheftIncidentId, Channel, EscalationLevel,
+                Recipient, AttemptCount, ResponsePayload AS Message
+            FROM dbo.NotificationDeliveries
+            WHERE IsDeleted = 0
+              AND (
+                    Status = N'Queued'
+                    OR (Status = N'RetryPending' AND (NextRetryAt IS NULL OR NextRetryAt <= SYSUTCDATETIME()))
+                  )
+            ORDER BY EscalationLevel ASC, CreatedAt ASC
+            """, cancellationToken: ct))).ToList();
+
+        foreach (var delivery in pending)
+        {
+            var outcome = await dispatcher.DispatchAsync(delivery, ct);
+            await connection.ExecuteAsync(new CommandDefinition("""
+                UPDATE dbo.NotificationDeliveries
+                SET Status = @Status,
+                    AttemptCount = AttemptCount + 1,
+                    ProviderReference = COALESCE(@ProviderRef, ProviderReference),
+                    ResponsePayload = @Response,
+                    LastAttemptAt = SYSUTCDATETIME(),
+                    NextRetryAt = @NextRetryAt
+                WHERE Id = @Id
+                """,
+                new
+                {
+                    delivery.Id,
+                    Status = outcome.FinalStatus,
+                    ProviderRef = outcome.ProviderReference,
+                    Response = outcome.ResponsePayload,
+                    NextRetryAt = outcome.NextRetryAtUtc
+                },
+                cancellationToken: ct));
+        }
     }
 
     private sealed record GpsAlertRow(

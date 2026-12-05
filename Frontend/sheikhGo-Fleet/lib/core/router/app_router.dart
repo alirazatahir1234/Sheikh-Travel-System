@@ -36,6 +36,7 @@ import '../../features/staff_fuel/presentation/fuel_entry_screen.dart';
 import '../../features/staff_fuel/presentation/staff_fuel_list_screen.dart';
 import '../../features/compliance/presentation/documents_entry_screen.dart';
 import '../../features/reports/presentation/reports_hub_screen.dart';
+import '../../features/guardian_ai/guardian_ai_screen.dart';
 import '../../core/navigation/fleet_nav_config.dart';
 import '../../shared/widgets/app_shell.dart';
 
@@ -336,6 +337,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/security',
             builder: (_, __) => const SecurityStatusScreen(),
+          ),
+          GoRoute(
+            path: '/guardian-ai',
+            builder: (_, __) => const GuardianAiScreen(),
           ),
           GoRoute(
             path: '/legal/privacy',

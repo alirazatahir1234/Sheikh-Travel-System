@@ -1,6 +1,8 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+import { Subscription } from 'rxjs';
 import {
   DeviceHealthSnapshot,
   DeviceTamperEvent,
@@ -17,6 +19,7 @@ import {
   SecurityRule,
   TheftIncident,
 } from './guardian-ai.service';
+import { GuardianRealtimeService } from './guardian-realtime.service';
 
 @Component({
   selector: 'app-guardian-ai-dashboard',
@@ -26,7 +29,12 @@ import {
     <div class="guardian-page">
       <header class="guardian-header">
         <div>
-          <p class="eyebrow">SHEIKHGO GUARDIAN AI · LIVE MONITOR (30S)</p>
+          <p class="eyebrow">
+            SHEIKHGO GUARDIAN AI ·
+            <span [class.live-ok]="hubConnected()" [class.live-poll]="!hubConnected()">
+              {{ hubConnected() ? 'SIGNALR LIVE' : 'POLLING (30S)' }}
+            </span>
+          </p>
           <h1>Vehicle Security &amp; Anti-Theft Center</h1>
           <p class="subtitle">Detect Before Theft. Alert Instantly. Recover Intelligently.</p>
         </div>
@@ -78,6 +86,9 @@ import {
         <nav class="tab-bar">
           <button [class.active]="tab() === 'vehicles'" (click)="tab.set('vehicles')">
             Fleet Security ({{ ov.vehicles.length }})
+          </button>
+          <button [class.active]="tab() === 'map'" (click)="tab.set('map')">
+            Live Security Map ({{ mappedVehicles().length }})
           </button>
           <button [class.active]="tab() === 'alerts'" (click)="tab.set('alerts')">
             Security Alerts ({{ alerts().length }})
@@ -197,6 +208,48 @@ import {
               </table>
             </div>
           }
+        }
+
+        @if (tab() === 'map') {
+          <div class="map-layout">
+            <div class="card map-list">
+              @for (v of mappedVehicles(); track v.vehicleId) {
+                <button
+                  class="map-item"
+                  [class.active]="focusedMapVehicle()?.vehicleId === v.vehicleId"
+                  (click)="focusOnVehicle(v)">
+                  <div class="map-item-top">
+                    <span class="primary-cell">{{ v.vehicleName }} ({{ v.plateNumber }})</span>
+                    <span
+                      class="pill"
+                      [class.pill-ok]="v.securityStatus === 'Protected'"
+                      [class.pill-warn]="v.securityStatus === 'Warning'"
+                      [class.pill-danger]="v.securityStatus === 'Critical'">
+                      {{ v.securityStatus }}
+                    </span>
+                  </div>
+                  <div class="muted">
+                    {{ v.latitude?.toFixed(5) }}, {{ v.longitude?.toFixed(5) }} ·
+                    {{ v.speed ?? 0 }} km/h · Risk {{ v.lastRiskScore }}/100
+                  </div>
+                </button>
+              } @empty {
+                <p class="empty">No vehicles have GPS coordinates yet.</p>
+              }
+            </div>
+            <div class="card map-frame-wrap">
+              @if (mapEmbedUrl(); as url) {
+                <iframe
+                  class="map-frame"
+                  [src]="url"
+                  loading="lazy"
+                  referrerpolicy="no-referrer-when-downgrade">
+                </iframe>
+              } @else {
+                <div class="empty">Select a vehicle with GPS coordinates to inspect its live security position.</div>
+              }
+            </div>
+          </div>
         }
 
         @if (tab() === 'alerts') {
@@ -545,6 +598,8 @@ import {
     .guardian-page { padding: 24px; max-width: 1360px; margin: 0 auto; }
     .guardian-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
     .eyebrow { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: #0f766e; margin: 0 0 4px; }
+    .live-ok { color: #059669; }
+    .live-poll { color: #d97706; }
     h1 { font-size: 24px; font-weight: 700; margin: 0; color: #0f172a; }
     .subtitle { margin: 4px 0 0; color: #64748b; font-size: 13px; }
     .btn-refresh { background: #0f172a; color: #fff; border: 0; border-radius: 8px; padding: 9px 16px; font-weight: 600; cursor: pointer; }
@@ -564,6 +619,14 @@ import {
     .tab-bar button { background: #f1f5f9; border: 0; border-radius: 8px; padding: 8px 14px; font-weight: 600; color: #475569; cursor: pointer; }
     .tab-bar button.active { background: #0f766e; color: #fff; }
     .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; overflow-x: auto; }
+    .map-layout { display: grid; grid-template-columns: 340px 1fr; gap: 14px; min-height: 460px; }
+    @media (max-width: 900px) { .map-layout { grid-template-columns: 1fr; } }
+    .map-list { padding: 10px; display: flex; flex-direction: column; gap: 8px; max-height: 520px; overflow-y: auto; }
+    .map-item { text-align: left; border: 1px solid #e2e8f0; background: #fff; border-radius: 8px; padding: 10px; cursor: pointer; }
+    .map-item.active { border-color: #0f766e; background: #f0fdfa; }
+    .map-item-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
+    .map-frame-wrap { overflow: hidden; display: flex; align-items: center; justify-content: center; }
+    .map-frame { width: 100%; height: 100%; min-height: 460px; border: 0; }
     .contacts-panel { margin-top: 16px; padding: 16px; }
     .panel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
     .panel-header h3 { margin: 0; font-size: 16px; color: #0f172a; }
@@ -592,12 +655,17 @@ import {
 })
 export class GuardianAiDashboardComponent implements OnInit, OnDestroy {
   private readonly guardian = inject(GuardianAiService);
+  private readonly realtime = inject(GuardianRealtimeService);
+  private readonly sanitizer = inject(DomSanitizer);
+
   private refreshTimer?: ReturnType<typeof setInterval>;
+  private readonly subs = new Subscription();
 
   readonly loading = signal(false);
+  readonly hubConnected = signal(false);
   readonly error = signal<string | null>(null);
   readonly notice = signal<string | null>(null);
-  readonly tab = signal<'vehicles' | 'alerts' | 'incidents' | 'deliveries' | 'immobilization' | 'tamper' | 'rules' | 'soc'>('vehicles');
+  readonly tab = signal<'vehicles' | 'map' | 'alerts' | 'incidents' | 'deliveries' | 'immobilization' | 'tamper' | 'rules' | 'soc'>('vehicles');
   readonly overview = signal<GuardianOverview | null>(null);
   readonly kpis = signal<GuardianKpis | null>(null);
   readonly alerts = signal<SecurityAlert[]>([]);
@@ -610,7 +678,19 @@ export class GuardianAiDashboardComponent implements OnInit, OnDestroy {
   readonly operators = signal<SecurityOperator[]>([]);
   readonly packages = signal<GuardianPackageTier[]>([]);
   readonly selectedVehicle = signal<GuardianVehicleSummary | null>(null);
+  readonly focusedMapVehicle = signal<GuardianVehicleSummary | null>(null);
   readonly contacts = signal<EmergencyContact[]>([]);
+
+  readonly mappedVehicles = computed(() =>
+    (this.overview()?.vehicles ?? []).filter(v => v.latitude != null && v.longitude != null)
+  );
+
+  readonly mapEmbedUrl = computed<SafeResourceUrl | null>(() => {
+    const v = this.focusedMapVehicle() ?? this.mappedVehicles()[0] ?? null;
+    if (!v || v.latitude == null || v.longitude == null) return null;
+    const url = `https://maps.google.com/maps?q=${v.latitude},${v.longitude}&z=15&output=embed`;
+    return this.sanitizer.bypassSecurityTrustResourceUrl(url);
+  });
 
   newContactName = '';
   newContactRelation = '';
@@ -622,10 +702,29 @@ export class GuardianAiDashboardComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.loadAll();
     this.refreshTimer = setInterval(() => this.loadAll(), 30000);
+
+    this.subs.add(
+      this.realtime.connectionState.subscribe((ok) => this.hubConnected.set(ok))
+    );
+    this.subs.add(
+      this.realtime.events.subscribe((ev) => {
+        if (ev.eventName === 'SocEscalationReceived') {
+          this.notice.set(`Live SOC Escalation: ${String(ev.payload['message'] ?? 'Critical security event')}`);
+        }
+        this.loadAll();
+      })
+    );
+    void this.realtime.connect();
   }
 
   ngOnDestroy(): void {
     if (this.refreshTimer) clearInterval(this.refreshTimer);
+    this.subs.unsubscribe();
+    void this.realtime.disconnect();
+  }
+
+  focusOnVehicle(v: GuardianVehicleSummary): void {
+    this.focusedMapVehicle.set(v);
   }
 
   loadAll(): void {

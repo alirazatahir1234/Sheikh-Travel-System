@@ -197,6 +197,12 @@ abstract final class FleetNavConfig {
       isVisible: _driversMenu,
     ),
     MoreMenuEntry(
+      label: 'Guardian AI',
+      icon: Icons.shield_outlined,
+      route: '/guardian-ai',
+      isVisible: _alertsMenu,
+    ),
+    MoreMenuEntry(
       label: 'Alerts',
       icon: Icons.warning_amber_outlined,
       route: '/alerts',
@@ -383,6 +389,7 @@ abstract final class FleetNavConfig {
 
   static const _moreFeatureRoutes = [
     '/live',
+    '/guardian-ai',
     '/alerts',
     '/notifications',
     '/profile',

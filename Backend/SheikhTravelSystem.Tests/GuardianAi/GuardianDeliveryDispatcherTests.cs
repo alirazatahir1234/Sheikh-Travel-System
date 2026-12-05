@@ -1,0 +1,70 @@
+using FluentAssertions;
+using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
+using SheikhTravelSystem.Application.Common.Interfaces;
+using SheikhTravelSystem.Domain.Enums;
+using SheikhTravelSystem.Infrastructure.Services.GuardianAi;
+using SheikhTravelSystem.Infrastructure.SignalR;
+
+namespace SheikhTravelSystem.Tests.GuardianAi;
+
+public class GuardianDeliveryDispatcherTests
+{
+    [Fact]
+    public async Task DispatchAsync_EmergencyContact_RoutesToRealSmsSender()
+    {
+        var smsSender = new Mock<INotificationChannelSender>();
+        smsSender.SetupGet(s => s.Channel).Returns(NotificationChannels.Sms);
+        smsSender.Setup(s => s.SendAsync(It.IsAny<ChannelSendRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ChannelSendResult(true, "Sent", "OK", "LocalSms"));
+
+        var voice = new Mock<IGuardianVoiceCallProvider>();
+        var realtime = new Mock<IGuardianRealtimePublisher>();
+        var dispatcher = new GuardianDeliveryDispatcher(
+            [smsSender.Object], voice.Object, realtime.Object, NullLogger<GuardianDeliveryDispatcher>.Instance);
+
+        var outcome = await dispatcher.DispatchAsync(
+            new QueuedGuardianDelivery(1, 5, 10, null, "EmergencyContact", 4, "+923001112222", 1, "Unauthorized movement"));
+
+        outcome.Success.Should().BeTrue();
+        outcome.FinalStatus.Should().Be("Sent");
+        outcome.ProviderReference.Should().Be("LocalSms");
+        smsSender.Verify(s => s.SendAsync(It.Is<ChannelSendRequest>(r => r.Phone == "+923001112222"), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task DispatchAsync_Soc_PublishesToGuardianSignalRHub()
+    {
+        var voice = new Mock<IGuardianVoiceCallProvider>();
+        var realtime = new Mock<IGuardianRealtimePublisher>();
+        var dispatcher = new GuardianDeliveryDispatcher(
+            [], voice.Object, realtime.Object, NullLogger<GuardianDeliveryDispatcher>.Instance);
+
+        var outcome = await dispatcher.DispatchAsync(
+            new QueuedGuardianDelivery(2, 5, 10, null, "Soc", 5, "sheikhgo-soc", 1, "Critical alert"));
+
+        outcome.Success.Should().BeTrue();
+        realtime.Verify(r => r.PublishAsync(5, "SocEscalationReceived", It.IsAny<object>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task DispatchAsync_FailedSenderBeforeMaxAttempts_SchedulesRetryPending()
+    {
+        var waSender = new Mock<INotificationChannelSender>();
+        waSender.SetupGet(s => s.Channel).Returns(NotificationChannels.WhatsApp);
+        waSender.Setup(s => s.SendAsync(It.IsAny<ChannelSendRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ChannelSendResult(false, "Failed", "Rate limited"));
+
+        var voice = new Mock<IGuardianVoiceCallProvider>();
+        var realtime = new Mock<IGuardianRealtimePublisher>();
+        var dispatcher = new GuardianDeliveryDispatcher(
+            [waSender.Object], voice.Object, realtime.Object, NullLogger<GuardianDeliveryDispatcher>.Instance);
+
+        var outcome = await dispatcher.DispatchAsync(
+            new QueuedGuardianDelivery(3, 5, 10, null, "WhatsApp", 2, "+923001112222", 1, "Alert"));
+
+        outcome.Success.Should().BeFalse();
+        outcome.FinalStatus.Should().Be("RetryPending");
+        outcome.NextRetryAtUtc.Should().NotBeNull();
+    }
+}

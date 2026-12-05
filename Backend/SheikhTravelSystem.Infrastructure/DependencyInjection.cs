@@ -107,6 +107,16 @@ public static class DependencyInjection
             SheikhTravelSystem.Infrastructure.Services.GuardianAi.GuardianPhase3Repository>();
         services.AddScoped<SheikhTravelSystem.Infrastructure.SignalR.IGuardianRealtimePublisher,
             SheikhTravelSystem.Infrastructure.SignalR.GuardianRealtimePublisher>();
+        services.Configure<SheikhTravelSystem.Infrastructure.Services.GuardianAi.GuardianVoiceOptions>(
+            configuration.GetSection(SheikhTravelSystem.Infrastructure.Services.GuardianAi.GuardianVoiceOptions.SectionName));
+        services.AddHttpClient(SheikhTravelSystem.Infrastructure.Services.GuardianAi.TwilioGuardianVoiceCallProvider.HttpClientName, client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(15);
+        });
+        services.AddScoped<SheikhTravelSystem.Infrastructure.Services.GuardianAi.IGuardianVoiceCallProvider,
+            SheikhTravelSystem.Infrastructure.Services.GuardianAi.TwilioGuardianVoiceCallProvider>();
+        services.AddScoped<SheikhTravelSystem.Infrastructure.Services.GuardianAi.IGuardianDeliveryDispatcher,
+            SheikhTravelSystem.Infrastructure.Services.GuardianAi.GuardianDeliveryDispatcher>();
         services.AddHostedService<SheikhTravelSystem.Infrastructure.Services.GuardianAi.GuardianSecurityMonitorHostedService>();
         services.AddScoped<IGeofenceWorkspaceRepository, GeofenceWorkspaceRepository>();
         services.AddScoped<SheikhTravelSystem.Application.Features.GpsTracking.Services.IGeofenceAlertNotifier,

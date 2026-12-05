@@ -1,21 +1,15 @@
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/api/dio_client.dart';
 
-class GuardianAiScreen extends StatefulWidget {
-  final Dio dio;
-  final String apiBaseUrl;
-
-  const GuardianAiScreen({
-    super.key,
-    required this.dio,
-    required this.apiBaseUrl,
-  });
+class GuardianAiScreen extends ConsumerStatefulWidget {
+  const GuardianAiScreen({super.key});
 
   @override
-  State<GuardianAiScreen> createState() => _GuardianAiScreenState();
+  ConsumerState<GuardianAiScreen> createState() => _GuardianAiScreenState();
 }
 
-class _GuardianAiScreenState extends State<GuardianAiScreen> {
+class _GuardianAiScreenState extends ConsumerState<GuardianAiScreen> {
   bool _loading = true;
   String? _error;
   Map<String, dynamic>? _overview;
@@ -33,19 +27,28 @@ class _GuardianAiScreenState extends State<GuardianAiScreen> {
       _error = null;
     });
     try {
-      final base = '${widget.apiBaseUrl}/guardian-ai';
-      final ovRes = await widget.dio.get('$base/overview');
-      final alRes = await widget.dio.get('$base/alerts', queryParameters: {'status': 'Active'});
+      final dio = ref.read(dioProvider);
+      final ovRes = await dio.get('/guardian-ai/overview');
+      final alRes = await dio.get(
+        '/guardian-ai/alerts',
+        queryParameters: {'status': 'Active'},
+      );
       if (!mounted) return;
+      final ovRaw = ovRes.data;
+      final alRaw = alRes.data;
       setState(() {
-        _overview = ovRes.data as Map<String, dynamic>?;
-        _alerts = (alRes.data as List<dynamic>?) ?? const [];
+        _overview = (ovRaw is Map && ovRaw['data'] is Map)
+            ? Map<String, dynamic>.from(ovRaw['data'] as Map)
+            : (ovRaw is Map ? Map<String, dynamic>.from(ovRaw) : null);
+        _alerts = (alRaw is Map && alRaw['data'] is List)
+            ? List<dynamic>.from(alRaw['data'] as List)
+            : (alRaw is List ? List<dynamic>.from(alRaw) : const []);
         _loading = false;
       });
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
       setState(() {
-        _error = 'Unable to load Guardian AI status.';
+        _error = 'Unable to load Guardian AI security status.';
         _loading = false;
       });
     }
@@ -62,9 +65,15 @@ class _GuardianAiScreenState extends State<GuardianAiScreen> {
           'Please contact law enforcement rather than pursuing suspected thieves personally.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red.shade700, foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red.shade700,
+              foregroundColor: Colors.white,
+            ),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('REPORT STOLEN'),
           ),
@@ -75,13 +84,16 @@ class _GuardianAiScreenState extends State<GuardianAiScreen> {
     if (confirmed != true) return;
 
     try {
-      await widget.dio.post(
-        '${widget.apiBaseUrl}/guardian-ai/incidents/report-stolen',
+      final dio = ref.read(dioProvider);
+      await dio.post(
+        '/guardian-ai/incidents/report-stolen',
         data: {'vehicleId': vehicleId},
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Emergency theft incident opened for $plateNumber.')),
+        SnackBar(
+          content: Text('Emergency theft incident opened for $plateNumber.'),
+        ),
       );
       await _loadData();
     } catch (_) {
@@ -106,7 +118,12 @@ class _GuardianAiScreenState extends State<GuardianAiScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
-              ? Center(child: Text(_error!, style: const TextStyle(color: Colors.red)))
+              ? Center(
+                  child: Text(
+                    _error!,
+                    style: const TextStyle(color: Colors.red),
+                  ),
+                )
               : RefreshIndicator(
                   onRefresh: _loadData,
                   child: ListView(
@@ -115,17 +132,25 @@ class _GuardianAiScreenState extends State<GuardianAiScreen> {
                       if (_alerts.isNotEmpty) ...[
                         Text(
                           'Active Security Alerts (${_alerts.length})',
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleMedium
+                              ?.copyWith(fontWeight: FontWeight.bold),
                         ),
                         const SizedBox(height: 8),
                         ..._alerts.take(5).map((a) {
-                          final map = a as Map<String, dynamic>;
+                          final map = Map<String, dynamic>.from(a as Map);
                           return Card(
                             color: Colors.red.shade50,
                             child: ListTile(
-                              leading: const Icon(Icons.warning_amber_rounded, color: Colors.red),
+                              leading: const Icon(
+                                Icons.warning_amber_rounded,
+                                color: Colors.red,
+                              ),
                               title: Text('${map['title'] ?? 'Security Alert'}'),
-                              subtitle: Text('${map['plateNumber'] ?? ''} · Risk ${map['riskScore']}/100'),
+                              subtitle: Text(
+                                '${map['plateNumber'] ?? ''} · Risk ${map['riskScore']}/100',
+                              ),
                             ),
                           );
                         }),
@@ -133,12 +158,16 @@ class _GuardianAiScreenState extends State<GuardianAiScreen> {
                       ],
                       Text(
                         'Protected Vehicles (${vehicles.length})',
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                        style: Theme.of(context)
+                            .textTheme
+                            .titleMedium
+                            ?.copyWith(fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(height: 8),
                       ...vehicles.map((v) {
-                        final map = v as Map<String, dynamic>;
-                        final status = (map['securityStatus'] ?? 'Protected').toString();
+                        final map = Map<String, dynamic>.from(v as Map);
+                        final status =
+                            (map['securityStatus'] ?? 'Protected').toString();
                         final plate = (map['plateNumber'] ?? '').toString();
                         final vehicleId = (map['vehicleId'] as num).toInt();
                         final isCritical = status == 'Critical';
@@ -152,11 +181,17 @@ class _GuardianAiScreenState extends State<GuardianAiScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   children: [
-                                    Text(
-                                      '${map['vehicleName'] ?? 'Vehicle'} ($plate)',
-                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                                    Expanded(
+                                      child: Text(
+                                        '${map['vehicleName'] ?? 'Vehicle'} ($plate)',
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 15,
+                                        ),
+                                      ),
                                     ),
                                     Chip(
                                       label: Text(status),
@@ -173,7 +208,10 @@ class _GuardianAiScreenState extends State<GuardianAiScreen> {
                                   'Risk Score: ${map['lastRiskScore'] ?? 0}/100 · '
                                   '${map['isOnline'] == true ? 'Online' : 'Offline'} · '
                                   '${map['isArmed'] == true ? 'Armed' : 'Disarmed'}',
-                                  style: TextStyle(color: Colors.grey.shade700, fontSize: 13),
+                                  style: TextStyle(
+                                    color: Colors.grey.shade700,
+                                    fontSize: 13,
+                                  ),
                                 ),
                                 const SizedBox(height: 10),
                                 SizedBox(
@@ -183,7 +221,8 @@ class _GuardianAiScreenState extends State<GuardianAiScreen> {
                                       backgroundColor: Colors.red.shade700,
                                       foregroundColor: Colors.white,
                                     ),
-                                    onPressed: () => _reportVehicleStolen(vehicleId, plate),
+                                    onPressed: () =>
+                                        _reportVehicleStolen(vehicleId, plate),
                                     icon: const Icon(Icons.shield_outlined),
                                     label: const Text('REPORT VEHICLE STOLEN'),
                                   ),

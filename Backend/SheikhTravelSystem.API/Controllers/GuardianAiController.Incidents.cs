@@ -93,6 +93,34 @@ public partial class GuardianAiController
         return incident is not null ? Ok(incident) : NotFound();
     }
 
+    [AllowAnonymous]
+    [HttpPost("voice/dtmf")]
+    public async Task<IActionResult> HandleVoiceDtmf(
+        [FromQuery] long alertId,
+        [FromForm(Name = "Digits")] string? digits,
+        CancellationToken ct)
+    {
+        if (alertId > 0 && digits == "1")
+        {
+            await guardianRepo.AcknowledgeAlertAsync(null, alertId, "voice-dtmf-owner", ct);
+            return Content(
+                "<Response><Say>Thank you. Your vehicle activity has been marked as authorized.</Say></Response>",
+                "application/xml");
+        }
+
+        if (alertId > 0 && digits == "2")
+        {
+            await incidentRepo.EscalateAlertAsync(null, alertId, 5, "voice-dtmf-emergency", ct);
+            return Content(
+                "<Response><Say>Emergency confirmed. SheikhGo Security Operations Center and your emergency contacts are being notified immediately. Please contact local law enforcement.</Say></Response>",
+                "application/xml");
+        }
+
+        return Content(
+            "<Response><Say>Invalid selection. Escalating alert to SheikhGo Security Operations Center.</Say></Response>",
+            "application/xml");
+    }
+
     [HttpGet("audit-logs")]
     [RequirePermission(GuardianPermissions.View)]
     public async Task<IActionResult> GetAuditLogs(
