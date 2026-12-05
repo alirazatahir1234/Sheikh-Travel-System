@@ -362,6 +362,7 @@ public static class DependencyInjection
         services.AddScoped<IAiCallableTool, SheikhTravelSystem.Infrastructure.Services.Ai.Tools.DeviceHealthTool>();
         services.AddScoped<IAiCallableTool, SheikhTravelSystem.Infrastructure.Services.Ai.Tools.VehicleDaySummaryTool>();
         services.AddScoped<IAiCallableTool, SheikhTravelSystem.Infrastructure.Services.Ai.Tools.NearestVehiclesTool>();
+        services.AddScoped<IAiCallableTool, SheikhTravelSystem.Infrastructure.Services.Ai.Tools.RegisterTrackerTool>();
         services.AddScoped<IAiCallableTool, SheikhTravelSystem.Infrastructure.Services.Ai.Tools.CargoSummaryTool>();
         services.AddScoped<IAiCallableTool, SheikhTravelSystem.Infrastructure.Services.Ai.Tools.CargoImportersTool>();
         services.AddScoped<IAiCallableTool, SheikhTravelSystem.Infrastructure.Services.Ai.Tools.CargoShipmentsTool>();

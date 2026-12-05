@@ -172,7 +172,7 @@ public sealed class AiMcpToolCallingLoop(
             "GPS questions: get_vehicle_alerts (ignition, overspeed, harsh driving, power cut, SOS, low battery, offline, geofence alerts), " +
             "get_vehicle_stops (where it stopped/parked and for how long), get_device_health (tracker battery, signal, last seen, offline since), " +
             "get_vehicle_day_summary (km, driving, idling, stops, alerts, fuel for a day), find_nearest_vehicles (nearest to a town, geofence or vehicle), " +
-            "resolve_vehicle (plate/name → vehicle). Pass dates as local yyyy-MM-dd. The screen shows a vehicle card with Live Map, Playback and Alerts buttons " +
+            "resolve_vehicle (plate/name → vehicle), register_tracker (register a new GPS tracker by 15-digit IMEI, optionally with name, model, category, phone, or vehicle). Pass dates as local yyyy-MM-dd. The screen shows a vehicle card with Live Map, Playback and Alerts buttons " +
             "for the vehicles you looked up, so do not paste map links or coordinates unless asked. " +
             "Cargo & Customs questions: get_cargo_summary (active importers count, shipments, pending clearance, in-transit, released, open follow-ups), " +
             "list_cargo_importers (importer registry & counts), list_cargo_shipments (air/sea/road shipments & status), " +

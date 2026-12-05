@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using MediatR;
 using Microsoft.Extensions.Options;
 using SheikhTravelSystem.Application.Common;
@@ -6,6 +7,8 @@ using SheikhTravelSystem.Application.Features.GpsTracking;
 using SheikhTravelSystem.Application.Features.GpsTracking.DTOs;
 using SheikhTravelSystem.Application.Features.GpsTracking.Queries;
 using SheikhTravelSystem.Application.Features.GpsTracking.Services;
+using SheikhTravelSystem.Application.Features.GpsTracking.Trackers;
+using SheikhTravelSystem.Application.Features.GpsTracking.Trackers.Commands;
 
 namespace SheikhTravelSystem.Infrastructure.Services.Ai.Tools;
 
@@ -495,5 +498,153 @@ public sealed class NearestVehiclesTool(
                     driver = n.v.DriverName
                 })
             });
+    }
+}
+
+/// <summary>Register a new GPS tracker in SheikhGo ERP and Traccar from a 15-digit IMEI.</summary>
+public sealed class RegisterTrackerTool(
+    IMediator mediator,
+    IAiVehicleResolver vehicleResolver,
+    AiFleetSnapshot fleet,
+    AiTurnVehicleTracker tracker) : IAiCallableTool
+{
+    public const string DefaultModelKey = "jimi_gt06";
+    public const string DefaultCategory = "car";
+    private static readonly Regex ImeiRegex = new(@"^\d{15}$", RegexOptions.Compiled);
+
+    public string Name => "register_tracker";
+    public string Description =>
+        "Register a new GPS tracker in SheikhGo ERP and Traccar using its 15-digit IMEI. " +
+        "Use when the user gives an IMEI and asks to register or add a tracker. " +
+        "Optional fields: name, model (e.g. jimi_gt06, jimi_vg03, teltonika_fmb920, concox_gt06n), " +
+        "category (car, truck, bus, motorcycle, trailer, asset), phone (SIM number), vehicle (plate/name to install on).";
+    public string RequiredPermission => GpsPermissions.DeviceManage;
+    public bool TakesVehicle => false;
+    public bool RequiresVehicle => false;
+    public object ParametersSchema => GpsToolSchemas.Object(new()
+    {
+        ["imei"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "15-digit IMEI number from the tracker label." },
+        ["name"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Optional tracker display name (defaults to 'Tracker <last4>')." },
+        ["model"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Optional model key or name: jimi_gt06 (default), jimi_vg03, jimi_ev26r, teltonika_fmb920, teltonika_fmb140, teltonika_fmb001, teltonika_fmc001, concox_gt06n, queclink_gv75." },
+        ["category"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Optional vehicle category: car (default), truck, bus, motorcycle, trailer, asset." },
+        ["phone"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Optional SIM phone number installed in the tracker." },
+        ["vehicle"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Optional vehicle plate or name to also assign/install the tracker onto." },
+        ["supportsEngineCutoff"] = new Dictionary<string, object> { ["type"] = "boolean", ["description"] = "Optional: true if a remote engine cutoff relay is wired." },
+        ["relayOutput"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Relay output if supportsEngineCutoff is true (e.g. OUT1)." }
+    }, "imei");
+
+    public async Task<AiToolExecutionResult> ExecuteAsync(
+        AiToolExecutionContext context, IReadOnlyDictionary<string, object?> args, CancellationToken cancellationToken = default)
+    {
+        var rawImei = AiToolArgs.Text(args, "imei") ?? AiToolArgs.Text(args, "uniqueId");
+        var imei = Regex.Replace(rawImei ?? string.Empty, @"[\s-]+", string.Empty);
+        if (!ImeiRegex.IsMatch(imei))
+            return new AiToolExecutionResult(Name, false, string.Empty,
+                Error: "IMEI must be exactly 15 digits. Ask the user to verify the 15-digit IMEI number.");
+
+        var modelKey = ResolveModelKey(AiToolArgs.Text(args, "model"));
+        if (modelKey is null)
+        {
+            var valid = string.Join(", ", TrackerCatalog.Models.Keys);
+            return new AiToolExecutionResult(Name, false, string.Empty,
+                Error: $"Unknown tracker model. Supported models: {valid}.");
+        }
+
+        var rawCategory = AiToolArgs.Text(args, "category");
+        var category = string.IsNullOrWhiteSpace(rawCategory) ? DefaultCategory : rawCategory.Trim().ToLowerInvariant();
+        if (!TrackerCatalog.ValidCategories.Contains(category))
+        {
+            return new AiToolExecutionResult(Name, false, string.Empty,
+                Error: $"Invalid category '{category}'. Use one of: car, truck, bus, motorcycle, trailer, asset.");
+        }
+
+        int? vehicleId = null;
+        string? resolvedVehicleLabel = null;
+        var vehicleText = AiToolArgs.Text(args, "vehicle");
+        if (!string.IsNullOrWhiteSpace(vehicleText))
+        {
+            var matches = await vehicleResolver.ResolveAsync(vehicleText, context.TenantId, cancellationToken);
+            if (matches.Count == 0)
+                return new AiToolExecutionResult(Name, false, string.Empty,
+                    Error: $"No vehicle matches '{vehicleText}'. Ask the user to check the plate or register without a vehicle.");
+            if (matches.Count > 1)
+                return new AiToolExecutionResult(Name, false, string.Empty,
+                    Error: $"Multiple vehicles match '{vehicleText}': {string.Join(", ", matches.Select(m => m.Plate ?? m.Name))}. Ask which one to assign.");
+            if (await fleet.FindAsync(matches[0].VehicleId, cancellationToken) is null)
+                return new AiToolExecutionResult(Name, false, string.Empty,
+                    Error: "That vehicle is not in your fleet view.");
+            vehicleId = matches[0].VehicleId;
+            resolvedVehicleLabel = matches[0].Plate ?? matches[0].Name;
+            tracker.Add(vehicleId.Value);
+        }
+
+        var name = AiToolArgs.Text(args, "name");
+        if (string.IsNullOrWhiteSpace(name))
+            name = resolvedVehicleLabel is not null ? $"{resolvedVehicleLabel} Tracker" : $"Tracker {imei[^4..]}";
+
+        var supportsCutoff = args.TryGetValue("supportsEngineCutoff", out var cutoffObj)
+            && cutoffObj is bool b && b;
+        var relayOutput = supportsCutoff
+            ? (AiToolArgs.Text(args, "relayOutput") ?? "OUT1")
+            : null;
+
+        var dto = new RegisterTrackerDto(
+            Name: name.Trim(),
+            UniqueId: imei,
+            Category: category,
+            TrackerModelId: 0,
+            TrackerModelKey: modelKey,
+            Phone: AiToolArgs.Text(args, "phone"),
+            VehicleId: vehicleId,
+            SupportsEngineCutoff: supportsCutoff,
+            RelayOutput: relayOutput);
+
+        var response = await mediator.Send(new RegisterTrackerCommand(dto), cancellationToken);
+        if (!response.Success || response.Data is null)
+            return new AiToolExecutionResult(Name, false, string.Empty,
+                Error: response.Message ?? "Tracker registration failed.");
+
+        var d = response.Data;
+        var summary = $"Tracker '{d.Name}' (IMEI {d.UniqueId}, protocol {d.ProtocolLabel}) registered. Status: {d.StatusMessage}.";
+        return new AiToolExecutionResult(Name, true, summary, new
+        {
+            registered = true,
+            id = d.Id,
+            name = d.Name,
+            imei = d.UniqueId,
+            modelKey,
+            category,
+            protocol = d.ProtocolLabel,
+            traccarDeviceId = d.TraccarDeviceId,
+            vehicle = d.VehicleName,
+            plate = d.PlateNumber,
+            status = d.StatusMessage
+        });
+    }
+
+    internal static string? ResolveModelKey(string? rawModel)
+    {
+        if (string.IsNullOrWhiteSpace(rawModel))
+            return DefaultModelKey;
+
+        var needle = rawModel.Trim();
+        if (TrackerCatalog.Models.ContainsKey(needle))
+            return needle.ToLowerInvariant();
+
+        var normalized = Regex.Replace(needle.ToLowerInvariant(), @"[\s-]+", "_");
+        if (TrackerCatalog.Models.ContainsKey(normalized))
+            return normalized;
+
+        foreach (var (key, info) in TrackerCatalog.Models)
+        {
+            if (info.Label.Equals(needle, StringComparison.OrdinalIgnoreCase)
+                || info.Label.Contains(needle, StringComparison.OrdinalIgnoreCase)
+                || key.Contains(normalized, StringComparison.OrdinalIgnoreCase))
+            {
+                return key;
+            }
+        }
+
+        return null;
     }
 }

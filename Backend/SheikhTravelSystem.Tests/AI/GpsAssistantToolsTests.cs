@@ -256,6 +256,50 @@ public class GpsAssistantToolsTests
         AiPlaceSearch.GeofenceSql.Should().Contain("g.TenantId = @TenantId").And.Contain("g.IsDeleted = 0");
     }
 
+    [Fact]
+    public async Task Register_tracker_tool_requires_device_manage_permission_and_validates_imei()
+    {
+        var mediator = new Mock<IMediator>();
+        var tool = new RegisterTrackerTool(mediator.Object, Mock.Of<IAiVehicleResolver>(),
+            new AiFleetSnapshot(mediator.Object), new AiTurnVehicleTracker());
+
+        tool.RequiredPermission.Should().Be(GpsPermissions.DeviceManage);
+
+        var bad = await tool.ExecuteAsync(new AiToolExecutionContext(Tenant, 1), Args(("imei", "12345")));
+        bad.Success.Should().BeFalse();
+        bad.Error.Should().Contain("15 digits");
+        mediator.Verify(m => m.Send(It.IsAny<SheikhTravelSystem.Application.Features.GpsTracking.Trackers.Commands.RegisterTrackerCommand>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Register_tracker_tool_registers_with_sensible_defaults_from_imei_alone()
+    {
+        var mediator = new Mock<IMediator>();
+        mediator.Setup(m => m.Send(
+                It.IsAny<SheikhTravelSystem.Application.Features.GpsTracking.Trackers.Commands.RegisterTrackerCommand>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ApiResponse<SheikhTravelSystem.Application.Features.GpsTracking.Trackers.TrackerRegisteredDto>.SuccessResponse(
+                new SheikhTravelSystem.Application.Features.GpsTracking.Trackers.TrackerRegisteredDto(
+                    42, "Tracker 0598", "862292058090598", "GT06", null, null, 99, "Registered · Not assigned")));
+
+        var tool = new RegisterTrackerTool(mediator.Object, Mock.Of<IAiVehicleResolver>(),
+            new AiFleetSnapshot(mediator.Object), new AiTurnVehicleTracker());
+
+        var result = await tool.ExecuteAsync(
+            new AiToolExecutionContext(Tenant, 1),
+            Args(("imei", "862292058090598")));
+
+        result.Success.Should().BeTrue();
+        result.Summary.Should().Contain("862292058090598").And.Contain("GT06");
+        mediator.Verify(m => m.Send(
+            It.Is<SheikhTravelSystem.Application.Features.GpsTracking.Trackers.Commands.RegisterTrackerCommand>(c =>
+                c.Tracker.UniqueId == "862292058090598"
+                && c.Tracker.Name == "Tracker 0598"
+                && c.Tracker.Category == "car"
+                && c.Tracker.TrackerModelKey == "jimi_gt06"),
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
+
     // ---------- clock ----------
 
     [Fact]
