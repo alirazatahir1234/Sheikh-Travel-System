@@ -106,4 +106,9 @@ public class GuardianAiController(
         [FromQuery] int? tenantId,
         CancellationToken ct)
         => Ok(await guardianRepo.EvaluateAndRecordEventAsync(ResolveRequiredTenantId(tenantId), request, ct));
+
+    [HttpGet("kpis")]
+    [RequirePermission(GuardianPermissions.View)]
+    public async Task<IActionResult> GetKpis([FromQuery] int? tenantId, CancellationToken ct)
+        => Ok(await guardianRepo.GetKpisAsync(ResolveScopedTenantId(tenantId), ct));
 }

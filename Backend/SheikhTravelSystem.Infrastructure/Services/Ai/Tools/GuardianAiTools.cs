@@ -1,4 +1,5 @@
 using SheikhTravelSystem.Application.Common;
+using SheikhTravelSystem.Application.Common.Interfaces;
 using SheikhTravelSystem.Application.Features.GuardianAi.Services;
 
 namespace SheikhTravelSystem.Infrastructure.Services.Ai.Tools;

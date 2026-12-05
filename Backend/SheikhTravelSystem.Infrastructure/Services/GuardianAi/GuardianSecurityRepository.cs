@@ -445,5 +445,46 @@ public sealed class GuardianSecurityRepository(
             scoreOutput.RecommendedAction);
     }
 
+    public async Task<GuardianKpisDto> GetKpisAsync(int? tenantId, CancellationToken ct = default)
+    {
+        using var connection = dbFactory.CreateConnection();
+        var row = await connection.QueryFirstAsync<KpiRow>(new CommandDefinition("""
+            SELECT
+                (SELECT COUNT(1) FROM dbo.Vehicles WHERE IsDeleted = 0 AND (@TenantId IS NULL OR TenantId = @TenantId)) AS TotalVehicles,
+                (SELECT COUNT(1) FROM dbo.VehicleSecurityProfiles WHERE IsDeleted = 0 AND IsArmed = 1 AND (@TenantId IS NULL OR TenantId = @TenantId)) AS ArmedVehicles,
+                (SELECT COUNT(1) FROM dbo.GpsDevices WHERE IsDeleted = 0 AND (@TenantId IS NULL OR TenantId = @TenantId)) AS TotalDevices,
+                (SELECT COUNT(1) FROM dbo.GpsDevices WHERE IsDeleted = 0 AND IsOnline = 1 AND (@TenantId IS NULL OR TenantId = @TenantId)) AS OnlineDevices,
+                (SELECT COUNT(1) FROM dbo.NotificationDeliveries WHERE IsDeleted = 0 AND (@TenantId IS NULL OR TenantId = @TenantId)) AS TotalDeliveries,
+                (SELECT COUNT(1) FROM dbo.NotificationDeliveries WHERE IsDeleted = 0 AND Status IN (N'Sent', N'Acknowledged') AND (@TenantId IS NULL OR TenantId = @TenantId)) AS SentDeliveries,
+                (SELECT ISNULL(AVG(CAST(DATEDIFF(MINUTE, CreatedAt, AcknowledgedAt) AS DECIMAL(10,2))), 0)
+                 FROM dbo.SecurityAlerts WHERE IsDeleted = 0 AND AcknowledgedAt IS NOT NULL AND (@TenantId IS NULL OR TenantId = @TenantId)) AS AvgAckMinutes,
+                (SELECT COUNT(1) FROM dbo.SecurityAlerts WHERE IsDeleted = 0 AND CreatedAt >= DATEADD(DAY, -30, SYSUTCDATETIME()) AND (@TenantId IS NULL OR TenantId = @TenantId)) AS TotalAlerts30d,
+                (SELECT COUNT(1) FROM dbo.TheftIncidents WHERE IsDeleted = 0 AND ReportedAt >= DATEADD(DAY, -30, SYSUTCDATETIME()) AND (@TenantId IS NULL OR TenantId = @TenantId)) AS TotalIncidents30d,
+                (SELECT COUNT(1) FROM dbo.TheftIncidents WHERE IsDeleted = 0 AND Status = N'Recovered' AND ReportedAt >= DATEADD(DAY, -30, SYSUTCDATETIME()) AND (@TenantId IS NULL OR TenantId = @TenantId)) AS RecoveredIncidents30d
+            """, new { TenantId = tenantId }, cancellationToken: ct));
+
+        var availability = row.TotalDevices > 0
+            ? Math.Round((decimal)row.OnlineDevices / row.TotalDevices * 100m, 1)
+            : 100m;
+        var deliveryRate = row.TotalDeliveries > 0
+            ? Math.Round((decimal)row.SentDeliveries / row.TotalDeliveries * 100m, 1)
+            : 100m;
+
+        return new GuardianKpisDto(
+            row.TotalVehicles,
+            row.ArmedVehicles,
+            availability,
+            deliveryRate,
+            Math.Round(row.AvgAckMinutes, 1),
+            row.TotalAlerts30d,
+            row.TotalIncidents30d,
+            row.RecoveredIncidents30d);
+    }
+
     private sealed record RuleLookupRow(string Name, string Severity, int RiskPoints);
+
+    private sealed record KpiRow(
+        int TotalVehicles, int ArmedVehicles, int TotalDevices, int OnlineDevices,
+        int TotalDeliveries, int SentDeliveries, decimal AvgAckMinutes,
+        int TotalAlerts30d, int TotalIncidents30d, int RecoveredIncidents30d);
 }

@@ -130,3 +130,13 @@ public sealed record GuardianRiskEvaluationResult(
     string SecurityStatus,
     bool AlertCreated,
     string RecommendedAction);
+
+public sealed record GuardianKpisDto(
+    int ActiveProtectedVehicles,
+    int ArmedVehicles,
+    decimal DeviceAvailabilityPercent,
+    decimal NotificationSuccessRatePercent,
+    decimal AverageAcknowledgeMinutes,
+    int TotalAlerts30d,
+    int TotalIncidents30d,
+    int RecoveredIncidents30d);
