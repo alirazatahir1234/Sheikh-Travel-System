@@ -1,10 +1,12 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import {
+  DeviceHealthSnapshot,
   DeviceTamperEvent,
   GuardianAiService,
   GuardianOverview,
   GuardianVehicleSummary,
+  ImmobilizationCommand,
   NotificationDelivery,
   SecurityAlert,
   TheftIncident,
@@ -71,6 +73,9 @@ import {
           <button [class.active]="tab() === 'deliveries'" (click)="tab.set('deliveries')">
             Escalation Log ({{ deliveries().length }})
           </button>
+          <button [class.active]="tab() === 'immobilization'" (click)="tab.set('immobilization')">
+            Immobilization &amp; Health ({{ immobilizationCommands().length }})
+          </button>
           <button [class.active]="tab() === 'tamper'" (click)="tab.set('tamper')">
             Tamper &amp; Power ({{ tamperEvents().length }})
           </button>
@@ -87,7 +92,7 @@ import {
                   <th>Security Status</th>
                   <th>Risk Score</th>
                   <th>Armed</th>
-                  <th>Emergency</th>
+                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -126,10 +131,9 @@ import {
                         {{ v.isArmed ? 'Armed' : 'Disarmed' }}
                       </button>
                     </td>
-                    <td>
-                      <button class="btn-stolen" (click)="reportStolen(v)">
-                        Report Stolen
-                      </button>
+                    <td class="actions-cell">
+                      <button class="btn-stolen" (click)="reportStolen(v)">Report Stolen</button>
+                      <button class="btn-sm" (click)="requestStop(v)">Safe Immobilize</button>
                     </td>
                   </tr>
                 }
@@ -275,6 +279,83 @@ import {
           </div>
         }
 
+        @if (tab() === 'immobilization') {
+          <div class="card" style="margin-bottom: 16px;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Vehicle</th>
+                  <th>Command</th>
+                  <th>Status</th>
+                  <th>Stationary Check</th>
+                  <th>Requested By</th>
+                  <th>Requested At</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (c of immobilizationCommands(); track c.id) {
+                  <tr>
+                    <td>
+                      <div class="primary-cell">{{ c.vehicleName }}</div>
+                      <div class="muted">{{ c.plateNumber }}</div>
+                    </td>
+                    <td class="primary-cell">{{ c.commandType }}</td>
+                    <td>
+                      <span
+                        class="pill"
+                        [class.pill-danger]="c.status === 'BlockedMoving'"
+                        [class.pill-ok]="c.status === 'Acknowledged' || c.status === 'Queued'">
+                        {{ c.status }}
+                      </span>
+                    </td>
+                    <td class="muted">
+                      {{ c.verifiedStationary ? 'Stationary' : 'Moving' }}
+                      ({{ c.speedAtRequest ?? 0 }} km/h)
+                    </td>
+                    <td>{{ c.requestedBy }}</td>
+                    <td class="muted">{{ c.requestedAt | date:'short' }}</td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="6" class="empty">No immobilization commands recorded yet.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <div class="card">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Vehicle</th>
+                  <th>Online / GPS</th>
+                  <th>Satellites / GSM</th>
+                  <th>Power / Battery</th>
+                  <th>Recorded</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (h of deviceHealth(); track h.id) {
+                  <tr>
+                    <td>
+                      <div class="primary-cell">{{ h.vehicleName }}</div>
+                      <div class="muted">{{ h.plateNumber }}</div>
+                    </td>
+                    <td>{{ h.isOnline ? 'Online' : 'Offline' }} · GPS {{ h.gpsSignalValid ? 'Valid' : 'Lost' }}</td>
+                    <td class="muted">Sat: {{ h.satelliteCount ?? '—' }} · GSM: {{ h.gsmSignal ?? '—' }}</td>
+                    <td class="muted">
+                      Ext: {{ h.externalPowerConnected === false ? 'Disconnected' : 'OK' }} ·
+                      Bat: {{ h.backupBatteryPercent ?? '—' }}%
+                    </td>
+                    <td class="muted">{{ h.recordedAt | date:'short' }}</td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="5" class="empty">No device health snapshots recorded yet.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+
         @if (tab() === 'tamper') {
           <div class="card">
             <table class="data-table">
@@ -358,11 +439,13 @@ export class GuardianAiDashboardComponent implements OnInit {
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
   readonly notice = signal<string | null>(null);
-  readonly tab = signal<'vehicles' | 'alerts' | 'incidents' | 'deliveries' | 'tamper'>('vehicles');
+  readonly tab = signal<'vehicles' | 'alerts' | 'incidents' | 'deliveries' | 'immobilization' | 'tamper'>('vehicles');
   readonly overview = signal<GuardianOverview | null>(null);
   readonly alerts = signal<SecurityAlert[]>([]);
   readonly incidents = signal<TheftIncident[]>([]);
   readonly deliveries = signal<NotificationDelivery[]>([]);
+  readonly immobilizationCommands = signal<ImmobilizationCommand[]>([]);
+  readonly deviceHealth = signal<DeviceHealthSnapshot[]>([]);
   readonly tamperEvents = signal<DeviceTamperEvent[]>([]);
 
   ngOnInit(): void {
@@ -387,6 +470,8 @@ export class GuardianAiDashboardComponent implements OnInit {
     this.guardian.getAlerts().subscribe({ next: (rows) => this.alerts.set(rows), error: () => {} });
     this.guardian.getIncidents().subscribe({ next: (rows) => this.incidents.set(rows), error: () => {} });
     this.guardian.getDeliveries().subscribe({ next: (rows) => this.deliveries.set(rows), error: () => {} });
+    this.guardian.getImmobilizationCommands().subscribe({ next: (rows) => this.immobilizationCommands.set(rows), error: () => {} });
+    this.guardian.getDeviceHealth().subscribe({ next: (rows) => this.deviceHealth.set(rows), error: () => {} });
     this.guardian.getTamperEvents().subscribe({ next: (rows) => this.tamperEvents.set(rows), error: () => {} });
   }
 
@@ -421,6 +506,25 @@ export class GuardianAiDashboardComponent implements OnInit {
         this.loadAll();
       },
       error: () => this.error.set('Could not report vehicle stolen.')
+    });
+  }
+
+  requestStop(v: GuardianVehicleSummary): void {
+    this.guardian.requestImmobilization({
+      vehicleId: v.vehicleId,
+      commandType: 'engineStop',
+      reason: 'Guardian AI safe immobilization request'
+    }).subscribe({
+      next: (cmd) => {
+        if (cmd.status === 'BlockedMoving') {
+          this.error.set(cmd.rejectionReason || 'Safety block: vehicle is moving.');
+        } else {
+          this.notice.set(`Immobilization command #${cmd.id} queued for ${v.plateNumber}.`);
+        }
+        this.tab.set('immobilization');
+        this.loadAll();
+      },
+      error: () => this.error.set('Immobilization requires Super Admin authorization (Guardian.Immobilize).')
     });
   }
 

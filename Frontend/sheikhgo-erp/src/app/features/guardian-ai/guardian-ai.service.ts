@@ -142,6 +142,43 @@ export interface EmergencyContact {
   isActive: boolean;
 }
 
+export interface DeviceHealthSnapshot {
+  id: number;
+  tenantId: number;
+  vehicleId: number;
+  vehicleName: string;
+  plateNumber: string;
+  gpsDeviceId?: number | null;
+  isOnline: boolean;
+  gpsSignalValid: boolean;
+  satelliteCount?: number | null;
+  gsmSignal?: number | null;
+  externalPowerConnected?: boolean | null;
+  backupBatteryPercent?: number | null;
+  recordedAt: string;
+}
+
+export interface ImmobilizationCommand {
+  id: number;
+  tenantId: number;
+  vehicleId: number;
+  vehicleName: string;
+  plateNumber: string;
+  gpsDeviceId?: number | null;
+  commandType: string;
+  status: string;
+  requestedBy: string;
+  authorizedBy?: string | null;
+  reason?: string | null;
+  verifiedStationary: boolean;
+  speedAtRequest?: number | null;
+  ignitionAtRequest?: boolean | null;
+  rejectionReason?: string | null;
+  requestedAt: string;
+  executedAt?: string | null;
+  acknowledgedAt?: string | null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class GuardianAiService {
   private readonly http = inject(HttpClient);
@@ -208,7 +245,6 @@ export class GuardianAiService {
     return this.http.put<VehicleSecurityProfile>(`${this.baseUrl}/vehicles/${vehicleId}/profile`, body);
   }
 
-  // Phase 2: Theft Incidents, Escalation Deliveries & Emergency Contacts
   getIncidents(status?: string): Observable<TheftIncident[]> {
     let params = new HttpParams();
     if (status) params = params.set('status', status);
@@ -243,5 +279,18 @@ export class GuardianAiService {
 
   deleteEmergencyContact(contactId: number): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/emergency-contacts/${contactId}`);
+  }
+
+  // Phase 3: Device Health & Safe Immobilization
+  getDeviceHealth(): Observable<DeviceHealthSnapshot[]> {
+    return this.http.get<DeviceHealthSnapshot[]>(`${this.baseUrl}/device-health`);
+  }
+
+  getImmobilizationCommands(): Observable<ImmobilizationCommand[]> {
+    return this.http.get<ImmobilizationCommand[]>(`${this.baseUrl}/immobilization/commands`);
+  }
+
+  requestImmobilization(body: { vehicleId: number; commandType: 'engineStop' | 'engineResume'; reason: string }): Observable<ImmobilizationCommand> {
+    return this.http.post<ImmobilizationCommand>(`${this.baseUrl}/immobilization/request`, body);
   }
 }

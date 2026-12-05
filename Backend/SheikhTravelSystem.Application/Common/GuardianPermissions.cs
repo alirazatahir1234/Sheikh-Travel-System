@@ -6,6 +6,7 @@ public static class GuardianPermissions
     public const string Manage = "Guardian.Manage";
     public const string Acknowledge = "Guardian.Acknowledge";
     public const string IncidentManage = "Guardian.IncidentManage";
+    public const string Immobilize = "Guardian.Immobilize";
 
     public static readonly string[] All =
     [

@@ -101,6 +101,10 @@ public static class DependencyInjection
             SheikhTravelSystem.Infrastructure.Services.GuardianAi.GuardianEscalationPlanner>();
         services.AddScoped<SheikhTravelSystem.Application.Features.GuardianAi.Services.IGuardianPhase2Repository,
             SheikhTravelSystem.Infrastructure.Services.GuardianAi.GuardianPhase2Repository>();
+        services.AddSingleton<SheikhTravelSystem.Application.Features.GuardianAi.Services.IGuardianAnomalyDetector,
+            SheikhTravelSystem.Infrastructure.Services.GuardianAi.GuardianAnomalyDetector>();
+        services.AddScoped<SheikhTravelSystem.Application.Features.GuardianAi.Services.IGuardianPhase3Repository,
+            SheikhTravelSystem.Infrastructure.Services.GuardianAi.GuardianPhase3Repository>();
         services.AddScoped<IGeofenceWorkspaceRepository, GeofenceWorkspaceRepository>();
         services.AddScoped<SheikhTravelSystem.Application.Features.GpsTracking.Services.IGeofenceAlertNotifier,
             SheikhTravelSystem.Infrastructure.Services.Gps.GeofenceAlertNotifier>();
