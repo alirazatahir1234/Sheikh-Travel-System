@@ -473,6 +473,7 @@ app.MapControllers();
 app.MapHub<TrackingHub>("/hubs/tracking");
 app.MapHub<NotificationHub>("/hubs/notifications");
 app.MapHub<WhatsAppHub>("/hubs/whatsapp");
+app.MapHub<GuardianHub>("/hubs/guardian");
 // /health/live — process up only; plain text for probes (body: Healthy).
 app.MapHealthChecks("/health/live", new HealthCheckOptions
 {
