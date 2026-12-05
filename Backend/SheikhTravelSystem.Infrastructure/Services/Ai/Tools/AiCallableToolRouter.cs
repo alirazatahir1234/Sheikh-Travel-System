@@ -31,7 +31,8 @@ public sealed class AiCallableToolRouter(
     /// <summary>Schemas for the tools this caller has permission to use.</summary>
     public IReadOnlyList<AiLlmToolDefinition> GetDefinitions()
         => _tools
-            .Where(t => currentUser.HasPermission(t.RequiredPermission))
+            .Where(t => (!t.SuperAdminOnly || currentUser.IsPlatformSuperAdmin)
+                        && currentUser.HasPermission(t.RequiredPermission))
             .Select(t => new AiLlmToolDefinition(t.Name, t.Description, t.ParametersSchema))
             .ToList();
 
@@ -49,9 +50,12 @@ public sealed class AiCallableToolRouter(
         if (tool is null)
             return Fail(toolName, "Unknown tool.");
 
-        // The queries behind these tools read the tenant from the login (ITenantContext). A turn
+        if (tool.SuperAdminOnly && !currentUser.IsPlatformSuperAdmin)
+            return Fail(toolName, "This feature is restricted to Super Admin only.");
+
+        // Non-SuperAdmin tools read the tenant from the login (ITenantContext). A turn
         // for any other tenant (platform "view as") must not run them against the login's tenant.
-        if (tenantId <= 0 || tenantContext.TenantId != tenantId)
+        if (!tool.SuperAdminOnly && (tenantId <= 0 || tenantContext.TenantId != tenantId))
             return Fail(toolName, "This tool is only available for your own company.");
 
         if (!currentUser.HasPermission(tool.RequiredPermission))

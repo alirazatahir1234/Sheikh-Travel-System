@@ -257,47 +257,51 @@ public class GpsAssistantToolsTests
     }
 
     [Fact]
-    public async Task Register_tracker_tool_requires_device_manage_permission_and_validates_imei()
+    public async Task Register_tracker_tool_is_super_admin_only_and_never_auto_populates_missing_fields()
     {
         var mediator = new Mock<IMediator>();
-        var tool = new RegisterTrackerTool(mediator.Object, Mock.Of<IAiVehicleResolver>(),
-            new AiFleetSnapshot(mediator.Object), new AiTurnVehicleTracker());
+        var prompts = new AiTurnSuggestedPrompts();
+        var tool = new RegisterTrackerTool(
+            mediator.Object,
+            Mock.Of<IDbConnectionFactory>(),
+            Mock.Of<IAiVehicleResolver>(),
+            new AiTurnVehicleTracker(),
+            prompts);
 
         tool.RequiredPermission.Should().Be(GpsPermissions.DeviceManage);
+        tool.SuperAdminOnly.Should().BeTrue();
 
-        var bad = await tool.ExecuteAsync(new AiToolExecutionContext(Tenant, 1), Args(("imei", "12345")));
-        bad.Success.Should().BeFalse();
-        bad.Error.Should().Contain("15 digits");
-        mediator.Verify(m => m.Send(It.IsAny<SheikhTravelSystem.Application.Features.GpsTracking.Trackers.Commands.RegisterTrackerCommand>(), It.IsAny<CancellationToken>()), Times.Never);
+        // Non-SuperAdmin rejected
+        var nonAdmin = await tool.ExecuteAsync(
+            new AiToolExecutionContext(Tenant, 1, IsPlatformSuperAdmin: false),
+            Args(("companyId", 1L), ("imei", "862292058090598"), ("name", "T1"), ("model", "jimi_gt06"), ("category", "car")));
+        nonAdmin.Success.Should().BeFalse();
+        nonAdmin.Error.Should().Contain("Super Admin");
+
+        // Missing model does NOT auto-populate — asks user and provides selectable model chips
+        var missingModel = await tool.ExecuteAsync(
+            new AiToolExecutionContext(Tenant, 1, IsPlatformSuperAdmin: true),
+            Args(("companyId", 1L), ("imei", "862292058090598"), ("name", "Jimi #1")));
+        missingModel.Success.Should().BeFalse();
+        missingModel.Error.Should().Contain("model is required");
+        prompts.Prompts.Should().Contain(p => p.StartsWith("Model:"));
+
+        mediator.Verify(m => m.Send(
+            It.IsAny<SheikhTravelSystem.Application.Features.GpsTracking.Trackers.Commands.RegisterTrackerCommand>(),
+            It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
-    public async Task Register_tracker_tool_registers_with_sensible_defaults_from_imei_alone()
+    public async Task Router_hides_and_refuses_super_admin_only_tools_for_non_super_admin()
     {
-        var mediator = new Mock<IMediator>();
-        mediator.Setup(m => m.Send(
-                It.IsAny<SheikhTravelSystem.Application.Features.GpsTracking.Trackers.Commands.RegisterTrackerCommand>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(ApiResponse<SheikhTravelSystem.Application.Features.GpsTracking.Trackers.TrackerRegisteredDto>.SuccessResponse(
-                new SheikhTravelSystem.Application.Features.GpsTracking.Trackers.TrackerRegisteredDto(
-                    42, "Tracker 0598", "862292058090598", "GT06", null, null, 99, "Registered · Not assigned")));
+        var adminOnly = new FakeTool("admin_only_tool", superAdminOnly: true);
+        var (router, _, _) = CreateRouter([adminOnly], permissions: ["GPS.View"]);
 
-        var tool = new RegisterTrackerTool(mediator.Object, Mock.Of<IAiVehicleResolver>(),
-            new AiFleetSnapshot(mediator.Object), new AiTurnVehicleTracker());
-
-        var result = await tool.ExecuteAsync(
-            new AiToolExecutionContext(Tenant, 1),
-            Args(("imei", "862292058090598")));
-
-        result.Success.Should().BeTrue();
-        result.Summary.Should().Contain("862292058090598").And.Contain("GT06");
-        mediator.Verify(m => m.Send(
-            It.Is<SheikhTravelSystem.Application.Features.GpsTracking.Trackers.Commands.RegisterTrackerCommand>(c =>
-                c.Tracker.UniqueId == "862292058090598"
-                && c.Tracker.Name == "Tracker 0598"
-                && c.Tracker.Category == "car"
-                && c.Tracker.TrackerModelKey == "jimi_gt06"),
-            It.IsAny<CancellationToken>()), Times.Once);
+        router.GetDefinitions().Should().BeEmpty();
+        var result = await router.CallAsync(Tenant, "admin_only_tool", Args(("vehicleId", 2005L)), default);
+        result.Success.Should().BeFalse();
+        result.Error.Should().Contain("Super Admin");
+        adminOnly.Calls.Should().BeEmpty();
     }
 
     // ---------- clock ----------
@@ -449,7 +453,7 @@ public class GpsAssistantToolsTests
     private static AiProviderChatResult OkTools(params AiToolCallDto[] calls) =>
         new(true, string.Empty, "DeepInfra", "m", PromptTokens: 1, CompletionTokens: 1, ToolCalls: calls);
 
-    private sealed class FakeTool(string name, bool requiresVehicle = false) : IAiCallableTool
+    private sealed class FakeTool(string name, bool requiresVehicle = false, bool superAdminOnly = false) : IAiCallableTool
     {
         public List<AiToolExecutionContext> Calls { get; } = [];
         public string Name => name;
@@ -458,6 +462,7 @@ public class GpsAssistantToolsTests
         public string RequiredPermission => "GPS.View";
         public bool TakesVehicle => true;
         public bool RequiresVehicle => requiresVehicle;
+        public bool SuperAdminOnly => superAdminOnly;
 
         public Task<AiToolExecutionResult> ExecuteAsync(
             AiToolExecutionContext context, IReadOnlyDictionary<string, object?> args, CancellationToken cancellationToken = default)

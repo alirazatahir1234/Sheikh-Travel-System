@@ -501,86 +501,118 @@ public sealed class NearestVehiclesTool(
     }
 }
 
-/// <summary>Register a new GPS tracker in SheikhGo ERP and Traccar from a 15-digit IMEI.</summary>
+/// <summary>Super Admin only: Register a new GPS tracker in SheikhGo ERP and Traccar (no auto-populated defaults).</summary>
 public sealed class RegisterTrackerTool(
     IMediator mediator,
+    IDbConnectionFactory dbFactory,
     IAiVehicleResolver vehicleResolver,
-    AiFleetSnapshot fleet,
-    AiTurnVehicleTracker tracker) : IAiCallableTool
+    AiTurnVehicleTracker tracker,
+    AiTurnSuggestedPrompts suggestedPrompts) : IAiCallableTool
 {
-    public const string DefaultModelKey = "jimi_gt06";
-    public const string DefaultCategory = "car";
     private static readonly Regex ImeiRegex = new(@"^\d{15}$", RegexOptions.Compiled);
 
     public string Name => "register_tracker";
     public string Description =>
-        "Register a new GPS tracker in SheikhGo ERP and Traccar using its 15-digit IMEI. " +
-        "Use when the user gives an IMEI and asks to register or add a tracker. " +
-        "Optional fields: name, model (e.g. jimi_gt06, jimi_vg03, teltonika_fmb920, concox_gt06n), " +
-        "category (car, truck, bus, motorcycle, trailer, asset), phone (SIM number), vehicle (plate/name to install on).";
+        "Super Admin only. Step 4 of guided tracker onboarding: register a GPS tracker in SheikhGo ERP and Traccar. " +
+        "NEVER auto-populate or guess companyId, name, model, or category — ask the user to select/provide them explicitly if missing.";
     public string RequiredPermission => GpsPermissions.DeviceManage;
     public bool TakesVehicle => false;
     public bool RequiresVehicle => false;
+    public bool SuperAdminOnly => true;
     public object ParametersSchema => GpsToolSchemas.Object(new()
     {
+        ["companyId"] = new Dictionary<string, object> { ["type"] = "integer", ["description"] = "Selected company (tenant) ID from onboarding_list_companies." },
         ["imei"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "15-digit IMEI number from the tracker label." },
-        ["name"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Optional tracker display name (defaults to 'Tracker <last4>')." },
-        ["model"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Optional model key or name: jimi_gt06 (default), jimi_vg03, jimi_ev26r, teltonika_fmb920, teltonika_fmb140, teltonika_fmb001, teltonika_fmc001, concox_gt06n, queclink_gv75." },
-        ["category"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Optional vehicle category: car (default), truck, bus, motorcycle, trailer, asset." },
+        ["name"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Tracker display name provided by the user (e.g. 'Jimi VG03 #12')." },
+        ["model"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Tracker model selected by the user: jimi_vg03, jimi_gt06, jimi_ev26r, teltonika_fmb920, teltonika_fmb140, teltonika_fmb001, teltonika_fmc001, concox_gt06n, queclink_gv75." },
+        ["category"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Vehicle category selected by the user: car, truck, bus, motorcycle, trailer, asset." },
+        ["vehicleId"] = new Dictionary<string, object> { ["type"] = "integer", ["description"] = "Optional vehicle ID to install the tracker on." },
+        ["vehicle"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Optional vehicle plate or name if vehicleId was not passed." },
+        ["driverId"] = new Dictionary<string, object> { ["type"] = "integer", ["description"] = "Optional driver ID to assign." },
         ["phone"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Optional SIM phone number installed in the tracker." },
-        ["vehicle"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Optional vehicle plate or name to also assign/install the tracker onto." },
         ["supportsEngineCutoff"] = new Dictionary<string, object> { ["type"] = "boolean", ["description"] = "Optional: true if a remote engine cutoff relay is wired." },
         ["relayOutput"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Relay output if supportsEngineCutoff is true (e.g. OUT1)." }
-    }, "imei");
+    }, "companyId", "imei", "name", "model", "category");
 
     public async Task<AiToolExecutionResult> ExecuteAsync(
         AiToolExecutionContext context, IReadOnlyDictionary<string, object?> args, CancellationToken cancellationToken = default)
     {
+        if (!context.IsPlatformSuperAdmin)
+            return new AiToolExecutionResult(Name, false, string.Empty, Error: "Restricted to Super Admin only.");
+
+        var companyId = AiToolArgs.Int(args, "companyId", 0, 0, int.MaxValue);
+        if (companyId <= 0)
+        {
+            return new AiToolExecutionResult(Name, false, string.Empty,
+                Error: "Company ID is required. Run onboarding_list_companies first so the user can select a company.");
+        }
+
         var rawImei = AiToolArgs.Text(args, "imei") ?? AiToolArgs.Text(args, "uniqueId");
         var imei = Regex.Replace(rawImei ?? string.Empty, @"[\s-]+", string.Empty);
         if (!ImeiRegex.IsMatch(imei))
             return new AiToolExecutionResult(Name, false, string.Empty,
-                Error: "IMEI must be exactly 15 digits. Ask the user to verify the 15-digit IMEI number.");
-
-        var modelKey = ResolveModelKey(AiToolArgs.Text(args, "model"));
-        if (modelKey is null)
-        {
-            var valid = string.Join(", ", TrackerCatalog.Models.Keys);
-            return new AiToolExecutionResult(Name, false, string.Empty,
-                Error: $"Unknown tracker model. Supported models: {valid}.");
-        }
-
-        var rawCategory = AiToolArgs.Text(args, "category");
-        var category = string.IsNullOrWhiteSpace(rawCategory) ? DefaultCategory : rawCategory.Trim().ToLowerInvariant();
-        if (!TrackerCatalog.ValidCategories.Contains(category))
-        {
-            return new AiToolExecutionResult(Name, false, string.Empty,
-                Error: $"Invalid category '{category}'. Use one of: car, truck, bus, motorcycle, trailer, asset.");
-        }
-
-        int? vehicleId = null;
-        string? resolvedVehicleLabel = null;
-        var vehicleText = AiToolArgs.Text(args, "vehicle");
-        if (!string.IsNullOrWhiteSpace(vehicleText))
-        {
-            var matches = await vehicleResolver.ResolveAsync(vehicleText, context.TenantId, cancellationToken);
-            if (matches.Count == 0)
-                return new AiToolExecutionResult(Name, false, string.Empty,
-                    Error: $"No vehicle matches '{vehicleText}'. Ask the user to check the plate or register without a vehicle.");
-            if (matches.Count > 1)
-                return new AiToolExecutionResult(Name, false, string.Empty,
-                    Error: $"Multiple vehicles match '{vehicleText}': {string.Join(", ", matches.Select(m => m.Plate ?? m.Name))}. Ask which one to assign.");
-            if (await fleet.FindAsync(matches[0].VehicleId, cancellationToken) is null)
-                return new AiToolExecutionResult(Name, false, string.Empty,
-                    Error: "That vehicle is not in your fleet view.");
-            vehicleId = matches[0].VehicleId;
-            resolvedVehicleLabel = matches[0].Plate ?? matches[0].Name;
-            tracker.Add(vehicleId.Value);
-        }
+                Error: "IMEI must be exactly 15 digits. Ask the user to enter the 15-digit IMEI number.");
 
         var name = AiToolArgs.Text(args, "name");
         if (string.IsNullOrWhiteSpace(name))
-            name = resolvedVehicleLabel is not null ? $"{resolvedVehicleLabel} Tracker" : $"Tracker {imei[^4..]}";
+        {
+            return new AiToolExecutionResult(Name, false, string.Empty,
+                Error: "Tracker name is required. Ask the user what name to give this tracker (never auto-generate).");
+        }
+
+        var rawModel = AiToolArgs.Text(args, "model");
+        if (string.IsNullOrWhiteSpace(rawModel))
+        {
+            suggestedPrompts.Set(["Model: jimi_vg03", "Model: jimi_gt06", "Model: teltonika_fmb920", "Model: concox_gt06n"]);
+            return new AiToolExecutionResult(Name, false, string.Empty,
+                Error: "Tracker model is required. Ask the user to select a model (e.g. jimi_vg03, jimi_gt06, teltonika_fmb920, concox_gt06n).");
+        }
+
+        var modelKey = ResolveModelKey(rawModel);
+        if (modelKey is null)
+        {
+            suggestedPrompts.Set(["Model: jimi_vg03", "Model: jimi_gt06", "Model: teltonika_fmb920", "Model: concox_gt06n"]);
+            var valid = string.Join(", ", TrackerCatalog.Models.Keys);
+            return new AiToolExecutionResult(Name, false, string.Empty,
+                Error: $"Unknown tracker model '{rawModel}'. Ask the user to pick one of: {valid}.");
+        }
+
+        var rawCategory = AiToolArgs.Text(args, "category");
+        if (string.IsNullOrWhiteSpace(rawCategory))
+        {
+            suggestedPrompts.Set(["Category: car", "Category: truck", "Category: bus", "Category: motorcycle"]);
+            return new AiToolExecutionResult(Name, false, string.Empty,
+                Error: "Vehicle category is required. Ask the user to select one: car, truck, bus, motorcycle, trailer, or asset.");
+        }
+
+        var category = rawCategory.Trim().ToLowerInvariant();
+        if (!TrackerCatalog.ValidCategories.Contains(category))
+        {
+            suggestedPrompts.Set(["Category: car", "Category: truck", "Category: bus", "Category: motorcycle"]);
+            return new AiToolExecutionResult(Name, false, string.Empty,
+                Error: $"Invalid category '{category}'. Ask the user to choose: car, truck, bus, motorcycle, trailer, asset.");
+        }
+
+        int? vehicleId = args.ContainsKey("vehicleId") ? AiToolArgs.Int(args, "vehicleId", 0, 0, int.MaxValue) : null;
+        if (vehicleId is <= 0) vehicleId = null;
+
+        var vehicleText = AiToolArgs.Text(args, "vehicle");
+        if (vehicleId is null && !string.IsNullOrWhiteSpace(vehicleText))
+        {
+            var matches = await vehicleResolver.ResolveAsync(vehicleText, companyId, cancellationToken);
+            if (matches.Count == 0)
+                return new AiToolExecutionResult(Name, false, string.Empty,
+                    Error: $"No vehicle matches '{vehicleText}' in company {companyId}. Ask the user to check the plate.");
+            if (matches.Count > 1)
+                return new AiToolExecutionResult(Name, false, string.Empty,
+                    Error: $"Multiple vehicles match '{vehicleText}': {string.Join(", ", matches.Select(m => m.Plate ?? m.Name))}. Ask which one to assign.");
+            vehicleId = matches[0].VehicleId;
+        }
+        if (vehicleId.HasValue)
+            tracker.Add(vehicleId.Value);
+
+        int? driverId = args.ContainsKey("driverId") ? AiToolArgs.Int(args, "driverId", 0, 0, int.MaxValue) : null;
+        if (driverId is <= 0) driverId = null;
 
         var supportsCutoff = args.TryGetValue("supportsEngineCutoff", out var cutoffObj)
             && cutoffObj is bool b && b;
@@ -596,8 +628,10 @@ public sealed class RegisterTrackerTool(
             TrackerModelKey: modelKey,
             Phone: AiToolArgs.Text(args, "phone"),
             VehicleId: vehicleId,
+            DriverId: driverId,
             SupportsEngineCutoff: supportsCutoff,
-            RelayOutput: relayOutput);
+            RelayOutput: relayOutput,
+            TargetTenantId: companyId);
 
         var response = await mediator.Send(new RegisterTrackerCommand(dto), cancellationToken);
         if (!response.Success || response.Data is null)
@@ -605,11 +639,31 @@ public sealed class RegisterTrackerTool(
                 Error: response.Message ?? "Tracker registration failed.");
 
         var d = response.Data;
-        var summary = $"Tracker '{d.Name}' (IMEI {d.UniqueId}, protocol {d.ProtocolLabel}) registered. Status: {d.StatusMessage}.";
+        using var connection = dbFactory.CreateConnection();
+        var statusRow = await connection.QueryFirstOrDefaultAsync<(bool IsActive, bool Disabled, bool IsOnline, string? CompanyName, string? DriverName)>(
+            new Dapper.CommandDefinition("""
+                SELECT g.IsActive, g.Disabled, g.IsOnline, t.Name AS CompanyName, dr.FullName AS DriverName
+                FROM GpsDevices g
+                LEFT JOIN Tenants t ON t.Id = g.TenantId
+                LEFT JOIN Drivers dr ON dr.Id = g.DriverId
+                WHERE g.Id = @Id
+                """, new { d.Id }, cancellationToken: cancellationToken));
+
+        var activeStatus = statusRow.IsActive && !statusRow.Disabled ? "Active" : "Deactivated";
+        var connectionStatus = statusRow.IsOnline ? "Online" : d.StatusMessage;
+
+        suggestedPrompts.Set([
+            $"Check tracker status for {d.UniqueId}",
+            "Register another tracker"
+        ]);
+
+        var summary = $"Tracker '{d.Name}' (IMEI {d.UniqueId}, protocol {d.ProtocolLabel}) registered for {statusRow.CompanyName ?? $"Company {companyId}"}. Status: {activeStatus} · {connectionStatus}.";
         return new AiToolExecutionResult(Name, true, summary, new
         {
             registered = true,
             id = d.Id,
+            companyId,
+            company = statusRow.CompanyName,
             name = d.Name,
             imei = d.UniqueId,
             modelKey,
@@ -618,6 +672,9 @@ public sealed class RegisterTrackerTool(
             traccarDeviceId = d.TraccarDeviceId,
             vehicle = d.VehicleName,
             plate = d.PlateNumber,
+            driver = statusRow.DriverName,
+            activeStatus,
+            connectionStatus,
             status = d.StatusMessage
         });
     }
@@ -625,7 +682,7 @@ public sealed class RegisterTrackerTool(
     internal static string? ResolveModelKey(string? rawModel)
     {
         if (string.IsNullOrWhiteSpace(rawModel))
-            return DefaultModelKey;
+            return null;
 
         var needle = rawModel.Trim();
         if (TrackerCatalog.Models.ContainsKey(needle))

@@ -353,6 +353,7 @@ public static class DependencyInjection
         services.AddScoped<IAiVehicleResolver, SheikhTravelSystem.Infrastructure.Services.Ai.Mcp.AiVehicleResolver>();
         // Backend GPS tools the model can call next to the MCP tools, plus the per-turn answer cards.
         services.AddScoped<SheikhTravelSystem.Infrastructure.Services.Ai.Tools.AiTurnVehicleTracker>();
+        services.AddScoped<SheikhTravelSystem.Infrastructure.Services.Ai.Tools.AiTurnSuggestedPrompts>();
         services.AddScoped<SheikhTravelSystem.Infrastructure.Services.Ai.Tools.AiFleetSnapshot>();
         services.AddScoped<SheikhTravelSystem.Infrastructure.Services.Ai.Tools.AiToolClock>();
         services.AddScoped<SheikhTravelSystem.Infrastructure.Services.Ai.Tools.AiPlaceSearch>();
@@ -363,6 +364,12 @@ public static class DependencyInjection
         services.AddScoped<IAiCallableTool, SheikhTravelSystem.Infrastructure.Services.Ai.Tools.VehicleDaySummaryTool>();
         services.AddScoped<IAiCallableTool, SheikhTravelSystem.Infrastructure.Services.Ai.Tools.NearestVehiclesTool>();
         services.AddScoped<IAiCallableTool, SheikhTravelSystem.Infrastructure.Services.Ai.Tools.RegisterTrackerTool>();
+        services.AddScoped<IAiCallableTool, SheikhTravelSystem.Infrastructure.Services.Ai.Tools.OnboardingListCompaniesTool>();
+        services.AddScoped<IAiCallableTool, SheikhTravelSystem.Infrastructure.Services.Ai.Tools.OnboardingListVehiclesTool>();
+        services.AddScoped<IAiCallableTool, SheikhTravelSystem.Infrastructure.Services.Ai.Tools.OnboardingCreateVehicleTool>();
+        services.AddScoped<IAiCallableTool, SheikhTravelSystem.Infrastructure.Services.Ai.Tools.OnboardingListDriversTool>();
+        services.AddScoped<IAiCallableTool, SheikhTravelSystem.Infrastructure.Services.Ai.Tools.OnboardingCreateDriverTool>();
+        services.AddScoped<IAiCallableTool, SheikhTravelSystem.Infrastructure.Services.Ai.Tools.OnboardingTrackerStatusTool>();
         services.AddScoped<IAiCallableTool, SheikhTravelSystem.Infrastructure.Services.Ai.Tools.CargoSummaryTool>();
         services.AddScoped<IAiCallableTool, SheikhTravelSystem.Infrastructure.Services.Ai.Tools.CargoImportersTool>();
         services.AddScoped<IAiCallableTool, SheikhTravelSystem.Infrastructure.Services.Ai.Tools.CargoShipmentsTool>();

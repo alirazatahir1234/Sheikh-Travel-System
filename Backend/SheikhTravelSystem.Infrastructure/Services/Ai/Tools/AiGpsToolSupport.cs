@@ -35,6 +35,29 @@ public sealed class AiTurnVehicleTracker
 }
 
 /// <summary>
+/// Scoped per request: clickable prompt chips (<c>SuggestedPrompts</c>) populated by guided
+/// AI workflows so the UI renders ChatGPT-style selectable options under the answer.
+/// </summary>
+public sealed class AiTurnSuggestedPrompts
+{
+    private readonly List<string> _prompts = [];
+
+    public IReadOnlyList<string> Prompts => _prompts;
+
+    public void Set(IEnumerable<string> prompts)
+    {
+        _prompts.Clear();
+        foreach (var p in prompts)
+        {
+            var trimmed = p?.Trim();
+            if (!string.IsNullOrEmpty(trimmed) && !_prompts.Contains(trimmed, StringComparer.OrdinalIgnoreCase))
+                _prompts.Add(trimmed);
+            if (_prompts.Count >= 5) break;
+        }
+    }
+}
+
+/// <summary>
 /// The caller's live fleet roster (tenant from the login, filtered by the user's data scope),
 /// loaded at most once per request. It doubles as the "may this user see vehicle X" check.
 /// </summary>

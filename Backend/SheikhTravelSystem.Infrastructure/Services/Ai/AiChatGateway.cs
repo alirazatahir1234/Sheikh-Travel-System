@@ -98,6 +98,7 @@ public sealed class AiChatGateway(
         var tools = new List<string>();
         string? model = config.ModelName;
         AiPendingActionDto? pendingAction = null;
+        IReadOnlyList<string> turnSuggestions = DefaultSuggestions;
 
         if (isConfirm)
         {
@@ -211,6 +212,8 @@ public sealed class AiChatGateway(
                         mode = mcpTurn.Mode;
                         usedLlm = true;
                         model = mcpTurn.Model;
+                        if (mcpTurn.SuggestedPrompts is { Count: > 0 })
+                            turnSuggestions = mcpTurn.SuggestedPrompts;
                         await aiManagement.RecordUsageAsync(
                             tenantId, "chat", provider.ProviderName,
                             mcpTurn.Tokens, costUsd: 0, cancellationToken);
@@ -303,7 +306,7 @@ public sealed class AiChatGateway(
             usedLlm,
             config.Provider ?? "None",
             model,
-            DefaultSuggestions,
+            turnSuggestions,
             tools,
             pendingAction,
             CorrelationId: executionAmbient.CorrelationId);

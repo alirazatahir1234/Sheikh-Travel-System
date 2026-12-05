@@ -16,7 +16,8 @@ public sealed class AiMcpToolCallingLoop(
     IOptions<AiMcpBridgeOptions> mcpOptions,
     IMcpExecutionAmbient executionAmbient,
     ILogger<AiMcpToolCallingLoop> logger,
-    SheikhTravelSystem.Infrastructure.Services.Ai.Tools.AiCallableToolRouter? backendTools = null) : IAiMcpToolCallingLoop
+    SheikhTravelSystem.Infrastructure.Services.Ai.Tools.AiCallableToolRouter? backendTools = null,
+    SheikhTravelSystem.Infrastructure.Services.Ai.Tools.AiTurnSuggestedPrompts? suggestedPrompts = null) : IAiMcpToolCallingLoop
 {
     internal const string TurnTimeoutMessage =
         "That took too long, so I stopped. Try a shorter or more specific question.";
@@ -172,7 +173,15 @@ public sealed class AiMcpToolCallingLoop(
             "GPS questions: get_vehicle_alerts (ignition, overspeed, harsh driving, power cut, SOS, low battery, offline, geofence alerts), " +
             "get_vehicle_stops (where it stopped/parked and for how long), get_device_health (tracker battery, signal, last seen, offline since), " +
             "get_vehicle_day_summary (km, driving, idling, stops, alerts, fuel for a day), find_nearest_vehicles (nearest to a town, geofence or vehicle), " +
-            "resolve_vehicle (plate/name → vehicle), register_tracker (register a new GPS tracker by 15-digit IMEI, optionally with name, model, category, phone, or vehicle). Pass dates as local yyyy-MM-dd. The screen shows a vehicle card with Live Map, Playback and Alerts buttons " +
+            "resolve_vehicle (plate/name → vehicle). " +
+            "Super Admin Guided Tracker Onboarding (only when onboarding_* / register_tracker tools are available): " +
+            "NEVER auto-populate or guess company, vehicle, driver, tracker name, model, or category. Guide step-by-step with clear numbered choices: " +
+            "(1) onboarding_list_companies → user picks company; " +
+            "(2) onboarding_list_vehicles or onboarding_create_vehicle → user picks or registers a vehicle; " +
+            "(3) onboarding_list_drivers or onboarding_create_driver (or skip); " +
+            "(4) register_tracker with explicit companyId, imei, name, model, category, optional vehicleId/driverId/phone; " +
+            "(5) report final Active/Deactivated, Online/Offline, and Traccar status (use onboarding_tracker_status if asked). " +
+            "Pass dates as local yyyy-MM-dd. The screen shows a vehicle card with Live Map, Playback and Alerts buttons " +
             "for the vehicles you looked up, so do not paste map links or coordinates unless asked. " +
             "Cargo & Customs questions: get_cargo_summary (active importers count, shipments, pending clearance, in-transit, released, open follow-ups), " +
             "list_cargo_importers (importer registry & counts), list_cargo_shipments (air/sea/road shipments & status), " +
@@ -256,7 +265,8 @@ public sealed class AiMcpToolCallingLoop(
                 return new AiMcpToolLoopResult(
                     result.Content.Trim(), "mcp+llm", lastModel, totalTokens,
                     HadToolFailures: hadToolFailures, SuccessfulToolCount: successfulToolCount,
-                    StructuredData: lastStructuredData);
+                    StructuredData: lastStructuredData,
+                    SuggestedPrompts: suggestedPrompts?.Prompts.Count > 0 ? suggestedPrompts.Prompts.ToList() : null);
             }
 
             var normalizedCalls = NormalizeToolCalls(result.ToolCalls);

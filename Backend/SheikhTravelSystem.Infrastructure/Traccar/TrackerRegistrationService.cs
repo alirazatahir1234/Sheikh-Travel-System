@@ -36,20 +36,24 @@ public sealed class TrackerRegistrationService(
         if (duplicate)
             return ApiResponse<TrackerRegisteredDto>.FailResponse("IMEI already registered.");
 
-        var licenseError = await GpsDeviceLicenseGuard.CheckCapacityAsync(connection, tenantContext.GetRequiredTenantId(), ct);
+        var effectiveTenantId = dto.TargetTenantId is int targetTid && targetTid > 0 && currentUser.IsPlatformSuperAdmin
+            ? targetTid
+            : tenantContext.GetRequiredTenantId();
+
+        var licenseError = await GpsDeviceLicenseGuard.CheckCapacityAsync(connection, effectiveTenantId, ct);
         if (licenseError is not null)
             return ApiResponse<TrackerRegisteredDto>.FailResponse(licenseError);
 
         if (dto.VehicleId.HasValue)
         {
-            var vehicleError = await ValidateVehicleAsync(connection, dto.VehicleId.Value, tenantContext.GetRequiredTenantId(), ct);
+            var vehicleError = await ValidateVehicleAsync(connection, dto.VehicleId.Value, effectiveTenantId, ct);
             if (vehicleError is not null)
                 return ApiResponse<TrackerRegisteredDto>.FailResponse(vehicleError);
         }
 
         if (dto.DriverId.HasValue)
         {
-            var driverError = await ValidateDriverAsync(connection, dto.DriverId.Value, tenantContext.GetRequiredTenantId(), ct);
+            var driverError = await ValidateDriverAsync(connection, dto.DriverId.Value, effectiveTenantId, ct);
             if (driverError is not null)
                 return ApiResponse<TrackerRegisteredDto>.FailResponse(driverError);
         }
@@ -77,7 +81,7 @@ public sealed class TrackerRegistrationService(
         }
 
         var traccarDeviceId = traccarResult.Value.Id;
-        var tenantId = tenantContext.GetRequiredTenantId();
+        var tenantId = effectiveTenantId;
         var createdBy = currentUser.UserId?.ToString();
 
         try

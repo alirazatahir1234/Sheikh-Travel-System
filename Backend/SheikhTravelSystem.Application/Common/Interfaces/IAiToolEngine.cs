@@ -74,6 +74,8 @@ public interface IAiCallableTool
     bool TakesVehicle { get; }
     /// <summary>When true a vehicle is required; without one the tool answers for the whole fleet.</summary>
     bool RequiresVehicle { get; }
+    /// <summary>When true only platform Super Admins see and may invoke this tool.</summary>
+    bool SuperAdminOnly => false;
 
     Task<AiToolExecutionResult> ExecuteAsync(
         AiToolExecutionContext context,

@@ -66,7 +66,8 @@ public record RegisterTrackerDto(
     DateOnly? PurchaseDate = null,
     decimal? PurchasePrice = null,
     string? Vendor = null,
-    string? CurrentStatus = "Available");
+    string? CurrentStatus = "Available",
+    int? TargetTenantId = null);
 
 public record UpdateTrackerDto(
     string Name,
