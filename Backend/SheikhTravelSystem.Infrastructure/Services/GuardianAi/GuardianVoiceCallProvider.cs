@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -15,6 +16,27 @@ public sealed class GuardianVoiceOptions
     public string? AuthToken { get; set; }
     public string? FromNumber { get; set; }
     public string? DtmfCallbackUrl { get; set; }
+}
+
+public static class GuardianVoiceSecurity
+{
+    public static string ComputeCallbackSignature(long alertId, string authToken)
+    {
+        var keyBytes = Encoding.UTF8.GetBytes(authToken.Trim());
+        var payloadBytes = Encoding.UTF8.GetBytes($"guardian-dtmf:{alertId}");
+        using var hmac = new HMACSHA256(keyBytes);
+        return Convert.ToHexString(hmac.ComputeHash(payloadBytes)).ToLowerInvariant();
+    }
+
+    public static bool VerifyCallbackSignature(long alertId, string? signature, string? authToken)
+    {
+        if (alertId <= 0 || string.IsNullOrWhiteSpace(signature) || string.IsNullOrWhiteSpace(authToken))
+            return false;
+
+        var expected = Encoding.UTF8.GetBytes(ComputeCallbackSignature(alertId, authToken));
+        var actual = Encoding.UTF8.GetBytes(signature.Trim().ToLowerInvariant());
+        return expected.Length == actual.Length && CryptographicOperations.FixedTimeEquals(expected, actual);
+    }
 }
 
 public sealed record VoiceCallDispatchResult(
@@ -63,9 +85,14 @@ public sealed class TwilioGuardianVoiceCallProvider(
                 ? "Security Alert from SheikhGo Guardian AI. Your vehicle has detected unauthorized movement."
                 : message);
 
-        var actionAttr = !string.IsNullOrWhiteSpace(opts.DtmfCallbackUrl)
-            ? $" action=\"{System.Security.SecurityElement.Escape($"{opts.DtmfCallbackUrl}?alertId={alertId ?? 0}")}\" method=\"POST\""
-            : string.Empty;
+        var actionAttr = string.Empty;
+        if (!string.IsNullOrWhiteSpace(opts.DtmfCallbackUrl) && alertId is > 0)
+        {
+            var sig = GuardianVoiceSecurity.ComputeCallbackSignature(alertId.Value, opts.AuthToken);
+            var separator = opts.DtmfCallbackUrl.Contains('?') ? "&" : "?";
+            var signedUrl = $"{opts.DtmfCallbackUrl}{separator}alertId={alertId.Value}&sig={sig}";
+            actionAttr = $" action=\"{System.Security.SecurityElement.Escape(signedUrl)}\" method=\"POST\"";
+        }
 
         var twiml =
             $"<Response><Gather numDigits=\"1\"{actionAttr}>" +

@@ -97,10 +97,18 @@ public partial class GuardianAiController
     [HttpPost("voice/dtmf")]
     public async Task<IActionResult> HandleVoiceDtmf(
         [FromQuery] long alertId,
+        [FromQuery] string? sig,
         [FromForm(Name = "Digits")] string? digits,
+        [FromServices] Microsoft.Extensions.Options.IOptions<SheikhTravelSystem.Infrastructure.Services.GuardianAi.GuardianVoiceOptions> voiceOptions,
         CancellationToken ct)
     {
-        if (alertId > 0 && digits == "1")
+        if (!SheikhTravelSystem.Infrastructure.Services.GuardianAi.GuardianVoiceSecurity.VerifyCallbackSignature(
+                alertId, sig, voiceOptions.Value.AuthToken))
+        {
+            return Unauthorized();
+        }
+
+        if (digits == "1")
         {
             await guardianRepo.AcknowledgeAlertAsync(null, alertId, "voice-dtmf-owner", ct);
             return Content(
@@ -108,7 +116,7 @@ public partial class GuardianAiController
                 "application/xml");
         }
 
-        if (alertId > 0 && digits == "2")
+        if (digits == "2")
         {
             await incidentRepo.EscalateAlertAsync(null, alertId, 5, "voice-dtmf-emergency", ct);
             return Content(

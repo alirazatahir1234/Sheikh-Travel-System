@@ -134,20 +134,28 @@ public sealed class GuardianPhase3Repository(
         var live = await connection.QueryFirstOrDefaultAsync<LiveVehicleRow>(new CommandDefinition("""
             SELECT TOP 1
                 v.Id AS VehicleId, v.Name AS VehicleName, v.RegistrationNumber AS PlateNumber,
-                v.GpsDeviceId, vcl.Speed, vcl.Ignition
+                v.GpsDeviceId, vcl.Speed, vcl.Ignition, vcl.LastUpdate
             FROM dbo.Vehicles v
             LEFT JOIN dbo.VehicleCurrentLocation vcl ON vcl.VehicleId = v.Id
             WHERE v.Id = @VehicleId AND v.TenantId = @TenantId AND v.IsDeleted = 0
             """, new { request.VehicleId, TenantId = tenantId }, cancellationToken: ct))
-            ?? throw new InvalidOperationException($"Vehicle {request.VehicleId} not found for tenant {tenantId}.");
+            ?? throw new KeyNotFoundException($"Vehicle {request.VehicleId} not found for tenant {tenantId}.");
 
-        var isStationary = live.Speed is null || live.Speed <= MaxStationarySpeedKmh;
+        var hasFreshTelemetry = live.Speed.HasValue
+            && live.LastUpdate.HasValue
+            && live.LastUpdate.Value >= DateTime.UtcNow.AddMinutes(-5);
+        var isStationary = hasFreshTelemetry && live.Speed!.Value <= MaxStationarySpeedKmh;
         var blockedForSafety = commandType == "engineStop" && !isStationary;
 
-        var status = blockedForSafety ? "BlockedMoving" : "Queued";
-        string? rejectionReason = blockedForSafety
-            ? $"Safety block: vehicle is currently moving at {live.Speed:F1} km/h. Remote engine cutoff is only permitted when stationary (<= {MaxStationarySpeedKmh} km/h)."
-            : null;
+        var status = !blockedForSafety
+            ? "Queued"
+            : (!hasFreshTelemetry ? "BlockedUnverified" : "BlockedMoving");
+
+        string? rejectionReason = !blockedForSafety
+            ? null
+            : (!hasFreshTelemetry
+                ? "Safety block: no fresh GPS speed telemetry within the last 5 minutes. Remote engine cutoff requires verified stationary status."
+                : $"Safety block: vehicle is currently moving at {live.Speed:F1} km/h. Remote engine cutoff is only permitted when stationary (<= {MaxStationarySpeedKmh} km/h).");
 
         var cmdId = await connection.ExecuteScalarAsync<long>(new CommandDefinition("""
             INSERT INTO dbo.ImmobilizationCommands
@@ -212,5 +220,5 @@ public sealed class GuardianPhase3Repository(
     }
 
     private sealed record VehicleLookupRow(string Name, string RegistrationNumber, int? GpsDeviceId);
-    private sealed record LiveVehicleRow(int VehicleId, string VehicleName, string PlateNumber, int? GpsDeviceId, decimal? Speed, bool? Ignition);
+    private sealed record LiveVehicleRow(int VehicleId, string VehicleName, string PlateNumber, int? GpsDeviceId, decimal? Speed, bool? Ignition, DateTime? LastUpdate);
 }

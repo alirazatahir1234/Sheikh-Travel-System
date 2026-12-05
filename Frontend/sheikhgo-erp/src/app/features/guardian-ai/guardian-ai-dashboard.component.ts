@@ -84,31 +84,31 @@ import { GuardianRealtimeService } from './guardian-realtime.service';
         </section>
 
         <nav class="tab-bar">
-          <button [class.active]="tab() === 'vehicles'" (click)="tab.set('vehicles')">
+          <button [class.active]="tab() === 'vehicles'" (click)="selectTab('vehicles')">
             Fleet Security ({{ ov.vehicles.length }})
           </button>
-          <button [class.active]="tab() === 'map'" (click)="tab.set('map')">
+          <button [class.active]="tab() === 'map'" (click)="selectTab('map')">
             Live Security Map ({{ mappedVehicles().length }})
           </button>
-          <button [class.active]="tab() === 'alerts'" (click)="tab.set('alerts')">
+          <button [class.active]="tab() === 'alerts'" (click)="selectTab('alerts')">
             Security Alerts ({{ alerts().length }})
           </button>
-          <button [class.active]="tab() === 'incidents'" (click)="tab.set('incidents')">
+          <button [class.active]="tab() === 'incidents'" (click)="selectTab('incidents')">
             Theft Incidents ({{ incidents().length }})
           </button>
-          <button [class.active]="tab() === 'deliveries'" (click)="tab.set('deliveries')">
+          <button [class.active]="tab() === 'deliveries'" (click)="selectTab('deliveries')">
             Escalation Log ({{ deliveries().length }})
           </button>
-          <button [class.active]="tab() === 'immobilization'" (click)="tab.set('immobilization')">
+          <button [class.active]="tab() === 'immobilization'" (click)="selectTab('immobilization')">
             Immobilization &amp; Health ({{ immobilizationCommands().length }})
           </button>
-          <button [class.active]="tab() === 'tamper'" (click)="tab.set('tamper')">
+          <button [class.active]="tab() === 'tamper'" (click)="selectTab('tamper')">
             Tamper &amp; Power ({{ tamperEvents().length }})
           </button>
-          <button [class.active]="tab() === 'rules'" (click)="tab.set('rules')">
+          <button [class.active]="tab() === 'rules'" (click)="selectTab('rules')">
             Security Rules ({{ rules().length }})
           </button>
-          <button [class.active]="tab() === 'soc'" (click)="tab.set('soc')">
+          <button [class.active]="tab() === 'soc'" (click)="selectTab('soc')">
             SOC &amp; Plans ({{ operators().length }})
           </button>
         </nav>
@@ -727,6 +727,11 @@ export class GuardianAiDashboardComponent implements OnInit, OnDestroy {
     this.focusedMapVehicle.set(v);
   }
 
+  selectTab(next: 'vehicles' | 'map' | 'alerts' | 'incidents' | 'deliveries' | 'immobilization' | 'tamper' | 'rules' | 'soc'): void {
+    this.tab.set(next);
+    this.loadActiveTab(next);
+  }
+
   loadAll(): void {
     this.loading.set(true);
     this.error.set(null);
@@ -742,16 +747,58 @@ export class GuardianAiDashboardComponent implements OnInit, OnDestroy {
       }
     });
 
-    this.guardian.getKpis().subscribe({ next: (k) => this.kpis.set(k), error: () => {} });
-    this.guardian.getAlerts().subscribe({ next: (rows) => this.alerts.set(rows), error: () => {} });
-    this.guardian.getIncidents().subscribe({ next: (rows) => this.incidents.set(rows), error: () => {} });
-    this.guardian.getDeliveries().subscribe({ next: (rows) => this.deliveries.set(rows), error: () => {} });
-    this.guardian.getImmobilizationCommands().subscribe({ next: (rows) => this.immobilizationCommands.set(rows), error: () => {} });
-    this.guardian.getDeviceHealth().subscribe({ next: (rows) => this.deviceHealth.set(rows), error: () => {} });
-    this.guardian.getTamperEvents().subscribe({ next: (rows) => this.tamperEvents.set(rows), error: () => {} });
-    this.guardian.getRules().subscribe({ next: (rows) => this.rules.set(rows), error: () => {} });
-    this.guardian.getOperators().subscribe({ next: (rows) => this.operators.set(rows), error: () => {} });
-    this.guardian.getPackages().subscribe({ next: (rows) => this.packages.set(rows), error: () => {} });
+    this.guardian.getKpis().subscribe({
+      next: (k) => this.kpis.set(k),
+      error: () => this.error.set('Could not load Guardian AI KPIs.')
+    });
+    this.guardian.getIncidents().subscribe({
+      next: (rows) => this.incidents.set(rows),
+      error: () => this.error.set('Could not load theft incidents.')
+    });
+
+    this.loadActiveTab(this.tab());
+  }
+
+  private loadActiveTab(active: string): void {
+    if (active === 'alerts') {
+      this.guardian.getAlerts().subscribe({
+        next: (rows) => this.alerts.set(rows),
+        error: () => this.error.set('Could not load security alerts.')
+      });
+    } else if (active === 'deliveries') {
+      this.guardian.getDeliveries().subscribe({
+        next: (rows) => this.deliveries.set(rows),
+        error: () => this.error.set('Could not load escalation deliveries.')
+      });
+    } else if (active === 'immobilization') {
+      this.guardian.getImmobilizationCommands().subscribe({
+        next: (rows) => this.immobilizationCommands.set(rows),
+        error: () => this.error.set('Could not load immobilization commands.')
+      });
+      this.guardian.getDeviceHealth().subscribe({
+        next: (rows) => this.deviceHealth.set(rows),
+        error: () => this.error.set('Could not load device health history.')
+      });
+    } else if (active === 'tamper') {
+      this.guardian.getTamperEvents().subscribe({
+        next: (rows) => this.tamperEvents.set(rows),
+        error: () => this.error.set('Could not load tamper events.')
+      });
+    } else if (active === 'rules') {
+      this.guardian.getRules().subscribe({
+        next: (rows) => this.rules.set(rows),
+        error: () => this.error.set('Could not load security rules.')
+      });
+    } else if (active === 'soc') {
+      this.guardian.getOperators().subscribe({
+        next: (rows) => this.operators.set(rows),
+        error: () => this.error.set('Could not load SOC operators.')
+      });
+      this.guardian.getPackages().subscribe({
+        next: (rows) => this.packages.set(rows),
+        error: () => this.error.set('Could not load Guardian packages.')
+      });
+    }
   }
 
   saveOperator(): void {
@@ -850,10 +897,16 @@ export class GuardianAiDashboardComponent implements OnInit, OnDestroy {
   }
 
   reportStolen(v: GuardianVehicleSummary): void {
+    const ok = window.confirm(
+      `Open an emergency theft incident for ${v.vehicleName} (${v.plateNumber})?\n` +
+      `SOC and emergency contacts will be notified. Coordinate with law enforcement rather than pursuing personally.`
+    );
+    if (!ok) return;
+
     this.guardian.reportVehicleStolen({ vehicleId: v.vehicleId }).subscribe({
       next: (inc) => {
         this.notice.set(`Theft incident ${inc.incidentNumber} opened for ${v.plateNumber}.`);
-        this.tab.set('incidents');
+        this.selectTab('incidents');
         this.loadAll();
       },
       error: () => this.error.set('Could not report vehicle stolen.')
@@ -861,18 +914,24 @@ export class GuardianAiDashboardComponent implements OnInit, OnDestroy {
   }
 
   requestStop(v: GuardianVehicleSummary): void {
+    const ok = window.confirm(
+      `Request safe remote engine immobilization for ${v.vehicleName} (${v.plateNumber})?\n` +
+      `The command will be blocked automatically if the vehicle is moving or lacks a fresh stationary GPS fix.`
+    );
+    if (!ok) return;
+
     this.guardian.requestImmobilization({
       vehicleId: v.vehicleId,
       commandType: 'engineStop',
       reason: 'Guardian AI safe immobilization request'
     }).subscribe({
       next: (cmd) => {
-        if (cmd.status === 'BlockedMoving') {
-          this.error.set(cmd.rejectionReason || 'Safety block: vehicle is moving.');
+        if (cmd.status === 'BlockedMoving' || cmd.status === 'BlockedUnverified') {
+          this.error.set(cmd.rejectionReason || 'Safety block: stationary status could not be verified.');
         } else {
           this.notice.set(`Immobilization command #${cmd.id} queued for ${v.plateNumber}.`);
         }
-        this.tab.set('immobilization');
+        this.selectTab('immobilization');
         this.loadAll();
       },
       error: () => this.error.set('Immobilization requires Super Admin authorization (Guardian.Immobilize).')

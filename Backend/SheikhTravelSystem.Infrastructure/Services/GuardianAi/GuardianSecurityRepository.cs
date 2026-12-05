@@ -92,6 +92,8 @@ public sealed class GuardianSecurityRepository(
         int tenantId, int vehicleId, CancellationToken ct = default)
     {
         using var connection = dbFactory.CreateConnection();
+        await EnsureVehicleBelongsToTenantAsync(connection, tenantId, vehicleId, ct);
+
         var existing = await connection.QueryFirstOrDefaultAsync<VehicleSecurityProfileDto>(new CommandDefinition("""
             SELECT Id, TenantId, VehicleId, IsArmed, ArmMode, AuthorizedStartHour, AuthorizedEndHour,
                    AlertOnUnauthorizedIgnition, AlertOnUnauthorizedMovement, AlertOnPowerCut,
@@ -119,6 +121,8 @@ public sealed class GuardianSecurityRepository(
         int tenantId, int vehicleId, UpsertVehicleSecurityProfileDto dto, CancellationToken ct = default)
     {
         using var connection = dbFactory.CreateConnection();
+        await EnsureVehicleBelongsToTenantAsync(connection, tenantId, vehicleId, ct);
+
         var armMode = string.IsNullOrWhiteSpace(dto.ArmMode) ? "Manual" : dto.ArmMode.Trim();
 
         await connection.ExecuteAsync(new CommandDefinition("""
@@ -170,18 +174,51 @@ public sealed class GuardianSecurityRepository(
         return await GetOrCreateProfileAsync(tenantId, vehicleId, ct);
     }
 
+    private static async Task EnsureVehicleBelongsToTenantAsync(
+        System.Data.IDbConnection connection, int tenantId, int vehicleId, CancellationToken ct)
+    {
+        var ownsVehicle = await connection.ExecuteScalarAsync<int>(new CommandDefinition("""
+            SELECT CASE WHEN EXISTS (
+                SELECT 1 FROM dbo.Vehicles WHERE Id = @VehicleId AND TenantId = @TenantId AND IsDeleted = 0
+            ) THEN 1 ELSE 0 END
+            """, new { VehicleId = vehicleId, TenantId = tenantId }, cancellationToken: ct)) == 1;
+
+        if (!ownsVehicle)
+            throw new KeyNotFoundException($"Vehicle {vehicleId} was not found for tenant {tenantId}.");
+    }
+
     public async Task<IReadOnlyList<SecurityRuleDto>> GetRulesAsync(int? tenantId, CancellationToken ct = default)
     {
         using var connection = dbFactory.CreateConnection();
-        var rows = await connection.QueryAsync<SecurityRuleDto>(new CommandDefinition("""
-            SELECT Id, TenantId, VehicleId, RuleKey, Name, EventType, Severity, RiskPoints, CooldownMinutes, IsEnabled
-            FROM dbo.SecurityRules
-            WHERE IsDeleted = 0
-              AND (TenantId IS NULL OR @TenantId IS NULL OR TenantId = @TenantId)
-            ORDER BY RiskPoints DESC, Name ASC
-            """, new { TenantId = tenantId }, cancellationToken: ct));
+        if (tenantId is null)
+        {
+            var allRows = await connection.QueryAsync<SecurityRuleDto>(new CommandDefinition("""
+                SELECT Id, TenantId, VehicleId, RuleKey, Name, EventType, Severity, RiskPoints, CooldownMinutes, IsEnabled
+                FROM dbo.SecurityRules
+                WHERE IsDeleted = 0
+                ORDER BY CASE WHEN TenantId IS NULL THEN 0 ELSE 1 END, RiskPoints DESC, Name ASC
+                """, cancellationToken: ct));
+            return allRows.ToList();
+        }
 
-        return rows.ToList();
+        // Prefer tenant-specific override over global default per RuleKey.
+        var scoped = await connection.QueryAsync<SecurityRuleDto>(new CommandDefinition("""
+            WITH Ranked AS (
+                SELECT Id, TenantId, VehicleId, RuleKey, Name, EventType, Severity, RiskPoints, CooldownMinutes, IsEnabled,
+                       ROW_NUMBER() OVER (
+                           PARTITION BY RuleKey
+                           ORDER BY CASE WHEN TenantId = @TenantId THEN 0 ELSE 1 END, Id DESC
+                       ) AS rn
+                FROM dbo.SecurityRules
+                WHERE IsDeleted = 0 AND (TenantId = @TenantId OR TenantId IS NULL)
+            )
+            SELECT Id, TenantId, VehicleId, RuleKey, Name, EventType, Severity, RiskPoints, CooldownMinutes, IsEnabled
+            FROM Ranked
+            WHERE rn = 1
+            ORDER BY RiskPoints DESC, Name ASC
+            """, new { TenantId = tenantId.Value }, cancellationToken: ct));
+
+        return scoped.ToList();
     }
 
     public async Task<SecurityRuleDto?> UpdateRuleAsync(
@@ -191,21 +228,73 @@ public sealed class GuardianSecurityRepository(
         var cooldown = Math.Clamp(request.CooldownMinutes, 1, 1440);
 
         using var connection = dbFactory.CreateConnection();
-        var affected = await connection.ExecuteAsync(new CommandDefinition("""
+        var target = await connection.QueryFirstOrDefaultAsync<SecurityRuleDto>(new CommandDefinition("""
+            SELECT Id, TenantId, VehicleId, RuleKey, Name, EventType, Severity, RiskPoints, CooldownMinutes, IsEnabled
+            FROM dbo.SecurityRules
+            WHERE Id = @RuleId AND IsDeleted = 0
+            """, new { RuleId = ruleId }, cancellationToken: ct));
+
+        if (target is null)
+            return null;
+
+        // Prevent tenant admins from mutating another tenant's rule.
+        if (tenantId.HasValue && target.TenantId.HasValue && target.TenantId.Value != tenantId.Value)
+            return null;
+
+        // If a tenant admin edits a global default (TenantId IS NULL), upsert a tenant-scoped override instead.
+        if (tenantId.HasValue && target.TenantId is null)
+        {
+            var existingOverrideId = await connection.ExecuteScalarAsync<int?>(new CommandDefinition("""
+                SELECT TOP 1 Id FROM dbo.SecurityRules
+                WHERE TenantId = @TenantId AND RuleKey = @RuleKey AND IsDeleted = 0
+                """, new { TenantId = tenantId.Value, target.RuleKey }, cancellationToken: ct));
+
+            int effectiveId;
+            if (existingOverrideId.HasValue)
+            {
+                effectiveId = existingOverrideId.Value;
+                await connection.ExecuteAsync(new CommandDefinition("""
+                    UPDATE dbo.SecurityRules
+                    SET RiskPoints = @RiskPoints, CooldownMinutes = @Cooldown, IsEnabled = @IsEnabled, UpdatedAt = SYSUTCDATETIME()
+                    WHERE Id = @Id AND TenantId = @TenantId AND IsDeleted = 0
+                    """, new { Id = effectiveId, TenantId = tenantId.Value, RiskPoints = riskPoints, Cooldown = cooldown, request.IsEnabled }, cancellationToken: ct));
+            }
+            else
+            {
+                effectiveId = await connection.ExecuteScalarAsync<int>(new CommandDefinition("""
+                    INSERT INTO dbo.SecurityRules
+                        (TenantId, VehicleId, RuleKey, Name, EventType, Severity, RiskPoints, CooldownMinutes, IsEnabled)
+                    OUTPUT INSERTED.Id
+                    VALUES
+                        (@TenantId, NULL, @RuleKey, @Name, @EventType, @Severity, @RiskPoints, @Cooldown, @IsEnabled)
+                    """, new
+                    {
+                        TenantId = tenantId.Value,
+                        target.RuleKey,
+                        target.Name,
+                        target.EventType,
+                        target.Severity,
+                        RiskPoints = riskPoints,
+                        Cooldown = cooldown,
+                        request.IsEnabled
+                    }, cancellationToken: ct));
+            }
+
+            return await connection.QueryFirstOrDefaultAsync<SecurityRuleDto>(new CommandDefinition("""
+                SELECT Id, TenantId, VehicleId, RuleKey, Name, EventType, Severity, RiskPoints, CooldownMinutes, IsEnabled
+                FROM dbo.SecurityRules
+                WHERE Id = @Id AND IsDeleted = 0
+                """, new { Id = effectiveId }, cancellationToken: ct));
+        }
+
+        await connection.ExecuteAsync(new CommandDefinition("""
             UPDATE dbo.SecurityRules
             SET RiskPoints = @RiskPoints,
                 CooldownMinutes = @Cooldown,
                 IsEnabled = @IsEnabled,
                 UpdatedAt = SYSUTCDATETIME()
-            WHERE Id = @RuleId
-              AND IsDeleted = 0
-              AND (@TenantId IS NULL OR TenantId = @TenantId OR TenantId IS NULL)
-            """,
-            new { RuleId = ruleId, TenantId = tenantId, RiskPoints = riskPoints, Cooldown = cooldown, request.IsEnabled },
-            cancellationToken: ct));
-
-        if (affected == 0)
-            return null;
+            WHERE Id = @RuleId AND IsDeleted = 0
+            """, new { RuleId = ruleId, RiskPoints = riskPoints, Cooldown = cooldown, request.IsEnabled }, cancellationToken: ct));
 
         return await connection.QueryFirstOrDefaultAsync<SecurityRuleDto>(new CommandDefinition("""
             SELECT Id, TenantId, VehicleId, RuleKey, Name, EventType, Severity, RiskPoints, CooldownMinutes, IsEnabled
