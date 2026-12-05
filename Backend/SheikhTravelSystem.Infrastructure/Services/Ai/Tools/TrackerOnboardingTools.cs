@@ -332,9 +332,12 @@ public sealed class OnboardingCreateDriverTool(
             LicenseExpiryDate: DateTime.UtcNow.AddYears(2),
             CNIC: AiToolArgs.Text(args, "cnic"));
 
-        var fullName = DriverFieldHelper.BuildFullName(dto.FirstName, dto.LastName);
+        var fullName = string.IsNullOrWhiteSpace(dto.LastName)
+            ? dto.FirstName
+            : $"{dto.FirstName} {dto.LastName}";
+        var driverCode = $"DRV-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}";
         var driverId = await driverRepository.CreateAsync(
-            companyId, dto, fullName, DriverFieldHelper.GenerateDriverCode(), cancellationToken);
+            companyId, dto, fullName, driverCode, cancellationToken);
 
         suggestedPrompts.Set([
             "Model: jimi_vg03",
