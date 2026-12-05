@@ -6,11 +6,14 @@ import {
   DeviceTamperEvent,
   EmergencyContact,
   GuardianAiService,
+  GuardianKpis,
   GuardianOverview,
+  GuardianPackageTier,
   GuardianVehicleSummary,
   ImmobilizationCommand,
   NotificationDelivery,
   SecurityAlert,
+  SecurityOperator,
   SecurityRule,
   TheftIncident,
 } from './guardian-ai.service';
@@ -49,17 +52,26 @@ import {
           <div class="kpi-card">
             <span class="kpi-label">Online Devices</span>
             <strong class="kpi-value ok">{{ ov.onlineDevices }}</strong>
-            <span class="kpi-meta">{{ ov.offlineDevices }} offline</span>
+            <span class="kpi-meta">
+              {{ ov.offlineDevices }} offline
+              @if (kpis(); as k) { · {{ k.deviceAvailabilityPercent }}% uptime }
+            </span>
           </div>
           <div class="kpi-card">
             <span class="kpi-label">Active Security Alerts</span>
             <strong class="kpi-value warn">{{ ov.activeSecurityAlerts }}</strong>
-            <span class="kpi-meta">{{ ov.criticalAlerts }} critical</span>
+            <span class="kpi-meta">
+              {{ ov.criticalAlerts }} critical
+              @if (kpis(); as k) { · Avg ack {{ k.averageAcknowledgeMinutes }}m }
+            </span>
           </div>
           <div class="kpi-card">
             <span class="kpi-label">Open Theft Incidents</span>
             <strong class="kpi-value danger">{{ incidents().length }}</strong>
-            <span class="kpi-meta">{{ ov.tamperEvents24h }} tamper events (24h)</span>
+            <span class="kpi-meta">
+              {{ ov.tamperEvents24h }} tamper (24h)
+              @if (kpis(); as k) { · {{ k.notificationSuccessRatePercent }}% alert delivery }
+            </span>
           </div>
         </section>
 
@@ -84,6 +96,9 @@ import {
           </button>
           <button [class.active]="tab() === 'rules'" (click)="tab.set('rules')">
             Security Rules ({{ rules().length }})
+          </button>
+          <button [class.active]="tab() === 'soc'" (click)="tab.set('soc')">
+            SOC &amp; Plans ({{ operators().length }})
           </button>
         </nav>
 
@@ -126,14 +141,9 @@ import {
                         {{ v.securityStatus }}
                       </span>
                     </td>
+                    <td><span class="score">{{ v.lastRiskScore }}/100</span></td>
                     <td>
-                      <span class="score">{{ v.lastRiskScore }}/100</span>
-                    </td>
-                    <td>
-                      <button
-                        class="btn-arm"
-                        [class.armed]="v.isArmed"
-                        (click)="toggleArm(v)">
+                      <button class="btn-arm" [class.armed]="v.isArmed" (click)="toggleArm(v)">
                         {{ v.isArmed ? 'Armed' : 'Disarmed' }}
                       </button>
                     </td>
@@ -249,8 +259,8 @@ import {
                   <th>Incident #</th>
                   <th>Vehicle</th>
                   <th>Status</th>
+                  <th>Assigned Operator</th>
                   <th>Last Known Location</th>
-                  <th>Reported</th>
                   <th>Actions</th>
                 </tr>
               </thead>
@@ -274,10 +284,10 @@ import {
                         {{ inc.status }}
                       </span>
                     </td>
+                    <td>{{ inc.assignedOperatorName || 'Unassigned' }}</td>
                     <td class="muted">
                       {{ inc.lastKnownAddress || (inc.lastKnownLatitude ? (inc.lastKnownLatitude + ', ' + inc.lastKnownLongitude) : 'Unavailable') }}
                     </td>
-                    <td class="muted">{{ inc.reportedAt | date:'short' }}</td>
                     <td class="actions-cell">
                       @if (inc.liveShareToken) {
                         <a class="btn-sm" [href]="'/guardian-ai/share/' + inc.liveShareToken" target="_blank">Share Link</a>
@@ -470,6 +480,64 @@ import {
             </table>
           </div>
         }
+
+        @if (tab() === 'soc') {
+          <div class="card contacts-panel" style="margin-top: 0; margin-bottom: 16px;">
+            <div class="panel-header">
+              <div>
+                <h3>Security Operations Center (SOC) Operators</h3>
+                <p class="muted">Manage on-duty security operators for theft response and recovery coordination.</p>
+              </div>
+            </div>
+            <div class="contact-form">
+              <input type="text" placeholder="Operator full name" [(ngModel)]="newOperatorName" />
+              <input type="text" placeholder="Email" [(ngModel)]="newOperatorEmail" />
+              <input type="text" placeholder="Phone (+92...)" [(ngModel)]="newOperatorPhone" />
+              <button class="btn-sm primary" (click)="saveOperator()">Add Operator</button>
+            </div>
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Operator</th>
+                  <th>Contact</th>
+                  <th>Active Incidents</th>
+                  <th>Duty Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (op of operators(); track op.id) {
+                  <tr>
+                    <td class="primary-cell">{{ op.fullName }}</td>
+                    <td class="muted">{{ op.phone || '—' }} · {{ op.email || '—' }}</td>
+                    <td>{{ op.activeIncidentCount }}</td>
+                    <td>
+                      <button class="btn-arm" [class.armed]="op.isOnDuty" (click)="toggleOperatorDuty(op)">
+                        {{ op.isOnDuty ? 'On Duty' : 'Off Duty' }}
+                      </button>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="4" class="empty">No SOC operators registered yet.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <section class="pkg-grid">
+            @for (pkg of packages(); track pkg.key) {
+              <div class="kpi-card">
+                <span class="eyebrow">{{ pkg.name }}</span>
+                <p class="muted" style="margin: 4px 0 8px;">{{ pkg.tagline }}</p>
+                <div class="muted">
+                  AI Risk: {{ pkg.includesAiRiskScoring ? 'Yes' : 'No' }} ·
+                  WhatsApp/Voice: {{ pkg.includesWhatsAppAndVoiceEscalation ? 'Yes' : 'No' }} ·
+                  SOC: {{ pkg.includesSecurityOperationsCenter ? 'Yes' : 'No' }} ·
+                  Safe Immobilize: {{ pkg.includesSafeRemoteImmobilization ? 'Yes' : 'No' }}
+                </div>
+              </div>
+            }
+          </section>
+        }
       }
     </div>
   `,
@@ -484,6 +552,7 @@ import {
     .error-banner { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; }
     .notice-banner { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; }
     .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .pkg-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
     .kpi-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 4px; }
     .kpi-label { font-size: 12px; color: #64748b; font-weight: 600; }
     .kpi-value { font-size: 28px; font-weight: 700; color: #0f172a; }
@@ -528,8 +597,9 @@ export class GuardianAiDashboardComponent implements OnInit, OnDestroy {
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
   readonly notice = signal<string | null>(null);
-  readonly tab = signal<'vehicles' | 'alerts' | 'incidents' | 'deliveries' | 'immobilization' | 'tamper' | 'rules'>('vehicles');
+  readonly tab = signal<'vehicles' | 'alerts' | 'incidents' | 'deliveries' | 'immobilization' | 'tamper' | 'rules' | 'soc'>('vehicles');
   readonly overview = signal<GuardianOverview | null>(null);
+  readonly kpis = signal<GuardianKpis | null>(null);
   readonly alerts = signal<SecurityAlert[]>([]);
   readonly incidents = signal<TheftIncident[]>([]);
   readonly deliveries = signal<NotificationDelivery[]>([]);
@@ -537,12 +607,17 @@ export class GuardianAiDashboardComponent implements OnInit, OnDestroy {
   readonly deviceHealth = signal<DeviceHealthSnapshot[]>([]);
   readonly tamperEvents = signal<DeviceTamperEvent[]>([]);
   readonly rules = signal<SecurityRule[]>([]);
+  readonly operators = signal<SecurityOperator[]>([]);
+  readonly packages = signal<GuardianPackageTier[]>([]);
   readonly selectedVehicle = signal<GuardianVehicleSummary | null>(null);
   readonly contacts = signal<EmergencyContact[]>([]);
 
   newContactName = '';
   newContactRelation = '';
   newContactPhone = '';
+  newOperatorName = '';
+  newOperatorEmail = '';
+  newOperatorPhone = '';
 
   ngOnInit(): void {
     this.loadAll();
@@ -568,6 +643,7 @@ export class GuardianAiDashboardComponent implements OnInit, OnDestroy {
       }
     });
 
+    this.guardian.getKpis().subscribe({ next: (k) => this.kpis.set(k), error: () => {} });
     this.guardian.getAlerts().subscribe({ next: (rows) => this.alerts.set(rows), error: () => {} });
     this.guardian.getIncidents().subscribe({ next: (rows) => this.incidents.set(rows), error: () => {} });
     this.guardian.getDeliveries().subscribe({ next: (rows) => this.deliveries.set(rows), error: () => {} });
@@ -575,6 +651,33 @@ export class GuardianAiDashboardComponent implements OnInit, OnDestroy {
     this.guardian.getDeviceHealth().subscribe({ next: (rows) => this.deviceHealth.set(rows), error: () => {} });
     this.guardian.getTamperEvents().subscribe({ next: (rows) => this.tamperEvents.set(rows), error: () => {} });
     this.guardian.getRules().subscribe({ next: (rows) => this.rules.set(rows), error: () => {} });
+    this.guardian.getOperators().subscribe({ next: (rows) => this.operators.set(rows), error: () => {} });
+    this.guardian.getPackages().subscribe({ next: (rows) => this.packages.set(rows), error: () => {} });
+  }
+
+  saveOperator(): void {
+    if (!this.newOperatorName.trim()) return;
+    this.guardian.addOperator({
+      fullName: this.newOperatorName.trim(),
+      email: this.newOperatorEmail.trim() || undefined,
+      phone: this.newOperatorPhone.trim() || undefined,
+      isOnDuty: true
+    }).subscribe({
+      next: () => {
+        this.newOperatorName = '';
+        this.newOperatorEmail = '';
+        this.newOperatorPhone = '';
+        this.loadAll();
+      },
+      error: () => this.error.set('Could not add SOC operator.')
+    });
+  }
+
+  toggleOperatorDuty(op: SecurityOperator): void {
+    this.guardian.setOperatorDuty(op.id, !op.isOnDuty).subscribe({
+      next: () => this.loadAll(),
+      error: () => this.error.set('Could not update operator duty status.')
+    });
   }
 
   openContacts(v: GuardianVehicleSummary): void {

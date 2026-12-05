@@ -317,7 +317,7 @@ public sealed class GuardianSecurityRepository(
         var profile = await GetOrCreateProfileAsync(tenantId, request.VehicleId, ct);
 
         var rule = await connection.QueryFirstOrDefaultAsync<RuleLookupRow>(new CommandDefinition("""
-            SELECT TOP 1 Name, Severity, RiskPoints
+            SELECT TOP 1 Name, Severity, RiskPoints, CooldownMinutes
             FROM dbo.SecurityRules
             WHERE EventType = @EventType AND IsDeleted = 0 AND IsEnabled = 1
               AND (TenantId = @TenantId OR TenantId IS NULL)
@@ -327,6 +327,7 @@ public sealed class GuardianSecurityRepository(
         var basePoints = rule?.RiskPoints ?? 30;
         var severity = rule?.Severity ?? "Medium";
         var ruleTitle = rule?.Name ?? request.EventType;
+        var cooldownMinutes = rule?.CooldownMinutes ?? 5;
 
         var recentEventTypes = (await connection.QueryAsync<string>(new CommandDefinition("""
             SELECT DISTINCT EventType
@@ -392,27 +393,65 @@ public sealed class GuardianSecurityRepository(
         var scoreOutput = riskScorer.Evaluate(
             request.EventType, basePoints, profile.IsArmed, withinHours, recentEventTypes);
 
+        await connection.ExecuteAsync(new CommandDefinition("""
+            IF OBJECT_ID('dbo.SecurityRiskAssessments', 'U') IS NOT NULL
+            INSERT INTO dbo.SecurityRiskAssessments
+                (TenantId, VehicleId, SecurityEventId, RiskScore, RiskLevel, CorrelatedFactorsJson, AssessmentSummary, AssessedAt)
+            VALUES
+                (@TenantId, @VehicleId, @EventId, @RiskScore, @RiskLevel, @FactorsJson, @Summary, @AssessedAt)
+            """,
+            new
+            {
+                TenantId = tenantId,
+                request.VehicleId,
+                EventId = eventId,
+                scoreOutput.RiskScore,
+                scoreOutput.RiskLevel,
+                FactorsJson = System.Text.Json.JsonSerializer.Serialize(new
+                {
+                    eventType = request.EventType,
+                    isArmed = profile.IsArmed,
+                    withinAuthorizedHours = withinHours,
+                    correlatedRecentEvents = recentEventTypes
+                }),
+                Summary = $"{scoreOutput.RiskLevel} ({scoreOutput.RiskScore}/100): {ruleTitle}. {scoreOutput.RecommendedAction}",
+                AssessedAt = occurredAt
+            },
+            cancellationToken: ct));
+
         long? alertId = null;
         if (scoreOutput.RiskScore > 30)
         {
-            alertId = await connection.ExecuteScalarAsync<long>(new CommandDefinition("""
-                INSERT INTO dbo.SecurityAlerts
-                    (TenantId, VehicleId, SecurityEventId, RiskScore, RiskLevel, Title, Message, Status)
-                OUTPUT INSERTED.Id
-                VALUES
-                    (@TenantId, @VehicleId, @EventId, @RiskScore, @RiskLevel, @Title, @Message, N'Active')
-                """,
-                new
-                {
-                    TenantId = tenantId,
-                    request.VehicleId,
-                    EventId = eventId,
-                    scoreOutput.RiskScore,
-                    scoreOutput.RiskLevel,
-                    Title = $"{scoreOutput.RiskLevel} Risk: {ruleTitle}",
-                    Message = request.Message ?? $"{ruleTitle} detected (Risk Score: {scoreOutput.RiskScore}/100). {scoreOutput.RecommendedAction}"
-                },
-                cancellationToken: ct));
+            var title = $"{scoreOutput.RiskLevel} Risk: {ruleTitle}";
+            var inCooldown = await connection.ExecuteScalarAsync<int>(new CommandDefinition("""
+                SELECT CASE WHEN EXISTS (
+                    SELECT 1 FROM dbo.SecurityAlerts
+                    WHERE TenantId = @TenantId AND VehicleId = @VehicleId AND Title = @Title
+                      AND IsDeleted = 0 AND CreatedAt >= DATEADD(MINUTE, -@CooldownMinutes, SYSUTCDATETIME())
+                ) THEN 1 ELSE 0 END
+                """, new { TenantId = tenantId, request.VehicleId, Title = title, CooldownMinutes = cooldownMinutes }, cancellationToken: ct)) == 1;
+
+            if (!inCooldown)
+            {
+                alertId = await connection.ExecuteScalarAsync<long>(new CommandDefinition("""
+                    INSERT INTO dbo.SecurityAlerts
+                        (TenantId, VehicleId, SecurityEventId, RiskScore, RiskLevel, Title, Message, Status)
+                    OUTPUT INSERTED.Id
+                    VALUES
+                        (@TenantId, @VehicleId, @EventId, @RiskScore, @RiskLevel, @Title, @Message, N'Active')
+                    """,
+                    new
+                    {
+                        TenantId = tenantId,
+                        request.VehicleId,
+                        EventId = eventId,
+                        scoreOutput.RiskScore,
+                        scoreOutput.RiskLevel,
+                        Title = title,
+                        Message = request.Message ?? $"{ruleTitle} detected (Risk Score: {scoreOutput.RiskScore}/100). {scoreOutput.RecommendedAction}"
+                    },
+                    cancellationToken: ct));
+            }
         }
 
         await connection.ExecuteAsync(new CommandDefinition("""
@@ -481,7 +520,7 @@ public sealed class GuardianSecurityRepository(
             row.RecoveredIncidents30d);
     }
 
-    private sealed record RuleLookupRow(string Name, string Severity, int RiskPoints);
+    private sealed record RuleLookupRow(string Name, string Severity, int RiskPoints, int CooldownMinutes);
 
     private sealed record KpiRow(
         int TotalVehicles, int ArmedVehicles, int TotalDevices, int OnlineDevices,

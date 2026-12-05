@@ -421,6 +421,104 @@ public sealed class GuardianPhase2Repository(
         return rows.ToList();
     }
 
+    public async Task<IReadOnlyList<SecurityOperatorDto>> GetOperatorsAsync(int? tenantId, CancellationToken ct = default)
+    {
+        using var connection = dbFactory.CreateConnection();
+        var rows = await connection.QueryAsync<SecurityOperatorDto>(new CommandDefinition("""
+            SELECT
+                o.Id, o.TenantId, o.UserId, o.FullName, o.Email, o.Phone, o.IsOnDuty,
+                (SELECT COUNT(1) FROM dbo.TheftIncidents ti
+                 WHERE ti.AssignedOperatorId = o.Id AND ti.IsDeleted = 0
+                   AND ti.Status IN (N'Open', N'Investigating', N'RecoveryInProgress')) AS ActiveIncidentCount,
+                o.CreatedAt
+            FROM dbo.SecurityOperators o
+            WHERE o.IsDeleted = 0
+              AND (@TenantId IS NULL OR o.TenantId = @TenantId)
+            ORDER BY o.IsOnDuty DESC, o.FullName ASC
+            """, new { TenantId = tenantId }, cancellationToken: ct));
+
+        return rows.ToList();
+    }
+
+    public async Task<SecurityOperatorDto> AddOperatorAsync(
+        int tenantId, CreateSecurityOperatorRequest request, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(request.FullName))
+            throw new ArgumentException("Operator full name is required.", nameof(request));
+
+        using var connection = dbFactory.CreateConnection();
+        var id = await connection.ExecuteScalarAsync<int>(new CommandDefinition("""
+            INSERT INTO dbo.SecurityOperators (TenantId, UserId, FullName, Email, Phone, IsOnDuty, ActiveIncidentCount)
+            OUTPUT INSERTED.Id
+            VALUES (@TenantId, @UserId, @FullName, @Email, @Phone, @IsOnDuty, 0)
+            """,
+            new
+            {
+                TenantId = tenantId,
+                request.UserId,
+                FullName = request.FullName.Trim(),
+                Email = request.Email?.Trim(),
+                Phone = request.Phone?.Trim(),
+                request.IsOnDuty
+            },
+            cancellationToken: ct));
+
+        return new SecurityOperatorDto(
+            id, tenantId, request.UserId, request.FullName.Trim(), request.Email?.Trim(),
+            request.Phone?.Trim(), request.IsOnDuty, 0, DateTime.UtcNow);
+    }
+
+    public async Task<bool> SetOperatorDutyAsync(
+        int? tenantId, int operatorId, bool isOnDuty, CancellationToken ct = default)
+    {
+        using var connection = dbFactory.CreateConnection();
+        var affected = await connection.ExecuteAsync(new CommandDefinition("""
+            UPDATE dbo.SecurityOperators
+            SET IsOnDuty = @IsOnDuty
+            WHERE Id = @Id AND IsDeleted = 0 AND (@TenantId IS NULL OR TenantId = @TenantId)
+            """, new { Id = operatorId, TenantId = tenantId, IsOnDuty = isOnDuty }, cancellationToken: ct));
+
+        return affected > 0;
+    }
+
+    public async Task<TheftIncidentDto?> AssignOperatorToIncidentAsync(
+        int? tenantId, long incidentId, int operatorId, string actor, CancellationToken ct = default)
+    {
+        using var connection = dbFactory.CreateConnection();
+        var op = await connection.QueryFirstOrDefaultAsync<OperatorLookupRow>(new CommandDefinition("""
+            SELECT Id, TenantId, FullName
+            FROM dbo.SecurityOperators
+            WHERE Id = @OperatorId AND IsDeleted = 0 AND (@TenantId IS NULL OR TenantId = @TenantId)
+            """, new { OperatorId = operatorId, TenantId = tenantId }, cancellationToken: ct));
+
+        if (op is null)
+            return null;
+
+        var affected = await connection.ExecuteAsync(new CommandDefinition("""
+            UPDATE dbo.TheftIncidents
+            SET AssignedOperatorId = @OperatorId,
+                AssignedOperatorName = @FullName,
+                Status = CASE WHEN Status = N'Open' THEN N'Investigating' ELSE Status END,
+                UpdatedAt = SYSUTCDATETIME()
+            WHERE Id = @IncidentId AND IsDeleted = 0 AND (@TenantId IS NULL OR TenantId = @TenantId)
+            """, new { IncidentId = incidentId, OperatorId = op.Id, op.FullName, TenantId = tenantId }, cancellationToken: ct));
+
+        if (affected == 0)
+            return null;
+
+        var updated = (await GetTheftIncidentsAsync(tenantId, null, 200, ct))
+            .FirstOrDefault(i => i.Id == incidentId);
+
+        if (updated is not null)
+        {
+            await WriteAuditAsync(
+                connection, updated.TenantId, updated.VehicleId, updated.Id, null,
+                "OperatorAssigned", actor, $"Assigned SOC operator '{op.FullName}' to {updated.IncidentNumber}.", ct);
+        }
+
+        return updated;
+    }
+
     private static Task WriteAuditAsync(
         System.Data.IDbConnection connection,
         int tenantId,
@@ -441,6 +539,8 @@ public sealed class GuardianPhase2Repository(
             cancellationToken: ct));
 
     private sealed record AlertRow(long Id, int TenantId, int VehicleId, int RiskScore);
+
+    private sealed record OperatorLookupRow(int Id, int TenantId, string FullName);
 
     private sealed record VehicleSnapshotRow(
         int VehicleId, string VehicleName, string PlateNumber, string? DeviceImei,

@@ -4,25 +4,28 @@ using Microsoft.AspNetCore.Mvc;
 using SheikhTravelSystem.API.Authorization;
 using SheikhTravelSystem.Application.Common;
 using SheikhTravelSystem.Application.Common.Interfaces;
+using SheikhTravelSystem.Application.Features.GuardianAi;
 using SheikhTravelSystem.Application.Features.GuardianAi.DTOs;
 using SheikhTravelSystem.Application.Features.GuardianAi.Services;
 
 namespace SheikhTravelSystem.API.Controllers;
 
+/// <summary>
+/// Unified SheikhGo Guardian AI API controller (split into partial files by domain:
+/// core overview/alerts/rules/KPIs, incidents/escalation/contacts, and protection/immobilization/SOC).
+/// </summary>
 [Authorize]
 [ApiController]
 [Route("api/guardian-ai")]
-public class GuardianAiController(
+public partial class GuardianAiController(
     IGuardianSecurityRepository guardianRepo,
+    IGuardianPhase2Repository incidentRepo,
+    IGuardianPhase3Repository protectionRepo,
     ICurrentUserService currentUser,
     ITenantContext tenantContext) : BaseApiController
 {
     private int? ResolveScopedTenantId(int? requestedTenantId)
-    {
-        if (currentUser.IsPlatformSuperAdmin)
-            return requestedTenantId;
-        return tenantContext.TenantId;
-    }
+        => currentUser.IsPlatformSuperAdmin ? requestedTenantId : tenantContext.TenantId;
 
     private int ResolveRequiredTenantId(int? requestedTenantId)
     {
@@ -32,10 +35,25 @@ public class GuardianAiController(
             ?? throw new UnauthorizedAccessException("Tenant context is required.");
     }
 
+    private string ResolveActor(string fallback = "operator")
+        => User.FindFirst(ClaimTypes.Email)?.Value
+           ?? currentUser.UserId?.ToString()
+           ?? fallback;
+
     [HttpGet("overview")]
     [RequirePermission(GuardianPermissions.View)]
     public async Task<IActionResult> GetOverview([FromQuery] int? tenantId, CancellationToken ct)
         => Ok(await guardianRepo.GetOverviewAsync(ResolveScopedTenantId(tenantId), ct));
+
+    [HttpGet("kpis")]
+    [RequirePermission(GuardianPermissions.View)]
+    public async Task<IActionResult> GetKpis([FromQuery] int? tenantId, CancellationToken ct)
+        => Ok(await guardianRepo.GetKpisAsync(ResolveScopedTenantId(tenantId), ct));
+
+    [HttpGet("packages")]
+    [RequirePermission(GuardianPermissions.View)]
+    public IActionResult GetPackages()
+        => Ok(GuardianPackageCatalog.All);
 
     [HttpGet("alerts")]
     [RequirePermission(GuardianPermissions.View)]
@@ -50,8 +68,7 @@ public class GuardianAiController(
     [RequirePermission(GuardianPermissions.Acknowledge)]
     public async Task<IActionResult> AcknowledgeAlert(long id, [FromQuery] int? tenantId, CancellationToken ct)
     {
-        var actor = User.FindFirst(ClaimTypes.Email)?.Value ?? currentUser.UserId?.ToString() ?? "operator";
-        var ok = await guardianRepo.AcknowledgeAlertAsync(ResolveScopedTenantId(tenantId), id, actor, ct);
+        var ok = await guardianRepo.AcknowledgeAlertAsync(ResolveScopedTenantId(tenantId), id, ResolveActor(), ct);
         return ok ? Ok(new { acknowledged = true }) : NotFound();
     }
 
@@ -59,8 +76,7 @@ public class GuardianAiController(
     [RequirePermission(GuardianPermissions.Acknowledge)]
     public async Task<IActionResult> ResolveAlert(long id, [FromQuery] int? tenantId, CancellationToken ct)
     {
-        var actor = User.FindFirst(ClaimTypes.Email)?.Value ?? currentUser.UserId?.ToString() ?? "operator";
-        var ok = await guardianRepo.ResolveAlertAsync(ResolveScopedTenantId(tenantId), id, actor, ct);
+        var ok = await guardianRepo.ResolveAlertAsync(ResolveScopedTenantId(tenantId), id, ResolveActor(), ct);
         return ok ? Ok(new { resolved = true }) : NotFound();
     }
 
@@ -106,9 +122,4 @@ public class GuardianAiController(
         [FromQuery] int? tenantId,
         CancellationToken ct)
         => Ok(await guardianRepo.EvaluateAndRecordEventAsync(ResolveRequiredTenantId(tenantId), request, ct));
-
-    [HttpGet("kpis")]
-    [RequirePermission(GuardianPermissions.View)]
-    public async Task<IActionResult> GetKpis([FromQuery] int? tenantId, CancellationToken ct)
-        => Ok(await guardianRepo.GetKpisAsync(ResolveScopedTenantId(tenantId), ct));
 }

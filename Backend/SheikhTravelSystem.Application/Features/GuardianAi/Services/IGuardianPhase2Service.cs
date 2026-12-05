@@ -31,4 +31,8 @@ public interface IGuardianPhase2Repository
     Task<IReadOnlyList<IncidentLocationDto>> GetIncidentLocationsAsync(int? tenantId, long incidentId, int limit = 200, CancellationToken ct = default);
     Task<TheftIncidentDto?> GetLiveSharedIncidentAsync(string token, CancellationToken ct = default);
     Task<IReadOnlyList<SecurityAuditLogDto>> GetAuditLogsAsync(int? tenantId, int limit = 100, CancellationToken ct = default);
+    Task<IReadOnlyList<SecurityOperatorDto>> GetOperatorsAsync(int? tenantId, CancellationToken ct = default);
+    Task<SecurityOperatorDto> AddOperatorAsync(int tenantId, CreateSecurityOperatorRequest request, CancellationToken ct = default);
+    Task<bool> SetOperatorDutyAsync(int? tenantId, int operatorId, bool isOnDuty, CancellationToken ct = default);
+    Task<TheftIncidentDto?> AssignOperatorToIncidentAsync(int? tenantId, long incidentId, int operatorId, string actor, CancellationToken ct = default);
 }

@@ -35,6 +35,47 @@ export interface GuardianOverview {
   vehicles: GuardianVehicleSummary[];
 }
 
+export interface GuardianKpis {
+  activeProtectedVehicles: number;
+  armedVehicles: number;
+  deviceAvailabilityPercent: number;
+  notificationSuccessRatePercent: number;
+  averageAcknowledgeMinutes: number;
+  totalAlerts30d: number;
+  totalIncidents30d: number;
+  recoveredIncidents30d: number;
+}
+
+export interface GuardianPackageTier {
+  key: string;
+  name: string;
+  tagline: string;
+  includesLiveTracking: boolean;
+  includesGeofenceAndIgnitionAlerts: boolean;
+  includesOfflineAlerts: boolean;
+  includesAiRiskScoring: boolean;
+  includesPowerCutAlerts: boolean;
+  includesWhatsAppAndVoiceEscalation: boolean;
+  includesEmergencyContacts: boolean;
+  includesTheftIncidentManagement: boolean;
+  includesSecurityOperationsCenter: boolean;
+  includesBackupTrackerSupport: boolean;
+  includesCustomSecurityRules: boolean;
+  includesSafeRemoteImmobilization: boolean;
+}
+
+export interface SecurityOperator {
+  id: number;
+  tenantId: number;
+  userId?: number | null;
+  fullName: string;
+  email?: string | null;
+  phone?: string | null;
+  isOnDuty: boolean;
+  activeIncidentCount: number;
+  createdAt: string;
+}
+
 export interface VehicleSecurityProfile {
   id: number;
   tenantId: number;
@@ -205,6 +246,34 @@ export class GuardianAiService {
     let params = new HttpParams();
     if (tenantId) params = params.set('tenantId', String(tenantId));
     return this.http.get<GuardianOverview>(`${this.baseUrl}/overview`, { params });
+  }
+
+  getKpis(tenantId?: number): Observable<GuardianKpis> {
+    let params = new HttpParams();
+    if (tenantId) params = params.set('tenantId', String(tenantId));
+    return this.http.get<GuardianKpis>(`${this.baseUrl}/kpis`, { params });
+  }
+
+  getPackages(): Observable<GuardianPackageTier[]> {
+    return this.http.get<GuardianPackageTier[]>(`${this.baseUrl}/packages`);
+  }
+
+  getOperators(tenantId?: number): Observable<SecurityOperator[]> {
+    let params = new HttpParams();
+    if (tenantId) params = params.set('tenantId', String(tenantId));
+    return this.http.get<SecurityOperator[]>(`${this.baseUrl}/operators`, { params });
+  }
+
+  addOperator(body: { fullName: string; email?: string; phone?: string; isOnDuty?: boolean }): Observable<SecurityOperator> {
+    return this.http.post<SecurityOperator>(`${this.baseUrl}/operators`, body);
+  }
+
+  setOperatorDuty(operatorId: number, isOnDuty: boolean): Observable<{ updated: boolean }> {
+    return this.http.patch<{ updated: boolean }>(`${this.baseUrl}/operators/${operatorId}/duty`, { isOnDuty });
+  }
+
+  assignOperatorToIncident(incidentId: number, operatorId: number): Observable<TheftIncident> {
+    return this.http.post<TheftIncident>(`${this.baseUrl}/incidents/${incidentId}/assign-operator`, { operatorId });
   }
 
   getAlerts(status?: string, tenantId?: number): Observable<SecurityAlert[]> {

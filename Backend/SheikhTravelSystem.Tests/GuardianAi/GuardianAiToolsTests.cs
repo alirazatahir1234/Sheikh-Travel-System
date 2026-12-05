@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Moq;
 using SheikhTravelSystem.Application.Common;
+using SheikhTravelSystem.Application.Common.Interfaces;
 using SheikhTravelSystem.Application.Features.GuardianAi.DTOs;
 using SheikhTravelSystem.Application.Features.GuardianAi.Services;
 using SheikhTravelSystem.Infrastructure.Services.Ai.Tools;
@@ -19,10 +20,10 @@ public class GuardianAiToolsTests
         var tool = new GuardianSecurityOverviewTool(repo.Object);
         tool.RequiredPermission.Should().Be(GuardianPermissions.View);
 
-        var ctx = new AiToolExecutionContext(5, 10, false, null, new HashSet<string> { GuardianPermissions.View });
+        var ctx = new AiToolExecutionContext(TenantId: 5, UserId: 10, IsPlatformSuperAdmin: false);
         var result = await tool.ExecuteAsync(ctx, new Dictionary<string, object?>());
 
-        result.Ok.Should().BeTrue();
+        result.Success.Should().BeTrue();
         result.Summary.Should().Contain("4 vehicles (2 armed)");
     }
 
@@ -38,10 +39,10 @@ public class GuardianAiToolsTests
             ]);
 
         var tool = new GuardianTheftIncidentsTool(phase2.Object);
-        var ctx = new AiToolExecutionContext(1, 1, true, null, new HashSet<string> { GuardianPermissions.View });
+        var ctx = new AiToolExecutionContext(TenantId: 1, UserId: 1, IsPlatformSuperAdmin: true);
         var result = await tool.ExecuteAsync(ctx, new Dictionary<string, object?>());
 
-        result.Ok.Should().BeTrue();
+        result.Success.Should().BeTrue();
         result.Summary.Should().Contain("1 theft incident");
     }
 }
