@@ -30,6 +30,12 @@ const routes: Routes = [
       },
     ],
   },
+  {
+    path: 'guardian-ai/share/:token',
+    loadComponent: () =>
+      import('./features/guardian-ai/guardian-live-share.component').then(m => m.GuardianLiveShareComponent),
+    title: 'SheikhGo Guardian AI · Live Recovery Share',
+  },
 
   // Always-public legal pages (Play Store / compliance — available while signed in too)
   {
