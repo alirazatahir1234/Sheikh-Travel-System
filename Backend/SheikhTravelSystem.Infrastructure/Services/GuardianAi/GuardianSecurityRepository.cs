@@ -184,6 +184,36 @@ public sealed class GuardianSecurityRepository(
         return rows.ToList();
     }
 
+    public async Task<SecurityRuleDto?> UpdateRuleAsync(
+        int? tenantId, int ruleId, UpdateSecurityRuleRequest request, CancellationToken ct = default)
+    {
+        var riskPoints = Math.Clamp(request.RiskPoints, 0, 100);
+        var cooldown = Math.Clamp(request.CooldownMinutes, 1, 1440);
+
+        using var connection = dbFactory.CreateConnection();
+        var affected = await connection.ExecuteAsync(new CommandDefinition("""
+            UPDATE dbo.SecurityRules
+            SET RiskPoints = @RiskPoints,
+                CooldownMinutes = @Cooldown,
+                IsEnabled = @IsEnabled,
+                UpdatedAt = SYSUTCDATETIME()
+            WHERE Id = @RuleId
+              AND IsDeleted = 0
+              AND (@TenantId IS NULL OR TenantId = @TenantId OR TenantId IS NULL)
+            """,
+            new { RuleId = ruleId, TenantId = tenantId, RiskPoints = riskPoints, Cooldown = cooldown, request.IsEnabled },
+            cancellationToken: ct));
+
+        if (affected == 0)
+            return null;
+
+        return await connection.QueryFirstOrDefaultAsync<SecurityRuleDto>(new CommandDefinition("""
+            SELECT Id, TenantId, VehicleId, RuleKey, Name, EventType, Severity, RiskPoints, CooldownMinutes, IsEnabled
+            FROM dbo.SecurityRules
+            WHERE Id = @RuleId AND IsDeleted = 0
+            """, new { RuleId = ruleId }, cancellationToken: ct));
+    }
+
     public async Task<IReadOnlyList<SecurityAlertDto>> GetAlertsAsync(
         int? tenantId, string? status, int limit = 100, CancellationToken ct = default)
     {

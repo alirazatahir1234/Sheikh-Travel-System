@@ -72,6 +72,11 @@ public sealed record SecurityRuleDto(
     int CooldownMinutes,
     bool IsEnabled);
 
+public sealed record UpdateSecurityRuleRequest(
+    int RiskPoints,
+    int CooldownMinutes,
+    bool IsEnabled);
+
 public sealed record SecurityAlertDto(
     long Id,
     int TenantId,

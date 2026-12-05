@@ -54,6 +54,19 @@ export interface VehicleSecurityProfile {
   lastEvaluatedAt?: string | null;
 }
 
+export interface SecurityRule {
+  id: number;
+  tenantId?: number | null;
+  vehicleId?: number | null;
+  ruleKey: string;
+  name: string;
+  eventType: string;
+  severity: string;
+  riskPoints: number;
+  cooldownMinutes: number;
+  isEnabled: boolean;
+}
+
 export interface SecurityAlert {
   id: number;
   tenantId: number;
@@ -207,6 +220,16 @@ export class GuardianAiService {
     return this.http.get<DeviceTamperEvent[]>(`${this.baseUrl}/tamper-events`, { params });
   }
 
+  getRules(tenantId?: number): Observable<SecurityRule[]> {
+    let params = new HttpParams();
+    if (tenantId) params = params.set('tenantId', String(tenantId));
+    return this.http.get<SecurityRule[]>(`${this.baseUrl}/rules`, { params });
+  }
+
+  updateRule(ruleId: number, body: { riskPoints: number; cooldownMinutes: number; isEnabled: boolean }): Observable<SecurityRule> {
+    return this.http.put<SecurityRule>(`${this.baseUrl}/rules/${ruleId}`, body);
+  }
+
   acknowledgeAlert(id: number): Observable<{ acknowledged: boolean }> {
     return this.http.post<{ acknowledged: boolean }>(`${this.baseUrl}/alerts/${id}/acknowledge`, {});
   }
@@ -281,7 +304,6 @@ export class GuardianAiService {
     return this.http.delete<void>(`${this.baseUrl}/emergency-contacts/${contactId}`);
   }
 
-  // Phase 3: Device Health & Safe Immobilization
   getDeviceHealth(): Observable<DeviceHealthSnapshot[]> {
     return this.http.get<DeviceHealthSnapshot[]>(`${this.baseUrl}/device-health`);
   }

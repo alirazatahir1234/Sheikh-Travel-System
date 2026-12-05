@@ -1,26 +1,29 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import {
   DeviceHealthSnapshot,
   DeviceTamperEvent,
+  EmergencyContact,
   GuardianAiService,
   GuardianOverview,
   GuardianVehicleSummary,
   ImmobilizationCommand,
   NotificationDelivery,
   SecurityAlert,
+  SecurityRule,
   TheftIncident,
 } from './guardian-ai.service';
 
 @Component({
   selector: 'app-guardian-ai-dashboard',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, FormsModule],
   template: `
     <div class="guardian-page">
       <header class="guardian-header">
         <div>
-          <p class="eyebrow">SHEIKHGO GUARDIAN AI</p>
+          <p class="eyebrow">SHEIKHGO GUARDIAN AI · LIVE MONITOR (30S)</p>
           <h1>Vehicle Security &amp; Anti-Theft Center</h1>
           <p class="subtitle">Detect Before Theft. Alert Instantly. Recover Intelligently.</p>
         </div>
@@ -79,6 +82,9 @@ import {
           <button [class.active]="tab() === 'tamper'" (click)="tab.set('tamper')">
             Tamper &amp; Power ({{ tamperEvents().length }})
           </button>
+          <button [class.active]="tab() === 'rules'" (click)="tab.set('rules')">
+            Security Rules ({{ rules().length }})
+          </button>
         </nav>
 
         @if (tab() === 'vehicles') {
@@ -132,6 +138,7 @@ import {
                       </button>
                     </td>
                     <td class="actions-cell">
+                      <button class="btn-sm" (click)="openContacts(v)">Contacts</button>
                       <button class="btn-stolen" (click)="reportStolen(v)">Report Stolen</button>
                       <button class="btn-sm" (click)="requestStop(v)">Safe Immobilize</button>
                     </td>
@@ -140,6 +147,46 @@ import {
               </tbody>
             </table>
           </div>
+
+          @if (selectedVehicle(); as sv) {
+            <div class="card contacts-panel">
+              <div class="panel-header">
+                <div>
+                  <h3>Emergency Contacts · {{ sv.vehicleName }} ({{ sv.plateNumber }})</h3>
+                  <p class="muted">Notified automatically at Escalation Level 4 during Critical security events.</p>
+                </div>
+                <button class="btn-sm" (click)="selectedVehicle.set(null)">Close</button>
+              </div>
+              <div class="contact-form">
+                <input type="text" placeholder="Contact name" [(ngModel)]="newContactName" />
+                <input type="text" placeholder="Relationship (e.g. Owner)" [(ngModel)]="newContactRelation" />
+                <input type="text" placeholder="Phone (+92...)" [(ngModel)]="newContactPhone" />
+                <button class="btn-sm primary" (click)="saveContact()">Add Contact</button>
+              </div>
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Relationship</th>
+                    <th>Phone</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (c of contacts(); track c.id) {
+                    <tr>
+                      <td class="primary-cell">{{ c.name }}</td>
+                      <td>{{ c.relationship || '—' }}</td>
+                      <td>{{ c.phoneNumber }}</td>
+                      <td><button class="btn-sm" (click)="removeContact(c.id)">Remove</button></td>
+                    </tr>
+                  } @empty {
+                    <tr><td colspan="4" class="empty">No emergency contacts added for this vehicle.</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
         }
 
         @if (tab() === 'alerts') {
@@ -232,6 +279,9 @@ import {
                     </td>
                     <td class="muted">{{ inc.reportedAt | date:'short' }}</td>
                     <td class="actions-cell">
+                      @if (inc.liveShareToken) {
+                        <a class="btn-sm" [href]="'/guardian-ai/share/' + inc.liveShareToken" target="_blank">Share Link</a>
+                      }
                       @if (inc.status === 'Open') {
                         <button class="btn-sm" (click)="markIncident(inc.id, 'RecoveryInProgress')">Dispatch Recovery</button>
                       }
@@ -304,7 +354,7 @@ import {
                       <span
                         class="pill"
                         [class.pill-danger]="c.status === 'BlockedMoving'"
-                        [class.pill-ok]="c.status === 'Acknowledged' || c.status === 'Queued'">
+                        [class.pill-ok]="c.status === 'Acknowledged' || c.status === 'Queued' || c.status === 'Sent'">
                         {{ c.status }}
                       </span>
                     </td>
@@ -387,6 +437,39 @@ import {
             </table>
           </div>
         }
+
+        @if (tab() === 'rules') {
+          <div class="card">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Rule</th>
+                  <th>Event Type</th>
+                  <th>Severity</th>
+                  <th>Risk Points</th>
+                  <th>Cooldown</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (r of rules(); track r.id) {
+                  <tr>
+                    <td class="primary-cell">{{ r.name }}</td>
+                    <td class="muted">{{ r.eventType }}</td>
+                    <td><span class="pill">{{ r.severity }}</span></td>
+                    <td>{{ r.riskPoints }}</td>
+                    <td>{{ r.cooldownMinutes }} min</td>
+                    <td>
+                      <button class="btn-arm" [class.armed]="r.isEnabled" (click)="toggleRule(r)">
+                        {{ r.isEnabled ? 'Enabled' : 'Disabled' }}
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
       }
     </div>
   `,
@@ -412,6 +495,11 @@ import {
     .tab-bar button { background: #f1f5f9; border: 0; border-radius: 8px; padding: 8px 14px; font-weight: 600; color: #475569; cursor: pointer; }
     .tab-bar button.active { background: #0f766e; color: #fff; }
     .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; overflow-x: auto; }
+    .contacts-panel { margin-top: 16px; padding: 16px; }
+    .panel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .panel-header h3 { margin: 0; font-size: 16px; color: #0f172a; }
+    .contact-form { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+    .contact-form input { border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 10px; font-size: 13px; }
     .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
     .data-table th { text-align: left; padding: 12px 14px; background: #f8fafc; color: #475569; font-weight: 600; border-bottom: 1px solid #e2e8f0; }
     .data-table td { padding: 12px 14px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
@@ -427,19 +515,20 @@ import {
     .btn-arm.armed { background: #0f766e; border-color: #0f766e; color: #fff; }
     .btn-stolen { border: 1px solid #fca5a5; background: #fef2f2; color: #b91c1c; border-radius: 6px; padding: 5px 10px; font-size: 12px; font-weight: 700; cursor: pointer; }
     .actions-cell { display: flex; gap: 6px; flex-wrap: wrap; }
-    .btn-sm { border: 1px solid #cbd5e1; background: #fff; border-radius: 6px; padding: 5px 10px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .btn-sm { border: 1px solid #cbd5e1; background: #fff; border-radius: 6px; padding: 5px 10px; font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: none; color: #0f172a; }
     .btn-sm.primary { background: #0f766e; border-color: #0f766e; color: #fff; }
     .btn-sm.warn { background: #fef3c7; border-color: #fcd34d; color: #92400e; }
     .empty { text-align: center; padding: 28px; color: #94a3b8; }
   `]
 })
-export class GuardianAiDashboardComponent implements OnInit {
+export class GuardianAiDashboardComponent implements OnInit, OnDestroy {
   private readonly guardian = inject(GuardianAiService);
+  private refreshTimer?: ReturnType<typeof setInterval>;
 
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
   readonly notice = signal<string | null>(null);
-  readonly tab = signal<'vehicles' | 'alerts' | 'incidents' | 'deliveries' | 'immobilization' | 'tamper'>('vehicles');
+  readonly tab = signal<'vehicles' | 'alerts' | 'incidents' | 'deliveries' | 'immobilization' | 'tamper' | 'rules'>('vehicles');
   readonly overview = signal<GuardianOverview | null>(null);
   readonly alerts = signal<SecurityAlert[]>([]);
   readonly incidents = signal<TheftIncident[]>([]);
@@ -447,9 +536,21 @@ export class GuardianAiDashboardComponent implements OnInit {
   readonly immobilizationCommands = signal<ImmobilizationCommand[]>([]);
   readonly deviceHealth = signal<DeviceHealthSnapshot[]>([]);
   readonly tamperEvents = signal<DeviceTamperEvent[]>([]);
+  readonly rules = signal<SecurityRule[]>([]);
+  readonly selectedVehicle = signal<GuardianVehicleSummary | null>(null);
+  readonly contacts = signal<EmergencyContact[]>([]);
+
+  newContactName = '';
+  newContactRelation = '';
+  newContactPhone = '';
 
   ngOnInit(): void {
     this.loadAll();
+    this.refreshTimer = setInterval(() => this.loadAll(), 30000);
+  }
+
+  ngOnDestroy(): void {
+    if (this.refreshTimer) clearInterval(this.refreshTimer);
   }
 
   loadAll(): void {
@@ -473,6 +574,54 @@ export class GuardianAiDashboardComponent implements OnInit {
     this.guardian.getImmobilizationCommands().subscribe({ next: (rows) => this.immobilizationCommands.set(rows), error: () => {} });
     this.guardian.getDeviceHealth().subscribe({ next: (rows) => this.deviceHealth.set(rows), error: () => {} });
     this.guardian.getTamperEvents().subscribe({ next: (rows) => this.tamperEvents.set(rows), error: () => {} });
+    this.guardian.getRules().subscribe({ next: (rows) => this.rules.set(rows), error: () => {} });
+  }
+
+  openContacts(v: GuardianVehicleSummary): void {
+    this.selectedVehicle.set(v);
+    this.guardian.getEmergencyContacts(v.vehicleId).subscribe({
+      next: (rows) => this.contacts.set(rows),
+      error: () => this.error.set('Could not load emergency contacts.')
+    });
+  }
+
+  saveContact(): void {
+    const v = this.selectedVehicle();
+    if (!v || !this.newContactName.trim() || !this.newContactPhone.trim()) return;
+
+    this.guardian.addEmergencyContact(v.vehicleId, {
+      name: this.newContactName.trim(),
+      relationship: this.newContactRelation.trim() || undefined,
+      phoneNumber: this.newContactPhone.trim(),
+      priorityOrder: this.contacts().length + 1
+    }).subscribe({
+      next: () => {
+        this.newContactName = '';
+        this.newContactRelation = '';
+        this.newContactPhone = '';
+        this.openContacts(v);
+      },
+      error: () => this.error.set('Could not add emergency contact.')
+    });
+  }
+
+  removeContact(id: number): void {
+    const v = this.selectedVehicle();
+    this.guardian.deleteEmergencyContact(id).subscribe({
+      next: () => { if (v) this.openContacts(v); },
+      error: () => this.error.set('Could not delete emergency contact.')
+    });
+  }
+
+  toggleRule(r: SecurityRule): void {
+    this.guardian.updateRule(r.id, {
+      riskPoints: r.riskPoints,
+      cooldownMinutes: r.cooldownMinutes,
+      isEnabled: !r.isEnabled
+    }).subscribe({
+      next: () => this.loadAll(),
+      error: () => this.error.set('Could not update security rule.')
+    });
   }
 
   toggleArm(v: GuardianVehicleSummary): void {

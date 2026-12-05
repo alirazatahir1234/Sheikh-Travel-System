@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SheikhTravelSystem.API.Authorization;
@@ -13,20 +14,21 @@ namespace SheikhTravelSystem.API.Controllers;
 [Route("api/guardian-ai")]
 public class GuardianAiController(
     IGuardianSecurityRepository guardianRepo,
-    ICurrentUserService currentUser) : BaseApiController
+    ICurrentUserService currentUser,
+    ITenantContext tenantContext) : BaseApiController
 {
     private int? ResolveScopedTenantId(int? requestedTenantId)
     {
         if (currentUser.IsPlatformSuperAdmin)
             return requestedTenantId;
-        return currentUser.TenantId;
+        return tenantContext.TenantId;
     }
 
     private int ResolveRequiredTenantId(int? requestedTenantId)
     {
         if (currentUser.IsPlatformSuperAdmin && requestedTenantId is > 0)
             return requestedTenantId.Value;
-        return currentUser.TenantId
+        return tenantContext.TenantId
             ?? throw new UnauthorizedAccessException("Tenant context is required.");
     }
 
@@ -48,7 +50,7 @@ public class GuardianAiController(
     [RequirePermission(GuardianPermissions.Acknowledge)]
     public async Task<IActionResult> AcknowledgeAlert(long id, [FromQuery] int? tenantId, CancellationToken ct)
     {
-        var actor = currentUser.Email ?? currentUser.UserId.ToString() ?? "operator";
+        var actor = User.FindFirst(ClaimTypes.Email)?.Value ?? currentUser.UserId?.ToString() ?? "operator";
         var ok = await guardianRepo.AcknowledgeAlertAsync(ResolveScopedTenantId(tenantId), id, actor, ct);
         return ok ? Ok(new { acknowledged = true }) : NotFound();
     }
@@ -57,7 +59,7 @@ public class GuardianAiController(
     [RequirePermission(GuardianPermissions.Acknowledge)]
     public async Task<IActionResult> ResolveAlert(long id, [FromQuery] int? tenantId, CancellationToken ct)
     {
-        var actor = currentUser.Email ?? currentUser.UserId.ToString() ?? "operator";
+        var actor = User.FindFirst(ClaimTypes.Email)?.Value ?? currentUser.UserId?.ToString() ?? "operator";
         var ok = await guardianRepo.ResolveAlertAsync(ResolveScopedTenantId(tenantId), id, actor, ct);
         return ok ? Ok(new { resolved = true }) : NotFound();
     }
@@ -81,6 +83,15 @@ public class GuardianAiController(
     [RequirePermission(GuardianPermissions.View)]
     public async Task<IActionResult> GetRules([FromQuery] int? tenantId, CancellationToken ct)
         => Ok(await guardianRepo.GetRulesAsync(ResolveScopedTenantId(tenantId), ct));
+
+    [HttpPut("rules/{ruleId:int}")]
+    [RequirePermission(GuardianPermissions.Manage)]
+    public async Task<IActionResult> UpdateRule(
+        int ruleId, [FromBody] UpdateSecurityRuleRequest request, [FromQuery] int? tenantId, CancellationToken ct)
+    {
+        var updated = await guardianRepo.UpdateRuleAsync(ResolveScopedTenantId(tenantId), ruleId, request, ct);
+        return updated is not null ? Ok(updated) : NotFound();
+    }
 
     [HttpGet("tamper-events")]
     [RequirePermission(GuardianPermissions.View)]

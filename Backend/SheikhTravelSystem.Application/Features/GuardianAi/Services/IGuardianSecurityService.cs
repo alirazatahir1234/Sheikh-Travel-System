@@ -26,6 +26,7 @@ public interface IGuardianSecurityRepository
     Task<VehicleSecurityProfileDto> GetOrCreateProfileAsync(int tenantId, int vehicleId, CancellationToken ct = default);
     Task<VehicleSecurityProfileDto> UpsertProfileAsync(int tenantId, int vehicleId, UpsertVehicleSecurityProfileDto dto, CancellationToken ct = default);
     Task<IReadOnlyList<SecurityRuleDto>> GetRulesAsync(int? tenantId, CancellationToken ct = default);
+    Task<SecurityRuleDto?> UpdateRuleAsync(int? tenantId, int ruleId, UpdateSecurityRuleRequest request, CancellationToken ct = default);
     Task<IReadOnlyList<SecurityAlertDto>> GetAlertsAsync(int? tenantId, string? status, int limit = 100, CancellationToken ct = default);
     Task<IReadOnlyList<DeviceTamperEventDto>> GetTamperEventsAsync(int? tenantId, int limit = 100, CancellationToken ct = default);
     Task<bool> AcknowledgeAlertAsync(int? tenantId, long alertId, string actor, CancellationToken ct = default);
