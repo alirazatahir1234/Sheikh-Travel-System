@@ -5,7 +5,9 @@ import {
   GuardianAiService,
   GuardianOverview,
   GuardianVehicleSummary,
+  NotificationDelivery,
   SecurityAlert,
+  TheftIncident,
 } from './guardian-ai.service';
 
 @Component({
@@ -28,6 +30,9 @@ import {
       @if (error()) {
         <div class="error-banner">{{ error() }}</div>
       }
+      @if (notice()) {
+        <div class="notice-banner">{{ notice() }}</div>
+      }
 
       @if (overview(); as ov) {
         <section class="kpi-grid">
@@ -47,9 +52,9 @@ import {
             <span class="kpi-meta">{{ ov.criticalAlerts }} critical</span>
           </div>
           <div class="kpi-card">
-            <span class="kpi-label">Tamper / Power Events (24h)</span>
-            <strong class="kpi-value danger">{{ ov.tamperEvents24h }}</strong>
-            <span class="kpi-meta">Power, tamper &amp; signal loss</span>
+            <span class="kpi-label">Open Theft Incidents</span>
+            <strong class="kpi-value danger">{{ incidents().length }}</strong>
+            <span class="kpi-meta">{{ ov.tamperEvents24h }} tamper events (24h)</span>
           </div>
         </section>
 
@@ -60,8 +65,14 @@ import {
           <button [class.active]="tab() === 'alerts'" (click)="tab.set('alerts')">
             Security Alerts ({{ alerts().length }})
           </button>
+          <button [class.active]="tab() === 'incidents'" (click)="tab.set('incidents')">
+            Theft Incidents ({{ incidents().length }})
+          </button>
+          <button [class.active]="tab() === 'deliveries'" (click)="tab.set('deliveries')">
+            Escalation Log ({{ deliveries().length }})
+          </button>
           <button [class.active]="tab() === 'tamper'" (click)="tab.set('tamper')">
-            Tamper &amp; Power Events ({{ tamperEvents().length }})
+            Tamper &amp; Power ({{ tamperEvents().length }})
           </button>
         </nav>
 
@@ -76,6 +87,7 @@ import {
                   <th>Security Status</th>
                   <th>Risk Score</th>
                   <th>Armed</th>
+                  <th>Emergency</th>
                 </tr>
               </thead>
               <tbody>
@@ -112,6 +124,11 @@ import {
                         [class.armed]="v.isArmed"
                         (click)="toggleArm(v)">
                         {{ v.isArmed ? 'Armed' : 'Disarmed' }}
+                      </button>
+                    </td>
+                    <td>
+                      <button class="btn-stolen" (click)="reportStolen(v)">
+                        Report Stolen
                       </button>
                     </td>
                   </tr>
@@ -158,6 +175,7 @@ import {
                     <td class="actions-cell">
                       @if (a.status === 'Active') {
                         <button class="btn-sm" (click)="acknowledge(a.id)">Acknowledge</button>
+                        <button class="btn-sm warn" (click)="escalate(a.id)">Escalate</button>
                       }
                       @if (a.status !== 'Resolved') {
                         <button class="btn-sm primary" (click)="resolve(a.id)">Resolve</button>
@@ -166,6 +184,91 @@ import {
                   </tr>
                 } @empty {
                   <tr><td colspan="6" class="empty">No security alerts recorded yet.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+
+        @if (tab() === 'incidents') {
+          <div class="card">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Incident #</th>
+                  <th>Vehicle</th>
+                  <th>Status</th>
+                  <th>Last Known Location</th>
+                  <th>Reported</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (inc of incidents(); track inc.id) {
+                  <tr>
+                    <td>
+                      <div class="primary-cell">{{ inc.incidentNumber }}</div>
+                      <div class="muted">IMEI: {{ inc.deviceImei || '—' }}</div>
+                    </td>
+                    <td>
+                      <div class="primary-cell">{{ inc.vehicleName }}</div>
+                      <div class="muted">{{ inc.plateNumber }}</div>
+                    </td>
+                    <td>
+                      <span
+                        class="pill"
+                        [class.pill-danger]="inc.status === 'Open'"
+                        [class.pill-warn]="inc.status === 'Investigating' || inc.status === 'RecoveryInProgress'"
+                        [class.pill-ok]="inc.status === 'Recovered' || inc.status === 'Closed'">
+                        {{ inc.status }}
+                      </span>
+                    </td>
+                    <td class="muted">
+                      {{ inc.lastKnownAddress || (inc.lastKnownLatitude ? (inc.lastKnownLatitude + ', ' + inc.lastKnownLongitude) : 'Unavailable') }}
+                    </td>
+                    <td class="muted">{{ inc.reportedAt | date:'short' }}</td>
+                    <td class="actions-cell">
+                      @if (inc.status === 'Open') {
+                        <button class="btn-sm" (click)="markIncident(inc.id, 'RecoveryInProgress')">Dispatch Recovery</button>
+                      }
+                      @if (inc.status !== 'Recovered' && inc.status !== 'Closed') {
+                        <button class="btn-sm primary" (click)="markIncident(inc.id, 'Recovered')">Mark Recovered</button>
+                      }
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="6" class="empty">No theft incidents reported.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+
+        @if (tab() === 'deliveries') {
+          <div class="card">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Level</th>
+                  <th>Channel</th>
+                  <th>Recipient</th>
+                  <th>Status</th>
+                  <th>Attempts</th>
+                  <th>Created</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (d of deliveries(); track d.id) {
+                  <tr>
+                    <td><span class="pill">Level {{ d.escalationLevel }}</span></td>
+                    <td class="primary-cell">{{ d.channel }}</td>
+                    <td>{{ d.recipient }}</td>
+                    <td>{{ d.status }}</td>
+                    <td>{{ d.attemptCount }}</td>
+                    <td class="muted">{{ d.createdAt | date:'short' }}</td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="6" class="empty">No escalation deliveries queued yet.</td></tr>
                 }
               </tbody>
             </table>
@@ -215,6 +318,7 @@ import {
     .btn-refresh { background: #0f172a; color: #fff; border: 0; border-radius: 8px; padding: 9px 16px; font-weight: 600; cursor: pointer; }
     .btn-refresh:disabled { opacity: 0.6; cursor: default; }
     .error-banner { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; }
+    .notice-banner { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; }
     .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 20px; }
     .kpi-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 4px; }
     .kpi-label { font-size: 12px; color: #64748b; font-weight: 600; }
@@ -240,9 +344,11 @@ import {
     .score { font-weight: 700; color: #0f172a; }
     .btn-arm { border: 1px solid #cbd5e1; background: #fff; color: #334155; border-radius: 6px; padding: 5px 10px; font-size: 12px; font-weight: 600; cursor: pointer; }
     .btn-arm.armed { background: #0f766e; border-color: #0f766e; color: #fff; }
-    .actions-cell { display: flex; gap: 6px; }
+    .btn-stolen { border: 1px solid #fca5a5; background: #fef2f2; color: #b91c1c; border-radius: 6px; padding: 5px 10px; font-size: 12px; font-weight: 700; cursor: pointer; }
+    .actions-cell { display: flex; gap: 6px; flex-wrap: wrap; }
     .btn-sm { border: 1px solid #cbd5e1; background: #fff; border-radius: 6px; padding: 5px 10px; font-size: 12px; font-weight: 600; cursor: pointer; }
     .btn-sm.primary { background: #0f766e; border-color: #0f766e; color: #fff; }
+    .btn-sm.warn { background: #fef3c7; border-color: #fcd34d; color: #92400e; }
     .empty { text-align: center; padding: 28px; color: #94a3b8; }
   `]
 })
@@ -251,9 +357,12 @@ export class GuardianAiDashboardComponent implements OnInit {
 
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
-  readonly tab = signal<'vehicles' | 'alerts' | 'tamper'>('vehicles');
+  readonly notice = signal<string | null>(null);
+  readonly tab = signal<'vehicles' | 'alerts' | 'incidents' | 'deliveries' | 'tamper'>('vehicles');
   readonly overview = signal<GuardianOverview | null>(null);
   readonly alerts = signal<SecurityAlert[]>([]);
+  readonly incidents = signal<TheftIncident[]>([]);
+  readonly deliveries = signal<NotificationDelivery[]>([]);
   readonly tamperEvents = signal<DeviceTamperEvent[]>([]);
 
   ngOnInit(): void {
@@ -275,15 +384,10 @@ export class GuardianAiDashboardComponent implements OnInit {
       }
     });
 
-    this.guardian.getAlerts().subscribe({
-      next: (rows) => this.alerts.set(rows),
-      error: () => {}
-    });
-
-    this.guardian.getTamperEvents().subscribe({
-      next: (rows) => this.tamperEvents.set(rows),
-      error: () => {}
-    });
+    this.guardian.getAlerts().subscribe({ next: (rows) => this.alerts.set(rows), error: () => {} });
+    this.guardian.getIncidents().subscribe({ next: (rows) => this.incidents.set(rows), error: () => {} });
+    this.guardian.getDeliveries().subscribe({ next: (rows) => this.deliveries.set(rows), error: () => {} });
+    this.guardian.getTamperEvents().subscribe({ next: (rows) => this.tamperEvents.set(rows), error: () => {} });
   }
 
   toggleArm(v: GuardianVehicleSummary): void {
@@ -309,10 +413,38 @@ export class GuardianAiDashboardComponent implements OnInit {
     });
   }
 
+  reportStolen(v: GuardianVehicleSummary): void {
+    this.guardian.reportVehicleStolen({ vehicleId: v.vehicleId }).subscribe({
+      next: (inc) => {
+        this.notice.set(`Theft incident ${inc.incidentNumber} opened for ${v.plateNumber}.`);
+        this.tab.set('incidents');
+        this.loadAll();
+      },
+      error: () => this.error.set('Could not report vehicle stolen.')
+    });
+  }
+
+  markIncident(id: number, status: string): void {
+    this.guardian.updateIncident(id, { status }).subscribe({
+      next: () => this.loadAll(),
+      error: () => this.error.set('Could not update theft incident status.')
+    });
+  }
+
   acknowledge(id: number): void {
     this.guardian.acknowledgeAlert(id).subscribe({
       next: () => this.loadAll(),
       error: () => this.error.set('Could not acknowledge alert.')
+    });
+  }
+
+  escalate(id: number): void {
+    this.guardian.escalateAlert(id, 5).subscribe({
+      next: (steps) => {
+        this.notice.set(`Escalated alert #${id} across ${steps.length} delivery step(s).`);
+        this.loadAll();
+      },
+      error: () => this.error.set('Could not escalate alert.')
     });
   }
 

@@ -89,6 +89,59 @@ export interface DeviceTamperEvent {
   resolvedAt?: string | null;
 }
 
+export interface TheftIncident {
+  id: number;
+  tenantId: number;
+  incidentNumber: string;
+  vehicleId: number;
+  vehicleName: string;
+  plateNumber: string;
+  reportedByName?: string | null;
+  deviceImei?: string | null;
+  lastKnownLatitude?: number | null;
+  lastKnownLongitude?: number | null;
+  lastKnownAddress?: string | null;
+  reportedAt: string;
+  status: string;
+  assignedOperatorName?: string | null;
+  liveShareToken?: string | null;
+  liveShareExpiresAt?: string | null;
+  policeReportReference?: string | null;
+  recoveryNotes?: string | null;
+  closedAt?: string | null;
+}
+
+export interface NotificationDelivery {
+  id: number;
+  tenantId: number;
+  securityAlertId?: number | null;
+  theftIncidentId?: number | null;
+  channel: string;
+  escalationLevel: number;
+  recipient: string;
+  status: string;
+  attemptCount: number;
+  providerReference?: string | null;
+  lastAttemptAt?: string | null;
+  createdAt: string;
+}
+
+export interface EmergencyContact {
+  id: number;
+  tenantId: number;
+  vehicleId: number;
+  name: string;
+  relationship?: string | null;
+  phoneNumber: string;
+  whatsAppNumber?: string | null;
+  email?: string | null;
+  priorityOrder: number;
+  receiveSms: boolean;
+  receiveWhatsApp: boolean;
+  receiveVoiceCall: boolean;
+  isActive: boolean;
+}
+
 @Injectable({ providedIn: 'root' })
 export class GuardianAiService {
   private readonly http = inject(HttpClient);
@@ -125,6 +178,14 @@ export class GuardianAiService {
     return this.http.post<{ resolved: boolean }>(`${this.baseUrl}/alerts/${id}/resolve`, {});
   }
 
+  escalateAlert(id: number, targetLevel = 5): Observable<NotificationDelivery[]> {
+    return this.http.post<NotificationDelivery[]>(
+      `${this.baseUrl}/alerts/${id}/escalate`,
+      {},
+      { params: new HttpParams().set('targetLevel', String(targetLevel)) }
+    );
+  }
+
   getVehicleProfile(vehicleId: number): Observable<VehicleSecurityProfile> {
     return this.http.get<VehicleSecurityProfile>(`${this.baseUrl}/vehicles/${vehicleId}/profile`);
   }
@@ -145,5 +206,42 @@ export class GuardianAiService {
     }
   ): Observable<VehicleSecurityProfile> {
     return this.http.put<VehicleSecurityProfile>(`${this.baseUrl}/vehicles/${vehicleId}/profile`, body);
+  }
+
+  // Phase 2: Theft Incidents, Escalation Deliveries & Emergency Contacts
+  getIncidents(status?: string): Observable<TheftIncident[]> {
+    let params = new HttpParams();
+    if (status) params = params.set('status', status);
+    return this.http.get<TheftIncident[]>(`${this.baseUrl}/incidents`, { params });
+  }
+
+  reportVehicleStolen(body: { vehicleId: number; notes?: string; policeReportReference?: string }): Observable<TheftIncident> {
+    return this.http.post<TheftIncident>(`${this.baseUrl}/incidents/report-stolen`, body);
+  }
+
+  updateIncident(
+    id: number,
+    body: { status: string; assignedOperatorName?: string; policeReportReference?: string; recoveryNotes?: string }
+  ): Observable<TheftIncident> {
+    return this.http.patch<TheftIncident>(`${this.baseUrl}/incidents/${id}`, body);
+  }
+
+  getDeliveries(): Observable<NotificationDelivery[]> {
+    return this.http.get<NotificationDelivery[]>(`${this.baseUrl}/deliveries`);
+  }
+
+  getEmergencyContacts(vehicleId: number): Observable<EmergencyContact[]> {
+    return this.http.get<EmergencyContact[]>(`${this.baseUrl}/vehicles/${vehicleId}/emergency-contacts`);
+  }
+
+  addEmergencyContact(
+    vehicleId: number,
+    body: { name: string; relationship?: string; phoneNumber: string; whatsAppNumber?: string; priorityOrder?: number }
+  ): Observable<EmergencyContact> {
+    return this.http.post<EmergencyContact>(`${this.baseUrl}/vehicles/${vehicleId}/emergency-contacts`, body);
+  }
+
+  deleteEmergencyContact(contactId: number): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/emergency-contacts/${contactId}`);
   }
 }

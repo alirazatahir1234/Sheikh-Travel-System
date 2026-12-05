@@ -5,11 +5,13 @@ public static class GuardianPermissions
     public const string View = "Guardian.View";
     public const string Manage = "Guardian.Manage";
     public const string Acknowledge = "Guardian.Acknowledge";
+    public const string IncidentManage = "Guardian.IncidentManage";
 
     public static readonly string[] All =
     [
         View,
         Manage,
-        Acknowledge
+        Acknowledge,
+        IncidentManage
     ];
 }

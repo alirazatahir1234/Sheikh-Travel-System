@@ -222,6 +222,7 @@ public static class DatabaseMigrationRegistry
             M("NotificationDuplicateCleanupMigration", NotificationDuplicateCleanupMigration.ApplyAsync),
             M("SyncGpsDeviceManageAndMenuMigration", SyncGpsDeviceManageAndMenuMigration.ApplyAsync),
             M("GuardianAiPhase1Migration", GuardianAiPhase1Migration.ApplyAsync),
+            M("GuardianAiPhase2Migration", GuardianAiPhase2Migration.ApplyAsync),
             // After every schema migration: closes assignments left open twice / on deleted vehicles (fleet-v2 QA).
             M("FleetAssignmentRepairMigration", FleetAssignmentRepairMigration.ApplyAsync),
         ];
