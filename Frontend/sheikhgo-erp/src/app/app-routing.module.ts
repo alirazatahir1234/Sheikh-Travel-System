@@ -410,6 +410,13 @@ const routes: Routes = [
         data: { permissions: ['GPS.View', 'Gps.AlertView'] },
         loadChildren: () => import('./modules/gps-tracking/gps-tracking.module').then(m => m.GpsTrackingModule)
       },
+      {
+        path: 'guardian-ai',
+        canActivate: [permissionGuard],
+        data: { permissions: ['Guardian.View'] },
+        loadComponent: () => import('./features/guardian-ai/guardian-ai-dashboard.component').then(m => m.GuardianAiDashboardComponent),
+        title: 'SheikhGo Guardian AI'
+      },
       { path: 'tracking', redirectTo: 'gps-tracking/live', pathMatch: 'full' },
       {
         path: 'driver-allowance-rules',

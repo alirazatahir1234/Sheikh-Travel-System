@@ -93,6 +93,10 @@ public static class DependencyInjection
         services.AddScoped<IDriverPerformanceScoringRepository, DriverPerformanceScoringRepository>();
         services.AddScoped<IAlertModuleGate, SheikhTravelSystem.Infrastructure.Services.Gps.AlertModuleGate>();
         services.AddScoped<IGpsAlertWriter, SheikhTravelSystem.Infrastructure.Services.Gps.GpsAlertWriter>();
+        services.AddSingleton<SheikhTravelSystem.Application.Features.GuardianAi.Services.IGuardianRiskScorer,
+            SheikhTravelSystem.Infrastructure.Services.GuardianAi.GuardianRiskScorer>();
+        services.AddScoped<SheikhTravelSystem.Application.Features.GuardianAi.Services.IGuardianSecurityRepository,
+            SheikhTravelSystem.Infrastructure.Services.GuardianAi.GuardianSecurityRepository>();
         services.AddScoped<IGeofenceWorkspaceRepository, GeofenceWorkspaceRepository>();
         services.AddScoped<SheikhTravelSystem.Application.Features.GpsTracking.Services.IGeofenceAlertNotifier,
             SheikhTravelSystem.Infrastructure.Services.Gps.GeofenceAlertNotifier>();
