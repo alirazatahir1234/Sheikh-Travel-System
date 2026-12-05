@@ -10,6 +10,8 @@ class AppNotification {
     this.referenceId,
     this.priority = 2,
     this.isArchived = false,
+    this.channel,
+    this.templateKey,
   });
 
   final int id;
@@ -22,6 +24,8 @@ class AppNotification {
   final int? referenceId;
   final int priority;
   final bool isArchived;
+  final String? channel;
+  final String? templateKey;
 
   String get category {
     final m = (module ?? '').trim();
@@ -46,7 +50,7 @@ class AppNotification {
 
     return AppNotification(
       id: json['id'] as int? ?? 0,
-      title: json['title'] as String? ?? '',
+      title: collapseDuplicateTitlePrefix(json['title'] as String? ?? ''),
       message: json['message'] as String? ?? '',
       type: typeName,
       isRead: json['isRead'] as bool? ?? false,
@@ -55,8 +59,63 @@ class AppNotification {
       referenceId: json['referenceId'] as int?,
       priority: (json['priority'] as num?)?.toInt() ?? 2,
       isArchived: json['isArchived'] as bool? ?? false,
+      channel: json['channel'] as String?,
+      templateKey: json['templateKey'] as String?,
     );
   }
+
+  static String collapseDuplicateTitlePrefix(String raw) {
+    final trimmed = raw.trim();
+    final colon = trimmed.indexOf(':');
+    if (colon <= 0 || colon >= trimmed.length - 1) return trimmed;
+    final prefix = trimmed.substring(0, colon).trim();
+    final rest = trimmed.substring(colon + 1).trimLeft();
+    if (prefix.isNotEmpty && rest.toLowerCase().startsWith(prefix.toLowerCase())) {
+      final after = rest.substring(prefix.length);
+      if (after.isEmpty || !RegExp(r'^[a-zA-Z0-9]').hasMatch(after)) {
+        return rest;
+      }
+    }
+    return trimmed;
+  }
+
+  static List<AppNotification> dedupeChannelSiblings(List<AppNotification> items) {
+    final result = <AppNotification>[];
+    for (final candidate in items) {
+      final candidateChannel = (candidate.channel ?? 'InApp').trim().toLowerCase();
+      final candidateKey = _siblingKey(candidate);
+      final idx = result.indexWhere((existing) {
+        if (existing.id == candidate.id) return true;
+        final existingChannel = (existing.channel ?? 'InApp').trim().toLowerCase();
+        if (existingChannel == candidateChannel) return false;
+        if (_siblingKey(existing) != candidateKey) return false;
+        return existing.createdAt.difference(candidate.createdAt).inSeconds.abs() <= 60;
+      });
+      if (idx == -1) {
+        result.add(candidate);
+      } else if (_channelRank(candidate.channel) < _channelRank(result[idx].channel)) {
+        result[idx] = candidate;
+      }
+    }
+    return result;
+  }
+
+  static String _siblingKey(AppNotification item) {
+    final tk = (item.templateKey ?? '').trim();
+    final keyPart = (tk.isNotEmpty ? tk : item.title.trim()).toLowerCase();
+    return '${item.type}|${item.referenceId ?? 0}|$keyPart';
+  }
+
+  static int _channelRank(String? channel) =>
+      switch ((channel ?? 'InApp').trim().toLowerCase()) {
+        'inapp' => 0,
+        'browser' => 1,
+        'push' => 2,
+        'email' => 3,
+        'sms' => 4,
+        'whatsapp' => 5,
+        _ => 6,
+      };
 
   /// API stores UTC; values often arrive without a `Z` suffix. Treat bare timestamps as UTC.
   static DateTime parseApiDateTime(String? raw) {

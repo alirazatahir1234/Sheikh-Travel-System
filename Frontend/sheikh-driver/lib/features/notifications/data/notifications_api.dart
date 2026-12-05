@@ -62,10 +62,11 @@ class NotificationsApi {
     } else {
       list = const [];
     }
-    return list
+    final parsed = list
         .cast<Map<String, dynamic>>()
         .map(AppNotification.fromJson)
         .toList();
+    return AppNotification.dedupeChannelSiblings(parsed);
   }
 
   Future<int> unreadCount() async {

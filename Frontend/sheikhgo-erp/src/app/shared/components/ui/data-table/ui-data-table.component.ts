@@ -116,7 +116,9 @@ type TableRow = Record<string, unknown>;
       </div>
 
       @if (!loading() && pageCount() > 1) {
-        <div class="stb-table-footer flex items-center justify-between gap-3 border-t border-fleet-border px-5 py-3 text-sm">
+        <div
+          class="stb-table-footer flex items-center justify-between gap-3 border-t border-fleet-border px-5 py-3 text-sm"
+          [class.stb-table-footer--center]="paginationAlign() === 'center'">
           <span class="text-fleet-text-muted">
             Showing {{ rangeStart() }}–{{ rangeEnd() }} of {{ filteredRows().length }}
           </span>
@@ -144,6 +146,16 @@ type TableRow = Record<string, unknown>;
   styles: [`
     :host { display: block; min-width: 0; }
     mat-icon { display: inline-flex; align-items: center; justify-content: center; }
+    .stb-table-footer--center {
+      position: relative;
+      justify-content: flex-start;
+      min-height: 48px;
+    }
+    .stb-table-footer--center > div:last-child {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+    }
     @media (max-width: 767px) {
       .stb-table-footer {
         flex-direction: column;
@@ -152,6 +164,15 @@ type TableRow = Record<string, unknown>;
       .stb-table-footer > div:last-child {
         display: flex;
         justify-content: space-between;
+      }
+      .stb-table-footer--center {
+        align-items: center;
+      }
+      .stb-table-footer--center > div:last-child {
+        position: static;
+        align-self: center;
+        justify-content: center;
+        transform: none;
       }
     }
   `]
@@ -165,6 +186,7 @@ export class UiDataTableComponent {
   readonly searchable = input(false);
   readonly searchPlaceholder = input('Search...');
   readonly pageSize = input(10);
+  readonly paginationAlign = input<'start' | 'center' | 'end'>('end');
   readonly actionsLabel = input('Actions');
   readonly emptyIcon = input('inbox');
   readonly emptyTitle = input('No records found');

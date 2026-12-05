@@ -35,6 +35,10 @@ export class NotificationService implements OnDestroy {
 
   private pollSub: Subscription | null = null;
   private hub?: signalR.HubConnection;
+  /** title|message → time shown. One alert reaches us once per channel (InApp, Browser, Push). */
+  private readonly recentPopups = new Map<string, number>();
+  private static readonly POPUP_DEDUP_MS = 10_000;
+  private static readonly SIBLING_DEDUP_MS = 60_000;
 
   readonly unreadCount = this.unreadCount$.asObservable();
   readonly notifications = this.notifications$.asObservable();
@@ -90,7 +94,22 @@ export class NotificationService implements OnDestroy {
     if (filter.datePreset) params = params.set('datePreset', filter.datePreset);
     if (filter.failedOnly) params = params.set('failedOnly', true);
 
+    const dedupeInbox = !filter.channel && !filter.failedOnly;
+
     return this.http.get<PagedResult<AppNotification>>(this.base, { params }).pipe(
+      map(res => {
+        const normalized = (res.items ?? []).map(item => this.normalizeNotification(item));
+        if (!dedupeInbox) {
+          return { ...res, items: normalized };
+        }
+        const deduped = this.dedupeChannelSiblings(normalized);
+        const removed = normalized.length - deduped.length;
+        return {
+          ...res,
+          items: deduped,
+          totalCount: Math.max(deduped.length, (res.totalCount ?? 0) - removed)
+        };
+      }),
       catchError(err => {
         if (err instanceof HttpErrorResponse && err.status === 401) {
           this.onUnauthorized(err);
@@ -340,8 +359,7 @@ export class NotificationService implements OnDestroy {
       }
 
       if (payload?.kind === 'browser') {
-        void this.showBrowserToast(payload.title, payload.message);
-        this.toast.info(payload.message || '', payload.title || 'Notification');
+        this.popup(NotificationService.collapseDuplicateTitlePrefix(payload.title), payload.message);
         return;
       }
 
@@ -350,14 +368,15 @@ export class NotificationService implements OnDestroy {
         return;
       }
 
+      const normalized = this.normalizeNotification(payload);
       const current = this.notifications$.value;
-      if (!current.some(n => n.id === payload.id)) {
-        this.notifications$.next([payload, ...current].slice(0, 50));
+      if (!current.some(n => n.id === normalized.id)) {
+        const merged = this.dedupeChannelSiblings([normalized, ...current]).slice(0, 50);
+        this.notifications$.next(merged);
       }
       this.refreshUnreadCount();
-      this.realtime$.next(payload);
-      this.toast.info(payload.message || '', payload.title || 'Notification');
-      void this.showBrowserToast(payload.title, payload.message);
+      this.realtime$.next(normalized);
+      this.popup(normalized.title, normalized.message);
     });
 
     try {
@@ -371,6 +390,102 @@ export class NotificationService implements OnDestroy {
     if (!this.hub) return;
     try { await this.hub.stop(); } catch { /* ignore */ }
     this.hub = undefined;
+  }
+
+  /**
+   * One popup per alert: an in-page toast while the tab is visible, an OS notification when it
+   * is in the background. Copies of the same alert arriving on other channels are dropped.
+   */
+  popup(title?: string, message?: string, now = Date.now()): void {
+    const cleanTitle = NotificationService.collapseDuplicateTitlePrefix(title);
+    const key = `${cleanTitle}|${message ?? ''}`;
+    for (const [k, at] of this.recentPopups) {
+      if (now - at > NotificationService.POPUP_DEDUP_MS) this.recentPopups.delete(k);
+    }
+    if (this.recentPopups.has(key)) return;
+    this.recentPopups.set(key, now);
+
+    if (document.visibilityState === 'visible') {
+      this.toast.info(message || '', cleanTitle || 'Notification');
+    } else {
+      void this.showBrowserToast(cleanTitle, message);
+    }
+  }
+
+  static collapseDuplicateTitlePrefix(title?: string | null): string {
+    if (!title) return '';
+    const trimmed = title.trim();
+    const colon = trimmed.indexOf(':');
+    if (colon <= 0 || colon >= trimmed.length - 1) return trimmed;
+    const prefix = trimmed.slice(0, colon).trim();
+    const rest = trimmed.slice(colon + 1).trimStart();
+    if (prefix.length > 0 && rest.toLowerCase().startsWith(prefix.toLowerCase())) {
+      const after = rest.slice(prefix.length);
+      if (after.length === 0 || !/^[a-z0-9]/i.test(after)) {
+        return rest;
+      }
+    }
+    return trimmed;
+  }
+
+  private normalizeNotification(item: AppNotification): AppNotification {
+    return {
+      ...item,
+      title: NotificationService.collapseDuplicateTitlePrefix(item.title)
+    };
+  }
+
+  private static channelRank(channel?: string | null): number {
+    switch ((channel ?? 'InApp').trim().toLowerCase()) {
+      case 'inapp': return 0;
+      case 'browser': return 1;
+      case 'push': return 2;
+      case 'email': return 3;
+      case 'sms': return 4;
+      case 'whatsapp': return 5;
+      default: return 6;
+    }
+  }
+
+  /**
+   * Collapses multi-channel delivery copies (e.g. Sms, Push, Browser, InApp) of the same alert
+   * into a single canonical inbox item when viewing All Channels.
+   */
+  dedupeChannelSiblings(items: AppNotification[]): AppNotification[] {
+    const result: AppNotification[] = [];
+
+    for (const raw of items) {
+      const candidate = this.normalizeNotification(raw);
+      const candidateTime = Date.parse(candidate.createdAt || '');
+      const candidateKey = this.siblingKey(candidate);
+      const candidateChannel = (candidate.channel ?? 'InApp').trim().toLowerCase();
+
+      const existingIdx = result.findIndex(existing => {
+        if (existing.id === candidate.id) return true;
+        const existingChannel = (existing.channel ?? 'InApp').trim().toLowerCase();
+        if (existingChannel === candidateChannel) return false;
+        if (this.siblingKey(existing) !== candidateKey) return false;
+        const existingTime = Date.parse(existing.createdAt || '');
+        if (!Number.isFinite(candidateTime) || !Number.isFinite(existingTime)) return false;
+        return Math.abs(existingTime - candidateTime) <= NotificationService.SIBLING_DEDUP_MS;
+      });
+
+      if (existingIdx === -1) {
+        result.push(candidate);
+      } else if (
+        NotificationService.channelRank(candidate.channel) <
+        NotificationService.channelRank(result[existingIdx].channel)
+      ) {
+        result[existingIdx] = candidate;
+      }
+    }
+
+    return result;
+  }
+
+  private siblingKey(item: AppNotification): string {
+    const templateOrTitle = (item.templateKey?.trim() || item.title.trim()).toLowerCase();
+    return `${item.type}|${item.referenceId ?? 0}|${templateOrTitle}`;
   }
 
   private async showBrowserToast(title?: string, body?: string): Promise<void> {

@@ -360,37 +360,39 @@
 }
 
 .stb-help-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   background: var(--stb-rail-bg-elevated, #0B2438);
   border: 1px solid var(--stb-rail-border, rgba(148, 163, 184, 0.14));
-  border-radius: 12px;
-  padding: 12px;
+  border-radius: 10px;
+  padding: 6px 8px;
 }
 
 .stb-help-title {
-  font-size: 0.8rem;
-  font-weight: 700;
+  font-size: 0.72rem;
+  font-weight: 650;
   color: var(--stb-rail-text, #F8FAFC);
-  margin: 0 0 4px;
+  margin: 0;
+  white-space: nowrap;
 }
 
 .stb-help-copy {
-  margin: 0 0 10px;
-  font-size: 0.68rem;
-  line-height: 1.35;
-  color: var(--stb-rail-muted, #94A3B8);
+  display: none;
 }
 
 .stb-help-cta {
-  width: 100%;
   border: 0;
-  border-radius: 9px;
-  padding: 8px 10px;
+  border-radius: 7px;
+  padding: 5px 10px;
   font: inherit;
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   font-weight: 650;
   cursor: pointer;
   color: #06252d;
   background: var(--stb-rail-active, #14B8A6);
+  white-space: nowrap;
   transition: filter 0.15s ease, box-shadow 0.15s ease;
 
   &:hover {
@@ -562,10 +564,10 @@
   min-height: var(--stb-topbar-h);
   background: var(--stb-surface);
   border-bottom: 1px solid var(--stb-border);
-  padding: 8px 16px 8px 20px;
+  padding: 8px 14px 8px 16px;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   position: sticky;
   top: 0;
   /* Above page content/cards (rail=5); below mobile nav (90/100) and notif popups (1190+) */
@@ -575,15 +577,21 @@
   overflow: visible;
 }
 
+/* The History page has a full-height map and dock: keep the global search in normal flow there. */
+.stb-shell--gps-history .stb-topbar {
+  position: relative;
+  top: auto;
+}
+
 .stb-search {
-  flex: 1 1 auto;
-  min-width: 0;
+  flex: 1 1 220px;
+  min-width: 190px;
   max-width: 520px;
   height: 42px;
   background: var(--stb-surface-alt);
   border: 1px solid var(--stb-border);
   border-radius: 999px;
-  padding: 0 16px;
+  padding: 0 14px;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -628,10 +636,10 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   min-width: 0;
   height: 42px;
-  padding: 0 8px;
+  padding: 0 6px;
   box-sizing: border-box;
   color: var(--stb-text-muted);
 
@@ -639,7 +647,7 @@
     font-size: 18px;
     width: 18px;
     height: 18px;
-    flex-shrink: 0;
+    flex: 0 0 18px;
     opacity: 0.75;
     color: var(--stb-text-muted);
   }
@@ -648,7 +656,7 @@
     display: flex;
     flex-direction: column;
     justify-content: center;
-    align-items: flex-end;
+    align-items: flex-start;
     min-width: 0;
     gap: 1px;
   }
@@ -800,19 +808,19 @@
 .stb-topbar-actions {
   margin-left: auto;
   min-width: 0;
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   align-self: center;
   height: 42px;
-  gap: 4px;
+  gap: 6px;
 }
 
 .stb-icon-btn {
   color: var(--stb-text-muted);
   flex: 0 0 auto;
-  width: 40px !important;
-  height: 40px !important;
+  width: 38px !important;
+  height: 38px !important;
   padding: 0 !important;
   overflow: visible;
 
@@ -821,19 +829,32 @@
   }
 }
 
+.stb-notif-bell {
+  margin-right: 6px;
+}
+
 .stb-user-chip {
   display: inline-flex !important;
   align-items: center;
   align-self: center;
   gap: 8px;
-  padding: 3px 6px 3px 3px !important;
+  padding: 3px 8px 3px 4px !important;
   height: 42px;
   min-height: 42px;
-  max-width: min(260px, calc(100vw - 9rem));
+  max-width: 185px;
   min-width: 0 !important;
+  flex: 0 0 auto;
   border-radius: 999px !important;
   line-height: 1.15;
   box-sizing: border-box;
+
+  ::ng-deep .mdc-button__label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    max-width: 100%;
+  }
 
   .avatar {
     width: 36px;
@@ -1444,6 +1465,17 @@
 /* ---------- Notifications bell (panel styles live in global notification-popup.scss) ---------- */
 .stb-notif-bell {
   position: relative;
+
+  ::ng-deep .mat-badge-content {
+    top: -3px !important;
+    right: -2px !important;
+    min-width: 22px;
+    height: 18px;
+    line-height: 18px;
+    padding: 0 4px;
+    font-size: 10px;
+    font-weight: 700;
+  }
 
   &.has-unread ::ng-deep .mat-badge-content {
     animation: nc-badge-pulse 1.8s ease-in-out infinite;

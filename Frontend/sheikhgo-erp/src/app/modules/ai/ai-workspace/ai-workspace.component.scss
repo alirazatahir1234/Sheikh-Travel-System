@@ -1,4 +1,4 @@
-:host { display: flex; flex-direction: column; height: calc(100vh - var(--stb-topbar-h, 64px)); min-height: 560px; background: #f4f6f5; }
+:host { display: flex; flex-direction: column; height: calc(100dvh - var(--stb-topbar-h, 64px) - 40px); min-height: 520px; background: #f4f6f5; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .ws { flex: 1; min-height: 0; display: grid; grid-template-columns: 280px minmax(380px, 1fr) minmax(0, 1.2fr); }
 .ws__side { background: #fff; border-right: 1px solid #e2e7e5; padding: 16px 12px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
@@ -32,7 +32,7 @@
   .ws { grid-template-columns: 240px minmax(0, 1fr); }
   .ws__report { grid-column: 1 / -1; border-top: 1px solid #e2e7e5; }
   :host { height: auto; }
-  .ws__chat { min-height: 640px; }
+  .ws__chat { height: clamp(520px, 75dvh, 760px); min-height: 520px; }
 }
 @media (max-width: 767.98px) {
   .ws { grid-template-columns: 1fr; }

@@ -173,9 +173,26 @@ export interface RenderedFence {
   bounds(): google.maps.LatLngBounds | null;
 }
 
+/** Builds a circular DOM dot centred on an AdvancedMarkerElement's coordinate. */
+function circleDotElement(sizePx: number, fill: string, border: string, borderPx: number): HTMLDivElement {
+  const dot = document.createElement('div');
+  dot.style.cssText = [
+    `width:${sizePx}px`,
+    `height:${sizePx}px`,
+    'border-radius:50%',
+    `background:${fill}`,
+    `border:${borderPx}px solid ${border}`,
+    'box-sizing:border-box',
+    'box-shadow:0 1px 3px rgba(15,23,42,.28)',
+    'transform:translateY(50%)'
+  ].join(';');
+  return dot;
+}
+
 /** Draws one saved geofence. Returns a handle that redraws corridor bands on zoom and removes everything. */
 export function renderFence(map: google.maps.Map, shape: GeofenceShape, style: FenceStyle, onClick?: () => void): RenderedFence {
   const overlays: (google.maps.MVCObject & { setMap(m: google.maps.Map | null): void })[] = [];
+  const markers: google.maps.marker.AdvancedMarkerElement[] = [];
   const listeners: google.maps.MapsEventListener[] = [];
   const fillOpacity = style.reference ? 0.06 : style.active ? (style.restricted ? 0.16 : 0.2) : 0.07;
   const strokeOpacity = style.active ? 1 : 0.55;
@@ -236,14 +253,14 @@ export function renderFence(map: google.maps.Map, shape: GeofenceShape, style: F
     listen(polygon);
     overlays.push(polygon);
     if (dashed) overlays.push(dashedLine(map, path, style.color, weight, true, zIndex + 1, strokeOpacity));
-    if (style.selected && shape.areaType === 'polygon') {
+    if (style.selected && shape.areaType === 'polygon' && google.maps.marker?.AdvancedMarkerElement) {
       for (const p of path) {
-        overlays.push(new google.maps.Marker({
+        markers.push(new google.maps.marker.AdvancedMarkerElement({
           map,
           position: p,
-          clickable: false,
+          gmpClickable: false,
           zIndex: zIndex + 2,
-          icon: { path: google.maps.SymbolPath.CIRCLE, scale: 5, fillColor: '#fff', fillOpacity: 1, strokeColor: style.color, strokeWeight: 2 }
+          content: circleDotElement(10, '#ffffff', style.color, 2)
         }));
       }
     }
@@ -253,6 +270,7 @@ export function renderFence(map: google.maps.Map, shape: GeofenceShape, style: F
     remove(): void {
       for (const l of listeners) l.remove();
       for (const o of overlays) o.setMap(null);
+      for (const m of markers) m.map = null;
     },
     bounds(): google.maps.LatLngBounds | null {
       const b = shapeBounds(shape);
@@ -281,20 +299,19 @@ export const VEHICLE_TONE_COLORS: Record<VehicleTone, string> = {
   violation: '#dc2626'
 };
 
-export function vehicleMarker(map: google.maps.Map, position: LatLng, tone: VehicleTone, title: string): google.maps.Marker {
-  return new google.maps.Marker({
+export function vehicleMarker(
+  map: google.maps.Map,
+  position: LatLng,
+  tone: VehicleTone,
+  title: string
+): google.maps.marker.AdvancedMarkerElement {
+  const size = tone === 'violation' ? 16 : 14;
+  return new google.maps.marker.AdvancedMarkerElement({
     map,
     position,
     title,
     zIndex: tone === 'violation' ? 30 : 20,
-    icon: {
-      path: google.maps.SymbolPath.CIRCLE,
-      scale: tone === 'violation' ? 8 : 7,
-      fillColor: VEHICLE_TONE_COLORS[tone],
-      fillOpacity: 1,
-      strokeColor: '#ffffff',
-      strokeWeight: 3
-    }
+    content: circleDotElement(size, VEHICLE_TONE_COLORS[tone], '#ffffff', 3)
   });
 }
 

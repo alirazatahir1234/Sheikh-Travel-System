@@ -1,7 +1,7 @@
 .tenant-switcher {
   display: flex;
   align-items: center;
-  max-width: 220px;
+  max-width: 250px;
 }
 
 .tenant-switcher__field {
@@ -31,6 +31,6 @@
 
 @media (max-width: 767px) {
   .tenant-switcher {
-    max-width: 140px;
+    max-width: 148px;
   }
 }

@@ -18,7 +18,8 @@ public record NotificationCreateOptions(
     string? Phone = null,
     string? Module = null,
     IReadOnlyDictionary<string, string>? Variables = null,
-    IReadOnlyList<string>? Channels = null);
+    IReadOnlyList<string>? Channels = null,
+    bool? IsInboxVisible = null);
 
 public record ChannelSendRequest(
     int NotificationId,

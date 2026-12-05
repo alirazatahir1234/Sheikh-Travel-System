@@ -413,16 +413,15 @@
 }
 
 @media (max-width: 640px) {
-  .gps-subnav-link {
-    padding: 8px 10px;
-    font-size: 0.75rem;
-    gap: 4px;
+  .gps-subnav {
+    padding: 6px 18px;
+    mask-image: linear-gradient(to right, transparent 0, #000 18px, #000 calc(100% - 18px), transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 18px, #000 calc(100% - 18px), transparent 100%);
   }
 
-  .gps-subnav-link span {
-    max-width: 4.5rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  .gps-subnav-link {
+    padding: 8px 11px;
+    font-size: 0.78rem;
+    gap: 5px;
   }
 }

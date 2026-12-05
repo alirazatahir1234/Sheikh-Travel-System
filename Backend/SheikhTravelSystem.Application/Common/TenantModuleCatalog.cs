@@ -28,6 +28,12 @@ public static class TenantModuleCatalog
     /// <summary>Legacy menu entitlement key for <see cref="TravelAgencyModuleCode"/>.</summary>
     public const string TravelAgencyLegacyKey = "travel-agency";
 
+    /// <summary>CargoClear ERP — Cargo &amp; Customs Clearance Management. Opt-in; not in defaults.</summary>
+    public const string CargoClearanceModuleCode = "CARGO_CLEARANCE";
+
+    /// <summary>Legacy menu entitlement key for <see cref="CargoClearanceModuleCode"/>.</summary>
+    public const string CargoClearanceLegacyKey = "cargo-clearance";
+
     /// <summary>Major Fleet Alerts module — parent of per-type alert capabilities.</summary>
     public const string AlertsModuleCode = AlertModuleCatalog.AlertsModuleCode;
 
@@ -75,6 +81,7 @@ public static class TenantModuleCatalog
         new(GpsModuleCode, "Fleet Tracking", ["gps-tracking"]),
         new("RENTAL", "Vehicle Rental", ["rental"]),
         new(TravelAgencyModuleCode, "TravelNexus", [TravelAgencyLegacyKey]),
+        new(CargoClearanceModuleCode, "CargoClear ERP", [CargoClearanceLegacyKey]),
         // Roads/routes only — bookings & trips are separate opt-in modules.
         // TRIPS stays catalog-only under BOOKINGS (not listed here → not separately enableable).
         new(TravelRoutesModuleCode, "Routes", ["routes"]),

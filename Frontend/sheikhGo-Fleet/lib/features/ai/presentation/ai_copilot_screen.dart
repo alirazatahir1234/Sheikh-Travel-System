@@ -16,10 +16,14 @@ class AiCopilotScreen extends ConsumerStatefulWidget {
   ConsumerState<AiCopilotScreen> createState() => _AiCopilotScreenState();
 }
 
-class _AiCopilotScreenState extends ConsumerState<AiCopilotScreen> {
+class _AiCopilotScreenState extends ConsumerState<AiCopilotScreen>
+    with WidgetsBindingObserver {
   final _draftCtrl = TextEditingController();
   final _scrollCtrl = ScrollController();
   final _focusNode = FocusNode();
+
+  bool _stickToBottom = true;
+  double _lastBottomInset = 0;
 
   bool _bootLoading = true;
   bool _sending = false;
@@ -34,6 +38,9 @@ class _AiCopilotScreenState extends ConsumerState<AiCopilotScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _scrollCtrl.addListener(_onScrollChanged);
+    _focusNode.addListener(_onFocusChanged);
     final q = widget.initialPrompt?.trim();
     if (q != null && q.isNotEmpty) {
       _draftCtrl.text = q;
@@ -43,10 +50,47 @@ class _AiCopilotScreenState extends ConsumerState<AiCopilotScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _scrollCtrl.removeListener(_onScrollChanged);
+    _focusNode.removeListener(_onFocusChanged);
     _draftCtrl.dispose();
     _scrollCtrl.dispose();
     _focusNode.dispose();
     super.dispose();
+  }
+
+  void _onScrollChanged() {
+    if (!_scrollCtrl.hasClients) return;
+    final pos = _scrollCtrl.position;
+    _stickToBottom = (pos.maxScrollExtent - pos.pixels) < 96;
+  }
+
+  void _onFocusChanged() {
+    if (_focusNode.hasFocus) {
+      _stickToBottom = true;
+      _scrollToBottom(animate: true);
+    }
+  }
+
+  void _onDraftChanged(String _) {
+    if (_focusNode.hasFocus) {
+      _stickToBottom = true;
+      _scrollToBottom(animate: false);
+    }
+  }
+
+  @override
+  void didChangeMetrics() {
+    super.didChangeMetrics();
+    if (!mounted) return;
+    final view = View.maybeOf(context);
+    if (view == null) return;
+    final bottomInset = view.viewInsets.bottom;
+    final keyboardOpening = bottomInset > _lastBottomInset;
+    _lastBottomInset = bottomInset;
+    if (keyboardOpening && (_focusNode.hasFocus || _stickToBottom)) {
+      _scrollToBottom(animate: false);
+    }
   }
 
   Future<void> _bootstrap() async {
@@ -70,6 +114,9 @@ class _AiCopilotScreenState extends ConsumerState<AiCopilotScreen> {
         _health = results[0] as AiProviderHealth;
         _sessions = results[1] as List<AiChatSession>;
         _bootLoading = false;
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _focusNode.requestFocus();
       });
     } catch (e) {
       if (!mounted) return;
@@ -95,6 +142,9 @@ class _AiCopilotScreenState extends ConsumerState<AiCopilotScreen> {
       _draftCtrl.clear();
       _error = null;
       _suggestions = List.of(defaultAiSuggestions);
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focusNode.requestFocus();
     });
   }
 
@@ -189,12 +239,27 @@ class _AiCopilotScreenState extends ConsumerState<AiCopilotScreen> {
     await _send(overrideText: msg, confirmWrite: true);
   }
 
-  void _scrollToBottom() {
+  void _scrollToBottom({bool animate = true}) {
+    _stickToBottom = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_scrollCtrl.hasClients) return;
+      if (!mounted || !_scrollCtrl.hasClients) return;
       final max = _scrollCtrl.position.maxScrollExtent;
-      if (max <= 0) return;
-      _scrollCtrl.jumpTo(max);
+      if (animate && (max - _scrollCtrl.offset).abs() > 1) {
+        _scrollCtrl.animateTo(
+          max,
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+        );
+      } else if ((max - _scrollCtrl.offset).abs() > 0.5) {
+        _scrollCtrl.jumpTo(max);
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_scrollCtrl.hasClients || !_stickToBottom) return;
+        final settled = _scrollCtrl.position.maxScrollExtent;
+        if ((settled - _scrollCtrl.offset).abs() > 1) {
+          _scrollCtrl.jumpTo(settled);
+        }
+      });
     });
   }
 
@@ -315,7 +380,7 @@ class _AiCopilotScreenState extends ConsumerState<AiCopilotScreen> {
         ],
       ),
       body: _bootLoading
-          ? Center(child: SgBrandLoader())
+          ? const Center(child: SgBrandLoader())
           : Column(
               children: [
                 if (_health != null) _ProviderStrip(health: _health!),
@@ -468,10 +533,11 @@ class _AiCopilotScreenState extends ConsumerState<AiCopilotScreen> {
               child: TextField(
                 controller: _draftCtrl,
                 focusNode: _focusNode,
-                enabled: !_sending,
+                enabled: true,
                 minLines: 1,
                 maxLines: 4,
                 textInputAction: TextInputAction.send,
+                onChanged: _onDraftChanged,
                 onSubmitted: (_) => _send(),
                 decoration: InputDecoration(
                   hintText: 'Message SheikhGo AI Assistant…',

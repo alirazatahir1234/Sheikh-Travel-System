@@ -60,10 +60,10 @@ public static class IgnitionSmsAlertsMigration
 
         var templates = new (string Key, string Name, string Subject, string Body, string Channel)[]
         {
-            ("ignition_on_alert", "Ignition ON", "Ignition ON: {{title}}", "{{message}}", "InApp"),
-            ("ignition_on_alert", "Ignition ON", "Ignition ON: {{title}}", "{{message}}", "Sms"),
-            ("ignition_off_alert", "Ignition OFF", "Ignition OFF: {{title}}", "{{message}}", "InApp"),
-            ("ignition_off_alert", "Ignition OFF", "Ignition OFF: {{title}}", "{{message}}", "Sms"),
+            ("ignition_on_alert", "Ignition ON", "{{title}}", "{{message}}", "InApp"),
+            ("ignition_on_alert", "Ignition ON", "{{title}}", "{{message}}", "Sms"),
+            ("ignition_off_alert", "Ignition OFF", "{{title}}", "{{message}}", "InApp"),
+            ("ignition_off_alert", "Ignition OFF", "{{title}}", "{{message}}", "Sms"),
         };
 
         // TenantId is NOT NULL; UQ_NotificationTemplates_Key_Channel is global (Key+Channel).

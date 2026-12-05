@@ -285,6 +285,9 @@ export class GpsHistoryComponent implements OnInit, OnDestroy {
   // ---- workspace state ------------------------------------------------------------------------
 
   layers: HistoryMapLayers = { ...DEFAULT_WORKSPACE_PREFS.layers };
+  get activeLayerCount(): number {
+    return Object.values(this.layers).filter(Boolean).length;
+  }
   mapType: HistoryMapType = 'street';
   showTimeline = true;
   showDock = true;

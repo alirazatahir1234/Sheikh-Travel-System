@@ -97,6 +97,7 @@ import {
 import { apiErrorMessage } from '../../../../core/utils/api-error.util';
 import { VehicleListItem } from '../../../../core/models/vehicle.model';
 import { Branch, Department } from '../../../../core/models/platform.model';
+import { environment } from '../../../../../environments/environment';
 
 type PickerKind = 'vehicles' | 'branches' | 'departments' | 'drivers' | 'roles' | 'users';
 
@@ -1052,42 +1053,48 @@ export class GeofenceEditorComponent implements OnInit, AfterViewInit, OnDestroy
     try {
       const ok = await this.mapsLoader.load();
       if (!ok) throw new Error(this.mapsLoader.failureMessage || 'Google Maps failed to load.');
-      await this.mapsLoader.importLibrary('maps');
+      await Promise.all([
+        this.mapsLoader.importLibrary('maps'),
+        this.mapsLoader.importLibrary('marker')
+      ]);
       if (this.mapsLoader.authFailed) throw new Error(this.mapsLoader.failureMessage || 'Google Maps rejected the key.');
     } catch (err) {
       this.zone.run(() => (this.mapError = err instanceof Error ? err.message : 'Google Maps failed to load.'));
       return;
     }
 
-    const map = new google.maps.Map(this.mapEl.nativeElement, {
-      center: { lat: 31.52, lng: 74.35 },
-      zoom: 12,
-      renderingType: google.maps.RenderingType.RASTER,
-      mapTypeControl: false,
-      streetViewControl: false,
-      fullscreenControl: false,
-      zoomControl: true,
-      zoomControlOptions: { position: google.maps.ControlPosition.RIGHT_CENTER },
-      gestureHandling: 'greedy',
-      clickableIcons: false
+    let map!: google.maps.Map;
+    this.zone.runOutsideAngular(() => {
+      map = new google.maps.Map(this.mapEl!.nativeElement, {
+        center: { lat: 31.52, lng: 74.35 },
+        zoom: 12,
+        mapTypeControl: false,
+        streetViewControl: false,
+        fullscreenControl: false,
+        zoomControl: true,
+        zoomControlOptions: { position: google.maps.ControlPosition.RIGHT_CENTER },
+        gestureHandling: 'greedy',
+        clickableIcons: false,
+        mapId: (environment as { googleMapsMapId?: string }).googleMapsMapId?.trim() || 'DEMO_MAP_ID'
+      });
+      this.map = map;
+      this.layer = new EditableShapeLayer({
+        map,
+        onChange: shape => this.zone.run(() => this.onUserShapeChange(shape)),
+        onMeasure: (text, at) => this.zone.run(() => this.showMeasure(text, at))
+      });
+      this.drawTool = new GeofenceDrawTool({
+        map,
+        color: () => this.model.color,
+        corridorWidth: () => this.corridorWidth,
+        onHint: text => this.zone.run(() => (this.hint = text)),
+        onComplete: shape => this.zone.run(() => this.onShapeDrawn(shape))
+      });
+      if (typeof ResizeObserver !== 'undefined') {
+        this.resizeObserver = new ResizeObserver(() => triggerGmapResize(map));
+        this.resizeObserver.observe(this.mapEl!.nativeElement);
+      }
     });
-    this.map = map;
-    this.layer = new EditableShapeLayer({
-      map,
-      onChange: shape => this.zone.run(() => this.onUserShapeChange(shape)),
-      onMeasure: (text, at) => this.zone.run(() => this.showMeasure(text, at))
-    });
-    this.drawTool = new GeofenceDrawTool({
-      map,
-      color: () => this.model.color,
-      corridorWidth: () => this.corridorWidth,
-      onHint: text => this.zone.run(() => (this.hint = text)),
-      onComplete: shape => this.zone.run(() => this.onShapeDrawn(shape))
-    });
-    if (typeof ResizeObserver !== 'undefined') {
-      this.resizeObserver = new ResizeObserver(() => triggerGmapResize(map));
-      this.resizeObserver.observe(this.mapEl.nativeElement);
-    }
     this.zone.run(() => {
       this.mapReady = true;
       this.layer!.setStyle(this.model.color, this.model.bufferMeters);

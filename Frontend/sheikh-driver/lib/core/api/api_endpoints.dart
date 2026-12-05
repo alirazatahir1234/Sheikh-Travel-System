@@ -265,4 +265,15 @@ abstract class ApiEndpoints {
       '/ai/chat/sessions/$sessionId/messages';
   static const aiChatProviderHealth = '/ai/chat/provider-health';
   static const aiChatTools = '/ai/chat/tools';
+
+  // CargoClear ERP
+  static const cargoDashboardSummary = '/cargo-clearance/dashboard/summary';
+  static const cargoShipments = '/cargo-clearance/shipments';
+  static String cargoShipmentById(int id) => '/cargo-clearance/shipments/$id';
+  static String cargoShipmentTracking(int id) =>
+      '/cargo-clearance/shipments/$id/tracking';
+  static String cargoShipmentCustoms(int id) =>
+      '/cargo-clearance/shipments/$id/customs';
+  static String cargoDeliveryComplete(int deliveryId) =>
+      '/cargo-clearance/deliveries/$deliveryId/complete';
 }

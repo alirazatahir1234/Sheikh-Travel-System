@@ -55,10 +55,12 @@ export class LocalTimeContextService {
     })
       .formatToParts(d)
       .find(p => p.type === 'timeZoneName')?.value;
-    if (longOff && short && longOff !== short) {
+    const isDuplicateNumericOffset =
+      !!short && /^(GMT|UTC)[+-]?\d/i.test(short.trim());
+    if (longOff && short && longOff !== short && !isDuplicateNumericOffset) {
       return `${longOff} · ${short}`;
     }
-    return short || longOff || '';
+    return longOff || short || '';
   }
 
   /**

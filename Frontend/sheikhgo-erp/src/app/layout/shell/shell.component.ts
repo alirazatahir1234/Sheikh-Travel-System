@@ -269,7 +269,15 @@ export class ShellComponent implements OnInit, OnDestroy {
     const groupId = groupContainingRoute(menu, this.router.url);
     if (groupId) {
       this.expandedGroupIds = new Set([...this.expandedGroupIds, groupId]);
+      this.scrollActiveGroupIntoView();
     }
+  }
+
+  private scrollActiveGroupIntoView(): void {
+    setTimeout(() => {
+      const el = document.querySelector('.stb-rail-nav .stb-nav-group.is-active');
+      el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }, 60);
   }
 
   private initSearch(): void {
@@ -459,7 +467,7 @@ export class ShellComponent implements OnInit, OnDestroy {
       this.closeMobileNav();
     };
 
-    if (!this.sidebarExpanded || this.isMobileViewport()) {
+    if (!this.sidebarExpanded) {
       this.isSidebarHovering = true;
       this.expandedGroupIds = new Set([...this.expandedGroupIds, group.id]);
       navigateToPrimary();
@@ -467,12 +475,17 @@ export class ShellComponent implements OnInit, OnDestroy {
     }
 
     const next = new Set(this.expandedGroupIds);
-    if (next.has(group.id)) {
-      next.delete(group.id);
-    } else {
+    const expanding = !next.has(group.id);
+    if (expanding) {
       next.add(group.id);
+    } else {
+      next.delete(group.id);
     }
     this.expandedGroupIds = next;
+    if (expanding) {
+      const target = (event.currentTarget as HTMLElement | null)?.closest('.stb-nav-group');
+      setTimeout(() => target?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 40);
+    }
   }
 
   isItemActive(item: NavItem): boolean {
@@ -553,9 +566,15 @@ export class ShellComponent implements OnInit, OnDestroy {
   }
 
   /** Floating bubble: AI module on + permission/admin, and not already on /ai. */
+  get isGpsHistoryRoute(): boolean {
+    return this.router.url.split('?')[0].replace(/\/$/, '').endsWith('/gps-tracking/history');
+  }
+
   get showAiAssistantFab(): boolean {
     if (!this.aiAssistantAllowed || this.aiChatOpen) return false;
     if (this.isDriverUser) return false;
+    // The history workspace already has the AI launcher in the top bar; keep its map and timeline clear.
+    if (this.isGpsHistoryRoute) return false;
     return !this.isAiRoute(this.router.url);
   }
 

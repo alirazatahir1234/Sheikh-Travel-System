@@ -77,6 +77,14 @@ export class UiChartComponent implements AfterViewInit, OnDestroy {
   }
 
   private defaultOptions(): UiChartOptions {
+    const isCircular = this.type() === 'doughnut' || this.type() === 'pie';
+    if (isCircular) {
+      return {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } }
+      };
+    }
     return {
       responsive: true,
       maintainAspectRatio: false,

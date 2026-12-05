@@ -1,10 +1,13 @@
 import {
   AfterViewChecked,
+  AfterViewInit,
   Component,
   ElementRef,
   EventEmitter,
   HostBinding,
+  HostListener,
   Input,
+  NgZone,
   OnDestroy,
   OnInit,
   Output,
@@ -80,7 +83,7 @@ interface AiSuggestionCard {
   templateUrl: './ai-chat.component.html',
   styleUrls: ['./ai-chat.component.scss']
 })
-export class AiChatComponent implements OnInit, AfterViewChecked, OnDestroy {
+export class AiChatComponent implements OnInit, AfterViewInit, AfterViewChecked, OnDestroy {
   readonly aiUi = AI_ASSISTANT_UI;
 
   /** FAB slide-over embed — tighter host sizing. */
@@ -108,6 +111,7 @@ export class AiChatComponent implements OnInit, AfterViewChecked, OnDestroy {
   private stickToBottom = true;
   private contentObserver?: ResizeObserver;
   private observedContent: HTMLElement | null = null;
+  private observedPane: HTMLElement | null = null;
 
   readonly attachAccept = ATTACH_ACCEPT;
 
@@ -153,12 +157,19 @@ export class AiChatComponent implements OnInit, AfterViewChecked, OnDestroy {
   constructor(
     private ai: AiPlatformService,
     private toast: UiToastService,
-    private aiAssistantOpenSound: AiAssistantOpenSoundService
+    private aiAssistantOpenSound: AiAssistantOpenSoundService,
+    private hostEl: ElementRef<HTMLElement>,
+    private ngZone: NgZone
   ) {}
 
   ngOnInit(): void {
     this.aiAssistantOpenSound.notifyAssistantOpened();
     this.refresh();
+  }
+
+  ngAfterViewInit(): void {
+    this.ensureContentObserver();
+    this.focusComposer({ scrollToLatest: true, ensureVisible: true });
   }
 
   ngAfterViewChecked(): void {
@@ -169,6 +180,56 @@ export class AiChatComponent implements OnInit, AfterViewChecked, OnDestroy {
     this.contentObserver?.disconnect();
     this.contentObserver = undefined;
     this.observedContent = null;
+    this.observedPane = null;
+  }
+
+  @HostListener('document:keydown', ['$event'])
+  onDocumentKeydown(event: KeyboardEvent): void {
+    if (this.accessDeniedMessage) return;
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+    if (!event.key || event.key.length !== 1) return;
+    if (this.hostEl.nativeElement.closest?.('[hidden], .mat-mdc-tab-body:not(.mat-mdc-tab-body-active)')) return;
+
+    const composerEl = this.composerInput?.nativeElement;
+    if (!composerEl || composerEl.disabled) return;
+
+    const active = (typeof document !== 'undefined' ? document.activeElement : null) as HTMLElement | null;
+    if (active === composerEl) return;
+    if (active) {
+      const tag = active.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || active.isContentEditable) {
+        return;
+      }
+      if (event.key === ' ' && active.matches?.('button, a, [role="button"], [tabindex]')) {
+        return;
+      }
+    }
+    if (
+      typeof document !== 'undefined'
+      && document.querySelector('.cdk-overlay-pane [role="dialog"], .cdk-overlay-pane [role="menu"], .cdk-overlay-pane [role="listbox"]')
+    ) {
+      return;
+    }
+
+    composerEl.focus({ preventScroll: true });
+    const end = composerEl.value.length;
+    composerEl.setSelectionRange(end, end);
+    this.stickToBottom = true;
+    this.ensureComposerVisible();
+    this.scrollToBottom();
+  }
+
+  onComposerFocus(): void {
+    this.stickToBottom = true;
+    this.ensureComposerVisible();
+    this.scrollToBottom();
+  }
+
+  onComposerInput(): void {
+    this.syncComposerHeight();
+    this.stickToBottom = true;
+    this.ensureComposerVisible();
+    this.scrollToBottom();
   }
 
   /** Track whether the user is near the bottom so widget growth can re-pin. */
@@ -321,10 +382,14 @@ export class AiChatComponent implements OnInit, AfterViewChecked, OnDestroy {
     this.sessionId = null;
     this.messages = [];
     this.draft = '';
+    if (this.composerInput) {
+      this.composerInput.nativeElement.value = '';
+      this.composerInput.nativeElement.style.height = '';
+    }
     this.pendingFiles = [];
     this.pendingAction = null;
     this.suggestions = [...this.defaultSuggestions];
-    queueMicrotask(() => this.composerInput?.nativeElement?.focus());
+    this.focusComposer({ scrollToLatest: true, ensureVisible: true });
   }
 
   openSession(session: AiChatSession): void {
@@ -344,6 +409,7 @@ export class AiChatComponent implements OnInit, AfterViewChecked, OnDestroy {
           this.suggestions = followUps;
         }
         this.scrollToBottom();
+        this.focusComposerIfIdle();
       },
       error: () => this.toast.error('Could not load messages')
     });
@@ -373,6 +439,7 @@ export class AiChatComponent implements OnInit, AfterViewChecked, OnDestroy {
       if (this.pendingFiles.some(f => f.name === file.name && f.size === file.size)) continue;
       this.pendingFiles = [...this.pendingFiles, file];
     }
+    this.focusComposer({ scrollToLatest: true, ensureVisible: true });
   }
 
   removePendingFile(index: number): void {
@@ -385,7 +452,7 @@ export class AiChatComponent implements OnInit, AfterViewChecked, OnDestroy {
   }
 
   onComposerKeydown(event: KeyboardEvent): void {
-    if (event.key === 'Enter' && !event.shiftKey) {
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
       event.preventDefault();
       this.send();
     }
@@ -412,11 +479,16 @@ export class AiChatComponent implements OnInit, AfterViewChecked, OnDestroy {
     });
     if (!confirmWrite) {
       this.draft = '';
+      if (this.composerInput) {
+        this.composerInput.nativeElement.value = '';
+        this.composerInput.nativeElement.style.height = '';
+      }
       this.pendingFiles = [];
     }
 
     this.sending = true;
     this.scrollToBottom();
+    this.focusComposer({ scrollToLatest: true, ensureVisible: true });
 
     if (this.useAssistant && !confirmWrite) {
       const question = text || displayText;
@@ -472,6 +544,7 @@ export class AiChatComponent implements OnInit, AfterViewChecked, OnDestroy {
     });
     this.reloadSessionsQuietly();
     this.scrollToBottom();
+    this.focusComposerIfIdle();
   }
 
   private shouldShowPeriod(res: AiAssistantQueryResponse): boolean {
@@ -532,6 +605,7 @@ export class AiChatComponent implements OnInit, AfterViewChecked, OnDestroy {
     }
     this.reloadSessionsQuietly();
     this.scrollToBottom();
+    this.focusComposerIfIdle();
   }
 
   private loadPendingAction(sessionId: string): void {
@@ -569,16 +643,60 @@ export class AiChatComponent implements OnInit, AfterViewChecked, OnDestroy {
 
   private ensureContentObserver(): void {
     const content = this.messagesContent?.nativeElement ?? null;
-    if (!content || content === this.observedContent) return;
+    const pane = this.messagesPane?.nativeElement ?? null;
+    if (!content && !pane) return;
+    if (content === this.observedContent && pane === this.observedPane) return;
     this.contentObserver?.disconnect();
     this.observedContent = content;
+    this.observedPane = pane;
     if (typeof ResizeObserver === 'undefined') return;
-    this.contentObserver = new ResizeObserver(() => {
-      if (this.stickToBottom) {
-        this.scrollToBottom(false);
-      }
+    this.ngZone.runOutsideAngular(() => {
+      this.contentObserver = new ResizeObserver(() => {
+        if (this.stickToBottom) {
+          this.scrollToBottom(false);
+        }
+      });
+      if (content) this.contentObserver.observe(content);
+      if (pane) this.contentObserver.observe(pane);
     });
-    this.contentObserver.observe(content);
+  }
+
+  private syncComposerHeight(): void {
+    const el = this.composerInput?.nativeElement;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = el.value ? `${Math.min(el.scrollHeight, 140)}px` : '';
+  }
+
+  private ensureComposerVisible(): void {
+    const el = this.composerInput?.nativeElement;
+    if (!el || typeof window === 'undefined') return;
+    const rect = el.getBoundingClientRect();
+    const vh = window.visualViewport?.height ?? window.innerHeight;
+    if (vh > 0 && (rect.bottom > vh || rect.top < 0)) {
+      el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+  }
+
+  private focusComposer(opts?: { scrollToLatest?: boolean; ensureVisible?: boolean }): void {
+    queueMicrotask(() => {
+      const el = this.composerInput?.nativeElement;
+      if (!el || el.disabled) return;
+      el.focus({ preventScroll: true });
+      const end = el.value.length;
+      el.setSelectionRange(end, end);
+      if (opts?.ensureVisible) this.ensureComposerVisible();
+      if (opts?.scrollToLatest) this.scrollToBottom();
+    });
+  }
+
+  private focusComposerIfIdle(): void {
+    if (typeof document === 'undefined') return;
+    const active = document.activeElement as HTMLElement | null;
+    if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT' || active.isContentEditable)) {
+      return;
+    }
+    this.focusComposer({ scrollToLatest: false, ensureVisible: false });
   }
 
   /**
@@ -592,13 +710,21 @@ export class AiChatComponent implements OnInit, AfterViewChecked, OnDestroy {
       return;
     }
 
-    requestAnimationFrame(() => {
-      const pane = this.messagesPane?.nativeElement;
-      if (pane) {
-        pane.scrollTop = pane.scrollHeight;
-        return;
-      }
-      this.scrollAnchor?.nativeElement?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    this.ngZone.runOutsideAngular(() => {
+      const apply = (): void => {
+        const pane = this.messagesPane?.nativeElement;
+        if (pane) {
+          pane.scrollTop = pane.scrollHeight;
+          return;
+        }
+        this.scrollAnchor?.nativeElement?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+      };
+      requestAnimationFrame(() => {
+        apply();
+        requestAnimationFrame(() => {
+          if (this.stickToBottom) apply();
+        });
+      });
     });
   }
 }

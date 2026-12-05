@@ -138,7 +138,13 @@ export class MenuService {
   }
 
   private fromApi(modules: MenuModuleDto[]): ResolvedMenu {
+    const isAlertsSidebarItem = (route?: string | null): boolean => {
+      const path = (route ?? '').split('?')[0].trim().toLowerCase();
+      return path === '/gps-tracking/alerts' || path.startsWith('/gps-tracking/alerts/');
+    };
+
     const groups: NavGroup[] = modules
+      .filter(module => module.id?.toLowerCase() !== 'alerts')
       .sort((a, b) => a.sortOrder - b.sortOrder)
       .map(module => ({
         id: module.id,
@@ -148,7 +154,9 @@ export class MenuService {
         items: module.items
           .sort((a, b) => a.sortOrder - b.sortOrder)
           .map(item => this.toNavItem(item))
-      }));
+          .filter(item => !isAlertsSidebarItem(item.route))
+      }))
+      .filter(group => group.items.length > 0);
 
     return { groups, standaloneItems: [], isDriverLayout: false };
   }

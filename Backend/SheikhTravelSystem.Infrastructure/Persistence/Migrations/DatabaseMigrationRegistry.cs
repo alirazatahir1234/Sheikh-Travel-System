@@ -55,6 +55,7 @@ public static class DatabaseMigrationRegistry
             M("TenantNormalizationMigration", TenantNormalizationMigration.ApplyAsync),
             M("PlatformSettingsMigration", PlatformSettingsMigration.ApplyAsync),
             M("NotificationLifecycleMigration", NotificationLifecycleMigration.ApplyAsync),
+            M("NotificationInboxVisibilityMigration", NotificationInboxVisibilityMigration.ApplyAsync),
             M("NotificationEmailTemplatesMigration", NotificationEmailTemplatesMigration.ApplyAsync),
             M("NotificationMessageSizeMigration", NotificationMessageSizeMigration.ApplyAsync),
             M("OrganizationDesignerMigration", OrganizationDesignerMigration.ApplyAsync),
@@ -212,6 +213,14 @@ public static class DatabaseMigrationRegistry
             M("FuelManagementFoundationMigration", FuelManagementFoundationMigration.ApplyAsync),
             M("FuelReadingPipelineMigration", FuelReadingPipelineMigration.ApplyAsync),
             M("FuelEventDetectionMigration", FuelEventDetectionMigration.ApplyAsync),
+            M("CargoClearanceFoundationMigration", CargoClearanceFoundationMigration.ApplyAsync),
+            M("CargoClearanceCustomsMigration", CargoClearanceCustomsMigration.ApplyAsync),
+            M("CargoClearanceFinanceMigration", CargoClearanceFinanceMigration.ApplyAsync),
+            M("CargoClearanceOperationsMigration", CargoClearanceOperationsMigration.ApplyAsync),
+            M("CargoClearancePlanGrantMigration", CargoClearancePlanGrantMigration.ApplyAsync),
+            M("RemoveAlertsSidebarMenuMigration", RemoveAlertsSidebarMenuMigration.ApplyAsync),
+            M("NotificationDuplicateCleanupMigration", NotificationDuplicateCleanupMigration.ApplyAsync),
+            M("SyncGpsDeviceManageAndMenuMigration", SyncGpsDeviceManageAndMenuMigration.ApplyAsync),
             // After every schema migration: closes assignments left open twice / on deleted vehicles (fleet-v2 QA).
             M("FleetAssignmentRepairMigration", FleetAssignmentRepairMigration.ApplyAsync),
         ];

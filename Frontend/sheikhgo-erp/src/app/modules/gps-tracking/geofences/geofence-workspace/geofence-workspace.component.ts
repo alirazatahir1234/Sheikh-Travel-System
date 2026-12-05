@@ -78,6 +78,7 @@ import { toZonedDateInput } from '../../../../core/utils/zoned-time.util';
 import { VehicleLocation } from '../../../../core/models/gps-tracking.model';
 import { VehicleListItem } from '../../../../core/models/vehicle.model';
 import { Branch, Department } from '../../../../core/models/platform.model';
+import { environment } from '../../../../../environments/environment';
 
 export type GeofenceListFilter = 'all' | 'inside' | 'restricted' | 'unassigned' | 'inactive';
 export type WorkspaceTool = 'select' | GeofenceAreaType | 'measure';
@@ -274,7 +275,7 @@ export class GeofenceWorkspaceComponent implements OnInit, AfterViewInit, OnDest
 
   private map: google.maps.Map | null = null;
   private mapFences: MapFence[] = [];
-  private vehicleMarkers: google.maps.Marker[] = [];
+  private vehicleMarkers: google.maps.marker.AdvancedMarkerElement[] = [];
   private drawTool: GeofenceDrawTool | null = null;
   private measureTool: MeasureTool | null = null;
   private fittedOnce = false;
@@ -297,7 +298,9 @@ export class GeofenceWorkspaceComponent implements OnInit, AfterViewInit, OnDest
   }
 
   ngAfterViewInit(): void {
-    setTimeout(() => void this.initMap(), 0);
+    this.zone.runOutsideAngular(() => {
+      setTimeout(() => void this.initMap(), 0);
+    });
   }
 
   ngOnDestroy(): void {
@@ -772,37 +775,42 @@ export class GeofenceWorkspaceComponent implements OnInit, AfterViewInit, OnDest
     try {
       const ok = await this.mapsLoader.load();
       if (!ok) throw new Error(this.mapsLoader.failureMessage || 'Google Maps failed to load.');
-      await this.mapsLoader.importLibrary('maps');
+      await Promise.all([
+        this.mapsLoader.importLibrary('maps'),
+        this.mapsLoader.importLibrary('marker')
+      ]);
       if (this.mapsLoader.authFailed) throw new Error(this.mapsLoader.failureMessage || 'Google Maps rejected the key.');
     } catch (err) {
       this.zone.run(() => (this.mapError = err instanceof Error ? err.message : 'Google Maps failed to load.'));
       return;
     }
 
-    this.map = new google.maps.Map(this.mapEl.nativeElement, {
-      center: { lat: 31.52, lng: 74.35 },
-      zoom: 11,
-      renderingType: google.maps.RenderingType.RASTER,
-      mapTypeControl: false,
-      streetViewControl: false,
-      fullscreenControl: false,
-      zoomControl: true,
-      zoomControlOptions: { position: google.maps.ControlPosition.RIGHT_BOTTOM },
-      gestureHandling: 'greedy',
-      clickableIcons: false
+    this.zone.runOutsideAngular(() => {
+      this.map = new google.maps.Map(this.mapEl!.nativeElement, {
+        center: { lat: 31.52, lng: 74.35 },
+        zoom: 11,
+        mapTypeControl: false,
+        streetViewControl: false,
+        fullscreenControl: false,
+        zoomControl: true,
+        zoomControlOptions: { position: google.maps.ControlPosition.RIGHT_BOTTOM },
+        gestureHandling: 'greedy',
+        clickableIcons: false,
+        mapId: (environment as { googleMapsMapId?: string }).googleMapsMapId?.trim() || 'DEMO_MAP_ID'
+      });
+      this.drawTool = new GeofenceDrawTool({
+        map: this.map,
+        color: () => '#0f766e',
+        corridorWidth: () => 200,
+        onHint: text => this.zone.run(() => (this.hint = text)),
+        onComplete: shape => this.zone.run(() => this.onShapeDrawn(shape))
+      });
+      this.measureTool = new MeasureTool(this.map, () => this.zone.run(() => (this.hint = 'Click more points to extend the line. Pick Select to finish.')));
+      if (typeof ResizeObserver !== 'undefined') {
+        this.resizeObserver = new ResizeObserver(() => triggerGmapResize(this.map));
+        this.resizeObserver.observe(this.mapEl!.nativeElement);
+      }
     });
-    this.drawTool = new GeofenceDrawTool({
-      map: this.map,
-      color: () => '#0f766e',
-      corridorWidth: () => 200,
-      onHint: text => this.zone.run(() => (this.hint = text)),
-      onComplete: shape => this.zone.run(() => this.onShapeDrawn(shape))
-    });
-    this.measureTool = new MeasureTool(this.map, () => this.zone.run(() => (this.hint = 'Click more points to extend the line. Pick Select to finish.')));
-    if (typeof ResizeObserver !== 'undefined') {
-      this.resizeObserver = new ResizeObserver(() => triggerGmapResize(this.map));
-      this.resizeObserver.observe(this.mapEl.nativeElement);
-    }
     this.zone.run(() => {
       this.mapReady = true;
       this.renderFences();
@@ -929,7 +937,7 @@ export class GeofenceWorkspaceComponent implements OnInit, AfterViewInit, OnDest
   }
 
   private clearVehicleMarkers(): void {
-    for (const m of this.vehicleMarkers) m.setMap(null);
+    for (const m of this.vehicleMarkers) m.map = null;
     this.vehicleMarkers = [];
   }
 

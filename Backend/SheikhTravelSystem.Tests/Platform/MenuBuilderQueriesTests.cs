@@ -91,4 +91,65 @@ public class MenuBuilderQueriesTests
         allowed.Should().ContainSingle()
             .Which.Items.Should().ContainSingle(i => i.Route == "/platform/tenants");
     }
+
+    [Fact]
+    public void BuildUserMenu_omits_alerts_sidebar_module_and_route_even_when_visible_in_db()
+    {
+        var modules = new List<MenuBuilderQueries.ModuleRow>
+        {
+            new(1, "Alerts", "alerts", "notifications_active", 35, true, "Alerts", "Fleet alert events and rules", true),
+            new(2, "Fleet Tracking", "gps-tracking", "gps_fixed", 30, true, "Fleet Tracking", null, true)
+        };
+        var menus = new List<MenuBuilderQueries.MenuRow>
+        {
+            new(1, 1, null, "Alerts", "/gps-tracking/alerts", "notifications_active", "Gps.AlertView",
+                10, true, "Alerts", null, "Alerts", true, null, "ALERTS", true),
+            new(2, 2, null, "Alerts", "/gps-tracking/alerts", "notifications_active", "Gps.AlertView",
+                11, true, "Alerts", null, "Alerts", true, null, "ALERTS", true),
+            new(3, 2, null, "Live Map", "/gps-tracking/live", "my_location", "GPS.View",
+                1, true, "Live Map", null, "GPS", true, null, "GPS", true)
+        };
+
+        var result = MenuBuilderQueries.BuildUserMenu(
+            modules,
+            menus,
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Gps.AlertView", "GPS.View" },
+            ["gps-tracking", "alerts"],
+            new Dictionary<string, bool>(),
+            grantFullCatalog: true);
+
+        result.Should().ContainSingle()
+            .Which.Id.Should().Be("gps-tracking");
+        result[0].Items.Should().ContainSingle(i => i.Route == "/gps-tracking/live");
+    }
+
+    [Fact]
+    public void RemoveAlertsSidebarMenuMigration_runs_after_AlertsMenuMigration_and_before_FleetAssignmentRepair()
+    {
+        var names = SheikhTravelSystem.Infrastructure.Persistence.Migrations.DatabaseMigrationRegistry.All
+            .Select(m => m.Name)
+            .ToList();
+
+        var seedIndex = names.IndexOf("AlertsMenuMigration");
+        var removeIndex = names.IndexOf("RemoveAlertsSidebarMenuMigration");
+        var repairIndex = names.IndexOf("FleetAssignmentRepairMigration");
+
+        seedIndex.Should().BeGreaterThanOrEqualTo(0);
+        removeIndex.Should().BeGreaterThan(seedIndex);
+        repairIndex.Should().BeGreaterThan(removeIndex);
+    }
+
+    [Fact]
+    public void SyncGpsDeviceManageAndMenuMigration_runs_before_FleetAssignmentRepair()
+    {
+        var names = SheikhTravelSystem.Infrastructure.Persistence.Migrations.DatabaseMigrationRegistry.All
+            .Select(m => m.Name)
+            .ToList();
+
+        var syncIndex = names.IndexOf("SyncGpsDeviceManageAndMenuMigration");
+        var repairIndex = names.IndexOf("FleetAssignmentRepairMigration");
+
+        syncIndex.Should().BeGreaterThanOrEqualTo(0);
+        repairIndex.Should().BeGreaterThan(syncIndex);
+    }
 }

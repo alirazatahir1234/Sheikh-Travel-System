@@ -69,6 +69,8 @@ import '../../features/staff_fuel/presentation/staff_fuel_list_screen.dart';
 import '../../features/compliance/presentation/documents_entry_screen.dart';
 import '../../features/ev/presentation/ev_charging_screen.dart';
 import '../../features/reports/presentation/reports_hub_screen.dart';
+import '../../features/cargo_clearance/presentation/cargo_clearance_dashboard_screen.dart';
+import '../../features/cargo_clearance/presentation/cargo_shipment_detail_screen.dart';
 import '../../core/navigation/fleet_nav_config.dart';
 import '../../core/subscription/company_account_pause.dart';
 import '../../features/subscription/presentation/account_paused_screen.dart';
@@ -666,6 +668,18 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/legal/terms',
             builder: (_, __) =>
                 const LegalDocumentScreen(kind: LegalDocumentKind.terms),
+          ),
+          GoRoute(
+            path: '/cargo-clearance',
+            builder: (_, __) => const CargoClearanceDashboardScreen(),
+            routes: [
+              GoRoute(
+                path: 'shipments/:id',
+                builder: (_, state) => CargoShipmentDetailScreen(
+                  shipmentId: _idParam(state),
+                ),
+              ),
+            ],
           ),
         ],
       ),

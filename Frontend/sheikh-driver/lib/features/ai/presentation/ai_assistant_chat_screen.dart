@@ -27,7 +27,8 @@ class AiAssistantChatScreen extends ConsumerStatefulWidget {
       _AiAssistantChatScreenState();
 }
 
-class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
+class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen>
+    with WidgetsBindingObserver {
   /// Content column cap so tablets/desktop don't stretch bubbles edge to edge.
   static const _maxContentWidth = 820.0;
   static const _maxRecording = Duration(seconds: 60);
@@ -36,6 +37,9 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
   final _scrollCtrl = ScrollController();
   final _focusNode = FocusNode();
   final _speech = SpeechToText();
+
+  bool _stickToBottom = true;
+  double _lastBottomInset = 0;
 
   bool _sending = false;
   CancelToken? _chatCancel;
@@ -59,10 +63,17 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _scrollCtrl.addListener(_onScrollChanged);
+    _focusNode.addListener(_onFocusChanged);
     _bootstrap();
     final q = widget.initialPrompt?.trim();
     if (q != null && q.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _sendInitialIfNeeded(q));
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _focusNode.requestFocus();
+      });
     }
   }
 
@@ -74,6 +85,9 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _scrollCtrl.removeListener(_onScrollChanged);
+    _focusNode.removeListener(_onFocusChanged);
     _chatCancel?.cancel();
     _bootCancel?.cancel();
     _recordTimer?.cancel();
@@ -82,6 +96,40 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
     _scrollCtrl.dispose();
     _focusNode.dispose();
     super.dispose();
+  }
+
+  void _onScrollChanged() {
+    if (!_scrollCtrl.hasClients) return;
+    final pos = _scrollCtrl.position;
+    _stickToBottom = (pos.maxScrollExtent - pos.pixels) < 96;
+  }
+
+  void _onFocusChanged() {
+    if (_focusNode.hasFocus) {
+      _stickToBottom = true;
+      _scrollToBottom(animate: true);
+    }
+  }
+
+  void _onDraftChanged(String _) {
+    if (_focusNode.hasFocus) {
+      _stickToBottom = true;
+      _scrollToBottom(animate: false);
+    }
+  }
+
+  @override
+  void didChangeMetrics() {
+    super.didChangeMetrics();
+    if (!mounted) return;
+    final view = View.maybeOf(context);
+    if (view == null) return;
+    final bottomInset = view.viewInsets.bottom;
+    final keyboardOpening = bottomInset > _lastBottomInset;
+    _lastBottomInset = bottomInset;
+    if (keyboardOpening && (_focusNode.hasFocus || _stickToBottom)) {
+      _scrollToBottom(animate: false);
+    }
   }
 
   /// Health + sessions load in the background — the chat is usable at once and
@@ -139,6 +187,7 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
           break;
         }
       });
+      if (_stickToBottom) _scrollToBottom(animate: true);
     } catch (_) {}
   }
 
@@ -159,6 +208,9 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
       _draftCtrl.clear();
       _error = null;
       _suggestions = List.of(defaultAiSuggestions);
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focusNode.requestFocus();
     });
   }
 
@@ -386,12 +438,27 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
       ..showSnackBar(SnackBar(content: Text(msg), action: action));
   }
 
-  void _scrollToBottom() {
+  void _scrollToBottom({bool animate = true}) {
+    _stickToBottom = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_scrollCtrl.hasClients) return;
+      if (!mounted || !_scrollCtrl.hasClients) return;
       final max = _scrollCtrl.position.maxScrollExtent;
-      if (max <= 0) return;
-      _scrollCtrl.jumpTo(max);
+      if (animate && (max - _scrollCtrl.offset).abs() > 1) {
+        _scrollCtrl.animateTo(
+          max,
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+        );
+      } else if ((max - _scrollCtrl.offset).abs() > 0.5) {
+        _scrollCtrl.jumpTo(max);
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_scrollCtrl.hasClients || !_stickToBottom) return;
+        final settled = _scrollCtrl.position.maxScrollExtent;
+        if ((settled - _scrollCtrl.offset).abs() > 1) {
+          _scrollCtrl.jumpTo(settled);
+        }
+      });
     });
   }
 
@@ -830,12 +897,13 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
                       child: sgImeSafeTextField(
                         controller: _draftCtrl,
                         focusNode: _focusNode,
-                        enabled: !_sending,
+                        enabled: true,
                         readOnly: _recording,
                         minLines: 1,
                         maxLines: 5,
                         textInputAction: TextInputAction.send,
                         textCapitalization: TextCapitalization.sentences,
+                        onChanged: _onDraftChanged,
                         onSubmitted: (_) => _send(),
                         decoration: InputDecoration(
                           hintText: 'Ask SheikhGo AI anything…',

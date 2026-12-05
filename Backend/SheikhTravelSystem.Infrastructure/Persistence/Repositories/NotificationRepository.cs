@@ -81,6 +81,7 @@ public sealed class NotificationRepository(IDbConnectionFactory dbFactory) : INo
         if (isSent == true) where += " AND n.IsSent = 1";
         if (isSent == false) where += " AND n.IsSent = 0";
         if (!string.IsNullOrWhiteSpace(channel)) where += " AND n.Channel = @Channel";
+        else if (!failedOnly) where += " AND n.IsInboxVisible = 1";
         if (priority is not null) where += " AND n.Priority = @Priority";
         if (fromDate is not null) where += " AND n.CreatedAt >= @FromDate";
         if (toDate is not null) where += " AND n.CreatedAt <= @ToDate";
@@ -152,6 +153,7 @@ public sealed class NotificationRepository(IDbConnectionFactory dbFactory) : INo
     /// </summary>
     internal static NotificationDto MarkTimesUtc(NotificationDto n) => n with
     {
+        Title = NotificationChannels.CollapseDuplicateTitlePrefix(n.Title),
         CreatedAt = DateTime.SpecifyKind(n.CreatedAt, DateTimeKind.Utc),
         SentDate = n.SentDate is { } sent ? DateTime.SpecifyKind(sent, DateTimeKind.Utc) : null,
         ReadDate = n.ReadDate is { } read ? DateTime.SpecifyKind(read, DateTimeKind.Utc) : null
@@ -163,14 +165,14 @@ public sealed class NotificationRepository(IDbConnectionFactory dbFactory) : INo
         CancellationToken cancellationToken = default)
     {
         using var connection = dbFactory.CreateConnection();
-        // Unread matches GetUnreadCountAsync inbox channels (InApp/Browser/Push) so the
-        // dashboard badge, greeting, and notification widget never disagree.
+        // Unread matches GetUnreadCountAsync and GetPagedAsync(unreadOnly: true) using IsInboxVisible = 1
+        // so the dashboard badge, greeting, and notification inbox tabs never disagree.
         return await connection.QuerySingleAsync<NotificationStatsDto>(new CommandDefinition("""
             SELECT
                 ISNULL(SUM(CASE WHEN ISNULL(r.IsRead, n.IsRead) = 0
-                    AND ISNULL(n.Channel, 'InApp') IN ('InApp', 'Browser', 'Push')
+                    AND n.IsInboxVisible = 1
                     THEN 1 ELSE 0 END), 0) AS Unread,
-                COUNT(*) AS Total,
+                ISNULL(SUM(CASE WHEN n.IsInboxVisible = 1 THEN 1 ELSE 0 END), 0) AS Total,
                 ISNULL(SUM(CASE WHEN n.Channel = 'Email' THEN 1 ELSE 0 END), 0) AS Email,
                 ISNULL(SUM(CASE WHEN n.Channel = 'Sms' THEN 1 ELSE 0 END), 0) AS Sms,
                 ISNULL(SUM(CASE WHEN n.Channel = 'Push' THEN 1 ELSE 0 END), 0) AS Push,
@@ -207,7 +209,7 @@ public sealed class NotificationRepository(IDbConnectionFactory dbFactory) : INo
     {
         using var connection = dbFactory.CreateConnection();
         var channelFilter = string.IsNullOrWhiteSpace(channel)
-            ? "AND ISNULL(n.Channel, 'InApp') IN ('InApp', 'Browser', 'Push')"
+            ? "AND n.IsInboxVisible = 1"
             : "AND ISNULL(n.Channel, 'InApp') = @Channel";
 
         return await connection.ExecuteScalarAsync<int>(new CommandDefinition($"""

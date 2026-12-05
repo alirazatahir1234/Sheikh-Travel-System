@@ -1,0 +1,1182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SheikhGo Nexus — Pre-Seed Investor Presentation</title>
+<style>
+  @page { size: 1280px 720px; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    color: #071D2E;
+    background: #071D2E;
+  }
+  :root {
+    --navy: #071D2E;
+    --navy-elev: #0B273D;
+    --dark-teal: #0B5560;
+    --teal: #0D9488;
+    --teal-bright: #14B8A6;
+    --cyan: #22D3EE;
+    --green: #10B981;
+    --surface: #F4F8FA;
+    --card: #FFFFFF;
+    --slate: #334155;
+    --muted: #64748B;
+    --line: #D8E2EC;
+    --mint: #CCFBF1;
+    --mint-soft: #E6FFFA;
+  }
+
+  .slide {
+    width: 1280px;
+    height: 720px;
+    position: relative;
+    overflow: hidden;
+    background: var(--surface);
+    page-break-after: always;
+    break-after: page;
+    padding: 46px 68px 62px 76px;
+  }
+  .slide:last-child { page-break-after: auto; break-after: auto; }
+
+  /* SheikhGo left brand bar + top-right diagonal cyan/teal slash motif */
+  .slide::before {
+    content: "";
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 10px;
+    background: linear-gradient(180deg, var(--cyan) 0%, var(--teal-bright) 45%, var(--dark-teal) 100%);
+    z-index: 3;
+  }
+  .slash-bg {
+    position: absolute;
+    top: -120px; right: -140px;
+    width: 420px; height: 420px;
+    background: radial-gradient(circle, rgba(20,184,166,0.10) 0%, rgba(34,211,238,0.04) 50%, transparent 70%);
+    pointer-events: none;
+  }
+
+  /* Header wordmark bar on light slides */
+  .topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+  .kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    font-weight: 800;
+    letter-spacing: 2.2px;
+    text-transform: uppercase;
+    color: var(--teal);
+  }
+  .kicker::before {
+    content: "";
+    display: inline-block;
+    width: 22px; height: 3px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, var(--teal-bright), var(--cyan));
+  }
+  .wordmark-mini {
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: -0.3px;
+    color: var(--navy);
+  }
+  .wordmark-mini .go { color: var(--teal-bright); }
+  .wordmark-mini .subtag {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: var(--muted);
+    margin-left: 6px;
+    text-transform: uppercase;
+  }
+
+  h1 {
+    font-size: 36px;
+    line-height: 1.14;
+    font-weight: 800;
+    letter-spacing: -0.6px;
+    color: var(--navy);
+    margin-bottom: 6px;
+  }
+  h1 .accent { color: var(--teal); }
+  .sub {
+    font-size: 16.5px;
+    color: var(--slate);
+    margin-bottom: 22px;
+    max-width: 1060px;
+    line-height: 1.42;
+  }
+
+  /* Grid helpers */
+  .grid { display: grid; gap: 16px; }
+  .g2 { grid-template-columns: 1fr 1fr; }
+  .g3 { grid-template-columns: repeat(3, 1fr); }
+  .g4 { grid-template-columns: repeat(4, 1fr); }
+
+  /* Standard white card */
+  .card {
+    background: var(--card);
+    border-radius: 14px;
+    padding: 18px 20px;
+    border: 1px solid var(--line);
+    box-shadow: 0 2px 8px rgba(7, 29, 46, 0.04);
+  }
+  .card h3 {
+    font-size: 17px;
+    font-weight: 800;
+    margin-bottom: 6px;
+    color: var(--navy);
+  }
+  .card p, .card li {
+    font-size: 13.8px;
+    color: var(--slate);
+    line-height: 1.44;
+  }
+  .card ul { list-style: none; }
+  .card li {
+    padding-left: 20px;
+    position: relative;
+    margin-bottom: 5px;
+  }
+  .card li::before {
+    content: "✓";
+    position: absolute;
+    left: 0; top: 1px;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--green);
+    color: #fff;
+    font-size: 9.5px;
+    font-weight: 900;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+  }
+
+  /* SheikhGo Business-Card style Dark-Header Panel */
+  .panel {
+    background: var(--card);
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    box-shadow: 0 4px 12px rgba(7, 29, 46, 0.05);
+    display: flex;
+    flex-direction: column;
+  }
+  .panel-head {
+    background: linear-gradient(135deg, var(--navy) 0%, var(--navy-elev) 65%, var(--dark-teal) 100%);
+    padding: 14px 18px;
+    color: #fff;
+    border-bottom: 2px solid var(--teal-bright);
+  }
+  .panel-head .pkicker {
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 1.8px;
+    text-transform: uppercase;
+    color: var(--cyan);
+    margin-bottom: 2px;
+  }
+  .panel-head h3 {
+    font-size: 17px;
+    font-weight: 800;
+    color: #fff;
+    margin: 0;
+  }
+  .panel-body {
+    padding: 15px 18px;
+    flex: 1;
+  }
+  .panel-body ul { list-style: none; }
+  .panel-body li {
+    padding-left: 20px;
+    position: relative;
+    margin-bottom: 6px;
+    font-size: 13.6px;
+    color: var(--slate);
+    line-height: 1.42;
+  }
+  .panel-body li::before {
+    content: "✓";
+    position: absolute;
+    left: 0; top: 2px;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--green);
+    color: #fff;
+    font-size: 9.5px;
+    font-weight: 900;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Crisp SVG Icon badge */
+  .ic {
+    width: 38px; height: 38px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, var(--navy) 0%, var(--dark-teal) 100%);
+    border: 1px solid rgba(34,211,238,0.35);
+    color: var(--cyan);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 10px;
+  }
+  .ic svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Bottom teal-emerald banner (signature SheikhGo card back motif) */
+  .sg-banner {
+    background: linear-gradient(90deg, #0D9488 0%, #0B5560 55%, #071D2E 100%);
+    color: #fff;
+    border-radius: 12px;
+    padding: 12px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border: 1px solid rgba(34,211,238,0.35);
+  }
+
+  /* Pills & KPI numbers */
+  .pill {
+    display: inline-block;
+    font-size: 11.5px;
+    font-weight: 800;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--mint);
+    color: #0F766E;
+    white-space: nowrap;
+    letter-spacing: 0.3px;
+  }
+  .pill.cyan { background: rgba(34,211,238,0.16); color: var(--cyan); border: 1px solid rgba(34,211,238,0.35); }
+  .pill.navy { background: var(--navy); color: var(--cyan); }
+  .big {
+    font-size: 38px;
+    font-weight: 800;
+    color: var(--navy);
+    letter-spacing: -1px;
+    line-height: 1.08;
+    margin-bottom: 4px;
+  }
+  .big span { color: var(--teal); }
+
+  /* Tables */
+  table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 13.6px;
+    background: #fff;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+  }
+  th {
+    text-align: left;
+    background: var(--navy);
+    color: #fff;
+    padding: 10px 14px;
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    border-bottom: 2px solid var(--teal-bright);
+  }
+  td {
+    padding: 9px 14px;
+    border-bottom: 1px solid var(--line);
+    color: var(--slate);
+    vertical-align: middle;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr.us td {
+    background: var(--mint-soft);
+    color: var(--navy);
+    font-weight: 700;
+    border-top: 1.5px solid var(--teal-bright);
+  }
+
+  /* Dark slides (Cover & Ask) */
+  .dark {
+    background: radial-gradient(circle at 82% 18%, rgba(20,184,166,0.28) 0%, rgba(11,85,96,0.35) 32%, transparent 62%),
+                linear-gradient(135deg, #051523 0%, #071D2E 58%, #0B3B46 100%);
+    color: #fff;
+  }
+  .dark h1 { color: #fff; }
+  .dark .sub { color: #CBD5E1; }
+  .dark .kicker { color: var(--cyan); }
+
+  .bad-list li::before { content: "✕" !important; background: #DC2626 !important; }
+  /* Footer & footnotes */
+  .note {
+    font-size: 11px;
+    color: var(--muted);
+    position: absolute;
+    left: 76px; right: 68px; bottom: 50px;
+  }
+  .foot {
+    position: absolute;
+    left: 76px; right: 68px; bottom: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11.5px;
+    color: var(--muted);
+    border-top: 1px solid rgba(148,163,184,0.22);
+    padding-top: 7px;
+  }
+  .foot-brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 700;
+    color: var(--navy);
+  }
+  .foot-brand img { height: 20px; width: auto; }
+  .dark .foot { color: #94A3B8; border-top-color: rgba(148,163,184,0.16); }
+  .dark .foot-brand { color: #E2E8F0; }
+</style>
+</head>
+<body>
+
+<!-- ==================== SLIDE 1: COMPANY INTRODUCTION ==================== -->
+<section class="slide dark" style="padding: 0;">
+  <!-- Signature SheikhGo diagonal cyan-teal beam -->
+  <div style="position:absolute; right:-90px; top:-60px; width:540px; height:840px; transform:skewX(-22deg); background:linear-gradient(180deg, rgba(34,211,238,0.18) 0%, rgba(20,184,166,0.08) 55%, rgba(11,85,96,0.22) 100%); border-left:2px solid rgba(34,211,238,0.45);"></div>
+  <div style="position:relative; z-index:2; padding: 62px 80px 64px 86px; height:100%; display:flex; flex-direction:column; justify-content:space-between;">
+    <div style="display:flex; align-items:center; justify-content:space-between;">
+      <div style="display:flex; align-items:center; gap:18px;">
+        <img src="../../branding/business-card/sheikhgo-logo-vector.svg" style="height:82px; width:auto;" alt="SheikhGo Logo">
+        <div style="height:56px; width:2px; background:rgba(148,163,184,0.4);"></div>
+        <div>
+          <div style="font-size:34px; font-weight:900; letter-spacing:-0.6px; line-height:1;">Sheikh<span style="color:var(--cyan);">Go</span><sup style="font-size:14px; color:#94A3B8;">®</sup></div>
+          <div style="font-size:12px; letter-spacing:4.2px; color:#CBD5E1; font-weight:700; margin-top:5px;">TECHNOLOGIES</div>
+        </div>
+      </div>
+      <span class="pill cyan" style="font-size:12.5px; padding:6px 14px;">PRE-SEED INVESTOR DECK · DEC 2026</span>
+    </div>
+
+    <div style="max-width:860px; margin-top:8px;">
+      <div class="kicker" style="margin-bottom:12px;">CONCEPT • BUILD • LAUNCH • SCALE</div>
+      <h1 style="font-size:64px; line-height:1.05; margin-bottom:14px;">SheikhGo <span style="color:var(--cyan);">Nexus</span></h1>
+      <div style="font-size:26px; color:#E2E8F0; font-weight:600; margin-bottom:16px;">The Integrated AI Fleet &amp; Transport Operations ERP</div>
+      <p style="font-size:17.5px; color:#94A3B8; line-height:1.52; max-width:770px;">
+        One multi-tenant SaaS + GPS telematics ecosystem uniting vehicles, drivers, live tracking, fuel, maintenance, bookings, and finance — connecting the command office on the web to every driver on the road.
+      </p>
+    </div>
+
+    <div>
+      <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:14px; max-width:1080px; margin-bottom:26px;">
+        <div style="background:rgba(11,39,61,0.82); border:1px solid rgba(34,211,238,0.45); border-radius:12px; padding:14px 16px;">
+          <div style="font-size:11px; color:var(--cyan); font-weight:800; letter-spacing:1.4px; text-transform:uppercase;">Pre-Seed Ask</div>
+          <div style="font-size:26px; font-weight:900; color:#fff; margin-top:2px;">$250,000 USD</div>
+          <div style="font-size:12px; color:#94A3B8;">SAFE · 12-Month Runway</div>
+        </div>
+        <div style="background:rgba(11,39,61,0.72); border:1px solid rgba(148,163,184,0.25); border-radius:12px; padding:14px 16px;">
+          <div style="font-size:11px; color:#6EE7B7; font-weight:800; letter-spacing:1.4px; text-transform:uppercase;">Offering</div>
+          <div style="font-size:22px; font-weight:800; color:#fff; margin-top:4px;">SaaS + GPS HW</div>
+          <div style="font-size:12px; color:#94A3B8;">BYOD or 4G tracker bundle</div>
+        </div>
+        <div style="background:rgba(11,39,61,0.72); border:1px solid rgba(148,163,184,0.25); border-radius:12px; padding:14px 16px;">
+          <div style="font-size:11px; color:#6EE7B7; font-weight:800; letter-spacing:1.4px; text-transform:uppercase;">Target Market</div>
+          <div style="font-size:22px; font-weight:800; color:#fff; margin-top:4px;">PK → GCC → Global</div>
+          <div style="font-size:12px; color:#94A3B8;">EN/AR multi-region architecture</div>
+        </div>
+        <div style="background:rgba(11,39,61,0.72); border:1px solid rgba(148,163,184,0.25); border-radius:12px; padding:14px 16px;">
+          <div style="font-size:11px; color:#6EE7B7; font-weight:800; letter-spacing:1.4px; text-transform:uppercase;">Core Leadership</div>
+          <div style="font-size:22px; font-weight:800; color:#fff; margin-top:4px;">3-Partner Model</div>
+          <div style="font-size:12px; color:#94A3B8;">2 Founders + Strategic Partner</div>
+        </div>
+      </div>
+      <div style="display:flex; justify-content:space-between; font-size:12px; color:#94A3B8; border-top:1px solid rgba(148,163,184,0.18); padding-top:10px;">
+        <span>SheikhGo Technologies · https://sheikhgo.com · info@sheikhgo.com</span>
+        <span>Confidential Investor Presentation · 1 / 12</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 2: PROBLEM ==================== -->
+<section class="slide">
+  <div class="slash-bg"></div>
+  <div class="topbar">
+    <div class="kicker">02 · The Problem</div>
+    <div class="wordmark-mini">Sheikh<span class="go">Go</span>® <span class="subtag">Nexus</span></div>
+  </div>
+  <h1>Fleet operators run moving assets on <span class="accent">disconnected tools</span></h1>
+  <div class="sub">Small and mid-market fleets in emerging and GCC markets face a painful gap: global enterprise telematics are too costly and rigid, while local trackers offer dots on a map without operational control.</div>
+
+  <div class="grid g3">
+    <div class="card">
+      <div class="ic"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>
+      <h3>WhatsApp &amp; Phone Dispatch</h3>
+      <p>Trips and driver handovers happen in chat threads with zero structured lifecycle, SLA tracking, or dispute evidence.</p>
+    </div>
+    <div class="card">
+      <div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg></div>
+      <h3>Spreadsheet Compliance</h3>
+      <p>Vehicle fitness, permits, insurance, and driver licenses sit in static Excel files — causing missed renewals and roadside penalties.</p>
+    </div>
+    <div class="card">
+      <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.5-7-11a7 7 0 1 1 14 0c0 4.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></div>
+      <h3>Siloed GPS Alert Noise</h3>
+      <p>Standalone GPS portals flood managers with raw speed and ignition alerts unconnected to active trips, drivers, or customers.</p>
+    </div>
+    <div class="card">
+      <div class="ic"><svg viewBox="0 0 24 24"><path d="M3 22V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M3 22h14M15 10h2a2 2 0 0 1 2 2v4a2 2 0 0 0 2 2V8l-3-3"/><path d="M7 8h4"/></svg></div>
+      <h3>Invisible Fuel Leakage</h3>
+      <p>Paper fuel receipts are never reconciled against GPS distance and engine idle hours — hiding 5–15% avoidable fuel loss.</p>
+    </div>
+    <div class="card">
+      <div class="ic"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17v3h3l5.3-5.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2-2 2.5-2.5z"/></svg></div>
+      <h3>Reactive Breakdowns</h3>
+      <p>Repairs happen after roadside failures instead of odometer-based service schedules, driving up downtime and workshop spend.</p>
+    </div>
+    <div class="card">
+      <div class="ic"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg></div>
+      <h3>Unreconciled Trip Finance</h3>
+      <p>Bookings, customer collections, driver allowances, and maintenance costs live apart — operators cannot see true profit per trip.</p>
+    </div>
+  </div>
+
+  <div class="foot">
+    <span class="foot-brand"><img src="../../branding/business-card/sheikhgo-logo-vector.svg" alt="">SheikhGo Technologies · Fleet Operations ERP</span>
+    <span>2 / 12</span>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 3: SOLUTION ==================== -->
+<section class="slide">
+  <div class="slash-bg"></div>
+  <div class="topbar">
+    <div class="kicker">03 · The Solution</div>
+    <div class="wordmark-mini">Sheikh<span class="go">Go</span>® <span class="subtag">Nexus</span></div>
+  </div>
+  <h1>One Integrated <span class="accent">Fleet ERP</span> from Office to Road</h1>
+  <div class="sub">SheikhGo Nexus replaces fragmented portals, chats, and spreadsheets with a single operational system of record linking every vehicle, driver, trip, liter of fuel, and payment.</div>
+
+  <div style="display:grid; grid-template-columns: 1fr 58px 1fr; align-items:stretch; margin-bottom:18px;">
+    <div class="panel" style="border-color:#FECACA;">
+      <div class="panel-head" style="background:linear-gradient(135deg,#450A0A 0%,#7F1D1D 100%); border-bottom-color:#EF4444;">
+        <div class="pkicker" style="color:#FCA5A5;">FRAGMENTED STATUS QUO</div>
+        <h3>Disconnected Daily Chaos</h3>
+      </div>
+      <div class="panel-body" style="background:#FFFBFB;">
+        <ul class="bad-list">
+          <li style="color:#475569;"><b style="color:#7F1D1D;">Dispatch:</b> Ad-hoc WhatsApp groups &amp; phone chasing</li>
+          <li style="color:#475569;"><b style="color:#7F1D1D;">Records:</b> Scattered Excel driver &amp; vehicle sheets</li>
+          <li style="color:#475569;"><b style="color:#7F1D1D;">GPS:</b> Vendor-locked tracking portal separate from ops</li>
+          <li style="color:#475569;"><b style="color:#7F1D1D;">Field Logs:</b> Paper fuel slips &amp; unverified inspections</li>
+          <li style="color:#475569;"><b style="color:#7F1D1D;">Finance:</b> Manual billing with delayed cost visibility</li>
+        </ul>
+      </div>
+    </div>
+
+    <div style="display:flex; align-items:center; justify-content:center;">
+      <div style="width:42px; height:42px; border-radius:50%; background:var(--navy); color:var(--cyan); display:flex; align-items:center; justify-content:center; font-size:20px; font-weight:900; border:2px solid var(--teal-bright);">→</div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div class="pkicker">UNIFIED OPERATING SYSTEM</div>
+        <h3>With SheikhGo Nexus</h3>
+      </div>
+      <div class="panel-body">
+        <ul>
+          <li><b>Dispatch &amp; Trips:</b> End-to-end route, booking, and assignment workflow</li>
+          <li><b>Fleet Register:</b> Vehicles, drivers, permits &amp; compliance in one DB</li>
+          <li><b>Native Live GPS:</b> Hardware-agnostic map, geofences &amp; route replay</li>
+          <li><b>Mobile Field Execution:</b> Digital fuel logs, inspections, attendance &amp; SOS</li>
+          <li><b>Commercial Control:</b> Payments, settlements, allowances &amp; KPI analytics</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="sg-banner">
+    <div style="display:flex; gap:36px; align-items:center; font-size:14px;">
+      <span><b style="color:var(--cyan);">01 · WEB ERP</b> &nbsp;Command Center for Admins &amp; Dispatch</span>
+      <span><b style="color:var(--cyan);">02 · MOBILE APPS</b> &nbsp;Flutter Driver &amp; Manager Execution</span>
+      <span><b style="color:var(--cyan);">03 · TELEMATICS + AI</b> &nbsp;Live Traccar Ingest &amp; Smart Insights</span>
+    </div>
+  </div>
+
+  <div class="foot">
+    <span class="foot-brand"><img src="../../branding/business-card/sheikhgo-logo-vector.svg" alt="">SheikhGo Technologies · Fleet Operations ERP</span>
+    <span>3 / 12</span>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 4: PRODUCT ==================== -->
+<section class="slide">
+  <div class="slash-bg"></div>
+  <div class="topbar">
+    <div class="kicker">04 · The Product</div>
+    <div class="wordmark-mini">Sheikh<span class="go">Go</span>® <span class="subtag">Nexus</span></div>
+  </div>
+  <h1>SheikhGo Nexus: <span class="accent">Live Multi-Tenant Platform</span></h1>
+  <div class="sub">Core platform deployed at <b>sheikhgo.com</b> across 45+ screens, 171 database migrations, live SignalR telemetry, and 5 early operator workspaces — eliminating greenfield build risk.</div>
+
+  <div class="grid g3" style="margin-bottom:16px;">
+    <div class="panel">
+      <div class="panel-head">
+        <div class="pkicker">OFFICE CONTROL PLANE</div>
+        <h3>Angular Web Command ERP</h3>
+      </div>
+      <div class="panel-body">
+        <ul>
+          <li>Multi-branch vehicle &amp; driver registries</li>
+          <li>Bookings, routes, dispatch &amp; rental rates</li>
+          <li>Maintenance work orders, parts &amp; vendors</li>
+          <li>Role-based permissions &amp; tenant scoping</li>
+          <li>Scheduled PDF / Excel operational reports</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div class="pkicker">ROAD EXECUTION</div>
+        <h3>Flutter Driver &amp; Fleet Apps</h3>
+      </div>
+      <div class="panel-body">
+        <ul>
+          <li>Assigned trips, status updates &amp; attendance</li>
+          <li>Digital fuel receipts &amp; pre-trip inspections</li>
+          <li>Emergency SOS &amp; incident photo capture</li>
+          <li>Hive offline outbox for low-signal highways</li>
+          <li>Bilingual English &amp; Arabic (RTL) interface</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div class="pkicker">REALTIME TELEMATICS</div>
+        <h3>Traccar GPS &amp; SignalR Hub</h3>
+      </div>
+      <div class="panel-body">
+        <ul>
+          <li>Supports 4G/OBD trackers across major OEMs</li>
+          <li>Live vehicle map, playback &amp; trip timelines</li>
+          <li>Polygon/circle geofences &amp; speed alerts</li>
+          <li>Shareable live client shipment tracking links</li>
+          <li>Device install, transfer &amp; command center</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="display:flex; align-items:center; justify-content:space-between; gap:20px; padding:13px 20px; background:#fff;">
+    <span class="pill">BUILT FOR 6 VERTICALS</span>
+    <span style="font-size:13.8px; color:var(--slate); font-weight:600;">Logistics &amp; Distribution &nbsp;·&nbsp; Intercity Travel &amp; Bus Operators &nbsp;·&nbsp; Vehicle Rental &nbsp;·&nbsp; Corporate Transport &nbsp;·&nbsp; Municipal Fleets &nbsp;·&nbsp; GPS Hardware Dealers</span>
+  </div>
+
+  <div class="foot">
+    <span class="foot-brand"><img src="../../branding/business-card/sheikhgo-logo-vector.svg" alt="">SheikhGo Technologies · Fleet Operations ERP</span>
+    <span>4 / 12</span>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 5: PRODUCT FEATURES ==================== -->
+<section class="slide">
+  <div class="slash-bg"></div>
+  <div class="topbar">
+    <div class="kicker">05 · Product Features</div>
+    <div class="wordmark-mini">Sheikh<span class="go">Go</span>® <span class="subtag">Nexus</span></div>
+  </div>
+  <h1>Five Core Operational Pillars + <span class="accent">AI Intelligence</span></h1>
+  <div class="sub">Modular activation lets operators start with GPS + Core Fleet and unlock Fuel, Maintenance, Finance, and AI packs as they scale.</div>
+
+  <div class="grid g3">
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+        <div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="2.5"/></svg></div>
+        <span class="pill">LIVE</span>
+      </div>
+      <h3>1. GPS Tracking</h3>
+      <p>Realtime SignalR vehicle map, route history replay, custom geofences, overspeed/ignition alerts, device health, and client tracking links.</p>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+        <div class="ic"><svg viewBox="0 0 24 24"><path d="M4 20V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v15M3 20h13M15 9h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0V9l-3-3"/></svg></div>
+        <span class="pill">LIVE</span>
+      </div>
+      <h3>2. Fuel Management</h3>
+      <p>Mobile fuel log capture with odometer &amp; receipt photos, L/100 km efficiency benchmarking, idle loss visibility, and fuel spend analytics.</p>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+        <div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></div>
+        <span class="pill">LIVE</span>
+      </div>
+      <h3>3. Maintenance &amp; Parts</h3>
+      <p>Preventive service schedules, work orders, spare-parts stock &amp; transfers, vendor/workshop directory, and complete vehicle service history.</p>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+        <div class="ic"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
+        <span class="pill">LIVE</span>
+      </div>
+      <h3>4. Drivers &amp; Compliance</h3>
+      <p>Driver profiles, license &amp; document expiry tracking, shift/vehicle assignment board, safety &amp; violation scoring, and driver allowances.</p>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+        <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></div>
+        <span class="pill">LIVE + Q1 AR</span>
+      </div>
+      <h3>5. Finance &amp; Bookings</h3>
+      <p>Customer CRM, route pricing, bookings, payments, driver settlements, and cost-per-km reporting (automated tax invoicing completing in Q1).</p>
+    </div>
+
+    <div class="card" style="background:linear-gradient(135deg, var(--navy) 0%, var(--dark-teal) 100%); border-color:var(--teal-bright);">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+        <div class="ic" style="background:rgba(34,211,238,0.16);"><svg viewBox="0 0 24 24"><path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2L12 3z"/></svg></div>
+        <span class="pill cyan">MCP AI LAYER</span>
+      </div>
+      <h3 style="color:#fff;">6. AI Copilot &amp; SmartOps</h3>
+      <p style="color:#CBD5E1;">MCP-bridged AI Assistant grounded in tenant data for natural-language fleet Q&amp;A, smart trip assignment, and predictive maintenance alerts.</p>
+    </div>
+  </div>
+
+  <div class="foot">
+    <span class="foot-brand"><img src="../../branding/business-card/sheikhgo-logo-vector.svg" alt="">SheikhGo Technologies · Fleet Operations ERP</span>
+    <span>5 / 12</span>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 6: MARKET OPPORTUNITY ==================== -->
+<section class="slide">
+  <div class="slash-bg"></div>
+  <div class="topbar">
+    <div class="kicker">06 · Market Opportunity</div>
+    <div class="wordmark-mini">Sheikh<span class="go">Go</span>® <span class="subtag">Nexus</span></div>
+  </div>
+  <h1>A Fast-Growing <span class="accent">$30B+ Global Market</span></h1>
+  <div class="sub">Regulatory tracking mandates, rising fuel costs, and digital transformation are shifting commercial fleets from basic GPS trackers to unified cloud software.</div>
+
+  <div class="grid g4" style="margin-bottom:20px;">
+    <div class="card" style="border-top:4px solid var(--teal-bright);">
+      <div class="big"><span>$24–45B</span></div>
+      <h3>Global TAM</h3>
+      <p>Global fleet management market size (2025 industry estimates)</p>
+    </div>
+    <div class="card" style="border-top:4px solid var(--teal-bright);">
+      <div class="big"><span>11–19%</span></div>
+      <h3>Annual CAGR</h3>
+      <p>Sustained software-led growth projected into the early 2030s</p>
+    </div>
+    <div class="card" style="border-top:4px solid var(--cyan);">
+      <div class="big">~$1.9B</div>
+      <h3>MEA Fleet Software</h3>
+      <p>Middle East &amp; Africa fleet software spend led by logistics &amp; oil/gas</p>
+    </div>
+    <div class="card" style="border-top:4px solid var(--cyan);">
+      <div class="big">~$0.77B</div>
+      <h3>GCC Core SAM</h3>
+      <p>UAE &amp; Saudi Vision 2030 smart-mobility &amp; fleet mandates</p>
+    </div>
+  </div>
+
+  <div style="font-size:13px; font-weight:800; letter-spacing:1.4px; text-transform:uppercase; color:var(--navy); margin-bottom:10px;">Disciplined 3-Stage Geographic Expansion</div>
+  <div style="display:grid; grid-template-columns: 1fr 34px 1fr 34px 1fr; align-items:stretch;">
+    <div class="panel">
+      <div class="panel-head"><div class="pkicker">PHASE 1 · MONTHS 1–6</div><h3>Pakistan Beachhead</h3></div>
+      <div class="panel-body"><p style="font-size:13.5px; color:var(--slate); line-height:1.45;">Low-CAC proving ground with thousands of intercity bus, rental, and distribution fleets running manual ops. Build dense reference case studies.</p></div>
+    </div>
+    <div style="display:flex; align-items:center; justify-content:center; color:var(--teal); font-weight:900; font-size:22px;">→</div>
+    <div class="panel">
+      <div class="panel-head"><div class="pkicker">PHASE 2 · MONTHS 6–12</div><h3>UAE &amp; Saudi Arabia</h3></div>
+      <div class="panel-body"><p style="font-size:13.5px; color:var(--slate); line-height:1.45;">High-ARPU ($950–1,630+/mo) fleets via 4G tracker dealers &amp; direct B2B sales, backed by bilingual EN/AR UX and UAE WhatsApp presence.</p></div>
+    </div>
+    <div style="display:flex; align-items:center; justify-content:center; color:var(--teal); font-weight:900; font-size:22px;">→</div>
+    <div class="panel">
+      <div class="panel-head"><div class="pkicker">PHASE 3 · YEAR 2+</div><h3>UK, EU &amp; North America</h3></div>
+      <div class="panel-body"><p style="font-size:13.5px; color:var(--slate); line-height:1.45;">Partner-led global SaaS expansion through telematics resellers &amp; OEMs seeking an AI ERP layer at 30–40% below US enterprise majors.</p></div>
+    </div>
+  </div>
+
+  <div class="note">Sources: Fortune Business Insights, TBRC, Data Bridge &amp; Research Nester fleet management reports (2025–2026 indicative ranges).</div>
+  <div class="foot">
+    <span class="foot-brand"><img src="../../branding/business-card/sheikhgo-logo-vector.svg" alt="">SheikhGo Technologies · Fleet Operations ERP</span>
+    <span>6 / 12</span>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 7: BUSINESS MODEL ==================== -->
+<section class="slide">
+  <div class="slash-bg"></div>
+  <div class="topbar">
+    <div class="kicker">07 · Business Model</div>
+    <div class="wordmark-mini">Sheikh<span class="go">Go</span>® <span class="subtag">Nexus</span></div>
+  </div>
+  <h1>Recurring <span class="accent">SaaS + Hardware</span> &amp; Enterprise Tiers</h1>
+  <div class="sub">Hybrid monetization captures high-margin SaaS subscriptions (75–85% software gross margin) alongside 4G GPS hardware bundles and enterprise onboarding.</div>
+
+  <div style="display:grid; grid-template-columns: 1.38fr 1fr; gap:20px; align-items:start;">
+    <table>
+      <tr><th>Commercial Tier</th><th>Fleet Scope</th><th>Indicative Pricing (USD / Local)</th></tr>
+      <tr><td><b>Starter Fleet SaaS</b></td><td>1–25 vehicles</td><td><b>$450 – $750 / mo</b> &nbsp;(GCC ~AED 2.2K–3.2K)</td></tr>
+      <tr><td><b>Pro Operations SaaS</b></td><td>26–50 vehicles</td><td><b>$800 – $1,400 / mo</b> &nbsp;(GCC ~AED 3.5K–5.5K)</td></tr>
+      <tr><td><b>Enterprise Multi-Branch</b></td><td>51+ vehicles</td><td><b>From $1,500+ / mo</b> + custom SLA</td></tr>
+      <tr><td><b>Per-Vehicle (BYO Tracker)</b></td><td>Software only</td><td><b>$18 – $32</b> / vehicle / month</td></tr>
+      <tr><td><b>Per-Vehicle + 4G Hardware</b></td><td>SaaS + GPS rental</td><td><b>$28 – $45</b> / vehicle / month</td></tr>
+      <tr><td><b>PK Single-Tracker Annual</b></td><td>Entry AMC tier</td><td><b>PKR 8,000 – 10,000</b> / tracker / year (~$29–36)</td></tr>
+    </table>
+
+    <div class="grid" style="gap:12px;">
+      <div class="card" style="border-left:4px solid var(--teal-bright);">
+        <h3>AI &amp; Messaging Expansion</h3>
+        <p>AI Copilot &amp; SmartOps add-on at <b>$99–$299/mo</b> per tenant (or +$3–8/vehicle) plus high-volume WhatsApp/SMS alert packs.</p>
+      </div>
+      <div class="card" style="border-left:4px solid var(--cyan);">
+        <h3>Implementation &amp; Enterprise</h3>
+        <p>One-time onboarding, data migration, and training packages (<b>$2,200–$12,000</b>) that offset upfront customer acquisition cost.</p>
+      </div>
+      <div class="card" style="border-left:4px solid var(--navy);">
+        <h3>Target Unit Economics</h3>
+        <p>Mid-size 35-vehicle Pro tenant generates <b>~$12K–$18K ARR</b>; a 4% fuel saving typically pays back the subscription in &lt;30 days.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="note">Pricing bands derived from SheikhGo commercial proposals for USA, UAE/KSA, and Pakistan (Oct–Nov 2026); taxes, SIMs, and hardware quoted per SOW.</div>
+  <div class="foot">
+    <span class="foot-brand"><img src="../../branding/business-card/sheikhgo-logo-vector.svg" alt="">SheikhGo Technologies · Fleet Operations ERP</span>
+    <span>7 / 12</span>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 8: COMPETITION ==================== -->
+<section class="slide">
+  <div class="slash-bg"></div>
+  <div class="topbar">
+    <div class="kicker">08 · Competitive Landscape</div>
+    <div class="wordmark-mini">Sheikh<span class="go">Go</span>® <span class="subtag">Nexus</span></div>
+  </div>
+  <h1>Global Giants Overprice; <span class="accent">Local Portals Underdeliver</span></h1>
+  <div class="sub">SheikhGo Nexus occupies the open white space: full operational ERP + live GPS + AI at regional mid-market pricing without proprietary hardware lock-in.</div>
+
+  <table>
+    <tr>
+      <th style="width:19%;">Provider</th>
+      <th style="width:24%;">Primary Focus</th>
+      <th style="width:19%;">Reported Price</th>
+      <th>Limitation for Emerging &amp; GCC Operators</th>
+    </tr>
+    <tr>
+      <td><b>Samsara</b></td>
+      <td>Enterprise telematics &amp; AI cams</td>
+      <td>~$27–60 / veh / mo</td>
+      <td>36-month lock-in, proprietary hardware, no travel/booking ERP</td>
+    </tr>
+    <tr>
+      <td><b>Motive</b></td>
+      <td>US ELD trucking compliance</td>
+      <td>~$25–50 / veh / mo</td>
+      <td>Built for US DOT rules; $150–300 hardware; lacks commercial bookings</td>
+    </tr>
+    <tr>
+      <td><b>Verizon Connect</b></td>
+      <td>Carrier-grade fleet tracking</td>
+      <td>~$20–45 / veh / mo</td>
+      <td>North America/EU focus; multi-year contracts; rigid workflows</td>
+    </tr>
+    <tr>
+      <td><b>Geotab</b></td>
+      <td>OBD telematics via resellers</td>
+      <td>~$10–40 / veh / mo</td>
+      <td>Requires proprietary GO device; maintenance/ERP need paid add-ons</td>
+    </tr>
+    <tr>
+      <td><b>Fleetio</b></td>
+      <td>Maintenance &amp; asset admin</td>
+      <td>~$4–10 / veh / mo</td>
+      <td>No native live GPS tracking, dispatch bookings, or customer billing</td>
+    </tr>
+    <tr>
+      <td><b>Local GPS Vendors</b></td>
+      <td>GoTrack / SkyTrack / regional</td>
+      <td>PKR 8–10K / yr / dev</td>
+      <td>Map dots &amp; raw alerts only — zero ERP, maintenance, or AI</td>
+    </tr>
+    <tr class="us">
+      <td>SheikhGo Nexus</td>
+      <td>Unified ERP + Any GPS + AI</td>
+      <td>$18–32 / veh / mo</td>
+      <td>All-in-one Web + Mobile ERP, BYOD Traccar GPS, EN/AR, flexible contracts</td>
+    </tr>
+  </table>
+
+  <div class="note">Competitor pricing reflects publicly reported / reseller benchmark bands (2025–2026); enterprise quotes vary by contract term and camera/hardware bundles.</div>
+  <div class="foot">
+    <span class="foot-brand"><img src="../../branding/business-card/sheikhgo-logo-vector.svg" alt="">SheikhGo Technologies · Fleet Operations ERP</span>
+    <span>8 / 12</span>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 9: COMPETITIVE ADVANTAGE ==================== -->
+<section class="slide">
+  <div class="slash-bg"></div>
+  <div class="topbar">
+    <div class="kicker">09 · Competitive Advantage</div>
+    <div class="wordmark-mini">Sheikh<span class="go">Go</span>® <span class="subtag">Nexus</span></div>
+  </div>
+  <h1>Why SheikhGo Wins: <span class="accent">ERP + Open GPS + Grounded AI</span></h1>
+  <div class="sub">Telematics companies bolt shallow admin tools onto trackers. We built an enterprise operations backbone first — making every GPS ping and AI prompt actionable.</div>
+
+  <div class="grid g3" style="margin-bottom:16px;">
+    <div class="panel">
+      <div class="panel-head">
+        <div class="pkicker">MOAT 01 · UNIFIED DATA MODEL</div>
+        <h3>True Operational ERP</h3>
+      </div>
+      <div class="panel-body">
+        <p style="font-size:13.8px; color:var(--slate); line-height:1.48;">Vehicles, drivers, bookings, fuel, spare parts, and payments share one relational schema — unlocking real cost-per-km and customer profitability.</p>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div class="pkicker">MOAT 02 · ZERO HARDWARE LOCK-IN</div>
+        <h3>OEM-Agnostic GPS Layer</h3>
+      </div>
+      <div class="panel-body">
+        <p style="font-size:13.8px; color:var(--slate); line-height:1.48;">Powered by Traccar v6.14+, fleets can migrate existing trackers in hours or bundle new 4G hardware — cutting customer switching friction to near zero.</p>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div class="pkicker">MOAT 03 · CONTEXTUAL INTELLIGENCE</div>
+        <h3>MCP-Grounded Fleet AI</h3>
+      </div>
+      <div class="panel-body">
+        <p style="font-size:13.8px; color:var(--slate); line-height:1.48;">Our Model Context Protocol (MCP) bridge lets LLMs query live tenant fleet, trip, and maintenance records safely with role-aware guardrails.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid g4">
+    <div class="card">
+      <div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg></div>
+      <h3>GCC &amp; Regional Fit</h3>
+      <p>Native EN/AR support, WhatsApp workflows, and multi-currency readiness.</p>
+    </div>
+    <div class="card">
+      <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg></div>
+      <h3>Enterprise RBAC</h3>
+      <p>100+ granular JWT permissions across Super Admin, Dispatcher, and Driver roles.</p>
+    </div>
+    <div class="card">
+      <div class="ic"><svg viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg></div>
+      <h3>Partner-Ready</h3>
+      <p>White-label / dealer-friendly software layer above local GPS installers.</p>
+    </div>
+    <div class="card">
+      <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></div>
+      <h3>Capital Efficiency</h3>
+      <p>Pakistan engineering base delivers 4–5× more product velocity per dollar raised.</p>
+    </div>
+  </div>
+
+  <div class="foot">
+    <span class="foot-brand"><img src="../../branding/business-card/sheikhgo-logo-vector.svg" alt="">SheikhGo Technologies · Fleet Operations ERP</span>
+    <span>9 / 12</span>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 10: TECHNOLOGY ==================== -->
+<section class="slide">
+  <div class="slash-bg"></div>
+  <div class="topbar">
+    <div class="kicker">10 · Technology Architecture</div>
+    <div class="wordmark-mini">Sheikh<span class="go">Go</span>® <span class="subtag">Nexus</span></div>
+  </div>
+  <h1>Modern, Scalable <span class="accent">.NET 8 + Angular + Flutter</span> Stack</h1>
+  <div class="sub">Clean modular-monolith architecture built for reliability today and seamless extraction of high-throughput GPS and AI workers as vehicle count scales.</div>
+
+  <div style="display:grid; grid-template-columns: 1.35fr 1fr; gap:22px; align-items:stretch;">
+    <div style="display:flex; flex-direction:column; justify-content:space-between; background:#fff; border:1px solid var(--line); border-radius:14px; padding:18px 20px;">
+      <div class="grid g2" style="gap:12px;">
+        <div style="background:var(--surface); border:1px solid var(--line); border-left:4px solid #DD0031; border-radius:10px; padding:12px 14px;">
+          <div style="font-size:11px; font-weight:800; color:#DD0031; letter-spacing:1px;">WEB FRONTEND</div>
+          <div style="font-size:16px; font-weight:800; color:var(--navy);">Angular ERP Portal</div>
+          <div style="font-size:12.5px; color:var(--slate);">45+ role-scoped operational views · Leaflet maps</div>
+        </div>
+        <div style="background:var(--surface); border:1px solid var(--line); border-left:4px solid #0284C7; border-radius:10px; padding:12px 14px;">
+          <div style="font-size:11px; font-weight:800; color:#0284C7; letter-spacing:1px;">MOBILE APPS</div>
+          <div style="font-size:16px; font-weight:800; color:var(--navy);">Flutter (iOS &amp; Android)</div>
+          <div style="font-size:12.5px; color:var(--slate);">Driver &amp; Fleet shells · Hive offline sync · EN/AR</div>
+        </div>
+      </div>
+
+      <div style="text-align:center; font-size:12px; font-weight:800; color:var(--teal); letter-spacing:1.2px; padding:6px 0;">▲▼ &nbsp;HTTPS REST · JWT RBAC · SIGNALR REALTIME WEBSOCKETS &nbsp;▲▼</div>
+
+      <div style="background:linear-gradient(135deg, var(--navy) 0%, var(--dark-teal) 100%); border-radius:12px; padding:15px 18px; color:#fff; border:1px solid var(--teal-bright);">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-size:17px; font-weight:800;">ASP.NET Core (.NET 8) Clean Architecture API</span>
+          <span class="pill cyan">171 DB MIGRATIONS</span>
+        </div>
+        <div style="font-size:13px; color:#CBD5E1; margin-top:4px;">MediatR CQRS handlers · High-speed Dapper queries · Shared-schema TenantId isolation · Background workers</div>
+      </div>
+
+      <div style="text-align:center; font-size:12px; font-weight:800; color:var(--teal); letter-spacing:1.2px; padding:6px 0;">▼ &nbsp;DATA, TELEMATICS &amp; AI SERVICES &nbsp;▼</div>
+
+      <div class="grid g4" style="gap:10px;">
+        <div style="background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:10px; text-align:center;">
+          <div style="font-weight:800; font-size:14px; color:var(--navy);">SQL Server</div>
+          <div style="font-size:11.5px; color:var(--muted);">Transactional ERP</div>
+        </div>
+        <div style="background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:10px; text-align:center;">
+          <div style="font-weight:800; font-size:14px; color:var(--navy);">Traccar v6.14</div>
+          <div style="font-size:11.5px; color:var(--muted);">GPS TCP/UDP ingest</div>
+        </div>
+        <div style="background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:10px; text-align:center;">
+          <div style="font-weight:800; font-size:14px; color:var(--navy);">Redis Cache</div>
+          <div style="font-size:11.5px; color:var(--muted);">Fail-open speed layer</div>
+        </div>
+        <div style="background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:10px; text-align:center;">
+          <div style="font-weight:800; font-size:14px; color:var(--navy);">AI + MCP</div>
+          <div style="font-size:11.5px; color:var(--muted);">Multi-LLM tool bridge</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid" style="gap:11px;">
+      <div class="card" style="padding:14px 18px;">
+        <h3>Cloud &amp; CI/CD Ready</h3>
+        <p>Dockerized deployment across Azure &amp; Railway with automated Azure DevOps pipelines and sovereign-cloud portability for GCC tenders.</p>
+      </div>
+      <div class="card" style="padding:14px 18px;">
+        <h3>Proactive Security Audit</h3>
+        <p>45-route platform audit completed (Nov 2026); tenant query isolation, custom WAF domain, and MFA hardening tracked under SG-01..SG-49.</p>
+      </div>
+      <div class="card" style="padding:14px 18px;">
+        <h3>Adaptive Realtime Sync</h3>
+        <p>SignalR pushes live GPS positions and in-app notifications without wasteful browser polling; mobile apps queue updates offline.</p>
+      </div>
+      <div class="card" style="padding:14px 18px;">
+        <h3>Grounded AI Governance</h3>
+        <p>8-phase MCP architecture provides read-scoped catalog, analytics, and conversation context per tenant without cross-company data exposure.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">
+    <span class="foot-brand"><img src="../../branding/business-card/sheikhgo-logo-vector.svg" alt="">SheikhGo Technologies · Fleet Operations ERP</span>
+    <span>10 / 12</span>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 11: FOUNDING TEAM & OWNERSHIP ==================== -->
+<section class="slide">
+  <div class="slash-bg"></div>
+  <div class="topbar">
+    <div class="kicker">11 · Founding Team &amp; Ownership</div>
+    <div class="wordmark-mini">Sheikh<span class="go">Go</span>® <span class="subtag">Nexus</span></div>
+  </div>
+  <h1>Execution-First Founders &amp; <span class="accent">Clear Equity Structure</span></h1>
+  <div class="sub">Built in-house by a technical-commercial founding team, with dedicated equity reserved for a strategic 3rd co-founder to accelerate GCC &amp; enterprise growth.</div>
+
+  <div class="grid g3" style="margin-bottom:16px;">
+    <!-- Founder 1 -->
+    <div class="panel">
+      <div class="panel-head" style="display:flex; align-items:center; justify-content:space-between;">
+        <div>
+          <div class="pkicker">FOUNDER &amp; CEO</div>
+          <h3>Ali Raza Tahir</h3>
+        </div>
+        <div style="width:44px; height:44px; border-radius:50%; background:rgba(34,211,238,0.18); border:1.5px solid var(--cyan); display:flex; align-items:center; justify-content:center; font-weight:900; font-size:15px; color:var(--cyan);">ART</div>
+      </div>
+      <div class="panel-body">
+        <div style="display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
+          <span class="pill navy">70% Current Equity</span>
+          <span class="pill">35% w/ 3rd Partner</span>
+        </div>
+        <ul>
+          <li>Principal architect behind SheikhGo Nexus (.NET 8, Angular, Flutter, Traccar &amp; MCP AI)</li>
+          <li>Leads product vision, enterprise architecture, security audit &amp; investor relations</li>
+          <li>Founder of SheikhGo Technologies</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Founder 2 -->
+    <div class="panel">
+      <div class="panel-head" style="display:flex; align-items:center; justify-content:space-between;">
+        <div>
+          <div class="pkicker">CO-FOUNDER · OPERATIONS &amp; ENGINEERING</div>
+          <h3>Taqi Raza Tahir</h3>
+        </div>
+        <div style="width:44px; height:44px; border-radius:50%; background:rgba(20,184,166,0.22); border:1.5px solid var(--teal-bright); display:flex; align-items:center; justify-content:center; font-weight:900; font-size:15px; color:#6EE7B7;">TRT</div>
+      </div>
+      <div class="panel-body">
+        <div style="display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
+          <span class="pill navy">30% Current Equity</span>
+          <span class="pill">35% w/ 3rd Partner</span>
+        </div>
+        <ul>
+          <li>Co-founder driving platform engineering, QA workflows, and tenant onboarding</li>
+          <li>Oversees GPS device provisioning, fleet pilot rollouts &amp; operational support</li>
+          <li>Equal 35% partner alignment upon 3-partner expansion</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Partner 3 -->
+    <div class="panel" style="border-style:dashed; border-width:1.5px; border-color:var(--teal);">
+      <div class="panel-head" style="background:linear-gradient(135deg, #0B273D 0%, #0F5257 100%); display:flex; align-items:center; justify-content:space-between;">
+        <div>
+          <div class="pkicker">STRATEGIC CO-FOUNDER SEAT</div>
+          <h3>Future Partner</h3>
+        </div>
+        <div style="width:44px; height:44px; border-radius:50%; background:rgba(255,255,255,0.1); border:1.5px dashed var(--cyan); display:flex; align-items:center; justify-content:center; font-weight:900; font-size:15px; color:#E2E8F0;">+P3</div>
+      </div>
+      <div class="panel-body">
+        <div style="display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
+          <span class="pill" style="background:#E0F2FE; color:#0369A1;">0% Today · Reserved</span>
+          <span class="pill">30% Allocated Share</span>
+        </div>
+        <ul>
+          <li>Pre-agreed co-founder allocation for a commercial / GCC GTM or domain leader</li>
+          <li>Focus: UAE &amp; KSA enterprise fleet sales, OEM/telco channel partnerships &amp; scale</li>
+          <li>Structured with milestone-based vesting</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- Visual Cap Table Bar -->
+  <div class="card" style="padding:14px 20px; background:#fff;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <span style="font-size:13px; font-weight:800; color:var(--navy); text-transform:uppercase; letter-spacing:0.8px;">Founding Ownership &amp; Planned 3-Partner Cap Table (Pre-Investment)</span>
+      <span style="font-size:12px; color:var(--muted);">Pre-Seed SAFE converts at next priced round</span>
+    </div>
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:20px; align-items:center;">
+      <div>
+        <div style="display:flex; justify-content:space-between; font-size:12.5px; font-weight:700; margin-bottom:4px;">
+          <span>Current Founding Split (2 Founders)</span>
+          <span style="color:var(--teal);">70% Ali · 30% Taqi</span>
+        </div>
+        <div style="display:flex; height:16px; border-radius:999px; overflow:hidden;">
+          <div style="width:70%; background:var(--navy); color:#fff; font-size:10.5px; font-weight:800; display:flex; align-items:center; justify-content:center;">Ali Raza Tahir 70%</div>
+          <div style="width:30%; background:var(--teal-bright); color:#042F2E; font-size:10.5px; font-weight:800; display:flex; align-items:center; justify-content:center;">Taqi Raza 30%</div>
+        </div>
+      </div>
+      <div>
+        <div style="display:flex; justify-content:space-between; font-size:12.5px; font-weight:700; margin-bottom:4px;">
+          <span>Planned 3-Partner Split (Upon Partner Onboarding)</span>
+          <span style="color:var(--teal);">35% · 35% · 30%</span>
+        </div>
+        <div style="display:flex; height:16px; border-radius:999px; overflow:hidden;">
+          <div style="width:35%; background:var(--navy); color:#fff; font-size:10.5px; font-weight:800; display:flex; align-items:center; justify-content:center;">Ali 35%</div>
+          <div style="width:35%; background:var(--teal-bright); color:#042F2E; font-size:10.5px; font-weight:800; display:flex; align-items:center; justify-content:center;">Taqi 35%</div>
+          <div style="width:30%; background:var(--cyan); color:#071D2E; font-size:10.5px; font-weight:800; display:flex; align-items:center; justify-content:center;">Future Partner 30%</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">
+    <span class="foot-brand"><img src="../../branding/business-card/sheikhgo-logo-vector.svg" alt="">SheikhGo Technologies · Fleet Operations ERP</span>
+    <span>11 / 12</span>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 12: INVESTMENT ASK & ROADMAP ==================== -->
+<section class="slide dark">
+  <div style="position:absolute; right:-100px; bottom:-80px; width:460px; height:460px; background:radial-gradient(circle, rgba(34,211,238,0.14) 0%, transparent 70%); pointer-events:none;"></div>
+  <div class="topbar">
+    <div class="kicker">12 · Investment Ask &amp; 12-Month Roadmap</div>
+    <div class="wordmark-mini" style="color:#fff;">Sheikh<span class="go" style="color:var(--cyan);">Go</span>® <span class="subtag" style="color:#94A3B8;">Nexus</span></div>
+  </div>
+  <h1 style="font-size:40px;">Raising <span style="color:var(--cyan);">$250,000 USD</span> Pre-Seed</h1>
+  <div class="sub" style="margin-bottom:18px;">Post-money SAFE ($2.0M–$2.5M target cap) · 12-month runway (~$20.8K/mo budgeted burn) to reach Seed-ready ARR across Pakistan &amp; GCC.</div>
+
+  <div style="display:grid; grid-template-columns: 1.05fr 1.2fr; gap:26px; align-items:start;">
+    <!-- Left: Use of Funds -->
+    <div style="background:rgba(11,39,61,0.78); border:1px solid rgba(34,211,238,0.3); border-radius:14px; padding:18px 20px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <span style="font-size:14px; font-weight:800; color:var(--cyan); text-transform:uppercase; letter-spacing:1.2px;">12-Month Use of Funds ($250K)</span>
+        <span style="font-size:12px; color:#94A3B8;">100% Allocated</span>
+      </div>
+      <div style="display:flex; height:16px; border-radius:8px; overflow:hidden; margin-bottom:14px;">
+        <div style="width:36%; background:#14B8A6;"></div>
+        <div style="width:20%; background:#22D3EE;"></div>
+        <div style="width:8%; background:#38BDF8;"></div>
+        <div style="width:7%; background:#10B981;"></div>
+        <div style="width:10%; background:#818CF8;"></div>
+        <div style="width:6%; background:#94A3B8;"></div>
+        <div style="width:13%; background:#475569;"></div>
+      </div>
+      <table style="background:transparent; border:none; font-size:13px;">
+        <tr><td style="background:transparent; color:#E2E8F0; border-color:rgba(148,163,184,0.16); padding:6.5px 4px;"><span style="color:#14B8A6;">●</span> &nbsp;Core Team (3 Partners) &amp; QA/Localization</td><td style="background:transparent; color:#fff; border-color:rgba(148,163,184,0.16); text-align:right; font-weight:700; padding:6.5px 4px;">$90,000 · 36%</td></tr>
+        <tr><td style="background:transparent; color:#E2E8F0; border-color:rgba(148,163,184,0.16); padding:6.5px 4px;"><span style="color:#22D3EE;">●</span> &nbsp;GCC &amp; PK Go-to-Market (Events, Ads, Pilots)</td><td style="background:transparent; color:#fff; border-color:rgba(148,163,184,0.16); text-align:right; font-weight:700; padding:6.5px 4px;">$50,000 · 20%</td></tr>
+        <tr><td style="background:transparent; color:#E2E8F0; border-color:rgba(148,163,184,0.16); padding:6.5px 4px;"><span style="color:#818CF8;">●</span> &nbsp;Security Pen-Test, ADGM/DE Entity &amp; Legal</td><td style="background:transparent; color:#fff; border-color:rgba(148,163,184,0.16); text-align:right; font-weight:700; padding:6.5px 4px;">$25,000 · 10%</td></tr>
+        <tr><td style="background:transparent; color:#E2E8F0; border-color:rgba(148,163,184,0.16); padding:6.5px 4px;"><span style="color:#38BDF8;">●</span> &nbsp;Cloud, SQL, Maps, WhatsApp &amp; LLM APIs</td><td style="background:transparent; color:#fff; border-color:rgba(148,163,184,0.16); text-align:right; font-weight:700; padding:6.5px 4px;">$20,000 · 8%</td></tr>
+        <tr><td style="background:transparent; color:#E2E8F0; border-color:rgba(148,163,184,0.16); padding:6.5px 4px;"><span style="color:#10B981;">●</span> &nbsp;4G GPS Pilot Hardware &amp; SIM Inventory</td><td style="background:transparent; color:#fff; border-color:rgba(148,163,184,0.16); text-align:right; font-weight:700; padding:6.5px 4px;">$17,500 · 7%</td></tr>
+        <tr><td style="background:transparent; color:#E2E8F0; border-color:rgba(148,163,184,0.16); padding:6.5px 4px;"><span style="color:#94A3B8;">●</span> &nbsp;Dev Tooling, Co-working &amp; Operations</td><td style="background:transparent; color:#fff; border-color:rgba(148,163,184,0.16); text-align:right; font-weight:700; padding:6.5px 4px;">$15,000 · 6%</td></tr>
+        <tr><td style="background:transparent; color:#E2E8F0; border:none; padding:6.5px 4px;"><span style="color:#64748B;">●</span> &nbsp;Working Capital &amp; Contingency Reserve</td><td style="background:transparent; color:#fff; border:none; text-align:right; font-weight:700; padding:6.5px 4px;">$32,500 · 13%</td></tr>
+      </table>
+    </div>
+
+    <!-- Right: 12-Month Milestones + Direct Contact -->
+    <div>
+      <div class="grid g2" style="gap:12px; margin-bottom:14px;">
+        <div style="background:rgba(11,39,61,0.78); border:1px solid rgba(148,163,184,0.25); border-radius:12px; padding:13px 15px;">
+          <span class="pill cyan">Q1 · MONTHS 1–3</span>
+          <div style="font-weight:800; font-size:14.5px; color:#fff; margin:6px 0 4px;">Harden &amp; Launch Commercial</div>
+          <p style="font-size:12.5px; color:#CBD5E1; line-height:1.42;">Close audit items (invoicing, WAF, MFA), incorporate holding entity, convert first 5–8 paying Pakistan fleets.</p>
+        </div>
+        <div style="background:rgba(11,39,61,0.78); border:1px solid rgba(148,163,184,0.25); border-radius:12px; padding:13px 15px;">
+          <span class="pill cyan">Q2 · MONTHS 4–6</span>
+          <div style="font-weight:800; font-size:14.5px; color:#fff; margin:6px 0 4px;">AI Pack &amp; GCC Channel</div>
+          <p style="font-size:12.5px; color:#CBD5E1; line-height:1.42;">Onboard 3rd strategic partner, ship AI Copilot v1 + App Store driver builds, sign UAE/KSA 4G tracker partner.</p>
+        </div>
+        <div style="background:rgba(11,39,61,0.78); border:1px solid rgba(148,163,184,0.25); border-radius:12px; padding:13px 15px;">
+          <span class="pill cyan">Q3 · MONTHS 7–9</span>
+          <div style="font-weight:800; font-size:14.5px; color:#fff; margin:6px 0 4px;">UAE &amp; Saudi Expansion</div>
+          <p style="font-size:12.5px; color:#CBD5E1; line-height:1.42;">Launch Dubai/Riyadh commercial pilots, exhibit at regional logistics/GITEX events, reach 15–20 paying tenants.</p>
+        </div>
+        <div style="background:linear-gradient(135deg, rgba(13,148,136,0.35) 0%, rgba(11,39,61,0.9) 100%); border:1px solid var(--cyan); border-radius:12px; padding:13px 15px;">
+          <span class="pill" style="background:var(--cyan); color:var(--navy);">Q4 · MONTHS 10–12 TARGET</span>
+          <div style="font-weight:800; font-size:14.5px; color:#fff; margin:6px 0 4px;">Seed-Ready Metrics</div>
+          <p style="font-size:12.5px; color:#E2E8F0; line-height:1.42;"><b>25–30 paying fleets · 1,500+ active vehicles · $12K–$15K MRR</b> (~$150K+ ARR run-rate) for Seed round.</p>
+        </div>
+      </div>
+
+      <!-- Contact card with official SheikhGo details + QR -->
+      <div style="background:linear-gradient(90deg, #0B273D 0%, #0B5560 100%); border:1px solid rgba(34,211,238,0.45); border-radius:12px; padding:12px 16px; display:flex; align-items:center; justify-content:space-between; gap:14px;">
+        <div>
+          <div style="font-size:11px; font-weight:800; color:var(--cyan); letter-spacing:1.5px; text-transform:uppercase;">Direct Founder Contact · Ali Raza Tahir (CEO)</div>
+          <div style="font-size:13.5px; color:#fff; font-weight:700; margin-top:4px;">info@sheikhgo.com &nbsp;·&nbsp; https://sheikhgo.com</div>
+          <div style="font-size:12.5px; color:#CBD5E1; margin-top:3px;">PK WhatsApp: <b>+92 317 736 8305</b> &nbsp;·&nbsp; UAE WhatsApp: <b>+971 55 770 1219</b></div>
+        </div>
+        <img src="../../branding/business-card/qr-website-with-logo.png" style="height:64px; width:64px; border-radius:8px; background:#fff; padding:3px;" alt="sheikhgo.com QR">
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">
+    <span class="foot-brand"><img src="../../branding/business-card/sheikhgo-logo-vector.svg" alt="">SheikhGo Technologies · Pre-Seed Investor Deck</span>
+    <span>12 / 12</span>
+  </div>
+</section>
+
+</body>
+</html>

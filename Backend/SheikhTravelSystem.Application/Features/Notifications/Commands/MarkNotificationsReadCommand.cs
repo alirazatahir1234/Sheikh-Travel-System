@@ -200,8 +200,41 @@ public class CreateNotificationCommandHandler(INotificationService notifications
             return ApiResponse<int>.SuccessResponse(0, "Broadcast notification created.");
         }
 
+        var targetUserId = r.UserId ?? request.ActorUserId;
+        if (r.Channels is { Count: > 1 })
+        {
+            var orderedChannels = NotificationChannels.OrderForDispatch(r.Channels);
+            var firstId = 0;
+            var inboxCreated = false;
+            foreach (var ch in orderedChannels)
+            {
+                var createdId = await notifications.CreateAndDispatchAsync(new NotificationCreateOptions(
+                    targetUserId,
+                    request.TenantId,
+                    r.Title,
+                    r.Message,
+                    r.Type,
+                    r.ReferenceId,
+                    r.Priority,
+                    ch,
+                    r.RecipientType,
+                    r.TemplateKey,
+                    r.SendNow,
+                    Module: r.Module,
+                    Channels: orderedChannels,
+                    IsInboxVisible: !inboxCreated), cancellationToken);
+
+                if (createdId > 0)
+                {
+                    inboxCreated = true;
+                    if (firstId == 0) firstId = createdId;
+                }
+            }
+            return ApiResponse<int>.SuccessResponse(firstId, "Notification created.");
+        }
+
         var id = await notifications.CreateAndDispatchAsync(new NotificationCreateOptions(
-            r.UserId ?? request.ActorUserId,
+            targetUserId,
             request.TenantId,
             r.Title,
             r.Message,
@@ -238,9 +271,7 @@ public class BulkNotificationCommandHandler(INotificationService notifications)
     public async Task<ApiResponse<int>> Handle(BulkNotificationCommand request, CancellationToken cancellationToken)
     {
         var r = request.Request;
-        var channels = r.Channels is { Count: > 0 }
-            ? r.Channels
-            : [NotificationChannels.InApp];
+        var channels = NotificationChannels.OrderForDispatch(r.Channels);
 
         var userIds = r.UserIds ?? [];
         if (userIds.Count == 0)
@@ -257,14 +288,21 @@ public class BulkNotificationCommandHandler(INotificationService notifications)
         var count = 0;
         foreach (var userId in userIds)
         {
+            var inboxCreated = false;
             foreach (var channel in channels)
             {
-                await notifications.CreateAndDispatchAsync(new NotificationCreateOptions(
+                var createdId = await notifications.CreateAndDispatchAsync(new NotificationCreateOptions(
                     userId, request.TenantId, r.Title, r.Message, r.Type, r.ReferenceId, r.Priority,
-                    NotificationChannels.Normalize(channel), TemplateKey: r.TemplateKey,
-                    SendNow: r.SendNow, Module: r.Module),
+                    channel, TemplateKey: r.TemplateKey,
+                    SendNow: r.SendNow, Module: r.Module, Channels: channels,
+                    IsInboxVisible: !inboxCreated),
                     cancellationToken);
-                count++;
+
+                if (createdId > 0)
+                {
+                    inboxCreated = true;
+                    count++;
+                }
             }
         }
 
@@ -286,10 +324,8 @@ public class SendManualMessageCommandHandler(
         if (string.IsNullOrWhiteSpace(r.Subject) || string.IsNullOrWhiteSpace(r.Body))
             return ApiResponse<int>.FailResponse("Subject and message are required.");
 
-        var channels = (r.Channels is { Count: > 0 } ? r.Channels : [NotificationChannels.Email])
-            .Select(NotificationChannels.Normalize)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        var channels = NotificationChannels.OrderForDispatch(
+            r.Channels is { Count: > 0 } ? r.Channels : [NotificationChannels.Email]);
 
         var priority = Math.Clamp(r.Priority, 1, 4);
         var userIds = new HashSet<int>(r.RecipientUserIds ?? []);
@@ -318,9 +354,10 @@ public class SendManualMessageCommandHandler(
 
         foreach (var userId in userIds)
         {
+            var inboxCreated = false;
             foreach (var channel in channels)
             {
-                await notifications.CreateAndDispatchAsync(new NotificationCreateOptions(
+                var createdId = await notifications.CreateAndDispatchAsync(new NotificationCreateOptions(
                     userId,
                     request.TenantId,
                     r.Subject.Trim(),
@@ -331,8 +368,15 @@ public class SendManualMessageCommandHandler(
                     TemplateKey: r.TemplateKey,
                     SendNow: r.SendNow,
                     Module: "Communication",
-                    RecipientType: "Manual"), cancellationToken);
-                count++;
+                    RecipientType: "Manual",
+                    Channels: channels,
+                    IsInboxVisible: !inboxCreated), cancellationToken);
+
+                if (createdId > 0)
+                {
+                    inboxCreated = true;
+                    count++;
+                }
             }
         }
 

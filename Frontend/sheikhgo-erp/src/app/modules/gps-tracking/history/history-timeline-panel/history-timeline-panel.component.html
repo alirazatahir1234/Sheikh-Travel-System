@@ -45,7 +45,8 @@
         type="button"
         class="tl-day"
         [attr.aria-expanded]="day(r).open"
-        [attr.aria-label]="day(r).ariaLabel"
+        [attr.aria-label]="day(r).ariaLabel + (day(r).anomalous ? '. ' + day(r).anomalyHint : '')"
+        [attr.title]="day(r).anomalous ? day(r).anomalyHint : null"
         (click)="dayToggle.emit(day(r).date)">
         <svg class="tl-day__chevron" [class.tl-day__chevron--open]="day(r).open" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M9 6l6 6l-6 6"></path>
@@ -53,6 +54,7 @@
         <span class="tl-day__label">{{ day(r).label }}</span>
         <span class="tl-day__bar" aria-hidden="true"><span [style.width.%]="day(r).barPercent"></span></span>
         <span class="tl-day__km">{{ day(r).km }} km</span>
+        <span class="tl-day__warning" *ngIf="day(r).anomalous" aria-hidden="true">!</span>
         <span class="tl-day__time">{{ day(r).duration }}</span>
       </button>
 
@@ -80,7 +82,7 @@
         </span>
         <span class="tl-row__figures">
           <span class="tl-row__km">{{ segment(r).km }} km</span>
-          <span class="tl-row__sub">max {{ segment(r).max }}</span>
+          <span class="tl-row__sub">max {{ segment(r).max }} km/h</span>
         </span>
       </button>
 

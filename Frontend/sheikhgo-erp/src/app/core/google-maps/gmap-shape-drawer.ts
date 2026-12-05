@@ -44,7 +44,7 @@ export class GmapShapeDrawer {
   private listeners: google.maps.MapsEventListener[] = [];
   private polyPath: google.maps.MVCArray<google.maps.LatLng> | null = null;
   private polyPreview: google.maps.Polygon | null = null;
-  private polyMarkers: google.maps.Marker[] = [];
+  private polyMarkers: google.maps.marker.AdvancedMarkerElement[] = [];
   private rectStart: google.maps.LatLng | null = null;
   private rectPreview: google.maps.Rectangle | null = null;
   private drawing = false;
@@ -120,27 +120,35 @@ export class GmapShapeDrawer {
     }
 
     this.polyPath.push(latLng);
-    const marker = new google.maps.Marker({
-      map: this.opts.map,
-      position: latLng,
-      clickable: this.polyPath.getLength() === 1,
-      icon: {
-        path: google.maps.SymbolPath.CIRCLE,
-        scale: this.polyPath.getLength() === 1 ? 7 : 4,
-        fillColor: '#fff',
-        fillOpacity: 1,
-        strokeColor: this.opts.getColor(),
-        strokeWeight: 2
-      },
-      title: this.polyPath.getLength() === 1 ? 'Click to finish polygon' : undefined,
-      zIndex: 999
-    });
-    if (this.polyPath.getLength() === 1) {
-      marker.addListener('click', () => {
-        if ((this.polyPath?.getLength() ?? 0) >= 3) this.finishPolygon();
+    if (google.maps.marker?.AdvancedMarkerElement) {
+      const isFirst = this.polyPath.getLength() === 1;
+      const size = isFirst ? 14 : 8;
+      const dot = document.createElement('div');
+      dot.style.cssText = [
+        `width:${size}px`,
+        `height:${size}px`,
+        'border-radius:50%',
+        'background:#fff',
+        `border:2px solid ${this.opts.getColor()}`,
+        'box-sizing:border-box',
+        'transform:translateY(50%)',
+        isFirst ? 'cursor:pointer' : 'pointer-events:none'
+      ].join(';');
+      const marker = new google.maps.marker.AdvancedMarkerElement({
+        map: this.opts.map,
+        position: latLng,
+        content: dot,
+        gmpClickable: isFirst,
+        title: isFirst ? 'Click to finish polygon' : undefined,
+        zIndex: 999
       });
+      if (isFirst) {
+        marker.addListener('click', () => {
+          if ((this.polyPath?.getLength() ?? 0) >= 3) this.finishPolygon();
+        });
+      }
+      this.polyMarkers.push(marker);
     }
-    this.polyMarkers.push(marker);
   }
 
   private finishPolygon(): void {
@@ -210,7 +218,7 @@ export class GmapShapeDrawer {
   private clearInteraction(removePreview: boolean): void {
     for (const l of this.listeners) l.remove();
     this.listeners = [];
-    for (const m of this.polyMarkers) m.setMap(null);
+    for (const m of this.polyMarkers) m.map = null;
     this.polyMarkers = [];
     if (removePreview) {
       this.polyPreview?.setMap(null);

@@ -305,6 +305,9 @@ export interface TimelineDayRow {
   duration: string;
   /** Distance as a share of the busiest day in the period. */
   barPercent: number;
+  /** Marked when this day's distance is at least 3× the period's median non-zero day. */
+  anomalous: boolean;
+  anomalyHint: string;
   open: boolean;
   ariaLabel: string;
 }
@@ -393,6 +396,14 @@ export function hiddenStopCount(segments: HistoryTimelineSegment[], hideUnderMin
 /** The flat list the panel renders: a row per day and, under an open day, its segments. */
 export function buildTimelineRows(timeline: HistoryTimeline, options: TimelineRowOptions): TimelineRow[] {
   const rows: TimelineRow[] = [];
+  const distances = timeline.days
+    .filter(d => d.tripCount > 0 && Number(d.distanceKm) > 0)
+    .map(d => Number(d.distanceKm))
+    .sort((a, b) => a - b);
+  const middle = Math.floor(distances.length / 2);
+  const medianDistance = distances.length === 0 ? 0 : distances.length % 2
+    ? distances[middle]
+    : (distances[middle - 1] + distances[middle]) / 2;
   const busiest = Math.max(0, ...timeline.days.map(d => Number(d.distanceKm) || 0));
   const byDate = new Map<string, HistoryTimelineSegment[]>();
   for (const s of timeline.segments) {
@@ -407,7 +418,9 @@ export function buildTimelineRows(timeline: HistoryTimeline, options: TimelineRo
 
   for (const day of timeline.days) {
     const open = options.openDays.has(day.date);
-    rows.push(dayRow(day, busiest, open));
+    const km = Number(day.distanceKm) || 0;
+    const anomalous = medianDistance > 0 && km >= 500 && km >= medianDistance * 3;
+    rows.push(dayRow(day, busiest, open, anomalous));
     if (!open) continue;
 
     const segments = byDate.get(day.date) ?? [];
@@ -452,7 +465,7 @@ export function buildTimelineRows(timeline: HistoryTimeline, options: TimelineRo
   return rows;
 }
 
-function dayRow(day: HistoryTimelineDay, busiest: number, open: boolean): TimelineDayRow {
+function dayRow(day: HistoryTimelineDay, busiest: number, open: boolean, anomalous: boolean): TimelineDayRow {
   const km = Number(day.distanceKm) || 0;
   const label = formatDayKey(day.date);
   const duration = day.drivingMinutes > 0 ? formatDuration(day.drivingMinutes, 'compact') : '—';
@@ -464,6 +477,8 @@ function dayRow(day: HistoryTimelineDay, busiest: number, open: boolean): Timeli
     km: km.toFixed(1),
     duration,
     barPercent: busiest > 0 ? Math.round((km / busiest) * 100) : 0,
+    anomalous,
+    anomalyHint: 'Unusually high distance compared with other days in this period. Review the GPS trace for this day.',
     open,
     ariaLabel: `${label}, ${km.toFixed(1)} km, ${day.drivingMinutes > 0 ? formatDuration(day.drivingMinutes) + ' driving' : 'no driving'}`
   };

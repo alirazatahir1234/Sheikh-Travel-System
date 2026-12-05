@@ -97,20 +97,26 @@ public class NotificationService : INotificationService
                 new { TenantId = effectiveTenantId },
                 cancellationToken: cancellationToken))).ToList();
 
-        var channelList = channels is { Count: > 0 } ? channels : [NotificationChannels.InApp];
+        var channelList = NotificationChannels.OrderForDispatch(channels);
 
         foreach (var userId in userIds)
         {
+            var inboxCreated = false;
             foreach (var channel in channelList)
             {
-                await CreateAndDispatchAsync(new NotificationCreateOptions(
+                var createdId = await CreateAndDispatchAsync(new NotificationCreateOptions(
                     userId, effectiveTenantId, title, message, type, referenceId, priority,
                     Channel: channel,
                     RecipientType: "SystemAnnouncement",
                     TemplateKey: templateKey,
                     Module: module ?? "SystemAnnouncement",
                     Variables: variables,
+                    Channels: channelList,
+                    IsInboxVisible: !inboxCreated,
                     SendNow: true), cancellationToken);
+
+                if (createdId > 0)
+                    inboxCreated = true;
             }
         }
     }
@@ -118,6 +124,9 @@ public class NotificationService : INotificationService
     public async Task<int> CreateAndDispatchAsync(NotificationCreateOptions options, CancellationToken cancellationToken = default)
     {
         var channel = NotificationChannels.Normalize(options.Channel);
+        var isInboxVisible = options.IsInboxVisible
+            ?? (options.Channels is not { Count: > 0 }
+                || NotificationChannels.IsInboxChannel(channel, options.Channels));
         var tenantId = options.TenantId ?? _tenantContext.GetRequiredTenantId();
         var resolved = await ResolveContentAsync(options, channel, cancellationToken);
 
@@ -136,12 +145,12 @@ public class NotificationService : INotificationService
             INSERT INTO Notifications
                 (TenantId, UserId, Title, Message, Type, ReferenceId, IsRead, Priority, Channel, RecipientType,
                  IsSent, SentDate, TemplateKey, Module, RetryCount, NextRetryAt, DeliveryStatus,
-                 RetentionCategory, NeverAutoDelete, IsArchived, CreatedAt, IsDeleted)
+                 RetentionCategory, NeverAutoDelete, IsArchived, IsInboxVisible, CreatedAt, IsDeleted)
             OUTPUT INSERTED.Id
             VALUES
                 (@TenantId, @UserId, @Title, @Message, @Type, @ReferenceId, 0, @Priority, @Channel, @RecipientType,
                  0, NULL, @TemplateKey, @Module, 0, NULL, 'Pending',
-                 @RetentionCategory, @NeverAutoDelete, 0, @CreatedAt, 0)
+                 @RetentionCategory, @NeverAutoDelete, 0, @IsInboxVisible, @CreatedAt, 0)
             """,
             new
             {
@@ -158,6 +167,7 @@ public class NotificationService : INotificationService
                 Module = options.Module ?? "System",
                 RetentionCategory = category,
                 NeverAutoDelete = neverDelete,
+                IsInboxVisible = isInboxVisible,
                 CreatedAt = DateTime.UtcNow
             },
             cancellationToken: cancellationToken));
@@ -185,7 +195,8 @@ public class NotificationService : INotificationService
         else if (channel != NotificationChannels.InApp)
             await ScheduleRetryAsync(id, 0, cancellationToken);
 
-        if (options.UserId is int realtimeUser &&
+        if (isInboxVisible &&
+            options.UserId is int realtimeUser &&
             (channel is NotificationChannels.InApp or NotificationChannels.Browser or NotificationChannels.Push))
         {
             await _realtime.PublishToUserAsync(realtimeUser, new
@@ -372,18 +383,9 @@ public class NotificationService : INotificationService
 
             if (result.Success)
             {
+                // BrowserNotificationSender already published the SignalR event; publishing again here
+                // made every browser alert pop up twice.
                 await MarkDeliveryAsync(notificationId, true, result.Status, result.Response, result.Provider ?? channel, currentRetry, ct);
-
-                if (channel == NotificationChannels.Browser && options.UserId is int browserUser)
-                {
-                    await _realtime.PublishToUserAsync(browserUser, new
-                    {
-                        kind = "browser",
-                        title = options.Title,
-                        message = options.Message,
-                        notificationId
-                    }, ct);
-                }
             }
             else
             {
@@ -532,6 +534,8 @@ public class NotificationService : INotificationService
         if (EmailTemplateRenderer.LooksLikeUnresolvedTemplate(renderedBody))
             renderedBody = vars.GetValueOrDefault("Message") ?? options.Message;
 
+        title = CollapseDuplicateSubjectPrefix(title);
+
         // Inbox / SMS / Push store plain text only — never the full HTML document.
         var plainMessage = vars.GetValueOrDefault("Message");
         if (string.IsNullOrWhiteSpace(plainMessage)
@@ -561,6 +565,13 @@ public class NotificationService : INotificationService
 
         return new ResolvedNotificationContent(title, plainMessage, emailHtml);
     }
+
+    /// <summary>
+    /// Templates such as "Ignition OFF: {{title}}" combined with Title="Ignition OFF" previously
+    /// produced "Ignition OFF: Ignition OFF". Collapse repeated leading "Prefix: Prefix".
+    /// </summary>
+    internal static string CollapseDuplicateSubjectPrefix(string? title) =>
+        NotificationChannels.CollapseDuplicateTitlePrefix(title);
 
     private static string StripHtmlToPlain(string? html)
     {

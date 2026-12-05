@@ -105,6 +105,13 @@ public static class MenuBuilderQueries
     public static string Slugify(string value) =>
         value.Trim().ToLowerInvariant().Replace(' ', '-').Replace('&', '-');
 
+    private static bool IsAlertsSidebarRoute(string? route)
+    {
+        var path = (route ?? string.Empty).Split('?')[0].Trim();
+        return path.Equals("/gps-tracking/alerts", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith("/gps-tracking/alerts/", StringComparison.OrdinalIgnoreCase);
+    }
+
     public static List<MenuModuleDto> BuildUserMenu(
         IReadOnlyList<ModuleRow> modules,
         IReadOnlyList<MenuRow> menus,
@@ -126,6 +133,7 @@ public static class MenuBuilderQueries
         foreach (var module in modules)
         {
             if (!module.Visible) continue;
+            if (string.Equals(module.ModuleKey, "alerts", StringComparison.OrdinalIgnoreCase)) continue;
             if (!grantFullCatalog
                 && enabledModules.Count > 0
                 && !IsNavModuleEnabled(module.ModuleKey, enabledModules))
@@ -137,6 +145,7 @@ public static class MenuBuilderQueries
 
             var items = menus
                 .Where(m => m.ModuleId == module.Id && m.IsActive && m.Visible)
+                .Where(m => !IsAlertsSidebarRoute(m.Route))
                 .Where(m => grantFullCatalog
                     || string.IsNullOrEmpty(m.PermissionCode)
                     || permissionSet.Contains(m.PermissionCode))

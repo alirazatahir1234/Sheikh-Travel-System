@@ -64,7 +64,7 @@ public static class SubscriptionPlanCatalog
             IsDefault: false,
             Visible: true,
             DocumentationUrl: null,
-            DefaultModuleCodes: ["DASHBOARD", "FLEET", "GPS", ..AlertModuleCatalog.DefaultModuleCodes, "RENTAL", "CRM", "FINANCE", "ANALYTICS", "ACCESS"],
+            DefaultModuleCodes: ["DASHBOARD", "FLEET", "GPS", ..AlertModuleCatalog.DefaultModuleCodes, "RENTAL", "CARGO_CLEARANCE", "CRM", "FINANCE", "ANALYTICS", "ACCESS"],
             MaxUsers: 10,
             MaxVehicles: 50,
             MaxDrivers: 50,
@@ -87,7 +87,7 @@ public static class SubscriptionPlanCatalog
             DefaultModuleCodes:
             [
                 "DASHBOARD", "FLEET", "GPS", ..AlertModuleCatalog.DefaultModuleCodes,
-                "RENTAL", "TRAVEL", "CRM", "FINANCE", "ANALYTICS", "ACCESS"
+                "RENTAL", "TRAVEL", "CARGO_CLEARANCE", "CRM", "FINANCE", "ANALYTICS", "ACCESS"
             ],
             MaxUsers: null,
             MaxVehicles: null,

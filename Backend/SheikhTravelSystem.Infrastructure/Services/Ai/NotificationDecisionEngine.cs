@@ -45,7 +45,7 @@ public sealed class NotificationDecisionEngine(
             return new NotificationDecisionResult(
                 true, "Bypass", "Decision engine disabled",
                 request.SuggestedPriority ?? 2,
-                request.RequestedChannels ?? [NotificationChannels.InApp]);
+                NotificationChannels.OrderForDispatch(request.RequestedChannels));
         }
 
         using var connection = dbFactory.CreateConnection();
@@ -188,17 +188,19 @@ public sealed class NotificationDecisionEngine(
             return 0;
         }
 
+        var orderedChannels = NotificationChannels.OrderForDispatch(decision.Channels);
         var count = 0;
         foreach (var userId in recipientIds)
         {
-            foreach (var channel in decision.Channels)
+            var inboxCreated = false;
+            foreach (var channel in orderedChannels)
             {
                 if (!await alertAudit.IsAlertTypeEnabledAsync(userId, request.EventType, channel, cancellationToken))
                     continue;
 
                 var templateKey = TemplateFor(request.EventType);
                 if (await AlreadyDispatchedAsync(
-                        userId, tid, request.ReferenceId, templateKey, channel,
+                        userId, tid, request.ReferenceId, templateKey, request.Title, channel,
                         DefaultCooldown(request.EventType), cancellationToken))
                 {
                     logger.LogDebug(
@@ -210,16 +212,23 @@ public sealed class NotificationDecisionEngine(
                 // InApp/Browser/Push: deliver immediately for realtime UX.
                 // Email/SMS/WhatsApp: queue for NotificationDispatchHostedService so
                 // SMTP latency cannot block driver actions (Accept Trip times out at 20s).
-                await notifications.CreateAndDispatchAsync(new NotificationCreateOptions(
+                var createdId = await notifications.CreateAndDispatchAsync(new NotificationCreateOptions(
                     userId, tid, request.Title, request.Message, request.Type, request.ReferenceId,
                     decision.Priority, channel, Module: ModuleFor(request.EventType),
                     TemplateKey: templateKey,
-                    SendNow: IsRealtimeChannel(channel)), cancellationToken);
+                    SendNow: IsRealtimeChannel(channel),
+                    Channels: orderedChannels,
+                    IsInboxVisible: !inboxCreated), cancellationToken);
 
-                if (request.AlertEventId is int alertId)
-                    await alertAudit.LogAsync(alertId, channel, userId.ToString(), "Sent", null, cancellationToken);
+                if (createdId > 0)
+                {
+                    inboxCreated = true;
 
-                count++;
+                    if (request.AlertEventId is int alertId)
+                        await alertAudit.LogAsync(alertId, channel, userId.ToString(), "Sent", null, cancellationToken);
+
+                    count++;
+                }
             }
         }
         return count;
@@ -230,6 +239,7 @@ public sealed class NotificationDecisionEngine(
         int tenantId,
         int? referenceId,
         string? templateKey,
+        string title,
         string channel,
         int cooldownMinutes,
         CancellationToken cancellationToken)
@@ -246,6 +256,7 @@ public sealed class NotificationDecisionEngine(
                   AND IsDeleted = 0
                   AND ReferenceId = @ReferenceId
                   AND ISNULL(TemplateKey, '') = ISNULL(@TemplateKey, '')
+                  AND (@TemplateKey IS NOT NULL OR Title = @Title)
                   AND ISNULL(Channel, 'InApp') = @Channel
                   AND CreatedAt >= DATEADD(MINUTE, -@CooldownMinutes, GETUTCDATE())
             ) THEN 1 ELSE 0 END
@@ -256,6 +267,7 @@ public sealed class NotificationDecisionEngine(
                 TenantId = tenantId,
                 ReferenceId = referenceId.Value,
                 TemplateKey = templateKey,
+                Title = NotificationChannels.CollapseDuplicateTitlePrefix(title),
                 Channel = channel,
                 CooldownMinutes = Math.Max(cooldownMinutes, 1)
             },

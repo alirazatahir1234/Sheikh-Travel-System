@@ -95,7 +95,8 @@ public static class PermissionPolicyRegistration
             .Concat(WhatsAppPermissions.All)
             .Concat(SmartOpsPermissions.All)
             .Concat(RentalPermissions.All)
-            .Concat(TravelPermissions.All))
+            .Concat(TravelPermissions.All)
+            .Concat(CargoClearancePermissions.All))
         {
             options.AddPolicy(permission, policy =>
                 policy.Requirements.Add(new PermissionRequirement(permission)));

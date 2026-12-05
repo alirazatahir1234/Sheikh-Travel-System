@@ -43,4 +43,52 @@ describe('MenuService', () => {
 
     http.expectOne(r => isMenu(r.url)).flush([]);
   });
+
+  it('resolveMenu omits standalone alerts module and /gps-tracking/alerts items from the sidebar', () => {
+    const resolved = service.resolveMenu([
+      {
+        id: 'alerts',
+        label: 'Alerts',
+        icon: 'notifications_active',
+        collapsible: true,
+        sortOrder: 35,
+        items: [
+          {
+            id: 'alerts',
+            label: 'Alerts',
+            icon: 'notifications_active',
+            route: '/gps-tracking/alerts',
+            sortOrder: 10
+          }
+        ]
+      },
+      {
+        id: 'fleet-operations',
+        label: 'Operations',
+        icon: 'settings',
+        collapsible: true,
+        sortOrder: 20,
+        items: [
+          {
+            id: 'live-tracking',
+            label: 'Live Tracking',
+            icon: 'my_location',
+            route: '/gps-tracking/live',
+            sortOrder: 1
+          },
+          {
+            id: 'alerts-dup',
+            label: 'Alerts',
+            icon: 'notifications_active',
+            route: '/gps-tracking/alerts',
+            sortOrder: 2
+          }
+        ]
+      }
+    ], ['ADMIN'], ['gps-tracking', 'alerts']);
+
+    expect(resolved.groups.some(g => g.id === 'alerts')).toBeFalse();
+    const ops = resolved.groups.find(g => g.id === 'fleet-operations');
+    expect(ops?.items.map(i => i.route)).toEqual(['/gps-tracking/live']);
+  });
 });

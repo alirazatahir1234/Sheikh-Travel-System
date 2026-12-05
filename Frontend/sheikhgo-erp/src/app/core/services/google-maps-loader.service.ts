@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, NgZone, inject } from '@angular/core';
 import { Subject } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
@@ -49,6 +49,7 @@ type MapsWindow = Window & {
  */
 @Injectable({ providedIn: 'root' })
 export class GoogleMapsLoaderService {
+  private readonly ngZone = inject(NgZone);
   private bootstrapPromise: Promise<boolean> | null = null;
   private readonly libraryCache = new Map<string, Promise<unknown>>();
   private authFailedFlag = false;
@@ -84,7 +85,7 @@ export class GoogleMapsLoaderService {
 
     this.bootstrapPromise = new Promise<boolean>(resolve => {
       try {
-        this.installBootstrap({ key, v: 'weekly' });
+        this.ngZone.runOutsideAngular(() => this.installBootstrap({ key, v: 'weekly' }));
         resolve(true);
       } catch {
         this.failureMessage = mapsAuthMessageFromDocsUrl(null);
@@ -107,9 +108,9 @@ export class GoogleMapsLoaderService {
 
     let pending = this.libraryCache.get(name);
     if (!pending) {
-      pending = (
-        google.maps as unknown as { importLibrary: (n: string) => Promise<unknown> }
-      ).importLibrary(name);
+      pending = this.ngZone.runOutsideAngular(() =>
+        (google.maps as unknown as { importLibrary: (n: string) => Promise<unknown> }).importLibrary(name)
+      );
       this.libraryCache.set(name, pending);
     }
 
@@ -176,7 +177,9 @@ export class GoogleMapsLoaderService {
 
     return new Promise(resolve => {
       this.authWaiters.push(resolve);
-      window.setTimeout(() => this.finishAuthWait(), 500);
+      this.ngZone.runOutsideAngular(() => {
+        window.setTimeout(() => this.finishAuthWait(), 500);
+      });
     });
   }
 
@@ -195,7 +198,8 @@ export class GoogleMapsLoaderService {
     this.failureMessage = mapsAuthMessageFromDocsUrl(this.docsUrl);
     this.finishAuthWait();
     if (!alreadyFailed && this.failureMessage) {
-      this.authFailureSubject.next(this.failureMessage);
+      const msg = this.failureMessage;
+      this.ngZone.run(() => this.authFailureSubject.next(msg));
     }
     this.observeAndDismissDialogs();
   }
@@ -212,37 +216,42 @@ export class GoogleMapsLoaderService {
 
     const runFetch = (): Promise<void> => {
       if (fetchPromise) return fetchPromise;
-      fetchPromise = new Promise<void>((resolve, reject) => {
-        const params = new URLSearchParams();
-        params.set('libraries', Array.from(requested).join(','));
-        Object.keys(g).forEach(k => {
-          const snake = k.replace(/[A-Z]/g, c => '_' + c.toLowerCase());
-          params.set(snake, g[k]);
-        });
-        params.set('callback', 'google.maps.__ib__');
-        const script = document.createElement('script');
-        script.id = 'sheikhgo-google-maps';
-        script.src = `https://maps.googleapis.com/maps/api/js?${params.toString()}`;
-        script.async = true;
-        script.onerror = () => {
-          this.failureMessage = 'Google Maps JavaScript API could not load.';
-          this.authFailedFlag = true;
-          this.finishAuthWait();
-          reject(new Error(this.failureMessage));
-        };
-        maps['__ib__'] = () => {
-          this.observeAndDismissDialogs();
-          resolve();
-        };
-        document.head.appendChild(script);
-      });
+      fetchPromise = this.ngZone.runOutsideAngular(
+        () =>
+          new Promise<void>((resolve, reject) => {
+            const params = new URLSearchParams();
+            params.set('libraries', Array.from(requested).join(','));
+            Object.keys(g).forEach(k => {
+              const snake = k.replace(/[A-Z]/g, c => '_' + c.toLowerCase());
+              params.set(snake, g[k]);
+            });
+            params.set('callback', 'google.maps.__ib__');
+            const script = document.createElement('script');
+            script.id = 'sheikhgo-google-maps';
+            script.src = `https://maps.googleapis.com/maps/api/js?${params.toString()}`;
+            script.async = true;
+            script.onerror = () => {
+              this.failureMessage = 'Google Maps JavaScript API could not load.';
+              this.authFailedFlag = true;
+              this.finishAuthWait();
+              reject(new Error(this.failureMessage));
+            };
+            maps['__ib__'] = () => {
+              this.observeAndDismissDialogs();
+              resolve();
+            };
+            document.head.appendChild(script);
+          })
+      );
       return fetchPromise;
     };
 
     maps['importLibrary'] = (name: string, ...rest: unknown[]) => {
       requested.add(name);
       return runFetch().then(() =>
-        (maps['importLibrary'] as (n: string, ...r: unknown[]) => Promise<unknown>)(name, ...rest)
+        this.ngZone.runOutsideAngular(() =>
+          (maps['importLibrary'] as (n: string, ...r: unknown[]) => Promise<unknown>)(name, ...rest)
+        )
       );
     };
   }
@@ -269,13 +278,15 @@ export class GoogleMapsLoaderService {
     this.dismissNativeGoogleAuthDialogs();
     if (this.dialogObserver || typeof MutationObserver === 'undefined') return;
 
-    this.dialogObserver = new MutationObserver(() => this.dismissNativeGoogleAuthDialogs());
-    this.dialogObserver.observe(document.body, { childList: true, subtree: true });
-    window.setTimeout(() => {
-      this.dialogObserver?.disconnect();
-      this.dialogObserver = null;
-      this.dismissNativeGoogleAuthDialogs();
-    }, 4000);
+    this.ngZone.runOutsideAngular(() => {
+      this.dialogObserver = new MutationObserver(() => this.dismissNativeGoogleAuthDialogs());
+      this.dialogObserver.observe(document.body, { childList: true, subtree: true });
+      window.setTimeout(() => {
+        this.dialogObserver?.disconnect();
+        this.dialogObserver = null;
+        this.dismissNativeGoogleAuthDialogs();
+      }, 4000);
+    });
   }
 
   private dismissNativeGoogleAuthDialogs(): void {

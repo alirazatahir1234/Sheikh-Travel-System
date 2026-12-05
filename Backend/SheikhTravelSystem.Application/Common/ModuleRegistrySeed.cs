@@ -54,6 +54,11 @@ public static class ModuleRegistrySeed
             "Travel agency CRM, visa processing, Umrah groups, bookings and travel finance", "Travel",
             "flight_takeoff", "/travel", 55, ["DASHBOARD"], true, false, false, false, "Active",
             [TenantModuleCatalog.TravelAgencyLegacyKey]),
+        // Opt-in: CargoClear ERP (Cargo & Customs Clearance Management).
+        E(TenantModuleCatalog.CargoClearanceModuleCode, "CargoClear ERP", "Cargo & Customs",
+            "International cargo booking, customs clearance, duty & tax, release and delivery", "Logistics",
+            "local_shipping", "/cargo-clearance", 56, ["DASHBOARD"], true, true, false, false, "Active",
+            [TenantModuleCatalog.CargoClearanceLegacyKey]),
         E("CRM", "CRM", "Customers", "Customer relationship management", "CRM", "groups", "/customers", 60,
             [], true, false, false, false, "Active", ["customers"]),
         E("FINANCE", "Finance", "Finance", "Payments and financial operations", "Finance", "payments", "/payments", 70,

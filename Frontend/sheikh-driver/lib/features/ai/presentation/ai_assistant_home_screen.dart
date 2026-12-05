@@ -34,12 +34,16 @@ class _AiAssistantHomeScreenState extends State<AiAssistantHomeScreen> {
     );
   }
 
+  void _openBlankChat() {
+    context.push('/ai/chat');
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.sg;
     return Scaffold(
       backgroundColor: p.surface,
-      appBar: AiAssistantAppBar(
+      appBar: const AiAssistantAppBar(
         onMenu: null,
       ),
       body: ListView(
@@ -53,7 +57,7 @@ class _AiAssistantHomeScreenState extends State<AiAssistantHomeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _PromptCard(onTap: () => _openChat('What is my fleet status?')),
+                  _PromptCard(onTap: _openBlankChat),
                   const SizedBox(height: 16),
                   GridView.count(
                     crossAxisCount: 2,
@@ -261,7 +265,7 @@ class _TryAskingRow extends StatelessWidget {
                   ),
                 ),
               ),
-              Icon(Icons.north_east_rounded,
+              const Icon(Icons.north_east_rounded,
                   size: 18, color: AppColors.primary),
             ],
           ),

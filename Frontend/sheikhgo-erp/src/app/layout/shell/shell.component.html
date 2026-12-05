@@ -1,4 +1,4 @@
-<div class="stb-shell" [class.is-nav-open]="mobileNavOpen">
+<div class="stb-shell" [class.is-nav-open]="mobileNavOpen" [class.stb-shell--gps-history]="isGpsHistoryRoute">
   <div class="stb-nav-backdrop"
        *ngIf="mobileNavOpen"
        (click)="closeMobileNav()"
@@ -248,7 +248,7 @@
                 (click)="toggleNotifPanel($event)"
                 [class.has-unread]="!!(bellBadgeCount$ | async)"
                 [class.is-open]="notifPanelOpen"
-                [matBadge]="(bellBadgeCount$ | async) || null"
+                [matBadge]="(bellBadgeCount$ | async) ? ((bellBadgeCount$ | async)! > 99 ? '99+' : (bellBadgeCount$ | async)) : null"
                 [matBadgeHidden]="!(bellBadgeCount$ | async)"
                 matBadgeColor="warn" matBadgeSize="small"
                 [attr.aria-expanded]="notifPanelOpen"

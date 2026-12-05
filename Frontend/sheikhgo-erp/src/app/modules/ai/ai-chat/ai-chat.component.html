@@ -215,7 +215,9 @@
           [(ngModel)]="draft"
           name="draft"
           rows="1"
-          [disabled]="sending || !!accessDeniedMessage"
+          [disabled]="!!accessDeniedMessage"
+          (focus)="onComposerFocus()"
+          (input)="onComposerInput()"
           (keydown)="onComposerKeydown($event)"
           placeholder="Ask SheikhGo AI Assistant..."
           aria-label="Message SheikhGo AI Assistant"></textarea>
@@ -405,11 +407,14 @@
           <mat-icon>attach_file</mat-icon>
         </button>
         <textarea
+          #composerInput
           class="composer-input"
           [(ngModel)]="draft"
           name="draftClassic"
           rows="1"
-          [disabled]="sending || !!accessDeniedMessage"
+          [disabled]="!!accessDeniedMessage"
+          (focus)="onComposerFocus()"
+          (input)="onComposerInput()"
           (keydown)="onComposerKeydown($event)"
           placeholder="Ask SheikhGo AI Assistant anything about your fleet..."
           aria-label="Message SheikhGo AI Assistant"></textarea>

@@ -44,9 +44,11 @@
         *ngFor="let z of zooms"
         [class.dock-seg__btn--on]="zoom === z.id"
         [attr.aria-pressed]="zoom === z.id"
+        [attr.aria-label]="z.id === 'day' && zoom === 'day' && dateLabel ? 'Day view, ' + dateLabel : z.label"
+        [title]="z.id === 'day' && zoom === 'day' && dateLabel ? 'Showing ' + dateLabel : z.label"
         [disabled]="z.id === 'week' && !weekAvailable"
         (click)="setZoom(z.id)">
-        {{ z.label }}
+        {{ z.id === 'day' && zoom === 'day' && dateLabel ? z.label + ' · ' + dateLabel : z.label }}
       </button>
     </div>
     <button
@@ -121,6 +123,7 @@
         [style.left.%]="b.leftPercent"
         [style.width.%]="b.widthPercent"
         [attr.aria-label]="b.label"
+        [attr.title]="b.label"
         [attr.aria-pressed]="b.id === selectedId"
         (click)="onBlockClick(b, $event)"></button>
     </div>

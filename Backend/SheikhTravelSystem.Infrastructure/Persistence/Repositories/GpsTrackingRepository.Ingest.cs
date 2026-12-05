@@ -478,12 +478,6 @@ public sealed partial class GpsTrackingRepository
         }
     }
 
-    /// <summary>
-    /// Debounce window for ACC ignition flapping (false ON/OFF from noisy ACC / motion override).
-    /// Decision-engine Redis cooldown is a second layer; this blocks GpsAlertEvents spam.
-    /// </summary>
-    private const int IgnitionDedupMinutes = 2;
-
     private async Task EvaluateIgnitionTransitionAsync(
         System.Data.IDbConnection connection,
         IngestPositionDto dto,
@@ -496,20 +490,12 @@ public sealed partial class GpsTrackingRepository
             return;
         }
 
-        var eventType = dto.Ignition.Value ? "ignition_on" : "ignition_off";
+        var eventType = dto.Ignition.Value ? GpsIgnitionAlertDispatch.IgnitionOn : GpsIgnitionAlertDispatch.IgnitionOff;
         var message = dto.Ignition.Value ? "Ignition turned ON" : "Ignition turned OFF";
 
-        // Suppress rapid ON↔OFF flaps (miswired ACC / motion-forced OFF).
-        var recentSame = await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
-            @"SELECT CASE WHEN EXISTS(
-                SELECT 1 FROM GpsAlertEvents
-                WHERE VehicleId = @VehicleId AND EventType = @EventType AND IsDeleted = 0
-                  AND Timestamp > DATEADD(MINUTE, -@Minutes, @Timestamp)
-              ) THEN 1 ELSE 0 END",
-            new { dto.VehicleId, EventType = eventType, Minutes = IgnitionDedupMinutes, Timestamp = timestamp },
-            cancellationToken: cancellationToken));
-
-        if (recentSame)
+        // Suppress rapid ON↔OFF flaps, and stay quiet when Traccar's ignition event already raised it.
+        if (await GpsIgnitionAlertDispatch.HasRecentSameAsync(
+                connection, dto.VehicleId, eventType, timestamp, excludeAlertId: null, cancellationToken))
         {
             return;
         }
@@ -518,45 +504,8 @@ public sealed partial class GpsTrackingRepository
         if (alertId <= 0)
             return;
 
-        var vehicle = await connection.QueryFirstOrDefaultAsync<(int? TenantId, string? PlateNumber, string? Name)>(
-            new CommandDefinition(
-                "SELECT TenantId, RegistrationNumber AS PlateNumber, Name FROM Vehicles WHERE Id = @Id AND IsDeleted = 0",
-                new { Id = dto.VehicleId },
-                cancellationToken: cancellationToken));
-
-        if (vehicle.TenantId is null or <= 0)
-        {
-            logger.LogDebug(
-                "Ignition {EventType} alert {AlertId} stored but notification skipped — vehicle {VehicleId} has no TenantId",
-                eventType, alertId, dto.VehicleId);
-            return;
-        }
-
-        var label = !string.IsNullOrWhiteSpace(vehicle.PlateNumber)
-            ? vehicle.PlateNumber.Trim()
-            : !string.IsNullOrWhiteSpace(vehicle.Name)
-                ? vehicle.Name.Trim()
-                : $"#{dto.VehicleId}";
-
-        var title = dto.Ignition.Value ? "Ignition ON" : "Ignition OFF";
-        var body = dto.Ignition.Value
-            ? $"Vehicle {label}: ignition / ACC turned ON."
-            : $"Vehicle {label}: ignition / ACC turned OFF.";
-
-        await decisionEngine.DispatchIfAllowedAsync(new NotificationDecisionRequest(
-            eventType,
-            title,
-            body,
-            NotificationType.EngineCommandSent,
-            ReferenceId: dto.VehicleId,
-            AlertEventId: alertId,
-            TenantId: vehicle.TenantId,
-            SuggestedPriority: 3,
-            RequestedChannels:
-            [
-                NotificationChannels.InApp, NotificationChannels.Browser,
-                NotificationChannels.Push, NotificationChannels.Sms
-            ]), cancellationToken);
+        await GpsIgnitionAlertDispatch.DispatchAsync(
+            decisionEngine, connection, dto.VehicleId, alertId, dto.Ignition.Value, cancellationToken);
     }
 
     private static async Task<int?> ResolveVehicleTenantIdAsync(

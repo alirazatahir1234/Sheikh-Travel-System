@@ -47,7 +47,8 @@
     [data]="migrations"
     [searchable]="true"
     searchPlaceholder="Search migrations..."
-    [pageSize]="25">
+    [pageSize]="25"
+    [paginationAlign]="'center'">
     <ng-template uiTableCell="isApplied" let-row>
       <span class="status-chip" [class.applied]="row.isApplied" [class.pending]="!row.isApplied">
         {{ row.isApplied ? 'Applied' : 'Pending' }}

@@ -93,7 +93,8 @@ public enum NotificationType
     TripDriverArriving = 12,
     TripCreated = 13,
     DriverFatigue = 14,
-    TravelReminder = 15
+    TravelReminder = 15,
+    CargoNotification = 16
 }
 
 public enum MaintenanceStatus

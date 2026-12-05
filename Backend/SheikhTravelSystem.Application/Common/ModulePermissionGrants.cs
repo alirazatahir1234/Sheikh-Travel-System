@@ -16,6 +16,7 @@ public static class ModulePermissionGrants
     {
         [TenantModuleCatalog.TravelAgencyModuleCode] = TravelPermissions.All,
         [TenantModuleCatalog.RentalModuleCode] = RentalPermissions.All,
+        [TenantModuleCatalog.CargoClearanceModuleCode] = CargoClearancePermissions.All,
     };
 
     /// <summary>Module codes that carry a grant.</summary>

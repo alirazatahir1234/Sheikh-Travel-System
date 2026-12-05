@@ -340,6 +340,12 @@ const routes: Routes = [
         loadChildren: () => import('./features/travel-nexus/travel-nexus.routes').then(m => m.TRAVEL_NEXUS_ROUTES)
       },
       {
+        path: 'cargo-clearance',
+        canActivate: [permissionGuard],
+        data: { permissions: ['Cargo.View'], modules: ['cargo-clearance'] },
+        loadChildren: () => import('./features/cargo-clearance/cargo-clearance.routes').then(m => m.CARGO_CLEARANCE_ROUTES)
+      },
+      {
         path: 'rental',
         canActivate: [permissionGuard],
         data: { permissions: ['Rental.View'], modules: ['rental'] },

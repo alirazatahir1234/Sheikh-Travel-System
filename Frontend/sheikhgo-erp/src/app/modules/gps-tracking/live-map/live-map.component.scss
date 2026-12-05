@@ -1365,11 +1365,18 @@ a.glass-btn {
   }
 
   .track-header__icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     min-width: 40px !important;
     width: 40px;
     height: 40px;
     padding: 0 !important;
     border-radius: 10px;
+
+    mat-icon {
+      margin: 0 !important;
+    }
   }
 
   .track-header__more {
@@ -1574,13 +1581,13 @@ a.glass-btn {
   }
 
   .map-legend {
-    bottom: 10px;
+    bottom: 24px;
     left: 8px;
-    right: 60px;
-    max-width: calc(100% - 68px);
-    font-size: 0.65rem;
-    gap: 6px;
-    padding: 6px 10px;
+    right: 58px;
+    max-width: calc(100% - 66px);
+    font-size: 0.62rem;
+    gap: 6px 8px;
+    padding: 5px 9px;
   }
 
   .vehicle-card {
@@ -1616,6 +1623,24 @@ a.glass-btn {
 
   .sync-pill span {
     max-width: 7.5rem;
+  }
+
+  .fleet-health-body {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .fleet-health-score,
+  .fleet-health-body > ui-chart,
+  .fleet-health-legend {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .fleet-health-body > ui-chart {
+    max-width: 160px;
+    width: 100%;
+    margin: 0 auto;
   }
 }
 
@@ -1783,7 +1808,7 @@ app-vehicle-detail-panel.track-detail-panel ::ng-deep .vdp {
 
 @media (max-width: 767px) {
   .track-page {
-    padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
   }
 
 .track-main {
