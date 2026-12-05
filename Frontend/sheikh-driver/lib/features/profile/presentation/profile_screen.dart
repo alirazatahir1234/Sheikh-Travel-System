@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -16,6 +17,7 @@ import '../domain/driver_profile_model.dart';
 import '../domain/profile_access.dart';
 import 'profile_notifier.dart';
 import '../../auth/presentation/sign_out_warning.dart';
+import '../../../core/l10n/l10n.dart';
 
 const _profileBodyBg = Color(0xFFF2F6F8);
 const _profileBodyBgDark = Color(0xFF0E141B);
@@ -64,7 +66,7 @@ class ProfileScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: 16),
                       SgPrimaryButton(
-                        label: 'Retry',
+                        label: context.l10n.retry,
                         onPressed: () =>
                             ref.read(profileProvider.notifier).refresh(),
                       ),
@@ -190,21 +192,21 @@ class ProfileScreen extends ConsumerWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Sign out'),
+        title: Text(context.l10n.signOutConfirmTitle),
         content: Text(
           unsynced == null
-              ? 'Are you sure you want to sign out?'
-              : 'Are you sure you want to sign out?\n\n$unsynced',
+              ? context.l10n.signOutConfirmBody
+              : context.l10n.areYouSureYouWantTo(unsynced),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
             style: FilledButton.styleFrom(backgroundColor: AppColors.error),
-            child: const Text('Sign out'),
+            child: Text(context.l10n.signOutConfirmTitle),
           ),
         ],
       ),
@@ -223,7 +225,7 @@ class ProfileScreen extends ConsumerWidget {
     final platformRole = ProfileAccess.platformRoleLabel(session);
     final orgRole = ProfileAccess.organizationRoleLabel(session);
 
-    showModalBottomSheet<void>(
+    unawaited(showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
@@ -239,7 +241,7 @@ class ProfileScreen extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Personal Information',
+                  context.l10n.personalInformation,
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
@@ -248,53 +250,53 @@ class ProfileScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Details from your authenticated account.',
+                  context.l10n.detailsFromYourAuthenticatedAccount,
                   style: TextStyle(
                     fontSize: 12,
                     color: context.sg.textSecondary,
                   ),
                 ),
                 const SizedBox(height: 16),
-                _InfoLine('Full name', profile.fullName),
+                _InfoLine(context.l10n.fullName, profile.fullName),
                 if (profile.email != null && profile.email!.trim().isNotEmpty)
-                  _InfoLine('Email', profile.email!),
+                  _InfoLine(context.l10n.email2, profile.email!),
                 if (profile.phone.trim().isNotEmpty)
-                  _InfoLine('Phone', profile.phone),
-                _InfoLine('Account status', profile.statusName),
+                  _InfoLine(context.l10n.phone, profile.phone),
+                _InfoLine(context.l10n.accountStatus, profile.statusName),
                 if (platformRole != null)
-                  _InfoLine('Platform role', platformRole),
+                  _InfoLine(context.l10n.platformRole, platformRole),
                 if (company != null && company.companyName.trim().isNotEmpty)
-                  _InfoLine('Organization', company.companyName),
-                if (orgRole != null) _InfoLine('Organization role', orgRole),
+                  _InfoLine(context.l10n.organization2, company.companyName),
+                if (orgRole != null) _InfoLine(context.l10n.organizationRole2, orgRole),
                 if (company?.branchName != null)
-                  _InfoLine('Branch', company!.branchName!),
+                  _InfoLine(context.l10n.branch2, company!.branchName!),
                 if (company?.departmentName != null)
-                  _InfoLine('Department', company!.departmentName!),
+                  _InfoLine(context.l10n.department, company!.departmentName!),
                 if (company?.jobTitle != null &&
                     company!.jobTitle!.trim().isNotEmpty)
-                  _InfoLine('Job title', company.jobTitle!),
+                  _InfoLine(context.l10n.jobTitle, company.jobTitle!),
                 if (!profile.isStaffProfile) ...[
                   if (profile.licenseNumber.trim().isNotEmpty &&
                       profile.licenseNumber != '—')
-                    _InfoLine('License', profile.licenseNumber),
+                    _InfoLine(context.l10n.license, profile.licenseNumber),
                   if (profile.driverCode.trim().isNotEmpty)
-                    _InfoLine('Driver ID', profile.driverCode),
+                    _InfoLine(context.l10n.driverId, profile.driverCode),
                   if (profile.currentVehicleName != null)
-                    _InfoLine('Vehicle', profile.currentVehicleName!),
+                    _InfoLine(context.l10n.vehicleIdLabel, profile.currentVehicleName!),
                 ],
               ],
             ),
           ),
         ),
       ),
-    );
+    ));
   }
 
   void _showLanguageAppearanceSheet(BuildContext context, WidgetRef ref) {
     final isDark = ref.read(darkModeProvider);
     final localeCode = normalizeLocaleCode(ref.read(localeCodeProvider));
 
-    showModalBottomSheet<void>(
+    unawaited(showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
       shape: const RoundedRectangleBorder(
@@ -314,14 +316,14 @@ class ProfileScreen extends ConsumerWidget {
                         : Icons.light_mode_outlined,
                     color: AppColors.primary,
                   ),
-                  title: const Text('Dark mode'),
-                  subtitle: const Text('Appearance'),
+                  title: Text(context.l10n.darkMode2),
+                  subtitle: Text(context.l10n.appearance),
                   value: isDark,
                   activeThumbColor: AppColors.primary,
                   activeTrackColor: AppColors.primaryLight,
                   onChanged: (v) {
                     ref.read(darkModeProvider.notifier).state = v;
-                    ref.read(prefsBoxProvider).put('darkMode', v);
+                    unawaited(ref.read(prefsBoxProvider).put('darkMode', v));
                     Navigator.pop(ctx);
                   },
                 ),
@@ -332,9 +334,23 @@ class ProfileScreen extends ConsumerWidget {
                         : Icons.radio_button_off,
                     color: AppColors.primary,
                   ),
-                  title: const Text('English'),
+                  title: Text(context.l10n.languageEnglish),
                   onTap: () {
-                    setAppLocale(ref, 'en');
+                    unawaited(setAppLocale(ref, 'en'));
+                    Navigator.pop(ctx);
+                  },
+                ),
+                // Urdu: always available (Low #29).
+                ListTile(
+                  leading: Icon(
+                    localeCode == 'ur'
+                        ? Icons.radio_button_checked
+                        : Icons.radio_button_off,
+                    color: AppColors.primary,
+                  ),
+                  title: const Text('اردو'),
+                  onTap: () {
+                    unawaited(setAppLocale(ref, 'ur'));
                     Navigator.pop(ctx);
                   },
                 ),
@@ -348,7 +364,7 @@ class ProfileScreen extends ConsumerWidget {
                     ),
                     title: const Text('العربية'),
                     onTap: () {
-                      setAppLocale(ref, 'ar');
+                      unawaited(setAppLocale(ref, 'ar'));
                       Navigator.pop(ctx);
                     },
                   ),
@@ -357,11 +373,11 @@ class ProfileScreen extends ConsumerWidget {
                     Icons.settings_outlined,
                     color: AppColors.primary,
                   ),
-                  title: const Text('Open App Settings'),
+                  title: Text(context.l10n.openAppSettings),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () {
                     Navigator.pop(ctx);
-                    context.push('/settings');
+                    unawaited(context.push('/settings'));
                   },
                 ),
               ],
@@ -369,7 +385,7 @@ class ProfileScreen extends ConsumerWidget {
           ),
         );
       },
-    );
+    ));
   }
 }
 
@@ -390,7 +406,7 @@ class _ProfileAppHeader extends StatelessWidget {
         children: [
           if (canPop)
             IconButton(
-              tooltip: 'Back',
+              tooltip: context.l10n.back,
               onPressed: () => Navigator.of(context).maybePop(),
               icon: const Icon(
                 Icons.arrow_back_ios_new_rounded,
@@ -398,9 +414,9 @@ class _ProfileAppHeader extends StatelessWidget {
                 size: 18,
               ),
             ),
-          const Text(
-            'Profile',
-            style: TextStyle(
+          Text(
+            context.l10n.profile,
+            style: const TextStyle(
               color: Colors.white,
               fontSize: 22,
               fontWeight: FontWeight.w800,
@@ -435,7 +451,7 @@ class _ProfileHeaderCard extends StatelessWidget {
     final email = profile.email?.trim();
     final displayName = profile.fullName.isNotEmpty
         ? profile.fullName
-        : (session?.displayName ?? 'User');
+        : (session?.displayName ?? context.l10n.user);
     final photo =
         profile.photoUrl ?? session?.companyContext?.currentUser?.avatarUrl;
     final hasPhoto = photo != null && photo.trim().isNotEmpty;
@@ -443,8 +459,7 @@ class _ProfileHeaderCard extends StatelessWidget {
 
     return Semantics(
       container: true,
-      label: 'Profile header for $displayName'
-          '${platformRole != null ? ', platform role $platformRole' : ''}',
+      label: context.l10n.profileHeaderFor(displayName, platformRole != null ? context.l10n.platformRole2(platformRole) : ''),
       child: _ProfileCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -454,8 +469,8 @@ class _ProfileHeaderCard extends StatelessWidget {
               children: [
                 Semantics(
                   label: hasPhoto
-                      ? 'Profile photo'
-                      : 'Avatar initials ${_initials(displayName)}',
+                      ? context.l10n.profilePhoto
+                      : context.l10n.avatarInitials(_initials(displayName)),
                   child: CircleAvatar(
                     radius: 32,
                     backgroundColor: AppColors.primary.withValues(alpha: 0.14),
@@ -520,7 +535,7 @@ class _ProfileHeaderCard extends StatelessWidget {
             if (platformRole != null) ...[
               const SizedBox(height: 10),
               _MetaRow(
-                label: 'Platform role',
+                label: context.l10n.platformRole,
                 value: platformRole,
                 isDark: isDark,
               ),
@@ -530,9 +545,11 @@ class _ProfileHeaderCard extends StatelessWidget {
               width: double.infinity,
               height: 44,
               child: OutlinedButton.icon(
+                // Opens a read-only sheet: there is no profile edit API on
+                // mobile yet, so the button must not promise editing.
                 onPressed: onEdit,
-                icon: const Icon(Icons.edit_outlined, size: 18),
-                label: const Text('Edit Profile'),
+                icon: const Icon(Icons.badge_outlined, size: 18),
+                label: Text(context.l10n.viewDetails),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.primary,
                   side: BorderSide(
@@ -658,8 +675,8 @@ class _ActiveOrganizationCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const _CardHeader(
-            title: 'Active Organization',
+          _CardHeader(
+            title: context.l10n.activeOrganization,
             icon: Icons.apartment_outlined,
           ),
           const SizedBox(height: 12),
@@ -685,7 +702,7 @@ class _ActiveOrganizationCard extends StatelessWidget {
                     Text(
                       ctx.companyName.isNotEmpty
                           ? ctx.companyName
-                          : 'Organization #${ctx.companyId}',
+                          : context.l10n.organization(ctx.companyId),
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
@@ -695,7 +712,7 @@ class _ActiveOrganizationCard extends StatelessWidget {
                     if (orgRole != null) ...[
                       const SizedBox(height: 4),
                       Text(
-                        'Organization role: $orgRole',
+                        context.l10n.organizationRole(orgRole),
                         style: TextStyle(
                           fontSize: 13,
                           color: context.sg.textSecondary,
@@ -723,7 +740,7 @@ class _ActiveOrganizationCard extends StatelessWidget {
               child: OutlinedButton.icon(
                 onPressed: null,
                 icon: const Icon(Icons.swap_horiz_rounded, size: 18),
-                label: const Text('Switch Organization'),
+                label: Text(context.l10n.switchOrganization),
               ),
             ),
           ],
@@ -750,32 +767,34 @@ class _AccountOverviewCard extends StatelessWidget {
     final rows = <_OverviewRowData>[
       _OverviewRowData(
         icon: Icons.verified_user_outlined,
-        label: 'Account status',
+        label: context.l10n.accountStatus,
         value: profile.statusName,
       ),
       if (profile.lastLoginAt != null)
         _OverviewRowData(
           icon: Icons.login_rounded,
-          label: 'Last login',
+          label: context.l10n.lastLogin,
           value: _formatDateTime(profile.lastLoginAt!),
         ),
       if (security != null && security.mfaRequired)
-        const _OverviewRowData(
+        _OverviewRowData(
           icon: Icons.shield_outlined,
-          label: 'Security verification',
-          value: 'MFA required',
+          label: context.l10n.securityVerification,
+          value: context.l10n.mfaRequired,
         )
       else if (security != null && security.passwordExpired)
-        const _OverviewRowData(
+        _OverviewRowData(
           icon: Icons.shield_outlined,
-          label: 'Security verification',
-          value: 'Password expired',
+          label: context.l10n.securityVerification,
+          value: context.l10n.passwordExpired,
         )
       else if (security != null && security.passwordDaysRemaining != null)
         _OverviewRowData(
           icon: Icons.shield_outlined,
-          label: 'Security verification',
-          value: 'Password expires in ${security.passwordDaysRemaining}d',
+          label: context.l10n.securityVerification,
+          value: context.l10n.passwordExpiresInD(
+            security.passwordDaysRemaining ?? 0,
+          ),
         ),
     ];
 
@@ -783,8 +802,8 @@ class _AccountOverviewCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const _CardHeader(
-            title: 'Account Overview',
+          _CardHeader(
+            title: context.l10n.accountOverview,
             icon: Icons.dashboard_outlined,
           ),
           const SizedBox(height: 8),
@@ -869,7 +888,7 @@ class _AssignedVehicleCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final name = profile.currentVehicleName?.trim();
     final plate = profile.currentVehiclePlate?.trim();
-    final title = (name != null && name.isNotEmpty) ? name : 'Assigned vehicle';
+    final title = (name != null && name.isNotEmpty) ? name : context.l10n.assignedVehicle;
     final subtitle = [
       if (plate != null && plate.isNotEmpty) plate,
       if (profile.branchName != null && profile.branchName!.trim().isNotEmpty)
@@ -951,44 +970,44 @@ class _AccountPreferencesCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const _CardHeader(
-            title: 'Account & Preferences',
+          _CardHeader(
+            title: context.l10n.accountPreferences,
             icon: Icons.tune_outlined,
           ),
           const SizedBox(height: 4),
           if (ProfileAccess.canSeePersonalInformation(session))
             _NavRow(
               icon: Icons.badge_outlined,
-              title: 'Personal Information',
-              subtitle: 'Name, contact and role details',
+              title: context.l10n.personalInformation,
+              subtitle: context.l10n.nameContactAndRoleDetails,
               onTap: onPersonalInfo,
             ),
           if (ProfileAccess.canSeeAppSettings(session))
             _NavRow(
               icon: Icons.settings_outlined,
-              title: 'App Settings',
-              subtitle: 'Tracking, sync and preferences',
+              title: context.l10n.appSettings,
+              subtitle: context.l10n.trackingSyncAndPreferences,
               onTap: onAppSettings,
             ),
           if (ProfileAccess.canSeeSecurityPrivacy(session))
             _NavRow(
               icon: Icons.shield_outlined,
-              title: 'Security & Privacy',
-              subtitle: 'Roles, permissions and device security',
+              title: context.l10n.securityPrivacy,
+              subtitle: context.l10n.rolesPermissionsAndDeviceSecurity,
               onTap: onSecurity,
             ),
           if (ProfileAccess.canSeeNotifications(session))
             _NavRow(
               icon: Icons.notifications_outlined,
-              title: 'Notifications',
-              subtitle: 'Alerts and notification center',
+              title: context.l10n.notificationsSection,
+              subtitle: context.l10n.alertsAndNotificationCenter,
               onTap: onNotifications,
             ),
           if (ProfileAccess.canSeeLanguageAppearance(session))
             _NavRow(
               icon: Icons.palette_outlined,
-              title: 'Language and Appearance',
-              subtitle: 'Theme and language',
+              title: context.l10n.languageAndAppearance,
+              subtitle: context.l10n.themeAndLanguage,
               onTap: onLanguageAppearance,
               dense: true,
             ),
@@ -1012,8 +1031,8 @@ class _DriverOperationsCard extends StatelessWidget {
       items.add(
         _NavRow(
           icon: Icons.fingerprint,
-          title: 'Attendance',
-          subtitle: 'Check-in and history',
+          title: context.l10n.attendance,
+          subtitle: context.l10n.checkInAndHistory,
           onTap: () => context.push('/attendance'),
         ),
       );
@@ -1022,7 +1041,7 @@ class _DriverOperationsCard extends StatelessWidget {
       items.add(
         _NavRow(
           icon: Icons.local_gas_station_outlined,
-          title: 'Fuel History',
+          title: context.l10n.fuelHistory,
           onTap: () => context.push('/fuel'),
         ),
       );
@@ -1031,7 +1050,7 @@ class _DriverOperationsCard extends StatelessWidget {
       items.add(
         _NavRow(
           icon: Icons.payments_outlined,
-          title: 'Earnings',
+          title: context.l10n.earnings,
           onTap: () => context.push('/earnings'),
         ),
       );
@@ -1040,7 +1059,7 @@ class _DriverOperationsCard extends StatelessWidget {
       items.add(
         _NavRow(
           icon: Icons.folder_outlined,
-          title: 'Documents',
+          title: context.l10n.documents,
           onTap: () => context.push('/documents'),
         ),
       );
@@ -1049,7 +1068,7 @@ class _DriverOperationsCard extends StatelessWidget {
       items.add(
         _NavRow(
           icon: Icons.fact_check_outlined,
-          title: 'Inspection',
+          title: context.l10n.inspection,
           onTap: () => context.push('/inspection'),
         ),
       );
@@ -1058,7 +1077,7 @@ class _DriverOperationsCard extends StatelessWidget {
       items.add(
         _NavRow(
           icon: Icons.history_outlined,
-          title: 'Timeline',
+          title: context.l10n.timeline,
           onTap: () => context.push('/timeline'),
           dense: true,
         ),
@@ -1071,8 +1090,8 @@ class _DriverOperationsCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const _CardHeader(
-            title: 'Operations',
+          _CardHeader(
+            title: context.l10n.operations,
             icon: Icons.work_outline_rounded,
           ),
           const SizedBox(height: 4),
@@ -1106,27 +1125,27 @@ class _SupportAboutCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const _CardHeader(
-            title: 'Support & About',
+          _CardHeader(
+            title: context.l10n.supportAbout,
             icon: Icons.headset_mic_outlined,
           ),
           const SizedBox(height: 4),
           _NavRow(
             icon: Icons.headset_mic_outlined,
-            title: 'Help & Support',
-            subtitle: 'Contact support or report an issue',
+            title: context.l10n.helpSupport,
+            subtitle: context.l10n.contactSupportOrReportIssue,
             onTap: onHelp,
           ),
           _NavRow(
             icon: Icons.privacy_tip_outlined,
-            title: 'Privacy',
-            subtitle: 'How we collect and use your data',
+            title: context.l10n.privacyShort,
+            subtitle: context.l10n.howWeCollectAndUseYour,
             onTap: onPrivacy,
           ),
           _NavRow(
             icon: Icons.description_outlined,
-            title: 'Terms',
-            subtitle: 'App usage terms',
+            title: context.l10n.termsShort,
+            subtitle: context.l10n.appUsageTerms,
             onTap: onTerms,
           ),
           FutureBuilder<String>(
@@ -1135,7 +1154,7 @@ class _SupportAboutCard extends StatelessWidget {
               final version = snap.data ?? AppVersionService.currentVersion;
               return _NavRow(
                 icon: Icons.info_outline_rounded,
-                title: 'App Version',
+                title: context.l10n.version,
                 trailing: Text(
                   version,
                   style: TextStyle(
@@ -1150,15 +1169,15 @@ class _SupportAboutCard extends StatelessWidget {
           ),
           _NavRow(
             icon: Icons.system_update_alt_outlined,
-            title: 'Check for Updates',
-            subtitle: 'Look for a newer app version',
+            title: context.l10n.checkForUpdates,
+            subtitle: context.l10n.lookForNewerAppVersion,
             onTap: onCheckUpdates,
             dense: true,
           ),
           if (showEnvironment) ...[
             const SizedBox(height: 4),
             Text(
-              'Environment: ${AppConfig.environmentLabel}',
+              context.l10n.environment(AppConfig.environmentLabel),
               style: TextStyle(fontSize: 11, color: context.sg.textMuted),
             ),
           ],
@@ -1313,9 +1332,9 @@ class _SignOutButton extends StatelessWidget {
         onPressed: onPressed,
         icon:
             const Icon(Icons.logout_rounded, color: AppColors.error, size: 20),
-        label: const Text(
-          'Sign Out',
-          style: TextStyle(
+        label: Text(
+          context.l10n.signOut,
+          style: const TextStyle(
             color: AppColors.error,
             fontWeight: FontWeight.w700,
             fontSize: 15,

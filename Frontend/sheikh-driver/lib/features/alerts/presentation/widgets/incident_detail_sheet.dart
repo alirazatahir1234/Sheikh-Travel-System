@@ -8,6 +8,7 @@ import '../../../../shared/widgets/sg_ui.dart';
 import '../../../../shared/widgets/sg_keyboard_fields.dart';
 import '../../domain/alert_display.dart';
 import '../alerts_notifier.dart';
+import '../../../../core/l10n/l10n.dart';
 
 Future<void> showIncidentDetailSheet(
   BuildContext context,
@@ -30,6 +31,15 @@ Future<void> showIncidentDetailSheet(
         alertId: alertId,
         scrollController: scrollController,
       ),
+    ),
+  );
+}
+
+void _showActionError(BuildContext context, Object error) {
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(ErrorHandler.message(error)),
+      backgroundColor: AppColors.error,
     ),
   );
 }
@@ -174,14 +184,14 @@ class _IncidentDetailSheetState extends ConsumerState<IncidentDetailSheet> {
             else
               SgCard(
                 child: Text(
-                  'No GPS coordinates for this incident.',
+                  context.l10n.noGpsCoordinatesForThisIncident,
                   style: TextStyle(color: context.sg.textMuted),
                 ),
               ),
             if (a.geofenceName != null) ...[
               const SizedBox(height: 8),
               Text(
-                'Geofence: ${a.geofenceName}',
+                context.l10n.geofence(a.geofenceName ?? ''),
                 style: TextStyle(
                   fontWeight: FontWeight.w600,
                   color: context.sg.textSecondary,
@@ -189,9 +199,9 @@ class _IncidentDetailSheetState extends ConsumerState<IncidentDetailSheet> {
               ),
             ],
             const SizedBox(height: 16),
-            const Text(
-              'Telemetry',
-              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+            Text(
+              context.l10n.telemetry,
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
             ),
             const SizedBox(height: 8),
             GridView.count(
@@ -203,23 +213,23 @@ class _IncidentDetailSheetState extends ConsumerState<IncidentDetailSheet> {
               childAspectRatio: 2.2,
               children: [
                 _MetricTile(
-                  label: 'Speed recorded',
+                  label: context.l10n.speedRecorded,
                   value:
                       a.speed > 0 ? '${a.speed.toStringAsFixed(0)} km/h' : '—',
                 ),
                 _MetricTile(
-                  label: 'Speed limit',
+                  label: context.l10n.speedLimit,
                   value:
                       limit != null ? '${limit.toStringAsFixed(0)} km/h' : '—',
                 ),
                 _MetricTile(
-                  label: 'Coordinates',
+                  label: context.l10n.coordinates,
                   value: hasMap
                       ? '${a.latitude.toStringAsFixed(4)}, ${a.longitude.toStringAsFixed(4)}'
                       : '—',
                 ),
                 _MetricTile(
-                  label: 'Detected',
+                  label: context.l10n.detected,
                   value: df.format(a.timestamp.toLocal()),
                 ),
               ],
@@ -229,12 +239,12 @@ class _IncidentDetailSheetState extends ConsumerState<IncidentDetailSheet> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Vehicle & driver',
-                    style: TextStyle(fontWeight: FontWeight.w800),
+                  Text(
+                    context.l10n.vehicleDriver,
+                    style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(height: 8),
-                  Text(a.vehicleName ?? 'Vehicle #${a.vehicleId}'),
+                  Text(a.vehicleName ?? context.l10n.vehicle(a.vehicleId)),
                   if (a.driverName != null) ...[
                     const SizedBox(height: 4),
                     Text(
@@ -246,9 +256,9 @@ class _IncidentDetailSheetState extends ConsumerState<IncidentDetailSheet> {
               ),
             ),
             const SizedBox(height: 16),
-            const Text(
-              'Incident timeline',
-              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+            Text(
+              context.l10n.incidentTimeline,
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
             ),
             const SizedBox(height: 8),
             ...timeline.map((n) {
@@ -294,19 +304,19 @@ class _IncidentDetailSheetState extends ConsumerState<IncidentDetailSheet> {
                 a.resolutionNotes!.trim().isNotEmpty) ...[
               const SizedBox(height: 8),
               SgCard(
-                child: Text('Prior notes: ${a.resolutionNotes}'),
+                child: Text(context.l10n.priorNotes(a.resolutionNotes ?? '')),
               ),
             ],
             const SizedBox(height: 16),
-            const Text(
-              'Dispatcher resolution',
-              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+            Text(
+              context.l10n.dispatcherResolution,
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
             ),
             const SizedBox(height: 8),
             SgSheetTextFormField(
               controller: _notes,
-              label: 'Resolution notes',
-              hint: 'Resolution notes…',
+              label: context.l10n.resolutionNotes,
+              hint: context.l10n.resolutionNotes2,
               maxLines: 3,
               textCapitalization: TextCapitalization.sentences,
             ),
@@ -315,9 +325,7 @@ class _IncidentDetailSheetState extends ConsumerState<IncidentDetailSheet> {
               const SizedBox(height: 8),
               SgCard(
                 child: Text(
-                  'Assigned to ${a.assignedToName ?? 'operator'}'
-                  '${a.assignedAt != null ? ' · ${df.format(a.assignedAt!.toLocal())}' : ''}'
-                  ' — assignment is independent of acknowledgement.',
+                  context.l10n.assignedToAssignmentIsIndependentOf(a.assignedToName ?? context.l10n.operatorLabel, a.assignedAt != null ? ' · ${df.format(a.assignedAt!.toLocal())}' : ''),
                 ),
               ),
             ],
@@ -329,10 +337,16 @@ class _IncidentDetailSheetState extends ConsumerState<IncidentDetailSheet> {
                 if ((a.canAcknowledge || isDemo) && !a.isAcknowledged)
                   FilledButton(
                     onPressed: () async {
-                      await ref.read(alertsProvider.notifier).acknowledge(a.id);
-                      if (context.mounted) Navigator.pop(context);
+                      try {
+                        await ref
+                            .read(alertsProvider.notifier)
+                            .acknowledge(a.id);
+                        if (context.mounted) Navigator.pop(context);
+                      } catch (e) {
+                        if (context.mounted) _showActionError(context, e);
+                      }
                     },
-                    child: const Text('Acknowledge'),
+                    child: Text(context.l10n.acknowledge),
                   ),
                 if ((a.canAssign || isDemo) && a.isOpen)
                   OutlinedButton.icon(
@@ -343,12 +357,12 @@ class _IncidentDetailSheetState extends ConsumerState<IncidentDetailSheet> {
                       final name = await showDialog<String>(
                         context: context,
                         builder: (ctx) => AlertDialog(
-                          title: const Text('Assign alert'),
+                          title: Text(context.l10n.assignAlert),
                           content: TextField(
                             controller: controller,
-                            decoration: const InputDecoration(
-                              labelText: 'Assignee name',
-                              hintText: 'e.g. Sara',
+                            decoration: InputDecoration(
+                              labelText: context.l10n.assigneeName,
+                              hintText: context.l10n.eGSara,
                             ),
                             textCapitalization: TextCapitalization.words,
                             autofocus: true,
@@ -356,55 +370,69 @@ class _IncidentDetailSheetState extends ConsumerState<IncidentDetailSheet> {
                           actions: [
                             TextButton(
                               onPressed: () => Navigator.pop(ctx),
-                              child: const Text('Cancel'),
+                              child: Text(context.l10n.cancel),
                             ),
                             FilledButton(
                               onPressed: () => Navigator.pop(
                                 ctx,
                                 controller.text.trim(),
                               ),
-                              child: const Text('Assign'),
+                              child: Text(context.l10n.assign),
                             ),
                           ],
                         ),
                       );
                       controller.dispose();
                       if (name == null || name.isEmpty) return;
-                      await ref.read(alertsProvider.notifier).assign(
-                        ids: [a.id],
-                        assignedToName: name,
-                      );
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Assigned to $name')),
+                      try {
+                        await ref.read(alertsProvider.notifier).assign(
+                          ids: [a.id],
+                          assignedToName: name,
                         );
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                                content:
+                                    Text(context.l10n.assignedTo(name))),
+                          );
+                        }
+                      } catch (e) {
+                        if (context.mounted) _showActionError(context, e);
                       }
                     },
                     icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
-                    label: const Text('Assign'),
+                    label: Text(context.l10n.assign),
                   ),
                 if (a.canResolve || isDemo)
                   FilledButton.tonal(
                     onPressed: () async {
-                      await ref.read(alertsProvider.notifier).resolve(
-                            a.id,
-                            notes: _notes.text.trim().isEmpty
-                                ? null
-                                : _notes.text.trim(),
-                          );
-                      if (context.mounted) Navigator.pop(context);
+                      try {
+                        await ref.read(alertsProvider.notifier).resolve(
+                              a.id,
+                              notes: _notes.text.trim().isEmpty
+                                  ? null
+                                  : _notes.text.trim(),
+                            );
+                        if (context.mounted) Navigator.pop(context);
+                      } catch (e) {
+                        if (context.mounted) _showActionError(context, e);
+                      }
                     },
-                    child: const Text('Resolve'),
+                    child: Text(context.l10n.resolve),
                   ),
                 if (a.canArchive || isDemo)
                   OutlinedButton(
                     onPressed: () async {
-                      await ref
-                          .read(alertsProvider.notifier)
-                          .archive(a.id, reason: _notes.text.trim());
-                      if (context.mounted) Navigator.pop(context);
+                      try {
+                        await ref
+                            .read(alertsProvider.notifier)
+                            .archive(a.id, reason: _notes.text.trim());
+                        if (context.mounted) Navigator.pop(context);
+                      } catch (e) {
+                        if (context.mounted) _showActionError(context, e);
+                      }
                     },
-                    child: const Text('Archive'),
+                    child: Text(context.l10n.archive),
                   ),
               ],
             ),
@@ -460,7 +488,7 @@ class AlertDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
       backgroundColor: context.sg.surface,
-      appBar: AppBar(title: const Text('Alert')),
+      appBar: AppBar(title: Text(context.l10n.alert)),
       body: IncidentDetailSheet(alertId: alertId),
     );
   }

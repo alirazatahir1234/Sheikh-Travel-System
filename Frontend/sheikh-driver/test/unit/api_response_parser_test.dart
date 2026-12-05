@@ -67,5 +67,26 @@ void main() {
         throwsA(isA<ValidationException>()),
       );
     });
+
+    test('codeOf reads camelCase and PascalCase codes', () {
+      expect(
+        ApiResponseParser.codeOf({
+          'success': false,
+          'code': 'COMPANY_CODE_REQUIRED',
+        }),
+        'COMPANY_CODE_REQUIRED',
+      );
+      expect(
+        ApiResponseParser.codeOf({'Success': false, 'Code': 'X_Y'}),
+        'X_Y',
+      );
+    });
+
+    test('codeOf is null when missing, null or blank', () {
+      expect(ApiResponseParser.codeOf(null), isNull);
+      expect(ApiResponseParser.codeOf({'success': false}), isNull);
+      expect(ApiResponseParser.codeOf({'code': null}), isNull);
+      expect(ApiResponseParser.codeOf({'code': '   '}), isNull);
+    });
   });
 }

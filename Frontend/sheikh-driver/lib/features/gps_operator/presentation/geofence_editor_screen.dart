@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
@@ -8,6 +9,8 @@ import '../../fleet/presentation/fleet_hub_notifier.dart';
 import '../../fleet/presentation/widgets/geofence_distance.dart';
 import '../data/geofence_api.dart';
 import '../domain/geofence_models.dart';
+import '../../../core/l10n/l10n.dart';
+import '../../../core/l10n/ui_text.dart';
 
 enum _Shape { circle, polygon, rectangle }
 
@@ -73,7 +76,7 @@ class _GeofenceEditorScreenState extends ConsumerState<GeofenceEditorScreen> {
           ? _Shape.rectangle
           : _Shape.polygon;
     }
-    if (g != null) _loadAssignments(g.id);
+    if (g != null) unawaited(_loadAssignments(g.id));
   }
 
   Future<void> _loadAssignments(int id) async {
@@ -163,16 +166,16 @@ class _GeofenceEditorScreenState extends ConsumerState<GeofenceEditorScreen> {
 
   String get _hint => switch (_shape) {
         _Shape.circle => _center == null
-            ? 'Tap the map to place the centre.'
-            : 'Drag the pin to move · slider sets radius.',
+            ? context.l10n.tapMapToPlaceCentre
+            : context.l10n.dragPinToMoveSliderSets,
         _Shape.polygon => _vertices.length < 3
-            ? 'Tap to add points (${_vertices.length}/3 minimum).'
-            : 'Shape closed · ${_vertices.length} points. Drag points to adjust.',
+            ? context.l10n.tapToAddPoints3Minimum(_vertices.length)
+            : context.l10n.shapeClosedPointsDragPointsTo(_vertices.length),
         _Shape.rectangle => _rectStart != null
-            ? 'Tap the opposite corner.'
+            ? context.l10n.tapOppositeCorner
             : (_vertices.isEmpty
-                ? 'Tap one corner, then the opposite corner.'
-                : 'Drag a corner to resize.'),
+                ? context.l10n.tapOneCornerThenOppositeCorner
+                : context.l10n.dragCornerToResize),
       };
 
   Future<void> _save() async {
@@ -225,20 +228,19 @@ class _GeofenceEditorScreenState extends ConsumerState<GeofenceEditorScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete zone?'),
+        title: Text(context.l10n.deleteZone),
         content: Text(
-          '"${widget.existing!.name}" and its assignments and alert rules '
-          'will be removed. Past alerts are kept.',
+          context.l10n.andItsAssignmentsAndAlertRules(widget.existing!.name),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.cancel),
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
             style: TextButton.styleFrom(foregroundColor: AppColors.error),
-            child: const Text('Delete'),
+            child: Text(context.l10n.delete),
           ),
         ],
       ),
@@ -280,11 +282,11 @@ class _GeofenceEditorScreenState extends ConsumerState<GeofenceEditorScreen> {
     return Scaffold(
       backgroundColor: p.surface,
       appBar: AppBar(
-        title: Text(_isEdit ? 'Edit zone' : 'New zone'),
+        title: Text(_isEdit ? context.l10n.editZone : context.l10n.newZone),
         actions: [
           if (_isEdit)
             IconButton(
-              tooltip: 'Delete zone',
+              tooltip: context.l10n.deleteZone2,
               onPressed: _saving ? null : _delete,
               icon: const Icon(Icons.delete_outline_rounded),
             ),
@@ -296,7 +298,7 @@ class _GeofenceEditorScreenState extends ConsumerState<GeofenceEditorScreen> {
                     height: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Text('Save'),
+                : Text(context.l10n.save),
           ),
         ],
       ),
@@ -405,21 +407,21 @@ class _GeofenceEditorScreenState extends ConsumerState<GeofenceEditorScreen> {
                 children: [
                   SegmentedButton<_Shape>(
                     showSelectedIcon: false,
-                    segments: const [
+                    segments: [
                       ButtonSegment(
                         value: _Shape.circle,
-                        label: Text('Circle'),
-                        icon: Icon(Icons.radio_button_unchecked),
+                        label: Text(context.l10n.circle),
+                        icon: const Icon(Icons.radio_button_unchecked),
                       ),
                       ButtonSegment(
                         value: _Shape.polygon,
-                        label: Text('Polygon'),
-                        icon: Icon(Icons.pentagon_outlined),
+                        label: Text(context.l10n.polygon),
+                        icon: const Icon(Icons.pentagon_outlined),
                       ),
                       ButtonSegment(
                         value: _Shape.rectangle,
-                        label: Text('Rect'),
-                        icon: Icon(Icons.crop_square_rounded),
+                        label: Text(context.l10n.rect),
+                        icon: const Icon(Icons.crop_square_rounded),
                       ),
                     ],
                     selected: {_shape},
@@ -428,7 +430,7 @@ class _GeofenceEditorScreenState extends ConsumerState<GeofenceEditorScreen> {
                   const SizedBox(height: 12),
                   if (_shape == _Shape.circle) ...[
                     Text(
-                      'Radius: ${_radius.toStringAsFixed(0)} m',
+                      context.l10n.radiusM(_radius.toStringAsFixed(0)),
                       style: TextStyle(color: p.textSecondary),
                     ),
                     Slider(
@@ -454,7 +456,7 @@ class _GeofenceEditorScreenState extends ConsumerState<GeofenceEditorScreen> {
                                 : () => setState(() => _vertices =
                                     _vertices.sublist(0, _vertices.length - 1)),
                             icon: const Icon(Icons.undo_rounded),
-                            label: const Text('Undo point'),
+                            label: Text(context.l10n.undoPoint),
                           ),
                         OutlinedButton.icon(
                           onPressed: _vertices.isEmpty && _rectStart == null
@@ -464,7 +466,7 @@ class _GeofenceEditorScreenState extends ConsumerState<GeofenceEditorScreen> {
                                     _rectStart = null;
                                   }),
                           icon: const Icon(Icons.delete_outline_rounded),
-                          label: const Text('Clear shape'),
+                          label: Text(context.l10n.clearShape),
                         ),
                       ],
                     ),
@@ -472,25 +474,28 @@ class _GeofenceEditorScreenState extends ConsumerState<GeofenceEditorScreen> {
                   TextFormField(
                     controller: _name,
                     maxLength: 100,
-                    decoration: const InputDecoration(
-                      labelText: 'Zone name',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: context.l10n.zoneName,
+                      border: const OutlineInputBorder(),
                     ),
                     validator: (v) => (v ?? '').trim().isEmpty
-                        ? 'Zone name is required.'
+                        ? context.l10n.zoneNameIsRequired
                         : null,
                   ),
                   const SizedBox(height: 8),
                   DropdownButtonFormField<String>(
                     initialValue: _category,
                     isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Category',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: context.l10n.category,
+                      border: const OutlineInputBorder(),
                     ),
                     items: [
                       for (final c in categories)
-                        DropdownMenuItem(value: c, child: Text(c)),
+                        DropdownMenuItem(
+                          value: c,
+                          child: Text(trUi(context.l10n, c)),
+                        ),
                     ],
                     onChanged: (v) => setState(() => _category = v ?? _category),
                   ),
@@ -498,13 +503,13 @@ class _GeofenceEditorScreenState extends ConsumerState<GeofenceEditorScreen> {
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.directions_car_outlined),
-                    title: const Text('Vehicles to watch'),
+                    title: Text(context.l10n.vehiclesToWatch),
                     subtitle: Text(
                       _loadingAssignments
-                          ? 'Loading…'
+                          ? context.l10n.loading
                           : _vehicleIds.isEmpty
-                              ? 'None selected — zone will not be monitored.'
-                              : '${_vehicleIds.length} selected',
+                              ? context.l10n.noneSelectedZoneWillNotBe
+                              : context.l10n.selected(_vehicleIds.length),
                       style: TextStyle(
                         color: _vehicleIds.isEmpty && !_loadingAssignments
                             ? AppColors.warning
@@ -518,21 +523,21 @@ class _GeofenceEditorScreenState extends ConsumerState<GeofenceEditorScreen> {
                   ),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Alert on enter'),
+                    title: Text(context.l10n.alertOnEnter),
                     value: _alertOnEnter,
                     onChanged: (v) => setState(() => _alertOnEnter = v),
                   ),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Alert on exit'),
+                    title: Text(context.l10n.alertOnExit),
                     value: _alertOnExit,
                     onChanged: (v) => setState(() => _alertOnExit = v),
                   ),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Active'),
+                    title: Text(context.l10n.active),
                     subtitle: Text(
-                      'Inactive zones are not monitored.',
+                      context.l10n.inactiveZonesAreNotMonitored,
                       style: TextStyle(color: p.textSecondary),
                     ),
                     value: _isActive,
@@ -543,9 +548,9 @@ class _GeofenceEditorScreenState extends ConsumerState<GeofenceEditorScreen> {
                     controller: _description,
                     maxLength: 500,
                     maxLines: 2,
-                    decoration: const InputDecoration(
-                      labelText: 'Description (optional)',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: context.l10n.descriptionOptional,
+                      border: const OutlineInputBorder(),
                     ),
                   ),
                 ],
@@ -595,7 +600,7 @@ class _VehiclePickerState extends State<_VehiclePicker> {
               children: [
                 Expanded(
                   child: Text(
-                    'Vehicles (${_selected.length})',
+                    context.l10n.vehicles6(_selected.length),
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
@@ -608,12 +613,12 @@ class _VehiclePickerState extends State<_VehiclePicker> {
                       ? _selected.clear()
                       : _selected.addAll(rows.map((v) => v.vehicleId))),
                   child: Text(
-                    rows.length == _selected.length ? 'Clear' : 'Select all',
+                    rows.length == _selected.length ? context.l10n.clear : context.l10n.selectAll,
                   ),
                 ),
                 FilledButton(
                   onPressed: () => Navigator.of(context).pop(_selected),
-                  child: const Text('Done'),
+                  child: Text(context.l10n.done),
                 ),
               ],
             ),
@@ -621,11 +626,11 @@ class _VehiclePickerState extends State<_VehiclePicker> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: TextField(
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 isDense: true,
-                hintText: 'Search vehicles',
-                prefixIcon: Icon(Icons.search_rounded),
-                border: OutlineInputBorder(),
+                hintText: context.l10n.searchVehicles,
+                prefixIcon: const Icon(Icons.search_rounded),
+                border: const OutlineInputBorder(),
               ),
               onChanged: (v) => setState(() => _query = v),
             ),
@@ -634,7 +639,7 @@ class _VehiclePickerState extends State<_VehiclePicker> {
             child: rows.isEmpty
                 ? Center(
                     child: Text(
-                      'No vehicles found.',
+                      context.l10n.noVehiclesFound,
                       style: TextStyle(color: p.textMuted),
                     ),
                   )

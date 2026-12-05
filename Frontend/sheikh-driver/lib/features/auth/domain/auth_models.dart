@@ -124,6 +124,7 @@ class LoginRequest {
     required this.identifier,
     required this.password,
     this.rememberMe = true,
+    this.companyCode,
   });
 
   /// Email for staff login, phone for driver login.
@@ -133,6 +134,10 @@ class LoginRequest {
   /// Client-only: when false, session is not restored after app restart.
   final bool rememberMe;
 
+  /// Driver login only: the company code (tenant slug). Sent only after the
+  /// server answered COMPANY_CODE_REQUIRED.
+  final String? companyCode;
+
   bool get isEmailLogin => identifier.contains('@');
 
   Map<String, dynamic> toStaffJson() => {
@@ -141,10 +146,14 @@ class LoginRequest {
         'password': password,
       };
 
-  Map<String, dynamic> toDriverJson() => {
-        'phone': identifier.trim(),
-        'password': password,
-      };
+  Map<String, dynamic> toDriverJson() {
+    final code = companyCode?.trim().toLowerCase();
+    return {
+      'phone': identifier.trim(),
+      'password': password,
+      if (code != null && code.isNotEmpty) 'companyCode': code,
+    };
+  }
 }
 
 class FleetSession {

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -49,9 +50,9 @@ class _SgProgressLoaderState extends State<SgProgressLoader>
     );
 
     if (!reduceMotion) {
-      _spin.repeat();
-      _arcPulse.repeat(reverse: true);
-      _logoPulse.repeat(reverse: true);
+      unawaited(_spin.repeat());
+      unawaited(_arcPulse.repeat(reverse: true));
+      unawaited(_logoPulse.repeat(reverse: true));
     } else {
       _spin.value = 0.25;
       _arcPulse.value = 0.5;

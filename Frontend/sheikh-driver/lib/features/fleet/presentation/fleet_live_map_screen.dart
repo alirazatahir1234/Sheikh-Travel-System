@@ -9,7 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../../core/errors/error_handler.dart';
 import '../../../features/auth/data/auth_repository.dart';
-import '../data/fleet_api.dart';
+import '../../gps_operator/data/geofence_api.dart';
 import '../domain/fleet_models.dart';
 import 'fleet_hub_notifier.dart';
 import 'fleet_vehicle_filters.dart';
@@ -20,6 +20,7 @@ import 'widgets/pulse_vehicle_overlay.dart';
 import 'widgets/vehicle_live_map_sheet.dart';
 import 'widgets/vehicle_pulse_icons.dart';
 import '../../../shared/widgets/sg_ui.dart';
+import '../../../core/l10n/l10n.dart';
 
 class FleetLiveMapScreen extends ConsumerStatefulWidget {
   const FleetLiveMapScreen({super.key});
@@ -36,13 +37,20 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
   bool _programmaticCamera = false;
   bool _follow = false;
   List<GpsGeofenceItem> _geofences = const [];
+  // Geofence shapes are parsed once when the list loads, not re-decoded from
+  // GeoJSON on every rebuild / camera-move frame.
+  Set<Circle> _geofenceCircleCache = const {};
+  Set<Polygon> _geofencePolygonCache = const {};
   MapType _mapType = MapType.normal;
   double _devicePixelRatio = 2;
   final Map<FleetTrackStatus, BitmapDescriptor> _icons = {};
   final Map<FleetTrackStatus, BitmapDescriptor> _selectedIcons = {};
   bool _iconsReady = false;
   LatLng? _lastFollowPos;
-  Offset? _pulseScreenPos;
+  // The selected-vehicle pulse position follows the camera. Holding it in a
+  // ValueNotifier lets a camera move repaint only the pulse overlay, instead
+  // of setState rebuilding the whole map and every marker each frame.
+  final ValueNotifier<Offset?> _pulseScreenPos = ValueNotifier<Offset?>(null);
   final GlobalKey _mapStackKey = GlobalKey();
   bool _pulseSyncScheduled = false;
 
@@ -59,7 +67,7 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
       _devicePixelRatio = MediaQuery.devicePixelRatioOf(context);
       unawaited(_loadIcons());
     });
-    _loadGeofences();
+    unawaited(_loadGeofences());
   }
 
   Future<void> _loadIcons() async {
@@ -91,13 +99,21 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
 
   Future<void> _loadGeofences() async {
     try {
-      final rows = await ref.read(fleetApiProvider).getGeofences();
+      final rows = await ref.read(geofenceApiProvider).list();
       if (!mounted) return;
-      setState(() => _geofences = rows.where((g) => g.isActive).toList());
-    } catch (_) {}
+      final active = rows.where((g) => g.isActive).toList();
+      setState(() {
+        _geofences = active;
+        // Parse the GeoJSON rings and build the shape sets once here.
+        _geofenceCircleCache = _buildGeofenceCircles();
+        _geofencePolygonCache = _buildGeofencePolygons();
+      });
+    } catch (_) {
+      // Overlay only: no geofences (or the add-on is off) leaves the map as is.
+    }
   }
 
-  Set<Circle> _geofenceCircles() {
+  Set<Circle> _buildGeofenceCircles() {
     return _geofences
         .where((g) => g.isCircle && g.radiusMeters > 0)
         .map(
@@ -113,7 +129,7 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
         .toSet();
   }
 
-  Set<Polygon> _geofencePolygons() {
+  Set<Polygon> _buildGeofencePolygons() {
     final out = <Polygon>{};
     for (final g in _geofences.where((x) => x.isPolygon)) {
       final points = _parseGeoJsonRing(g.geoJson);
@@ -137,7 +153,7 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
     if (raw == null || raw.isEmpty) return const [];
     try {
       final decoded = jsonDecode(raw);
-      List? ring;
+      List<dynamic>? ring;
       if (decoded is Map) {
         final geom = decoded['geometry'] is Map
             ? Map<String, dynamic>.from(decoded['geometry'] as Map)
@@ -179,6 +195,7 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
 
   @override
   void dispose() {
+    _pulseScreenPos.dispose();
     _map?.dispose();
     super.dispose();
   }
@@ -268,18 +285,17 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
         devicePixelRatio: _devicePixelRatio,
       );
       if (!mounted) return;
-      if (offset != _pulseScreenPos) {
-        setState(() => _pulseScreenPos = offset);
-      }
+      // Only the pulse overlay listens to this — no full rebuild on camera move.
+      _pulseScreenPos.value = offset;
     });
   }
 
   void _selectVehicle(int id) {
+    _pulseScreenPos.value = null;
     setState(() {
       _selectedId = id;
       _follow = true;
       _userMovedCamera = false;
-      _pulseScreenPos = null;
     });
     final hub = ref.read(fleetHubProvider).valueOrNull;
     final v = hub?.locations.where((e) => e.vehicleId == id).firstOrNull;
@@ -419,7 +435,7 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
     final picked = await showDialog<int>(
       context: context,
       builder: (ctx) => SimpleDialog(
-        title: const Text('Find vehicle'),
+        title: Text(context.l10n.findVehicle),
         children: visible
             .map(
               (v) => SimpleDialogOption(
@@ -469,17 +485,17 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
       appBar: AppBar(
         title: Row(
           children: [
-            const Text('Live map'),
+            Text(context.l10n.liveMap2),
             const SizedBox(width: 8),
             Tooltip(
               message: () {
                 final hub = async.valueOrNull;
-                final status = hub?.realtimeStatus ?? 'disconnected';
+                final status = hub?.realtimeStatus ?? context.l10n.disconnected;
                 final sync = _lastSyncAt;
                 final age = sync == null
-                    ? 'no sync yet'
-                    : '${DateTime.now().difference(sync).inSeconds}s ago';
-                return 'Realtime: $status · Last update $age';
+                    ? context.l10n.noSyncYet
+                    : context.l10n.sAgo(DateTime.now().difference(sync).inSeconds);
+                return context.l10n.realtimeLastUpdate(status, age);
               }(),
               child: Icon(
                 Icons.circle,
@@ -499,7 +515,7 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
         ),
         actions: [
           IconButton(
-            tooltip: _follow ? 'Stop follow' : 'Follow vehicle',
+            tooltip: _follow ? context.l10n.stopFollow : context.l10n.followVehicle,
             icon: Icon(
               _follow ? Icons.location_disabled : Icons.directions_run,
               color: _follow ? AppColors.primary : null,
@@ -530,7 +546,7 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
                   },
           ),
           IconButton(
-            tooltip: 'Refresh & fit',
+            tooltip: context.l10n.refreshFit,
             icon: const Icon(Icons.refresh_rounded),
             onPressed: () => unawaited(_manualRefresh(refit: true)),
           ),
@@ -571,8 +587,8 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
           child: GoogleMap(
             initialCameraPosition: _initialCamera(visible),
             markers: markers,
-            circles: _geofenceCircles(),
-            polygons: _geofencePolygons(),
+            circles: _geofenceCircleCache,
+            polygons: _geofencePolygonCache,
             mapType: _mapType,
             myLocationButtonEnabled: false,
             zoomControlsEnabled: false,
@@ -602,23 +618,28 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
                 }
               }
             },
-            onTap: (_) => setState(() {
-              _selectedId = null;
-              _follow = false;
-              _lastFollowPos = null;
-              _pulseScreenPos = null;
-            }),
+            onTap: (_) {
+              _pulseScreenPos.value = null;
+              setState(() {
+                _selectedId = null;
+                _follow = false;
+                _lastFollowPos = null;
+              });
+            },
           ),
         ),
         if (selected != null && selected.hasMapCoords)
-          PulseVehicleOverlay(
-            screenPosition: _pulseScreenPos,
-            status: selected.status,
-            headingDegrees: selected.heading ?? 0,
-            visible: true,
-            // Rings only — Google marker keeps the ERP glyph (matches ERP pulse HTML).
-            showDisc: false,
-            discRadius: 16,
+          ValueListenableBuilder<Offset?>(
+            valueListenable: _pulseScreenPos,
+            builder: (_, pos, __) => PulseVehicleOverlay(
+              screenPosition: pos,
+              status: selected.status,
+              headingDegrees: selected.heading ?? 0,
+              visible: true,
+              // Rings only — Google marker keeps the ERP glyph (matches ERP pulse HTML).
+              showDisc: false,
+              discRadius: 16,
+            ),
           ),
         if (visible.isEmpty)
           Positioned.fill(
@@ -631,8 +652,8 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
                     child: Padding(
                       padding: const EdgeInsets.all(16),
                       child: hub.loadError == null
-                          ? const Text(
-                              'No vehicles with GPS positions (0 vehicles)')
+                          ? Text(
+                              context.l10n.noVehiclesWithGpsPositions0)
                           : Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
@@ -663,7 +684,7 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
                                       unawaited(_manualRefresh(refit: true)),
                                   icon: const Icon(Icons.refresh_rounded,
                                       size: 18),
-                                  label: const Text('Retry'),
+                                  label: Text(context.l10n.retry),
                                 ),
                               ],
                             ),
@@ -711,19 +732,19 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
             children: [
               _MapFab(
                 icon: Icons.add,
-                tooltip: 'Zoom in',
+                tooltip: context.l10n.zoomIn,
                 onPressed: () => unawaited(_zoomBy(1)),
               ),
               const SizedBox(height: 8),
               _MapFab(
                 icon: Icons.remove,
-                tooltip: 'Zoom out',
+                tooltip: context.l10n.zoomOut,
                 onPressed: () => unawaited(_zoomBy(-1)),
               ),
               const SizedBox(height: 8),
               _MapFab(
                 icon: Icons.layers_outlined,
-                tooltip: 'Map type',
+                tooltip: context.l10n.mapType,
                 onPressed: () => setState(() {
                   _mapType = _mapType == MapType.normal
                       ? MapType.hybrid
@@ -733,7 +754,7 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
               const SizedBox(height: 8),
               _MapFab(
                 icon: Icons.search_rounded,
-                tooltip: 'Search vehicle',
+                tooltip: context.l10n.searchVehicle,
                 onPressed: () => _searchVehicle(visible),
               ),
             ],
@@ -783,12 +804,14 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
                           selected.vehicleId,
                         )
                     : null,
-                onClose: () => setState(() {
-                  _selectedId = null;
-                  _follow = false;
-                  _lastFollowPos = null;
-                  _pulseScreenPos = null;
-                }),
+                onClose: () {
+                  _pulseScreenPos.value = null;
+                  setState(() {
+                    _selectedId = null;
+                    _follow = false;
+                    _lastFollowPos = null;
+                  });
+                },
               ),
             ),
           ),

@@ -42,13 +42,7 @@ class OpsTripsApi {
     // live may return list or paged
     final body = res.data;
     ApiResponseParser.ensureSuccess(body);
-    final data = body?['data'];
-    if (data is List) {
-      return data
-          .whereType<Map>()
-          .map((e) => OpsTripListItem.fromJson(Map<String, dynamic>.from(e)))
-          .toList();
-    }
+    // pagedItems reads a plain list or a paged {items} object.
     return ApiResponseParser.pagedItems(body)
         .map(OpsTripListItem.fromJson)
         .toList();

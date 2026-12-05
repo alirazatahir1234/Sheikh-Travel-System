@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -8,9 +10,12 @@ import '../../../core/offline/offline_outbox.dart';
 import '../../../core/offline/offline_sync_service.dart';
 import '../../../core/offline/connectivity_provider.dart';
 import '../../../features/auth/data/auth_repository.dart';
+import '../../gps/presentation/gps_backlog_provider.dart';
+import '../../gps/services/background_gps_tracker.dart';
 import '../../settings/domain/settings_access.dart';
 
 final offlineQueueProvider = Provider<List<OfflineOperation>>((ref) {
+  ref.watch(sessionScopeKeyProvider);
   ref.watch(offlinePendingCountProvider);
   ref.watch(offlineOutboxRevisionProvider);
   return OfflineOutbox.all();
@@ -24,6 +29,7 @@ class OfflineQueueScreen extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final online = ref.watch(isOnlineProvider);
     final items = ref.watch(offlineQueueProvider);
+    final gpsQueued = ref.watch(gpsBacklogCountProvider);
     final session = ref.watch(fleetSessionProvider);
     final canClear = SettingsAccess.canClearOfflineQueue(session);
     final pending = items
@@ -84,6 +90,26 @@ class OfflineQueueScreen extends ConsumerWidget {
               isThreeLine: online,
             ),
           ),
+          // GPS points are queued separately from the outbox (Low #10).
+          if (gpsQueued > 0) ...[
+            const SizedBox(height: 12),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.location_on_outlined),
+                title: Text(l10n.offlineBannerGpsQueued(gpsQueued)),
+                subtitle: Text(l10n.gpsBacklogHint),
+                isThreeLine: true,
+                trailing: TextButton(
+                  onPressed: online
+                      ? () => unawaited(
+                            BackgroundGpsTracker.instance.drainNow(),
+                          )
+                      : null,
+                  child: Text(l10n.uploadNow),
+                ),
+              ),
+            ),
+          ],
           if (exhausted.isNotEmpty) ...[
             const SizedBox(height: 12),
             Card(

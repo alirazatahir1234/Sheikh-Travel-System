@@ -22,7 +22,7 @@ import { DialogComponent } from '../shared/ui';
             <div class="c-head"><span class="dot" [style.background]="duty(col.key).dot"></span><h2>{{ duty(col.key).label }}</h2><span class="muted">{{ by(col.key).length }}</span></div>
             @for (r of by(col.key); track r.id) {
               <article class="drv">
-                <a [routerLink]="['/fleet-v2/drivers', r.id]" class="who"><span class="avatar sm soft">{{ r.initials }}</span><span><b>{{ r.name }}</b><span class="sub">{{ r.vehiclePlate ?? 'No vehicle' }} · {{ r.availabilityNote }}</span></span></a>
+                <a [routerLink]="['/drivers', r.id]" class="who"><span class="avatar sm soft">{{ r.initials }}</span><span><b>{{ r.name }}</b><span class="sub">{{ r.vehiclePlate ?? 'No vehicle' }} · {{ r.availabilityNote }}</span></span></a>
                 <div class="acts">
                   @if (r.duty !== 'OnDuty') { <button type="button" class="btn sm" (click)="set(r, 'OnDuty')" [disabled]="tenant.isAllCompanies()">On duty</button> }
                   @if (r.duty !== 'OffDuty') { <button type="button" class="btn sm" (click)="set(r, 'OffDuty')" [disabled]="tenant.isAllCompanies()">Off duty</button> }
@@ -100,14 +100,14 @@ export class SafetyPage {
   template: `
     <main class="page-body">
       <section class="card clip">
-        <div class="tbl-wrap"><table class="tbl" style="min-width:860px"><thead><tr><th>Driver</th><th>License</th><th>Expires</th><th>CNIC</th><th>License copy</th><th>Background check</th></tr></thead><tbody>
+        <div class="tbl-wrap"><table class="tbl" style="min-width:860px"><thead><tr><th>Driver</th><th>License</th><th>Expires</th><th>CNIC</th><th>License copy</th><th>Background check</th><th>Medical certificate</th></tr></thead><tbody>
           @for (x of rows(); track x.row.id) {
-            <tr><td><a class="strong" [routerLink]="['/fleet-v2/drivers', x.row.id, 'documents']">{{ x.row.name }}</a></td>
+            <tr><td><a class="strong" [routerLink]="['/drivers', x.row.id, 'documents']">{{ x.row.name }}</a></td>
               <td class="num">{{ x.row.licenseNo ?? '—' }}</td>
               <td><span class="pill sq" [class.ok]="x.row.licenseSeverity === 0" [class.warn]="x.row.licenseSeverity === 1" [class.bad]="x.row.licenseSeverity === 2">{{ x.row.licenseExpiresOn ? fmt(x.row.licenseExpiresOn) : 'Missing' }}</span></td>
               @for (doc of x.docs; track doc.docType) { <td><span class="pill sq" [class]="cls(doc)">{{ doc.state === 'Missing' ? 'Missing' : lab(doc) }}</span></td> }
             </tr>
-          } @empty { <tr><td colspan="6" class="empty">Loading…</td></tr> }
+          } @empty { <tr><td colspan="7" class="empty">Loading…</td></tr> }
         </tbody></table></div>
       </section>
     </main>`,
@@ -143,7 +143,7 @@ export class LicensesPage {
       @for (x of queue(); track x.row.id) {
         <section class="card card-pad item">
           <div class="who"><span class="avatar soft">{{ x.row.initials }}</span><div class="spacer"><b>{{ x.row.name }}</b><div class="muted" style="font-size:12px">{{ x.row.phone }} · license {{ x.row.licenseNo ?? '—' }} · expires {{ x.row.licenseExpiresOn ? fmt(x.row.licenseExpiresOn) : '—' }}</div></div>
-            <a class="btn sm" [routerLink]="['/fleet-v2/drivers', x.row.id]">Open profile</a></div>
+            <a class="btn sm" [routerLink]="['/drivers', x.row.id]">Open profile</a></div>
           <div class="docs">
             @for (doc of x.docs; track doc.docType) {
               <div class="doc"><span>{{ doc.label }}</span>

@@ -10,8 +10,8 @@ class AppNotification {
     this.referenceId,
     this.priority = 2,
     this.isArchived = false,
-    this.channel,
-    this.templateKey,
+    this.channel = 'InApp',
+    this.groupIds = const [],
   });
 
   final int id;
@@ -24,8 +24,35 @@ class AppNotification {
   final int? referenceId;
   final int priority;
   final bool isArchived;
-  final String? channel;
-  final String? templateKey;
+  final String channel;
+
+  /// The inbox shows (and the unread badge counts) only these channels.
+  /// Email / SMS / WhatsApp are delivery records, not inbox items.
+  static const inboxChannels = {'InApp', 'Browser', 'Push'};
+
+  bool get isInboxChannel => inboxChannels.contains(channel);
+
+  /// Ids of every notification collapsed into this row by de-duplication.
+  /// Marking the row read must mark all of them, or the unread badge (which
+  /// counts the hidden duplicates) stays ahead of the visible list.
+  final List<int> groupIds;
+
+  List<int> get allIds => groupIds.isEmpty ? [id] : groupIds;
+
+  AppNotification withGroup(List<int> ids) => AppNotification(
+        id: id,
+        title: title,
+        message: message,
+        type: type,
+        isRead: isRead,
+        createdAt: createdAt,
+        module: module,
+        referenceId: referenceId,
+        priority: priority,
+        isArchived: isArchived,
+        channel: channel,
+        groupIds: ids,
+      );
 
   String get category {
     final m = (module ?? '').trim();
@@ -50,7 +77,7 @@ class AppNotification {
 
     return AppNotification(
       id: json['id'] as int? ?? 0,
-      title: collapseDuplicateTitlePrefix(json['title'] as String? ?? ''),
+      title: json['title'] as String? ?? '',
       message: json['message'] as String? ?? '',
       type: typeName,
       isRead: json['isRead'] as bool? ?? false,
@@ -59,63 +86,11 @@ class AppNotification {
       referenceId: json['referenceId'] as int?,
       priority: (json['priority'] as num?)?.toInt() ?? 2,
       isArchived: json['isArchived'] as bool? ?? false,
-      channel: json['channel'] as String?,
-      templateKey: json['templateKey'] as String?,
+      channel: (json['channel'] as String?)?.trim().isNotEmpty == true
+          ? (json['channel'] as String).trim()
+          : 'InApp',
     );
   }
-
-  static String collapseDuplicateTitlePrefix(String raw) {
-    final trimmed = raw.trim();
-    final colon = trimmed.indexOf(':');
-    if (colon <= 0 || colon >= trimmed.length - 1) return trimmed;
-    final prefix = trimmed.substring(0, colon).trim();
-    final rest = trimmed.substring(colon + 1).trimLeft();
-    if (prefix.isNotEmpty && rest.toLowerCase().startsWith(prefix.toLowerCase())) {
-      final after = rest.substring(prefix.length);
-      if (after.isEmpty || !RegExp(r'^[a-zA-Z0-9]').hasMatch(after)) {
-        return rest;
-      }
-    }
-    return trimmed;
-  }
-
-  static List<AppNotification> dedupeChannelSiblings(List<AppNotification> items) {
-    final result = <AppNotification>[];
-    for (final candidate in items) {
-      final candidateChannel = (candidate.channel ?? 'InApp').trim().toLowerCase();
-      final candidateKey = _siblingKey(candidate);
-      final idx = result.indexWhere((existing) {
-        if (existing.id == candidate.id) return true;
-        final existingChannel = (existing.channel ?? 'InApp').trim().toLowerCase();
-        if (existingChannel == candidateChannel) return false;
-        if (_siblingKey(existing) != candidateKey) return false;
-        return existing.createdAt.difference(candidate.createdAt).inSeconds.abs() <= 60;
-      });
-      if (idx == -1) {
-        result.add(candidate);
-      } else if (_channelRank(candidate.channel) < _channelRank(result[idx].channel)) {
-        result[idx] = candidate;
-      }
-    }
-    return result;
-  }
-
-  static String _siblingKey(AppNotification item) {
-    final tk = (item.templateKey ?? '').trim();
-    final keyPart = (tk.isNotEmpty ? tk : item.title.trim()).toLowerCase();
-    return '${item.type}|${item.referenceId ?? 0}|$keyPart';
-  }
-
-  static int _channelRank(String? channel) =>
-      switch ((channel ?? 'InApp').trim().toLowerCase()) {
-        'inapp' => 0,
-        'browser' => 1,
-        'push' => 2,
-        'email' => 3,
-        'sms' => 4,
-        'whatsapp' => 5,
-        _ => 6,
-      };
 
   /// API stores UTC; values often arrive without a `Z` suffix. Treat bare timestamps as UTC.
   static DateTime parseApiDateTime(String? raw) {

@@ -38,7 +38,6 @@ const PAGE_LABELS: Readonly<Record<string, string>> = {
   settings: 'Settings',
   'audit-logs': 'Audit logs',
   notifications: 'Notifications',
-  'cargo-clearance': 'Cargo Clearance',
   platform: 'Platform',
   ai: 'SheikhGo AI'
 };
@@ -55,12 +54,7 @@ const SUB_LABELS: Readonly<Record<string, string>> = {
   dashboard: 'Dashboard',
   commands: 'Command center',
   briefing: 'Briefing',
-  settings: 'Settings',
-  importers: 'Importers',
-  shipments: 'Shipments',
-  'follow-ups': 'Follow-ups',
-  partners: 'Partners & Demurrage',
-  warehouse: 'Warehouse & Tracking'
+  settings: 'Settings'
 };
 
 function titleCase(seg: string): string {
@@ -131,22 +125,6 @@ export function isFailedMode(mode: string | null | undefined): boolean {
   return m.endsWith('_error') || m === 'confirm_failed';
 }
 
-/** True when an answer is a fallback failure message even if the backend mode was not suffixed with `_error`. */
-export function isFallbackFailureAnswer(text: string | null | undefined): boolean {
-  const t = (text ?? '').trim().toLowerCase();
-  if (!t) return true;
-  return t.includes("couldn't retrieve that data")
-    || t.includes('could not retrieve that data')
-    || t.includes('couldn’t retrieve that data')
-    || t.includes('could not retrieve the data');
-}
-
-/** True when the current ERP page context belongs to Cargo & Customs. */
-export function isCargoContext(pageContext: string | null | undefined): boolean {
-  const p = (pageContext ?? '').toLowerCase();
-  return p.includes('cargo');
-}
-
 export interface QuickChip {
   label: string;
   /** Question sent (or put in the input when `send` is false). */
@@ -156,18 +134,10 @@ export interface QuickChip {
 }
 
 /**
- * Chips above the input. On Cargo Clearance pages, shows Cargo-specific chips;
- * otherwise shows Fleet/GPS chips scoped to the selected vehicle if any.
+ * Chips above the input. With a vehicle selected on the page the chips ask about "this vehicle"
+ * (the page vehicle goes with the question); without one, "Where is…" waits for a plate.
  */
-export function quickChips(pageVehicleId: number | null | undefined, pageContext?: string | null): QuickChip[] {
-  if (isCargoContext(pageContext)) {
-    return [
-      { label: 'Active Importers', text: 'How many active importers are in Cargo & Customs?', send: true },
-      { label: 'Pending Shipments', text: 'Show pending cargo shipments and clearance status', send: true },
-      { label: 'Demurrage Alerts', text: 'Are there any active demurrage or port delay alerts?', send: true },
-      { label: 'Overdue Follow-ups', text: 'Show open or overdue cargo follow-up tasks', send: true }
-    ];
-  }
+export function quickChips(pageVehicleId: number | null | undefined): QuickChip[] {
   const hasVehicle = typeof pageVehicleId === 'number' && pageVehicleId > 0;
   return hasVehicle
     ? [

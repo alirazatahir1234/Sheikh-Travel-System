@@ -78,6 +78,35 @@ export interface CreateVehicleData {
   registrationNo: string; vehicleCode?: string | null; vin?: string | null; make?: string | null; model?: string | null; year?: number | null;
   color?: string | null; vehicleType?: string | null; fuelType?: string | null; seats?: number | null; branchId?: number | null;
   fleetGroupId?: number | null; imei?: string | null; sim?: string | null; deviceModel?: string | null; serviceIntervalKm?: number | null;
+  /** km per litre; the fuel and trip-cost reports use it. */
+  fuelAverage?: number | null;
+  /** Odometer, km; maintenance due by mileage uses it. */
+  currentMileage?: number | null;
+  chassisNo?: string | null; engineNo?: string | null;
+  purchaseDate?: string | null; purchasePrice?: number | null; purchaseCurrencyCode?: string | null;
+  insuranceExpiryDate?: string | null;
+  /** ERP VehicleStatus (edit only; a new vehicle starts Available). */
+  status?: number | null;
+  /** Edit only: a tracker is already linked, so the tracker fields are shown but not sent. */
+  trackerLinked?: boolean;
+  /** The name lists show; make + model (or the plate) when empty. */
+  name?: string | null;
+  /** Saved as the expiry of the vehicle's Registration, RoadTax and Fitness documents, as the old form did. */
+  registrationExpiryDate?: string | null; roadTaxExpiryDate?: string | null; fitnessExpiryDate?: string | null;
+  /** A tracker already in GPS → Devices and on no vehicle: linked instead of registering an IMEI. */
+  existingDeviceId?: number | null;
+  /** The tracker's name in GPS → Devices; the model's name when empty. */
+  deviceName?: string | null;
+}
+
+/** A tracker in GPS → Devices that is active and on no vehicle. */
+export interface FreeTracker { id: number; label: string; }
+
+/** Choices for the vehicle and driver forms. */
+export interface FormChoices {
+  branches: { id: number; name: string }[];
+  departments: { id: number; name: string; branchId?: number | null }[];
+  currencies: { code: string; name: string }[];
 }
 
 /* drivers */
@@ -104,13 +133,33 @@ export interface DriverDetail {
   emergencyContact?: string | null; phoneE164?: string | null; profileCompletePct: number; currentAssignment?: AssignmentBrief | null;
   currentVehicleModel?: string | null; currentVehiclePlace?: string | null; currentVehicleStatus?: LiveStatus | null;
   safety: SafetySummary; week: DayHours[]; weekDriveMin: number; weekKm: number; recentTrips: TripRow[]; documents: DocumentInfo[];
+  /** As the API returns it (unmasked); the page shows the last four digits only. */
+  cnic?: string | null;
+  departmentId?: number | null;
+  /** The stored values the profile edit starts from (`emergencyContact` above is display text). */
+  email?: string | null; dateOfBirth?: string | null; gender?: string | null;
+  nationality?: string | null; emergencyContactName?: string | null; emergencyContactPhone?: string | null;
+  /** ERP DriverStatus. */
+  status?: number | null;
+  isActive?: boolean;
+  photoUrl?: string | null;
 }
 export interface DutyLog { atUtc: string; duty: DutyStatus; by: string; }
 export interface SafetyEvent { id: number; atUtc: string; kind: string; detail: string; vehiclePlate: string; driverName: string; }
 export interface DriverProfileData {
-  phone?: string | null; address?: string | null; branchId?: number | null; department?: string | null; hireDate?: string | null;
+  phone?: string | null; address?: string | null; branchId?: number | null; hireDate?: string | null;
+  /** The emergency contact's phone (`emergencyContactName` is the person). */
   emergencyContact?: string | null; licenseNo?: string | null; licenseExpiresOn?: string | null;
-  email?: string | null; dateOfBirth?: string | null; departmentId?: number | null;
+  /** National ID (CNIC), as the old driver form took it. */
+  cnic?: string | null;
+  departmentId?: number | null;
+  /** Edit only: the name, split into first and last name only when it was changed. */
+  fullName?: string | null;
+  /** The rest of the old driver form. The API requires email and date of birth for a new driver. */
+  email?: string | null; dateOfBirth?: string | null; gender?: string | null;
+  nationality?: string | null; emergencyContactName?: string | null;
+  /** Edit only: ERP DriverStatus and whether the account can log in and be assigned. */
+  status?: number | null; isActive?: boolean | null;
 }
 
 /* assignments */

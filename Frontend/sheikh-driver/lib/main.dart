@@ -5,15 +5,16 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:sheikh_go_driver/l10n/generated/app_localizations.dart';
+import 'core/config/app_config.dart';
 import 'core/constants/app_theme.dart';
 import 'core/providers/locale_provider.dart';
 import 'core/providers/theme_provider.dart';
 import 'core/router/app_router.dart';
+import 'core/startup/store_recovery.dart';
 import 'core/security/app_lock.dart';
 import 'features/auth/data/auth_repository.dart';
 import 'features/gps/services/location_queue.dart';
@@ -28,45 +29,87 @@ import 'features/notifications/services/fcm_service.dart';
 import 'features/notifications/services/notification_deep_link.dart';
 import 'features/notifications/services/push_registration_service.dart';
 import 'core/offline/offline_outbox.dart';
+import 'core/offline/attendance_cache.dart';
 import 'core/offline/trips_cache.dart';
 import 'core/api/dio_client.dart';
 import 'core/security/security_block_screen.dart';
 import 'core/analytics/analytics_service.dart';
 import 'shared/widgets/sg_brand_loader.dart';
+import 'core/l10n/l10n.dart';
+
+/// Store open failures seen during startup, reported once Crashlytics is up.
+final List<(Object, StackTrace)> _startupStoreErrors = [];
+
+Future<void> _openStore(String boxName, Future<void> Function() open) =>
+    openStoreWithRecovery(
+      boxName,
+      open,
+      onError: (e, st) => _startupStoreErrors.add((e, st)),
+    );
 
 /// Opens the Hive boxes the first frame needs. Runs alongside Firebase init.
-Future<Box> _openLocalStores() async {
+/// Box names match the private constants in each store.
+Future<Box<dynamic>> _openLocalStores() async {
   await Hive.initFlutter();
-  final prefsBox = await Hive.openBox('prefs');
+  await _openStore('prefs', () => Hive.openBox<dynamic>('prefs'));
   await Future.wait([
-    LocationQueue.init(),
-    OfflineOutbox.init(),
-    TripsCache.init(),
-    GpsSessionStore.init(),
+    _openStore('gps_queue', LocationQueue.init),
+    _openStore('offline_outbox', OfflineOutbox.init),
+    _openStore('trips_cache', TripsCache.init),
+    _openStore('attendance_cache', AttendanceCache.init),
+    _openStore('gps_session', GpsSessionStore.init),
   ]);
-  return prefsBox;
+  // Opened above (or recreated); an in-memory box is the last resort.
+  if (Hive.isBoxOpen('prefs')) return Hive.box('prefs');
+  return Hive.openBox('prefs', bytes: Uint8List(0));
 }
 
 /// Firebase core must be ready before Crashlytics handlers are installed;
 /// collection flags and analytics are not needed for the first frame, so
 /// they no longer hold the native splash (worst case was ~7 s before).
+/// A slow init no longer turns crash reporting off for the whole run: the
+/// handlers are installed whenever the init does complete.
 Future<void> _initFirebase() async {
+  final init = Firebase.initializeApp();
   try {
-    await Firebase.initializeApp().timeout(const Duration(seconds: 3));
-    FcmService.instance.recordFirebaseInitSuccess();
-    FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
-    PlatformDispatcher.instance.onError = (error, stack) {
-      FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
-      return true;
-    };
+    await init.timeout(const Duration(seconds: 3));
+  } on TimeoutException catch (e) {
+    debugPrint('[Firebase] Init slow, finishing in the background: $e');
+    FcmService.instance.recordFirebaseInitFailure(e);
+    unawaited(init.then((_) => _onFirebaseReady()).catchError((Object e) {
+      debugPrint('[Firebase] Init skipped: $e');
+      FcmService.instance.recordFirebaseInitFailure(e);
+    }));
+    return;
   } catch (e) {
     debugPrint('[Firebase] Init skipped: $e');
     FcmService.instance.recordFirebaseInitFailure(e);
     return;
   }
+  _onFirebaseReady();
+}
+
+void _onFirebaseReady() {
+  FcmService.instance.recordFirebaseInitSuccess();
+  final crashlytics = FirebaseCrashlytics.instance;
+  // Framework errors (layout, build) are non-fatal; uncaught async errors
+  // stay fatal.
+  FlutterError.onError = crashlytics.recordFlutterError;
+  PlatformDispatcher.instance.onError = (error, stack) {
+    unawaited(crashlytics.recordError(error, stack, fatal: true));
+    return true;
+  };
+  for (final (error, stack) in _startupStoreErrors) {
+    unawaited(crashlytics.recordError(
+      error,
+      stack,
+      reason: 'Local store could not be opened at startup',
+    ));
+  }
+  _startupStoreErrors.clear();
   unawaited(() async {
     try {
-      await FirebaseCrashlytics.instance
+      await crashlytics
           .setCrashlyticsCollectionEnabled(!kDebugMode)
           .timeout(const Duration(seconds: 5));
       await AnalyticsService.instance
@@ -80,14 +123,15 @@ Future<void> _initFirebase() async {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // The brand font is bundled; never fetch it from fonts.gstatic.com at start.
-  GoogleFonts.config.allowRuntimeFetching = false;
   // Phone layouts are portrait-only (landscape was enabled but never designed).
   unawaited(SystemChrome.setPreferredOrientations(
     const [DeviceOrientation.portraitUp],
   ));
 
   final storesReady = _openLocalStores();
+  // Load runtime config before Firebase so the API URL is set before any
+  // request is made. A ConfigurationException here is a misconfigured build.
+  await SheikhGoConfig.load();
   await _initFirebase();
   final prefsBox = await storesReady;
   unawaited(
@@ -113,6 +157,9 @@ void main() async {
         (ref) => normalizeLocaleCode(localeCode),
       ),
       biometricLockEnabledProvider.overrideWith((ref) => biometricLock),
+      // With biometric lock on, start locked: no fleet data may show before
+      // the session restore finishes (the restored session is then locked).
+      appUnlockedProvider.overrideWith((ref) => !biometricLock),
       pushNotificationsEnabledProvider.overrideWith((ref) => pushNotifications),
     ],
     child: const SheikhGoFleetApp(),
@@ -127,8 +174,8 @@ class SheikhGoFleetApp extends ConsumerStatefulWidget {
 }
 
 class _SheikhGoFleetAppState extends ConsumerState<SheikhGoFleetApp> {
-  StreamSubscription? _bannerSub;
-  StreamSubscription? _refreshSub;
+  StreamSubscription<dynamic>? _bannerSub;
+  StreamSubscription<dynamic>? _refreshSub;
   bool _coldLockApplied = false;
 
   @override
@@ -161,12 +208,12 @@ class _SheikhGoFleetAppState extends ConsumerState<SheikhGoFleetApp> {
               forDriver: forDriver,
             ) ??
             '/notifications';
-        router.push(safe);
+        unawaited(router.push(safe));
       });
 
       final dio = ref.read(dioProvider);
       BackgroundGpsTracker.instance.bindDio(dio);
-      BackgroundGpsTracker.instance.resumeIfNeeded(dio: dio);
+      unawaited(BackgroundGpsTracker.instance.resumeIfNeeded(dio: dio));
       _applyColdStartLock();
     });
   }
@@ -184,17 +231,16 @@ class _SheikhGoFleetAppState extends ConsumerState<SheikhGoFleetApp> {
       });
       return;
     }
-    final session = auth.session;
-    final bio = ref.read(biometricLockEnabledProvider);
-    if (session != null && bio) {
-      ref.read(appUnlockedProvider.notifier).state = false;
-    }
+    ref.read(appUnlockedProvider.notifier).state = coldStartUnlocked(
+      biometricLock: ref.read(biometricLockEnabledProvider),
+      hasSession: auth.session != null,
+    );
   }
 
   @override
   void dispose() {
-    _bannerSub?.cancel();
-    _refreshSub?.cancel();
+    unawaited(_bannerSub?.cancel());
+    unawaited(_refreshSub?.cancel());
     super.dispose();
   }
 
@@ -204,6 +250,7 @@ class _SheikhGoFleetAppState extends ConsumerState<SheikhGoFleetApp> {
     final router = ref.watch(routerProvider);
     final isDark = ref.watch(darkModeProvider);
     final locale = ref.watch(appLocaleProvider);
+    L10n.setLocale(locale);
 
     return integrity.when(
       loading: () => MaterialApp(
@@ -258,7 +305,7 @@ class _SheikhGoFleetAppState extends ConsumerState<SheikhGoFleetApp> {
 
     return AppLockLifecycle(
       child: MaterialApp.router(
-        title: 'SheikhGo Tracking',
+        title: L10n.current.appTitle,
         locale: locale,
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: const [
@@ -316,9 +363,9 @@ class _PushRegistrationHintHostState
             content: Text(next.message),
             duration: const Duration(seconds: 5),
             action: SnackBarAction(
-              label: 'Settings',
+              label: L10n.current.settings,
               onPressed: () {
-                ref.read(routerProvider).push('/settings');
+                unawaited(ref.read(routerProvider).push('/settings'));
               },
             ),
           ),

@@ -9,6 +9,7 @@ import 'package:permission_handler/permission_handler.dart';
 import '../../../core/api/api_endpoints.dart';
 import 'gps_session_store.dart';
 import 'location_queue.dart';
+import 'gps_upload_result.dart';
 
 /// Continuous GPS tracking with:
 /// - Android foreground service notification (GeolocatorLocationService)
@@ -34,6 +35,8 @@ class BackgroundGpsTracker extends ChangeNotifier {
   String? _lastError;
   DateTime? _lastHeartbeatAt;
   DateTime? _lastPostedAt;
+  bool _foregroundOnly = false;
+  final _positions = StreamController<Position>.broadcast();
 
   /// Serialises fix handling so two stream events never post/drain at once.
   Future<void> _fixChain = Future<void>.value();
@@ -50,6 +53,15 @@ class BackgroundGpsTracker extends ChangeNotifier {
   int get queuedCount => _queuedCount;
   String? get lastError => _lastError;
   DateTime? get lastHeartbeatAt => _lastHeartbeatAt;
+
+  /// True when "Always" location was refused: tracking runs, but may stop
+  /// when the app is in the background. The UI offers a Settings link.
+  bool get foregroundOnly => _foregroundOnly;
+
+  /// Every fix the tracker receives. Other screens (navigation) listen here
+  /// instead of opening their own geolocator stream, which on Android would
+  /// replace the tracker's settings and its foreground-service notification.
+  Stream<Position> get positions => _positions.stream;
 
   void bindDio(Dio dio) => _dio = dio;
 
@@ -73,13 +85,14 @@ class BackgroundGpsTracker extends ChangeNotifier {
           return 'Allow “Always” location so tracking continues in the background.';
         }
         final accepted = await onBackgroundLocationDisclosure();
-        if (!accepted) {
-          return 'Background location is required for live trip tracking.';
+        if (accepted) {
+          always = await Permission.locationAlways.request();
         }
-        always = await Permission.locationAlways.request();
-        if (!always.isGranted) {
-          return 'Allow “Always” location so tracking continues in the background.';
-        }
+        // Fall back to while-in-use tracking instead of none at all; the
+        // screens show a warning with a link to Settings.
+        _foregroundOnly = !always.isGranted;
+      } else {
+        _foregroundOnly = false;
       }
     }
 
@@ -180,6 +193,7 @@ class BackgroundGpsTracker extends ChangeNotifier {
     ).listen(
       (pos) {
         _lastPosition = pos;
+        _positions.add(pos);
         notifyListeners();
         _fixChain = _fixChain
             .then((_) => _postOrQueue(pos))
@@ -253,8 +267,11 @@ class BackgroundGpsTracker extends ChangeNotifier {
       final wantSave = speedKmh < 3;
       if (wantSave != _powerSave) {
         _powerSave = wantSave;
+        // notifyListeners updates the UI badge and the _minGap throttle (line ~299)
+        // that already gates how often points are posted. Restarting the position
+        // stream from a background timer triggers a foreground-service restart which
+        // Android 12+ restricts and which causes missed fixes, so we skip it.
         notifyListeners();
-        await _startPositionStream();
         debugPrint(
             '[GPS] powerSave=$_powerSave (speed=${speedKmh.toStringAsFixed(1)} km/h)');
       }
@@ -292,6 +309,7 @@ class BackgroundGpsTracker extends ChangeNotifier {
       bookingId: GpsSessionStore.bookingId,
       heading: pos.heading,
       accuracy: pos.accuracy,
+      isMocked: pos.isMocked,
     );
 
     // Throttle posts when power-saving (still queue every fix).
@@ -303,6 +321,11 @@ class BackgroundGpsTracker extends ChangeNotifier {
     if (_online && canPost) {
       try {
         if (LocationQueue.length > 0) await _drainQueue();
+        // Backlog still waiting: queue this fix behind it so a live point
+        // never reaches the server before older ones.
+        if (LocationQueue.length > 0) {
+          throw StateError('Backlog not drained yet');
+        }
         final dio = _dio;
         if (dio == null) throw StateError('Dio not bound');
         await dio.post(ApiEndpoints.tripLocation, data: loc.toApiJson());
@@ -333,9 +356,17 @@ class BackgroundGpsTracker extends ChangeNotifier {
       for (var round = 0; round < 50; round++) {
         final batch = LocationQueue.peek(kLocationBatchSize);
         if (batch.isEmpty) break;
-        await dio.post(ApiEndpoints.tripLocationBatch, data: {
+        final res = await dio.post(ApiEndpoints.tripLocationBatch, data: {
           'positions': batch.map((e) => e.location.toApiJson()).toList(),
         });
+        if (!locationBatchStored(res.data)) {
+          debugPrint('[GPS] batch refused as a whole; kept for retry');
+          break;
+        }
+        final refused = locationBatchRefusedCount(res.data);
+        if (refused > 0) {
+          debugPrint('[GPS] server refused $refused point(s) for good');
+        }
         await LocationQueue.removeKeys(batch.map((e) => e.key));
         _queuedCount = LocationQueue.length;
         notifyListeners();

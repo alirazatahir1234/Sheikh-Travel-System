@@ -1,48 +1,18 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
+import '../../../core/format/format.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../auth/domain/auth_models.dart';
-import '../../../core/errors/error_handler.dart';
-import '../../../shared/widgets/sg_keyboard_fields.dart';
-import '../../trips/presentation/trips_notifier.dart';
 import '../domain/notification_models.dart';
 import '../services/notification_deep_link.dart';
 import 'notifications_notifier.dart';
+import '../../../core/l10n/l10n.dart';
 
-enum _AlertTab { all, unread, trips, safety, compliance }
-
-/// Tab buckets match the dispatch categories drivers are briefed on.
-/// A notification is matched on both `category` (backend module) and `type`
-/// so alerts still land in the right tab when the module field is absent.
-bool _isTrip(AppNotification n) {
-  final s = '${n.category} ${n.type}'.toLowerCase();
-  return s.contains('trip') || s.contains('booking') || s.contains('dispatch');
-}
-
-bool _isSafety(AppNotification n) {
-  final s = '${n.category} ${n.type}'.toLowerCase();
-  return s.contains('sos') ||
-      s.contains('safety') ||
-      s.contains('fatigue') ||
-      s.contains('accident') ||
-      s.contains('panic') ||
-      s.contains('speed') ||
-      s.contains('alert');
-}
-
-bool _isCompliance(AppNotification n) {
-  final s = '${n.category} ${n.type}'.toLowerCase();
-  return s.contains('compliance') ||
-      s.contains('document') ||
-      s.contains('inspection') ||
-      s.contains('licen') ||
-      s.contains('permit') ||
-      s.contains('expir');
-}
+enum _AlertTab { all, unread, trips, system }
 
 class NotificationsScreen extends ConsumerStatefulWidget {
   const NotificationsScreen({super.key});
@@ -62,11 +32,21 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       case _AlertTab.unread:
         return items.where((n) => !n.isRead).toList();
       case _AlertTab.trips:
-        return items.where(_isTrip).toList();
-      case _AlertTab.safety:
-        return items.where(_isSafety).toList();
-      case _AlertTab.compliance:
-        return items.where(_isCompliance).toList();
+        return items.where((n) {
+          final c = n.category.toLowerCase();
+          final t = n.type.toLowerCase();
+          return c.contains('trip') ||
+              t.contains('trip') ||
+              t.contains('booking');
+        }).toList();
+      case _AlertTab.system:
+        return items.where((n) {
+          final c = n.category.toLowerCase();
+          final t = n.type.toLowerCase();
+          return !(c.contains('trip') ||
+              t.contains('trip') ||
+              t.contains('booking'));
+        }).toList();
     }
   }
 
@@ -81,7 +61,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     return Scaffold(
       backgroundColor: context.sg.surface,
       appBar: AppBar(
-        title: const Text('Notifications'),
+        title: Text(context.l10n.notificationsSection),
         actions: [
           if (filter.mailbox == NotificationMailbox.inbox)
             TextButton(
@@ -89,11 +69,11 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                 await actions.markAllRead();
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Marked all as read')),
+                    SnackBar(content: Text(context.l10n.markedAllAsRead)),
                   );
                 }
               },
-              child: const Text('Mark all read'),
+              child: Text(context.l10n.markAllRead),
             ),
         ],
       ),
@@ -106,33 +86,27 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
               child: Row(
                 children: [
                   _TabChip(
-                    label: 'All',
+                    label: context.l10n.all,
                     selected: _tab == _AlertTab.all,
                     onTap: () => setState(() => _tab = _AlertTab.all),
                   ),
                   const SizedBox(width: 8),
                   _TabChip(
-                    label: unreadCount > 0 ? 'Unread ($unreadCount)' : 'Unread',
+                    label: unreadCount > 0 ? context.l10n.unread(unreadCount) : context.l10n.unread2,
                     selected: _tab == _AlertTab.unread,
                     onTap: () => setState(() => _tab = _AlertTab.unread),
                   ),
                   const SizedBox(width: 8),
                   _TabChip(
-                    label: 'Trips',
+                    label: context.l10n.trips,
                     selected: _tab == _AlertTab.trips,
                     onTap: () => setState(() => _tab = _AlertTab.trips),
                   ),
                   const SizedBox(width: 8),
                   _TabChip(
-                    label: 'Safety',
-                    selected: _tab == _AlertTab.safety,
-                    onTap: () => setState(() => _tab = _AlertTab.safety),
-                  ),
-                  const SizedBox(width: 8),
-                  _TabChip(
-                    label: 'Compliance',
-                    selected: _tab == _AlertTab.compliance,
-                    onTap: () => setState(() => _tab = _AlertTab.compliance),
+                    label: context.l10n.system,
+                    selected: _tab == _AlertTab.system,
+                    onTap: () => setState(() => _tab = _AlertTab.system),
                   ),
                 ],
               ),
@@ -151,10 +125,8 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                 if (filtered.isEmpty) {
                   return SgEmptyState(
                     icon: Icons.notifications_none_rounded,
-                    title: _tab == _AlertTab.all
-                        ? 'No notifications'
-                        : 'Nothing in ${_tabLabel(_tab)}',
-                    subtitle: 'You are all caught up.',
+                    title: context.l10n.noNotifications,
+                    subtitle: context.l10n.youAreAllCaughtUp,
                   );
                 }
                 return RefreshIndicator(
@@ -179,14 +151,6 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     );
   }
 }
-
-String _tabLabel(_AlertTab tab) => switch (tab) {
-      _AlertTab.all => 'All',
-      _AlertTab.unread => 'Unread',
-      _AlertTab.trips => 'Trips',
-      _AlertTab.safety => 'Safety',
-      _AlertTab.compliance => 'Compliance',
-    };
 
 class _TabChip extends StatelessWidget {
   const _TabChip({
@@ -235,14 +199,6 @@ class _AlertCard extends ConsumerWidget {
   final AppNotification notification;
   final bool archived;
 
-  String _timeAgo(DateTime dt) {
-    final d = DateTime.now().difference(dt);
-    if (d.inMinutes < 1) return 'Just now';
-    if (d.inMinutes < 60) return '${d.inMinutes}m ago';
-    if (d.inHours < 24) return '${d.inHours}h ago';
-    return DateFormat('dd MMM').format(dt);
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final actions = ref.read(notificationsActionsProvider);
@@ -254,7 +210,7 @@ class _AlertCard extends ConsumerWidget {
 
     Future<void> open() async {
       if (!notification.isRead && !archived) {
-        await actions.markRead(notification.id);
+        await actions.markReadGroup(notification);
       }
       final session = ref.read(authRepositoryProvider).session;
       final forDriver = session != null &&
@@ -264,7 +220,7 @@ class _AlertCard extends ConsumerWidget {
         forDriver: forDriver,
       );
       if (route != null && context.mounted) {
-        context.push(route);
+        unawaited(context.push(route));
       }
     }
 
@@ -312,16 +268,15 @@ class _AlertCard extends ConsumerWidget {
                 ],
                 const SizedBox(height: 6),
                 Text(
-                  _timeAgo(notification.createdAt.toLocal()),
+                  formatRelativeTime(
+                    notification.createdAt,
+                    l10n: l10nOf(context),
+                  ),
                   style: TextStyle(
                     color: context.sg.textMuted,
                     fontSize: 11,
                   ),
                 ),
-                if (!archived &&
-                    notification.referenceId != null &&
-                    notification.type.toLowerCase().contains('driverassigned'))
-                  _DispatchActions(notification: notification),
               ],
             ),
           ),
@@ -350,109 +305,5 @@ class _AlertCard extends ConsumerWidget {
       return Icons.directions_car_outlined;
     }
     return Icons.notifications_outlined;
-  }
-}
-
-/// Inline Accept / Decline for trip-dispatch notifications.
-/// Only rendered while the trip can still be accepted, so stale alerts
-/// never show an action the backend would refuse.
-class _DispatchActions extends ConsumerStatefulWidget {
-  const _DispatchActions({required this.notification});
-  final AppNotification notification;
-
-  @override
-  ConsumerState<_DispatchActions> createState() => _DispatchActionsState();
-}
-
-class _DispatchActionsState extends ConsumerState<_DispatchActions> {
-  bool _busy = false;
-
-  Future<void> _run(int tripId, String action, {String? reason}) async {
-    setState(() => _busy = true);
-    try {
-      final offlineMsg = await ref
-          .read(tripsProvider.notifier)
-          .advance(tripId, action, reason: reason);
-      if (!widget.notification.isRead) {
-        await ref
-            .read(notificationsActionsProvider)
-            .markRead(widget.notification.id);
-      }
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(offlineMsg ??
-              (action == 'Accept' ? 'Trip accepted.' : 'Trip declined.')),
-          backgroundColor:
-              offlineMsg != null ? AppColors.warning : AppColors.success,
-        ),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(ErrorHandler.message(e)),
-          backgroundColor: AppColors.error,
-        ),
-      );
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _decline(int tripId) async {
-    final reason = await showSgTextEntrySheet(
-      context,
-      title: 'Reason for rejection',
-      hint: 'Why are you rejecting this trip?',
-      textCapitalization: TextCapitalization.sentences,
-      maxLines: 3,
-    );
-    if (reason != null && reason.isNotEmpty && mounted) {
-      await _run(tripId, 'Reject', reason: reason);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final refId = widget.notification.referenceId!;
-    final trip = ref
-        .watch(tripsProvider)
-        .valueOrNull
-        ?.where((t) => t.matchesRouteId(refId))
-        .firstOrNull;
-    if (trip == null || !trip.canAccept) return const SizedBox.shrink();
-
-    return Padding(
-      padding: const EdgeInsets.only(top: 10),
-      child: Row(
-        children: [
-          Expanded(
-            child: FilledButton(
-              onPressed: _busy ? null : () => _run(trip.routeId, 'Accept'),
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                minimumSize: const Size.fromHeight(40),
-              ),
-              child: const Text('Accept'),
-            ),
-          ),
-          if (trip.canReject) ...[
-            const SizedBox(width: 8),
-            Expanded(
-              child: OutlinedButton(
-                onPressed: _busy ? null : () => _decline(trip.routeId),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.error,
-                  side: const BorderSide(color: AppColors.error),
-                  minimumSize: const Size.fromHeight(40),
-                ),
-                child: const Text('Decline'),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
   }
 }

@@ -14,7 +14,7 @@ export interface AppRuntimeConfig {
  */
 const SHARED_SUFFIXES = [
   'vercel.app', 'sslip.io', 'nip.io', 'github.io', 'pages.dev', 'workers.dev',
-  'azurewebsites.net', 'trycloudflare.com', 'railway.app', 'netlify.app'
+  'azurewebsites.net', 'railway.app', 'netlify.app'
 ];
 
 /** The site a host belongs to: its last two labels, or the whole host when that cannot be trusted. */

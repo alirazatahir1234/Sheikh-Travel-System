@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,6 +9,7 @@ import '../../../shared/widgets/sg_ui.dart';
 import '../data/ops_trips_api.dart';
 import 'ops_trips_notifier.dart';
 import '../../../core/errors/error_handler.dart';
+import '../../../core/l10n/l10n.dart';
 
 class OpsTripDetailScreen extends ConsumerWidget {
   const OpsTripDetailScreen({super.key, required this.tripId});
@@ -23,10 +25,10 @@ class OpsTripDetailScreen extends ConsumerWidget {
     try {
       await ref.read(opsTripsApiProvider).assignDriver(tripId, driverId);
       ref.invalidate(opsTripDetailProvider(tripId));
-      ref.read(opsTripsProvider.notifier).refresh();
+      unawaited(ref.read(opsTripsProvider.notifier).refresh());
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Driver assigned')),
+          SnackBar(content: Text(context.l10n.driverAssigned)),
         );
       }
     } catch (e) {
@@ -47,10 +49,10 @@ class OpsTripDetailScreen extends ConsumerWidget {
     try {
       await ref.read(opsTripsApiProvider).assignVehicle(tripId, vehicleId);
       ref.invalidate(opsTripDetailProvider(tripId));
-      ref.read(opsTripsProvider.notifier).refresh();
+      unawaited(ref.read(opsTripsProvider.notifier).refresh());
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Vehicle assigned')),
+          SnackBar(content: Text(context.l10n.vehicleAssigned)),
         );
       }
     } catch (e) {
@@ -68,7 +70,7 @@ class OpsTripDetailScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: context.sg.surface,
-      appBar: AppBar(title: const Text('Trip detail')),
+      appBar: AppBar(title: Text(context.l10n.tripDetail)),
       body: async.when(
         loading: () => const Center(child: SgBrandLoader()),
         error: (e, _) => Center(
@@ -78,7 +80,7 @@ class OpsTripDetailScreen extends ConsumerWidget {
               Text(ErrorHandler.message(e)),
               FilledButton(
                 onPressed: () => ref.invalidate(opsTripDetailProvider(tripId)),
-                child: const Text('Retry'),
+                child: Text(context.l10n.retry),
               ),
             ],
           ),
@@ -110,7 +112,7 @@ class OpsTripDetailScreen extends ConsumerWidget {
                   ],
                   const SizedBox(height: 8),
                   Text(
-                    t.customerName ?? 'Customer',
+                    t.customerName ?? context.l10n.customer2,
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
                       color: context.sg.textSecondary,
@@ -127,44 +129,44 @@ class OpsTripDetailScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 12),
-            const SgSectionTitle('Route'),
+            SgSectionTitle(context.l10n.route),
             const SizedBox(height: 8),
             SgCard(
               child: Column(
                 children: [
-                  _Row('Pickup', t.pickupAddress ?? '—'),
-                  _Row('Destination', t.destinationAddress ?? '—'),
-                  _Row('Route', t.routeName ?? '—'),
-                  _Row('Type', t.tripType),
-                  _Row('Priority', t.priority),
-                  _Row('Passengers', '${t.passengerCount}'),
+                  _Row(context.l10n.pickup, t.pickupAddress ?? '—'),
+                  _Row(context.l10n.destination, t.destinationAddress ?? '—'),
+                  _Row(context.l10n.route, t.routeName ?? '—'),
+                  _Row(context.l10n.type, t.tripType),
+                  _Row(context.l10n.priority, t.priority),
+                  _Row(context.l10n.passengers, '${t.passengerCount}'),
                 ],
               ),
             ),
             const SizedBox(height: 12),
-            const SgSectionTitle('Assignment'),
+            SgSectionTitle(context.l10n.assignment),
             const SizedBox(height: 8),
             SgCard(
               child: Column(
                 children: [
                   _Row(
-                    'Driver',
-                    t.driverName ?? 'Unassigned',
+                    context.l10n.driver,
+                    t.driverName ?? context.l10n.unassigned,
                     onTap: t.driverId != null
                         ? () => context.push('/more/drivers/${t.driverId}')
                         : null,
                   ),
                   _Row(
-                    'Vehicle',
-                    t.vehicleName ?? 'Unassigned',
+                    context.l10n.vehicleIdLabel,
+                    t.vehicleName ?? context.l10n.unassigned,
                     onTap: t.vehicleId != null
                         ? () => context.push('/fleet/vehicles/${t.vehicleId}')
                         : null,
                   ),
-                  _Row('GPS', t.gpsOnline ? 'Online' : 'Offline'),
-                  _Row('Open alerts', '${t.openAlertCount}'),
+                  _Row('GPS', t.gpsOnline ? context.l10n.online : context.l10n.offline),
+                  _Row(context.l10n.openAlerts, '${t.openAlertCount}'),
                   if (t.driverNotes != null && t.driverNotes!.isNotEmpty)
-                    _Row('Notes', t.driverNotes!),
+                    _Row(context.l10n.attendanceNotes, t.driverNotes!),
                 ],
               ),
             ),
@@ -175,7 +177,7 @@ class OpsTripDetailScreen extends ConsumerWidget {
                   child: OutlinedButton.icon(
                     onPressed: () => _assignDriver(context, ref),
                     icon: const Icon(Icons.person_add_alt_1_outlined),
-                    label: const Text('Assign driver'),
+                    label: Text(context.l10n.assignDriver),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -183,14 +185,14 @@ class OpsTripDetailScreen extends ConsumerWidget {
                   child: OutlinedButton.icon(
                     onPressed: () => _assignVehicle(context, ref),
                     icon: const Icon(Icons.local_shipping_outlined),
-                    label: const Text('Assign vehicle'),
+                    label: Text(context.l10n.assignVehicle),
                   ),
                 ),
               ],
             ),
             if (t.timeline.isNotEmpty) ...[
               const SizedBox(height: 12),
-              const SgSectionTitle('Timeline'),
+              SgSectionTitle(context.l10n.timeline),
               const SizedBox(height: 8),
               SgCard(
                 child: Column(
@@ -221,7 +223,7 @@ class OpsTripDetailScreen extends ConsumerWidget {
               OutlinedButton.icon(
                 onPressed: () => context.push('/alerts'),
                 icon: const Icon(Icons.warning_amber_rounded),
-                label: Text('View ${t.openAlertCount} alerts'),
+                label: Text(context.l10n.viewAlerts(t.openAlertCount)),
               ),
             ],
           ],

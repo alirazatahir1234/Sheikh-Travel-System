@@ -5,6 +5,7 @@ import '../../../core/constants/app_theme.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import '../data/fleet_reports_api.dart';
 import '../domain/report_models.dart';
+import '../../../core/l10n/l10n.dart';
 
 class ReportsHubScreen extends ConsumerStatefulWidget {
   const ReportsHubScreen({super.key});
@@ -45,17 +46,17 @@ class _ReportsHubScreenState extends ConsumerState<ReportsHubScreen> {
   String _friendlyError(Object e) {
     final raw = e.toString();
     if (raw.contains('403') || raw.toLowerCase().contains('forbidden')) {
-      return 'You do not have permission to view reports.';
+      return context.l10n.youDoNotHavePermissionTo4;
     }
     if (raw.contains('401') || raw.toLowerCase().contains('unauthorized')) {
-      return 'Session expired. Please sign in again.';
+      return context.l10n.sessionExpiredPleaseSignInAgain;
     }
     if (raw.toLowerCase().contains('socket') ||
         raw.toLowerCase().contains('timeout') ||
         raw.toLowerCase().contains('connection')) {
-      return 'Could not reach the server. Check your connection and try again.';
+      return context.l10n.couldNotReachServerCheckYour;
     }
-    return 'Could not load this report. Try again.';
+    return context.l10n.couldNotLoadThisReportTry;
   }
 
   Future<void> _pickFrom() async {
@@ -85,11 +86,11 @@ class _ReportsHubScreenState extends ConsumerState<ReportsHubScreen> {
 
     return Scaffold(
       backgroundColor: context.sg.surface,
-      appBar: AppBar(title: const Text('Reports')),
+      appBar: AppBar(title: Text(context.l10n.reports)),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
-          const SgSectionTitle('Report type'),
+          SgSectionTitle(context.l10n.reportType),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
@@ -104,28 +105,28 @@ class _ReportsHubScreenState extends ConsumerState<ReportsHubScreen> {
             ],
           ),
           const SizedBox(height: 16),
-          const SgSectionTitle('Date range'),
+          SgSectionTitle(context.l10n.dateRange),
           const SizedBox(height: 8),
           Row(
             children: [
               Expanded(
                 child: OutlinedButton(
                   onPressed: _pickFrom,
-                  child: Text('From ${df.format(_from)}'),
+                  child: Text(context.l10n.from(df.format(_from))),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: OutlinedButton(
                   onPressed: _pickTo,
-                  child: Text('To ${df.format(_to)}'),
+                  child: Text(context.l10n.to(df.format(_to))),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 16),
           SgPrimaryButton(
-            label: 'Run report',
+            label: context.l10n.runReport,
             loading: _loading,
             onPressed: _run,
           ),
@@ -161,13 +162,13 @@ class _ReportsHubScreenState extends ConsumerState<ReportsHubScreen> {
             const SizedBox(height: 4),
             Text(
               _report!.totalValue > 0
-                  ? '${currency.format(_report!.totalValue)} · ${_report!.rows.length} rows'
-                  : '${_report!.rows.length} rows',
+                  ? context.l10n.rows(currency.format(_report!.totalValue), _report!.rows.length)
+                  : context.l10n.rows2(_report!.rows.length),
               style: TextStyle(color: context.sg.textSecondary),
             ),
             const SizedBox(height: 12),
             if (_report!.rows.isEmpty)
-              const SgCard(child: Text('No rows for this date range.'))
+              SgCard(child: Text(context.l10n.noRowsForThisDateRange))
             else
               ..._report!.rows.map((row) {
                 final previewCols = _report!.columns.take(4).toList();

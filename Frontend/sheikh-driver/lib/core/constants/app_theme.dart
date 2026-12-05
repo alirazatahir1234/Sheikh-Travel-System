@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 /// Brand + semantic colors (mode-independent).
 /// Teal Velocity / SheikhGo Executive Transit palette — extracted from the
@@ -201,22 +200,12 @@ abstract class AppRadii {
 }
 
 abstract class AppTheme {
-  /// Prefer the bundled `PlusJakartaSans` asset (Android/iOS parity). Fall back
-  /// to Google Fonts runtime only when the asset family is unavailable (tests).
+  /// The bundled `PlusJakartaSans` asset (Android/iOS parity). Nothing is
+  /// fetched at runtime, so release APKs never fall back to system Roboto.
   static TextTheme _textTheme(Brightness brightness) {
-    TextTheme base;
-    if (GoogleFonts.config.allowRuntimeFetching) {
-      try {
-        base = GoogleFonts.plusJakartaSansTextTheme();
-      } catch (_) {
-        base = ThemeData(brightness: brightness).textTheme;
-      }
-    } else {
-      base = ThemeData(brightness: brightness).textTheme;
-    }
-    // Force bundled family so release APKs never render as system Roboto when
-    // the first Google Fonts fetch fails (common on Android offline / Play).
-    base = base.apply(fontFamily: 'PlusJakartaSans');
+    final base = ThemeData(brightness: brightness)
+        .textTheme
+        .apply(fontFamily: 'PlusJakartaSans');
     final onSurface = brightness == Brightness.dark
         ? SgPalette.dark.textPrimary
         : SgPalette.light.textPrimary;

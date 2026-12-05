@@ -16,38 +16,55 @@ class ExternalMapsLauncher {
     String? destLabel,
     String? fallbackUrl,
   }) async {
+    final uris = googleMapsUris(
+      originLat: originLat,
+      originLng: originLng,
+      destLat: destLat,
+      destLng: destLng,
+      fallbackUrl: fallbackUrl,
+      android: !kIsWeb && Platform.isAndroid,
+      ios: !kIsWeb && Platform.isIOS,
+    );
+    for (final uri in uris) {
+      if (await _launch(uri)) return true;
+    }
+    return false;
+  }
+
+  /// URLs to try, in order: the native app, then the web link — both to the
+  /// current target — and only then [fallbackUrl]. The server's trip link is
+  /// always pickup → drop-off, so trying it first sent a driver heading to
+  /// pickup (or already past it) to the wrong leg.
+  @visibleForTesting
+  static List<Uri> googleMapsUris({
+    required double? originLat,
+    required double? originLng,
+    required double destLat,
+    required double destLng,
+    String? fallbackUrl,
+    required bool android,
+    required bool ios,
+  }) {
     final dest = '$destLat,$destLng';
     final origin = (originLat != null && originLng != null)
         ? '$originLat,$originLng'
         : null;
-
-    // Prefer native turn-by-turn intents over browser / web URLs.
-    if (!kIsWeb && Platform.isAndroid) {
-      final nav = Uri.parse('google.navigation:q=$dest&mode=d');
-      if (await _launch(nav)) return true;
-    }
-
-    if (!kIsWeb && Platform.isIOS) {
-      final app = Uri.parse(
+    return [
+      // Prefer native turn-by-turn intents over browser / web URLs.
+      if (android) Uri.parse('google.navigation:q=$dest&mode=d'),
+      if (ios)
+        Uri.parse(
+          origin == null
+              ? 'comgooglemaps://?daddr=$dest&directionsmode=driving'
+              : 'comgooglemaps://?saddr=$origin&daddr=$dest&directionsmode=driving',
+        ),
+      Uri.parse(
         origin == null
-            ? 'comgooglemaps://?daddr=$dest&directionsmode=driving'
-            : 'comgooglemaps://?saddr=$origin&daddr=$dest&directionsmode=driving',
-      );
-      if (await _launch(app)) return true;
-    }
-
-    final web = Uri.parse(
-      origin == null
-          ? 'https://www.google.com/maps/dir/?api=1&destination=$dest&travelmode=driving'
-          : 'https://www.google.com/maps/dir/?api=1&origin=$origin&destination=$dest&travelmode=driving',
-    );
-
-    if (fallbackUrl != null && fallbackUrl.isNotEmpty) {
-      final ok = await _launch(Uri.parse(fallbackUrl));
-      if (ok) return true;
-    }
-
-    return _launch(web);
+            ? 'https://www.google.com/maps/dir/?api=1&destination=$dest&travelmode=driving'
+            : 'https://www.google.com/maps/dir/?api=1&origin=$origin&destination=$dest&travelmode=driving',
+      ),
+      if (fallbackUrl != null && fallbackUrl.isNotEmpty) Uri.parse(fallbackUrl),
+    ];
   }
 
   static Future<bool> openAppleMaps({

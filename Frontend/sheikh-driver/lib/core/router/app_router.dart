@@ -4,7 +4,8 @@ import 'package:go_router/go_router.dart';
 import '../../features/auth/data/auth_repository.dart';
 import '../../features/auth/domain/auth_models.dart';
 import '../../features/auth/presentation/login_screen.dart';
-import '../../features/auth/presentation/onboarding_screen.dart';
+import 'not_found_screen.dart';
+import '../security/secure_screen.dart';
 import '../../features/auth/presentation/splash_screen.dart';
 import '../../features/auth/presentation/session_expired_screen.dart';
 import '../../features/auth/presentation/forgot_password_screen.dart';
@@ -13,8 +14,6 @@ import '../../features/dashboard/presentation/dashboard_screen.dart';
 import '../../features/dashboard/presentation/activities_screen.dart';
 import '../../features/gps_operator/presentation/gps_trips_screen.dart';
 import '../../features/gps_operator/presentation/gps_fuel_dashboard_screen.dart';
-import '../../features/fuel_management/presentation/fuel_level_screen.dart';
-import '../../features/fuel_management/presentation/fuel_history_screen.dart';
 import '../../features/gps_operator/presentation/gps_mileage_dashboard_screen.dart';
 import '../../features/gps_operator/presentation/device_health_screen.dart';
 import '../../features/gps_operator/presentation/gps_commands_hub_screen.dart';
@@ -40,7 +39,6 @@ import '../../features/navigation/presentation/trip_navigation_screen.dart';
 import '../../features/offline/presentation/offline_queue_screen.dart';
 import '../../features/voice/presentation/voice_command_screen.dart';
 import '../../features/fatigue/presentation/fatigue_monitor_screen.dart';
-import '../../features/safety/presentation/safety_dashboard_screen.dart';
 import '../../features/fatigue/presentation/fatigue_response_screen.dart';
 import '../../features/sos/presentation/sos_screen.dart';
 import '../../features/security/presentation/security_status_screen.dart';
@@ -69,8 +67,6 @@ import '../../features/staff_fuel/presentation/staff_fuel_list_screen.dart';
 import '../../features/compliance/presentation/documents_entry_screen.dart';
 import '../../features/ev/presentation/ev_charging_screen.dart';
 import '../../features/reports/presentation/reports_hub_screen.dart';
-import '../../features/cargo_clearance/presentation/cargo_clearance_dashboard_screen.dart';
-import '../../features/cargo_clearance/presentation/cargo_shipment_detail_screen.dart';
 import '../../core/navigation/fleet_nav_config.dart';
 import '../../core/subscription/company_account_pause.dart';
 import '../../features/subscription/presentation/account_paused_screen.dart';
@@ -81,6 +77,10 @@ import '../../shared/widgets/app_shell.dart';
 /// builder is reached anyway (the screen then shows its not-found state).
 int _idParam(GoRouterState state) =>
     int.tryParse(state.pathParameters['id'] ?? '') ?? 0;
+
+/// `/trips/:id?kind=booking`: the id is a booking id, not a trip id.
+bool _bookingKind(GoRouterState state) =>
+    state.uri.queryParameters['kind'] == 'booking';
 
 final routerProvider = Provider<GoRouter>((ref) {
   // `read`, not `watch`: watching the ChangeNotifier rebuilt a brand-new
@@ -111,10 +111,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           : state.matchedLocation;
       final onLogin = loc == '/login';
       final onSplash = loc == '/splash';
-      final onOnboarding = loc == '/onboarding';
       final onAuthFlow = onLogin ||
           onSplash ||
-          onOnboarding ||
           loc == '/forgot-password' ||
           loc == '/reset-password' ||
           loc == '/session-expired';
@@ -255,7 +253,6 @@ final routerProvider = Provider<GoRouter>((ref) {
                 loc == '/sos' ||
                 loc == '/voice' ||
                 loc == '/performance' ||
-                loc == '/safety' ||
                 loc.startsWith('/fatigue/')) &&
             !session.isDriverSession) {
           return '/dashboard';
@@ -292,10 +289,6 @@ final routerProvider = Provider<GoRouter>((ref) {
         redirect: (_, __) => '/splash',
       ),
       GoRoute(
-        path: '/onboarding',
-        builder: (_, __) => const OnboardingScreen(),
-      ),
-      GoRoute(
         path: '/login',
         builder: (_, __) => const LoginScreen(),
       ),
@@ -321,12 +314,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/trips/:id/navigate',
         builder: (_, state) => TripNavigationScreen(
           tripId: _idParam(state),
+          isBookingId: _bookingKind(state),
         ),
       ),
       GoRoute(
         path: '/trips/:id/collect-payment',
-        builder: (_, state) => CollectPaymentScreen(
-          tripId: _idParam(state),
+        builder: (_, state) => SecureScreen(
+          child: CollectPaymentScreen(tripId: _idParam(state)),
         ),
       ),
       ShellRoute(
@@ -408,18 +402,6 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (_, __) => const GpsFuelDashboardScreen(),
           ),
           GoRoute(
-            path: '/fuel-level/:vehicleId',
-            builder: (_, state) => FuelLevelScreen(
-              vehicleId: int.tryParse(state.pathParameters['vehicleId'] ?? '') ?? 0,
-            ),
-          ),
-          GoRoute(
-            path: '/fuel-history/:vehicleId',
-            builder: (_, state) => FuelHistoryScreen(
-              vehicleId: int.tryParse(state.pathParameters['vehicleId'] ?? '') ?? 0,
-            ),
-          ),
-          GoRoute(
             path: '/gps/mileage',
             builder: (_, __) => const GpsMileageDashboardScreen(),
           ),
@@ -451,6 +433,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                 path: ':id',
                 builder: (_, state) => TripDetailEntryScreen(
                   tripId: _idParam(state),
+                  isBookingId: _bookingKind(state),
                 ),
               ),
             ],
@@ -524,8 +507,9 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
               GoRoute(
                 path: ':id',
-                builder: (_, state) => DriverDetailScreen(
-                  driverId: _idParam(state),
+                // Driver documents and CNIC: no screenshots (FLAG_SECURE).
+                builder: (_, state) => SecureScreen(
+                  child: DriverDetailScreen(driverId: _idParam(state)),
                 ),
                 routes: [
                   GoRoute(
@@ -601,7 +585,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/documents',
-            builder: (_, __) => const DocumentsEntryScreen(),
+            builder: (_, __) =>
+                const SecureScreen(child: DocumentsEntryScreen()),
           ),
           GoRoute(
             path: '/ev-charging',
@@ -640,10 +625,6 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (_, __) => const VoiceCommandScreen(),
           ),
           GoRoute(
-            path: '/safety',
-            builder: (_, __) => const SafetyDashboardScreen(),
-          ),
-          GoRoute(
             path: '/fatigue/monitor',
             builder: (_, __) => const FatigueMonitorScreen(),
           ),
@@ -669,23 +650,9 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (_, __) =>
                 const LegalDocumentScreen(kind: LegalDocumentKind.terms),
           ),
-          GoRoute(
-            path: '/cargo-clearance',
-            builder: (_, __) => const CargoClearanceDashboardScreen(),
-            routes: [
-              GoRoute(
-                path: 'shipments/:id',
-                builder: (_, state) => CargoShipmentDetailScreen(
-                  shipmentId: _idParam(state),
-                ),
-              ),
-            ],
-          ),
         ],
       ),
     ],
-    errorBuilder: (context, state) => Scaffold(
-      body: Center(child: Text('Page not found: ${state.uri}')),
-    ),
+    errorBuilder: (context, state) => const NotFoundScreen(),
   );
 });

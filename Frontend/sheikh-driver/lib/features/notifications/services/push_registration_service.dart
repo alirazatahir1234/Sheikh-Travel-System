@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
@@ -39,7 +40,7 @@ class PushRegistrationService {
 
   bool get isPreferenceEnabled {
     try {
-      final box = Hive.box('prefs');
+      final box = Hive.box<dynamic>('prefs');
       return box.get(pushNotificationsPrefsKey, defaultValue: true) as bool? ??
           true;
     } catch (_) {
@@ -49,7 +50,7 @@ class PushRegistrationService {
 
   Future<void> _persistPreference(bool enabled) async {
     try {
-      await Hive.box('prefs').put(pushNotificationsPrefsKey, enabled);
+      await Hive.box<dynamic>('prefs').put(pushNotificationsPrefsKey, enabled);
     } catch (e) {
       debugPrint('[Push] Could not persist preference: $e');
     }
@@ -191,17 +192,50 @@ class PushRegistrationService {
     clearHint();
   }
 
+  /// Sign-out, part 1. When [notifyApi] is true, asks the API to stop sending
+  /// this user's pushes to this phone. That call needs the access token, so
+  /// run it before storage is cleared and before `/auth/logout` revokes the
+  /// session. [dio] is passed in because a cold-start restore never ran
+  /// [start]. Also stops token-refresh re-registration for the old user.
+  /// The local FCM token is dropped separately by [FcmService.signOut].
+  /// The Settings push preference is kept for the next login.
+  Future<void> signOut(Dio dio, {required bool notifyApi}) async {
+    _dio = null;
+    if (notifyApi) {
+      final token = await FcmService.instance.currentToken();
+      if (token != null && token.isNotEmpty) {
+        try {
+          await dio.post<dynamic>(
+            ApiEndpoints.deviceTokenUnregister,
+            data: {'token': token},
+            options: Options(
+              connectTimeout: const Duration(seconds: 6),
+              sendTimeout: const Duration(seconds: 6),
+              receiveTimeout: const Duration(seconds: 6),
+              extra: {'noRetry': true},
+            ),
+          );
+        } catch (e) {
+          debugPrint('[Push] Device token unregister failed: $e');
+        }
+      }
+    }
+    try {
+      clearHint();
+    } catch (_) {}
+  }
+
   Future<void> _registerToken(String token) async {
     final dio = _dio;
     if (dio == null) return;
     if (!isPreferenceEnabled) return;
     try {
-      await dio.post(ApiEndpoints.deviceToken, data: {
+      await dio.post<dynamic>(ApiEndpoints.deviceToken, data: {
         'token': token,
         'platform': Platform.isIOS ? 'ios' : 'android',
         'appName': _appName,
       });
-      await dio.post(ApiEndpoints.mobileHeartbeat);
+      await dio.post<dynamic>(ApiEndpoints.mobileHeartbeat);
       debugPrint('[Push] Device token registered (appName=$_appName)');
       _container?.read(pushRegistrationIssueProvider.notifier).state = null;
     } catch (e) {
@@ -222,10 +256,10 @@ class PushRegistrationService {
   void _reportIssue(PushSetupIssue issue) {
     debugPrint('[Push] Failure (${issue.reason}): ${issue.message}');
     // ignore: unawaited_futures
-    AnalyticsService.instance.log('push_registration_failed', {
+    unawaited(AnalyticsService.instance.log('push_registration_failed', {
       'reason': issue.reason,
       'snackbar': issue.showSnackBar,
-    });
+    }));
     if (_hintQueued) return;
     _hintQueued = true;
     final c = _container;

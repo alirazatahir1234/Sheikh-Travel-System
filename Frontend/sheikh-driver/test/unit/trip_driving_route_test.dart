@@ -65,6 +65,6 @@ void main() {
     expect(route!.distanceMeters, 1200);
     expect(route.durationSeconds, 90);
     expect(route.summary, '2 min · 1.2 km');
-    expect(parseRoutesComputePayload({'routes': []}), isNull);
+    expect(parseRoutesComputePayload({'routes': <dynamic>[]}), isNull);
   });
 }

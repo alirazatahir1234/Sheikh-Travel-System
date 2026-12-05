@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/api_endpoints.dart';
+import '../../../core/api/api_response.dart';
 import '../../../core/api/dio_client.dart';
 import '../../../core/offline/offline_file_store.dart';
 import '../../../core/offline/offline_models.dart';
@@ -68,7 +69,7 @@ class InspectionApi {
     final sigFile = sigPath != null ? File(sigPath) : null;
 
     return _ref.read(offlineSyncProvider).runOrQueue<int>(
-          online: () async {
+          online: (idempotent) async {
             final form = FormData.fromMap({
               'vehicleId': vehicleId,
               'templateId': templateId,
@@ -98,7 +99,10 @@ class InspectionApi {
             final res = await _dio.post<Map<String, dynamic>>(
               ApiEndpoints.inspectionSubmit,
               data: form,
+              options: idempotent,
             );
+            // A refusal must not look like "saved offline" (id 0).
+            ApiResponseParser.ensureSuccess(res.data);
             return res.data?['data'] as int? ?? 0;
           },
           type: OfflineOpType.inspectionSubmit,

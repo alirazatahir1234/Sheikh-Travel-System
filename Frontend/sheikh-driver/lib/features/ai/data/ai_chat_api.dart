@@ -123,7 +123,7 @@ class AiChatApi {
   static List<Map<String, dynamic>> _asList(dynamic data) {
     if (data is List) {
       return data
-          .whereType<Map>()
+          .whereType<Map<dynamic, dynamic>>()
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
     }
@@ -132,7 +132,7 @@ class AiChatApi {
       final nested = m['data'];
       if (nested is List) {
         return nested
-            .whereType<Map>()
+            .whereType<Map<dynamic, dynamic>>()
             .map((e) => Map<String, dynamic>.from(e))
             .toList();
       }

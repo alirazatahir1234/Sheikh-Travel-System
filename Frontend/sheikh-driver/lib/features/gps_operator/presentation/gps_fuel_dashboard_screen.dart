@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -8,6 +9,7 @@ import '../../../core/constants/app_theme.dart';
 import '../../../core/errors/error_handler.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import '../../../core/time/tenant_time.dart';
+import '../../../core/l10n/l10n.dart';
 
 class GpsFuelDashboardScreen extends ConsumerStatefulWidget {
   const GpsFuelDashboardScreen({super.key});
@@ -26,7 +28,7 @@ class _GpsFuelDashboardScreenState
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
   }
 
   Future<void> _load() async {
@@ -63,7 +65,7 @@ class _GpsFuelDashboardScreenState
     return Scaffold(
       backgroundColor: context.sg.surface,
       appBar: AppBar(
-        title: const Text('Fuel dashboard'),
+        title: Text(context.l10n.fuelDashboard),
         actions: [
           IconButton(
             onPressed: _loading ? null : _load,
@@ -80,38 +82,38 @@ class _GpsFuelDashboardScreenState
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                     children: [
-                      const SgSectionTitle('Today'),
+                      SgSectionTitle(context.l10n.today2),
                       const SizedBox(height: 8),
                       Wrap(
                         spacing: 10,
                         runSpacing: 10,
                         children: [
                           _kpi(
-                            'Consumed',
+                            context.l10n.consumed,
                             '${(_n('consumedLiters', 'ConsumedLiters') ?? _n('todayLiters', 'TodayLiters') ?? 0).toStringAsFixed(1)} L',
                           ),
                           _kpi(
-                            'Cost',
+                            context.l10n.cost,
                             currency.format(
                               (_n('todayCost', 'TodayCost') ??
-                                      _n('cost', 'Cost') ??
+                                      _n('cost', context.l10n.cost) ??
                                       0)
                                   .toDouble(),
                             ),
                           ),
                           _kpi(
-                            'Refills',
-                            '${_n('refillCount', 'RefillCount') ?? _n('refills', 'Refills') ?? 0}',
+                            context.l10n.refills,
+                            '${_n('refillCount', 'RefillCount') ?? _n('refills', context.l10n.refills) ?? 0}',
                           ),
                           _kpi(
-                            'Efficiency',
-                            '${(_n('avgEfficiency', 'AvgEfficiency') ?? _n('efficiency', 'Efficiency') ?? 0).toStringAsFixed(1)} km/L',
+                            context.l10n.efficiency2,
+                            '${(_n('avgEfficiency', 'AvgEfficiency') ?? _n('efficiency', context.l10n.efficiency2) ?? 0).toStringAsFixed(1)} km/L',
                           ),
                         ],
                       ),
                       const SizedBox(height: 20),
                       Text(
-                        'Open a vehicle → Fuel tab for per-vehicle history. Theft and refill detection follow GPS analytics when telemetry is available.',
+                        context.l10n.openVehicleFuelTabForPer,
                         style: TextStyle(
                           color: context.sg.textSecondary,
                           height: 1.4,

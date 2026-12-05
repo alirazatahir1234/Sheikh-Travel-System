@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/errors/error_handler.dart';
 import '../data/maintenance_api.dart';
 import '../domain/maintenance_models.dart';
+import '../../auth/data/session_scope.dart';
 
 enum MaintenanceTab { dashboard, requests, workOrders, schedules }
 
@@ -125,17 +126,35 @@ class MaintenanceHubState {
   }
 }
 
-final maintenanceHubProvider =
-    AsyncNotifierProvider<MaintenanceHubNotifier, MaintenanceHubState>(
+final maintenanceHubProvider = AsyncNotifierProvider.autoDispose<
+    MaintenanceHubNotifier, MaintenanceHubState>(
   MaintenanceHubNotifier.new,
 );
 
-class MaintenanceHubNotifier extends AsyncNotifier<MaintenanceHubState> {
+class MaintenanceHubNotifier
+    extends AutoDisposeAsyncNotifier<MaintenanceHubState> {
   @override
-  Future<MaintenanceHubState> build() => _load();
+  Future<MaintenanceHubState> build() {
+    if (ref.keepAliveForSession() == null) {
+      return Future.value(const MaintenanceHubState());
+    }
+    return _load();
+  }
+
+  /// Latest reload per key ('full', 'requests', 'workOrders', 'schedules').
+  /// A reply that is no longer the latest for its key is dropped, so a quick
+  /// second tap never ends with the list of the first filter on screen.
+  final _seq = <String, int>{};
+  int _bump(String key) => _seq[key] = (_seq[key] ?? 0) + 1;
+  bool _isLatest(String key, int seq) => _seq[key] == seq;
 
   Future<void> _softReload(
       Future<MaintenanceHubState> Function() loader) async {
+    final seq = _bump('full');
+    // A full reload replaces every list, so older list reloads are stale.
+    _bump('requests');
+    _bump('workOrders');
+    _bump('schedules');
     final previous = state.valueOrNull;
     if (previous != null) {
       state = const AsyncLoading<MaintenanceHubState>().copyWithPrevious(
@@ -144,7 +163,41 @@ class MaintenanceHubNotifier extends AsyncNotifier<MaintenanceHubState> {
     } else {
       state = const AsyncLoading();
     }
-    state = await AsyncValue.guard(loader);
+    final next = await AsyncValue.guard(loader);
+    if (!_isLatest('full', seq)) return;
+    state = next;
+  }
+
+  /// Reloads one list after its filter chip changed (one request, not the
+  /// six of a full reload). [load] returns how to apply the new page.
+  Future<void> _reloadList(
+    String key, {
+    required MaintenanceHubState Function(MaintenanceHubState s) withFilter,
+    required Future<MaintenanceHubState Function(MaintenanceHubState s)>
+            Function(MaintenanceHubState filtered)
+        load,
+    required MaintenanceHubState Function(MaintenanceHubState s, String error)
+        withError,
+  }) async {
+    final cur = state.valueOrNull;
+    if (cur == null) return;
+    final seq = _bump(key);
+    // An older full reload still carries the previous filter: drop it.
+    _bump('full');
+    final filtered = withFilter(cur);
+    state = const AsyncLoading<MaintenanceHubState>().copyWithPrevious(
+      AsyncData(filtered),
+    );
+    try {
+      final apply = await load(filtered);
+      if (!_isLatest(key, seq)) return;
+      state = AsyncData(apply(state.valueOrNull ?? filtered));
+    } catch (e) {
+      if (!_isLatest(key, seq)) return;
+      state = AsyncData(
+        withError(state.valueOrNull ?? filtered, ErrorHandler.message(e)),
+      );
+    }
   }
 
   Future<MaintenanceHubState> _load({
@@ -318,11 +371,31 @@ class MaintenanceHubNotifier extends AsyncNotifier<MaintenanceHubState> {
     final cur = state.valueOrNull;
     final next =
         (status == null || cur?.requestStatusFilter == status) ? null : status;
-    await _softReload(
-      () => _load(
-        requestStatus: next,
+    if (cur == null) {
+      await _softReload(
+        () => _load(requestStatus: next, clearRequestStatus: next == null),
+      );
+      return;
+    }
+    await _reloadList(
+      'requests',
+      withFilter: (s) => s.copyWith(
+        requestStatusFilter: next,
         clearRequestStatus: next == null,
       ),
+      load: (f) async {
+        final page = await ref.read(maintenanceApiProvider).listRequests(
+              status: next,
+              search: f.search.isEmpty ? null : f.search,
+            );
+        return (MaintenanceHubState s) => s.copyWith(
+              requests: page.items,
+              requestsTotal: page.totalCount,
+              requestsPage: 1,
+              clearRequestsError: true,
+            );
+      },
+      withError: (s, error) => s.copyWith(requestsError: error),
     );
   }
 
@@ -331,11 +404,31 @@ class MaintenanceHubNotifier extends AsyncNotifier<MaintenanceHubState> {
     final next = (status == null || cur?.workOrderStatusFilter == status)
         ? null
         : status;
-    await _softReload(
-      () => _load(
-        workOrderStatus: next,
+    if (cur == null) {
+      await _softReload(
+        () => _load(workOrderStatus: next, clearWorkOrderStatus: next == null),
+      );
+      return;
+    }
+    await _reloadList(
+      'workOrders',
+      withFilter: (s) => s.copyWith(
+        workOrderStatusFilter: next,
         clearWorkOrderStatus: next == null,
       ),
+      load: (f) async {
+        final page = await ref.read(maintenanceApiProvider).listWorkOrders(
+              status: next,
+              search: f.search.isEmpty ? null : f.search,
+            );
+        return (MaintenanceHubState s) => s.copyWith(
+              workOrders: page.items,
+              workOrdersTotal: page.totalCount,
+              workOrdersPage: 1,
+              clearWorkOrdersError: true,
+            );
+      },
+      withError: (s, error) => s.copyWith(workOrdersError: error),
     );
   }
 
@@ -343,11 +436,27 @@ class MaintenanceHubNotifier extends AsyncNotifier<MaintenanceHubState> {
     final cur = state.valueOrNull;
     final next =
         (status == null || cur?.scheduleStatusFilter == status) ? null : status;
-    await _softReload(
-      () => _load(
-        scheduleStatus: next,
+    if (cur == null) {
+      await _softReload(
+        () => _load(scheduleStatus: next, clearScheduleStatus: next == null),
+      );
+      return;
+    }
+    await _reloadList(
+      'schedules',
+      withFilter: (s) => s.copyWith(
+        scheduleStatusFilter: next,
         clearScheduleStatus: next == null,
       ),
+      load: (f) async {
+        final items = await ref.read(maintenanceApiProvider).listSchedules(
+              status: next,
+              search: f.search.isEmpty ? null : f.search,
+            );
+        return (MaintenanceHubState s) =>
+            s.copyWith(schedules: items, clearSchedulesError: true);
+      },
+      withError: (s, error) => s.copyWith(schedulesError: error),
     );
   }
 

@@ -10,7 +10,18 @@ namespace SheikhTravelSystem.Application.Common.Interfaces.Repositories;
 public interface IDriverAppRepository
 {
     // Auth / profile / dashboard
-    Task<DriverLoginRow?> GetDriverLoginByPhoneAsync(string phone, int tenantId, CancellationToken ct = default);
+    /// <summary>
+    /// Active driver accounts with this phone in one company (the driver gave a company code).
+    /// The phone is matched in its usual formats (03xx, +92, 92).
+    /// </summary>
+    Task<IReadOnlyList<DriverLoginRow>> GetDriverLoginCandidatesByPhoneAsync(string phone, int tenantId, CancellationToken ct = default);
+    /// <summary>
+    /// PLATFORM-SCOPE: deliberate cross-tenant lookup, for anonymous driver sign-in and
+    /// forgot-password only. Returns at most <paramref name="maxRows"/> active driver accounts with
+    /// this phone in any company. Every row carries its own TenantId; the password (or the SMS
+    /// reaching the phone's owner) decides the account. Never return these rows to the caller.
+    /// </summary>
+    Task<IReadOnlyList<DriverLoginRow>> GetDriverLoginCandidatesByPhoneAcrossTenantsAsync(string phone, int maxRows, CancellationToken ct = default);
     /// <summary>
     /// Currently unused by Application handlers (login uses AuthSessions). Tenant-scoped for SG-01;
     /// see DriverAppRepository XML note for AuthSessionService / AuthRepository follow-up.
@@ -31,6 +42,13 @@ public interface IDriverAppRepository
     // Location
     Task<(int VehicleId, int? BookingId)?> GetActiveTripVehicleAsync(int driverId, int tenantId, CancellationToken ct = default);
     Task<(int VehicleId, int? BookingId)?> GetActiveBookingVehicleAsync(int driverId, int tenantId, CancellationToken ct = default);
+
+    /// <summary>
+    /// The driver's trip that was running at <paramref name="atUtc"/> (started at or
+    /// before it, not yet ended at it), whatever its status is now. Used for GPS
+    /// backlog uploaded after the trip ended.
+    /// </summary>
+    Task<(int VehicleId, int? BookingId)?> GetTripVehicleAtAsync(int driverId, int tenantId, DateTime atUtc, CancellationToken ct = default);
 
     // Attendance
     Task<(bool HasOpenCheckIn, bool HasAnyCheckIn)> GetTodayAttendanceStateAsync(int driverId, int tenantId, DateTime attendanceDate, CancellationToken ct = default);
@@ -91,6 +109,8 @@ public interface IDriverAppRepository
     Task<bool> OwnsBookingForTenantAsync(int bookingId, int driverId, int tenantId, CancellationToken ct = default);
     Task<DriverTripRef?> FindTripByBookingAsync(int bookingId, int driverId, int tenantId, CancellationToken ct = default);
     Task<DriverTripRef?> GetTripRefAsync(int tripId, int driverId, int tenantId, CancellationToken ct = default);
+    /// <summary>Another trip of this driver that is in progress (started and not finished), if any.</summary>
+    Task<DriverTripRef?> FindOtherActiveTripAsync(int driverId, int tenantId, int excludeTripId, CancellationToken ct = default);
     Task EnsureTripVehicleAsync(int tripId, int? bookingId, int driverId, int tenantId, CancellationToken ct = default);
     Task<int?> GetBookingStatusAsync(int bookingId, int tenantId, CancellationToken ct = default);
 }
@@ -105,6 +125,7 @@ public sealed class DriverLoginRow
     public string PasswordHash { get; set; } = "";
     public string? RefreshToken { get; set; }
     public DateTime? RefreshTokenExpiryTime { get; set; }
+    public string? CompanyName { get; set; }
 }
 
 public sealed class DriverDashboardStatsRow
@@ -148,6 +169,7 @@ public sealed class DriverOpTripRow
     public double? DropLongitude { get; init; }
     public string? RouteSource { get; init; }
     public string? RouteDestination { get; init; }
+    public DateTime? ActualStart { get; init; }
 }
 
 public sealed class DriverLegacyTripRow
@@ -261,4 +283,6 @@ public sealed class DriverTripRef
     public int Status { get; init; }
     public int? BookingId { get; init; }
     public int? VehicleId { get; init; }
+    /// <summary>Set when the trip was first started; tells a Delayed trip in progress from one not yet accepted.</summary>
+    public DateTime? ActualStart { get; init; }
 }

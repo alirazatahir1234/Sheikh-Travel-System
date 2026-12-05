@@ -109,6 +109,9 @@ public sealed class TenantSubscriptionAccessMiddleware(RequestDelegate next)
     /// <summary>What still answers while a company has billing-only access.</summary>
     private static bool IsAllowedWhileBlocked(string path, Entitlements entitlement)
     {
+        // Signing out must always be able to stop pushes to this phone.
+        if (path.Equals("/api/ai/device-tokens/unregister", StringComparison.OrdinalIgnoreCase)) return true;
+
         if (entitlement.Access == AccessLevel.None) return false;
 
         // The company's own billing: plan, invoices, the entitlement the clients read.

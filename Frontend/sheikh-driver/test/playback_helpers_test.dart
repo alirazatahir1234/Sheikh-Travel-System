@@ -317,7 +317,7 @@ void main() {
 
   test('PlaybackStats resolves from bundle and events', () {
     final bundle = HistoryReplayBundle.fromJson({
-      'route': [],
+      'route': <dynamic>[],
       'playback': [
         {
           'timestamp': '2026-07-22T10:01:00Z',

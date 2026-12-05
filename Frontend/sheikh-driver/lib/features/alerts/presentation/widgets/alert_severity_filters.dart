@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../domain/alert_display.dart';
 import 'fleet_alerts_colors.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// Horizontal Critical / Warning / Info filter chips with counts (Image B).
 class AlertSeverityFilters extends StatelessWidget {
@@ -29,7 +30,7 @@ class AlertSeverityFilters extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16),
         children: [
           _SeverityChip(
-            label: 'Critical ($criticalCount)',
+            label: context.l10n.critical(criticalCount),
             color: FleetAlertsColors.critical,
             softBg: FleetAlertsColors.criticalSoft,
             icon: Icons.priority_high_rounded,
@@ -37,7 +38,7 @@ class AlertSeverityFilters extends StatelessWidget {
             onTap: () => onToggle(AlertDisplaySeverity.critical),
           ),
           _SeverityChip(
-            label: 'Warning ($warningCount)',
+            label: context.l10n.warning(warningCount),
             color: FleetAlertsColors.warning,
             softBg: FleetAlertsColors.warningSoft,
             icon: Icons.warning_amber_rounded,
@@ -45,7 +46,7 @@ class AlertSeverityFilters extends StatelessWidget {
             onTap: () => onToggle(AlertDisplaySeverity.warning),
           ),
           _SeverityChip(
-            label: 'Info ($infoCount)',
+            label: context.l10n.info(infoCount),
             color: FleetAlertsColors.info,
             softBg: FleetAlertsColors.infoSoft,
             icon: Icons.info_rounded,

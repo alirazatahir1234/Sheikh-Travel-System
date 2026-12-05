@@ -52,16 +52,12 @@ class VoiceCommandApi {
       return await _offline.runOrQueue(
         type: OfflineOpType.voiceCommand,
         payload: payload,
-        online: () async {
+        opId: clientOpId,
+        online: (idempotent) async {
           final response = await _dio.post<Map<String, dynamic>>(
             ApiEndpoints.voiceCommands,
             data: payload,
-            options: Options(headers: {
-              if (clientOpId != null) ...{
-                'Idempotency-Key': clientOpId,
-                'X-Client-Op-Id': clientOpId,
-              },
-            }),
+            options: idempotent,
           );
           ApiResponseParser.ensureSuccess(response.data);
           final d = ApiResponseParser.requireDataMap(response.data);

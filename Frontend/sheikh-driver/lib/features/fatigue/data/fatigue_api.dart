@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import '../../../core/api/api_endpoints.dart';
+import '../../../core/api/api_response.dart';
 
 class FatigueActivePrompt {
   FatigueActivePrompt({
@@ -18,8 +19,8 @@ class FatigueActivePrompt {
   final String promptTitle;
   final String promptBody;
 
-  factory FatigueActivePrompt.fromJson(Map<String, dynamic> json) {
-    final d = json['data'] as Map<String, dynamic>? ?? json;
+  /// [d] is the `data` object of the envelope, never the envelope itself.
+  factory FatigueActivePrompt.fromJson(Map<String, dynamic> d) {
     return FatigueActivePrompt(
       id: (d['id'] as num).toInt(),
       status: d['status'] as String? ?? 'AwaitingAck',
@@ -40,12 +41,15 @@ class FatigueApi {
     final res =
         await _dio.get<Map<String, dynamic>>(ApiEndpoints.fatigueActive);
     final body = res.data;
-    if (body == null || body['data'] == null) return null;
-    return FatigueActivePrompt.fromJson(body);
+    if (body == null) return null;
+    ApiResponseParser.ensureSuccess(body);
+    final data = body['data'];
+    if (data is! Map) return null;
+    return FatigueActivePrompt.fromJson(Map<String, dynamic>.from(data));
   }
 
   Future<void> acknowledge(int eventId) async {
-    await _dio.post(ApiEndpoints.fatigueAck(eventId));
+    await _dio.post<dynamic>(ApiEndpoints.fatigueAck(eventId));
   }
 
   Future<void> submitCameraSignal({
@@ -57,7 +61,7 @@ class FatigueApi {
     double? longitude,
     double? obdSpeedKmh,
   }) async {
-    await _dio.post(ApiEndpoints.fatigueSignal, data: {
+    await _dio.post<dynamic>(ApiEndpoints.fatigueSignal, data: {
       'signalType': signalType,
       'source': 'mobile_camera_prototype',
       'confidence': confidence,

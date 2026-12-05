@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -12,6 +13,7 @@ import 'platform_company_filter.dart';
 import 'widgets/fleet_kpi_strip.dart';
 import 'widgets/fleet_vehicle_filter_sheet.dart';
 import 'widgets/fleet_vehicle_tile.dart';
+import '../../../core/l10n/l10n.dart';
 
 class FleetHubScreen extends ConsumerWidget {
   const FleetHubScreen({super.key});
@@ -40,10 +42,18 @@ class FleetHubScreen extends ConsumerWidget {
     final deepLinkStatus = _statusFromQuery(statusQ);
     if (deepLinkStatus != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!context.mounted) return;
         final hub = ref.read(fleetHubProvider).valueOrNull;
-        if (hub == null) return;
-        if (hub.filters.status == deepLinkStatus) return;
-        ref.read(fleetHubProvider.notifier).applyStatusFilter(deepLinkStatus);
+        if (hub == null) return; // wait for data; retried on the next build
+        if (hub.filters.status != deepLinkStatus) {
+          ref.read(fleetHubProvider.notifier).applyStatusFilter(deepLinkStatus);
+        }
+        // Consume the deep-link query so it applies once. Otherwise every
+        // rebuild re-applied it and the user could never clear the filter.
+        final uri = GoRouterState.of(context).uri;
+        if (uri.queryParameters.containsKey('status')) {
+          context.replace(uri.path);
+        }
       });
     }
 
@@ -54,28 +64,28 @@ class FleetHubScreen extends ConsumerWidget {
       backgroundColor: context.sg.surface,
       appBar: AppBar(
         title: Text(
-          session?.isGpsOperator == true ? 'Vehicles' : 'Fleet',
+          session?.isGpsOperator == true ? context.l10n.vehicles : context.l10n.fleet,
         ),
         actions: [
           if (crossTenant)
             IconButton(
-              tooltip: 'Company filter',
+              tooltip: context.l10n.companyFilter,
               icon: const Icon(Icons.business_rounded),
               onPressed: () => _showCompanyFilterSheet(context, ref),
             ),
           if (session?.canSeeFleetAssignments == true)
             IconButton(
-              tooltip: 'Assignments',
+              tooltip: context.l10n.assignments,
               icon: const Icon(Icons.event_available_outlined),
               onPressed: () => context.push('/fleet/assignments'),
             ),
           IconButton(
-            tooltip: 'Live map',
+            tooltip: context.l10n.liveMap2,
             icon: const Icon(Icons.map_outlined),
             onPressed: () => context.push('/fleet/map'),
           ),
           IconButton(
-            tooltip: 'Refresh',
+            tooltip: context.l10n.refresh,
             icon: const Icon(Icons.refresh_rounded),
             onPressed: () => ref.read(fleetHubProvider.notifier).refresh(),
           ),
@@ -133,7 +143,7 @@ class FleetHubScreen extends ConsumerWidget {
                       children: [
                         Expanded(
                           child: SgSearchField(
-                            hintText: 'Search plate, name, driver…',
+                            hintText: context.l10n.searchPlateNameDriver,
                             onChanged: (v) => ref
                                 .read(fleetHubProvider.notifier)
                                 .setSearch(v),
@@ -155,8 +165,8 @@ class FleetHubScreen extends ConsumerWidget {
                             icon: const Icon(Icons.tune_rounded, size: 18),
                             label: Text(
                               filterCount > 0
-                                  ? 'Filter ($filterCount)'
-                                  : 'Filter',
+                                  ? context.l10n.filter3(filterCount)
+                                  : context.l10n.filter,
                             ),
                             style: OutlinedButton.styleFrom(
                               foregroundColor: filterCount > 0
@@ -246,7 +256,7 @@ class FleetHubScreen extends ConsumerWidget {
                                 onPressed: () => ref
                                     .read(fleetHubProvider.notifier)
                                     .refresh(),
-                                child: const Text('Retry'),
+                                child: Text(context.l10n.retry),
                               ),
                             ],
                           ),
@@ -296,29 +306,28 @@ class _EmptyVehiclesSliver extends StatelessWidget {
     final (icon, title, subtitle) = !loadFailed
         ? (
             Icons.directions_car_outlined,
-            hasFilters ? 'No Vehicles Found' : 'No vehicles in fleet',
+            hasFilters ? context.l10n.noVehiclesFound2 : context.l10n.noVehiclesInFleet,
             hasFilters
-                ? 'Try clearing search or filters.'
-                : '0 vehicles — vehicles for this tenant will appear here once added.',
+                ? context.l10n.tryClearingSearchOrFilters
+                : context.l10n.n0VehiclesVehiclesForThisTenant,
           )
         : switch (kind) {
             ApiErrorKind.unauthorized => (
                 Icons.lock_clock_outlined,
-                'Session expired',
-                loadError ?? 'Session expired — please sign in again.',
+                context.l10n.sessionExpired,
+                loadError ?? context.l10n.sessionExpiredPleaseSignInAgain2,
               ),
             ApiErrorKind.forbidden => (
                 Icons.lock_outline_rounded,
-                'Access restricted',
+                context.l10n.accessRestricted2,
                 loadError ??
-                    'Access restricted — your account role or tenant plan does not include this permission. '
-                        'Try signing out and back in if permissions were recently updated.',
+                    context.l10n.accessRestrictedYourAccountRoleOr,
               ),
             _ => (
                 Icons.cloud_off_outlined,
-                'Could not load vehicles',
+                context.l10n.couldNotLoadVehicles,
                 loadError ??
-                    'Server unavailable — check your connection and pull to refresh.',
+                    context.l10n.serverUnavailableCheckYourConnectionAnd,
               ),
           };
     return SliverFillRemaining(
@@ -373,15 +382,15 @@ class _LiveTrackingHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final hasLive = liveVehicleCount > 0;
     final color = hasLive ? const Color(0xFF16A34A) : const Color(0xFF64748B);
-    final title = hasLive ? 'Live tracking' : 'No live vehicles';
+    final title = hasLive ? context.l10n.liveTracking : context.l10n.noLiveVehicles;
     final subtitle = hasLive
         ? '$liveVehicleCount vehicle${liveVehicleCount == 1 ? '' : 's'} connected'
             '${lastGpsAt != null ? ' · GPS ${_relative(lastGpsAt!)}' : ''}'
-        : 'No vehicles currently reporting';
+        : context.l10n.noVehiclesCurrentlyReporting;
 
     final fleetLine = lastFleetRefreshAt == null
-        ? 'Fleet data not loaded yet'
-        : 'Fleet data updated ${_relative(lastFleetRefreshAt!)}';
+        ? context.l10n.fleetDataNotLoadedYet
+        : context.l10n.fleetDataUpdated(_relative(lastFleetRefreshAt!));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -461,14 +470,14 @@ class _LiveBadgeState extends State<_LiveBadge>
     _scale = Tween<double>(begin: 0.85, end: 1.25).animate(
       CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
     );
-    if (widget.pulse) _controller.repeat(reverse: true);
+    if (widget.pulse) unawaited(_controller.repeat(reverse: true));
   }
 
   @override
   void didUpdateWidget(covariant _LiveBadge oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.pulse && !_controller.isAnimating) {
-      _controller.repeat(reverse: true);
+      unawaited(_controller.repeat(reverse: true));
     } else if (!widget.pulse && _controller.isAnimating) {
       _controller.stop();
       _controller.value = 1;
@@ -524,7 +533,7 @@ class _PlatformCompanyFilterChip extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final selectedId = ref.watch(platformCompanyFilterProvider);
     final companies = ref.watch(adminCompaniesProvider).valueOrNull ?? const [];
-    String label = 'All Companies';
+    String label = context.l10n.allCompanies;
     if (selectedId != null) {
       final match = companies.where((c) => c.id == selectedId).toList();
       label = match.isEmpty ? 'Company #$selectedId' : match.first.name;
@@ -559,7 +568,7 @@ class _PlatformCompanyFilterChip extends ConsumerWidget {
                 ),
               ),
               Text(
-                'Filter',
+                context.l10n.filter,
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
@@ -593,7 +602,7 @@ Future<void> _showCompanyFilterSheet(BuildContext context, WidgetRef ref) {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    'Filter by company',
+                    context.l10n.filterByCompany,
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
@@ -602,7 +611,7 @@ Future<void> _showCompanyFilterSheet(BuildContext context, WidgetRef ref) {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Default: All Companies (cross-tenant)',
+                    context.l10n.defaultAllCompaniesCrossTenant,
                     style: TextStyle(
                       fontSize: 12,
                       color: context.sg.textSecondary,
@@ -616,7 +625,7 @@ Future<void> _showCompanyFilterSheet(BuildContext context, WidgetRef ref) {
                           : Icons.circle_outlined,
                       color: AppColors.primary,
                     ),
-                    title: const Text('All Companies'),
+                    title: Text(context.l10n.allCompanies),
                     onTap: () async {
                       await ref
                           .read(platformCompanyFilterProvider.notifier)
@@ -636,9 +645,9 @@ Future<void> _showCompanyFilterSheet(BuildContext context, WidgetRef ref) {
                       ),
                       data: (companies) {
                         if (companies.isEmpty) {
-                          return const Padding(
-                            padding: EdgeInsets.all(16),
-                            child: Text('No companies available.'),
+                          return Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Text(context.l10n.noCompaniesAvailable),
                           );
                         }
                         return ListView.builder(
@@ -656,8 +665,7 @@ Future<void> _showCompanyFilterSheet(BuildContext context, WidgetRef ref) {
                               ),
                               title: Text(c.name),
                               subtitle: Text(
-                                '${c.activeVehicleCount} vehicles'
-                                '${c.isActive ? '' : ' · inactive'}',
+                                context.l10n.vehicles5(c.activeVehicleCount, c.isActive ? '' : context.l10n.inactive2),
                               ),
                               onTap: () async {
                                 await ref

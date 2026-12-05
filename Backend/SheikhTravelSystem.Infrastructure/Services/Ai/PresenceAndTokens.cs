@@ -170,6 +170,20 @@ public sealed class DeviceTokenService(IDbConnectionFactory dbFactory) : IDevice
             """, new { UserId = userId, TenantId = tenantId }, cancellationToken: cancellationToken));
         return rows.ToList();
     }
+
+    public async Task<int> DeactivateAsync(int tenantId, int userId, string token, CancellationToken cancellationToken = default)
+    {
+        if (tenantId <= 0 || userId <= 0 || string.IsNullOrWhiteSpace(token)) return 0;
+        using var connection = dbFactory.CreateConnection();
+        return await connection.ExecuteAsync(new CommandDefinition("""
+            UPDATE t SET IsActive = 0, UpdatedAt = GETUTCDATE()
+            FROM UserDeviceTokens t
+            INNER JOIN Users u ON u.Id = t.UserId
+            WHERE t.Token = @Token AND t.UserId = @UserId AND t.IsActive = 1
+              AND u.TenantId = @TenantId
+            """, new { TenantId = tenantId, UserId = userId, Token = token.Trim() },
+            cancellationToken: cancellationToken));
+    }
 }
 
 public sealed class AlertNotificationAudit(IDbConnectionFactory dbFactory) : IAlertNotificationAudit

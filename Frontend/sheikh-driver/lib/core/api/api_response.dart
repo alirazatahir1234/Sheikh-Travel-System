@@ -28,6 +28,15 @@ class ApiResponseParser {
     return text.isEmpty ? null : text;
   }
 
+  /// Machine-readable error code from the envelope (`code` / `Code`), if any.
+  static String? codeOf(Map<String, dynamic>? body) {
+    if (body == null) return null;
+    final raw = body['code'] ?? body['Code'];
+    if (raw == null) return null;
+    final text = raw.toString().trim();
+    return text.isEmpty ? null : text;
+  }
+
   /// Throws [ValidationException] when `success == false` (HTTP may still be 200).
   static void ensureSuccess(Map<String, dynamic>? body) {
     if (body == null) return;
@@ -59,9 +68,9 @@ class ApiResponseParser {
   static List<Map<String, dynamic>> dataList(Map<String, dynamic>? body) {
     ensureSuccess(body);
     final data = body?['data'] ?? body?['Data'];
-    final list = data is List ? data : const [];
+    final list = data is List ? data : const <dynamic>[];
     return list
-        .whereType<Map>()
+        .whereType<Map<dynamic, dynamic>>()
         .map((e) => Map<String, dynamic>.from(e))
         .toList();
   }
@@ -78,14 +87,14 @@ class ApiResponseParser {
       final items = data['items'] ?? data['Items'];
       if (items is List) {
         return items
-            .whereType<Map>()
+            .whereType<Map<dynamic, dynamic>>()
             .map((e) => Map<String, dynamic>.from(e))
             .toList();
       }
     }
     if (data is List) {
       return data
-          .whereType<Map>()
+          .whereType<Map<dynamic, dynamic>>()
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
     }

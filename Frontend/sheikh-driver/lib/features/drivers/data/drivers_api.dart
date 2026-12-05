@@ -51,11 +51,7 @@ class DriversApi {
       ApiEndpoints.drivers,
       data: {'driver': driver},
     );
-    ApiResponseParser.ensureSuccess(res.data);
-    final data = res.data?['data'] ?? res.data?['Data'];
-    if (data is int) return data;
-    if (data is num) return data.toInt();
-    return int.parse('$data');
+    return ApiResponseParser.dataInt(res.data);
   }
 
   Future<void> update(int id, Map<String, dynamic> driver) async {

@@ -30,7 +30,12 @@ public record ChannelSendRequest(
     string Channel,
     string? Email = null,
     string? Phone = null,
-    string? TemplateKey = null);
+    string? TemplateKey = null,
+    // Carried into the FCM data block so a tap deep-links to the right item
+    // instead of only opening the inbox.
+    string? TypeName = null,
+    string? Module = null,
+    int? ReferenceId = null);
 
 public record ChannelSendResult(bool Success, string Status, string? Response, string? Provider = null);
 

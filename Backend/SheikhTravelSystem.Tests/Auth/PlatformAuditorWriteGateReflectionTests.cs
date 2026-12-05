@@ -33,6 +33,7 @@ public class PlatformAuditorWriteGateReflectionTests
         // Authenticated self-service (Authorize only — no RequirePermission)
         "AiController.MobileHeartbeat",
         "AiController.RegisterDeviceToken",
+        "AiController.UnregisterDeviceToken",
         "ProfileController.ChangePassword",
         "ProfileController.UpdateProfile",
     };

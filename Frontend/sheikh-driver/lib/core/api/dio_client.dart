@@ -17,7 +17,13 @@ const _refreshTokenKey = 'fleet_refresh_token';
 const _legacyAccessTokenKey = 'driver_access_token';
 const _legacyRefreshTokenKey = 'driver_refresh_token';
 const _sessionKey = 'fleet_session';
-const _platformCompanyFilterKey = 'platform_company_filter_id';
+
+/// Super Admin company filter: secure-storage key read for `X-Tenant-Id`.
+const platformCompanyFilterStorageKey = 'platform_company_filter_id';
+
+/// Super Admin company filter: Hive prefs key prefix (per-user keys are
+/// `platformCompanyFilterId:<tenantId>:<userId>`).
+const platformCompanyFilterHiveKey = 'platformCompanyFilterId';
 
 /// Signals that the server rejected the saved refresh token. Keeping this
 /// separate from the HTTP client avoids a dependency cycle with AuthRepository.
@@ -101,7 +107,13 @@ final dioProvider = Provider<Dio>((ref) {
   dio.interceptors.add(_RetryInterceptor(dio));
   dio.interceptors.add(_AuthHeaderInterceptor(storage, cancelTokens));
   dio.interceptors.add(
-    _AuthRefreshInterceptor(plain, storage, sessionInvalidation, cancelTokens),
+    _AuthRefreshInterceptor(
+      plain,
+      storage,
+      sessionInvalidation,
+      cancelTokens,
+      ref.read(companyAccountPauseProvider),
+    ),
   );
   // HTTP 402 "company account paused" raises the app-wide notice.
   dio.interceptors.add(
@@ -172,6 +184,7 @@ class AuthHeaderCache {
   static String? _accessToken;
   static String? _tenantSlug;
   static int? _companyFilterId;
+  static bool _crossTenantAllowed = false;
   static bool _loaded = false;
   static int _generation = 0;
   static Future<void>? _loading;
@@ -186,7 +199,7 @@ class AuthHeaderCache {
       final access = await storage.read(key: _accessTokenKey) ??
           await storage.read(key: _legacyAccessTokenKey);
       final session = await storage.read(key: _sessionKey);
-      final filter = await storage.read(key: _platformCompanyFilterKey);
+      final filter = await storage.read(key: platformCompanyFilterStorageKey);
       if (gen != _generation) return; // invalidated while reading
       _accessToken = access;
       _tenantSlug = sessionTenantSlugFromJson(session);
@@ -207,6 +220,13 @@ class AuthHeaderCache {
     _companyFilterId = null;
   }
 
+  /// Set by AuthRepository from the signed-in session
+  /// (`canCrossTenantVehicles`); false when signed out. Only such an account
+  /// may send `X-Tenant-Id`. Not reset by [invalidate].
+  static void setCrossTenantAllowed(bool allowed) {
+    _crossTenantAllowed = allowed;
+  }
+
   /// The refresh path already knows the new token.
   static void setAccessToken(String token) {
     _accessToken = token;
@@ -224,7 +244,7 @@ class AuthHeaderCache {
 
   static Future<int?> companyFilterId(FlutterSecureStorage storage) async {
     await _ensureLoaded(storage);
-    return _companyFilterId;
+    return _crossTenantAllowed ? _companyFilterId : null;
   }
 }
 
@@ -310,12 +330,12 @@ class _RetryInterceptor extends Interceptor {
     var current = err;
 
     while (_shouldRetry(current) && attempt < _maxRetries) {
-      await Future.delayed(Duration(milliseconds: _delays[attempt]));
+      await Future<void>.delayed(Duration(milliseconds: _delays[attempt]));
       attempt += 1;
       current.requestOptions.extra['retryCount'] = attempt;
       current.requestOptions.extra['isRetry'] = true;
       try {
-        final response = await _dio.fetch(current.requestOptions);
+        final response = await _dio.fetch<dynamic>(current.requestOptions);
         return handler.resolve(response);
       } on DioException catch (retryErr) {
         current = retryErr;
@@ -328,7 +348,21 @@ class _RetryInterceptor extends Interceptor {
 
 // ── Auth interceptors ──────────────────────────────────────────────────────
 
-bool _isAuthRequest(RequestOptions options) => options.path.contains('/auth/');
+/// Endpoints the API serves anonymously. They must never carry a (possibly
+/// stale) access token and a 401 from them is not a session problem.
+/// `/auth/logout` and `/auth/me` are NOT here: logout revokes the session
+/// named by the token, so it needs the Bearer.
+const _anonymousAuthPaths = <String>{
+  ApiEndpoints.staffLogin,
+  ApiEndpoints.refreshToken,
+  ApiEndpoints.driverLogin,
+  ApiEndpoints.driverForgotPassword,
+  ApiEndpoints.driverResetPassword,
+};
+
+@visibleForTesting
+bool isAnonymousAuthRequest(RequestOptions options) =>
+    _anonymousAuthPaths.contains(options.path);
 
 /// Adds tenant + bearer headers from [AuthHeaderCache]. A plain (non-queued)
 /// interceptor, so parallel requests are not serialised behind storage I/O.
@@ -352,8 +386,9 @@ class _AuthHeaderInterceptor extends Interceptor {
       options.headers.remove('X-Tenant-Slug');
     }
 
-    // Login, logout and token refresh must never carry a stale access token.
-    if (_isAuthRequest(options)) {
+    // Login, token refresh and password reset must never carry a stale
+    // access token.
+    if (isAnonymousAuthRequest(options)) {
       return handler.next(options);
     }
 
@@ -389,6 +424,20 @@ bool isRefreshRejection(Object error) {
   return status == 400 || status == 401 || status == 403;
 }
 
+/// When a token refresh fails because the company is paused (HTTP 402 with a
+/// company-pausing subscription code), returns that block so the caller can
+/// raise the Account Paused notice and keep the session, rather than signing
+/// the user out as "session expired". Returns null for any other failure.
+@visibleForTesting
+SubscriptionBlock? refreshPauseBlock(Object error) {
+  if (error is! DioException) return null;
+  final block = readSubscriptionBlock(
+    error.response?.statusCode,
+    error.response?.data,
+  );
+  return (block != null && block.pausesTheCompany) ? block : null;
+}
+
 /// Refreshes the access token once on 401 and replays the request.
 /// Queued so concurrent 401s share one refresh instead of racing.
 class _AuthRefreshInterceptor extends QueuedInterceptor {
@@ -397,15 +446,17 @@ class _AuthRefreshInterceptor extends QueuedInterceptor {
     this._storage,
     this._sessionInvalidation,
     this._cancelTokens,
+    this._pauseNotifier,
   );
 
   final Dio _plain;
   final FlutterSecureStorage _storage;
   final SessionInvalidationNotifier _sessionInvalidation;
   final Set<CancelToken> _cancelTokens;
+  final CompanyAccountPauseNotifier _pauseNotifier;
 
   @override
-  void onResponse(Response response, ResponseInterceptorHandler handler) {
+  void onResponse(Response<dynamic> response, ResponseInterceptorHandler handler) {
     final cancelToken = response.requestOptions.cancelToken;
     if (cancelToken != null) {
       _cancelTokens.remove(cancelToken);
@@ -424,7 +475,7 @@ class _AuthRefreshInterceptor extends QueuedInterceptor {
     }
 
     if (err.response?.statusCode != 401 ||
-        _isAuthRequest(err.requestOptions) ||
+        isAnonymousAuthRequest(err.requestOptions) ||
         err.requestOptions.extra['retriedAfterRefresh'] == true) {
       return handler.next(err);
     }
@@ -432,10 +483,16 @@ class _AuthRefreshInterceptor extends QueuedInterceptor {
     final requestOptions = err.requestOptions;
     final sentAuth = requestOptions.headers['Authorization']?.toString();
 
+    // Sent with no token (e.g. a late poll after sign-out): there is no
+    // session to refresh or end, so do not start a second termination.
+    if (sentAuth == null || sentAuth.isEmpty) {
+      return handler.next(err);
+    }
+
     // Another queued 401 may already have refreshed: replay with the newer
     // token instead of rotating the refresh token a second time.
     final current = await AuthHeaderCache.accessToken(_storage);
-    if (current != null && sentAuth != null && sentAuth != 'Bearer $current') {
+    if (current != null && sentAuth != 'Bearer $current') {
       return _replay(requestOptions, current, err, handler);
     }
 
@@ -463,6 +520,15 @@ class _AuthRefreshInterceptor extends QueuedInterceptor {
       newToken = data?['accessToken'] as String?;
       newRefresh = data?['refreshToken'] as String?;
     } catch (refreshErr) {
+      // A suspended / billing-blocked company answers the refresh with a 402
+      // pause code. That is not a dead session — keep it and raise the
+      // Account Paused notice so the router shows that screen instead of
+      // signing the user out as "session expired".
+      final pauseBlock = refreshPauseBlock(refreshErr);
+      if (pauseBlock != null) {
+        _pauseNotifier.pause(pauseBlock);
+        return handler.next(err);
+      }
       if (isRefreshRejection(refreshErr)) {
         await _invalidateSession(SessionTerminationReason.refreshRejected);
       }

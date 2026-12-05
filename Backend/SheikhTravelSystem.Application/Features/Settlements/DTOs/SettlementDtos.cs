@@ -56,3 +56,26 @@ public sealed class SettlementLineInput
     public decimal Amount { get; init; }
     public int? ReferenceId { get; init; }
 }
+
+public record OwnerEarningsDayDto(
+    DateTime Date,
+    decimal GrossRevenue,
+    decimal DriverShare,
+    decimal OwnerRemaining,
+    int TripCount);
+
+public record OwnerEarningsSummaryDto(
+    DateTime FromDate,
+    DateTime ToDate,
+    decimal GrossTripRevenue,
+    decimal DriverShare,
+    decimal OwnerRemaining,
+    decimal FuelCost,
+    int CompletedTripCount,
+    int SettlementCount,
+    string DriverShareSource,
+    decimal TodayOwnerRemaining,
+    decimal ThisWeekOwnerRemaining,
+    decimal ThisMonthOwnerRemaining,
+    IReadOnlyList<OwnerEarningsDayDto> Daily,
+    bool DailyDriverShareIsEstimate);

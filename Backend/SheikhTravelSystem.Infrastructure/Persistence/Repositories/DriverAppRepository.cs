@@ -2,6 +2,7 @@ using Dapper;
 using SheikhTravelSystem.Application.Common.Exceptions;
 using SheikhTravelSystem.Application.Common.Interfaces;
 using SheikhTravelSystem.Application.Common.Interfaces.Repositories;
+using SheikhTravelSystem.Application.Features.CustomerPortal;
 using SheikhTravelSystem.Application.Features.DriverApp.DTOs;
 using SheikhTravelSystem.Application.Features.DriverApp.Queries;
 using SheikhTravelSystem.Domain.Enums;
@@ -11,18 +12,52 @@ namespace SheikhTravelSystem.Infrastructure.Persistence.Repositories;
 
 public sealed class DriverAppRepository(IDbConnectionFactory dbFactory) : IDriverAppRepository
 {
-    public async Task<DriverLoginRow?> GetDriverLoginByPhoneAsync(string phone, int tenantId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<DriverLoginRow>> GetDriverLoginCandidatesByPhoneAsync(string phone, int tenantId, CancellationToken ct = default)
     {
         using var connection = dbFactory.CreateConnection();
-        return await connection.QuerySingleOrDefaultAsync<DriverLoginRow>(new CommandDefinition(
-            @"SELECT d.Id AS DriverId, u.Id AS UserId, d.TenantId, d.FullName, d.Phone, u.PasswordHash,
-                     u.RefreshToken, u.RefreshTokenExpiryTime
+        var rows = await connection.QueryAsync<DriverLoginRow>(new CommandDefinition(
+            @"SELECT TOP (@Max) d.Id AS DriverId, u.Id AS UserId, d.TenantId, d.FullName, d.Phone, u.PasswordHash,
+                     u.RefreshToken, u.RefreshTokenExpiryTime, t.Name AS CompanyName
               FROM Drivers d
-              INNER JOIN Users u ON u.Id = d.UserId AND u.IsDeleted = 0 AND u.IsActive = 1 AND u.Role = @DriverRole
-              WHERE (d.Phone = @Phone OR u.Phone = @Phone)
-                AND d.IsDeleted = 0 AND d.IsActive = 1 AND d.TenantId = @TenantId",
-            new { Phone = phone.Trim(), TenantId = tenantId, DriverRole = (int)UserRole.Driver },
+              INNER JOIN Users u ON u.Id = d.UserId AND u.TenantId = d.TenantId
+                     AND u.IsDeleted = 0 AND u.IsActive = 1 AND u.Role = @DriverRole
+              INNER JOIN Tenants t ON t.Id = d.TenantId
+              WHERE (d.Phone IN @Phones OR u.Phone IN @Phones)
+                AND d.IsDeleted = 0 AND d.IsActive = 1 AND d.TenantId = @TenantId
+              ORDER BY d.TenantId, d.Id",
+            new { Max = ScopedLoginCandidateCap, Phones = LoginPhoneVariants(phone), TenantId = tenantId, DriverRole = (int)UserRole.Driver },
             cancellationToken: ct));
+        return rows.AsList();
+    }
+
+    public async Task<IReadOnlyList<DriverLoginRow>> GetDriverLoginCandidatesByPhoneAcrossTenantsAsync(string phone, int maxRows, CancellationToken ct = default)
+    {
+        // PLATFORM-SCOPE: anonymous driver sign-in finds the company from the phone. Each row carries
+        // its own d.TenantId (Users joined on u.TenantId = d.TenantId); the password picks the account.
+        using var connection = dbFactory.CreateConnection();
+        var rows = await connection.QueryAsync<DriverLoginRow>(new CommandDefinition(
+            @"SELECT TOP (@Max) d.Id AS DriverId, u.Id AS UserId, d.TenantId, d.FullName, d.Phone, u.PasswordHash,
+                     u.RefreshToken, u.RefreshTokenExpiryTime, t.Name AS CompanyName
+              FROM Drivers d
+              INNER JOIN Users u ON u.Id = d.UserId AND u.TenantId = d.TenantId
+                     AND u.IsDeleted = 0 AND u.IsActive = 1 AND u.Role = @DriverRole
+              INNER JOIN Tenants t ON t.Id = d.TenantId
+              WHERE (d.Phone IN @Phones OR u.Phone IN @Phones)
+                AND d.IsDeleted = 0 AND d.IsActive = 1
+              ORDER BY d.TenantId, d.Id",
+            new { Max = Math.Max(1, maxRows), Phones = LoginPhoneVariants(phone), DriverRole = (int)UserRole.Driver },
+            cancellationToken: ct));
+        return rows.AsList();
+    }
+
+    /// <summary>Upper bound for the one-company lookup; a real company has one account per phone.</summary>
+    private const int ScopedLoginCandidateCap = 10;
+
+    /// <summary>Phone formats a driver may be stored under (03xx / 3xx / +92 / 92), as the customer portal matches them.</summary>
+    private static IReadOnlyList<string> LoginPhoneVariants(string phone)
+    {
+        var variants = PortalPhoneHelper.LookupVariants(phone);
+        return variants.Count > 0 ? variants : new[] { phone.Trim() };
     }
 
     /// <summary>
@@ -210,6 +245,20 @@ public sealed class DriverAppRepository(IDbConnectionFactory dbFactory) : IDrive
                 Enroute = (int)TripStatus.Enroute,
                 Delayed = (int)TripStatus.Delayed
             },
+            cancellationToken: ct));
+    }
+
+    public async Task<(int VehicleId, int? BookingId)?> GetTripVehicleAtAsync(int driverId, int tenantId, DateTime atUtc, CancellationToken ct = default)
+    {
+        using var connection = dbFactory.CreateConnection();
+        return await connection.QuerySingleOrDefaultAsync<(int VehicleId, int? BookingId)?>(new CommandDefinition(
+            @"SELECT TOP 1 VehicleId, BookingId FROM Trips
+              WHERE DriverId = @DriverId AND TenantId = @TenantId AND IsDeleted = 0
+                AND VehicleId IS NOT NULL
+                AND ActualStart IS NOT NULL AND ActualStart <= @At
+                AND (ActualEnd IS NULL OR ActualEnd >= @At)
+              ORDER BY ActualStart DESC",
+            new { DriverId = driverId, TenantId = tenantId, At = atUtc },
             cancellationToken: ct));
     }
 
@@ -406,7 +455,8 @@ public sealed class DriverAppRepository(IDbConnectionFactory dbFactory) : IDrive
                      t.DestinationAddress AS DropoffAddress,
                      t.DestinationLatitude AS DropLatitude,
                      t.DestinationLongitude AS DropLongitude,
-                     r.Source AS RouteSource, r.Destination AS RouteDestination
+                     r.Source AS RouteSource, r.Destination AS RouteDestination,
+                     t.ActualStart
               FROM Trips t
               LEFT JOIN Bookings b ON b.Id = t.BookingId
               LEFT JOIN Customers c ON c.Id = t.CustomerId
@@ -980,7 +1030,7 @@ public sealed class DriverAppRepository(IDbConnectionFactory dbFactory) : IDrive
     {
         using var connection = dbFactory.CreateConnection();
         return await connection.QuerySingleOrDefaultAsync<DriverTripRef>(new CommandDefinition(
-            @"SELECT TOP 1 Id, Status, BookingId, VehicleId
+            @"SELECT TOP 1 Id, Status, BookingId, VehicleId, ActualStart
               FROM Trips
               WHERE TenantId = @TenantId AND DriverId = @DriverId AND IsDeleted = 0
                 AND (Id = @Id OR BookingId = @Id)
@@ -1005,7 +1055,7 @@ public sealed class DriverAppRepository(IDbConnectionFactory dbFactory) : IDrive
     {
         using var connection = dbFactory.CreateConnection();
         return await connection.QuerySingleOrDefaultAsync<DriverTripRef>(new CommandDefinition(
-            @"SELECT TOP 1 Id, Status, BookingId, VehicleId
+            @"SELECT TOP 1 Id, Status, BookingId, VehicleId, ActualStart
               FROM Trips
               WHERE BookingId = @BookingId AND TenantId = @TenantId AND DriverId = @DriverId AND IsDeleted = 0
               ORDER BY Id DESC",
@@ -1017,10 +1067,34 @@ public sealed class DriverAppRepository(IDbConnectionFactory dbFactory) : IDrive
     {
         using var connection = dbFactory.CreateConnection();
         return await connection.QuerySingleOrDefaultAsync<DriverTripRef>(new CommandDefinition(
-            @"SELECT Id, Status, BookingId, VehicleId
+            @"SELECT Id, Status, BookingId, VehicleId, ActualStart
               FROM Trips
               WHERE Id = @Id AND TenantId = @TenantId AND DriverId = @DriverId AND IsDeleted = 0",
             new { Id = tripId, TenantId = tenantId, DriverId = driverId },
+            cancellationToken: ct));
+    }
+
+    public async Task<DriverTripRef?> FindOtherActiveTripAsync(int driverId, int tenantId, int excludeTripId, CancellationToken ct = default)
+    {
+        using var connection = dbFactory.CreateConnection();
+        return await connection.QueryFirstOrDefaultAsync<DriverTripRef>(new CommandDefinition(
+            @"SELECT TOP 1 Id, Status, BookingId, VehicleId, ActualStart
+              FROM Trips
+              WHERE DriverId = @DriverId AND TenantId = @TenantId AND IsDeleted = 0
+                AND Id <> @ExcludeId
+                AND (Status IN (@Started, @AtPickup, @Enroute)
+                     OR (Status = @Delayed AND ActualStart IS NOT NULL))
+              ORDER BY Id DESC",
+            new
+            {
+                DriverId = driverId,
+                TenantId = tenantId,
+                ExcludeId = excludeTripId,
+                Started = (int)TripStatus.Started,
+                AtPickup = (int)TripStatus.AtPickup,
+                Enroute = (int)TripStatus.Enroute,
+                Delayed = (int)TripStatus.Delayed
+            },
             cancellationToken: ct));
     }
 

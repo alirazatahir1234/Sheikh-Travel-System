@@ -6,12 +6,14 @@ import '../../../core/constants/app_theme.dart';
 import '../../../core/errors/error_handler.dart';
 import '../../../features/auth/data/auth_repository.dart';
 import '../../../features/auth/domain/auth_models.dart';
+import '../../../core/security/pii_mask.dart';
 import '../../../features/bookings/presentation/dispatch_pickers.dart';
 import '../../../features/fleet/presentation/fleet_hub_notifier.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import '../data/drivers_api.dart';
 import '../domain/driver_models.dart';
 import 'drivers_notifier.dart';
+import '../../../core/l10n/l10n.dart';
 
 final driverAssignmentsProvider =
     FutureProvider.autoDispose.family<List<DriverAssignment>, int>((ref, id) {
@@ -58,18 +60,18 @@ class _DriverDetailScreenState extends ConsumerState<DriverDetailScreen> {
       final ok = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Reassign vehicle?'),
+          title: Text(context.l10n.reassignVehicle),
           content: Text(
-            'Replace ${driver.assignedVehicleName ?? driver.assignedVehicleRegistration ?? 'current vehicle'} with another vehicle?',
+            context.l10n.replaceWithAnotherVehicle(driver.assignedVehicleName ?? driver.assignedVehicleRegistration ?? context.l10n.currentVehicle),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel'),
+              child: Text(context.l10n.cancel),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Continue'),
+              child: Text(context.l10n.continueLabel),
             ),
           ],
         ),
@@ -100,7 +102,7 @@ class _DriverDetailScreenState extends ConsumerState<DriverDetailScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content:
-                Text(isReassign ? 'Vehicle transferred' : 'Vehicle assigned'),
+                Text(isReassign ? context.l10n.vehicleTransferred : context.l10n.vehicleAssigned),
           ),
         );
       }
@@ -120,16 +122,16 @@ class _DriverDetailScreenState extends ConsumerState<DriverDetailScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Unassign vehicle?'),
-        content: const Text('This driver will have no assigned vehicle.'),
+        title: Text(context.l10n.unassignVehicle),
+        content: Text(context.l10n.thisDriverWillHaveNoAssigned),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Unassign'),
+            child: Text(context.l10n.unassign),
           ),
         ],
       ),
@@ -145,7 +147,7 @@ class _DriverDetailScreenState extends ConsumerState<DriverDetailScreen> {
       _invalidate(vehicleId: prevVehicleId);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Vehicle unassigned')),
+          SnackBar(content: Text(context.l10n.vehicleUnassigned)),
         );
       }
     } catch (e) {
@@ -188,13 +190,15 @@ class _DriverDetailScreenState extends ConsumerState<DriverDetailScreen> {
     return Scaffold(
       backgroundColor: p.surface,
       appBar: AppBar(
-        title: const Text('Driver'),
+        title: Text(context.l10n.driver),
         actions: [
           if (canManage)
             PopupMenuButton<String>(
-              tooltip: 'Update status',
+              tooltip: context.l10n.updateStatus,
               onSelected: (status) async {
                 final messenger = ScaffoldMessenger.of(context);
+                // Read before the await: the menu's context may be gone after.
+                final l10n = context.l10n;
                 try {
                   await ref
                       .read(driversApiProvider)
@@ -202,7 +206,7 @@ class _DriverDetailScreenState extends ConsumerState<DriverDetailScreen> {
                   _invalidate();
                   if (mounted) {
                     messenger.showSnackBar(
-                      SnackBar(content: Text('Status → $status')),
+                      SnackBar(content: Text(l10n.status2(status))),
                     );
                   }
                 } catch (e) {
@@ -213,12 +217,12 @@ class _DriverDetailScreenState extends ConsumerState<DriverDetailScreen> {
                   }
                 }
               },
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'Available', child: Text('Available')),
-                PopupMenuItem(value: 'OnTrip', child: Text('On trip')),
-                PopupMenuItem(value: 'OffDuty', child: Text('Off duty')),
-                PopupMenuItem(value: 'OnLeave', child: Text('On leave')),
-                PopupMenuItem(value: 'Suspended', child: Text('Suspended')),
+              itemBuilder: (_) => [
+                PopupMenuItem(value: 'Available', child: Text(context.l10n.available)),
+                PopupMenuItem(value: 'OnTrip', child: Text(context.l10n.onTrip)),
+                PopupMenuItem(value: 'OffDuty', child: Text(context.l10n.offDuty)),
+                PopupMenuItem(value: 'OnLeave', child: Text(context.l10n.onLeave)),
+                PopupMenuItem(value: 'Suspended', child: Text(context.l10n.suspended)),
               ],
             ),
         ],
@@ -246,7 +250,7 @@ class _DriverDetailScreenState extends ConsumerState<DriverDetailScreen> {
           final df = DateFormat('dd MMM yyyy');
           final tf = DateFormat('dd MMM, HH:mm');
           final displayName =
-              d.fullName.trim().isEmpty ? 'Driver' : d.fullName.trim();
+              d.fullName.trim().isEmpty ? context.l10n.driver : d.fullName.trim();
           final verified = _isVerified(d);
           final assignBlock = driverAssignmentBlockReason(
             isActive: d.isActive,
@@ -355,47 +359,52 @@ class _DriverDetailScreenState extends ConsumerState<DriverDetailScreen> {
                   ),
                 ),
                 const SizedBox(height: 18),
-                const SgSectionTitle(
-                  'License & compliance',
-                  subtitle: 'Documents and verification',
+                SgSectionTitle(
+                  context.l10n.licenseCompliance,
+                  subtitle: context.l10n.documentsAndVerification,
                 ),
                 const SizedBox(height: 8),
                 SgCard(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                   child: Column(
                     children: [
-                      SgDetailRow('License', d.licenseNumber,
+                      SgDetailRow(context.l10n.license, d.licenseNumber,
                           showDivider: true),
                       SgDetailRow(
-                        'Expiry',
+                        context.l10n.expiry,
                         d.licenseExpiryDate != null
                             ? df.format(d.licenseExpiryDate!.toLocal())
                             : '—',
                         showDivider: true,
                       ),
                       SgDetailRow(
-                        'License status',
+                        context.l10n.licenseStatus,
                         d.licenseExpired
-                            ? 'Expired'
+                            ? context.l10n.expired
                             : d.licenseExpiringSoon
-                                ? 'Expiring soon'
-                                : 'Valid',
+                                ? context.l10n.expiringSoon
+                                : context.l10n.valid,
                         valueColor: licenseColor,
                         showDivider: true,
                       ),
                       SgDetailRow(
-                        'Verification',
+                        context.l10n.verification,
                         d.verificationStatus ?? '—',
                         showDivider: true,
                       ),
-                      SgDetailRow('CNIC', d.cnic ?? '—'),
+                      SgDetailRow(
+                        'CNIC',
+                        (session?.hasRole(FleetRole.superAdmin) ?? false)
+                            ? (d.cnic ?? '—')
+                            : maskTail(d.cnic),
+                      ),
                     ],
                   ),
                 ),
                 const SizedBox(height: 18),
-                const SgSectionTitle(
-                  'Assignment',
-                  subtitle: 'Vehicle, branch, availability',
+                SgSectionTitle(
+                  context.l10n.assignment,
+                  subtitle: context.l10n.vehicleBranchAvailability,
                 ),
                 const SizedBox(height: 8),
                 SgCard(
@@ -407,36 +416,36 @@ class _DriverDetailScreenState extends ConsumerState<DriverDetailScreen> {
                   child: Column(
                     children: [
                       SgDetailRow(
-                        'Vehicle',
+                        context.l10n.vehicleIdLabel,
                         d.assignedVehicleName ??
                             d.assignedVehicleRegistration ??
-                            'Unassigned',
+                            context.l10n.unassigned,
                         showDivider: true,
                       ),
                       SgDetailRow(
-                        'Plate',
+                        context.l10n.plate,
                         d.assignedVehicleRegistration ?? '—',
                         showDivider: true,
                       ),
                       SgDetailRow(
-                        'Branch',
+                        context.l10n.branch2,
                         d.branchName ?? '—',
                         showDivider: true,
                       ),
                       SgDetailRow(
                         'GPS',
-                        d.gpsOnline ? 'Online' : 'Offline',
+                        d.gpsOnline ? context.l10n.online : context.l10n.offline,
                         valueColor:
                             d.gpsOnline ? AppColors.success : p.textMuted,
                         showDivider: true,
                       ),
                       SgDetailRow(
-                        'Availability',
+                        context.l10n.availability,
                         d.availabilityBucket ?? '—',
                         showDivider: true,
                       ),
                       SgDetailRow(
-                        'Rating',
+                        context.l10n.rating,
                         d.rating != null ? d.rating!.toStringAsFixed(1) : '—',
                       ),
                     ],
@@ -487,7 +496,7 @@ class _DriverDetailScreenState extends ConsumerState<DriverDetailScreen> {
                                 )
                               : const Icon(Icons.local_shipping_outlined),
                           label: Text(
-                            d.assignedVehicleId != null ? 'Reassign' : 'Assign',
+                            d.assignedVehicleId != null ? context.l10n.reassign : context.l10n.assign,
                           ),
                         ),
                       ),
@@ -498,7 +507,7 @@ class _DriverDetailScreenState extends ConsumerState<DriverDetailScreen> {
                             onPressed:
                                 _assignInFlight ? null : _unassignVehicle,
                             icon: const Icon(Icons.link_off_outlined),
-                            label: const Text('Unassign'),
+                            label: Text(context.l10n.unassign),
                           ),
                         ),
                       ],
@@ -506,55 +515,55 @@ class _DriverDetailScreenState extends ConsumerState<DriverDetailScreen> {
                   ),
                 ],
                 const SizedBox(height: 18),
-                const SgSectionTitle(
-                  'Assignment history',
-                  subtitle: 'Recent vehicle transfers',
+                SgSectionTitle(
+                  context.l10n.assignmentHistory,
+                  subtitle: context.l10n.recentVehicleTransfers,
                 ),
                 const SizedBox(height: 8),
                 _AssignmentsHistoryCard(driverId: driverId, df: df),
                 if (canPerf) ...[
                   const SizedBox(height: 18),
-                  const SgSectionTitle('Performance'),
+                  SgSectionTitle(context.l10n.performance),
                   const SizedBox(height: 8),
                   _PerformanceCard(driverId: driverId),
                   const SizedBox(height: 18),
-                  const SgSectionTitle('Violations'),
+                  SgSectionTitle(context.l10n.violations),
                   const SizedBox(height: 8),
                   _ViolationsCard(driverId: driverId, df: df),
                   const SizedBox(height: 18),
-                  const SgSectionTitle('Attendance (30 days)'),
+                  SgSectionTitle(context.l10n.attendance30Days),
                   const SizedBox(height: 8),
                   _AttendanceCard(driverId: driverId, tf: tf),
                 ],
                 const SizedBox(height: 18),
-                const SgSectionTitle('Documents'),
+                SgSectionTitle(context.l10n.documents),
                 const SizedBox(height: 8),
                 _DocumentsCard(driverId: driverId, df: df),
                 const SizedBox(height: 18),
-                const SgSectionTitle('Profile'),
+                SgSectionTitle(context.l10n.profile),
                 const SizedBox(height: 8),
                 SgCard(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                   child: Column(
                     children: [
-                      SgDetailRow('Address', d.address ?? '—',
+                      SgDetailRow(context.l10n.address, d.address ?? '—',
                           showDivider: true),
                       SgDetailRow(
-                        'Hire date',
+                        context.l10n.hireDate,
                         d.hireDate != null
                             ? df.format(d.hireDate!.toLocal())
                             : '—',
                         showDivider: true,
                       ),
                       SgDetailRow(
-                        'Experience',
+                        context.l10n.experience,
                         d.yearsExperience != null
                             ? '${d.yearsExperience} yrs'
                             : '—',
                         showDivider: true,
                       ),
                       SgDetailRow(
-                        'Emergency',
+                        context.l10n.emergency,
                         [
                           d.emergencyContactName,
                           d.emergencyContact,
@@ -589,13 +598,13 @@ class _AssignmentsHistoryCard extends ConsumerWidget {
       loading: () => const SgCard(
         child: Center(child: SgProgressLoader(size: SgLoaderSize.sm)),
       ),
-      error: (_, __) => const SgCard(
-        child: SgInlineEmpty(message: 'Assignment history unavailable'),
+      error: (_, __) => SgCard(
+        child: SgInlineEmpty(message: context.l10n.assignmentHistoryUnavailable),
       ),
       data: (items) {
         if (items.isEmpty) {
-          return const SgCard(
-            child: SgInlineEmpty(message: 'No assignment history yet'),
+          return SgCard(
+            child: SgInlineEmpty(message: context.l10n.noAssignmentHistoryYet),
           );
         }
         final visible = items.take(8).toList();
@@ -698,13 +707,13 @@ class _PerformanceCard extends ConsumerWidget {
       loading: () => const SgCard(
         child: Center(child: SgProgressLoader(size: SgLoaderSize.sm)),
       ),
-      error: (_, __) => const SgCard(
-        child: SgInlineEmpty(message: 'Performance unavailable'),
+      error: (_, __) => SgCard(
+        child: SgInlineEmpty(message: context.l10n.performanceUnavailable),
       ),
       data: (p) {
         if (p == null) {
-          return const SgCard(
-            child: SgInlineEmpty(message: 'Performance unavailable'),
+          return SgCard(
+            child: SgInlineEmpty(message: context.l10n.performanceUnavailable),
           );
         }
         return SgCard(
@@ -712,32 +721,32 @@ class _PerformanceCard extends ConsumerWidget {
           child: Column(
             children: [
               SgDetailRow(
-                'Trips',
+                context.l10n.trips,
                 '${p.completedTrips} / ${p.totalTrips}',
                 showDivider: true,
               ),
               SgDetailRow(
-                'Completion',
+                context.l10n.completion,
                 '${p.completionRate.toStringAsFixed(0)}%',
                 showDivider: true,
               ),
               SgDetailRow(
-                'Revenue',
+                context.l10n.revenue,
                 p.totalRevenue.toStringAsFixed(0),
                 showDivider: true,
               ),
               SgDetailRow(
-                'Violations',
+                context.l10n.violations,
                 '${p.violationCount}',
                 showDivider: true,
               ),
               SgDetailRow(
-                'Present days',
+                context.l10n.presentDays,
                 '${p.attendancePresentCount}',
                 showDivider: true,
               ),
               SgDetailRow(
-                'Rating',
+                context.l10n.rating,
                 p.rating != null ? p.rating!.toStringAsFixed(1) : '—',
               ),
             ],
@@ -761,14 +770,14 @@ class _ViolationsCard extends ConsumerWidget {
       loading: () => const SgCard(
         child: Center(child: SgProgressLoader(size: SgLoaderSize.sm)),
       ),
-      error: (_, __) => const SgCard(
-        child: SgInlineEmpty(message: 'No violations loaded'),
+      error: (_, __) => SgCard(
+        child: SgInlineEmpty(message: context.l10n.noViolationsLoaded),
       ),
       data: (items) {
         if (items.isEmpty) {
-          return const SgCard(
+          return SgCard(
             child: SgInlineEmpty(
-              message: 'No violations on record',
+              message: context.l10n.noViolationsOnRecord,
               icon: Icons.check_circle_outline_rounded,
             ),
           );
@@ -846,13 +855,13 @@ class _AttendanceCard extends ConsumerWidget {
       loading: () => const SgCard(
         child: Center(child: SgProgressLoader(size: SgLoaderSize.sm)),
       ),
-      error: (_, __) => const SgCard(
-        child: SgInlineEmpty(message: 'No attendance loaded'),
+      error: (_, __) => SgCard(
+        child: SgInlineEmpty(message: context.l10n.noAttendanceLoaded),
       ),
       data: (items) {
         if (items.isEmpty) {
-          return const SgCard(
-            child: SgInlineEmpty(message: 'No attendance records'),
+          return SgCard(
+            child: SgInlineEmpty(message: context.l10n.noAttendanceRecords),
           );
         }
         final visible = items.take(10).toList();
@@ -921,13 +930,13 @@ class _DocumentsCard extends ConsumerWidget {
       loading: () => const SgCard(
         child: Center(child: SgProgressLoader(size: SgLoaderSize.sm)),
       ),
-      error: (_, __) => const SgCard(
-        child: SgInlineEmpty(message: 'No documents loaded'),
+      error: (_, __) => SgCard(
+        child: SgInlineEmpty(message: context.l10n.noDocumentsLoaded),
       ),
       data: (items) {
         if (items.isEmpty) {
-          return const SgCard(
-            child: SgInlineEmpty(message: 'No documents on file'),
+          return SgCard(
+            child: SgInlineEmpty(message: context.l10n.noDocumentsOnFile),
           );
         }
         return SgCard(

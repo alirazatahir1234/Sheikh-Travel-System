@@ -22,7 +22,7 @@ public class Sg01TenantSqlGuardTests
     public void Allowlist_is_seeded_from_sweep_and_may_only_shrink()
     {
         // Guardrail: Stage 1 seed size. Do not grow this number — shrink as Stage 2/3 fix rows.
-        const int stage1SeedCount = 77;
+        const int stage1SeedCount = 76;
         Sg01TenantSqlGuardAllowlist.Entries.Should().HaveCount(stage1SeedCount,
             because: "allowlist may only shrink; raise this constant only if re-seeding from an updated sweep before Stage 2 starts");
 

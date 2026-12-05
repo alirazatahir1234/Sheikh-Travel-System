@@ -73,7 +73,7 @@ class DriverProfile {
       rating: (json['rating'] as num?)?.toDouble(),
       yearsExperience: json['yearsExperience'] as int?,
       verificationStatus: json['verificationStatus'] as String?,
-      lastLoginAt: _parseDate(json['lastLoginAt'] ?? json['LastLoginAt']),
+      lastLoginAt: _parseDate(json['lastLoginAt']),
     );
   }
 
@@ -115,7 +115,6 @@ class DriverProfile {
           : (session.phone ?? ''),
       email: json['email'] as String? ?? session.email,
       photoUrl: json['avatarUrl'] as String? ??
-          json['AvatarUrl'] as String? ??
           json['photoUrl'] as String?,
       driverCode: 'U${json['id'] as int? ?? session.userId}',
       licenseNumber: '—',
@@ -124,7 +123,7 @@ class DriverProfile {
       isActive: active,
       isStaffProfile: true,
       roleLabel: roleLabel,
-      lastLoginAt: _parseDate(json['lastLoginAt'] ?? json['LastLoginAt']),
+      lastLoginAt: _parseDate(json['lastLoginAt']),
     );
   }
 

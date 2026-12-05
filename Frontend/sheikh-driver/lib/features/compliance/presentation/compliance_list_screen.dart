@@ -8,6 +8,7 @@ import '../../../shared/widgets/sg_ui.dart';
 import '../data/compliance_api.dart';
 import '../domain/compliance_models.dart';
 import '../../../core/errors/error_handler.dart';
+import '../../auth/data/session_scope.dart';
 
 class ComplianceHubState {
   const ComplianceHubState({
@@ -56,32 +57,37 @@ class ComplianceHubState {
   }
 }
 
-final complianceHubProvider =
-    AsyncNotifierProvider<ComplianceHubNotifier, ComplianceHubState>(
+final complianceHubProvider = AsyncNotifierProvider.autoDispose<
+    ComplianceHubNotifier, ComplianceHubState>(
   ComplianceHubNotifier.new,
 );
 
-class ComplianceHubNotifier extends AsyncNotifier<ComplianceHubState> {
+class ComplianceHubNotifier
+    extends AutoDisposeAsyncNotifier<ComplianceHubState> {
   @override
-  Future<ComplianceHubState> build() => _load();
+  Future<ComplianceHubState> build() {
+    if (ref.keepAliveForSession() == null) {
+      return Future.value(const ComplianceHubState());
+    }
+    return _load();
+  }
 
   Future<ComplianceHubState> _load() async {
     final api = ref.read(complianceApiProvider);
     final prev = state.valueOrNull;
-    ComplianceSummary summary = ComplianceSummary.empty;
-    List<ComplianceDocument> docs = const [];
-    await Future.wait([
-      () async {
-        try {
-          summary = await api.summary();
-        } catch (_) {}
-      }(),
-      () async {
-        try {
-          docs = await api.list();
-        } catch (_) {}
-      }(),
-    ]);
+    // The document list is the real data. Let its error surface as an error
+    // state instead of swallowing it and showing a misleading "No documents"
+    // with zero expiries.
+    final docsFuture = api.list();
+    // The summary is secondary: if it flakes, keep the last good one rather
+    // than flashing zeros next to a populated list.
+    ComplianceSummary summary;
+    try {
+      summary = await api.summary();
+    } catch (_) {
+      summary = prev?.summary ?? ComplianceSummary.empty;
+    }
+    final docs = await docsFuture;
     return ComplianceHubState(
       summary: summary,
       documents: docs,

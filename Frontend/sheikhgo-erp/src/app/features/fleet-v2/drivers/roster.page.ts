@@ -44,11 +44,11 @@ import { TenantService } from '../core/tenant.service';
               <tbody>
                 @for (r of rows(); track r.id) {
                   <tr>
-                    <td><a class="who" [routerLink]="['/fleet-v2/drivers', r.id]">
+                    <td><a class="who" [routerLink]="['/drivers', r.id]">
                       <span class="avatar soft" style="position:relative;font-size:12px">{{ r.initials }}<span class="presence" [style.background]="duty(r.availability).dot"></span></span>
                       <span style="line-height:1.35"><b style="display:block">{{ r.name }}</b><span class="sub">{{ r.phone }}</span></span></a></td>
                     <td><span class="pill" [style.background]="duty(r.availability).bg" [style.color]="duty(r.availability).fg">{{ duty(r.availability).label }}</span><div class="sub" style="margin-top:4px">{{ r.availabilityNote }}</div></td>
-                    <td>@if (r.vehicleId) { <a class="strong" [routerLink]="['/fleet-v2/vehicles', r.vehicleId]">{{ r.vehiclePlate }}</a> } @else { <span class="sub">—</span> }
+                    <td>@if (r.vehicleId) { <a class="strong" [routerLink]="['/vehicles', r.vehicleId]">{{ r.vehiclePlate }}</a> } @else { <span class="sub">—</span> }
                       @if (r.conflictWith) { <div class="conf">Also on {{ r.conflictWith }}</div> }</td>
                     <td><div class="util" [attr.aria-label]="r.todayUtilizationPct + '% of shift driving'"><span [style.width.%]="r.todayUtilizationPct"></span></div>
                       <div class="sub" style="margin-top:4px">{{ todayText(r) }}</div></td>
@@ -56,8 +56,8 @@ import { TenantService } from '../core/tenant.service';
                     <td class="nw"><div class="num">{{ r.licenseNo ?? '—' }}</div><span class="lic" [style.color]="licColor(r)">{{ licText(r) }}</span></td>
                     <td><span class="pill sq" [class.ok]="r.verification === 'Verified'" [class.warn]="r.verification === 'Pending'" [class.bad]="r.verification === 'Rejected'">{{ r.verification }}</span></td>
                     <td><div class="acts">
-                      <a class="btn sm" [routerLink]="['/fleet-v2/drivers', r.id]" [attr.aria-label]="'Open ' + r.name">Profile</a>
-                      <a class="btn sm" [class.dis]="r.blocked" [routerLink]="['/fleet-v2/assignments/new']" [queryParams]="{ driverId: r.id }" [attr.aria-label]="'Assign ' + r.name">Assign</a>
+                      <a class="btn sm" [routerLink]="['/drivers', r.id]" [attr.aria-label]="'Open ' + r.name">Profile</a>
+                      <a class="btn sm" [class.dis]="r.blocked" [routerLink]="['/fleet/assignments/new']" [queryParams]="{ driverId: r.id }" [attr.aria-label]="'Assign ' + r.name">Assign</a>
                     </div></td>
                   </tr>
                 } @empty { <tr><td colspan="8" class="empty">{{ data() ? 'No drivers match.' : 'Loading…' }}</td></tr> }

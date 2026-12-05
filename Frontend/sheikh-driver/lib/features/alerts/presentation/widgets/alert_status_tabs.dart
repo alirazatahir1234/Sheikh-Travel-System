@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../alerts_notifier.dart';
 import 'fleet_alerts_colors.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// Active / Resolved segmented control (Fleet Alerts mockup).
 class AlertStatusTabs extends StatelessWidget {
@@ -32,7 +33,9 @@ class AlertStatusTabs extends StatelessWidget {
           children: [
             Expanded(
               child: _TabButton(
-                label: activeCount == null ? 'Active' : 'Active ($activeCount)',
+                label: activeCount == null
+                    ? context.l10n.active
+                    : context.l10n.active2(activeCount!),
                 selected: selected == FleetAlertStatusTab.active,
                 onTap: () => onChanged(FleetAlertStatusTab.active),
               ),
@@ -40,8 +43,8 @@ class AlertStatusTabs extends StatelessWidget {
             Expanded(
               child: _TabButton(
                 label: resolvedCount == null
-                    ? 'Resolved'
-                    : 'Resolved ($resolvedCount)',
+                    ? context.l10n.resolved
+                    : context.l10n.resolved2(resolvedCount!),
                 selected: selected == FleetAlertStatusTab.resolved,
                 onTap: () => onChanged(FleetAlertStatusTab.resolved),
               ),

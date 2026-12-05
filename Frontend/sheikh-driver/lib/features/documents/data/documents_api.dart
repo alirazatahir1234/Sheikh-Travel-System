@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/api_endpoints.dart';
+import '../../../core/api/api_response.dart';
 import '../../../core/api/dio_client.dart';
 import '../../../core/offline/offline_models.dart';
 import '../../../core/offline/offline_sync_service.dart';
@@ -28,7 +29,7 @@ class DocumentsApi {
     int? vehicleId,
   }) async {
     return _ref.read(offlineSyncProvider).runOrQueue<DriverDocument>(
-          online: () async {
+          online: (idempotent) async {
             final form = FormData.fromMap({
               'documentType': documentType,
               if (expiryDate != null)
@@ -43,7 +44,9 @@ class DocumentsApi {
             final res = await _dio.post<Map<String, dynamic>>(
               ApiEndpoints.documentsUpload,
               data: form,
+              options: idempotent,
             );
+            ApiResponseParser.ensureSuccess(res.data);
             final data = res.data?['data'] as Map<String, dynamic>? ?? {};
             return DriverDocument.fromJson(data);
           },

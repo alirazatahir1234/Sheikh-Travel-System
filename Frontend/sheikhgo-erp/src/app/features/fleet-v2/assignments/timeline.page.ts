@@ -63,7 +63,7 @@ const WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
             </div>
             @for (r of t()?.rows ?? []; track r.id) {
               <div class="g-row" [style.gridTemplateRows]="'repeat(' + r.lanes + ', 34px)'" [style.opacity]="r.dim ? 0.7 : 1">
-                <a class="g-name" [routerLink]="rowsBy() === 'vehicles' ? ['/fleet-v2/vehicles', r.id] : ['/fleet-v2/drivers', r.id]">
+                <a class="g-name" [routerLink]="rowsBy() === 'vehicles' ? ['/vehicles', r.id] : ['/drivers', r.id]">
                   <b class="num">{{ r.title }}</b><span>{{ r.subtitle }}</span>
                 </a>
                 @if (todayIdx() >= 0) { <span class="today-col" [style.gridColumn]="(todayIdx() + 2) + ' / ' + (todayIdx() + 3)"></span> }
@@ -90,10 +90,10 @@ const WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
               <div class="a-d">{{ a.detail }}</div>
               <div class="a-acts">
                 @if (a.kind === 'overdue') {
-                  <a class="btn md red" [routerLink]="['/fleet-v2/assignments', a.assignmentId]">{{ a.actionLabel }}</a>
+                  <a class="btn md red" [routerLink]="['/fleet/assignments', a.assignmentId]">{{ a.actionLabel }}</a>
                   <button type="button" class="btn md" (click)="openExtend(a)" [disabled]="tenant.isAllCompanies()">Extend</button>
                 } @else if (a.kind === 'unassigned_running') {
-                  <a class="btn md primary" routerLink="/fleet-v2/assignments/new" [queryParams]="{ vehicleId: a.vehicleId }">{{ a.actionLabel }}</a>
+                  <a class="btn md primary" routerLink="/fleet/assignments/new" [queryParams]="{ vehicleId: a.vehicleId }">{{ a.actionLabel }}</a>
                   <button type="button" class="btn md" (click)="yard(a)" [disabled]="tenant.isAllCompanies()">Mark yard move</button>
                 }
               </div>
@@ -194,7 +194,7 @@ export class TimelinePage {
     this.destroy.onDestroy(() => this.live.release());
     this.live.assignment$.pipe(takeUntilDestroyed(this.destroy)).subscribe(() => this.reload());
     this.router.events.pipe(filter((e) => e instanceof NavigationEnd), takeUntilDestroyed(this.destroy))
-      .subscribe(() => { if (this.router.url.split('?')[0] === '/fleet-v2/assignments') this.reload(); });
+      .subscribe(() => { if (this.router.url.split('?')[0] === '/fleet/assignments') this.reload(); });
   }
 
   reload(): void { this.load(this.from(), this.days(), this.rowsBy()); }
@@ -220,9 +220,9 @@ export class TimelinePage {
   }
 
   link(b: TimelineBar, rowId: number): unknown[] {
-    if (b.assignmentId) return ['/fleet-v2/assignments', b.assignmentId];
-    if (b.kind === 'block') return this.rowsBy() === 'vehicles' ? ['/fleet-v2/vehicles', rowId] : ['/fleet-v2/drivers', rowId];
-    return ['/fleet-v2/assignments/new'];
+    if (b.assignmentId) return ['/fleet/assignments', b.assignmentId];
+    if (b.kind === 'block') return this.rowsBy() === 'vehicles' ? ['/vehicles', rowId] : ['/drivers', rowId];
+    return ['/fleet/assignments/new'];
   }
   query(b: TimelineBar, rowId: number): Record<string, number> | null {
     if (b.assignmentId || b.kind === 'block') return null;

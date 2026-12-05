@@ -127,10 +127,10 @@ type GroupBy = 'status' | 'branch' | 'group';
                 <sg-icon name="target" [size]="16" />Follow</button>
               <button type="button" [disabled]="s.status === 'NoGps'" (click)="playbackFor.set(s)"><sg-icon name="play" [size]="16" />Playback</button>
               <button type="button" [disabled]="s.status === 'NoGps' || sharing()" (click)="share(s)"><sg-icon name="share" [size]="16" />Share link</button>
-              <a [routerLink]="['/fleet-v2/assignments/new']" [queryParams]="{ vehicleId: s.id }" [attr.aria-disabled]="s.isDraft"
+              <a [routerLink]="['/fleet/assignments/new']" [queryParams]="{ vehicleId: s.id }" [attr.aria-disabled]="s.isDraft"
                  [class.dis]="s.isDraft"><sg-icon name="swap" [size]="16" />{{ s.driverId ? 'Reassign' : 'Assign' }}</a>
             </div>
-            <a class="open" [routerLink]="['/fleet-v2/vehicles', s.id]">Open vehicle profile →</a>
+            <a class="open" [routerLink]="['/vehicles', s.id]">Open vehicle profile →</a>
           </article>
         }
       </section>
@@ -139,8 +139,8 @@ type GroupBy = 'status' | 'branch' | 'group';
   `,
   styles: [`
     :host { display: block; }
-    .wrap { display: flex; flex-wrap: wrap; min-height: calc(100vh - 64px - 106px); }
-    .list { flex: 1 1 340px; max-width: 400px; background: #fff; border-right: 1px solid var(--sg-line); display: flex; flex-direction: column; height: calc(100vh - 170px); min-height: 560px; }
+    .wrap { display: flex; flex-wrap: wrap; min-height: calc(100vh - var(--fx-top, 64px) - 106px); }
+    .list { flex: 1 1 340px; max-width: 400px; background: #fff; border-right: 1px solid var(--sg-line); display: flex; flex-direction: column; height: calc(100vh - var(--fx-top, 64px) - 106px); min-height: 560px; }
     .tools { padding: 14px 16px 10px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid var(--sg-line); }
     .chips { display: flex; flex-wrap: wrap; gap: 6px; }
     .meta { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--sg-muted); }
@@ -158,7 +158,7 @@ type GroupBy = 'status' | 'branch' | 'group';
     .spd .num { font-size: 14px; font-weight: 700; }
     .ping { font-size: 11px; color: var(--sg-muted); }
     .r2 { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--sg-ink-2); min-width: 0; }
-    .mapbox { flex: 999 1 560px; position: relative; min-height: 520px; height: calc(100vh - 170px); overflow: hidden; background: #EAF0EC; }
+    .mapbox { flex: 999 1 560px; position: relative; min-height: 520px; height: calc(100vh - var(--fx-top, 64px) - 106px); overflow: hidden; background: #EAF0EC; }
     .map { position: absolute; inset: 0; z-index: 0; }
     .ctl { position: absolute; z-index: 500; }
     .tl { left: 16px; top: 16px; display: flex; flex-wrap: wrap; gap: 8px; }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -5,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../config/app_config.dart';
 import '../constants/app_theme.dart';
 import 'device_integrity_service.dart';
+import '../l10n/l10n.dart';
 
 /// Retries once on a transient plugin/platform error, and reports the
 /// failure to Crashlytics. If both attempts fail the app still opens (an
@@ -17,8 +19,8 @@ final deviceIntegrityProvider =
   } catch (e, st) {
     debugPrint('[Security] Integrity check failed, retrying: $e');
     try {
-      FirebaseCrashlytics.instance
-          .recordError(e, st, reason: 'device_integrity_first_attempt');
+      unawaited(FirebaseCrashlytics.instance
+          .recordError(e, st, reason: 'device_integrity_first_attempt'));
     } catch (_) {}
     await Future<void>.delayed(const Duration(milliseconds: 500));
     return DeviceIntegrityService.instance.evaluate(force: true);
@@ -92,8 +94,7 @@ class SecurityBlockScreen extends ConsumerWidget {
               if (kDebugMode) ...[
                 const SizedBox(height: 16),
                 Text(
-                  'Debug tip: blockEmulators=${AppConfig.blockEmulators} '
-                  'ENV=${AppConfig.environmentLabel}',
+                  L10n.current.debugTipBlockemulatorsEnv(AppConfig.blockEmulators, AppConfig.environmentLabel),
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Colors.white38, fontSize: 11),
                 ),
@@ -101,7 +102,7 @@ class SecurityBlockScreen extends ConsumerWidget {
               const Spacer(),
               OutlinedButton(
                 onPressed: () => ref.invalidate(deviceIntegrityProvider),
-                child: const Text('Recheck'),
+                child: Text(L10n.current.recheck),
               ),
             ],
           ),

@@ -11,10 +11,12 @@ import '../../../../features/auth/domain/auth_models.dart';
 import '../../../../shared/widgets/sg_ui.dart';
 import '../../data/fleet_api.dart';
 import '../../domain/fleet_models.dart';
+import '../../domain/history_range.dart';
 import '../../domain/trip_display.dart';
 import '../playback/playback_helpers.dart';
 import '../../../../core/time/tenant_time.dart';
 import '../../../../core/errors/error_handler.dart';
+import '../../../../core/l10n/l10n.dart';
 
 enum PlaybackRangePreset {
   hours6,
@@ -27,12 +29,12 @@ enum PlaybackRangePreset {
 
 extension on PlaybackRangePreset {
   String get label => switch (this) {
-        PlaybackRangePreset.hours6 => 'Last 6h',
-        PlaybackRangePreset.today => 'Today',
-        PlaybackRangePreset.yesterday => 'Yesterday',
-        PlaybackRangePreset.days3 => 'Last 3 days',
-        PlaybackRangePreset.days7 => 'Last 7 days',
-        PlaybackRangePreset.custom => 'Custom',
+        PlaybackRangePreset.hours6 => L10n.current.last6h,
+        PlaybackRangePreset.today => L10n.current.today2,
+        PlaybackRangePreset.yesterday => L10n.current.yesterday,
+        PlaybackRangePreset.days3 => L10n.current.last3Days,
+        PlaybackRangePreset.days7 => L10n.current.last7Days,
+        PlaybackRangePreset.custom => L10n.current.custom,
       };
 
   String get queryValue => switch (this) {
@@ -90,21 +92,15 @@ class _VehiclePlaybackTabState extends ConsumerState<VehiclePlaybackTab> {
     late DateTime to;
     switch (preset) {
       case PlaybackRangePreset.hours6:
-        to = now;
-        from = now.subtract(const Duration(hours: 6));
+        (from, to) = historyRangeUtc(HistoryRange.hours6, now: now);
       case PlaybackRangePreset.today:
-        to = now;
-        from = TenantTime.dayBoundsUtc(now).$1;
+        (from, to) = historyRangeUtc(HistoryRange.today, now: now);
       case PlaybackRangePreset.yesterday:
-        final startToday = TenantTime.dayBoundsUtc(now).$1;
-        to = startToday;
-        from = startToday.subtract(const Duration(days: 1));
+        (from, to) = historyRangeUtc(HistoryRange.yesterday, now: now);
       case PlaybackRangePreset.days3:
-        to = now;
-        from = now.subtract(const Duration(days: 3));
+        (from, to) = historyRangeUtc(HistoryRange.days3, now: now);
       case PlaybackRangePreset.days7:
-        to = now;
-        from = now.subtract(const Duration(days: 7));
+        (from, to) = historyRangeUtc(HistoryRange.days7, now: now);
       case PlaybackRangePreset.custom:
         from = _from;
         to = _to;
@@ -154,13 +150,13 @@ class _VehiclePlaybackTabState extends ConsumerState<VehiclePlaybackTab> {
       initialDate: TenantTime.inZone(_from),
       firstDate: now.subtract(const Duration(days: 365)),
       lastDate: now,
-      helpText: 'From date',
+      helpText: context.l10n.fromDate,
     );
     if (fromDate == null || !mounted) return;
     final fromTime = await showTimePicker(
       context: context,
       initialTime: TimeOfDay.fromDateTime(TenantTime.inZone(_from)),
-      helpText: 'From time',
+      helpText: context.l10n.fromTime,
     );
     if (!mounted) return;
     final from = TenantTime.fromWallTime(
@@ -175,13 +171,13 @@ class _VehiclePlaybackTabState extends ConsumerState<VehiclePlaybackTab> {
       initialDate: TenantTime.inZone(_to.isAfter(from) ? _to : from),
       firstDate: TenantTime.inZone(from),
       lastDate: now,
-      helpText: 'To date',
+      helpText: context.l10n.toDate,
     );
     if (toDate == null || !mounted) return;
     final toTime = await showTimePicker(
       context: context,
       initialTime: TimeOfDay.fromDateTime(TenantTime.inZone(_to)),
-      helpText: 'To time',
+      helpText: context.l10n.toTime,
     );
     if (!mounted) return;
     var to = TenantTime.fromWallTime(
@@ -203,11 +199,11 @@ class _VehiclePlaybackTabState extends ConsumerState<VehiclePlaybackTab> {
   }
 
   String get _periodTitle => switch (_preset) {
-        PlaybackRangePreset.hours6 => 'Last 6 hours',
-        PlaybackRangePreset.today => 'Today',
-        PlaybackRangePreset.yesterday => 'Yesterday',
-        PlaybackRangePreset.days3 => 'Last 3 days',
-        PlaybackRangePreset.days7 => 'Last 7 days',
+        PlaybackRangePreset.hours6 => context.l10n.last6Hours,
+        PlaybackRangePreset.today => context.l10n.today2,
+        PlaybackRangePreset.yesterday => context.l10n.yesterday,
+        PlaybackRangePreset.days3 => context.l10n.last3Days,
+        PlaybackRangePreset.days7 => context.l10n.last7Days,
         PlaybackRangePreset.custom =>
           '${_dayFmt.format(TenantTime.inZone(_from))} – ${_dayFmt.format(TenantTime.inZone(_to))}',
       };
@@ -225,12 +221,12 @@ class _VehiclePlaybackTabState extends ConsumerState<VehiclePlaybackTab> {
       if (playFull) params['play'] = 'full';
     }
     // Explicit history path (sibling of vehicle detail) — never /fleet/map.
-    context.push(
+    unawaited(context.push(
       Uri(
         path: '/fleet/vehicles/${widget.vehicleId}/history',
         queryParameters: params.isEmpty ? null : params,
       ).toString(),
-    );
+    ));
   }
 
   void _openTrip(GpsTrip trip) {
@@ -240,7 +236,7 @@ class _VehiclePlaybackTabState extends ConsumerState<VehiclePlaybackTab> {
       return;
     }
     // No trip key — open range playback scoped to trip window via custom range.
-    context.push(
+    unawaited(context.push(
       Uri(
         path: '/fleet/vehicles/${widget.vehicleId}/history',
         queryParameters: {
@@ -250,7 +246,7 @@ class _VehiclePlaybackTabState extends ConsumerState<VehiclePlaybackTab> {
           'play': 'full',
         },
       ).toString(),
-    );
+    ));
   }
 
   @override
@@ -260,11 +256,11 @@ class _VehiclePlaybackTabState extends ConsumerState<VehiclePlaybackTab> {
             ) ??
         false;
     if (!canView) {
-      return const SgEmptyState(
+      return SgEmptyState(
         icon: Icons.lock_outline_rounded,
-        title: 'GPS access required',
+        title: context.l10n.gpsAccessRequired,
         subtitle:
-            'You do not have permission to view playback history. Ask an admin for GPS.View.',
+            context.l10n.youDoNotHavePermissionTo2,
       );
     }
 
@@ -284,16 +280,16 @@ class _VehiclePlaybackTabState extends ConsumerState<VehiclePlaybackTab> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
         children: [
-          const Text(
-            'Playback History',
-            style: TextStyle(
+          Text(
+            context.l10n.playbackHistory,
+            style: const TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w800,
             ),
           ),
           const SizedBox(height: 4),
           Text(
-            'Select a period, review trips, then open the map player.',
+            context.l10n.selectPeriodReviewTripsThenOpen,
             style: TextStyle(
               color: context.sg.textSecondary,
               height: 1.35,
@@ -302,7 +298,7 @@ class _VehiclePlaybackTabState extends ConsumerState<VehiclePlaybackTab> {
           ),
           const SizedBox(height: 16),
           Text(
-            'Select a period',
+            context.l10n.selectPeriod,
             style: TextStyle(
               fontWeight: FontWeight.w700,
               fontSize: 13,
@@ -326,7 +322,7 @@ class _VehiclePlaybackTabState extends ConsumerState<VehiclePlaybackTab> {
           _CustomRangeCard(
             label: _preset == PlaybackRangePreset.custom
                 ? '${_rangeFmt.format(TenantTime.inZone(_from))} → ${_rangeFmt.format(TenantTime.inZone(_to))}'
-                : 'Pick custom date & time',
+                : context.l10n.pickCustomDateTime,
             selected: _preset == PlaybackRangePreset.custom,
             onTap: _pickCustomRange,
           ),
@@ -360,10 +356,10 @@ class _VehiclePlaybackTabState extends ConsumerState<VehiclePlaybackTab> {
             const SizedBox(height: 20),
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Recent Trips',
-                    style: TextStyle(
+                    context.l10n.recentTrips,
+                    style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
                     ),
@@ -371,7 +367,7 @@ class _VehiclePlaybackTabState extends ConsumerState<VehiclePlaybackTab> {
                 ),
                 TextButton(
                   onPressed: () => _openHistory(),
-                  child: const Text('View all'),
+                  child: Text(context.l10n.viewAll),
                 ),
               ],
             ),
@@ -380,8 +376,8 @@ class _VehiclePlaybackTabState extends ConsumerState<VehiclePlaybackTab> {
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 child: Text(
                   stops.isNotEmpty
-                      ? 'Only stops in this period — open View all to see them.'
-                      : 'No motion trips in this period.',
+                      ? context.l10n.onlyStopsInThisPeriodOpen
+                      : context.l10n.noMotionTripsInThisPeriod,
                   style: TextStyle(color: context.sg.textSecondary),
                 ),
               )
@@ -399,7 +395,7 @@ class _VehiclePlaybackTabState extends ConsumerState<VehiclePlaybackTab> {
             FilledButton.icon(
               onPressed: () => _openHistory(playFull: true),
               icon: const Icon(Icons.play_arrow_rounded),
-              label: const Text('View Playback'),
+              label: Text(context.l10n.viewPlayback),
               style: FilledButton.styleFrom(
                 minimumSize: const Size.fromHeight(48),
               ),
@@ -496,7 +492,7 @@ class _CustomRangeCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Custom date & time',
+                      context.l10n.customDateTime,
                       style: TextStyle(
                         fontWeight: FontWeight.w800,
                         fontSize: 14,
@@ -566,7 +562,7 @@ class _SummaryCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Text(
-            '$tripCount ${tripCount == 1 ? 'trip' : 'trips'} available',
+            context.l10n.available2(tripCount, tripCount == 1 ? context.l10n.trip : context.l10n.trips2),
             style: const TextStyle(
               fontWeight: FontWeight.w700,
               color: AppColors.primary,
@@ -574,8 +570,7 @@ class _SummaryCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            '${distanceKm.toStringAsFixed(1)} km travelled · '
-            '${formatDurationMinutes(driveMinutes)} driving',
+            context.l10n.kmTravelledDriving(distanceKm.toStringAsFixed(1), formatDurationMinutes(driveMinutes)),
             style: TextStyle(
               fontSize: 13,
               color: context.sg.textSecondary,
@@ -594,7 +589,7 @@ class _SummaryCard extends StatelessWidget {
               if (maxSpeedKmh > 0)
                 _metaDot(
                   context,
-                  'Max ${maxSpeedKmh.toStringAsFixed(0)} km/h',
+                  context.l10n.maxKmH2(maxSpeedKmh.toStringAsFixed(0)),
                 ),
             ],
           ),
@@ -603,7 +598,7 @@ class _SummaryCard extends StatelessWidget {
             const Divider(height: 1),
             const SizedBox(height: 12),
             Text(
-              'Last activity',
+              context.l10n.lastActivity,
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
@@ -627,8 +622,7 @@ class _SummaryCard extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             Text(
-              '${lastActivity!.distanceKm.toStringAsFixed(1)} km · '
-              '${formatDurationMinutesCompact(lastActivity!.minutes)}',
+              context.l10n.km(lastActivity!.distanceKm.toStringAsFixed(1), formatDurationMinutesCompact(lastActivity!.minutes)),
               style: TextStyle(
                 fontSize: 12,
                 color: context.sg.textMuted,
@@ -728,9 +722,7 @@ class _PlaybackTripCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  '${trip.distanceKm.toStringAsFixed(1)} km · '
-                  '${formatDurationMinutesCompact(trip.durationMinutes)} · '
-                  'Avg ${formatTripAvgSpeed(trip)}',
+                  context.l10n.kmAvg(trip.distanceKm.toStringAsFixed(1), formatDurationMinutesCompact(trip.durationMinutes), formatTripAvgSpeed(trip)),
                   style: TextStyle(
                     fontSize: 12,
                     color: context.sg.textMuted,
@@ -772,16 +764,16 @@ class _EmptyGpsBlock extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
-          const Text(
-            'No GPS history',
-            style: TextStyle(
+          Text(
+            context.l10n.noGpsHistory,
+            style: const TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w800,
             ),
           ),
           const SizedBox(height: 8),
           Text(
-            'No GPS positions were recorded for this vehicle during the selected period.',
+            context.l10n.noGpsPositionsWereRecordedFor,
             textAlign: TextAlign.center,
             style: TextStyle(
               color: context.sg.textSecondary,
@@ -792,7 +784,7 @@ class _EmptyGpsBlock extends StatelessWidget {
           const SizedBox(height: 20),
           OutlinedButton(
             onPressed: onChangeRange,
-            child: const Text('Change date range'),
+            child: Text(context.l10n.changeDateRange),
           ),
         ],
       ),
@@ -812,9 +804,9 @@ class _ErrorBlock extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 32),
       child: Column(
         children: [
-          const Text(
-            'Could not load playback history',
-            style: TextStyle(fontWeight: FontWeight.w800),
+          Text(
+            context.l10n.couldNotLoadPlaybackHistory,
+            style: const TextStyle(fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 8),
           Text(
@@ -826,7 +818,7 @@ class _ErrorBlock extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          OutlinedButton(onPressed: onRetry, child: const Text('Retry')),
+          OutlinedButton(onPressed: onRetry, child: Text(context.l10n.retry)),
         ],
       ),
     );

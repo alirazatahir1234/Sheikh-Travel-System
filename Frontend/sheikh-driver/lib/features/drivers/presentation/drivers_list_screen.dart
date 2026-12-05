@@ -8,6 +8,7 @@ import '../../../shared/widgets/sg_ui.dart';
 import '../../../shared/widgets/sg_keyboard_fields.dart';
 import '../domain/driver_models.dart';
 import 'drivers_notifier.dart';
+import '../../../core/l10n/l10n.dart';
 
 class DriversListScreen extends ConsumerStatefulWidget {
   const DriversListScreen({super.key});
@@ -49,7 +50,7 @@ class _DriversListScreenState extends ConsumerState<DriversListScreen> {
     return Scaffold(
       backgroundColor: p.surface,
       appBar: AppBar(
-        title: const Text('Drivers'),
+        title: Text(context.l10n.drivers),
         actions: [
           if (softLoading)
             const Padding(
@@ -63,7 +64,7 @@ class _DriversListScreenState extends ConsumerState<DriversListScreen> {
               ),
             ),
           IconButton(
-            tooltip: 'Refresh',
+            tooltip: context.l10n.refresh,
             icon: const Icon(Icons.refresh_rounded),
             onPressed: softLoading
                 ? null
@@ -75,7 +76,7 @@ class _DriversListScreenState extends ConsumerState<DriversListScreen> {
           ? FloatingActionButton.extended(
               onPressed: () => context.push('/more/drivers/new'),
               icon: const Icon(Icons.person_add_alt_1_rounded),
-              label: const Text('Add driver'),
+              label: Text(context.l10n.addDriver),
             )
           : null,
       body: async.when(
@@ -138,10 +139,10 @@ class _DriversListBody extends ConsumerWidget {
   final Future<void> Function() onClearFilters;
 
   static String _statusLabel(String? s) => switch (s) {
-        null => 'All',
-        'OnTrip' => 'On trip',
-        'OffDuty' => 'Off duty',
-        'OnLeave' => 'On leave',
+        null => L10n.current.all,
+        'OnTrip' => L10n.current.onTrip,
+        'OffDuty' => L10n.current.offDuty,
+        'OnLeave' => L10n.current.onLeave,
         _ => s,
       };
 
@@ -219,31 +220,40 @@ class _DriversListBody extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
               child: SgSearchField(
                 controller: searchCtrl,
-                hintText: 'Search name, phone, plate…',
+                hintText: context.l10n.searchNamePhonePlate,
                 onChanged: (v) =>
                     ref.read(driversHubProvider.notifier).setSearch(v),
               ),
             ),
           ),
-          if (visible.isEmpty)
+          if (visible.isEmpty && hub.loadError != null)
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: SgErrorView(
+                message: hub.loadError!,
+                onRetry: () =>
+                    ref.read(driversHubProvider.notifier).refresh(),
+              ),
+            )
+          else if (visible.isEmpty)
             SliverFillRemaining(
               hasScrollBody: false,
               child: hub.hasActiveFilters
                   ? SgEmptyState(
                       icon: Icons.filter_alt_off_outlined,
-                      title: 'No matching drivers',
+                      title: context.l10n.noMatchingDrivers,
                       subtitle:
-                          'Try another status, license alert, or clear search.',
-                      actionLabel: 'Clear filters',
+                          context.l10n.tryAnotherStatusLicenseAlertOr,
+                      actionLabel: context.l10n.clearFilters2,
                       onAction: onClearFilters,
                     )
                   : SgEmptyState(
                       icon: Icons.groups_outlined,
-                      title: 'No drivers yet',
+                      title: context.l10n.noDriversYet,
                       subtitle: canCreate
-                          ? 'Add your first driver to build the roster.'
-                          : 'Drivers will appear here once added to the fleet.',
-                      actionLabel: canCreate ? 'Add driver' : null,
+                          ? context.l10n.addYourFirstDriverToBuild
+                          : context.l10n.driversWillAppearHereOnceAdded,
+                      actionLabel: canCreate ? context.l10n.addDriver : null,
                       onAction: canCreate
                           ? () => context.push('/more/drivers/new')
                           : null,
@@ -275,40 +285,40 @@ class _StatsRow extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
         children: [
-          SgMetricPill(label: 'Total', value: '${stats.totalDrivers}'),
+          SgMetricPill(label: context.l10n.total, value: '${stats.totalDrivers}'),
           const SizedBox(width: 8),
           SgMetricPill(
-            label: 'Available',
+            label: context.l10n.available,
             value: '${stats.available}',
             accent: AppColors.success,
           ),
           const SizedBox(width: 8),
           SgMetricPill(
-            label: 'On trip',
+            label: context.l10n.onTrip,
             value: '${stats.onTrip}',
             accent: AppColors.warning,
           ),
           const SizedBox(width: 8),
           SgMetricPill(
-            label: 'GPS online',
+            label: context.l10n.gpsOnline,
             value: '${stats.gpsOnline}',
             accent: AppColors.cyan,
           ),
           const SizedBox(width: 8),
           SgMetricPill(
-            label: 'Expired',
+            label: context.l10n.expired,
             value: '${stats.licensesExpired}',
             accent: AppColors.error,
           ),
           const SizedBox(width: 8),
           SgMetricPill(
-            label: 'Pending',
+            label: context.l10n.pending,
             value: '${stats.pendingVerification}',
             accent: AppColors.info,
           ),
           const SizedBox(width: 8),
           SgMetricPill(
-            label: 'Incidents',
+            label: context.l10n.incidents,
             value: '${stats.openViolations}',
             accent: AppColors.error,
           ),
@@ -338,7 +348,7 @@ class _LicenseAlerts extends StatelessWidget {
           if (stats.licensesExpired > 0)
             Expanded(
               child: _AlertChip(
-                label: '${stats.licensesExpired} expired',
+                label: context.l10n.expired2(stats.licensesExpired),
                 color: AppColors.error,
                 selected: selected == DriverLicenseAlertFilter.expired,
                 onTap: () => onSelect(DriverLicenseAlertFilter.expired),
@@ -349,7 +359,7 @@ class _LicenseAlerts extends StatelessWidget {
           if (stats.licensesExpiringSoon > 0)
             Expanded(
               child: _AlertChip(
-                label: '${stats.licensesExpiringSoon} expiring',
+                label: context.l10n.expiring2(stats.licensesExpiringSoon),
                 color: AppColors.warning,
                 selected: selected == DriverLicenseAlertFilter.expiring,
                 onTap: () => onSelect(DriverLicenseAlertFilter.expiring),
@@ -454,7 +464,7 @@ class _RosterHeader extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Roster',
+                context.l10n.roster,
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
                       color: p.textPrimary,
                       fontWeight: FontWeight.w800,
@@ -464,7 +474,7 @@ class _RosterHeader extends StatelessWidget {
               ),
               const SizedBox(height: 3),
               Text(
-                softLoading ? 'Updating…' : 'Tap a driver for profile & docs',
+                softLoading ? context.l10n.updating : context.l10n.tapDriverForProfileDocs,
                 style: TextStyle(
                   fontSize: 12,
                   color: p.textSecondary,
@@ -562,7 +572,7 @@ class _RankingStrip extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Top drivers',
+                      context.l10n.topDrivers,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                             color: p.textPrimary,
                             fontWeight: FontWeight.w800,
@@ -572,7 +582,7 @@ class _RankingStrip extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      'By rating / compliance score',
+                      context.l10n.byRatingComplianceScore,
                       style: TextStyle(
                         fontSize: 12,
                         color: p.textSecondary,
@@ -594,7 +604,7 @@ class _RankingStrip extends StatelessWidget {
                     ),
                   ),
                   child: Text(
-                    'Top ${items.length}',
+                    context.l10n.top(items.length),
                     style: const TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w800,
@@ -609,11 +619,11 @@ class _RankingStrip extends StatelessWidget {
           SgCard(
             padding: EdgeInsets.zero,
             child: unavailable || items.isEmpty
-                ? const Padding(
-                    padding: EdgeInsets.fromLTRB(16, 18, 16, 18),
+                ? Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
                     child: SgInlineEmpty(
                       message:
-                          'No ranking available yet. Top Drivers blend GPS safety (60%) with compliance (40%), same as ERP.',
+                          context.l10n.noRankingAvailableYetTopDrivers,
                       icon: Icons.leaderboard_outlined,
                     ),
                   )
@@ -773,7 +783,7 @@ class _DriverTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.sg;
     final name =
-        driver.fullName.trim().isEmpty ? 'Driver' : driver.fullName.trim();
+        driver.fullName.trim().isEmpty ? context.l10n.driver : driver.fullName.trim();
     final phone = driver.phone.trim();
     final plate = driver.assignedVehicleRegistration?.trim();
 
@@ -909,7 +919,7 @@ class _DriverTile extends StatelessWidget {
                               ),
                               const SizedBox(width: 5),
                               Text(
-                                'GPS online',
+                                context.l10n.gpsOnline,
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w800,
@@ -923,8 +933,8 @@ class _DriverTile extends StatelessWidget {
                       if (driver.licenseExpired || driver.licenseExpiringSoon)
                         StatusBadge(
                           driver.licenseExpired
-                              ? 'License expired'
-                              : 'License expiring',
+                              ? context.l10n.licenseExpired
+                              : context.l10n.licenseExpiring,
                           color: driver.licenseExpired
                               ? AppColors.error
                               : AppColors.warning,

@@ -1,67 +1,21 @@
 <section class="dock" [class.dock--embedded]="variant === 'embedded'" aria-label="SheikhGo AI">
   <header class="dock__head dock__head--brand">
     <span class="dock__mark" aria-hidden="true">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12 3l1.8 4.7L18.5 9l-4.7 1.8L12 15.5l-1.8-4.7L5.5 9l4.7-1.3z"/>
-        <path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>
-      </svg>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.8 4.7L18.5 9l-4.7 1.8L12 15.5l-1.8-4.7L5.5 9l4.7-1.3z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>
     </span>
     <div class="dock__title">
       <strong>SheikhGo AI</strong>
-      <span class="dock__context">
-        <i class="dock__dot" aria-hidden="true"></i>
-        {{ lookingAt }}
-      </span>
+      <span>Looking at: {{ lookingAt }}</span>
     </div>
-    <div class="dock__actions">
-      <button
-        *ngIf="variant === 'dock'"
-        type="button"
-        class="dock__head-btn"
-        [class.is-active]="historyOpen"
-        [attr.aria-pressed]="historyOpen"
-        (click)="toggleHistory()"
-        aria-label="Chat history"
-        matTooltip="Chat history">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
-          <path d="M3 3v5h5"/>
-          <path d="M12 7v5l3 2"/>
-        </svg>
-      </button>
-      <button
-        type="button"
-        class="dock__head-btn"
-        (click)="newChat()"
-        aria-label="New chat"
-        matTooltip="New chat">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M12 5v14M5 12h14"/>
-        </svg>
-      </button>
-      <button
-        *ngIf="variant === 'dock'"
-        type="button"
-        class="dock__head-btn dock__head-btn--expand"
-        (click)="expand.emit()"
-        aria-label="Open full workspace"
-        matTooltip="Open full workspace">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>
-        </svg>
-      </button>
-      <button
-        *ngIf="variant === 'dock'"
-        type="button"
-        class="dock__head-btn"
-        (click)="closeDock.emit()"
-        aria-label="Close SheikhGo AI"
-        matTooltip="Close (Esc)">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M18 6L6 18M6 6l12 12"/>
-        </svg>
-      </button>
-    </div>
+    <button type="button" class="ib" (click)="newChat()" aria-label="New chat" matTooltip="New chat">
+      <mat-icon>add</mat-icon>
+    </button>
+    <button *ngIf="variant === 'dock'" type="button" class="ib" (click)="expand.emit()" aria-label="Open full workspace" matTooltip="Open full workspace">
+      <mat-icon>open_in_full</mat-icon>
+    </button>
+    <button *ngIf="variant === 'dock'" type="button" class="ib" (click)="closeDock.emit()" aria-label="Close SheikhGo AI" matTooltip="Close (Esc)">
+      <mat-icon>close</mat-icon>
+    </button>
   </header>
 
   <div class="dock__denied" *ngIf="accessDenied" role="status">
@@ -69,212 +23,110 @@
     <p>{{ accessDenied }}</p>
   </div>
 
-  <!-- Slide-in recent conversations view for mobile & docked mode -->
-  <div class="history-pane" *ngIf="historyOpen && !accessDenied" role="region" aria-label="Chat history">
-    <div class="history-pane__head">
-      <strong>Recent conversations</strong>
-      <button type="button" class="history-pane__new" (click)="newChat()">
-        + New chat
-      </button>
+  <div class="dock__scroll" #scroller *ngIf="!accessDenied" aria-live="polite">
+    <div class="empty" *ngIf="!messages.length && !sending">
+      <h2>What would you like to know?</h2>
+      <p>Ask about vehicles, drivers, trips, fuel or maintenance — or tell me to do something. I always ask before changing anything.</p>
+      <div class="chips">
+        <button type="button" class="chip" *ngFor="let s of suggestions" (click)="useSuggestion(s)">{{ s }}</button>
+      </div>
     </div>
-    <div class="history-pane__body">
-      <div class="history-pane__state" *ngIf="historyLoading">
-        <span class="skeleton__line skeleton__line--w80"></span>
-        <span class="skeleton__line skeleton__line--w60"></span>
-      </div>
-      <div class="history-pane__state" *ngIf="!historyLoading && historyError">
-        <p>Could not load conversations.</p>
-        <button type="button" class="btn" (click)="loadRecentSessions()">Retry</button>
-      </div>
-      <div class="history-pane__state" *ngIf="!historyLoading && !historyError && !recentSessions.length">
-        <p>No saved conversations yet. Ask a question below to begin.</p>
-      </div>
-      <button
-        type="button"
-        class="history-item"
-        *ngFor="let s of recentSessions"
-        [class.is-active]="s.id === sessionId"
-        (click)="openHistorySession(s)">
-        <span class="history-item__title">{{ s.title || 'Untitled conversation' }}</span>
-        <span class="history-item__meta">{{ sessionStamp(s) }} · {{ s.messageCount }} msgs</span>
-      </button>
-    </div>
-  </div>
 
-  <div class="dock__scroll" #scroller *ngIf="!accessDenied" [hidden]="historyOpen" aria-live="polite" (scroll)="onScrollerScroll()">
-    <div class="dock__scroll-inner" #scrollContent>
-      <div class="welcome" *ngIf="!messages.length && !sending">
-        <div class="welcome__hero">
-          <span class="welcome__badge">Fleet Intelligence</span>
-          <h2>{{ greeting }}</h2>
-          <p>Your fleet intelligence assistant is ready. Ask about vehicles, trips, alerts, fuel or maintenance — I always ask before changing anything.</p>
-        </div>
-
-        <div class="fleet-overview fleet-overview--loading" *ngIf="fleetOverviewLoading" aria-hidden="true">
-          <div class="fleet-stat"><span class="skeleton__line skeleton__line--w40"></span><span class="skeleton__line skeleton__line--w80"></span></div>
-          <div class="fleet-stat"><span class="skeleton__line skeleton__line--w40"></span><span class="skeleton__line skeleton__line--w80"></span></div>
-        </div>
-
-        <div class="fleet-overview" *ngIf="!fleetOverviewLoading && fleetOverview as fo" role="group" aria-label="Live fleet overview">
-          <button type="button" class="fleet-stat" (click)="useSuggestion('Give me a live fleet status summary')">
-            <span class="fleet-stat__value">{{ fo.totalVehicles }}</span>
-            <span class="fleet-stat__label">Total vehicles</span>
-            <span class="fleet-stat__sub" *ngIf="fo.moving > 0">{{ fo.moving }} moving now</span>
-          </button>
-          <button type="button" class="fleet-stat fleet-stat--online" (click)="useSuggestion('Which vehicles are online or moving right now?')">
-            <span class="fleet-stat__top">
-              <span class="fleet-stat__value">{{ fo.online }}</span>
-              <i class="fleet-stat__dot fleet-stat__dot--teal" aria-hidden="true"></i>
-            </span>
-            <span class="fleet-stat__label">Online vehicles</span>
-            <span class="fleet-stat__sub" *ngIf="fo.alertsToday > 0">{{ fo.alertsToday }} alert{{ fo.alertsToday === 1 ? '' : 's' }} today</span>
-            <span class="fleet-stat__sub" *ngIf="!fo.alertsToday">{{ fo.offline }} offline</span>
-          </button>
-        </div>
-
-        <div class="context-card" *ngIf="!fleetOverviewLoading && !fleetOverview">
-          <span class="context-card__icon" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="9"/><path d="M12 8v4l2.5 2.5"/>
-            </svg>
-          </span>
-          <div class="context-card__text">
-            <strong>Connected to {{ lookingAt }}</strong>
-            <span>Live read tools active · Writes always require approval</span>
-          </div>
-        </div>
-
-        <div class="welcome__prompts">
-          <h3 class="welcome__section-title">What would you like to know?</h3>
-          <div class="prompt-list" role="list">
-            <button
-              type="button"
-              class="prompt-row"
-              role="listitem"
-              *ngFor="let p of starterPrompts"
-              (click)="useSuggestion(p.text)">
-              <span class="prompt-row__icon" aria-hidden="true" [ngSwitch]="p.icon">
-                <svg *ngSwitchCase="'offline'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 1l22 22"/><path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"/><path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"/><path d="M10.71 5.05A16 16 0 0 1 22.58 9"/><path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
-                <svg *ngSwitchCase="'gauge'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14l4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>
-                <svg *ngSwitchCase="'bell'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-                <svg *ngSwitchCase="'fuel'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 22L15 22"/><path d="M4 9L14 9"/><path d="M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18"/><path d="M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 2 2h0a2 2 0 0 0 2-2V9.83a2 2 0 0 0-.59-1.42L18 5"/></svg>
-                <svg *ngSwitchCase="'wrench'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
-                <svg *ngSwitchCase="'route'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>
-                <svg *ngSwitchCase="'user'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                <svg *ngSwitchDefault width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13" rx="2"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
-              </span>
-              <span class="prompt-row__label">{{ p.text }}</span>
-              <svg class="prompt-row__arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M9 18l6-6-6-6"/>
-              </svg>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <ng-container *ngFor="let m of messages">
-        <div class="msg-user" *ngIf="m.role === 'user'" dir="auto" [class.ur]="hasUrduScript(m.content)">
-          {{ m.content }}
-          <span class="files" *ngIf="m.attachments?.length">
-            <mat-icon aria-hidden="true">attach_file</mat-icon>{{ m.attachments!.join(', ') }}
-          </span>
-        </div>
-
-        <!-- Friendly error card: no technical text, Retry asks again, Report sends the hidden turn id. -->
-        <article class="err-card" *ngIf="m.role === 'assistant' && m.outcome === 'failed' && m.question" role="alert">
-          <span class="err-card__icon" aria-hidden="true"><mat-icon>cloud_off</mat-icon></span>
-          <div class="err-card__body">
-            <strong>I couldn’t get that right now</strong>
-            <p>{{ m.content }}</p>
-            <div class="err-card__actions">
-              <button type="button" class="btn btn--primary" (click)="retry(m)" [disabled]="sending">
-                <mat-icon aria-hidden="true">refresh</mat-icon> Retry
-              </button>
-              <button type="button" class="btn" (click)="report(m)" [disabled]="m.reported">
-                <mat-icon aria-hidden="true">flag</mat-icon> {{ m.reported ? 'Reported' : 'Report' }}
-              </button>
-            </div>
-          </div>
-        </article>
-
-        <article class="msg-ai" *ngIf="m.role === 'assistant' && !(m.outcome === 'failed' && m.question)" [class.msg-ai--done]="m.outcome === 'done'" [class.msg-ai--failed]="m.outcome === 'failed'">
-          <span class="trace" [class.trace--failed]="m.outcome === 'failed'" *ngIf="m.trace && showTechnical">
-            <ng-container *ngIf="m.outcome === 'failed'; else okTrace">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#B45309" stroke-width="2.4" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-              Couldn't fetch data
-            </ng-container>
-            <ng-template #okTrace>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#138F77" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>
-              {{ m.trace }}
-            </ng-template>
-          </span>
-          <strong class="done-title" *ngIf="m.outcome === 'done'">Done</strong>
-          <div class="answer" [class.ur]="isUrdu(m)" [attr.dir]="isUrdu(m) ? 'rtl' : null" [attr.lang]="isUrdu(m) ? 'ur' : null">
-            <app-ai-assistant-result
-              [answer]="m.content"
-              [toolUsed]="m.toolUsed"
-              [data]="m.data"
-              [warnings]="m.warnings ?? []"
-              [mode]="showTechnical ? m.mode : undefined"
-              [workspace]="false"
-              (followUp)="useSuggestion($event)">
-            </app-ai-assistant-result>
-          </div>
-          <app-ai-vehicle-card *ngFor="let c of m.cards" [card]="c"></app-ai-vehicle-card>
-          <div class="chips" *ngIf="m.followUps?.length">
-            <button type="button" class="chip" *ngFor="let f of m.followUps" (click)="useSuggestion(f)">{{ f }}</button>
-          </div>
-          <div class="meta">
-            <span>Live data · {{ m.at | date: 'shortTime' }}</span>
-            <span class="grow"></span>
-            <button type="button" class="ib ib--sm" [class.on]="m.rated === 'up'" (click)="rate(m, true)" [disabled]="!!m.rated" aria-label="Helpful" matTooltip="Helpful">
-              <mat-icon>thumb_up_off_alt</mat-icon>
-            </button>
-            <button type="button" class="ib ib--sm" [class.on]="m.rated === 'down'" (click)="rate(m, false)" [disabled]="!!m.rated" aria-label="Not helpful" matTooltip="Not helpful">
-              <mat-icon>thumb_down_off_alt</mat-icon>
-            </button>
-            <button type="button" class="ib ib--sm" (click)="copy(m)" aria-label="Copy answer" matTooltip="Copy">
-              <mat-icon>content_copy</mat-icon>
-            </button>
-          </div>
-        </article>
-      </ng-container>
-
-      <!-- Screen 3: plan that needs approval -->
-      <section class="plan" *ngIf="pendingAction && !sending" aria-label="Plan that needs your approval">
-        <div class="plan__head">
-          <strong>Plan · needs your approval</strong>
-          <span class="plan__badge">Nothing changed yet</span>
-        </div>
-        <div class="plan__body">
-          <span class="lbl">What will change</span>
-          <p class="plan__summary">{{ pendingAction.summary }}</p>
-          <span class="plan__expiry">Expires {{ pendingAction.expiresAt | date: 'shortTime' }} if not approved.</span>
-        </div>
-        <div class="plan__actions">
-          <button type="button" class="btn btn--primary" (click)="approve()" [disabled]="approving">
-            {{ approving ? 'Running…' : 'Approve & run' }}
-          </button>
-          <button type="button" class="btn" (click)="cancelPlan()" [disabled]="approving">Cancel</button>
-        </div>
-      </section>
-
-      <!-- Skeleton answer while the assistant works, with Stop. -->
-      <div class="skeleton" *ngIf="sending" role="status" aria-label="Checking your live data">
-        <div class="skeleton__top">
-          <span class="skeleton__label">Checking your live data…</span>
-          <button type="button" class="stop" (click)="stopAnswer()" aria-label="Stop answering">
-            <mat-icon>stop_circle</mat-icon> Stop
-          </button>
-        </div>
-        <span class="skeleton__line skeleton__line--w80" aria-hidden="true"></span>
-        <span class="skeleton__line skeleton__line--w60" aria-hidden="true"></span>
-        <span class="skeleton__card" aria-hidden="true">
-          <span class="skeleton__line skeleton__line--w40"></span>
-          <span class="skeleton__map"></span>
+    <ng-container *ngFor="let m of messages">
+      <div class="msg-user" *ngIf="m.role === 'user'" dir="auto" [class.ur]="hasUrduScript(m.content)">
+        {{ m.content }}
+        <span class="files" *ngIf="m.attachments?.length">
+          <mat-icon aria-hidden="true">attach_file</mat-icon>{{ m.attachments!.join(', ') }}
         </span>
       </div>
-      <div #scrollAnchor aria-hidden="true"></div>
+
+      <!-- Friendly error card: no technical text, Retry asks again, Report sends the hidden turn id. -->
+      <article class="err-card" *ngIf="m.role === 'assistant' && m.outcome === 'failed' && m.question" role="alert">
+        <span class="err-card__icon" aria-hidden="true"><mat-icon>cloud_off</mat-icon></span>
+        <div class="err-card__body">
+          <strong>I couldn’t get that right now</strong>
+          <p>{{ m.content }}</p>
+          <div class="err-card__actions">
+            <button type="button" class="btn btn--primary" (click)="retry(m)" [disabled]="sending">
+              <mat-icon aria-hidden="true">refresh</mat-icon> Retry
+            </button>
+            <button type="button" class="btn" (click)="report(m)" [disabled]="m.reported">
+              <mat-icon aria-hidden="true">flag</mat-icon> {{ m.reported ? 'Reported' : 'Report' }}
+            </button>
+          </div>
+        </div>
+      </article>
+
+      <article class="msg-ai" *ngIf="m.role === 'assistant' && !(m.outcome === 'failed' && m.question)" [class.msg-ai--done]="m.outcome === 'done'" [class.msg-ai--failed]="m.outcome === 'failed'">
+        <span class="trace" *ngIf="m.trace && showTechnical">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#17735F" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>
+          {{ m.trace }}
+        </span>
+        <strong class="done-title" *ngIf="m.outcome === 'done'">Done</strong>
+        <div class="answer" [class.ur]="isUrdu(m)" [attr.dir]="isUrdu(m) ? 'rtl' : null" [attr.lang]="isUrdu(m) ? 'ur' : null">
+          <app-ai-assistant-result
+            [answer]="m.content"
+            [toolUsed]="m.toolUsed"
+            [data]="m.data"
+            [warnings]="m.warnings ?? []"
+            [mode]="showTechnical ? m.mode : undefined"
+            [workspace]="false"
+            (followUp)="useSuggestion($event)">
+          </app-ai-assistant-result>
+        </div>
+        <app-ai-vehicle-card *ngFor="let c of m.cards" [card]="c"></app-ai-vehicle-card>
+        <div class="chips" *ngIf="m.followUps?.length">
+          <button type="button" class="chip" *ngFor="let f of m.followUps" (click)="useSuggestion(f)">{{ f }}</button>
+        </div>
+        <div class="meta">
+          <span>Live data · as of {{ m.at | date: 'shortTime' }}</span>
+          <span class="grow"></span>
+          <button type="button" class="ib ib--sm" [class.on]="m.rated === 'up'" (click)="rate(m, true)" [disabled]="!!m.rated" aria-label="Helpful" matTooltip="Helpful">
+            <mat-icon>thumb_up_off_alt</mat-icon>
+          </button>
+          <button type="button" class="ib ib--sm" [class.on]="m.rated === 'down'" (click)="rate(m, false)" [disabled]="!!m.rated" aria-label="Not helpful" matTooltip="Not helpful">
+            <mat-icon>thumb_down_off_alt</mat-icon>
+          </button>
+          <button type="button" class="ib ib--sm" (click)="copy(m)" aria-label="Copy answer" matTooltip="Copy">
+            <mat-icon>content_copy</mat-icon>
+          </button>
+        </div>
+      </article>
+    </ng-container>
+
+    <!-- Screen 3: plan that needs approval -->
+    <section class="plan" *ngIf="pendingAction && !sending" aria-label="Plan that needs your approval">
+      <div class="plan__head">
+        <strong>Plan · needs your approval</strong>
+        <span class="plan__badge">Nothing changed yet</span>
+      </div>
+      <div class="plan__body">
+        <span class="lbl">What will change</span>
+        <p class="plan__summary">{{ pendingAction.summary }}</p>
+        <span class="plan__expiry">Expires {{ pendingAction.expiresAt | date: 'shortTime' }} if not approved.</span>
+      </div>
+      <div class="plan__actions">
+        <button type="button" class="btn btn--primary" (click)="approve()" [disabled]="approving">
+          {{ approving ? 'Running…' : 'Approve & run' }}
+        </button>
+        <button type="button" class="btn" (click)="cancelPlan()" [disabled]="approving">Cancel</button>
+      </div>
+    </section>
+
+    <!-- Skeleton answer while the assistant works, with Stop. -->
+    <div class="skeleton" *ngIf="sending" role="status" aria-label="Checking your live data">
+      <div class="skeleton__top">
+        <span class="skeleton__label">Checking your live data…</span>
+        <button type="button" class="stop" (click)="stopAnswer()" aria-label="Stop answering">
+          <mat-icon>stop_circle</mat-icon> Stop
+        </button>
+      </div>
+      <span class="skeleton__line skeleton__line--w80" aria-hidden="true"></span>
+      <span class="skeleton__line skeleton__line--w60" aria-hidden="true"></span>
+      <span class="skeleton__card" aria-hidden="true">
+        <span class="skeleton__line skeleton__line--w40"></span>
+        <span class="skeleton__map"></span>
+      </span>
     </div>
   </div>
 
@@ -295,86 +147,31 @@
       <textarea
         id="sg-ai-ask"
         #composer
-        rows="1"
+        rows="2"
         [(ngModel)]="draft"
-        (focus)="onComposerFocus()"
-        (input)="onComposerInput()"
         (keydown)="onKeydown($event)"
         [placeholder]="composerPlaceholder"
         [attr.dir]="language === 'ur' ? 'auto' : null"
         [disabled]="approving"></textarea>
-      <div class="composer__toolbar">
-        <div class="composer__tools">
-          <input #fileInput type="file" class="sr-only" [attr.accept]="attachAccept" multiple (change)="onFiles($event)" tabindex="-1" aria-hidden="true" />
-          <button type="button" class="tool-btn" (click)="openAttach()" [disabled]="sending || approving" aria-label="Attach file" matTooltip="Attach text, CSV, image or PDF (max 2 MB)">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
-            </svg>
-          </button>
-          <button
-            *ngIf="speechSupported"
-            type="button"
-            class="tool-btn"
-            [class.is-listening]="listening"
-            (click)="toggleMic()"
-            [attr.aria-pressed]="listening"
-            aria-label="Voice input"
-            matTooltip="Speak your question">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
-              <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
-              <line x1="12" y1="19" x2="12" y2="23"/>
-              <line x1="8" y1="23" x2="16" y2="23"/>
-            </svg>
-          </button>
-          <div class="lang-picker">
-            <button
-              type="button"
-              class="lang-trigger"
-              (click)="toggleLangMenu($event)"
-              [attr.aria-expanded]="langMenuOpen"
-              aria-haspopup="menu"
-              aria-label="Answer language"
-              matTooltip="Answer language">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="12" cy="12" r="10"/>
-                <line x1="2" y1="12" x2="22" y2="12"/>
-                <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
-              </svg>
-              <span [attr.lang]="language === 'ur' ? 'ur' : null">{{ languageCodeLabel }}</span>
-              <svg class="lang-trigger__chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M6 9l6 6 6-6"/>
-              </svg>
-            </button>
-            <div class="lang-menu" *ngIf="langMenuOpen" role="menu" aria-label="Select answer language">
-              <button type="button" role="menuitemradio" [attr.aria-checked]="language === 'en'" [class.is-selected]="language === 'en'" (click)="setLanguage('en')">
-                <span>English</span>
-                <small>EN</small>
-              </button>
-              <button type="button" role="menuitemradio" [attr.aria-checked]="language === 'ur'" [class.is-selected]="language === 'ur'" (click)="setLanguage('ur')">
-                <span lang="ur">اردو</span>
-                <small>Urdu</small>
-              </button>
-              <button type="button" role="menuitemradio" [attr.aria-checked]="language === 'roman-ur'" [class.is-selected]="language === 'roman-ur'" (click)="setLanguage('roman-ur')">
-                <span>Roman Urdu</span>
-                <small>Roman</small>
-              </button>
-            </div>
-          </div>
+      <div class="composer__row">
+        <input #fileInput type="file" class="sr-only" [attr.accept]="attachAccept" multiple (change)="onFiles($event)" tabindex="-1" aria-hidden="true" />
+        <button type="button" class="ib" (click)="openAttach()" aria-label="Attach file" matTooltip="Attach text, CSV, image or PDF (max 2 MB)">
+          <mat-icon>attach_file</mat-icon>
+        </button>
+        <button *ngIf="speechSupported" type="button" class="ib" [class.on]="listening" (click)="toggleMic()" [attr.aria-pressed]="listening" aria-label="Speak" matTooltip="Speak">
+          <mat-icon>{{ listening ? 'mic' : 'mic_none' }}</mat-icon>
+        </button>
+        <div class="lang" role="group" aria-label="Answer language">
+          <button type="button" [class.on]="language === 'en'" [attr.aria-pressed]="language === 'en'" (click)="setLanguage('en')">EN</button>
+          <button type="button" [class.on]="language === 'ur'" [attr.aria-pressed]="language === 'ur'" (click)="setLanguage('ur')" lang="ur">اردو</button>
+          <button type="button" [class.on]="language === 'roman-ur'" [attr.aria-pressed]="language === 'roman-ur'" (click)="setLanguage('roman-ur')" matTooltip="Roman Urdu">Roman</button>
         </div>
-        <button
-          type="button"
-          class="send"
-          (click)="send()"
-          [disabled]="sending || approving || (!draft.trim() && !pendingFiles.length)"
-          aria-label="Send message">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <line x1="5" y1="12" x2="19" y2="12"/>
-            <polyline points="12 5 19 12 12 19"/>
-          </svg>
+        <span class="grow"></span>
+        <button type="button" class="send" (click)="send()" [disabled]="sending || approving || (!draft.trim() && !pendingFiles.length)" aria-label="Send">
+          <mat-icon>arrow_forward</mat-icon>
         </button>
       </div>
     </div>
-    <span class="note">{{ footerDisclaimer }}</span>
+    <span class="note">Answers come from your live data. I always ask before changing anything.</span>
   </footer>
 </section>

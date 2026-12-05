@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/api_endpoints.dart';
+import '../../../core/api/api_response.dart';
 import '../../../core/api/dio_client.dart';
 import '../../../core/offline/offline_file_store.dart';
 import '../../../core/offline/offline_models.dart';
@@ -43,7 +44,7 @@ class FuelApi {
     final receiptFile = receiptPath != null ? File(receiptPath) : null;
 
     await _ref.read(offlineSyncProvider).runOrQueue(
-          online: () async {
+          online: (idempotent) async {
             final form = FormData.fromMap({
               'vehicleId': vehicleId,
               'liters': liters,
@@ -62,7 +63,13 @@ class FuelApi {
                 ),
               ));
             }
-            await _dio.post(ApiEndpoints.fuelReceipts, data: form);
+            final res = await _dio.post<Map<String, dynamic>>(
+              ApiEndpoints.fuelReceipts,
+              data: form,
+              options: idempotent,
+            );
+            // HTTP 200 can still carry success:false — that is a refusal.
+            ApiResponseParser.ensureSuccess(res.data);
           },
           type: OfflineOpType.fuelSubmit,
           payload: {

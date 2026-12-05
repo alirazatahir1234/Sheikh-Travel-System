@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/constants/app_theme.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// Digits suitable for `https://wa.me/<digits>` / `whatsapp://send?phone=`.
 ///
@@ -99,21 +100,21 @@ class VehicleCommsButtons extends StatelessWidget {
         children: [
           if (canCall)
             _CommsIconButton(
-              tooltip: 'Call driver',
+              tooltip: context.l10n.callDriver,
               icon: Icons.call_outlined,
               color: AppColors.primary,
               onPressed: () => launchPhoneCall(driverPhone),
             ),
           if (canWhatsApp)
             _CommsIconButton(
-              tooltip: 'WhatsApp driver',
+              tooltip: context.l10n.whatsappDriver,
               icon: Icons.chat_outlined,
               color: const Color(0xFF25D366),
               onPressed: () => launchWhatsApp(driverPhone, message: msg),
             ),
           if (hasEmergency)
             _CommsIconButton(
-              tooltip: 'Emergency contact',
+              tooltip: context.l10n.emergencyContact,
               icon: Icons.emergency_outlined,
               color: AppColors.error,
               onPressed: () => launchPhoneCall(emergency),
@@ -129,7 +130,7 @@ class VehicleCommsButtons extends StatelessWidget {
             child: OutlinedButton.icon(
               onPressed: () => launchPhoneCall(driverPhone),
               icon: const Icon(Icons.call_outlined, size: 16),
-              label: const Text('Call'),
+              label: Text(context.l10n.call),
               style: OutlinedButton.styleFrom(
                 visualDensity: VisualDensity.compact,
                 padding:
@@ -143,7 +144,7 @@ class VehicleCommsButtons extends StatelessWidget {
             child: OutlinedButton.icon(
               onPressed: () => launchWhatsApp(driverPhone, message: msg),
               icon: const Icon(Icons.chat_outlined, size: 16),
-              label: const Text('WhatsApp'),
+              label: Text(context.l10n.whatsapp),
               style: OutlinedButton.styleFrom(
                 visualDensity: VisualDensity.compact,
                 padding:
@@ -158,7 +159,7 @@ class VehicleCommsButtons extends StatelessWidget {
             child: OutlinedButton.icon(
               onPressed: () => launchPhoneCall(emergency),
               icon: const Icon(Icons.emergency_outlined, size: 16),
-              label: const Text('Emergency'),
+              label: Text(context.l10n.emergency),
               style: OutlinedButton.styleFrom(
                 visualDensity: VisualDensity.compact,
                 padding:

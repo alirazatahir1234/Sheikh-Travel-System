@@ -8,6 +8,9 @@ import '../../../features/notifications/presentation/notifications_notifier.dart
 import '../../../features/ai/presentation/widgets/ai_assistant_fab.dart';
 import '../../../features/offline/presentation/offline_status_banner.dart';
 import '../../../core/offline/offline_sync_service.dart';
+import 'sg_ui.dart';
+import '../../core/l10n/ui_text.dart';
+import '../../core/l10n/l10n.dart';
 
 class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.child});
@@ -98,7 +101,7 @@ class _ShellBottomBar extends ConsumerWidget {
               BottomNavigationBarItem(
                 icon: _TabIcon(tab: tab, unread: unread, active: false),
                 activeIcon: _TabIcon(tab: tab, unread: unread, active: true),
-                label: tab.label,
+                label: trUi(context.l10n, tab.label),
               ),
           ],
         ),
@@ -134,58 +137,61 @@ class _TabIcon extends StatelessWidget {
     // Badge widgets mid-frame dirties ParentData and loops
     // semantics.parentDataDirty assertions.
     final isOverflowCount = unread > 99;
-    return SizedBox(
-      width: 40,
-      height: 32,
-      child: Stack(
-        clipBehavior: Clip.none,
-        alignment: Alignment.center,
-        children: [
-          if (active)
-            Container(
-              width: 36,
-              height: 28,
-              decoration: BoxDecoration(
-                // primaryDark: white icon at 5.5:1 (primary was 3.7:1).
-                color: AppColors.primaryDark,
-                borderRadius: BorderRadius.circular(10),
+    return Semantics(
+      label: showBadge ? unreadSemanticsLabel(unread) : null,
+      child: SizedBox(
+        width: 40,
+        height: 32,
+        child: Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.center,
+          children: [
+            if (active)
+              Container(
+                width: 36,
+                height: 28,
+                decoration: BoxDecoration(
+                  // primaryDark: white icon at 5.5:1 (primary was 3.7:1).
+                  color: AppColors.primaryDark,
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ),
-            ),
-          icon,
-          Positioned(
-            // Sit outside the glyph so "99+" never covers the More icon.
-            right: -6,
-            top: -6,
-            child: IgnorePointer(
-              child: Opacity(
-                opacity: showBadge ? 1 : 0,
-                child: Container(
-                  constraints: BoxConstraints(
-                    minWidth: isOverflowCount ? 22 : 16,
-                  ),
-                  padding: EdgeInsets.symmetric(
-                    horizontal: isOverflowCount ? 3 : 4,
-                    vertical: 1,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.error,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    isOverflowCount ? '99+' : '$unread',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: isOverflowCount ? 9 : 10,
-                      fontWeight: FontWeight.w700,
-                      height: 1.2,
+            icon,
+            Positioned(
+              // Sit outside the glyph so "99+" never covers the More icon.
+              right: -6,
+              top: -6,
+              child: ExcludeSemantics(child: IgnorePointer(
+                child: Opacity(
+                  opacity: showBadge ? 1 : 0,
+                  child: Container(
+                    constraints: BoxConstraints(
+                      minWidth: isOverflowCount ? 22 : 16,
+                    ),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: isOverflowCount ? 3 : 4,
+                      vertical: 1,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.error,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      isOverflowCount ? '99+' : '$unread',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: isOverflowCount ? 9 : 10,
+                        fontWeight: FontWeight.w700,
+                        height: 1.2,
+                      ),
                     ),
                   ),
                 ),
-              ),
+              )),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

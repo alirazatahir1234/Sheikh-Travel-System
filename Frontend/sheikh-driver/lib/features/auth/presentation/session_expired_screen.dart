@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_theme.dart';
 import '../data/auth_repository.dart';
+import '../../../core/l10n/l10n.dart';
 
 class SessionExpiredScreen extends ConsumerWidget {
   const SessionExpiredScreen({super.key});
@@ -24,7 +25,7 @@ class SessionExpiredScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 16),
               Text(
-                'Session expired',
+                context.l10n.sessionExpired,
                 style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w800,
@@ -33,7 +34,7 @@ class SessionExpiredScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                'Your sign-in expired or is no longer valid. Sign in again to continue monitoring the fleet.',
+                context.l10n.yourSignInExpiredOrIs,
                 textAlign: TextAlign.center,
                 style: TextStyle(color: context.sg.textSecondary, height: 1.4),
               ),
@@ -45,7 +46,7 @@ class SessionExpiredScreen extends ConsumerWidget {
                     ref.read(authRepositoryProvider).clearSessionExpiredFlag();
                     context.go('/login');
                   },
-                  child: const Text('Sign in again'),
+                  child: Text(context.l10n.signInAgain),
                 ),
               ),
             ],

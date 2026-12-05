@@ -58,27 +58,26 @@ FleetTrackStatus resolveFleetStatus({
 /// Maps a `GET /gps/live/fleet` row (ERP GpsLiveFleetVehicleDto).
 FleetVehicleLocation mapLiveFleetRow(Map<String, dynamic> json) {
   final lat =
-      (json['latitude'] as num? ?? json['Latitude'] as num?)?.toDouble();
+      (json['latitude'] as num?)?.toDouble();
   final lng =
-      (json['longitude'] as num? ?? json['Longitude'] as num?)?.toDouble();
+      (json['longitude'] as num?)?.toDouble();
   final lastUpdated =
-      _parseOptionalDate(json['lastUpdated'] ?? json['LastUpdated']);
+      _parseOptionalDate(json['lastUpdated']);
   final speed =
-      (json['speed'] as num? ?? json['Speed'] as num? ?? 0).toDouble();
+      (json['speed'] as num? ?? 0).toDouble();
   final hasGpsDevice =
-      json['hasGpsDevice'] as bool? ?? json['HasGpsDevice'] as bool? ?? false;
+      json['hasGpsDevice'] as bool? ?? false;
   final hasCoords = _validCoords(lat, lng);
   final alarmType =
-      json['alarmType'] as String? ?? json['AlarmType'] as String?;
-  final ignition = json['ignition'] as bool? ?? json['Ignition'] as bool?;
+      json['alarmType'] as String?;
+  final ignition = json['ignition'] as bool?;
   final isGpsValid =
-      json['isGpsValid'] as bool? ?? json['IsGpsValid'] as bool? ?? true;
+      json['isGpsValid'] as bool? ?? true;
   final gpsQualityCode =
-      json['gpsQualityCode'] as String? ?? json['GpsQualityCode'] as String?;
-  final vehicleId = json['vehicleId'] as int? ?? json['VehicleId'] as int? ?? 0;
+      json['gpsQualityCode'] as String?;
+  final vehicleId = json['vehicleId'] as int? ?? 0;
   final rawName =
-      (json['vehicleName'] as String? ?? json['VehicleName'] as String? ?? '')
-          .trim();
+      (json['vehicleName'] as String? ?? '').trim();
 
   // Online requires a live tracker — leftover coords without a device stay Offline.
   final FleetTrackStatus status;
@@ -100,27 +99,22 @@ FleetVehicleLocation mapLiveFleetRow(Map<String, dynamic> json) {
   return FleetVehicleLocation(
     vehicleId: vehicleId,
     vehicleName: rawName.isEmpty ? 'Vehicle #$vehicleId' : rawName,
-    registrationNumber: json['registrationNumber'] as String? ??
-        json['RegistrationNumber'] as String? ??
-        '',
+    registrationNumber: json['registrationNumber'] as String? ?? '',
     status: status,
     latitude: hasCoords ? lat : null,
     longitude: hasCoords ? lng : null,
     lastUpdated: lastUpdated,
     speed: speed,
-    driverName: json['driverName'] as String? ?? json['DriverName'] as String?,
-    driverPhone:
-        json['driverPhone'] as String? ?? json['DriverPhone'] as String?,
+    driverName: json['driverName'] as String?,
+    driverPhone: json['driverPhone'] as String?,
     hasGps: hasGpsDevice && hasCoords,
     ignition: ignition,
-    heading: (json['heading'] as num? ?? json['Heading'] as num?)?.toDouble(),
-    batteryLevel: (json['batteryLevel'] as num? ?? json['BatteryLevel'] as num?)
-        ?.toDouble(),
-    gsmSignal: json['gsmSignal'] as int? ?? json['GsmSignal'] as int?,
-    address: json['address'] as String? ?? json['Address'] as String?,
+    heading: (json['heading'] as num?)?.toDouble(),
+    batteryLevel: (json['batteryLevel'] as num?)?.toDouble(),
+    gsmSignal: json['gsmSignal'] as int?,
+    address: json['address'] as String?,
     alarmType: alarmType,
-    vehicleType:
-        json['vehicleType'] as String? ?? json['VehicleType'] as String?,
+    vehicleType: json['vehicleType'] as String?,
     isGpsValid: isGpsValid,
     gpsQualityCode: gpsQualityCode,
   );

@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.RateLimiting;
+using SheikhTravelSystem.API.Middleware;
 using SheikhTravelSystem.Application.Common;
 using SheikhTravelSystem.Application.Features.DriverApp.Commands;
 using SheikhTravelSystem.Application.Features.DriverApp.DTOs;
@@ -28,19 +30,38 @@ public class DriverAppController : BaseApiController
     [EnableRateLimiting("auth")]
     [HttpPost("auth/login")]
     public async Task<IActionResult> Login([FromBody] DriverLoginRequest request)
-        => Ok(await Mediator.Send(new DriverLoginCommand(request.Phone, request.Password)));
+        => Ok(await Mediator.Send(new DriverLoginCommand(request.Phone, request.Password, CompanyCodeOf(request.CompanyCode))));
 
     [AllowAnonymous]
     [EnableRateLimiting("auth")]
     [HttpPost("auth/forgot-password")]
     public async Task<IActionResult> ForgotPassword([FromBody] DriverForgotPasswordRequest request)
-        => Ok(await Mediator.Send(new DriverForgotPasswordCommand(request.Phone)));
+        => Ok(await Mediator.Send(new DriverForgotPasswordCommand(request.Phone, CompanyCodeOf(request.CompanyCode))));
 
     [AllowAnonymous]
     [EnableRateLimiting("auth")]
     [HttpPost("auth/reset-password")]
     public async Task<IActionResult> ResetPassword([FromBody] DriverResetPasswordRequest request)
         => Ok(await Mediator.Send(new DriverResetPasswordCommand(request.Token, request.NewPassword)));
+
+    /// <summary>
+    /// The company the driver named: the body's company code, else the raw X-Tenant-Slug header
+    /// (white-label and older app builds). An empty code, or a header of "default" (older builds
+    /// send it on every request), means no company was named, so the handler finds the company
+    /// from the phone. A typed body code of "default" is kept: it is Sheikh Travel's real slug.
+    /// The resolved tenant on ITenantContext is not used: the anonymous fallback sets it even when
+    /// no company was named.
+    /// </summary>
+    private string? CompanyCodeOf(string? bodyCode)
+    {
+        if (!string.IsNullOrWhiteSpace(bodyCode))
+            return bodyCode.Trim();
+
+        var header = Request.Headers[TenantResolutionMiddleware.TenantSlugHeader].FirstOrDefault()?.Trim();
+        return string.IsNullOrEmpty(header) || string.Equals(header, "default", StringComparison.OrdinalIgnoreCase)
+            ? null
+            : header;
+    }
 
     // ── Profile & Dashboard ──────────────────────────────────────────────────
 
@@ -81,36 +102,40 @@ public class DriverAppController : BaseApiController
     /// <summary>Accept trip / start driving to pickup (TripStatus.Started).</summary>
     [Authorize(Roles = "Driver")]
     [HttpPost("trips/{id:int}/accept")]
-    public async Task<IActionResult> AcceptTrip(int id)
-        => Ok(await Mediator.Send(new DriverAdvanceTripCommand(id, DriverTripAction.Accept)));
+    public async Task<IActionResult> AcceptTrip(int id, [FromQuery] DriverTripIdKind kind = DriverTripIdKind.Unknown)
+        => Ok(await Mediator.Send(new DriverAdvanceTripCommand(id, DriverTripAction.Accept, IdKind: kind)));
 
     /// <summary>Arrived at pickup (TripStatus.AtPickup).</summary>
     [Authorize(Roles = "Driver")]
     [HttpPost("trips/{id:int}/arrived")]
-    public async Task<IActionResult> ArrivedTrip(int id)
-        => Ok(await Mediator.Send(new DriverAdvanceTripCommand(id, DriverTripAction.Arrived)));
+    public async Task<IActionResult> ArrivedTrip(int id, [FromQuery] DriverTripIdKind kind = DriverTripIdKind.Unknown)
+        => Ok(await Mediator.Send(new DriverAdvanceTripCommand(id, DriverTripAction.Arrived, IdKind: kind)));
 
     /// <summary>Passenger onboard / enroute (TripStatus.Enroute).</summary>
     [Authorize(Roles = "Driver")]
     [HttpPost("trips/{id:int}/onboard")]
-    public async Task<IActionResult> OnboardTrip(int id)
-        => Ok(await Mediator.Send(new DriverAdvanceTripCommand(id, DriverTripAction.Onboard)));
+    public async Task<IActionResult> OnboardTrip(int id, [FromQuery] DriverTripIdKind kind = DriverTripIdKind.Unknown)
+        => Ok(await Mediator.Send(new DriverAdvanceTripCommand(id, DriverTripAction.Onboard, IdKind: kind)));
 
     /// <summary>Legacy alias for Accept (driving to pickup).</summary>
     [Authorize(Roles = "Driver")]
     [HttpPost("trips/{id:int}/start")]
-    public async Task<IActionResult> StartTrip(int id)
-        => Ok(await Mediator.Send(new DriverAdvanceTripCommand(id, DriverTripAction.Accept)));
+    public async Task<IActionResult> StartTrip(int id, [FromQuery] DriverTripIdKind kind = DriverTripIdKind.Unknown)
+        => Ok(await Mediator.Send(new DriverAdvanceTripCommand(id, DriverTripAction.Accept, IdKind: kind)));
 
     [Authorize(Roles = "Driver")]
     [HttpPost("trips/{id:int}/complete")]
-    public async Task<IActionResult> CompleteTrip(int id)
-        => Ok(await Mediator.Send(new DriverAdvanceTripCommand(id, DriverTripAction.Complete)));
+    public async Task<IActionResult> CompleteTrip(
+        int id,
+        [FromQuery] DriverTripIdKind kind = DriverTripIdKind.Unknown,
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] string? remarks = null)
+        => Ok(await Mediator.Send(new DriverAdvanceTripCommand(id, DriverTripAction.Complete, remarks, kind)));
 
     [Authorize(Roles = "Driver")]
     [HttpPost("trips/{id:int}/reject")]
-    public async Task<IActionResult> RejectTrip(int id, [FromBody] string reason)
-        => Ok(await Mediator.Send(new DriverAdvanceTripCommand(id, DriverTripAction.Reject, reason)));
+    public async Task<IActionResult> RejectTrip(
+        int id, [FromBody] string reason, [FromQuery] DriverTripIdKind kind = DriverTripIdKind.Unknown)
+        => Ok(await Mediator.Send(new DriverAdvanceTripCommand(id, DriverTripAction.Reject, reason, kind)));
 
     [Authorize(Roles = "Driver")]
     [HttpGet("trips/{id:int}/payment-summary")]

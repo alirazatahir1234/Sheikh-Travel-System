@@ -1,15 +1,19 @@
-import { routeParam } from '../core/route-signals';
+import { queryParam, routeParam } from '../core/route-signals';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked, Signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { AuthService } from '../../../core/services/auth.service';
 import { FleetApi } from '../core/fleet-api.service';
 import { DOC_STATE, DUTY, STATUS, TYPE_LABEL, ago, dur, fmtDate } from '../core/format';
-import { AssignmentBrief, DocumentInfo, DriverDetail, DriverProfileData, DutyLog, DutyStatus, SafetyEvent, VehicleGroup } from '../core/models';
+import { AssignmentBrief, DocumentInfo, DriverDetail, DriverProfileData, DutyLog, DutyStatus, FormChoices, SafetyEvent } from '../core/models';
 import { TenantService } from '../core/tenant.service';
 import { ToastService } from '../core/toast.service';
 import { DocUploadDialogComponent } from '../shared/doc-upload-dialog.component';
 import { IconComponent } from '../shared/icon.component';
 import { DialogComponent } from '../shared/ui';
+import { toZonedDateInput } from '../../../core/utils/zoned-time.util';
+import { DRIVER_GENDERS, DRIVER_NATIONALITIES, SETTABLE_DRIVER_STATUSES } from './driver-choices';
+import { adultBornBy } from './drivers-layout.component';
 
 type Tab = 'overview' | 'trips' | 'safety' | 'duty' | 'documents' | 'assignments' | 'timeline';
 
@@ -20,9 +24,13 @@ type Tab = 'overview' | 'trips' | 'safety' | 'duty' | 'documents' | 'assignments
   template: `
     @if (d(); as d) {
       <div class="hero">
-        <div class="crumb"><a routerLink="/fleet-v2/drivers">Drivers</a> / {{ d.row.name }}</div>
+        <div class="crumb"><a routerLink="/drivers">Drivers</a> / {{ d.row.name }}</div>
         <div class="h-row">
-          <span class="big-av">{{ d.row.initials }}<span class="presence" [style.background]="dutyMeta().dot"></span></span>
+          <label class="big-av" [class.can-edit]="canEditProfile()" [attr.title]="canEditProfile() ? (d.photoUrl ? 'Change photo' : 'Add photo') : null">
+            @if (d.photoUrl) { <img [src]="d.photoUrl" alt="" /> } @else { {{ d.row.initials }} }
+            @if (canEditProfile()) { <input type="file" accept="image/*" hidden [disabled]="uploadingPhoto()" (change)="uploadPhoto(d.row.id, $event)" /> }
+            <span class="presence" [style.background]="dutyMeta().dot"></span>
+          </label>
           <div class="h-mid">
             <div class="h-title">
               <h1>{{ d.row.name }}</h1>
@@ -39,14 +47,14 @@ type Tab = 'overview' | 'trips' | 'safety' | 'duty' | 'documents' | 'assignments
               }
             </span>
             <a class="btn lg" [href]="d.phoneE164 ? 'https://wa.me/' + d.phoneE164.replace('+', '') : null" target="_blank" rel="noopener" [class.dis]="!d.phoneE164"><sg-icon name="chat" [size]="16" />WhatsApp</a>
-            <a class="btn lg primary" [routerLink]="['/fleet-v2/assignments/new']" [queryParams]="{ driverId: d.row.id }" [class.dis]="d.row.blocked">Assign vehicle</a>
+            <a class="btn lg primary" [routerLink]="['/fleet/assignments/new']" [queryParams]="{ driverId: d.row.id }" [class.dis]="d.row.blocked">Assign vehicle</a>
             <span class="pop-wrap">
               <button type="button" class="btn icon lg" aria-label="More actions" (click)="more.set(!more())"><sg-icon name="more" /></button>
               @if (more()) {
                 <div class="pop menu" role="menu">
-                  <button role="menuitem" type="button" (click)="openEdit(); more.set(false)">Edit profile</button>
+                  @if (canUpdate) { <button role="menuitem" type="button" (click)="openEdit(); more.set(false)">Edit profile</button> }
                   @if (d.phoneE164) { <a role="menuitem" [href]="'tel:' + d.phoneE164">Call</a> }
-                  @if (d.row.verification === 'Pending') { <a role="menuitem" routerLink="/fleet-v2/drivers/verification">Review verification</a> }
+                  @if (d.row.verification === 'Pending') { <a role="menuitem" routerLink="/drivers/verification">Review verification</a> }
                 </div>
               }
             </span>
@@ -54,7 +62,7 @@ type Tab = 'overview' | 'trips' | 'safety' | 'duty' | 'documents' | 'assignments
         </div>
         <nav class="tabs" aria-label="Driver sections">
           @for (t of tabs; track t.key) {
-            <a [routerLink]="t.key === 'overview' ? ['/fleet-v2/drivers', d.row.id] : ['/fleet-v2/drivers', d.row.id, t.key]" [class.active]="tab() === t.key">{{ t.label }}</a>
+            <a [routerLink]="t.key === 'overview' ? ['/drivers', d.row.id] : ['/drivers', d.row.id, t.key]" [class.active]="tab() === t.key">{{ t.label }}</a>
           }
         </nav>
       </div>
@@ -95,7 +103,7 @@ type Tab = 'overview' | 'trips' | 'safety' | 'duty' | 'documents' | 'assignments
               </section>
 
               <section class="card clip">
-                <div class="row-sb pad"><h2>Recent trips</h2><a class="strong" [routerLink]="['/fleet-v2/drivers', d.row.id, 'trips']">All trips →</a></div>
+                <div class="row-sb pad"><h2>Recent trips</h2><a class="strong" [routerLink]="['/drivers', d.row.id, 'trips']">All trips →</a></div>
                 <div class="tbl-wrap"><table class="tbl" style="min-width:620px"><thead><tr><th>Date</th><th>Route</th><th>Vehicle</th><th>Distance</th><th>Duration</th><th>Events</th></tr></thead><tbody>
                   @for (t of d.recentTrips; track t.id) {
                     <tr><td>{{ tripDate(t.startUtc) }}</td><td>{{ t.route }}</td><td>{{ t.vehiclePlate }}</td><td class="num">{{ t.distanceKm != null ? t.distanceKm + ' km' : '—' }}</td>
@@ -110,19 +118,19 @@ type Tab = 'overview' | 'trips' | 'safety' | 'duty' | 'documents' | 'assignments
               <section class="card card-pad">
                 <div class="eyebrow">Current vehicle</div>
                 @if (d.currentAssignment; as a) {
-                  <a class="veh" [routerLink]="['/fleet-v2/vehicles', a.vehicleId]">
+                  <a class="veh" [routerLink]="['/vehicles', a.vehicleId]">
                     <span class="vt" [style.background]="d.currentVehicleStatus ? st(d.currentVehicleStatus).bg : '#EEF2F1'" [style.color]="d.currentVehicleStatus ? st(d.currentVehicleStatus).fg : '#33433F'">
                       <sg-icon name="truck" [size]="20" /></span>
                     <span><b style="display:block;font-size:15px">{{ a.vehiclePlate }}</b><span class="muted small">{{ d.currentVehicleModel }} · {{ (d.currentVehicleStatus ? st(d.currentVehicleStatus).label : '').toLowerCase() }} at {{ (d.currentVehiclePlace ?? '').split(',')[0] }}</span></span>
                   </a>
                   <div class="muted small" style="margin-top:10px">{{ a.number }} · {{ typeLabel(a).toLowerCase() }} · since {{ fmt(a.startUtc) }} ({{ daysSince(a.startUtc) }} days)</div>
                   <div class="two">
-                    <a class="btn md" routerLink="/fleet-v2/vehicles" [queryParams]="{ vehicle: a.vehicleId }"><sg-icon name="target" [size]="15" />Track live</a>
-                    <a class="btn md" [routerLink]="['/fleet-v2/assignments', a.id]">End assignment</a>
+                    <a class="btn md" routerLink="/vehicles" [queryParams]="{ vehicle: a.vehicleId }"><sg-icon name="target" [size]="15" />Track live</a>
+                    <a class="btn md" [routerLink]="['/fleet/assignments', a.id]">End assignment</a>
                   </div>
                 } @else {
                   <p class="muted" style="margin:12px 0">No vehicle assigned.</p>
-                  <a class="btn md dashed-primary" [routerLink]="['/fleet-v2/assignments/new']" [queryParams]="{ driverId: d.row.id }" [class.dis]="d.row.blocked">+ Assign vehicle</a>
+                  <a class="btn md dashed-primary" [routerLink]="['/fleet/assignments/new']" [queryParams]="{ driverId: d.row.id }" [class.dis]="d.row.blocked">+ Assign vehicle</a>
                 }
               </section>
 
@@ -131,13 +139,18 @@ type Tab = 'overview' | 'trips' | 'safety' | 'duty' | 'documents' | 'assignments
                 <div class="prog"><span [style.width.%]="d.profileCompletePct"></span></div>
                 <dl class="kv" style="margin-top:12px">
                   <div><dt>Phone</dt><dd>{{ d.row.phone }}</dd></div>
+                  <div><dt>Email</dt><dd>{{ d.email ?? 'Not set' }}</dd></div>
+                  <div><dt>Date of birth</dt><dd>{{ d.dateOfBirth ? fmt(d.dateOfBirth) : 'Not set' }}</dd></div>
+                  <div><dt>Nationality</dt><dd>{{ d.nationality ?? 'Not set' }}</dd></div>
                   <div><dt>Address</dt><dd>{{ d.address ?? 'Not set' }}</dd></div>
                   <div><dt>Branch</dt><dd>{{ d.branchName ?? 'Not set' }}</dd></div>
                   <div><dt>Department</dt><dd>{{ d.department ?? 'Not set' }}</dd></div>
                   <div><dt>Hire date</dt><dd>{{ d.hireDate ? fmt(d.hireDate) : 'Not set' }}</dd></div>
                   <div><dt>Emergency contact</dt><dd>{{ d.emergencyContact ?? 'Not set' }}</dd></div>
+                  <div><dt>CNIC</dt><dd class="num">{{ maskedCnic(d.cnic) }}</dd></div>
+                  @if (d.isActive === false) { <div><dt>Account</dt><dd>Inactive: cannot log in or be assigned</dd></div> }
                 </dl>
-                @if (d.profileCompletePct < 100) { <button type="button" class="btn md" style="margin-top:14px;width:100%" (click)="openEdit()" [disabled]="tenant.isAllCompanies()">Complete profile</button> }
+                @if (canUpdate && d.profileCompletePct < 100) { <button type="button" class="btn md" style="margin-top:14px;width:100%" (click)="openEdit()" [disabled]="tenant.isAllCompanies()">Complete profile</button> }
               </section>
 
               <section class="card card-pad">
@@ -181,7 +194,7 @@ type Tab = 'overview' | 'trips' | 'safety' | 'duty' | 'documents' | 'assignments
           <main class="page-body"><section class="card clip"><div class="row-sb pad"><h2>License &amp; documents</h2></div>
             <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Document</th><th>Status</th><th>Expires</th><th>File</th><th></th></tr></thead><tbody>
               <tr><td><b>Driving license</b> <span class="num muted">{{ d.row.licenseNo }}</span></td><td><span class="pill sq" [class.ok]="d.row.licenseSeverity === 0" [class.warn]="d.row.licenseSeverity === 1" [class.bad]="d.row.licenseSeverity === 2">{{ ['Valid', 'Expiring', 'Expired'][d.row.licenseSeverity] }}</span></td>
-                <td>{{ d.row.licenseExpiresOn ? fmt(d.row.licenseExpiresOn) : '—' }}</td><td>—</td><td style="text-align:right"><button type="button" class="btn sm" (click)="openEdit()">Update</button></td></tr>
+                <td>{{ d.row.licenseExpiresOn ? fmt(d.row.licenseExpiresOn) : '—' }}</td><td>—</td><td style="text-align:right">@if (canUpdate) { <button type="button" class="btn sm" (click)="openEdit()">Update</button> }</td></tr>
               @for (doc of d.documents; track doc.docType) {
                 <tr><td><b>{{ doc.label }}</b></td><td><span class="pill sq" [class]="docCls(doc)">{{ doc.state === 'Missing' ? 'Missing' : docLabel(doc) }}</span></td><td>{{ doc.expiresOn ? fmt(doc.expiresOn) : '—' }}</td>
                   <td>@if (doc.fileUrl) { <a [href]="doc.fileUrl" target="_blank" rel="noopener">View</a> } @else { — }</td>
@@ -192,7 +205,7 @@ type Tab = 'overview' | 'trips' | 'safety' | 'duty' | 'documents' | 'assignments
         @case ('assignments') {
           <main class="page-body"><section class="card clip"><div class="row-sb pad"><h2>Assignments</h2></div>
             <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Assignment</th><th>Vehicle</th><th>Type</th><th>Start</th><th>Status</th></tr></thead><tbody>
-              @for (a of asn(); track a.id) { <tr><td><a class="strong" [routerLink]="['/fleet-v2/assignments', a.id]">{{ a.number }}</a></td><td>{{ a.vehiclePlate }}</td><td>{{ typeLabel(a) }}</td><td>{{ fmt(a.startUtc) }}</td>
+              @for (a of asn(); track a.id) { <tr><td><a class="strong" [routerLink]="['/fleet/assignments', a.id]">{{ a.number }}</a></td><td>{{ a.vehiclePlate }}</td><td>{{ typeLabel(a) }}</td><td>{{ fmt(a.startUtc) }}</td>
                 <td><span class="pill sq" [class.bad]="a.isOverdue" [class.teal]="!a.isOverdue && a.status === 'Active'" [class.neutral]="a.status === 'Completed' || a.status === 'Cancelled'">{{ a.isOverdue ? 'Overdue' : a.status }}</span></td></tr> }
               @empty { <tr><td colspan="5" class="empty">No assignments.</td></tr> }
             </tbody></table></div></section></main>
@@ -208,13 +221,38 @@ type Tab = 'overview' | 'trips' | 'safety' | 'duty' | 'documents' | 'assignments
       @if (editOpen()) {
         <sg-dialog title="Edit profile · {{ d.row.name }}" (closed)="editOpen.set(false)" width="min(640px, calc(100vw - 32px))">
           <div class="egrid">
-            <label class="field">Phone<input [(ngModel)]="edit.phone" inputmode="tel" /></label>
+            <label class="field">Full name<input [(ngModel)]="edit.fullName" maxlength="120" /></label>
+            <label class="field">Phone<input [(ngModel)]="edit.phone" inputmode="tel" maxlength="20" /></label>
+            <label class="field">Email<input [(ngModel)]="edit.email" type="email" maxlength="200" autocomplete="off" /></label>
+            <label class="field">Date of birth<input [(ngModel)]="edit.dateOfBirth" type="date" [max]="maxBirthDate" /></label>
+            <label class="field">Gender<select [(ngModel)]="edit.gender">
+              <option [ngValue]="null">Not set</option>
+              @for (x of genderChoices(); track x) { <option [ngValue]="x">{{ x }}</option> }
+            </select></label>
+            <label class="field">Nationality<select [(ngModel)]="edit.nationality">
+              <option [ngValue]="null">Not set</option>
+              @for (x of nationalityChoices(); track x) { <option [ngValue]="x">{{ x }}</option> }
+            </select></label>
+            <label class="field">CNIC<input [(ngModel)]="edit.cnic" inputmode="numeric" maxlength="15" placeholder="35202-1234567-1" autocomplete="off" /></label>
             <label class="field">Address<input [(ngModel)]="edit.address" /></label>
-            <label class="field">Department<select [(ngModel)]="edit.departmentId"><option [ngValue]="null">Not set</option>@for (g of departments(); track g.id) { <option [ngValue]="g.id">{{ g.name }}</option> }</select></label>
+            <label class="field">Branch<select [(ngModel)]="edit.branchId">
+              <option [ngValue]="null">Not set</option>
+              @for (b of choices().branches; track b.id) { <option [ngValue]="b.id">{{ b.name }}</option> }
+            </select></label>
+            <label class="field">Department<select [(ngModel)]="edit.departmentId">
+              <option [ngValue]="null">Not set</option>
+              @for (x of departmentsFor(edit.branchId); track x.id) { <option [ngValue]="x.id">{{ x.name }}</option> }
+            </select></label>
             <label class="field">Hire date<input type="date" [(ngModel)]="edit.hireDate" /></label>
-            <label class="field">Emergency contact<input [(ngModel)]="edit.emergencyContact" /></label>
-            <label class="field">License no.<input [(ngModel)]="edit.licenseNo" /></label>
+            <label class="field">Emergency contact name<input [(ngModel)]="edit.emergencyContactName" maxlength="100" /></label>
+            <label class="field">Emergency contact phone<input [(ngModel)]="edit.emergencyContact" inputmode="tel" maxlength="200" /></label>
+            <label class="field">License no.<input [(ngModel)]="edit.licenseNo" maxlength="30" /></label>
             <label class="field">License expires<input type="date" [(ngModel)]="edit.licenseExpiresOn" /></label>
+            <label class="field">Status<select [(ngModel)]="edit.status">
+              @for (x of statusChoices(); track x.value) { <option [ngValue]="x.value">{{ x.label }}</option> }
+            </select></label>
+            <label class="field check"><span><input type="checkbox" [(ngModel)]="edit.isActive" /> Active account</span>
+              <small class="muted">Can log in and be assigned</small></label>
           </div>
           <ng-container foot><button type="button" class="btn" (click)="editOpen.set(false)">Cancel</button><button type="button" class="btn primary" [disabled]="busy()" (click)="saveEdit()">Save</button></ng-container>
         </sg-dialog>
@@ -223,7 +261,7 @@ type Tab = 'overview' | 'trips' | 'safety' | 'duty' | 'documents' | 'assignments
         <sg-doc-upload-dialog owner="driver" [ownerId]="d.row.id" [docType]="doc.docType" [label]="doc.label" [hasExpiry]="doc.docType !== 'CNIC'" (closed)="upload.set(null)" (uploaded)="upload.set(null); reload()" />
       }
     } @else if (notFound()) {
-      <div class="page-body"><div class="card card-pad empty">Driver not found. <a routerLink="/fleet-v2/drivers">Back to roster</a></div></div>
+      <div class="page-body"><div class="card card-pad empty">Driver not found. <a routerLink="/drivers">Back to roster</a></div></div>
     } @else { <div class="page-body"><div class="skeleton" style="height:130px"></div><div class="skeleton" style="height:420px"></div></div> }
   `,
   styles: [`
@@ -231,6 +269,8 @@ type Tab = 'overview' | 'trips' | 'safety' | 'duty' | 'documents' | 'assignments
     .crumb { font-size: 12px; color: var(--sg-muted); } .crumb a { text-decoration: none; font-weight: 600; }
     .h-row { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; margin-top: 12px; }
     .big-av { position: relative; width: 72px; height: 72px; border-radius: 50%; background: var(--sg-primary-tint); color: var(--sg-primary-dark); display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 800; }
+    .big-av img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+    .big-av.can-edit { cursor: pointer; } .big-av.can-edit:hover img, .big-av.can-edit:hover { filter: brightness(.95); }
     .presence { position: absolute; right: 2px; bottom: 2px; width: 16px; height: 16px; border-radius: 50%; border: 3px solid #fff; }
     .h-mid { flex: 1 1 320px; min-width: 0; }
     .h-title { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
@@ -279,6 +319,7 @@ type Tab = 'overview' | 'trips' | 'safety' | 'duty' | 'documents' | 'assignments
     .feed { list-style: none; margin: 0; padding: 0 16px 8px; }
     .feed li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--sg-line-3); font-size: 13px; }
     .egrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    .field.check span { display: flex; align-items: center; gap: 8px; font-weight: 600; } .field.check small { font-size: 12px; }
   `],
 })
 export class DriverDetailPage {
@@ -289,18 +330,26 @@ export class DriverDetailPage {
 
   id = routeParam('id') as Signal<string>;
   tabParam = routeParam('tab');
+  private editParam = queryParam('edit');
+  private router = inject(Router);
+  private route = inject(ActivatedRoute);
 
   d = signal<DriverDetail | null>(null);
   notFound = signal(false);
   busy = signal(false);
   more = signal(false);
   editOpen = signal(false);
+  /** As the old /drivers/:id/edit route required. */
+  readonly canUpdate = inject(AuthService).hasPermission('Driver.Update');
+  canEditProfile = () => this.canUpdate && !this.tenant.isAllCompanies();
+  uploadingPhoto = signal(false);
+  readonly maxBirthDate = adultBornBy(toZonedDateInput(new Date()));
   upload = signal<DocumentInfo | null>(null);
   events = signal<SafetyEvent[]>([]);
   dutyLog = signal<DutyLog[]>([]);
   asn = signal<AssignmentBrief[]>([]);
   edit: DriverProfileData = {};
-  departments = signal<VehicleGroup[]>([]);
+  choices = signal<FormChoices>({ branches: [], departments: [], currencies: [] });
 
   readonly tabs: { key: Tab; label: string }[] = [
     { key: 'overview', label: 'Overview' }, { key: 'trips', label: 'Trips' }, { key: 'safety', label: 'Safety events' }, { key: 'duty', label: 'Duty log' },
@@ -338,6 +387,14 @@ export class DriverDetailPage {
 
   constructor() {
     effect(() => { const id = Number(this.id()); this.tenant.version(); untracked(() => this.load(id)); });
+    // The old edit page's address (/drivers/:id/edit) redirects here with ?edit=1.
+    effect(() => {
+      if (!this.d() || this.editParam() !== '1') return;
+      untracked(() => {
+        if (this.canEditProfile()) this.openEdit();
+        void this.router.navigate([], { relativeTo: this.route, queryParams: { edit: null }, queryParamsHandling: 'merge', replaceUrl: true });
+      });
+    });
     effect(() => {
       const t = this.tab(); const d = this.d(); if (!d) return;
       untracked(() => {
@@ -367,11 +424,49 @@ export class DriverDetailPage {
   openEdit(): void {
     const d = this.d(); if (!d) return;
     const day = (v?: string | null) => v?.slice(0, 10) ?? '';
-    const depId = () => this.departments().find((g) => g.name === d.department)?.id ?? null;
-    this.edit = { phone: d.phoneE164 ?? '', address: d.address ?? '', departmentId: depId(), hireDate: day(d.hireDate), emergencyContact: d.emergencyContact ?? '',
-      licenseNo: d.row.licenseNo ?? '', licenseExpiresOn: day(d.row.licenseExpiresOn), branchId: d.row.branchId ?? null };
-    this.api.groups().subscribe((g) => { this.departments.set(g); if (this.edit.departmentId == null) this.edit = { ...this.edit, departmentId: depId() }; });
+    // CNIC is edited in full, as the old driver form did (the API returns it unmasked); elsewhere it shows masked.
+    this.edit = { fullName: d.row.name, phone: d.phoneE164 ?? '', email: d.email ?? '', dateOfBirth: day(d.dateOfBirth), gender: d.gender ?? null,
+      nationality: d.nationality ?? null, address: d.address ?? '', hireDate: day(d.hireDate),
+      emergencyContactName: d.emergencyContactName ?? '', emergencyContact: d.emergencyContactPhone ?? '',
+      licenseNo: d.row.licenseNo ?? '', licenseExpiresOn: day(d.row.licenseExpiresOn), branchId: d.row.branchId ?? null,
+      departmentId: d.departmentId ?? null, cnic: d.cnic ?? '', status: d.status ?? null, isActive: d.isActive ?? true };
+    this.api.formChoices().subscribe((c) => this.choices.set(c));
     this.editOpen.set(true);
+  }
+
+  /** The settable statuses, plus the current one when the system set it (On trip). */
+  statusChoices() {
+    const cur = this.d()?.status;
+    return SETTABLE_DRIVER_STATUSES.some((x) => x.value === cur) || cur == null ? SETTABLE_DRIVER_STATUSES : [...SETTABLE_DRIVER_STATUSES, { value: cur, label: 'On trip' }];
+  }
+  /** The old form's lists, plus a stored value that is not on them. */
+  genderChoices = () => withStored(DRIVER_GENDERS, this.d()?.gender);
+  nationalityChoices = () => withStored(DRIVER_NATIONALITIES, this.d()?.nationality);
+
+  /** A new profile photo (the old driver form took one). */
+  uploadPhoto(driverId: number, ev: Event): void {
+    const input = ev.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    this.uploadingPhoto.set(true);
+    this.api.uploadDriverPhoto(driverId, file).subscribe({
+      next: () => { this.uploadingPhoto.set(false); this.toast.show('Photo saved'); this.reload(); },
+      error: () => this.uploadingPhoto.set(false),
+    });
+  }
+
+  departmentsFor(branchId?: number | null) {
+    const all = this.choices().departments;
+    return branchId ? all.filter((x) => !x.branchId || x.branchId === branchId) : all;
+  }
+
+  /** Only the last four digits on screen (a CNIC is 5-7-1 digits: •••••-••••123-4). */
+  maskedCnic(cnic?: string | null): string {
+    const digits = (cnic ?? '').replace(/\D/g, '');
+    if (digits.length < 4) return 'Not set';
+    const last4 = digits.slice(-4);
+    return `•••••-••••${last4.slice(0, 3)}-${last4.slice(3)}`;
   }
 
   saveEdit(): void {
@@ -383,4 +478,8 @@ export class DriverDetailPage {
       error: () => this.busy.set(false),
     });
   }
+}
+
+function withStored(list: readonly string[], stored?: string | null): readonly string[] {
+  return stored && !list.includes(stored) ? [...list, stored] : list;
 }

@@ -6,6 +6,7 @@ import '../../../notifications/presentation/notifications_notifier.dart';
 import '../../domain/ai_assistant_catalog.dart';
 import '../../domain/ai_assistant_theme.dart';
 import 'ai_robot_avatar.dart';
+import '../../../../core/l10n/l10n.dart';
 
 class AiAssistantAppBar extends ConsumerWidget implements PreferredSizeWidget {
   const AiAssistantAppBar({
@@ -40,7 +41,7 @@ class AiAssistantAppBar extends ConsumerWidget implements PreferredSizeWidget {
                 'assets/branding/sheikhgo_logo.png',
                 height: 22,
                 errorBuilder: (_, __, ___) => Text(
-                  'SheikhGo',
+                  context.l10n.sheikhgo,
                   style: TextStyle(
                     fontWeight: FontWeight.w800,
                     color: p.textPrimary,
@@ -53,8 +54,8 @@ class AiAssistantAppBar extends ConsumerWidget implements PreferredSizeWidget {
             const SizedBox(height: 2),
             Text(
               online
-                  ? 'Online · Powered by SheikhGo AI'
-                  : 'Tools mode · SheikhGo AI',
+                  ? context.l10n.onlinePoweredBySheikhgoAi
+                  : context.l10n.toolsModeSheikhgoAi,
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w500,
@@ -75,7 +76,7 @@ class AiAssistantAppBar extends ConsumerWidget implements PreferredSizeWidget {
             clipBehavior: Clip.none,
             children: [
               IconButton(
-                tooltip: 'Notifications',
+                tooltip: context.l10n.notificationsSection,
                 icon: const Icon(Icons.notifications_outlined),
                 onPressed: () => context.push('/notifications'),
               ),
@@ -121,9 +122,9 @@ class AiAssistantHero extends StatelessWidget {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 spacing: 8,
                 children: [
-                  Text(
+                  const Text(
                     AiAssistantCatalog.heroTitle,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: Colors.white,
                       fontSize: 22,
                       fontWeight: FontWeight.w800,
@@ -140,9 +141,9 @@ class AiAssistantHero extends StatelessWidget {
                         color: Colors.white.withValues(alpha: 0.35),
                       ),
                     ),
-                    child: const Text(
-                      'Beta',
-                      style: TextStyle(
+                    child: Text(
+                      context.l10n.beta,
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 11,
                         fontWeight: FontWeight.w700,

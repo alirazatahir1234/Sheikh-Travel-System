@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 import '../../../../core/constants/app_theme.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// Always-visible map controls: Zoom+, Zoom−, Center, Layers / Fit.
 class PlaybackMapFabs extends StatelessWidget {
@@ -39,28 +40,28 @@ class PlaybackMapFabs extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              _MapFab(icon: Icons.add, tooltip: 'Zoom in', onPressed: onZoomIn),
+              _MapFab(icon: Icons.add, tooltip: context.l10n.zoomIn, onPressed: onZoomIn),
               const SizedBox(height: 10),
               _MapFab(
                 icon: Icons.remove,
-                tooltip: 'Zoom out',
+                tooltip: context.l10n.zoomOut,
                 onPressed: onZoomOut,
               ),
               const SizedBox(height: 10),
               _MapFab(
                 icon: Icons.my_location,
-                tooltip: 'Recenter vehicle',
+                tooltip: context.l10n.recenterVehicle,
                 onPressed: onCenter,
               ),
               const SizedBox(height: 10),
               _MapFab(
                 icon: Icons.fit_screen_rounded,
-                tooltip: 'Fit route',
+                tooltip: context.l10n.fitRoute,
                 onPressed: onFitRoute,
               ),
               const SizedBox(height: 10),
               PopupMenuButton<String>(
-                tooltip: 'Map layers',
+                tooltip: context.l10n.mapLayers,
                 offset: const Offset(-8, 0),
                 position: PopupMenuPosition.under,
                 onSelected: (v) {
@@ -75,13 +76,13 @@ class PlaybackMapFabs extends StatelessWidget {
                   CheckedPopupMenuItem(
                     value: 'standard',
                     checked: mapType == MapType.normal,
-                    child: const Text('Standard'),
+                    child: Text(context.l10n.standard),
                   ),
                   CheckedPopupMenuItem(
                     value: 'satellite',
                     checked: mapType == MapType.hybrid ||
                         mapType == MapType.satellite,
-                    child: const Text('Satellite'),
+                    child: Text(context.l10n.satellite),
                   ),
                 ],
                 child: const _MapFabChrome(icon: Icons.layers_outlined),

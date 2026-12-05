@@ -99,77 +99,56 @@ class GpsAlertEvent {
     int i(dynamic v) => (v as num?)?.toInt() ?? 0;
     int? iOrNull(dynamic v) => (v as num?)?.toInt();
     return GpsAlertEvent(
-      id: i(json['id'] ?? json['Id']),
-      ruleId: iOrNull(json['ruleId'] ?? json['RuleId']),
-      vehicleId: i(json['vehicleId'] ?? json['VehicleId']),
-      vehicleName:
-          json['vehicleName'] as String? ?? json['VehicleName'] as String?,
-      registrationNumber: json['registrationNumber'] as String? ??
-          json['RegistrationNumber'] as String?,
-      eventType:
-          json['eventType'] as String? ?? json['EventType'] as String? ?? '',
-      latitude: (json['latitude'] as num? ?? json['Latitude'] as num? ?? 0)
-          .toDouble(),
-      longitude: (json['longitude'] as num? ?? json['Longitude'] as num? ?? 0)
-          .toDouble(),
-      speed: (json['speed'] as num? ?? json['Speed'] as num? ?? 0).toDouble(),
-      message: json['message'] as String? ?? json['Message'] as String? ?? '',
+      id: i(json['id']),
+      ruleId: iOrNull(json['ruleId']),
+      vehicleId: i(json['vehicleId']),
+      vehicleName: json['vehicleName'] as String?,
+      registrationNumber: json['registrationNumber'] as String?,
+      eventType: json['eventType'] as String? ?? '',
+      latitude: (json['latitude'] as num? ?? 0).toDouble(),
+      longitude: (json['longitude'] as num? ?? 0).toDouble(),
+      speed: (json['speed'] as num? ?? 0).toDouble(),
+      message: json['message'] as String? ?? '',
+      // A missing timestamp is "unknown", not "now" — substituting now() made
+      // a stale alert look fresh. The epoch sentinel sorts/ages as very old.
       timestamp: DateTime.tryParse(
-            (json['timestamp'] ?? json['Timestamp'] ?? '').toString(),
+            (json['timestamp'] ?? '').toString(),
           ) ??
-          DateTime.now().toUtc(),
-      isAcknowledged: json['isAcknowledged'] as bool? ??
-          json['IsAcknowledged'] as bool? ??
-          false,
-      severity:
-          json['severity'] as String? ?? json['Severity'] as String? ?? '',
-      status: json['status'] as String? ?? json['Status'] as String? ?? '',
-      geofenceId: iOrNull(json['geofenceId'] ?? json['GeofenceId']),
-      geofenceName:
-          json['geofenceName'] as String? ?? json['GeofenceName'] as String?,
-      driverId: iOrNull(json['driverId'] ?? json['DriverId']),
-      driverName:
-          json['driverName'] as String? ?? json['DriverName'] as String?,
+          DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+      isAcknowledged: json['isAcknowledged'] as bool? ?? false,
+      severity: json['severity'] as String? ?? '',
+      status: json['status'] as String? ?? '',
+      geofenceId: iOrNull(json['geofenceId']),
+      geofenceName: json['geofenceName'] as String?,
+      driverId: iOrNull(json['driverId']),
+      driverName: json['driverName'] as String?,
       readAt: DateTime.tryParse(
-          (json['readAt'] ?? json['ReadAt'] ?? '').toString()),
-      readBy: json['readBy'] as String? ?? json['ReadBy'] as String?,
+          (json['readAt'] ?? '').toString()),
+      readBy: json['readBy'] as String?,
       acknowledgedAt: DateTime.tryParse(
-        (json['acknowledgedAt'] ?? json['AcknowledgedAt'] ?? '').toString(),
+        (json['acknowledgedAt'] ?? '').toString(),
       ),
-      acknowledgedBy: json['acknowledgedBy'] as String? ??
-          json['AcknowledgedBy'] as String?,
+      acknowledgedBy: json['acknowledgedBy'] as String?,
       resolvedAt: DateTime.tryParse(
-        (json['resolvedAt'] ?? json['ResolvedAt'] ?? '').toString(),
+        (json['resolvedAt'] ?? '').toString(),
       ),
-      resolvedBy:
-          json['resolvedBy'] as String? ?? json['ResolvedBy'] as String?,
-      resolutionNotes: json['resolutionNotes'] as String? ??
-          json['ResolutionNotes'] as String?,
+      resolvedBy: json['resolvedBy'] as String?,
+      resolutionNotes: json['resolutionNotes'] as String?,
       archivedAt: DateTime.tryParse(
-        (json['archivedAt'] ?? json['ArchivedAt'] ?? '').toString(),
+        (json['archivedAt'] ?? '').toString(),
       ),
-      archivedBy:
-          json['archivedBy'] as String? ?? json['ArchivedBy'] as String?,
-      assignedToUserId:
-          iOrNull(json['assignedToUserId'] ?? json['AssignedToUserId']),
-      assignedToName: json['assignedToName'] as String? ??
-          json['AssignedToName'] as String?,
+      archivedBy: json['archivedBy'] as String?,
+      assignedToUserId: iOrNull(json['assignedToUserId']),
+      assignedToName: json['assignedToName'] as String?,
       assignedAt: DateTime.tryParse(
-        (json['assignedAt'] ?? json['AssignedAt'] ?? '').toString(),
+        (json['assignedAt'] ?? '').toString(),
       ),
-      assignedBy:
-          json['assignedBy'] as String? ?? json['AssignedBy'] as String?,
-      canAcknowledge: json['canAcknowledge'] as bool? ??
-          json['CanAcknowledge'] as bool? ??
-          false,
-      canResolve:
-          json['canResolve'] as bool? ?? json['CanResolve'] as bool? ?? false,
-      canArchive:
-          json['canArchive'] as bool? ?? json['CanArchive'] as bool? ?? false,
-      canDelete:
-          json['canDelete'] as bool? ?? json['CanDelete'] as bool? ?? false,
-      canAssign:
-          json['canAssign'] as bool? ?? json['CanAssign'] as bool? ?? false,
+      assignedBy: json['assignedBy'] as String?,
+      canAcknowledge: json['canAcknowledge'] as bool? ?? false,
+      canResolve: json['canResolve'] as bool? ?? false,
+      canArchive: json['canArchive'] as bool? ?? false,
+      canDelete: json['canDelete'] as bool? ?? false,
+      canAssign: json['canAssign'] as bool? ?? false,
     );
   }
 

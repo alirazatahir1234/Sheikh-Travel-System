@@ -38,8 +38,8 @@ const TYPE_PILL: Record<string, [string, string]> = {
             <button type="button" class="close-x" aria-label="More actions" (click)="more.set(!more())"><sg-icon name="more" /></button>
             @if (more()) {
               <div class="pop menu" role="menu">
-                <a role="menuitem" [routerLink]="['/fleet-v2/vehicles', a.brief.vehicleId]">Open vehicle</a>
-                @if (a.brief.driverId) { <a role="menuitem" [routerLink]="['/fleet-v2/drivers', a.brief.driverId]">Open driver</a> }
+                <a role="menuitem" [routerLink]="['/vehicles', a.brief.vehicleId]">Open vehicle</a>
+                @if (a.brief.driverId) { <a role="menuitem" [routerLink]="['/drivers', a.brief.driverId]">Open driver</a> }
                 <button role="menuitem" type="button" (click)="copyLink(); more.set(false)">Copy link</button>
               </div>
             }
@@ -53,13 +53,13 @@ const TYPE_PILL: Record<string, [string, string]> = {
           }
 
           <div class="pair">
-            <a class="ent" [routerLink]="['/fleet-v2/vehicles', a.brief.vehicleId]">
+            <a class="ent" [routerLink]="['/vehicles', a.brief.vehicleId]">
               <span class="ico"><sg-icon name="truck" [size]="20" /></span>
               <span><span class="lbl">Vehicle</span><b class="blk">{{ a.brief.vehiclePlate }} · {{ a.vehicleModel }}</b><span class="muted s">{{ a.vehicleState }}</span></span>
             </a>
             <span class="swap" aria-hidden="true">⇄</span>
             @if (a.brief.driverId) {
-              <a class="ent" [routerLink]="['/fleet-v2/drivers', a.brief.driverId]">
+              <a class="ent" [routerLink]="['/drivers', a.brief.driverId]">
                 <span class="avatar soft" style="width:42px;height:42px">{{ a.driverInitials }}</span>
                 <span><span class="lbl">Driver</span><b class="blk">{{ a.brief.driverName }}</b><span class="muted s">{{ a.driverLicense }} · {{ a.driverNote }}</span></span>
               </a>
@@ -137,7 +137,7 @@ const TYPE_PILL: Record<string, [string, string]> = {
           }
         </div>
       } @else if (missing()) {
-        <div class="d-body body"><div class="empty">Assignment not found. <a routerLink="/fleet-v2/assignments">Back to timeline</a></div></div>
+        <div class="d-body body"><div class="empty">Assignment not found. <a routerLink="/fleet/assignments">Back to timeline</a></div></div>
       } @else { <div class="d-body body"><div class="skeleton" style="height:90px"></div><div class="skeleton" style="height:240px"></div></div> }
     </section>
 
@@ -267,7 +267,7 @@ export class AssignmentDetailDrawer {
   }
 
   @HostListener('document:keydown.escape') esc(): void { if (!this.extendOpen() && !this.transferOpen() && !this.cancelOpen()) this.close(); }
-  close(): void { void this.router.navigate(['/fleet-v2/assignments']); }
+  close(): void { void this.router.navigate(['/fleet/assignments']); }
 
   private done(msg: string): void { this.busy.set(false); this.toast.show(msg); this.tenant.version.update((v) => v + 1); }
 
@@ -299,7 +299,7 @@ export class AssignmentDetailDrawer {
     const a = this.a(); if (!a || !this.toDriver) return;
     this.busy.set(true);
     this.api.transfer(a.brief.id, this.toDriver, null, this.transferNote.trim() || undefined).subscribe({
-      next: (r) => { this.transferOpen.set(false); this.done(`Transferred · ${r.number} created`); void this.router.navigate(['/fleet-v2/assignments', r.id]); },
+      next: (r) => { this.transferOpen.set(false); this.done(`Transferred · ${r.number} created`); void this.router.navigate(['/fleet/assignments', r.id]); },
       error: () => this.busy.set(false),
     });
   }

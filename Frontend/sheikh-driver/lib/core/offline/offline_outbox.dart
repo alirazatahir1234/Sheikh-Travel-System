@@ -5,7 +5,7 @@ import 'offline_models.dart';
 const _boxName = 'offline_outbox';
 
 class OfflineOutbox {
-  static Box<Map>? _box;
+  static Box<Map<dynamic, dynamic>>? _box;
 
   static int? _ownerUserId;
   static int? _ownerTenantId;
@@ -21,7 +21,7 @@ class OfflineOutbox {
   static int? get ownerTenantId => _ownerTenantId;
 
   static Future<void> init() async {
-    _box = await Hive.openBox<Map>(_boxName);
+    _box = await Hive.openBox<Map<dynamic, dynamic>>(_boxName);
   }
 
   static String newId() {
@@ -33,9 +33,10 @@ class OfflineOutbox {
     required OfflineOpType type,
     required Map<String, dynamic> payload,
     List<String> filePaths = const [],
+    String? id,
   }) async {
     final op = OfflineOperation(
-      id: newId(),
+      id: id ?? newId(),
       type: type,
       payload: payload,
       filePaths: filePaths,

@@ -123,7 +123,7 @@ public class GetDriverTripsQueryHandler(
                 GoogleDirectionsUrl: DriverAppGeo.BuildGoogleMapsUrl(plat, plng, pickupAddr, dlat, dlng, dropAddr),
                 TripId: r.Id, BookingId: r.BookingId, Source: "Trip",
                 LifecycleStatus: r.Status, LifecycleStatusName: DriverTripLabels.Name(status),
-                NextActions: DriverTripLabels.NextActions(status)));
+                NextActions: DriverTripLabels.NextActions(status, r.ActualStart.HasValue)));
         }
 
         var bookingRows = await repository.GetLegacyBookingTripsAsync(driverId.Value, tenantId, cancellationToken);

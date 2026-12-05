@@ -5,6 +5,7 @@ import 'package:timezone/data/latest_10y.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../api/api_endpoints.dart';
+import '../api/api_response.dart';
 
 /// Platform default (Pakistan). Mirrors backend `Localization:DefaultTimeZone`; used until the
 /// company's timezone has loaded from `GET /tenants/branding` (`effectiveTimeZone`).
@@ -52,11 +53,15 @@ class TenantTime {
   /// Nested playback widgets pick it up without passing a zone through every constructor.
   static void setScreenTimeZone(String? zoneId) => _screen = isValid(zoneId) ? zoneId!.trim() : null;
 
-  @visibleForTesting
-  static void resetForTest() {
+  /// Back to the platform default; called when a session ends so the next
+  /// account does not see times in the previous company's zone.
+  static void reset() {
     _company = kDefaultTimeZone;
     _screen = null;
   }
+
+  @visibleForTesting
+  static void resetForTest() => reset();
 
   /// Explicit zone when valid, else the on-screen vehicle's zone, else the company zone.
   static String resolve(String? zoneId) => isValid(zoneId) ? zoneId!.trim() : (_screen ?? _company);
@@ -99,7 +104,8 @@ class TenantTime {
     try {
       final res = await dio.get<Map<String, dynamic>>(ApiEndpoints.tenantBranding);
       final body = res.data;
-      final data = body?['data'] ?? body?['Data'] ?? body;
+      if (ApiResponseParser.isExplicitFailure(body)) return;
+      final data = body?['data'] ?? body?['Data'];
       if (data is Map) {
         setCompanyTimeZone(
           (data['effectiveTimeZone'] ?? data['EffectiveTimeZone'] ?? data['timeZone'] ?? data['TimeZone'])

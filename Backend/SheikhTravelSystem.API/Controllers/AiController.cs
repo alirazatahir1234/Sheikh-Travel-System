@@ -6,6 +6,7 @@ using SheikhTravelSystem.Application.Common;
 using SheikhTravelSystem.Application.Common.Interfaces;
 using SheikhTravelSystem.Application.Features.AI.Commands;
 using SheikhTravelSystem.Application.Features.AI.Queries;
+using SheikhTravelSystem.Application.Features.Notifications.Commands;
 using SheikhTravelSystem.Infrastructure.Services.Ai;
 
 namespace SheikhTravelSystem.API.Controllers;
@@ -465,6 +466,16 @@ public class AiController(
         return Ok(new { registered = true });
     }
 
+    /// <summary>Sign-out: stop push to this phone for the caller only. Idempotent.</summary>
+    [HttpPost("device-tokens/unregister")]
+    public async Task<IActionResult> UnregisterDeviceToken([FromBody] UnregisterDeviceTokenRequest request, CancellationToken ct)
+    {
+        if (!TryResolveTenantId(out var tenantId, out var error))
+            return error!;
+        await Mediator.Send(new UnregisterDeviceTokenCommand(tenantId, UserId, request.Token), ct);
+        return Ok(new { unregistered = true });
+    }
+
     [HttpPost("presence/mobile-heartbeat")]
     public async Task<IActionResult> MobileHeartbeat(CancellationToken ct)
     {
@@ -575,3 +586,4 @@ public record AiChatRequest(
     int? PageVehicleId = null);
 public record AiLearningRequest(string EventType, string Action);
 public record RegisterDeviceTokenRequest(string Token, string? Platform = null, string? AppName = null);
+public record UnregisterDeviceTokenRequest(string Token);

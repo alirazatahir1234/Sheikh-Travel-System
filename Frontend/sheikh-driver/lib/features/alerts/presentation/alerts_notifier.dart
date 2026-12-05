@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../auth/data/auth_repository.dart';
+import '../../auth/data/session_scope.dart';
 import '../data/gps_alerts_api.dart';
 import '../domain/alert_display.dart';
 import '../domain/gps_alert_models.dart';
@@ -140,7 +140,12 @@ class AlertsState {
 
   String? get apiStatus => switch (statusTab) {
         FleetAlertStatusTab.resolved => 'resolved',
-        FleetAlertStatusTab.active => null,
+        // Filter on the server. A null status returned resolved and archived
+        // rows too, so with paging a page could be all-resolved and the Active
+        // tab showed "All clear" while open alerts sat on the next page.
+        // 'active' covers open alerts (acknowledgement is tracked separately,
+        // so an acknowledged-but-open alert keeps Status='active').
+        FleetAlertStatusTab.active => 'active',
       };
 
   AlertsState copyWith({
@@ -194,14 +199,25 @@ class AlertsState {
 }
 
 final alertsProvider =
-    AsyncNotifierProvider<AlertsNotifier, AlertsState>(AlertsNotifier.new);
+    AsyncNotifierProvider.autoDispose<AlertsNotifier, AlertsState>(
+        AlertsNotifier.new);
 
-class AlertsNotifier extends AsyncNotifier<AlertsState> {
+class AlertsNotifier extends AutoDisposeAsyncNotifier<AlertsState> {
   Timer? _searchDebounce;
+
+  /// Account this notifier loads for; null when signed out. A load started
+  /// under one account never lands after a switch.
+  String? _scope;
 
   @override
   Future<AlertsState> build() {
-    ref.onDispose(() => _searchDebounce?.cancel());
+    final scope = ref.keepAliveForSession();
+    _scope = scope;
+    ref.onDispose(() {
+      _scope = null;
+      _searchDebounce?.cancel();
+    });
+    if (scope == null) return Future.value(const AlertsState());
     return _load();
   }
 
@@ -221,7 +237,7 @@ class AlertsNotifier extends AsyncNotifier<AlertsState> {
     bool clearVehicleId = false,
     bool clearSeverityFilters = false,
   }) async {
-    if (!ref.read(authRepositoryProvider).isLoggedIn) {
+    if (_scope == null) {
       return const AlertsState();
     }
     final api = ref.read(gpsAlertsApiProvider);
@@ -306,12 +322,16 @@ class AlertsNotifier extends AsyncNotifier<AlertsState> {
   }
 
   Future<void> _run(Future<AlertsState> Function() loader) async {
+    final scope = _scope;
+    if (scope == null) return;
     final previous = state.valueOrNull;
     state = previous != null
         ? const AsyncLoading<AlertsState>()
             .copyWithPrevious(AsyncData(previous))
         : const AsyncLoading();
-    state = await AsyncValue.guard(loader);
+    final next = await AsyncValue.guard(loader);
+    if (scope != _scope) return;
+    state = next;
   }
 
   Future<void> refresh() => _run(() => _load(page: 1));
@@ -328,7 +348,7 @@ class AlertsNotifier extends AsyncNotifier<AlertsState> {
     state = AsyncData(cur.copyWith(searchQuery: query));
     _searchDebounce?.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 400), () {
-      _run(() => _load(searchQuery: query, page: 1));
+      unawaited(_run(() => _load(searchQuery: query, page: 1)));
     });
   }
 
@@ -504,6 +524,8 @@ class AlertsNotifier extends AsyncNotifier<AlertsState> {
     for (final id in demo) {
       await acknowledge(id);
     }
+    Object? lastError;
+    var failed = 0;
     if (real.isNotEmpty) {
       try {
         await ref.read(gpsAlertsApiProvider).bulkAcknowledge(real);
@@ -511,11 +533,19 @@ class AlertsNotifier extends AsyncNotifier<AlertsState> {
         for (final id in real) {
           try {
             await ref.read(gpsAlertsApiProvider).acknowledge(id);
-          } catch (_) {}
+          } catch (e) {
+            failed++;
+            lastError = e;
+          }
         }
       }
     }
     await refresh();
+    // Report a real failure instead of claiming success. Partial success still
+    // refreshes to the true state; a total failure surfaces the error.
+    if (lastError != null && failed == real.length) {
+      throw lastError;
+    }
   }
 
   Future<void> acknowledgeSelected() async {
@@ -551,6 +581,8 @@ class AlertsNotifier extends AsyncNotifier<AlertsState> {
         ),
       );
     }
+    Object? lastError;
+    var failed = 0;
     if (real.isNotEmpty) {
       try {
         await ref.read(gpsAlertsApiProvider).bulkAssign(
@@ -566,11 +598,17 @@ class AlertsNotifier extends AsyncNotifier<AlertsState> {
                   assignedToUserId: assignedToUserId,
                   assignedToName: name,
                 );
-          } catch (_) {}
+          } catch (e) {
+            failed++;
+            lastError = e;
+          }
         }
       }
     }
     await refresh();
+    if (lastError != null && failed == real.length) {
+      throw lastError;
+    }
   }
 
   Future<void> assignSelected({
@@ -623,7 +661,10 @@ class AlertsNotifier extends AsyncNotifier<AlertsState> {
 }
 
 final alertDetailProvider =
-    FutureProvider.family<GpsAlertEvent, int>((ref, id) {
+    FutureProvider.autoDispose.family<GpsAlertEvent, int>((ref, id) {
+  if (ref.keepAliveForSession() == null) {
+    return Future.error(StateError('Not signed in'));
+  }
   final local = ref.watch(alertsProvider).valueOrNull;
   if (local != null) {
     for (final e in local.demoEvents) {

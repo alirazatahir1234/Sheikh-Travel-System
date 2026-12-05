@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/drivers_api.dart';
 import '../domain/driver_models.dart';
+import '../../auth/data/session_scope.dart';
+import '../../../core/errors/error_handler.dart';
 
 enum DriverLicenseAlertFilter { none, expiring, expired }
 
@@ -19,6 +21,7 @@ class DriversHubState {
     this.search = '',
     this.statusFilter,
     this.licenseAlert = DriverLicenseAlertFilter.none,
+    this.loadError,
   });
 
   final DriverStats stats;
@@ -30,6 +33,10 @@ class DriversHubState {
   final String search;
   final String? statusFilter;
   final DriverLicenseAlertFilter licenseAlert;
+
+  /// Message when the driver list itself failed to load, so the screen shows an
+  /// error instead of an empty "No drivers yet".
+  final String? loadError;
 
   bool get hasActiveFilters =>
       search.trim().isNotEmpty ||
@@ -63,6 +70,8 @@ class DriversHubState {
     String? statusFilter,
     bool clearStatus = false,
     DriverLicenseAlertFilter? licenseAlert,
+    String? loadError,
+    bool clearLoadError = false,
   }) {
     return DriversHubState(
       stats: stats ?? this.stats,
@@ -72,18 +81,24 @@ class DriversHubState {
       search: search ?? this.search,
       statusFilter: clearStatus ? null : (statusFilter ?? this.statusFilter),
       licenseAlert: licenseAlert ?? this.licenseAlert,
+      loadError: clearLoadError ? null : (loadError ?? this.loadError),
     );
   }
 }
 
 final driversHubProvider =
-    AsyncNotifierProvider<DriversHubNotifier, DriversHubState>(
+    AsyncNotifierProvider.autoDispose<DriversHubNotifier, DriversHubState>(
   DriversHubNotifier.new,
 );
 
-class DriversHubNotifier extends AsyncNotifier<DriversHubState> {
+class DriversHubNotifier extends AutoDisposeAsyncNotifier<DriversHubState> {
   @override
-  Future<DriversHubState> build() => _load();
+  Future<DriversHubState> build() {
+    if (ref.keepAliveForSession() == null) {
+      return Future.value(const DriversHubState());
+    }
+    return _load();
+  }
 
   Future<DriversHubState> _load({
     String? status,
@@ -103,28 +118,16 @@ class DriversHubNotifier extends AsyncNotifier<DriversHubState> {
     List<DriverListItem> rankPool = const [];
     List<DriverRankItem> gpsRanking = const [];
     var rankingUnavailable = false;
+    String? loadError;
+    // When the list is unfiltered it is the same as the ranking pool, so fetch
+    // it once instead of hitting the endpoint twice.
+    final noFilter = effectiveStatus == null && licenseQuery == null;
 
-    await Future.wait([
+    final futures = <Future<void>>[
       () async {
         try {
           stats = await api.stats();
         } catch (_) {}
-      }(),
-      () async {
-        try {
-          drivers = await api.list(
-            status: effectiveStatus,
-            licenseExpiry: licenseQuery,
-          );
-        } catch (_) {}
-      }(),
-      () async {
-        // Unfiltered pool for Top Drivers (ERP-aligned client score).
-        try {
-          rankPool = await api.list(pageSize: 100);
-        } catch (_) {
-          rankingUnavailable = true;
-        }
       }(),
       () async {
         // GPS Analytics safety ranking — blended 60/40 with compliance.
@@ -134,7 +137,39 @@ class DriversHubNotifier extends AsyncNotifier<DriversHubState> {
           // Compliance-only fallback when GPS ranking is unavailable.
         }
       }(),
-    ]);
+    ];
+
+    if (noFilter) {
+      futures.add(() async {
+        try {
+          drivers = await api.list(pageSize: 100);
+          rankPool = drivers;
+        } catch (e) {
+          loadError = ErrorHandler.message(e);
+          rankingUnavailable = true;
+        }
+      }());
+    } else {
+      futures.add(() async {
+        try {
+          drivers = await api.list(
+            status: effectiveStatus,
+            licenseExpiry: licenseQuery,
+          );
+        } catch (e) {
+          loadError = ErrorHandler.message(e);
+        }
+      }());
+      futures.add(() async {
+        try {
+          rankPool = await api.list(pageSize: 100);
+        } catch (_) {
+          rankingUnavailable = true;
+        }
+      }());
+    }
+
+    await Future.wait(futures);
 
     final gpsById = {for (final r in gpsRanking) r.driverId: r};
     final ranking = rankingUnavailable
@@ -149,6 +184,7 @@ class DriversHubNotifier extends AsyncNotifier<DriversHubState> {
       search: search ?? prev?.search ?? '',
       statusFilter: effectiveStatus,
       licenseAlert: effectiveLicense,
+      loadError: loadError,
     );
   }
 
@@ -225,12 +261,16 @@ class DriversHubNotifier extends AsyncNotifier<DriversHubState> {
 }
 
 final driverDetailProvider =
-    FutureProvider.family<DriverDetail, int>((ref, id) {
+    FutureProvider.autoDispose.family<DriverDetail, int>((ref, id) {
+  if (ref.keepAliveForSessionFor(kDetailCacheTtl) == null) {
+    return Future.error(StateError('Not signed in'));
+  }
   return ref.read(driversApiProvider).getById(id);
 });
 
-final driverPerformanceProvider =
-    FutureProvider.family<DriverPerformanceSummary?, int>((ref, id) async {
+final driverPerformanceProvider = FutureProvider.autoDispose
+    .family<DriverPerformanceSummary?, int>((ref, id) async {
+  if (ref.keepAliveForSessionFor(kDetailCacheTtl) == null) return null;
   try {
     return await ref.read(driversApiProvider).performance(id);
   } catch (_) {
@@ -238,8 +278,9 @@ final driverPerformanceProvider =
   }
 });
 
-final driverViolationsProvider =
-    FutureProvider.family<List<DriverViolation>, int>((ref, id) async {
+final driverViolationsProvider = FutureProvider.autoDispose
+    .family<List<DriverViolation>, int>((ref, id) async {
+  if (ref.keepAliveForSessionFor(kDetailCacheTtl) == null) return const [];
   try {
     return await ref.read(driversApiProvider).violations(id);
   } catch (_) {
@@ -247,8 +288,9 @@ final driverViolationsProvider =
   }
 });
 
-final driverAttendanceProvider =
-    FutureProvider.family<List<DriverAttendanceRow>, int>((ref, id) async {
+final driverAttendanceProvider = FutureProvider.autoDispose
+    .family<List<DriverAttendanceRow>, int>((ref, id) async {
+  if (ref.keepAliveForSessionFor(kDetailCacheTtl) == null) return const [];
   try {
     return await ref.read(driversApiProvider).attendance(id);
   } catch (_) {
@@ -256,8 +298,9 @@ final driverAttendanceProvider =
   }
 });
 
-final driverDocumentsProvider =
-    FutureProvider.family<List<DriverDocumentItem>, int>((ref, id) async {
+final driverDocumentsProvider = FutureProvider.autoDispose
+    .family<List<DriverDocumentItem>, int>((ref, id) async {
+  if (ref.keepAliveForSessionFor(kDetailCacheTtl) == null) return const [];
   try {
     return await ref.read(driversApiProvider).documents(id);
   } catch (_) {

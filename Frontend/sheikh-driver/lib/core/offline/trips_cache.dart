@@ -5,7 +5,7 @@ const _tripsCacheBox = 'trips_cache';
 
 /// Last-known trip list for offline viewing.
 class TripsCache {
-  static Box? _box;
+  static Box<dynamic>? _box;
 
   static Future<void> init() async {
     _box = await Hive.openBox(_tripsCacheBox);
@@ -25,7 +25,7 @@ class TripsCache {
     final raw = _box?.get('items');
     if (raw is! List) return [];
     return raw
-        .whereType<Map>()
+        .whereType<Map<dynamic, dynamic>>()
         .map((e) => Map<String, dynamic>.from(e))
         .toList();
   }
@@ -39,6 +39,9 @@ class TripsCache {
     trip.forEach((key, value) {
       final k = key.toLowerCase();
       if (k.contains('cnic') || k.contains('nationalid')) return;
+      // Maps / directions URLs embed the exact lat,lng, which would defeat the
+      // coordinate rounding below — drop them rather than cache a doorstep.
+      if (k.contains('mapsurl') || k.contains('directionsurl')) return;
       if ((k.endsWith('latitude') || k.endsWith('longitude') ||
               k.endsWith('lat') || k.endsWith('lng')) &&
           value is num) {

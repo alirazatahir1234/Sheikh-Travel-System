@@ -31,8 +31,24 @@ public enum DriverTripAction
     Reject = 5
 }
 
-public record DriverAdvanceTripCommand(int Id, DriverTripAction Action, string? Reason = null)
+/// <summary>What the id in a driver trip action refers to.</summary>
+public enum DriverTripIdKind
+{
+    /// <summary>Older apps: try a trip id first, then a booking id.</summary>
+    Unknown = 0,
+    Trip = 1,
+    Booking = 2
+}
+
+/// <param name="Reason">Reject: the reason (required). Complete: optional driver remarks.</param>
+public record DriverAdvanceTripCommand(
+    int Id, DriverTripAction Action, string? Reason = null, DriverTripIdKind IdKind = DriverTripIdKind.Unknown)
     : IRequest<ApiResponse<bool>>;
+
+public static class DriverTripCodes
+{
+    public const string OnActiveTrip = "DRIVER_ON_ACTIVE_TRIP";
+}
 
 public class DriverAdvanceTripCommandValidator : AbstractValidator<DriverAdvanceTripCommand>
 {
@@ -44,6 +60,10 @@ public class DriverAdvanceTripCommandValidator : AbstractValidator<DriverAdvance
             .NotEmpty()
             .When(x => x.Action == DriverTripAction.Reject)
             .WithMessage("Rejection reason is required.");
+        // Trip status notes are NVARCHAR(500) and carry a "Driver:Complete — " prefix.
+        RuleFor(x => x.Reason)
+            .MaximumLength(400)
+            .WithMessage("Keep the note under 400 characters.");
     }
 }
 
@@ -65,7 +85,15 @@ public class DriverAdvanceTripCommandHandler(
             return ApiResponse<bool>.FailResponse("Driver identity required.");
 
         var tenantId = tenantContext.GetRequiredTenantId();
-        var trip = await repository.FindDriverTripAsync(request.Id, driverId.Value, tenantId, cancellationToken);
+        var trip = request.IdKind switch
+        {
+            DriverTripIdKind.Trip => await repository.GetTripRefAsync(request.Id, driverId.Value, tenantId, cancellationToken),
+            DriverTripIdKind.Booking => await repository.FindTripByBookingAsync(request.Id, driverId.Value, tenantId, cancellationToken),
+            _ => await repository.FindDriverTripAsync(request.Id, driverId.Value, tenantId, cancellationToken)
+        };
+
+        if (trip is null && request.IdKind == DriverTripIdKind.Trip)
+            return ApiResponse<bool>.FailResponse("Trip not found or not assigned to you.");
 
         if (trip is null)
         {
@@ -91,11 +119,13 @@ public class DriverAdvanceTripCommandHandler(
         DriverTripRef trip, DriverAdvanceTripCommand request, CancellationToken cancellationToken)
     {
         var current = (TripStatus)trip.Status;
-        var target = MapAction(current, request.Action);
+        var started = trip.ActualStart.HasValue;
+        var target = MapAction(current, request.Action, started);
         if (target is null)
         {
             if (request.Action == DriverTripAction.Accept &&
-                current is TripStatus.Started or TripStatus.AtPickup or TripStatus.Enroute)
+                (current is TripStatus.Started or TripStatus.AtPickup or TripStatus.Enroute
+                 || (current == TripStatus.Delayed && started)))
                 return ApiResponse<bool>.SuccessResponse(true, "Trip is already accepted.");
 
             if (request.Action == DriverTripAction.Arrived &&
@@ -119,6 +149,17 @@ public class DriverAdvanceTripCommandHandler(
             return ApiResponse<bool>.FailResponse(
                 $"Cannot transition from {DriverTripLabels.Name(current)} to {DriverTripLabels.Name(target.Value)}.");
 
+        if (request.Action == DriverTripAction.Accept)
+        {
+            // One trip at a time: finish the trip in progress before taking another.
+            var active = await repository.FindOtherActiveTripAsync(
+                currentUser.DriverId!.Value, tenantContext.GetRequiredTenantId(), trip.Id, cancellationToken);
+            if (active is not null)
+                return ApiResponse<bool>.FailResponse(
+                    "You are already on another trip. Complete it before accepting a new one.",
+                    code: DriverTripCodes.OnActiveTrip);
+        }
+
         if (request.Action == DriverTripAction.Reject)
         {
             var driverId = currentUser.DriverId!.Value;
@@ -128,7 +169,7 @@ public class DriverAdvanceTripCommandHandler(
 
         var result = await mediator.Send(
             new UpdateTripStatusCommand(
-                trip.Id, target.Value, Note: $"Driver:{request.Action}",
+                trip.Id, target.Value, Note: StatusNote(request),
                 CancellationReason: request.Action == DriverTripAction.Reject ? request.Reason : null),
             cancellationToken);
 
@@ -205,21 +246,37 @@ public class DriverAdvanceTripCommandHandler(
         }
     }
 
-    private static TripStatus? MapAction(TripStatus current, DriverTripAction action) => action switch
+    private static string StatusNote(DriverAdvanceTripCommand request)
     {
-        DriverTripAction.Accept when current is TripStatus.Scheduled
-            or TripStatus.DriverAssigned or TripStatus.VehicleAssigned or TripStatus.Delayed
-            => TripStatus.Started,
-        DriverTripAction.Arrived when current is TripStatus.Started or TripStatus.Delayed
-            => TripStatus.AtPickup,
-        DriverTripAction.Onboard when current is TripStatus.AtPickup or TripStatus.Started or TripStatus.Delayed
-            => TripStatus.Enroute,
-        DriverTripAction.Complete when current is TripStatus.Enroute or TripStatus.Started or TripStatus.Delayed
-            => TripStatus.Completed,
-        DriverTripAction.Reject when !TripLifecycle.IsTerminal(current)
-            => TripStatus.Cancelled,
-        _ => null
-    };
+        var note = $"Driver:{request.Action}";
+        if (request.Action == DriverTripAction.Complete && !string.IsNullOrWhiteSpace(request.Reason))
+            note += " — " + request.Reason.Trim();
+        return note;
+    }
+
+    /// <summary>
+    /// Driver action → target status. A Delayed trip is either not yet accepted (no ActualStart:
+    /// Accept/Reject only) or already under way (ActualStart set: Arrived/Onboard/Complete only),
+    /// so a driver can never cancel a trip in progress by "rejecting" it.
+    /// </summary>
+    internal static TripStatus? MapAction(TripStatus current, DriverTripAction action, bool started)
+    {
+        var notYetAccepted = current is TripStatus.Scheduled or TripStatus.DriverAssigned or TripStatus.VehicleAssigned
+            || (current == TripStatus.Delayed && !started);
+        var delayedUnderWay = current == TripStatus.Delayed && started;
+        return action switch
+        {
+            DriverTripAction.Accept when notYetAccepted => TripStatus.Started,
+            DriverTripAction.Reject when notYetAccepted => TripStatus.Cancelled,
+            DriverTripAction.Arrived when current is TripStatus.Started || delayedUnderWay
+                => TripStatus.AtPickup,
+            DriverTripAction.Onboard when current is TripStatus.AtPickup or TripStatus.Started || delayedUnderWay
+                => TripStatus.Enroute,
+            DriverTripAction.Complete when current is TripStatus.Enroute or TripStatus.Started || delayedUnderWay
+                => TripStatus.Completed,
+            _ => null
+        };
+    }
 }
 
 internal static class DriverTripLabels
@@ -240,7 +297,7 @@ internal static class DriverTripLabels
         _ => status.ToString()
     };
 
-    public static IReadOnlyList<string> NextActions(TripStatus status) => status switch
+    public static IReadOnlyList<string> NextActions(TripStatus status, bool started = false) => status switch
     {
         // Reject only before acceptance. After Started, drivers use Arrived → Onboard → Complete.
         TripStatus.Scheduled or TripStatus.DriverAssigned or TripStatus.VehicleAssigned
@@ -248,7 +305,9 @@ internal static class DriverTripLabels
         TripStatus.Started => ["Arrived", "Onboard"],
         TripStatus.AtPickup => ["Onboard"],
         TripStatus.Enroute => ["Complete"],
-        TripStatus.Delayed => ["Accept", "Arrived", "Onboard", "Complete", "Reject"],
+        // Delayed before acceptance behaves like Assigned; once under way, like Started.
+        TripStatus.Delayed when started => ["Arrived", "Onboard", "Complete"],
+        TripStatus.Delayed => ["Accept", "Reject"],
         _ => []
     };
 

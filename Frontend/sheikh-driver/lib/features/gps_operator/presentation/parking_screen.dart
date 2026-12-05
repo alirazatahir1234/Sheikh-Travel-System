@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,7 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../../core/errors/error_handler.dart';
 import '../../../shared/widgets/sg_ui.dart';
-import '../../fleet/data/fleet_api.dart';
+import '../data/geofence_api.dart';
 import '../../fleet/domain/fleet_models.dart';
 import '../../fleet/domain/gps_freshness.dart';
 import '../../fleet/presentation/fleet_hub_notifier.dart';
@@ -32,7 +33,7 @@ class _ParkingScreenState extends ConsumerState<ParkingScreen> {
   @override
   void initState() {
     super.initState();
-    _loadZones();
+    unawaited(_loadZones());
   }
 
   Future<void> _loadZones() async {
@@ -41,7 +42,8 @@ class _ParkingScreenState extends ConsumerState<ParkingScreen> {
       _zonesError = null;
     });
     try {
-      final rows = await ref.read(fleetApiProvider).getGeofences();
+      // GeofenceApi turns "add-on not enabled" into a readable message.
+      final rows = await ref.read(geofenceApiProvider).list();
       if (!mounted) return;
       setState(() {
         _zones = rows.where((g) => g.isActive && g.isParkingZone).toList()

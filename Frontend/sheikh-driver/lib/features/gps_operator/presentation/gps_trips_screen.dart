@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,6 +9,7 @@ import '../../../core/constants/app_theme.dart';
 import '../../../core/errors/error_handler.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import '../../../core/time/tenant_time.dart';
+import '../../../core/l10n/l10n.dart';
 
 class GpsTripSummary {
   const GpsTripSummary({
@@ -40,26 +42,17 @@ class GpsTripSummary {
 
     return GpsTripSummary(
       tripKey: json['tripKey']?.toString() ??
-          json['TripKey']?.toString() ??
-          json['id']?.toString() ??
-          '',
-      vehicleId: (json['vehicleId'] as num?)?.toInt() ??
-          (json['VehicleId'] as num?)?.toInt() ??
-          0,
+          json['id']?.toString() ?? '',
+      vehicleId: (json['vehicleId'] as num?)?.toInt() ?? 0,
       vehicleName: json['vehicleName'] as String? ??
-          json['VehicleName'] as String? ??
           json['plateNumber'] as String? ??
-          'Vehicle',
-      startAt: parseDt(json['startAt'] ?? json['StartAt'] ?? json['startTime']),
-      endAt: parseDt(json['endAt'] ?? json['EndAt'] ?? json['endTime']),
-      distanceKm: (json['distanceKm'] as num? ?? json['DistanceKm'] as num?)
-          ?.toDouble(),
-      maxSpeedKmh: (json['maxSpeedKmh'] as num? ?? json['MaxSpeedKmh'] as num?)
-          ?.toDouble(),
-      avgSpeedKmh: (json['avgSpeedKmh'] as num? ?? json['AvgSpeedKmh'] as num?)
-          ?.toDouble(),
-      durationMinutes:
-          (json['durationMinutes'] as num? ?? json['DurationMinutes'] as num?)
+          L10n.current.vehicleIdLabel,
+      startAt: parseDt(json['startAt'] ?? json['startTime']),
+      endAt: parseDt(json['endAt'] ?? json['endTime']),
+      distanceKm: (json['distanceKm'] as num?)?.toDouble(),
+      maxSpeedKmh: (json['maxSpeedKmh'] as num?)?.toDouble(),
+      avgSpeedKmh: (json['avgSpeedKmh'] as num?)?.toDouble(),
+      durationMinutes: (json['durationMinutes'] as num?)
               ?.toInt(),
     );
   }
@@ -82,7 +75,7 @@ class _GpsTripsScreenState extends ConsumerState<GpsTripsScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
   }
 
   (DateTime, DateTime) _window() {
@@ -140,7 +133,7 @@ class _GpsTripsScreenState extends ConsumerState<GpsTripsScreen> {
     return Scaffold(
       backgroundColor: context.sg.surface,
       appBar: AppBar(
-        title: const Text('GPS trips'),
+        title: Text(context.l10n.gpsTrips),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
@@ -156,11 +149,11 @@ class _GpsTripsScreenState extends ConsumerState<GpsTripsScreen> {
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               children: [
-                for (final opt in const [
-                  ('today', 'Today'),
-                  ('yesterday', 'Yesterday'),
-                  ('week', 'Weekly'),
-                  ('month', 'Monthly'),
+                for (final opt in [
+                  ('today', context.l10n.today2),
+                  ('yesterday', context.l10n.yesterday),
+                  ('week', context.l10n.weekly),
+                  ('month', context.l10n.monthly),
                 ])
                   Padding(
                     padding: const EdgeInsetsDirectional.only(end: 8),
@@ -169,7 +162,7 @@ class _GpsTripsScreenState extends ConsumerState<GpsTripsScreen> {
                       selected: _range == opt.$1,
                       onSelected: (_) {
                         setState(() => _range = opt.$1);
-                        _load();
+                        unawaited(_load());
                       },
                     ),
                   ),
@@ -182,11 +175,11 @@ class _GpsTripsScreenState extends ConsumerState<GpsTripsScreen> {
                 : _error != null
                     ? SgErrorView(message: _error!, onRetry: _load)
                     : _trips.isEmpty
-                        ? const SgEmptyState(
+                        ? SgEmptyState(
                             icon: Icons.route_outlined,
-                            title: 'No GPS trips in this range',
+                            title: context.l10n.noGpsTripsInThisRange,
                             subtitle:
-                                'Select another date range or pull to refresh.',
+                                context.l10n.selectAnotherDateRangeOrPull,
                           )
                         : RefreshIndicator(
                             onRefresh: _load,
@@ -244,15 +237,15 @@ class _GpsTripsScreenState extends ConsumerState<GpsTripsScreen> {
                                         children: [
                                           if (t.distanceKm != null)
                                             Text(
-                                              '${t.distanceKm!.toStringAsFixed(1)} km',
+                                              context.l10n.km2(t.distanceKm!.toStringAsFixed(1)),
                                               style: const TextStyle(
                                                   fontWeight: FontWeight.w600),
                                             ),
                                           if (t.durationMinutes != null)
-                                            Text('${t.durationMinutes} min'),
+                                            Text(context.l10n.min(t.durationMinutes ?? 0)),
                                           if (t.maxSpeedKmh != null)
                                             Text(
-                                              'max ${t.maxSpeedKmh!.toStringAsFixed(0)} km/h',
+                                              context.l10n.maxKmH(t.maxSpeedKmh!.toStringAsFixed(0)),
                                             ),
                                         ],
                                       ),

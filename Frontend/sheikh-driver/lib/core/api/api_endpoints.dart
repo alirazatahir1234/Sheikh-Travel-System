@@ -56,11 +56,12 @@ abstract class ApiEndpoints {
   static const notificationsRestore = '/driver-app/notifications/restore';
   static String notificationById(int id) => '/driver-app/notifications/$id';
   static const deviceToken = '/ai/device-tokens';
+  /// Sign-out: stop pushes for this user to this phone (body `{token}`).
+  static const deviceTokenUnregister = '/ai/device-tokens/unregister';
   static const mobileHeartbeat = '/ai/presence/mobile-heartbeat';
 
   // Timeline
   static const timeline = '/driver-app/timeline';
-  static const locationHistory = '/driver-app/location/history';
 
   // Settings
   static const changePassword = '/users/change-password';
@@ -77,11 +78,9 @@ abstract class ApiEndpoints {
   static const fatigueActive = '/driver-app/fatigue/active';
   static const fatigueSignal = '/driver-app/fatigue/signal';
   static String fatigueAck(int id) => '/driver-app/fatigue/$id/ack';
-  static String fatigueStatus(int id) => '/driver-app/fatigue/$id/status';
 
-  // Voice & offline sync
+  // Voice
   static const voiceCommands = '/driver-app/voice/commands';
-  static const syncBatch = '/driver-app/sync/batch';
 
   // Inspections
   static const inspectionTemplate = '/driver-app/inspection/template';
@@ -105,11 +104,6 @@ abstract class ApiEndpoints {
 
   // Device registration / security
   static const deviceRegister = '/driver-app/devices/register';
-
-  // GPS commands (device-level, anonymous)
-  static String pendingCommands(String uniqueId) =>
-      '/gps/commands/pending?uniqueId=$uniqueId';
-  static String completeCommand(int id) => '/gps/commands/$id/complete';
 
   /// ERP GPS Tracking module — same endpoint used by live map ETA.
   static const gpsEta = '/gps/eta';
@@ -238,7 +232,6 @@ abstract class ApiEndpoints {
   static String maintenanceRequestConvert(int id) =>
       '/Maintenance/requests/$id/convert';
   static const maintenanceRequestStats = '/Maintenance/requests/stats';
-  static const maintenanceAlerts = '/Maintenance/alerts';
   static const maintenanceComplianceSummary = '/Maintenance/compliance-summary';
   static const maintenanceSchedules = '/Maintenance/schedules';
   static String maintenanceScheduleWorkOrder(int id) =>

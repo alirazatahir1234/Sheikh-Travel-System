@@ -5,7 +5,6 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { EMPTY, of, throwError } from 'rxjs';
 import { AiAssistantQueryResponse, AiPlatformService } from '../../../core/services/ai-platform.service';
 import { AuthService } from '../../../core/services/auth.service';
-import { GpsTrackingService } from '../../../core/services/gps-tracking.service';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
 import { AiDockService } from '../services/ai-dock.service';
 import { AiAssistantResultComponent } from '../shared/ai-assistant-result/ai-assistant-result.component';
@@ -34,34 +33,22 @@ describe('AiDockComponent (cards, errors, technical tags)', () => {
     ...over
   });
 
-  function create(isAdmin: boolean, withFleetStatus = false): void {
+  function create(isAdmin: boolean): void {
     ai = jasmine.createSpyObj<AiPlatformService>('AiPlatformService', [
       'assistantQuery', 'assistantQueryWithFiles', 'chat', 'reportFailedAnswer', 'recordFeedback',
-      'getChatMessages', 'getPendingAction', 'cancelPendingAction', 'listChatSessions'
+      'getChatMessages', 'getPendingAction', 'cancelPendingAction'
     ]);
-    ai.listChatSessions.and.returnValue(of([]));
     toast = jasmine.createSpyObj<UiToastService>('UiToastService', ['success', 'error']);
-    const providers: unknown[] = [
-      provideRouter([]),
-      provideNoopAnimations(),
-      { provide: AiPlatformService, useValue: ai },
-      { provide: UiToastService, useValue: toast },
-      { provide: AuthService, useValue: { hasPermission: (p: string) => isAdmin && p === 'Ai.Manage' } },
-      { provide: AiDockService, useValue: { answerLanguage: 'en', answerLanguage$: of('en'), questions$: EMPTY, setLanguage: () => {} } }
-    ];
-    if (withFleetStatus) {
-      providers.push({
-        provide: GpsTrackingService,
-        useValue: {
-          getFleetStatusLocal: () => of({
-            totalVehicles: 24, online: 18, offline: 6, moving: 9, idle: 4, parked: 5, neverSeen: 0, sos: 0, alertsToday: 2
-          })
-        }
-      });
-    }
     TestBed.configureTestingModule({
       imports: [AiDockComponent],
-      providers: providers as never[]
+      providers: [
+        provideRouter([]),
+        provideNoopAnimations(),
+        { provide: AiPlatformService, useValue: ai },
+        { provide: UiToastService, useValue: toast },
+        { provide: AuthService, useValue: { hasPermission: (p: string) => isAdmin && p === 'Ai.Manage' } },
+        { provide: AiDockService, useValue: { answerLanguage: 'en', answerLanguage$: of('en'), questions$: EMPTY, setLanguage: () => {} } }
+      ]
     });
     TestBed.overrideComponent(AiDockComponent, {
       remove: { imports: [AiAssistantResultComponent] },
@@ -148,83 +135,5 @@ describe('AiDockComponent (cards, errors, technical tags)', () => {
     ai.assistantQuery.and.returnValue(throwError(() => ({ status: 500 })));
     ask('Alerts today');
     expect(fixture.nativeElement.querySelector('.err-card')).not.toBeNull();
-  });
-
-  it('auto-focuses the composer and scrolls to the bottom when the user starts typing', async () => {
-    create(false);
-    ai.assistantQuery.and.returnValue(of(answer()));
-    ask('First question');
-    await fixture.whenStable();
-
-    const host = fixture.nativeElement as HTMLElement;
-    const composer = host.querySelector('#sg-ai-ask') as HTMLTextAreaElement;
-    const scroller = host.querySelector('.dock__scroll') as HTMLDivElement;
-
-    Object.defineProperty(scroller, 'scrollHeight', { value: 640, configurable: true });
-    Object.defineProperty(scroller, 'clientHeight', { value: 200, configurable: true });
-    scroller.scrollTop = 0;
-    composer.blur();
-    expect(document.activeElement).not.toBe(composer);
-
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'h', bubbles: true, cancelable: true }));
-    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-
-    expect(document.activeElement).toBe(composer);
-    expect(scroller.scrollTop).toBe(640);
-  });
-
-  it('scrolls to the latest message when typing in the composer without stealing focus from other inputs', async () => {
-    create(false);
-    ai.assistantQuery.and.returnValue(of(answer()));
-    ask('First question');
-    await fixture.whenStable();
-
-    const host = fixture.nativeElement as HTMLElement;
-    const composer = host.querySelector('#sg-ai-ask') as HTMLTextAreaElement;
-    const scroller = host.querySelector('.dock__scroll') as HTMLDivElement;
-
-    Object.defineProperty(scroller, 'scrollHeight', { value: 800, configurable: true });
-    Object.defineProperty(scroller, 'clientHeight', { value: 220, configurable: true });
-    scroller.scrollTop = 40;
-    scroller.dispatchEvent(new Event('scroll'));
-
-    composer.focus();
-    composer.value = 'Meri gaari kahan hai';
-    composer.dispatchEvent(new Event('input'));
-    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-
-    expect(scroller.scrollTop).toBe(800);
-
-    // Typing inside another input (e.g. search bar) must not jump focus into the AI composer.
-    const externalInput = document.createElement('input');
-    document.body.appendChild(externalInput);
-    try {
-      externalInput.focus();
-      externalInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true, cancelable: true }));
-      expect(document.activeElement).toBe(externalInput);
-    } finally {
-      externalInput.remove();
-    }
-  });
-
-  it('renders crisp SVG icons in header buttons, shows live fleet overview, and opens chat history', () => {
-    create(false, true);
-    const host = fixture.nativeElement as HTMLElement;
-
-    const headButtons = Array.from(host.querySelectorAll<HTMLButtonElement>('.dock__head-btn'));
-    expect(headButtons.length).toBe(4);
-    headButtons.forEach(btn => {
-      expect(btn.querySelector('svg')).not.toBeNull();
-      expect(btn.getAttribute('aria-label')).toBeTruthy();
-    });
-
-    const statValues = Array.from(host.querySelectorAll('.fleet-stat__value')).map(e => e.textContent?.trim());
-    expect(statValues).toEqual(['24', '18']);
-
-    // History button toggles recent conversations drawer
-    headButtons[0].click();
-    fixture.detectChanges();
-    expect(host.querySelector('.history-pane')).not.toBeNull();
-    expect(ai.listChatSessions).toHaveBeenCalled();
   });
 });

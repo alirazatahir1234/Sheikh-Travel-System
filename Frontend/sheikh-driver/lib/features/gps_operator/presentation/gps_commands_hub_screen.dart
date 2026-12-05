@@ -7,6 +7,7 @@ import '../../fleet/presentation/fleet_hub_notifier.dart';
 import '../../fleet/presentation/vehicle_commands_sheet.dart';
 import '../../../shared/widgets/sg_brand_loader.dart';
 import '../../../core/errors/error_handler.dart';
+import '../../../core/l10n/l10n.dart';
 
 class GpsCommandsHubScreen extends ConsumerWidget {
   const GpsCommandsHubScreen({super.key});
@@ -18,15 +19,15 @@ class GpsCommandsHubScreen extends ConsumerWidget {
       return Scaffold(
         backgroundColor: const Color(0xFFF2F7F6),
         appBar: AppBar(
-          title: const Text('GPS Commands'),
+          title: Text(context.l10n.gpsCommands2),
           backgroundColor: AppColors.primary,
           foregroundColor: Colors.white,
         ),
-        body: const Center(
+        body: Center(
           child: Padding(
-            padding: EdgeInsets.all(24),
+            padding: const EdgeInsets.all(24),
             child: Text(
-              'Device commands are restricted to Super Admin.',
+              context.l10n.deviceCommandsAreRestrictedToSuper,
               textAlign: TextAlign.center,
             ),
           ),
@@ -51,21 +52,21 @@ class GpsCommandsHubScreen extends ConsumerWidget {
                 colors: [AppColors.primary, AppColors.primaryDark],
               ),
             ),
-            child: const Column(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'GPS Commands',
-                  style: TextStyle(
+                  context.l10n.gpsCommands2,
+                  style: const TextStyle(
                     color: Colors.white,
                     fontSize: 24,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
-                SizedBox(height: 4),
+                const SizedBox(height: 4),
                 Text(
-                  'Select a vehicle to manage GPS commands remotely.',
-                  style: TextStyle(color: Color(0xFFE0F2F1), fontSize: 13.5),
+                  context.l10n.selectVehicleToManageGpsCommands,
+                  style: const TextStyle(color: Color(0xFFE0F2F1), fontSize: 13.5),
                 ),
               ],
             ),
@@ -77,7 +78,7 @@ class GpsCommandsHubScreen extends ConsumerWidget {
               data: (hub) {
                 final vehicles = hub.locations;
                 if (vehicles.isEmpty) {
-                  return const Center(child: Text('No vehicles with GPS'));
+                  return Center(child: Text(context.l10n.noVehiclesWithGps));
                 }
                 return ListView.separated(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
@@ -185,7 +186,7 @@ class _VehiclePickCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
-                  online ? 'Online' : 'Offline',
+                  online ? context.l10n.online : context.l10n.offline,
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,

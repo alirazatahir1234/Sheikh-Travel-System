@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,6 +6,8 @@ import '../../../core/constants/app_theme.dart';
 import '../../../core/navigation/fleet_nav_config.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import '../../auth/data/auth_repository.dart';
+import '../../../core/l10n/l10n.dart';
+import '../../../core/l10n/ui_text.dart';
 
 class MoreScreen extends ConsumerWidget {
   const MoreScreen({super.key});
@@ -21,12 +24,12 @@ class MoreScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: context.sg.surface,
-      appBar: AppBar(title: const Text('More')),
+      appBar: AppBar(title: Text(context.l10n.more)),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
           Text(
-            'Hello, ${session.displayName.split(' ').first}',
+            context.l10n.hello(session.displayName.split(' ').first),
             style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                   color: context.sg.textPrimary,
                   fontWeight: FontWeight.w800,
@@ -43,11 +46,11 @@ class MoreScreen extends ConsumerWidget {
               if (operatorShell)
                 'GPS operations'
               else if (session.isOwnerTracking)
-                'Owner tracking'
+                context.l10n.ownerTracking
               else if (session.isDriverOnly)
-                'Driver'
+                context.l10n.driver
               else
-                'Fleet operations',
+                context.l10n.fleetOperations,
             ].join(' · '),
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   color: context.sg.textSecondary,
@@ -57,11 +60,15 @@ class MoreScreen extends ConsumerWidget {
           GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 3,
               mainAxisSpacing: 12,
               crossAxisSpacing: 12,
-              childAspectRatio: 0.92,
+              // A fixed aspect ratio overflowed the icon + label at larger text
+              // sizes; grow the tile height with the text scale instead.
+              mainAxisExtent:
+                  (116 * MediaQuery.textScalerOf(context).scale(1))
+                      .clamp(116.0, 188.0),
             ),
             itemCount: entries.length,
             itemBuilder: (context, index) {
@@ -76,7 +83,7 @@ class MoreScreen extends ConsumerWidget {
                   if (FleetNavConfig.isShellRoute(entry.route)) {
                     context.go(entry.route);
                   } else {
-                    context.push(entry.route);
+                    unawaited(context.push(entry.route));
                   }
                 },
               );
@@ -88,7 +95,7 @@ class MoreScreen extends ConsumerWidget {
   }
 
   void _showComingSoon(BuildContext context, MoreMenuEntry entry) {
-    showModalBottomSheet<void>(
+    unawaited(showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
       builder: (ctx) => Padding(
@@ -99,7 +106,7 @@ class MoreScreen extends ConsumerWidget {
             Icon(entry.icon, size: 40, color: AppColors.primary),
             const SizedBox(height: 12),
             Text(
-              entry.label,
+              trUi(context.l10n, entry.label),
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
@@ -108,13 +115,13 @@ class MoreScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'This feature is coming soon.',
+              context.l10n.thisFeatureIsComingSoon,
               style: TextStyle(color: ctx.sg.textSecondary),
             ),
           ],
         ),
       ),
-    );
+    ));
   }
 }
 
@@ -154,7 +161,7 @@ class _MoreTile extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  entry.label,
+                  trUi(context.l10n, entry.label),
                   textAlign: TextAlign.center,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -205,7 +212,7 @@ class ComingSoonScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'This feature is coming soon.',
+                  context.l10n.thisFeatureIsComingSoon,
                   style: TextStyle(color: context.sg.textSecondary),
                 ),
               ],

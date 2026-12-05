@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
@@ -13,6 +14,7 @@ import '../data/geofence_api.dart';
 import '../domain/geofence_models.dart';
 import 'geofence_detail_sheet.dart';
 import 'geofence_editor_screen.dart';
+import '../../../core/l10n/l10n.dart';
 
 enum _ZoneView { list, map }
 
@@ -41,7 +43,7 @@ class _GeofenceOperatorScreenState
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
   }
 
   @override
@@ -111,16 +113,16 @@ class _GeofenceOperatorScreenState
     final saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute(builder: (_) => GeofenceEditorScreen(existing: existing)),
     );
-    if (saved == true) _load();
+    if (saved == true) unawaited(_load());
   }
 
   void _openDetails(GpsGeofenceItem g) {
-    showGeofenceDetailSheet(
+    unawaited(showGeofenceDetailSheet(
       context,
       zone: g,
       canManage: _canManage,
       onEdit: () => _openEditor(g),
-    );
+    ));
   }
 
   void _fitMap() {
@@ -146,7 +148,7 @@ class _GeofenceOperatorScreenState
       }
     }
     if (minLat == null) return;
-    map.animateCamera(
+    unawaited(map.animateCamera(
       CameraUpdate.newLatLngBounds(
         LatLngBounds(
           southwest: LatLng(minLat!, minLng!),
@@ -154,7 +156,7 @@ class _GeofenceOperatorScreenState
         ),
         48,
       ),
-    );
+    ));
   }
 
   @override
@@ -168,11 +170,11 @@ class _GeofenceOperatorScreenState
     return Scaffold(
       backgroundColor: context.sg.surface,
       appBar: AppBar(
-        title: const Text('Geofences'),
+        title: Text(context.l10n.geofences),
         actions: [
           if (_disabledMessage == null)
             IconButton(
-              tooltip: _view == _ZoneView.list ? 'Map view' : 'List view',
+              tooltip: _view == _ZoneView.list ? context.l10n.mapView : context.l10n.listView,
               onPressed: () => setState(() => _view =
                   _view == _ZoneView.list ? _ZoneView.map : _ZoneView.list),
               icon: Icon(
@@ -182,7 +184,7 @@ class _GeofenceOperatorScreenState
               ),
             ),
           IconButton(
-            tooltip: 'Refresh',
+            tooltip: context.l10n.refresh,
             onPressed: _load,
             icon: const Icon(Icons.refresh_rounded),
           ),
@@ -192,15 +194,15 @@ class _GeofenceOperatorScreenState
           ? FloatingActionButton.extended(
               onPressed: () => _openEditor(),
               icon: const Icon(Icons.add_location_alt_outlined),
-              label: const Text('New zone'),
+              label: Text(context.l10n.newZone),
             )
           : null,
       body: _disabledMessage != null
           ? SgEmptyState(
               icon: Icons.lock_outline_rounded,
-              title: 'Geofencing add-on not enabled',
+              title: context.l10n.geofencingAddOnNotEnabled,
               subtitle: _disabledMessage,
-              actionLabel: 'Check again',
+              actionLabel: context.l10n.checkAgain,
               onAction: _load,
             )
           : Column(
@@ -237,7 +239,7 @@ class _GeofenceOperatorScreenState
           selected: value == current,
           onSelected: (_) {
             set(value);
-            _load();
+            unawaited(_load());
           },
         ),
       );
@@ -257,7 +259,7 @@ class _GeofenceOperatorScreenState
                   onSubmitted: (_) => _load(),
                   decoration: InputDecoration(
                     isDense: true,
-                    hintText: 'Search zones',
+                    hintText: context.l10n.searchZones,
                     prefixIcon: const Icon(Icons.search_rounded),
                     border: const OutlineInputBorder(),
                     suffixIcon: _search.text.isEmpty
@@ -266,7 +268,7 @@ class _GeofenceOperatorScreenState
                             icon: const Icon(Icons.close_rounded),
                             onPressed: () {
                               _search.clear();
-                              _load();
+                              unawaited(_load());
                             },
                           ),
                   ),
@@ -277,13 +279,13 @@ class _GeofenceOperatorScreenState
                 child: DropdownButtonFormField<int?>(
                   initialValue: _vehicleId,
                   isExpanded: true,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     isDense: true,
-                    labelText: 'Vehicle',
-                    border: OutlineInputBorder(),
+                    labelText: context.l10n.vehicleIdLabel,
+                    border: const OutlineInputBorder(),
                   ),
                   items: [
-                    const DropdownMenuItem(value: null, child: Text('All')),
+                    DropdownMenuItem(value: null, child: Text(context.l10n.all)),
                     ...vehicles.map(
                       (v) => DropdownMenuItem(
                         value: v.vehicleId,
@@ -297,7 +299,7 @@ class _GeofenceOperatorScreenState
                   ],
                   onChanged: (v) {
                     setState(() => _vehicleId = v);
-                    _load();
+                    unawaited(_load());
                   },
                 ),
               ),
@@ -308,14 +310,14 @@ class _GeofenceOperatorScreenState
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                chip<String?>('All shapes', null, _areaType, (v) => _areaType = v),
-                chip<String?>('Circle', 'circle', _areaType, (v) => _areaType = v),
-                chip<String?>('Polygon', 'polygon', _areaType, (v) => _areaType = v),
-                chip<String?>('Rectangle', 'rectangle', _areaType, (v) => _areaType = v),
+                chip<String?>(context.l10n.allShapes, null, _areaType, (v) => _areaType = v),
+                chip<String?>(context.l10n.circle, 'circle', _areaType, (v) => _areaType = v),
+                chip<String?>(context.l10n.polygon, 'polygon', _areaType, (v) => _areaType = v),
+                chip<String?>(context.l10n.rectangle, 'rectangle', _areaType, (v) => _areaType = v),
                 const SizedBox(width: 8),
-                chip<bool?>('Any status', null, _isActive, (v) => _isActive = v),
-                chip<bool?>('Active', true, _isActive, (v) => _isActive = v),
-                chip<bool?>('Inactive', false, _isActive, (v) => _isActive = v),
+                chip<bool?>(context.l10n.anyStatus, null, _isActive, (v) => _isActive = v),
+                chip<bool?>(context.l10n.active, true, _isActive, (v) => _isActive = v),
+                chip<bool?>(context.l10n.inactive, false, _isActive, (v) => _isActive = v),
               ],
             ),
           ),
@@ -331,10 +333,10 @@ class _GeofenceOperatorScreenState
     if (_rows.isEmpty) {
       return SgEmptyState(
         icon: Icons.fence_outlined,
-        title: 'No geofences match',
+        title: context.l10n.noGeofencesMatch,
         subtitle: _canManage
-            ? 'Adjust the filters or tap "New zone" to draw one.'
-            : 'Adjust the filters, or ask an admin to create zones.',
+            ? context.l10n.adjustFiltersOrTapNewZone
+            : context.l10n.adjustFiltersOrAskAdminTo,
       );
     }
     return RefreshIndicator(
@@ -359,7 +361,7 @@ class _GeofenceOperatorScreenState
     final insideCount =
         _states.where((s) => s.geofenceId == g.id && s.isInside).length;
     final shape = g.isCircle
-        ? 'Circle · ${g.radiusMeters.toStringAsFixed(0)} m'
+        ? context.l10n.circleM(g.radiusMeters.toStringAsFixed(0))
         : (g.areaType.toLowerCase().contains('rect') ? 'Rectangle' : 'Polygon');
     final subtitle = [
       shape,
@@ -389,7 +391,7 @@ class _GeofenceOperatorScreenState
           style: TextStyle(color: p.textSecondary),
         ),
         trailing: !g.isActive
-            ? StatusBadge('Inactive', color: p.textMuted)
+            ? StatusBadge(context.l10n.inactive, color: p.textMuted)
             : status == null
                 ? Icon(Icons.chevron_right_rounded, color: p.textMuted)
                 : StatusBadge(
@@ -492,7 +494,7 @@ class _GeofenceOperatorScreenState
             top: 12,
             child: SgCard(
               child: Text(
-                'No geofences match the current filters.',
+                context.l10n.noGeofencesMatchCurrentFilters,
                 style: TextStyle(color: context.sg.textSecondary),
               ),
             ),
@@ -513,9 +515,8 @@ class _GeofenceOperatorScreenState
       lng: v.longitude!,
       fences: _rows.where((g) => g.isActive).toList(),
     );
-    if (nearest == null) return 'Not inside any zone · $fresh';
-    return 'Not inside any zone · nearest circle ${nearest.name} '
-        '(${nearest.distanceMeters.toStringAsFixed(0)} m) · $fresh';
+    if (nearest == null) return context.l10n.notInsideAnyZone(fresh);
+    return context.l10n.notInsideAnyZoneNearestCircle(nearest.name, nearest.distanceMeters.toStringAsFixed(0), fresh);
   }
 }
 
@@ -530,6 +531,6 @@ class _ZoneStatus {
           geofenceStaleAfter;
 
   String get label => stale
-      ? (inside ? 'Inside · stale' : 'Outside · stale')
-      : (inside ? 'Inside' : 'Outside');
+      ? (inside ? 'Inside · stale' : L10n.current.outsideStale)
+      : (inside ? L10n.current.inside : L10n.current.outside);
 }

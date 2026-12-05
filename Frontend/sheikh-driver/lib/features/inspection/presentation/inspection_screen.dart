@@ -11,6 +11,7 @@ import '../../../core/constants/app_theme.dart';
 import '../../../shared/widgets/sg_keyboard_fields.dart';
 import '../data/inspection_api.dart';
 import '../domain/inspection_models.dart';
+import '../../../core/l10n/l10n.dart';
 
 final _templateProvider = FutureProvider.autoDispose<InspectionTemplate>(
   (ref) => ref.read(inspectionApiProvider).getTemplate(),
@@ -52,15 +53,15 @@ class _InspectionScreenState extends ConsumerState<InspectionScreen>
     return Scaffold(
       backgroundColor: context.sg.surface,
       appBar: AppBar(
-        title: const Text('Vehicle Inspection'),
+        title: Text(context.l10n.vehicleInspection),
         bottom: TabBar(
           controller: _tabs,
           labelColor: AppColors.primary,
           unselectedLabelColor: context.sg.textSecondary,
           indicatorColor: AppColors.primary,
-          tabs: const [
-            Tab(text: 'New check'),
-            Tab(text: 'History'),
+          tabs: [
+            Tab(text: context.l10n.newCheck),
+            Tab(text: context.l10n.attendanceHistory),
           ],
         ),
       ),
@@ -105,178 +106,6 @@ class _NewInspectionTabState extends ConsumerState<_NewInspectionTab> {
     super.dispose();
   }
 
-  /// Section label icons per Stitch Teal Velocity design.
-  static const _sectionIcons = <String, IconData>{
-    'Exterior & Glass': Icons.directions_car_outlined,
-    'Cabin & Chauffeur Protocol': Icons.airline_seat_recline_extra_outlined,
-    'Mechanical & Safety': Icons.build_outlined,
-    'Compliance & Verification': Icons.verified_user_outlined,
-    'General': Icons.checklist_rounded,
-  };
-
-  List<Widget> _buildGroupedChecklist(
-    BuildContext context,
-    InspectionTemplate template,
-  ) {
-    final groups = groupByCategory(template.items);
-    final widgets = <Widget>[];
-    var sectionIndex = 0;
-    final sectionLabels = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
-
-    for (final entry in groups.entries) {
-      final category = entry.key;
-      final items = entry.value;
-      final checked = items.where((i) =>
-          _results[i.key]?.status == 'Pass').length;
-      final label = sectionIndex < sectionLabels.length
-          ? sectionLabels[sectionIndex]
-          : '${sectionIndex + 1}';
-      final icon = _sectionIcons[category] ?? Icons.checklist_rounded;
-
-      // Section header
-      widgets.add(
-        Container(
-          margin: EdgeInsets.only(bottom: 8, top: sectionIndex > 0 ? 12 : 0),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            color: AppColors.primary.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(AppRadii.sm),
-          ),
-          child: Row(
-            children: [
-              Icon(icon, size: 18, color: AppColors.primary),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  '$label. $category',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: context.sg.textPrimary,
-                  ),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: checked == items.length
-                      ? AppColors.success.withValues(alpha: 0.15)
-                      : AppColors.chipBg,
-                  borderRadius: BorderRadius.circular(AppRadii.pill),
-                ),
-                child: Text(
-                  '$checked / ${items.length} Checked',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: checked == items.length
-                        ? AppColors.success
-                        : context.sg.textSecondary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-
-      // Items in this section
-      for (final item in items) {
-        final result = _results[item.key]!;
-        final isPassed = result.status == 'Pass';
-        widgets.add(
-          Card(
-            margin: const EdgeInsets.only(bottom: 6),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        isPassed
-                            ? Icons.check_box_rounded
-                            : Icons.check_box_outline_blank_rounded,
-                        color: isPassed
-                            ? AppColors.success
-                            : context.sg.textMuted,
-                        size: 20,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          item.required ? '${item.label} *' : item.label,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 14,
-                          ),
-                        ),
-                      ),
-                      // Status badge
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: _statusBadgeColor(result.status)
-                              .withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(AppRadii.pill),
-                        ),
-                        child: Text(
-                          result.status.toUpperCase(),
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            color: _statusBadgeColor(result.status),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (item.description != null) ...[
-                    const SizedBox(height: 4),
-                    Padding(
-                      padding: const EdgeInsets.only(left: 28),
-                      child: Text(
-                        item.description!,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: context.sg.textSecondary,
-                        ),
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 8),
-                  SegmentedButton<String>(
-                    segments: const [
-                      ButtonSegment(value: 'Pass', label: Text('Pass')),
-                      ButtonSegment(value: 'Warning', label: Text('Warn')),
-                      ButtonSegment(value: 'Fail', label: Text('Fail')),
-                    ],
-                    selected: {result.status},
-                    onSelectionChanged: (s) =>
-                        setState(() => result.status = s.first),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      }
-      sectionIndex++;
-    }
-    return widgets;
-  }
-
-  Color _statusBadgeColor(String status) => switch (status) {
-        'Pass' => AppColors.success,
-        'Warning' => AppColors.warning,
-        'Fail' => AppColors.error,
-        _ => AppColors.primary,
-      };
-
   void _ensureResults(InspectionTemplate template) {
     for (final item in template.items) {
       _results.putIfAbsent(
@@ -315,14 +144,14 @@ class _NewInspectionTabState extends ConsumerState<_NewInspectionTab> {
   Future<void> _submit(InspectionTemplate template) async {
     if (_vehicleId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Select a vehicle')),
+        SnackBar(content: Text(context.l10n.selectVehicle)),
       );
       return;
     }
     for (final item in template.items.where((i) => i.required)) {
       if (!_results.containsKey(item.key)) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Complete: ${item.label}')),
+          SnackBar(content: Text(context.l10n.complete(item.label))),
         );
         return;
       }
@@ -346,8 +175,8 @@ class _NewInspectionTabState extends ConsumerState<_NewInspectionTab> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(id == 0
-              ? 'Inspection saved offline — will sync when online'
-              : 'Inspection submitted'),
+              ? context.l10n.inspectionSavedOfflineWillSyncWhen
+              : context.l10n.inspectionSubmitted),
           backgroundColor: id == 0 ? AppColors.warning : AppColors.success,
         ),
       );
@@ -401,16 +230,16 @@ class _NewInspectionTabState extends ConsumerState<_NewInspectionTab> {
               error: (e, _) => Text(ErrorHandler.message(e)),
               data: (vehicles) {
                 if (vehicles.isEmpty) {
-                  return const Text(
-                    'No vehicles available. Assign a vehicle to a trip first.',
-                    style: TextStyle(color: AppColors.error),
+                  return Text(
+                    context.l10n.noVehiclesAvailableAssignVehicleTo,
+                    style: const TextStyle(color: AppColors.error),
                   );
                 }
                 _vehicleId ??= vehicles.first.id;
                 return DropdownMenu<int>(
                   width: double.infinity,
                   initialSelection: _vehicleId,
-                  label: const Text('Vehicle'),
+                  label: Text(context.l10n.vehicleIdLabel),
                   dropdownMenuEntries: vehicles
                       .map(
                           (v) => DropdownMenuEntry(value: v.id, label: v.label))
@@ -424,68 +253,46 @@ class _NewInspectionTabState extends ConsumerState<_NewInspectionTab> {
             const SizedBox(height: 12),
             SgSheetAmountFormField(
               controller: _odometerCtrl,
-              label: 'Odometer reading',
+              label: context.l10n.odometerReading2,
               unit: 'km',
               allowDecimal: false,
               helperExample: 'e.g. 45210',
             ),
             const SizedBox(height: 16),
-            // Progress bar
-            Builder(builder: (context) {
-              final total = template.items.length;
-              final checked = _results.values.where((r) => r.status == 'Pass').length;
-              final pct = total > 0 ? (checked / total * 100).round() : 0;
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+            Text(context.l10n.checklist,
+                style: const TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            ...template.items.map((item) {
+              final result = _results[item.key]!;
+              return Card(
+                margin: const EdgeInsets.only(bottom: 8),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '$checked of $total Checked',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: context.sg.textPrimary,
-                        ),
+                        item.required ? '${item.label} *' : item.label,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
-                      Text(
-                        '  (${total - checked} remaining)',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: context.sg.textSecondary,
-                        ),
-                      ),
-                      const Spacer(),
-                      Text(
-                        '$pct%',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.primary,
-                        ),
+                      const SizedBox(height: 8),
+                      SegmentedButton<String>(
+                        segments: [
+                          ButtonSegment(value: 'Pass', label: Text(context.l10n.pass)),
+                          ButtonSegment(value: 'Warning', label: Text(context.l10n.warn)),
+                          ButtonSegment(value: 'Fail', label: Text(context.l10n.fail)),
+                        ],
+                        selected: {result.status},
+                        onSelectionChanged: (s) =>
+                            setState(() => result.status = s.first),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 6),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: LinearProgressIndicator(
-                      value: total > 0 ? checked / total : 0,
-                      minHeight: 6,
-                      backgroundColor: AppColors.chipBg,
-                      valueColor: AlwaysStoppedAnimation<Color>(
-                        pct == 100 ? AppColors.success : AppColors.primary,
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               );
             }),
-            const SizedBox(height: 16),
-            // Grouped checklist sections per Stitch design
-            ..._buildGroupedChecklist(context, template),
             const SizedBox(height: 8),
-            const Text('Photos', style: TextStyle(fontWeight: FontWeight.w700)),
+            Text(context.l10n.photos, style: const TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -499,18 +306,18 @@ class _NewInspectionTabState extends ConsumerState<_NewInspectionTab> {
                 OutlinedButton.icon(
                   onPressed: () => _pickPhoto(ImageSource.camera),
                   icon: const Icon(Icons.camera_alt),
-                  label: const Text('Camera'),
+                  label: Text(context.l10n.camera),
                 ),
                 OutlinedButton.icon(
                   onPressed: () => _pickPhoto(ImageSource.gallery),
                   icon: const Icon(Icons.photo_library),
-                  label: const Text('Gallery'),
+                  label: Text(context.l10n.gallery),
                 ),
               ],
             ),
             const SizedBox(height: 16),
-            const Text('Signature',
-                style: TextStyle(fontWeight: FontWeight.w700)),
+            Text(context.l10n.signature,
+                style: const TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             Container(
               height: 140,
@@ -541,12 +348,12 @@ class _NewInspectionTabState extends ConsumerState<_NewInspectionTab> {
               alignment: AlignmentDirectional.centerEnd,
               child: TextButton(
                 onPressed: () => setState(() => _strokes.clear()),
-                child: const Text('Clear signature'),
+                child: Text(context.l10n.clearSignature),
               ),
             ),
             SgSheetTextFormField(
               controller: _commentsCtrl,
-              label: 'Comments',
+              label: context.l10n.comments,
               maxLines: 3,
               textCapitalization: TextCapitalization.sentences,
             ),
@@ -560,7 +367,7 @@ class _NewInspectionTabState extends ConsumerState<_NewInspectionTab> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.fact_check),
-              label: const Text('Submit Inspection'),
+              label: Text(context.l10n.submitInspection),
               style: FilledButton.styleFrom(
                   minimumSize: const Size.fromHeight(48)),
             ),
@@ -587,14 +394,14 @@ class _HistoryTab extends ConsumerWidget {
             Text(ErrorHandler.message(e)),
             FilledButton(
               onPressed: () => ref.invalidate(_historyProvider),
-              child: const Text('Retry'),
+              child: Text(context.l10n.retry),
             ),
           ],
         ),
       ),
       data: (items) {
         if (items.isEmpty) {
-          return const Center(child: Text('No inspections yet'));
+          return Center(child: Text(context.l10n.noInspectionsYet));
         }
         final fmt = DateFormat('dd MMM yyyy, HH:mm');
         return RefreshIndicator(
@@ -616,7 +423,7 @@ class _HistoryTab extends ConsumerWidget {
                     backgroundColor: color.withValues(alpha: 0.15),
                     child: Icon(Icons.fact_check, color: color),
                   ),
-                  title: Text(item.vehicleName ?? 'Vehicle #${item.vehicleId}'),
+                  title: Text(item.vehicleName ?? context.l10n.vehicle(item.vehicleId)),
                   subtitle: Text(
                     '${fmt.format(item.inspectionDate.toLocal())}'
                     '${item.photoCount > 0 ? ' · ${item.photoCount} photos' : ''}'

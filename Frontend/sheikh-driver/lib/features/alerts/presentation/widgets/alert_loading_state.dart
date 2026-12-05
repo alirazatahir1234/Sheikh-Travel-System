@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 
 /// Skeleton placeholders matching Fleet Alert chips + cards (Image A).
@@ -56,7 +57,8 @@ class _SkeletonCardState extends State<_SkeletonCard>
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1100),
-    )..repeat(reverse: true);
+    );
+    unawaited(_controller.repeat(reverse: true));
   }
 
   @override

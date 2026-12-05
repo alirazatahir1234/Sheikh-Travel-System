@@ -9,6 +9,7 @@ import '../../settlements/presentation/settlements_screen.dart';
 import '../data/earnings_api.dart';
 import '../domain/earnings_models.dart';
 import '../domain/owner_earnings_models.dart';
+import '../../../core/l10n/l10n.dart';
 
 final earningsProvider = FutureProvider.autoDispose<EarningsSummary>(
   (ref) => ref.read(earningsApiProvider).getEarnings(),
@@ -47,7 +48,7 @@ class _OwnerEarningsBody extends ConsumerWidget {
     return Scaffold(
       backgroundColor: p.surface,
       appBar: AppBar(
-        title: const Text('Owner earnings'),
+        title: Text(context.l10n.ownerEarnings),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
@@ -110,7 +111,7 @@ class _OwnerShareHero extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Your remaining share',
+              context.l10n.yourRemainingShare,
               style: TextStyle(
                 fontSize: 13,
                 color: p.textSecondary,
@@ -128,8 +129,7 @@ class _OwnerShareHero extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'Trip gross PKR ${fmt.format(summary.grossTripRevenue)}'
-              ' − driver share PKR ${fmt.format(summary.driverShare)}',
+              context.l10n.tripGrossPkrDriverSharePkr(fmt.format(summary.grossTripRevenue), fmt.format(summary.driverShare)),
               style: TextStyle(
                 fontSize: 12,
                 color: p.textSecondary,
@@ -153,7 +153,7 @@ class _OwnerSplitRow extends StatelessWidget {
       children: [
         Expanded(
           child: _StatusAmountCard(
-            label: 'Trip gross',
+            label: context.l10n.tripGross,
             amount: summary.grossTripRevenue,
             icon: Icons.receipt_long_outlined,
             color: AppColors.accent,
@@ -163,7 +163,7 @@ class _OwnerSplitRow extends StatelessWidget {
         const SizedBox(width: 12),
         Expanded(
           child: _StatusAmountCard(
-            label: 'Driver share',
+            label: context.l10n.driverShare,
             amount: summary.driverShare,
             icon: Icons.person_outline,
             color: AppColors.warning,
@@ -191,19 +191,19 @@ class _OwnerPeriodGrid extends StatelessWidget {
       childAspectRatio: 0.95,
       children: [
         _MoneyTile(
-          label: 'Today',
+          label: context.l10n.today2,
           amount: summary.todayOwnerRemaining,
           color: AppColors.primary,
           fmt: fmt,
         ),
         _MoneyTile(
-          label: 'This week',
+          label: context.l10n.thisWeek,
           amount: summary.thisWeekOwnerRemaining,
           color: AppColors.accent,
           fmt: fmt,
         ),
         _MoneyTile(
-          label: 'This month',
+          label: context.l10n.thisMonth,
           amount: summary.thisMonthOwnerRemaining,
           color: AppColors.primaryLight,
           fmt: fmt,
@@ -229,7 +229,7 @@ class _OwnerBreakdownCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Breakdown',
+              context.l10n.breakdown,
               style: TextStyle(
                 fontWeight: FontWeight.w700,
                 fontSize: 15,
@@ -239,30 +239,30 @@ class _OwnerBreakdownCard extends StatelessWidget {
             const SizedBox(height: 12),
             _BreakdownRow(
               icon: Icons.route,
-              label: 'Completed trips',
+              label: context.l10n.completedTrips,
               value: '${summary.completedTripCount}',
             ),
             _BreakdownRow(
               icon: Icons.local_gas_station,
-              label: 'Fuel cost',
+              label: context.l10n.fuelCost,
               value: 'PKR ${fmt.format(summary.fuelCost)}',
             ),
             _BreakdownRow(
               icon: Icons.account_balance_wallet_outlined,
-              label: 'Settlements in range',
+              label: context.l10n.settlementsInRange,
               value: '${summary.settlementCount}',
             ),
             _BreakdownRow(
               icon: Icons.info_outline,
-              label: 'Driver share source',
+              label: context.l10n.driverShareSource,
               value: summary.driverShareSource,
               isLast: !summary.dailyDriverShareIsEstimate,
             ),
             if (summary.dailyDriverShareIsEstimate)
-              const _BreakdownRow(
+              _BreakdownRow(
                 icon: Icons.timeline_outlined,
-                label: 'Daily split',
-                value: 'Estimated (settlements allocated by trip gross)',
+                label: context.l10n.dailySplit,
+                value: context.l10n.estimatedSettlementsAllocatedByTripGross,
                 isLast: true,
               ),
           ],
@@ -284,7 +284,7 @@ class _DriverEarningsBody extends ConsumerWidget {
     return Scaffold(
       backgroundColor: p.surface,
       appBar: AppBar(
-        title: const Text('Earnings'),
+        title: Text(context.l10n.earnings),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
@@ -345,12 +345,12 @@ class _SettlementsTeaser extends ConsumerWidget {
     return Card(
       child: ListTile(
         leading: const Icon(Icons.account_balance_wallet_outlined),
-        title: Text(ownerMode ? 'Driver settlements' : 'Settlements'),
+        title: Text(ownerMode ? context.l10n.driverSettlements : context.l10n.settlements),
         subtitle: async.when(
           data: (items) {
             if (items.isEmpty) {
               return Text(
-                ownerMode ? 'No settlements yet' : 'No settlements yet',
+                ownerMode ? context.l10n.noSettlementsYet : context.l10n.noSettlementsYet,
               );
             }
             final latest = items.first;
@@ -359,11 +359,11 @@ class _SettlementsTeaser extends ConsumerWidget {
                     ? '${latest.driverName} · '
                     : '';
             return Text(
-              '$name${latest.status} · PKR ${money.format(latest.payable)}',
+              context.l10n.pkr(name, latest.status, money.format(latest.payable)),
             );
           },
-          loading: () => const Text('Loading…'),
-          error: (_, __) => const Text('Tap to open'),
+          loading: () => Text(context.l10n.loading),
+          error: (_, __) => Text(context.l10n.tapToOpen),
         ),
         trailing: const Icon(Icons.chevron_right),
         onTap: () => context.push('/finance'),
@@ -388,19 +388,19 @@ class _PeriodGrid extends StatelessWidget {
       childAspectRatio: 0.95,
       children: [
         _MoneyTile(
-          label: 'Today',
+          label: context.l10n.today2,
           amount: summary.today,
           color: AppColors.primary,
           fmt: fmt,
         ),
         _MoneyTile(
-          label: 'This week',
+          label: context.l10n.thisWeek,
           amount: summary.thisWeek,
           color: AppColors.accent,
           fmt: fmt,
         ),
         _MoneyTile(
-          label: 'This month',
+          label: context.l10n.thisMonth,
           amount: summary.thisMonth,
           color: AppColors.primaryLight,
           fmt: fmt,
@@ -475,7 +475,7 @@ class _PaidPendingRow extends StatelessWidget {
       children: [
         Expanded(
           child: _StatusAmountCard(
-            label: 'Paid',
+            label: context.l10n.paid,
             amount: summary.paid,
             icon: Icons.check_circle_outline,
             color: AppColors.success,
@@ -485,7 +485,7 @@ class _PaidPendingRow extends StatelessWidget {
         const SizedBox(width: 12),
         Expanded(
           child: _StatusAmountCard(
-            label: 'Pending',
+            label: context.l10n.pending,
             amount: summary.pending,
             icon: Icons.schedule,
             color: AppColors.warning,
@@ -563,13 +563,13 @@ class _ChartCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Last 7 days',
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+            Text(
+              context.l10n.last7Days,
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
             ),
             const SizedBox(height: 4),
             Text(
-              'PKR ${fmt.format(summary.thisWeek)} this week',
+              context.l10n.pkrThisWeek(fmt.format(summary.thisWeek)),
               style: TextStyle(
                 color: context.sg.textSecondary,
                 fontSize: 12,
@@ -656,34 +656,34 @@ class _BreakdownCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Breakdown',
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+            Text(
+              context.l10n.breakdown,
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
             ),
             const SizedBox(height: 12),
             _BreakdownRow(
               icon: Icons.route,
-              label: 'Completed trips',
+              label: context.l10n.completedTrips,
               value: '${summary.completedTripCount}',
             ),
             _BreakdownRow(
               icon: Icons.straighten,
-              label: 'Distance',
+              label: context.l10n.distance,
               value: '${summary.distanceKm.toStringAsFixed(1)} km',
             ),
             _BreakdownRow(
               icon: Icons.timer_outlined,
-              label: 'Hours worked',
+              label: context.l10n.hoursWorked,
               value: '${summary.hoursWorked.toStringAsFixed(1)} h',
             ),
             _BreakdownRow(
               icon: Icons.payments_outlined,
-              label: 'Allowances (range)',
+              label: context.l10n.allowancesRange,
               value: 'PKR ${fmt.format(summary.tripAllowances)}',
             ),
             _BreakdownRow(
               icon: Icons.local_gas_station,
-              label: 'Fuel cost',
+              label: context.l10n.fuelCost,
               value: 'PKR ${fmt.format(summary.fuelCost)}',
               isLast: true,
             ),

@@ -19,10 +19,10 @@ class OperatorInsightResult {
   final List<String> bullets;
 
   factory OperatorInsightResult.fromJson(Map<String, dynamic> json) {
-    final bullets = json['bullets'] ?? json['Bullets'];
+    final bullets = json['bullets'];
     return OperatorInsightResult(
-      title: (json['title'] ?? json['Title'] ?? '').toString(),
-      summary: (json['summary'] ?? json['Summary'] ?? '').toString(),
+      title: (json['title'] ?? '').toString(),
+      summary: (json['summary'] ?? '').toString(),
       bullets: bullets is List
           ? bullets.map((e) => e.toString()).toList()
           : const [],

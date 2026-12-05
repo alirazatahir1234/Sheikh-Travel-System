@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:developer' as developer;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
@@ -24,7 +26,19 @@ class PlaybackController {
   LatLng? _displayPosition;
   double? _displayHeading;
 
+  /// When on, long stationary gaps (a parked vehicle) are fast-forwarded
+  /// instead of played through in virtual real time, so a 30‑minute stop does
+  /// not cost minutes of staring at a still marker even at the speed cap.
+  bool _skipStops = true;
+
+  /// A time gap longer than this between two fixes is treated as a stop.
+  static const _stopGapThreshold = Duration(seconds: 90);
+
+  /// How long the playback dwells inside a skipped stop before jumping on.
+  static const _stopDwell = Duration(milliseconds: 2500);
+
   bool get playing => _playing;
+  bool get skipStops => _skipStops;
   double get speed => _speed;
   int get index => _index;
   int? get playUntilIndex => _playUntilIndex;
@@ -65,6 +79,30 @@ class PlaybackController {
     _emitChanged();
   }
 
+  void setSkipStops(bool value) {
+    if (_skipStops == value) return;
+    _skipStops = value;
+    _emitChanged();
+  }
+
+  /// Fast-forwards the virtual clock out of a long stationary gap once it has
+  /// dwelt there briefly, so parked time is shown but not played in full.
+  DateTime _compressStops(DateTime t) {
+    if (!_skipStops || _points.length < 2) return t;
+    final right = lowerBoundPlaybackIndex(_points, t);
+    if (right <= 0 || right >= _points.length) return t;
+    final from = _points[right - 1];
+    final to = _points[right];
+    final gap = to.timestamp.difference(from.timestamp);
+    if (gap <= _stopGapThreshold) return t;
+    // Inside a stop: allow a short dwell, then jump to the end of the gap.
+    if (t.difference(from.timestamp) <= _stopDwell) return t;
+    return to.timestamp;
+  }
+
+  @visibleForTesting
+  DateTime compressStopsForTest(DateTime t) => _compressStops(t);
+
   void togglePlayPause() {
     if (_playing) {
       pause();
@@ -97,7 +135,7 @@ class PlaybackController {
     }
     _playing = true;
     _lastElapsed = null;
-    _ticker.start();
+    unawaited(_ticker.start());
     developer.log(
       'playback_start',
       name: 'playback',
@@ -178,7 +216,7 @@ class PlaybackController {
         microseconds: (delta.inMicroseconds * _speed).round(),
       ),
     );
-    _virtualTime = advanced;
+    _virtualTime = _compressStops(advanced);
     _applyVirtualTimeState();
     _emitChanged();
   }

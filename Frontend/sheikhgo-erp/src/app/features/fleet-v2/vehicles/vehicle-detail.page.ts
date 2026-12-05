@@ -1,10 +1,11 @@
-import { routeParam } from '../core/route-signals';
+import { queryParam, routeParam } from '../core/route-signals';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnDestroy, computed, effect, inject, input, signal, untracked, viewChild, Signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import * as L from 'leaflet';
+import { AuthService } from '../../../core/services/auth.service';
 import { FleetApi } from '../core/fleet-api.service';
 import { FleetLiveService } from '../core/fleet-live.service';
 import { DOC_STATE, STATUS, TYPE_LABEL, ago, dur, fmtDate, km } from '../core/format';
@@ -29,13 +30,18 @@ const HEADING = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
   template: `
     @if (v(); as d) {
       <div class="hero">
-        <div class="crumb"><a routerLink="/fleet-v2/vehicles/register">Vehicles</a> / {{ d.live.plate }}</div>
+        <div class="crumb"><a routerLink="/vehicles/register">Vehicles</a> / {{ d.live.plate }}</div>
         <div class="h-row">
-          <div class="photo" [style.backgroundImage]="d.photoUrl ? 'url(' + d.photoUrl + ')' : null">
+          <label class="photo" [class.can-edit]="canEditVehicle()" [style.backgroundImage]="d.photoUrl ? 'url(' + d.photoUrl + ')' : null"
+                 [attr.aria-label]="canEditVehicle() ? (d.photoUrl ? 'Change the vehicle photo' : 'Add a vehicle photo') : null">
             @if (!d.photoUrl) {
               <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M5 16h14M3 16v-3l2-5h14l2 5v3"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>Front view photo
             }
-          </div>
+            @if (canEditVehicle()) {
+              <input type="file" accept="image/*" hidden [disabled]="uploadingPhoto()" (change)="uploadPhoto(d.live.id, $event)" />
+              <span class="photo-act">{{ uploadingPhoto() ? 'Uploading…' : d.photoUrl ? 'Change photo' : 'Add photo' }}</span>
+            }
+          </label>
           <div class="h-mid">
             <div class="h-title">
               <h1 class="num">{{ d.live.plate }}</h1>
@@ -48,18 +54,18 @@ const HEADING = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
             <div class="h-sub2">{{ codeLine() }}</div>
           </div>
           <div class="h-acts">
-            <a class="btn primary lg" routerLink="/fleet-v2/vehicles" [queryParams]="{ vehicle: d.live.id }" [class.dis]="d.live.status === 'NoGps'"><sg-icon name="target" [size]="16" />Track live</a>
+            <a class="btn primary lg" routerLink="/vehicles" [queryParams]="{ vehicle: d.live.id }" [class.dis]="d.live.status === 'NoGps'"><sg-icon name="target" [size]="16" />Track live</a>
             <button type="button" class="btn lg" [disabled]="d.live.status === 'NoGps'" (click)="playback.set(true)">Playback</button>
-            <a class="btn lg" [routerLink]="['/fleet-v2/assignments/new']" [queryParams]="{ vehicleId: d.live.id }" [class.dis]="d.live.isDraft">{{ d.live.driverId ? 'Reassign driver' : 'Assign driver' }}</a>
+            <a class="btn lg" [routerLink]="['/fleet/assignments/new']" [queryParams]="{ vehicleId: d.live.id }" [class.dis]="d.live.isDraft">{{ d.live.driverId ? 'Reassign driver' : 'Assign driver' }}</a>
             <button type="button" class="btn lg" [disabled]="d.live.status === 'NoGps'" (click)="share()">Share link</button>
-            <button type="button" class="btn lg" (click)="editOpen.set(true)" [disabled]="tenant.isAllCompanies()">Edit</button>
+            @if (canUpdate) { <button type="button" class="btn lg" (click)="editOpen.set(true)" [disabled]="tenant.isAllCompanies()">Edit</button> }
             <span class="pop-wrap">
               <button type="button" class="btn icon lg" aria-label="More actions" [attr.aria-expanded]="more()" (click)="more.set(!more())"><sg-icon name="more" /></button>
               @if (more()) {
                 <div class="pop menu" role="menu">
                   <button role="menuitem" type="button" (click)="serviceOpen.set(true); more.set(false)">Schedule service</button>
                   <button role="menuitem" type="button" (click)="copyLocation(); more.set(false)" [disabled]="d.live.lat == null">Copy location</button>
-                  <a role="menuitem" [routerLink]="['/fleet-v2/vehicles', d.live.id, 'audit']" (click)="more.set(false)">Audit log</a>
+                  <a role="menuitem" [routerLink]="['/vehicles', d.live.id, 'audit']" (click)="more.set(false)">Audit log</a>
                   @if (d.live.status === 'Idle' && !d.live.driverId) { <button role="menuitem" type="button" (click)="yard(); more.set(false)">Mark yard move</button> }
                 </div>
               }
@@ -68,7 +74,7 @@ const HEADING = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
         </div>
         <nav class="tabs" aria-label="Vehicle sections">
           @for (t of tabs(); track t.key) {
-            <a [routerLink]="t.key === 'overview' ? ['/fleet-v2/vehicles', d.live.id] : ['/fleet-v2/vehicles', d.live.id, t.key]" [class.active]="tab() === t.key" [attr.aria-current]="tab() === t.key ? 'page' : null">
+            <a [routerLink]="t.key === 'overview' ? ['/vehicles', d.live.id] : ['/vehicles', d.live.id, t.key]" [class.active]="tab() === t.key" [attr.aria-current]="tab() === t.key ? 'page' : null">
               {{ t.label }} @if (t.badge) { <span class="badge">{{ t.badge }}</span> }
             </a>
           }
@@ -125,14 +131,14 @@ const HEADING = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
               </section>
 
               <section class="card clip">
-                <div class="row-sb pad"><h2>Assignment history</h2><a class="strong" routerLink="/fleet-v2/assignments">Open timeline →</a></div>
+                <div class="row-sb pad"><h2>Assignment history</h2><a class="strong" routerLink="/fleet/assignments">Open timeline →</a></div>
                 <div class="tbl-wrap">
                   <table class="tbl" style="min-width:620px">
                     <thead><tr><th>Assignment</th><th>Driver</th><th>Type</th><th>Period</th><th>Status</th></tr></thead>
                     <tbody>
                       @for (a of d.assignments.slice(0, 6); track a.id) {
                         <tr>
-                          <td><a class="strong" [routerLink]="['/fleet-v2/assignments', a.id]">{{ a.number }}</a></td>
+                          <td><a class="strong" [routerLink]="['/fleet/assignments', a.id]">{{ a.number }}</a></td>
                           <td>{{ a.driverName ?? '—' }}</td><td>{{ type(a) }}</td><td>{{ period(a) }}</td>
                           <td><span class="pill sq" [class]="asnCls(a)">{{ asnLabel(a) }}</span></td>
                         </tr>
@@ -147,7 +153,7 @@ const HEADING = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
               <section class="card card-pad">
                 <div class="eyebrow">Assigned driver</div>
                 @if (d.driver; as dr) {
-                  <a class="drv" [routerLink]="['/fleet-v2/drivers', dr.id]">
+                  <a class="drv" [routerLink]="['/drivers', dr.id]">
                     <span class="avatar soft" style="width:46px;height:46px">{{ dr.initials }}</span>
                     <span class="spacer"><span class="dn">{{ dr.name }}</span><span class="muted small">License {{ dr.licenseNo }} · valid to {{ fmt(dr.licenseExpiresOn, 'MMM yyyy') }}</span></span>
                     <span class="score"><b [style.color]="dr.safetyScore >= 90 ? '#15803D' : dr.safetyScore >= 80 ? '#0F1F1D' : '#B45309'">{{ dr.safetyScore }}</b><span class="muted">score</span></span>
@@ -155,11 +161,11 @@ const HEADING = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
                   <div class="three">
                     <a class="btn md" [href]="dr.phoneE164 ? 'tel:' + dr.phoneE164 : null" [class.dis]="!dr.phoneE164"><sg-icon name="phone" [size]="15" />Call</a>
                     <a class="btn md" [href]="dr.phoneE164 ? 'https://wa.me/' + dr.phoneE164.replace('+', '') : null" target="_blank" rel="noopener" [class.dis]="!dr.phoneE164"><sg-icon name="chat" [size]="15" />WhatsApp</a>
-                    <a class="btn md" [routerLink]="['/fleet-v2/assignments/new']" [queryParams]="{ vehicleId: d.live.id }">Reassign</a>
+                    <a class="btn md" [routerLink]="['/fleet/assignments/new']" [queryParams]="{ vehicleId: d.live.id }">Reassign</a>
                   </div>
                 } @else {
                   <p class="muted" style="margin:12px 0">No driver assigned.</p>
-                  @if (!d.live.isDraft) { <a class="btn md dashed-primary" [routerLink]="['/fleet-v2/assignments/new']" [queryParams]="{ vehicleId: d.live.id }">+ Assign driver</a> }
+                  @if (!d.live.isDraft) { <a class="btn md dashed-primary" [routerLink]="['/fleet/assignments/new']" [queryParams]="{ vehicleId: d.live.id }">+ Assign driver</a> }
                 }
               </section>
 
@@ -259,10 +265,10 @@ const HEADING = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
         }
         @case ('assignments') {
           <main class="page-body"><section class="card clip">
-            <div class="row-sb pad"><h2>All assignments</h2><a class="btn md primary" [routerLink]="['/fleet-v2/assignments/new']" [queryParams]="{ vehicleId: d.live.id }" [class.dis]="d.live.isDraft">+ New assignment</a></div>
+            <div class="row-sb pad"><h2>All assignments</h2><a class="btn md primary" [routerLink]="['/fleet/assignments/new']" [queryParams]="{ vehicleId: d.live.id }" [class.dis]="d.live.isDraft">+ New assignment</a></div>
             <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Assignment</th><th>Driver</th><th>Type</th><th>Period</th><th>Status</th></tr></thead><tbody>
               @for (a of d.assignments; track a.id) {
-                <tr><td><a class="strong" [routerLink]="['/fleet-v2/assignments', a.id]">{{ a.number }}</a></td><td>{{ a.driverName ?? '—' }}</td><td>{{ type(a) }}</td><td>{{ period(a) }}</td>
+                <tr><td><a class="strong" [routerLink]="['/fleet/assignments', a.id]">{{ a.number }}</a></td><td>{{ a.driverName ?? '—' }}</td><td>{{ type(a) }}</td><td>{{ period(a) }}</td>
                   <td><span class="pill sq" [class]="asnCls(a)">{{ asnLabel(a) }}</span></td></tr>
               } @empty { <tr><td colspan="5" class="empty">No assignments yet.</td></tr> }
             </tbody></table></div></section></main>
@@ -296,7 +302,7 @@ const HEADING = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
         </sg-dialog>
       }
     } @else if (notFound()) {
-      <div class="page-body"><div class="card card-pad empty">Vehicle not found in this company. <a routerLink="/fleet-v2/vehicles/register">Back to register</a></div></div>
+      <div class="page-body"><div class="card card-pad empty">Vehicle not found in this company. <a routerLink="/vehicles/register">Back to register</a></div></div>
     } @else {
       <div class="page-body"><div class="skeleton" style="height:140px"></div><div class="skeleton" style="height:400px"></div></div>
     }
@@ -305,7 +311,10 @@ const HEADING = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
     .hero { background: #fff; border-bottom: 1px solid var(--sg-line); padding: 14px 24px 0; }
     .crumb { font-size: 12px; color: var(--sg-muted); } .crumb a { text-decoration: none; font-weight: 600; }
     .h-row { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; margin-top: 12px; }
-    .photo { width: 132px; height: 88px; border-radius: 12px; background: #EEF2F1 center/cover no-repeat; border: 1px solid var(--sg-line); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--sg-muted); font-size: 11px; }
+    .photo { width: 132px; height: 88px; border-radius: 12px; background: #EEF2F1 center/cover no-repeat; border: 1px solid var(--sg-line); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--sg-muted); font-size: 11px; position: relative; overflow: hidden; }
+    .photo.can-edit { cursor: pointer; }
+    .photo .photo-act { position: absolute; inset: auto 0 0 0; padding: 3px 0; text-align: center; font-size: 11px; font-weight: 600; color: #fff; background: rgba(15, 23, 42, .62); opacity: 0; transition: opacity .15s; }
+    .photo.can-edit:hover .photo-act, .photo.can-edit:focus-within .photo-act { opacity: 1; }
     .h-mid { flex: 1 1 320px; min-width: 0; }
     .h-title { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
     h1 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.01em; }
@@ -370,6 +379,8 @@ export class VehicleDetailPage implements OnDestroy {
   tenant = inject(TenantService);
   private toast = inject(ToastService);
   private router = inject(Router);
+  private activatedRoute = inject(ActivatedRoute);
+  private editParam = queryParam('edit');
   private tiles = inject(FLEET_MAP_TILES);
   private destroy = inject(DestroyRef);
   private miniEl = viewChild<ElementRef<HTMLDivElement>>('mini');
@@ -387,6 +398,10 @@ export class VehicleDetailPage implements OnDestroy {
   notFound = signal(false);
   playback = signal(false); editOpen = signal(false); more = signal(false); serviceOpen = signal(false);
   uploadDoc = signal<DocumentInfo | null>(null);
+  uploadingPhoto = signal(false);
+  /** As the old /vehicles/:id/edit route required. */
+  readonly canUpdate = inject(AuthService).hasPermission('Vehicle.Update');
+  canEditVehicle = () => this.canUpdate && !this.tenant.isAllCompanies();
   serviceDate = ''; serviceNote = '';
   readonly today = new Date().toISOString().slice(0, 10);
 
@@ -450,6 +465,14 @@ export class VehicleDetailPage implements OnDestroy {
       this.tenant.version();
       untracked(() => this.load(id));
     });
+    // The old edit page's address (/vehicles/:id/edit) redirects here with ?edit=1.
+    effect(() => {
+      if (!this.v() || this.editParam() !== '1') return;
+      untracked(() => {
+        if (this.canEditVehicle()) this.editOpen.set(true);
+        void this.router.navigate([], { relativeTo: this.activatedRoute, queryParams: { edit: null }, queryParamsHandling: 'merge', replaceUrl: true });
+      });
+    });
     effect(() => {
       const t = this.tab(); const d = this.v();
       if (!d) return;
@@ -469,6 +492,19 @@ export class VehicleDetailPage implements OnDestroy {
   }
 
   reload(): void { this.load(Number(this.id())); }
+
+  /** A new main photo for the vehicle (uploaded as VehicleImage and made primary, as the old wizard did). */
+  uploadPhoto(vehicleId: number, ev: Event): void {
+    const input = ev.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    this.uploadingPhoto.set(true);
+    this.api.uploadVehiclePhoto(vehicleId, file).subscribe({
+      next: () => { this.uploadingPhoto.set(false); this.toast.show('Photo saved'); this.reload(); },
+      error: () => this.uploadingPhoto.set(false),
+    });
+  }
 
   private load(id: number): void {
     this.notFound.set(false);

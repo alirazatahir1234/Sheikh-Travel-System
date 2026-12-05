@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/ev_api.dart';
 import '../domain/ev_models.dart';
 import '../../../core/errors/error_handler.dart';
+import '../../../core/l10n/l10n.dart';
 
 final _evStatusProvider = FutureProvider.autoDispose<DriverEvStatus?>((ref) {
   return ref.watch(evApiProvider).fetchStatus();
@@ -22,19 +23,19 @@ class EvChargingScreen extends ConsumerWidget {
     final docsAsync = ref.watch(_docExpiriesProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('EV & documents')),
+      appBar: AppBar(title: Text(context.l10n.evDocuments)),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           evAsync.when(
             data: (ev) {
               if (ev == null) {
-                return const Card(
+                return Card(
                   child: ListTile(
-                    leading: Icon(Icons.electric_car_outlined),
-                    title: Text('No electric vehicle assigned'),
+                    leading: const Icon(Icons.electric_car_outlined),
+                    title: Text(context.l10n.noElectricVehicleAssigned),
                     subtitle: Text(
-                        'Battery view appears when your active vehicle is Electric.'),
+                        context.l10n.batteryViewAppearsWhenYourActive),
                   ),
                 );
               }
@@ -52,9 +53,9 @@ class EvChargingScreen extends ConsumerWidget {
                             value: (ev.batteryPercent! / 100).clamp(0, 1)),
                         const SizedBox(height: 6),
                         Text(
-                            '${ev.batteryPercent!.round()}% battery · est. ${ev.estimatedRangeKm?.round() ?? ev.electricRangeKm?.round() ?? "—"} km'),
+                            context.l10n.batteryEstKm(ev.batteryPercent!.round(), ev.estimatedRangeKm?.round() ?? ev.electricRangeKm?.round() ?? "—")),
                       ] else
-                        const Text('No live battery reading'),
+                        Text(context.l10n.noLiveBatteryReading),
                       if (ev.rangeAlert)
                         Padding(
                           padding: const EdgeInsets.only(top: 8),
@@ -63,7 +64,7 @@ class EvChargingScreen extends ConsumerWidget {
                               Icon(Icons.battery_alert,
                                   color: Colors.orange.shade800, size: 20),
                               const SizedBox(width: 6),
-                              Text('Range alert — plan charging',
+                              Text(context.l10n.rangeAlertPlanCharging,
                                   style:
                                       TextStyle(color: Colors.orange.shade900)),
                             ],
@@ -71,7 +72,7 @@ class EvChargingScreen extends ConsumerWidget {
                         ),
                       if (ev.nearbyStations.isNotEmpty) ...[
                         const SizedBox(height: 12),
-                        Text('Charging stations',
+                        Text(context.l10n.chargingStations,
                             style: Theme.of(context).textTheme.labelLarge),
                         ...ev.nearbyStations.map(
                           (s) => ListTile(
@@ -90,17 +91,17 @@ class EvChargingScreen extends ConsumerWidget {
               );
             },
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, _) => Text('Could not load EV status: ${ErrorHandler.message(e)}'),
+            error: (e, _) => Text(context.l10n.couldNotLoadEvStatus(ErrorHandler.message(e))),
           ),
           const SizedBox(height: 16),
-          Text('Vehicle documents',
+          Text(context.l10n.vehicleDocuments,
               style: Theme.of(context).textTheme.titleSmall),
           const SizedBox(height: 8),
           docsAsync.when(
             data: (docs) {
               if (docs.isEmpty) {
-                return const Text(
-                    'No expiring documents on your assigned vehicle.');
+                return Text(
+                    context.l10n.noExpiringDocumentsOnYourAssigned);
               }
               return Column(
                 children: docs
@@ -115,7 +116,7 @@ class EvChargingScreen extends ConsumerWidget {
                         title: Text(d.documentType),
                         subtitle: Text(
                           d.expiryDate != null
-                              ? 'Expires ${d.expiryDate!.toLocal().toString().split(' ').first} (${d.daysRemaining}d)'
+                              ? context.l10n.expiresD(d.expiryDate!.toLocal().toString().split(' ').first, d.daysRemaining)
                               : d.status,
                         ),
                       ),
@@ -124,7 +125,7 @@ class EvChargingScreen extends ConsumerWidget {
               );
             },
             loading: () => const LinearProgressIndicator(),
-            error: (e, _) => Text('Documents: ${ErrorHandler.message(e)}'),
+            error: (e, _) => Text(context.l10n.documents2(ErrorHandler.message(e))),
           ),
         ],
       ),

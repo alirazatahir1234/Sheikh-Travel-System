@@ -89,12 +89,6 @@
             </intent-filter>
         </activity>
 
-        <!-- Workmanager background task service -->
-        <service
-            android:name="androidx.work.impl.foreground.SystemForegroundService"
-            android:foregroundServiceType="location"
-            android:exported="false"/>
-
         <!-- FCM: FlutterFire registers FlutterFirebaseMessagingService via manifest merge.
              Default channel used when the payload omits android_channel_id. -->
         <meta-data
