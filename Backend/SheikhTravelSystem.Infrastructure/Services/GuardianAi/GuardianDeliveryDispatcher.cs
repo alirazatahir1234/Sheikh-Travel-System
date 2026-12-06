@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using SheikhTravelSystem.Application.Common.Interfaces;
+using SheikhTravelSystem.Application.Features.Notifications;
 using SheikhTravelSystem.Domain.Enums;
 using SheikhTravelSystem.Infrastructure.SignalR;
 
