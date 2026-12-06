@@ -35,12 +35,14 @@ public static class GpsTelemetryNormalizer
     }
 
     /// <summary>
-    /// Sparse GT06 packets omit ACC. Clear stale ignition to NULL when the device
-    /// does not report ACC so the UI can derive state from speed instead:
-    /// <list type="bullet">
-    /// <item>Settled at rest (motion=false, low speed) → clears stale ON.</item>
-    /// <item>Moving above threshold → clears stale OFF so UI shows "ON (est.)".</item>
-    /// </list>
+    /// Sparse GT06 packets omit ACC. Clear stale ignition to NULL only when the
+    /// device does not report ACC and is moving above threshold → clears a stale
+    /// OFF so the UI shows "ON (est.)".
+    /// <para>
+    /// At rest the last reported ACC is kept: Jimi VG03 interleaves info packets
+    /// (ADC / ICCID / alarm status) without ACC between ACC heartbeats, and
+    /// clearing on those wiped a real ON/OFF to Unknown on the live map.
+    /// </para>
     /// </summary>
     public static bool ShouldClearStickyIgnition(
         bool? ignition,
@@ -51,8 +53,7 @@ public static class GpsTelemetryNormalizer
         if (ignition.HasValue)
             return false;
 
-        if (motion == false && speedKmh < movingThresholdKmh)
-            return true;
+        _ = motion;
 
         if (speedKmh >= movingThresholdKmh)
             return true;

@@ -35,7 +35,15 @@ public class GpsTelemetryNormalizerTests
             speedKmh: 0);
 
         Assert.Null(ignition);
-        Assert.True(GpsTelemetryNormalizer.ShouldClearStickyIgnition(null, false, 0));
+    }
+
+    [Fact]
+    public void Info_packet_without_acc_at_rest_keeps_last_reported_acc()
+    {
+        // Jimi VG03: ACC OFF heartbeat, then an alarm-status packet with no ACC
+        // at the same fix time. The stored OFF must survive (was wiped to NULL).
+        Assert.False(GpsTelemetryNormalizer.ShouldClearStickyIgnition(null, false, 0));
+        Assert.False(GpsTelemetryNormalizer.ShouldClearStickyIgnition(null, false, 5));
     }
 
     [Fact]
