@@ -7,6 +7,9 @@ enum FleetStatusFilterOption {
   idle,
   parked,
   offline,
+
+  /// Live tracker, but ignition missing / GPS fix invalid — see resolveFleetStatus.
+  unknown,
 }
 
 enum FleetIgnitionFilter { all, on, off, unknown }
@@ -96,6 +99,8 @@ class FleetVehicleFilters {
       case FleetStatusFilterOption.offline:
         return v.status == FleetTrackStatus.offline ||
             v.status == FleetTrackStatus.neverSeen;
+      case FleetStatusFilterOption.unknown:
+        return v.status == FleetTrackStatus.unknown;
     }
   }
 
@@ -168,9 +173,8 @@ class FleetVehicleFilters {
       FleetTrackStatus.offline ||
       FleetTrackStatus.neverSeen =>
         FleetStatusFilterOption.offline,
-      FleetTrackStatus.sos ||
-      FleetTrackStatus.unknown =>
-        FleetStatusFilterOption.online,
+      FleetTrackStatus.unknown => FleetStatusFilterOption.unknown,
+      FleetTrackStatus.sos => FleetStatusFilterOption.online,
     };
   }
 }

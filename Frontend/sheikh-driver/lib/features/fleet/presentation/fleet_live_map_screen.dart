@@ -53,6 +53,12 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
   final ValueNotifier<Offset?> _pulseScreenPos = ValueNotifier<Offset?>(null);
   final GlobalKey _mapStackKey = GlobalKey();
   bool _pulseSyncScheduled = false;
+  // KPI panel overlays the top of the map; its measured bottom edge becomes the
+  // map's top padding so fit/centre never park a vehicle underneath it.
+  static const _kpiPanelTop = 8.0;
+  final GlobalKey _kpiPanelKey = GlobalKey();
+  double _kpiPanelBottom = 0;
+  bool _kpiMeasureScheduled = false;
 
   static const _fallbackCamera = CameraPosition(
     target: LatLng(24.8607, 67.0011), // Karachi — only when no vehicles
@@ -227,9 +233,10 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
     }
     switch (hub.statusFilter) {
       case FleetStatusFilterOption.all:
-      case FleetStatusFilterOption.online:
         // Show online + offline last-known positions by default.
         return list;
+      case FleetStatusFilterOption.online:
+      case FleetStatusFilterOption.unknown:
       case FleetStatusFilterOption.moving:
       case FleetStatusFilterOption.idle:
       case FleetStatusFilterOption.parked:
@@ -568,10 +575,32 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
     );
   }
 
+  void _scheduleKpiPanelMeasure() {
+    if (_kpiMeasureScheduled) return;
+    _kpiMeasureScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _kpiMeasureScheduled = false;
+      if (!mounted) return;
+      final box = _kpiPanelKey.currentContext?.findRenderObject() as RenderBox?;
+      if (box == null || !box.hasSize) return;
+      final bottom = _kpiPanelTop + box.size.height;
+      if ((bottom - _kpiPanelBottom).abs() < 1) return;
+      final firstMeasure = _kpiPanelBottom == 0;
+      setState(() => _kpiPanelBottom = bottom);
+      // The first fit may have run before the padding existed — redo it once.
+      if (firstMeasure && !_userMovedCamera) {
+        _initialFitDone = false;
+        final hub = ref.read(fleetHubProvider).valueOrNull;
+        if (hub != null) unawaited(_fitBounds(_pinLocations(hub)));
+      }
+    });
+  }
+
   Widget _buildMapBody(
     FleetHubState hub, {
     required bool canCommands,
   }) {
+    _scheduleKpiPanelMeasure();
     final visible = _pinLocations(hub);
     final markers = _iconsReady ? _markers(visible) : <Marker>{};
     final selected = _selectedId == null
@@ -587,6 +616,7 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
           child: GoogleMap(
             initialCameraPosition: _initialCamera(visible),
             markers: markers,
+            padding: EdgeInsets.only(top: _kpiPanelBottom),
             circles: _geofenceCircleCache,
             polygons: _geofencePolygonCache,
             mapType: _mapType,
@@ -695,10 +725,11 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
             ),
           ),
         Positioned(
-          top: 8,
+          top: _kpiPanelTop,
           left: 0,
           right: 0,
           child: Material(
+            key: _kpiPanelKey,
             // Theme-aware glass strip (audit: no hardcoded white on Android/iOS).
             color: context.sg.card.withValues(alpha: 0.94),
             elevation: 1,
@@ -726,7 +757,8 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
         // Zoom cluster stays top-right so the bottom vehicle card never covers it.
         Positioned(
           right: 12,
-          top: 78,
+          // Below the KPI panel — at a fixed 78 the buttons covered the chips.
+          top: (_kpiPanelBottom > 0 ? _kpiPanelBottom : 78) + 12,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
