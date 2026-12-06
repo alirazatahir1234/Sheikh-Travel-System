@@ -33,4 +33,6 @@ public interface IGuardianSecurityRepository
     Task<bool> ResolveAlertAsync(int? tenantId, long alertId, string actor, CancellationToken ct = default);
     Task<GuardianRiskEvaluationResult> EvaluateAndRecordEventAsync(int tenantId, EvaluateSecurityEventRequest request, CancellationToken ct = default);
     Task<GuardianKpisDto> GetKpisAsync(int? tenantId, CancellationToken ct = default);
+    Task<VehicleSecurityOwnerDto> GetOwnerAsync(int tenantId, int vehicleId, CancellationToken ct = default);
+    Task<VehicleSecurityOwnerDto> SetOwnerAsync(int tenantId, int vehicleId, SetVehicleSecurityOwnerRequest request, CancellationToken ct = default);
 }

@@ -67,4 +67,10 @@ public class TraccarAlertEventMapperTests
         TraccarAlertEventMapper.MapEventType("alarm", "unknownSensor").Should().Be("alarm");
         TraccarAlertEventMapper.MapEventType("alarm", "accident").Should().NotBe("collision");
     }
+
+    [Theory]
+    [InlineData("tampering", "tamper")]
+    [InlineData("tow", "tow")]
+    public void MapEventType_TamperAndTowAlarms_StayDistinctForGuardian(string alarm, string expected)
+        => TraccarAlertEventMapper.MapEventType("alarm", alarm).Should().Be(expected);
 }

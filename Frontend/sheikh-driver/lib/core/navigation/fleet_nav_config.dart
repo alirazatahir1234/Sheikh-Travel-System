@@ -288,6 +288,12 @@ abstract final class FleetNavConfig {
       isVisible: _ownerTrackerOps,
     ),
     MoreMenuEntry(
+      label: 'Guardian AI',
+      icon: Icons.shield_outlined,
+      route: '/guardian-ai',
+      isVisible: _guardianMenu,
+    ),
+    MoreMenuEntry(
       label: 'Fleet Alerts',
       icon: Icons.notifications_active_outlined,
       route: '/alerts',
@@ -397,6 +403,12 @@ abstract final class FleetNavConfig {
       icon: Icons.groups_outlined,
       route: '/more/drivers',
       isVisible: _driversMenu,
+    ),
+    MoreMenuEntry(
+      label: 'Guardian AI',
+      icon: Icons.shield_outlined,
+      route: '/guardian-ai',
+      isVisible: _guardianMenu,
     ),
     MoreMenuEntry(
       label: 'Fleet Alerts',
@@ -547,6 +559,12 @@ abstract final class FleetNavConfig {
       icon: Icons.emergency_outlined,
       route: '/gps/incidents',
       isVisible: _gpsOperatorOps,
+    ),
+    MoreMenuEntry(
+      label: 'Guardian AI',
+      icon: Icons.shield_outlined,
+      route: '/guardian-ai',
+      isVisible: _guardianMenu,
     ),
     MoreMenuEntry(
       label: 'Geofences',
@@ -745,6 +763,7 @@ abstract final class FleetNavConfig {
 
   static const _moreFeatureRoutes = [
     '/live',
+    '/guardian-ai',
     '/alerts',
     '/notifications',
     '/profile',
@@ -776,6 +795,8 @@ abstract final class FleetNavConfig {
   ];
 
   static bool _alwaysEntry(FleetSession _) => true;
+  static bool _guardianMenu(FleetSession s) =>
+      !s.isDriverOnly && s.hasPermission(FleetPermissions.guardianView);
   static bool _fleetLiveMap(FleetSession s) => s.canSeeFleetTab;
   static bool _fleetAssignmentsMenu(FleetSession s) => s.canSeeFleetAssignments;
   static bool _tripsMenu(FleetSession s) =>

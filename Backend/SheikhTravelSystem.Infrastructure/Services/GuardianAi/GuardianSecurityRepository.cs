@@ -7,7 +7,8 @@ namespace SheikhTravelSystem.Infrastructure.Services.GuardianAi;
 
 public sealed class GuardianSecurityRepository(
     IDbConnectionFactory dbFactory,
-    IGuardianRiskScorer riskScorer) : IGuardianSecurityRepository
+    IGuardianRiskScorer riskScorer,
+    ITenantTimeZoneResolver timeZoneResolver) : IGuardianSecurityRepository
 {
     private static readonly HashSet<string> TamperEventTypes = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -15,7 +16,8 @@ public sealed class GuardianSecurityRepository(
         "device_tamper",
         "device_offline",
         "low_backup_battery",
-        "gps_signal_loss"
+        "gps_signal_loss",
+        "towing"
     };
 
     public async Task<GuardianOverviewDto> GetOverviewAsync(int? tenantId, CancellationToken ct = default)
@@ -477,8 +479,11 @@ public sealed class GuardianSecurityRepository(
                 cancellationToken: ct));
         }
 
+        // Authorized hours are the owner's local clock (e.g. Asia/Karachi), not UTC.
+        var tenantZone = await timeZoneResolver.GetTenantTimeZoneAsync(tenantId, ct);
+        var localHour = GuardianAlertingPolicy.LocalHour(occurredAt, tenantZone);
         var withinHours = riskScorer.IsWithinAuthorizedHours(
-            occurredAt.Hour, profile.AuthorizedStartHour, profile.AuthorizedEndHour);
+            localHour, profile.AuthorizedStartHour, profile.AuthorizedEndHour);
 
         var scoreOutput = riskScorer.Evaluate(
             request.EventType, basePoints, profile.IsArmed, withinHours, recentEventTypes);
@@ -572,6 +577,52 @@ public sealed class GuardianSecurityRepository(
             scoreOutput.SecurityStatus,
             alertId.HasValue,
             scoreOutput.RecommendedAction);
+    }
+
+    public async Task<VehicleSecurityOwnerDto> GetOwnerAsync(
+        int tenantId, int vehicleId, CancellationToken ct = default)
+    {
+        await GetOrCreateProfileAsync(tenantId, vehicleId, ct);
+        using var connection = dbFactory.CreateConnection();
+        return await connection.QueryFirstAsync<VehicleSecurityOwnerDto>(new CommandDefinition("""
+            SELECT vsp.VehicleId, vsp.OwnerUserId, u.FullName AS OwnerName, vsp.OwnerPhone
+            FROM dbo.VehicleSecurityProfiles vsp
+            LEFT JOIN dbo.Users u ON u.Id = vsp.OwnerUserId AND u.TenantId = vsp.TenantId AND u.IsDeleted = 0
+            WHERE vsp.VehicleId = @VehicleId AND vsp.TenantId = @TenantId AND vsp.IsDeleted = 0
+            """, new { VehicleId = vehicleId, TenantId = tenantId }, cancellationToken: ct));
+    }
+
+    public async Task<VehicleSecurityOwnerDto> SetOwnerAsync(
+        int tenantId, int vehicleId, SetVehicleSecurityOwnerRequest request, CancellationToken ct = default)
+    {
+        await GetOrCreateProfileAsync(tenantId, vehicleId, ct);
+        using var connection = dbFactory.CreateConnection();
+
+        if (request.OwnerUserId is int ownerId)
+        {
+            var sameTenant = await connection.ExecuteScalarAsync<int>(new CommandDefinition("""
+                SELECT CASE WHEN EXISTS (
+                    SELECT 1 FROM dbo.Users
+                    WHERE Id = @Id AND TenantId = @TenantId AND IsDeleted = 0 AND IsActive = 1
+                ) THEN 1 ELSE 0 END
+                """, new { Id = ownerId, TenantId = tenantId }, cancellationToken: ct)) == 1;
+            if (!sameTenant)
+                throw new KeyNotFoundException($"User {ownerId} not found for tenant {tenantId}.");
+        }
+
+        var phone = string.IsNullOrWhiteSpace(request.OwnerPhone) ? null : request.OwnerPhone.Trim();
+        if (phone is { Length: > 20 })
+            throw new ArgumentException("Owner phone must be at most 20 characters.");
+
+        await connection.ExecuteAsync(new CommandDefinition("""
+            UPDATE dbo.VehicleSecurityProfiles
+            SET OwnerUserId = @OwnerUserId, OwnerPhone = @OwnerPhone, UpdatedAt = SYSUTCDATETIME()
+            WHERE VehicleId = @VehicleId AND TenantId = @TenantId AND IsDeleted = 0
+            """,
+            new { request.OwnerUserId, OwnerPhone = phone, VehicleId = vehicleId, TenantId = tenantId },
+            cancellationToken: ct));
+
+        return await GetOwnerAsync(tenantId, vehicleId, ct);
     }
 
     public async Task<GuardianKpisDto> GetKpisAsync(int? tenantId, CancellationToken ct = default)

@@ -83,6 +83,8 @@ public static class TraccarAlertEventMapper
         "harsh_braking" => "Harsh braking detected",
         "harsh_acceleration" => "Harsh acceleration detected",
         "alarm" => "Device alarm",
+        "tamper" => "Device tampering detected",
+        "tow" => "Vehicle towing detected",
         _ => $"Traccar event: {eventType}"
     };
 
@@ -142,6 +144,9 @@ public static class TraccarAlertEventMapper
             "powercut" or "poweroff" or "powerdisconnect" => "power_cut",
             "gpsantennacut" or "gpslost" or "nofix" or "gpsjamming" => "gps_lost",
             "lowbattery" or "lowpower" => "low_battery",
+            // Kept distinct so Guardian AI can raise tamper / towing security alerts.
+            "tampering" => "tamper",
+            "tow" => "tow",
             _ => "alarm"
         };
     }

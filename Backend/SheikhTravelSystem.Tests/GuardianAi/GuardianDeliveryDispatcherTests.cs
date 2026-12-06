@@ -68,4 +68,43 @@ public class GuardianDeliveryDispatcherTests
         outcome.FinalStatus.Should().Be("RetryPending");
         outcome.NextRetryAtUtc.Should().NotBeNull();
     }
+
+    [Fact]
+    public async Task DispatchAsync_Push_SendsToOwnerUserDevices()
+    {
+        var pushSender = new Mock<INotificationChannelSender>();
+        pushSender.SetupGet(s => s.Channel).Returns(NotificationChannels.Push);
+        pushSender.Setup(s => s.SendAsync(It.IsAny<ChannelSendRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ChannelSendResult(true, "Sent", "OK", "Fcm"));
+
+        var dispatcher = new GuardianDeliveryDispatcher(
+            [pushSender.Object], new Mock<IGuardianVoiceCallProvider>().Object,
+            new Mock<IGuardianRealtimePublisher>().Object, NullLogger<GuardianDeliveryDispatcher>.Instance);
+
+        var outcome = await dispatcher.DispatchAsync(
+            new QueuedGuardianDelivery(4, 5, 10, null, "Push", 1, "owner@fleet.pk", 1, "High risk on LEA-123", RecipientUserId: 77));
+
+        outcome.Success.Should().BeTrue();
+        pushSender.Verify(s => s.SendAsync(
+            It.Is<ChannelSendRequest>(r => r.UserId == 77 && r.TenantId == 5 && r.Message == "High risk on LEA-123"),
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task DispatchAsync_PushWithoutOwnerUser_FailsInsteadOfFakingSent()
+    {
+        var pushSender = new Mock<INotificationChannelSender>();
+        pushSender.SetupGet(s => s.Channel).Returns(NotificationChannels.Push);
+
+        var dispatcher = new GuardianDeliveryDispatcher(
+            [pushSender.Object], new Mock<IGuardianVoiceCallProvider>().Object,
+            new Mock<IGuardianRealtimePublisher>().Object, NullLogger<GuardianDeliveryDispatcher>.Instance);
+
+        var outcome = await dispatcher.DispatchAsync(
+            new QueuedGuardianDelivery(5, 5, 10, null, "Push", 1, "vehicle-owner", 1, "Alert"));
+
+        outcome.Success.Should().BeFalse();
+        outcome.FinalStatus.Should().Be("Failed");
+        pushSender.Verify(s => s.SendAsync(It.IsAny<ChannelSendRequest>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
 }

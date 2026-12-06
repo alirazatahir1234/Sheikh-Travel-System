@@ -95,6 +95,35 @@ public partial class GuardianAiController(
         CancellationToken ct)
         => Ok(await guardianRepo.UpsertProfileAsync(ResolveRequiredTenantId(tenantId), vehicleId, dto, ct));
 
+    /// <summary>Who Guardian alerts first for this vehicle (null owner → the tenant's OWNER users).</summary>
+    [HttpGet("vehicles/{vehicleId:int}/owner")]
+    [RequirePermission(GuardianPermissions.View)]
+    public async Task<IActionResult> GetVehicleOwner(
+        int vehicleId, [FromQuery] int? tenantId, CancellationToken ct)
+        => Ok(await guardianRepo.GetOwnerAsync(ResolveRequiredTenantId(tenantId), vehicleId, ct));
+
+    [HttpPut("vehicles/{vehicleId:int}/owner")]
+    [RequirePermission(GuardianPermissions.Manage)]
+    public async Task<IActionResult> SetVehicleOwner(
+        int vehicleId,
+        [FromBody] SetVehicleSecurityOwnerRequest request,
+        [FromQuery] int? tenantId,
+        CancellationToken ct)
+    {
+        try
+        {
+            return Ok(await guardianRepo.SetOwnerAsync(ResolveRequiredTenantId(tenantId), vehicleId, request, ct));
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
     [HttpGet("rules")]
     [RequirePermission(GuardianPermissions.View)]
     public async Task<IActionResult> GetRules([FromQuery] int? tenantId, CancellationToken ct)

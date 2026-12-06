@@ -117,17 +117,24 @@ public sealed class GuardianPhase2Repository(
     {
         using var connection = dbFactory.CreateConnection();
         var alert = await connection.QueryFirstOrDefaultAsync<AlertRow>(new CommandDefinition("""
-            SELECT Id, TenantId, VehicleId, RiskScore
-            FROM dbo.SecurityAlerts
-            WHERE Id = @AlertId AND IsDeleted = 0 AND (@TenantId IS NULL OR TenantId = @TenantId)
+            SELECT sa.Id, sa.TenantId, sa.VehicleId, sa.RiskScore, sa.RiskLevel, sa.Title,
+                   v.Name AS VehicleName, v.RegistrationNumber AS PlateNumber
+            FROM dbo.SecurityAlerts sa
+            LEFT JOIN dbo.Vehicles v ON v.Id = sa.VehicleId AND v.TenantId = sa.TenantId
+            WHERE sa.Id = @AlertId AND sa.IsDeleted = 0 AND (@TenantId IS NULL OR sa.TenantId = @TenantId)
             """, new { AlertId = alertId, TenantId = tenantId }, cancellationToken: ct));
 
         if (alert is null)
             return [];
 
         var contacts = await GetEmergencyContactsAsync(alert.TenantId, alert.VehicleId, ct);
-        var ownerPhone = contacts.FirstOrDefault()?.PhoneNumber;
-        var ownerEmail = contacts.FirstOrDefault()?.Email;
+        // Owner = the vehicle's owner (security profile) or the tenant's owners — not the first emergency contact.
+        var owners = await GuardianAlertNotifier.ResolveOwnersAsync(connection, alert.TenantId, alert.VehicleId, ct);
+        var primaryOwner = owners.FirstOrDefault();
+        var ownerPhone = primaryOwner?.Phone;
+        var ownerEmail = primaryOwner?.Email;
+        var message = GuardianAlertingPolicy.BuildAlertMessage(
+            alert.RiskLevel, alert.PlateNumber, alert.VehicleName, alert.Title);
 
         var effectiveScore = targetLevel switch
         {
@@ -136,19 +143,35 @@ public sealed class GuardianPhase2Repository(
             _ => Math.Max(alert.RiskScore, 90)
         };
 
+        // Skip channels already queued for this alert (e.g. the automatic levels 1–3, or a
+        // keypad "2" on the owner's call) so escalating never re-calls or re-texts the owner.
+        var alreadyQueued = (await connection.QueryAsync<(string Channel, string Recipient)>(new CommandDefinition("""
+            SELECT Channel, Recipient
+            FROM dbo.NotificationDeliveries
+            WHERE SecurityAlertId = @AlertId AND TenantId = @TenantId AND IsDeleted = 0
+            """, new { AlertId = alert.Id, alert.TenantId }, cancellationToken: ct)))
+            .Select(r => $"{r.Channel}|{r.Recipient}")
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
         var plan = escalationPlanner.BuildEscalationPlan(effectiveScore, ownerPhone, ownerEmail, contacts)
             .Where(s => s.EscalationLevel <= Math.Clamp(targetLevel, 1, 5))
+            .Where(s => !alreadyQueued.Contains($"{s.Channel}|{s.Recipient}"))
             .ToList();
 
         var created = new List<NotificationDeliveryDto>();
         foreach (var step in plan)
         {
+            var recipientUserId = string.Equals(step.Channel, "Push", StringComparison.OrdinalIgnoreCase)
+                ? primaryOwner?.UserId
+                : null;
             var deliveryId = await connection.ExecuteScalarAsync<long>(new CommandDefinition("""
                 INSERT INTO dbo.NotificationDeliveries
-                    (TenantId, SecurityAlertId, Channel, EscalationLevel, Recipient, Status, AttemptCount, LastAttemptAt, ResponsePayload)
+                    (TenantId, SecurityAlertId, Channel, EscalationLevel, Recipient, RecipientUserId,
+                     Message, Status, AttemptCount, ResponsePayload)
                 OUTPUT INSERTED.Id
                 VALUES
-                    (@TenantId, @AlertId, @Channel, @EscalationLevel, @Recipient, N'Queued', 1, SYSUTCDATETIME(), @Summary)
+                    (@TenantId, @AlertId, @Channel, @EscalationLevel, @Recipient, @RecipientUserId,
+                     @Message, N'Queued', 0, @Summary)
                 """,
                 new
                 {
@@ -157,13 +180,15 @@ public sealed class GuardianPhase2Repository(
                     step.Channel,
                     step.EscalationLevel,
                     step.Recipient,
+                    RecipientUserId = recipientUserId,
+                    Message = message,
                     step.Summary
                 },
                 cancellationToken: ct));
 
             created.Add(new NotificationDeliveryDto(
                 deliveryId, alert.TenantId, alert.Id, null, step.Channel, step.EscalationLevel,
-                step.Recipient, "Queued", 1, null, DateTime.UtcNow, DateTime.UtcNow));
+                step.Recipient, "Queued", 0, null, null, DateTime.UtcNow));
         }
 
         await WriteAuditAsync(
@@ -283,9 +308,9 @@ public sealed class GuardianPhase2Repository(
         {
             await connection.ExecuteAsync(new CommandDefinition("""
                 INSERT INTO dbo.NotificationDeliveries
-                    (TenantId, TheftIncidentId, Channel, EscalationLevel, Recipient, Status, AttemptCount, LastAttemptAt, ResponsePayload)
+                    (TenantId, TheftIncidentId, Channel, EscalationLevel, Recipient, Message, Status, AttemptCount)
                 VALUES
-                    (@TenantId, @IncidentId, N'EmergencyContact', 4, @Recipient, N'Queued', 1, SYSUTCDATETIME(), @Msg)
+                    (@TenantId, @IncidentId, N'EmergencyContact', 4, @Recipient, @Msg, N'Queued', 0)
                 """,
                 new
                 {
@@ -299,9 +324,9 @@ public sealed class GuardianPhase2Repository(
 
         await connection.ExecuteAsync(new CommandDefinition("""
             INSERT INTO dbo.NotificationDeliveries
-                (TenantId, TheftIncidentId, Channel, EscalationLevel, Recipient, Status, AttemptCount, LastAttemptAt, ResponsePayload)
+                (TenantId, TheftIncidentId, Channel, EscalationLevel, Recipient, Message, Status, AttemptCount)
             VALUES
-                (@TenantId, @IncidentId, N'Soc', 5, N'sheikhgo-soc', N'Queued', 1, SYSUTCDATETIME(), @Msg)
+                (@TenantId, @IncidentId, N'Soc', 5, N'sheikhgo-soc', @Msg, N'Queued', 0)
             """,
             new
             {
@@ -538,7 +563,9 @@ public sealed class GuardianPhase2Repository(
             new { TenantId = tenantId, VehicleId = vehicleId, IncidentId = incidentId, AlertId = alertId, Action = action, Actor = actor, Details = details },
             cancellationToken: ct));
 
-    private sealed record AlertRow(long Id, int TenantId, int VehicleId, int RiskScore);
+    private sealed record AlertRow(
+        long Id, int TenantId, int VehicleId, int RiskScore, string RiskLevel, string Title,
+        string? VehicleName, string? PlateNumber);
 
     private sealed record OperatorLookupRow(int Id, int TenantId, string FullName);
 

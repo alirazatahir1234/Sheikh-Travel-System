@@ -60,6 +60,17 @@ public sealed record UpsertVehicleSecurityProfileDto(
     bool AlertOnOffline,
     bool AlertOnTamper);
 
+/// <summary>Who Guardian alerts first for this vehicle. Null OwnerUserId → the tenant's OWNER users.</summary>
+public sealed record VehicleSecurityOwnerDto(
+    int VehicleId,
+    int? OwnerUserId,
+    string? OwnerName,
+    string? OwnerPhone);
+
+public sealed record SetVehicleSecurityOwnerRequest(
+    int? OwnerUserId,
+    string? OwnerPhone);
+
 public sealed record SecurityRuleDto(
     int Id,
     int? TenantId,

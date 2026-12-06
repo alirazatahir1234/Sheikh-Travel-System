@@ -15,6 +15,7 @@ import '../../features/dashboard/presentation/activities_screen.dart';
 import '../../features/gps_operator/presentation/gps_trips_screen.dart';
 import '../../features/gps_operator/presentation/gps_fuel_dashboard_screen.dart';
 import '../../features/gps_operator/presentation/gps_mileage_dashboard_screen.dart';
+import '../../features/guardian_ai/presentation/guardian_ai_screen.dart';
 import '../../features/gps_operator/presentation/device_health_screen.dart';
 import '../../features/gps_operator/presentation/gps_commands_hub_screen.dart';
 import '../../features/gps_operator/presentation/incident_center_screen.dart';
@@ -187,6 +188,11 @@ final routerProvider = Provider<GoRouter>((ref) {
             !session.isDriverSession &&
             !session.canSeeOwnerEarnings) {
           return '/dashboard';
+        }
+        if (loc.startsWith('/guardian-ai') &&
+            (session.isDriverOnly ||
+                !session.hasPermission(FleetPermissions.guardianView))) {
+          return '/more';
         }
         if (loc.startsWith('/users') && !session.canSeeUsersTab) {
           return '/more';
@@ -400,6 +406,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/gps/fuel',
             builder: (_, __) => const GpsFuelDashboardScreen(),
+          ),
+          GoRoute(
+            path: '/guardian-ai',
+            builder: (_, __) => const GuardianAiScreen(),
           ),
           GoRoute(
             path: '/gps/mileage',
