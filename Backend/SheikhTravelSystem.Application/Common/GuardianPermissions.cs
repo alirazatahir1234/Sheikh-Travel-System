@@ -15,4 +15,17 @@ public static class GuardianPermissions
         Acknowledge,
         IncidentManage
     ];
+
+    /// <summary>
+    /// Every Guardian permission code, including safety-critical <see cref="Immobilize"/>,
+    /// used for ASP.NET Core authorization policy registration and registry metadata.
+    /// </summary>
+    public static readonly string[] AllPolicies =
+    [
+        View,
+        Manage,
+        Acknowledge,
+        IncidentManage,
+        Immobilize
+    ];
 }
