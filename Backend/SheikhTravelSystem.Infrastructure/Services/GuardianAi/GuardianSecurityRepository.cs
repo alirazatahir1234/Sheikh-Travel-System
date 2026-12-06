@@ -30,7 +30,8 @@ public sealed class GuardianSecurityRepository(
                 v.RegistrationNumber AS PlateNumber,
                 gd.UniqueId AS TrackerImei,
                 gd.Model AS TrackerModel,
-                CAST(ISNULL(gd.IsOnline, 0) AS BIT) AS IsOnline,
+                CASE WHEN gd.LastSeenAt IS NOT NULL AND gd.LastSeenAt > DATEADD(minute, -30, GETUTCDATE())
+                     THEN CAST(1 AS BIT) ELSE CAST(0 AS BIT) END AS IsOnline,
                 gd.LastSeenAt,
                 vcl.Ignition,
                 vcl.Speed,
@@ -581,7 +582,7 @@ public sealed class GuardianSecurityRepository(
                 (SELECT COUNT(1) FROM dbo.Vehicles WHERE IsDeleted = 0 AND (@TenantId IS NULL OR TenantId = @TenantId)) AS TotalVehicles,
                 (SELECT COUNT(1) FROM dbo.VehicleSecurityProfiles WHERE IsDeleted = 0 AND IsArmed = 1 AND (@TenantId IS NULL OR TenantId = @TenantId)) AS ArmedVehicles,
                 (SELECT COUNT(1) FROM dbo.GpsDevices WHERE IsDeleted = 0 AND (@TenantId IS NULL OR TenantId = @TenantId)) AS TotalDevices,
-                (SELECT COUNT(1) FROM dbo.GpsDevices WHERE IsDeleted = 0 AND IsOnline = 1 AND (@TenantId IS NULL OR TenantId = @TenantId)) AS OnlineDevices,
+                (SELECT COUNT(1) FROM dbo.GpsDevices WHERE IsDeleted = 0 AND LastSeenAt IS NOT NULL AND LastSeenAt > DATEADD(minute, -30, GETUTCDATE()) AND (@TenantId IS NULL OR TenantId = @TenantId)) AS OnlineDevices,
                 (SELECT COUNT(1) FROM dbo.NotificationDeliveries WHERE IsDeleted = 0 AND (@TenantId IS NULL OR TenantId = @TenantId)) AS TotalDeliveries,
                 (SELECT COUNT(1) FROM dbo.NotificationDeliveries WHERE IsDeleted = 0 AND Status IN (N'Sent', N'Acknowledged') AND (@TenantId IS NULL OR TenantId = @TenantId)) AS SentDeliveries,
                 (SELECT ISNULL(AVG(CAST(DATEDIFF(MINUTE, CreatedAt, AcknowledgedAt) AS DECIMAL(10,2))), 0)

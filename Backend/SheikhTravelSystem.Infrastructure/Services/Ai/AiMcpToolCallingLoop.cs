@@ -318,8 +318,9 @@ public sealed class AiMcpToolCallingLoop(
                     continue;
                 }
 
-                // Belt-and-suspenders: never let the model set tenant scope.
-                StripTenantKeys(args);
+                // Belt-and-suspenders: never let the model set tenant scope, except on SuperAdminOnly onboarding tools.
+                if (!(isBackendTool && backendTools?.AllowsTargetCompany(call.Name) == true))
+                    StripTenantKeys(args);
 
                 var mcpResult = await ExecuteToolBoundedAsync(
                     tenantId, call.Name, args, cancellationToken, isBackendTool);

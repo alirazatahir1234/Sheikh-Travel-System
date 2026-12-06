@@ -40,6 +40,12 @@ public sealed class AiCallableToolRouter(
         => !string.IsNullOrWhiteSpace(toolName)
            && _tools.Any(t => t.Name.Equals(toolName, StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>True only when the caller is Platform Super Admin invoking a SuperAdminOnly tool that targets a chosen companyId.</summary>
+    public bool AllowsTargetCompany(string? toolName)
+        => currentUser.IsPlatformSuperAdmin
+           && !string.IsNullOrWhiteSpace(toolName)
+           && _tools.Any(t => t.SuperAdminOnly && t.Name.Equals(toolName, StringComparison.OrdinalIgnoreCase));
+
     public async Task<McpToolCallResult> CallAsync(
         int tenantId,
         string toolName,

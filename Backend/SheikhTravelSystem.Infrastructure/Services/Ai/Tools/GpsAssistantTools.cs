@@ -643,7 +643,10 @@ public sealed class RegisterTrackerTool(
         using var connection = dbFactory.CreateConnection();
         var statusRow = await connection.QueryFirstOrDefaultAsync<(bool IsActive, bool Disabled, bool IsOnline, string? CompanyName, string? DriverName)>(
             new Dapper.CommandDefinition("""
-                SELECT g.IsActive, g.Disabled, g.IsOnline, t.Name AS CompanyName, dr.FullName AS DriverName
+                SELECT g.IsActive, g.Disabled,
+                       CASE WHEN g.LastSeenAt IS NOT NULL AND g.LastSeenAt > DATEADD(minute, -30, GETUTCDATE())
+                            THEN CAST(1 AS BIT) ELSE CAST(0 AS BIT) END AS IsOnline,
+                       t.Name AS CompanyName, dr.FullName AS DriverName
                 FROM GpsDevices g
                 LEFT JOIN Tenants t ON t.Id = g.TenantId
                 LEFT JOIN Drivers dr ON dr.Id = g.DriverId
