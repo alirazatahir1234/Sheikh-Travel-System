@@ -358,8 +358,22 @@ public sealed class AiChatGateway(
             WHERE s.TenantId = @TenantId AND s.UserId = @UserId AND s.IsDeleted = 0
             ORDER BY s.UpdatedAt DESC
             """, new { TenantId = tenantId, UserId = userId }, cancellationToken: cancellationToken));
-        return rows.ToList();
+        return rows
+            .Select(s => s with { CreatedAt = AsUtc(s.CreatedAt), UpdatedAt = AsUtc(s.UpdatedAt) })
+            .ToList();
     }
+
+    /// <summary>
+    /// Chat times are written with GETUTCDATE(), but Dapper reads them back as DateTimeKind.Unspecified,
+    /// so the JSON has no "Z" and the browser shows UTC as local time (5 hours behind in Pakistan).
+    /// Marking them Utc makes the JSON carry "Z" and the UI convert to the viewer's time zone.
+    /// </summary>
+    internal static DateTime AsUtc(DateTime value) => value.Kind switch
+    {
+        DateTimeKind.Utc => value,
+        DateTimeKind.Local => value.ToUniversalTime(),
+        _ => DateTime.SpecifyKind(value, DateTimeKind.Utc)
+    };
 
     public async Task<IReadOnlyList<AiChatMessageDto>> GetMessagesAsync(
         int tenantId, int userId, Guid sessionId, CancellationToken cancellationToken = default)
@@ -382,7 +396,7 @@ public sealed class AiChatGateway(
             r.Content,
             StructuredPayload: r.StructuredPayload,
             ToolUsed: r.ToolUsed,
-            CreatedAt: r.CreatedAt)).ToList();
+            CreatedAt: AsUtc(r.CreatedAt))).ToList();
     }
 
     public async Task<AiProviderHealthDto> GetProviderHealthAsync(
