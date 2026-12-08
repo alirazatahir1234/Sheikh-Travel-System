@@ -133,6 +133,10 @@ export const WEBSITE_ROUTES: Routes = [
           import('./pages/legal/delete-account.page').then(m => m.DeleteAccountPage),
       },
       {
+        path: 'download',
+        loadComponent: () => import('./pages/download/download.page').then(m => m.DownloadPage),
+      },
+      {
         path: 'terms-and-conditions',
         loadComponent: () => import('./pages/legal/terms.page').then(m => m.TermsPage),
       },

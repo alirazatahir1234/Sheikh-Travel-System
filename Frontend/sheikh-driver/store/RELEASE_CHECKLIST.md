@@ -69,6 +69,35 @@ flutter build ipa --release \
 - [ ] Upload to TestFlight; smoke-test on physical device
 - [ ] Submit for App Review with demo driver credentials in ASC notes
 
+## Website download (www.sheikhgo.com/download)
+
+Links live in `Frontend/sheikhgo-erp/src/app/modules/website/core/mobile-app.ts`. A `null` link shows "Coming soon".
+
+One-time setup:
+
+- [ ] Azure Blob container `app-releases` (public read for blobs) exists in `sheikhtravelblob`
+- [ ] Media Worker redeployed with `app-releases` in `ALLOWED_CONTAINERS` (`infra/cloudflare-media-cdn`)
+- [ ] `store/web_apk_cert.sha256` holds the SHA-256 that Play Console → App integrity → App signing shows as the
+      **App signing key certificate** (public value, safe to commit). The website file must carry this certificate,
+      or phones cannot update between the website file and the Play Store version.
+
+Every Android release:
+
+- [ ] Get the install file with the pinned certificate:
+  - Play signs with its own key (App signing key ≠ Upload key): upload the AAB to Play Console (any track), then
+    download **Signed, universal APK** from App bundle explorer → Downloads
+  - Same key for both: `./scripts/build_prod.sh apk` output can be used directly
+- [ ] `./scripts/publish_web_apk.sh <file.apk> --dry-run` — every check passes
+- [ ] `./scripts/publish_web_apk.sh <file.apk>` — uploads, then re-downloads the public URL and compares it
+- [ ] Paste the printed `apk: { … }` block into `core/mobile-app.ts`; `ng test`; deploy the website
+- [ ] On a real phone with the previous version installed: download from the live page and install over it
+      (must update without uninstalling)
+
+iPhone:
+
+- [ ] Public TestFlight link in `ios.testFlightUrl` (builds expire after 90 days — upload a new build before then)
+- [ ] After App Review approval: listing URL in `ios.appStoreUrl` (the page switches to the App Store button)
+
 ## Store assets
 
 - [ ] Screenshots per `SCREENSHOTS.md`

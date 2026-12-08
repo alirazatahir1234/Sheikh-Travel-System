@@ -79,6 +79,18 @@ const routes: Routes = [
       },
     ],
   },
+  // Always-public app download page (opened from the mobile app's update prompt too)
+  {
+    path: 'download',
+    component: WebsiteShellComponent,
+    children: [
+      {
+        path: '',
+        loadComponent: () =>
+          import('./modules/website/pages/download/download.page').then(m => m.DownloadPage),
+      },
+    ],
+  },
 
   // Always-public marketing pages (no ERP path clash — ERP module lives at /gps-tracking/*)
   {

@@ -5,7 +5,7 @@ Marketing pages live in this module and are registered in `app-routing.module.ts
 | Audience | URL |
 |----------|-----|
 | Guests | `/`, `/fleet-management`, `/gps-tracking`, `/vehicle-rental`, `/transportation-operations`, `/ai-fleet-insights`, `/features`, `/about`, `/contact`, `/request-demo`, `/fleet-assessment` |
-| Everyone | `/live-tracking`, `/gps-alerts`, `/ai-solutions`, `/privacy-policy`, `/delete-account`, `/terms-and-conditions`, `/cookie-policy` |
+| Everyone | `/live-tracking`, `/gps-alerts`, `/ai-solutions`, `/download`, `/privacy-policy`, `/delete-account`, `/terms-and-conditions`, `/cookie-policy` |
 | Auth | `/auth/login`, `/auth/forgot-password`, `/auth/reset-password` |
 
 Signed-in users hitting `/` are redirected to `/dashboard`. Signed-in users get the ERP `/gps-tracking` module; guests get the marketing GPS page.

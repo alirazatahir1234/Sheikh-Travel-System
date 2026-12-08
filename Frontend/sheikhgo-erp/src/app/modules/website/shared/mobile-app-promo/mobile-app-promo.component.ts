@@ -7,16 +7,18 @@ import {
 } from '../../core/demo-media';
 import {
   MOBILE_APP_BENEFIT,
+  MOBILE_APP_DOWNLOAD_PATH,
   MOBILE_APP_NAME,
   MOBILE_APP_STORE_LINKS,
   MobileAppStoreId,
   MobileAppStoreLink,
+  isMobileAppAvailable,
 } from '../../core/mobile-app';
 import { WebsiteGoogleAnalyticsService } from '../../core/website-google-analytics.service';
 import { WebsiteTranslatePipe } from '../website-translate.pipe';
 import { NexusDemoModalComponent } from '../nexus-demo-modal/nexus-demo-modal.component';
 
-/** Cohesive mobile-app promo: portrait thumbnail → modal, store links, Book a Demo. */
+/** Cohesive mobile-app promo: portrait thumbnail → modal, per-phone links to the download page, Book a Demo. */
 @Component({
   selector: 'app-mobile-app-promo',
   standalone: true,
@@ -34,6 +36,8 @@ export class MobileAppPromoComponent {
   readonly appName = MOBILE_APP_NAME;
   readonly appBenefit = MOBILE_APP_BENEFIT;
   readonly storeLinks = MOBILE_APP_STORE_LINKS;
+  /** Both phone buttons open the download page, which lists every real install option. */
+  readonly downloadPath = MOBILE_APP_DOWNLOAD_PATH;
   readonly posterSrc = NEXUS_MOBILE_PROMO_POSTER;
   readonly videoTitle = NEXUS_MOBILE_PROMO_TITLE;
 
@@ -53,27 +57,24 @@ export class MobileAppPromoComponent {
     this.modalOpen.set(false);
   }
 
-  onStoreActivate(link: MobileAppStoreLink, event: Event): void {
-    const status = link.url ? 'live' : 'placeholder';
+  onStoreActivate(link: MobileAppStoreLink): void {
     this.analytics.trackEvent('mobile_app_store_click', {
       store: link.id,
-      status,
+      status: this.isAvailable(link) ? 'live' : 'placeholder',
       source: this.analyticsSource(),
     });
-    if (!link.url) {
-      event.preventDefault();
-    }
   }
 
-  storeHref(link: MobileAppStoreLink): string {
-    return link.url ?? `#mobile-app-store-${link.id}-coming-soon`;
+  /** True when the phone type has a real install option (file, test link or store listing). */
+  isAvailable(link: MobileAppStoreLink): boolean {
+    return isMobileAppAvailable(link.id);
   }
 
   storeLabelKey(id: MobileAppStoreId): string {
-    return id === 'ios' ? 'mobileApp.store.ios' : 'mobileApp.store.android';
+    return id === 'ios' ? 'mobileApp.platform.ios' : 'mobileApp.platform.android';
   }
 
   storeStatusKey(link: MobileAppStoreLink): string {
-    return link.url ? 'mobileApp.store.open' : 'mobileApp.store.comingSoon';
+    return this.isAvailable(link) ? 'mobileApp.store.get' : 'mobileApp.store.comingSoon';
   }
 }
