@@ -136,4 +136,51 @@ describe('AiDockComponent (cards, errors, technical tags)', () => {
     ask('Alerts today');
     expect(fixture.nativeElement.querySelector('.err-card')).not.toBeNull();
   });
+
+  it('offers guided choices as buttons on the latest answer only; a disabled choice cannot be picked', () => {
+    create(false);
+    ai.assistantQuery.and.returnValue(of(answer({
+      answer: 'Which vehicle should this tracker go on?',
+      cards: null,
+      choices: [
+        { label: 'BWY 217', detail: 'Ali · Motor car', value: 'Use vehicle: BWY 217 (ID 2005)', kind: 'primary', enabled: true },
+        { label: 'LEB-8825', detail: 'Already has a tracker', value: 'Use vehicle: LEB-8825 (ID 2)', kind: 'primary', enabled: false },
+        { label: 'Skip, assign later', value: 'Skip vehicle and register tracker directly', kind: 'secondary', enabled: true }
+      ]
+    })));
+    ask('BWY 217 kahan hai');
+
+    const el: HTMLElement = fixture.nativeElement;
+    const buttons = Array.from(el.querySelectorAll<HTMLButtonElement>('.choice'));
+    expect(buttons.length).toBe(3);
+    expect(buttons[0].textContent).toContain('BWY 217');
+    expect(buttons[1].disabled).toBeTrue();
+    expect(buttons[2].classList.contains('choice--secondary')).toBeTrue();
+
+    ai.assistantQuery.calls.reset();
+    ai.assistantQuery.and.returnValue(of(answer({ answer: 'Now pick a driver.', cards: null })));
+    buttons[0].click();
+    fixture.detectChanges();
+
+    expect(ai.assistantQuery.calls.mostRecent().args[0]).toBe('Use vehicle: BWY 217 (ID 2005)');
+    // The first answer's options are stale once a newer answer arrives.
+    expect(el.querySelectorAll('.choice').length).toBe(0);
+  });
+
+  it('a failed answer offers no choices', () => {
+    create(false);
+    ai.assistantQuery.and.returnValue(of(answer({
+      mode: 'mcp+llm_error',
+      cards: null,
+      choices: [{ label: 'BWY 217', value: 'Use vehicle: BWY 217 (ID 2005)', kind: 'primary', enabled: true }]
+    })));
+    ask('BWY 217 kahan hai');
+
+    expect(fixture.nativeElement.querySelectorAll('.choice').length).toBe(0);
+  });
+
+  it('shows the chatbot mark in the header', () => {
+    create(false);
+    expect(fixture.nativeElement.querySelector('.dock__head app-sg-ai-mark')).not.toBeNull();
+  });
 });

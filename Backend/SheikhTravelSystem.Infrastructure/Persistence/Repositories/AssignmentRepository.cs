@@ -709,4 +709,41 @@ public sealed class AssignmentRepository(IDbConnectionFactory dbFactory) : IAssi
             }, transaction: transaction, cancellationToken: ct));
 
     private static string? NullIfEmpty(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+
+    public async Task<int?> GetActiveDriverIdForVehicleAsync(
+        int tenantId, int vehicleId, CancellationToken cancellationToken = default)
+    {
+        using var connection = dbFactory.CreateConnection();
+
+        // Active Trip takes precedence: Started=5, AtPickup=6, Enroute=7.
+        var tripDriver = await connection.QueryFirstOrDefaultAsync<int?>(new CommandDefinition("""
+            IF OBJECT_ID('dbo.Trips', 'U') IS NOT NULL
+            SELECT TOP(1) DriverId
+            FROM dbo.Trips
+            WHERE TenantId = @TenantId
+              AND VehicleId = @VehicleId
+              AND IsDeleted = 0
+              AND DriverId IS NOT NULL
+              AND Status IN (5, 6, 7)
+            ORDER BY UpdatedAt DESC;
+            """,
+            new { TenantId = tenantId, VehicleId = vehicleId },
+            cancellationToken: cancellationToken));
+        if (tripDriver.HasValue)
+            return tripDriver;
+
+        // Fallback: active/scheduled AssignmentHistory row for this vehicle.
+        return await connection.QueryFirstOrDefaultAsync<int?>(new CommandDefinition("""
+            IF OBJECT_ID('dbo.AssignmentHistory', 'U') IS NOT NULL
+            SELECT TOP(1) DriverId
+            FROM dbo.AssignmentHistory
+            WHERE TenantId = @TenantId
+              AND VehicleId = @VehicleId
+              AND IsDeleted = 0
+              AND Status IN (N'Active', N'Scheduled')
+            ORDER BY StartAt DESC, Id DESC;
+            """,
+            new { TenantId = tenantId, VehicleId = vehicleId },
+            cancellationToken: cancellationToken));
+    }
 }

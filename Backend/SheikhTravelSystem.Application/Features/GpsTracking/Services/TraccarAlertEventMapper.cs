@@ -145,8 +145,8 @@ public static class TraccarAlertEventMapper
             "gpsantennacut" or "gpslost" or "nofix" or "gpsjamming" => "gps_lost",
             "lowbattery" or "lowpower" => "low_battery",
             // Kept distinct so Guardian AI can raise tamper / towing security alerts.
-            "tampering" => "tamper",
-            "tow" => "tow",
+            "tampering" or "tamper" or "removing" or "removal" => "tamper",
+            "tow" or "towing" => "tow",
             _ => "alarm"
         };
     }

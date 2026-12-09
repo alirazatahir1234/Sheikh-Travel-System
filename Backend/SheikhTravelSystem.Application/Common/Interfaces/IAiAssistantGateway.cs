@@ -37,4 +37,8 @@ public record AiAssistantQueryResponse(
     /// <summary>Phase 8 — turn correlation id for support / log linkage.</summary>
     string? CorrelationId = null,
     /// <summary>Vehicle cards for the vehicles this turn looked up (max 3); null when none.</summary>
-    IReadOnlyList<AiAnswerCardDto>? Cards = null);
+    IReadOnlyList<AiAnswerCardDto>? Cards = null,
+    /// <summary>Tappable options for a guided step; null when none. Same shape as on <see cref="AiChatTurnResponse"/>.</summary>
+    IReadOnlyList<AiChoiceDto>? Choices = null,
+    /// <summary>Progress of the guided task this turn belongs to; null when the turn is a plain answer.</summary>
+    AiTaskDto? GuidedTask = null);

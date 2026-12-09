@@ -1,10 +1,10 @@
 import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, HostListener, OnDestroy, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
-import * as L from 'leaflet';
 import { FleetApi } from '../core/fleet-api.service';
 import { fmtDate, fromLocalInput, toLocalInput } from '../core/format';
 import { RoutePoint, VehicleLive } from '../core/models';
-import { FLEET_MAP_TILES } from '../shared/fleet-map';
+import { GoogleMapsLoaderService } from '../../../core/services/google-maps-loader.service';
+import { environment } from '../../../../environments/environment';
 import { IconComponent } from '../shared/icon.component';
 
 /** Route playback for one vehicle (Traccar /reports/route). Also used inline on the vehicle profile "Live & history" tab. */
@@ -24,6 +24,7 @@ import { IconComponent } from '../shared/icon.component';
         <button type="button" class="btn primary" (click)="load()" [disabled]="loading()">{{ loading() ? 'Loading…' : 'Load route' }}</button>
       </div>
       <div #map class="pmap"></div>
+      @if (mapError()) { <div class="pmap-err" role="alert">{{ mapError() }}</div> }
       <div class="bar">
         <button type="button" class="btn icon" [attr.aria-label]="playing() ? 'Pause' : 'Play'" (click)="toggle()" [disabled]="pts().length < 2">
           <sg-icon [name]="playing() ? 'pause' : 'play'" /></button>
@@ -48,12 +49,13 @@ import { IconComponent } from '../shared/icon.component';
     .bar { display: flex; align-items: center; gap: 10px; padding: 12px 16px 4px; }
     input[type=range] { accent-color: var(--sg-primary); }
     .info { padding: 0 16px 16px; font-size: 13px; }
+    .pmap-err { margin: 0 16px; padding: 10px 14px; background: var(--bad-bg); color: var(--bad-fg); border: 1px solid var(--bad-line); border-radius: 10px; font-size: 12.5px; font-weight: 600; line-height: 1.45; }
   `],
   providers: [],
 })
 export class PlaybackDialogComponent implements AfterViewInit, OnDestroy {
   private api = inject(FleetApi);
-  private tiles = inject(FLEET_MAP_TILES);
+  private loader = inject(GoogleMapsLoaderService);
   private el = viewChild.required<ElementRef<HTMLDivElement>>('map');
   readonly Math = Math;
 
@@ -70,22 +72,34 @@ export class PlaybackDialogComponent implements AfterViewInit, OnDestroy {
   loading = signal(false);
   cur = computed(() => this.pts()[this.idx()]);
 
-  private map?: L.Map;
-  private line?: L.Polyline;
-  private marker?: L.CircleMarker;
+  private map?: google.maps.Map;
+  mapError = signal<string | null>(null);
+  private line?: google.maps.Polyline;
+  private marker?: google.maps.marker.AdvancedMarkerElement;
   private timer?: ReturnType<typeof setInterval>;
 
   time = (iso: string) => fmtDate(iso, 'd MMM, h:mm a');
 
-  ngAfterViewInit(): void {
-    this.map = L.map(this.el().nativeElement, { zoomControl: true });
-    L.tileLayer(this.tiles.street, { maxZoom: 19, attribution: this.tiles.attribution }).addTo(this.map);
+  async ngAfterViewInit(): Promise<void> {
+    const ok = await this.loader.load();
+    if (!ok || this.loader.authFailed) { this.mapError.set(this.loader.failureMessage || 'Google Maps failed to load.'); return; }
+    await this.loader.importLibrary('maps');
+    await this.loader.importLibrary('marker');
     const v = this.vehicle();
-    this.map.setView([v.lat ?? 31.5, v.lng ?? 74.3], 12);
+    this.map = new google.maps.Map(this.el().nativeElement, {
+      center: { lat: v.lat ?? 31.5, lng: v.lng ?? 74.3 },
+      zoom: 12,
+      maxZoom: 20,
+      backgroundColor: '#EEF2F1',
+      disableDefaultUI: true,
+      zoomControl: true,
+      clickableIcons: false,
+      mapId: (environment as { googleMapsMapId?: string }).googleMapsMapId?.trim() || 'DEMO_MAP_ID',
+    });
     this.load();
   }
 
-  ngOnDestroy(): void { this.stop(); this.map?.remove(); }
+  ngOnDestroy(): void { this.stop(); if (this.marker) this.marker.map = null; this.line?.setMap(null); this.map = undefined; }
 
   @HostListener('document:keydown.escape') esc(): void { if (!this.inline()) this.closed.emit(); }
 
@@ -100,18 +114,27 @@ export class PlaybackDialogComponent implements AfterViewInit, OnDestroy {
 
   private draw(): void {
     if (!this.map) return;
-    this.line?.remove(); this.marker?.remove();
-    const latlngs = this.pts().map((p) => [p.lat, p.lng] as L.LatLngTuple);
-    if (!latlngs.length) return;
-    this.line = L.polyline(latlngs, { color: '#0B7A70', weight: 4, opacity: 0.85 }).addTo(this.map);
-    this.marker = L.circleMarker(latlngs[0], { radius: 8, color: '#fff', weight: 3, fillColor: '#0E3D3A', fillOpacity: 1 }).addTo(this.map);
-    this.map.fitBounds(this.line.getBounds(), { padding: [30, 30] });
+    this.line?.setMap(null);
+    if (this.marker) this.marker.map = null;
+    const path = this.pts().map((p) => ({ lat: p.lat, lng: p.lng }));
+    if (!path.length) return;
+    this.line = new google.maps.Polyline({ map: this.map, path, strokeColor: '#0B7A70', strokeWeight: 4, strokeOpacity: 0.85 });
+    this.marker = new google.maps.marker.AdvancedMarkerElement({ map: this.map, position: path[0], content: this.dot() });
+    const bounds = new google.maps.LatLngBounds();
+    for (const p of path) bounds.extend(p);
+    this.map.fitBounds(bounds, 30);
+  }
+
+  private dot(): HTMLElement {
+    const el = document.createElement('div');
+    el.style.cssText = 'width:16px;height:16px;border-radius:50%;background:#0E3D3A;border:3px solid #fff;box-shadow:0 2px 6px rgba(12,42,39,.35);transform:translateY(50%)';
+    return el;
   }
 
   seek(i: number): void {
     this.idx.set(i);
     const p = this.pts()[i];
-    if (p) this.marker?.setLatLng([p.lat, p.lng]);
+    if (p && this.marker) this.marker.position = { lat: p.lat, lng: p.lng };
   }
 
   toggle(): void { this.playing() ? this.stop() : this.play(); }

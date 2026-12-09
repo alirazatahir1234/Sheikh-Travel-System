@@ -296,6 +296,7 @@ public class AiController(
     public async Task<IActionResult> Chat(
         [FromBody] AiChatRequest request,
         [FromServices] IAiAnswerCards answerCards,
+        [FromServices] IAiGuidedTurn guidedTurn,
         CancellationToken ct)
     {
         if (!TryResolveEffectiveTenantId(request.TargetTenantId, out var tenantId, out var error))
@@ -322,6 +323,9 @@ public class AiController(
                 var chatCards = await answerCards.BuildAsync(tenantId, turnCts.Token);
                 if (chatCards is not null)
                     result = ApiResponse<AiChatTurnResponse>.SuccessResponse(result.Data with { Cards = chatCards });
+                if (result.Data is not null && (guidedTurn.Choices is not null || guidedTurn.GuidedTask is not null))
+                    result = ApiResponse<AiChatTurnResponse>.SuccessResponse(
+                        result.Data with { Choices = guidedTurn.Choices, GuidedTask = guidedTurn.GuidedTask });
             }
             return FromAiResponse(result);
         }
@@ -530,8 +534,8 @@ public class AiController(
     }
 
     /// <summary>Preserve pre-CQRS AI response shape (raw payload, not ApiResponse envelope).</summary>
-    /// <summary>Adds the vehicle cards for the vehicles this turn looked up.</summary>
-    private static async Task<ApiResponse<AiAssistantQueryResponse>> WithCardsAsync(
+    /// <summary>Adds the vehicle cards for the vehicles this turn looked up, and any guided choices / task progress.</summary>
+    private async Task<ApiResponse<AiAssistantQueryResponse>> WithCardsAsync(
         ApiResponse<AiAssistantQueryResponse> result,
         int tenantId,
         IAiAnswerCards answerCards,
@@ -540,9 +544,15 @@ public class AiController(
         if (!result.Success || result.Data is null)
             return result;
         var cards = await answerCards.BuildAsync(tenantId, ct);
-        return cards is null
+        var data = cards is null ? result.Data : result.Data with { Cards = cards };
+        if (HttpContext.RequestServices.GetService(typeof(IAiGuidedTurn)) is IAiGuidedTurn guidedTurn
+            && (guidedTurn.Choices is not null || guidedTurn.GuidedTask is not null))
+        {
+            data = data with { Choices = guidedTurn.Choices, GuidedTask = guidedTurn.GuidedTask };
+        }
+        return ReferenceEquals(data, result.Data)
             ? result
-            : ApiResponse<AiAssistantQueryResponse>.SuccessResponse(result.Data with { Cards = cards });
+            : ApiResponse<AiAssistantQueryResponse>.SuccessResponse(data);
     }
 
     private IActionResult FromAiResponse<T>(ApiResponse<T> response)

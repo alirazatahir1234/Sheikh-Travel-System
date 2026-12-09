@@ -1,8 +1,6 @@
 <section class="dock" [class.dock--embedded]="variant === 'embedded'" aria-label="SheikhGo AI">
   <header class="dock__head dock__head--brand">
-    <span class="dock__mark" aria-hidden="true">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.8 4.7L18.5 9l-4.7 1.8L12 15.5l-1.8-4.7L5.5 9l4.7-1.3z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>
-    </span>
+    <app-sg-ai-mark [size]="36" [state]="markState"></app-sg-ai-mark>
     <div class="dock__title">
       <strong>SheikhGo AI</strong>
       <span>Looking at: {{ lookingAt }}</span>
@@ -75,7 +73,19 @@
           </app-ai-assistant-result>
         </div>
         <app-ai-vehicle-card *ngFor="let c of m.cards" [card]="c"></app-ai-vehicle-card>
-        <div class="chips" *ngIf="m.followUps?.length">
+        <div class="choices" *ngIf="showChoices(m)" role="group" aria-label="Options">
+          <button
+            type="button"
+            class="choice"
+            *ngFor="let c of m.choices"
+            [class.choice--secondary]="c.kind === 'secondary'"
+            [disabled]="!c.enabled || sending || approving"
+            (click)="useChoice(c)">
+            <span class="choice__label" dir="auto">{{ c.label }}</span>
+            <span class="choice__detail" *ngIf="c.detail" dir="auto">{{ c.detail }}</span>
+          </button>
+        </div>
+        <div class="chips" *ngIf="m.followUps?.length && !showChoices(m)">
           <button type="button" class="chip" *ngFor="let f of m.followUps" (click)="useSuggestion(f)">{{ f }}</button>
         </div>
         <div class="meta">

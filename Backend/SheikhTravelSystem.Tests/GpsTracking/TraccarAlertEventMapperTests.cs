@@ -70,7 +70,11 @@ public class TraccarAlertEventMapperTests
 
     [Theory]
     [InlineData("tampering", "tamper")]
+    [InlineData("tamper", "tamper")]
+    [InlineData("removing", "tamper")]
+    [InlineData("removal", "tamper")]
     [InlineData("tow", "tow")]
+    [InlineData("towing", "tow")]
     public void MapEventType_TamperAndTowAlarms_StayDistinctForGuardian(string alarm, string expected)
         => TraccarAlertEventMapper.MapEventType("alarm", alarm).Should().Be(expected);
 }

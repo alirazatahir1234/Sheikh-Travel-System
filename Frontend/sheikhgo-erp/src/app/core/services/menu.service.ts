@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable, catchError, map, of } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { NavGroup, NavItem, ResolvedMenu } from '../navigation/nav-models';
-import { isRouteAllowedForPrimaryRole, resolveMenu } from '../navigation/menu-config';
+import { isSidebarRouteAllowedForPrimaryRole, resolveMenu } from '../navigation/menu-config';
 import { selectPrimaryRole } from '../auth/role-priority';
 import { normalizeNavMenuRoute } from '../navigation/nav-menu-route.util';
 import { resolveTenantType } from '../navigation/tenant-type';
@@ -128,11 +128,11 @@ export class MenuService {
       groups: menu.groups
         .map(g => ({
           ...g,
-          items: g.items.filter(i => isRouteAllowedForPrimaryRole(i.route, primaryRole))
+          items: g.items.filter(i => isSidebarRouteAllowedForPrimaryRole(i.route, primaryRole))
         }))
         .filter(g => g.items.length > 0),
       standaloneItems: (menu.standaloneItems ?? []).filter(i =>
-        isRouteAllowedForPrimaryRole(i.route, primaryRole)
+        isSidebarRouteAllowedForPrimaryRole(i.route, primaryRole)
       )
     };
   }

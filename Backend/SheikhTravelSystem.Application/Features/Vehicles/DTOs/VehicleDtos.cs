@@ -32,7 +32,17 @@ public record AdminCrossTenantVehicleDto(
     DateTime? GpsLastSeenAt,
     double? LocationLatitude,
     double? LocationLongitude,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    DateTime? LocationLastUpdate = null,
+    decimal? LocationSpeed = null,
+    bool? EngineIgnition = null,
+    double? Heading = null,
+    decimal? BatteryLevel = null,
+    int? GsmSignal = null,
+    string? Address = null,
+    string? AlarmType = null,
+    bool IsGpsValid = true,
+    string? GpsQualityCode = null);
 
 public record VehicleDto(
     int Id, string Name, string RegistrationNumber, string? VehicleCode, string? VIN,

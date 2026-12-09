@@ -131,6 +131,11 @@ public sealed class GuardianDeliveryDispatcher(
                 return new GuardianDeliveryOutcome(true, "Sent", result.Provider ?? targetChannel, result.Response, null);
             }
 
+            if (string.Equals(result.Status, "Unconfigured", StringComparison.OrdinalIgnoreCase))
+            {
+                return new GuardianDeliveryOutcome(false, "Unconfigured", result.Provider ?? targetChannel, result.Response, null);
+            }
+
             return BuildRetryOrFail(delivery.AttemptCount, result.Response ?? result.Status);
         }
         catch (Exception ex)

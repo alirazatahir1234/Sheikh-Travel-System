@@ -107,4 +107,35 @@ public class GuardianDeliveryDispatcherTests
         outcome.FinalStatus.Should().Be("Failed");
         pushSender.Verify(s => s.SendAsync(It.IsAny<ChannelSendRequest>(), It.IsAny<CancellationToken>()), Times.Never);
     }
+
+    [Fact]
+    public async Task DispatchAsync_UnconfiguredSender_MarksUnconfiguredWithoutSchedulingRetry()
+    {
+        var smsSender = new Mock<INotificationChannelSender>();
+        smsSender.SetupGet(s => s.Channel).Returns(NotificationChannels.Sms);
+        smsSender.Setup(s => s.SendAsync(It.IsAny<ChannelSendRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ChannelSendResult(false, "Unconfigured", "SMS provider is in Console mode.", "Console"));
+
+        var dispatcher = new GuardianDeliveryDispatcher(
+            [smsSender.Object], new Mock<IGuardianVoiceCallProvider>().Object,
+            new Mock<IGuardianRealtimePublisher>().Object, NullLogger<GuardianDeliveryDispatcher>.Instance);
+
+        var outcome = await dispatcher.DispatchAsync(
+            new QueuedGuardianDelivery(6, 5, 10, null, "Sms", 2, "+923001112222", 1, "Alert"));
+
+        outcome.Success.Should().BeFalse();
+        outcome.FinalStatus.Should().Be("Unconfigured");
+        outcome.NextRetryAtUtc.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("+923001112222", "***222")]
+    [InlineData("0300-123-4567", "***567")]
+    [InlineData("123", "***")]
+    [InlineData("", "***")]
+    [InlineData(null, "***")]
+    public void PhoneMasker_MaskLastThree_HidesAllButLastThreeDigits(string? input, string expected)
+    {
+        PhoneMasker.MaskLastThree(input).Should().Be(expected);
+    }
 }

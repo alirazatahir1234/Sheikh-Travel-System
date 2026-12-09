@@ -1209,16 +1209,9 @@ a.glass-btn {
     grid-template-columns: 1fr;
   }}
 
-/* Leaflet map overlays */
+/* Google map overlays */
 
 :host ::ng-deep {
-  .leaflet-container {
-    width: 100%;
-    height: 100%;
-    min-height: inherit;
-    background: #e5e7eb;
-  }
-
   .live-trail { filter: drop-shadow(0 0 6px rgba(20, 184, 166, 0.6)); }
   .live-trail--moving { stroke-linecap: round; }
   .history-route-glow { filter: drop-shadow(0 0 8px rgba(45, 212, 191, 0.8)); }
@@ -1252,8 +1245,6 @@ a.glass-btn {
     }
   }
 
-  .leaflet-popup-content-wrapper { max-width: min(300px, 95vw); }
-  .leaflet-popup-content { margin: 10px 12px; max-width: 100%; overflow-x: auto; }
 }
 
 /* ── Responsive ───────────────────────────────────────────── */

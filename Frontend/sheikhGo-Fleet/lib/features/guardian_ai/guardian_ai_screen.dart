@@ -166,12 +166,22 @@ class _GuardianAiScreenState extends ConsumerState<GuardianAiScreen> {
                       const SizedBox(height: 8),
                       ...vehicles.map((v) {
                         final map = Map<String, dynamic>.from(v as Map);
+                        final isOnline = map['isOnline'] == true;
                         final status =
                             (map['securityStatus'] ?? 'Protected').toString();
                         final plate = (map['plateNumber'] ?? '').toString();
                         final vehicleId = (map['vehicleId'] as num).toInt();
                         final isCritical = status == 'Critical';
                         final isWarning = status == 'Warning';
+                        final chipLabel =
+                            !isOnline ? 'Offline — unmonitored' : status;
+                        final chipColor = !isOnline
+                            ? Colors.grey.shade200
+                            : isCritical
+                                ? Colors.red.shade100
+                                : isWarning
+                                    ? Colors.amber.shade100
+                                    : Colors.green.shade100;
 
                         return Card(
                           margin: const EdgeInsets.only(bottom: 12),
@@ -194,12 +204,8 @@ class _GuardianAiScreenState extends ConsumerState<GuardianAiScreen> {
                                       ),
                                     ),
                                     Chip(
-                                      label: Text(status),
-                                      backgroundColor: isCritical
-                                          ? Colors.red.shade100
-                                          : isWarning
-                                              ? Colors.amber.shade100
-                                              : Colors.green.shade100,
+                                      label: Text(chipLabel),
+                                      backgroundColor: chipColor,
                                     ),
                                   ],
                                 ),
@@ -207,7 +213,7 @@ class _GuardianAiScreenState extends ConsumerState<GuardianAiScreen> {
                                 Text(
                                   'Risk Score: ${map['lastRiskScore'] ?? 0}/100 · '
                                   '${map['isOnline'] == true ? 'Online' : 'Offline'} · '
-                                  '${map['isArmed'] == true ? 'Armed' : 'Disarmed'}',
+                                  '${_protectionLabel(map)}',
                                   style: TextStyle(
                                     color: Colors.grey.shade700,
                                     fontSize: 13,
@@ -236,5 +242,27 @@ class _GuardianAiScreenState extends ConsumerState<GuardianAiScreen> {
                   ),
                 ),
     );
+  }
+
+  /// Derives a human label from the three automatic-arming fields on a vehicle
+  /// overview row. Falls back to the legacy Armed / Disarmed strings when the
+  /// backend has not shipped the automatic-arming columns yet.
+  String _protectionLabel(Map<String, dynamic> map) {
+    final mode = (map['armingMode'] as String?) ?? '';
+    final isArmed = map['isArmed'] == true;
+    final autoArmAt = map['autoArmAt'] as String?;
+
+    if (mode == 'Automatic') {
+      if (isArmed) return 'Protected';
+      if (autoArmAt != null && autoArmAt.isNotEmpty) {
+        final at = DateTime.tryParse(autoArmAt);
+        if (at != null) {
+          final mins = at.toUtc().difference(DateTime.now().toUtc()).inMinutes;
+          if (mins > 0) return 'Auto-arming in ${mins}m';
+        }
+      }
+      return 'Driving';
+    }
+    return isArmed ? 'Armed' : 'Disarmed';
   }
 }

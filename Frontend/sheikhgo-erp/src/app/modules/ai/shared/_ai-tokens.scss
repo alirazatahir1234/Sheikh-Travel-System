@@ -1,0 +1,39 @@
+// SheikhGo AI design tokens. One source for the AI area's colours, type and shape.
+// Use with:  @use '../shared/ai-tokens' as ai;   then  ai.$ink, ai.$radius-card ...
+
+// Surfaces
+$ink: #0f1b19;
+$ink-raised: #1c2b28;
+$ground: #f3f5f4;
+$surface: #fff;
+$line: #e2e7e5;
+$line-soft: #eef1f0;
+
+// Text
+$text: #14201e;
+$muted: #4a5753;
+$on-ink: #fff;
+$on-ink-muted: #c9d4d0;
+
+// Brand
+$violet: #5b3db5;
+$violet-tint: #f2eefc;
+$teal: #17735f;
+$teal-tint: #e8f3f0;
+$spark: #5eead4; // on ink only: too light for text on white
+
+// Status (each pairs a tint with a text colour that passes 4.5:1 on it)
+$warn: #7a4a00;
+$warn-tint: #fff1d6;
+$danger: #a32a2a;
+$danger-tint: #fdecec;
+
+// Type
+$font-display: 'Space Grotesk', Inter, system-ui, sans-serif;
+$font-body: Inter, system-ui, sans-serif;
+
+// Shape
+$radius-card: 20px;
+$radius-control: 12px;
+$shadow-card: 0 1px 2px rgba(15, 27, 25, 0.06), 0 8px 24px rgba(15, 27, 25, 0.05);
+$touch-target: 44px;

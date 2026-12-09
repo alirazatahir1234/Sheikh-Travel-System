@@ -203,6 +203,8 @@ builder.Services.AddRateLimiter(options =>
         options.AddPolicy("auth", _ => RateLimitPartition.GetNoLimiter("dev-auth"));
         options.AddPolicy("portal", _ => RateLimitPartition.GetNoLimiter("dev-portal"));
         options.AddPolicy("public", _ => RateLimitPartition.GetNoLimiter("dev-public"));
+        options.AddPolicy("guardian-share", _ => RateLimitPartition.GetNoLimiter("dev-guardian-share"));
+        options.AddPolicy("guardian-webhook", _ => RateLimitPartition.GetNoLimiter("dev-guardian-webhook"));
     }
     else
     {
@@ -233,6 +235,20 @@ builder.Services.AddRateLimiter(options =>
             RateLimitPartition.GetFixedWindowLimiter(ClientIpKey(httpContext), _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = 5,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+        options.AddPolicy("guardian-share", httpContext =>
+            RateLimitPartition.GetFixedWindowLimiter(ClientIpKey(httpContext), _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 20,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+        options.AddPolicy("guardian-webhook", httpContext =>
+            RateLimitPartition.GetFixedWindowLimiter(ClientIpKey(httpContext), _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 30,
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0
             }));

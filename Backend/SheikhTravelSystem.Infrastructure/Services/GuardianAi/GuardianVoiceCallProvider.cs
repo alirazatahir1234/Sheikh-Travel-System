@@ -16,24 +16,78 @@ public sealed class GuardianVoiceOptions
     public string? AuthToken { get; set; }
     public string? FromNumber { get; set; }
     public string? DtmfCallbackUrl { get; set; }
+    public string? StatusCallbackUrl { get; set; }
+    public bool RequireTwilioSignature { get; set; } = true;
 }
 
 public static class GuardianVoiceSecurity
 {
     public static string ComputeCallbackSignature(long alertId, string authToken)
+        => ComputeScopedSignature("guardian-dtmf", alertId, authToken);
+
+    public static bool VerifyCallbackSignature(long alertId, string? signature, string? authToken)
+        => VerifyScopedSignature("guardian-dtmf", alertId, signature, authToken);
+
+    public static string ComputeStatusCallbackSignature(long alertId, string authToken)
+        => ComputeScopedSignature("guardian-status", alertId, authToken);
+
+    public static bool VerifyStatusCallbackSignature(long alertId, string? signature, string? authToken)
+        => VerifyScopedSignature("guardian-status", alertId, signature, authToken);
+
+    /// <summary>
+    /// Computes Twilio's standard X-Twilio-Signature (HMAC-SHA1 over full request URL + sorted POST form params).
+    /// </summary>
+    public static string ComputeTwilioRequestSignature(
+        string fullRequestUrl,
+        IEnumerable<KeyValuePair<string, string>> formParameters,
+        string authToken)
+    {
+        var sb = new StringBuilder(fullRequestUrl.Trim());
+        foreach (var pair in formParameters.OrderBy(p => p.Key, StringComparer.Ordinal))
+        {
+            sb.Append(pair.Key);
+            sb.Append(pair.Value);
+        }
+
+        var keyBytes = Encoding.UTF8.GetBytes(authToken.Trim());
+        var dataBytes = Encoding.UTF8.GetBytes(sb.ToString());
+        using var hmac = new HMACSHA1(keyBytes);
+        return Convert.ToBase64String(hmac.ComputeHash(dataBytes));
+    }
+
+    public static bool VerifyTwilioRequestSignature(
+        string fullRequestUrl,
+        IEnumerable<KeyValuePair<string, string>> formParameters,
+        string? headerSignature,
+        string? authToken)
+    {
+        if (string.IsNullOrWhiteSpace(fullRequestUrl)
+            || string.IsNullOrWhiteSpace(headerSignature)
+            || string.IsNullOrWhiteSpace(authToken))
+        {
+            return false;
+        }
+
+        var expected = Encoding.UTF8.GetBytes(
+            ComputeTwilioRequestSignature(fullRequestUrl, formParameters, authToken));
+        var actual = Encoding.UTF8.GetBytes(headerSignature.Trim());
+        return expected.Length == actual.Length && CryptographicOperations.FixedTimeEquals(expected, actual);
+    }
+
+    private static string ComputeScopedSignature(string scope, long alertId, string authToken)
     {
         var keyBytes = Encoding.UTF8.GetBytes(authToken.Trim());
-        var payloadBytes = Encoding.UTF8.GetBytes($"guardian-dtmf:{alertId}");
+        var payloadBytes = Encoding.UTF8.GetBytes($"{scope}:{alertId}");
         using var hmac = new HMACSHA256(keyBytes);
         return Convert.ToHexString(hmac.ComputeHash(payloadBytes)).ToLowerInvariant();
     }
 
-    public static bool VerifyCallbackSignature(long alertId, string? signature, string? authToken)
+    private static bool VerifyScopedSignature(string scope, long alertId, string? signature, string? authToken)
     {
         if (alertId <= 0 || string.IsNullOrWhiteSpace(signature) || string.IsNullOrWhiteSpace(authToken))
             return false;
 
-        var expected = Encoding.UTF8.GetBytes(ComputeCallbackSignature(alertId, authToken));
+        var expected = Encoding.UTF8.GetBytes(ComputeScopedSignature(scope, alertId, authToken));
         var actual = Encoding.UTF8.GetBytes(signature.Trim().ToLowerInvariant());
         return expected.Length == actual.Length && CryptographicOperations.FixedTimeEquals(expected, actual);
     }
@@ -106,12 +160,30 @@ public sealed class TwilioGuardianVoiceCallProvider(
             using var req = new HttpRequestMessage(HttpMethod.Post, url);
             var basic = Convert.ToBase64String(Encoding.ASCII.GetBytes($"{opts.AccountSid.Trim()}:{opts.AuthToken.Trim()}"));
             req.Headers.Authorization = new AuthenticationHeaderValue("Basic", basic);
-            req.Content = new FormUrlEncodedContent(new Dictionary<string, string>
+
+            var formFields = new List<KeyValuePair<string, string>>
             {
-                ["To"] = toPhoneNumber.Trim(),
-                ["From"] = opts.FromNumber.Trim(),
-                ["Twiml"] = twiml
-            });
+                new("To", toPhoneNumber.Trim()),
+                new("From", opts.FromNumber.Trim()),
+                new("Twiml", twiml)
+            };
+
+            var statusCallbackBase = !string.IsNullOrWhiteSpace(opts.StatusCallbackUrl)
+                ? opts.StatusCallbackUrl.Trim()
+                : (!string.IsNullOrWhiteSpace(opts.DtmfCallbackUrl) && opts.DtmfCallbackUrl.Contains("/voice/dtmf", StringComparison.OrdinalIgnoreCase)
+                    ? opts.DtmfCallbackUrl.Replace("/voice/dtmf", "/voice/status", StringComparison.OrdinalIgnoreCase)
+                    : null);
+
+            if (!string.IsNullOrWhiteSpace(statusCallbackBase) && alertId is > 0)
+            {
+                var statusSig = GuardianVoiceSecurity.ComputeStatusCallbackSignature(alertId.Value, opts.AuthToken);
+                var sep = statusCallbackBase.Contains('?') ? "&" : "?";
+                formFields.Add(new("StatusCallback", $"{statusCallbackBase}{sep}alertId={alertId.Value}&sig={statusSig}"));
+                formFields.Add(new("StatusCallbackMethod", "POST"));
+                formFields.Add(new("StatusCallbackEvent", "completed"));
+            }
+
+            req.Content = new FormUrlEncodedContent(formFields);
 
             using var resp = await client.SendAsync(req, ct);
             var body = await resp.Content.ReadAsStringAsync(ct);
@@ -135,7 +207,7 @@ public sealed class TwilioGuardianVoiceCallProvider(
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Guardian voice call exception for {Phone}", toPhoneNumber);
+            logger.LogWarning(ex, "Guardian voice call exception for {Phone}", PhoneMasker.MaskLastThree(toPhoneNumber));
             return new VoiceCallDispatchResult(false, "Failed", null, ex.Message);
         }
     }

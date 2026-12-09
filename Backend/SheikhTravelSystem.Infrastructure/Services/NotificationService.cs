@@ -322,7 +322,7 @@ public class NotificationService : INotificationService
               AND ISNULL(IsArchived, 0) = 0
               AND IsSent = 0
               AND Channel <> @InApp
-              AND ISNULL(DeliveryStatus,'Pending') NOT IN ('Failed','Skipped','Processing')
+              AND ISNULL(DeliveryStatus,'Pending') NOT IN ('Failed','Skipped','Processing','Unconfigured')
               AND (NextRetryAt IS NULL OR NextRetryAt <= GETUTCDATE())
             """,
             new { InApp = NotificationChannels.InApp },
@@ -388,6 +388,10 @@ public class NotificationService : INotificationService
                 // BrowserNotificationSender already published the SignalR event; publishing again here
                 // made every browser alert pop up twice.
                 await MarkDeliveryAsync(notificationId, true, result.Status, result.Response, result.Provider ?? channel, currentRetry, ct);
+            }
+            else if (string.Equals(result.Status, "Unconfigured", StringComparison.OrdinalIgnoreCase))
+            {
+                await MarkDeliveryAsync(notificationId, false, "Unconfigured", result.Response, result.Provider ?? channel, currentRetry, ct);
             }
             else
             {

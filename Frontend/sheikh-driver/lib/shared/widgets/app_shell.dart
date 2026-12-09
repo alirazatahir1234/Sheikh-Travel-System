@@ -34,9 +34,14 @@ class AppShell extends ConsumerWidget {
     ref.listen(offlineSyncProvider, (_, __) {});
     ref.listen(offlinePendingCountProvider, (_, __) {});
 
-    final loc = GoRouterState.of(context).uri.path;
-    // Immersive GPS trip history / playback — hide shell tab bar.
-    final hideBottomNav = RegExp(r'^/fleet/vehicles/\d+/history').hasMatch(loc);
+    final uri = GoRouterState.of(context).uri;
+    final loc = uri.path;
+    // Immersive GPS trip history / playback and the full-screen AI chat —
+    // hide shell tab bar.
+    final aiChatOpen = loc == '/ai/chat' ||
+        (loc == '/ai' && (uri.queryParameters['q'] ?? '').trim().isNotEmpty);
+    final hideBottomNav =
+        RegExp(r'^/fleet/vehicles/\d+/history').hasMatch(loc) || aiChatOpen;
     final showAiFab =
         (session?.canSeeAiTab ?? false) &&
             !loc.startsWith('/ai') &&

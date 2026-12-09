@@ -1,3 +1,4 @@
+@use '../shared/ai-tokens' as ai;
 // Docked SheikhGo AI — design canvas "1 · Docked assistant" and "3 · Agent action with approval".
 $ink: #14201e;
 $muted: #56655f;
@@ -455,8 +456,14 @@ $violet-line: #d9cff5;
   }
   .dock__title span { color: rgba(255, 255, 255, 0.82); }
   .ib {
+    background: rgba(255, 255, 255, 0.16);
+    border-color: rgba(255, 255, 255, 0.28);
     color: #fff;
-    &:hover { background: rgba(255, 255, 255, 0.16); }
+    mat-icon { color: inherit; }
+    &:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.26);
+      border-color: rgba(255, 255, 255, 0.42);
+    }
     &:focus-visible { outline-color: #fff; }
   }
 }
@@ -584,4 +591,156 @@ $violet-line: #d9cff5;
   .dock__head--brand .dock__mark svg,
   .skeleton__line,
   .skeleton__map { animation: none; }
+}
+
+/* ---------- v2 skin: design canvas "Chatbot dock & launcher" ----------
+   Overrides the rules above by source order; nothing above this line was changed for it. */
+.dock {
+  color: ai.$text;
+  font-family: ai.$font-body;
+}
+
+.dock__head--brand {
+  background: ai.$ink;
+
+  .dock__title strong {
+    font-family: ai.$font-display;
+    font-size: 17px;
+  }
+  .dock__title span { color: ai.$on-ink-muted; }
+  .ib {
+    width: ai.$touch-target;
+    height: ai.$touch-target;
+    border-radius: ai.$radius-control;
+    background: ai.$ink-raised;
+    border-color: transparent;
+    &:hover:not(:disabled) {
+      background: #2a3d39;
+      border-color: transparent;
+    }
+  }
+}
+
+.empty h2 {
+  font-family: ai.$font-display;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.chip {
+  min-height: ai.$touch-target;
+  padding: 10px 14px;
+  border: 1px solid ai.$line;
+  border-radius: 14px;
+  background: ai.$surface;
+  color: ai.$text;
+  font-weight: 600;
+  &:hover {
+    border-color: ai.$violet;
+    color: ai.$violet;
+  }
+}
+
+.msg-user {
+  padding: 12px 16px;
+  border-radius: 18px 18px 4px 18px;
+  background: ai.$ink;
+  color: ai.$on-ink;
+  .files { color: ai.$on-ink-muted; }
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+}
+.choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 4px;
+  min-height: 64px;
+  padding: 12px 14px;
+  border: 2px solid #d5dcd9;
+  border-radius: 16px;
+  background: ai.$surface;
+  color: ai.$text;
+  font-family: inherit;
+  text-align: start;
+  cursor: pointer;
+  &:hover:not(:disabled) {
+    border-color: ai.$violet;
+    background: ai.$violet-tint;
+  }
+  &:focus-visible {
+    outline: 2px solid ai.$violet;
+    outline-offset: 2px;
+  }
+  &:disabled {
+    cursor: default;
+    background: ai.$ground;
+    border-style: dashed;
+  }
+}
+.choice__label {
+  font-family: ai.$font-display;
+  font-size: 16px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.choice__detail {
+  font-size: 13px;
+  color: ai.$muted;
+  overflow-wrap: anywhere;
+}
+.choice--secondary {
+  min-height: ai.$touch-target;
+  border-width: 1px;
+  .choice__label {
+    font-family: ai.$font-body;
+    font-size: 14px;
+    font-weight: 600;
+  }
+}
+
+.btn--primary {
+  background: ai.$violet;
+  &:hover:not(:disabled) { background: #4a2f9c; }
+}
+
+.composer {
+  border-color: transparent;
+  border-radius: 18px;
+  background: ai.$ground;
+  &:focus-within { border-color: ai.$violet; }
+  textarea { background: transparent; }
+}
+.composer__row .ib {
+  width: ai.$touch-target;
+  height: ai.$touch-target;
+  border-color: transparent;
+  border-radius: ai.$radius-control;
+  background: ai.$surface;
+}
+.lang {
+  border-color: transparent;
+  border-radius: ai.$radius-control;
+  background: ai.$surface;
+}
+.send {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  background: ai.$violet;
+  color: ai.$on-ink;
+}
+.quick__chip {
+  min-height: 40px;
+  border-radius: ai.$radius-control;
+  background: ai.$violet-tint;
+  color: ai.$violet;
+  font-weight: 600;
 }

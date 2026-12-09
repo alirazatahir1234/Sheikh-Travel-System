@@ -1,3 +1,4 @@
+import '../../../core/time/api_date_parser.dart';
 import '../domain/fleet_models.dart';
 
 /// Matches backend GpsSettings.OfflineStaleMinutes (default 10).
@@ -120,11 +121,7 @@ FleetVehicleLocation mapLiveFleetRow(Map<String, dynamic> json) {
   );
 }
 
-DateTime? _parseOptionalDate(Object? raw) {
-  if (raw == null) return null;
-  if (raw is DateTime) return raw;
-  return DateTime.tryParse(raw.toString());
-}
+DateTime? _parseOptionalDate(Object? raw) => parseApiUtcDate(raw);
 
 List<FleetVehicleLocation> mergeVehiclesWithLive({
   required List<VehicleListItem> vehicles,

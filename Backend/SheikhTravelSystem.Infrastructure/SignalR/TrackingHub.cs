@@ -1,17 +1,21 @@
 using Dapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
+using SheikhTravelSystem.Application.Common;
 using SheikhTravelSystem.Application.Common.Interfaces;
 
 namespace SheikhTravelSystem.Infrastructure.SignalR;
 
 /// <summary>
 /// Live GPS / SOS hub. Groups are tenant-scoped (same pattern as <see cref="NotificationHub"/>)
-/// so dispatchers never receive another tenant's positions.
+/// so dispatchers never receive another tenant's positions. Authorized platform operators
+/// (<see cref="PlatformPermissionClaims.CanSwitchTenant"/>) also join the platform dispatchers
+/// group so cross-company live maps receive real-time movement updates.
 /// </summary>
 [Authorize]
 public class TrackingHub(IDbConnectionFactory dbFactory) : Hub
 {
+    public const string PlatformDispatchersGroup = "platform:dispatchers";
     public static string DispatcherGroup(int tenantId) => $"tenant_{tenantId}:dispatchers";
     public static string VehicleGroup(int tenantId, int vehicleId) => $"tenant_{tenantId}:vehicle_{vehicleId}";
     public static string BookingGroup(int tenantId, int bookingId) => $"tenant_{tenantId}:booking_{bookingId}";
@@ -41,6 +45,9 @@ public class TrackingHub(IDbConnectionFactory dbFactory) : Hub
             throw new HubException("Tenant required to join dispatcher group.");
 
         await Groups.AddToGroupAsync(Context.ConnectionId, DispatcherGroup(tenantId));
+
+        if (PlatformPermissionClaims.CanSwitchTenant(Context.User))
+            await Groups.AddToGroupAsync(Context.ConnectionId, PlatformDispatchersGroup);
     }
 
     public async Task LeaveDispatcherGroup()
@@ -49,6 +56,9 @@ public class TrackingHub(IDbConnectionFactory dbFactory) : Hub
             return;
 
         await Groups.RemoveFromGroupAsync(Context.ConnectionId, DispatcherGroup(tenantId));
+
+        if (PlatformPermissionClaims.CanSwitchTenant(Context.User))
+            await Groups.RemoveFromGroupAsync(Context.ConnectionId, PlatformDispatchersGroup);
     }
 
     public async Task JoinVehicleGroup(int vehicleId)
@@ -56,16 +66,36 @@ public class TrackingHub(IDbConnectionFactory dbFactory) : Hub
         if (!TryGetTenantId(out var tenantId))
             throw new HubException("Tenant required to join vehicle group.");
 
-        if (!await VehicleBelongsToTenantAsync(vehicleId, tenantId))
+        var vehicleTenantId = tenantId;
+        if (PlatformPermissionClaims.CanSwitchTenant(Context.User))
+        {
+            var resolvedTenantId = await ResolveVehicleTenantIdAsync(vehicleId);
+            if (resolvedTenantId is null or <= 0)
+                throw new HubException("Not authorized to join this vehicle group.");
+            vehicleTenantId = resolvedTenantId.Value;
+        }
+        else if (!await VehicleBelongsToTenantAsync(vehicleId, tenantId))
+        {
             throw new HubException("Not authorized to join this vehicle group.");
+        }
 
-        await Groups.AddToGroupAsync(Context.ConnectionId, VehicleGroup(tenantId, vehicleId));
+        await Groups.AddToGroupAsync(Context.ConnectionId, VehicleGroup(vehicleTenantId, vehicleId));
     }
 
     public async Task LeaveVehicleGroup(int vehicleId)
     {
         if (!TryGetTenantId(out var tenantId))
             return;
+
+        if (PlatformPermissionClaims.CanSwitchTenant(Context.User))
+        {
+            var resolvedTenantId = await ResolveVehicleTenantIdAsync(vehicleId);
+            if (resolvedTenantId is int tid and > 0)
+            {
+                await Groups.RemoveFromGroupAsync(Context.ConnectionId, VehicleGroup(tid, vehicleId));
+                return;
+            }
+        }
 
         await Groups.RemoveFromGroupAsync(Context.ConnectionId, VehicleGroup(tenantId, vehicleId));
     }
@@ -95,6 +125,14 @@ public class TrackingHub(IDbConnectionFactory dbFactory) : Hub
         var claim = Context.User?.FindFirst("tenantId")?.Value
                     ?? Context.User?.FindFirst("tenant_id")?.Value;
         return int.TryParse(claim, out tenantId) && tenantId > 0;
+    }
+
+    private async Task<int?> ResolveVehicleTenantIdAsync(int vehicleId)
+    {
+        using var connection = dbFactory.CreateConnection();
+        return await connection.ExecuteScalarAsync<int?>(new CommandDefinition(
+            "SELECT TenantId FROM Vehicles WHERE Id = @VehicleId AND IsDeleted = 0",
+            new { VehicleId = vehicleId }));
     }
 
     private async Task<bool> VehicleBelongsToTenantAsync(int vehicleId, int tenantId)

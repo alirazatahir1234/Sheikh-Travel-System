@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { AppConfigService } from '../../core/services/app-config.service';
-import { TheftIncident } from './guardian-ai.service';
+import { PublicSharedIncident } from './guardian-ai.service';
 
 @Component({
   selector: 'app-guardian-live-share',
@@ -22,7 +22,9 @@ import { TheftIncident } from './guardian-ai.service';
           <p class="vehicle">{{ inc.vehicleName }} ({{ inc.plateNumber }})</p>
           <div class="status-row">
             <span class="pill">{{ inc.status }}</span>
-            <span class="muted">IMEI: {{ inc.deviceImei || '—' }}</span>
+            @if (inc.liveShareExpiresAt) {
+              <span class="muted">Link expires: {{ inc.liveShareExpiresAt | date:'short' }}</span>
+            }
           </div>
           <div class="meta-grid">
             <div>
@@ -38,10 +40,6 @@ import { TheftIncident } from './guardian-ai.service';
             <div>
               <span class="label">Reported At</span>
               <strong>{{ inc.reportedAt | date:'medium' }}</strong>
-            </div>
-            <div>
-              <span class="label">Police Reference</span>
-              <strong>{{ inc.policeReportReference || 'Pending' }}</strong>
             </div>
           </div>
           @if (inc.lastKnownLatitude != null && inc.lastKnownLongitude != null) {
@@ -83,7 +81,7 @@ export class GuardianLiveShareComponent implements OnInit {
 
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
-  readonly incident = signal<TheftIncident | null>(null);
+  readonly incident = signal<PublicSharedIncident | null>(null);
 
   ngOnInit(): void {
     const token = this.route.snapshot.paramMap.get('token');
@@ -93,13 +91,13 @@ export class GuardianLiveShareComponent implements OnInit {
       return;
     }
 
-    this.http.get<TheftIncident>(`${this.appConfig.apiUrl}/guardian-ai/incidents/share/${encodeURIComponent(token)}`).subscribe({
+    this.http.get<PublicSharedIncident>(`${this.appConfig.apiUrl}/guardian-ai/incidents/share/${encodeURIComponent(token)}`).subscribe({
       next: (inc) => {
         this.incident.set(inc);
         this.loading.set(false);
       },
       error: () => {
-        this.error.set('This live-share recovery link has expired or is invalid.');
+        this.error.set('This live-share recovery link has been revoked, expired, or is invalid.');
         this.loading.set(false);
       }
     });

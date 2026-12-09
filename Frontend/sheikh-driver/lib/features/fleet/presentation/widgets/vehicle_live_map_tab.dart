@@ -6,6 +6,7 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/constants/app_theme.dart';
+import '../../../../core/providers/app_lifecycle_provider.dart';
 import '../../../../shared/widgets/sg_ui.dart';
 import '../../../auth/data/auth_repository.dart';
 import '../../../../core/security/pii_mask.dart';
@@ -51,16 +52,41 @@ class _VehicleLiveMapTabState extends ConsumerState<VehicleLiveMapTab> {
   bool _ignoreCameraMove = false;
   MapType _mapType = MapType.normal;
   LatLng? _lastCameraTarget;
+  Timer? _liveRefreshTimer;
+  int _tickCount = 0;
+  DateTime? _lastLiveSignalAt;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadIcon());
+    // Keep the freshness readout ticking and silently poll /Vehicles/{id}/gps
+    // (live Traccar overlay) every 10s whenever SignalR hasn't pushed a fresh
+    // fix for this vehicle recently.
+    _liveRefreshTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (!mounted || !ref.read(appForegroundProvider)) return;
+      _tickCount++;
+      setState(() {});
+      if (_tickCount % 2 == 0) {
+        final lastSignal = _lastLiveSignalAt;
+        final recentlyPushed = lastSignal != null &&
+            DateTime.now().difference(lastSignal) <
+                const Duration(seconds: 10);
+        if (!recentlyPushed) {
+          widget.onRetryGps();
+        }
+      }
+    });
   }
 
   @override
   void didUpdateWidget(covariant VehicleLiveMapTab oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final prevTs = oldWidget.live?.lastUpdated;
+    final nextTs = widget.live?.lastUpdated;
+    if (nextTs != null && (prevTs == null || nextTs.isAfter(prevTs))) {
+      _lastLiveSignalAt = DateTime.now();
+    }
     if (_status != _iconStatus) {
       unawaited(_loadIcon());
     }
@@ -77,6 +103,7 @@ class _VehicleLiveMapTabState extends ConsumerState<VehicleLiveMapTab> {
 
   @override
   void dispose() {
+    _liveRefreshTimer?.cancel();
     _map?.dispose();
     super.dispose();
   }
@@ -120,48 +147,78 @@ class _VehicleLiveMapTabState extends ConsumerState<VehicleLiveMapTab> {
     }
   }
 
+  DateTime? get _gpsTimestamp {
+    final gps = widget.gpsAsync.valueOrNull;
+    if (gps == null) return null;
+    final u = gps.lastUpdate;
+    final s = gps.lastSeenAt;
+    if (u != null && s != null) return u.isAfter(s) ? u : s;
+    return u ?? s;
+  }
+
+  bool get _preferGps {
+    final gpsTs = _gpsTimestamp;
+    if (gpsTs == null) return false;
+    final liveTs = widget.live?.lastUpdated;
+    if (liveTs == null) return true;
+    return gpsTs.isAfter(liveTs);
+  }
+
+  DateTime? get _lastUpdated {
+    final liveTs = widget.live?.lastUpdated;
+    final gpsTs = _gpsTimestamp;
+    if (liveTs != null && gpsTs != null) {
+      return gpsTs.isAfter(liveTs) ? gpsTs : liveTs;
+    }
+    return liveTs ?? gpsTs;
+  }
+
+  bool? get _ignition => _preferGps
+      ? (widget.gpsAsync.valueOrNull?.lastIgnition ?? widget.live?.ignition)
+      : (widget.live?.ignition ?? widget.gpsAsync.valueOrNull?.lastIgnition);
+
   FleetTrackStatus get _status {
     final live = widget.live;
-    final gps = widget.gpsAsync.valueOrNull;
-    return live?.status ??
-        resolveFleetStatus(
-          speed: live?.speed ?? gps?.speed,
-          ignition: live?.ignition ?? gps?.lastIgnition,
-          lastUpdated: live?.lastUpdated ?? gps?.lastUpdate,
-          hasGps: hasValidFleetCoords(
-            live?.latitude ?? gps?.latitude,
-            live?.longitude ?? gps?.longitude,
-          ),
-          isGpsValid: live?.isGpsValid,
-        );
+    final pos = _position;
+    return resolveFleetStatus(
+      speed: _speed,
+      ignition: _ignition,
+      lastUpdated: _lastUpdated,
+      hasGps: (live?.hasGps ?? widget.vehicle.hasGpsDevice) || pos != null,
+      alarmType: live?.alarmType,
+      isGpsValid: _preferGps ? true : (live?.isGpsValid ?? true),
+    );
   }
 
   String get _speedLabel => formatDisplaySpeedLabel(
         speed: _speed,
-        ignition: widget.live?.ignition ??
-            widget.gpsAsync.valueOrNull?.lastIgnition,
+        ignition: _ignition,
         status: _status,
-        latitude: widget.live?.latitude ??
-            widget.gpsAsync.valueOrNull?.latitude,
-        longitude: widget.live?.longitude ??
-            widget.gpsAsync.valueOrNull?.longitude,
-        isGpsValid: widget.live?.isGpsValid ?? true,
+        latitude: _position?.latitude,
+        longitude: _position?.longitude,
+        isGpsValid: _preferGps ? true : (widget.live?.isGpsValid ?? true),
       );
 
   LatLng? get _position {
     final live = widget.live;
     final gps = widget.gpsAsync.valueOrNull;
-    final lat = live?.latitude ?? gps?.latitude;
-    final lng = live?.longitude ?? gps?.longitude;
+    final lat = _preferGps
+        ? (gps?.latitude ?? live?.latitude)
+        : (live?.latitude ?? gps?.latitude);
+    final lng = _preferGps
+        ? (gps?.longitude ?? live?.longitude)
+        : (live?.longitude ?? gps?.longitude);
     if (!hasValidFleetCoords(lat, lng)) return null;
     return LatLng(lat!, lng!);
   }
 
-  double get _heading =>
-      widget.live?.heading ?? widget.gpsAsync.valueOrNull?.heading ?? 0;
+  double get _heading => _preferGps
+      ? (widget.gpsAsync.valueOrNull?.heading ?? widget.live?.heading ?? 0)
+      : (widget.live?.heading ?? widget.gpsAsync.valueOrNull?.heading ?? 0);
 
-  double get _speed =>
-      widget.live?.speed ?? widget.gpsAsync.valueOrNull?.speed ?? 0;
+  double get _speed => _preferGps
+      ? (widget.gpsAsync.valueOrNull?.speed ?? widget.live?.speed ?? 0)
+      : (widget.live?.speed ?? widget.gpsAsync.valueOrNull?.speed ?? 0);
 
   Future<void> _centerOnVehicle({bool animate = true}) async {
     final pos = _position;
@@ -220,26 +277,36 @@ class _VehicleLiveMapTabState extends ConsumerState<VehicleLiveMapTab> {
   FleetVehicleLocation _sheetVehicle(VehicleGpsInfo? gps) {
     final live = widget.live;
     final v = widget.vehicle;
+    final pos = _position;
+    final preferGps = _preferGps;
     return FleetVehicleLocation(
       vehicleId: widget.vehicleId,
       vehicleName: v.name,
       registrationNumber: v.registrationNumber,
       status: _status,
-      latitude: live?.latitude ?? gps?.latitude,
-      longitude: live?.longitude ?? gps?.longitude,
-      lastUpdated: live?.lastUpdated ?? gps?.lastUpdate,
-      speed: live?.speed ?? gps?.speed ?? 0,
+      latitude: pos?.latitude,
+      longitude: pos?.longitude,
+      lastUpdated: _lastUpdated,
+      speed: _speed,
       driverName: live?.driverName ?? v.driverName,
       driverPhone: live?.driverPhone ?? v.driverPhone,
-      hasGps: live?.hasGps ?? v.hasGpsDevice,
-      ignition: live?.ignition ?? gps?.lastIgnition,
-      heading: live?.heading ?? gps?.heading,
-      batteryLevel: live?.batteryLevel ?? gps?.batteryLevel,
-      gsmSignal: live?.gsmSignal ?? gps?.gsmSignal,
-      address: live?.address ?? gps?.address,
+      hasGps: (live?.hasGps ?? v.hasGpsDevice) || pos != null,
+      ignition: _ignition,
+      heading: _heading,
+      batteryLevel: preferGps
+          ? (gps?.batteryLevel ?? live?.batteryLevel)
+          : (live?.batteryLevel ?? gps?.batteryLevel),
+      gsmSignal: preferGps
+          ? (gps?.gsmSignal ?? live?.gsmSignal)
+          : (live?.gsmSignal ?? gps?.gsmSignal),
+      address: preferGps
+          ? (gps?.address ?? live?.address)
+          : (live?.address ?? gps?.address),
       alarmType: live?.alarmType,
       vehicleType: live?.vehicleType ?? v.vehicleType,
       serviceAlert: live?.serviceAlert ?? v.serviceAlert,
+      isGpsValid: preferGps ? true : (live?.isGpsValid ?? true),
+      gpsQualityCode: preferGps ? null : live?.gpsQualityCode,
     );
   }
 

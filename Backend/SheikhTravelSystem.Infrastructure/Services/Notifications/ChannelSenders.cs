@@ -12,6 +12,7 @@ using SheikhTravelSystem.Application.Features.Notifications;
 using SheikhTravelSystem.Application.Features.WhatsApp;
 using SheikhTravelSystem.Application.Features.WhatsApp.DTOs;
 using SheikhTravelSystem.Infrastructure.Persistence;
+using SheikhTravelSystem.Infrastructure.Services.GuardianAi;
 
 namespace SheikhTravelSystem.Infrastructure.Services.Notifications;
 
@@ -47,9 +48,9 @@ public sealed class EmailNotificationSender(
         if (!enabled || string.IsNullOrWhiteSpace(host))
         {
             logger.LogInformation(
-                "Email notification {Id} queued (SMTP not configured): {Title} → {Email}",
-                request.NotificationId, request.Title, to ?? "(user)");
-            return new ChannelSendResult(true, "Sent", "Logged (SMTP not configured — console mode)", "SmtpConsole");
+                "Email notification {Id} skipped (SMTP unconfigured): {Title}",
+                request.NotificationId, request.Title);
+            return new ChannelSendResult(false, "Unconfigured", "SMTP not configured — email not sent", "SmtpConsole");
         }
 
         if (string.IsNullOrWhiteSpace(user) || string.IsNullOrWhiteSpace(pass))
@@ -168,9 +169,9 @@ public sealed class SmsNotificationSender(
         if (!enabled || string.Equals(provider, "Console", StringComparison.OrdinalIgnoreCase))
         {
             logger.LogInformation(
-                "SMS [{Provider}] notification {Id}: {Title} → {Phone}: {Message}",
-                provider, request.NotificationId, request.Title, phone ?? "(no phone)", body);
-            return new ChannelSendResult(true, "Sent", $"Logged via {provider}", provider);
+                "SMS [{Provider}] notification {Id} not sent (unconfigured/console mode): {Title} → {Phone}",
+                provider, request.NotificationId, request.Title, PhoneMasker.MaskLastThree(phone));
+            return new ChannelSendResult(false, "Unconfigured", $"Not sent ({provider} mode — SMS provider unconfigured)", provider);
         }
 
         if (string.IsNullOrWhiteSpace(phone))
@@ -278,7 +279,7 @@ public sealed class SmsNotificationSender(
                     $"HTTP {(int)response.StatusCode}: {Truncate(responseBody, 120)}", "Http");
             }
 
-            logger.LogInformation("SMS Http ok notification {Id} → {Phone}", notificationId, MaskPhone(phone));
+            logger.LogInformation("SMS Http ok notification {Id} → {Phone}", notificationId, PhoneMasker.MaskLastThree(phone));
             return new ChannelSendResult(true, "Sent", Truncate(responseBody, 200), "Http");
         }
         catch (Exception ex)
@@ -290,13 +291,6 @@ public sealed class SmsNotificationSender(
 
     private static string Truncate(string? value, int max) =>
         string.IsNullOrEmpty(value) ? "" : value.Length <= max ? value : value[..max] + "…";
-
-    private static string MaskPhone(string phone)
-    {
-        var digits = new string(phone.Where(char.IsDigit).ToArray());
-        if (digits.Length <= 4) return "****";
-        return new string('*', Math.Max(0, digits.Length - 4)) + digits[^4..];
-    }
 }
 
 public sealed class PushNotificationSender(
@@ -336,13 +330,13 @@ public sealed class PushNotificationSender(
         if (!enabled || string.IsNullOrWhiteSpace(projectId) || string.IsNullOrWhiteSpace(credentialsPath))
         {
             logger.LogInformation(
-                "FCM push (stub) notification {Id}: {Title} → {TokenCount} device token(s)",
+                "FCM push (unconfigured) notification {Id}: {Title} → {TokenCount} device token(s)",
                 request.NotificationId, request.Title, tokens.Count);
             return new ChannelSendResult(
-                true, "Sent",
+                false, "Unconfigured",
                 tokens.Count == 0
-                    ? "Logged (FCM not configured; no device tokens)"
-                    : $"Logged (FCM stub) for {tokens.Count} token(s)",
+                    ? "FCM not configured; no device tokens"
+                    : $"FCM not configured ({tokens.Count} token(s) not reached)",
                 "FcmStub");
         }
 
@@ -409,9 +403,9 @@ public sealed class WhatsAppNotificationSender(
         if (!enabled)
         {
             logger.LogInformation(
-                "WhatsApp (disabled) notification {Id}: {Title} → {Phone}",
-                request.NotificationId, request.Title, request.Phone ?? "(user)");
-            return new ChannelSendResult(true, "Sent", "Logged (WhatsApp not configured)");
+                "WhatsApp (unconfigured) notification {Id}: {Title} → {Phone}",
+                request.NotificationId, request.Title, PhoneMasker.MaskLastThree(request.Phone));
+            return new ChannelSendResult(false, "Unconfigured", "WhatsApp not configured — message not sent", "WhatsAppStub");
         }
 
         var phone = WhatsAppPhone.ToApiDigits(request.Phone);

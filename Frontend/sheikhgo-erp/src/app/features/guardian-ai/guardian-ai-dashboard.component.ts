@@ -1,12 +1,10 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { Subscription } from 'rxjs';
 import {
   DeviceHealthSnapshot,
   DeviceTamperEvent,
-  EmergencyContact,
   GuardianAiService,
   GuardianKpis,
   GuardianOverview,
@@ -18,13 +16,36 @@ import {
   SecurityOperator,
   SecurityRule,
   TheftIncident,
+  UnknownAlarmLog,
 } from './guardian-ai.service';
+import { GuardianIncidentDetailComponent } from './guardian-incident-detail.component';
+import { GuardianLiveMapComponent } from './guardian-live-map.component';
 import { GuardianRealtimeService } from './guardian-realtime.service';
+import { GuardianRuleEditorComponent } from './guardian-rule-editor.component';
+import { GuardianVehicleProfileDrawerComponent } from './guardian-vehicle-profile-drawer.component';
+
+type GuardianTab =
+  | 'vehicles'
+  | 'map'
+  | 'alerts'
+  | 'incidents'
+  | 'deliveries'
+  | 'immobilization'
+  | 'tamper'
+  | 'rules'
+  | 'soc';
 
 @Component({
   selector: 'app-guardian-ai-dashboard',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [
+    CommonModule,
+    FormsModule,
+    GuardianLiveMapComponent,
+    GuardianVehicleProfileDrawerComponent,
+    GuardianIncidentDetailComponent,
+    GuardianRuleEditorComponent,
+  ],
   template: `
     <div class="guardian-page">
       <header class="guardian-header">
@@ -32,8 +53,11 @@ import { GuardianRealtimeService } from './guardian-realtime.service';
           <p class="eyebrow">
             SHEIKHGO GUARDIAN AI ·
             <span [class.live-ok]="hubConnected()" [class.live-poll]="!hubConnected()">
-              {{ hubConnected() ? 'SIGNALR LIVE' : 'POLLING (30S)' }}
+              {{ hubConnected() ? 'SIGNALR LIVE (POLLING PAUSED)' : 'POLLING (30S)' }}
             </span>
+            @if (activeTier(); as tier) {
+              · <span class="tier-badge">{{ tier.name }}</span>
+            }
           </p>
           <h1>Vehicle Security &amp; Anti-Theft Center</h1>
           <p class="subtitle">Detect Before Theft. Alert Instantly. Recover Intelligently.</p>
@@ -75,7 +99,7 @@ import { GuardianRealtimeService } from './guardian-realtime.service';
           </div>
           <div class="kpi-card">
             <span class="kpi-label">Open Theft Incidents</span>
-            <strong class="kpi-value danger">{{ incidents().length }}</strong>
+            <strong class="kpi-value danger">{{ ov.openTheftIncidents }}</strong>
             <span class="kpi-meta">
               {{ ov.tamperEvents24h }} tamper (24h)
               @if (kpis(); as k) { · {{ k.notificationSuccessRatePercent }}% alert delivery }
@@ -94,7 +118,7 @@ import { GuardianRealtimeService } from './guardian-realtime.service';
             Security Alerts ({{ alerts().length }})
           </button>
           <button [class.active]="tab() === 'incidents'" (click)="selectTab('incidents')">
-            Theft Incidents ({{ incidents().length }})
+            Theft Incidents ({{ ov.openTheftIncidents }})
           </button>
           <button [class.active]="tab() === 'deliveries'" (click)="selectTab('deliveries')">
             Escalation Log ({{ deliveries().length }})
@@ -103,7 +127,7 @@ import { GuardianRealtimeService } from './guardian-realtime.service';
             Immobilization &amp; Health ({{ immobilizationCommands().length }})
           </button>
           <button [class.active]="tab() === 'tamper'" (click)="selectTab('tamper')">
-            Tamper &amp; Power ({{ tamperEvents().length }})
+            Tamper &amp; Hardware ({{ tamperEvents().length }})
           </button>
           <button [class.active]="tab() === 'rules'" (click)="selectTab('rules')">
             Security Rules ({{ rules().length }})
@@ -114,52 +138,88 @@ import { GuardianRealtimeService } from './guardian-realtime.service';
         </nav>
 
         @if (tab() === 'vehicles') {
+          <div class="card auto-arm-bar">
+            <label class="switch">
+              <input type="checkbox"
+                     [checked]="autoArmEnabled()"
+                     (change)="toggleAutoArmEnabled($any($event.target).checked)" />
+              <span>Automatic arming for this company</span>
+            </label>
+            <label class="delay-label">
+              Default delay
+              <input type="number" min="1" max="240" class="delay-input"
+                     [value]="autoArmDefaultDelay()"
+                     (change)="setDefaultDelay($any($event.target).valueAsNumber)" /> min
+            </label>
+            <span class="auto-arm-hint">
+              When on, each Auto-mode vehicle arms after ignition off and disarms when the assigned driver starts it.
+            </span>
+          </div>
+
           <div class="card">
             <table class="data-table">
               <thead>
                 <tr>
+                  @if (showCompanyColumn()) { <th>Company</th> }
                   <th>Vehicle</th>
-                  <th>Tracker / IMEI</th>
-                  <th>Connectivity</th>
+                  <th>Tracker / Freshness</th>
                   <th>Security Status</th>
                   <th>Risk Score</th>
-                  <th>Armed</th>
+                  <th>Arming</th>
                   <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 @for (v of ov.vehicles; track v.vehicleId) {
                   <tr>
+                    @if (showCompanyColumn()) {
+                      <td class="muted">{{ v.companyName || ('Tenant #' + v.tenantId) }}</td>
+                    }
                     <td>
                       <div class="primary-cell">{{ v.vehicleName }}</div>
                       <div class="muted">{{ v.plateNumber }}</div>
                     </td>
                     <td>
                       <div>{{ v.trackerImei || 'No tracker' }}</div>
-                      <div class="muted">{{ v.trackerModel || '—' }}</div>
-                    </td>
-                    <td>
-                      <span class="pill" [class.pill-ok]="v.isOnline" [class.pill-muted]="!v.isOnline">
-                        {{ v.isOnline ? 'Online' : 'Offline' }}
-                      </span>
+                      <div class="muted">
+                        <span class="pill" [class.pill-ok]="v.isOnline" [class.pill-muted]="!v.isOnline">
+                          {{ v.isOnline ? 'Online' : 'Offline' }}
+                        </span>
+                        · {{ freshnessBadge(v.lastSeenAt) }}
+                      </div>
                     </td>
                     <td>
                       <span
                         class="pill"
-                        [class.pill-ok]="v.securityStatus === 'Protected'"
+                        [class.pill-ok]="v.isOnline && v.securityStatus === 'Protected'"
                         [class.pill-warn]="v.securityStatus === 'Warning'"
-                        [class.pill-danger]="v.securityStatus === 'Critical'">
-                        {{ v.securityStatus }}
+                        [class.pill-danger]="v.securityStatus === 'Critical'"
+                        [class.pill-muted]="!v.isOnline">
+                        {{ v.isOnline ? v.securityStatus : 'Unmonitored (Offline)' }}
                       </span>
                     </td>
                     <td><span class="score">{{ v.lastRiskScore }}/100</span></td>
                     <td>
-                      <button class="btn-arm" [class.armed]="v.isArmed" (click)="toggleArm(v)">
-                        {{ v.isArmed ? 'Armed' : 'Disarmed' }}
-                      </button>
+                      <div class="arming-cell">
+                        <div class="seg" role="group" aria-label="Arming mode">
+                          <button type="button" class="seg-btn"
+                                  [class.active]="v.armingMode === 'Automatic'"
+                                  [disabled]="!autoArmEnabled() && v.armingMode !== 'Automatic'"
+                                  (click)="setArmingMode(v, 'Automatic')">Auto</button>
+                          <button type="button" class="seg-btn"
+                                  [class.active]="v.armingMode === 'ManualArmed'"
+                                  (click)="setArmingMode(v, 'ManualArmed')">Armed</button>
+                          <button type="button" class="seg-btn"
+                                  [class.active]="v.armingMode === 'ManualDisarmed'"
+                                  (click)="setArmingMode(v, 'ManualDisarmed')">Disarmed</button>
+                        </div>
+                        @if (v.armingMode === 'Automatic' && v.autoArmAt) {
+                          <span class="auto-arm-countdown">arming at {{ v.autoArmAt | date:'HH:mm' }}</span>
+                        }
+                      </div>
                     </td>
                     <td class="actions-cell">
-                      <button class="btn-sm" (click)="openContacts(v)">Contacts</button>
+                      <button class="btn-sm" (click)="selectedVehicle.set(v)">Profile &amp; Contacts</button>
                       <button class="btn-stolen" (click)="reportStolen(v)">Report Stolen</button>
                       <button class="btn-sm" (click)="requestStop(v)">Safe Immobilize</button>
                     </td>
@@ -169,87 +229,15 @@ import { GuardianRealtimeService } from './guardian-realtime.service';
             </table>
           </div>
 
-          @if (selectedVehicle(); as sv) {
-            <div class="card contacts-panel">
-              <div class="panel-header">
-                <div>
-                  <h3>Emergency Contacts · {{ sv.vehicleName }} ({{ sv.plateNumber }})</h3>
-                  <p class="muted">Notified automatically at Escalation Level 4 during Critical security events.</p>
-                </div>
-                <button class="btn-sm" (click)="selectedVehicle.set(null)">Close</button>
-              </div>
-              <div class="contact-form">
-                <input type="text" placeholder="Contact name" [(ngModel)]="newContactName" />
-                <input type="text" placeholder="Relationship (e.g. Owner)" [(ngModel)]="newContactRelation" />
-                <input type="text" placeholder="Phone (+92...)" [(ngModel)]="newContactPhone" />
-                <button class="btn-sm primary" (click)="saveContact()">Add Contact</button>
-              </div>
-              <table class="data-table">
-                <thead>
-                  <tr>
-                    <th>Name</th>
-                    <th>Relationship</th>
-                    <th>Phone</th>
-                    <th>Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (c of contacts(); track c.id) {
-                    <tr>
-                      <td class="primary-cell">{{ c.name }}</td>
-                      <td>{{ c.relationship || '—' }}</td>
-                      <td>{{ c.phoneNumber }}</td>
-                      <td><button class="btn-sm" (click)="removeContact(c.id)">Remove</button></td>
-                    </tr>
-                  } @empty {
-                    <tr><td colspan="4" class="empty">No emergency contacts added for this vehicle.</td></tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          }
+          <app-guardian-vehicle-profile-drawer
+            [vehicle]="selectedVehicle()"
+            (closed)="selectedVehicle.set(null)"
+            (saved)="loadAll()">
+          </app-guardian-vehicle-profile-drawer>
         }
 
         @if (tab() === 'map') {
-          <div class="map-layout">
-            <div class="card map-list">
-              @for (v of mappedVehicles(); track v.vehicleId) {
-                <button
-                  class="map-item"
-                  [class.active]="focusedMapVehicle()?.vehicleId === v.vehicleId"
-                  (click)="focusOnVehicle(v)">
-                  <div class="map-item-top">
-                    <span class="primary-cell">{{ v.vehicleName }} ({{ v.plateNumber }})</span>
-                    <span
-                      class="pill"
-                      [class.pill-ok]="v.securityStatus === 'Protected'"
-                      [class.pill-warn]="v.securityStatus === 'Warning'"
-                      [class.pill-danger]="v.securityStatus === 'Critical'">
-                      {{ v.securityStatus }}
-                    </span>
-                  </div>
-                  <div class="muted">
-                    {{ v.latitude?.toFixed(5) }}, {{ v.longitude?.toFixed(5) }} ·
-                    {{ v.speed ?? 0 }} km/h · Risk {{ v.lastRiskScore }}/100
-                  </div>
-                </button>
-              } @empty {
-                <p class="empty">No vehicles have GPS coordinates yet.</p>
-              }
-            </div>
-            <div class="card map-frame-wrap">
-              @if (mapEmbedUrl(); as url) {
-                <iframe
-                  class="map-frame"
-                  [src]="url"
-                  loading="lazy"
-                  referrerpolicy="no-referrer-when-downgrade">
-                </iframe>
-              } @else {
-                <div class="empty">Select a vehicle with GPS coordinates to inspect its live security position.</div>
-              }
-            </div>
-          </div>
+          <app-guardian-live-map [vehicles]="mappedVehicles()"></app-guardian-live-map>
         }
 
         @if (tab() === 'alerts') {
@@ -257,35 +245,43 @@ import { GuardianRealtimeService } from './guardian-realtime.service';
             <table class="data-table">
               <thead>
                 <tr>
+                  @if (showCompanyColumn()) { <th>Company</th> }
                   <th>Vehicle</th>
-                  <th>Alert</th>
+                  <th>Alert Case</th>
                   <th>Risk</th>
                   <th>Status</th>
-                  <th>Created</th>
+                  <th>Updated</th>
                   <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 @for (a of alerts(); track a.id) {
                   <tr>
+                    @if (showCompanyColumn()) {
+                      <td class="muted">{{ a.companyName || ('Tenant #' + a.tenantId) }}</td>
+                    }
                     <td>
                       <div class="primary-cell">{{ a.vehicleName }}</div>
                       <div class="muted">{{ a.plateNumber }}</div>
                     </td>
                     <td>
-                      <div class="primary-cell">{{ a.title }}</div>
+                      <div class="primary-cell">
+                        {{ a.title }}
+                        @if ((a.eventCount ?? 1) > 1) {
+                          <span class="pill">{{ a.eventCount }} events</span>
+                        }
+                      </div>
                       <div class="muted">{{ a.message }}</div>
                     </td>
                     <td>
-                      <span
-                        class="pill"
-                        [class.pill-danger]="a.riskLevel === 'Critical'"
-                        [class.pill-warn]="a.riskLevel === 'High' || a.riskLevel === 'Medium'">
+                      <span class="pill"
+                            [class.pill-danger]="a.riskLevel === 'Critical'"
+                            [class.pill-warn]="a.riskLevel === 'High' || a.riskLevel === 'Medium'">
                         {{ a.riskLevel }} ({{ a.riskScore }})
                       </span>
                     </td>
                     <td>{{ a.status }}</td>
-                    <td class="muted">{{ a.createdAt | date:'short' }}</td>
+                    <td class="muted">{{ (a.lastEventAt || a.createdAt) | date:'short' }}</td>
                     <td class="actions-cell">
                       @if (a.status === 'Active') {
                         <button class="btn-sm" (click)="acknowledge(a.id)">Acknowledge</button>
@@ -297,7 +293,7 @@ import { GuardianRealtimeService } from './guardian-realtime.service';
                     </td>
                   </tr>
                 } @empty {
-                  <tr><td colspan="6" class="empty">No security alerts recorded yet.</td></tr>
+                  <tr><td colspan="7" class="empty">No security alerts recorded yet.</td></tr>
                 }
               </tbody>
             </table>
@@ -309,39 +305,36 @@ import { GuardianRealtimeService } from './guardian-realtime.service';
             <table class="data-table">
               <thead>
                 <tr>
+                  @if (showCompanyColumn()) { <th>Company</th> }
                   <th>Incident #</th>
                   <th>Vehicle</th>
                   <th>Status</th>
                   <th>Assigned Operator</th>
-                  <th>Last Known Location</th>
                   <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 @for (inc of incidents(); track inc.id) {
                   <tr>
-                    <td>
-                      <div class="primary-cell">{{ inc.incidentNumber }}</div>
-                      <div class="muted">IMEI: {{ inc.deviceImei || '—' }}</div>
-                    </td>
+                    @if (showCompanyColumn()) {
+                      <td class="muted">{{ inc.companyName || ('Tenant #' + inc.tenantId) }}</td>
+                    }
+                    <td class="primary-cell">{{ inc.incidentNumber }}</td>
                     <td>
                       <div class="primary-cell">{{ inc.vehicleName }}</div>
                       <div class="muted">{{ inc.plateNumber }}</div>
                     </td>
                     <td>
-                      <span
-                        class="pill"
-                        [class.pill-danger]="inc.status === 'Open'"
-                        [class.pill-warn]="inc.status === 'Investigating' || inc.status === 'RecoveryInProgress'"
-                        [class.pill-ok]="inc.status === 'Recovered' || inc.status === 'Closed'">
+                      <span class="pill"
+                            [class.pill-danger]="inc.status === 'Open'"
+                            [class.pill-warn]="inc.status === 'Investigating' || inc.status === 'RecoveryInProgress'"
+                            [class.pill-ok]="inc.status === 'Recovered' || inc.status === 'Closed'">
                         {{ inc.status }}
                       </span>
                     </td>
                     <td>{{ inc.assignedOperatorName || 'Unassigned' }}</td>
-                    <td class="muted">
-                      {{ inc.lastKnownAddress || (inc.lastKnownLatitude ? (inc.lastKnownLatitude + ', ' + inc.lastKnownLongitude) : 'Unavailable') }}
-                    </td>
                     <td class="actions-cell">
+                      <button class="btn-sm primary" (click)="selectedIncident.set(inc)">Workspace &amp; Report</button>
                       @if (inc.liveShareToken) {
                         <a class="btn-sm" [href]="'/guardian-ai/share/' + inc.liveShareToken" target="_blank">Share Link</a>
                       }
@@ -349,7 +342,7 @@ import { GuardianRealtimeService } from './guardian-realtime.service';
                         <button class="btn-sm" (click)="markIncident(inc.id, 'RecoveryInProgress')">Dispatch Recovery</button>
                       }
                       @if (inc.status !== 'Recovered' && inc.status !== 'Closed') {
-                        <button class="btn-sm primary" (click)="markIncident(inc.id, 'Recovered')">Mark Recovered</button>
+                        <button class="btn-sm" (click)="markIncident(inc.id, 'Recovered')">Mark Recovered</button>
                       }
                     </td>
                   </tr>
@@ -359,6 +352,13 @@ import { GuardianRealtimeService } from './guardian-realtime.service';
               </tbody>
             </table>
           </div>
+
+          <app-guardian-incident-detail
+            [incident]="selectedIncident()"
+            [operators]="operators()"
+            (closed)="selectedIncident.set(null)"
+            (updated)="loadAll()">
+          </app-guardian-incident-detail>
         }
 
         @if (tab() === 'deliveries') {
@@ -380,7 +380,14 @@ import { GuardianRealtimeService } from './guardian-realtime.service';
                     <td><span class="pill">Level {{ d.escalationLevel }}</span></td>
                     <td class="primary-cell">{{ d.channel }}</td>
                     <td>{{ d.recipient }}</td>
-                    <td>{{ d.status }}</td>
+                    <td>
+                      <span class="pill"
+                            [class.pill-ok]="d.status === 'Sent' || d.status === 'Acknowledged'"
+                            [class.pill-warn]="d.status === 'Unconfigured' || d.status === 'RetryPending'"
+                            [class.pill-danger]="d.status === 'Failed' || d.status === 'NoAnswer'">
+                        {{ d.status }}
+                      </span>
+                    </td>
                     <td>{{ d.attemptCount }}</td>
                     <td class="muted">{{ d.createdAt | date:'short' }}</td>
                   </tr>
@@ -401,8 +408,8 @@ import { GuardianRealtimeService } from './guardian-realtime.service';
                   <th>Command</th>
                   <th>Status</th>
                   <th>Stationary Check</th>
-                  <th>Requested By</th>
-                  <th>Requested At</th>
+                  <th>Requester / Approver</th>
+                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -414,19 +421,25 @@ import { GuardianRealtimeService } from './guardian-realtime.service';
                     </td>
                     <td class="primary-cell">{{ c.commandType }}</td>
                     <td>
-                      <span
-                        class="pill"
-                        [class.pill-danger]="c.status === 'BlockedMoving'"
-                        [class.pill-ok]="c.status === 'Acknowledged' || c.status === 'Queued' || c.status === 'Sent'">
+                      <span class="pill"
+                            [class.pill-danger]="c.status === 'BlockedMoving' || c.status === 'BlockedUnverified'"
+                            [class.pill-warn]="c.status === 'PendingApproval'"
+                            [class.pill-ok]="c.status === 'Executed' || c.status === 'Acknowledged' || c.status === 'Sent'">
                         {{ c.status }}
                       </span>
                     </td>
                     <td class="muted">
-                      {{ c.verifiedStationary ? 'Stationary' : 'Moving' }}
+                      {{ c.verifiedStationary ? 'Stationary' : 'Unverified/Moving' }}
                       ({{ c.speedAtRequest ?? 0 }} km/h)
                     </td>
-                    <td>{{ c.requestedBy }}</td>
-                    <td class="muted">{{ c.requestedAt | date:'short' }}</td>
+                    <td class="muted">{{ c.requestedBy }} / {{ c.authorizedBy || 'Pending 2nd approver' }}</td>
+                    <td>
+                      @if (c.status === 'PendingApproval') {
+                        <button class="btn-sm primary" (click)="approveCommand(c.id)">Approve (2nd Person)</button>
+                      } @else if (c.deviceResultText) {
+                        <span class="muted">ACK: {{ c.deviceResultText }}</span>
+                      }
+                    </td>
                   </tr>
                 } @empty {
                   <tr><td colspan="6" class="empty">No immobilization commands recorded yet.</td></tr>
@@ -441,7 +454,7 @@ import { GuardianRealtimeService } from './guardian-realtime.service';
                 <tr>
                   <th>Vehicle</th>
                   <th>Online / GPS</th>
-                  <th>Satellites / GSM</th>
+                  <th>GSM Signal</th>
                   <th>Power / Battery</th>
                   <th>Recorded</th>
                 </tr>
@@ -454,7 +467,7 @@ import { GuardianRealtimeService } from './guardian-realtime.service';
                       <div class="muted">{{ h.plateNumber }}</div>
                     </td>
                     <td>{{ h.isOnline ? 'Online' : 'Offline' }} · GPS {{ h.gpsSignalValid ? 'Valid' : 'Lost' }}</td>
-                    <td class="muted">Sat: {{ h.satelliteCount ?? '—' }} · GSM: {{ h.gsmSignal ?? '—' }}</td>
+                    <td class="muted">GSM: {{ h.gsmSignal ?? '—' }}</td>
                     <td class="muted">
                       Ext: {{ h.externalPowerConnected === false ? 'Disconnected' : 'OK' }} ·
                       Bat: {{ h.backupBatteryPercent ?? '—' }}%
@@ -470,7 +483,7 @@ import { GuardianRealtimeService } from './guardian-realtime.service';
         }
 
         @if (tab() === 'tamper') {
-          <div class="card">
+          <div class="card" style="margin-bottom: 16px;">
             <table class="data-table">
               <thead>
                 <tr>
@@ -478,7 +491,7 @@ import { GuardianRealtimeService } from './guardian-realtime.service';
                   <th>Event Type</th>
                   <th>Severity</th>
                   <th>Details</th>
-                  <th>Occurred</th>
+                  <th>Occurred / Resolved</th>
                 </tr>
               </thead>
               <tbody>
@@ -491,7 +504,10 @@ import { GuardianRealtimeService } from './guardian-realtime.service';
                     <td>{{ t.tamperType }}</td>
                     <td><span class="pill pill-danger">{{ t.severity }}</span></td>
                     <td class="muted">{{ t.details || '—' }}</td>
-                    <td class="muted">{{ t.occurredAt | date:'short' }}</td>
+                    <td class="muted">
+                      {{ t.occurredAt | date:'short' }}
+                      @if (t.resolvedAt) { · Resolved {{ t.resolvedAt | date:'shortTime' }} }
+                    </td>
                   </tr>
                 } @empty {
                   <tr><td colspan="5" class="empty">No tamper or power events recorded.</td></tr>
@@ -499,39 +515,43 @@ import { GuardianRealtimeService } from './guardian-realtime.service';
               </tbody>
             </table>
           </div>
-        }
 
-        @if (tab() === 'rules') {
           <div class="card">
+            <div style="padding: 12px 14px; border-bottom: 1px solid #e2e8f0;">
+              <strong>Unrecognized Hardware Alarms (Field Verification Log)</strong>
+            </div>
             <table class="data-table">
               <thead>
                 <tr>
-                  <th>Rule</th>
-                  <th>Event Type</th>
-                  <th>Severity</th>
-                  <th>Risk Points</th>
-                  <th>Cooldown</th>
-                  <th>Status</th>
+                  <th>Vehicle / IMEI</th>
+                  <th>Model</th>
+                  <th>Raw Alarm String</th>
+                  <th>Occurrences</th>
+                  <th>Last Seen</th>
                 </tr>
               </thead>
               <tbody>
-                @for (r of rules(); track r.id) {
+                @for (u of unknownAlarms(); track u.id) {
                   <tr>
-                    <td class="primary-cell">{{ r.name }}</td>
-                    <td class="muted">{{ r.eventType }}</td>
-                    <td><span class="pill">{{ r.severity }}</span></td>
-                    <td>{{ r.riskPoints }}</td>
-                    <td>{{ r.cooldownMinutes }} min</td>
                     <td>
-                      <button class="btn-arm" [class.armed]="r.isEnabled" (click)="toggleRule(r)">
-                        {{ r.isEnabled ? 'Enabled' : 'Disabled' }}
-                      </button>
+                      <div class="primary-cell">{{ u.vehicleName }} ({{ u.plateNumber }})</div>
+                      <div class="muted">{{ u.deviceImei || '—' }}</div>
                     </td>
+                    <td class="muted">{{ u.deviceModel || '—' }}</td>
+                    <td><code>{{ u.rawAlarm }}</code></td>
+                    <td>{{ u.occurrenceCount }}</td>
+                    <td class="muted">{{ u.lastSeenAt | date:'short' }}</td>
                   </tr>
+                } @empty {
+                  <tr><td colspan="5" class="empty">No unrecognized hardware alarms logged.</td></tr>
                 }
               </tbody>
             </table>
           </div>
+        }
+
+        @if (tab() === 'rules') {
+          <app-guardian-rule-editor [rules]="rules()" (saveRule)="saveRule($event)"></app-guardian-rule-editor>
         }
 
         @if (tab() === 'soc') {
@@ -539,7 +559,7 @@ import { GuardianRealtimeService } from './guardian-realtime.service';
             <div class="panel-header">
               <div>
                 <h3>Security Operations Center (SOC) Operators</h3>
-                <p class="muted">Manage on-duty security operators for theft response and recovery coordination.</p>
+                <p class="muted">On-duty operators receive Level 5 SignalR, SMS, and Voice paging for critical incidents.</p>
               </div>
             </div>
             <div class="contact-form">
@@ -578,8 +598,11 @@ import { GuardianRealtimeService } from './guardian-realtime.service';
 
           <section class="pkg-grid">
             @for (pkg of packages(); track pkg.key) {
-              <div class="kpi-card">
-                <span class="eyebrow">{{ pkg.name }}</span>
+              <div class="kpi-card" [class.active-pkg]="activeTier()?.key === pkg.key">
+                <span class="eyebrow">
+                  {{ pkg.name }}
+                  @if (activeTier()?.key === pkg.key) { · ACTIVE }
+                </span>
                 <p class="muted" style="margin: 4px 0 8px;">{{ pkg.tagline }}</p>
                 <div class="muted">
                   AI Risk: {{ pkg.includesAiRiskScoring ? 'Yes' : 'No' }} ·
@@ -600,6 +623,7 @@ import { GuardianRealtimeService } from './guardian-realtime.service';
     .eyebrow { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: #0f766e; margin: 0 0 4px; }
     .live-ok { color: #059669; }
     .live-poll { color: #d97706; }
+    .tier-badge { background: #f0fdfa; color: #0f766e; border: 1px solid #99f6e4; padding: 1px 6px; border-radius: 6px; }
     h1 { font-size: 24px; font-weight: 700; margin: 0; color: #0f172a; }
     .subtitle { margin: 4px 0 0; color: #64748b; font-size: 13px; }
     .btn-refresh { background: #0f172a; color: #fff; border: 0; border-radius: 8px; padding: 9px 16px; font-weight: 600; cursor: pointer; }
@@ -609,6 +633,7 @@ import { GuardianRealtimeService } from './guardian-realtime.service';
     .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 20px; }
     .pkg-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
     .kpi-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 4px; }
+    .kpi-card.active-pkg { border-color: #0f766e; background: #f0fdfa; }
     .kpi-label { font-size: 12px; color: #64748b; font-weight: 600; }
     .kpi-value { font-size: 28px; font-weight: 700; color: #0f172a; }
     .kpi-value.ok { color: #059669; }
@@ -619,14 +644,6 @@ import { GuardianRealtimeService } from './guardian-realtime.service';
     .tab-bar button { background: #f1f5f9; border: 0; border-radius: 8px; padding: 8px 14px; font-weight: 600; color: #475569; cursor: pointer; }
     .tab-bar button.active { background: #0f766e; color: #fff; }
     .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; overflow-x: auto; }
-    .map-layout { display: grid; grid-template-columns: 340px 1fr; gap: 14px; min-height: 460px; }
-    @media (max-width: 900px) { .map-layout { grid-template-columns: 1fr; } }
-    .map-list { padding: 10px; display: flex; flex-direction: column; gap: 8px; max-height: 520px; overflow-y: auto; }
-    .map-item { text-align: left; border: 1px solid #e2e8f0; background: #fff; border-radius: 8px; padding: 10px; cursor: pointer; }
-    .map-item.active { border-color: #0f766e; background: #f0fdfa; }
-    .map-item-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
-    .map-frame-wrap { overflow: hidden; display: flex; align-items: center; justify-content: center; }
-    .map-frame { width: 100%; height: 100%; min-height: 460px; border: 0; }
     .contacts-panel { margin-top: 16px; padding: 16px; }
     .panel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
     .panel-header h3 { margin: 0; font-size: 16px; color: #0f172a; }
@@ -645,6 +662,18 @@ import { GuardianRealtimeService } from './guardian-realtime.service';
     .score { font-weight: 700; color: #0f172a; }
     .btn-arm { border: 1px solid #cbd5e1; background: #fff; color: #334155; border-radius: 6px; padding: 5px 10px; font-size: 12px; font-weight: 600; cursor: pointer; }
     .btn-arm.armed { background: #0f766e; border-color: #0f766e; color: #fff; }
+    .arming-cell { display: flex; flex-direction: column; gap: 4px; min-width: 175px; }
+    .seg { display: inline-flex; border: 1px solid #cbd5e1; border-radius: 6px; overflow: hidden; }
+    .seg-btn { border: 0; background: #fff; color: #475569; padding: 4px 10px; font-size: 12px; font-weight: 600; cursor: pointer; border-right: 1px solid #e2e8f0; }
+    .seg-btn:last-child { border-right: 0; }
+    .seg-btn.active { background: #0f766e; color: #fff; }
+    .seg-btn[disabled] { opacity: 0.55; cursor: not-allowed; }
+    .delay-label { font-size: 11px; color: #64748b; display: inline-flex; align-items: center; gap: 4px; }
+    .delay-input { width: 52px; font-size: 11px; padding: 2px 4px; border: 1px solid #cbd5e1; border-radius: 4px; }
+    .auto-arm-countdown { font-size: 11px; color: #0f766e; }
+    .auto-arm-bar { display: flex; align-items: center; gap: 24px; padding: 10px 14px; margin-bottom: 8px; flex-wrap: wrap; }
+    .auto-arm-bar .switch { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; color: #0f172a; }
+    .auto-arm-hint { color: #64748b; font-size: 12px; max-width: 420px; }
     .btn-stolen { border: 1px solid #fca5a5; background: #fef2f2; color: #b91c1c; border-radius: 6px; padding: 5px 10px; font-size: 12px; font-weight: 700; cursor: pointer; }
     .actions-cell { display: flex; gap: 6px; flex-wrap: wrap; }
     .btn-sm { border: 1px solid #cbd5e1; background: #fff; border-radius: 6px; padding: 5px 10px; font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: none; color: #0f172a; }
@@ -656,7 +685,6 @@ import { GuardianRealtimeService } from './guardian-realtime.service';
 export class GuardianAiDashboardComponent implements OnInit, OnDestroy {
   private readonly guardian = inject(GuardianAiService);
   private readonly realtime = inject(GuardianRealtimeService);
-  private readonly sanitizer = inject(DomSanitizer);
 
   private refreshTimer?: ReturnType<typeof setInterval>;
   private readonly subs = new Subscription();
@@ -665,47 +693,58 @@ export class GuardianAiDashboardComponent implements OnInit, OnDestroy {
   readonly hubConnected = signal(false);
   readonly error = signal<string | null>(null);
   readonly notice = signal<string | null>(null);
-  readonly tab = signal<'vehicles' | 'map' | 'alerts' | 'incidents' | 'deliveries' | 'immobilization' | 'tamper' | 'rules' | 'soc'>('vehicles');
+  readonly tab = signal<GuardianTab>('vehicles');
+
   readonly overview = signal<GuardianOverview | null>(null);
   readonly kpis = signal<GuardianKpis | null>(null);
+  readonly activeTier = signal<GuardianPackageTier | null>(null);
   readonly alerts = signal<SecurityAlert[]>([]);
   readonly incidents = signal<TheftIncident[]>([]);
   readonly deliveries = signal<NotificationDelivery[]>([]);
   readonly immobilizationCommands = signal<ImmobilizationCommand[]>([]);
   readonly deviceHealth = signal<DeviceHealthSnapshot[]>([]);
   readonly tamperEvents = signal<DeviceTamperEvent[]>([]);
+  readonly unknownAlarms = signal<UnknownAlarmLog[]>([]);
   readonly rules = signal<SecurityRule[]>([]);
   readonly operators = signal<SecurityOperator[]>([]);
   readonly packages = signal<GuardianPackageTier[]>([]);
+
   readonly selectedVehicle = signal<GuardianVehicleSummary | null>(null);
-  readonly focusedMapVehicle = signal<GuardianVehicleSummary | null>(null);
-  readonly contacts = signal<EmergencyContact[]>([]);
+  readonly selectedIncident = signal<TheftIncident | null>(null);
 
-  readonly mappedVehicles = computed(() =>
-    (this.overview()?.vehicles ?? []).filter(v => v.latitude != null && v.longitude != null)
-  );
+  readonly autoArmEnabled = signal(false);
+  readonly autoArmDefaultDelay = signal(10);
 
-  readonly mapEmbedUrl = computed<SafeResourceUrl | null>(() => {
-    const v = this.focusedMapVehicle() ?? this.mappedVehicles()[0] ?? null;
-    if (!v || v.latitude == null || v.longitude == null) return null;
-    const url = `https://maps.google.com/maps?q=${v.latitude},${v.longitude}&z=15&output=embed`;
-    return this.sanitizer.bypassSecurityTrustResourceUrl(url);
-  });
-
-  newContactName = '';
-  newContactRelation = '';
-  newContactPhone = '';
   newOperatorName = '';
   newOperatorEmail = '';
   newOperatorPhone = '';
 
-  ngOnInit(): void {
-    this.loadAll();
-    this.refreshTimer = setInterval(() => this.loadAll(), 30000);
+  readonly mappedVehicles = computed(() =>
+    (this.overview()?.vehicles ?? []).filter((v) => v.latitude != null && v.longitude != null)
+  );
 
+  readonly showCompanyColumn = computed(() => {
+    const ids = new Set((this.overview()?.vehicles ?? []).map((v) => v.tenantId));
+    return ids.size > 1;
+  });
+
+  ngOnInit(): void {
+    this.loadSettings();
+    this.loadAll();
+
+    // Pause HTTP polling while SignalR is connected; resume automatically if hub disconnects.
     this.subs.add(
-      this.realtime.connectionState.subscribe((ok) => this.hubConnected.set(ok))
+      this.realtime.connectionState.subscribe((ok) => {
+        this.hubConnected.set(ok);
+        if (ok && this.refreshTimer) {
+          clearInterval(this.refreshTimer);
+          this.refreshTimer = undefined;
+        } else if (!ok && !this.refreshTimer) {
+          this.refreshTimer = setInterval(() => this.loadAll(), 30000);
+        }
+      })
     );
+
     this.subs.add(
       this.realtime.events.subscribe((ev) => {
         if (ev.eventName === 'SocEscalationReceived') {
@@ -714,6 +753,8 @@ export class GuardianAiDashboardComponent implements OnInit, OnDestroy {
         this.loadAll();
       })
     );
+
+    this.refreshTimer = setInterval(() => this.loadAll(), 30000);
     void this.realtime.connect();
   }
 
@@ -723,13 +764,20 @@ export class GuardianAiDashboardComponent implements OnInit, OnDestroy {
     void this.realtime.disconnect();
   }
 
-  focusOnVehicle(v: GuardianVehicleSummary): void {
-    this.focusedMapVehicle.set(v);
-  }
-
-  selectTab(next: 'vehicles' | 'map' | 'alerts' | 'incidents' | 'deliveries' | 'immobilization' | 'tamper' | 'rules' | 'soc'): void {
+  selectTab(next: GuardianTab): void {
     this.tab.set(next);
     this.loadActiveTab(next);
+  }
+
+  freshnessBadge(lastSeenAt?: string | null): string {
+    if (!lastSeenAt) return 'Never seen';
+    const ts = new Date(lastSeenAt.endsWith('Z') ? lastSeenAt : `${lastSeenAt}Z`).getTime();
+    if (Number.isNaN(ts)) return 'Unknown';
+    const diffMin = Math.max(0, Math.round((Date.now() - ts) / 60000));
+    if (diffMin < 1) return 'Just now';
+    if (diffMin < 60) return `${diffMin}m ago`;
+    const hours = Math.floor(diffMin / 60);
+    return hours < 24 ? `${hours}h ago` : `${Math.floor(hours / 24)}d ago`;
   }
 
   loadAll(): void {
@@ -747,58 +795,46 @@ export class GuardianAiDashboardComponent implements OnInit, OnDestroy {
       }
     });
 
-    this.guardian.getKpis().subscribe({
-      next: (k) => this.kpis.set(k),
-      error: () => this.error.set('Could not load Guardian AI KPIs.')
-    });
-    this.guardian.getIncidents().subscribe({
-      next: (rows) => this.incidents.set(rows),
-      error: () => this.error.set('Could not load theft incidents.')
-    });
-
+    this.guardian.getKpis().subscribe({ next: (k) => this.kpis.set(k), error: () => {} });
+    this.guardian.getEntitlement().subscribe({ next: (t) => this.activeTier.set(t), error: () => {} });
     this.loadActiveTab(this.tab());
   }
 
-  private loadActiveTab(active: string): void {
+  private loadActiveTab(active: GuardianTab): void {
     if (active === 'alerts') {
-      this.guardian.getAlerts().subscribe({
-        next: (rows) => this.alerts.set(rows),
-        error: () => this.error.set('Could not load security alerts.')
-      });
+      this.guardian.getAlerts().subscribe({ next: (rows) => this.alerts.set(rows), error: () => this.error.set('Could not load security alerts.') });
+    } else if (active === 'incidents') {
+      this.guardian.getIncidents().subscribe({ next: (rows) => this.incidents.set(rows), error: () => this.error.set('Could not load theft incidents.') });
+      this.guardian.getOperators().subscribe({ next: (rows) => this.operators.set(rows), error: () => {} });
     } else if (active === 'deliveries') {
-      this.guardian.getDeliveries().subscribe({
-        next: (rows) => this.deliveries.set(rows),
-        error: () => this.error.set('Could not load escalation deliveries.')
-      });
+      this.guardian.getDeliveries().subscribe({ next: (rows) => this.deliveries.set(rows), error: () => this.error.set('Could not load escalation deliveries.') });
     } else if (active === 'immobilization') {
-      this.guardian.getImmobilizationCommands().subscribe({
-        next: (rows) => this.immobilizationCommands.set(rows),
-        error: () => this.error.set('Could not load immobilization commands.')
-      });
-      this.guardian.getDeviceHealth().subscribe({
-        next: (rows) => this.deviceHealth.set(rows),
-        error: () => this.error.set('Could not load device health history.')
-      });
+      this.guardian.getImmobilizationCommands().subscribe({ next: (rows) => this.immobilizationCommands.set(rows), error: () => this.error.set('Could not load immobilization commands.') });
+      this.guardian.getDeviceHealth().subscribe({ next: (rows) => this.deviceHealth.set(rows), error: () => this.error.set('Could not load device health history.') });
     } else if (active === 'tamper') {
-      this.guardian.getTamperEvents().subscribe({
-        next: (rows) => this.tamperEvents.set(rows),
-        error: () => this.error.set('Could not load tamper events.')
-      });
+      this.guardian.getTamperEvents().subscribe({ next: (rows) => this.tamperEvents.set(rows), error: () => this.error.set('Could not load tamper events.') });
+      this.guardian.getUnknownAlarms().subscribe({ next: (rows) => this.unknownAlarms.set(rows), error: () => {} });
     } else if (active === 'rules') {
-      this.guardian.getRules().subscribe({
-        next: (rows) => this.rules.set(rows),
-        error: () => this.error.set('Could not load security rules.')
-      });
+      this.guardian.getRules().subscribe({ next: (rows) => this.rules.set(rows), error: () => this.error.set('Could not load security rules.') });
     } else if (active === 'soc') {
-      this.guardian.getOperators().subscribe({
-        next: (rows) => this.operators.set(rows),
-        error: () => this.error.set('Could not load SOC operators.')
-      });
-      this.guardian.getPackages().subscribe({
-        next: (rows) => this.packages.set(rows),
-        error: () => this.error.set('Could not load Guardian packages.')
-      });
+      this.guardian.getOperators().subscribe({ next: (rows) => this.operators.set(rows), error: () => this.error.set('Could not load SOC operators.') });
+      this.guardian.getPackages().subscribe({ next: (rows) => this.packages.set(rows), error: () => this.error.set('Could not load Guardian packages.') });
     }
+  }
+
+  saveRule(r: SecurityRule): void {
+    this.guardian.updateRule(r.id, {
+      riskPoints: r.riskPoints,
+      cooldownMinutes: r.cooldownMinutes,
+      isEnabled: r.isEnabled,
+      configJson: r.configJson ?? null
+    }).subscribe({
+      next: () => {
+        this.notice.set(`Saved rule "${r.name}".`);
+        this.loadActiveTab('rules');
+      },
+      error: () => this.error.set('Could not update security rule.')
+    });
   }
 
   saveOperator(): void {
@@ -813,7 +849,7 @@ export class GuardianAiDashboardComponent implements OnInit, OnDestroy {
         this.newOperatorName = '';
         this.newOperatorEmail = '';
         this.newOperatorPhone = '';
-        this.loadAll();
+        this.loadActiveTab('soc');
       },
       error: () => this.error.set('Could not add SOC operator.')
     });
@@ -821,63 +857,18 @@ export class GuardianAiDashboardComponent implements OnInit, OnDestroy {
 
   toggleOperatorDuty(op: SecurityOperator): void {
     this.guardian.setOperatorDuty(op.id, !op.isOnDuty).subscribe({
-      next: () => this.loadAll(),
+      next: () => this.loadActiveTab('soc'),
       error: () => this.error.set('Could not update operator duty status.')
     });
   }
 
-  openContacts(v: GuardianVehicleSummary): void {
-    this.selectedVehicle.set(v);
-    this.guardian.getEmergencyContacts(v.vehicleId).subscribe({
-      next: (rows) => this.contacts.set(rows),
-      error: () => this.error.set('Could not load emergency contacts.')
-    });
-  }
-
-  saveContact(): void {
-    const v = this.selectedVehicle();
-    if (!v || !this.newContactName.trim() || !this.newContactPhone.trim()) return;
-
-    this.guardian.addEmergencyContact(v.vehicleId, {
-      name: this.newContactName.trim(),
-      relationship: this.newContactRelation.trim() || undefined,
-      phoneNumber: this.newContactPhone.trim(),
-      priorityOrder: this.contacts().length + 1
-    }).subscribe({
-      next: () => {
-        this.newContactName = '';
-        this.newContactRelation = '';
-        this.newContactPhone = '';
-        this.openContacts(v);
-      },
-      error: () => this.error.set('Could not add emergency contact.')
-    });
-  }
-
-  removeContact(id: number): void {
-    const v = this.selectedVehicle();
-    this.guardian.deleteEmergencyContact(id).subscribe({
-      next: () => { if (v) this.openContacts(v); },
-      error: () => this.error.set('Could not delete emergency contact.')
-    });
-  }
-
-  toggleRule(r: SecurityRule): void {
-    this.guardian.updateRule(r.id, {
-      riskPoints: r.riskPoints,
-      cooldownMinutes: r.cooldownMinutes,
-      isEnabled: !r.isEnabled
-    }).subscribe({
-      next: () => this.loadAll(),
-      error: () => this.error.set('Could not update security rule.')
-    });
-  }
-
-  toggleArm(v: GuardianVehicleSummary): void {
+  setArmingMode(v: GuardianVehicleSummary, mode: 'Automatic' | 'ManualArmed' | 'ManualDisarmed'): void {
+    if (v.armingMode === mode) return;
     this.guardian.getVehicleProfile(v.vehicleId).subscribe({
       next: (profile) => {
+        const nextIsArmed = mode === 'ManualArmed' ? true : mode === 'ManualDisarmed' ? false : profile.isArmed;
         this.guardian.updateVehicleProfile(v.vehicleId, {
-          isArmed: !profile.isArmed,
+          isArmed: nextIsArmed,
           armMode: profile.armMode || 'Manual',
           authorizedStartHour: profile.authorizedStartHour ?? null,
           authorizedEndHour: profile.authorizedEndHour ?? null,
@@ -887,12 +878,51 @@ export class GuardianAiDashboardComponent implements OnInit, OnDestroy {
           alertOnGeofenceExit: profile.alertOnGeofenceExit,
           alertOnOffline: profile.alertOnOffline,
           alertOnTamper: profile.alertOnTamper,
+          parkingGeofenceEnabled: profile.parkingGeofenceEnabled,
+          parkingRadiusMeters: profile.parkingRadiusMeters,
+          armingMode: mode,
+          autoArmDelayMinutes: profile.autoArmDelayMinutes,
         }).subscribe({
           next: () => this.loadAll(),
-          error: () => this.error.set('Could not update vehicle arming state.')
+          error: () => this.error.set('Could not change arming mode.')
         });
       },
       error: () => this.error.set('Could not load vehicle security profile.')
+    });
+  }
+
+  loadSettings(): void {
+    this.guardian.getSettings().subscribe({
+      next: (s) => {
+        this.autoArmEnabled.set(s.autoArmEnabled);
+        this.autoArmDefaultDelay.set(s.defaultAutoArmDelayMinutes);
+      },
+      error: () => {}
+    });
+  }
+
+  toggleAutoArmEnabled(next: boolean): void {
+    this.guardian.updateSettings({
+      autoArmEnabled: next,
+      defaultAutoArmDelayMinutes: this.autoArmDefaultDelay(),
+    }).subscribe({
+      next: (s) => {
+        this.autoArmEnabled.set(s.autoArmEnabled);
+        this.autoArmDefaultDelay.set(s.defaultAutoArmDelayMinutes);
+        this.notice.set(next ? 'Automatic arming enabled for this company.' : 'Automatic arming disabled.');
+      },
+      error: () => this.error.set('Could not update Guardian AI settings.')
+    });
+  }
+
+  setDefaultDelay(minutes: number): void {
+    if (!Number.isFinite(minutes) || minutes < 1 || minutes > 240) return;
+    this.guardian.updateSettings({
+      autoArmEnabled: this.autoArmEnabled(),
+      defaultAutoArmDelayMinutes: Math.round(minutes),
+    }).subscribe({
+      next: (s) => this.autoArmDefaultDelay.set(s.defaultAutoArmDelayMinutes),
+      error: () => this.error.set('Could not update default delay.')
     });
   }
 
@@ -916,7 +946,7 @@ export class GuardianAiDashboardComponent implements OnInit, OnDestroy {
   requestStop(v: GuardianVehicleSummary): void {
     const ok = window.confirm(
       `Request safe remote engine immobilization for ${v.vehicleName} (${v.plateNumber})?\n` +
-      `The command will be blocked automatically if the vehicle is moving or lacks a fresh stationary GPS fix.`
+      `Requires two-person approval and verified stationary GPS telemetry.`
     );
     if (!ok) return;
 
@@ -929,12 +959,22 @@ export class GuardianAiDashboardComponent implements OnInit, OnDestroy {
         if (cmd.status === 'BlockedMoving' || cmd.status === 'BlockedUnverified') {
           this.error.set(cmd.rejectionReason || 'Safety block: stationary status could not be verified.');
         } else {
-          this.notice.set(`Immobilization command #${cmd.id} queued for ${v.plateNumber}.`);
+          this.notice.set(`Immobilization command #${cmd.id} is ${cmd.status}.`);
         }
         this.selectTab('immobilization');
         this.loadAll();
       },
-      error: () => this.error.set('Immobilization requires Super Admin authorization (Guardian.Immobilize).')
+      error: (err) => this.error.set(err?.error?.message || 'Immobilization requires Enterprise tier & Guardian.Immobilize permission.')
+    });
+  }
+
+  approveCommand(id: number): void {
+    this.guardian.approveImmobilization(id).subscribe({
+      next: (cmd) => {
+        this.notice.set(`Command #${cmd.id} approved and is now ${cmd.status}.`);
+        this.loadActiveTab('immobilization');
+      },
+      error: (err) => this.error.set(err?.error?.message || 'Could not approve command (approver must differ from requester).')
     });
   }
 
@@ -946,10 +986,7 @@ export class GuardianAiDashboardComponent implements OnInit, OnDestroy {
   }
 
   acknowledge(id: number): void {
-    this.guardian.acknowledgeAlert(id).subscribe({
-      next: () => this.loadAll(),
-      error: () => this.error.set('Could not acknowledge alert.')
-    });
+    this.guardian.acknowledgeAlert(id).subscribe({ next: () => this.loadAll(), error: () => this.error.set('Could not acknowledge alert.') });
   }
 
   escalate(id: number): void {
@@ -963,9 +1000,6 @@ export class GuardianAiDashboardComponent implements OnInit, OnDestroy {
   }
 
   resolve(id: number): void {
-    this.guardian.resolveAlert(id).subscribe({
-      next: () => this.loadAll(),
-      error: () => this.error.set('Could not resolve alert.')
-    });
+    this.guardian.resolveAlert(id).subscribe({ next: () => this.loadAll(), error: () => this.error.set('Could not resolve alert.') });
   }
 }

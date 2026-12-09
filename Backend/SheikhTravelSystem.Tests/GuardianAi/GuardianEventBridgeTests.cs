@@ -21,6 +21,9 @@ public class GuardianEventBridgeTests
     [InlineData("tamper", "device_tamper")]
     [InlineData("tow", "towing")]
     [InlineData("geofence_exit", "geofence_exit")]
+    [InlineData("parking_geofence_exit", "parking_geofence_exit")]
+    [InlineData("ignition_off", "ignition_off")]
+    [InlineData("ignitionOff", "ignition_off")]
     [InlineData("alarm", null)]
     [InlineData("overspeed", null)]
     [InlineData("unknown_event", null)]
@@ -37,5 +40,19 @@ public class GuardianEventBridgeTests
         GuardianEventBridge.IsEnabledForProfile("power_disconnection", powerCutOff).Should().BeFalse();
         GuardianEventBridge.IsEnabledForProfile("unauthorized_ignition", powerCutOff).Should().BeTrue();
         GuardianEventBridge.IsEnabledForProfile("towing", powerCutOff).Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("unauthorized_ignition", true)]
+    [InlineData("power_disconnection", false)]
+    [InlineData("device_tamper", false)]
+    [InlineData("towing", false)]
+    [InlineData("geofence_exit", false)]
+    [InlineData("device_offline", false)]
+    [InlineData("gps_signal_loss", false)]
+    [InlineData("low_backup_battery", false)]
+    public void RequiresArmOrAfterHours_OnlyGatesIgnitionAlerts(string guardianEventType, bool expected)
+    {
+        GuardianEventBridge.RequiresArmOrAfterHours(guardianEventType).Should().Be(expected);
     }
 }

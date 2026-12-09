@@ -10,8 +10,6 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-@import 'leaflet/dist/leaflet.css';
-@import '@geoman-io/leaflet-geoman-free/dist/leaflet-geoman.css';
 
 /* Shared fleet vehicle markers (Live Map + History replay) */
 .fv-marker-host {
@@ -238,7 +236,6 @@
 }
 
 .fv-popup + .map-popup-link,
-.leaflet-popup-content .map-popup-link,
 .gm-style .map-popup-link {
   display: inline-block;
   margin-top: 6px;
@@ -263,23 +260,6 @@
 
 .fv-cluster span {
   line-height: 1;
-}
-
-/* Tailwind preflight breaks Leaflet tiles and controls — reset inside map containers. */
-.leaflet-container img.leaflet-tile,
-.leaflet-container img.leaflet-marker-icon,
-.leaflet-container img.leaflet-marker-shadow,
-.leaflet-container img.leaflet-image-layer {
-  max-width: none !important;
-  max-height: none !important;
-  width: auto;
-  height: auto;
-  padding: 0;
-  border: none;
-}
-
-.leaflet-container .leaflet-tile-pane {
-  z-index: 200;
 }
 
 /* Inter is loaded via <link> in index.html (avoids build-time Google Fonts fetch). */

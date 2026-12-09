@@ -8,6 +8,7 @@ export interface GuardianVehicleSummary {
   tenantId: number;
   vehicleName: string;
   plateNumber: string;
+  companyName?: string | null;
   trackerImei?: string | null;
   trackerModel?: string | null;
   isOnline: boolean;
@@ -18,7 +19,10 @@ export interface GuardianVehicleSummary {
   longitude?: number | null;
   isArmed: boolean;
   armMode: string;
-  securityStatus: 'Protected' | 'Warning' | 'Critical' | string;
+  armingMode: 'Automatic' | 'ManualArmed' | 'ManualDisarmed' | string;
+  autoArmDelayMinutes: number;
+  autoArmAt?: string | null;
+  securityStatus: 'Protected' | 'Warning' | 'Critical' | 'Driving' | string;
   lastRiskScore: number;
   lastEvaluatedAt?: string | null;
   activeAlertCount: number;
@@ -32,6 +36,7 @@ export interface GuardianOverview {
   activeSecurityAlerts: number;
   criticalAlerts: number;
   tamperEvents24h: number;
+  openTheftIncidents: number;
   vehicles: GuardianVehicleSummary[];
 }
 
@@ -76,6 +81,8 @@ export interface SecurityOperator {
   createdAt: string;
 }
 
+export type GuardianArmingMode = 'Automatic' | 'ManualArmed' | 'ManualDisarmed';
+
 export interface VehicleSecurityProfile {
   id: number;
   tenantId: number;
@@ -93,6 +100,49 @@ export interface VehicleSecurityProfile {
   currentSecurityStatus: string;
   lastRiskScore: number;
   lastEvaluatedAt?: string | null;
+  parkingGeofenceEnabled?: boolean;
+  parkingRadiusMeters?: number;
+  armedLatitude?: number | null;
+  armedLongitude?: number | null;
+  armedAt?: string | null;
+  armingMode: GuardianArmingMode;
+  autoArmDelayMinutes: number;
+  autoArmAt?: string | null;
+  lastAuthorizedDriverId?: number | null;
+  lastAuthorizedAt?: string | null;
+}
+
+export interface VehicleSecurityOwner {
+  vehicleId: number;
+  ownerUserId?: number | null;
+  ownerName?: string | null;
+  ownerPhone?: string | null;
+}
+
+export interface GuardianNotificationPreference {
+  id: number;
+  tenantId: number;
+  userId?: number | null;
+  vehicleId?: number | null;
+  allowPush: boolean;
+  allowSms: boolean;
+  allowWhatsApp: boolean;
+  allowVoiceCall: boolean;
+  quietHoursStartHour?: number | null;
+  quietHoursEndHour?: number | null;
+  bypassQuietHoursForCritical: boolean;
+  preferredLanguage: string;
+  voiceCallConsentGranted: boolean;
+  voiceCallConsentAt?: string | null;
+  voiceCallConsentSource?: string | null;
+}
+
+export interface GuardianAiSettings {
+  tenantId: number;
+  autoArmEnabled: boolean;
+  defaultAutoArmDelayMinutes: number;
+  updatedAt: string;
+  updatedBy?: string | null;
 }
 
 export interface SecurityRule {
@@ -106,6 +156,7 @@ export interface SecurityRule {
   riskPoints: number;
   cooldownMinutes: number;
   isEnabled: boolean;
+  configJson?: string | null;
 }
 
 export interface SecurityAlert {
@@ -114,6 +165,7 @@ export interface SecurityAlert {
   vehicleId: number;
   vehicleName: string;
   plateNumber: string;
+  companyName?: string | null;
   securityEventId?: number | null;
   riskScore: number;
   riskLevel: string;
@@ -125,6 +177,8 @@ export interface SecurityAlert {
   acknowledgedBy?: string | null;
   resolvedAt?: string | null;
   resolvedBy?: string | null;
+  eventCount?: number;
+  lastEventAt?: string | null;
 }
 
 export interface DeviceTamperEvent {
@@ -150,6 +204,7 @@ export interface TheftIncident {
   vehicleId: number;
   vehicleName: string;
   plateNumber: string;
+  companyName?: string | null;
   reportedByName?: string | null;
   deviceImei?: string | null;
   lastKnownLatitude?: number | null;
@@ -163,6 +218,48 @@ export interface TheftIncident {
   policeReportReference?: string | null;
   recoveryNotes?: string | null;
   closedAt?: string | null;
+}
+
+export interface PublicSharedIncident {
+  incidentNumber: string;
+  vehicleName: string;
+  plateNumber: string;
+  status: string;
+  reportedAt: string;
+  lastKnownLatitude?: number | null;
+  lastKnownLongitude?: number | null;
+  lastKnownAddress?: string | null;
+  liveShareExpiresAt?: string | null;
+}
+
+export interface IncidentLocation {
+  id: number;
+  theftIncidentId: number;
+  latitude: number;
+  longitude: number;
+  speed?: number | null;
+  heading?: number | null;
+  ignition?: boolean | null;
+  recordedAt: string;
+}
+
+export interface SecurityAuditLog {
+  id: number;
+  tenantId: number;
+  vehicleId?: number | null;
+  theftIncidentId?: number | null;
+  securityAlertId?: number | null;
+  action: string;
+  actor: string;
+  details?: string | null;
+  createdAt: string;
+}
+
+export interface TheftIncidentReport {
+  incident: TheftIncident;
+  timeline: SecurityAuditLog[];
+  locations: IncidentLocation[];
+  generatedAtUtc: string;
 }
 
 export interface NotificationDelivery {
@@ -231,6 +328,24 @@ export interface ImmobilizationCommand {
   requestedAt: string;
   executedAt?: string | null;
   acknowledgedAt?: string | null;
+  approvedAt?: string | null;
+  deviceResultText?: string | null;
+}
+
+export interface UnknownAlarmLog {
+  id: number;
+  tenantId: number;
+  vehicleId: number;
+  vehicleName: string;
+  plateNumber: string;
+  gpsDeviceId?: number | null;
+  deviceImei?: string | null;
+  deviceModel?: string | null;
+  rawAlarm: string;
+  rawEventType?: string | null;
+  occurrenceCount: number;
+  firstSeenAt: string;
+  lastSeenAt: string;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -256,6 +371,12 @@ export class GuardianAiService {
 
   getPackages(): Observable<GuardianPackageTier[]> {
     return this.http.get<GuardianPackageTier[]>(`${this.baseUrl}/packages`);
+  }
+
+  getEntitlement(tenantId?: number): Observable<GuardianPackageTier> {
+    let params = new HttpParams();
+    if (tenantId) params = params.set('tenantId', String(tenantId));
+    return this.http.get<GuardianPackageTier>(`${this.baseUrl}/entitlement`, { params });
   }
 
   getOperators(tenantId?: number): Observable<SecurityOperator[]> {
@@ -289,13 +410,22 @@ export class GuardianAiService {
     return this.http.get<DeviceTamperEvent[]>(`${this.baseUrl}/tamper-events`, { params });
   }
 
+  getUnknownAlarms(tenantId?: number): Observable<UnknownAlarmLog[]> {
+    let params = new HttpParams();
+    if (tenantId) params = params.set('tenantId', String(tenantId));
+    return this.http.get<UnknownAlarmLog[]>(`${this.baseUrl}/unknown-alarms`, { params });
+  }
+
   getRules(tenantId?: number): Observable<SecurityRule[]> {
     let params = new HttpParams();
     if (tenantId) params = params.set('tenantId', String(tenantId));
     return this.http.get<SecurityRule[]>(`${this.baseUrl}/rules`, { params });
   }
 
-  updateRule(ruleId: number, body: { riskPoints: number; cooldownMinutes: number; isEnabled: boolean }): Observable<SecurityRule> {
+  updateRule(
+    ruleId: number,
+    body: { riskPoints: number; cooldownMinutes: number; isEnabled: boolean; configJson?: string | null }
+  ): Observable<SecurityRule> {
     return this.http.put<SecurityRule>(`${this.baseUrl}/rules/${ruleId}`, body);
   }
 
@@ -332,9 +462,39 @@ export class GuardianAiService {
       alertOnGeofenceExit: boolean;
       alertOnOffline: boolean;
       alertOnTamper: boolean;
+      parkingGeofenceEnabled?: boolean;
+      parkingRadiusMeters?: number;
+      armingMode?: GuardianArmingMode;
+      autoArmDelayMinutes?: number;
     }
   ): Observable<VehicleSecurityProfile> {
     return this.http.put<VehicleSecurityProfile>(`${this.baseUrl}/vehicles/${vehicleId}/profile`, body);
+  }
+
+  getVehicleOwner(vehicleId: number): Observable<VehicleSecurityOwner> {
+    return this.http.get<VehicleSecurityOwner>(`${this.baseUrl}/vehicles/${vehicleId}/owner`);
+  }
+
+  setVehicleOwner(vehicleId: number, body: { ownerUserId?: number | null; ownerPhone?: string | null }): Observable<VehicleSecurityOwner> {
+    return this.http.put<VehicleSecurityOwner>(`${this.baseUrl}/vehicles/${vehicleId}/owner`, body);
+  }
+
+  getPreferences(vehicleId?: number): Observable<GuardianNotificationPreference> {
+    let params = new HttpParams();
+    if (vehicleId) params = params.set('vehicleId', String(vehicleId));
+    return this.http.get<GuardianNotificationPreference>(`${this.baseUrl}/preferences`, { params });
+  }
+
+  updatePreferences(body: Partial<GuardianNotificationPreference>): Observable<GuardianNotificationPreference> {
+    return this.http.put<GuardianNotificationPreference>(`${this.baseUrl}/preferences`, body);
+  }
+
+  getSettings(): Observable<GuardianAiSettings> {
+    return this.http.get<GuardianAiSettings>(`${this.baseUrl}/settings`);
+  }
+
+  updateSettings(body: { autoArmEnabled: boolean; defaultAutoArmDelayMinutes: number }): Observable<GuardianAiSettings> {
+    return this.http.put<GuardianAiSettings>(`${this.baseUrl}/settings`, body);
   }
 
   getIncidents(status?: string): Observable<TheftIncident[]> {
@@ -343,7 +503,12 @@ export class GuardianAiService {
     return this.http.get<TheftIncident[]>(`${this.baseUrl}/incidents`, { params });
   }
 
-  reportVehicleStolen(body: { vehicleId: number; notes?: string; policeReportReference?: string }): Observable<TheftIncident> {
+  reportVehicleStolen(body: {
+    vehicleId: number;
+    notes?: string;
+    policeReportReference?: string;
+    liveShareTtlHours?: number;
+  }): Observable<TheftIncident> {
     return this.http.post<TheftIncident>(`${this.baseUrl}/incidents/report-stolen`, body);
   }
 
@@ -352,6 +517,29 @@ export class GuardianAiService {
     body: { status: string; assignedOperatorName?: string; policeReportReference?: string; recoveryNotes?: string }
   ): Observable<TheftIncident> {
     return this.http.patch<TheftIncident>(`${this.baseUrl}/incidents/${id}`, body);
+  }
+
+  getIncidentReport(id: number): Observable<TheftIncidentReport> {
+    return this.http.get<TheftIncidentReport>(`${this.baseUrl}/incidents/${id}/report`);
+  }
+
+  downloadIncidentReportCsv(id: number): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/incidents/${id}/report`, {
+      params: new HttpParams().set('format', 'csv'),
+      responseType: 'blob'
+    });
+  }
+
+  revokeLiveShare(incidentId: number): Observable<{ revoked: boolean }> {
+    return this.http.post<{ revoked: boolean }>(`${this.baseUrl}/incidents/${incidentId}/share/revoke`, {});
+  }
+
+  enableHighFrequencyTracking(incidentId: number, intervalSeconds = 10): Observable<{ dispatched: boolean; intervalSeconds: number }> {
+    return this.http.post<{ dispatched: boolean; intervalSeconds: number }>(
+      `${this.baseUrl}/incidents/${incidentId}/high-frequency-tracking`,
+      {},
+      { params: new HttpParams().set('intervalSeconds', String(intervalSeconds)) }
+    );
   }
 
   getDeliveries(): Observable<NotificationDelivery[]> {
@@ -364,7 +552,16 @@ export class GuardianAiService {
 
   addEmergencyContact(
     vehicleId: number,
-    body: { name: string; relationship?: string; phoneNumber: string; whatsAppNumber?: string; priorityOrder?: number }
+    body: {
+      name: string;
+      relationship?: string;
+      phoneNumber: string;
+      whatsAppNumber?: string;
+      priorityOrder?: number;
+      receiveSms?: boolean;
+      receiveWhatsApp?: boolean;
+      receiveVoiceCall?: boolean;
+    }
   ): Observable<EmergencyContact> {
     return this.http.post<EmergencyContact>(`${this.baseUrl}/vehicles/${vehicleId}/emergency-contacts`, body);
   }
@@ -383,5 +580,9 @@ export class GuardianAiService {
 
   requestImmobilization(body: { vehicleId: number; commandType: 'engineStop' | 'engineResume'; reason: string }): Observable<ImmobilizationCommand> {
     return this.http.post<ImmobilizationCommand>(`${this.baseUrl}/immobilization/request`, body);
+  }
+
+  approveImmobilization(commandId: number): Observable<ImmobilizationCommand> {
+    return this.http.post<ImmobilizationCommand>(`${this.baseUrl}/immobilization/${commandId}/approve`, {});
   }
 }
