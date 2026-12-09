@@ -68,6 +68,28 @@ public sealed class GuardianAnomalyDetector : IGuardianAnomalyDetector
             Summary: "Telemetry within normal physical bounds.");
     }
 
+    /// <summary>
+    /// Distinguishes external power loss (tamper/disconnect) from cellular coverage loss
+    /// when a tracker drops offline or reports degraded telemetry.
+    /// </summary>
+    public string ClassifyDisconnect(
+        bool? externalPowerConnected,
+        int? backupBatteryPercent,
+        int? gsmSignal,
+        bool hadRecentPowerCut)
+    {
+        if (hadRecentPowerCut || externalPowerConnected == false)
+            return "PowerLoss";
+
+        if (backupBatteryPercent is <= 15 && externalPowerConnected is null)
+            return "PowerLoss";
+
+        if (gsmSignal is <= 2)
+            return "CellularLoss";
+
+        return "Normal";
+    }
+
     private static double HaversineKm(double lat1, double lon1, double lat2, double lon2)
     {
         var dLat = ToRadians(lat2 - lat1);

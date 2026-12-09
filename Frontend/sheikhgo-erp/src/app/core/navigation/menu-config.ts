@@ -434,7 +434,11 @@ export function isRouteAllowedForPrimaryRole(urlOrRoute: string, primaryRoleCode
     path.startsWith('/platform/plans') ||
     path.startsWith('/platform/gps-control-center') ||
     path.startsWith('/platform/migrations') ||
-    path.startsWith('/platform/maintenance')
+    path.startsWith('/platform/maintenance') ||
+    // Tracker Configuration and AI management pages are Super Admin only.
+    path.startsWith('/gps-tracking/devices') ||
+    path.startsWith('/ai/manage') ||
+    path.startsWith('/ai/settings')
   ) {
     return false;
   }
@@ -547,6 +551,18 @@ export function isRouteAllowedForPrimaryRole(urlOrRoute: string, primaryRoleCode
     default:
       return true;
   }
+}
+
+/**
+ * Sidebar-only rule on top of {@link isRouteAllowedForPrimaryRole}: the "AI Management" link
+ * (/ai) is shown to Super Admin only. The /ai workspace itself stays reachable (AI dock).
+ */
+export function isSidebarRouteAllowedForPrimaryRole(urlOrRoute: string, primaryRoleCode: string): boolean {
+  if (!isRouteAllowedForPrimaryRole(urlOrRoute, primaryRoleCode)) return false;
+  const role = (primaryRoleCode || '').trim().toUpperCase().replace(/[\s-]/g, '_');
+  if (!role || role === 'SUPER_ADMIN' || role === 'SUPERADMIN') return true;
+  const path = (urlOrRoute || '').split('?')[0].trim();
+  return path !== '/ai' && !path.startsWith('/ai/');
 }
 
 function moduleKeyMatches(item: NavItem, enabledModules: string[]): boolean {

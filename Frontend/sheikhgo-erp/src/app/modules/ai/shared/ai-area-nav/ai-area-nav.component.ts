@@ -2,6 +2,8 @@ import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { AuthService } from '../../../../core/services/auth.service';
+import { selectPrimaryRole } from '../../../../core/auth/role-priority';
+import { isRouteAllowedForPrimaryRole } from '../../../../core/navigation/menu-config';
 
 /** Tabs across the SheikhGo AI area: Workspace · Briefing · Settings · Management. */
 @Component({
@@ -12,8 +14,8 @@ import { AuthService } from '../../../../core/services/auth.service';
     <nav class="ai-nav" aria-label="SheikhGo AI">
       <a routerLink="/ai" [routerLinkActiveOptions]="{ exact: true }" routerLinkActive="on">Workspace</a>
       <a routerLink="/ai/briefing" routerLinkActive="on">Morning briefing</a>
-      <a *ngIf="canManage" routerLink="/ai/settings" routerLinkActive="on">AI settings</a>
-      <a routerLink="/ai/manage" routerLinkActive="on">Predictions &amp; health</a>
+      <a *ngIf="canManage && canOpen('/ai/settings')" routerLink="/ai/settings" routerLinkActive="on">AI settings</a>
+      <a *ngIf="canOpen('/ai/manage')" routerLink="/ai/manage" routerLinkActive="on">Predictions &amp; health</a>
     </nav>
   `,
   styles: [`
@@ -26,5 +28,12 @@ import { AuthService } from '../../../../core/services/auth.service';
   `]
 })
 export class AiAreaNavComponent {
-  readonly canManage = inject(AuthService).hasPermission('Ai.Manage');
+  private readonly auth = inject(AuthService);
+  readonly canManage = this.auth.hasPermission('Ai.Manage');
+  private readonly primaryRole = selectPrimaryRole(this.auth.getCurrentUser()?.roles ?? [], '');
+
+  /** AI management pages are Super Admin only (same rule as the route guard). */
+  canOpen(route: string): boolean {
+    return isRouteAllowedForPrimaryRole(route, this.primaryRole);
+  }
 }

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
+using SheikhTravelSystem.Application.Common;
 
 namespace SheikhTravelSystem.Infrastructure.SignalR;
 
@@ -16,12 +17,24 @@ public class GuardianHub : Hub
 
     public override async Task OnConnectedAsync()
     {
+        var isSuperAdmin = Context.User?.IsInRole(PlatformRoles.SuperAdmin) == true;
+        var hasGuardianView = isSuperAdmin
+            || Context.User?.Claims.Any(c =>
+                (c.Type == "permission" || c.Type == "permissions")
+                && string.Equals(c.Value, GuardianPermissions.View, StringComparison.OrdinalIgnoreCase)) == true;
+
+        if (!hasGuardianView)
+        {
+            Context.Abort();
+            return;
+        }
+
         var claim = Context.User?.FindFirst("tenantId")?.Value
                     ?? Context.User?.FindFirst("tenant_id")?.Value;
         if (int.TryParse(claim, out var tenantId) && tenantId > 0)
             await Groups.AddToGroupAsync(Context.ConnectionId, TenantGroup(tenantId));
 
-        if (Context.User?.IsInRole("SUPER_ADMIN") == true)
+        if (isSuperAdmin)
             await Groups.AddToGroupAsync(Context.ConnectionId, PlatformGroup);
 
         await base.OnConnectedAsync();

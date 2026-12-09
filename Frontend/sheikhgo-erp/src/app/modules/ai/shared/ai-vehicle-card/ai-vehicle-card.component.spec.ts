@@ -58,10 +58,11 @@ describe('AiVehicleCardComponent', () => {
     expect(links[2].getAttribute('href')).toBe('/gps-tracking/alerts?vehicleId=2005&tab=events');
   });
 
-  it('draws the mini map when the vehicle has a position', async () => {
+  it('renders the mini map region when the vehicle has a position', () => {
     fixture.componentRef.setInput('card', card({ latitude: 32.2615, longitude: 74.6613 }));
     fixture.detectChanges();
-    await fixture.componentInstance.ngAfterViewInit();
-    expect(fixture.nativeElement.querySelector('.vcard__map.leaflet-container')).not.toBeNull();
+    // Google Static Maps <img> when a key is configured, otherwise the grey placeholder — either way a map region, and never the "no position" state.
+    expect(fixture.nativeElement.querySelector('.vcard__map')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.vcard__nomap')).toBeNull();
   });
 });

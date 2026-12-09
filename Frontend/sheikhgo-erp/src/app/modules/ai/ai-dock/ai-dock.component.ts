@@ -25,6 +25,8 @@ import {
   AiAnswerLanguage,
   AiAssistantQueryResponse,
   AiChatTurnResponse,
+  AiChoice,
+  AiGuidedTask,
   AiPendingAction,
   AiPlatformService,
   AiTurnOptions
@@ -32,6 +34,7 @@ import {
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { AiVehicleCardComponent } from '../shared/ai-vehicle-card/ai-vehicle-card.component';
+import { SgAiMarkComponent, SgAiMarkState } from '../shared/ai-brand/sg-ai-mark.component';
 import { AiAssistantResultComponent } from '../shared/ai-assistant-result/ai-assistant-result.component';
 import { polishAssistantEmojis } from '../shared/ai-assistant-ui.constants';
 import { extractFollowUps } from '../shared/assistant-answer.util';
@@ -67,6 +70,10 @@ export interface AiDockBubble {
   attachments?: string[];
   /** Vehicle cards (plate, status, mini map, Live Map / Playback / Alerts). */
   cards?: AiAnswerCard[];
+  /** Tappable options for a guided step. Only the latest answer's are offered. */
+  choices?: AiChoice[];
+  /** Guided-task progress this answer reported (the workspace shows it beside the chat). */
+  guidedTask?: AiGuidedTask | null;
   /** Turn id for "Report"; never shown. */
   correlationId?: string | null;
   /** The question a failed answer was for, so Retry can ask it again. */
@@ -100,7 +107,7 @@ interface SpeechRecognitionLike {
 @Component({
   selector: 'app-ai-dock',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, MatTooltipModule, AiAssistantResultComponent, AiVehicleCardComponent],
+  imports: [CommonModule, FormsModule, MatIconModule, MatTooltipModule, AiAssistantResultComponent, AiVehicleCardComponent, SgAiMarkComponent],
   templateUrl: './ai-dock.component.html',
   styleUrls: ['./ai-dock.component.scss']
 })
@@ -265,6 +272,22 @@ export class AiDockComponent implements OnInit, OnChanges {
       event.preventDefault();
       this.send();
     }
+  }
+
+  /** Header mark: dots while answering, alert while a plan waits for approval. */
+  get markState(): SgAiMarkState {
+    return this.sending ? 'thinking' : this.pendingAction ? 'attention' : 'ready';
+  }
+
+  /** Choices are offered on the latest answer only; an older answer's options are stale. */
+  showChoices(m: AiDockBubble): boolean {
+    return !!m.choices?.length && this.messages[this.messages.length - 1] === m;
+  }
+
+  /** Picking a choice sends the message the server paired with it. */
+  useChoice(choice: AiChoice): void {
+    if (!choice.enabled || this.sending || this.approving) return;
+    this.useSuggestion(choice.value);
   }
 
   useSuggestion(text: string): void {
@@ -472,6 +495,8 @@ export class AiDockComponent implements OnInit, OnChanges {
       mode: res?.mode,
       followUps: extractFollowUps(res?.data),
       cards: res?.cards ?? undefined,
+      choices: res?.choices,
+      guidedTask: res?.guidedTask,
       correlationId: res?.correlationId,
       outcome: isFailedMode(res?.mode) ? 'failed' : undefined
     });
@@ -487,6 +512,8 @@ export class AiDockComponent implements OnInit, OnChanges {
       mode: res.mode,
       followUps: this.pendingAction ? [] : (res.suggestedPrompts ?? []).slice(0, 3),
       cards: res.cards ?? undefined,
+      choices: this.pendingAction ? null : res.choices,
+      guidedTask: res.guidedTask,
       correlationId: res.correlationId,
       outcome: isFailedMode(res.mode) ? 'failed' : undefined
     });
@@ -503,6 +530,8 @@ export class AiDockComponent implements OnInit, OnChanges {
     outcome?: AiDockBubble['outcome'];
     cards?: AiAnswerCard[];
     correlationId?: string | null;
+    choices?: AiChoice[] | null;
+    guidedTask?: AiGuidedTask | null;
   }): void {
     this.sending = false;
     const bubble: AiDockBubble = {
@@ -518,6 +547,8 @@ export class AiDockComponent implements OnInit, OnChanges {
       followUps: p.outcome === 'failed' ? [] : (p.followUps ?? []).slice(0, 3),
       outcome: p.outcome,
       cards: (p.cards ?? []).slice(0, 3),
+      choices: p.outcome === 'failed' ? undefined : (p.choices ?? undefined),
+      guidedTask: p.guidedTask ?? null,
       correlationId: p.correlationId ?? null,
       question: p.outcome === 'failed' ? this.lastQuestion : undefined
     };

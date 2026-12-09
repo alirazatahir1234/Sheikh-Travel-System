@@ -75,6 +75,8 @@
   &.dashed { border-style: dashed; border-color: var(--sg-dashed); color: var(--sg-primary); }
   &.dashed-primary { border-style: dashed; border-color: var(--sg-primary); color: var(--sg-primary); }
   &.danger-ghost { color: var(--bad-fg); border-color: var(--bad-line); }
+  &.danger { background: var(--bad-fg); border-color: var(--bad-fg); color: #fff;
+    &:hover:not(:disabled) { background: #7F1515; color: #fff; } }
   &.ghost { border-color: transparent; background: transparent; }
   &.icon { width: 40px; padding: 0; border-radius: 10px; border-color: var(--sg-line); }
   &.icon-sm { width: 32px; height: 32px; padding: 0; border-radius: 8px; border-color: var(--sg-line); color: var(--sg-ink-2); }
@@ -218,8 +220,6 @@ dl.kv { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px
 .banner.warn { background: var(--warn-surface); border: 1px solid var(--warn-line); color: var(--warn-fg); }
 .banner.bad { background: #FEF2F2; border: 1px solid var(--bad-line); color: var(--bad-fg); }
 
-/* leaflet tweaks */
-.leaflet-container { font-family: var(--font); background: #EDF2EE; }
 .sg-pin { background: transparent; border: 0; }
 @media (max-width: 720px) {
   .page-head { padding: 12px 14px 0; }

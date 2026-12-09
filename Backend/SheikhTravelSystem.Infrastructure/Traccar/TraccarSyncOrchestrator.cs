@@ -622,6 +622,70 @@ public sealed class TraccarSyncOrchestrator(
                                     cancellationToken: ct));
                             }
 
+                            // Also correlate Traccar device execution ACK to Guardian ImmobilizationCommands (Executed vs Sent).
+                            var hasImmobTable = await connection.ExecuteScalarAsync<int>(new CommandDefinition(
+                                "SELECT CASE WHEN OBJECT_ID('dbo.ImmobilizationCommands', 'U') IS NOT NULL THEN 1 ELSE 0 END",
+                                cancellationToken: ct)) == 1;
+                            if (hasImmobTable)
+                            {
+                                var hasResultCol = await connection.ExecuteScalarAsync<int>(new CommandDefinition(
+                                    "SELECT CASE WHEN COL_LENGTH('dbo.ImmobilizationCommands', 'DeviceResultText') IS NOT NULL THEN 1 ELSE 0 END",
+                                    cancellationToken: ct)) == 1;
+
+                                var immobRow = await connection.QueryFirstOrDefaultAsync<(long Id, int TenantId, int VehicleId, string CommandType)?>(
+                                    new CommandDefinition("""
+                                        SELECT TOP 1 ic.Id, ic.TenantId, ic.VehicleId, ic.CommandType
+                                        FROM dbo.ImmobilizationCommands ic
+                                        INNER JOIN dbo.GpsDevices d ON d.Id = ic.GpsDeviceId AND d.IsDeleted = 0
+                                        WHERE d.TraccarDeviceId = @TraccarDeviceId
+                                          AND ic.IsDeleted = 0
+                                          AND ic.Status = N'Sent'
+                                        ORDER BY ic.ExecutedAt DESC, ic.Id DESC
+                                        """, new { TraccarDeviceId = device.TraccarDeviceId }, cancellationToken: ct));
+
+                                if (immobRow is not null)
+                                {
+                                    var updateImmobSql = hasResultCol
+                                        ? """
+                                          UPDATE dbo.ImmobilizationCommands
+                                          SET Status = N'Executed',
+                                              AcknowledgedAt = @EventTime,
+                                              DeviceResultText = @ResultText
+                                          WHERE Id = @Id AND TenantId = @TenantId AND Status = N'Sent'
+                                          """
+                                        : """
+                                          UPDATE dbo.ImmobilizationCommands
+                                          SET Status = N'Executed',
+                                              AcknowledgedAt = @EventTime
+                                          WHERE Id = @Id AND TenantId = @TenantId AND Status = N'Sent'
+                                          """;
+
+                                    await connection.ExecuteAsync(new CommandDefinition(
+                                        updateImmobSql,
+                                        new
+                                        {
+                                            immobRow.Value.Id,
+                                            immobRow.Value.TenantId,
+                                            EventTime = ev.EventTime.ToUniversalTime(),
+                                            ResultText = resultText ?? "(commandResult)"
+                                        },
+                                        cancellationToken: ct));
+
+                                    await connection.ExecuteAsync(new CommandDefinition("""
+                                        IF OBJECT_ID('dbo.SecurityAuditLogs', 'U') IS NOT NULL
+                                        INSERT INTO dbo.SecurityAuditLogs (TenantId, VehicleId, Action, Actor, Details)
+                                        VALUES (@TenantId, @VehicleId, N'ImmobilizationExecuted', N'traccar-device', @Details)
+                                        """,
+                                        new
+                                        {
+                                            immobRow.Value.TenantId,
+                                            immobRow.Value.VehicleId,
+                                            Details = $"Device confirmed {immobRow.Value.CommandType} (Command #{immobRow.Value.Id}): {resultText ?? "OK"}"
+                                        },
+                                        cancellationToken: ct));
+                                }
+                            }
+
                             // Marker row so we do not re-apply this commandResult.
                             await alertWriter.InsertAsync(
                                 connection,

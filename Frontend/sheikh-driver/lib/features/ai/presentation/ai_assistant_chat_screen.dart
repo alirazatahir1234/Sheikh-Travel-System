@@ -15,6 +15,7 @@ import '../domain/ai_assistant_theme.dart';
 import '../domain/ai_chat_models.dart';
 import 'widgets/ai_assistant_app_bar.dart';
 import 'widgets/ai_chat_bubble.dart';
+import 'widgets/sg_ai_mark.dart';
 
 class AiAssistantChatScreen extends ConsumerStatefulWidget {
   const AiAssistantChatScreen({super.key, this.initialPrompt});
@@ -395,44 +396,6 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
     });
   }
 
-  void _showChatMenu() {
-    unawaited(showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.history_rounded),
-              title: const Text('Chat history'),
-              onTap: () {
-                Navigator.pop(ctx);
-                _showSessionsSheet();
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.edit_square),
-              title: const Text('New chat'),
-              onTap: () {
-                Navigator.pop(ctx);
-                _newChat();
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.refresh_rounded),
-              title: const Text('Refresh status'),
-              onTap: () {
-                Navigator.pop(ctx);
-                unawaited(_bootstrap());
-              },
-            ),
-          ],
-        ),
-      ),
-    ));
-  }
-
   void _showSessionsSheet() {
     unawaited(showModalBottomSheet<void>(
       context: context,
@@ -536,15 +499,28 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final p = context.sg;
+    final ui = AiUi.of(context);
     final online = _health?.reachable ?? _health?.configured != false;
     return Scaffold(
-      backgroundColor: p.surface,
+      backgroundColor: ui.surface,
       resizeToAvoidBottomInset: true,
       appBar: AiAssistantAppBar(
         showStatusStrip: true,
         online: online,
-        onMenu: _showChatMenu,
+        thinking: _sending,
+        fallbackBackRoute: '/ai',
+        actions: [
+          AiBarButton(
+            icon: Icons.add_rounded,
+            tooltip: 'New chat',
+            onPressed: _newChat,
+          ),
+          AiBarButton(
+            icon: Icons.history_rounded,
+            tooltip: 'Chat history',
+            onPressed: _showSessionsSheet,
+          ),
+        ],
       ),
       body: Align(
         alignment: Alignment.topCenter,
@@ -623,86 +599,47 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
   }
 
   Widget _buildMessages() {
-    final p = context.sg;
+    final ui = AiUi.of(context);
     if (_messages.isEmpty) {
       return ListView(
         controller: _scrollCtrl,
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.fromLTRB(24, 36, 24, 16),
+        padding: const EdgeInsets.fromLTRB(16, 28, 16, 16),
         children: [
-          Align(
+          const Align(
             alignment: AlignmentDirectional.centerStart,
-            child: Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(AppRadii.md),
-                border: Border.all(
-                  color: AppColors.primary.withValues(alpha: 0.22),
-                ),
-              ),
-              child: Icon(
-                Icons.auto_awesome_rounded,
-                size: 28,
-                color: AppColors.primary.withValues(alpha: 0.95),
-              ),
-            ),
+            child: SgAiMark(size: 44),
           ),
           const SizedBox(height: 16),
           Text(
-            'Ask about your fleet',
+            'What would you like to know?',
             style: TextStyle(
-              fontSize: 20,
+              fontSize: 24,
+              height: 1.2,
               fontWeight: FontWeight.w800,
-              letterSpacing: -0.35,
-              color: p.textPrimary,
+              letterSpacing: -0.4,
+              color: ui.ink,
             ),
           ),
           const SizedBox(height: 8),
           Text(
             _copilotEmptyHint(_health),
-            style: TextStyle(
-              fontSize: 14,
-              color: p.textSecondary,
-              height: 1.4,
-            ),
+            style: TextStyle(fontSize: 14, height: 1.5, color: ui.muted),
           ),
         ],
       );
     }
 
     return LayoutBuilder(builder: (context, constraints) {
-      final w = constraints.maxWidth;
-      final maxBubbleWidth = w < 480 ? w * 0.88 : w * 0.78;
+      final maxBubbleWidth = constraints.maxWidth * 0.85;
       return ListView.builder(
         controller: _scrollCtrl,
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         itemCount: _messages.length + (_sending ? 1 : 0),
         itemBuilder: (context, index) {
           if (_sending && index == _messages.length) {
-            return Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 10,
-                children: [
-                  const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                  Text(
-                    'Thinking…',
-                    style: TextStyle(color: context.sg.textSecondary),
-                  ),
-                  TextButton(
-                    onPressed: _cancelSending,
-                    child: const Text('Stop'),
-                  ),
-                ],
-              ),
-            );
+            return _ThinkingCard(onStop: _cancelSending);
           }
           return AiChatBubbleTile(
             bubble: _messages[index],
@@ -714,7 +651,7 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
   }
 
   Widget _buildSuggestions() {
-    final p = context.sg;
+    final ui = AiUi.of(context);
     final chips = [
       ...AiAssistantCatalog.quickChips,
       ..._suggestions.where((s) => !AiAssistantCatalog.quickChips.contains(s)),
@@ -722,34 +659,31 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+      padding: const EdgeInsets.fromLTRB(16, 0, 8, 10),
       child: Row(
         children: [
           for (final s in chips.take(8))
             Padding(
               padding: const EdgeInsetsDirectional.only(end: 8),
-              child: ActionChip(
-                label: Text(
-                  s,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: p.textPrimary,
-                  ),
-                ),
+              child: OutlinedButton(
                 onPressed: _sending
                     ? null
                     : () => _send(
                           overrideText: AiAssistantCatalog.quickChipPrompt(s),
                         ),
-                backgroundColor: p.chipBg,
-                side: BorderSide(color: p.border.withValues(alpha: 0.8)),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppRadii.pill),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: ui.ink,
+                  backgroundColor: ui.card,
+                  side: BorderSide(color: ui.controlLine),
+                  shape: const StadiumBorder(),
+                  minimumSize: const Size(0, 40),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  textStyle: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-                visualDensity: VisualDensity.compact,
+                child: Text(s, maxLines: 1, overflow: TextOverflow.ellipsis),
               ),
             ),
         ],
@@ -805,113 +739,101 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
   }
 
   Widget _buildComposer() {
-    final p = context.sg;
-    return Material(
-      color: p.card,
-      elevation: 0,
-      child: Container(
-        decoration: BoxDecoration(
-          border: Border(
-            top: BorderSide(color: p.border.withValues(alpha: 0.85)),
-          ),
-        ),
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (_recording) _buildRecordingBar(),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
+    final ui = AiUi.of(context);
+    return Container(
+      decoration: BoxDecoration(
+        color: ui.surface,
+        border: Border(top: BorderSide(color: ui.lineSoft)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (_recording) _buildRecordingBar(),
+              Container(
+                decoration: BoxDecoration(
+                  color: ui.card,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: ui.controlLine, width: 1.5),
+                ),
+                padding: const EdgeInsets.fromLTRB(4, 2, 8, 8),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Expanded(
-                      child: sgImeSafeTextField(
-                        controller: _draftCtrl,
-                        focusNode: _focusNode,
-                        enabled: !_sending,
-                        readOnly: _recording,
-                        minLines: 1,
-                        maxLines: 5,
-                        textInputAction: TextInputAction.send,
-                        textCapitalization: TextCapitalization.sentences,
-                        onSubmitted: (_) => _send(),
-                        decoration: InputDecoration(
-                          hintText: 'Ask SheikhGo AI anything…',
-                          hintStyle: TextStyle(
-                            color: p.textMuted,
-                            fontWeight: FontWeight.w500,
-                          ),
-                          prefixIcon: Icon(
-                            Icons.auto_awesome_rounded,
+                    sgImeSafeTextField(
+                      controller: _draftCtrl,
+                      focusNode: _focusNode,
+                      enabled: !_sending,
+                      readOnly: _recording,
+                      minLines: 1,
+                      maxLines: 5,
+                      textInputAction: TextInputAction.send,
+                      textCapitalization: TextCapitalization.sentences,
+                      onSubmitted: (_) => _send(),
+                      decoration: InputDecoration(
+                        hintText: 'Ask about vehicles, drivers, trips…',
+                        hintStyle: TextStyle(
+                          color: ui.muted,
+                          fontWeight: FontWeight.w500,
+                        ),
+                        filled: false,
+                        isDense: true,
+                        contentPadding:
+                            const EdgeInsets.fromLTRB(12, 12, 12, 8),
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        disabledBorder: InputBorder.none,
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        AiBarButton(
+                          icon: _recording
+                              ? Icons.stop_rounded
+                              : Icons.mic_none_rounded,
+                          tooltip: _recording ? 'Stop recording' : 'Voice input',
+                          active: _recording,
+                          onPressed: _sending
+                              ? null
+                              : (_recording ? _stopRecording : _startRecording),
+                        ),
+                        const Spacer(),
+                        IconButton(
+                          tooltip: _sending ? 'Stop' : 'Send',
+                          onPressed: _sending ? _cancelSending : () => _send(),
+                          icon: Icon(
+                            _sending
+                                ? Icons.stop_rounded
+                                : Icons.arrow_forward_rounded,
                             size: 20,
-                            color: AiAssistantColors.heroBottom
-                                .withValues(alpha: 0.85),
                           ),
-                          filled: true,
-                          fillColor: p.surface,
-                          isDense: true,
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 12,
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(AppRadii.lg),
-                            borderSide: BorderSide(
-                              color: p.border.withValues(alpha: 0.85),
-                            ),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(AppRadii.lg),
-                            borderSide: BorderSide(
-                              color: p.border.withValues(alpha: 0.85),
-                            ),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(AppRadii.lg),
-                            borderSide: const BorderSide(
-                              color: AppColors.primary,
-                              width: 1.4,
+                          style: IconButton.styleFrom(
+                            backgroundColor: AiUi.teal,
+                            foregroundColor: Colors.white,
+                            minimumSize: const Size(48, 44),
+                            fixedSize: const Size(48, 44),
+                            padding: EdgeInsets.zero,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
                             ),
                           ),
                         ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    IconButton(
-                      tooltip: _recording ? 'Stop recording' : 'Voice input',
-                      onPressed: _sending
-                          ? null
-                          : (_recording ? _stopRecording : _startRecording),
-                      style: IconButton.styleFrom(
-                        minimumSize: const Size(48, 48),
-                        foregroundColor:
-                            _recording ? AppColors.error : AppColors.primary,
-                      ),
-                      icon: Icon(
-                        _recording ? Icons.stop_circle_rounded : Icons.mic_rounded,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    FilledButton(
-                      onPressed: _sending ? _cancelSending : () => _send(),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AiAssistantColors.userBubble,
-                        shape: const CircleBorder(),
-                        padding: const EdgeInsets.all(14),
-                        minimumSize: const Size(48, 48),
-                      ),
-                      child: Icon(
-                        _sending ? Icons.stop_rounded : Icons.send_rounded,
-                        size: 20,
-                        color: Colors.white,
-                      ),
+                      ],
                     ),
                   ],
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Answers come from your live data. I always ask before changing anything.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 11.5, height: 1.35, color: ui.muted),
+              ),
+            ],
           ),
         ),
       ),
@@ -919,6 +841,7 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
   }
 }
 
+/// Plan that needs approval: nothing is applied until the user confirms.
 class _ConfirmBar extends StatelessWidget {
   const _ConfirmBar({required this.onConfirm, required this.onDismiss});
   final VoidCallback onConfirm;
@@ -926,50 +849,162 @@ class _ConfirmBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ui = AiUi.of(context);
     return Container(
-      margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-      padding: const EdgeInsets.all(12),
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: AppColors.warning.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(AppRadii.md),
-        border: Border.all(
-          color: AppColors.warning.withValues(alpha: 0.4),
-        ),
+        color: ui.card,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: ui.violetLine, width: 1.5),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            'Write action needs confirmation',
-            style: TextStyle(
-              fontWeight: FontWeight.w700,
-              fontSize: 13,
-              color: context.sg.textPrimary,
+          Container(
+            color: ui.planHead,
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Plan · needs your approval',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: ui.ink,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: ui.violetSoft,
+                    borderRadius: BorderRadius.circular(7),
+                  ),
+                  child: Text(
+                    'Nothing changed yet',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: ui.violetText,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            'The Tool Engine prepared a change but has not applied it yet.',
-            style: TextStyle(fontSize: 12, color: context.sg.textSecondary),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            child: Text(
+              'The assistant prepared a change. It is not applied until you approve.',
+              style: TextStyle(fontSize: 13.5, height: 1.5, color: ui.ink),
+            ),
           ),
-          const SizedBox(height: 10),
+          Container(
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: ui.lineSoft)),
+            ),
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: FilledButton(
+                    onPressed: onConfirm,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AiUi.teal,
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size(0, 46),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: const Text('Approve & run'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton(
+                  onPressed: onDismiss,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: ui.ink,
+                    side: BorderSide(color: ui.controlLine),
+                    minimumSize: const Size(0, 46),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: const Text('Cancel'),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Placeholder answer while the assistant works, with Stop.
+class _ThinkingCard extends StatelessWidget {
+  const _ThinkingCard({required this.onStop});
+
+  final VoidCallback onStop;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = AiUi.of(context);
+
+    Widget bar(double widthFactor) => FractionallySizedBox(
+          widthFactor: widthFactor,
+          alignment: AlignmentDirectional.centerStart,
+          child: Container(
+            height: 10,
+            decoration: BoxDecoration(
+              color: ui.track,
+              borderRadius: BorderRadius.circular(6),
+            ),
+          ),
+        );
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 18),
+      padding: const EdgeInsets.fromLTRB(14, 4, 6, 14),
+      decoration: BoxDecoration(
+        color: ui.card,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: ui.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
           Row(
             children: [
               Expanded(
-                child: OutlinedButton(
-                  onPressed: onDismiss,
-                  child: const Text('Cancel'),
+                child: Text(
+                  'Checking your live data…',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: ui.muted,
+                  ),
                 ),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: FilledButton(
-                  onPressed: onConfirm,
-                  child: const Text('Confirm'),
-                ),
+              TextButton.icon(
+                onPressed: onStop,
+                style: TextButton.styleFrom(foregroundColor: ui.ink),
+                icon: const Icon(Icons.stop_circle_outlined, size: 18),
+                label: const Text('Stop'),
               ),
             ],
           ),
+          const SizedBox(height: 4),
+          ExcludeSemantics(child: bar(0.8)),
+          const SizedBox(height: 10),
+          ExcludeSemantics(child: bar(0.55)),
         ],
       ),
     );

@@ -4,7 +4,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import * as L from 'leaflet';
 import { AuthService } from '../../../core/services/auth.service';
 import { FleetApi } from '../core/fleet-api.service';
 import { FleetLiveService } from '../core/fleet-live.service';
@@ -13,7 +12,9 @@ import { AlertItem, AssignmentBrief, AuditEntry, DocumentInfo, RoutePoint, Today
 import { TenantService } from '../core/tenant.service';
 import { ToastService } from '../core/toast.service';
 import { DocUploadDialogComponent } from '../shared/doc-upload-dialog.component';
-import { FLEET_MAP_TILES, vehicleIcon } from '../shared/fleet-map';
+import { vehicleMarkerElement } from '../shared/fleet-map';
+import { GoogleMapsLoaderService } from '../../../core/services/google-maps-loader.service';
+import { environment } from '../../../../environments/environment';
 import { IconComponent } from '../shared/icon.component';
 import { DialogComponent } from '../shared/ui';
 import { PlaybackDialogComponent } from './playback-dialog.component';
@@ -67,6 +68,10 @@ const HEADING = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
                   <button role="menuitem" type="button" (click)="copyLocation(); more.set(false)" [disabled]="d.live.lat == null">Copy location</button>
                   <a role="menuitem" [routerLink]="['/vehicles', d.live.id, 'audit']" (click)="more.set(false)">Audit log</a>
                   @if (d.live.status === 'Idle' && !d.live.driverId) { <button role="menuitem" type="button" (click)="yard(); more.set(false)">Mark yard move</button> }
+                  @if (canDelete()) {
+                    <div class="menu-sep"></div>
+                    <button role="menuitem" type="button" class="danger" (click)="confirmDelete.set(true); more.set(false)">Delete vehicle</button>
+                  }
                 </div>
               }
             </span>
@@ -301,6 +306,16 @@ const HEADING = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
           <ng-container foot><button type="button" class="btn" (click)="serviceOpen.set(false)">Cancel</button><button type="button" class="btn primary" [disabled]="!serviceDate" (click)="schedule()">Schedule</button></ng-container>
         </sg-dialog>
       }
+      @if (confirmDelete()) {
+        <sg-dialog title="Delete vehicle · {{ d.live.plate }}" width="min(460px, calc(100vw - 32px))" (closed)="deleting() || confirmDelete.set(false)">
+          <p class="del-warn">This permanently removes <b>{{ d.live.plate }}</b>{{ d.live.model ? ' (' + d.live.model + ')' : '' }} from this company. Any tracker link is unlinked and it stops showing on the fleet, lists and reports.</p>
+          <p class="del-note">The record is archived (soft-deleted), not erased — its trips and history stay in the database. Contact support if it ever needs to be restored.</p>
+          <ng-container foot>
+            <button type="button" class="btn" (click)="confirmDelete.set(false)" [disabled]="deleting()">Cancel</button>
+            <button type="button" class="btn danger" (click)="deleteVehicle()" [disabled]="deleting()">{{ deleting() ? 'Deleting…' : 'Delete vehicle' }}</button>
+          </ng-container>
+        </sg-dialog>
+      }
     } @else if (notFound()) {
       <div class="page-body"><div class="card card-pad empty">Vehicle not found in this company. <a routerLink="/vehicles/register">Back to register</a></div></div>
     } @else {
@@ -328,6 +343,11 @@ const HEADING = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
     .pop { position: absolute; top: calc(100% + 6px); right: 0; z-index: 80; min-width: 200px; background: #fff; border: 1px solid var(--sg-line); border-radius: 12px; box-shadow: var(--shadow-pop); padding: 6px; display: flex; flex-direction: column; }
     .menu a, .menu button { text-align: left; padding: 8px 10px; border-radius: 8px; border: 0; background: transparent; color: var(--sg-ink); text-decoration: none; font-size: 13px; cursor: pointer; }
     .menu a:hover, .menu button:hover { background: var(--sg-selected); }
+    .menu .danger { color: var(--bad-fg); }
+    .menu .danger:hover { background: var(--bad-bg); }
+    .menu-sep { height: 1px; background: var(--sg-line); margin: 5px 4px; }
+    .del-warn { margin: 0 0 10px; font-size: 14px; color: var(--sg-ink); line-height: 1.55; }
+    .del-note { margin: 0; font-size: 12.5px; color: var(--sg-muted); line-height: 1.5; }
     .grid { padding: 20px 24px 28px; display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
     .col-main { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
     .col-side { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
@@ -381,7 +401,7 @@ export class VehicleDetailPage implements OnDestroy {
   private router = inject(Router);
   private activatedRoute = inject(ActivatedRoute);
   private editParam = queryParam('edit');
-  private tiles = inject(FLEET_MAP_TILES);
+  private loader = inject(GoogleMapsLoaderService);
   private destroy = inject(DestroyRef);
   private miniEl = viewChild<ElementRef<HTMLDivElement>>('mini');
 
@@ -397,11 +417,14 @@ export class VehicleDetailPage implements OnDestroy {
   audit = signal<AuditEntry[]>([]);
   notFound = signal(false);
   playback = signal(false); editOpen = signal(false); more = signal(false); serviceOpen = signal(false);
+  confirmDelete = signal(false); deleting = signal(false);
   uploadDoc = signal<DocumentInfo | null>(null);
   uploadingPhoto = signal(false);
   /** As the old /vehicles/:id/edit route required. */
   readonly canUpdate = inject(AuthService).hasPermission('Vehicle.Update');
   canEditVehicle = () => this.canUpdate && !this.tenant.isAllCompanies();
+  readonly canDeletePerm = inject(AuthService).hasPermission('Vehicle.Delete');
+  canDelete = () => this.canDeletePerm && !this.tenant.isAllCompanies();
   serviceDate = ''; serviceNote = '';
   readonly today = new Date().toISOString().slice(0, 10);
 
@@ -454,10 +477,10 @@ export class VehicleDetailPage implements OnDestroy {
   docCls = (d: DocumentInfo) => DOC_STATE[d.state].cls;
   docText = (d: DocumentInfo) => d.state === 'Valid' && d.expiresOn ? `Valid · to ${fmtDate(d.expiresOn)}` : d.state === 'ExpiringSoon' ? `Expires ${fmtDate(d.expiresOn)}` : DOC_STATE[d.state].label;
 
-  private map?: L.Map;
+  private map?: google.maps.Map;
   private mapFor?: HTMLElement;
-  private routeLine?: L.Polyline;
-  private pin?: L.Marker;
+  private routeLine?: google.maps.Polyline;
+  private pin?: google.maps.marker.AdvancedMarkerElement;
 
   constructor() {
     effect(() => {
@@ -482,8 +505,8 @@ export class VehicleDetailPage implements OnDestroy {
         if (t === 'audit') this.api.audit('Vehicle', d.live.id).subscribe((x) => this.audit.set(x));
       });
     });
-    // view query is a signal → (re)build the Leaflet map whenever the Overview element appears
-    effect(() => { const el = this.miniEl()?.nativeElement; untracked(() => setTimeout(() => this.syncMiniMap(el))); });
+    // view query is a signal → (re)build the map whenever the Overview element appears
+    effect(() => { const el = this.miniEl()?.nativeElement; untracked(() => setTimeout(() => void this.syncMiniMap(el))); });
     this.live.acquire();
     this.live.vehicle$.pipe(takeUntilDestroyed(this.destroy)).subscribe((u) => {
       const d = this.v();
@@ -492,6 +515,22 @@ export class VehicleDetailPage implements OnDestroy {
   }
 
   reload(): void { this.load(Number(this.id())); }
+
+  /** Soft-delete this vehicle after confirmation, then return to the register. */
+  deleteVehicle(): void {
+    const d = this.v();
+    if (!d || this.deleting()) return;
+    this.deleting.set(true);
+    this.api.deleteVehicle(d.live.id).subscribe({
+      next: () => {
+        this.deleting.set(false);
+        this.confirmDelete.set(false);
+        this.toast.show(`${d.live.plate} deleted`);
+        void this.router.navigate(['/vehicles']);
+      },
+      error: () => { this.deleting.set(false); this.toast.error('Could not delete the vehicle. Please try again.'); },
+    });
+  }
 
   /** A new main photo for the vehicle (uploaded as VehicleImage and made primary, as the old wizard did). */
   uploadPhoto(vehicleId: number, ev: Event): void {
@@ -526,28 +565,59 @@ export class VehicleDetailPage implements OnDestroy {
   }
 
   /** The mini map element appears/disappears with the Overview tab, so (re)create it when needed. */
-  private syncMiniMap(el: HTMLDivElement | undefined): void {
+  private async syncMiniMap(el: HTMLDivElement | undefined): Promise<void> {
     if (el && el !== this.mapFor) {
-      this.map?.remove();
+      this.teardownMap();
       this.mapFor = el;
-      this.map = L.map(el, { zoomControl: false, attributionControl: false, dragging: true, scrollWheelZoom: false });
-      L.tileLayer(this.tiles.street, { maxZoom: 19 }).addTo(this.map);
+      const ok = await this.loader.load();
+      if (!ok || this.loader.authFailed) { this.mapFor = undefined; return; }
+      await this.loader.importLibrary('maps');
+      await this.loader.importLibrary('marker');
+      // the Overview tab may have been left before the library finished loading
+      if (this.miniEl()?.nativeElement !== el) { this.mapFor = undefined; return; }
       const l = this.v()?.live;
-      this.map.setView([l?.lat ?? 31.52, l?.lng ?? 74.35], 12);
+      this.map = new google.maps.Map(el, {
+        center: { lat: l?.lat ?? 31.52, lng: l?.lng ?? 74.35 },
+        zoom: 12,
+        maxZoom: 20,
+        backgroundColor: '#EEF2F1',
+        disableDefaultUI: true,
+        clickableIcons: false,
+        gestureHandling: 'cooperative',
+        mapId: (environment as { googleMapsMapId?: string }).googleMapsMapId?.trim() || 'DEMO_MAP_ID',
+      });
       this.routeLine = undefined; this.pin = undefined;
       this.drawRoute(); this.drawPin();
-    } else if (!el && this.map) { this.map.remove(); this.map = undefined; this.mapFor = undefined; }
+    } else if (!el && this.map) {
+      this.teardownMap();
+    }
   }
 
-  ngOnDestroy(): void { this.live.release(); this.map?.remove(); }
+  private teardownMap(): void {
+    this.pin && (this.pin.map = null);
+    this.routeLine?.setMap(null);
+    this.pin = undefined; this.routeLine = undefined;
+    this.map = undefined; this.mapFor = undefined;
+  }
+
+  ngOnDestroy(): void { this.live.release(); this.teardownMap(); }
 
   private drawRoute(): void {
     if (!this.map) return;
-    this.routeLine?.remove();
-    const pts = this.route().map((p) => [p.lat, p.lng] as L.LatLngTuple);
+    this.routeLine?.setMap(null);
+    const pts = this.route().map((p) => ({ lat: p.lat, lng: p.lng }));
     if (pts.length > 1) {
-      this.routeLine = L.polyline(pts, { color: '#0B7A70', weight: 5, dashArray: '10 8' }).addTo(this.map);
-      this.map.fitBounds(this.routeLine.getBounds(), { padding: [40, 40] });
+      // dashed teal route — base line transparent, dashes drawn as repeated symbols
+      this.routeLine = new google.maps.Polyline({
+        map: this.map,
+        path: pts,
+        strokeColor: '#0B7A70',
+        strokeOpacity: 0,
+        icons: [{ icon: { path: 'M 0,-1 0,1', strokeOpacity: 1, strokeColor: '#0B7A70', strokeWeight: 5, scale: 1 }, offset: '0', repeat: '14px' }],
+      });
+      const bounds = new google.maps.LatLngBounds();
+      for (const p of pts) bounds.extend(p);
+      this.map.fitBounds(bounds, 40);
     }
     this.drawPin();
   }
@@ -555,10 +625,14 @@ export class VehicleDetailPage implements OnDestroy {
   private drawPin(): void {
     const l = this.v()?.live;
     if (!this.map || !l || l.lat == null || l.lng == null) return;
-    const icon = vehicleIcon(l, true, true);
-    if (!this.pin) this.pin = L.marker([l.lat, l.lng], { icon }).addTo(this.map);
-    else { this.pin.setLatLng([l.lat, l.lng]); this.pin.setIcon(icon); }
-    if (!this.routeLine) this.map.setView([l.lat, l.lng], 13);
+    const content = vehicleMarkerElement(l, true, true);
+    if (!this.pin) {
+      this.pin = new google.maps.marker.AdvancedMarkerElement({ map: this.map, position: { lat: l.lat, lng: l.lng }, content });
+    } else {
+      this.pin.position = { lat: l.lat, lng: l.lng };
+      this.pin.content = content;
+    }
+    if (!this.routeLine) { this.map.setCenter({ lat: l.lat, lng: l.lng }); this.map.setZoom(13); }
   }
 
   async copyLocation(): Promise<void> {

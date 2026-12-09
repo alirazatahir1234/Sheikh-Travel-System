@@ -294,23 +294,8 @@
     aria-label="Ask SheikhGo AI"
     aria-haspopup="dialog"
     (click)="openAiChat($event)">
-    <span class="stb-ai-fab__glow" aria-hidden="true"></span>
-    <span class="stb-ai-fab__ring" aria-hidden="true"></span>
-    <img
-      class="stb-ai-fab__robot"
-      src="/assets/images/gofleet-ai-robot.png"
-      width="76"
-      height="76"
-      alt=""
-      decoding="async"
-      draggable="false" />
-    <span class="stb-ai-fab__tooltip" aria-hidden="true">
-      <span class="stb-ai-fab__sparkles" aria-hidden="true">
-        <span class="stb-ai-fab__sparkle stb-ai-fab__sparkle--lg"></span>
-        <span class="stb-ai-fab__sparkle stb-ai-fab__sparkle--sm"></span>
-      </span>
-      <span class="stb-ai-fab__tooltip-text">Ask SheikhGo AI</span>
-    </span>
+    <app-sg-ai-mark [size]="40"></app-sg-ai-mark>
+    <span class="stb-ai-fab__label">Ask SheikhGo AI</span>
   </button>
 
   <!-- Docked SheikhGo AI (design canvas screen 1): sits beside the page on wide screens, full screen on phones. -->

@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
-import '../../../../core/constants/app_theme.dart';
 import '../../../fleet/domain/gps_freshness.dart';
 import '../../domain/ai_assistant_theme.dart';
 import '../../domain/ai_chat_models.dart';
 import '../../domain/ai_structured_payload.dart';
 import '../ai_message_segments.dart';
-import 'ai_robot_avatar.dart';
 import 'ai_structured_cards.dart';
+import 'sg_ai_mark.dart';
 
 class AiChatBubbleTile extends StatelessWidget {
   const AiChatBubbleTile({
@@ -17,157 +17,359 @@ class AiChatBubbleTile extends StatelessWidget {
   });
 
   final AiChatBubble bubble;
+
+  /// Width cap for the user's bubble. Assistant answers use the full column.
   final double maxWidth;
 
   @override
   Widget build(BuildContext context) {
-    final isUser = bubble.isUser;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: bubble.isUser
+          ? _UserMessage(bubble: bubble, maxWidth: maxWidth)
+          : _AssistantAnswer(bubble: bubble),
+    );
+  }
+}
+
+class _UserMessage extends StatelessWidget {
+  const _UserMessage({required this.bubble, required this.maxWidth});
+
+  final AiChatBubble bubble;
+  final double maxWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = AiUi.of(context);
+    final time = DateFormat('h:mm a')
+        .format((bubble.createdAt ?? DateTime.now()).toLocal());
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: maxWidth),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: ui.userBubble,
+              borderRadius: const BorderRadiusDirectional.only(
+                topStart: Radius.circular(16),
+                topEnd: Radius.circular(16),
+                bottomStart: Radius.circular(16),
+                bottomEnd: Radius.circular(4),
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: SelectableText(
+                bubble.content,
+                style: TextStyle(
+                  fontSize: 14.5,
+                  height: 1.45,
+                  fontWeight: FontWeight.w500,
+                  color: ui.ink,
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(time, style: TextStyle(fontSize: 11, color: ui.muted)),
+      ],
+    );
+  }
+}
+
+class _AssistantAnswer extends StatelessWidget {
+  const _AssistantAnswer({required this.bubble});
+
+  final AiChatBubble bubble;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = AiUi.of(context);
     final structured = parseAiStructuredPayload(
       bubble.structuredPayload,
       toolUsed: bubble.toolUsed,
     );
     final showProse = structured?.fleetStatus == null ||
         bubble.content.trim().length > 120;
+    final extraction = extractAiMetrics(bubble.content);
+    final prose = extraction.remainder.trim();
+    final usedLiveData = bubble.tools.isNotEmpty ||
+        bubble.toolUsed != null ||
+        bubble.cards.isNotEmpty;
+    final time = DateFormat('h:mm a')
+        .format((bubble.createdAt ?? DateTime.now()).toLocal());
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Column(
-        crossAxisAlignment:
-            isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment:
-                isUser ? MainAxisAlignment.end : MainAxisAlignment.start,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              if (!isUser) ...[
-                const AiRobotAvatar(size: 32, compact: true),
-                const SizedBox(width: 8),
-              ],
-              Flexible(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: maxWidth),
-                  child: _BubbleBody(bubble: bubble, showProse: showProse),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            const SgAiMark(size: 24),
+            const SizedBox(width: 8),
+            if (usedLiveData)
+              Flexible(child: _TracePill(ui: ui))
+            else
+              Text(
+                'SheikhGo AI',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: ui.muted,
                 ),
               ),
-            ],
-          ),
-          if (!isUser && structured != null && structured.hasWidgets) ...[
+          ],
+        ),
+        if (showProse && prose.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          _AiProse(text: prose),
+        ],
+        if (showProse && extraction.metrics.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          AiMetricGrid(metrics: extraction.metrics),
+        ],
+        if (structured != null && structured.hasWidgets) ...[
+          if (structured.fleetStatus != null) ...[
+            const SizedBox(height: 10),
+            AiFleetSummaryCard(summary: structured.fleetStatus!),
+          ],
+          for (final alert in structured.alerts) ...[
             const SizedBox(height: 8),
-            ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: maxWidth),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (structured.fleetStatus != null)
-                    AiFleetSummaryCard(summary: structured.fleetStatus!),
-                  for (final alert in structured.alerts) ...[
-                    const SizedBox(height: 8),
-                    AiAlertInsightCard(alert: alert),
-                  ],
-                ],
+            AiAlertInsightCard(alert: alert),
+          ],
+        ],
+        for (final card in bubble.cards) ...[
+          const SizedBox(height: 8),
+          AiVehicleCardTile(card: card),
+        ],
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                usedLiveData ? 'Live data · as of $time' : time,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12, color: ui.muted),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Copy answer',
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+              icon: Icon(Icons.content_copy_rounded, size: 17, color: ui.muted),
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: bubble.content));
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context)
+                  ..hideCurrentSnackBar()
+                  ..showSnackBar(
+                    const SnackBar(
+                      content: Text('Copied'),
+                      duration: Duration(seconds: 2),
+                    ),
+                  );
+              },
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _TracePill extends StatelessWidget {
+  const _TracePill({required this.ui});
+
+  final AiUi ui;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: ui.pill,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: ui.line),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.check_rounded, size: 15, color: ui.accent),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                'Checked live data',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: ui.muted,
+                ),
               ),
             ),
           ],
-          if (!isUser)
-            for (final card in bubble.cards) ...[
-              const SizedBox(height: 8),
-              ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: maxWidth),
-                child: AiVehicleCardTile(card: card),
-              ),
-            ],
-          if (isUser) ...[
-            const SizedBox(height: 4),
-            _UserMeta(createdAt: bubble.createdAt ?? DateTime.now()),
-          ],
-        ],
+        ),
       ),
     );
   }
 }
 
-class _BubbleBody extends StatelessWidget {
-  const _BubbleBody({required this.bubble, required this.showProse});
+/// Assistant prose: paragraphs, bullets and headings with markdown bold, and
+/// preformatted blocks (tables, code fences) in a scrolling monospace box.
+class _AiProse extends StatelessWidget {
+  const _AiProse({required this.text});
 
-  final AiChatBubble bubble;
-  final bool showProse;
+  final String text;
 
   @override
   Widget build(BuildContext context) {
-    final p = context.sg;
-    final isUser = bubble.isUser;
-    final fg = isUser ? Colors.white : p.textPrimary;
-    final bg = isUser ? AiAssistantColors.userBubble : p.card;
-    final segments = splitAiMessage(bubble.content);
+    final ui = AiUi.of(context);
+    final base = TextStyle(fontSize: 14.5, height: 1.55, color: ui.ink);
+    final children = <Widget>[];
 
-    if (!showProse && !isUser && bubble.content.trim().isEmpty) {
-      return const SizedBox.shrink();
+    void add(Widget w) {
+      if (children.isNotEmpty) children.add(const SizedBox(height: 8));
+      children.add(w);
     }
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.only(
-          topLeft: const Radius.circular(AppRadii.lg),
-          topRight: const Radius.circular(AppRadii.lg),
-          bottomLeft: Radius.circular(isUser ? AppRadii.lg : 6),
-          bottomRight: Radius.circular(isUser ? 6 : AppRadii.lg),
-        ),
-        border: isUser
-            ? null
-            : Border.all(color: p.border.withValues(alpha: 0.75)),
-        boxShadow: isUser ? null : AppShadows.card,
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
+    TextSpan spans(String line, TextStyle style) => TextSpan(
+          style: style,
           children: [
-            if (showProse)
-              for (final seg in segments)
-                if (seg.preformatted)
-                  _PreformattedBlock(text: seg.text, color: fg)
-                else
-                  SelectableText(
-                    seg.text,
-                    style: TextStyle(
-                      fontSize: 14,
-                      height: 1.4,
-                      fontWeight: FontWeight.w500,
-                      color: fg,
+            for (final s in parseAiInline(line))
+              TextSpan(
+                text: s.text,
+                style: s.bold
+                    ? const TextStyle(fontWeight: FontWeight.w700)
+                    : null,
+              ),
+          ],
+        );
+
+    for (final seg in splitAiMessage(text)) {
+      if (seg.preformatted) {
+        add(_PreformattedBlock(text: seg.text, color: ui.ink));
+        continue;
+      }
+      for (final block in parseAiBlocks(seg.text)) {
+        switch (block.kind) {
+          case AiTextBlockKind.heading:
+            add(SelectableText.rich(
+              spans(block.text, base.copyWith(fontWeight: FontWeight.w700)),
+            ));
+          case AiTextBlockKind.bullet:
+            add(Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(top: 9, end: 10),
+                  child: Container(
+                    width: 5,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      color: ui.muted,
+                      shape: BoxShape.circle,
                     ),
                   ),
-          ],
-        ),
-      ),
+                ),
+                Expanded(child: SelectableText.rich(spans(block.text, base))),
+              ],
+            ));
+          case AiTextBlockKind.paragraph:
+            add(SelectableText.rich(spans(block.text, base)));
+        }
+      }
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
     );
   }
 }
 
-class _UserMeta extends StatelessWidget {
-  const _UserMeta({required this.createdAt});
+/// Tiles for the metric lines of an answer (label, value, bar for percentages).
+class AiMetricGrid extends StatelessWidget {
+  const AiMetricGrid({super.key, required this.metrics});
 
-  final DateTime createdAt;
+  final List<AiMetric> metrics;
 
   @override
   Widget build(BuildContext context) {
-    final time = DateFormat('h:mm a').format(createdAt.toLocal());
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          time,
-          style: TextStyle(fontSize: 11, color: context.sg.textMuted),
-        ),
-        const SizedBox(width: 4),
-        Icon(
-          Icons.done_all_rounded,
-          size: 14,
-          color: AiAssistantColors.heroBottom.withValues(alpha: 0.9),
-        ),
-      ],
+    final ui = AiUi.of(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const gap = 8.0;
+        final columns = constraints.maxWidth >= 330 ? 3 : 2;
+        final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (final m in metrics)
+              SizedBox(
+                width: width.floorToDouble(),
+                child: Semantics(
+                  label: '${m.label}: ${m.value}',
+                  child: ExcludeSemantics(
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
+                      decoration: BoxDecoration(
+                        color: ui.card,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: ui.line),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            m.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: ui.muted,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            m.value,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 22,
+                              height: 1.2,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.4,
+                              color: ui.ink,
+                            ),
+                          ),
+                          if (m.fraction != null) ...[
+                            const SizedBox(height: 8),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(4),
+                              child: LinearProgressIndicator(
+                                value: m.fraction,
+                                minHeight: 4,
+                                backgroundColor: ui.track,
+                                valueColor:
+                                    AlwaysStoppedAnimation<Color>(ui.accent),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }

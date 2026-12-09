@@ -96,7 +96,8 @@ public static class PermissionPolicyRegistration
             .Concat(SmartOpsPermissions.All)
             .Concat(RentalPermissions.All)
             .Concat(TravelPermissions.All)
-            .Concat(CargoClearancePermissions.All))
+            .Concat(CargoClearancePermissions.All)
+            .Concat(GuardianPermissions.AllPolicies))
         {
             options.AddPolicy(permission, policy =>
                 policy.Requirements.Add(new PermissionRequirement(permission)));

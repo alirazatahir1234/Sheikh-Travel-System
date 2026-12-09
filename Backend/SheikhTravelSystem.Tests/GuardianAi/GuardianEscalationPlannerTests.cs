@@ -46,6 +46,7 @@ public class GuardianEscalationPlannerTests
         steps.Should().Contain(s => s.EscalationLevel == 2 && s.Channel == "Sms");
         steps.Should().Contain(s => s.EscalationLevel == 3 && s.Channel == "VoiceCall");
         steps.Should().Contain(s => s.EscalationLevel == 4 && s.Channel == "EmergencyContact" && s.Recipient == "+923009998877");
+        steps.Should().Contain(s => s.EscalationLevel == 4 && s.Channel == "VoiceCall" && s.Recipient == "+923009998877");
         steps.Should().Contain(s => s.EscalationLevel == 5 && s.Channel == "Soc");
     }
 }

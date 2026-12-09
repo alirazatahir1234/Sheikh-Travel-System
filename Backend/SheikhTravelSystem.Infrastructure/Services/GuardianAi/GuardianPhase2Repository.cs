@@ -48,7 +48,7 @@ public sealed class GuardianPhase2Repository(
     }
 
     public async Task<EmergencyContactDto> AddEmergencyContactAsync(
-        int tenantId, int vehicleId, UpsertEmergencyContactDto dto, CancellationToken ct = default)
+        int tenantId, int vehicleId, UpsertEmergencyContactDto dto, string actor = "operator", CancellationToken ct = default)
     {
         using var connection = dbFactory.CreateConnection();
         var id = await connection.ExecuteScalarAsync<int>(new CommandDefinition("""
@@ -76,20 +76,46 @@ public sealed class GuardianPhase2Repository(
             },
             cancellationToken: ct));
 
+        await WriteAuditAsync(
+            connection, tenantId, vehicleId, null, null,
+            "EmergencyContactAdded", actor,
+            $"Added emergency contact '{dto.Name.Trim()}' ({PhoneMasker.MaskLastThree(dto.PhoneNumber)}, SMS={dto.ReceiveSms}, WA={dto.ReceiveWhatsApp}, Voice={dto.ReceiveVoiceCall}).",
+            ct);
+
         return new EmergencyContactDto(
             id, tenantId, vehicleId, dto.Name.Trim(), dto.Relationship, dto.PhoneNumber.Trim(),
             dto.WhatsAppNumber, dto.Email, dto.PriorityOrder, dto.ReceiveSms, dto.ReceiveWhatsApp,
             dto.ReceiveVoiceCall, true);
     }
 
-    public async Task<bool> DeleteEmergencyContactAsync(int tenantId, int contactId, CancellationToken ct = default)
+    public async Task<bool> DeleteEmergencyContactAsync(
+        int tenantId, int contactId, string actor = "operator", CancellationToken ct = default)
     {
         using var connection = dbFactory.CreateConnection();
+        var existing = await connection.QueryFirstOrDefaultAsync<(int VehicleId, string Name, string PhoneNumber)?>(new CommandDefinition("""
+            SELECT VehicleId, Name, PhoneNumber
+            FROM dbo.EmergencyContacts
+            WHERE Id = @Id AND TenantId = @TenantId AND IsDeleted = 0
+            """, new { Id = contactId, TenantId = tenantId }, cancellationToken: ct));
+
+        if (existing is null)
+            return false;
+
         var affected = await connection.ExecuteAsync(new CommandDefinition("""
             UPDATE dbo.EmergencyContacts
             SET IsDeleted = 1, UpdatedAt = SYSUTCDATETIME()
             WHERE Id = @Id AND TenantId = @TenantId AND IsDeleted = 0
             """, new { Id = contactId, TenantId = tenantId }, cancellationToken: ct));
+
+        if (affected > 0)
+        {
+            await WriteAuditAsync(
+                connection, tenantId, existing.Value.VehicleId, null, null,
+                "EmergencyContactDeleted", actor,
+                $"Removed emergency contact #{contactId} ('{existing.Value.Name}', {PhoneMasker.MaskLastThree(existing.Value.PhoneNumber)}).",
+                ct);
+        }
+
         return affected > 0;
     }
 
@@ -117,38 +143,74 @@ public sealed class GuardianPhase2Repository(
     {
         using var connection = dbFactory.CreateConnection();
         var alert = await connection.QueryFirstOrDefaultAsync<AlertRow>(new CommandDefinition("""
-            SELECT Id, TenantId, VehicleId, RiskScore
-            FROM dbo.SecurityAlerts
-            WHERE Id = @AlertId AND IsDeleted = 0 AND (@TenantId IS NULL OR TenantId = @TenantId)
+            SELECT sa.Id, sa.TenantId, sa.VehicleId, sa.RiskScore, sa.RiskLevel, sa.Title,
+                   v.Name AS VehicleName, v.RegistrationNumber AS PlateNumber
+            FROM dbo.SecurityAlerts sa
+            LEFT JOIN dbo.Vehicles v ON v.Id = sa.VehicleId AND v.TenantId = sa.TenantId
+            WHERE sa.Id = @AlertId AND sa.IsDeleted = 0 AND (@TenantId IS NULL OR sa.TenantId = @TenantId)
             """, new { AlertId = alertId, TenantId = tenantId }, cancellationToken: ct));
 
         if (alert is null)
             return [];
 
         var contacts = await GetEmergencyContactsAsync(alert.TenantId, alert.VehicleId, ct);
-        var ownerPhone = contacts.FirstOrDefault()?.PhoneNumber;
-        var ownerEmail = contacts.FirstOrDefault()?.Email;
+        var owners = await GuardianAlertNotifier.ResolveOwnersAsync(connection, alert.TenantId, alert.VehicleId, ct);
+        var primaryOwner = owners.FirstOrDefault();
+        var ownerPhone = primaryOwner?.Phone;
+        var ownerEmail = primaryOwner?.Email;
+        var message = GuardianAlertingPolicy.BuildAlertMessage(
+            alert.RiskLevel, alert.PlateNumber, alert.VehicleName, alert.Title);
 
-        var effectiveScore = targetLevel switch
+        var clampedTarget = Math.Clamp(targetLevel, 1, 5);
+        var effectiveScore = clampedTarget switch
         {
             <= 1 => Math.Max(alert.RiskScore, 45),
             2 => Math.Max(alert.RiskScore, 70),
             _ => Math.Max(alert.RiskScore, 90)
         };
 
+        var alreadyQueued = (await connection.QueryAsync<(string Channel, string Recipient)>(new CommandDefinition("""
+            SELECT Channel, Recipient
+            FROM dbo.NotificationDeliveries
+            WHERE SecurityAlertId = @AlertId AND TenantId = @TenantId AND IsDeleted = 0
+            """, new { AlertId = alert.Id, alert.TenantId }, cancellationToken: ct)))
+            .Select(r => $"{r.Channel}|{r.Recipient}")
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
         var plan = escalationPlanner.BuildEscalationPlan(effectiveScore, ownerPhone, ownerEmail, contacts)
-            .Where(s => s.EscalationLevel <= Math.Clamp(targetLevel, 1, 5))
+            .Where(s => s.EscalationLevel <= clampedTarget)
+            .ToList();
+
+        // Level 5 also pages on-duty SOC operators via SMS + VoiceCall alongside the SignalR broadcast.
+        if (clampedTarget >= 5)
+        {
+            var onDutyOps = await GuardianAlertNotifier.LoadOnDutyOperatorsAsync(connection, alert.TenantId, ct);
+            foreach (var op in onDutyOps.Where(o => !string.IsNullOrWhiteSpace(o.Phone)))
+            {
+                var phone = op.Phone!.Trim();
+                plan.Add(new PlannedEscalationStep(5, "Sms", phone, $"Level 5: SOC SMS page to {op.FullName}"));
+                plan.Add(new PlannedEscalationStep(5, "VoiceCall", phone, $"Level 5: SOC voice page to {op.FullName}"));
+            }
+        }
+
+        var dedupedPlan = plan
+            .Where(s => alreadyQueued.Add($"{s.Channel}|{s.Recipient}"))
             .ToList();
 
         var created = new List<NotificationDeliveryDto>();
-        foreach (var step in plan)
+        foreach (var step in dedupedPlan)
         {
+            var recipientUserId = string.Equals(step.Channel, "Push", StringComparison.OrdinalIgnoreCase)
+                ? primaryOwner?.UserId
+                : null;
             var deliveryId = await connection.ExecuteScalarAsync<long>(new CommandDefinition("""
                 INSERT INTO dbo.NotificationDeliveries
-                    (TenantId, SecurityAlertId, Channel, EscalationLevel, Recipient, Status, AttemptCount, LastAttemptAt, ResponsePayload)
+                    (TenantId, SecurityAlertId, Channel, EscalationLevel, Recipient, RecipientUserId,
+                     Message, Status, AttemptCount, ResponsePayload)
                 OUTPUT INSERTED.Id
                 VALUES
-                    (@TenantId, @AlertId, @Channel, @EscalationLevel, @Recipient, N'Queued', 1, SYSUTCDATETIME(), @Summary)
+                    (@TenantId, @AlertId, @Channel, @EscalationLevel, @Recipient, @RecipientUserId,
+                     @Message, N'Queued', 0, @Summary)
                 """,
                 new
                 {
@@ -157,18 +219,20 @@ public sealed class GuardianPhase2Repository(
                     step.Channel,
                     step.EscalationLevel,
                     step.Recipient,
+                    RecipientUserId = recipientUserId,
+                    Message = message,
                     step.Summary
                 },
                 cancellationToken: ct));
 
             created.Add(new NotificationDeliveryDto(
                 deliveryId, alert.TenantId, alert.Id, null, step.Channel, step.EscalationLevel,
-                step.Recipient, "Queued", 1, null, DateTime.UtcNow, DateTime.UtcNow));
+                step.Recipient, "Queued", 0, null, null, DateTime.UtcNow));
         }
 
         await WriteAuditAsync(
             connection, alert.TenantId, alert.VehicleId, null, alert.Id,
-            "AlertEscalated", actor, $"Escalated alert #{alert.Id} to Level {targetLevel} ({created.Count} delivery steps queued).", ct);
+            "AlertEscalated", actor, $"Escalated alert #{alert.Id} to Level {clampedTarget} ({created.Count} delivery steps queued).", ct);
 
         return created;
     }
@@ -185,9 +249,10 @@ public sealed class GuardianPhase2Repository(
                 ti.ReportedByName, ti.DeviceImei, ti.LastKnownLatitude, ti.LastKnownLongitude,
                 ti.LastKnownAddress, ti.ReportedAt, ti.Status, ti.AssignedOperatorName,
                 ti.LiveShareToken, ti.LiveShareExpiresAt, ti.PoliceReportReference,
-                ti.RecoveryNotes, ti.ClosedAt
+                ti.RecoveryNotes, ti.ClosedAt, t.Name AS CompanyName
             FROM dbo.TheftIncidents ti
             LEFT JOIN dbo.Vehicles v ON v.Id = ti.VehicleId
+            LEFT JOIN dbo.Tenants t ON t.Id = ti.TenantId
             WHERE ti.IsDeleted = 0
               AND (@TenantId IS NULL OR ti.TenantId = @TenantId)
               AND (@Status IS NULL OR ti.Status = @Status)
@@ -214,9 +279,27 @@ public sealed class GuardianPhase2Repository(
             """, new { request.VehicleId, TenantId = tenantId }, cancellationToken: ct))
             ?? throw new InvalidOperationException($"Vehicle {request.VehicleId} not found for tenant {tenantId}.");
 
-        var incidentNumber = $"SG-INC-{DateTime.UtcNow:yyyyMMdd}-{RandomNumberGenerator.GetInt32(1000, 9999)}";
+        var hasSeq = await connection.ExecuteScalarAsync<int>(new CommandDefinition(
+            "SELECT CASE WHEN OBJECT_ID('dbo.Seq_GuardianIncidentNumber', 'SO') IS NOT NULL THEN 1 ELSE 0 END",
+            cancellationToken: ct)) == 1;
+
+        string incidentNumber;
+        if (hasSeq)
+        {
+            var seqVal = await connection.ExecuteScalarAsync<long>(new CommandDefinition(
+                "SELECT NEXT VALUE FOR dbo.Seq_GuardianIncidentNumber", cancellationToken: ct));
+            incidentNumber = $"SG-INC-{DateTime.UtcNow:yyyyMMdd}-{seqVal:D6}";
+        }
+        else
+        {
+            var randHex = Convert.ToHexString(RandomNumberGenerator.GetBytes(4));
+            incidentNumber = $"SG-INC-{DateTime.UtcNow:yyyyMMdd}-{randHex}";
+        }
+
         var shareToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(20)).ToLowerInvariant();
-        var expiresAt = DateTime.UtcNow.AddDays(7);
+        // Configurable TTL (default 24 hours, max 7 days) instead of an unconditional 7-day public link.
+        var ttlHours = Math.Clamp(request.LiveShareTtlHours ?? 24, 1, 168);
+        var expiresAt = DateTime.UtcNow.AddHours(ttlHours);
 
         var incidentId = await connection.ExecuteScalarAsync<long>(new CommandDefinition("""
             INSERT INTO dbo.TheftIncidents
@@ -277,48 +360,138 @@ public sealed class GuardianPhase2Repository(
             WHERE VehicleId = @VehicleId AND TenantId = @TenantId AND IsDeleted = 0;
             """, new { request.VehicleId, TenantId = tenantId }, cancellationToken: ct));
 
-        // Queue Level 4 Emergency Contacts + Level 5 SOC deliveries
+        // Queue Level 4 Emergency Contacts (SMS, WhatsApp, VoiceCall) + Level 5 SOC (SignalR + on-duty operator SMS/Voice paging)
         var contacts = await GetEmergencyContactsAsync(tenantId, request.VehicleId, ct);
-        foreach (var contact in contacts.Where(c => c.IsActive))
-        {
-            await connection.ExecuteAsync(new CommandDefinition("""
-                INSERT INTO dbo.NotificationDeliveries
-                    (TenantId, TheftIncidentId, Channel, EscalationLevel, Recipient, Status, AttemptCount, LastAttemptAt, ResponsePayload)
-                VALUES
-                    (@TenantId, @IncidentId, N'EmergencyContact', 4, @Recipient, N'Queued', 1, SYSUTCDATETIME(), @Msg)
-                """,
-                new
-                {
-                    TenantId = tenantId,
-                    IncidentId = incidentId,
-                    Recipient = contact.PhoneNumber,
-                    Msg = $"Theft Incident {incidentNumber} reported for {snapshot.PlateNumber}."
-                },
-                cancellationToken: ct));
-        }
-
-        await connection.ExecuteAsync(new CommandDefinition("""
-            INSERT INTO dbo.NotificationDeliveries
-                (TenantId, TheftIncidentId, Channel, EscalationLevel, Recipient, Status, AttemptCount, LastAttemptAt, ResponsePayload)
-            VALUES
-                (@TenantId, @IncidentId, N'Soc', 5, N'sheikhgo-soc', N'Queued', 1, SYSUTCDATETIME(), @Msg)
-            """,
-            new
-            {
-                TenantId = tenantId,
-                IncidentId = incidentId,
-                Msg = $"Emergency theft incident {incidentNumber} opened for {snapshot.VehicleName} ({snapshot.PlateNumber})."
-            },
-            cancellationToken: ct));
+        var onDutyOps = await GuardianAlertNotifier.LoadOnDutyOperatorsAsync(connection, tenantId, ct);
+        var emergencySteps = GuardianAlertingPolicy.BuildUnansweredSteps(contacts, onDutyOps);
+        var incidentMsg = $"Emergency theft incident {incidentNumber} reported for {snapshot.VehicleName} ({snapshot.PlateNumber}).";
+        await GuardianAlertNotifier.InsertStepsAsync(connection, tenantId, null, incidentId, emergencySteps, incidentMsg, ct);
 
         await WriteAuditAsync(
             connection, tenantId, request.VehicleId, incidentId, null,
-            "VehicleReportedStolen", actorName, $"Incident {incidentNumber} created. Live share token generated.", ct);
+            "VehicleReportedStolen", actorName,
+            $"Incident {incidentNumber} created (share TTL {ttlHours}h; {emergencySteps.Count} escalation deliveries queued).", ct);
 
         return new TheftIncidentDto(
             incidentId, tenantId, incidentNumber, request.VehicleId, snapshot.VehicleName, snapshot.PlateNumber,
             actorName, snapshot.DeviceImei, snapshot.Latitude, snapshot.Longitude, snapshot.Address,
             DateTime.UtcNow, "Open", null, shareToken, expiresAt, request.PoliceReportReference, request.Notes, null);
+    }
+
+    public async Task<TheftIncidentDto?> OpenIncidentFromAlertAsync(
+        long alertId, string actor, string? notes = null, CancellationToken ct = default)
+    {
+        using var connection = dbFactory.CreateConnection();
+        var alert = await connection.QueryFirstOrDefaultAsync<AlertRow>(new CommandDefinition("""
+            SELECT sa.Id, sa.TenantId, sa.VehicleId, sa.RiskScore, sa.RiskLevel, sa.Title,
+                   v.Name AS VehicleName, v.RegistrationNumber AS PlateNumber
+            FROM dbo.SecurityAlerts sa
+            LEFT JOIN dbo.Vehicles v ON v.Id = sa.VehicleId AND v.TenantId = sa.TenantId
+            WHERE sa.Id = @AlertId AND sa.IsDeleted = 0
+            """, new { AlertId = alertId }, cancellationToken: ct));
+
+        if (alert is null)
+            return null;
+
+        // Idempotent: if an active theft incident already exists for this vehicle, return it instead of duplicating.
+        var existing = await connection.QueryFirstOrDefaultAsync<TheftIncidentDto>(new CommandDefinition("""
+            SELECT TOP 1
+                ti.Id, ti.TenantId, ti.IncidentNumber, ti.VehicleId,
+                ISNULL(v.Name, N'Vehicle #' + CAST(ti.VehicleId AS NVARCHAR(20))) AS VehicleName,
+                ISNULL(v.RegistrationNumber, N'') AS PlateNumber,
+                ti.ReportedByName, ti.DeviceImei, ti.LastKnownLatitude, ti.LastKnownLongitude,
+                ti.LastKnownAddress, ti.ReportedAt, ti.Status, ti.AssignedOperatorName,
+                ti.LiveShareToken, ti.LiveShareExpiresAt, ti.PoliceReportReference,
+                ti.RecoveryNotes, ti.ClosedAt
+            FROM dbo.TheftIncidents ti
+            LEFT JOIN dbo.Vehicles v ON v.Id = ti.VehicleId
+            WHERE ti.TenantId = @TenantId AND ti.VehicleId = @VehicleId AND ti.IsDeleted = 0
+              AND ti.Status IN (N'Open', N'Investigating', N'RecoveryInProgress')
+            ORDER BY ti.ReportedAt DESC
+            """, new { alert.TenantId, alert.VehicleId }, cancellationToken: ct));
+
+        if (existing is not null)
+            return existing;
+
+        var incidentNotes = string.IsNullOrWhiteSpace(notes)
+            ? $"Confirmed emergency from Alert #{alertId}: {alert.Title}"
+            : notes.Trim();
+
+        return await ReportVehicleStolenAsync(
+            alert.TenantId,
+            userId: null,
+            actorName: actor,
+            new ReportVehicleStolenRequest(alert.VehicleId, incidentNotes),
+            ct);
+    }
+
+    public async Task<bool> HandleVoiceCallStatusAsync(
+        long alertId, string? callSid, string? callStatus, CancellationToken ct = default)
+    {
+        if (alertId <= 0 || string.IsNullOrWhiteSpace(callStatus))
+            return false;
+
+        var normalized = callStatus.Trim().ToLowerInvariant();
+        var mappedDeliveryStatus = normalized switch
+        {
+            "no-answer" => "NoAnswer",
+            "busy" => "NoAnswer",
+            "failed" => "Failed",
+            "canceled" => "Failed",
+            "completed" => "Sent",
+            _ => "Sent"
+        };
+
+        using var connection = dbFactory.CreateConnection();
+        var alert = await connection.QueryFirstOrDefaultAsync<(long Id, int TenantId, int VehicleId, string Status)?>(new CommandDefinition("""
+            SELECT Id, TenantId, VehicleId, Status
+            FROM dbo.SecurityAlerts
+            WHERE Id = @AlertId AND IsDeleted = 0
+            """, new { AlertId = alertId }, cancellationToken: ct));
+
+        if (alert is null)
+            return false;
+
+        if (!string.IsNullOrWhiteSpace(callSid))
+        {
+            await connection.ExecuteAsync(new CommandDefinition("""
+                UPDATE dbo.NotificationDeliveries
+                SET Status = @Status,
+                    ResponsePayload = CONCAT(COALESCE(ResponsePayload, N''), N' [Twilio status: ', @CallStatus, N']'),
+                    LastAttemptAt = SYSUTCDATETIME()
+                WHERE TenantId = @TenantId
+                  AND SecurityAlertId = @AlertId
+                  AND ProviderReference = @CallSid
+                  AND IsDeleted = 0
+                """,
+                new { Status = mappedDeliveryStatus, CallStatus = normalized, alert.Value.TenantId, AlertId = alertId, CallSid = callSid.Trim() },
+                cancellationToken: ct));
+        }
+
+        // Immediate escalation on no-answer / busy / failed without waiting for the 5-minute timeout.
+        if (normalized is "no-answer" or "busy" or "failed"
+            && string.Equals(alert.Value.Status, "Active", StringComparison.OrdinalIgnoreCase))
+        {
+            var alreadyEscalated = await connection.ExecuteScalarAsync<int>(new CommandDefinition("""
+                SELECT CASE WHEN EXISTS (
+                    SELECT 1 FROM dbo.NotificationDeliveries
+                    WHERE TenantId = @TenantId AND SecurityAlertId = @AlertId
+                      AND IsDeleted = 0 AND EscalationLevel >= 4
+                ) THEN 1 ELSE 0 END
+                """, new { alert.Value.TenantId, AlertId = alertId }, cancellationToken: ct)) == 1;
+
+            if (!alreadyEscalated)
+            {
+                await EscalateAlertAsync(alert.Value.TenantId, alertId, 5, $"twilio-status:{normalized}", ct);
+                await WriteAuditAsync(
+                    connection, alert.Value.TenantId, alert.Value.VehicleId, null, alertId,
+                    "VoiceCallUnansweredEscalated", $"twilio-status:{normalized}",
+                    $"Owner voice call ended with '{normalized}' (CallSid={callSid ?? "unknown"}); escalated immediately to emergency contacts + SOC.",
+                    ct);
+            }
+        }
+
+        return true;
     }
 
     public async Task<TheftIncidentDto?> UpdateTheftIncidentAsync(
@@ -382,28 +555,117 @@ public sealed class GuardianPhase2Repository(
         return rows.ToList();
     }
 
-    public async Task<TheftIncidentDto?> GetLiveSharedIncidentAsync(string token, CancellationToken ct = default)
+    public async Task<TheftIncidentReportDto?> GetIncidentReportAsync(
+        int? tenantId, long incidentId, CancellationToken ct = default)
     {
         using var connection = dbFactory.CreateConnection();
-        return await connection.QueryFirstOrDefaultAsync<TheftIncidentDto>(new CommandDefinition("""
+        var incident = await connection.QueryFirstOrDefaultAsync<TheftIncidentDto>(new CommandDefinition("""
             SELECT TOP 1
                 ti.Id, ti.TenantId, ti.IncidentNumber, ti.VehicleId,
+                ISNULL(v.Name, N'Vehicle #' + CAST(ti.VehicleId AS NVARCHAR(20))) AS VehicleName,
+                ISNULL(v.RegistrationNumber, N'') AS PlateNumber,
+                ti.ReportedByName, ti.DeviceImei, ti.LastKnownLatitude, ti.LastKnownLongitude,
+                ti.LastKnownAddress, ti.ReportedAt, ti.Status, ti.AssignedOperatorName,
+                ti.LiveShareToken, ti.LiveShareExpiresAt, ti.PoliceReportReference,
+                ti.RecoveryNotes, ti.ClosedAt, t.Name AS CompanyName
+            FROM dbo.TheftIncidents ti
+            LEFT JOIN dbo.Vehicles v ON v.Id = ti.VehicleId
+            LEFT JOIN dbo.Tenants t ON t.Id = ti.TenantId
+            WHERE ti.Id = @Id AND ti.IsDeleted = 0
+              AND (@TenantId IS NULL OR ti.TenantId = @TenantId)
+            """, new { Id = incidentId, TenantId = tenantId }, cancellationToken: ct));
+
+        if (incident is null)
+            return null;
+
+        var timeline = (await connection.QueryAsync<SecurityAuditLogDto>(new CommandDefinition("""
+            SELECT TOP 200
+                Id, TenantId, VehicleId, TheftIncidentId, SecurityAlertId, Action, Actor, Details, CreatedAt
+            FROM dbo.SecurityAuditLogs
+            WHERE TenantId = @TenantId
+              AND (TheftIncidentId = @IncidentId OR (VehicleId = @VehicleId AND CreatedAt >= DATEADD(HOUR, -2, @ReportedAt)))
+            ORDER BY CreatedAt ASC
+            """, new { incident.TenantId, IncidentId = incidentId, incident.VehicleId, incident.ReportedAt }, cancellationToken: ct))).ToList();
+
+        var locations = await GetIncidentLocationsAsync(incident.TenantId, incidentId, 500, ct);
+        return new TheftIncidentReportDto(incident, timeline, locations, DateTime.UtcNow);
+    }
+
+    public async Task<PublicSharedIncidentDto?> GetLiveSharedIncidentAsync(string token, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(token) || token.Length < 16 || token.Length > 128)
+            return null;
+
+        using var connection = dbFactory.CreateConnection();
+        var hasRevokedCol = await connection.ExecuteScalarAsync<int>(new CommandDefinition(
+            "SELECT CASE WHEN COL_LENGTH('dbo.TheftIncidents', 'LiveShareRevokedAt') IS NOT NULL THEN 1 ELSE 0 END",
+            cancellationToken: ct)) == 1;
+
+        var revokedClause = hasRevokedCol ? "AND ti.LiveShareRevokedAt IS NULL" : "";
+        return await connection.QueryFirstOrDefaultAsync<PublicSharedIncidentDto>(new CommandDefinition($"""
+            SELECT TOP 1
+                ti.IncidentNumber,
                 ISNULL(v.Name, N'Vehicle') AS VehicleName,
                 ISNULL(v.RegistrationNumber, N'') AS PlateNumber,
-                ti.ReportedByName, ti.DeviceImei,
+                ti.Status,
+                ti.ReportedAt,
                 COALESCE(vcl.Latitude, ti.LastKnownLatitude) AS LastKnownLatitude,
                 COALESCE(vcl.Longitude, ti.LastKnownLongitude) AS LastKnownLongitude,
                 COALESCE(vcl.Address, ti.LastKnownAddress) AS LastKnownAddress,
-                ti.ReportedAt, ti.Status, ti.AssignedOperatorName,
-                ti.LiveShareToken, ti.LiveShareExpiresAt, ti.PoliceReportReference,
-                ti.RecoveryNotes, ti.ClosedAt
+                ti.LiveShareExpiresAt
             FROM dbo.TheftIncidents ti
             LEFT JOIN dbo.Vehicles v ON v.Id = ti.VehicleId
             LEFT JOIN dbo.VehicleCurrentLocation vcl ON vcl.VehicleId = ti.VehicleId
             WHERE ti.LiveShareToken = @Token
               AND ti.IsDeleted = 0
+              {revokedClause}
               AND (ti.LiveShareExpiresAt IS NULL OR ti.LiveShareExpiresAt >= SYSUTCDATETIME())
-            """, new { Token = token }, cancellationToken: ct));
+            """, new { Token = token.Trim() }, cancellationToken: ct));
+    }
+
+    public async Task<bool> RevokeLiveShareTokenAsync(
+        int? tenantId, long incidentId, string actor, CancellationToken ct = default)
+    {
+        using var connection = dbFactory.CreateConnection();
+        var row = await connection.QueryFirstOrDefaultAsync<(int TenantId, int VehicleId, string IncidentNumber)?>(new CommandDefinition("""
+            SELECT TenantId, VehicleId, IncidentNumber
+            FROM dbo.TheftIncidents
+            WHERE Id = @Id AND IsDeleted = 0 AND (@TenantId IS NULL OR TenantId = @TenantId)
+            """, new { Id = incidentId, TenantId = tenantId }, cancellationToken: ct));
+
+        if (row is null)
+            return false;
+
+        var hasRevokedCol = await connection.ExecuteScalarAsync<int>(new CommandDefinition(
+            "SELECT CASE WHEN COL_LENGTH('dbo.TheftIncidents', 'LiveShareRevokedAt') IS NOT NULL THEN 1 ELSE 0 END",
+            cancellationToken: ct)) == 1;
+
+        if (hasRevokedCol)
+        {
+            await connection.ExecuteAsync(new CommandDefinition("""
+                UPDATE dbo.TheftIncidents
+                SET LiveShareRevokedAt = SYSUTCDATETIME(),
+                    LiveShareRevokedBy = @Actor,
+                    LiveShareExpiresAt = SYSUTCDATETIME(),
+                    UpdatedAt = SYSUTCDATETIME()
+                WHERE Id = @Id AND TenantId = @TenantId AND IsDeleted = 0
+                """, new { Id = incidentId, row.Value.TenantId, Actor = actor }, cancellationToken: ct));
+        }
+        else
+        {
+            await connection.ExecuteAsync(new CommandDefinition("""
+                UPDATE dbo.TheftIncidents
+                SET LiveShareExpiresAt = SYSUTCDATETIME(),
+                    UpdatedAt = SYSUTCDATETIME()
+                WHERE Id = @Id AND TenantId = @TenantId AND IsDeleted = 0
+                """, new { Id = incidentId, row.Value.TenantId }, cancellationToken: ct));
+        }
+
+        await WriteAuditAsync(
+            connection, row.Value.TenantId, row.Value.VehicleId, incidentId, null,
+            "LiveShareRevoked", actor, $"Revoked live tracking share link for {row.Value.IncidentNumber}.", ct);
+
+        return true;
     }
 
     public async Task<IReadOnlyList<SecurityAuditLogDto>> GetAuditLogsAsync(
@@ -530,6 +792,7 @@ public sealed class GuardianPhase2Repository(
         string details,
         CancellationToken ct)
         => connection.ExecuteAsync(new CommandDefinition("""
+            IF OBJECT_ID('dbo.SecurityAuditLogs', 'U') IS NOT NULL
             INSERT INTO dbo.SecurityAuditLogs
                 (TenantId, VehicleId, TheftIncidentId, SecurityAlertId, Action, Actor, Details)
             VALUES
@@ -538,7 +801,9 @@ public sealed class GuardianPhase2Repository(
             new { TenantId = tenantId, VehicleId = vehicleId, IncidentId = incidentId, AlertId = alertId, Action = action, Actor = actor, Details = details },
             cancellationToken: ct));
 
-    private sealed record AlertRow(long Id, int TenantId, int VehicleId, int RiskScore);
+    private sealed record AlertRow(
+        long Id, int TenantId, int VehicleId, int RiskScore, string RiskLevel, string Title,
+        string? VehicleName, string? PlateNumber);
 
     private sealed record OperatorLookupRow(int Id, int TenantId, string FullName);
 

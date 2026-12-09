@@ -194,6 +194,7 @@ class _FleetFilterSheetState extends State<_FleetFilterSheet> {
         FleetStatusFilterOption.idle => context.l10n.idle,
         FleetStatusFilterOption.parked => context.l10n.parked,
         FleetStatusFilterOption.offline => context.l10n.offline,
+        FleetStatusFilterOption.unknown => context.l10n.unknown,
       };
 
   String _ignitionLabel(FleetIgnitionFilter o) => switch (o) {

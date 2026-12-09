@@ -77,7 +77,8 @@ public class AccessManagementPermissionCatalogTests
                      .Concat(AnalyticsPermissions.All)
                      .Concat(AiPermissions.All)
                      .Concat(NotificationPermissions.All)
-                     .Concat(WebsitePermissions.All))
+                     .Concat(WebsitePermissions.All)
+                     .Concat(GuardianPermissions.AllPolicies))
         {
             options.GetPolicy(code).Should().NotBeNull($"policy missing for {code}");
         }

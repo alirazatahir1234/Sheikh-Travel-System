@@ -46,7 +46,7 @@ public sealed class GuardianEscalationPlanner : IGuardianEscalationPlanner
                 "Level 3: Automated interactive voice verification call (Press 1 = Authorized, Press 2 = Emergency)"));
         }
 
-        // Level 4: Emergency contacts
+        // Level 4: Emergency contacts (SMS, WhatsApp, and Voice Call per contact preference)
         foreach (var contact in emergencyContacts.Where(c => c.IsActive).OrderBy(c => c.PriorityOrder))
         {
             if (contact.ReceiveSms && !string.IsNullOrWhiteSpace(contact.PhoneNumber))
@@ -60,6 +60,12 @@ public sealed class GuardianEscalationPlanner : IGuardianEscalationPlanner
                 steps.Add(new PlannedEscalationStep(
                     4, "WhatsApp", contact.WhatsAppNumber ?? contact.PhoneNumber,
                     $"Level 4: WhatsApp emergency contact {contact.Name}"));
+            }
+            if (contact.ReceiveVoiceCall && !string.IsNullOrWhiteSpace(contact.PhoneNumber))
+            {
+                steps.Add(new PlannedEscalationStep(
+                    4, "VoiceCall", contact.PhoneNumber,
+                    $"Level 4: Automated voice call to emergency contact {contact.Name}"));
             }
         }
 

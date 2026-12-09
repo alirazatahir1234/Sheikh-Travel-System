@@ -23,9 +23,12 @@ public sealed class FleetAnomalyEvaluator(
         DateTime timestampUtc,
         CancellationToken cancellationToken = default)
     {
-        var tenantId = await connection.ExecuteScalarAsync<int?>(new CommandDefinition(
-            "SELECT TenantId FROM Vehicles WHERE Id = @VehicleId AND IsDeleted = 0",
-            new { dto.VehicleId }, cancellationToken: cancellationToken));
+        var vehicle = await connection.QueryFirstOrDefaultAsync<(int? TenantId, string? PlateNumber, string? Name)>(
+            new CommandDefinition(
+                "SELECT TenantId, RegistrationNumber AS PlateNumber, Name FROM Vehicles WHERE Id = @VehicleId AND IsDeleted = 0",
+                new { dto.VehicleId }, cancellationToken: cancellationToken));
+        var tenantId = vehicle.TenantId;
+        var vehicleLabel = VehicleLabel(vehicle.PlateNumber, vehicle.Name, dto.VehicleId);
 
         if (!tenantId.HasValue || tenantId <= 0)
             return;
@@ -41,10 +44,10 @@ public sealed class FleetAnomalyEvaluator(
                 """, new { dto.VehicleId, TenantId = tenantId.Value }, cancellationToken: cancellationToken));
 
         var driverId = ctx?.DriverId;
-        await TryNightDrivingAsync(connection, tenantId.Value, dto, driverId, timestampUtc, cancellationToken);
-        await TrySuddenSpeedDropAsync(tenantId.Value, dto, driverId, previousSpeedKmh, timestampUtc, cancellationToken);
+        await TryNightDrivingAsync(connection, tenantId.Value, dto, driverId, timestampUtc, vehicleLabel, cancellationToken);
+        await TrySuddenSpeedDropAsync(tenantId.Value, dto, driverId, previousSpeedKmh, timestampUtc, vehicleLabel, cancellationToken);
         if (ctx is not null)
-            await TryOffRouteAsync(connection, tenantId.Value, dto, ctx, timestampUtc, cancellationToken);
+            await TryOffRouteAsync(connection, tenantId.Value, dto, ctx, timestampUtc, vehicleLabel, cancellationToken);
     }
 
     private async Task TryNightDrivingAsync(
@@ -53,6 +56,7 @@ public sealed class FleetAnomalyEvaluator(
         IngestPositionDto dto,
         int? driverId,
         DateTime timestampUtc,
+        string vehicleLabel,
         CancellationToken cancellationToken)
     {
         var hour = timestampUtc.Hour;
@@ -86,7 +90,7 @@ public sealed class FleetAnomalyEvaluator(
 
         await RaiseAsync(tenantId, dto, driverId, "night_unknown_area", "high",
             $"Night driving ({timestampUtc:HH:mm} UTC) in an area with no recent trip history.",
-            cancellationToken);
+            vehicleLabel, cancellationToken);
     }
 
     private async Task TrySuddenSpeedDropAsync(
@@ -95,6 +99,7 @@ public sealed class FleetAnomalyEvaluator(
         int? driverId,
         decimal? previousSpeedKmh,
         DateTime timestampUtc,
+        string vehicleLabel,
         CancellationToken cancellationToken)
     {
         if (previousSpeedKmh is null or < 40)
@@ -104,7 +109,7 @@ public sealed class FleetAnomalyEvaluator(
         {
             await RaiseAsync(tenantId, dto, driverId, "sudden_speed_drop", "medium",
                 $"Speed dropped from {previousSpeedKmh:F0} to {dto.Speed:F0} km/h.",
-                cancellationToken);
+                vehicleLabel, cancellationToken);
         }
     }
 
@@ -114,6 +119,7 @@ public sealed class FleetAnomalyEvaluator(
         IngestPositionDto dto,
         ActiveTripAnomalyContext ctx,
         DateTime timestampUtc,
+        string vehicleLabel,
         CancellationToken cancellationToken)
     {
         if (dto.Speed < 10)
@@ -132,9 +138,18 @@ public sealed class FleetAnomalyEvaluator(
             return;
 
         await RaiseAsync(tenantId, dto, ctx.DriverId, "off_route", "high",
-            $"Vehicle is ~{distToCorridor / 1000.0:F1} km off the trip corridor.",
-            cancellationToken);
+            $"~{distToCorridor / 1000.0:F1} km off the trip corridor.",
+            vehicleLabel, cancellationToken);
     }
+
+    /// <summary>Plate first, then name, then the numeric id, so an alert always says which vehicle it is about.</summary>
+    internal static string VehicleLabel(string? plateNumber, string? name, int vehicleId) =>
+        !string.IsNullOrWhiteSpace(plateNumber) ? plateNumber.Trim()
+        : !string.IsNullOrWhiteSpace(name) ? name.Trim()
+        : $"#{vehicleId}";
+
+    internal static string NotificationMessage(string vehicleLabel, string details) =>
+        $"Vehicle {vehicleLabel}: {details}";
 
     private sealed record ActiveTripAnomalyContext(
         int? DriverId,
@@ -152,6 +167,7 @@ public sealed class FleetAnomalyEvaluator(
         string type,
         string severity,
         string details,
+        string vehicleLabel,
         CancellationToken cancellationToken)
     {
         try
@@ -174,7 +190,7 @@ public sealed class FleetAnomalyEvaluator(
             await decisionEngine.DispatchIfAllowedAsync(new NotificationDecisionRequest(
                 "fleet_anomaly",
                 $"Fleet anomaly: {type.Replace('_', ' ')}",
-                details,
+                NotificationMessage(vehicleLabel, details),
                 NotificationType.Sos,
                 ReferenceId: dto.VehicleId,
                 TenantId: tenantId,

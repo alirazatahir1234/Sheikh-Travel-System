@@ -5,7 +5,7 @@ import {
   resolveVehicleKind,
   type FleetVehicleKind,
   type FleetVehicleMarkerOptions
-} from '../leaflet/fleet-vehicle-marker';
+} from './fleet-vehicle-marker.shared';
 
 export { buildFleetVehiclePopup, resolveReplayStatus, resolveVehicleKind };
 export type { FleetVehicleKind, FleetVehicleMarkerOptions };

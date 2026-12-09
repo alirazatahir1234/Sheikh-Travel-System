@@ -77,6 +77,10 @@ export interface AiAssistantQueryResponse {
   correlationId?: string | null;
   /** Vehicle cards for the vehicles this answer looked up (max 3). */
   cards?: AiAnswerCard[] | null;
+  /** Tappable options for a guided step (pick a company, a vehicle, a model); absent on a plain answer. */
+  choices?: AiChoice[] | null;
+  /** Progress of the guided task this turn belongs to; absent on a plain answer. */
+  guidedTask?: AiGuidedTask | null;
 }
 
 /** Mirrors the API's card status strings (AiAnswerCardDto.Status). */
@@ -139,6 +143,39 @@ export interface AiChatTurnResponse {
   correlationId?: string | null;
   /** Vehicle cards for the vehicles this answer looked up (max 3). */
   cards?: AiAnswerCard[] | null;
+  /** Tappable options for a guided step (pick a company, a vehicle, a model); absent on a plain answer. */
+  choices?: AiChoice[] | null;
+  /** Progress of the guided task this turn belongs to; absent on a plain answer. */
+  guidedTask?: AiGuidedTask | null;
+}
+
+/** Mirrors AiChoiceKinds on the API. */
+export type AiChoiceKind = 'primary' | 'secondary';
+
+/** One tappable option. `value` is the message sent back when it is picked. */
+export interface AiChoice {
+  label: string;
+  detail?: string | null;
+  value: string;
+  kind: AiChoiceKind;
+  /** false = shown but cannot be picked; `detail` says why. */
+  enabled: boolean;
+}
+
+/** Mirrors AiTaskStepStates on the API. */
+export type AiTaskStepState = 'done' | 'current' | 'upcoming';
+
+export interface AiTaskStep {
+  key: string;
+  label: string;
+  state: AiTaskStepState;
+  value?: string | null;
+}
+
+export interface AiGuidedTask {
+  key: string;
+  title: string;
+  steps: AiTaskStep[];
 }
 
 export interface AiPendingAction {

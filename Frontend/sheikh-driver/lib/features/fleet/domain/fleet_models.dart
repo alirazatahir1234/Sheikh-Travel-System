@@ -1,3 +1,4 @@
+import '../../../core/time/api_date_parser.dart';
 import 'gps_freshness_state.dart';
 
 export 'gps_freshness_state.dart' show GpsFreshness;
@@ -540,11 +541,7 @@ class FleetVehicleLocation {
   }
 }
 
-DateTime? _parseDate(Object? raw) {
-  if (raw == null) return null;
-  if (raw is DateTime) return raw;
-  return DateTime.tryParse(raw.toString());
-}
+DateTime? _parseDate(Object? raw) => parseApiUtcDate(raw);
 
 class VehicleDocumentItem {
   const VehicleDocumentItem({
