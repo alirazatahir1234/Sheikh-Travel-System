@@ -199,11 +199,13 @@ public sealed class GpsTripPersistenceService(
         CancellationToken cancellationToken)
     {
         await connection.ExecuteAsync(new CommandDefinition(
+            // SG-01: TenantId defaults to the platform company; a trip belongs to its vehicle's company.
             @"INSERT INTO GpsTrips
-              (VehicleId, BookingId, GpsDeviceId, StartTime, EndTime, DistanceKm, AvgSpeedKmh, MaxSpeedKmh,
+              (TenantId, VehicleId, BookingId, GpsDeviceId, StartTime, EndTime, DistanceKm, AvgSpeedKmh, MaxSpeedKmh,
                DurationMinutes, DetectionSource, LocalTripDate, CreatedAt)
-              VALUES (@VehicleId, @BookingId, @GpsDeviceId, @StartTime, @EndTime, @DistanceKm, @AvgSpeedKmh,
-                      @MaxSpeedKmh, @DurationMinutes, @DetectionSource, @LocalTripDate, GETUTCDATE())",
+              SELECT v.TenantId, @VehicleId, @BookingId, @GpsDeviceId, @StartTime, @EndTime, @DistanceKm, @AvgSpeedKmh,
+                     @MaxSpeedKmh, @DurationMinutes, @DetectionSource, @LocalTripDate, GETUTCDATE()
+              FROM Vehicles v WHERE v.Id = @VehicleId",
             new
             {
                 trip.VehicleId,
