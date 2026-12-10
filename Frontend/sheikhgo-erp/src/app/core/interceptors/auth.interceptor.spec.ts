@@ -1,12 +1,12 @@
 import { TestBed } from '@angular/core/testing';
-import { HttpClient, HTTP_INTERCEPTORS, provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+import { HttpClient, HttpContext, HTTP_INTERCEPTORS, provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Injector } from '@angular/core';
 import { AuthInterceptor } from './auth.interceptor';
 import { AuthService } from '../services/auth.service';
-import { TenantContextService } from '../services/tenant-context.service';
+import { COMPANY_INDEPENDENT, TenantContextService } from '../services/tenant-context.service';
 import { environment } from '../../../environments/environment';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { LoginResponse } from '../models/auth.model';
 import { AppConfigService } from '../services/app-config.service';
 
@@ -17,9 +17,11 @@ describe('AuthInterceptor X-Tenant-Id (SG-06)', () => {
   let auth: jasmine.SpyObj<AuthService>;
 
   beforeEach(() => {
-    tenantContext = jasmine.createSpyObj('TenantContextService', [], {
-      overrideTenantId: null as number | null
+    tenantContext = jasmine.createSpyObj('TenantContextService', ['trackRequest'], {
+      overrideTenantId: null as number | null,
+      companyChanged$: new Subject<string>()
     });
+    tenantContext.trackRequest.and.returnValue(() => {});
     auth = jasmine.createSpyObj('AuthService', ['getToken', 'logout', 'refreshToken']);
     auth.getToken.and.returnValue('tok');
 
@@ -80,7 +82,7 @@ describe('AuthInterceptor cookie session (SG-54)', () => {
         provideHttpClient(withInterceptorsFromDi()),
         provideHttpClientTesting(),
         { provide: AuthService, useValue: auth },
-        { provide: TenantContextService, useValue: { overrideTenantId: null } },
+        { provide: TenantContextService, useValue: { overrideTenantId: null, companyChanged$: new Subject<string>(), trackRequest: () => () => {} } },
         { provide: AppConfigService, useValue: { authMode } },
         { provide: HTTP_INTERCEPTORS, useClass: AuthInterceptor, multi: true }
       ]
@@ -137,5 +139,114 @@ describe('AuthInterceptor cookie session (SG-54)', () => {
     expect(req.request.withCredentials).toBeFalse();
     expect(req.request.headers.has('X-Requested-With')).toBeFalse();
     req.flush([]);
+  });
+});
+
+/** SG-06: company switch — stale answers never land, All companies is read-only on the wire. */
+describe('AuthInterceptor company switch (SG-06)', () => {
+  let http: HttpClient;
+  let httpMock: HttpTestingController;
+  let switched$: Subject<string>;
+  let ctx: { overrideTenantId: number | null; canUseSwitcher: boolean; isAllCompanies: boolean;
+    companyChanged$: Subject<string>; trackRequest: jasmine.Spy };
+  let settled: jasmine.Spy;
+
+  beforeEach(() => {
+    switched$ = new Subject<string>();
+    settled = jasmine.createSpy('settled');
+    ctx = {
+      overrideTenantId: 5,
+      canUseSwitcher: true,
+      isAllCompanies: false,
+      companyChanged$: switched$,
+      trackRequest: jasmine.createSpy('trackRequest').and.returnValue(settled)
+    };
+    const auth = jasmine.createSpyObj('AuthService', ['getToken', 'logout', 'refreshToken']);
+    auth.getToken.and.returnValue('tok');
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptorsFromDi()),
+        provideHttpClientTesting(),
+        { provide: AuthService, useValue: auth },
+        { provide: TenantContextService, useValue: ctx },
+        { provide: HTTP_INTERCEPTORS, useClass: AuthInterceptor, multi: true }
+      ]
+    });
+    http = TestBed.inject(HttpClient);
+    httpMock = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => httpMock.verify());
+
+  it('cancels a GET still running when the company changes, so its answer is dropped', () => {
+    const received: unknown[] = [];
+    http.get(`${environment.apiUrl}/trips`).subscribe(r => received.push(r));
+    const req = httpMock.expectOne(`${environment.apiUrl}/trips`);
+
+    switched$.next('6');
+
+    expect(req.cancelled).toBeTrue();
+    expect(received).toEqual([]);
+    expect(settled).toHaveBeenCalled();
+  });
+
+  it('does not cancel a write when the company changes', () => {
+    const received: unknown[] = [];
+    http.post(`${environment.apiUrl}/trips`, {}).subscribe(r => received.push(r));
+    const req = httpMock.expectOne(`${environment.apiUrl}/trips`);
+
+    switched$.next('6');
+
+    expect(req.cancelled).toBeFalse();
+    req.flush({ ok: true });
+    expect(received.length).toBe(1);
+  });
+
+  it('keeps a company-independent GET (shared caches) alive across a switch', () => {
+    http.get(`${environment.apiUrl}/lookup/countries`, {
+      context: new HttpContext().set(COMPANY_INDEPENDENT, true)
+    }).subscribe();
+    const req = httpMock.expectOne(`${environment.apiUrl}/lookup/countries`);
+
+    switched$.next('6');
+
+    expect(req.cancelled).toBeFalse();
+    req.flush([]);
+  });
+
+  it('a GET sent after the switch is not cancelled by that earlier switch', () => {
+    switched$.next('6');
+    const received: unknown[] = [];
+    http.get(`${environment.apiUrl}/trips`).subscribe(r => received.push(r));
+    const req = httpMock.expectOne(`${environment.apiUrl}/trips`);
+    req.flush([1]);
+    expect(received).toEqual([[1]]);
+  });
+
+  it('marks All companies requests with X-Tenant-Scope: all', () => {
+    ctx.overrideTenantId = null;
+    ctx.isAllCompanies = true;
+    http.get(`${environment.apiUrl}/trips`).subscribe();
+    const req = httpMock.expectOne(`${environment.apiUrl}/trips`);
+    expect(req.request.headers.get('X-Tenant-Scope')).toBe('all');
+    expect(req.request.headers.has('X-Tenant-Id')).toBeFalse();
+    req.flush([]);
+  });
+
+  it('never sends X-Tenant-Scope for a concrete company, even if a caller set it', () => {
+    http.get(`${environment.apiUrl}/trips`, { headers: { 'X-Tenant-Scope': 'all' } }).subscribe();
+    const req = httpMock.expectOne(`${environment.apiUrl}/trips`);
+    expect(req.request.headers.has('X-Tenant-Scope')).toBeFalse();
+    expect(req.request.headers.get('X-Tenant-Id')).toBe('5');
+    req.flush([]);
+  });
+
+  it('counts every API request toward the post-switch sync bar', () => {
+    http.get(`${environment.apiUrl}/trips`).subscribe();
+    const req = httpMock.expectOne(`${environment.apiUrl}/trips`);
+    expect(ctx.trackRequest).toHaveBeenCalledTimes(1);
+    expect(settled).not.toHaveBeenCalled();
+    req.flush([]);
+    expect(settled).toHaveBeenCalled();
   });
 });

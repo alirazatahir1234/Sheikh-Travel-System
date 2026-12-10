@@ -33,6 +33,7 @@ import {
 } from '../../../core/services/ai-platform.service';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { TenantContextService } from '../../../core/services/tenant-context.service';
 import { AiVehicleCardComponent } from '../shared/ai-vehicle-card/ai-vehicle-card.component';
 import { SgAiMarkComponent, SgAiMarkState } from '../shared/ai-brand/sg-ai-mark.component';
 import { AiAssistantResultComponent } from '../shared/ai-assistant-result/ai-assistant-result.component';
@@ -119,6 +120,7 @@ export class AiDockComponent implements OnInit, OnChanges {
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
   private readonly auth = inject(AuthService);
+  private readonly tenantContext = inject(TenantContextService);
 
   /** Admins (Ai.Manage) see which tools ran and the answer mode; everyone else sees the answer only. */
   readonly showTechnical = this.auth.hasPermission(AI_TECHNICAL_DETAILS_PERMISSION);
@@ -175,6 +177,14 @@ export class AiDockComponent implements OnInit, OnChanges {
     this.dock.questions$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(q => {
       this.draft = q;
       this.send();
+    });
+    // A conversation belongs to the company it was held in: on a switch, drop it (and any plan
+    // waiting for approval) and start fresh, so nothing from the previous company is reused.
+    // The server also keys pending plans by company, so an old plan cannot be confirmed anyway.
+    this.tenantContext.companyChanged$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      if (!this.sessionId && !this.messages.length && !this.pendingAction && !this.sending) return;
+      this.newChat();
+      this.toast.info('Company changed — started a new SheikhGo AI chat.');
     });
     if (this.sessionId) this.loadSession(this.sessionId);
     queueMicrotask(() => this.composer?.nativeElement.focus());

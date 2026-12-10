@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using SheikhTravelSystem.API.Authorization;
 using SheikhTravelSystem.Application.Common;
+using SheikhTravelSystem.API.Middleware;
+using SheikhTravelSystem.Application.Common.Multitenancy;
 using SheikhTravelSystem.Application.Common.Interfaces;
 using SheikhTravelSystem.Application.Features.AI.Commands;
 using SheikhTravelSystem.Application.Features.AI.Queries;
@@ -301,6 +303,15 @@ public class AiController(
     {
         if (!TryResolveEffectiveTenantId(request.TargetTenantId, out var tenantId, out var error))
             return error!;
+        // SG-06: questions are fine in "All companies", but a confirmed change needs one company —
+        // otherwise it would run in the operator's own JWT company.
+        if (request.ConfirmWrite && HttpContext.Items.ContainsKey(TenantResolutionMiddleware.AllCompaniesScopeItem))
+            return Conflict(new
+            {
+                success = false,
+                code = AllCompaniesWritePolicy.ErrorCode,
+                message = AllCompaniesWritePolicy.ErrorMessage
+            });
         turnPreferences.Apply(request.Language, request.PageContext, request.PageVehicleId);
 
         // Hard turn budget: provider retries × tool rounds can otherwise exceed every

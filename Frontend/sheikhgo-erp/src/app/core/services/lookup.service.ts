@@ -1,8 +1,12 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Observable, of, shareReplay } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
+import { COMPANY_INDEPENDENT } from './tenant-context.service';
+
+/** Reference lists are the same for every company — never cancelled on a company switch. */
+const SHARED = { context: new HttpContext().set(COMPANY_INDEPENDENT, true) };
 
 export interface CountryOption { name: string; code: string; }
 export interface CurrencyOption { code: string; name: string; }
@@ -19,17 +23,17 @@ export class LookupService {
   constructor(private http: HttpClient) {}
 
   getCountries(): Observable<CountryOption[]> {
-    this.countries$ ??= this.http.get<CountryOption[]>(`${this.base}/countries`).pipe(shareReplay(1));
+    this.countries$ ??= this.http.get<CountryOption[]>(`${this.base}/countries`, SHARED).pipe(shareReplay(1));
     return this.countries$;
   }
 
   getCurrencies(): Observable<CurrencyOption[]> {
-    this.currencies$ ??= this.http.get<CurrencyOption[]>(`${this.base}/currencies`).pipe(shareReplay(1));
+    this.currencies$ ??= this.http.get<CurrencyOption[]>(`${this.base}/currencies`, SHARED).pipe(shareReplay(1));
     return this.currencies$;
   }
 
   getTimezones(): Observable<TimezoneOption[]> {
-    this.timezones$ ??= this.http.get<TimezoneOption[]>(`${this.base}/timezones`).pipe(shareReplay(1));
+    this.timezones$ ??= this.http.get<TimezoneOption[]>(`${this.base}/timezones`, SHARED).pipe(shareReplay(1));
     return this.timezones$;
   }
 
