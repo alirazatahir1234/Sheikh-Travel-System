@@ -36,7 +36,8 @@ public class AiController(
     ITenantContext tenantContext,
     ICurrentUserService currentUser,
     IMcpExecutionAmbient executionAmbient,
-    IAiTurnPreferences turnPreferences) : BaseApiController
+    IAiTurnPreferences turnPreferences,
+    ITenantLookupService tenantLookup) : BaseApiController
 {
     private static readonly TimeSpan ChatTurnBudget = TimeSpan.FromSeconds(75);
 
@@ -60,11 +61,10 @@ public class AiController(
     /// <summary>
     /// Platform SuperAdmin may narrow scope via body <c>targetTenantId</c> (defense in depth with X-Tenant-Id).
     /// Non–SuperAdmin forged <c>targetTenantId</c> that differs from JWT/middleware tenant is rejected (403).
+    /// SG-06: the override is also validated via IsSwitchableTenantAsync (exists + not deleted).
     /// </summary>
-    private bool TryResolveEffectiveTenantId(
-        int? requestedTargetTenantId,
-        out int tenantId,
-        out IActionResult? error)
+    private async Task<(bool ok, int tenantId, IActionResult? error)> TryResolveEffectiveTenantIdAsync(
+        int? requestedTargetTenantId)
     {
         var resolved = AiEffectiveTenantResolver.Resolve(
             tenantContext.TenantId,
@@ -74,17 +74,18 @@ public class AiController(
         switch (resolved.Status)
         {
             case AiEffectiveTenantResolver.ResolveStatus.Ok:
-                tenantId = resolved.TenantId;
-                error = null;
-                return true;
+                // SG-06: when the resolver accepted an override, verify the target exists (not deleted).
+                if (requestedTargetTenantId is int target && target > 0 && target != tenantContext.TenantId)
+                {
+                    if (!await tenantLookup.IsSwitchableTenantAsync(target))
+                        return (false, 0, StatusCode(StatusCodes.Status403Forbidden,
+                            new { message = "targetTenantId refers to an unknown or deleted company." }));
+                }
+                return (true, resolved.TenantId, null);
             case AiEffectiveTenantResolver.ResolveStatus.ForgedTargetTenantRejected:
-                tenantId = 0;
-                error = StatusCode(StatusCodes.Status403Forbidden, new { message = resolved.Message });
-                return false;
+                return (false, 0, StatusCode(StatusCodes.Status403Forbidden, new { message = resolved.Message }));
             default:
-                tenantId = 0;
-                error = Unauthorized(new { message = resolved.Message ?? "Tenant context is required." });
-                return false;
+                return (false, 0, Unauthorized(new { message = resolved.Message ?? "Tenant context is required." }));
         }
     }
 
@@ -157,8 +158,8 @@ public class AiController(
     {
         if (string.IsNullOrWhiteSpace(request.Question))
             return BadRequest(new { message = "Question is required." });
-        if (!TryResolveEffectiveTenantId(request.TargetTenantId, out var tenantId, out var error))
-            return error!;
+        var (ok, tenantId, error) = await TryResolveEffectiveTenantIdAsync(request.TargetTenantId);
+        if (!ok) return error!;
         return Ok(await copilot.AskAsync(tenantId, UserId, request.Question, ct));
     }
 
@@ -171,7 +172,8 @@ public class AiController(
         [FromServices] IAiAnswerCards answerCards,
         CancellationToken ct)
     {
-        if (!TryResolveEffectiveTenantId(request.TargetTenantId, out var tenantId, out var error))
+        var (ok, tenantId, error) = await TryResolveEffectiveTenantIdAsync(request.TargetTenantId);
+        if (!ok)
             return error!;
 
         turnPreferences.Apply(request.Language, request.PageContext, request.PageVehicleId);
@@ -222,8 +224,8 @@ public class AiController(
         [FromServices] IAiAnswerCards answerCards,
         CancellationToken ct)
     {
-        if (!TryResolveEffectiveTenantId(targetTenantId, out var tenantId, out var error))
-            return error!;
+        var (ok, tenantId, error) = await TryResolveEffectiveTenantIdAsync(targetTenantId);
+        if (!ok) return error!;
         turnPreferences.Apply(language, pageContext, pageVehicleId);
 
         var (enriched, attachWarnings) = await AiChatAttachmentHelper.EnrichQuestionAsync(
@@ -301,7 +303,8 @@ public class AiController(
         [FromServices] IAiGuidedTurn guidedTurn,
         CancellationToken ct)
     {
-        if (!TryResolveEffectiveTenantId(request.TargetTenantId, out var tenantId, out var error))
+        var (ok, tenantId, error) = await TryResolveEffectiveTenantIdAsync(request.TargetTenantId);
+        if (!ok)
             return error!;
         // SG-06: questions are fine in "All companies", but a confirmed change needs one company —
         // otherwise it would run in the operator's own JWT company.

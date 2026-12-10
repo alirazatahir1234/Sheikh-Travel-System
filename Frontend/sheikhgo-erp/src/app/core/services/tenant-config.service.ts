@@ -47,7 +47,12 @@ export class TenantConfigService {
   private readonly http = inject(HttpClient);
   private branding$?: Observable<TenantBranding | null>;
 
-  loadBranding(): Observable<TenantBranding | null> {
+  /**
+   * Load branding (timezone, enabled modules, slug). Cached with shareReplay so callers share the
+   * result. Pass `force = true` on a company switch to bust the cache and re-fetch.
+   */
+  loadBranding(force?: boolean): Observable<TenantBranding | null> {
+    if (force) this.branding$ = undefined;
     if (!this.branding$) {
       this.branding$ = this.http
         .get<TenantBranding>(`${environment.apiUrl}/tenants/branding`, {

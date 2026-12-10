@@ -61,6 +61,23 @@ public class TrackingHub(IDbConnectionFactory dbFactory) : Hub
             await Groups.RemoveFromGroupAsync(Context.ConnectionId, PlatformDispatchersGroup);
     }
 
+    /// <summary>
+    /// SG-06: a Super Admin switching to another company joins that company's dispatcher group.
+    /// Optionally leaves the previous company's group in one round-trip.
+    /// </summary>
+    public async Task JoinCompanyDispatchers(int tenantId, int? leaveTenantId)
+    {
+        if (!PlatformPermissionClaims.CanSwitchTenant(Context.User))
+            throw new HubException("Only platform operators can switch company dispatchers.");
+        if (tenantId <= 0)
+            throw new HubException("Tenant ID is required.");
+
+        if (leaveTenantId is > 0 && leaveTenantId.Value != tenantId)
+            await Groups.RemoveFromGroupAsync(Context.ConnectionId, DispatcherGroup(leaveTenantId.Value));
+
+        await Groups.AddToGroupAsync(Context.ConnectionId, DispatcherGroup(tenantId));
+    }
+
     public async Task JoinVehicleGroup(int vehicleId)
     {
         if (!TryGetTenantId(out var tenantId))

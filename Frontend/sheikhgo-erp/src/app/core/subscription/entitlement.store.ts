@@ -1,8 +1,10 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, of } from 'rxjs';
 import { catchError, finalize, map, shareReplay, tap } from 'rxjs/operators';
 import { AccessLevel, MyBanner, MyEntitlements, SubscriptionStatus } from './subscription.models';
 import { SubscriptionApiService } from './subscription-api.service';
+import { TenantContextService } from '../services/tenant-context.service';
 
 /** Routes that stay open while a company has billing-only access. */
 export const BILLING_ROUTE = '/settings/billing';
@@ -35,6 +37,17 @@ export class EntitlementStore {
   private readonly state = signal<MyEntitlements | null>(null);
   private readonly dismissedKey = signal<string | null>(readDismissed());
   private inFlight$: Observable<MyEntitlements | null> | null = null;
+
+  constructor() {
+    // SG-06: when the company changes, forget the previous company's entitlement and reload.
+    // Module locks, the subscription banner and read-only mode must follow the selected company.
+    inject(TenantContextService).companyChanged$
+      .pipe(takeUntilDestroyed(inject(DestroyRef)))
+      .subscribe(() => {
+        this.clear();
+        this.ensureLoaded().subscribe();
+      });
+  }
 
   readonly entitlements = this.state.asReadonly();
   readonly loaded = computed(() => this.state() !== null);

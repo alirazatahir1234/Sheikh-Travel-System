@@ -63,6 +63,7 @@ export class NotificationService implements OnDestroy {
       this.notifications$.next([]);
       this.unreadCount$.next(0);
       this.refresh();
+      void this.switchHubGroups(tenantContext!);
     });
   }
 
@@ -394,6 +395,21 @@ export class NotificationService implements OnDestroy {
       await this.hub.start();
     } catch {
       // REST polling remains the fallback
+    }
+  }
+
+  private lastHubTenantId: number | null = null;
+
+  private async switchHubGroups(ctx: TenantContextService): Promise<void> {
+    const newTenant = ctx.currentTenantId;
+    const oldTenant = this.lastHubTenantId;
+    this.lastHubTenantId = newTenant;
+    if (!this.hub || this.hub.state !== signalR.HubConnectionState.Connected) return;
+    if (newTenant == null) return;
+    try {
+      await this.hub.invoke('SwitchCompanyGroups', newTenant, oldTenant ?? null);
+    } catch {
+      // hub rejoin is best-effort; polling still works
     }
   }
 

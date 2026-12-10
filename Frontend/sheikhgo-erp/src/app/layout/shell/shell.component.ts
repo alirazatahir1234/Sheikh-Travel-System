@@ -211,6 +211,19 @@ export class ShellComponent implements OnInit, OnDestroy {
       this.entitlements.refresh().subscribe();
     });
 
+    // SG-06: when the company changes, reload branding (timezone/currency/enabled modules) so the
+    // shell menu, timezone clock and subscription banner follow the selected company.
+    this.tenantContext.companyChanged$.subscribe(() => {
+      this.tenantConfig.loadBranding(true).subscribe(b => {
+        if (b?.enabledModules?.length) {
+          this.enabledModules$.next(b.enabledModules);
+        }
+        this.refreshAiAssistantGate(b?.enabledModules ?? []);
+        this.localTime.setCompanyTimeZone(b?.timeZone);
+        this.tenantTime.setCompanyTimeZone(b?.effectiveTimeZone ?? b?.timeZone);
+      });
+    });
+
     this.sessionSub = this.auth.currentUser$.subscribe(user => {
       if (user && this.auth.isLoggedIn()) {
         this.entitlements.refresh().subscribe();
