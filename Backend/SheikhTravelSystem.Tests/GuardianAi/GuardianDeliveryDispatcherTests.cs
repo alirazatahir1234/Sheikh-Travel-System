@@ -132,8 +132,8 @@ public class GuardianDeliveryDispatcherTests
     [InlineData("+923001112222", "***222")]
     [InlineData("0300-123-4567", "***567")]
     [InlineData("123", "***")]
-    [InlineData("", "***")]
-    [InlineData(null, "***")]
+    [InlineData("", "(none)")]
+    [InlineData(null, "(none)")]
     public void PhoneMasker_MaskLastThree_HidesAllButLastThreeDigits(string? input, string expected)
     {
         PhoneMasker.MaskLastThree(input).Should().Be(expected);
