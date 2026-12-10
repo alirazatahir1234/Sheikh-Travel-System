@@ -257,7 +257,7 @@ public class GpsAssistantToolsTests
     }
 
     [Fact]
-    public async Task Register_tracker_tool_is_super_admin_only_and_never_auto_populates_missing_fields()
+    public async Task Register_tracker_tool_is_a_write_open_by_permission_and_never_auto_populates_missing_fields()
     {
         var mediator = new Mock<IMediator>();
         var prompts = new AiTurnSuggestedPrompts();
@@ -269,14 +269,16 @@ public class GpsAssistantToolsTests
             prompts);
 
         tool.RequiredPermission.Should().Be(GpsPermissions.DeviceManage);
-        tool.SuperAdminOnly.Should().BeTrue();
+        ((IAiCallableTool)tool).SuperAdminOnly.Should().BeFalse();
+        tool.IsWrite.Should().BeTrue();
+        tool.AcceptsTargetCompany.Should().BeTrue();
 
-        // Non-SuperAdmin rejected
+        // A company admin is no longer refused; without a model the tool still asks (and never writes).
         var nonAdmin = await tool.ExecuteAsync(
             new AiToolExecutionContext(Tenant, 1, IsPlatformSuperAdmin: false),
-            Args(("companyId", 1L), ("imei", "862292058090598"), ("name", "T1"), ("model", "jimi_gt06"), ("category", "car")));
+            Args(("companyId", 999L), ("imei", "862292058090598"), ("name", "T1"), ("category", "car")));
         nonAdmin.Success.Should().BeFalse();
-        nonAdmin.Error.Should().Contain("Super Admin");
+        nonAdmin.Error.Should().Contain("model is required");
 
         // Missing model does NOT auto-populate — asks user and provides selectable model chips
         var missingModel = await tool.ExecuteAsync(
@@ -453,7 +455,7 @@ public class GpsAssistantToolsTests
     private static AiProviderChatResult OkTools(params AiToolCallDto[] calls) =>
         new(true, string.Empty, "DeepInfra", "m", PromptTokens: 1, CompletionTokens: 1, ToolCalls: calls);
 
-    private sealed class FakeTool(string name, bool requiresVehicle = false, bool superAdminOnly = false) : IAiCallableTool
+    private sealed class FakeTool(string name, bool requiresVehicle = false, bool superAdminOnly = false, bool isWrite = false) : IAiCallableTool
     {
         public List<AiToolExecutionContext> Calls { get; } = [];
         public string Name => name;
@@ -463,12 +465,156 @@ public class GpsAssistantToolsTests
         public bool TakesVehicle => true;
         public bool RequiresVehicle => requiresVehicle;
         public bool SuperAdminOnly => superAdminOnly;
+        public bool IsWrite => isWrite;
 
         public Task<AiToolExecutionResult> ExecuteAsync(
             AiToolExecutionContext context, IReadOnlyDictionary<string, object?> args, CancellationToken cancellationToken = default)
         {
             Calls.Add(context);
-            return Task.FromResult(new AiToolExecutionResult(Name, true, "ok", new { ok = true }));
+            // A write tool plans first and writes only when the user approved.
+            if (isWrite && !context.ConfirmWrite)
+                return Task.FromResult(new AiToolExecutionResult(Name, true, "Plan: do the thing to vehicle 2005.",
+                    new { vehicleId = 2005 }, PendingConfirmation: true));
+            return Task.FromResult(new AiToolExecutionResult(Name, true, isWrite ? "Done the thing." : "ok", new { ok = true }));
         }
+    }
+
+    // ---------- write tools: plan, approve, hide ----------
+
+    [Fact]
+    public async Task Router_turns_a_tool_plan_into_a_pending_action_and_writes_only_on_approve()
+    {
+        var write = new FakeTool("fake_write", isWrite: true);
+        var (router, _, _) = CreateRouter(write);
+
+        var plan = await router.CallAsync(Tenant, "fake_write", Args(("vehicleId", 2005L)), default);
+
+        plan.Success.Should().BeTrue();
+        plan.PendingAction.Should().NotBeNull();
+        plan.PendingAction!.ToolName.Should().Be("fake_write");
+        plan.PendingAction.Summary.Should().StartWith("Plan:");
+        plan.PendingAction.ArgsJson.Should().Contain("2005");
+        write.Calls.Single().ConfirmWrite.Should().BeFalse();
+
+        var applied = await router.CallAsync(Tenant, "fake_write", Args(("vehicleId", 2005L)), default, confirmWrite: true);
+
+        applied.Success.Should().BeTrue();
+        applied.PendingAction.Should().BeNull();
+        applied.Content.Should().Contain("Done the thing.");
+        write.Calls.Last().ConfirmWrite.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Write_tools_are_hidden_where_nothing_can_be_approved()
+    {
+        var (router, _, _) = CreateRouter([new FakeTool("fake_read"), new FakeTool("fake_write", isWrite: true)]);
+
+        router.GetDefinitions().Select(t => t.Name).Should().BeEquivalentTo(["fake_read", "fake_write"]);
+        router.GetDefinitions(includeWrites: false).Select(t => t.Name).Should().BeEquivalentTo(["fake_read"]);
+    }
+
+    [Fact]
+    public async Task Loop_stops_on_a_plan_and_hands_it_to_the_chat_for_approval()
+    {
+        var write = new FakeTool("fake_write", isWrite: true);
+        var (router, _, _) = CreateRouter(write);
+        var bridge = new Mock<ISheikhGoMcpBridge>();
+        bridge.SetupGet(b => b.IsEnabled).Returns(true);
+        bridge.Setup(b => b.GetAllowlistedLlmToolsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new[] { new AiLlmToolDefinition("list_vehicles", "List", new { type = "object" }) });
+
+        var provider = new Mock<IAiProvider>();
+        provider.SetupGet(p => p.ProviderName).Returns("DeepInfra");
+        provider.SetupSequence(p => p.ChatAsync(It.IsAny<AiProviderChatRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(OkTools(new AiToolCallDto("c1", "fake_write", """{"vehicleId":2005}""")))
+            .ReturnsAsync(Ok("I already did it.")); // must not be reached
+
+        var loop = new AiMcpToolCallingLoop(
+            bridge.Object,
+            Options.Create(new AiMcpBridgeOptions { Enabled = true, MaxToolRounds = 3, CallTimeoutMs = 5_000 }),
+            new McpExecutionAmbient(),
+            NullLogger<AiMcpToolCallingLoop>.Instance,
+            router);
+
+        var result = await loop.RunAsync(provider.Object, Tenant, "m", "https://x",
+            [new AiChatMessageDto("user", "do the thing")], new List<string>());
+
+        result!.Mode.Should().Be(AiMcpToolCallingLoop.PendingActionMode);
+        result.PendingAction!.ToolName.Should().Be("fake_write");
+        result.Answer.Should().StartWith("Plan:").And.Contain("Approve");
+        result.Answer.Should().NotContain("already did it");
+        provider.Verify(p => p.ChatAsync(It.IsAny<AiProviderChatRequest>(), It.IsAny<CancellationToken>()), Times.Once);
+        write.Calls.Single().ConfirmWrite.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Floating_assistant_never_sees_write_tools()
+    {
+        var (router, _, _) = CreateRouter([new FakeTool("fake_read"), new FakeTool("fake_write", isWrite: true)]);
+        var bridge = new Mock<ISheikhGoMcpBridge>();
+        bridge.SetupGet(b => b.IsEnabled).Returns(true);
+        bridge.Setup(b => b.GetAllowlistedLlmToolsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new[] { new AiLlmToolDefinition("list_vehicles", "List", new { type = "object" }) });
+
+        IReadOnlyList<string>? offered = null;
+        var provider = new Mock<IAiProvider>();
+        provider.SetupGet(p => p.ProviderName).Returns("DeepInfra");
+        provider.Setup(p => p.ChatAsync(It.IsAny<AiProviderChatRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((AiProviderChatRequest r, CancellationToken _) =>
+            {
+                offered = r.Tools!.Select(t => t.Name).ToList();
+                return Ok("fine");
+            });
+
+        var loop = new AiMcpToolCallingLoop(
+            bridge.Object,
+            Options.Create(new AiMcpBridgeOptions { Enabled = true, MaxToolRounds = 3, CallTimeoutMs = 5_000 }),
+            new McpExecutionAmbient(),
+            NullLogger<AiMcpToolCallingLoop>.Instance,
+            router);
+
+        await loop.RunAsync(provider.Object, Tenant, "m", "https://x",
+            [new AiChatMessageDto("user", "q")], new List<string>(), allowWrites: false);
+
+        offered.Should().Contain("fake_read").And.NotContain("fake_write");
+    }
+
+    [Fact]
+    public void Company_comes_from_the_login_unless_a_super_admin_names_one()
+    {
+        var admin = new AiToolExecutionContext(Tenant, 1, IsPlatformSuperAdmin: false);
+        var superAdmin = new AiToolExecutionContext(Tenant, 1, IsPlatformSuperAdmin: true);
+
+        OnboardingCompany.Resolve(admin, Args(("companyId", 999L))).Should().Be(Tenant, "a model-invented companyId is ignored");
+        OnboardingCompany.Resolve(admin, Args()).Should().Be(Tenant);
+        OnboardingCompany.Resolve(superAdmin, Args(("companyId", 999L))).Should().Be(999);
+        OnboardingCompany.Resolve(superAdmin, Args()).Should().Be(Tenant);
+    }
+
+    [Fact]
+    public async Task Register_tracker_plans_before_writing_and_super_admin_may_target_another_company()
+    {
+        var mediator = new Mock<IMediator>();
+        var tool = new RegisterTrackerTool(
+            mediator.Object,
+            Mock.Of<IDbConnectionFactory>(),
+            Mock.Of<IAiVehicleResolver>(),
+            new AiTurnVehicleTracker(),
+            new AiTurnSuggestedPrompts());
+
+        // Approve path: the command runs with the Super Admin's chosen company.
+        mediator.Setup(m => m.Send(It.IsAny<SheikhTravelSystem.Application.Features.GpsTracking.Trackers.Commands.RegisterTrackerCommand>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ApiResponse<SheikhTravelSystem.Application.Features.GpsTracking.Trackers.TrackerRegisteredDto>.FailResponse("Traccar is not configured."));
+
+        var applied = await tool.ExecuteAsync(
+            new AiToolExecutionContext(Tenant, 1, ConfirmWrite: true, IsPlatformSuperAdmin: true),
+            Args(("companyId", 42L), ("imei", "862292058090598"), ("name", "T1"), ("model", "jimi_gt06"), ("category", "car")));
+
+        applied.Success.Should().BeFalse();
+        applied.Error.Should().Be("Traccar is not configured.");
+        mediator.Verify(m => m.Send(
+            It.Is<SheikhTravelSystem.Application.Features.GpsTracking.Trackers.Commands.RegisterTrackerCommand>(c =>
+                c.Tracker.TargetTenantId == 42 && c.Tracker.UniqueId == "862292058090598"),
+            It.IsAny<CancellationToken>()), Times.Once);
     }
 }

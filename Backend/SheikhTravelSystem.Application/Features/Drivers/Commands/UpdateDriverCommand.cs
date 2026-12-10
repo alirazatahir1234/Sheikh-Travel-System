@@ -22,7 +22,8 @@ public class UpdateDriverCommandValidator : AbstractValidator<UpdateDriverComman
         RuleFor(x => x.Driver.FirstName).NotEmpty().MaximumLength(100);
         RuleFor(x => x.Driver.LastName).NotEmpty().MaximumLength(100);
         RuleFor(x => x.Driver.Phone).NotEmpty().MaximumLength(20);
-        RuleFor(x => x.Driver.Email).NotEmpty().EmailAddress().MaximumLength(200);
+        RuleFor(x => x.Driver.Email).EmailAddress().MaximumLength(200)
+            .When(x => !string.IsNullOrWhiteSpace(x.Driver.Email));
         RuleFor(x => x.Driver.LicenseNumber).NotEmpty().MaximumLength(30);
         RuleFor(x => x.Driver.DateOfBirth)
             .NotNull()

@@ -34,6 +34,9 @@ public sealed class AiMcpToolCallingLoop(
     /// <summary>Mode for a turn that ended with a user-safe tool reason rather than a system failure.</summary>
     internal const string ToolRefusedMode = "mcp+llm_refused";
 
+    /// <summary>Mode for a turn that ended with a plan waiting for the user's approval (same as the keyword path).</summary>
+    internal const string PendingActionMode = "confirm_draft";
+
     internal const string SafeEmptyAfterToolsMessage =
         "I looked that up, but no matching records were returned.";
 
@@ -49,7 +52,8 @@ public sealed class AiMcpToolCallingLoop(
         IReadOnlyList<AiChatMessageDto> seedMessages,
         IList<string> toolsUsed,
         CancellationToken cancellationToken = default,
-        Guid? chatSessionId = null)
+        Guid? chatSessionId = null,
+        bool allowWrites = true)
     {
         if (!IsAvailable || tenantId <= 0)
             return null;
@@ -75,7 +79,7 @@ public sealed class AiMcpToolCallingLoop(
             try
             {
                 result = await RunCoreAsync(
-                    provider, tenantId, modelName, baseUrl, seedMessages, toolsUsed, turnCts.Token);
+                    provider, tenantId, modelName, baseUrl, seedMessages, toolsUsed, turnCts.Token, allowWrites);
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
@@ -115,7 +119,8 @@ public sealed class AiMcpToolCallingLoop(
         string baseUrl,
         IReadOnlyList<AiChatMessageDto> seedMessages,
         IList<string> toolsUsed,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool allowWrites = true)
     {
         IReadOnlyList<AiLlmToolDefinition> mcpTools;
         try
@@ -139,7 +144,7 @@ public sealed class AiMcpToolCallingLoop(
         }
 
         // Backend (C#) GPS tools sit next to the MCP tools; on a name clash the backend tool wins.
-        var backendDefinitions = backendTools?.GetDefinitions() ?? [];
+        var backendDefinitions = backendTools?.GetDefinitions(includeWrites: allowWrites) ?? [];
         if (backendDefinitions.Count > 0)
         {
             var backendNames = new HashSet<string>(backendDefinitions.Select(t => t.Name), StringComparer.OrdinalIgnoreCase);
@@ -332,6 +337,21 @@ public sealed class AiMcpToolCallingLoop(
 
                 var mcpResult = await ExecuteToolBoundedAsync(
                     tenantId, call.Name, args, cancellationToken, isBackendTool);
+
+                if (mcpResult.Success && mcpResult.PendingAction is { } pending)
+                {
+                    // The tool proposed a write. Stop here: the chat shows the plan and the user approves it.
+                    toolsUsed.Add("mcp_tool_loop");
+                    logger.LogInformation(
+                        "AI tool {Tool} proposed a write; waiting for approval correlationId={CorrelationId}",
+                        call.Name, executionAmbient.CorrelationId);
+                    return new AiMcpToolLoopResult(
+                        pending.Summary + "\n\n_Click **Approve & run** or reply **CONFIRM** to apply this change._",
+                        PendingActionMode, lastModel, totalTokens,
+                        HadToolFailures: hadToolFailures, SuccessfulToolCount: successfulToolCount + 1,
+                        PendingAction: pending,
+                        SuggestedPrompts: suggestedPrompts?.Prompts.Count > 0 ? suggestedPrompts.Prompts.ToList() : null);
+                }
 
                 if (mcpResult.Success)
                 {

@@ -29,7 +29,9 @@ public class CreateDriverCommandValidator : AbstractValidator<CreateDriverComman
             .Must(d => d!.Value.Date <= DateTime.UtcNow.Date.AddDays(1))
             .When(x => x.Driver.HireDate.HasValue)
             .WithMessage("Hire date cannot be in the future.");
-        RuleFor(x => x.Driver.Email).NotEmpty().EmailAddress().MaximumLength(200);
+        // Email is optional: many drivers have none. When given it must be a valid address.
+        RuleFor(x => x.Driver.Email).EmailAddress().MaximumLength(200)
+            .When(x => !string.IsNullOrWhiteSpace(x.Driver.Email));
         RuleFor(x => x.Driver.LicenseNumber).NotEmpty().MaximumLength(30);
         RuleFor(x => x.Driver.LicenseExpiryDate).GreaterThan(DateTime.UtcNow)
             .WithMessage("License must not be expired.");

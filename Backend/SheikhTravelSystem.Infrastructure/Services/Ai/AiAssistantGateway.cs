@@ -462,9 +462,10 @@ public sealed class AiAssistantGateway(
             seed.AddRange(assembled.BoundedHistoryMessages);
             seed.Add(new AiChatMessageDto("user", question));
 
+            // The floating assistant has no Approve button, so it never offers write tools.
             var loopResult = await mcpToolLoop.RunAsync(
                 provider, tenantId, modelName, baseUrl, seed, toolsUsed, cancellationToken,
-                chatSessionId: sessionId);
+                chatSessionId: sessionId, allowWrites: false);
             if (loopResult is null || string.IsNullOrWhiteSpace(loopResult.Answer))
                 return null;
 

@@ -76,6 +76,13 @@ public interface IAiCallableTool
     bool RequiresVehicle { get; }
     /// <summary>When true only platform Super Admins see and may invoke this tool.</summary>
     bool SuperAdminOnly => false;
+    /// <summary>
+    /// True for a tool that changes data. It first returns a plan (<see cref="AiToolExecutionResult.PendingConfirmation"/>)
+    /// and writes only when called again with <see cref="AiToolExecutionContext.ConfirmWrite"/>. Hidden from surfaces that cannot approve.
+    /// </summary>
+    bool IsWrite => false;
+    /// <summary>True when a platform Super Admin may pass <c>companyId</c> to act in another company; everyone else gets the login's company.</summary>
+    bool AcceptsTargetCompany => false;
 
     Task<AiToolExecutionResult> ExecuteAsync(
         AiToolExecutionContext context,

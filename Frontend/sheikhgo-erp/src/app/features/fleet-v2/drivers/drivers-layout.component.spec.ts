@@ -63,10 +63,12 @@ describe('DriversLayoutComponent (Add driver and import, as the old driver pages
     await type(f, 'l', 'LHR-D-1');
     await type(f, 'le', '2030-01-31');
     await type(f, 'cnic', '3520212');
+    await type(f, 'em', 'not-an-email');
     save().click();
     f.detectChanges();
     expect(api.createDriver).not.toHaveBeenCalled();
-    expect(problems()).toContain('Email is required');
+    expect(problems()).not.toContain('Email is required');
+    expect(problems()).toContain('Email is not a valid address');
     expect(problems()).toContain('Date of birth is required');
     expect(problems()).toContain('CNIC must be 13 digits');
 

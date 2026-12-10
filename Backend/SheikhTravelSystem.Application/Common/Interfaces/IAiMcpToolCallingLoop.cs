@@ -23,7 +23,9 @@ public interface IAiMcpToolCallingLoop
         IReadOnlyList<AiChatMessageDto> seedMessages,
         IList<string> toolsUsed,
         CancellationToken cancellationToken = default,
-        Guid? chatSessionId = null);
+        Guid? chatSessionId = null,
+        /// <summary>False on surfaces that cannot approve a plan (the floating assistant): write tools are not offered.</summary>
+        bool allowWrites = true);
 }
 
 /// <param name="Answer">Final text for Angular (never includes secrets / exception internals).</param>
@@ -43,4 +45,6 @@ public record AiMcpToolLoopResult(
     bool HadToolFailures = false,
     int SuccessfulToolCount = 0,
     object? StructuredData = null,
-    IReadOnlyList<string>? SuggestedPrompts = null);
+    IReadOnlyList<string>? SuggestedPrompts = null,
+    /// <summary>A write the model proposed; the chat saves it and shows Approve. Mode is <c>confirm_draft</c>.</summary>
+    AiPendingToolDto? PendingAction = null);

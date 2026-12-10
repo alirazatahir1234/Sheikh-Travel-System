@@ -59,7 +59,6 @@ export function parseDriverImportRecords(records: Record<string, unknown>[]): Pa
     if (!firstName) messages.push('First name is required.');
     if (!lastName) messages.push('Last name is required.');
     if (!phone) messages.push('Phone is required.');
-    if (!email) messages.push('Email is required.');
     if (!licenseNumber) messages.push('License number is required.');
     if (!licenseExpiry) messages.push('License expiry date is required (YYYY-MM-DD).');
     if (!dob) messages.push('Date of birth is required (YYYY-MM-DD).');
@@ -73,7 +72,7 @@ export function parseDriverImportRecords(records: Record<string, unknown>[]): Pa
           firstName,
           lastName,
           phone,
-          email,
+          email: email || null,
           licenseNumber,
           licenseExpiryDate: licenseExpiry!.toISOString(),
           dateOfBirth: dob!.toISOString(),

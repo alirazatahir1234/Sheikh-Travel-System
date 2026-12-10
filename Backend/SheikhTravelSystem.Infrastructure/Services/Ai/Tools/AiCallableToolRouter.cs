@@ -28,10 +28,11 @@ public sealed class AiCallableToolRouter(
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly IReadOnlyList<IAiCallableTool> _tools = tools.ToList();
 
-    /// <summary>Schemas for the tools this caller has permission to use.</summary>
-    public IReadOnlyList<AiLlmToolDefinition> GetDefinitions()
+    /// <summary>Schemas for the tools this caller has permission to use. Write tools only where a plan can be approved.</summary>
+    public IReadOnlyList<AiLlmToolDefinition> GetDefinitions(bool includeWrites = true)
         => _tools
             .Where(t => (!t.SuperAdminOnly || currentUser.IsPlatformSuperAdmin)
+                        && (includeWrites || !t.IsWrite)
                         && currentUser.HasPermission(t.RequiredPermission))
             .Select(t => new AiLlmToolDefinition(t.Name, t.Description, t.ParametersSchema))
             .ToList();
@@ -40,17 +41,20 @@ public sealed class AiCallableToolRouter(
         => !string.IsNullOrWhiteSpace(toolName)
            && _tools.Any(t => t.Name.Equals(toolName, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>True only when the caller is Platform Super Admin invoking a SuperAdminOnly tool that targets a chosen companyId.</summary>
+    /// <summary>True only when the caller is Platform Super Admin invoking a tool that may target a chosen companyId.</summary>
     public bool AllowsTargetCompany(string? toolName)
         => currentUser.IsPlatformSuperAdmin
            && !string.IsNullOrWhiteSpace(toolName)
-           && _tools.Any(t => t.SuperAdminOnly && t.Name.Equals(toolName, StringComparison.OrdinalIgnoreCase));
+           && _tools.Any(t => (t.SuperAdminOnly || t.AcceptsTargetCompany)
+                              && t.Name.Equals(toolName, StringComparison.OrdinalIgnoreCase));
 
+    /// <param name="confirmWrite">True when the user approved this tool's plan: the tool writes now.</param>
     public async Task<McpToolCallResult> CallAsync(
         int tenantId,
         string toolName,
         IReadOnlyDictionary<string, object?> arguments,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool confirmWrite = false)
     {
         var tool = _tools.FirstOrDefault(t => t.Name.Equals(toolName, StringComparison.OrdinalIgnoreCase));
         if (tool is null)
@@ -85,12 +89,22 @@ public sealed class AiCallableToolRouter(
             var context = new AiToolExecutionContext(
                 tenantId,
                 currentUser.UserId ?? 0,
+                AllowWriteTools: tool.IsWrite,
+                ConfirmWrite: confirmWrite && tool.IsWrite,
+                CanExecuteWrite: tool.IsWrite,
                 IsPlatformSuperAdmin: currentUser.IsPlatformSuperAdmin,
                 VehicleId: vehicleId);
 
             var result = await tool.ExecuteAsync(context, args, cancellationToken);
             var outcome = result.Success
-                ? new McpToolCallResult(true, tool.Name, Serialize(result))
+                ? result.PendingConfirmation
+                    // A plan, not a write: the chat saves it and asks the user to approve.
+                    ? new McpToolCallResult(true, tool.Name, Serialize(result),
+                        PendingAction: new AiPendingToolDto(
+                            tool.Name,
+                            JsonSerializer.Serialize(result.Data ?? new { }, JsonOptions),
+                            result.Summary))
+                    : new McpToolCallResult(true, tool.Name, Serialize(result))
                 : Fail(tool.Name, result.Error ?? "The data could not be read.");
             return await LogAndReturnAsync(tenantId, tool.Name, args, sw, correlationId, outcome, cancellationToken);
         }

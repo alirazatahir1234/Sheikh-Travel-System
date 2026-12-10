@@ -502,7 +502,10 @@ public sealed class NearestVehiclesTool(
     }
 }
 
-/// <summary>Super Admin only: Register a new GPS tracker in SheikhGo ERP and Traccar (no auto-populated defaults).</summary>
+/// <summary>
+/// Register a new GPS tracker in SheikhGo ERP and Traccar (no auto-populated defaults). Shows a plan
+/// first; the tracker is created only when the user approves. Super Admin may target another company.
+/// </summary>
 public sealed class RegisterTrackerTool(
     IMediator mediator,
     IDbConnectionFactory dbFactory,
@@ -515,15 +518,17 @@ public sealed class RegisterTrackerTool(
 
     public string Name => "register_tracker";
     public string Description =>
-        "Super Admin only. Step 4 of guided tracker onboarding: register a GPS tracker in SheikhGo ERP and Traccar. " +
-        "NEVER auto-populate or guess companyId, name, model, or category — ask the user to select/provide them explicitly if missing.";
+        "Step 4 of guided tracker onboarding: register a GPS tracker in SheikhGo ERP and Traccar. Shows a plan the user must approve first. " +
+        "NEVER auto-populate or guess name, model, or category — ask the user to select/provide them explicitly if missing. " +
+        "companyId is only for Super Admins; other users always register in their own company.";
     public string RequiredPermission => GpsPermissions.DeviceManage;
     public bool TakesVehicle => false;
     public bool RequiresVehicle => false;
-    public bool SuperAdminOnly => true;
+    public bool IsWrite => true;
+    public bool AcceptsTargetCompany => true;
     public object ParametersSchema => GpsToolSchemas.Object(new()
     {
-        ["companyId"] = new Dictionary<string, object> { ["type"] = "integer", ["description"] = "Selected company (tenant) ID from onboarding_list_companies." },
+        ["companyId"] = new Dictionary<string, object> { ["type"] = "integer", ["description"] = "Super Admin only: selected company (tenant) ID from onboarding_list_companies." },
         ["imei"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "15-digit IMEI number from the tracker label." },
         ["name"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Tracker display name provided by the user (e.g. 'Jimi VG03 #12')." },
         ["model"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Tracker model selected by the user: jimi_vg03, jimi_gt06, jimi_ev26r, teltonika_fmb920, teltonika_fmb140, teltonika_fmb001, teltonika_fmc001, concox_gt06n, queclink_gv75." },
@@ -534,15 +539,12 @@ public sealed class RegisterTrackerTool(
         ["phone"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Optional SIM phone number installed in the tracker." },
         ["supportsEngineCutoff"] = new Dictionary<string, object> { ["type"] = "boolean", ["description"] = "Optional: true if a remote engine cutoff relay is wired." },
         ["relayOutput"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Relay output if supportsEngineCutoff is true (e.g. OUT1)." }
-    }, "companyId", "imei", "name", "model", "category");
+    }, "imei", "name", "model", "category");
 
     public async Task<AiToolExecutionResult> ExecuteAsync(
         AiToolExecutionContext context, IReadOnlyDictionary<string, object?> args, CancellationToken cancellationToken = default)
     {
-        if (!context.IsPlatformSuperAdmin)
-            return new AiToolExecutionResult(Name, false, string.Empty, Error: "Restricted to Super Admin only.");
-
-        var companyId = AiToolArgs.Int(args, "companyId", 0, 0, int.MaxValue);
+        var companyId = OnboardingCompany.Resolve(context, args);
         if (companyId <= 0)
         {
             return new AiToolExecutionResult(Name, false, string.Empty,
@@ -642,6 +644,35 @@ public sealed class RegisterTrackerTool(
             SupportsEngineCutoff: supportsCutoff,
             RelayOutput: relayOutput,
             TargetTenantId: companyId);
+
+        if (!context.ConfirmWrite)
+        {
+            // Plan first: nothing is written to SheikhGo or Traccar until the user approves.
+            var companyName = await OnboardingCompany.NameAsync(dbFactory, companyId, cancellationToken);
+            if (companyName is null)
+                return new AiToolExecutionResult(Name, false, string.Empty, Error: $"Company {companyId} was not found.");
+
+            var modelLabel = TrackerCatalog.Models.TryGetValue(modelKey, out var info) ? info.Label : modelKey;
+            var plan = $"Register tracker **{dto.Name}** (IMEI {dto.UniqueId}, {modelLabel}, {category}) in **{companyName}**" +
+                       (vehicleId is int v ? $", installed on vehicle #{v}" : ", not linked to a vehicle yet") +
+                       (driverId is int dr ? $", driver #{dr}" : "") +
+                       (supportsCutoff ? $", engine cutoff on {relayOutput}" : "") +
+                       ". It is created in SheikhGo and Traccar on approval.";
+            guided?.SetTask(TrackerOnboardingFlow.At(TrackerOnboardingFlow.Tracker));
+            return new AiToolExecutionResult(Name, true, plan, new
+            {
+                companyId,
+                imei = dto.UniqueId,
+                name = dto.Name,
+                model = modelKey,
+                category,
+                vehicleId,
+                driverId,
+                phone = dto.Phone,
+                supportsEngineCutoff = supportsCutoff,
+                relayOutput
+            }, PendingConfirmation: true);
+        }
 
         var response = await mediator.Send(new RegisterTrackerCommand(dto), cancellationToken);
         if (!response.Success || response.Data is null)

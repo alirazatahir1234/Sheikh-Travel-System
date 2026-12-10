@@ -464,9 +464,10 @@ public class AiAssistantGatewayTests
                 It.IsAny<IReadOnlyList<AiChatMessageDto>>(),
                 It.IsAny<IList<string>>(),
                 It.IsAny<CancellationToken>(),
-                It.IsAny<Guid?>()))
-            .Callback<IAiProvider, int, string, string, IReadOnlyList<AiChatMessageDto>, IList<string>, CancellationToken, Guid?>(
-                (_, _, _, _, _, toolsUsed, _, _) =>
+                It.IsAny<Guid?>(),
+                It.IsAny<bool>()))
+            .Callback<IAiProvider, int, string, string, IReadOnlyList<AiChatMessageDto>, IList<string>, CancellationToken, Guid?, bool>(
+                (_, _, _, _, _, toolsUsed, _, _, _) =>
                 {
                     toolsUsed.Add("mcp:list_vehicles");
                     toolsUsed.Add("mcp_tool_loop");
@@ -508,7 +509,8 @@ public class AiAssistantGatewayTests
             It.IsAny<IReadOnlyList<AiChatMessageDto>>(),
             It.IsAny<IList<string>>(),
             It.IsAny<CancellationToken>(),
-            It.IsAny<Guid?>()), Times.Once);
+            It.IsAny<Guid?>(),
+            false), Times.Once);
     }
 
     [Fact]
@@ -643,7 +645,8 @@ public class AiAssistantGatewayTests
                 It.IsAny<IReadOnlyList<AiChatMessageDto>>(),
                 It.IsAny<IList<string>>(),
                 It.IsAny<CancellationToken>(),
-                It.IsAny<Guid?>()))
+                It.IsAny<Guid?>(),
+                It.IsAny<bool>()))
             .ReturnsAsync((AiMcpToolLoopResult?)null);
         return m.Object;
     }

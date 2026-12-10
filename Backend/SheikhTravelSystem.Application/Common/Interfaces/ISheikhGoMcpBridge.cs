@@ -45,4 +45,9 @@ public record McpToolCallResult(
     /// permission) and may be shown to the user as-is. False for exception text and anything else
     /// that must stay internal.
     /// </summary>
-    bool UserSafeError = false);
+    bool UserSafeError = false,
+    /// <summary>Set when the tool returned a plan that needs the user's approval instead of writing.</summary>
+    AiPendingToolDto? PendingAction = null);
+
+/// <summary>A write a backend tool proposed; saved as a pending action and re-run on approve with the same arguments.</summary>
+public record AiPendingToolDto(string ToolName, string ArgsJson, string Summary);

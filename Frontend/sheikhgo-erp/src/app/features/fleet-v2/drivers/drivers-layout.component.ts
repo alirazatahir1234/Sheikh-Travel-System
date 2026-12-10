@@ -35,8 +35,8 @@ export function driverFormProblems(name: string, d: DriverProfileData, todayIso:
   if (!name.trim()) p.push('Full name is required.');
   if (!d.phone?.trim()) p.push('Phone is required.');
   else if (!PHONE.test(d.phone.trim())) p.push('Phone must be a phone number (digits, +, spaces or dashes).');
-  if (!d.email?.trim()) p.push('Email is required.');
-  else if (!EMAIL.test(d.email.trim())) p.push('Email is not a valid address.');
+  // Email is optional (many drivers have none); when given it must be a valid address.
+  if (d.email?.trim() && !EMAIL.test(d.email.trim())) p.push('Email is not a valid address.');
   if (!d.dateOfBirth || !DAY.test(d.dateOfBirth)) p.push('Date of birth is required (YYYY-MM-DD).');
   else if (d.dateOfBirth > adultBornBy(todayIso)) p.push('Driver must be at least 18 years old.');
   if (d.cnic?.trim() && !CNIC.test(d.cnic.trim())) p.push('CNIC must be 13 digits, e.g. 35202-1234567-1.');

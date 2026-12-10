@@ -29,7 +29,8 @@ public sealed class AiChatGateway(
     IAiConversationMemoryService conversationMemory,
     IAiConversationContextBuilder contextBuilder,
     IMcpExecutionAmbient executionAmbient,
-    ILogger<AiChatGateway> logger) : IAiChatGateway
+    ILogger<AiChatGateway> logger,
+    Tools.AiCallableToolRouter? backendTools = null) : IAiChatGateway
 {
     private static readonly TimeSpan PendingTtl = TimeSpan.FromMinutes(15);
 
@@ -214,6 +215,14 @@ public sealed class AiChatGateway(
                         model = mcpTurn.Model;
                         if (mcpTurn.SuggestedPrompts is { Count: > 0 })
                             turnSuggestions = mcpTurn.SuggestedPrompts;
+                        if (mcpTurn.PendingAction is { } proposed)
+                        {
+                            // A backend tool proposed a write: save it so Approve re-runs it with ConfirmWrite.
+                            pendingAction = await SavePendingActionAsync(
+                                sessionId, tenantId, userId, proposed.ToolName, proposed.ArgsJson, proposed.Summary, cancellationToken);
+                            tools.Add("pending_confirm");
+                            tools.Add(proposed.ToolName);
+                        }
                         await aiManagement.RecordUsageAsync(
                             tenantId, "chat", provider.ProviderName,
                             mcpTurn.Tokens, costUsd: 0, cancellationToken);
@@ -452,16 +461,34 @@ public sealed class AiChatGateway(
                 "confirm_failed", ["confirm_failed"]);
         }
 
-        JsonElement? args = null;
-        if (!string.IsNullOrWhiteSpace(pending.ArgsJson))
+        AiToolExecutionResult result;
+        if (backendTools?.Handles(pending.ToolName) == true)
         {
-            using var doc = JsonDocument.Parse(pending.ArgsJson);
-            args = doc.RootElement.Clone();
-        }
+            // A plan from a model-called backend tool: re-run it with the saved arguments and ConfirmWrite.
+            if (!AiMcpToolCallingLoop.TryParseToolArguments(pending.ArgsJson, out var toolArgs, out var parseError))
+            {
+                await ClearPendingActionAsync(sessionId, cancellationToken);
+                return ($"Could not apply **{pending.ToolName}**: {parseError}", "confirm_failed", [pending.ToolName, "confirm_failed"]);
+            }
 
-        var ctx = new AiToolExecutionContext(
-            tenantId, userId, AllowWriteTools: true, ConfirmWrite: true, CanExecuteWrite: CanExecuteWrite);
-        var result = await toolEngine.ExecuteAsync(pending.ToolName, ctx, args, cancellationToken);
+            var applied = await backendTools.CallAsync(tenantId, pending.ToolName, toolArgs, cancellationToken, confirmWrite: true);
+            result = applied.Success
+                ? new AiToolExecutionResult(pending.ToolName, true, SummaryFromToolJson(applied.Content) ?? pending.Summary)
+                : new AiToolExecutionResult(pending.ToolName, false, string.Empty, Error: applied.Error);
+        }
+        else
+        {
+            JsonElement? args = null;
+            if (!string.IsNullOrWhiteSpace(pending.ArgsJson))
+            {
+                using var doc = JsonDocument.Parse(pending.ArgsJson);
+                args = doc.RootElement.Clone();
+            }
+
+            var ctx = new AiToolExecutionContext(
+                tenantId, userId, AllowWriteTools: true, ConfirmWrite: true, CanExecuteWrite: CanExecuteWrite);
+            result = await toolEngine.ExecuteAsync(pending.ToolName, ctx, args, cancellationToken);
+        }
         await ClearPendingActionAsync(sessionId, cancellationToken);
 
         if (!result.Success)
@@ -471,6 +498,26 @@ public sealed class AiChatGateway(
         }
 
         return ($"✓ {result.Summary}", "confirm_executed", [pending.ToolName, "confirm_executed"]);
+    }
+
+    /// <summary>The router serialises a tool result as <c>{ summary, data }</c>; the summary is what the user reads.</summary>
+    private static string? SummaryFromToolJson(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+            return null;
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            return doc.RootElement.ValueKind == JsonValueKind.Object
+                   && doc.RootElement.TryGetProperty("summary", out var s)
+                   && s.ValueKind == JsonValueKind.String
+                ? s.GetString()
+                : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     private async Task<AiPendingActionDto> SavePendingActionAsync(

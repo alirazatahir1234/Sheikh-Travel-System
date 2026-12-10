@@ -1,12 +1,69 @@
+using System.Globalization;
 using Dapper;
+using FluentValidation;
+using MediatR;
 using SheikhTravelSystem.Application.Common;
+using SheikhTravelSystem.Application.Common.Exceptions;
 using SheikhTravelSystem.Application.Common.Interfaces;
 using SheikhTravelSystem.Application.Common.Interfaces.Repositories;
+using SheikhTravelSystem.Application.Features.Drivers.Commands;
 using SheikhTravelSystem.Application.Features.Drivers.DTOs;
+using SheikhTravelSystem.Application.Features.Vehicles.Commands;
 using SheikhTravelSystem.Application.Features.Vehicles.DTOs;
 using SheikhTravelSystem.Domain.Enums;
 
 namespace SheikhTravelSystem.Infrastructure.Services.Ai.Tools;
+
+/// <summary>
+/// Which company an onboarding tool acts in: a platform Super Admin may name one with
+/// <c>companyId</c>; everyone else always gets the company from the login. A <c>companyId</c>
+/// the model invents for a normal user is ignored, never trusted.
+/// </summary>
+internal static class OnboardingCompany
+{
+    public static int Resolve(AiToolExecutionContext context, IReadOnlyDictionary<string, object?> args)
+    {
+        if (context.IsPlatformSuperAdmin)
+        {
+            var requested = AiToolArgs.Int(args, "companyId", 0, 0, int.MaxValue);
+            if (requested > 0)
+                return requested;
+        }
+        return context.TenantId;
+    }
+
+    public static async Task<string?> NameAsync(IDbConnectionFactory dbFactory, int companyId, CancellationToken ct)
+    {
+        using var connection = dbFactory.CreateConnection();
+        return await connection.ExecuteScalarAsync<string?>(new CommandDefinition(
+            "SELECT TOP 1 Name FROM Tenants WHERE Id = @Id AND IsActive = 1",
+            new { Id = companyId }, cancellationToken: ct));
+    }
+
+    /// <summary>Commands read the tenant from <see cref="ITenantContext"/>; point it at the target company for this write.</summary>
+    public static void EnterCompany(ITenantContext tenantContext, int companyId)
+    {
+        if (tenantContext.TenantId != companyId)
+            tenantContext.SetTenant(companyId);
+    }
+
+    public static DateTime? Date(IReadOnlyDictionary<string, object?> args, string key)
+    {
+        var text = AiToolArgs.Text(args, key);
+        if (text is null) return null;
+        return DateTime.TryParse(text, CultureInfo.InvariantCulture,
+            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var d) ? d : null;
+    }
+
+    public static string CompanyLabel(string? name, int companyId) => name ?? $"company {companyId}";
+
+    /// <summary>The command validator's messages, one line, without FluentValidation's "Validation failed:" wrapper.</summary>
+    public static string ValidationText(ValidationException ex)
+    {
+        var messages = ex.Errors?.Select(e => e.ErrorMessage).Where(m => !string.IsNullOrWhiteSpace(m)).Distinct().ToList() ?? [];
+        return messages.Count > 0 ? string.Join(" ", messages) : ex.Message;
+    }
+}
 
 /// <summary>Step 1 (Super Admin only): List active companies so the user can pick one.</summary>
 public sealed class OnboardingListCompaniesTool(
@@ -67,7 +124,7 @@ public sealed class OnboardingListCompaniesTool(
     private sealed record CompanyRow(int Id, string Name, string? Code, string? TenantType, bool IsActive);
 }
 
-/// <summary>Step 2a (Super Admin only): List vehicles in the selected company.</summary>
+/// <summary>Step 2a: List vehicles in the company (Super Admin may name one; others see their own).</summary>
 public sealed class OnboardingListVehiclesTool(
     IDbConnectionFactory dbFactory,
     AiTurnSuggestedPrompts suggestedPrompts,
@@ -75,24 +132,22 @@ public sealed class OnboardingListVehiclesTool(
 {
     public string Name => "onboarding_list_vehicles";
     public string Description =>
-        "Super Admin only. Step 2 of guided tracker onboarding: list vehicles for the selected companyId so the user can pick an existing vehicle or choose to register a new one.";
-    public string RequiredPermission => GpsPermissions.DeviceManage;
+        "Step 2 of guided tracker onboarding: list the company's vehicles so the user can pick an existing vehicle or choose to register a new one. " +
+        "companyId is only for Super Admins; other users always get their own company.";
+    public string RequiredPermission => FleetPermissions.VehicleView;
     public bool TakesVehicle => false;
     public bool RequiresVehicle => false;
-    public bool SuperAdminOnly => true;
+    public bool AcceptsTargetCompany => true;
     public object ParametersSchema => GpsToolSchemas.Object(new()
     {
-        ["companyId"] = new Dictionary<string, object> { ["type"] = "integer", ["description"] = "Selected company (tenant) ID." },
+        ["companyId"] = new Dictionary<string, object> { ["type"] = "integer", ["description"] = "Super Admin only: selected company (tenant) ID." },
         ["search"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Optional plate or vehicle name filter." }
-    }, "companyId");
+    });
 
     public async Task<AiToolExecutionResult> ExecuteAsync(
         AiToolExecutionContext context, IReadOnlyDictionary<string, object?> args, CancellationToken cancellationToken = default)
     {
-        if (!context.IsPlatformSuperAdmin)
-            return new AiToolExecutionResult(Name, false, string.Empty, Error: "Restricted to Super Admin only.");
-
-        var companyId = AiToolArgs.Int(args, "companyId", 0, 0, int.MaxValue);
+        var companyId = OnboardingCompany.Resolve(context, args);
         if (companyId <= 0)
             return new AiToolExecutionResult(Name, true, "Company selection is required first. Call onboarding_list_companies and ask the user to select a company.",
                 new { needsInput = true, missingFields = new[] { "companyId" } });
@@ -148,38 +203,49 @@ public sealed class OnboardingListVehiclesTool(
     private sealed record VehicleRow(int Id, string Name, string RegistrationNumber, string? VehicleType, int Status, bool IsActive, bool HasTracker);
 }
 
-/// <summary>Step 2b (Super Admin only): Create a new vehicle in the selected company (no auto-populated guesses).</summary>
+/// <summary>
+/// Step 2b: Register a vehicle. Shows a plan first; on approve it runs <see cref="CreateVehicleCommand"/>,
+/// so the same validation and audit as the Vehicles screen apply.
+/// </summary>
 public sealed class OnboardingCreateVehicleTool(
+    IMediator mediator,
     IVehicleRepository vehicleRepository,
+    ITenantContext tenantContext,
     IDbConnectionFactory dbFactory,
     AiTurnSuggestedPrompts suggestedPrompts,
     AiTurnGuidedFlow? guided = null) : IAiCallableTool
 {
+    public const int DefaultSeats = 4;
+    public const decimal DefaultFuelAverage = 10m;
+
     public string Name => "onboarding_create_vehicle";
     public string Description =>
-        "Super Admin only. Register a new vehicle in the selected company. Never guess or auto-populate plateNumber, name, or vehicleType — ask the user for any missing value first.";
-    public string RequiredPermission => GpsPermissions.DeviceManage;
+        "Register a new vehicle in the company. Shows a plan the user must approve before anything is created. " +
+        "Never guess or auto-populate plateNumber, name, or vehicleType — ask the user for any missing value first. " +
+        "companyId is only for Super Admins; other users always register in their own company.";
+    public string RequiredPermission => FleetPermissions.VehicleCreate;
     public bool TakesVehicle => false;
     public bool RequiresVehicle => false;
-    public bool SuperAdminOnly => true;
+    public bool IsWrite => true;
+    public bool AcceptsTargetCompany => true;
     public object ParametersSchema => GpsToolSchemas.Object(new()
     {
-        ["companyId"] = new Dictionary<string, object> { ["type"] = "integer", ["description"] = "Target company (tenant) ID." },
+        ["companyId"] = new Dictionary<string, object> { ["type"] = "integer", ["description"] = "Super Admin only: target company (tenant) ID." },
         ["name"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Vehicle display name provided by the user (e.g. 'Toyota Corolla GLi' or 'Hino 500')." },
         ["plateNumber"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Registration / plate number provided by the user (e.g. 'LEA-2024')." },
         ["vehicleType"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Vehicle type selected by the user: Car, Bus, Truck, Van, Motorcycle, or Other." },
         ["make"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Optional manufacturer name." },
         ["model"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Optional model name." },
-        ["year"] = new Dictionary<string, object> { ["type"] = "integer", ["description"] = "Optional model year (1950-next year)." }
-    }, "companyId", "name", "plateNumber", "vehicleType");
+        ["year"] = new Dictionary<string, object> { ["type"] = "integer", ["description"] = "Optional model year (1950-next year)." },
+        ["color"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Optional colour." },
+        ["seatingCapacity"] = new Dictionary<string, object> { ["type"] = "integer", ["description"] = "Optional seats (default 4)." },
+        ["fuelAverage"] = new Dictionary<string, object> { ["type"] = "number", ["description"] = "Optional fuel average in km per litre (default 10)." }
+    }, "name", "plateNumber", "vehicleType");
 
     public async Task<AiToolExecutionResult> ExecuteAsync(
         AiToolExecutionContext context, IReadOnlyDictionary<string, object?> args, CancellationToken cancellationToken = default)
     {
-        if (!context.IsPlatformSuperAdmin)
-            return new AiToolExecutionResult(Name, false, string.Empty, Error: "Restricted to Super Admin only.");
-
-        var companyId = AiToolArgs.Int(args, "companyId", 0, 0, int.MaxValue);
+        var companyId = OnboardingCompany.Resolve(context, args);
         var name = AiToolArgs.Text(args, "name");
         var plate = AiToolArgs.Text(args, "plateNumber") ?? AiToolArgs.Text(args, "registrationNumber");
         var vehicleType = AiToolArgs.Text(args, "vehicleType");
@@ -191,32 +257,78 @@ public sealed class OnboardingCreateVehicleTool(
                 guided?.SetChoices(TrackerOnboardingFlow.VehicleTypeChoices());
             guided?.SetTask(TrackerOnboardingFlow.At(TrackerOnboardingFlow.Vehicle));
             return new AiToolExecutionResult(Name, true,
-                "Company ID, vehicle name, plate number, and vehicle type are all required. Ask the user to provide any missing values explicitly.",
+                "Vehicle name, plate number, and vehicle type are all required. Ask the user to provide any missing values explicitly.",
                 new { needsInput = true, companyId, name, plate, vehicleType });
         }
 
-        using var connection = dbFactory.CreateConnection();
-        var companyExists = await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
-            "SELECT CASE WHEN EXISTS(SELECT 1 FROM Tenants WHERE Id = @Id AND IsActive = 1) THEN 1 ELSE 0 END",
-            new { Id = companyId }, cancellationToken: cancellationToken));
-        if (!companyExists)
+        var companyName = await OnboardingCompany.NameAsync(dbFactory, companyId, cancellationToken);
+        if (companyName is null)
             return new AiToolExecutionResult(Name, false, string.Empty, Error: $"Company {companyId} was not found.");
 
         var normalizedPlate = plate.Trim().ToUpperInvariant();
+        var seats = AiToolArgs.Int(args, "seatingCapacity", DefaultSeats, 1, 100);
+        var fuelAverage = AiToolArgs.Number(args, "fuelAverage") is double f && f > 0 ? (decimal)f : DefaultFuelAverage;
         var dto = new CreateVehicleDto(
             Name: name.Trim(),
             RegistrationNumber: normalizedPlate,
             Model: AiToolArgs.Text(args, "model"),
             Year: args.ContainsKey("year") ? AiToolArgs.Int(args, "year", DateTime.UtcNow.Year, 1950, DateTime.UtcNow.Year + 1) : null,
-            SeatingCapacity: 4,
-            FuelAverage: 10m,
+            SeatingCapacity: seats,
+            FuelAverage: fuelAverage,
             FuelType: FuelType.Petrol,
             CurrentMileage: 0m,
             InsuranceExpiryDate: null,
             Make: AiToolArgs.Text(args, "make"),
+            Color: AiToolArgs.Text(args, "color"),
             VehicleType: vehicleType.Trim());
 
-        var vehicleId = await vehicleRepository.CreateAsync(companyId, dto, saveAsDraft: false, cancellationToken);
+        var label = string.Join(" ", new[] { dto.Make, dto.Model, dto.Year?.ToString(CultureInfo.InvariantCulture) }
+            .Where(s => !string.IsNullOrWhiteSpace(s)));
+        var describe = $"**{dto.RegistrationNumber}** ({dto.Name}{(label.Length > 0 ? ", " + label : "")}, {dto.VehicleType})";
+
+        if (!context.ConfirmWrite)
+        {
+            if (await vehicleRepository.RegistrationExistsAsync(companyId, normalizedPlate, cancellationToken))
+                return new AiToolExecutionResult(Name, false, string.Empty,
+                    Error: $"Vehicle with registration '{normalizedPlate}' already exists in {OnboardingCompany.CompanyLabel(companyName, companyId)}.");
+
+            guided?.SetTask(TrackerOnboardingFlow.At(TrackerOnboardingFlow.Vehicle));
+            return new AiToolExecutionResult(Name, true,
+                $"Register vehicle {describe} in **{companyName}**. Seats {seats}, fuel average {fuelAverage:0.#} km/l (edit later under Vehicles).",
+                new
+                {
+                    companyId,
+                    name = dto.Name,
+                    plateNumber = dto.RegistrationNumber,
+                    vehicleType = dto.VehicleType,
+                    make = dto.Make,
+                    model = dto.Model,
+                    year = dto.Year,
+                    color = dto.Color,
+                    seatingCapacity = seats,
+                    fuelAverage
+                },
+                PendingConfirmation: true);
+        }
+
+        OnboardingCompany.EnterCompany(tenantContext, companyId);
+        int vehicleId;
+        try
+        {
+            var response = await mediator.Send(new CreateVehicleCommand(dto), cancellationToken);
+            if (!response.Success)
+                return new AiToolExecutionResult(Name, false, string.Empty, Error: response.Message);
+            vehicleId = response.Data;
+        }
+        catch (ValidationException ex)
+        {
+            return new AiToolExecutionResult(Name, false, string.Empty, Error: OnboardingCompany.ValidationText(ex));
+        }
+        catch (Exception ex) when (ex is ConflictException or NotFoundException)
+        {
+            return new AiToolExecutionResult(Name, false, string.Empty, Error: ex.Message);
+        }
+
         suggestedPrompts.Set([
             $"List drivers for company {companyId}",
             $"Register a new driver for company {companyId}",
@@ -234,7 +346,7 @@ public sealed class OnboardingCreateVehicleTool(
             new Dictionary<string, string> { [TrackerOnboardingFlow.Vehicle] = dto.RegistrationNumber }));
 
         return new AiToolExecutionResult(Name, true,
-            $"Vehicle '{dto.Name}' ({dto.RegistrationNumber}) registered in company {companyId} with ID {vehicleId}.",
+            $"Vehicle '{dto.Name}' ({dto.RegistrationNumber}) registered in {companyName} with ID {vehicleId}.",
             new
             {
                 step = "2_vehicle_created",
@@ -247,7 +359,7 @@ public sealed class OnboardingCreateVehicleTool(
     }
 }
 
-/// <summary>Step 3a (Super Admin only): List drivers in the selected company.</summary>
+/// <summary>Step 3a: List drivers in the company (Super Admin may name one; others see their own).</summary>
 public sealed class OnboardingListDriversTool(
     IDbConnectionFactory dbFactory,
     AiTurnSuggestedPrompts suggestedPrompts,
@@ -255,23 +367,21 @@ public sealed class OnboardingListDriversTool(
 {
     public string Name => "onboarding_list_drivers";
     public string Description =>
-        "Super Admin only. Step 3 of guided tracker onboarding: list drivers in the selected companyId so the user can pick an existing driver, register a new driver, or skip driver assignment.";
-    public string RequiredPermission => GpsPermissions.DeviceManage;
+        "Step 3 of guided tracker onboarding: list the company's drivers so the user can pick an existing driver, register a new driver, or skip driver assignment. " +
+        "companyId is only for Super Admins; other users always get their own company.";
+    public string RequiredPermission => DriverPermissions.DriverView;
     public bool TakesVehicle => false;
     public bool RequiresVehicle => false;
-    public bool SuperAdminOnly => true;
+    public bool AcceptsTargetCompany => true;
     public object ParametersSchema => GpsToolSchemas.Object(new()
     {
-        ["companyId"] = new Dictionary<string, object> { ["type"] = "integer", ["description"] = "Selected company (tenant) ID." }
-    }, "companyId");
+        ["companyId"] = new Dictionary<string, object> { ["type"] = "integer", ["description"] = "Super Admin only: selected company (tenant) ID." }
+    });
 
     public async Task<AiToolExecutionResult> ExecuteAsync(
         AiToolExecutionContext context, IReadOnlyDictionary<string, object?> args, CancellationToken cancellationToken = default)
     {
-        if (!context.IsPlatformSuperAdmin)
-            return new AiToolExecutionResult(Name, false, string.Empty, Error: "Restricted to Super Admin only.");
-
-        var companyId = AiToolArgs.Int(args, "companyId", 0, 0, int.MaxValue);
+        var companyId = OnboardingCompany.Resolve(context, args);
         if (companyId <= 0)
             return new AiToolExecutionResult(Name, true, "companyId is required. Ask the user which company to list drivers for.",
                 new { needsInput = true, missingFields = new[] { "companyId" } });
@@ -317,71 +427,124 @@ public sealed class OnboardingListDriversTool(
     private sealed record DriverRow(int Id, string FullName, string? Phone, string? LicenseNumber, bool IsActive);
 }
 
-/// <summary>Step 3b (Super Admin only): Create a new driver in the selected company (no auto-populated guesses).</summary>
+/// <summary>
+/// Step 3b: Register a driver. Shows a plan first; on approve it runs <see cref="CreateDriverCommand"/>,
+/// so the same validation (phone format, licence not expired, age 18+) and audit as the Drivers screen apply.
+/// </summary>
 public sealed class OnboardingCreateDriverTool(
+    IMediator mediator,
     IDriverRepository driverRepository,
+    ITenantContext tenantContext,
     IDbConnectionFactory dbFactory,
     AiTurnSuggestedPrompts suggestedPrompts,
     AiTurnGuidedFlow? guided = null) : IAiCallableTool
 {
     public string Name => "onboarding_create_driver";
     public string Description =>
-        "Super Admin only. Register a new driver in the selected company. Never guess or auto-populate firstName, lastName, phone, or licenseNumber — ask the user explicitly.";
-    public string RequiredPermission => GpsPermissions.DeviceManage;
+        "Register a new driver in the company. Shows a plan the user must approve before anything is created. " +
+        "Never guess or auto-populate firstName, lastName, phone, licenseNumber, licenseExpiryDate or dateOfBirth — ask the user explicitly. " +
+        "Email is optional. companyId is only for Super Admins; other users always register in their own company.";
+    public string RequiredPermission => DriverPermissions.DriverCreate;
     public bool TakesVehicle => false;
     public bool RequiresVehicle => false;
-    public bool SuperAdminOnly => true;
+    public bool IsWrite => true;
+    public bool AcceptsTargetCompany => true;
     public object ParametersSchema => GpsToolSchemas.Object(new()
     {
-        ["companyId"] = new Dictionary<string, object> { ["type"] = "integer", ["description"] = "Target company (tenant) ID." },
+        ["companyId"] = new Dictionary<string, object> { ["type"] = "integer", ["description"] = "Super Admin only: target company (tenant) ID." },
         ["firstName"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Driver first name." },
         ["lastName"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Driver last name." },
         ["phone"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Driver phone number." },
         ["licenseNumber"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Driving license number." },
+        ["licenseExpiryDate"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Licence expiry date, YYYY-MM-DD (must be in the future)." },
+        ["dateOfBirth"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Date of birth, YYYY-MM-DD (driver must be 18 or older)." },
+        ["email"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Optional email address." },
         ["cnic"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Optional CNIC." }
-    }, "companyId", "firstName", "lastName", "phone", "licenseNumber");
+    }, "firstName", "lastName", "phone", "licenseNumber", "licenseExpiryDate", "dateOfBirth");
 
     public async Task<AiToolExecutionResult> ExecuteAsync(
         AiToolExecutionContext context, IReadOnlyDictionary<string, object?> args, CancellationToken cancellationToken = default)
     {
-        if (!context.IsPlatformSuperAdmin)
-            return new AiToolExecutionResult(Name, false, string.Empty, Error: "Restricted to Super Admin only.");
-
-        var companyId = AiToolArgs.Int(args, "companyId", 0, 0, int.MaxValue);
+        var companyId = OnboardingCompany.Resolve(context, args);
         var firstName = AiToolArgs.Text(args, "firstName");
         var lastName = AiToolArgs.Text(args, "lastName");
         var phone = AiToolArgs.Text(args, "phone");
         var licenseNumber = AiToolArgs.Text(args, "licenseNumber");
+        var licenseExpiry = OnboardingCompany.Date(args, "licenseExpiryDate");
+        var dateOfBirth = OnboardingCompany.Date(args, "dateOfBirth");
 
         if (companyId <= 0 || string.IsNullOrWhiteSpace(firstName) || string.IsNullOrWhiteSpace(lastName)
-            || string.IsNullOrWhiteSpace(phone) || string.IsNullOrWhiteSpace(licenseNumber))
+            || string.IsNullOrWhiteSpace(phone) || string.IsNullOrWhiteSpace(licenseNumber)
+            || licenseExpiry is null || dateOfBirth is null)
         {
             return new AiToolExecutionResult(Name, true,
-                "Company ID, first name, last name, phone, and license number are required. Ask the user to provide any missing details explicitly.",
-                new { needsInput = true, companyId, firstName, lastName, phone, licenseNumber });
+                "First name, last name, phone, license number, license expiry date and date of birth (YYYY-MM-DD) are required. Ask the user to provide any missing details explicitly.",
+                new { needsInput = true, companyId, firstName, lastName, phone, licenseNumber, licenseExpiryDate = licenseExpiry, dateOfBirth });
         }
 
-        using var connection = dbFactory.CreateConnection();
-        var companyExists = await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
-            "SELECT CASE WHEN EXISTS(SELECT 1 FROM Tenants WHERE Id = @Id AND IsActive = 1) THEN 1 ELSE 0 END",
-            new { Id = companyId }, cancellationToken: cancellationToken));
-        if (!companyExists)
+        var companyName = await OnboardingCompany.NameAsync(dbFactory, companyId, cancellationToken);
+        if (companyName is null)
             return new AiToolExecutionResult(Name, false, string.Empty, Error: $"Company {companyId} was not found.");
 
+        var email = AiToolArgs.Text(args, "email");
         var dto = new CreateDriverDto(
             FirstName: firstName.Trim(),
             LastName: lastName.Trim(),
             Phone: phone.Trim(),
             LicenseNumber: licenseNumber.Trim(),
-            LicenseExpiryDate: DateTime.UtcNow.AddYears(2),
+            LicenseExpiryDate: licenseExpiry.Value,
+            Email: string.IsNullOrWhiteSpace(email) ? null : email.Trim(),
+            DateOfBirth: dateOfBirth.Value,
             CNIC: AiToolArgs.Text(args, "cnic"));
+        var fullName = $"{dto.FirstName} {dto.LastName}".Trim();
 
-        var fullName = string.IsNullOrWhiteSpace(dto.LastName)
-            ? dto.FirstName
-            : $"{dto.FirstName} {dto.LastName}";
-        var driverCode = $"DRV-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}";
-        var driverId = await driverRepository.CreateAsync(
-            companyId, dto, fullName, driverCode, cancellationToken);
+        if (!context.ConfirmWrite)
+        {
+            var availability = await driverRepository.CheckAvailabilityAsync(
+                companyId, dto.Phone, dto.Email, dto.LicenseNumber, null, cancellationToken);
+            if (!availability.PhoneAvailable)
+                return new AiToolExecutionResult(Name, false, string.Empty, Error: $"A driver with phone {dto.Phone} already exists in {companyName}.");
+            if (!availability.LicenseAvailable)
+                return new AiToolExecutionResult(Name, false, string.Empty, Error: $"A driver with licence {dto.LicenseNumber} already exists in {companyName}.");
+            if (dto.Email is not null && !availability.EmailAvailable)
+                return new AiToolExecutionResult(Name, false, string.Empty, Error: $"A driver with email {dto.Email} already exists in {companyName}.");
+
+            guided?.SetTask(TrackerOnboardingFlow.At(TrackerOnboardingFlow.Driver));
+            return new AiToolExecutionResult(Name, true,
+                $"Register driver **{fullName}** in **{companyName}**: phone {dto.Phone}, licence {dto.LicenseNumber} (expires {dto.LicenseExpiryDate:yyyy-MM-dd})" +
+                $"{(dto.Email is null ? "" : ", email " + dto.Email)}.",
+                new
+                {
+                    companyId,
+                    firstName = dto.FirstName,
+                    lastName = dto.LastName,
+                    phone = dto.Phone,
+                    licenseNumber = dto.LicenseNumber,
+                    licenseExpiryDate = dto.LicenseExpiryDate.ToString("yyyy-MM-dd"),
+                    dateOfBirth = dto.DateOfBirth?.ToString("yyyy-MM-dd"),
+                    email = dto.Email,
+                    cnic = dto.CNIC
+                },
+                PendingConfirmation: true);
+        }
+
+        OnboardingCompany.EnterCompany(tenantContext, companyId);
+        int driverId;
+        try
+        {
+            var response = await mediator.Send(new CreateDriverCommand(dto), cancellationToken);
+            if (!response.Success)
+                return new AiToolExecutionResult(Name, false, string.Empty, Error: response.Message);
+            driverId = response.Data;
+        }
+        catch (ValidationException ex)
+        {
+            return new AiToolExecutionResult(Name, false, string.Empty, Error: OnboardingCompany.ValidationText(ex));
+        }
+        catch (Exception ex) when (ex is ConflictException or NotFoundException)
+        {
+            return new AiToolExecutionResult(Name, false, string.Empty, Error: ex.Message);
+        }
 
         suggestedPrompts.Set([
             "Model: jimi_vg03",
@@ -395,7 +558,7 @@ public sealed class OnboardingCreateDriverTool(
             new Dictionary<string, string> { [TrackerOnboardingFlow.Driver] = fullName }));
 
         return new AiToolExecutionResult(Name, true,
-            $"Driver '{fullName}' registered in company {companyId} with ID {driverId}. Now ask for tracker IMEI, tracker name, model, and category.",
+            $"Driver '{fullName}' registered in {companyName} with ID {driverId}. Now ask for tracker IMEI, tracker name, model, and category.",
             new
             {
                 step = "3_driver_created",

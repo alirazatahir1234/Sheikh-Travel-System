@@ -109,15 +109,24 @@ public class CreateDriverCommandValidatorTests
             e.ErrorMessage.Contains("18", StringComparison.OrdinalIgnoreCase));
     }
 
-    [Theory]
-    [InlineData("")]
-    [InlineData("not-an-email")]
-    public void Validate_InvalidEmail_ShouldFail(string email)
+    [Fact]
+    public void Validate_InvalidEmail_ShouldFail()
     {
-        var cmd = new CreateDriverCommand(ValidCommand().Driver with { Email = email });
+        var cmd = new CreateDriverCommand(ValidCommand().Driver with { Email = "not-an-email" });
         var result = _validator.Validate(cmd);
         result.IsValid.Should().BeFalse();
         result.Errors.Should().Contain(e => e.PropertyName.Contains("Email"));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Validate_MissingEmail_IsAllowed(string? email)
+    {
+        // Email is optional: many drivers have none.
+        var cmd = new CreateDriverCommand(ValidCommand().Driver with { Email = email });
+        _validator.Validate(cmd).IsValid.Should().BeTrue();
     }
 
     [Fact]
