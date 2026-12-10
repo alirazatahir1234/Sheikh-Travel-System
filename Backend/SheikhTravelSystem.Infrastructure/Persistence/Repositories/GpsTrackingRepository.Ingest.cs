@@ -505,7 +505,8 @@ public sealed partial class GpsTrackingRepository
             return;
 
         await GpsIgnitionAlertDispatch.DispatchAsync(
-            decisionEngine, connection, dto.VehicleId, alertId, dto.Ignition.Value, cancellationToken);
+            decisionEngine, connection, dto.VehicleId, alertId, dto.Ignition.Value, cancellationToken,
+            router: notificationRouter);
     }
 
     private static async Task<int?> ResolveVehicleTenantIdAsync(

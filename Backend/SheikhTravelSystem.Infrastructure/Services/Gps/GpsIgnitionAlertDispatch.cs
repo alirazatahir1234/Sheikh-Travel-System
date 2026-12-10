@@ -52,7 +52,8 @@ public static class GpsIgnitionAlertDispatch
         int vehicleId,
         int alertId,
         bool ignitionOn,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        INotificationRouter? router = null)
     {
         var vehicle = await connection.QueryFirstOrDefaultAsync<(int? TenantId, string? PlateNumber, string? Name)>(
             new CommandDefinition(
@@ -63,6 +64,20 @@ public static class GpsIgnitionAlertDispatch
         if (vehicle.TenantId is null or <= 0)
             return;
 
+        var eventType = ignitionOn ? IgnitionOn : IgnitionOff;
+
+        // On an armed vehicle, Guardian raises a tiered unauthorized-ignition alert that
+        // supersedes this plain "Ignition ON" notification. Asking the router here keeps the
+        // ERP SMS from firing alongside Guardian's. ignition_off always continues (Guardian
+        // uses it only to schedule auto-arm, never to notify). The parameter is optional so
+        // other callers of this static helper keep working until they wire the router too.
+        if (router is not null
+            && await router.ShouldSuppressErpAsync(
+                connection, vehicle.TenantId.Value, vehicleId, eventType, cancellationToken))
+        {
+            return;
+        }
+
         var label = !string.IsNullOrWhiteSpace(vehicle.PlateNumber)
             ? vehicle.PlateNumber.Trim()
             : !string.IsNullOrWhiteSpace(vehicle.Name)
@@ -70,7 +85,7 @@ public static class GpsIgnitionAlertDispatch
                 : $"#{vehicleId}";
 
         await decisionEngine.DispatchIfAllowedAsync(new NotificationDecisionRequest(
-            ignitionOn ? IgnitionOn : IgnitionOff,
+            eventType,
             ignitionOn ? "Ignition ON" : "Ignition OFF",
             ignitionOn
                 ? $"Vehicle {label}: ignition / ACC turned ON."
