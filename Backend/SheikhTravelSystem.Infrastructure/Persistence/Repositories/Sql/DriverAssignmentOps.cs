@@ -98,6 +98,31 @@ internal static class DriverAssignmentOps
             cancellationToken: cancellationToken));
     }
 
+    /// <summary>
+    /// Scheduled assignments whose start has arrived become Active in storage, each with a changelog row.
+    /// Vehicle detail, the driver roster and the driver app only read stored Active rows, so a Scheduled
+    /// row would otherwise never show its driver. Runs across tenants (system job); every row keeps its
+    /// own TenantId. Returns the number of assignments activated.
+    /// </summary>
+    public static async Task<int> ActivateDueScheduledAssignmentsAsync(
+        IDbConnection connection,
+        CancellationToken cancellationToken)
+    {
+        await connection.ExecuteAsync(new CommandDefinition(
+            @"INSERT INTO FleetAssignmentChangelog (TenantId, AssignmentId, OldVehicleId, NewVehicleId,
+                OldDriverId, NewDriverId, ActionType, Reason, CreatedBy, CreatedAt)
+              SELECT TenantId, Id, VehicleId, VehicleId, DriverId, DriverId, N'Activated',
+                     N'Scheduled start reached', N'system', GETUTCDATE()
+              FROM AssignmentHistory
+              WHERE IsDeleted = 0 AND Status = N'Scheduled' AND StartAt <= GETUTCDATE()",
+            cancellationToken: cancellationToken));
+
+        return await connection.ExecuteAsync(new CommandDefinition(
+            @"UPDATE AssignmentHistory SET Status = N'Active', ModifiedAt = GETUTCDATE()
+              WHERE IsDeleted = 0 AND Status = N'Scheduled' AND StartAt <= GETUTCDATE()",
+            cancellationToken: cancellationToken));
+    }
+
     public static async Task EnsureVehicleAvailableForDriverAsync(
         IDbConnection connection,
         int tenantId,

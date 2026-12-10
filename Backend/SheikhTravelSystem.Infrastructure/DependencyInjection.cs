@@ -473,6 +473,7 @@ public static class DependencyInjection
         services.AddHostedService<SheikhTravelSystem.Infrastructure.Services.Subscriptions.SubscriptionLifecycleHostedService>();
         services.AddHostedService<SheikhTravelSystem.Infrastructure.Services.Subscriptions.SubscriptionOutboxDispatcher>();
         services.AddHostedService<ComplianceReminderHostedService>();
+        services.AddHostedService<AssignmentActivationHostedService>();
         services.AddHostedService<MaintenanceAlertHostedService>();
         services.AddHostedService<PredictiveMaintenanceDriverNotifyHostedService>();
         services.Configure<SheikhTravelSystem.Application.Common.DriverVerificationOptions>(
