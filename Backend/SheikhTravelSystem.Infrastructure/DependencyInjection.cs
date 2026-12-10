@@ -339,6 +339,7 @@ public static class DependencyInjection
         services.AddScoped<IAiTool, GetDriverRiskTool>();
         services.AddScoped<IAiTool, GetVehicleStatusTool>();
         services.AddScoped<IAiTool, AssignDriverTool>();
+        services.AddScoped<IAiTool, AssignVehicleToDriverTool>();
         services.AddScoped<IAiTool, SendNotificationTool>();
         // Phase 2 AI Assistant — allowlisted reporting tools
         services.AddScoped<IAiTool, GetFuelCostSummaryTool>();
