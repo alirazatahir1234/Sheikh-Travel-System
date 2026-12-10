@@ -39,15 +39,17 @@ public sealed class GpsAlertWriter(
         return await connection.ExecuteScalarAsync<int>(new CommandDefinition(
             """
             INSERT INTO GpsAlertEvents
-              (RuleId, VehicleId, GeofenceId, DriverId, EventType, Severity, Status,
+              (TenantId, RuleId, VehicleId, GeofenceId, DriverId, EventType, Severity, Status,
                Latitude, Longitude, Speed, Message, Timestamp, ExternalEventId, CreatedAt, IsDeleted)
             OUTPUT INSERTED.Id
             VALUES
-              (@RuleId, @VehicleId, @GeofenceId, @DriverId, @EventType, @Severity, 'active',
+              (@TenantId, @RuleId, @VehicleId, @GeofenceId, @DriverId, @EventType, @Severity, 'active',
                @Latitude, @Longitude, @Speed, @Message, @Timestamp, @ExternalEventId, GETUTCDATE(), 0)
             """,
             new
             {
+                // SG-01: the column defaults to the platform company; the alert belongs to the vehicle's company.
+                TenantId = tenantId.Value,
                 RuleId = ruleId,
                 VehicleId = vehicleId,
                 GeofenceId = geofenceId,
