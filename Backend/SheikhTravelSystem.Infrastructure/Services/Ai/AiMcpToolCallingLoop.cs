@@ -28,6 +28,12 @@ public sealed class AiMcpToolCallingLoop(
     internal const string SafeUserFailureMessage =
         "I couldn't retrieve that data right now. Please try again in a moment.";
 
+    /// <summary>Prefix for a failure whose reason a tool wrote for the user (validation, not found, no permission).</summary>
+    internal const string ToolRefusedPrefix = "I couldn't do that. ";
+
+    /// <summary>Mode for a turn that ended with a user-safe tool reason rather than a system failure.</summary>
+    internal const string ToolRefusedMode = "mcp+llm_refused";
+
     internal const string SafeEmptyAfterToolsMessage =
         "I looked that up, but no matching records were returned.";
 
@@ -201,6 +207,8 @@ public sealed class AiMcpToolCallingLoop(
         var hadToolFailures = false;
         var anyToolAttempt = false;
         object? lastStructuredData = null;
+        // Last failure reason a tool wrote for the user; shown instead of the generic line when nothing succeeded.
+        string? lastSafeToolError = null;
 
         for (var round = 0; round < maxRounds; round++)
         {
@@ -232,7 +240,7 @@ public sealed class AiMcpToolCallingLoop(
             {
                 logger.LogInformation("MCP LLM round failed: {Error}", SanitizeForLog(result.Error));
                 // Do not fall through to a path that may invent business numbers.
-                return BuildSafeFailure(lastModel, totalTokens, hadToolFailures, successfulToolCount, toolsUsed);
+                return BuildSafeFailure(lastModel, totalTokens, hadToolFailures, successfulToolCount, toolsUsed, lastSafeToolError);
             }
 
             toolsUsed.Add("llm_chat");
@@ -243,7 +251,7 @@ public sealed class AiMcpToolCallingLoop(
                 if (string.IsNullOrWhiteSpace(result.Content))
                 {
                     if (anyToolAttempt && successfulToolCount == 0)
-                        return BuildSafeFailure(lastModel, totalTokens, hadToolFailures, successfulToolCount, toolsUsed);
+                        return BuildSafeFailure(lastModel, totalTokens, hadToolFailures, successfulToolCount, toolsUsed, lastSafeToolError);
 
                     if (anyToolAttempt && successfulToolCount > 0 && !hadToolFailures)
                     {
@@ -254,12 +262,12 @@ public sealed class AiMcpToolCallingLoop(
                             StructuredData: lastStructuredData);
                     }
 
-                    return BuildSafeFailure(lastModel, totalTokens, hadToolFailures, successfulToolCount, toolsUsed);
+                    return BuildSafeFailure(lastModel, totalTokens, hadToolFailures, successfulToolCount, toolsUsed, lastSafeToolError);
                 }
 
                 // Tools all failed → never trust model prose (may fabricate counts).
                 if (anyToolAttempt && successfulToolCount == 0)
-                    return BuildSafeFailure(lastModel, totalTokens, hadToolFailures: true, successfulToolCount, toolsUsed);
+                    return BuildSafeFailure(lastModel, totalTokens, hadToolFailures: true, successfulToolCount, toolsUsed, lastSafeToolError);
 
                 toolsUsed.Add("mcp_tool_loop");
                 return new AiMcpToolLoopResult(
@@ -318,8 +326,9 @@ public sealed class AiMcpToolCallingLoop(
                     continue;
                 }
 
-                // Belt-and-suspenders: never let the model set tenant scope.
-                StripTenantKeys(args);
+                // Belt-and-suspenders: never let the model set tenant scope, except on SuperAdminOnly onboarding tools.
+                if (!(isBackendTool && backendTools?.AllowsTargetCompany(call.Name) == true))
+                    StripTenantKeys(args);
 
                 var mcpResult = await ExecuteToolBoundedAsync(
                     tenantId, call.Name, args, cancellationToken, isBackendTool);
@@ -338,6 +347,8 @@ public sealed class AiMcpToolCallingLoop(
                 else
                 {
                     hadToolFailures = true;
+                    if (mcpResult.UserSafeError && !string.IsNullOrWhiteSpace(mcpResult.Error))
+                        lastSafeToolError = mcpResult.Error;
                     logger.LogWarning(
                         "MCP tool {Tool} failed: {Error}",
                         call.Name, SanitizeForLog(mcpResult.Error));
@@ -367,7 +378,8 @@ public sealed class AiMcpToolCallingLoop(
             || (anyToolAttempt && successfulToolCount == 0))
         {
             return BuildSafeFailure(
-                final.Model ?? lastModel, totalTokens, hadToolFailures || !final.Success, successfulToolCount, toolsUsed);
+                final.Model ?? lastModel, totalTokens, hadToolFailures || !final.Success, successfulToolCount, toolsUsed,
+                lastSafeToolError);
         }
 
         toolsUsed.Add("mcp_tool_loop");
@@ -484,21 +496,41 @@ public sealed class AiMcpToolCallingLoop(
             Error: "Provider unavailable.");
     }
 
+    /// <summary>
+    /// Nothing usable came back. With a user-safe tool reason ("Company 2 was not found.",
+    /// "IMEI must be exactly 15 digits.") the user gets that reason; otherwise the generic line,
+    /// so exception text and provider errors never reach the chat.
+    /// </summary>
     private static AiMcpToolLoopResult BuildSafeFailure(
         string? model,
         int tokens,
         bool hadToolFailures,
         int successfulToolCount,
-        IList<string> toolsUsed)
+        IList<string> toolsUsed,
+        string? safeToolReason = null)
     {
         toolsUsed.Add("mcp_tool_loop_safe");
+        var reason = UserFacingReason(safeToolReason);
         return new AiMcpToolLoopResult(
-            SafeUserFailureMessage,
-            "mcp+llm_error",
+            reason is null ? SafeUserFailureMessage : ToolRefusedPrefix + reason,
+            reason is null ? "mcp+llm_error" : ToolRefusedMode,
             model,
             tokens,
             HadToolFailures: hadToolFailures,
             SuccessfulToolCount: successfulToolCount);
+    }
+
+    /// <summary>One line, at most 300 characters, ending in a full stop; null when there is nothing to show.</summary>
+    internal static string? UserFacingReason(string? reason)
+    {
+        if (string.IsNullOrWhiteSpace(reason))
+            return null;
+        var oneLine = string.Join(' ', reason.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries).Select(s => s.Trim()));
+        if (oneLine.Length > 300)
+            oneLine = oneLine[..300].TrimEnd() + "…";
+        return oneLine.EndsWith('.') || oneLine.EndsWith('…') || oneLine.EndsWith('!') || oneLine.EndsWith('?')
+            ? oneLine
+            : oneLine + ".";
     }
 
     internal static bool IsTransientProviderError(string? error)

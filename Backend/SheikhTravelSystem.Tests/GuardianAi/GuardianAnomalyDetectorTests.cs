@@ -61,4 +61,16 @@ public class GuardianAnomalyDetectorTests
         result.IsAnomaly.Should().BeTrue();
         result.AnomalyType.Should().Be("ProlongedSignalLoss");
     }
+
+    [Theory]
+    [InlineData(false, 80, 20, false, "PowerLoss")]
+    [InlineData(true, 80, 20, true, "PowerLoss")]
+    [InlineData(null, 10, 15, false, "PowerLoss")]
+    [InlineData(true, 90, 1, false, "CellularLoss")]
+    [InlineData(true, 90, 20, false, "Normal")]
+    public void ClassifyDisconnect_DistinguishesPowerLossFromCellularLoss(
+        bool? extPower, int? battery, int? gsm, bool recentPowerCut, string expected)
+    {
+        _detector.ClassifyDisconnect(extPower, battery, gsm, recentPowerCut).Should().Be(expected);
+    }
 }

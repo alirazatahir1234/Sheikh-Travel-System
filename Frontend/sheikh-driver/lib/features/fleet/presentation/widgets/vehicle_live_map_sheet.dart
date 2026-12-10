@@ -145,11 +145,21 @@ class VehicleLiveMapSheet extends ConsumerStatefulWidget {
 
 class _VehicleLiveMapSheetState extends ConsumerState<VehicleLiveMapSheet> {
   late bool _expanded;
+  Timer? _freshnessTicker;
 
   @override
   void initState() {
     super.initState();
     _expanded = widget.initiallyExpanded;
+    _freshnessTicker = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _freshnessTicker?.cancel();
+    super.dispose();
   }
 
   @override

@@ -1,6 +1,19 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- Hardware features we USE when present but never REQUIRE to install.
+         Without these overrides Android implies required=true from the permissions
+         below (RECORD_AUDIO → microphone, CAMERA → camera + autofocus, ACCESS_FINE/
+         COARSE_LOCATION → location.gps / location.network) and Play Console filters
+         out tablets / TVs / tablets-without-GPS that are otherwise fine to run the
+         app. Voice commands, receipt photos, and live tracking simply no-op on a
+         device that lacks the feature. -->
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <uses-feature android:name="android.hardware.location.network" android:required="false" />
+
     <!-- Network -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>

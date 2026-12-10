@@ -39,4 +39,10 @@ public record McpToolCallResult(
     bool Success,
     string ToolName,
     string Content,
-    string? Error = null);
+    string? Error = null,
+    /// <summary>
+    /// True when <see cref="Error"/> is a message written for people (validation, not found, no
+    /// permission) and may be shown to the user as-is. False for exception text and anything else
+    /// that must stay internal.
+    /// </summary>
+    bool UserSafeError = false);

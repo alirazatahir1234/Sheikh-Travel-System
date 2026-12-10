@@ -1,4 +1,5 @@
 using SheikhTravelSystem.Infrastructure.Services.Gps;
+using SheikhTravelSystem.Infrastructure.Services.GuardianAi;
 using System.Globalization;
 using System.Text;
 using SheikhTravelSystem.Application.Features.Notifications;
@@ -57,6 +58,7 @@ public sealed partial class GpsTrackingRepository(
     ITenantTimeZoneResolver timeZoneResolver,
     IGeofenceAlertNotifier geofenceNotifier,
     IGpsAutomatedCommandService automatedCommands,
+    IGuardianInlineIngestService guardianInlineIngest,
     ILogger<GpsTrackingRepository> logger) : IGpsTrackingRepository
 {
     /// <summary>UTC instant of local midnight "today" in the tenant's timezone (not UTC midnight).</summary>
@@ -2646,8 +2648,8 @@ public sealed partial class GpsTrackingRepository(
                 logger.LogWarning(ex, "Fuel fraud verification failed for vehicle {VehicleId}", dto.VehicleId);
             }
             await EvaluateLowBatteryAsync(connection, tenantId, ingestDto, recordedAt, cancellationToken);
-            await EvaluatePowerCutAsync(connection, tenantId, ingestDto, recordedAt, cancellationToken);
-            await EvaluateGpsLostAsync(connection, tenantId, ingestDto, recordedAt, cancellationToken);
+            await guardianInlineIngest.EvaluateMovementAsync(
+                connection, tenantId, ingestDto.VehicleId, ingestDto.Latitude, ingestDto.Longitude, ingestDto.Speed, recordedAt, cancellationToken);
             try
             {
                 await fleetAnomalyEvaluator.EvaluateAsync(
@@ -2660,6 +2662,17 @@ public sealed partial class GpsTrackingRepository(
 
             await EvaluateWhatsAppTripProximityAsync(ingestDto, recordedAt, cancellationToken);
         }
+
+        // Hardware & tamper alarms fire even when coordinates are degraded/frozen (e.g. jamming or power cut inside a garage).
+        await EvaluatePowerCutAsync(connection, tenantId, ingestDto, recordedAt, cancellationToken);
+        await EvaluateTamperAsync(connection, tenantId, ingestDto, recordedAt, cancellationToken);
+        await EvaluateTowAsync(connection, tenantId, ingestDto, recordedAt, cancellationToken);
+        await EvaluateGpsLostAsync(connection, tenantId, ingestDto, recordedAt, cancellationToken);
+        await LogUnknownAlarmIfUnrecognizedAsync(connection, tenantId, ingestDto, recordedAt, cancellationToken);
+        await guardianInlineIngest.EvaluateTelemetryAnomalyAsync(
+            connection, tenantId, ingestDto.VehicleId,
+            previous.Latitude, previous.Longitude, previous.LastUpdate,
+            dto.Latitude, dto.Longitude, recordedAt, ingestPlan.IsGpsValid, cancellationToken);
 
         // A position just arrived for this vehicle, so it's no longer offline — clear any
         // outstanding offline alert the background detector raised while it was unreachable, and
@@ -2685,6 +2698,15 @@ public sealed partial class GpsTrackingRepository(
             await InsertAlertAsync(connection, null, ingestDto, null, "online",
                 "Vehicle has reconnected to the tracking server.", recordedAt, cancellationToken);
         }
+
+        var hasPowerCutAlarm = !string.IsNullOrWhiteSpace(dto.AlarmType)
+            && PowerCutAlarmValues.Contains(dto.AlarmType.ToLowerInvariant());
+        await guardianInlineIngest.EvaluateRestorationAsync(
+            connection, tenantId, ingestDto.VehicleId,
+            communicationRestored: clearedOffline > 0,
+            hasPowerCutAlarm: hasPowerCutAlarm,
+            occurredAtUtc: recordedAt,
+            ct: cancellationToken);
 
         if (!ingestPlan.SkipMovementAlerts
             && GpsPositionIngestionRules.ShouldAttemptTripPersistence(vclDto.Speed, vclDto.Ignition, previousSpeed))

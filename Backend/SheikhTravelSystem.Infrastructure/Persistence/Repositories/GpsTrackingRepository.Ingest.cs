@@ -698,7 +698,142 @@ public sealed partial class GpsTrackingRepository
             "GPS signal lost", timestamp, cancellationToken);
     }
 
-    private Task<int> InsertAlertAsync(
+    private static readonly string[] TamperAlarmValues = ["tampering", "tamper", "removing", "removal"];
+    private const int TamperDedupMinutes = 5;
+
+    private async Task EvaluateTamperAsync(
+        System.Data.IDbConnection connection,
+        int tenantId,
+        IngestPositionDto dto,
+        DateTime timestamp,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(dto.AlarmType) ||
+            !TamperAlarmValues.Contains(dto.AlarmType.ToLowerInvariant()))
+        {
+            return;
+        }
+
+        var recentAlert = await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
+            @"SELECT CASE WHEN EXISTS(
+                SELECT 1 FROM GpsAlertEvents e
+                INNER JOIN Vehicles v ON v.Id = e.VehicleId AND v.TenantId = @TenantId
+                WHERE e.VehicleId = @VehicleId AND e.EventType = 'tamper' AND e.IsDeleted = 0
+                AND e.Timestamp > DATEADD(MINUTE, -@Minutes, @Timestamp)
+              ) THEN 1 ELSE 0 END",
+            new { dto.VehicleId, TenantId = tenantId, Minutes = TamperDedupMinutes, Timestamp = timestamp },
+            cancellationToken: cancellationToken));
+
+        if (recentAlert)
+        {
+            return;
+        }
+
+        await InsertAlertAsync(connection, null, dto, null, "tamper",
+            "Device tampering detected", timestamp, cancellationToken);
+    }
+
+    private static readonly string[] TowAlarmValues = ["tow", "towing"];
+    private const int TowDedupMinutes = 5;
+
+    private async Task EvaluateTowAsync(
+        System.Data.IDbConnection connection,
+        int tenantId,
+        IngestPositionDto dto,
+        DateTime timestamp,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(dto.AlarmType) ||
+            !TowAlarmValues.Contains(dto.AlarmType.ToLowerInvariant()))
+        {
+            return;
+        }
+
+        var recentAlert = await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
+            @"SELECT CASE WHEN EXISTS(
+                SELECT 1 FROM GpsAlertEvents e
+                INNER JOIN Vehicles v ON v.Id = e.VehicleId AND v.TenantId = @TenantId
+                WHERE e.VehicleId = @VehicleId AND e.EventType = 'tow' AND e.IsDeleted = 0
+                AND e.Timestamp > DATEADD(MINUTE, -@Minutes, @Timestamp)
+              ) THEN 1 ELSE 0 END",
+            new { dto.VehicleId, TenantId = tenantId, Minutes = TowDedupMinutes, Timestamp = timestamp },
+            cancellationToken: cancellationToken));
+
+        if (recentAlert)
+        {
+            return;
+        }
+
+        await InsertAlertAsync(connection, null, dto, null, "tow",
+            "Vehicle towing detected", timestamp, cancellationToken);
+    }
+
+    private async Task LogUnknownAlarmIfUnrecognizedAsync(
+        System.Data.IDbConnection connection,
+        int tenantId,
+        IngestPositionDto dto,
+        DateTime timestamp,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(dto.AlarmType))
+            return;
+
+        var mapped = TraccarAlertEventMapper.MapEventType("alarm", dto.AlarmType);
+        if (!string.Equals(mapped, "alarm", StringComparison.OrdinalIgnoreCase))
+            return;
+
+        try
+        {
+            var hasTable = await connection.ExecuteScalarAsync<int>(new CommandDefinition(
+                "SELECT CASE WHEN OBJECT_ID('dbo.GpsUnknownAlarmLogs', 'U') IS NOT NULL THEN 1 ELSE 0 END",
+                cancellationToken: cancellationToken)) == 1;
+            if (!hasTable)
+                return;
+
+            var rawAlarm = dto.AlarmType.Trim();
+            if (rawAlarm.Length > 128)
+                rawAlarm = rawAlarm[..128];
+
+            var device = dto.GpsDeviceId.HasValue
+                ? await connection.QueryFirstOrDefaultAsync<(string? UniqueId, string? Model)?>(new CommandDefinition(
+                    "SELECT UniqueId, Model FROM dbo.GpsDevices WHERE Id = @Id AND IsDeleted = 0",
+                    new { Id = dto.GpsDeviceId.Value }, cancellationToken: cancellationToken))
+                : null;
+
+            await connection.ExecuteAsync(new CommandDefinition("""
+                UPDATE dbo.GpsUnknownAlarmLogs
+                SET OccurrenceCount = OccurrenceCount + 1,
+                    LastSeenAt = @Timestamp,
+                    GpsDeviceId = COALESCE(@GpsDeviceId, GpsDeviceId),
+                    DeviceImei = COALESCE(@DeviceImei, DeviceImei),
+                    DeviceModel = COALESCE(@DeviceModel, DeviceModel)
+                WHERE TenantId = @TenantId AND VehicleId = @VehicleId AND RawAlarm = @RawAlarm;
+
+                IF @@ROWCOUNT = 0
+                INSERT INTO dbo.GpsUnknownAlarmLogs
+                    (TenantId, VehicleId, GpsDeviceId, DeviceImei, DeviceModel, RawAlarm, RawEventType, OccurrenceCount, FirstSeenAt, LastSeenAt)
+                VALUES
+                    (@TenantId, @VehicleId, @GpsDeviceId, @DeviceImei, @DeviceModel, @RawAlarm, N'alarm', 1, @Timestamp, @Timestamp);
+                """,
+                new
+                {
+                    TenantId = tenantId,
+                    dto.VehicleId,
+                    dto.GpsDeviceId,
+                    DeviceImei = device?.UniqueId,
+                    DeviceModel = device?.Model,
+                    RawAlarm = rawAlarm,
+                    Timestamp = timestamp
+                },
+                cancellationToken: cancellationToken));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogDebug(ex, "Could not log unknown alarm '{Alarm}' for vehicle {VehicleId}.", dto.AlarmType, dto.VehicleId);
+        }
+    }
+
+    private async Task<int> InsertAlertAsync(
         System.Data.IDbConnection connection,
         int? ruleId,
         IngestPositionDto dto,
@@ -707,10 +842,26 @@ public sealed partial class GpsTrackingRepository
         string message,
         DateTime timestamp,
         CancellationToken cancellationToken)
-        => _alertWriter.InsertAsync(
+    {
+        var alertId = await _alertWriter.InsertAsync(
             connection, dto.VehicleId, dto.Latitude, dto.Longitude, dto.Speed,
             eventType, message, timestamp, ruleId, geofenceId, dto.DriverId,
             cancellationToken: cancellationToken);
+
+        if (alertId > 0
+            && SheikhTravelSystem.Infrastructure.Services.GuardianAi.GuardianEventBridge.MapGpsAlertToGuardianEventType(eventType) is not null)
+        {
+            var tenantId = await ResolveVehicleTenantIdAsync(connection, dto.VehicleId, cancellationToken);
+            if (tenantId is > 0)
+            {
+                await guardianInlineIngest.EvaluateGpsAlertAsync(
+                    connection, tenantId.Value, dto.VehicleId, eventType,
+                    dto.Latitude, dto.Longitude, dto.Speed, message, timestamp, cancellationToken);
+            }
+        }
+
+        return alertId;
+    }
 
     private static double DistanceMeters(double lat1, double lon1, double lat2, double lon2)
     {

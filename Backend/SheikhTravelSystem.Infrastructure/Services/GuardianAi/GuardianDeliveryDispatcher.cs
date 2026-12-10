@@ -15,7 +15,8 @@ public sealed record QueuedGuardianDelivery(
     int EscalationLevel,
     string Recipient,
     int AttemptCount,
-    string? Message);
+    string? Message,
+    int? RecipientUserId = null);
 
 public sealed record GuardianDeliveryOutcome(
     bool Success,
@@ -100,10 +101,18 @@ public sealed class GuardianDeliveryDispatcher(
             return new GuardianDeliveryOutcome(false, "Failed", null, $"No sender registered for channel '{targetChannel}'.", null);
         }
 
+        // Push is delivered to a user's registered devices; without a user there is no device to reach.
+        if (targetChannel == NotificationChannels.Push && delivery.RecipientUserId is null)
+        {
+            return new GuardianDeliveryOutcome(
+                false, "Failed", null,
+                "Push needs the owner's user account. Set an owner on the vehicle's security profile.", null);
+        }
+
         var isEmail = delivery.Recipient.Contains('@');
         var request = new ChannelSendRequest(
             NotificationId: (int)Math.Clamp(delivery.Id, 1, int.MaxValue),
-            UserId: null,
+            UserId: delivery.RecipientUserId,
             TenantId: delivery.TenantId,
             Title: title,
             Message: body,
@@ -120,6 +129,11 @@ public sealed class GuardianDeliveryDispatcher(
             if (result.Success)
             {
                 return new GuardianDeliveryOutcome(true, "Sent", result.Provider ?? targetChannel, result.Response, null);
+            }
+
+            if (string.Equals(result.Status, "Unconfigured", StringComparison.OrdinalIgnoreCase))
+            {
+                return new GuardianDeliveryOutcome(false, "Unconfigured", result.Provider ?? targetChannel, result.Response, null);
             }
 
             return BuildRetryOrFail(delivery.AttemptCount, result.Response ?? result.Status);

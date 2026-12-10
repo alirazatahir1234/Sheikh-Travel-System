@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_theme.dart';
+import '../../../../core/l10n/l10n.dart';
 import '../../domain/fleet_models.dart';
 import '../fleet_vehicle_filters.dart';
 
@@ -29,22 +30,23 @@ class FleetKpiStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final connection = <_KpiChipData>[
       _KpiChipData(
-        'Online',
+        l10n.online,
         kpis.online,
         FleetStatusFilterOption.online,
         const Color(0xFF16A34A),
       ),
       _KpiChipData(
-        'Offline',
+        l10n.offline,
         kpis.offline,
         FleetStatusFilterOption.offline,
         fleetStatusColor(FleetTrackStatus.offline),
       ),
       if (kpis.neverSeen > 0)
         _KpiChipData(
-          'Unknown',
+          l10n.neverSeen,
           kpis.neverSeen,
           FleetStatusFilterOption.offline,
           fleetStatusColor(FleetTrackStatus.neverSeen),
@@ -53,23 +55,32 @@ class FleetKpiStrip extends StatelessWidget {
 
     final activity = <_KpiChipData>[
       _KpiChipData(
-        'Moving',
+        l10n.moving,
         kpis.moving,
         FleetStatusFilterOption.moving,
         fleetStatusColor(FleetTrackStatus.moving),
       ),
       _KpiChipData(
-        'Idle',
+        l10n.idle,
         kpis.idle,
         FleetStatusFilterOption.idle,
         fleetStatusColor(FleetTrackStatus.idle),
       ),
       _KpiChipData(
-        'Parked',
+        l10n.parked,
         kpis.parked,
         FleetStatusFilterOption.parked,
         fleetStatusColor(FleetTrackStatus.parked),
       ),
+      // Online but no ignition reading / invalid fix — without this chip the
+      // activity row would not add up to Online.
+      if (kpis.unknown > 0)
+        _KpiChipData(
+          l10n.unknown,
+          kpis.unknown,
+          FleetStatusFilterOption.unknown,
+          fleetStatusColor(FleetTrackStatus.unknown),
+        ),
     ];
 
     return Padding(

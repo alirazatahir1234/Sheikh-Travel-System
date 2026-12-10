@@ -1,6 +1,7 @@
 using Dapper;
 using Microsoft.AspNetCore.SignalR;
 using SheikhTravelSystem.Application.Common.Interfaces;
+using SheikhTravelSystem.Application.Features.GpsTracking.Services;
 using SheikhTravelSystem.Infrastructure.SignalR;
 
 namespace SheikhTravelSystem.Infrastructure.Services;
@@ -33,6 +34,7 @@ public class LocationBroadcastService(
         if (tenantId is null or <= 0)
             return;
 
+        var utcTimestamp = GpsUtcDateTime.AsUtc(timestamp);
         var payload = new
         {
             VehicleId = vehicleId,
@@ -41,7 +43,7 @@ public class LocationBroadcastService(
             Longitude = longitude,
             Speed = speed,
             Ignition = ignition,
-            Timestamp = timestamp,
+            Timestamp = utcTimestamp,
             Heading = heading,
             FuelLevel = fuelLevel,
             BatteryLevel = batteryLevel,
@@ -54,16 +56,17 @@ public class LocationBroadcastService(
             GpsQualityCode = gpsQualityCode
         };
 
-        await hubContext.Clients.Group(TrackingHub.DispatcherGroup(tenantId.Value))
-            .SendAsync("ReceiveLocationUpdate", payload, cancellationToken);
-        await hubContext.Clients.Group(TrackingHub.VehicleGroup(tenantId.Value, vehicleId))
-            .SendAsync("ReceiveLocationUpdate", payload, cancellationToken);
-
-        if (bookingId.HasValue)
+        var groups = new List<string>(4)
         {
-            await hubContext.Clients.Group(TrackingHub.BookingGroup(tenantId.Value, bookingId.Value))
-                .SendAsync("ReceiveLocationUpdate", payload, cancellationToken);
-        }
+            TrackingHub.DispatcherGroup(tenantId.Value),
+            TrackingHub.PlatformDispatchersGroup,
+            TrackingHub.VehicleGroup(tenantId.Value, vehicleId)
+        };
+        if (bookingId.HasValue)
+            groups.Add(TrackingHub.BookingGroup(tenantId.Value, bookingId.Value));
+
+        await hubContext.Clients.Groups(groups)
+            .SendAsync("ReceiveLocationUpdate", payload, cancellationToken);
     }
 
     public async Task BroadcastSosAlertAsync(
@@ -82,12 +85,13 @@ public class LocationBroadcastService(
             VehicleId = vehicleId,
             Latitude = latitude,
             Longitude = longitude,
-            Timestamp = timestamp
+            Timestamp = GpsUtcDateTime.AsUtc(timestamp)
         };
 
-        await hubContext.Clients.Group(TrackingHub.DispatcherGroup(tenantId.Value))
-            .SendAsync("ReceiveSosAlert", payload, cancellationToken);
-        await hubContext.Clients.Group(TrackingHub.VehicleGroup(tenantId.Value, vehicleId))
+        await hubContext.Clients.Groups(
+                TrackingHub.DispatcherGroup(tenantId.Value),
+                TrackingHub.PlatformDispatchersGroup,
+                TrackingHub.VehicleGroup(tenantId.Value, vehicleId))
             .SendAsync("ReceiveSosAlert", payload, cancellationToken);
     }
 

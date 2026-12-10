@@ -104,9 +104,26 @@ public sealed class SheikhGoMcpStdioClient : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// False when there is no process, it exited, or the Process object was never started /
+    /// already disposed. In the last case <c>HasExited</c> itself throws "No process is associated
+    /// with this object", which used to make every later call fail until the API restarted.
+    /// </summary>
+    private bool IsProcessAlive()
+    {
+        try
+        {
+            return _process is { HasExited: false };
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+    }
+
     private async Task EnsureProcessLockedAsync(CancellationToken cancellationToken)
     {
-        if (_process is { HasExited: false } && _initialized)
+        if (IsProcessAlive() && _initialized)
             return;
 
         await TearDownLockedAsync();
@@ -143,15 +160,26 @@ public sealed class SheikhGoMcpStdioClient : IAsyncDisposable
             "Starting SheikhGo MCP: {Command} {Args} cwd={Cwd}",
             command, string.Join(' ', args), psi.WorkingDirectory);
 
-        _process = new Process { StartInfo = psi, EnableRaisingEvents = true };
-        if (!_process.Start())
-            throw new InvalidOperationException("Failed to start SheikhGo MCP process.");
-
-        _stdin = new StreamWriter(_process.StandardInput.BaseStream, utf8NoBom)
+        try
         {
-            AutoFlush = true,
-            NewLine = "\n"
-        };
+            _process = new Process { StartInfo = psi, EnableRaisingEvents = true };
+            if (!_process.Start())
+                throw new InvalidOperationException("Failed to start SheikhGo MCP process.");
+
+            _stdin = new StreamWriter(_process.StandardInput.BaseStream, utf8NoBom)
+            {
+                AutoFlush = true,
+                NewLine = "\n"
+            };
+        }
+        catch (Exception ex)
+        {
+            // A Process that never started must not stay behind: the next call retries a clean start.
+            _lastError = $"Could not start the SheikhGo MCP process: {ex.Message}";
+            _logger.LogWarning(ex, "SheikhGo MCP process start failed: {Command}", command);
+            await TearDownLockedAsync();
+            throw new InvalidOperationException(_lastError, ex);
+        }
 
         _stdioReady = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         _readCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -220,7 +248,7 @@ public sealed class SheikhGoMcpStdioClient : IAsyncDisposable
         object? parameters,
         CancellationToken cancellationToken)
     {
-        if (_stdin is null || _process is null || _process.HasExited)
+        if (_stdin is null || !IsProcessAlive())
             throw new InvalidOperationException("MCP process is not running.");
 
         var id = Interlocked.Increment(ref _nextId);

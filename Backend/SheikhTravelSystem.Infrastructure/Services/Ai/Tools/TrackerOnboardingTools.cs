@@ -2,7 +2,6 @@ using Dapper;
 using SheikhTravelSystem.Application.Common;
 using SheikhTravelSystem.Application.Common.Interfaces;
 using SheikhTravelSystem.Application.Common.Interfaces.Repositories;
-using SheikhTravelSystem.Application.Features.Drivers.Commands;
 using SheikhTravelSystem.Application.Features.Drivers.DTOs;
 using SheikhTravelSystem.Application.Features.Vehicles.DTOs;
 using SheikhTravelSystem.Domain.Enums;
@@ -12,7 +11,8 @@ namespace SheikhTravelSystem.Infrastructure.Services.Ai.Tools;
 /// <summary>Step 1 (Super Admin only): List active companies so the user can pick one.</summary>
 public sealed class OnboardingListCompaniesTool(
     IDbConnectionFactory dbFactory,
-    AiTurnSuggestedPrompts suggestedPrompts) : IAiCallableTool
+    AiTurnSuggestedPrompts suggestedPrompts,
+    AiTurnGuidedFlow? guided = null) : IAiCallableTool
 {
     public string Name => "onboarding_list_companies";
     public string Description =>
@@ -35,14 +35,17 @@ public sealed class OnboardingListCompaniesTool(
         var search = AiToolArgs.Text(args, "search");
         using var connection = dbFactory.CreateConnection();
         var rows = (await connection.QueryAsync<CompanyRow>(new CommandDefinition("""
-            SELECT TOP 20 Id, Name, CompanyCode, TenantType, IsActive
+            SELECT TOP 20 Id, Name, Code, TenantType, IsActive
             FROM Tenants
-            WHERE IsDeleted = 0 AND IsActive = 1
-              AND (@Search IS NULL OR Name LIKE N'%' + @Search + N'%' OR CompanyCode LIKE N'%' + @Search + N'%')
+            WHERE IsActive = 1
+              AND (@Search IS NULL OR Name LIKE N'%' + @Search + N'%' OR Code LIKE N'%' + @Search + N'%' OR Slug LIKE N'%' + @Search + N'%')
             ORDER BY Name ASC
             """, new { Search = search }, cancellationToken: cancellationToken))).ToList();
 
         suggestedPrompts.Set(rows.Take(4).Select(c => $"Select company: {c.Name} (ID {c.Id})"));
+        guided?.SetChoices(rows.Select(c => new AiChoiceDto(
+            c.Name, c.Code, $"Select company: {c.Name} (ID {c.Id})")));
+        guided?.SetTask(TrackerOnboardingFlow.At(TrackerOnboardingFlow.Company));
 
         return new AiToolExecutionResult(Name, true,
             $"Found {rows.Count} active company(s). Ask the user to select one.",
@@ -54,20 +57,21 @@ public sealed class OnboardingListCompaniesTool(
                 {
                     companyId = c.Id,
                     name = c.Name,
-                    code = c.CompanyCode,
+                    code = c.Code,
                     type = c.TenantType,
                     active = c.IsActive
                 })
             });
     }
 
-    private sealed record CompanyRow(int Id, string Name, string? CompanyCode, string? TenantType, bool IsActive);
+    private sealed record CompanyRow(int Id, string Name, string? Code, string? TenantType, bool IsActive);
 }
 
 /// <summary>Step 2a (Super Admin only): List vehicles in the selected company.</summary>
 public sealed class OnboardingListVehiclesTool(
     IDbConnectionFactory dbFactory,
-    AiTurnSuggestedPrompts suggestedPrompts) : IAiCallableTool
+    AiTurnSuggestedPrompts suggestedPrompts,
+    AiTurnGuidedFlow? guided = null) : IAiCallableTool
 {
     public string Name => "onboarding_list_vehicles";
     public string Description =>
@@ -90,13 +94,15 @@ public sealed class OnboardingListVehiclesTool(
 
         var companyId = AiToolArgs.Int(args, "companyId", 0, 0, int.MaxValue);
         if (companyId <= 0)
-            return new AiToolExecutionResult(Name, false, string.Empty, Error: "companyId is required. Ask the user to select a company first.");
+            return new AiToolExecutionResult(Name, true, "Company selection is required first. Call onboarding_list_companies and ask the user to select a company.",
+                new { needsInput = true, missingFields = new[] { "companyId" } });
 
         var search = AiToolArgs.Text(args, "search");
         using var connection = dbFactory.CreateConnection();
         var rows = (await connection.QueryAsync<VehicleRow>(new CommandDefinition("""
-            SELECT TOP 20 v.Id, v.Name, v.RegistrationNumber, v.VehicleType, v.Status, v.IsActive,
-                   CASE WHEN v.GpsDeviceId IS NOT NULL THEN 1 ELSE 0 END AS HasTracker
+            SELECT TOP 20 v.Id, v.Name, v.RegistrationNumber, v.VehicleType, v.Status,
+                   CASE WHEN v.Status NOT IN (4, 5) THEN CAST(1 AS BIT) ELSE CAST(0 AS BIT) END AS IsActive,
+                   CASE WHEN v.GpsDeviceId IS NOT NULL THEN CAST(1 AS BIT) ELSE CAST(0 AS BIT) END AS HasTracker
             FROM Vehicles v
             WHERE v.TenantId = @CompanyId AND v.IsDeleted = 0
               AND (@Search IS NULL OR v.Name LIKE N'%' + @Search + N'%' OR v.RegistrationNumber LIKE N'%' + @Search + N'%')
@@ -107,6 +113,18 @@ public sealed class OnboardingListVehiclesTool(
         chips.AddRange(rows.Where(v => !v.HasTracker).Take(3).Select(v => $"Use vehicle: {v.RegistrationNumber} (ID {v.Id})"));
         chips.Add("Skip vehicle and register tracker directly");
         suggestedPrompts.Set(chips);
+        guided?.SetChoices(rows.Take(TrackerOnboardingFlow.MaxListedRows)
+            .Select(v => new AiChoiceDto(
+                v.RegistrationNumber,
+                v.HasTracker ? "Already has a tracker" : v.Name + " · " + (v.VehicleType ?? "Type not set"),
+                $"Use vehicle: {v.RegistrationNumber} (ID {v.Id})",
+                AiChoiceKinds.Primary,
+                Enabled: !v.HasTracker))
+            .Append(new AiChoiceDto("Register a new vehicle", null,
+                $"Register a new vehicle for company {companyId}", AiChoiceKinds.Secondary))
+            .Append(new AiChoiceDto("Skip, assign later", null,
+                "Skip vehicle and register tracker directly", AiChoiceKinds.Secondary)));
+        guided?.SetTask(TrackerOnboardingFlow.At(TrackerOnboardingFlow.Vehicle));
 
         return new AiToolExecutionResult(Name, true,
             $"Found {rows.Count} vehicle(s) for company {companyId}. Ask the user to select a vehicle, register a new vehicle, or skip.",
@@ -134,7 +152,8 @@ public sealed class OnboardingListVehiclesTool(
 public sealed class OnboardingCreateVehicleTool(
     IVehicleRepository vehicleRepository,
     IDbConnectionFactory dbFactory,
-    AiTurnSuggestedPrompts suggestedPrompts) : IAiCallableTool
+    AiTurnSuggestedPrompts suggestedPrompts,
+    AiTurnGuidedFlow? guided = null) : IAiCallableTool
 {
     public string Name => "onboarding_create_vehicle";
     public string Description =>
@@ -168,13 +187,17 @@ public sealed class OnboardingCreateVehicleTool(
         if (companyId <= 0 || string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(plate) || string.IsNullOrWhiteSpace(vehicleType))
         {
             suggestedPrompts.Set(["Vehicle type: Car", "Vehicle type: Truck", "Vehicle type: Bus", "Vehicle type: Van"]);
-            return new AiToolExecutionResult(Name, false, string.Empty,
-                Error: "Company ID, vehicle name, plate number, and vehicle type are all required. Ask the user to provide them explicitly.");
+            if (string.IsNullOrWhiteSpace(vehicleType))
+                guided?.SetChoices(TrackerOnboardingFlow.VehicleTypeChoices());
+            guided?.SetTask(TrackerOnboardingFlow.At(TrackerOnboardingFlow.Vehicle));
+            return new AiToolExecutionResult(Name, true,
+                "Company ID, vehicle name, plate number, and vehicle type are all required. Ask the user to provide any missing values explicitly.",
+                new { needsInput = true, companyId, name, plate, vehicleType });
         }
 
         using var connection = dbFactory.CreateConnection();
         var companyExists = await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
-            "SELECT CASE WHEN EXISTS(SELECT 1 FROM Tenants WHERE Id = @Id AND IsDeleted = 0) THEN 1 ELSE 0 END",
+            "SELECT CASE WHEN EXISTS(SELECT 1 FROM Tenants WHERE Id = @Id AND IsActive = 1) THEN 1 ELSE 0 END",
             new { Id = companyId }, cancellationToken: cancellationToken));
         if (!companyExists)
             return new AiToolExecutionResult(Name, false, string.Empty, Error: $"Company {companyId} was not found.");
@@ -199,6 +222,16 @@ public sealed class OnboardingCreateVehicleTool(
             $"Register a new driver for company {companyId}",
             "Skip driver assignment and proceed to tracker"
         ]);
+        guided?.SetChoices([
+            new AiChoiceDto("Choose a driver", null, $"List drivers for company {companyId}"),
+            new AiChoiceDto("Register a new driver", null,
+                $"Register a new driver for company {companyId}", AiChoiceKinds.Secondary),
+            new AiChoiceDto("Skip driver", null,
+                "Skip driver assignment and proceed to tracker", AiChoiceKinds.Secondary)
+        ]);
+        guided?.SetTask(TrackerOnboardingFlow.At(
+            TrackerOnboardingFlow.Driver,
+            new Dictionary<string, string> { [TrackerOnboardingFlow.Vehicle] = dto.RegistrationNumber }));
 
         return new AiToolExecutionResult(Name, true,
             $"Vehicle '{dto.Name}' ({dto.RegistrationNumber}) registered in company {companyId} with ID {vehicleId}.",
@@ -217,7 +250,8 @@ public sealed class OnboardingCreateVehicleTool(
 /// <summary>Step 3a (Super Admin only): List drivers in the selected company.</summary>
 public sealed class OnboardingListDriversTool(
     IDbConnectionFactory dbFactory,
-    AiTurnSuggestedPrompts suggestedPrompts) : IAiCallableTool
+    AiTurnSuggestedPrompts suggestedPrompts,
+    AiTurnGuidedFlow? guided = null) : IAiCallableTool
 {
     public string Name => "onboarding_list_drivers";
     public string Description =>
@@ -239,7 +273,8 @@ public sealed class OnboardingListDriversTool(
 
         var companyId = AiToolArgs.Int(args, "companyId", 0, 0, int.MaxValue);
         if (companyId <= 0)
-            return new AiToolExecutionResult(Name, false, string.Empty, Error: "companyId is required.");
+            return new AiToolExecutionResult(Name, true, "companyId is required. Ask the user which company to list drivers for.",
+                new { needsInput = true, missingFields = new[] { "companyId" } });
 
         using var connection = dbFactory.CreateConnection();
         var rows = (await connection.QueryAsync<DriverRow>(new CommandDefinition("""
@@ -253,6 +288,13 @@ public sealed class OnboardingListDriversTool(
         chips.AddRange(rows.Take(2).Select(d => $"Assign driver: {d.FullName} (ID {d.Id})"));
         chips.Add("Skip driver assignment and proceed to tracker");
         suggestedPrompts.Set(chips);
+        guided?.SetChoices(rows.Take(TrackerOnboardingFlow.MaxListedRows)
+            .Select(d => new AiChoiceDto(d.FullName, null, $"Assign driver: {d.FullName} (ID {d.Id})"))
+            .Append(new AiChoiceDto("Register a new driver", null,
+                $"Register a new driver for company {companyId}", AiChoiceKinds.Secondary))
+            .Append(new AiChoiceDto("Skip driver", null,
+                "Skip driver assignment and proceed to tracker", AiChoiceKinds.Secondary)));
+        guided?.SetTask(TrackerOnboardingFlow.At(TrackerOnboardingFlow.Driver));
 
         return new AiToolExecutionResult(Name, true,
             $"Found {rows.Count} driver(s) in company {companyId}. Ask the user to select a driver, register a new one, or skip.",
@@ -279,7 +321,8 @@ public sealed class OnboardingListDriversTool(
 public sealed class OnboardingCreateDriverTool(
     IDriverRepository driverRepository,
     IDbConnectionFactory dbFactory,
-    AiTurnSuggestedPrompts suggestedPrompts) : IAiCallableTool
+    AiTurnSuggestedPrompts suggestedPrompts,
+    AiTurnGuidedFlow? guided = null) : IAiCallableTool
 {
     public string Name => "onboarding_create_driver";
     public string Description =>
@@ -313,13 +356,14 @@ public sealed class OnboardingCreateDriverTool(
         if (companyId <= 0 || string.IsNullOrWhiteSpace(firstName) || string.IsNullOrWhiteSpace(lastName)
             || string.IsNullOrWhiteSpace(phone) || string.IsNullOrWhiteSpace(licenseNumber))
         {
-            return new AiToolExecutionResult(Name, false, string.Empty,
-                Error: "Company ID, first name, last name, phone, and license number are required. Ask the user to provide them explicitly.");
+            return new AiToolExecutionResult(Name, true,
+                "Company ID, first name, last name, phone, and license number are required. Ask the user to provide any missing details explicitly.",
+                new { needsInput = true, companyId, firstName, lastName, phone, licenseNumber });
         }
 
         using var connection = dbFactory.CreateConnection();
         var companyExists = await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
-            "SELECT CASE WHEN EXISTS(SELECT 1 FROM Tenants WHERE Id = @Id AND IsDeleted = 0) THEN 1 ELSE 0 END",
+            "SELECT CASE WHEN EXISTS(SELECT 1 FROM Tenants WHERE Id = @Id AND IsActive = 1) THEN 1 ELSE 0 END",
             new { Id = companyId }, cancellationToken: cancellationToken));
         if (!companyExists)
             return new AiToolExecutionResult(Name, false, string.Empty, Error: $"Company {companyId} was not found.");
@@ -345,6 +389,10 @@ public sealed class OnboardingCreateDriverTool(
             "Model: teltonika_fmb920",
             "Model: concox_gt06n"
         ]);
+        guided?.SetChoices(TrackerOnboardingFlow.ModelChoices());
+        guided?.SetTask(TrackerOnboardingFlow.At(
+            TrackerOnboardingFlow.Tracker,
+            new Dictionary<string, string> { [TrackerOnboardingFlow.Driver] = fullName }));
 
         return new AiToolExecutionResult(Name, true,
             $"Driver '{fullName}' registered in company {companyId} with ID {driverId}. Now ask for tracker IMEI, tracker name, model, and category.",
@@ -385,13 +433,16 @@ public sealed class OnboardingTrackerStatusTool(IDbConnectionFactory dbFactory) 
         var imei = AiToolArgs.Text(args, "imei");
         var trackerId = AiToolArgs.Int(args, "trackerId", 0, 0, int.MaxValue);
         if (string.IsNullOrWhiteSpace(imei) && trackerId <= 0)
-            return new AiToolExecutionResult(Name, false, string.Empty, Error: "Provide either imei or trackerId.");
+            return new AiToolExecutionResult(Name, true, "Ask the user to provide either the 15-digit IMEI or trackerId.",
+                new { needsInput = true, missingFields = new[] { "imei" } });
 
         using var connection = dbFactory.CreateConnection();
         var row = await connection.QueryFirstOrDefaultAsync<TrackerStatusRow>(new CommandDefinition("""
             SELECT TOP 1
                 g.Id, g.UniqueId, g.Name, g.Protocol, g.Model, g.Category,
-                g.IsActive, g.Disabled, g.CurrentStatus, g.TraccarDeviceId, g.LastSeenAt, g.IsOnline,
+                g.IsActive, g.Disabled, g.CurrentStatus, g.TraccarDeviceId, g.LastSeenAt,
+                CASE WHEN g.LastSeenAt IS NOT NULL AND g.LastSeenAt > DATEADD(minute, -30, GETUTCDATE())
+                     THEN CAST(1 AS BIT) ELSE CAST(0 AS BIT) END AS IsOnline,
                 t.Name AS CompanyName,
                 v.Name AS VehicleName, v.RegistrationNumber AS PlateNumber,
                 d.FullName AS DriverName
@@ -404,7 +455,7 @@ public sealed class OnboardingTrackerStatusTool(IDbConnectionFactory dbFactory) 
             """, new { TrackerId = trackerId, Imei = imei }, cancellationToken: cancellationToken));
 
         if (row is null)
-            return new AiToolExecutionResult(Name, false, string.Empty, Error: "Tracker not found.");
+            return new AiToolExecutionResult(Name, true, "No tracker found matching that IMEI or ID.", new { found = false });
 
         var activeLabel = row.IsActive && !row.Disabled ? "Active" : "Deactivated";
         var connectionLabel = row.IsOnline ? "Online" : (row.LastSeenAt.HasValue ? "Offline" : "Waiting for first GPS signal");
@@ -413,6 +464,7 @@ public sealed class OnboardingTrackerStatusTool(IDbConnectionFactory dbFactory) 
             $"Tracker '{row.Name}' (IMEI {row.UniqueId}) is {activeLabel} ({connectionLabel}).",
             new
             {
+                found = true,
                 trackerId = row.Id,
                 imei = row.UniqueId,
                 name = row.Name,

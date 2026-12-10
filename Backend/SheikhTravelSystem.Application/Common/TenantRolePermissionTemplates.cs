@@ -31,7 +31,9 @@ public static class TenantRolePermissionTemplates
         "Notification.View", "Notification.Manage",
         "SmartOps.AlertView", "SmartOps.AlertManage",
         "Website.View", "Website.Edit", "Website.Publish", "Website.Media",
-        "Website.ContactRequests", "Website.DemoRequests", "Website.Legal", "Website.Settings"
+        "Website.ContactRequests", "Website.DemoRequests", "Website.Legal", "Website.Settings",
+        // Guardian AI (vehicle security) — same grant GuardianAiPhase1Migration gave existing tenants.
+        GuardianPermissions.View, GuardianPermissions.Manage, GuardianPermissions.Acknowledge, GuardianPermissions.IncidentManage
     ];
 
     /// <summary>
@@ -55,7 +57,10 @@ public static class TenantRolePermissionTemplates
         "Settlement.View", "Payment.View", "Invoice.View",
         "Ai.View", "Ai.Chat", "Ai.ViewPredictions", "Ai.ViewRecommendations",
         "Notification.View",
-        "SmartOps.AlertView", "SmartOps.AlertManage"
+        "SmartOps.AlertView", "SmartOps.AlertManage",
+        // Guardian AI: the owner is alerted first, confirms "this was me", arms vehicles and reports theft.
+        // Remote immobilization (Guardian.Immobilize) stays SUPER_ADMIN-only.
+        GuardianPermissions.View, GuardianPermissions.Manage, GuardianPermissions.Acknowledge, GuardianPermissions.IncidentManage
     ];
 
     public static readonly string[] FleetManager =
@@ -109,7 +114,8 @@ public static class TenantRolePermissionTemplates
         "GPS.View", "Gps.DeviceManage", "Gps.GeofenceManage", "Report.View", "Fuel.View",
         "Gps.AlertView", "Gps.AlertAcknowledge", "Gps.AlertResolve", "Gps.AlertArchive",
         "Trip.View",
-        "Notification.View"
+        "Notification.View",
+        GuardianPermissions.View, GuardianPermissions.Acknowledge
     ];
 
     public static readonly string[] Accountant =

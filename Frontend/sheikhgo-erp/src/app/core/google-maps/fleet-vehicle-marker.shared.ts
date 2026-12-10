@@ -1,5 +1,3 @@
-import { L } from './leaflet-cluster';
-import type * as LeafletTypes from 'leaflet';
 import type { FleetTrackStatus } from '../models/gps-tracking.model';
 
 export type FleetVehicleKind =
@@ -113,7 +111,7 @@ function statusGlyphSvg(status: FleetTrackStatus): { paths: string; rotates: boo
   }
 }
 
-/** Shared inner HTML for Leaflet DivIcon and Google AdvancedMarker content. */
+/** Shared inner HTML for the Google AdvancedMarker marker content. */
 export function buildFleetVehicleMarkerInnerHtml(options: FleetVehicleMarkerOptions): {
   html: string;
   host: number;
@@ -191,21 +189,6 @@ export function resolveReplayStatus(speedKmh: number, ignition?: boolean | null)
   if (ignition === false) return 'parked';
   if (speed < 2) return 'parked';
   return 'unknown';
-}
-
-/**
- * Compact status-flexible DivIcon for Live Map / geofence overlays.
- * Pulse rings sit outside the rotator so they stay screen-aligned.
- */
-export function createFleetVehicleDivIcon(options: FleetVehicleMarkerOptions): LeafletTypes.DivIcon {
-  const { html, host, size } = buildFleetVehicleMarkerInnerHtml(options);
-  return L.divIcon({
-    className: 'fv-marker-host',
-    html,
-    iconSize: [host, host],
-    iconAnchor: [host / 2, host / 2],
-    popupAnchor: [0, -(size / 2) - 4]
-  });
 }
 
 export function buildFleetVehiclePopup(fields: {

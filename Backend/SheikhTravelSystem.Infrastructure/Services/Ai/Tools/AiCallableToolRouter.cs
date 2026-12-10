@@ -40,6 +40,12 @@ public sealed class AiCallableToolRouter(
         => !string.IsNullOrWhiteSpace(toolName)
            && _tools.Any(t => t.Name.Equals(toolName, StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>True only when the caller is Platform Super Admin invoking a SuperAdminOnly tool that targets a chosen companyId.</summary>
+    public bool AllowsTargetCompany(string? toolName)
+        => currentUser.IsPlatformSuperAdmin
+           && !string.IsNullOrWhiteSpace(toolName)
+           && _tools.Any(t => t.SuperAdminOnly && t.Name.Equals(toolName, StringComparison.OrdinalIgnoreCase));
+
     public async Task<McpToolCallResult> CallAsync(
         int tenantId,
         string toolName,
@@ -183,8 +189,9 @@ public sealed class AiCallableToolRouter(
         return json.Length <= 12_000 ? json : json[..12_000] + "…";
     }
 
+    // Every message built here is written for the user, so the loop may show it instead of a generic line.
     private static McpToolCallResult Fail(string toolName, string error)
-        => new(false, toolName, string.Empty, error);
+        => new(false, toolName, string.Empty, error, UserSafeError: true);
 
     private static string Short(string value) => value.Length <= 60 ? value : value[..60] + "…";
 }

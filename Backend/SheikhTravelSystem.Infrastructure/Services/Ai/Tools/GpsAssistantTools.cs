@@ -508,7 +508,8 @@ public sealed class RegisterTrackerTool(
     IDbConnectionFactory dbFactory,
     IAiVehicleResolver vehicleResolver,
     AiTurnVehicleTracker tracker,
-    AiTurnSuggestedPrompts suggestedPrompts) : IAiCallableTool
+    AiTurnSuggestedPrompts suggestedPrompts,
+    AiTurnGuidedFlow? guided = null) : IAiCallableTool
 {
     private static readonly Regex ImeiRegex = new(@"^\d{15}$", RegexOptions.Compiled);
 
@@ -565,6 +566,8 @@ public sealed class RegisterTrackerTool(
         if (string.IsNullOrWhiteSpace(rawModel))
         {
             suggestedPrompts.Set(["Model: jimi_vg03", "Model: jimi_gt06", "Model: teltonika_fmb920", "Model: concox_gt06n"]);
+            guided?.SetChoices(TrackerOnboardingFlow.ModelChoices());
+            guided?.SetTask(TrackerOnboardingFlow.At(TrackerOnboardingFlow.Tracker));
             return new AiToolExecutionResult(Name, false, string.Empty,
                 Error: "Tracker model is required. Ask the user to select a model (e.g. jimi_vg03, jimi_gt06, teltonika_fmb920, concox_gt06n).");
         }
@@ -573,6 +576,8 @@ public sealed class RegisterTrackerTool(
         if (modelKey is null)
         {
             suggestedPrompts.Set(["Model: jimi_vg03", "Model: jimi_gt06", "Model: teltonika_fmb920", "Model: concox_gt06n"]);
+            guided?.SetChoices(TrackerOnboardingFlow.ModelChoices());
+            guided?.SetTask(TrackerOnboardingFlow.At(TrackerOnboardingFlow.Tracker));
             var valid = string.Join(", ", TrackerCatalog.Models.Keys);
             return new AiToolExecutionResult(Name, false, string.Empty,
                 Error: $"Unknown tracker model '{rawModel}'. Ask the user to pick one of: {valid}.");
@@ -582,6 +587,8 @@ public sealed class RegisterTrackerTool(
         if (string.IsNullOrWhiteSpace(rawCategory))
         {
             suggestedPrompts.Set(["Category: car", "Category: truck", "Category: bus", "Category: motorcycle"]);
+            guided?.SetChoices(TrackerOnboardingFlow.CategoryChoices());
+            guided?.SetTask(TrackerOnboardingFlow.At(TrackerOnboardingFlow.Tracker));
             return new AiToolExecutionResult(Name, false, string.Empty,
                 Error: "Vehicle category is required. Ask the user to select one: car, truck, bus, motorcycle, trailer, or asset.");
         }
@@ -590,6 +597,8 @@ public sealed class RegisterTrackerTool(
         if (!TrackerCatalog.ValidCategories.Contains(category))
         {
             suggestedPrompts.Set(["Category: car", "Category: truck", "Category: bus", "Category: motorcycle"]);
+            guided?.SetChoices(TrackerOnboardingFlow.CategoryChoices());
+            guided?.SetTask(TrackerOnboardingFlow.At(TrackerOnboardingFlow.Tracker));
             return new AiToolExecutionResult(Name, false, string.Empty,
                 Error: $"Invalid category '{category}'. Ask the user to choose: car, truck, bus, motorcycle, trailer, asset.");
         }
@@ -643,7 +652,10 @@ public sealed class RegisterTrackerTool(
         using var connection = dbFactory.CreateConnection();
         var statusRow = await connection.QueryFirstOrDefaultAsync<(bool IsActive, bool Disabled, bool IsOnline, string? CompanyName, string? DriverName)>(
             new Dapper.CommandDefinition("""
-                SELECT g.IsActive, g.Disabled, g.IsOnline, t.Name AS CompanyName, dr.FullName AS DriverName
+                SELECT g.IsActive, g.Disabled,
+                       CASE WHEN g.LastSeenAt IS NOT NULL AND g.LastSeenAt > DATEADD(minute, -30, GETUTCDATE())
+                            THEN CAST(1 AS BIT) ELSE CAST(0 AS BIT) END AS IsOnline,
+                       t.Name AS CompanyName, dr.FullName AS DriverName
                 FROM GpsDevices g
                 LEFT JOIN Tenants t ON t.Id = g.TenantId
                 LEFT JOIN Drivers dr ON dr.Id = g.DriverId
@@ -657,6 +669,11 @@ public sealed class RegisterTrackerTool(
             $"Check tracker status for {d.UniqueId}",
             "Register another tracker"
         ]);
+        guided?.SetTask(TrackerOnboardingFlow.At(null, new Dictionary<string, string>
+        {
+            [TrackerOnboardingFlow.Company] = statusRow.CompanyName ?? $"Company {companyId}",
+            [TrackerOnboardingFlow.Tracker] = d.Name
+        }));
 
         var summary = $"Tracker '{d.Name}' (IMEI {d.UniqueId}, protocol {d.ProtocolLabel}) registered for {statusRow.CompanyName ?? $"Company {companyId}"}. Status: {activeStatus} · {connectionStatus}.";
         return new AiToolExecutionResult(Name, true, summary, new

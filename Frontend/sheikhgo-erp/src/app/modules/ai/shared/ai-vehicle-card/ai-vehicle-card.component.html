@@ -10,7 +10,8 @@
     </span>
   </header>
 
-  <div class="vcard__map" #map *ngIf="hasPosition" role="img" [attr.aria-label]="'Map: ' + (card.address || title)"></div>
+  <img class="vcard__map" *ngIf="hasPosition && mapUrl" [src]="mapUrl" [attr.alt]="'Map: ' + (card.address || title)" loading="lazy" />
+  <div class="vcard__map vcard__map--ph" *ngIf="hasPosition && !mapUrl" role="img" [attr.aria-label]="'Map: ' + (card.address || title)"></div>
   <div class="vcard__nomap" *ngIf="!hasPosition">
     <mat-icon aria-hidden="true">location_off</mat-icon> No position reported yet
   </div>

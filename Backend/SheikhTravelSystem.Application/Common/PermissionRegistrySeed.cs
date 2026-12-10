@@ -31,9 +31,9 @@ public static class PermissionRegistrySeed
         {
             "VIEW" or "ALERTVIEW" or "COMMANDVIEW" or "REPORTVIEW" or "VIEWPERFORMANCE" => "View",
             "CREATE" or "REQUESTCREATE" => "Create",
-            "EDIT" or "UPDATE" or "ALERTACKNOWLEDGE" or "ALERTRESOLVE" => "Edit",
+            "EDIT" or "UPDATE" or "ACKNOWLEDGE" or "ALERTACKNOWLEDGE" or "ALERTRESOLVE" => "Edit",
             "DELETE" or "ALERTDELETE" or "ALERTARCHIVE" => "Delete",
-            "MANAGE" or "MANAGESTATUS" or "WORKORDERMANAGE" or "WORKSHOPMANAGE"
+            "MANAGE" or "MANAGESTATUS" or "INCIDENTMANAGE" or "IMMOBILIZE" or "WORKORDERMANAGE" or "WORKSHOPMANAGE"
                 or "VENDORMANAGE" or "REQUESTAPPROVE" or "ASSIGN" or "EXECUTEWRITE"
                 or "COMMANDSEND" or "COMMANDENGINECUTOFF" or "COMMANDPOSITIONREQUEST"
                 or "COMMANDRESTART" or "COMMANDRELAY" or "COMMANDBUZZER" or "COMMANDCUSTOMSMS"
@@ -66,6 +66,7 @@ public static class PermissionRegistrySeed
             .Concat(TravelPermissions.All)
             .Concat(WebsitePermissions.All)
             .Concat(WhatsAppPermissions.All)
+            .Concat(GuardianPermissions.AllPolicies)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(c => c, StringComparer.OrdinalIgnoreCase)
             .ToList();
@@ -121,6 +122,8 @@ public static class PermissionRegistrySeed
         if (code.StartsWith("Gps.", StringComparison.OrdinalIgnoreCase)
             || code.StartsWith("GPS.", StringComparison.OrdinalIgnoreCase))
             return ("Fleet", "GPS", null);
+        if (code.StartsWith("Guardian.", StringComparison.OrdinalIgnoreCase))
+            return ("Security", "GPS", null);
         if (code.StartsWith("Booking.", StringComparison.OrdinalIgnoreCase))
             return ("Operations", "BOOKINGS", null);
         if (code.StartsWith("Trip.", StringComparison.OrdinalIgnoreCase))

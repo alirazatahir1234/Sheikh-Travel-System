@@ -31,22 +31,34 @@ public sealed class AiToolEngine(
         var q = userMessage.Trim().ToLowerInvariant();
         var selected = new List<IAiTool>();
 
-        foreach (var tool in _tools)
+        // An assign request runs only the matching assign action, never unrelated read checks
+        // ("Assign DPT897 to its company driver" used to answer with driver risk).
+        var assignTool = PickAssignTool(q);
+        if (assignTool is not null)
         {
-            if (tool.Kind == "write" && !context.AllowWriteTools)
-                continue;
-
-            if (tool.Kind == "write" && !context.CanExecuteWrite)
-                continue;
-
-            if (tool.TriggerKeywords.Any(k => q.Contains(k, StringComparison.OrdinalIgnoreCase)))
-                selected.Add(tool);
+            if (!context.AllowWriteTools || !context.CanExecuteWrite)
+                return [new AiToolExecutionResult(assignTool.Name, true, NoWritePermissionAnswer)];
+            selected.Add(assignTool);
         }
-
-        if (selected.Count == 0 && LooksOperational(q))
+        else
         {
-            var health = _tools.FirstOrDefault(t => t.Name == "GetFleetHealth");
-            if (health is not null) selected.Add(health);
+            foreach (var tool in _tools)
+            {
+                if (tool.Kind == "write" && !context.AllowWriteTools)
+                    continue;
+
+                if (tool.Kind == "write" && !context.CanExecuteWrite)
+                    continue;
+
+                if (tool.TriggerKeywords.Any(k => q.Contains(k, StringComparison.OrdinalIgnoreCase)))
+                    selected.Add(tool);
+            }
+
+            if (selected.Count == 0 && LooksOperational(q))
+            {
+                var health = _tools.FirstOrDefault(t => t.Name == "GetFleetHealth");
+                if (health is not null) selected.Add(health);
+            }
         }
 
         selected = selected.DistinctBy(t => t.Name).Take(4).ToList();
@@ -67,6 +79,20 @@ public sealed class AiToolEngine(
         }
 
         return results;
+    }
+
+    private const string NoWritePermissionAnswer =
+        "You don't have permission to make changes from the AI assistant. Ask an administrator for the AI write permission, or use Fleet → Assignments.";
+
+    /// <summary>"assign … booking" → the booking action; any other "assign" → vehicle to driver. Null when not an assign request.</summary>
+    private IAiTool? PickAssignTool(string q)
+    {
+        if (!AssignVehicleRequestParser.IsAssignRequest(q))
+            return null;
+        var name = q.Contains("booking", StringComparison.OrdinalIgnoreCase)
+            ? "AssignDriver"
+            : AssignVehicleToDriverTool.ToolName;
+        return _tools.FirstOrDefault(t => t.Name == name);
     }
 
     private async Task<JsonElement?> BuildArgsForToolAsync(
@@ -137,6 +163,18 @@ public sealed class AiToolEngine(
 
             if (bookingId is null || driverId is null) return null;
             return JsonSerializer.SerializeToElement(new { bookingId, driverId });
+        }
+
+        if (toolName == AssignVehicleToDriverTool.ToolName)
+        {
+            var request = AssignVehicleRequestParser.Parse(userMessage);
+            return JsonSerializer.SerializeToElement(new
+            {
+                vehicleText = request.VehicleText,
+                vehicleId = request.VehicleId,
+                driverText = request.DriverText,
+                driverId = request.DriverId
+            });
         }
 
         if (toolName == "SendNotification")
@@ -402,7 +440,7 @@ public sealed class GetDriverRiskTool(IAiPredictionService predictions) : IAiToo
     public string Description => "Returns elevated driver risk predictions (overspeed / safety).";
     public string Kind => "read";
     public bool RequiresConfirmation => false;
-    public IReadOnlyList<string> TriggerKeywords { get; } = ["driver", "overspeed", "risk", "safety", "behaviour", "behavior"];
+    public IReadOnlyList<string> TriggerKeywords { get; } = ["overspeed", "risk", "safety", "behaviour", "behavior"];
 
     public async Task<AiToolExecutionResult> ExecuteAsync(
         AiToolExecutionContext context, JsonElement? args, CancellationToken cancellationToken = default)

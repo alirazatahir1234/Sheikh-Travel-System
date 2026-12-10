@@ -103,7 +103,61 @@ public record AiChatTurnResponse(
     /// <summary>Phase 8 — turn correlation id for support / log linkage.</summary>
     string? CorrelationId = null,
     /// <summary>Vehicle cards for the vehicles this turn looked up (max 3); null when none.</summary>
-    IReadOnlyList<AiAnswerCardDto>? Cards = null);
+    IReadOnlyList<AiAnswerCardDto>? Cards = null,
+    /// <summary>Tappable options for a guided step (pick a company, a vehicle, a model); null when none.</summary>
+    IReadOnlyList<AiChoiceDto>? Choices = null,
+    /// <summary>Progress of the guided task this turn belongs to; null when the turn is a plain answer.</summary>
+    AiTaskDto? GuidedTask = null);
+
+/// <summary>
+/// One tappable option. <c>Value</c> is the message the client sends back when it is picked.
+/// <c>Kind</c> is <c>primary</c> | <c>secondary</c> (string union <c>AiChoiceKind</c> in the ERP).
+/// <c>Enabled</c> false means "show it, but it cannot be picked" (<c>Detail</c> says why).
+/// </summary>
+public record AiChoiceDto(
+    string Label,
+    string? Detail,
+    string Value,
+    string Kind = AiChoiceKinds.Primary,
+    bool Enabled = true);
+
+public static class AiChoiceKinds
+{
+    public const string Primary = "primary";
+    public const string Secondary = "secondary";
+}
+
+/// <summary>
+/// One step of a guided task. <c>State</c> is <c>done</c> | <c>current</c> | <c>upcoming</c>
+/// (string union <c>AiTaskStepState</c> in the ERP). <c>Value</c> is what was chosen, when known.
+/// </summary>
+public record AiTaskStepDto(
+    string Key,
+    string Label,
+    string State,
+    string? Value = null);
+
+public static class AiTaskStepStates
+{
+    public const string Done = "done";
+    public const string Current = "current";
+    public const string Upcoming = "upcoming";
+}
+
+public record AiTaskDto(
+    string Key,
+    string Title,
+    IReadOnlyList<AiTaskStepDto> Steps);
+
+/// <summary>Choices and guided-task progress collected during the current AI turn (scoped per request).</summary>
+public interface IAiGuidedTurn
+{
+    /// <summary>Null when no tool offered options this turn.</summary>
+    IReadOnlyList<AiChoiceDto>? Choices { get; }
+
+    /// <summary>Null when the turn is not part of a guided task.</summary>
+    AiTaskDto? GuidedTask { get; }
+}
 
 /// <summary>
 /// A rich answer card. <c>Kind</c> is <c>vehicle</c> today. <c>Status</c> is one of

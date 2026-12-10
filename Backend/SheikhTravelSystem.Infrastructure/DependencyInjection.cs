@@ -117,7 +117,12 @@ public static class DependencyInjection
             SheikhTravelSystem.Infrastructure.Services.GuardianAi.TwilioGuardianVoiceCallProvider>();
         services.AddScoped<SheikhTravelSystem.Infrastructure.Services.GuardianAi.IGuardianDeliveryDispatcher,
             SheikhTravelSystem.Infrastructure.Services.GuardianAi.GuardianDeliveryDispatcher>();
+        services.AddScoped<SheikhTravelSystem.Infrastructure.Services.GuardianAi.IGuardianInlineIngestService,
+            SheikhTravelSystem.Infrastructure.Services.GuardianAi.GuardianInlineIngestService>();
+        services.AddScoped<SheikhTravelSystem.Infrastructure.Services.GuardianAi.IGuardianEntitlementService,
+            SheikhTravelSystem.Infrastructure.Services.GuardianAi.GuardianEntitlementService>();
         services.AddHostedService<SheikhTravelSystem.Infrastructure.Services.GuardianAi.GuardianSecurityMonitorHostedService>();
+        services.AddHostedService<SheikhTravelSystem.Infrastructure.Services.GuardianAi.GuardianAutoArmingHostedService>();
         // Permanent delete of an archived company: preview + background worker.
         services.AddSingleton<SheikhTravelSystem.Infrastructure.Services.Tenants.TenantPurgeSignal>();
         services.AddScoped<SheikhTravelSystem.Infrastructure.Services.Tenants.TenantPurgeService>();
@@ -340,6 +345,7 @@ public static class DependencyInjection
         services.AddScoped<IAiTool, GetDriverRiskTool>();
         services.AddScoped<IAiTool, GetVehicleStatusTool>();
         services.AddScoped<IAiTool, AssignDriverTool>();
+        services.AddScoped<IAiTool, AssignVehicleToDriverTool>();
         services.AddScoped<IAiTool, SendNotificationTool>();
         // Phase 2 AI Assistant — allowlisted reporting tools
         services.AddScoped<IAiTool, GetFuelCostSummaryTool>();
@@ -385,6 +391,9 @@ public static class DependencyInjection
         // Backend GPS tools the model can call next to the MCP tools, plus the per-turn answer cards.
         services.AddScoped<SheikhTravelSystem.Infrastructure.Services.Ai.Tools.AiTurnVehicleTracker>();
         services.AddScoped<SheikhTravelSystem.Infrastructure.Services.Ai.Tools.AiTurnSuggestedPrompts>();
+        services.AddScoped<SheikhTravelSystem.Infrastructure.Services.Ai.Tools.AiTurnGuidedFlow>();
+        services.AddScoped<IAiGuidedTurn>(sp =>
+            sp.GetRequiredService<SheikhTravelSystem.Infrastructure.Services.Ai.Tools.AiTurnGuidedFlow>());
         services.AddScoped<SheikhTravelSystem.Infrastructure.Services.Ai.Tools.AiFleetSnapshot>();
         services.AddScoped<SheikhTravelSystem.Infrastructure.Services.Ai.Tools.AiToolClock>();
         services.AddScoped<SheikhTravelSystem.Infrastructure.Services.Ai.Tools.AiPlaceSearch>();

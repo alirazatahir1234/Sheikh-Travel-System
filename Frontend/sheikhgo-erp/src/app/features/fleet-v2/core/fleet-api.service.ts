@@ -406,6 +406,11 @@ export class FleetApi {
       map(() => undefined), tap(() => this.invalidate())));
   }
 
+  /** Soft-deletes a vehicle (backend sets IsDeleted=1 and unlinks its tracker). Clears caches so lists refresh. */
+  deleteVehicle(id: number): Observable<void> {
+    return this.write(this.vehiclesSvc.delete(id)).pipe(map(() => undefined), tap(() => this.invalidate()));
+  }
+
   /** The steps after the vehicle itself is saved. Each one that fails is reported; the vehicle stays and the rest still run. */
   private afterSave(vehicleId: number, d: M.CreateVehicleData, what: { tracker: boolean; schedule: boolean }): Observable<void> {
     const plate = d.registrationNo.trim().toUpperCase();

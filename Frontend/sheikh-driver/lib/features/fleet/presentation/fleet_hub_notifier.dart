@@ -312,7 +312,13 @@ class FleetHubNotifier extends AutoDisposeAsyncNotifier<FleetHubState> {
   }
 
   void _syncPollWithRealtime(String status) {
-    final needPoll = status != 'connected';
+    final isConnected = status == 'connected';
+    final crossTenant =
+        ref.read(fleetSessionProvider)?.canCrossTenantVehicles == true;
+    // Always poll when SignalR is down; for cross-tenant sessions keep a quiet
+    // guard timer that only polls if SignalR has delivered no updates recently
+    // (e.g. older backend before platform:dispatchers rollout).
+    final needPoll = !isConnected || crossTenant;
     if (!needPoll) {
       _pollTimer?.cancel();
       _pollTimer = null;
@@ -323,6 +329,14 @@ class FleetHubNotifier extends AutoDisposeAsyncNotifier<FleetHubState> {
       // No background polling: on Android the GPS foreground service keeps
       // the process (and this timer) alive with the screen off.
       if (!ref.read(appForegroundProvider)) return;
+      if (FleetRealtimeService.instance.isConnected) {
+        final lastSignalR = FleetRealtimeService.instance.lastLocationAt;
+        if (lastSignalR != null &&
+            DateTime.now().difference(lastSignalR) <
+                const Duration(seconds: 20)) {
+          return;
+        }
+      }
       unawaited(refreshQuiet());
     });
   }

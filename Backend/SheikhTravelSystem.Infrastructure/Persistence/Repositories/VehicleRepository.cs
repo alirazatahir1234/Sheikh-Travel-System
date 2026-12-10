@@ -6,6 +6,7 @@ using SheikhTravelSystem.Application.Common.Exceptions;
 using SheikhTravelSystem.Application.Common.Interfaces;
 using SheikhTravelSystem.Application.Common.Interfaces.Repositories;
 using SheikhTravelSystem.Application.Features.Drivers;
+using SheikhTravelSystem.Application.Features.GpsTracking.Services;
 using SheikhTravelSystem.Application.Features.Vehicles;
 using SheikhTravelSystem.Application.Features.Vehicles.DTOs;
 using SheikhTravelSystem.Application.Features.Vehicles.Queries;
@@ -48,6 +49,17 @@ public sealed class VehicleRepository(IDbConnectionFactory dbFactory) : IVehicle
                   OFFSET @Offset ROWS FETCH NEXT @PageSize ROWS ONLY",
                 parameters,
                 cancellationToken: cancellationToken))).ToList();
+
+        for (var i = 0; i < vehicles.Count; i++)
+        {
+            var v = vehicles[i];
+            vehicles[i] = v with
+            {
+                CreatedAt = GpsUtcDateTime.AsUtc(v.CreatedAt),
+                GpsLastSeenAt = GpsUtcDateTime.AsUtc(v.GpsLastSeenAt),
+                LocationLastUpdate = GpsUtcDateTime.AsUtc(v.LocationLastUpdate),
+            };
+        }
 
         var totalCount = await connection.ExecuteScalarAsync<int>(
             new CommandDefinition(
@@ -107,7 +119,17 @@ public sealed class VehicleRepository(IDbConnectionFactory dbFactory) : IVehicle
                     gd.LastSeenAt AS GpsLastSeenAt,
                     vcl.Latitude AS LocationLatitude,
                     vcl.Longitude AS LocationLongitude,
-                    v.CreatedAt
+                    v.CreatedAt,
+                    vcl.LastUpdate AS LocationLastUpdate,
+                    ISNULL(vcl.Speed, 0) AS LocationSpeed,
+                    COALESCE(vcl.Ignition, gd.LastIgnition) AS EngineIgnition,
+                    vcl.Heading,
+                    vcl.BatteryLevel,
+                    vcl.GsmSignal,
+                    vcl.Address,
+                    vcl.AlarmType,
+                    ISNULL(vcl.IsGpsValid, CAST(1 AS BIT)) AS IsGpsValid,
+                    vcl.GpsQualityCode
                 FROM Vehicles v
                 LEFT JOIN Tenants t ON t.Id = v.TenantId
                 OUTER APPLY (
@@ -125,6 +147,17 @@ public sealed class VehicleRepository(IDbConnectionFactory dbFactory) : IVehicle
                 """,
                 parameters,
                 cancellationToken: cancellationToken))).ToList();
+
+        for (var i = 0; i < items.Count; i++)
+        {
+            var item = items[i];
+            items[i] = item with
+            {
+                GpsLastSeenAt = GpsUtcDateTime.AsUtc(item.GpsLastSeenAt),
+                LocationLastUpdate = GpsUtcDateTime.AsUtc(item.LocationLastUpdate),
+                CreatedAt = GpsUtcDateTime.AsUtc(item.CreatedAt),
+            };
+        }
 
         var totalCount = await connection.ExecuteScalarAsync<int>(
             new CommandDefinition(

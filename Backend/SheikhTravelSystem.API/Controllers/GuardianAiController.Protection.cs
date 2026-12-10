@@ -11,7 +11,10 @@ public partial class GuardianAiController
     [RequirePermission(GuardianPermissions.View)]
     public async Task<IActionResult> GetDeviceHealth(
         [FromQuery] int? tenantId, [FromQuery] int? vehicleId, [FromQuery] int limit = 100, CancellationToken ct = default)
-        => Ok(await protectionRepo.GetDeviceHealthHistoryAsync(ResolveScopedTenantId(tenantId), vehicleId, limit, ct));
+    {
+        await AuditCrossTenantReadIfApplicableAsync(tenantId, "device-health", ct);
+        return Ok(await protectionRepo.GetDeviceHealthHistoryAsync(ResolveScopedTenantId(tenantId), vehicleId, limit, ct));
+    }
 
     [HttpPost("device-health")]
     [RequirePermission(GuardianPermissions.Manage)]
@@ -25,18 +28,62 @@ public partial class GuardianAiController
         [FromBody] GpsAnomalyCheckRequest request, [FromQuery] int? tenantId, CancellationToken ct)
         => Ok(await protectionRepo.AnalyzeAndRecordAnomalyAsync(ResolveRequiredTenantId(tenantId), request, ct));
 
+    [HttpGet("unknown-alarms")]
+    [RequirePermission(GuardianPermissions.View)]
+    public async Task<IActionResult> GetUnknownAlarmLogs(
+        [FromQuery] int? tenantId, [FromQuery] int limit = 100, CancellationToken ct = default)
+    {
+        await AuditCrossTenantReadIfApplicableAsync(tenantId, "unknown-alarms", ct);
+        return Ok(await protectionRepo.GetUnknownAlarmLogsAsync(ResolveScopedTenantId(tenantId), limit, ct));
+    }
+
     [HttpGet("immobilization/commands")]
     [RequirePermission(GuardianPermissions.View)]
     public async Task<IActionResult> GetImmobilizationCommands(
         [FromQuery] int? tenantId, [FromQuery] int? vehicleId, [FromQuery] int limit = 100, CancellationToken ct = default)
-        => Ok(await protectionRepo.GetImmobilizationCommandsAsync(ResolveScopedTenantId(tenantId), vehicleId, limit, ct));
+    {
+        await AuditCrossTenantReadIfApplicableAsync(tenantId, "immobilization/commands", ct);
+        return Ok(await protectionRepo.GetImmobilizationCommandsAsync(ResolveScopedTenantId(tenantId), vehicleId, limit, ct));
+    }
 
     [HttpPost("immobilization/request")]
     [RequirePermission(GuardianPermissions.Immobilize)]
     public async Task<IActionResult> RequestImmobilization(
         [FromBody] RequestImmobilizationDto request, [FromQuery] int? tenantId, CancellationToken ct)
-        => Ok(await protectionRepo.RequestImmobilizationAsync(
-            ResolveRequiredTenantId(tenantId), request, ResolveActor("super-admin"), ct));
+    {
+        var effectiveTenantId = ResolveRequiredTenantId(tenantId);
+        if (!currentUser.IsPlatformSuperAdmin)
+        {
+            var tier = await guardianEntitlements.ResolveTierAsync(effectiveTenantId, ct);
+            if (!tier.IncludesSafeRemoteImmobilization)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, new
+                {
+                    message = $"Safe remote immobilization requires the Guardian Enterprise package (current tier: {tier.Name})."
+                });
+            }
+        }
+
+        return Ok(await protectionRepo.RequestImmobilizationAsync(
+            effectiveTenantId, request, ResolveActor("super-admin"), ct));
+    }
+
+    /// <summary>Second-person approval required before an engineStop command is queued for Traccar dispatch.</summary>
+    [HttpPost("immobilization/{id:long}/approve")]
+    [RequirePermission(GuardianPermissions.Immobilize)]
+    public async Task<IActionResult> ApproveImmobilization(long id, [FromQuery] int? tenantId, CancellationToken ct)
+    {
+        try
+        {
+            var approved = await protectionRepo.ApproveImmobilizationCommandAsync(
+                ResolveScopedTenantId(tenantId), id, ResolveActor("super-admin"), ct);
+            return approved is not null ? Ok(approved) : NotFound();
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
 
     [HttpPost("immobilization/{id:long}/acknowledge")]
     [RequirePermission(GuardianPermissions.Immobilize)]
@@ -50,7 +97,10 @@ public partial class GuardianAiController
     [HttpGet("operators")]
     [RequirePermission(GuardianPermissions.View)]
     public async Task<IActionResult> GetOperators([FromQuery] int? tenantId, CancellationToken ct)
-        => Ok(await incidentRepo.GetOperatorsAsync(ResolveScopedTenantId(tenantId), ct));
+    {
+        await AuditCrossTenantReadIfApplicableAsync(tenantId, "operators", ct);
+        return Ok(await incidentRepo.GetOperatorsAsync(ResolveScopedTenantId(tenantId), ct));
+    }
 
     [HttpPost("operators")]
     [RequirePermission(GuardianPermissions.Manage)]

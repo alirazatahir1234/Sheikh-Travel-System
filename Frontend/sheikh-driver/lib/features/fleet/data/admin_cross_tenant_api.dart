@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/api_endpoints.dart';
 import '../../../core/api/api_response.dart';
 import '../../../core/api/dio_client.dart';
+import '../../../core/time/api_date_parser.dart';
 import '../domain/fleet_models.dart';
+import '../domain/fleet_status.dart';
 
 final adminCrossTenantApiProvider = Provider<AdminCrossTenantApi>(
   (ref) => AdminCrossTenantApi(ref.read(dioProvider)),
@@ -69,20 +71,49 @@ class AdminCrossTenantApi {
   }
 
   FleetVehicleLocation _mapRow(Map<String, dynamic> json) {
-    final companyName =
-        json['companyName'] as String?;
+    final companyName = json['companyName'] as String?;
     final name = json['name'] as String? ?? 'Vehicle';
     final plate = json['registrationNumber'] as String? ?? '';
-    final online =
-        json['gpsOnline'] as bool? ?? false;
-    final hasGps =
-        json['hasGpsDevice'] as bool? ?? false;
-    final lat = (json['locationLatitude']) as num?;
-    final lng = (json['locationLongitude']) as num?;
-    final lastSeen = json['gpsLastSeenAt'];
-    DateTime? lastUpdated;
-    if (lastSeen is String) {
-      lastUpdated = DateTime.tryParse(lastSeen);
+    final hasGps = json['hasGpsDevice'] as bool? ?? false;
+    final lat = (json['locationLatitude'] as num?)?.toDouble();
+    final lng = (json['locationLongitude'] as num?)?.toDouble();
+    final hasCoords = lat != null && lng != null && (lat != 0 || lng != 0);
+
+    final locUpdated = parseApiUtcDate(json['locationLastUpdate']);
+    final lastSeen = parseApiUtcDate(json['gpsLastSeenAt']);
+    final DateTime? lastUpdated;
+    if (locUpdated != null && lastSeen != null) {
+      lastUpdated = locUpdated.isAfter(lastSeen) ? locUpdated : lastSeen;
+    } else {
+      lastUpdated = locUpdated ?? lastSeen;
+    }
+
+    final speed = (json['locationSpeed'] as num? ?? json['speed'] as num? ?? 0)
+        .toDouble();
+    final ignition =
+        json['engineIgnition'] as bool? ?? json['ignition'] as bool?;
+    final heading = (json['heading'] as num?)?.toDouble();
+    final batteryLevel = (json['batteryLevel'] as num?)?.toDouble();
+    final gsmSignal = json['gsmSignal'] as int?;
+    final address = json['address'] as String?;
+    final alarmType = json['alarmType'] as String?;
+    final isGpsValid = (json['isGpsValid'] as bool? ?? true) && hasCoords;
+    final gpsQualityCode = json['gpsQualityCode'] as String?;
+
+    final FleetTrackStatus status;
+    if (!hasGps) {
+      status = FleetTrackStatus.offline;
+    } else if (hasCoords) {
+      status = resolveFleetStatus(
+        speed: speed,
+        ignition: ignition,
+        lastUpdated: lastUpdated,
+        hasGps: true,
+        alarmType: alarmType,
+        isGpsValid: isGpsValid,
+      );
+    } else {
+      status = FleetTrackStatus.neverSeen;
     }
 
     final displayName = companyName == null || companyName.isEmpty
@@ -93,16 +124,22 @@ class AdminCrossTenantApi {
       vehicleId: json['id'] as int? ?? 0,
       vehicleName: displayName,
       registrationNumber: plate,
-      status: online
-          ? FleetTrackStatus.idle
-          : (hasGps ? FleetTrackStatus.offline : FleetTrackStatus.neverSeen),
-      latitude: lat?.toDouble(),
-      longitude: lng?.toDouble(),
+      status: status,
+      latitude: hasCoords ? lat : null,
+      longitude: hasCoords ? lng : null,
       lastUpdated: lastUpdated,
+      speed: speed,
       driverName: json['driverName'] as String?,
-      hasGps: hasGps,
+      hasGps: hasGps && hasCoords,
+      ignition: ignition,
+      heading: heading,
+      batteryLevel: batteryLevel,
+      gsmSignal: gsmSignal,
+      address: address,
+      alarmType: alarmType,
       vehicleType: json['vehicleType'] as String?,
-      isGpsValid: lat != null && lng != null,
+      isGpsValid: isGpsValid,
+      gpsQualityCode: gpsQualityCode,
     );
   }
 }

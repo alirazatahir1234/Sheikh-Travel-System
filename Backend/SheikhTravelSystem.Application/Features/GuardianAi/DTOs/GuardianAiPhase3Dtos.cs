@@ -62,9 +62,26 @@ public sealed record ImmobilizationCommandDto(
     string? RejectionReason,
     DateTime RequestedAt,
     DateTime? ExecutedAt,
-    DateTime? AcknowledgedAt);
+    DateTime? AcknowledgedAt,
+    DateTime? ApprovedAt = null,
+    string? DeviceResultText = null);
 
 public sealed record RequestImmobilizationDto(
     int VehicleId,
     string CommandType,
     string Reason);
+
+public sealed record UnknownAlarmLogDto(
+    long Id,
+    int TenantId,
+    int VehicleId,
+    string VehicleName,
+    string PlateNumber,
+    int? GpsDeviceId,
+    string? DeviceImei,
+    string? DeviceModel,
+    string RawAlarm,
+    string? RawEventType,
+    int OccurrenceCount,
+    DateTime FirstSeenAt,
+    DateTime LastSeenAt);

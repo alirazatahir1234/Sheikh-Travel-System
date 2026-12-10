@@ -72,4 +72,14 @@ public interface IAssignmentRepository
     Task RejectAsync(
         int tenantId, int assignmentId, string reason, string modifiedBy,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The driver currently authorised to operate the given vehicle, or null when no
+    /// authorisation is known. Active in-flight Trip wins (Started/AtPickup/Enroute);
+    /// otherwise the vehicle's active or scheduled AssignmentHistory row. Used by
+    /// Guardian AI to tell "the assigned driver turned the key" apart from a theft
+    /// attempt. Tenant-scoped.
+    /// </summary>
+    Task<int?> GetActiveDriverIdForVehicleAsync(
+        int tenantId, int vehicleId, CancellationToken cancellationToken = default);
 }

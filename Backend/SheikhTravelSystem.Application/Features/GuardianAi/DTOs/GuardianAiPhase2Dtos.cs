@@ -72,12 +72,35 @@ public sealed record TheftIncidentDto(
     DateTime? LiveShareExpiresAt,
     string? PoliceReportReference,
     string? RecoveryNotes,
-    DateTime? ClosedAt);
+    DateTime? ClosedAt,
+    string? CompanyName = null);
+
+public sealed record TheftIncidentReportDto(
+    TheftIncidentDto Incident,
+    IReadOnlyList<SecurityAuditLogDto> Timeline,
+    IReadOnlyList<IncidentLocationDto> Locations,
+    DateTime GeneratedAtUtc);
+
+/// <summary>
+/// Minimal public view returned by the anonymous live-share link.
+/// Intentionally omits tracker IMEI, TenantId, reporter/operator names, and internal notes.
+/// </summary>
+public sealed record PublicSharedIncidentDto(
+    string IncidentNumber,
+    string VehicleName,
+    string PlateNumber,
+    string Status,
+    DateTime ReportedAt,
+    double? LastKnownLatitude,
+    double? LastKnownLongitude,
+    string? LastKnownAddress,
+    DateTime? LiveShareExpiresAt);
 
 public sealed record ReportVehicleStolenRequest(
     int VehicleId,
     string? Notes = null,
-    string? PoliceReportReference = null);
+    string? PoliceReportReference = null,
+    int? LiveShareTtlHours = null);
 
 public sealed record UpdateTheftIncidentRequest(
     string Status,

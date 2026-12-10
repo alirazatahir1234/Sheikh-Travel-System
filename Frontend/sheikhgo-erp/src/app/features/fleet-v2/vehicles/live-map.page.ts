@@ -1,7 +1,6 @@
-import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnDestroy, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, NgZone, OnDestroy, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import * as L from 'leaflet';
 import { interval } from 'rxjs';
 import { FleetApi } from '../core/fleet-api.service';
 import { FleetLiveService } from '../core/fleet-live.service';
@@ -9,7 +8,9 @@ import { STATUS, STATUS_ORDER, ago, coords, ignitionText, km, speedText } from '
 import { Geofence, LiveCounts, LiveStatus, VehicleLive } from '../core/models';
 import { TenantService } from '../core/tenant.service';
 import { ToastService } from '../core/toast.service';
-import { FLEET_MAP_TILES, PAKISTAN_CENTER, vehicleIcon } from '../shared/fleet-map';
+import { PAKISTAN_CENTER, vehicleMarkerElement } from '../shared/fleet-map';
+import { GoogleMapsLoaderService } from '../../../core/services/google-maps-loader.service';
+import { environment } from '../../../../environments/environment';
 import { IconComponent } from '../shared/icon.component';
 import { SinceChipComponent, TruckTileComponent } from '../shared/ui';
 import { PlaybackDialogComponent } from './playback-dialog.component';
@@ -77,6 +78,7 @@ type GroupBy = 'status' | 'branch' | 'group';
 
       <section class="mapbox" aria-label="Live map">
         <div #mapEl class="map"></div>
+        @if (mapError()) { <div class="map-err" role="alert">{{ mapError() }}</div> }
 
         <div class="ctl tl">
           <span class="seg">
@@ -85,15 +87,14 @@ type GroupBy = 'status' | 'branch' | 'group';
           </span>
           <span class="seg">
             <button type="button" [attr.aria-pressed]="showFences()" [class.on2]="showFences()" (click)="showFences.set(!showFences())">Geofences</button>
-            <button type="button" [attr.aria-pressed]="showTraffic()" [class.on2]="showTraffic()" [disabled]="!tiles.traffic"
-                    [title]="tiles.traffic ? '' : 'Add a traffic tile URL in FLEET_MAP_TILES to enable'" (click)="showTraffic.set(!showTraffic())">Traffic</button>
+            <button type="button" [attr.aria-pressed]="showTraffic()" [class.on2]="showTraffic()" (click)="showTraffic.set(!showTraffic())">Traffic</button>
             <button type="button" [attr.aria-pressed]="showLabels()" [class.on2]="showLabels()" (click)="showLabels.set(!showLabels())">Labels</button>
           </span>
         </div>
 
         <div class="ctl zoom">
-          <button type="button" aria-label="Zoom in" (click)="map?.zoomIn()">+</button>
-          <button type="button" aria-label="Zoom out" (click)="map?.zoomOut()">−</button>
+          <button type="button" aria-label="Zoom in" (click)="zoomBy(1)">+</button>
+          <button type="button" aria-label="Zoom out" (click)="zoomBy(-1)">−</button>
           <button type="button" aria-label="Fit all vehicles" (click)="fitAll()"><sg-icon name="fit" /></button>
         </div>
 
@@ -160,6 +161,8 @@ type GroupBy = 'status' | 'branch' | 'group';
     .r2 { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--sg-ink-2); min-width: 0; }
     .mapbox { flex: 999 1 560px; position: relative; min-height: 520px; height: calc(100vh - var(--fx-top, 64px) - 106px); overflow: hidden; background: #EAF0EC; }
     .map { position: absolute; inset: 0; z-index: 0; }
+    .map-err { position: absolute; z-index: 400; left: 50%; top: 20px; transform: translateX(-50%); max-width: min(440px, 90%); background: var(--bad-bg); color: var(--bad-fg); border: 1px solid var(--bad-line); border-radius: 10px; padding: 10px 14px; font-size: 12.5px; font-weight: 600; line-height: 1.45; box-shadow: var(--shadow-card); }
+    .sg-fence-label { background: rgba(255,255,255,.92); border: 1px solid #0B7A70; color: #0B5A52; font: 600 11px Inter, system-ui, sans-serif; padding: 2px 7px; border-radius: 6px; transform: translateY(-14px); white-space: nowrap; }
     .ctl { position: absolute; z-index: 500; }
     .tl { left: 16px; top: 16px; display: flex; flex-wrap: wrap; gap: 8px; }
     .seg { display: flex; gap: 4px; background: #fff; border-radius: 10px; padding: 3px; box-shadow: var(--shadow-card); }
@@ -199,13 +202,15 @@ export class LiveMapPage implements AfterViewInit, OnDestroy {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private destroy = inject(DestroyRef);
-  readonly tiles = inject(FLEET_MAP_TILES);
+  private loader = inject(GoogleMapsLoaderService);
+  private ngZone = inject(NgZone);
   private mapEl = viewChild.required<ElementRef<HTMLDivElement>>('mapEl');
 
-  map?: L.Map;
-  private markers = new Map<number, L.Marker>();
-  private fenceLayer = L.layerGroup();
-  private street?: L.TileLayer; private satellite?: L.TileLayer; private traffic?: L.TileLayer;
+  map?: google.maps.Map;
+  mapError = signal<string | null>(null);
+  private markers = new Map<number, google.maps.marker.AdvancedMarkerElement>();
+  private fenceOverlays: Array<google.maps.Circle | google.maps.Polygon | google.maps.marker.AdvancedMarkerElement> = [];
+  private trafficLayer?: google.maps.TrafficLayer;
 
   vehicles = signal<VehicleLive[]>([]);
   geofences = signal<Geofence[]>([]);
@@ -275,22 +280,40 @@ export class LiveMapPage implements AfterViewInit, OnDestroy {
     effect(() => { const on = this.showTraffic(); untracked(() => this.setTraffic(on)); });
   }
 
-  ngAfterViewInit(): void {
-    this.map = L.map(this.mapEl().nativeElement, { zoomControl: false, attributionControl: true }).setView(PAKISTAN_CENTER, 9);
-    this.street = L.tileLayer(this.tiles.street, { maxZoom: 19, attribution: this.tiles.attribution });
-    this.satellite = L.tileLayer(this.tiles.satellite, { maxZoom: 19, attribution: this.tiles.satelliteAttribution });
-    if (this.tiles.traffic) this.traffic = L.tileLayer(this.tiles.traffic, { maxZoom: 19, opacity: 0.8 });
+  async ngAfterViewInit(): Promise<void> {
+    const ok = await this.loader.load();
+    if (!ok) { this.mapError.set(this.loader.failureMessage || 'Google Maps failed to load.'); this.live.acquire(); return; }
+    await this.loader.importLibrary('maps');
+    await this.loader.importLibrary('marker');
+    if (this.loader.authFailed) { this.mapError.set(this.loader.failureMessage || 'Google Maps authentication failed.'); this.live.acquire(); return; }
+
+    this.map = new google.maps.Map(this.mapEl().nativeElement, {
+      center: PAKISTAN_CENTER,
+      zoom: 9,
+      maxZoom: 20,
+      backgroundColor: '#EAF0EC',
+      disableDefaultUI: true,
+      clickableIcons: false,
+      mapId: (environment as { googleMapsMapId?: string }).googleMapsMapId?.trim() || 'DEMO_MAP_ID',
+    });
     this.setLayer(this.layer());
-    this.fenceLayer.addTo(this.map);
-    this.map.on('dragstart', () => this.follow.set(false));
+    this.setTraffic(this.showTraffic());
+    this.map.addListener('dragstart', () => this.ngZone.run(() => this.follow.set(false)));
     this.drawMarkers(this.list(), this.selId(), this.showLabels());
     this.drawFences(this.showFences(), this.geofences());
     this.live.acquire();
-    // the list column can change width after first paint
-    setTimeout(() => this.map?.invalidateSize(), 50);
   }
 
-  ngOnDestroy(): void { this.live.release(); this.map?.remove(); }
+  zoomBy(delta: number): void { if (this.map) this.map.setZoom((this.map.getZoom() ?? 9) + delta); }
+
+  ngOnDestroy(): void {
+    this.live.release();
+    for (const m of this.markers.values()) m.map = null;
+    this.markers.clear();
+    this.clearFences();
+    this.trafficLayer?.setMap(null);
+    this.map = undefined;
+  }
 
   private load(): void {
     this.loading.set(true);
@@ -328,20 +351,30 @@ export class LiveMapPage implements AfterViewInit, OnDestroy {
 
   private centerOn(v?: VehicleLive): void {
     if (!v || v.lat == null || v.lng == null || !this.map) return;
-    this.map.panTo([v.lat, v.lng], { animate: true });
+    this.map.panTo({ lat: v.lat, lng: v.lng });
   }
 
   toggleFollow(): void {
     this.follow.set(!this.follow());
-    if (this.follow()) { const s = this.sel(); if (s && this.map && s.lat != null) this.map.setView([s.lat, s.lng!], Math.max(this.map.getZoom(), 14)); }
+    if (this.follow()) {
+      const s = this.sel();
+      if (s && this.map && s.lat != null) { this.map.panTo({ lat: s.lat, lng: s.lng! }); this.map.setZoom(Math.max(this.map.getZoom() ?? 14, 14)); }
+    }
   }
 
   fitAll(): void {
-    const pts = this.list().filter((v) => v.lat != null && v.lng != null).map((v) => [v.lat!, v.lng!] as L.LatLngTuple);
-    if (!this.map || !pts.length) return;
+    if (!this.map) return;
+    const pts = this.list().filter((v) => v.lat != null && v.lng != null);
+    if (!pts.length) return;
+    if (pts.length === 1) { this.map.setCenter({ lat: pts[0].lat!, lng: pts[0].lng! }); this.map.setZoom(14); return; }
+    const bounds = new google.maps.LatLngBounds();
+    for (const v of pts) bounds.extend({ lat: v.lat!, lng: v.lng! });
     // leave room for the selected-vehicle card on the right
     const right = this.sel() && this.mapEl().nativeElement.clientWidth > 760 ? 380 : 60;
-    pts.length === 1 ? this.map.setView(pts[0], 14) : this.map.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [60, 70], paddingBottomRight: [right, 60], maxZoom: 14 });
+    this.map.fitBounds(bounds, { top: 70, left: 60, right, bottom: 60 });
+    google.maps.event.addListenerOnce(this.map, 'idle', () => {
+      if (this.map && (this.map.getZoom() ?? 0) > 14) this.map.setZoom(14);
+    });
   }
 
   share(v: VehicleLive): void {
@@ -362,39 +395,72 @@ export class LiveMapPage implements AfterViewInit, OnDestroy {
     for (const v of list) {
       if (v.lat == null || v.lng == null) continue;
       keep.add(v.id);
-      const icon = vehicleIcon(v, v.id === selId, labels);
+      const content = vehicleMarkerElement(v, v.id === selId, labels);
       let m = this.markers.get(v.id);
       if (!m) {
-        m = L.marker([v.lat, v.lng], { icon, keyboard: true, title: `${v.plate}, ${STATUS[v.status].label}`, riseOnHover: true })
-          .on('click', () => this.select(v.id, false)).addTo(this.map);
+        m = new google.maps.marker.AdvancedMarkerElement({
+          map: this.map,
+          position: { lat: v.lat, lng: v.lng },
+          content,
+          gmpClickable: true,
+          title: `${v.plate}, ${STATUS[v.status].label}`,
+        });
+        m.addListener('click', () => this.ngZone.run(() => this.select(v.id, false)));
         this.markers.set(v.id, m);
       } else {
-        m.setLatLng([v.lat, v.lng]); m.setIcon(icon);
+        m.position = { lat: v.lat, lng: v.lng };
+        m.content = content;
       }
-      m.setZIndexOffset(v.id === selId ? 1000 : 0);
+      m.zIndex = v.id === selId ? 1000 : 1;
     }
-    for (const [id, m] of this.markers) if (!keep.has(id)) { m.remove(); this.markers.delete(id); }
+    for (const [id, m] of this.markers) if (!keep.has(id)) { m.map = null; this.markers.delete(id); }
+  }
+
+  private clearFences(): void {
+    for (const o of this.fenceOverlays) {
+      if (o instanceof google.maps.marker.AdvancedMarkerElement) o.map = null;
+      else o.setMap(null);
+    }
+    this.fenceOverlays = [];
   }
 
   private drawFences(on: boolean, fences: Geofence[]): void {
-    this.fenceLayer.clearLayers();
-    if (!on) return;
-    const style = { color: '#0B7A70', weight: 2, dashArray: '8 6', fillColor: '#0FAF9F', fillOpacity: 0.08 };
+    this.clearFences();
+    if (!on || !this.map) return;
+    const style: google.maps.PolygonOptions = {
+      strokeColor: '#0B7A70', strokeWeight: 2, strokeOpacity: 0.9, fillColor: '#0FAF9F', fillOpacity: 0.08, clickable: false,
+    };
     for (const f of fences) {
-      const layer = f.kind === 'circle' && f.lat != null && f.lng != null ? L.circle([f.lat, f.lng], { radius: f.radiusM ?? 200, ...style })
-        : f.kind === 'polygon' && f.polygon?.length ? L.polygon(f.polygon as L.LatLngTuple[], style) : null;
-      layer?.bindTooltip(f.name, { permanent: true, direction: 'top', className: 'fence-label' }).addTo(this.fenceLayer);
+      let center: google.maps.LatLngLiteral | null = null;
+      if (f.kind === 'circle' && f.lat != null && f.lng != null) {
+        this.fenceOverlays.push(new google.maps.Circle({ ...style, map: this.map, center: { lat: f.lat, lng: f.lng }, radius: f.radiusM ?? 200 }));
+        center = { lat: f.lat, lng: f.lng };
+      } else if (f.kind === 'polygon' && f.polygon?.length) {
+        const path = f.polygon.map((p) => ({ lat: p[0], lng: p[1] }));
+        this.fenceOverlays.push(new google.maps.Polygon({ ...style, map: this.map, paths: path }));
+        center = path.reduce((a, p) => ({ lat: a.lat + p.lat / path.length, lng: a.lng + p.lng / path.length }), { lat: 0, lng: 0 });
+      }
+      if (center) {
+        const label = document.createElement('div');
+        label.className = 'sg-fence-label';
+        label.textContent = f.name;
+        this.fenceOverlays.push(new google.maps.marker.AdvancedMarkerElement({ map: this.map, position: center, content: label }));
+      }
     }
   }
 
   private setLayer(l: 'street' | 'satellite'): void {
-    if (!this.map || !this.street || !this.satellite) return;
-    const [on, off] = l === 'street' ? [this.street, this.satellite] : [this.satellite, this.street];
-    off.remove(); on.addTo(this.map); on.bringToBack();
+    if (!this.map) return;
+    this.map.setMapTypeId(l === 'satellite' ? 'hybrid' : 'roadmap');
   }
 
   private setTraffic(on: boolean): void {
-    if (!this.map || !this.traffic) return;
-    on ? this.traffic.addTo(this.map) : this.traffic.remove();
+    if (!this.map) return;
+    if (on) {
+      if (!this.trafficLayer) this.trafficLayer = new google.maps.TrafficLayer();
+      this.trafficLayer.setMap(this.map);
+    } else {
+      this.trafficLayer?.setMap(null);
+    }
   }
 }
