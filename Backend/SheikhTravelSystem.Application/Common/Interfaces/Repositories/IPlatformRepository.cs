@@ -66,6 +66,15 @@ public interface IPlatformRepository
 
     // ── Tenants ───────────────────────────────────────────────────────────
     Task<IReadOnlyList<TenantListDto>> GetAllTenantsAsync(CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<TenantListDto>> GetDeletedTenantsAsync(CancellationToken cancellationToken = default);
+    /// <summary>False when the company is already deleted or does not exist.</summary>
+    Task<bool> SoftDeleteTenantAsync(int id, int? deletedByUserId, CancellationToken cancellationToken = default);
+    /// <summary>False when the company is not deleted, or its permanent delete has started.</summary>
+    Task<bool> RestoreTenantAsync(int id, CancellationToken cancellationToken = default);
+    Task<TenantDeletionStatusRow?> GetTenantDeletionStatusAsync(int id, CancellationToken cancellationToken = default);
+    Task<TenantDeletionProtectionFacts> GetTenantDeletionProtectionFactsAsync(int id, CancellationToken cancellationToken = default);
+    /// <summary>Marks an archived company for permanent delete. False when it is not archived, or already deleting / deleted.</summary>
+    Task<bool> RequestTenantPurgeAsync(int id, int? requestedByUserId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<SwitchableTenantRow>> GetSwitchableTenantsAsync(CancellationToken cancellationToken = default);
     Task<IReadOnlyList<TenantListDto>> GetTenantByScopeAsync(int tenantId, CancellationToken cancellationToken = default);
     Task<TenantDetailDto?> GetTenantDetailRowAsync(int id, CancellationToken cancellationToken = default);

@@ -118,6 +118,12 @@ public static class DependencyInjection
         services.AddScoped<SheikhTravelSystem.Infrastructure.Services.GuardianAi.IGuardianDeliveryDispatcher,
             SheikhTravelSystem.Infrastructure.Services.GuardianAi.GuardianDeliveryDispatcher>();
         services.AddHostedService<SheikhTravelSystem.Infrastructure.Services.GuardianAi.GuardianSecurityMonitorHostedService>();
+        // Permanent delete of an archived company: preview + background worker.
+        services.AddSingleton<SheikhTravelSystem.Infrastructure.Services.Tenants.TenantPurgeSignal>();
+        services.AddScoped<SheikhTravelSystem.Infrastructure.Services.Tenants.TenantPurgeService>();
+        services.AddScoped<SheikhTravelSystem.Application.Features.Platform.ITenantPurgeService>(
+            sp => sp.GetRequiredService<SheikhTravelSystem.Infrastructure.Services.Tenants.TenantPurgeService>());
+        services.AddHostedService<SheikhTravelSystem.Infrastructure.Services.Tenants.TenantPurgeWorker>();
         services.AddScoped<IGeofenceWorkspaceRepository, GeofenceWorkspaceRepository>();
         services.AddScoped<SheikhTravelSystem.Application.Features.GpsTracking.Services.IGeofenceAlertNotifier,
             SheikhTravelSystem.Infrastructure.Services.Gps.GeofenceAlertNotifier>();

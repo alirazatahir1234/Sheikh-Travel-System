@@ -33,7 +33,8 @@ internal sealed record GpsIngestFacts(
     bool DeviceOk,
     bool BookingOk,
     bool DriverOk,
-    bool DriverHasStartedBooking);
+    bool DriverHasStartedBooking,
+    bool TenantArchived = false);
 
 internal sealed record GpsIngestDecision(bool Allowed, int TenantId, string? Rejection)
 {
@@ -79,6 +80,10 @@ internal static class GpsIngestScopePolicy
             return GpsIngestDecision.Reject(AuthenticationRequired);
 
         if (facts.VehicleTenantId is not > 0)
+            return GpsIngestDecision.Reject(ScopeRejection);
+
+        // An archived (or permanently deleted) company takes no new positions, whoever sends them.
+        if (facts.TenantArchived)
             return GpsIngestDecision.Reject(ScopeRejection);
 
         var vehicleTenantId = facts.VehicleTenantId.Value;
@@ -129,7 +134,10 @@ internal static class GpsIngestScopeSql
                              SELECT 1 FROM Bookings sb
                              WHERE sb.DriverId = @DriverId AND sb.VehicleId = v.Id AND sb.Status = @Started
                                AND sb.IsDeleted = 0 AND sb.TenantId = v.TenantId) THEN 1
-                         ELSE 0 END AS bit) AS DriverHasStartedBooking
+                         ELSE 0 END AS bit) AS DriverHasStartedBooking,
+               CAST(CASE WHEN EXISTS (
+                             SELECT 1 FROM Tenants tn WHERE tn.Id = v.TenantId AND tn.DeletedAt IS NOT NULL) THEN 1
+                         ELSE 0 END AS bit) AS TenantArchived
         FROM Vehicles v
         WHERE v.Id = @VehicleId AND v.IsDeleted = 0
         """;

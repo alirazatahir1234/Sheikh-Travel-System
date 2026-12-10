@@ -25,8 +25,30 @@ public class TenantsController : BaseApiController
 
     [RequirePermission(PlatformPermissions.TenantsView)]
     [HttpGet]
-    public async Task<IActionResult> GetAll()
-        => Ok(await Mediator.Send(new GetTenantsQuery()));
+    public async Task<IActionResult> GetAll([FromQuery] bool deleted = false)
+        => Ok(await Mediator.Send(new GetTenantsQuery(deleted)));
+
+    [RequirePermission(PlatformPermissions.TenantsManage)]
+    [HttpDelete("{id:int}")]
+    public async Task<IActionResult> Delete(int id, [FromBody] DeleteTenantRequest request)
+        => Ok(await Mediator.Send(new DeleteTenantCommand(id, request.ConfirmName)));
+
+    [RequirePermission(PlatformPermissions.TenantsManage)]
+    [HttpPost("{id:int}/restore")]
+    public async Task<IActionResult> Restore(int id)
+        => Ok(await Mediator.Send(new RestoreTenantCommand(id)));
+
+    /// <summary>What a permanent delete would remove and keep. Changes nothing.</summary>
+    [RequirePermission(PlatformPermissions.TenantsDelete)]
+    [HttpGet("{id:int}/purge-preview")]
+    public async Task<IActionResult> PurgePreview(int id)
+        => Ok(await Mediator.Send(new GetTenantPurgePreviewQuery(id)));
+
+    /// <summary>Starts the permanent delete of an archived company; it runs in the background.</summary>
+    [RequirePermission(PlatformPermissions.TenantsDelete)]
+    [HttpPost("{id:int}/purge")]
+    public async Task<IActionResult> Purge(int id, [FromBody] DeleteTenantRequest request)
+        => Ok(await Mediator.Send(new PurgeTenantCommand(id, request.ConfirmName)));
 
     [RequirePermission(PlatformPermissions.TenantsView)]
     [HttpGet("management-stats")]
@@ -61,6 +83,8 @@ public class TenantsController : BaseApiController
 }
 
 public record ResetAdminPasswordRequest(string NewPassword);
+
+public record DeleteTenantRequest(string ConfirmName);
 
 public record UpdateTenantBrandingRequest(
     string? Website,

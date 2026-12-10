@@ -36,6 +36,12 @@ public static class AuditEventKeys
     /// <summary>Seeded permission Platform.Tenants.Impersonate; write when an impersonation endpoint lands.</summary>
     public const string Impersonation = "platform.impersonation";
 
+    public const string TenantArchive = "platform.tenant.archive";
+    public const string TenantRestore = "platform.tenant.restore";
+    public const string TenantPurgeRequested = "platform.tenant.purge_requested";
+    public const string TenantPurged = "platform.tenant.purged";
+    public const string TenantPurgeFailed = "platform.tenant.purge_failed";
+
     public const string GenericCreate = "generic.create";
     public const string GenericUpdate = "generic.update";
     public const string GenericDelete = "generic.delete";
@@ -94,6 +100,16 @@ public static class AuditEventRegistrySeed
 
         new(AuditEventKeys.CrossTenantRead, "Cross-tenant data read", "Platform", "Warning",
             "Platform operator read another company's data (or an all-companies aggregate).", 360),
+        new(AuditEventKeys.TenantArchive, "Company archived", "Platform", "Critical",
+            "A company was archived: hidden, its users blocked, its data kept.", 362),
+        new(AuditEventKeys.TenantRestore, "Company restored", "Platform", "Warning",
+            "An archived company was brought back (still suspended).", 363),
+        new(AuditEventKeys.TenantPurgeRequested, "Company permanent delete requested", "Platform", "Critical",
+            "A Super Admin asked to delete an archived company's data permanently.", 364),
+        new(AuditEventKeys.TenantPurged, "Company permanently deleted", "Platform", "Critical",
+            "An archived company's data was deleted. SheikhGo billing and the audit log were kept.", 365),
+        new(AuditEventKeys.TenantPurgeFailed, "Company permanent delete failed", "Platform", "Critical",
+            "Deleting an archived company's data stopped with an error. The company stays archived.", 366),
         new(AuditEventKeys.SubscriptionChange, "Subscription changed", "Billing", "Critical",
             "Tenant subscription / billing lifecycle change.", 370),
         new(AuditEventKeys.PiiReveal, "PII revealed", "Privacy", "Critical",
@@ -186,6 +202,12 @@ public static class AuditEventRegistrySeed
         if (e.Contains("booking"))
             return a.Contains("create") ? "travel.booking.create" : "travel.booking.update";
         if (e.Contains("payment")) return "finance.payment.create";
+        if (e == "tenant")
+        {
+            if (a == "archive") return AuditEventKeys.TenantArchive;
+            if (a == "restore") return AuditEventKeys.TenantRestore;
+            if (a == "purgerequest") return AuditEventKeys.TenantPurgeRequested;
+        }
 
         if (a.Contains("fail") || a.Contains("error")) return AuditEventKeys.GenericError;
         if (a.Contains("delete")) return AuditEventKeys.GenericDelete;

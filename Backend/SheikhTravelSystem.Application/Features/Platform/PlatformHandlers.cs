@@ -388,9 +388,15 @@ public class GetTenantsQueryHandler(
 {
     public async Task<ApiResponse<IReadOnlyList<TenantListDto>>> Handle(GetTenantsQuery request, CancellationToken cancellationToken)
     {
-        var rows = platformScope.HasPermission(PlatformPermissions.TenantsView)
-            ? await platformRepository.GetAllTenantsAsync(cancellationToken)
-            : await platformRepository.GetTenantByScopeAsync(platformScope.TenantId, cancellationToken);
+        var canViewAll = platformScope.HasPermission(PlatformPermissions.TenantsView);
+        if (request.Deleted && !canViewAll)
+            return ApiResponse<IReadOnlyList<TenantListDto>>.SuccessResponse([]);
+
+        var rows = !canViewAll
+            ? await platformRepository.GetTenantByScopeAsync(platformScope.TenantId, cancellationToken)
+            : request.Deleted
+                ? await platformRepository.GetDeletedTenantsAsync(cancellationToken)
+                : await platformRepository.GetAllTenantsAsync(cancellationToken);
         return ApiResponse<IReadOnlyList<TenantListDto>>.SuccessResponse(rows.ToList());
     }
 }

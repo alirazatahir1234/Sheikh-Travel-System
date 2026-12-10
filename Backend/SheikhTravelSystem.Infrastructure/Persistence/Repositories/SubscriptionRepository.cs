@@ -217,7 +217,7 @@ public sealed partial class SubscriptionRepository(IDbConnectionFactory dbFactor
         using var connection = Open();
         // Platform scope: one row per tenant, no tenant filter by design.
         var rows = (await connection.QueryAsync<StateRow>(new CommandDefinition(
-            string.Format(StateSql, string.Empty, "ORDER BY t.Name"), cancellationToken: ct))).ToList();
+            string.Format(StateSql, string.Empty, "WHERE t.DeletedAt IS NULL ORDER BY t.Name"), cancellationToken: ct))).ToList();
         var overrides = (await connection.QueryAsync<RuleOverrideRow>(new CommandDefinition("""
             SELECT TenantId, [Key], Value, StartsOn, ExpiresOn
             FROM SubscriptionOverrides

@@ -24,6 +24,31 @@ export interface Tenant {
   subscriptionStatus?: string | null;
   /** Present on /platform/tenants/switchable (SG-11). */
   status?: SwitchableTenantStatus | string | null;
+  /** Only on the archived list: Archived, Deleting, Failed or Deleted. */
+  deletionState?: TenantDeletionState | null;
+  purgeError?: string | null;
+}
+
+export type TenantDeletionState = 'Archived' | 'Deleting' | 'Failed' | 'Deleted';
+
+export interface TenantPurgeTable {
+  table: string;
+  rows: number;
+}
+
+/** What a permanent delete would remove and keep (GET /tenants/{id}/purge-preview). Changes nothing. */
+export interface TenantPurgePreview {
+  tenantId: number;
+  name: string;
+  state?: TenantDeletionState | null;
+  rowsToDelete: number;
+  deleted: TenantPurgeTable[];
+  kept: TenantPurgeTable[];
+  linksCleared: TenantPurgeTable[];
+  /** Anything here stops the delete. */
+  blockers: string[];
+  protectedReason?: string | null;
+  purgeError?: string | null;
 }
 
 /** Platform act-as list including suspended/expired/deactivated (SG-11). */

@@ -18,6 +18,7 @@ import {
   TenantSecuritySettings,
   ProvisionTenantRequest,
   Tenant,
+  TenantPurgePreview,
   SwitchableTenant,
   TenantDetail,
   TenantManagementStats,
@@ -72,8 +73,26 @@ export class PlatformService {
 
   constructor(private http: HttpClient) {}
 
-  getTenants(): Observable<Tenant[]> {
-    return this.http.get<Tenant[]>(`${environment.apiUrl}/tenants`);
+  /** `deleted` returns only the deleted companies; without it they are left out. */
+  getTenants(deleted = false): Observable<Tenant[]> {
+    return this.http.get<Tenant[]>(`${environment.apiUrl}/tenants${deleted ? '?deleted=true' : ''}`);
+  }
+
+  deleteTenant(id: number, confirmName: string): Observable<boolean> {
+    return this.http.delete<boolean>(`${environment.apiUrl}/tenants/${id}`, { body: { confirmName } });
+  }
+
+  restoreTenant(id: number): Observable<boolean> {
+    return this.http.post<boolean>(`${environment.apiUrl}/tenants/${id}/restore`, {});
+  }
+
+  getTenantPurgePreview(id: number): Observable<TenantPurgePreview> {
+    return this.http.get<TenantPurgePreview>(`${environment.apiUrl}/tenants/${id}/purge-preview`);
+  }
+
+  /** Starts the permanent delete of an archived company; the server runs it in the background. */
+  purgeTenant(id: number, confirmName: string): Observable<boolean> {
+    return this.http.post<boolean>(`${environment.apiUrl}/tenants/${id}/purge`, { confirmName });
   }
 
   /** Includes Suspended / Expired / Deactivated for renew and inspect workflows (SG-11). */

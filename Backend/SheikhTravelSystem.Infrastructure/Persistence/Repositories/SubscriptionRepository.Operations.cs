@@ -718,7 +718,13 @@ public sealed partial class SubscriptionRepository
         using var connection = Open();
         // Platform scope (engine): every subscription that can still change.
         return (await connection.QueryAsync<int>(new CommandDefinition(
-            "SELECT TenantId FROM TenantSubscriptions WHERE Status <> N'Terminated' ORDER BY TenantId",
+            """
+            SELECT s.TenantId
+            FROM TenantSubscriptions s
+            WHERE s.Status <> N'Terminated'
+              AND NOT EXISTS (SELECT 1 FROM Tenants t WHERE t.Id = s.TenantId AND t.DeletedAt IS NOT NULL)
+            ORDER BY s.TenantId
+            """,
             cancellationToken: ct))).ToList();
     }
 

@@ -10,6 +10,8 @@ public static class PlatformPermissions
     public const string RolesManage = "Platform.Roles.Manage";
     public const string TenantsView = "Platform.Tenants.View";
     public const string TenantsManage = "Platform.Tenants.Manage";
+    /// <summary>Permanently delete an archived company's data. SUPER_ADMIN only.</summary>
+    public const string TenantsDelete = "Platform.Tenants.Delete";
     /// <summary>Cross-tenant act-as / admin vehicles / GPS platform reads (SG-05).</summary>
     public const string TenantsDataRead = "Platform.Tenants.DataRead";
     /// <summary>Cross-tenant audit trail (SG-07).</summary>
@@ -55,7 +57,7 @@ public static class PlatformPermissions
     public static readonly string[] All =
     [
         DashboardView, UsersView, UsersCreate, UsersEdit,
-        RolesView, RolesManage, TenantsView, TenantsManage,
+        RolesView, RolesManage, TenantsView, TenantsManage, TenantsDelete,
         TenantsDataRead, TenantsAuditReadAll, TenantsUsersReadAll, TenantsImpersonate,
         BranchesView, BranchesManage, DepartmentsManage, AuditLogsView, AuditView, AuditManage, MenusManage, WorkspacesManage,
         DashboardsView, DashboardsManage, SecurityView, SecurityManage,

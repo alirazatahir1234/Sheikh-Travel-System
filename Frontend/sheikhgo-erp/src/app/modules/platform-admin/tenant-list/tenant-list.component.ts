@@ -1,5 +1,6 @@
 import { Component, OnInit, ViewChild } from '@angular/core';
 import { Router } from '@angular/router';
+import { MatDialog } from '@angular/material/dialog';
 import { MatPaginator } from '@angular/material/paginator';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
 import { MatTableDataSource } from '@angular/material/table';
@@ -29,6 +30,14 @@ import {
   TenantPlanMeta
 } from '../../../core/models/platform.model';
 import { apiErrorMessage } from '../../../core/utils/api-error.util';
+import { DeleteCompanyDialogComponent, DeleteCompanyDialogData } from './delete-company-dialog.component';
+import { PurgeCompanyDialogComponent, PurgeCompanyDialogData } from './purge-company-dialog.component';
+
+/** Permanent delete of an archived company (SUPER_ADMIN, platform token only). */
+const TENANTS_DELETE_PERMISSION = 'Platform.Tenants.Delete';
+
+/** The SheikhGo operator company. The server refuses to archive or delete it. */
+const PLATFORM_TENANT_ID = 1;
 
 interface TenantFilters {
   search: string;
@@ -53,6 +62,8 @@ export class TenantListComponent implements OnInit {
   modules: TenantModuleDefinition[] = [];
   selectedIds = new Set<number>();
   selectedRow: Tenant | null = null;
+  /** True while the "Archived" status filter is showing the archived companies. */
+  showingDeleted = false;
   stats: TenantManagementStats = {
     activeTenants: 0,
     activeUsers: 0,
@@ -93,7 +104,8 @@ export class TenantListComponent implements OnInit {
     private auth: AuthService,
     private router: Router,
     private toast: UiToastService,
-    private subscriptionApi: SubscriptionApiService
+    private subscriptionApi: SubscriptionApiService,
+    private dialog: MatDialog
   ) {
     this.dataSource.filterPredicate = (tenant, raw) => this.matchesFilters(tenant, raw);
     this.canViewSubscriptions = this.auth.hasPermission(SUBSCRIPTION_PERMISSIONS.view);
@@ -120,8 +132,9 @@ export class TenantListComponent implements OnInit {
 
   load(): void {
     this.loading = true;
+    this.showingDeleted = this.filters.status === 'deleted';
     forkJoin({
-      tenants: this.platform.getTenants(),
+      tenants: this.platform.getTenants(this.showingDeleted),
       stats: this.platform.getTenantManagementStats().pipe(
         catchError(() => of(null as TenantManagementStats | null))
       ),
@@ -154,6 +167,12 @@ export class TenantListComponent implements OnInit {
   applyFilters(): void {
     this.dataSource.filter = JSON.stringify(this.filters);
     this.selectedIds.clear();
+  }
+
+  /** Archived companies are a separate list on the server, so switching to or from them reloads. */
+  onStatusChange(): void {
+    if ((this.filters.status === 'deleted') !== this.showingDeleted) this.load();
+    else this.applyFilters();
   }
 
   private matchesFilters(tenant: Tenant, raw: string): boolean {
@@ -234,6 +253,10 @@ export class TenantListComponent implements OnInit {
   }
 
   openTenant(tenant: Tenant): void {
+    if (this.showingDeleted) {
+      this.toast.warning('Restore this company to open it.');
+      return;
+    }
     void this.router.navigate(['/platform/tenants', tenant.id]);
   }
 
@@ -258,6 +281,82 @@ export class TenantListComponent implements OnInit {
         this.toast.success(tenant.isActive ? 'Company activated.' : 'Company suspended.');
       },
       error: (err) => this.toast.error(apiErrorMessage(err, 'Update failed.'))
+    });
+  }
+
+  canDelete(tenant: Tenant | null): boolean {
+    return this.canManage && !!tenant && tenant.id !== PLATFORM_TENANT_ID;
+  }
+
+  deleteCompany(tenant: Tenant): void {
+    if (!this.canDelete(tenant)) return;
+    this.dialog
+      .open<DeleteCompanyDialogComponent, DeleteCompanyDialogData, string>(DeleteCompanyDialogComponent, {
+        width: '440px',
+        data: { name: tenant.name }
+      })
+      .afterClosed()
+      .subscribe(confirmName => {
+        if (!confirmName) return;
+        this.platform.deleteTenant(tenant.id, confirmName).subscribe({
+          next: () => {
+            this.toast.success('Company archived.');
+            this.load();
+          },
+          error: (err) => this.toast.error(apiErrorMessage(err, 'Archive failed.'))
+        });
+      });
+  }
+
+  /** Status shown on the archived list. */
+  deletionLabel(tenant: Tenant): string {
+    switch (tenant.deletionState) {
+      case 'Deleting': return 'Deleting…';
+      case 'Failed': return 'Delete failed';
+      case 'Deleted': return 'Deleted';
+      default: return 'Archived';
+    }
+  }
+
+  /** Only while nothing has been removed yet. */
+  canRestore(tenant: Tenant | null): boolean {
+    return this.canManage && !!tenant && (tenant.deletionState ?? 'Archived') === 'Archived';
+  }
+
+  canPurge(tenant: Tenant | null): boolean {
+    return !!tenant && tenant.id !== PLATFORM_TENANT_ID
+      && this.auth.hasPermission(TENANTS_DELETE_PERMISSION)
+      && (tenant.deletionState === 'Archived' || tenant.deletionState === 'Failed');
+  }
+
+  purgeCompany(tenant: Tenant): void {
+    if (!this.canPurge(tenant)) return;
+    this.dialog
+      .open<PurgeCompanyDialogComponent, PurgeCompanyDialogData, string>(PurgeCompanyDialogComponent, {
+        width: '560px',
+        data: { id: tenant.id, name: tenant.name }
+      })
+      .afterClosed()
+      .subscribe(confirmName => {
+        if (!confirmName) return;
+        this.platform.purgeTenant(tenant.id, confirmName).subscribe({
+          next: () => {
+            this.toast.success('Permanent delete started. It runs in the background; refresh to see when it is done.');
+            this.load();
+          },
+          error: (err) => this.toast.error(apiErrorMessage(err, 'Permanent delete failed to start.'))
+        });
+      });
+  }
+
+  restoreCompany(tenant: Tenant): void {
+    if (!this.canRestore(tenant)) return;
+    this.platform.restoreTenant(tenant.id).subscribe({
+      next: () => {
+        this.toast.success('Company restored. It stays suspended until you activate it.');
+        this.load();
+      },
+      error: (err) => this.toast.error(apiErrorMessage(err, 'Restore failed.'))
     });
   }
 
