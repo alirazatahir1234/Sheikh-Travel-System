@@ -513,6 +513,59 @@ public class AiMcpToolCallingLoopTests
         return ambient;
     }
 
+    [Fact]
+    public async Task User_safe_tool_reason_is_shown_instead_of_the_generic_line()
+    {
+        var (loop, provider, bridge) = CreateLoop(o => o.ProviderMaxRetries = 0);
+        bridge.Setup(b => b.GetAllowlistedLlmToolsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new[] { ListVehiclesTool });
+        bridge.Setup(b => b.CallAsync(1, "list_vehicles", It.IsAny<IReadOnlyDictionary<string, object?>?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new McpToolCallResult(false, "list_vehicles", string.Empty,
+                "Company 2 was not found.\nCompanies you can use: Sheikh Travel (ID 1)", UserSafeError: true));
+
+        provider.SetupSequence(p => p.ChatAsync(It.IsAny<AiProviderChatRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(OkTools(new AiToolCallDto("call_1", "list_vehicles", "{}")))
+            .ReturnsAsync(Ok("Vehicle registered successfully with ID 1052.")); // invented; must be ignored
+
+        var result = await loop.RunAsync(
+            provider.Object, 1, "m", "https://x",
+            [new AiChatMessageDto("user", "Register a new vehicle for company 2")], new List<string>());
+
+        result!.Mode.Should().Be(AiMcpToolCallingLoop.ToolRefusedMode);
+        result.Answer.Should().Be("I couldn't do that. Company 2 was not found. Companies you can use: Sheikh Travel (ID 1).");
+        result.Answer.Should().NotContain("1052");
+    }
+
+    [Fact]
+    public async Task Internal_tool_error_text_still_gets_the_generic_line()
+    {
+        var (loop, provider, bridge) = CreateLoop(o => o.ProviderMaxRetries = 0);
+        bridge.Setup(b => b.GetAllowlistedLlmToolsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new[] { ListVehiclesTool });
+        bridge.Setup(b => b.CallAsync(1, "list_vehicles", It.IsAny<IReadOnlyDictionary<string, object?>?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new McpToolCallResult(false, "list_vehicles", string.Empty,
+                "No process is associated with this object.")); // UserSafeError defaults to false
+
+        provider.SetupSequence(p => p.ChatAsync(It.IsAny<AiProviderChatRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(OkTools(new AiToolCallDto("call_1", "list_vehicles", "{}")))
+            .ReturnsAsync(Ok(string.Empty));
+
+        var result = await loop.RunAsync(
+            provider.Object, 1, "m", "https://x",
+            [new AiChatMessageDto("user", "vehicles")], new List<string>());
+
+        result!.Mode.Should().Be("mcp+llm_error");
+        result.Answer.Should().Be(AiMcpToolCallingLoop.SafeUserFailureMessage);
+    }
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("  ", null)]
+    [InlineData("IMEI must be exactly 15 digits", "IMEI must be exactly 15 digits.")]
+    [InlineData("Line one.\r\nLine two", "Line one. Line two.")]
+    public void User_facing_reason_is_one_tidy_line(string? input, string? expected)
+        => AiMcpToolCallingLoop.UserFacingReason(input).Should().Be(expected);
+
     private static AiProviderChatResult Ok(string content) =>
         new(true, content, "DeepInfra", "Qwen/Qwen3-32B", PromptTokens: 10, CompletionTokens: 5);
 

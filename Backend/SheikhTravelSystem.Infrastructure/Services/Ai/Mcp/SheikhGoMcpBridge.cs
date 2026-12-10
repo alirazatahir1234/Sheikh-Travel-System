@@ -126,7 +126,8 @@ public sealed class SheikhGoMcpBridge(
                 var err = Truncate(content, 400);
                 await TryLogExecutionAsync(
                     tenantId, toolName, success: false, sw, correlationId, safeArgs, err, cancellationToken);
-                return new McpToolCallResult(false, toolName, content, err);
+                // An isError result is text the MCP tool wrote for the caller, not an exception.
+                return new McpToolCallResult(false, toolName, content, err, UserSafeError: true);
             }
 
             await TryLogExecutionAsync(

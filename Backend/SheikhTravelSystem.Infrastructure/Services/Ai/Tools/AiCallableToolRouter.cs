@@ -189,8 +189,9 @@ public sealed class AiCallableToolRouter(
         return json.Length <= 12_000 ? json : json[..12_000] + "…";
     }
 
+    // Every message built here is written for the user, so the loop may show it instead of a generic line.
     private static McpToolCallResult Fail(string toolName, string error)
-        => new(false, toolName, string.Empty, error);
+        => new(false, toolName, string.Empty, error, UserSafeError: true);
 
     private static string Short(string value) => value.Length <= 60 ? value : value[..60] + "…";
 }
