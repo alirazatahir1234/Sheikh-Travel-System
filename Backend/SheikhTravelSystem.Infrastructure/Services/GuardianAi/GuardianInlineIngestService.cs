@@ -61,6 +61,29 @@ public interface IGuardianInlineIngestService
         bool hasPowerCutAlarm,
         DateTime occurredAtUtc,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// An immobilization command changed state after dispatch (Sent, QueuedOffline, Executed, DeviceRejected,
+    /// Confirmed, NoAck, Failed): publish it to the tenant's Guardian SignalR group and push it to the
+    /// requester and approver. Never throws.
+    /// </summary>
+    Task NotifyImmobilizationStateAsync(
+        IDbConnection connection,
+        int tenantId,
+        long commandId,
+        string status,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// A position carried the tracker's relay state (<c>blocked</c>). If the vehicle's latest command still
+    /// awaits the device and the state matches its direction, the command becomes Confirmed. Never throws.
+    /// </summary>
+    Task ConfirmImmobilizationFromPositionAsync(
+        IDbConnection connection,
+        int vehicleId,
+        bool blocked,
+        DateTime positionTimeUtc,
+        CancellationToken ct = default);
 }
 
 public sealed class GuardianInlineIngestService(
@@ -499,6 +522,180 @@ public sealed class GuardianInlineIngestService(
         await securityRepo.WriteAuditAsync(tenantId, vehicleId, null, null, eventType, "guardian-ingest", message, ct);
     }
 
+    public async Task NotifyImmobilizationStateAsync(
+        IDbConnection connection,
+        int tenantId,
+        long commandId,
+        string status,
+        CancellationToken ct = default)
+    {
+        try
+        {
+            var hasResultCol = await HasImmobilizationResultColumnAsync(connection, ct);
+            var resultSelect = hasResultCol ? "ic.DeviceResultText" : "CAST(NULL AS NVARCHAR(500)) AS DeviceResultText";
+            var cmd = await connection.QueryFirstOrDefaultAsync<ImmobilizationNotifyRow>(new CommandDefinition($"""
+                SELECT ic.Id, ic.TenantId, ic.VehicleId, ic.CommandType, ic.RequestedBy, ic.AuthorizedBy,
+                       {resultSelect}, v.RegistrationNumber AS PlateNumber
+                FROM dbo.ImmobilizationCommands ic
+                INNER JOIN dbo.Vehicles v ON v.Id = ic.VehicleId AND v.TenantId = ic.TenantId
+                WHERE ic.Id = @Id AND ic.TenantId = @TenantId AND ic.IsDeleted = 0
+                """, new { Id = commandId, TenantId = tenantId }, cancellationToken: ct));
+            if (cmd is null)
+                return;
+
+            await realtime.PublishAsync(tenantId, "ReceiveGuardianEvent", new
+            {
+                type = "ImmobilizationUpdated",
+                commandId,
+                vehicleId = cmd.VehicleId,
+                commandType = cmd.CommandType,
+                status,
+                deviceResultText = cmd.DeviceResultText
+            }, ct);
+
+            // "Sent" is only a hand-off to Traccar; people are told about outcomes, not about every hop.
+            if (status == GuardianImmobilizationPolicy.Sent)
+                return;
+
+            var actors = new[] { cmd.RequestedBy, cmd.AuthorizedBy }
+                .Where(a => !string.IsNullOrWhiteSpace(a))
+                .Select(a => a!.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            if (actors.Length == 0)
+                return;
+
+            // ResolveActor() in the controller yields the user's e-mail, or the user id as text.
+            var recipients = (await connection.QueryAsync<ActorUserRow>(new CommandDefinition("""
+                SELECT u.Id AS UserId, u.Email
+                FROM dbo.Users u
+                WHERE u.TenantId = @TenantId AND u.IsDeleted = 0 AND u.IsActive = 1
+                  AND (u.Email IN @Actors OR CAST(u.Id AS NVARCHAR(20)) IN @Actors)
+                """, new { TenantId = tenantId, Actors = actors }, cancellationToken: ct))).ToList();
+            if (recipients.Count == 0)
+                return;
+
+            var message = GuardianImmobilizationPolicy.BuildStateMessage(cmd.CommandType, cmd.PlateNumber, status, cmd.DeviceResultText);
+            var deliveryIds = new List<long>(recipients.Count);
+            foreach (var r in recipients)
+            {
+                deliveryIds.Add(await connection.ExecuteScalarAsync<long>(new CommandDefinition("""
+                    INSERT INTO dbo.NotificationDeliveries
+                        (TenantId, SecurityAlertId, TheftIncidentId, Channel, EscalationLevel, Recipient,
+                         RecipientUserId, Message, Status, AttemptCount)
+                    OUTPUT INSERTED.Id
+                    VALUES
+                        (@TenantId, NULL, NULL, N'Push', 1, @Recipient, @RecipientUserId, @Message, N'Queued', 0)
+                    """,
+                    new { TenantId = tenantId, Recipient = r.Email ?? r.UserId.ToString(), RecipientUserId = r.UserId, Message = message },
+                    cancellationToken: ct)));
+            }
+
+            var claimed = (await connection.QueryAsync<QueuedGuardianDelivery>(new CommandDefinition("""
+                UPDATE dbo.NotificationDeliveries WITH (UPDLOCK, READPAST)
+                SET Status = N'Dispatching',
+                    LastAttemptAt = SYSUTCDATETIME()
+                OUTPUT
+                    INSERTED.Id,
+                    INSERTED.TenantId,
+                    INSERTED.SecurityAlertId,
+                    INSERTED.TheftIncidentId,
+                    INSERTED.Channel,
+                    INSERTED.EscalationLevel,
+                    INSERTED.Recipient,
+                    INSERTED.AttemptCount,
+                    COALESCE(INSERTED.Message, INSERTED.ResponsePayload) AS Message,
+                    INSERTED.RecipientUserId
+                WHERE TenantId = @TenantId
+                  AND Id IN @Ids
+                  AND IsDeleted = 0
+                  AND Status = N'Queued'
+                """, new { TenantId = tenantId, Ids = deliveryIds }, cancellationToken: ct))).ToList();
+
+            await DispatchClaimedAsync(connection, claimed, ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex,
+                "Could not notify immobilization state {Status} for command {CommandId}; the row itself is already updated.",
+                status, commandId);
+        }
+    }
+
+    public async Task ConfirmImmobilizationFromPositionAsync(
+        IDbConnection connection,
+        int vehicleId,
+        bool blocked,
+        DateTime positionTimeUtc,
+        CancellationToken ct = default)
+    {
+        try
+        {
+            var utcPosition = DateTime.SpecifyKind(positionTimeUtc, DateTimeKind.Utc);
+
+            // Only the vehicle's most recent command is judged, so an older opposite command is never confirmed
+            // by a newer one's state.
+            var latest = await connection.QueryFirstOrDefaultAsync<AwaitingImmobilizationRow>(new CommandDefinition("""
+                SELECT TOP 1 ic.Id, ic.TenantId, ic.VehicleId, ic.CommandType, ic.Status, ic.ExecutedAt
+                FROM dbo.ImmobilizationCommands ic
+                INNER JOIN dbo.Vehicles v ON v.Id = ic.VehicleId AND v.TenantId = ic.TenantId AND v.IsDeleted = 0
+                WHERE ic.VehicleId = @VehicleId AND ic.IsDeleted = 0
+                  AND ic.ExecutedAt IS NOT NULL AND ic.ExecutedAt >= @Since
+                  AND ic.Status IN (N'Sent', N'QueuedOffline', N'Executed')
+                ORDER BY ic.ExecutedAt DESC, ic.Id DESC
+                """, new { VehicleId = vehicleId, Since = utcPosition - GuardianImmobilizationPolicy.ConfirmationWindow }, cancellationToken: ct));
+            if (latest is null)
+                return;
+
+            var sentAt = DateTime.SpecifyKind(latest.ExecutedAt, DateTimeKind.Utc);
+            if (!GuardianImmobilizationPolicy.EvaluateBlockedConfirmation(latest.CommandType, blocked, utcPosition, sentAt))
+                return;
+
+            var affected = await connection.ExecuteAsync(new CommandDefinition("""
+                UPDATE dbo.ImmobilizationCommands
+                SET Status = N'Confirmed',
+                    AcknowledgedAt = @PositionTime
+                WHERE Id = @Id AND TenantId = @TenantId AND IsDeleted = 0
+                  AND Status IN (N'Sent', N'QueuedOffline', N'Executed')
+                """, new { latest.Id, latest.TenantId, PositionTime = utcPosition }, cancellationToken: ct));
+            if (affected == 0)
+                return;
+
+            await securityRepo.WriteAuditAsync(
+                latest.TenantId, latest.VehicleId, null, null,
+                "ImmobilizationConfirmed", "traccar-position",
+                $"Command #{latest.Id} ({latest.CommandType}) confirmed: tracker reports blocked={blocked} at {utcPosition:u}.", ct);
+
+            await NotifyImmobilizationStateAsync(connection, latest.TenantId, latest.Id, GuardianImmobilizationPolicy.Confirmed, ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Immobilization confirmation from position failed for vehicle {VehicleId}.", vehicleId);
+        }
+    }
+
+    private static async Task<bool> HasImmobilizationResultColumnAsync(IDbConnection connection, CancellationToken ct)
+        => await connection.ExecuteScalarAsync<int>(new CommandDefinition(
+            "SELECT CASE WHEN COL_LENGTH('dbo.ImmobilizationCommands', 'DeviceResultText') IS NOT NULL THEN 1 ELSE 0 END",
+            cancellationToken: ct)) == 1;
+
+    private sealed record ImmobilizationNotifyRow(
+        long Id, int TenantId, int VehicleId, string CommandType, string? RequestedBy, string? AuthorizedBy,
+        string? DeviceResultText, string? PlateNumber);
+
+    private sealed record ActorUserRow(int UserId, string? Email);
+
+    private sealed record AwaitingImmobilizationRow(
+        long Id, int TenantId, int VehicleId, string CommandType, string Status, DateTime ExecutedAt);
+
     private async Task EvaluateQueueAndDispatchAsync(
         IDbConnection connection,
         int tenantId,
@@ -565,6 +762,14 @@ public sealed class GuardianInlineIngestService(
               AND Status = N'Queued'
             """, new { TenantId = tenantId, AlertId = alertId }, cancellationToken: ct))).ToList();
 
+        await DispatchClaimedAsync(connection, claimed, ct);
+    }
+
+    private async Task DispatchClaimedAsync(
+        IDbConnection connection,
+        IReadOnlyList<QueuedGuardianDelivery> claimed,
+        CancellationToken ct)
+    {
         foreach (var delivery in claimed)
         {
             var outcome = await deliveryDispatcher.DispatchAsync(

@@ -75,6 +75,7 @@ public sealed class GuardianSecurityMonitorHostedService(
         var riskScorer = sp.GetRequiredService<IGuardianRiskScorer>();
         var timeZones = sp.GetRequiredService<ITenantTimeZoneResolver>();
         var entitlements = sp.GetRequiredService<IGuardianEntitlementService>();
+        var guardianInline = sp.GetRequiredService<IGuardianInlineIngestService>();
         var traccar = sp.GetService<ITraccarClient>();
 
         using var connection = dbFactory.CreateConnection();
@@ -127,7 +128,9 @@ public sealed class GuardianSecurityMonitorHostedService(
             await RunStepAsync("incident location trail",
                 () => AppendActiveIncidentLocationsAsync(connection, ct), ct);
             await RunStepAsync("immobilization dispatch",
-                () => DispatchQueuedImmobilizationCommandsAsync(connection, traccar, realtime, ct), ct);
+                () => DispatchQueuedImmobilizationCommandsAsync(connection, traccar, realtime, guardianInline, ct), ct);
+            await RunStepAsync("immobilization ACK timeout",
+                () => FlagUnacknowledgedImmobilizationCommandsAsync(connection, guardianInline, ct), ct);
             await RunStepAsync("notification dispatch",
                 () => ProcessQueuedDeliveriesAsync(connection, deliveryDispatcher, ct), ct);
             await RunStepAsync("device health snapshots",
@@ -676,6 +679,7 @@ public sealed class GuardianSecurityMonitorHostedService(
         IDbConnection connection,
         ITraccarClient? traccar,
         IGuardianRealtimePublisher realtime,
+        IGuardianInlineIngestService guardianInline,
         CancellationToken ct)
     {
         var queued = (await connection.QueryAsync<QueuedCommandRow>(new CommandDefinition("""
@@ -724,22 +728,79 @@ public sealed class GuardianSecurityMonitorHostedService(
                 continue;
             }
 
-            var sent = await traccar.SendCommandAsync(cmd.TraccarDeviceId.Value, cmd.CommandType, null, ct);
-            var status = sent ? "Sent" : "Failed";
-            await SetCommandStatusAsync(connection, cmd.Id, status, null, executed: true, ct);
-            await PublishCommandAsync(realtime, cmd, status, ct);
+            // 200 = sent to the device now, 202 = device offline and Traccar queued it. Either way the device
+            // has not confirmed anything yet; the ACK-timeout step and the Traccar commandResult sync take it from here.
+            var send = await traccar.SendCommandDetailedAsync(cmd.TraccarDeviceId.Value, cmd.CommandType, null, ct);
+            var status = send.Accepted
+                ? GuardianImmobilizationPolicy.MapSendResponse(send.StatusCode)
+                : GuardianImmobilizationPolicy.Failed;
+            var handedToTraccar = status != GuardianImmobilizationPolicy.Failed;
+            var reason = handedToTraccar
+                ? null
+                : (send.Error ?? (send.StatusCode is int code ? $"Traccar returned HTTP {code}." : "Traccar did not respond."));
+
+            await SetCommandStatusAsync(connection, cmd.Id, status, reason, executed: handedToTraccar, ct, send.CommandId);
+            await guardianInline.NotifyImmobilizationStateAsync(connection, cmd.TenantId, cmd.Id, status, ct);
+        }
+    }
+
+    /// <summary>
+    /// A command Traccar accepted but the device never answered: Sent → NoAck after 5 min, QueuedOffline → NoAck
+    /// after 30 min. No automatic resend; an operator retries through a fresh, re-approved command.
+    /// </summary>
+    private static async Task FlagUnacknowledgedImmobilizationCommandsAsync(
+        IDbConnection connection,
+        IGuardianInlineIngestService guardianInline,
+        CancellationToken ct)
+    {
+        var awaiting = (await connection.QueryAsync<AwaitingAckRow>(new CommandDefinition("""
+            SELECT TOP 50 ic.Id, ic.TenantId, ic.VehicleId, ic.CommandType, ic.Status, ic.ExecutedAt
+            FROM dbo.ImmobilizationCommands ic
+            WHERE ic.IsDeleted = 0
+              AND ic.Status IN (N'Sent', N'QueuedOffline')
+              AND ic.ExecutedAt IS NOT NULL
+            ORDER BY ic.ExecutedAt ASC
+            """, cancellationToken: ct))).ToList();
+
+        var utcNow = DateTime.UtcNow;
+        foreach (var row in awaiting)
+        {
+            var sentAt = DateTime.SpecifyKind(row.ExecutedAt, DateTimeKind.Utc);
+            var next = GuardianImmobilizationPolicy.EvaluateAckTimeout(row.Status, sentAt, utcNow);
+            if (next is null)
+                continue;
+
+            var waitedMinutes = (int)Math.Round((utcNow - sentAt).TotalMinutes);
+            var reason = $"No device acknowledgement within {waitedMinutes} minutes (status was {row.Status}).";
+            var affected = await connection.ExecuteAsync(new CommandDefinition("""
+                UPDATE dbo.ImmobilizationCommands
+                SET Status = @Status,
+                    RejectionReason = @Reason
+                WHERE Id = @Id AND TenantId = @TenantId AND IsDeleted = 0 AND Status = @PreviousStatus
+                """, new { row.Id, row.TenantId, Status = next, Reason = reason, PreviousStatus = row.Status }, cancellationToken: ct));
+            if (affected == 0)
+                continue;
+
+            await connection.ExecuteAsync(new CommandDefinition("""
+                INSERT INTO dbo.SecurityAuditLogs (TenantId, VehicleId, Action, Actor, Details)
+                VALUES (@TenantId, @VehicleId, N'ImmobilizationNoAck', N'guardian-monitor', @Details)
+                """, new { row.TenantId, row.VehicleId, Details = $"Command #{row.Id} ({row.CommandType}): {reason}" }, cancellationToken: ct));
+
+            await guardianInline.NotifyImmobilizationStateAsync(connection, row.TenantId, row.Id, next, ct);
         }
     }
 
     private static Task SetCommandStatusAsync(
-        IDbConnection connection, long id, string status, string? reason, bool executed, CancellationToken ct)
+        IDbConnection connection, long id, string status, string? reason, bool executed, CancellationToken ct,
+        int? traccarCommandId = null)
         => connection.ExecuteAsync(new CommandDefinition("""
             UPDATE dbo.ImmobilizationCommands
             SET Status = @Status,
                 RejectionReason = COALESCE(@Reason, RejectionReason),
+                TraccarCommandId = COALESCE(@TraccarCommandId, TraccarCommandId),
                 ExecutedAt = CASE WHEN @Executed = 1 THEN SYSUTCDATETIME() ELSE ExecutedAt END
             WHERE Id = @Id AND Status = N'Queued'
-            """, new { Id = id, Status = status, Reason = reason, Executed = executed }, cancellationToken: ct));
+            """, new { Id = id, Status = status, Reason = reason, Executed = executed, TraccarCommandId = traccarCommandId }, cancellationToken: ct));
 
     private static Task PublishCommandAsync(
         IGuardianRealtimePublisher realtime, QueuedCommandRow cmd, string status, CancellationToken ct)
@@ -854,4 +915,7 @@ public sealed class GuardianSecurityMonitorHostedService(
     private sealed record QueuedCommandRow(
         long Id, int TenantId, int VehicleId, string CommandType, int? TraccarDeviceId,
         DateTime RequestedAt, decimal? Speed, bool? Ignition, DateTime? LastUpdate);
+
+    private sealed record AwaitingAckRow(
+        long Id, int TenantId, int VehicleId, string CommandType, string Status, DateTime ExecutedAt);
 }

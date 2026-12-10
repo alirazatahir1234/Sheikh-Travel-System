@@ -17,5 +17,7 @@ public interface IGuardianPhase3Repository
     Task<ImmobilizationCommandDto> RequestImmobilizationAsync(int tenantId, RequestImmobilizationDto request, string actor, CancellationToken ct = default);
     Task<ImmobilizationCommandDto?> ApproveImmobilizationCommandAsync(int? tenantId, long commandId, string approver, CancellationToken ct = default);
     Task<bool> AcknowledgeImmobilizationCommandAsync(int? tenantId, long commandId, string actor, CancellationToken ct = default);
+    /// <summary>Creates a fresh command from a NoAck / Failed / DeviceRejected one; it passes the stationary check and approval again.</summary>
+    Task<ImmobilizationCommandDto?> RetryImmobilizationCommandAsync(int? tenantId, long commandId, string actor, CancellationToken ct = default);
     Task<IReadOnlyList<UnknownAlarmLogDto>> GetUnknownAlarmLogsAsync(int? tenantId, int limit = 100, CancellationToken ct = default);
 }

@@ -85,6 +85,38 @@ public partial class GuardianAiController
         }
     }
 
+    /// <summary>
+    /// Operator retry after the tracker stayed silent (NoAck), rejected the command, or Traccar could not be reached.
+    /// Creates a new command, so the stationary check and the second-person approval apply again.
+    /// </summary>
+    [HttpPost("immobilization/{id:long}/retry")]
+    [RequirePermission(GuardianPermissions.Immobilize)]
+    public async Task<IActionResult> RetryImmobilization(long id, [FromQuery] int? tenantId, CancellationToken ct)
+    {
+        if (!currentUser.IsPlatformSuperAdmin)
+        {
+            var tier = await guardianEntitlements.ResolveTierAsync(ResolveRequiredTenantId(tenantId), ct);
+            if (!tier.IncludesSafeRemoteImmobilization)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, new
+                {
+                    message = $"Safe remote immobilization requires the Guardian Enterprise package (current tier: {tier.Name})."
+                });
+            }
+        }
+
+        try
+        {
+            var created = await protectionRepo.RetryImmobilizationCommandAsync(
+                ResolveScopedTenantId(tenantId), id, ResolveActor("super-admin"), ct);
+            return created is not null ? Ok(created) : NotFound();
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
     [HttpPost("immobilization/{id:long}/acknowledge")]
     [RequirePermission(GuardianPermissions.Immobilize)]
     public async Task<IActionResult> AcknowledgeImmobilization(long id, [FromQuery] int? tenantId, CancellationToken ct)

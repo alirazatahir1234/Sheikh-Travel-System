@@ -146,6 +146,7 @@ public sealed class ClockSkewCorrectingTraccarClient : ITraccarClient
     public Task<bool> UpdateGeofenceAsync(int geofenceId, string name, string area, CancellationToken ct = default) => _inner.UpdateGeofenceAsync(geofenceId, name, area, ct);
     public Task<bool> DeleteGeofenceAsync(int geofenceId, CancellationToken ct = default) => _inner.DeleteGeofenceAsync(geofenceId, ct);
     public Task<bool> SendCommandAsync(int deviceId, string type, IDictionary<string, object>? attributes = null, CancellationToken ct = default) => _inner.SendCommandAsync(deviceId, type, attributes, ct);
+    public Task<TraccarCommandSendResult> SendCommandDetailedAsync(int deviceId, string type, IDictionary<string, object>? attributes = null, CancellationToken ct = default) => _inner.SendCommandDetailedAsync(deviceId, type, attributes, ct);
     public Task<IReadOnlyList<string>> GetSupportedCommandTypesAsync(int deviceId, CancellationToken ct = default) => _inner.GetSupportedCommandTypesAsync(deviceId, ct);
 
     // ── Helpers ──────────────────────────────────────────────────────────────

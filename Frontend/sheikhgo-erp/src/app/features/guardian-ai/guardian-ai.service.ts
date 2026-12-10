@@ -309,6 +309,23 @@ export interface DeviceHealthSnapshot {
   recordedAt: string;
 }
 
+/** Mirrors the backend ImmobilizationCommands.Status strings (GuardianImmobilizationPolicy). */
+export type ImmobilizationCommandStatus =
+  | 'PendingApproval'
+  | 'Queued'
+  | 'Sent'
+  | 'QueuedOffline'
+  | 'Executed'
+  | 'Confirmed'
+  | 'Acknowledged'
+  | 'DeviceRejected'
+  | 'NoAck'
+  | 'Failed'
+  | 'Expired'
+  | 'BlockedAtDispatch'
+  | 'BlockedMoving'
+  | 'BlockedUnverified';
+
 export interface ImmobilizationCommand {
   id: number;
   tenantId: number;
@@ -317,7 +334,7 @@ export interface ImmobilizationCommand {
   plateNumber: string;
   gpsDeviceId?: number | null;
   commandType: string;
-  status: string;
+  status: ImmobilizationCommandStatus;
   requestedBy: string;
   authorizedBy?: string | null;
   reason?: string | null;
@@ -584,5 +601,10 @@ export class GuardianAiService {
 
   approveImmobilization(commandId: number): Observable<ImmobilizationCommand> {
     return this.http.post<ImmobilizationCommand>(`${this.baseUrl}/immobilization/${commandId}/approve`, {});
+  }
+
+  /** NoAck / Failed / DeviceRejected only: creates a fresh command that goes through approval again. */
+  retryImmobilization(commandId: number): Observable<ImmobilizationCommand> {
+    return this.http.post<ImmobilizationCommand>(`${this.baseUrl}/immobilization/${commandId}/retry`, {});
   }
 }
