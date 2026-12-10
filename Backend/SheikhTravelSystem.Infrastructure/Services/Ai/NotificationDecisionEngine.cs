@@ -18,6 +18,8 @@ public sealed class NotificationDecisionEngine(
     IAlertNotificationAudit alertAudit,
     IAiManagementService aiManagement,
     ITenantContext tenantContext,
+    INotificationPreferencesRepository preferencesRepo,
+    ITenantTimeZoneResolver timeZones,
     ILogger<NotificationDecisionEngine> logger) : INotificationDecisionEngine
 {
     private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
@@ -65,6 +67,45 @@ public sealed class NotificationDecisionEngine(
         var priority = Math.Max(request.SuggestedPriority ?? InferPriority(request.EventType), minPriority);
 
         var channels = ParseChannels(rule?.ChannelsJson, request.RequestedChannels, priority);
+
+        // Tenant-level notification preferences — apply once per event. Unknown event types
+        // and untouched tenants resolve to ResolvedNotificationPreference.SystemDefault
+        // (everything on, no quiet hours), so this is a no-op until an admin opens the
+        // settings page. Critical events (priority >= 4) with CriticalOverride still
+        // bypass the toggles and quiet hours, so a theft/SOS alert is never silenced by
+        // a routine channel toggle.
+        var preference = await preferencesRepo.ResolveAsync(tenantId, request.EventType, cancellationToken);
+        var isCriticalOverride = preference.CriticalOverride && priority >= 4;
+        if (!isCriticalOverride)
+        {
+            var filtered = ApplyPreference(channels, preference);
+            if (filtered.Count < channels.Count)
+            {
+                channels = filtered;
+            }
+
+            // Quiet hours drop SMS only — push and web are less intrusive at night and keep
+            // the user informed when they open the app. Tenant timezone comes from the
+            // existing resolver so a 22:00 start means local 22:00, not UTC.
+            if (channels.Contains(NotificationChannels.Sms, StringComparer.OrdinalIgnoreCase))
+            {
+                var tz = await timeZones.GetTenantTimeZoneAsync(tenantId, cancellationToken);
+                var localHour = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, tz).Hour;
+                if (preference.IsInQuietHours(localHour))
+                {
+                    channels = channels
+                        .Where(c => !string.Equals(c, NotificationChannels.Sms, StringComparison.OrdinalIgnoreCase))
+                        .ToList();
+                }
+            }
+        }
+
+        if (channels.Count == 0)
+        {
+            await WriteAuditAsync(tenantId, request, "Suppress", "Tenant preference blocked every channel", priority, [], null, cancellationToken);
+            return new NotificationDecisionResult(false, "Suppress", "Tenant preference blocked every channel", priority, [], null);
+        }
+
         var cooldownKey = $"ai:cd:{tenantId}:{request.EventType}:{request.ReferenceId ?? 0}";
 
         if (cooldownMinutes > 0)
@@ -386,6 +427,41 @@ public sealed class NotificationDecisionEngine(
             channels = [NotificationChannels.InApp];
 
         return channels.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// <summary>
+    /// Drops channels the tenant has disabled for this event. Web covers both InApp and
+    /// Browser (same page from the user's perspective); SMS and Push are independent.
+    /// Returns a NEW list so callers can compare length to detect any change.
+    /// </summary>
+    private static List<string> ApplyPreference(IReadOnlyList<string> channels, ResolvedNotificationPreference pref)
+    {
+        if (pref.SmsEnabled && pref.PushEnabled && pref.WebEnabled)
+            return channels.ToList();
+
+        var result = new List<string>(channels.Count);
+        foreach (var ch in channels)
+        {
+            if (string.Equals(ch, NotificationChannels.Sms, StringComparison.OrdinalIgnoreCase))
+            {
+                if (pref.SmsEnabled) result.Add(ch);
+                continue;
+            }
+            if (string.Equals(ch, NotificationChannels.Push, StringComparison.OrdinalIgnoreCase))
+            {
+                if (pref.PushEnabled) result.Add(ch);
+                continue;
+            }
+            if (string.Equals(ch, NotificationChannels.InApp, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(ch, NotificationChannels.Browser, StringComparison.OrdinalIgnoreCase))
+            {
+                if (pref.WebEnabled) result.Add(ch);
+                continue;
+            }
+            // Email and WhatsApp are not configurable in Branch 3 — pass through untouched.
+            result.Add(ch);
+        }
+        return result;
     }
 
     private sealed class CooldownRuleRow
