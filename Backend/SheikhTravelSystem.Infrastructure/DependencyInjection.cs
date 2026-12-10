@@ -250,6 +250,8 @@ public static class DependencyInjection
         services.AddScoped<NotificationRecipientResolver>();
         services.AddScoped<INotificationRetentionService, NotificationRetentionService>();
         services.AddScoped<INotificationRealtimePublisher, NotificationRealtimePublisher>();
+        services.AddScoped<SheikhTravelSystem.Application.Features.Notifications.INotificationRouter,
+            SheikhTravelSystem.Infrastructure.Services.Notifications.NotificationRouter>();
         // Singleton: in-memory MX domain cache shared across requests (TTL 5–15 min).
         services.AddSingleton<DnsClient.ILookupClient>(_ =>
         {

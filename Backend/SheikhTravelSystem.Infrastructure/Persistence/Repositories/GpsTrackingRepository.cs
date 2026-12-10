@@ -59,6 +59,7 @@ public sealed partial class GpsTrackingRepository(
     IGeofenceAlertNotifier geofenceNotifier,
     IGpsAutomatedCommandService automatedCommands,
     IGuardianInlineIngestService guardianInlineIngest,
+    INotificationRouter notificationRouter,
     ILogger<GpsTrackingRepository> logger) : IGpsTrackingRepository
 {
     /// <summary>UTC instant of local midnight "today" in the tenant's timezone (not UTC midnight).</summary>

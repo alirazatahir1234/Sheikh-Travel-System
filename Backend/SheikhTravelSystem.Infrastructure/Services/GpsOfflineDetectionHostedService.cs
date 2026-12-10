@@ -77,6 +77,7 @@ public class GpsOfflineDetectionHostedService(
         var notifications = scope.ServiceProvider.GetRequiredService<INotificationService>();
         var escalation = scope.ServiceProvider.GetRequiredService<IEscalationService>();
         var alertWriter = scope.ServiceProvider.GetRequiredService<IGpsAlertWriter>();
+        var router = scope.ServiceProvider.GetRequiredService<INotificationRouter>();
         using var connection = dbFactory.CreateConnection();
 
         var staleMinutes = gpsSettings.Value.OfflineStaleMinutes;
@@ -129,20 +130,27 @@ public class GpsOfflineDetectionHostedService(
             if (alertId <= 0)
                 continue;
 
-            await decisionEngine.DispatchIfAllowedAsync(new NotificationDecisionRequest(
-                "vehicle_offline",
-                "Vehicle offline",
-                $"Vehicle #{v.VehicleId} has not reported GPS for {staleMinutes}+ minutes.",
-                NotificationType.VehicleOffline,
-                ReferenceId: v.VehicleId,
-                AlertEventId: alertId,
-                TenantId: v.TenantId,
-                SuggestedPriority: 3,
-                RequestedChannels:
-                [
-                    NotificationChannels.InApp, NotificationChannels.Browser,
-                    NotificationChannels.Push, NotificationChannels.Sms
-                ]), cancellationToken);
+            // On an armed vehicle, Guardian raises a device-offline security alert with voice
+            // and SOC escalation; the ERP "Vehicle offline" notification is redundant then.
+            // Unarmed vehicles still produce this ops notification.
+            if (!await router.ShouldSuppressErpAsync(
+                    connection, v.TenantId, v.VehicleId, "vehicle_offline", cancellationToken))
+            {
+                await decisionEngine.DispatchIfAllowedAsync(new NotificationDecisionRequest(
+                    "vehicle_offline",
+                    "Vehicle offline",
+                    $"Vehicle #{v.VehicleId} has not reported GPS for {staleMinutes}+ minutes.",
+                    NotificationType.VehicleOffline,
+                    ReferenceId: v.VehicleId,
+                    AlertEventId: alertId,
+                    TenantId: v.TenantId,
+                    SuggestedPriority: 3,
+                    RequestedChannels:
+                    [
+                        NotificationChannels.InApp, NotificationChannels.Browser,
+                        NotificationChannels.Push, NotificationChannels.Sms
+                    ]), cancellationToken);
+            }
 
             await escalation.StartAsync(
                 "vehicle_offline",

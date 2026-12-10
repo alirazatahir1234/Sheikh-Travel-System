@@ -10,11 +10,22 @@ namespace SheikhTravelSystem.Infrastructure.Services.Gps;
 public sealed class GeofenceAlertNotifier(
     IDbConnectionFactory dbFactory,
     INotificationDecisionEngine decisionEngine,
+    INotificationRouter notificationRouter,
     ILogger<GeofenceAlertNotifier> logger) : IGeofenceAlertNotifier
 {
     public async Task NotifyAsync(GeofenceAlertNotice notice, CancellationToken cancellationToken = default)
     {
         using var connection = dbFactory.CreateConnection();
+
+        // Armed vehicles exiting an armed parking radius are handled by Guardian's
+        // parking_geofence_exit alert with its full escalation tier. Suppressing here keeps
+        // the customer from getting two SMS with different wording for the same breach.
+        // Unarmed vehicles continue to produce the ERP geofence notification as before.
+        if (await notificationRouter.ShouldSuppressErpAsync(
+                connection, notice.TenantId, notice.VehicleId, notice.EventType, cancellationToken))
+        {
+            return;
+        }
 
         var notifyChannels = await connection.ExecuteScalarAsync<string?>(new CommandDefinition(
             "SELECT NotifyChannels FROM Geofences WHERE Id = @GeofenceId AND TenantId = @TenantId AND IsDeleted = 0",
