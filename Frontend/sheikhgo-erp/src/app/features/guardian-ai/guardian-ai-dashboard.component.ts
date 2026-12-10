@@ -422,11 +422,14 @@ type GuardianTab =
                     <td class="primary-cell">{{ c.commandType }}</td>
                     <td>
                       <span class="pill"
-                            [class.pill-danger]="c.status === 'BlockedMoving' || c.status === 'BlockedUnverified'"
-                            [class.pill-warn]="c.status === 'PendingApproval'"
-                            [class.pill-ok]="c.status === 'Executed' || c.status === 'Acknowledged' || c.status === 'Sent'">
-                        {{ c.status }}
+                            [class.pill-danger]="isImmobilizationFailure(c.status)"
+                            [class.pill-warn]="c.status === 'PendingApproval' || c.status === 'Queued' || c.status === 'Sent' || c.status === 'QueuedOffline'"
+                            [class.pill-ok]="c.status === 'Executed' || c.status === 'Confirmed' || c.status === 'Acknowledged'">
+                        {{ immobilizationStatusLabel(c.status) }}
                       </span>
+                      @if (c.rejectionReason && isImmobilizationFailure(c.status)) {
+                        <div class="muted">{{ c.rejectionReason }}</div>
+                      }
                     </td>
                     <td class="muted">
                       {{ c.verifiedStationary ? 'Stationary' : 'Unverified/Moving' }}
@@ -436,8 +439,11 @@ type GuardianTab =
                     <td>
                       @if (c.status === 'PendingApproval') {
                         <button class="btn-sm primary" (click)="approveCommand(c.id)">Approve (2nd Person)</button>
-                      } @else if (c.deviceResultText) {
-                        <span class="muted">ACK: {{ c.deviceResultText }}</span>
+                      } @else if (canRetryImmobilization(c.status)) {
+                        <button class="btn-sm" (click)="retryCommand(c)">Retry</button>
+                      }
+                      @if (c.deviceResultText) {
+                        <div class="muted">Device reply: {{ c.deviceResultText }}</div>
                       }
                     </td>
                   </tr>
@@ -965,6 +971,48 @@ export class GuardianAiDashboardComponent implements OnInit, OnDestroy {
         this.loadAll();
       },
       error: (err) => this.error.set(err?.error?.message || 'Immobilization requires Enterprise tier & Guardian.Immobilize permission.')
+    });
+  }
+
+  isImmobilizationFailure(status: ImmobilizationCommand['status']): boolean {
+    return status === 'NoAck' || status === 'DeviceRejected' || status === 'Failed' || status === 'Expired'
+      || status === 'BlockedAtDispatch' || status === 'BlockedMoving' || status === 'BlockedUnverified';
+  }
+
+  canRetryImmobilization(status: ImmobilizationCommand['status']): boolean {
+    return status === 'NoAck' || status === 'DeviceRejected' || status === 'Failed';
+  }
+
+  immobilizationStatusLabel(status: ImmobilizationCommand['status']): string {
+    switch (status) {
+      case 'PendingApproval': return 'Awaiting 2nd approval';
+      case 'QueuedOffline': return 'Queued (tracker offline)';
+      case 'Sent': return 'Sent, awaiting device';
+      case 'Executed': return 'Executed by device';
+      case 'Confirmed': return 'Confirmed (relay state)';
+      case 'DeviceRejected': return 'Rejected by device';
+      case 'NoAck': return 'No acknowledgement';
+      case 'BlockedAtDispatch': return 'Blocked at dispatch';
+      case 'BlockedMoving': return 'Blocked: moving';
+      case 'BlockedUnverified': return 'Blocked: no fresh GPS';
+      default: return status;
+    }
+  }
+
+  retryCommand(c: ImmobilizationCommand): void {
+    const ok = window.confirm(
+      `Retry ${c.commandType} for ${c.vehicleName} (${c.plateNumber})?\n` +
+      'A new command is created. It must pass the stationary check and a second person must approve it again.'
+    );
+    if (!ok) {
+      return;
+    }
+    this.guardian.retryImmobilization(c.id).subscribe({
+      next: (cmd) => {
+        this.notice.set(`Retry created command #${cmd.id} (${cmd.status}).`);
+        this.loadActiveTab('immobilization');
+      },
+      error: (err) => this.error.set(err?.error?.message || 'Could not retry the immobilization command.')
     });
   }
 

@@ -61,7 +61,9 @@ public record TraccarPositionAttributes(
     [property: JsonPropertyName("spentFuel")] decimal? SpentFuel = null,
     [property: JsonPropertyName("obdOdometer")] decimal? ObdOdometer = null,
     [property: JsonPropertyName("sat")] int? Sat = null,
-    [property: JsonPropertyName("satellites")] int? Satellites = null)
+    [property: JsonPropertyName("satellites")] int? Satellites = null,
+    // Relay / engine-cut state reported by GT06-family (JIMI) trackers; null when the device does not send it.
+    [property: JsonPropertyName("blocked")] bool? Blocked = null)
 {
     public decimal? ResolvedTemperature => Temperature ?? Temp ?? DeviceTemp ?? Temp1 ?? Temp2;
 }

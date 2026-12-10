@@ -11,6 +11,7 @@ using SheikhTravelSystem.Application.Features.GpsTracking.Commands;
 using SheikhTravelSystem.Application.Features.GpsTracking.DTOs;
 using SheikhTravelSystem.Application.Features.GpsTracking.Services;
 using SheikhTravelSystem.Infrastructure.Services.Gps;
+using SheikhTravelSystem.Infrastructure.Services.GuardianAi;
 using SheikhTravelSystem.Application.Features.GpsTracking.Traccar;
 
 namespace SheikhTravelSystem.Infrastructure.Traccar;
@@ -303,7 +304,12 @@ public sealed class TraccarSyncOrchestrator(
             var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
             var dbFactory = scope.ServiceProvider.GetRequiredService<IDbConnectionFactory>();
             var telemetryUpdater = scope.ServiceProvider.GetRequiredService<IGpsDeviceTelemetryUpdater>();
+            var guardianInline = scope.ServiceProvider.GetRequiredService<IGuardianInlineIngestService>();
             using var connection = dbFactory.CreateConnection();
+
+            // Vehicles with an immobilization command still awaiting the device: only their positions are
+            // checked for the tracker's relay state (one query per sync, not per position).
+            var vehiclesAwaitingImmobilization = await LoadVehiclesAwaitingImmobilizationAsync(connection, ct);
 
             // PreferCanonical: duplicate TraccarDeviceId must not throw (ToDictionary crash stopped all live ingest).
             var deviceRows = await connection.QueryAsync<(int TraccarDeviceId, int GpsDeviceId, int? VehicleId, DateTime? LastSeenAt)>(
@@ -427,6 +433,16 @@ public sealed class TraccarSyncOrchestrator(
                             logger.LogWarning(ex, "Failed to ingest position for Traccar device {DeviceId}; will retry", pos.DeviceId);
                         }
                     }
+
+                    // Guardian immobilization: an accepted position (watermark advanced) that carries the tracker's
+                    // relay state can confirm a command still awaiting the device. Never affects ingest counting.
+                    if (pos.Attributes.Blocked is bool relayBlocked
+                        && vehiclesAwaitingImmobilization.Contains(linked.VehicleId)
+                        && _watermark.AlreadyProcessed(pos.DeviceId, pos.FixTime))
+                    {
+                        await guardianInline.ConfirmImmobilizationFromPositionAsync(
+                            connection, linked.VehicleId, relayBlocked, pos.FixTime.ToUniversalTime(), ct);
+                    }
                 }
                 else
                 {
@@ -512,6 +528,28 @@ public sealed class TraccarSyncOrchestrator(
             ignitionUnknown);
     }
 
+    private static async Task<HashSet<int>> LoadVehiclesAwaitingImmobilizationAsync(IDbConnection connection, CancellationToken ct)
+    {
+        try
+        {
+            var ids = await connection.QueryAsync<int>(new CommandDefinition("""
+                IF OBJECT_ID('dbo.ImmobilizationCommands', 'U') IS NOT NULL
+                SELECT DISTINCT VehicleId
+                FROM dbo.ImmobilizationCommands
+                WHERE IsDeleted = 0
+                  AND Status IN (N'Sent', N'QueuedOffline', N'Executed')
+                  AND ExecutedAt IS NOT NULL
+                  AND ExecutedAt >= DATEADD(HOUR, -6, SYSUTCDATETIME())
+                """, cancellationToken: ct));
+            return ids.ToHashSet();
+        }
+        catch (Exception)
+        {
+            // A missing table or a transient error must never stop position ingest.
+            return [];
+        }
+    }
+
     public async Task<TraccarSyncRunResult> SyncEventsAsync(CancellationToken ct = default)
     {
         if (!IsTraccarActive)
@@ -522,6 +560,7 @@ public sealed class TraccarSyncOrchestrator(
             using var scope = scopeFactory.CreateScope();
             var dbFactory = scope.ServiceProvider.GetRequiredService<IDbConnectionFactory>();
             var alertWriter = scope.ServiceProvider.GetRequiredService<IGpsAlertWriter>();
+            var guardianInline = scope.ServiceProvider.GetRequiredService<IGuardianInlineIngestService>();
             using var connection = dbFactory.CreateConnection();
 
             // Canonicalize first so a duplicate TraccarDeviceId does not double-process events.
@@ -632,6 +671,10 @@ public sealed class TraccarSyncOrchestrator(
                                     "SELECT CASE WHEN COL_LENGTH('dbo.ImmobilizationCommands', 'DeviceResultText') IS NOT NULL THEN 1 ELSE 0 END",
                                     cancellationToken: ct)) == 1;
 
+                                // Traccar's commandResult carries no command id, so the reply is matched to the closest
+                                // preceding send for this device (60 s tolerance for clock differences). Sent and
+                                // QueuedOffline both await the device.
+                                var eventTimeUtc = ev.EventTime.ToUniversalTime();
                                 var immobRow = await connection.QueryFirstOrDefaultAsync<(long Id, int TenantId, int VehicleId, string CommandType)?>(
                                     new CommandDefinition("""
                                         SELECT TOP 1 ic.Id, ic.TenantId, ic.VehicleId, ic.CommandType
@@ -639,50 +682,63 @@ public sealed class TraccarSyncOrchestrator(
                                         INNER JOIN dbo.GpsDevices d ON d.Id = ic.GpsDeviceId AND d.IsDeleted = 0
                                         WHERE d.TraccarDeviceId = @TraccarDeviceId
                                           AND ic.IsDeleted = 0
-                                          AND ic.Status = N'Sent'
+                                          AND ic.Status IN (N'Sent', N'QueuedOffline')
+                                          AND (ic.ExecutedAt IS NULL OR ic.ExecutedAt <= DATEADD(SECOND, 60, @EventTime))
                                         ORDER BY ic.ExecutedAt DESC, ic.Id DESC
-                                        """, new { TraccarDeviceId = device.TraccarDeviceId }, cancellationToken: ct));
+                                        """, new { TraccarDeviceId = device.TraccarDeviceId, EventTime = eventTimeUtc }, cancellationToken: ct));
 
                                 if (immobRow is not null)
                                 {
+                                    var newStatus = GuardianImmobilizationPolicy.ClassifyDeviceResult(resultText);
                                     var updateImmobSql = hasResultCol
                                         ? """
                                           UPDATE dbo.ImmobilizationCommands
-                                          SET Status = N'Executed',
+                                          SET Status = @NewStatus,
                                               AcknowledgedAt = @EventTime,
                                               DeviceResultText = @ResultText
-                                          WHERE Id = @Id AND TenantId = @TenantId AND Status = N'Sent'
+                                          WHERE Id = @Id AND TenantId = @TenantId AND Status IN (N'Sent', N'QueuedOffline')
                                           """
                                         : """
                                           UPDATE dbo.ImmobilizationCommands
-                                          SET Status = N'Executed',
+                                          SET Status = @NewStatus,
                                               AcknowledgedAt = @EventTime
-                                          WHERE Id = @Id AND TenantId = @TenantId AND Status = N'Sent'
+                                          WHERE Id = @Id AND TenantId = @TenantId AND Status IN (N'Sent', N'QueuedOffline')
                                           """;
 
-                                    await connection.ExecuteAsync(new CommandDefinition(
+                                    var immobUpdated = await connection.ExecuteAsync(new CommandDefinition(
                                         updateImmobSql,
                                         new
                                         {
                                             immobRow.Value.Id,
                                             immobRow.Value.TenantId,
-                                            EventTime = ev.EventTime.ToUniversalTime(),
+                                            NewStatus = newStatus,
+                                            EventTime = eventTimeUtc,
                                             ResultText = resultText ?? "(commandResult)"
                                         },
                                         cancellationToken: ct));
 
-                                    await connection.ExecuteAsync(new CommandDefinition("""
-                                        IF OBJECT_ID('dbo.SecurityAuditLogs', 'U') IS NOT NULL
-                                        INSERT INTO dbo.SecurityAuditLogs (TenantId, VehicleId, Action, Actor, Details)
-                                        VALUES (@TenantId, @VehicleId, N'ImmobilizationExecuted', N'traccar-device', @Details)
-                                        """,
-                                        new
-                                        {
-                                            immobRow.Value.TenantId,
-                                            immobRow.Value.VehicleId,
-                                            Details = $"Device confirmed {immobRow.Value.CommandType} (Command #{immobRow.Value.Id}): {resultText ?? "OK"}"
-                                        },
-                                        cancellationToken: ct));
+                                    if (immobUpdated > 0)
+                                    {
+                                        var executed = newStatus == GuardianImmobilizationPolicy.Executed;
+                                        await connection.ExecuteAsync(new CommandDefinition("""
+                                            IF OBJECT_ID('dbo.SecurityAuditLogs', 'U') IS NOT NULL
+                                            INSERT INTO dbo.SecurityAuditLogs (TenantId, VehicleId, Action, Actor, Details)
+                                            VALUES (@TenantId, @VehicleId, @Action, N'traccar-device', @Details)
+                                            """,
+                                            new
+                                            {
+                                                immobRow.Value.TenantId,
+                                                immobRow.Value.VehicleId,
+                                                Action = executed ? "ImmobilizationExecuted" : "ImmobilizationRejected",
+                                                Details = executed
+                                                    ? $"Device confirmed {immobRow.Value.CommandType} (Command #{immobRow.Value.Id}): {resultText ?? "OK"}"
+                                                    : $"Device rejected {immobRow.Value.CommandType} (Command #{immobRow.Value.Id}): {resultText ?? "(no text)"}"
+                                            },
+                                            cancellationToken: ct));
+
+                                        await guardianInline.NotifyImmobilizationStateAsync(
+                                            connection, immobRow.Value.TenantId, immobRow.Value.Id, newStatus, ct);
+                                    }
                                 }
                             }
 

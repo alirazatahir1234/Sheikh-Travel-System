@@ -290,6 +290,57 @@ public class TraccarClient(
         }
     }
 
+    public async Task<TraccarCommandSendResult> SendCommandDetailedAsync(int deviceId, string type, IDictionary<string, object>? attributes = null, CancellationToken ct = default)
+    {
+        var uri = ResolveRequestUri("/api/commands/send");
+        if (uri is null)
+            return new TraccarCommandSendResult(false, null, null, "Traccar BaseUrl is not configured.");
+
+        try
+        {
+            logger.LogInformation("Traccar SendCommandDetailedAsync → deviceId={DeviceId} type={Type}", deviceId, type);
+            var payload = new { deviceId, type, attributes = attributes ?? new Dictionary<string, object>(0) };
+            var response = await http.PostAsJsonAsync(uri, payload, ct);
+            var statusCode = (int)response.StatusCode;
+            var body = await response.Content.ReadAsStringAsync(ct);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                logger.LogWarning(
+                    "Traccar SendCommandDetailedAsync failed deviceId={DeviceId} type={Type} status={StatusCode}",
+                    deviceId, type, statusCode);
+                return new TraccarCommandSendResult(false, statusCode, null, Truncate(body, 300));
+            }
+
+            int? commandId = null;
+            try
+            {
+                using var doc = JsonDocument.Parse(body);
+                if (doc.RootElement.ValueKind == JsonValueKind.Object
+                    && doc.RootElement.TryGetProperty("id", out var idElement)
+                    && idElement.ValueKind == JsonValueKind.Number
+                    && idElement.TryGetInt32(out var id))
+                {
+                    commandId = id;
+                }
+            }
+            catch (JsonException)
+            {
+                // Traccar normally answers with the Command object; an empty or non-JSON body is still a success.
+            }
+
+            return new TraccarCommandSendResult(true, statusCode, commandId, null);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Traccar SendCommandDetailed exception for deviceId={DeviceId} type={Type}", deviceId, type);
+            return new TraccarCommandSendResult(false, null, null, ex.Message);
+        }
+    }
+
+    private static string Truncate(string? text, int max)
+        => string.IsNullOrEmpty(text) ? string.Empty : (text.Length <= max ? text : text[..max]);
+
     public async Task<IReadOnlyList<string>> GetSupportedCommandTypesAsync(int deviceId, CancellationToken ct = default)
     {
         try

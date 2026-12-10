@@ -315,12 +315,58 @@ public sealed class GuardianPhase3Repository(
             SET Status = N'Acknowledged',
                 ExecutedAt = COALESCE(ExecutedAt, SYSUTCDATETIME()),
                 AcknowledgedAt = SYSUTCDATETIME()
-            WHERE Id = @Id AND IsDeleted = 0 AND Status IN (N'Queued', N'Sent', N'Executed')
+            WHERE Id = @Id AND IsDeleted = 0
+              AND Status IN (N'Queued', N'Sent', N'QueuedOffline', N'Executed', N'Confirmed', N'DeviceRejected', N'NoAck')
               AND (@TenantId IS NULL OR TenantId = @TenantId)
             """, new { Id = commandId, TenantId = tenantId }, cancellationToken: ct));
 
         return affected > 0;
     }
+
+    public async Task<ImmobilizationCommandDto?> RetryImmobilizationCommandAsync(
+        int? tenantId, long commandId, string actor, CancellationToken ct = default)
+    {
+        RetrySourceRow? source;
+        using (var connection = dbFactory.CreateConnection())
+        {
+            source = await connection.QueryFirstOrDefaultAsync<RetrySourceRow>(new CommandDefinition("""
+                SELECT Id, TenantId, VehicleId, CommandType, Status, Reason
+                FROM dbo.ImmobilizationCommands
+                WHERE Id = @Id AND IsDeleted = 0
+                  AND (@TenantId IS NULL OR TenantId = @TenantId)
+                """, new { Id = commandId, TenantId = tenantId }, cancellationToken: ct));
+
+            if (source is null)
+                return null;
+
+            if (!GuardianImmobilizationPolicy.CanRetry(source.Status))
+                throw new InvalidOperationException(
+                    $"Command #{commandId} is in status '{source.Status}' and cannot be retried; only NoAck, Failed or DeviceRejected commands can.");
+
+            await connection.ExecuteAsync(new CommandDefinition("""
+                INSERT INTO dbo.SecurityAuditLogs (TenantId, VehicleId, Action, Actor, Details)
+                VALUES (@TenantId, @VehicleId, N'ImmobilizationRetryRequested', @Actor, @Details)
+                """,
+                new
+                {
+                    source.TenantId,
+                    source.VehicleId,
+                    Actor = actor,
+                    Details = $"Retry requested for command #{commandId} ({source.CommandType}, was {source.Status}); a new command goes through the stationary check and approval again."
+                },
+                cancellationToken: ct));
+        }
+
+        var reason = $"Retry of #{commandId}: {source.Reason}";
+        if (reason.Length > 500)
+            reason = reason[..500];
+
+        // A retry is a brand-new command: same safety block, same two-person approval, fresh dispatch.
+        return await RequestImmobilizationAsync(
+            source.TenantId, new RequestImmobilizationDto(source.VehicleId, source.CommandType, reason), actor, ct);
+    }
+
+    private sealed record RetrySourceRow(long Id, int TenantId, int VehicleId, string CommandType, string Status, string? Reason);
 
     public async Task<IReadOnlyList<UnknownAlarmLogDto>> GetUnknownAlarmLogsAsync(
         int? tenantId, int limit = 100, CancellationToken ct = default)
