@@ -321,8 +321,15 @@ public class DriverAppController : BaseApiController
         if (!TryGetCurrentUserId(out var userId) || !TryGetCurrentTenantId(out var tenantId))
             return Unauthorized();
 
+        // Was Channel:"InApp" — but NotificationDecisionEngine only marks ONE row per
+        // notification as IsInboxVisible, and when the user has InApp disabled in
+        // AlertSettings that row's Channel becomes the next in priority (Push/Sms/Browser).
+        // Filtering by Channel="InApp" dropped those rows on mobile while web showed them,
+        // producing the "web and mobile disagree about what's in the inbox" bug.
+        // Null tells the repository to fall back to AND n.IsInboxVisible = 1, which is the
+        // same filter the Angular ERP uses.
         return Ok(await Mediator.Send(new SheikhTravelSystem.Application.Features.Notifications.Queries.GetNotificationsQuery(
-            tenantId, userId, page, pageSize, unreadOnly, Channel: "InApp", Module: module, Archived: archived)));
+            tenantId, userId, page, pageSize, unreadOnly, Channel: null, Module: module, Archived: archived)));
     }
 
     [Authorize(Roles = "Driver")]
