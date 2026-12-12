@@ -208,10 +208,11 @@ public sealed class AlertNotificationAudit(IDbConnectionFactory dbFactory) : IAl
         using var connection = dbFactory.CreateConnection();
         var row = await connection.QuerySingleOrDefaultAsync<AlertPrefRow>(
             new CommandDefinition("""
-                SELECT InAppEnabled, EmailEnabled, PushEnabled, SmsEnabled
-                FROM AlertSettings WHERE UserId = @UserId AND AlertType = @AlertType
+                SELECT TOP 1 InAppEnabled, EmailEnabled, PushEnabled, SmsEnabled
+                FROM AlertSettings WHERE UserId = @UserId AND AlertType IN (@AlertType, @SettingsName)
+                ORDER BY CASE WHEN AlertType = @AlertType THEN 0 ELSE 1 END
                 """,
-                new { UserId = userId, AlertType = alertType },
+                new { UserId = userId, AlertType = alertType, SettingsName = SettingsNameFor(alertType) },
                 cancellationToken: cancellationToken));
 
         if (row is null) return true; // default allow
@@ -225,6 +226,17 @@ public sealed class AlertNotificationAudit(IDbConnectionFactory dbFactory) : IAl
             _ => true
         };
     }
+
+    /// <summary>
+    /// The GPS Alerts "Prefs" drawer saves overspeed and offline under those names; the alerts
+    /// themselves are raised as speed_exceeded and vehicle_offline, so their switches were never found.
+    /// </summary>
+    internal static string SettingsNameFor(string alertType) => alertType.Trim().ToLowerInvariant() switch
+    {
+        "speed_exceeded" => "overspeed",
+        "vehicle_offline" => "offline",
+        var other => other
+    };
 
     private sealed class AlertPrefRow
     {

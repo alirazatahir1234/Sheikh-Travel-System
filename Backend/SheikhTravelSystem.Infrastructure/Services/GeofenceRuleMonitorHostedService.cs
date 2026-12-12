@@ -143,7 +143,9 @@ public sealed class GeofenceRuleMonitorHostedService(
             await notifier.NotifyAsync(new GeofenceAlertNotice(
                 row.TenantId, row.GeofenceId, row.VehicleId, row.DriverId, alertId, GeofenceRuleEvents.Dwell,
                 "Overstay in geofence", message, 3,
-                [NotificationChannels.InApp, NotificationChannels.Browser, NotificationChannels.Push]), cancellationToken);
+                [NotificationChannels.InApp, NotificationChannels.Browser, NotificationChannels.Push],
+                SmsEvent: $"inside \"{row.Name}\" for over {row.DwellMinutes} min",
+                EventTimeUtc: nowUtc), cancellationToken);
         }
     }
 

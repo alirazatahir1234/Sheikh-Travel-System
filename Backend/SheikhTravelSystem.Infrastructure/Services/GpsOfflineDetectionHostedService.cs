@@ -149,7 +149,10 @@ public class GpsOfflineDetectionHostedService(
                     [
                         NotificationChannels.InApp, NotificationChannels.Browser,
                         NotificationChannels.Push, NotificationChannels.Sms
-                    ]), cancellationToken);
+                    ],
+                    VehicleId: v.VehicleId,
+                    SmsEvent: $"OFFLINE - no GPS for {staleMinutes}+ min",
+                    EventTimeUtc: DateTime.UtcNow), cancellationToken);
             }
 
             await escalation.StartAsync(

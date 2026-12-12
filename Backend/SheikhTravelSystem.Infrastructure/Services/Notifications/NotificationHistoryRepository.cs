@@ -53,7 +53,10 @@ public sealed class NotificationHistoryRepository(IDbConnectionFactory dbFactory
                             ELSE N'Pending'
                         END
                     AS NVARCHAR(32)) AS Status,
-                    CAST(u.Email AS NVARCHAR(200)) AS Recipient,
+                    -- An SMS to a vehicle's Owner Phone has no user: show the number's last three digits.
+                    CAST(COALESCE(u.Email,
+                        CASE WHEN n.RecipientPhone IS NOT NULL
+                             THEN N'Owner phone ***' + RIGHT(n.RecipientPhone, 3) END) AS NVARCHAR(200)) AS Recipient,
                     CAST(NULL AS INT) AS AttemptCount,
                     CAST(NULL AS NVARCHAR(150)) AS ProviderReference,
                     CASE WHEN n.DeliveryStatus = N'Failed' THEN n.Message ELSE NULL END AS FailureReason,
@@ -102,7 +105,10 @@ public sealed class NotificationHistoryRepository(IDbConnectionFactory dbFactory
                             ELSE N'Pending'
                         END
                     AS NVARCHAR(32)) AS Status,
-                    CAST(u.Email AS NVARCHAR(200)) AS Recipient,
+                    -- An SMS to a vehicle's Owner Phone has no user: show the number's last three digits.
+                    CAST(COALESCE(u.Email,
+                        CASE WHEN n.RecipientPhone IS NOT NULL
+                             THEN N'Owner phone ***' + RIGHT(n.RecipientPhone, 3) END) AS NVARCHAR(200)) AS Recipient,
                     CAST(NULL AS INT) AS AttemptCount,
                     CAST(NULL AS NVARCHAR(150)) AS ProviderReference,
                     CASE WHEN n.DeliveryStatus = N'Failed' THEN n.Message ELSE NULL END AS FailureReason,

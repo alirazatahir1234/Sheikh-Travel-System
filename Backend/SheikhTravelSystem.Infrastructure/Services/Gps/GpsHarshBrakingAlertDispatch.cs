@@ -62,6 +62,8 @@ public static class GpsHarshBrakingAlertDispatch
             [
                 NotificationChannels.InApp, NotificationChannels.Browser,
                 NotificationChannels.Push, NotificationChannels.Sms
-            ]), cancellationToken);
+            ],
+            VehicleId: vehicleId,
+            SmsEvent: "Harsh braking"), cancellationToken);
     }
 }

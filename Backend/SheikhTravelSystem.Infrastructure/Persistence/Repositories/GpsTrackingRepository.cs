@@ -2005,8 +2005,9 @@ public sealed partial class GpsTrackingRepository(
             cancellationToken: cancellationToken)))
             .ToDictionary(s => s.AlertType, StringComparer.OrdinalIgnoreCase);
 
+        // A type that was never saved is sent by SMS (the server allows what has no row), so show it as on.
         var settings = AlertTypeCatalog.Types
-            .Select(t => saved.TryGetValue(t, out var s) ? s : new AlertSettingDto(t, true, false, false, false))
+            .Select(t => saved.TryGetValue(t, out var s) ? s : new AlertSettingDto(t, true, false, false, true))
             .ToList();
 
         return ApiResponse<List<AlertSettingDto>>.SuccessResponse(settings);
@@ -2718,7 +2719,9 @@ public sealed partial class GpsTrackingRepository(
 
         if (clearedOffline > 0)
         {
-            await InsertAlertAsync(connection, null, ingestDto, null, "online",
+            var onlineAlertId = await InsertAlertAsync(connection, null, ingestDto, null, "online",
+                "Vehicle has reconnected to the tracking server.", recordedAt, cancellationToken);
+            await NotifyAlertAsync(connection, tenantId, ingestDto, onlineAlertId, "online",
                 "Vehicle has reconnected to the tracking server.", recordedAt, cancellationToken);
         }
 

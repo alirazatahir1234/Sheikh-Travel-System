@@ -68,7 +68,10 @@ public sealed partial class GpsTrackingRepository
                 NotificationChannels.InApp, NotificationChannels.Browser,
                 NotificationChannels.Push, NotificationChannels.Sms
             ],
-            RequireEscalation: true), cancellationToken);
+            RequireEscalation: true,
+            VehicleId: dto.VehicleId,
+            SmsEvent: "SOS / PANIC button pressed",
+            EventTimeUtc: timestamp), cancellationToken);
 
         await escalation.StartAsync("sos", dto.VehicleId, alertEventId: alertId, cancellationToken: cancellationToken);
 
@@ -136,7 +139,10 @@ public sealed partial class GpsTrackingRepository
                     [
                         NotificationChannels.InApp, NotificationChannels.Browser,
                         NotificationChannels.Push, NotificationChannels.Sms
-                    ]), cancellationToken);
+                    ],
+                    VehicleId: dto.VehicleId,
+                    SmsEvent: $"OVERSPEED {dto.Speed:F0} km/h (limit {rule.SpeedLimitKmh:F0})",
+                    EventTimeUtc: timestamp), cancellationToken);
 
                 try
                 {
@@ -456,6 +462,17 @@ public sealed partial class GpsTrackingRepository
         if (alertId <= 0)
             return null;
 
+        // The plate, not the internal id, in the bell text.
+        var vehicleLabel = await connection.ExecuteScalarAsync<string?>(new CommandDefinition(
+            """
+            SELECT COALESCE(NULLIF(LTRIM(RTRIM(RegistrationNumber)), N''), Name)
+            FROM Vehicles WHERE Id = @VehicleId AND TenantId = @TenantId
+            """,
+            new { dto.VehicleId, TenantId = tenantId },
+            cancellationToken: cancellationToken));
+        if (string.IsNullOrWhiteSpace(vehicleLabel))
+            vehicleLabel = $"Vehicle #{dto.VehicleId}";
+
         return new GeofenceAlertNotice(
             tenantId,
             zone.Id,
@@ -464,9 +481,12 @@ public sealed partial class GpsTrackingRepository
             alertId,
             eventType,
             result.Transition == GeofenceTransition.Enter ? "Geofence entered" : "Geofence exited",
-            $"Vehicle #{dto.VehicleId} {verb.ToLowerInvariant()} {zone.Name}.",
-            Priority: 2,
-            DefaultChannels: [NotificationChannels.InApp, NotificationChannels.Browser, NotificationChannels.Push]);
+            $"{vehicleLabel} {verb.ToLowerInvariant()} {zone.Name}.",
+            // Priority 3: the decision engine removes SMS from anything lower.
+            Priority: 3,
+            DefaultChannels: [NotificationChannels.InApp, NotificationChannels.Browser, NotificationChannels.Push],
+            SmsEvent: $"{verb.ToUpperInvariant()} \"{zone.Name}\"",
+            EventTimeUtc: timestamp);
     }
 
     private sealed class WatchedZoneRow
@@ -596,7 +616,7 @@ public sealed partial class GpsTrackingRepository
 
         await GpsIgnitionAlertDispatch.DispatchAsync(
             decisionEngine, connection, dto.VehicleId, alertId, dto.Ignition.Value, cancellationToken,
-            router: notificationRouter);
+            router: notificationRouter, eventTimeUtc: timestamp);
     }
 
     private static async Task<int?> ResolveVehicleTenantIdAsync(
@@ -641,8 +661,11 @@ public sealed partial class GpsTrackingRepository
             return;
         }
 
-        await InsertAlertAsync(connection, null, dto, null, "low_fuel",
-            $"Low fuel — {dto.FuelLevel.Value:F0}%", timestamp, cancellationToken);
+        var detail = $"Low fuel — {dto.FuelLevel.Value:F0}%";
+        var alertId = await InsertAlertAsync(connection, null, dto, null, "low_fuel",
+            detail, timestamp, cancellationToken);
+        await NotifyAlertAsync(connection, tenantId, dto, alertId, "low_fuel", detail, timestamp, cancellationToken,
+            smsEvent: $"Low fuel {dto.FuelLevel.Value:F0}%");
     }
 
     private async Task EvaluateLowBatteryAsync(
@@ -674,8 +697,11 @@ public sealed partial class GpsTrackingRepository
             return;
         }
 
-        await InsertAlertAsync(connection, null, dto, null, "low_battery",
-            $"Low device battery — {dto.BatteryLevel.Value:F0}%", timestamp, cancellationToken);
+        var detail = $"Low device battery — {dto.BatteryLevel.Value:F0}%";
+        var alertId = await InsertAlertAsync(connection, null, dto, null, "low_battery",
+            detail, timestamp, cancellationToken);
+        await NotifyAlertAsync(connection, tenantId, dto, alertId, "low_battery", detail, timestamp, cancellationToken,
+            smsEvent: $"Low tracker battery {dto.BatteryLevel.Value:F0}%");
     }
 
     private static readonly string[] PowerCutAlarmValues = ["powercut", "poweroff", "powerdisconnect"];
@@ -709,7 +735,9 @@ public sealed partial class GpsTrackingRepository
             return;
         }
 
-        await InsertAlertAsync(connection, null, dto, null, "power_cut",
+        var alertId = await InsertAlertAsync(connection, null, dto, null, "power_cut",
+            "External power disconnected", timestamp, cancellationToken);
+        await NotifyAlertAsync(connection, tenantId, dto, alertId, "power_cut",
             "External power disconnected", timestamp, cancellationToken);
     }
 
@@ -754,7 +782,8 @@ public sealed partial class GpsTrackingRepository
             _ => "GPS fix quality is unreliable — verify on map before dispatch decisions."
         };
 
-        await InsertAlertAsync(connection, null, dto, null, "gps_unreliable", detail, timestamp, cancellationToken);
+        var alertId = await InsertAlertAsync(connection, null, dto, null, "gps_unreliable", detail, timestamp, cancellationToken);
+        await NotifyAlertAsync(connection, tenantId, dto, alertId, "gps_unreliable", detail, timestamp, cancellationToken);
     }
 
     private async Task EvaluateGpsLostAsync(
@@ -785,7 +814,9 @@ public sealed partial class GpsTrackingRepository
             return;
         }
 
-        await InsertAlertAsync(connection, null, dto, null, "gps_lost",
+        var alertId = await InsertAlertAsync(connection, null, dto, null, "gps_lost",
+            "GPS signal lost", timestamp, cancellationToken);
+        await NotifyAlertAsync(connection, tenantId, dto, alertId, "gps_lost",
             "GPS signal lost", timestamp, cancellationToken);
     }
 
@@ -820,7 +851,9 @@ public sealed partial class GpsTrackingRepository
             return;
         }
 
-        await InsertAlertAsync(connection, null, dto, null, "tamper",
+        var alertId = await InsertAlertAsync(connection, null, dto, null, "tamper",
+            "Device tampering detected", timestamp, cancellationToken);
+        await NotifyAlertAsync(connection, tenantId, dto, alertId, "tamper",
             "Device tampering detected", timestamp, cancellationToken);
     }
 
@@ -855,8 +888,40 @@ public sealed partial class GpsTrackingRepository
             return;
         }
 
-        await InsertAlertAsync(connection, null, dto, null, "tow",
+        var alertId = await InsertAlertAsync(connection, null, dto, null, "tow",
             "Vehicle towing detected", timestamp, cancellationToken);
+        await NotifyAlertAsync(connection, tenantId, dto, alertId, "tow",
+            "Vehicle towing detected", timestamp, cancellationToken);
+    }
+
+    /// <summary>
+    /// Sends a saved alert to the bell, push and SMS (see <see cref="GpsAlertNotifyDispatch"/>).
+    /// A failure here must not stop the position from being stored or the other checks from running.
+    /// </summary>
+    private async Task NotifyAlertAsync(
+        System.Data.IDbConnection connection,
+        int tenantId,
+        IngestPositionDto dto,
+        int alertId,
+        string eventType,
+        string detail,
+        DateTime timestamp,
+        CancellationToken cancellationToken,
+        string? smsEvent = null)
+    {
+        if (alertId <= 0)
+            return;
+
+        try
+        {
+            await GpsAlertNotifyDispatch.DispatchAsync(
+                _decisionEngine, connection, tenantId, dto.VehicleId, alertId, eventType, detail, timestamp,
+                cancellationToken, smsEvent);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError(ex, "Alert {AlertId} ({EventType}) was saved but notifying failed", alertId, eventType);
+        }
     }
 
     private async Task LogUnknownAlarmIfUnrecognizedAsync(

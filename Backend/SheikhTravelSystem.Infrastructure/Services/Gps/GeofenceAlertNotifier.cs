@@ -33,7 +33,7 @@ public sealed class GeofenceAlertNotifier(
             cancellationToken: cancellationToken));
 
         var chosen = GeofenceNotifyChannels.Parse(notifyChannels);
-        var channels = chosen.Count == 0 ? notice.DefaultChannels : GeofenceNotifyChannels.ToDeliveryChannels(chosen);
+        var channels = GeofenceNotifyChannels.ResolveDelivery(chosen, notice.DefaultChannels);
 
         // Chosen users plus members of chosen roles, active and in this tenant only.
         var recipients = (await connection.QueryAsync<int>(new CommandDefinition(
@@ -65,7 +65,10 @@ public sealed class GeofenceAlertNotifier(
                 SuggestedPriority: notice.Priority,
                 RequestedChannels: channels,
                 TargetUserIds: recipients.Count > 0 ? recipients : null,
-                CooldownScope: $"g{notice.GeofenceId}"), cancellationToken);
+                CooldownScope: $"g{notice.GeofenceId}",
+                VehicleId: notice.VehicleId > 0 ? notice.VehicleId : null,
+                SmsEvent: notice.SmsEvent,
+                EventTimeUtc: notice.EventTimeUtc), cancellationToken);
         }
 
         if (!chosen.Contains(GeofenceNotifyChannels.DriverPush) || notice.DriverId is not int driverId)

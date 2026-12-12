@@ -53,7 +53,8 @@ public static class GpsIgnitionAlertDispatch
         int alertId,
         bool ignitionOn,
         CancellationToken cancellationToken = default,
-        INotificationRouter? router = null)
+        INotificationRouter? router = null,
+        DateTime? eventTimeUtc = null)
     {
         var vehicle = await connection.QueryFirstOrDefaultAsync<(int? TenantId, string? PlateNumber, string? Name)>(
             new CommandDefinition(
@@ -99,6 +100,9 @@ public static class GpsIgnitionAlertDispatch
             [
                 NotificationChannels.InApp, NotificationChannels.Browser,
                 NotificationChannels.Push, NotificationChannels.Sms
-            ]), cancellationToken);
+            ],
+            VehicleId: vehicleId,
+            SmsEvent: ignitionOn ? "Ignition ON" : "Ignition OFF",
+            EventTimeUtc: eventTimeUtc), cancellationToken);
     }
 }

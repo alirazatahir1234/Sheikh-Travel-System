@@ -21,6 +21,7 @@ public sealed class NotificationDecisionEngine(
     INotificationPreferencesRepository preferencesRepo,
     ITenantTimeZoneResolver timeZones,
     ISmsDeliveryPolicy smsPolicy,
+    IAlertSmsWriter smsWriter,
     ILogger<NotificationDecisionEngine> logger) : INotificationDecisionEngine
 {
     private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
@@ -233,22 +234,65 @@ public sealed class NotificationDecisionEngine(
             return decision.Channels.Count;
         }
 
-        var recipientIds = await recipientResolver.ResolveUserIdsAsync(request, tid, cancellationToken);
+        var recipients = await recipientResolver.ResolveAsync(request, tid, cancellationToken);
+        var recipientIds = recipients.UserIds;
+
+        var smsWanted = decision.Channels.Contains(NotificationChannels.Sms, StringComparer.OrdinalIgnoreCase);
+
+        // The SMS says everything in one message (plate, time, place, map link); the bell keeps its own text.
+        string? smsMessage = null;
+        if (smsWanted && request.VehicleId is int smsVehicleId)
+        {
+            smsMessage = await smsWriter.ComposeForVehicleAsync(
+                tid, smsVehicleId, request.SmsEvent ?? request.Title,
+                request.EventTimeUtc ?? DateTime.UtcNow, cancellationToken);
+        }
+
+        // One number gets one SMS, also when it is the profile phone of two accounts or the vehicle's Owner Phone.
+        IReadOnlyDictionary<int, string> userPhones = smsWanted
+            ? await recipientResolver.GetUserPhonesAsync(recipientIds, tid, cancellationToken)
+            : new Dictionary<int, string>();
+        var smsNumbers = new SmsNumberLedger();
+
+        // The number typed as "Owner Phone" on the vehicle gets the SMS too, unless the zone or caller
+        // named its own recipients.
+        var ownerPhoneCount = 0;
+        if (smsWanted && request.VehicleId is int ownerVehicleId
+            && request.TargetUserId is null && request.TargetUserIds is not { Count: > 0 })
+        {
+            ownerPhoneCount = await SendToOwnerPhoneAsync(
+                request, tid, ownerVehicleId, decision, userPhones, smsMessage, cancellationToken);
+        }
+
         if (recipientIds.Count == 0)
         {
-            logger.LogWarning(
-                "Notification {EventType} ref {ReferenceId} produced zero recipients for tenant {TenantId}",
-                request.EventType, request.ReferenceId, tid);
-            return 0;
+            if (ownerPhoneCount == 0)
+            {
+                logger.LogWarning(
+                    "Notification {EventType} ref {ReferenceId} produced zero recipients for tenant {TenantId}",
+                    request.EventType, request.ReferenceId, tid);
+            }
+
+            return ownerPhoneCount;
         }
 
         var orderedChannels = NotificationChannels.OrderForDispatch(decision.Channels);
-        var count = 0;
+        var count = ownerPhoneCount;
         foreach (var userId in recipientIds)
         {
             var inboxCreated = false;
             foreach (var channel in orderedChannels)
             {
+                var isSms = string.Equals(channel, NotificationChannels.Sms, StringComparison.OrdinalIgnoreCase);
+
+                // The driver sees the alert in the app; an SMS about their own key turn is noise and cost.
+                if (isSms && recipients.DriverOnlyUserIds.Contains(userId))
+                    continue;
+
+                var smsNumber = isSms && userPhones.TryGetValue(userId, out var profilePhone) ? profilePhone : null;
+                if (smsNumbers.Has(smsNumber))
+                    continue;
+
                 if (!await alertAudit.IsAlertTypeEnabledAsync(userId, request.EventType, channel, cancellationToken))
                     continue;
 
@@ -269,7 +313,8 @@ public sealed class NotificationDecisionEngine(
                 // Email/SMS/WhatsApp: queue for NotificationDispatchHostedService so
                 // SMTP latency cannot block driver actions (Accept Trip times out at 20s).
                 var createdId = await notifications.CreateAndDispatchAsync(new NotificationCreateOptions(
-                    userId, tid, request.Title, request.Message, request.Type, request.ReferenceId,
+                    userId, tid, request.Title, isSms && smsMessage is not null ? smsMessage : request.Message,
+                    request.Type, request.ReferenceId,
                     decision.Priority, channel, Module: ModuleFor(request.EventType),
                     TemplateKey: templateKey,
                     SendNow: IsRealtimeChannel(channel),
@@ -279,6 +324,7 @@ public sealed class NotificationDecisionEngine(
                 if (createdId > 0)
                 {
                     inboxCreated = true;
+                    smsNumbers.Add(smsNumber);
 
                     if (request.AlertEventId is int alertId)
                         await alertAudit.LogAsync(alertId, channel, userId.ToString(), "Sent", null, cancellationToken);
@@ -288,6 +334,64 @@ public sealed class NotificationDecisionEngine(
             }
         }
         return count;
+    }
+
+    /// <summary>
+    /// One SMS to the vehicle's "Owner Phone" when that number is not already the profile phone of
+    /// someone who is being notified. The row has no user: the number travels with it.
+    /// </summary>
+    private async Task<int> SendToOwnerPhoneAsync(
+        NotificationDecisionRequest request,
+        int tenantId,
+        int vehicleId,
+        NotificationDecisionResult decision,
+        IReadOnlyDictionary<int, string> userPhones,
+        string? smsMessage,
+        CancellationToken cancellationToken)
+    {
+        var ownerPhone = PhoneNumberNormalizer.ToE164(
+            await recipientResolver.ResolveVehicleOwnerPhoneAsync(vehicleId, tenantId, cancellationToken));
+        if (ownerPhone is null)
+            return 0;
+
+        if (userPhones.Values.Any(p => SmsNumberLedger.Same(p, ownerPhone)))
+            return 0;
+
+        var templateKey = TemplateFor(request.EventType);
+        if (string.IsNullOrWhiteSpace(request.CooldownScope)
+            && await notifications.WasSmsSentToPhoneAsync(
+                tenantId, ownerPhone, request.ReferenceId, templateKey, request.Title,
+                DefaultCooldown(request.EventType), cancellationToken))
+        {
+            return 0;
+        }
+
+        var createdId = await notifications.CreateAndDispatchAsync(new NotificationCreateOptions(
+            UserId: null,
+            TenantId: tenantId,
+            Title: request.Title,
+            Message: smsMessage ?? request.Message,
+            Type: request.Type,
+            ReferenceId: request.ReferenceId,
+            Priority: decision.Priority,
+            Channel: NotificationChannels.Sms,
+            RecipientType: "OwnerPhone",
+            TemplateKey: templateKey,
+            SendNow: false,
+            Phone: ownerPhone,
+            Module: ModuleFor(request.EventType),
+            IsInboxVisible: false), cancellationToken);
+
+        if (createdId <= 0)
+            return 0;
+
+        if (request.AlertEventId is int alertId)
+        {
+            await alertAudit.LogAsync(
+                alertId, NotificationChannels.Sms, PhoneNumberNormalizer.Mask(ownerPhone), "Sent", null, cancellationToken);
+        }
+
+        return 1;
     }
 
     private async Task<bool> AlreadyDispatchedAsync(
@@ -362,8 +466,10 @@ public sealed class NotificationDecisionEngine(
         "vehicle_offline" => 30,
         "speed_exceeded" or "road_speed_exceeded" => 15,
         "ignition_on" or "ignition_off" => 5,
-        "harsh_braking" => 10,
+        "harsh_braking" or "harsh_acceleration" => 10,
         "low_fuel" or "low_battery" => 60,
+        "gps_lost" or "online" or "alarm" => 30,
+        "gps_unreliable" => 60,
         "fuel_station_stop" => 120,
         "fuel_fraud" => 60,
         "compliance_reminder" => 1440,
@@ -419,7 +525,7 @@ public sealed class NotificationDecisionEngine(
             or NotificationChannels.Browser
             or NotificationChannels.Push;
 
-    private static List<string> ParseChannels(string? json, IReadOnlyList<string>? requested, int priority)
+    internal static List<string> ParseChannels(string? json, IReadOnlyList<string>? requested, int priority)
     {
         List<string> channels;
         if (!string.IsNullOrWhiteSpace(json))

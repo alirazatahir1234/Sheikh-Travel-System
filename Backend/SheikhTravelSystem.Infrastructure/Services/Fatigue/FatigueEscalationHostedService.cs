@@ -165,7 +165,9 @@ public sealed class FatigueEscalationHostedService(
             ReferenceId: row.Id,
             TenantId: row.TenantId,
             SuggestedPriority: 4,
-            RequestedChannels: [NotificationChannels.InApp, NotificationChannels.Push]),
+            RequestedChannels: [NotificationChannels.InApp, NotificationChannels.Push, NotificationChannels.Sms],
+            VehicleId: row.VehicleId,
+            SmsEvent: $"FATIGUE NOT ANSWERED - {name}"),
             ct);
     }
 }

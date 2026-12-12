@@ -197,8 +197,11 @@ public sealed class FleetAnomalyEvaluator(
                 SuggestedPriority: 4,
                 RequestedChannels:
                 [
-                    NotificationChannels.InApp, NotificationChannels.Browser, NotificationChannels.Push
-                ]), cancellationToken);
+                    NotificationChannels.InApp, NotificationChannels.Browser,
+                    NotificationChannels.Push, NotificationChannels.Sms
+                ],
+                VehicleId: dto.VehicleId,
+                SmsEvent: $"ANOMALY - {type.Replace('_', ' ')}"), cancellationToken);
         }
         catch (Exception ex)
         {

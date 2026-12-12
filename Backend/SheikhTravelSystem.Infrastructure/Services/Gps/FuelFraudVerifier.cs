@@ -101,8 +101,12 @@ public sealed class FuelFraudVerifier(
                         SuggestedPriority: 3,
                         RequestedChannels:
                         [
-                            NotificationChannels.InApp, NotificationChannels.Browser, NotificationChannels.Push
-                        ]), cancellationToken);
+                            NotificationChannels.InApp, NotificationChannels.Browser,
+                            NotificationChannels.Push, NotificationChannels.Sms
+                        ],
+                        VehicleId: dto.VehicleId,
+                        SmsEvent: $"FUEL FRAUD - ordered {order.OrderedLiters:N1} L, ~{shortLiters:N1} L short at {station}",
+                        EventTimeUtc: timestamp), cancellationToken);
                 }
             }
 

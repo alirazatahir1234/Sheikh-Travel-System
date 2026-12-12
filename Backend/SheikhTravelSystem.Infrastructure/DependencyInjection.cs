@@ -276,6 +276,7 @@ public static class DependencyInjection
         services.AddScoped<INotificationChannelSender, EmailNotificationSender>();
         services.AddScoped<ISmsDeliveryPolicy, SmsDeliveryPolicy>();
         services.AddScoped<ISmsAlertService, SmsAlertService>();
+        services.AddScoped<IAlertSmsWriter, AlertSmsWriter>();
         services.AddScoped<INotificationChannelSender, SmsNotificationSender>();
         services.AddHttpClient(SmsNotificationSender.HttpClientName, client =>
         {
