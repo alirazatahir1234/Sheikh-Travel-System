@@ -35,7 +35,9 @@ public record ChannelSendRequest(
     // instead of only opening the inbox.
     string? TypeName = null,
     string? Module = null,
-    int? ReferenceId = null);
+    int? ReferenceId = null,
+    // 4+ = critical. The SMS sender never caps these and asks the gateway to send them first.
+    int? Priority = null);
 
 public record ChannelSendResult(bool Success, string Status, string? Response, string? Provider = null);
 

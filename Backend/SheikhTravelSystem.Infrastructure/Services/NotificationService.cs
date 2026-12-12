@@ -381,7 +381,7 @@ public class NotificationService : INotificationService
                 notificationId, options.UserId, options.TenantId, options.Title, options.Message, channel,
                 options.Email, options.Phone, options.TemplateKey,
                 TypeName: options.Type.ToString(), Module: options.Module,
-                ReferenceId: options.ReferenceId), ct);
+                ReferenceId: options.ReferenceId, Priority: options.Priority), ct);
 
             if (result.Success)
             {

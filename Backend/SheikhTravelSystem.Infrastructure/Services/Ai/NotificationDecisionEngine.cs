@@ -20,6 +20,7 @@ public sealed class NotificationDecisionEngine(
     ITenantContext tenantContext,
     INotificationPreferencesRepository preferencesRepo,
     ITenantTimeZoneResolver timeZones,
+    ISmsDeliveryPolicy smsPolicy,
     ILogger<NotificationDecisionEngine> logger) : INotificationDecisionEngine
 {
     private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
@@ -67,6 +68,16 @@ public sealed class NotificationDecisionEngine(
         var priority = Math.Max(request.SuggestedPriority ?? InferPriority(request.EventType), minPriority);
 
         var channels = ParseChannels(rule?.ChannelsJson, request.RequestedChannels, priority);
+
+        // The company's own SMS switch (Settings → Notifications). When it is off no SMS row is
+        // created at all, so the delivery history is not filled with SMS that could never go out.
+        if (channels.Contains(NotificationChannels.Sms, StringComparer.OrdinalIgnoreCase)
+            && !await smsPolicy.IsCompanySmsEnabledAsync(tenantId, cancellationToken))
+        {
+            channels = channels
+                .Where(c => !string.Equals(c, NotificationChannels.Sms, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+        }
 
         // Tenant-level notification preferences — apply once per event. Unknown event types
         // and untouched tenants resolve to ResolvedNotificationPreference.SystemDefault

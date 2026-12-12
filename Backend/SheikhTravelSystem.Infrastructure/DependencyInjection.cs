@@ -274,6 +274,8 @@ public static class DependencyInjection
         services.AddSingleton<IMxDnsLookup, DnsClientMxDnsLookup>();
         services.AddSingleton<IEmailRecipientMailabilityGuard, EmailRecipientMailabilityGuard>();
         services.AddScoped<INotificationChannelSender, EmailNotificationSender>();
+        services.AddScoped<ISmsDeliveryPolicy, SmsDeliveryPolicy>();
+        services.AddScoped<ISmsAlertService, SmsAlertService>();
         services.AddScoped<INotificationChannelSender, SmsNotificationSender>();
         services.AddHttpClient(SmsNotificationSender.HttpClientName, client =>
         {

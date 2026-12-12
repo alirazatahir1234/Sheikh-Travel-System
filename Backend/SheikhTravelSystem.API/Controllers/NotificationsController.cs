@@ -60,6 +60,17 @@ public class NotificationsController : BaseApiController
     public async Task<IActionResult> UpsertPreferences([FromBody] NotificationPreferencesDto request)
         => Ok(await Mediator.Send(new UpsertNotificationPreferencesCommand(CurrentUserId, request)));
 
+    /// <summary>Can alert SMS reach my own number, and if not, why.</summary>
+    [HttpGet("sms/status")]
+    public async Task<IActionResult> GetSmsStatus([FromServices] IPlatformScope platformScope)
+        => Ok(await Mediator.Send(new GetSmsAlertStatusQuery(CurrentTenantId(platformScope), CurrentUserId)));
+
+    /// <summary>Sends one test SMS to my own profile number.</summary>
+    [RequirePermission(NotificationPermissions.Manage)]
+    [HttpPost("sms/test")]
+    public async Task<IActionResult> SendTestSms([FromServices] IPlatformScope platformScope)
+        => Ok(await Mediator.Send(new SendTestSmsCommand(CurrentTenantId(platformScope), CurrentUserId)));
+
     [HttpGet("retention")]
     public async Task<IActionResult> GetRetention([FromServices] IPlatformScope platformScope)
         => Ok(await Mediator.Send(new GetNotificationRetentionQuery(platformScope.TenantId)));
