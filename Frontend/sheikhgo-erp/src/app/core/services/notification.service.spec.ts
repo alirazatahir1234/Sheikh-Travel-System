@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { NotificationService } from './notification.service';
 import { AuthService } from './auth.service';
 import { UiToastService } from '../../shared/components/ui/toast/ui-toast.service';
@@ -14,7 +14,7 @@ describe('NotificationService', () => {
 
   beforeEach(() => {
     toast = jasmine.createSpyObj<UiToastService>('UiToastService', ['info']);
-    http = jasmine.createSpyObj<HttpClient>('HttpClient', ['get']);
+    http = jasmine.createSpyObj<HttpClient>('HttpClient', ['get', 'post']);
     auth = jasmine.createSpyObj<AuthService>('AuthService', ['isLoggedIn', 'logout', 'getToken']);
     auth.isLoggedIn.and.returnValue(true);
     service = new NotificationService(http, auth, toast);
@@ -149,5 +149,39 @@ describe('NotificationService', () => {
     expect(resultItems.length).toBe(1);
     expect(resultItems[0].channel).toBe('Sms');
     expect(resultItems[0].title).toBe('Ignition OFF');
+  });
+
+  it('reads where alert SMS goes from notifications/sms/status', () => {
+    http.get.and.returnValue(of({
+      gatewayReady: true, provider: 'AndroidGateway', companySmsEnabled: true, userSmsEnabled: true,
+      phoneMasked: '***567', phoneValid: true, sentLast24Hours: 4, dailyCap: 300,
+      blockedReason: null, blockedMessage: null, gatewayLastSeenUtc: null
+    }));
+
+    let masked: string | null | undefined;
+    service.getSmsAlertStatus().subscribe(s => (masked = s?.phoneMasked));
+
+    expect(http.get.calls.mostRecent().args[0]).toMatch(/\/notifications\/sms\/status$/);
+    expect(masked).toBe('***567');
+  });
+
+  it('gives no SMS status, and no error, when it cannot be read', () => {
+    http.get.and.returnValue(throwError(() => ({ status: 403 })));
+
+    let status: unknown = 'unset';
+    service.getSmsAlertStatus().subscribe(s => (status = s));
+
+    expect(status).toBeNull();
+  });
+
+  it('sends the test SMS with an empty body: the number comes from the signed-in user on the server', () => {
+    http.post.and.returnValue(of({ sent: true, status: 'Sent', message: 'Test SMS sent', phoneMasked: '***567' }));
+
+    let sent = false;
+    service.sendTestSms().subscribe(r => (sent = r.sent));
+
+    expect(http.post.calls.mostRecent().args[0]).toMatch(/\/notifications\/sms\/test$/);
+    expect(http.post.calls.mostRecent().args[1]).toEqual({});
+    expect(sent).toBeTrue();
   });
 });

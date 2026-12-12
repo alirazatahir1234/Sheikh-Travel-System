@@ -90,7 +90,7 @@ export function defaultEditorModel(): GeofenceEditorModel {
     branchIds: [],
     departmentIds: [],
     driverIds: [],
-    notifyChannels: ['InApp'],
+    notifyChannels: ['InApp', 'Sms'],
     recipientRoleIds: [],
     recipientUserIds: [],
     cooldownMinutes: 15
@@ -360,4 +360,21 @@ export class ShapeHistory {
 
 function clone<T>(v: T): T {
   return v === null || v === undefined ? v : (JSON.parse(JSON.stringify(v)) as T);
+}
+
+/**
+ * A note under the Notify chips when SMS is asked for but cannot go out yet. A zone with no chip uses the
+ * alert's default channels plus SMS, so it counts as asking for SMS. Null when there is nothing to say
+ * (SMS not asked for, SMS working, or the status could not be read).
+ */
+export function smsChipHint(
+  notifyChannels: readonly string[],
+  sms: { gatewayReady: boolean; companySmsEnabled: boolean } | null
+): string | null {
+  if (!sms) return null;
+  const asksForSms = notifyChannels.length === 0 || notifyChannels.includes('Sms');
+  if (!asksForSms) return null;
+  if (!sms.gatewayReady) return 'SMS sending is not set up on the server yet, so no SMS will go out.';
+  if (!sms.companySmsEnabled) return 'SMS is switched off for this company. Turn on “SMS Notifications” in Settings → Notifications.';
+  return null;
 }

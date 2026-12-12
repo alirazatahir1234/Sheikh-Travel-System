@@ -76,6 +76,7 @@ import {
                 <label>Owner Phone</label>
                 <input type="text" placeholder="+92300..." [(ngModel)]="ownerPhone" />
               </div>
+              <p class="muted">This number also gets this vehicle's alert SMS (ignition, geofence, overspeed), when SMS is on for the company.</p>
               <div class="field-row">
                 <label>Owner User ID (optional)</label>
                 <input type="number" placeholder="User ID" [(ngModel)]="ownerUserId" />

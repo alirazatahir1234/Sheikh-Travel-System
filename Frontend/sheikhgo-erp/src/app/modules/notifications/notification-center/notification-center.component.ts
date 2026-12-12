@@ -5,6 +5,7 @@ import { ActivatedRoute } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
 import { NotificationService } from '../../../core/services/notification.service';
+import { AuthService } from '../../../core/services/auth.service';
 import { ExportService, ExportColumn } from '../../../core/services/export.service';
 import {
   Notification,
@@ -138,15 +139,20 @@ export class NotificationCenterComponent implements OnInit, OnDestroy {
 
   @ViewChild(MatPaginator) paginator!: MatPaginator;
 
+  /** The per-alert SMS / Push / Web switches for the whole company need Notification.Manage. */
+  canManageCompanyAlerts = false;
+
   constructor(
     private notifications: NotificationService,
     private exportService: ExportService,
     private toast: UiToastService,
     private datePipe: DatePipe,
-    private route: ActivatedRoute
+    private route: ActivatedRoute,
+    private auth: AuthService
   ) {}
 
   ngOnInit(): void {
+    this.canManageCompanyAlerts = this.auth.hasPermission('Notification.Manage');
     void this.notifications.requestBrowserPermission();
     this.routeSub = this.route.queryParamMap.subscribe(params => {
       const raw = params.get('id');

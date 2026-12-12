@@ -26,9 +26,9 @@ export interface UpsertNotificationPreference {
 }
 
 /**
- * Known notification event codes we expose in the settings grid. Matches the backend's
- * canonical event spellings (see TraccarAlertEventMapper.MapEventType and
- * GuardianEventBridge). Adding a code here just means the grid shows a row for it; the
+ * Known notification event codes we expose in the settings grid. A code must be the name the
+ * alert is raised under (NotificationDecisionRequest.EventType), or its switches do nothing:
+ * overspeed is raised as speed_exceeded, GPS loss as gps_lost, low tracker battery as low_battery. Adding a code here just means the grid shows a row for it; the
  * backend accepts any code string. Priority 'critical' marks events that always honour
  * CriticalOverride regardless of other toggles.
  */
@@ -49,16 +49,22 @@ export const KNOWN_NOTIFICATION_EVENTS: {
   { code: 'tow', label: 'Vehicle Towing', category: 'Security', critical: true },
   { code: 'power_cut', label: 'Power Disconnected', category: 'Security', critical: true },
   { code: 'tamper', label: 'Device Tampering', category: 'Security', critical: true },
-  { code: 'gps_signal_loss', label: 'GPS Signal Loss', category: 'Security' },
-  { code: 'low_backup_battery', label: 'Low Backup Battery', category: 'Security' },
+  { code: 'gps_lost', label: 'GPS Signal Loss', category: 'Security' },
+  { code: 'low_battery', label: 'Low Tracker Battery', category: 'Security' },
   // Driving
-  { code: 'overspeed', label: 'Overspeeding', category: 'Driving' },
+  { code: 'speed_exceeded', label: 'Overspeeding', category: 'Driving' },
   { code: 'road_speed_exceeded', label: 'Road Speed Exceeded', category: 'Driving' },
   { code: 'harsh_braking', label: 'Harsh Braking', category: 'Driving' },
+  { code: 'harsh_acceleration', label: 'Harsh Acceleration', category: 'Driving' },
   { code: 'driver_fatigue', label: 'Driver Fatigue', category: 'Driving' },
+  { code: 'low_fuel', label: 'Low Fuel', category: 'Vehicle' },
   // Geofence
   { code: 'geofence_enter', label: 'Geofence Entry', category: 'Geofence' },
   { code: 'geofence_exit', label: 'Geofence Exit', category: 'Geofence' },
+  { code: 'geofence_dwell', label: 'Overstay in Geofence', category: 'Geofence' },
+  { code: 'geofence_overspeed', label: 'Speed Inside Geofence', category: 'Geofence' },
+  { code: 'geofence_idle', label: 'Idling Inside Geofence', category: 'Geofence' },
+  { code: 'geofence_after_hours_exit', label: 'Left Geofence After Hours', category: 'Geofence', critical: true },
   { code: 'parking_geofence_exit', label: 'Parking Zone Exit', category: 'Security', critical: true },
   // Maintenance / platform
   { code: 'compliance_reminder', label: 'Compliance Reminder', category: 'Maintenance' },

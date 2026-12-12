@@ -32,6 +32,7 @@ import {
   buildSavePayload,
   clearDraft,
   defaultEditorModel,
+  smsChipHint,
   draftKey,
   extraAssignments,
   loadDraft,
@@ -88,6 +89,8 @@ import { TenantContextService } from '../../../../core/services/tenant-context.s
 import { GoogleMapsLoaderService } from '../../../../core/services/google-maps-loader.service';
 import { PlaceSearchService, PlaceSuggestion } from '../../../../core/services/place-search.service';
 import { UiToastService } from '../../../../shared/components/ui/toast/ui-toast.service';
+import { NotificationService } from '../../../../core/services/notification.service';
+import { SmsAlertStatus } from '../../../../core/models/notification.model';
 import { ConfirmDialogComponent, ConfirmDialogData } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { triggerGmapResize } from '../../../../core/google-maps/gmap-theme';
 import {
@@ -238,6 +241,7 @@ export class GeofenceEditorComponent implements OnInit, AfterViewInit, OnDestroy
   private readonly route = inject(ActivatedRoute);
   private readonly zone = inject(NgZone);
   private readonly placeSearch = inject(PlaceSearchService);
+  private readonly notificationsApi = inject(NotificationService);
 
   /** What is typed in the map search box. */
   readonly placeQuery$ = new Subject<string>();
@@ -319,6 +323,7 @@ export class GeofenceEditorComponent implements OnInit, AfterViewInit, OnDestroy
   private placeHandles: SheikhGoPlacesAutocompleteHandle[] = [];
   private resizeObserver: ResizeObserver | null = null;
   private readonly subs = new Subscription();
+  private smsStatus: SmsAlertStatus | null = null;
 
   constructor() {
     const state = this.router.currentNavigation()?.extras.state ?? (typeof window !== 'undefined' ? window.history.state : null);
@@ -398,6 +403,7 @@ export class GeofenceEditorComponent implements OnInit, AfterViewInit, OnDestroy
   }
 
   private loadLookups(): void {
+    this.subs.add(this.notificationsApi.getSmsAlertStatus().subscribe(status => (this.smsStatus = status)));
     this.subs.add(this.api.types().pipe(catchError(() => of([] as GeofenceTypeOption[]))).subscribe(t => (this.types = t ?? [])));
     this.subs.add(this.api.groups().pipe(catchError(() => of([] as GeofenceGroup[]))).subscribe(g => (this.groups = g ?? [])));
     this.subs.add(this.api.recipientOptions().pipe(catchError(() => of(null))).subscribe(r => (this.recipients = r ?? { roles: [], users: [] })));
@@ -987,6 +993,11 @@ export class GeofenceEditorComponent implements OnInit, AfterViewInit, OnDestroy
   }
 
   // ---- notify -----------------------------------------------------------------------------------------------------
+
+  /** Why the SMS chip cannot do anything yet (company switch or server gateway off), else null. */
+  get smsHint(): string | null {
+    return smsChipHint(this.model.notifyChannels, this.smsStatus);
+  }
 
   isChannelOn(c: GeofenceNotifyChannel): boolean {
     return this.model.notifyChannels.includes(c);

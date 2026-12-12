@@ -192,14 +192,13 @@ const securitySchema: SettingFieldSchema[] = [
 // 5. Notification Settings
 const notificationSchema: SettingFieldSchema[] = [
   { key: 'EmailEnabled', label: 'Email Notifications', type: 'toggle', section: 'Channels' },
-  { key: 'SmsEnabled', label: 'SMS Notifications', type: 'toggle', section: 'Channels' },
+  { key: 'SmsEnabled', label: 'SMS Notifications', type: 'toggle', section: 'Channels', hint: 'Sends vehicle alerts (ignition, geofence, overspeed and the rest) by SMS to your users\' profile phones and each vehicle\'s Owner Phone. Off: no SMS is sent for this company.' },
   { key: 'WhatsappEnabled', label: 'WhatsApp Notifications', type: 'toggle', section: 'Channels' },
   { key: 'PushEnabled', label: 'Push Notifications', type: 'toggle', section: 'Channels' },
   { key: 'SmtpServer', label: 'SMTP Server', type: 'text', section: 'Email (SMTP)', placeholder: 'smtp.office365.com' },
   { key: 'SmtpPort', label: 'SMTP Port', type: 'number', section: 'Email (SMTP)', placeholder: '587' },
   { key: 'SmtpUsername', label: 'SMTP Username', type: 'text', section: 'Email (SMTP)' },
   { key: 'SmtpPassword', label: 'SMTP Password', type: 'password', section: 'Email (SMTP)' },
-  { key: 'SmsGatewayApiKey', label: 'SMS Gateway API Key', type: 'password', section: 'Gateways' },
   { key: 'WhatsappApiKey', label: 'WhatsApp API Key', type: 'password', section: 'Gateways' },
   { key: 'BookingAlerts', label: 'Booking Alerts', type: 'toggle', section: 'Alert Types' },
   { key: 'VehicleAlerts', label: 'Vehicle Alerts', type: 'toggle', section: 'Alert Types' },

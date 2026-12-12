@@ -138,6 +138,39 @@ export interface NotificationPreferences {
   whatsAppEnabled: boolean;
 }
 
+/** Why an alert SMS cannot reach the signed-in user right now (matches SmsBlockedReasons on the API). */
+export type SmsBlockedReason =
+  | 'gateway_off'
+  | 'company_off'
+  | 'user_off'
+  | 'no_phone'
+  | 'invalid_phone'
+  | 'daily_limit';
+
+/** GET notifications/sms/status — can alert SMS reach my own number, and if not, why. */
+export interface SmsAlertStatus {
+  gatewayReady: boolean;
+  provider: string;
+  companySmsEnabled: boolean;
+  userSmsEnabled: boolean;
+  /** Last three digits only, e.g. "***567". */
+  phoneMasked: string | null;
+  phoneValid: boolean;
+  sentLast24Hours: number;
+  dailyCap: number;
+  blockedReason: SmsBlockedReason | null;
+  blockedMessage: string | null;
+  gatewayLastSeenUtc: string | null;
+}
+
+/** POST notifications/sms/test */
+export interface SmsTestResult {
+  sent: boolean;
+  status: string;
+  message: string;
+  phoneMasked: string | null;
+}
+
 export interface NotificationTemplate {
   id: number;
   templateKey: string;

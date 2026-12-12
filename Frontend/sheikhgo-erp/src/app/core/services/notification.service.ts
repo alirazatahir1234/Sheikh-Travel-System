@@ -13,7 +13,9 @@ import type {
   NotificationRetentionEstimate,
   NotificationRetentionPolicy,
   NotificationStats,
-  NotificationTemplate
+  NotificationTemplate,
+  SmsAlertStatus,
+  SmsTestResult
 } from '../models/notification.model';
 import { AuthService } from './auth.service';
 import { UiToastService } from '../../shared/components/ui/toast/ui-toast.service';
@@ -170,6 +172,16 @@ export class NotificationService implements OnDestroy {
 
   savePreferences(prefs: NotificationPreferences): Observable<NotificationPreferences> {
     return this.http.put<NotificationPreferences>(`${this.base}/preferences`, prefs);
+  }
+
+  /** Can alert SMS reach my own number, and if not, why. Null when it cannot be read (no permission, offline). */
+  getSmsAlertStatus(): Observable<SmsAlertStatus | null> {
+    return this.http.get<SmsAlertStatus>(`${this.base}/sms/status`).pipe(catchError(() => of(null)));
+  }
+
+  /** Sends one test SMS to my own profile number (three an hour). */
+  sendTestSms(): Observable<SmsTestResult> {
+    return this.http.post<SmsTestResult>(`${this.base}/sms/test`, {});
   }
 
   getTemplates(channel?: string): Observable<NotificationTemplate[]> {

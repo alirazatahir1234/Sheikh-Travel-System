@@ -9,6 +9,7 @@ import {
 type Tab = 'deliveries' | 'suppressions';
 
 @Component({
+  standalone: false,
   selector: 'sg-notification-history',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `

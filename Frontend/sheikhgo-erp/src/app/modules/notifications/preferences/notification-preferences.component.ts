@@ -21,6 +21,7 @@ interface GridRow {
 }
 
 @Component({
+  standalone: false,
   selector: 'sg-notification-preferences',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `

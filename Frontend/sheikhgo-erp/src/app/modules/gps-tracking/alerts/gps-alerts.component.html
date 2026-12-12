@@ -62,7 +62,7 @@
         <button type="button" class="btn btn-ghost" (click)="saveFilterPreset()">
           <mat-icon>bookmark_border</mat-icon> Save Filter
         </button>
-        <button type="button" class="btn btn-ghost" (click)="showPrefsPanel = true">
+        <button type="button" class="btn btn-ghost" (click)="openPrefsPanel()">
           <mat-icon>tune</mat-icon> Prefs
         </button>
         <button type="button" class="btn btn-ghost" (click)="exportCsv()">
@@ -510,14 +510,26 @@
         <mat-form-field appearance="outline"><mat-label>End</mat-label><input matInput type="time" [(ngModel)]="quietHours.end"></mat-form-field>
       </div>
     </div>
+    <div class="sms-status" *ngIf="smsStatusLine as sms" [class.sms-status--blocked]="!sms.ok" role="status">
+      <mat-icon aria-hidden="true">{{ sms.ok ? 'sms' : 'sms_failed' }}</mat-icon>
+      <div class="sms-status__text">
+        <strong>{{ sms.headline }}</strong>
+        <span>{{ sms.detail }}</span>
+      </div>
+      <button class="btn btn-ghost" type="button" *ngIf="canSendTestSms"
+              [disabled]="smsTestSending || !sms.ok" (click)="sendTestSms()">
+        {{ smsTestSending ? 'Sending…' : 'Send test SMS' }}
+      </button>
+    </div>
     <p class="prefs-note">Per-type channels (saved to your user alert settings on the server).</p>
     <div class="prefs-table" *ngIf="notificationSettings.length; else noPrefs">
-      <div class="prefs-row prefs-head"><span>Type</span><span>In-app</span><span>Push</span><span>Email</span></div>
+      <div class="prefs-row prefs-head"><span>Type</span><span>In-app</span><span>Push</span><span>SMS</span><span>Email</span></div>
       <div class="prefs-row" *ngFor="let s of notificationSettings">
         <span>{{ eventTypeLabel(s.alertType) }}</span>
-        <mat-checkbox [(ngModel)]="s.inAppEnabled"></mat-checkbox>
-        <mat-checkbox [(ngModel)]="s.pushEnabled"></mat-checkbox>
-        <mat-checkbox [(ngModel)]="s.emailEnabled"></mat-checkbox>
+        <mat-checkbox [(ngModel)]="s.inAppEnabled" [aria-label]="eventTypeLabel(s.alertType) + ' in-app'"></mat-checkbox>
+        <mat-checkbox [(ngModel)]="s.pushEnabled" [aria-label]="eventTypeLabel(s.alertType) + ' push'"></mat-checkbox>
+        <mat-checkbox [(ngModel)]="s.smsEnabled" [aria-label]="eventTypeLabel(s.alertType) + ' SMS'"></mat-checkbox>
+        <mat-checkbox [(ngModel)]="s.emailEnabled" [aria-label]="eventTypeLabel(s.alertType) + ' email'"></mat-checkbox>
       </div>
     </div>
     <ng-template #noPrefs>
