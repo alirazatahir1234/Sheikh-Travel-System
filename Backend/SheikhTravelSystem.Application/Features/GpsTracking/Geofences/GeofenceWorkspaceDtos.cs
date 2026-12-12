@@ -134,8 +134,9 @@ public sealed class SaveGeofenceDto
     public string? GeoJson { get; init; }
     public int? CorridorWidthMeters { get; init; }
     public int BufferMeters { get; init; } = 25;
-    public bool AlertOnEnter { get; init; }
-    public bool AlertOnExit { get; init; }
+    /// <summary>On unless the caller says otherwise: a zone that silently never alerts is the worse surprise.</summary>
+    public bool AlertOnEnter { get; init; } = true;
+    public bool AlertOnExit { get; init; } = true;
     public int? DwellMinutes { get; init; }
     public decimal? SpeedLimitKmh { get; init; }
     public int? IdleMinutes { get; init; }
@@ -157,7 +158,7 @@ public sealed class SaveGeofenceDto
 }
 
 /// <summary>Main screen KPI cards. Each value says its window in the name.</summary>
-public sealed class GeofenceSummaryDto
+public sealed record GeofenceSummaryDto
 {
     public int Total { get; init; }
     public int Active { get; init; }
@@ -174,6 +175,8 @@ public sealed class GeofenceSummaryDto
     public int NotArrivedToday { get; init; }
     /// <summary>Average of completed visits that ended in the last 7 days; null when there were none.</summary>
     public double? AvgMinutesOnSiteLast7Days { get; init; }
+    /// <summary>False when the company's plan, subscription status or add-ons stop entry/exit alerts being saved.</summary>
+    public bool AlertsModuleEnabled { get; init; } = true;
 }
 
 public sealed class GeofenceInsideVehicleDto

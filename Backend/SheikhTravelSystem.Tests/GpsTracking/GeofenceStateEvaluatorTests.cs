@@ -38,7 +38,7 @@ public class GeofenceStateEvaluatorTests
     [Fact]
     public void Crossing_RequiresConfirmingSample_ThenCommitsOnce()
     {
-        var (state, transitions) = Run(new GeofenceZoneState(false, T0),
+        var (state, transitions) = Run(new GeofenceZoneState(false, T0, LastEvaluatedUtc: T0),
             (true, Far), (true, Far), (true, Far), (true, Far));
 
         transitions.Should().Equal(GeofenceTransition.Enter);
@@ -50,7 +50,7 @@ public class GeofenceStateEvaluatorTests
     public void ExitOnlyRule_StillDetectsExitAfterUnalertedEnter()
     {
         // Old behaviour derived wasInside from enter alerts — with only Exit enabled, exit never fired.
-        var (_, transitions) = Run(new GeofenceZoneState(false, T0),
+        var (_, transitions) = Run(new GeofenceZoneState(false, T0, LastEvaluatedUtc: T0),
             (true, Far), (true, Far), (false, Far), (false, Far));
 
         transitions.Should().Equal(GeofenceTransition.Enter, GeofenceTransition.Exit);
@@ -62,7 +62,7 @@ public class GeofenceStateEvaluatorTests
     public void EnterOnlyRule_FiresOnEveryReEntry()
     {
         // Old behaviour: with only Enter on, last alert stayed "enter" forever so re-entry never fired.
-        var (_, transitions) = Run(new GeofenceZoneState(false, T0),
+        var (_, transitions) = Run(new GeofenceZoneState(false, T0, LastEvaluatedUtc: T0),
             (true, Far), (true, Far), (false, Far), (false, Far), (true, Far), (true, Far));
 
         transitions.Count(t => GeofenceStateEvaluator.ShouldAlert(t, alertOnEnter: true, alertOnExit: false))
@@ -72,7 +72,7 @@ public class GeofenceStateEvaluatorTests
     [Fact]
     public void SingleSampleFlap_IsIgnored()
     {
-        var (state, transitions) = Run(new GeofenceZoneState(true, T0),
+        var (state, transitions) = Run(new GeofenceZoneState(true, T0, LastEvaluatedUtc: T0),
             (false, Far), (true, Far), (false, Far), (true, Far));
 
         transitions.Should().BeEmpty();
@@ -84,7 +84,7 @@ public class GeofenceStateEvaluatorTests
     public void JitterWithinHysteresisBand_NeverFlipsState()
     {
         var nearEdge = GeofenceStateEvaluator.HysteresisMeters - 5;
-        var (state, transitions) = Run(new GeofenceZoneState(true, T0),
+        var (state, transitions) = Run(new GeofenceZoneState(true, T0, LastEvaluatedUtc: T0),
             (false, nearEdge), (false, nearEdge), (false, nearEdge), (true, nearEdge), (false, nearEdge));
 
         transitions.Should().BeEmpty();
@@ -95,14 +95,14 @@ public class GeofenceStateEvaluatorTests
     public void ClearExitBeyondBand_Commits()
     {
         var beyond = GeofenceStateEvaluator.HysteresisMeters + 10;
-        var (_, transitions) = Run(new GeofenceZoneState(true, T0), (false, beyond), (false, beyond));
+        var (_, transitions) = Run(new GeofenceZoneState(true, T0, LastEvaluatedUtc: T0), (false, beyond), (false, beyond));
         transitions.Should().Equal(GeofenceTransition.Exit);
     }
 
     [Fact]
     public void NoChange_ReportsStateUnchanged()
     {
-        var r = GeofenceStateEvaluator.Evaluate(new GeofenceZoneState(true, T0), true, Far, T0.AddMinutes(1));
+        var r = GeofenceStateEvaluator.Evaluate(new GeofenceZoneState(true, T0, LastEvaluatedUtc: T0), true, Far, T0.AddMinutes(1));
         r.StateChanged.Should().BeFalse();
         r.Transition.Should().Be(GeofenceTransition.None);
     }

@@ -798,6 +798,8 @@ public sealed partial class GeofenceWorkspaceRepository(
             INNER JOIN UserRoles ur ON ur.RoleId = r.Id
             INNER JOIN Users u ON u.Id = ur.UserId AND u.TenantId = @TenantId AND u.IsActive = 1 AND u.IsDeleted = 0
             WHERE r.IsActive = 1
+              -- the company's own roles and the shared templates, never another company's or the platform's
+              AND (r.TenantId = @TenantId OR r.TenantId IS NULL)
             ORDER BY r.Name;
 
             SELECT Id, FullName AS Name

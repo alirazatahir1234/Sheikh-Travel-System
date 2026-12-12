@@ -79,6 +79,7 @@ public sealed partial class GpsTrackingRepository
         System.Data.IDbConnection connection,
         IngestPositionDto dto,
         DateTime timestamp,
+        bool gpsValid,
         CancellationToken cancellationToken)
     {
         var tenantId = await ResolveVehicleTenantIdAsync(connection, dto.VehicleId, cancellationToken);
@@ -148,7 +149,10 @@ public sealed partial class GpsTrackingRepository
             }
         }
 
-        await EvaluateGeofenceCrossingsAsync(connection, dto, rules.ToList(), timestamp, cancellationToken);
+        // A cell-tower (LBS) or otherwise unreliable fix can be kilometres off: it must not move a vehicle in or out
+        // of a zone. Speed rules above still use it, as before.
+        if (gpsValid)
+            await EvaluateGeofenceCrossingsAsync(connection, dto, rules.ToList(), timestamp, cancellationToken);
     }
 
     private const int OverspeedDedupMinutes = 5;
@@ -164,7 +168,15 @@ public sealed partial class GpsTrackingRepository
             new CommandDefinition(
                 """
                 SELECT v.TenantId, v.BranchId, v.DepartmentId,
-                       COALESCE(@DriverId, (SELECT vcl.DriverId FROM VehicleCurrentLocation vcl WHERE vcl.VehicleId = v.Id)) AS DriverId,
+                       COALESCE(
+                           @DriverId,
+                           (SELECT vcl.DriverId FROM VehicleCurrentLocation vcl WHERE vcl.VehicleId = v.Id),
+                           -- Tracker positions carry no driver: use the vehicle's active driver assignment, so zones
+                           -- assigned to drivers are watched and visits name the driver.
+                           (SELECT TOP 1 ah.DriverId FROM AssignmentHistory ah
+                            WHERE ah.VehicleId = v.Id AND ah.IsDeleted = 0 AND ah.Status = N'Active'
+                              AND ah.DriverId IS NOT NULL
+                            ORDER BY ah.StartAt DESC)) AS DriverId,
                        CAST(CASE WHEN EXISTS (
                            SELECT 1 FROM TenantFeatures tf
                            WHERE tf.TenantId = v.TenantId AND tf.FeatureKey = @FeatureKey AND tf.IsEnabled = 1
@@ -189,14 +201,22 @@ public sealed partial class GpsTrackingRepository
                 TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), tenantZone));
         }
 
-        var ruleZoneIds = rules
-            .Where(r => r.GeofenceId.HasValue)
+        // A rule written for this vehicle always watches its zone. A zone-wide rule (VehicleId NULL, written by every
+        // geofence save) watches every vehicle only when the zone has no assignments at all — once vehicles, groups
+        // or drivers are assigned, only those are watched (before, a zone-wide rule made every vehicle alert).
+        var vehicleRuleZoneIds = rules
+            .Where(r => r.GeofenceId.HasValue && r.VehicleId == dto.VehicleId)
+            .Select(r => r.GeofenceId!.Value)
+            .Distinct()
+            .ToArray();
+        var zoneWideRuleZoneIds = rules
+            .Where(r => r.GeofenceId.HasValue && r.VehicleId is null)
             .Select(r => r.GeofenceId!.Value)
             .Distinct()
             .ToArray();
 
         // Watched = applies to all vehicles, assigned (vehicle / branch / department / driver), or referenced by a
-        // rule. State and visits are tracked for every watched zone on every position, independent of which
+        // rule as above. State and visits are tracked for every watched zone on every position, independent of which
         // Entry/Exit checkboxes are on.
         var zones = (await connection.QueryAsync<WatchedZoneRow>(
             new CommandDefinition(
@@ -206,7 +226,7 @@ public sealed partial class GpsTrackingRepository
                        g.IdleMinutes, g.EngineBlockOnExit, g.ScheduleDays, g.ScheduleStart, g.ScheduleEnd,
                        g.AfterHoursExitCritical, g.CooldownMinutes,
                        s.IsInside AS StateIsInside, s.SinceUtc AS StateSinceUtc,
-                       s.PendingInside, s.PendingCount, s.PendingSinceUtc,
+                       s.PendingInside, s.PendingCount, s.PendingSinceUtc, s.LastEvaluatedUtc AS StateLastEvaluatedUtc,
                        gv.Id AS VisitId, gv.EnteredUtc AS VisitEnteredUtc, gv.LastPositionUtc AS VisitLastPositionUtc,
                        gv.IdleSeconds AS VisitIdleSeconds, gv.IdleSinceUtc AS VisitIdleSinceUtc,
                        gv.MaxSpeedKmh AS VisitMaxSpeedKmh, gv.DwellBreached AS VisitDwellBreached,
@@ -218,7 +238,9 @@ public sealed partial class GpsTrackingRepository
                 WHERE g.IsActive = 1 AND g.IsDeleted = 0 AND g.TenantId = @TenantId
                   AND (
                     g.AppliesToAll = 1
-                    OR g.Id IN @RuleZoneIds
+                    OR g.Id IN @VehicleRuleZoneIds
+                    OR (g.Id IN @ZoneWideRuleZoneIds AND NOT EXISTS (
+                        SELECT 1 FROM GeofenceAssignments na WHERE na.GeofenceId = g.Id AND na.IsDeleted = 0))
                     OR EXISTS (
                       SELECT 1 FROM GeofenceAssignments a
                       WHERE a.GeofenceId = g.Id AND a.IsDeleted = 0
@@ -238,7 +260,8 @@ public sealed partial class GpsTrackingRepository
                     vehicle.BranchId,
                     vehicle.DepartmentId,
                     vehicle.DriverId,
-                    RuleZoneIds = ruleZoneIds.Length == 0 ? new[] { -1 } : ruleZoneIds
+                    VehicleRuleZoneIds = vehicleRuleZoneIds.Length == 0 ? new[] { -1 } : vehicleRuleZoneIds,
+                    ZoneWideRuleZoneIds = zoneWideRuleZoneIds.Length == 0 ? new[] { -1 } : zoneWideRuleZoneIds
                 },
                 cancellationToken: cancellationToken))).ToList();
 
@@ -256,106 +279,18 @@ public sealed partial class GpsTrackingRepository
 
             evaluatedIds.Add(zone.Id);
 
-            var previous = zone.StateIsInside.HasValue
-                ? new GeofenceZoneState(zone.StateIsInside.Value, zone.StateSinceUtc ?? timestamp,
-                    zone.PendingInside, zone.PendingCount ?? 0, zone.PendingSinceUtc)
-                : null;
-
-            var result = GeofenceStateEvaluator.Evaluate(previous, inside, boundaryDistance, timestamp, zone.BufferMeters);
-            if (result.StateChanged)
+            try
             {
-                await connection.ExecuteAsync(new CommandDefinition(
-                    """
-                    MERGE VehicleGeofenceState WITH (HOLDLOCK) AS t
-                    USING (SELECT @VehicleId AS VehicleId, @GeofenceId AS GeofenceId) AS src
-                      ON t.VehicleId = src.VehicleId AND t.GeofenceId = src.GeofenceId
-                    WHEN MATCHED THEN UPDATE SET
-                        IsInside = @IsInside, SinceUtc = @SinceUtc, PendingInside = @PendingInside,
-                        PendingCount = @PendingCount, PendingSinceUtc = @PendingSinceUtc,
-                        LastEvaluatedUtc = @Now, LastLatitude = @Lat, LastLongitude = @Lng
-                    WHEN NOT MATCHED THEN INSERT
-                        (TenantId, VehicleId, GeofenceId, IsInside, SinceUtc, PendingInside, PendingCount,
-                         PendingSinceUtc, LastEvaluatedUtc, LastLatitude, LastLongitude)
-                      VALUES (@TenantId, @VehicleId, @GeofenceId, @IsInside, @SinceUtc, @PendingInside, @PendingCount,
-                         @PendingSinceUtc, @Now, @Lat, @Lng);
-                    """,
-                    new
-                    {
-                        vehicle.TenantId,
-                        dto.VehicleId,
-                        GeofenceId = zone.Id,
-                        result.State.IsInside,
-                        result.State.SinceUtc,
-                        result.State.PendingInside,
-                        result.State.PendingCount,
-                        result.State.PendingSinceUtc,
-                        Now = timestamp,
-                        Lat = dto.Latitude,
-                        Lng = dto.Longitude
-                    },
-                    cancellationToken: cancellationToken));
+                await EvaluateZoneAsync(connection, dto, rules, timestamp, tenantId, vehicle.DriverId, zone,
+                    inside, boundaryDistance, RulesActiveAtAsync, cancellationToken);
             }
-
-            var zoneRules = zone.ToRules();
-            await TrackGeofenceVisitAsync(
-                connection,
-                new ZoneVisitContext(tenantId, zone, zoneRules, dto, vehicle.DriverId, timestamp),
-                result,
-                RulesActiveAtAsync,
-                cancellationToken);
-
-            if (result.Transition == GeofenceTransition.None)
-                continue;
-
-            var rule = rules
-                .Where(r => r.GeofenceId == zone.Id)
-                .OrderByDescending(r => r.VehicleId.HasValue)
-                .FirstOrDefault();
-            if (rule.Id == 0 || !GeofenceStateEvaluator.ShouldAlert(result.Transition, rule.AlertOnEnter, rule.AlertOnExit))
-                continue;
-
-            // Entry/exit alerts follow the geofence's active schedule (always, unless one is set).
-            if (!await RulesActiveAtAsync(zoneRules, result.State.SinceUtc))
-                continue;
-
-            var eventType = GeofenceStateEvaluator.EventType(result.Transition);
-            var cooldownMinutes = Math.Max(GeofenceStateEvaluator.AlertDedupMinutes, zoneRules.CooldownMinutes);
-            var lastSame = await connection.ExecuteScalarAsync<DateTime?>(new CommandDefinition(
-                """
-                SELECT MAX(Timestamp) FROM GpsAlertEvents
-                WHERE VehicleId = @VehicleId AND GeofenceId = @GeofenceId AND EventType = @EventType AND IsDeleted = 0
-                  AND Timestamp > DATEADD(MINUTE, -@Minutes, @Timestamp)
-                """,
-                new
-                {
-                    dto.VehicleId,
-                    GeofenceId = zone.Id,
-                    EventType = eventType,
-                    Minutes = cooldownMinutes,
-                    Timestamp = timestamp
-                },
-                cancellationToken: cancellationToken));
-            if (GeofenceRuleEvaluator.IsInCooldown(lastSame, timestamp, cooldownMinutes))
-                continue;
-
-            var verb = result.Transition == GeofenceTransition.Enter ? "Entered" : "Exited";
-            var alertId = await InsertAlertAsync(connection, rule.Id, dto, zone.Id, eventType,
-                $"{verb} geofence: {zone.Name}", timestamp, cancellationToken);
-            if (alertId <= 0)
-                continue;
-
-            await geofenceNotifier.NotifyAsync(new GeofenceAlertNotice(
-                tenantId,
-                zone.Id,
-                dto.VehicleId,
-                vehicle.DriverId,
-                alertId,
-                eventType,
-                result.Transition == GeofenceTransition.Enter ? "Geofence entered" : "Geofence exited",
-                $"Vehicle #{dto.VehicleId} {verb.ToLowerInvariant()} {zone.Name}.",
-                Priority: 2,
-                DefaultChannels: [NotificationChannels.InApp, NotificationChannels.Browser, NotificationChannels.Push]),
-                cancellationToken);
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // One zone must never stop the other zones (or SOS and the rest of ingest) for this fix. The state
+                // was not saved, so the crossing is evaluated again on the next fix.
+                logger.LogError(ex, "Geofence {GeofenceId} evaluation failed for vehicle {VehicleId}",
+                    zone.Id, dto.VehicleId);
+            }
         }
 
         // One round-trip: freshness for unchanged zones, drop state for zones no longer watched, and close any
@@ -378,6 +313,160 @@ public sealed partial class GpsTrackingRepository
                 Lng = dto.Longitude
             },
             cancellationToken: cancellationToken));
+    }
+
+    /// <summary>
+    /// One zone, one fix. Order matters: the visit and the alert row are written before the new inside/outside
+    /// state, so a failure on the way leaves the old state and the next fix commits the crossing again (the
+    /// cooldown check stops a duplicate alert). Notifying happens last and cannot undo the state.
+    /// </summary>
+    private async Task EvaluateZoneAsync(
+        System.Data.IDbConnection connection,
+        IngestPositionDto dto,
+        IReadOnlyList<(int Id, int? VehicleId, decimal? SpeedLimitKmh, int? GeofenceId, bool AlertOnEnter, bool AlertOnExit)> rules,
+        DateTime timestamp,
+        int tenantId,
+        int? driverId,
+        WatchedZoneRow zone,
+        bool inside,
+        double boundaryDistance,
+        Func<GeofenceRules, DateTime, Task<bool>> rulesActiveAtAsync,
+        CancellationToken cancellationToken)
+    {
+        var previous = zone.StateIsInside.HasValue
+            ? new GeofenceZoneState(zone.StateIsInside.Value, zone.StateSinceUtc ?? timestamp,
+                zone.PendingInside, zone.PendingCount ?? 0, zone.PendingSinceUtc, zone.StateLastEvaluatedUtc)
+            : null;
+
+        var buffer = GeofenceStateEvaluator.EffectiveBufferMeters(
+            zone.BufferMeters, zone.AreaType, zone.RadiusMeters, zone.CorridorWidthMeters ?? 0);
+        var result = GeofenceStateEvaluator.Evaluate(previous, inside, boundaryDistance, timestamp, buffer);
+        if (result.IsStale)
+            return;
+
+        var zoneRules = zone.ToRules();
+        await TrackGeofenceVisitAsync(
+            connection,
+            new ZoneVisitContext(tenantId, zone, zoneRules, dto, driverId, timestamp),
+            result,
+            rulesActiveAtAsync,
+            cancellationToken);
+
+        GeofenceAlertNotice? notice = null;
+        if (result.Transition != GeofenceTransition.None)
+            notice = await WriteGeofenceCrossingAlertAsync(
+                connection, dto, rules, timestamp, tenantId, driverId, zone, zoneRules, result, rulesActiveAtAsync,
+                cancellationToken);
+
+        if (result.StateChanged)
+        {
+            await connection.ExecuteAsync(new CommandDefinition(
+                """
+                MERGE VehicleGeofenceState WITH (HOLDLOCK) AS t
+                USING (SELECT @VehicleId AS VehicleId, @GeofenceId AS GeofenceId) AS src
+                  ON t.VehicleId = src.VehicleId AND t.GeofenceId = src.GeofenceId
+                WHEN MATCHED THEN UPDATE SET
+                    IsInside = @IsInside, SinceUtc = @SinceUtc, PendingInside = @PendingInside,
+                    PendingCount = @PendingCount, PendingSinceUtc = @PendingSinceUtc,
+                    LastEvaluatedUtc = @Now, LastLatitude = @Lat, LastLongitude = @Lng
+                WHEN NOT MATCHED THEN INSERT
+                    (TenantId, VehicleId, GeofenceId, IsInside, SinceUtc, PendingInside, PendingCount,
+                     PendingSinceUtc, LastEvaluatedUtc, LastLatitude, LastLongitude)
+                  VALUES (@TenantId, @VehicleId, @GeofenceId, @IsInside, @SinceUtc, @PendingInside, @PendingCount,
+                     @PendingSinceUtc, @Now, @Lat, @Lng);
+                """,
+                new
+                {
+                    TenantId = tenantId,
+                    dto.VehicleId,
+                    GeofenceId = zone.Id,
+                    result.State.IsInside,
+                    result.State.SinceUtc,
+                    result.State.PendingInside,
+                    result.State.PendingCount,
+                    result.State.PendingSinceUtc,
+                    Now = timestamp,
+                    Lat = dto.Latitude,
+                    Lng = dto.Longitude
+                },
+                cancellationToken: cancellationToken));
+        }
+
+        if (notice is null)
+            return;
+
+        try
+        {
+            await geofenceNotifier.NotifyAsync(notice, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError(ex, "Geofence alert {AlertId} was saved but notifying failed", notice.AlertEventId);
+        }
+    }
+
+    /// <summary>Entry/exit alert row for a committed crossing, or null when no rule, schedule or cooldown allows one.</summary>
+    private async Task<GeofenceAlertNotice?> WriteGeofenceCrossingAlertAsync(
+        System.Data.IDbConnection connection,
+        IngestPositionDto dto,
+        IReadOnlyList<(int Id, int? VehicleId, decimal? SpeedLimitKmh, int? GeofenceId, bool AlertOnEnter, bool AlertOnExit)> rules,
+        DateTime timestamp,
+        int tenantId,
+        int? driverId,
+        WatchedZoneRow zone,
+        GeofenceRules zoneRules,
+        GeofenceEvaluation result,
+        Func<GeofenceRules, DateTime, Task<bool>> rulesActiveAtAsync,
+        CancellationToken cancellationToken)
+    {
+        var rule = rules
+            .Where(r => r.GeofenceId == zone.Id)
+            .OrderByDescending(r => r.VehicleId.HasValue)
+            .FirstOrDefault();
+        if (rule.Id == 0 || !GeofenceStateEvaluator.ShouldAlert(result.Transition, rule.AlertOnEnter, rule.AlertOnExit))
+            return null;
+
+        // Entry/exit alerts follow the geofence's active schedule (always, unless one is set).
+        if (!await rulesActiveAtAsync(zoneRules, result.State.SinceUtc))
+            return null;
+
+        var eventType = GeofenceStateEvaluator.EventType(result.Transition);
+        var cooldownMinutes = Math.Max(GeofenceStateEvaluator.AlertDedupMinutes, zoneRules.CooldownMinutes);
+        var lastSame = await connection.ExecuteScalarAsync<DateTime?>(new CommandDefinition(
+            """
+            SELECT MAX(Timestamp) FROM GpsAlertEvents
+            WHERE VehicleId = @VehicleId AND GeofenceId = @GeofenceId AND EventType = @EventType AND IsDeleted = 0
+              AND Timestamp > DATEADD(MINUTE, -@Minutes, @Timestamp)
+            """,
+            new
+            {
+                dto.VehicleId,
+                GeofenceId = zone.Id,
+                EventType = eventType,
+                Minutes = cooldownMinutes,
+                Timestamp = timestamp
+            },
+            cancellationToken: cancellationToken));
+        if (GeofenceRuleEvaluator.IsInCooldown(lastSame, timestamp, cooldownMinutes))
+            return null;
+
+        var verb = result.Transition == GeofenceTransition.Enter ? "Entered" : "Exited";
+        var alertId = await InsertAlertAsync(connection, rule.Id, dto, zone.Id, eventType,
+            $"{verb} geofence: {zone.Name}", timestamp, cancellationToken);
+        if (alertId <= 0)
+            return null;
+
+        return new GeofenceAlertNotice(
+            tenantId,
+            zone.Id,
+            dto.VehicleId,
+            driverId,
+            alertId,
+            eventType,
+            result.Transition == GeofenceTransition.Enter ? "Geofence entered" : "Geofence exited",
+            $"Vehicle #{dto.VehicleId} {verb.ToLowerInvariant()} {zone.Name}.",
+            Priority: 2,
+            DefaultChannels: [NotificationChannels.InApp, NotificationChannels.Browser, NotificationChannels.Push]);
     }
 
     private sealed class WatchedZoneRow
@@ -405,6 +494,7 @@ public sealed partial class GpsTrackingRepository
         public bool? PendingInside { get; init; }
         public int? PendingCount { get; init; }
         public DateTime? PendingSinceUtc { get; init; }
+        public DateTime? StateLastEvaluatedUtc { get; init; }
         public long? VisitId { get; init; }
         public DateTime? VisitEnteredUtc { get; init; }
         public DateTime? VisitLastPositionUtc { get; init; }

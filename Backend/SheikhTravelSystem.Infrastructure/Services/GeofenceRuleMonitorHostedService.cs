@@ -25,6 +25,9 @@ public sealed class GeofenceRuleMonitorHostedService(
 {
     private static readonly TimeSpan ScanInterval = TimeSpan.FromSeconds(60);
 
+    /// <summary>A visit with no position for this long is closed at its last position (tracker off or removed).</summary>
+    public const int StaleVisitHours = 24;
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         try
@@ -80,6 +83,7 @@ public sealed class GeofenceRuleMonitorHostedService(
         }
 
         await ScanDwellAsync(connection, alertWriter, notifier, LocalAsync, nowUtc, cancellationToken);
+        await CloseStaleVisitsAsync(connection, nowUtc, cancellationToken);
         await ScanNotArrivedAsync(connection, notifier, LocalAsync, zones, nowUtc, cancellationToken);
     }
 
@@ -141,6 +145,35 @@ public sealed class GeofenceRuleMonitorHostedService(
                 "Overstay in geofence", message, 3,
                 [NotificationChannels.InApp, NotificationChannels.Browser, NotificationChannels.Push]), cancellationToken);
         }
+    }
+
+    /// <summary>
+    /// Visits only close on a later position, so a vehicle whose tracker went silent inside a zone stayed "inside"
+    /// forever (inflated inside-now counts, endless durations). Close such visits at the last position seen, and drop
+    /// the zone state so the next position starts it again without a made-up entry or exit alert.
+    /// </summary>
+    private async Task CloseStaleVisitsAsync(
+        System.Data.IDbConnection connection, DateTime nowUtc, CancellationToken cancellationToken)
+    {
+        var closed = await connection.ExecuteAsync(new CommandDefinition(
+            """
+            DECLARE @Closed TABLE (TenantId INT, VehicleId INT, GeofenceId INT);
+
+            UPDATE TOP (500) gv
+            SET ExitedUtc = CASE WHEN COALESCE(gv.LastPositionUtc, gv.EnteredUtc) < gv.EnteredUtc
+                                 THEN gv.EnteredUtc ELSE COALESCE(gv.LastPositionUtc, gv.EnteredUtc) END
+            OUTPUT inserted.TenantId, inserted.VehicleId, inserted.GeofenceId INTO @Closed
+            FROM GeofenceVisits gv
+            WHERE gv.ExitedUtc IS NULL
+              AND COALESCE(gv.LastPositionUtc, gv.EnteredUtc) < DATEADD(HOUR, -@Hours, @Now);
+
+            DELETE s FROM VehicleGeofenceState s
+            INNER JOIN @Closed c ON c.VehicleId = s.VehicleId AND c.GeofenceId = s.GeofenceId AND c.TenantId = s.TenantId;
+            """,
+            new { Now = nowUtc, Hours = StaleVisitHours },
+            cancellationToken: cancellationToken));
+        if (closed > 0)
+            logger.LogInformation("Closed geofence visits with no position for {Hours} h", StaleVisitHours);
     }
 
     private async Task ScanNotArrivedAsync(

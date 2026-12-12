@@ -34,6 +34,11 @@ public sealed partial class SaveGeofenceDtoValidator : AbstractValidator<SaveGeo
                     dto.AreaType, dto.RadiusMeters, dto.GeoJson, dto.CorridorWidthMeters, out var error) && error is not null)
                 ctx.AddFailure(error);
         });
+        // A circle's centre is the whole shape: (0, 0) or an out-of-range value is a missing or swapped point.
+        RuleFor(x => x).Must(x => x.CenterLat is >= -90 and <= 90 && x.CenterLng is >= -180 and <= 180
+                                  && !(x.CenterLat == 0 && x.CenterLng == 0))
+            .When(x => (x.AreaType ?? string.Empty).Trim().Equals("circle", StringComparison.OrdinalIgnoreCase))
+            .WithMessage("Pick the circle's centre on the map (latitude -90..90, longitude -180..180).");
         RuleFor(x => x.BufferMeters).InclusiveBetween(0, 500)
             .WithMessage("GPS tolerance buffer must be between 0 and 500 m.");
 

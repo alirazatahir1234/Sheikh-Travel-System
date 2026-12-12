@@ -1,13 +1,19 @@
+using System.Collections.Concurrent;
 using System.Data;
 using Dapper;
+using Microsoft.Extensions.Logging;
 using SheikhTravelSystem.Application.Common.Interfaces;
 using SheikhTravelSystem.Application.Features.GpsTracking.Services;
 
 namespace SheikhTravelSystem.Infrastructure.Services.Gps;
 
 public sealed class GpsAlertWriter(
-    IAlertModuleGate alertModuleGate) : IGpsAlertWriter
+    IAlertModuleGate alertModuleGate,
+    ILogger<GpsAlertWriter> logger) : IGpsAlertWriter
 {
+    private static readonly TimeSpan GateWarningEvery = TimeSpan.FromHours(1);
+    private static readonly ConcurrentDictionary<string, DateTime> LastGateWarningUtc = new();
+
     public async Task<int> InsertAsync(
         IDbConnection connection,
         int vehicleId,
@@ -32,7 +38,10 @@ public sealed class GpsAlertWriter(
             return 0;
 
         if (!await alertModuleGate.IsAlertTypeEnabledAsync(tenantId.Value, eventType, cancellationToken))
+        {
+            WarnGateDrop(tenantId.Value, eventType);
             return 0;
+        }
 
         driverId ??= await ResolveDriverIdAsync(connection, vehicleId, cancellationToken);
 
@@ -64,6 +73,22 @@ public sealed class GpsAlertWriter(
                 ExternalEventId = externalEventId
             },
             cancellationToken: cancellationToken));
+    }
+
+    /// <summary>
+    /// The company's plan, status or add-ons switched this alert type off. Say so (once an hour per company and type)
+    /// instead of dropping it silently — this is why "geofence alerts never arrive" was hard to find.
+    /// </summary>
+    private void WarnGateDrop(int tenantId, string eventType)
+    {
+        var key = $"{tenantId}:{eventType}";
+        var now = DateTime.UtcNow;
+        if (LastGateWarningUtc.TryGetValue(key, out var last) && now - last < GateWarningEvery)
+            return;
+        LastGateWarningUtc[key] = now;
+        logger.LogWarning(
+            "Alert {EventType} for tenant {TenantId} not saved: the Alerts module, the alert type or its add-on is off for this company (plan, subscription status or feature flag)",
+            eventType, tenantId);
     }
 
     private static async Task<int?> ResolveDriverIdAsync(

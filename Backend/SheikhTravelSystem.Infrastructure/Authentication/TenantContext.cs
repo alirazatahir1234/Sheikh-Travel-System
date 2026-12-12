@@ -18,6 +18,12 @@ public class TenantContext : ITenantContext
         _tenantSlug = slug;
     }
 
+    public void RestoreTenant(int? tenantId, string? slug)
+    {
+        _tenantId = tenantId;
+        _tenantSlug = slug;
+    }
+
     public void SetCrossTenantBypass(bool enabled) => _crossTenantBypass = enabled;
 
     public int GetRequiredTenantId() =>
