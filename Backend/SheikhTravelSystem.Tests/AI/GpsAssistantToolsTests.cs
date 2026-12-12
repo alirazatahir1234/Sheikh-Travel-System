@@ -89,6 +89,34 @@ public class GpsAssistantToolsTests
     }
 
     [Fact]
+    public async Task Router_treats_this_vehicle_as_the_page_vehicle_not_a_plate()
+    {
+        var fake = new FakeTool("fake_gps_tool");
+        var prefs = new AiTurnPreferences();
+        prefs.Apply(null, null, pageVehicleId: 2005);
+        var (router, resolver, _) = CreateRouter([fake], prefs);
+
+        var result = await router.CallAsync(Tenant, "fake_gps_tool", Args(("vehicle", "this vehicle")), default);
+
+        result.Success.Should().BeTrue();
+        fake.Calls.Single().VehicleId.Should().Be(2005);
+        resolver.Verify(r => r.ResolveAsync("this vehicle", It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Router_asks_which_vehicle_when_this_vehicle_has_no_page_vehicle()
+    {
+        var fake = new FakeTool("fake_gps_tool");
+        var (router, _, _) = CreateRouter(fake);
+
+        var result = await router.CallAsync(Tenant, "fake_gps_tool", Args(("vehicle", "this vehicle")), default);
+
+        result.Success.Should().BeFalse();
+        result.Error.Should().StartWith("Which vehicle?").And.NotContain("No vehicle matches");
+        fake.Calls.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Router_reports_no_match_and_several_matches_without_running_the_tool()
     {
         var fake = new FakeTool("fake_gps_tool");
