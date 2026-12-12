@@ -23,7 +23,7 @@ import {
   TripStop
 } from '../../../../core/models/gps-tracking.model';
 import { applyGmapTheme, triggerGmapResize } from '../../../../core/google-maps/gmap-theme';
-import { pathFromGeofenceGeoJson } from '../../../../core/google-maps/gmap-geofence-layer';
+import { corridorFromGeofence, createGmapCorridor, pathFromGeofenceGeoJson } from '../../../../core/google-maps/gmap-geofence-layer';
 import { GoogleMapsLoaderService } from '../../../../core/services/google-maps-loader.service';
 import { AppBrandLoaderComponent } from '../../../../shared/components/app-brand-loader/app-brand-loader.component';
 import { toDate } from '../../../../core/utils/zoned-time.util';
@@ -217,11 +217,12 @@ export class HistoryMapComponent implements AfterViewInit, OnChanges, OnDestroy 
   private pointMarkers: google.maps.marker.AdvancedMarkerElement[] = [];
   private eventMarkers: google.maps.marker.AdvancedMarkerElement[] = [];
   /** Click listeners per layer, dropped whenever that layer is redrawn. */
-  private listeners: Record<'route' | 'standstill' | 'point' | 'event', google.maps.MapsEventListener[]> = {
+  private listeners: Record<'route' | 'standstill' | 'point' | 'event' | 'fence', google.maps.MapsEventListener[]> = {
     route: [],
     standstill: [],
     point: [],
-    event: []
+    event: [],
+    fence: []
   };
   private vehicleMarker: google.maps.marker.AdvancedMarkerElement | null = null;
   private vehicleArrow: SVGElement | null = null;
@@ -674,19 +675,37 @@ export class HistoryMapComponent implements AfterViewInit, OnChanges, OnDestroy 
   // ---- geofences and events -----------------------------------------------------------------------
 
   private renderGeofences(): void {
+    this.dropListeners('fence');
     this.fenceShapes.forEach(s => s.setMap(null));
     this.fenceShapes = [];
     if (!this.map || !this.layers.geofences) return;
 
     const near = this.routeBounds(0.03);
+    // A fence is near the route when its box overlaps the route's box: a big zone can hold the whole route
+    // without any of its corners being close to it.
+    const overlapsRoute = (path: google.maps.LatLngLiteral[]): boolean => {
+      if (!near) return true;
+      const box = new google.maps.LatLngBounds();
+      path.forEach(p => box.extend(p));
+      return near.intersects(box);
+    };
     const style = { strokeOpacity: 0, fillColor: FENCE_BLUE, fillOpacity: 0.07, clickable: false, zIndex: 2 };
     let drawn = 0;
     for (const g of this.geofences) {
       if (drawn >= MAX_GEOFENCES) break;
       if (g.isActive === false) continue;
+      const corridor = corridorFromGeofence(g);
+      if (corridor) {
+        if (!overlapsRoute(corridor.path)) continue;
+        const band = createGmapCorridor(this.map, corridor, { color: FENCE_BLUE, bandOpacity: 0.1, lineWeight: 1.5 });
+        this.fenceShapes.push(...band.overlays);
+        this.listeners.fence.push(band.listener);
+        drawn++;
+        continue;
+      }
       const polygon = g.geoJson ? pathFromGeofenceGeoJson(g.geoJson) : null;
       if (polygon) {
-        if (near && !polygon.some(v => near.contains(v))) continue;
+        if (!overlapsRoute(polygon)) continue;
         this.fenceShapes.push(new google.maps.Polygon({ map: this.map, paths: polygon, ...style }));
         this.fenceShapes.push(this.dashedOutline([...polygon, polygon[0]]));
         drawn++;
@@ -695,7 +714,7 @@ export class HistoryMapComponent implements AfterViewInit, OnChanges, OnDestroy 
       if (!Number.isFinite(g.centerLat) || !Number.isFinite(g.centerLng) || !(g.radiusMeters > 0)) continue;
       const centre = { lat: g.centerLat, lng: g.centerLng };
       const ring = this.circlePath(centre, g.radiusMeters);
-      if (near && !near.contains(centre) && !ring.some(v => near.contains(v))) continue;
+      if (!overlapsRoute(ring)) continue;
       this.fenceShapes.push(new google.maps.Circle({ map: this.map, center: centre, radius: g.radiusMeters, ...style }));
       this.fenceShapes.push(this.dashedOutline(ring));
       drawn++;
@@ -845,13 +864,13 @@ export class HistoryMapComponent implements AfterViewInit, OnChanges, OnDestroy 
 
   // ---- teardown -----------------------------------------------------------------------------------
 
-  private dropListeners(layer: 'route' | 'standstill' | 'point' | 'event'): void {
+  private dropListeners(layer: 'route' | 'standstill' | 'point' | 'event' | 'fence'): void {
     this.listeners[layer].forEach(l => l.remove());
     this.listeners[layer] = [];
   }
 
   private clearAll(): void {
-    (['route', 'standstill', 'point', 'event'] as const).forEach(layer => this.dropListeners(layer));
+    (['route', 'standstill', 'point', 'event', 'fence'] as const).forEach(layer => this.dropListeners(layer));
     [...this.routeLines, ...this.compareLines].forEach(l => l.setMap(null));
     this.fenceShapes.forEach(s => s.setMap(null));
     [...this.standstillMarkers, ...this.pointMarkers, ...this.eventMarkers].forEach(m => (m.map = null));

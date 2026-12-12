@@ -39,6 +39,11 @@
     </div>
   </header>
 
+  <div class="gw-alert gw-alert--warn" *ngIf="alertsModuleOff" role="status">
+    <mat-icon aria-hidden="true">notifications_off</mat-icon>
+    <span>The Alerts module is off for this company — entry/exit alerts will not be sent.</span>
+  </div>
+
   <div class="gw-alert" *ngIf="loadError" role="alert">
     <mat-icon aria-hidden="true">error_outline</mat-icon>
     <span>{{ loadError }}</span>
@@ -129,12 +134,12 @@
     <!-- 2 · map -->
     <section class="gw-map" aria-label="Map of geofences and live vehicles">
       <div #mapEl class="gw-map__canvas"></div>
-      <div class="gw-map__error" *ngIf="mapError" role="alert">
+      <div class="gw-map__error" *ngIf="mapError()" role="alert">
         <mat-icon aria-hidden="true">map</mat-icon>
-        <p>{{ mapError }}</p>
+        <p>{{ mapError() }}</p>
         <p class="muted">The list and the details still work.</p>
       </div>
-      <ng-container *ngIf="mapReady && !mapError">
+      <ng-container *ngIf="mapReady && !mapError()">
         <div class="gw-map__top">
           <div class="toolbar" role="toolbar" aria-label="Map tools">
             <ng-container *ngFor="let t of drawTools">
@@ -367,9 +372,10 @@
       <h2 id="gw-import-title">Import {{ imp.fileName }}</h2>
       <ng-container *ngIf="!imp.result">
         <div class="gw-alert" *ngIf="imp.error" role="alert">{{ imp.error }}</div>
+        <div class="gw-alert" *ngIf="!imp.error && imp.serverError" role="alert">{{ imp.serverError }} You can try again.</div>
         <p class="muted small" *ngIf="!imp.error">
-          {{ importReady.length }} of {{ imp.items.length }} ready. Imported geofences apply to all vehicles and start with no
-          alerts; open each one to add rules. Names already used in your company are skipped.
+          {{ importReady.length }} of {{ imp.items.length }} ready. Imported geofences apply to all vehicles and send entry and
+          exit alerts unless the file says otherwise; open each one to add rules. Names already used in your company are skipped.
         </p>
         <div class="gw-import-table" *ngIf="imp.items.length">
           <table>

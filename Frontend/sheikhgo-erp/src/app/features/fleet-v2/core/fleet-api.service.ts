@@ -2,7 +2,9 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, combineLatest, concatMap, forkJoin, from, map, of, shareReplay, startWith, switchMap, tap, throwError, timeout, toArray } from 'rxjs';
 import { EMPTY_ASSIGNMENT_FILTERS, FleetAssignment } from '../../../core/models/fleet-assignment.model';
 import { DriverListItem, DriverStatus, normalizeDriverStatus } from '../../../core/models/driver.model';
-import { DriverScore, VehicleLocation } from '../../../core/models/gps-tracking.model';
+import { DriverScore, Geofence as GpsGeofence, VehicleLocation } from '../../../core/models/gps-tracking.model';
+import { corridorFromGeofence } from '../../../core/google-maps/gmap-geofence-layer';
+import { ringFromGeoJson } from '../../../modules/gps-tracking/geofences/geofence-geometry.util';
 import { Branch, Department } from '../../../core/models/platform.model';
 import { MaintenanceStatus, VehicleDocument, VehicleListItem, VehicleStatus, normalizeVehicleStatus, normalizeFuelType, FuelType } from '../../../core/models/vehicle.model';
 import { PagedResult } from '../../../core/models/common.model';
@@ -49,6 +51,21 @@ export const SCORES_TIMEOUT_MS = 10_000;
  * nothing here sends a tenant in a body or query string except the SUPER_ADMIN act-as scope the ERP
  * services already accept.
  */
+/**
+ * A geofence for the fleet live map: a route corridor (LineString centre line + width), a polygon or rectangle
+ * (outer ring), or a circle. Coordinates are [lat, lng].
+ */
+export function toFleetGeofence(f: GpsGeofence): M.Geofence {
+  const base = { id: f.id, name: f.name, lat: f.centerLat, lng: f.centerLng, radiusM: f.radiusMeters };
+  const corridor = corridorFromGeofence(f);
+  if (corridor) {
+    return { ...base, kind: 'corridor', polygon: null, line: corridor.path.map((p) => [p.lat, p.lng]), widthM: corridor.widthMeters };
+  }
+  const ring = ringFromGeoJson(f.geoJson);
+  const polygon = ring ? ring.map((p) => [p.lat, p.lng]) : null;
+  return { ...base, kind: polygon ? 'polygon' : f.radiusMeters ? 'circle' : 'unknown', polygon };
+}
+
 @Injectable({ providedIn: 'root' })
 export class FleetApi {
   private readonly vehiclesSvc = inject(VehicleService);
@@ -195,17 +212,7 @@ export class FleetApi {
       // Drafts (no tracker, placeholder plates) stay in the register, not on the map.
       vehicles: s.live.filter((v) => !v.isDraft),
       counts: B.countsOf(s.live.filter((v) => !v.isDraft)),
-      geofences: fences.filter((f) => f.isActive).map((f): M.Geofence => {
-        let polygon: number[][] | null = null;
-        if (f.geoJson) {
-          try {
-            const g = JSON.parse(f.geoJson) as { type?: string; coordinates?: number[][][]; geometry?: { coordinates?: number[][][] } };
-            const ring = g.coordinates?.[0] ?? g.geometry?.coordinates?.[0];
-            if (ring?.length) polygon = ring.map(([lng, lat]) => [lat, lng]);
-          } catch { /* not GeoJSON */ }
-        }
-        return { id: f.id, name: f.name, kind: polygon ? 'polygon' : f.radiusMeters ? 'circle' : 'unknown', lat: f.centerLat, lng: f.centerLng, radiusM: f.radiusMeters, polygon };
-      }),
+      geofences: fences.filter((f) => f.isActive).map(toFleetGeofence),
     })));
   }
 

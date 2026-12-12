@@ -293,6 +293,8 @@ export interface Geofence {
   centerLng: number;
   radiusMeters: number;
   geoJson?: string | null;
+  /** Corridor fences only: the band's full width. Older API versions do not send it. */
+  corridorWidthMeters?: number | null;
   isActive: boolean;
   color?: string | null;
   category?: string | null;

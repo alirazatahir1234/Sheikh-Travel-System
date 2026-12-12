@@ -62,8 +62,18 @@ const routes: Routes = [
         data: { permissions: ['Gps.DeviceManage'] }
       },
       { path: 'trips/:tripKey', component: TripDetailPageComponent },
-      { path: 'geofences', component: GeofenceWorkspaceComponent },
-      { path: 'geofences/visits', component: GeofenceVisitsComponent },
+      {
+        path: 'geofences',
+        component: GeofenceWorkspaceComponent,
+        canActivate: [permissionGuard],
+        data: { permissions: ['GPS.View'] }
+      },
+      {
+        path: 'geofences/visits',
+        component: GeofenceVisitsComponent,
+        canActivate: [permissionGuard],
+        data: { permissions: ['GPS.View'] }
+      },
       {
         path: 'geofences/new',
         component: GeofenceEditorComponent,

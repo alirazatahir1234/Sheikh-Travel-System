@@ -8,8 +8,8 @@ import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatDialog } from '@angular/material/dialog';
-import { Observable, Subject, Subscription, of } from 'rxjs';
-import { catchError, debounceTime, distinctUntilChanged, switchMap } from 'rxjs/operators';
+import { Observable, Subject, Subscription, of, timer } from 'rxjs';
+import { catchError, distinctUntilChanged, map, startWith, switchMap } from 'rxjs/operators';
 import { GeofenceWorkspaceService } from '../geofence-workspace.service';
 import {
   GeofenceAppliesTo,
@@ -84,6 +84,7 @@ import { PlatformService } from '../../../../core/services/platform.service';
 import { DriverService } from '../../../../core/services/driver.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import { TenantTimeService } from '../../../../core/services/tenant-time.service';
+import { TenantContextService } from '../../../../core/services/tenant-context.service';
 import { GoogleMapsLoaderService } from '../../../../core/services/google-maps-loader.service';
 import { PlaceSearchService, PlaceSuggestion } from '../../../../core/services/place-search.service';
 import { UiToastService } from '../../../../shared/components/ui/toast/ui-toast.service';
@@ -164,22 +165,33 @@ export const PLACE_SEARCH_DEBOUNCE_MS = 350;
 /** A place smaller than this across is shown like a point at zoom 16, which already shows it whole. */
 export const PLACE_FIT_MIN_METERS = 1000;
 
+/** What the map search box lists: the places found, or that the place search failed (bad key, quota, network). */
+export interface PlaceSearchResult {
+  places: PlaceSuggestion[];
+  failed: boolean;
+}
+
 /**
- * Suggestions for the map search box as the user types. null: nothing was searched (under three characters, or a
- * pasted "lat, lng", which Enter handles). []: nothing was found, or the search failed.
+ * Suggestions for the map search box as the user types. null: nothing to list — under three characters, a pasted
+ * "lat, lng" (Enter handles it), or a search still waiting for its debounce or for Geoapify. The list empties as soon
+ * as the text changes, so Enter or a click can never pick a place from an earlier search.
  */
 export function placeSuggestions(
   query$: Observable<string>,
   search: (text: string) => Observable<PlaceSuggestion[]>
-): Observable<PlaceSuggestion[] | null> {
+): Observable<PlaceSearchResult | null> {
   return query$.pipe(
-    debounceTime(PLACE_SEARCH_DEBOUNCE_MS),
-    distinctUntilChanged((a, b) => a.trim() === b.trim()),
-    switchMap(raw => {
-      const text = raw.trim();
-      return text.length < PLACE_SEARCH_MIN_CHARS || parseLatLng(text)
-        ? of(null)
-        : search(text).pipe(catchError(() => of<PlaceSuggestion[]>([])));
+    map(raw => raw.trim()),
+    distinctUntilChanged(),
+    switchMap(text => {
+      if (text.length < PLACE_SEARCH_MIN_CHARS || parseLatLng(text)) return of(null);
+      return timer(PLACE_SEARCH_DEBOUNCE_MS).pipe(
+        switchMap(() => search(text).pipe(
+          map((places): PlaceSearchResult => ({ places: places ?? [], failed: false })),
+          catchError(() => of<PlaceSearchResult>({ places: [], failed: true }))
+        )),
+        startWith(null)
+      );
     })
   );
 }
@@ -217,6 +229,7 @@ export class GeofenceEditorComponent implements OnInit, AfterViewInit, OnDestroy
   private readonly platform = inject(PlatformService);
   private readonly driversApi = inject(DriverService);
   private readonly auth = inject(AuthService);
+  private readonly tenantContext = inject(TenantContextService);
   private readonly time = inject(TenantTimeService);
   private readonly mapsLoader = inject(GoogleMapsLoaderService);
   private readonly toast = inject(UiToastService);
@@ -228,7 +241,9 @@ export class GeofenceEditorComponent implements OnInit, AfterViewInit, OnDestroy
 
   /** What is typed in the map search box. */
   readonly placeQuery$ = new Subject<string>();
-  /** Geoapify places for the map search box, nearest to the map's centre first (null: nothing searched). */
+  /** The text in the map search box as last typed or pasted. */
+  private placeQueryText = '';
+  /** Geoapify places for the map search box, nearest to the map's centre first (null: nothing to list). */
   readonly placeResults$ = placeSuggestions(this.placeQuery$, text => this.placeSearch.search(text, this.mapCenter()));
   /** No Geoapify key: the map search box only takes a pasted "lat, lng". */
   readonly placeSearchUnavailable = !this.placeSearch.available;
@@ -311,9 +326,10 @@ export class GeofenceEditorComponent implements OnInit, AfterViewInit, OnDestroy
     this.incomingShape = completeShape(shape);
   }
 
+  /** Drafts belong to the company being edited: the one picked in the company switcher, else the login company. */
   private get draftStorageKey(): string {
     const user = this.auth.getCurrentUser();
-    return draftKey(user?.tenantId, user?.userId, this.id);
+    return draftKey(this.tenantContext.overrideTenantId ?? user?.tenantId, user?.userId, this.id);
   }
 
   ngOnInit(): void {
@@ -456,7 +472,9 @@ export class GeofenceEditorComponent implements OnInit, AfterViewInit, OnDestroy
 
   private flushDraft(): void {
     this.draftTimer = null;
-    if (!this.dirty || this.saving || this.draftOffer) return;
+    if (!this.dirty || this.saving) return;
+    // Editing instead of restoring: the offer goes, and these edits become the draft rather than being lost.
+    if (this.draftOffer) this.draftOffer = null;
     const savedAt = new Date().toISOString();
     if (saveDraft(this.draftStorageKey, { savedAt, model: this.model, shape: this.shape })) this.draftSavedAt = savedAt;
   }
@@ -579,7 +597,7 @@ export class GeofenceEditorComponent implements OnInit, AfterViewInit, OnDestroy
     if (type === 'corridor' && !this.isEdit && !this.typeTouched && this.model.type !== 'Route corridor') {
       this.onTypeChange('Route corridor', false);
     }
-    if (!this.shape) this.startDrawing();
+    if (!this.shape) this.startDrawing(true);
     else this.hint = '';
     this.markDirty();
   }
@@ -729,9 +747,13 @@ export class GeofenceEditorComponent implements OnInit, AfterViewInit, OnDestroy
     this.draftTimer = setTimeout(() => this.flushDraft(), 800);
   }
 
-  private startDrawing(): void {
+  /**
+   * Arms the draw tool for the current shape. Only a shape the user picked (`picked`) may take over a press-and-drag
+   * on the map; otherwise the map pans as usual and a circle is placed with a click.
+   */
+  private startDrawing(picked = false): void {
     if (!this.drawTool) return;
-    this.drawTool.start(this.shapeMode);
+    this.drawTool.start(this.shapeMode, { dragToSize: picked });
   }
 
   // ---- checks while drawing ---------------------------------------------------------------------------------------
@@ -1171,8 +1193,15 @@ export class GeofenceEditorComponent implements OnInit, AfterViewInit, OnDestroy
     this.markDirty();
   }
 
-  /** A Geoapify place picked in the map search box. */
+  /** Typing or pasting in the map search box. */
+  onPlaceInput(text: string): void {
+    this.placeQueryText = text ?? '';
+    this.placeQuery$.next(this.placeQueryText);
+  }
+
+  /** A Geoapify place picked in the map search box. A pasted "lat, lng" wins over any suggestion still listed. */
   onPlaceSuggestion(place: PlaceSuggestion): void {
+    if (parseLatLng(this.placeQueryText)) return;
     if (!Number.isFinite(place.lat) || !Number.isFinite(place.lng)) return;
     this.goTo({ lat: place.lat, lng: place.lng }, placeBounds(place));
     this.markDirty();

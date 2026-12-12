@@ -20,7 +20,7 @@ import { VehicleService } from '../../../core/services/vehicle.service';
 import { FleetService } from '../../../modules/fleet-management/services/fleet.service';
 import { adultBornBy, driverFormProblems } from '../drivers/drivers-layout.component';
 import { vehicleFormProblems } from '../vehicles/vehicle-form-drawer.component';
-import { FleetApi, SCORES_TIMEOUT_MS, apiDay } from './fleet-api.service';
+import { FleetApi, SCORES_TIMEOUT_MS, apiDay, toFleetGeofence } from './fleet-api.service';
 import { FleetLiveService } from './fleet-live.service';
 import { DriverRoster } from './models';
 import { TenantService } from './tenant.service';
@@ -198,5 +198,30 @@ describe('FleetApi (fleet-v2 QA round)', () => {
       expect(vehicleFormProblems({ ...ok, imei: '35963x' }, { edit: false, maxYear: 2027 }).join()).toContain('IMEI');
       expect(vehicleFormProblems({ ...ok, fuelType: null }, { edit: false, maxYear: 2027 }).join()).toContain('fuel');
     });
+  });
+});
+
+describe('fleet live map geofences', () => {
+  const base = { id: 1, name: 'Zone', centerLat: 31.5, centerLng: 74.3, radiusMeters: 0, isActive: true };
+
+  it('reads a route corridor as its centre line and width instead of dropping it', () => {
+    const g = toFleetGeofence({
+      ...base, name: 'GT Road', areaType: 'corridor', corridorWidthMeters: 250,
+      geoJson: JSON.stringify({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [[74.3, 31.5], [74.4, 31.6]] } })
+    });
+    expect(g.kind).toBe('corridor');
+    expect(g.line).toEqual([[31.5, 74.3], [31.6, 74.4]]);
+    expect(g.widthM).toBe(250);
+    expect(g.polygon).toBeNull();
+  });
+
+  it('still reads polygons (Feature or bare) and circles', () => {
+    const ring = [[74.3, 31.5], [74.31, 31.5], [74.31, 31.51], [74.3, 31.5]];
+    const feature = toFleetGeofence({ ...base, areaType: 'polygon', geoJson: JSON.stringify({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [ring] } }) });
+    expect(feature.kind).toBe('polygon');
+    expect(feature.polygon).toEqual([[31.5, 74.3], [31.5, 74.31], [31.51, 74.31]]);
+    expect(toFleetGeofence({ ...base, areaType: 'polygon', geoJson: JSON.stringify({ type: 'Polygon', coordinates: [ring] }) }).kind).toBe('polygon');
+    expect(toFleetGeofence({ ...base, areaType: 'circle', radiusMeters: 300, geoJson: null }).kind).toBe('circle');
+    expect(toFleetGeofence({ ...base, areaType: 'corridor', geoJson: 'broken' }).kind).toBe('unknown');
   });
 });

@@ -3,6 +3,7 @@ import {
   detectFormat,
   parseCsvRows,
   parseGeofenceFile,
+  resolveImportGroups,
   toCsv,
   toGeoJson,
   toKml
@@ -46,8 +47,10 @@ describe('geofence import and export', () => {
       expect(payloads[1].radiusMeters).toBe(250);
       expect(payloads[1].centerLat).toBeCloseTo(32.1, 6);
       expect(payloads[2].corridorWidthMeters).toBe(200);
-      // Imports apply to all vehicles and start without alerts.
-      expect(payloads.every(p => p.appliesTo === 'all' && !p.alertOnEnter && !p.alertOnExit && p.isActive)).toBeTrue();
+      // Imports apply to all vehicles and, when the file does not say, send entry and exit alerts.
+      expect(payloads.every(p => p.appliesTo === 'all' && p.alertOnEnter && p.alertOnExit && p.isActive)).toBeTrue();
+      // The group our export wrote comes back.
+      expect(parsed.items[0].groupName).toBe('Depots');
     });
   }
 
@@ -113,5 +116,33 @@ describe('geofence import and export', () => {
   it('escapes names in KML', () => {
     const kml = toKml([{ ...SAVED[1], name: 'A & B <depot>' }]);
     expect(kml).toContain('<name>A &amp; B &lt;depot&gt;</name>');
+  });
+
+  it('reads back the group, active and GPS tolerance our GeoJSON export writes', () => {
+    const text = toGeoJson([{ ...SAVED[0], isActive: false, bufferMeters: 60 }, { ...SAVED[1], groupName: 'Customers' }]);
+    const parsed = parseGeofenceFile('export.geojson', text);
+    expect(parsed.items[0].payload!.isActive).toBeFalse();
+    expect(parsed.items[0].payload!.bufferMeters).toBe(60);
+    expect(parsed.items[1].payload!.isActive).toBeTrue();
+    expect(parsed.items[1].payload!.bufferMeters).toBe(25);
+
+    resolveImportGroups(parsed.items, [{ id: 10, name: 'depots', sortOrder: 1, geofenceCount: 2 }]);
+    expect(parsed.items[0].payload!.groupId).toBe(10);
+    expect(parsed.items[1].payload!.groupId).toBeUndefined();
+    expect(parsed.items[1].warnings).toContain('No group called “Customers”; imported without a group.');
+  });
+
+  it('keeps alerts off only when the file says so, and ignores an out-of-range tolerance', () => {
+    const text = JSON.stringify({
+      type: 'FeatureCollection',
+      features: [
+        { type: 'Feature', properties: { name: 'Quiet', alertOnEnter: false, alertOnExit: 'no', bufferMeters: 9000 }, geometry: { type: 'Point', coordinates: [74.3, 31.5] } }
+      ]
+    });
+    const item = parseGeofenceFile('zones.geojson', text).items[0];
+    expect(item.payload!.alertOnEnter).toBeFalse();
+    expect(item.payload!.alertOnExit).toBeFalse();
+    expect(item.payload!.bufferMeters).toBe(25);
+    expect(item.warnings.some(w => w.startsWith('GPS tolerance must be'))).toBeTrue();
   });
 });

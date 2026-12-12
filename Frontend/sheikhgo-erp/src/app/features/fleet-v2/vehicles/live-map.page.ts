@@ -10,6 +10,7 @@ import { TenantService } from '../core/tenant.service';
 import { ToastService } from '../core/toast.service';
 import { PAKISTAN_CENTER, vehicleMarkerElement } from '../shared/fleet-map';
 import { GoogleMapsLoaderService } from '../../../core/services/google-maps-loader.service';
+import { FALLBACK_CORRIDOR_WIDTH_M, createGmapCorridor } from '../../../core/google-maps/gmap-geofence-layer';
 import { environment } from '../../../../environments/environment';
 import { IconComponent } from '../shared/icon.component';
 import { SinceChipComponent, TruckTileComponent } from '../shared/ui';
@@ -209,7 +210,8 @@ export class LiveMapPage implements AfterViewInit, OnDestroy {
   map?: google.maps.Map;
   mapError = signal<string | null>(null);
   private markers = new Map<number, google.maps.marker.AdvancedMarkerElement>();
-  private fenceOverlays: Array<google.maps.Circle | google.maps.Polygon | google.maps.marker.AdvancedMarkerElement> = [];
+  private fenceOverlays: Array<google.maps.Circle | google.maps.Polygon | google.maps.Polyline | google.maps.marker.AdvancedMarkerElement> = [];
+  private fenceListeners: google.maps.MapsEventListener[] = [];
   private trafficLayer?: google.maps.TrafficLayer;
 
   vehicles = signal<VehicleLive[]>([]);
@@ -422,6 +424,8 @@ export class LiveMapPage implements AfterViewInit, OnDestroy {
       else o.setMap(null);
     }
     this.fenceOverlays = [];
+    this.fenceListeners.forEach((l) => l.remove());
+    this.fenceListeners = [];
   }
 
   private drawFences(on: boolean, fences: Geofence[]): void {
@@ -439,6 +443,12 @@ export class LiveMapPage implements AfterViewInit, OnDestroy {
         const path = f.polygon.map((p) => ({ lat: p[0], lng: p[1] }));
         this.fenceOverlays.push(new google.maps.Polygon({ ...style, map: this.map, paths: path }));
         center = path.reduce((a, p) => ({ lat: a.lat + p.lat / path.length, lng: a.lng + p.lng / path.length }), { lat: 0, lng: 0 });
+      } else if (f.kind === 'corridor' && f.line && f.line.length >= 2) {
+        const path = f.line.map((p) => ({ lat: p[0], lng: p[1] }));
+        const drawn = createGmapCorridor(this.map, { path, widthMeters: f.widthM ?? FALLBACK_CORRIDOR_WIDTH_M }, { color: '#0B7A70', bandOpacity: 0.16 });
+        this.fenceOverlays.push(...drawn.overlays);
+        this.fenceListeners.push(drawn.listener);
+        center = path[Math.floor(path.length / 2)];
       }
       if (center) {
         const label = document.createElement('div');
