@@ -4594,4 +4594,54 @@ class AppLocalizationsUr extends AppLocalizations {
   String geofenceAlsoWatches(String coverage) {
     return 'کوئی منتخب نہیں — زون یہ بھی دیکھتا ہے: $coverage';
   }
+
+  @override
+  String get smsAlerts => 'ایس ایم ایس الرٹس';
+
+  @override
+  String smsAlertsOnTo(String digits) {
+    return 'گاڑی کے الرٹس اس نمبر پر بھیجے جاتے ہیں جس کے آخر میں $digits ہے';
+  }
+
+  @override
+  String get smsAlertsOnNoNumber =>
+      'گاڑی کے الرٹس آپ کے پروفائل نمبر پر بھیجے جاتے ہیں';
+
+  @override
+  String get smsAlertsOff => 'بند — آپ کو الرٹ ایس ایم ایس نہیں ملیں گے';
+
+  @override
+  String get smsAlertsBlockedGateway =>
+      'سرور پر ایس ایم ایس بھیجنے کا انتظام ابھی نہیں ہوا۔';
+
+  @override
+  String get smsAlertsBlockedCompany =>
+      'آپ کی کمپنی کے لیے ایس ایم ایس بند ہے۔ ایڈمن ویب پر Settings ← Notifications میں اسے آن کر سکتا ہے۔';
+
+  @override
+  String get smsAlertsBlockedNoPhone =>
+      'آپ کے پروفائل میں فون نمبر نہیں ہے۔ پروفائل میں نمبر شامل کریں۔';
+
+  @override
+  String get smsAlertsBlockedInvalidPhone =>
+      'آپ کے پروفائل کا فون نمبر درست موبائل نمبر نہیں ہے۔';
+
+  @override
+  String get smsAlertsBlockedLimit =>
+      'آپ کی کمپنی کی آج کی ایس ایم ایس حد پوری ہو چکی ہے۔';
+
+  @override
+  String get smsAlertsBlockedOther => 'ابھی ایس ایم ایس نہیں بھیجا جا سکتا۔';
+
+  @override
+  String get sendTestSms => 'ٹیسٹ ایس ایم ایس بھیجیں';
+
+  @override
+  String get testSmsSent => 'ٹیسٹ ایس ایم ایس بھیج دیا گیا';
+
+  @override
+  String get testSmsNotSent => 'ٹیسٹ ایس ایم ایس نہیں بھیجا جا سکا';
+
+  @override
+  String get smsAlertsCouldNotSave => 'محفوظ نہیں ہو سکا۔ دوبارہ کوشش کریں۔';
 }

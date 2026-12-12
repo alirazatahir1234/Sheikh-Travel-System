@@ -1377,5 +1377,19 @@
   "geofenceCoverageDepartments": "{count} شعبے",
   "geofenceCoverageDrivers": "{count} ڈرائیورز",
   "geofenceDriverAssignment": "ڈرائیور اسائنمنٹ",
-  "geofenceAlsoWatches": "کوئی منتخب نہیں — زون یہ بھی دیکھتا ہے: {coverage}"
+  "geofenceAlsoWatches": "کوئی منتخب نہیں — زون یہ بھی دیکھتا ہے: {coverage}",
+  "smsAlerts": "ایس ایم ایس الرٹس",
+  "smsAlertsOnTo": "گاڑی کے الرٹس اس نمبر پر بھیجے جاتے ہیں جس کے آخر میں {digits} ہے",
+  "smsAlertsOnNoNumber": "گاڑی کے الرٹس آپ کے پروفائل نمبر پر بھیجے جاتے ہیں",
+  "smsAlertsOff": "بند — آپ کو الرٹ ایس ایم ایس نہیں ملیں گے",
+  "smsAlertsBlockedGateway": "سرور پر ایس ایم ایس بھیجنے کا انتظام ابھی نہیں ہوا۔",
+  "smsAlertsBlockedCompany": "آپ کی کمپنی کے لیے ایس ایم ایس بند ہے۔ ایڈمن ویب پر Settings ← Notifications میں اسے آن کر سکتا ہے۔",
+  "smsAlertsBlockedNoPhone": "آپ کے پروفائل میں فون نمبر نہیں ہے۔ پروفائل میں نمبر شامل کریں۔",
+  "smsAlertsBlockedInvalidPhone": "آپ کے پروفائل کا فون نمبر درست موبائل نمبر نہیں ہے۔",
+  "smsAlertsBlockedLimit": "آپ کی کمپنی کی آج کی ایس ایم ایس حد پوری ہو چکی ہے۔",
+  "smsAlertsBlockedOther": "ابھی ایس ایم ایس نہیں بھیجا جا سکتا۔",
+  "sendTestSms": "ٹیسٹ ایس ایم ایس بھیجیں",
+  "testSmsSent": "ٹیسٹ ایس ایم ایس بھیج دیا گیا",
+  "testSmsNotSent": "ٹیسٹ ایس ایم ایس نہیں بھیجا جا سکا",
+  "smsAlertsCouldNotSave": "محفوظ نہیں ہو سکا۔ دوبارہ کوشش کریں۔"
 }

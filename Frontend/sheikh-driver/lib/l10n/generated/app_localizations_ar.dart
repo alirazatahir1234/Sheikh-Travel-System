@@ -4597,4 +4597,54 @@ class AppLocalizationsAr extends AppLocalizations {
   String geofenceAlsoWatches(String coverage) {
     return 'لم يُحدَّد شيء — المنطقة تراقب أيضاً: $coverage';
   }
+
+  @override
+  String get smsAlerts => 'تنبيهات الرسائل النصية';
+
+  @override
+  String smsAlertsOnTo(String digits) {
+    return 'تُرسل تنبيهات المركبات إلى الرقم المنتهي بـ $digits';
+  }
+
+  @override
+  String get smsAlertsOnNoNumber =>
+      'تُرسل تنبيهات المركبات إلى رقم هاتف ملفك الشخصي';
+
+  @override
+  String get smsAlertsOff => 'متوقف — لن تستلم تنبيهات الرسائل النصية';
+
+  @override
+  String get smsAlertsBlockedGateway =>
+      'إرسال الرسائل النصية غير مُعدّ على الخادم بعد.';
+
+  @override
+  String get smsAlertsBlockedCompany =>
+      'الرسائل النصية متوقفة لشركتك. يمكن للمسؤول تشغيلها من الإعدادات ← الإشعارات على الويب.';
+
+  @override
+  String get smsAlertsBlockedNoPhone =>
+      'لا يوجد رقم هاتف في ملفك الشخصي. أضف رقمًا في ملفك الشخصي.';
+
+  @override
+  String get smsAlertsBlockedInvalidPhone =>
+      'رقم الهاتف في ملفك الشخصي ليس رقم جوال صالحًا.';
+
+  @override
+  String get smsAlertsBlockedLimit =>
+      'تم بلوغ حد الرسائل النصية اليومي لشركتك.';
+
+  @override
+  String get smsAlertsBlockedOther => 'يتعذّر إرسال الرسائل النصية الآن.';
+
+  @override
+  String get sendTestSms => 'إرسال رسالة اختبار';
+
+  @override
+  String get testSmsSent => 'تم إرسال رسالة الاختبار';
+
+  @override
+  String get testSmsNotSent => 'لم تُرسل رسالة الاختبار';
+
+  @override
+  String get smsAlertsCouldNotSave => 'تعذّر الحفظ. حاول مرة أخرى.';
 }

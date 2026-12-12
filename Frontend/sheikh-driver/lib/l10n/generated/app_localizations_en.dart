@@ -4625,4 +4625,54 @@ class AppLocalizationsEn extends AppLocalizations {
   String geofenceAlsoWatches(String coverage) {
     return 'None selected — zone also watches: $coverage';
   }
+
+  @override
+  String get smsAlerts => 'SMS alerts';
+
+  @override
+  String smsAlertsOnTo(String digits) {
+    return 'Vehicle alerts are sent to the number ending $digits';
+  }
+
+  @override
+  String get smsAlertsOnNoNumber =>
+      'Vehicle alerts are sent to your profile phone';
+
+  @override
+  String get smsAlertsOff => 'Off — you will not receive alert SMS';
+
+  @override
+  String get smsAlertsBlockedGateway =>
+      'SMS sending is not set up on the server yet.';
+
+  @override
+  String get smsAlertsBlockedCompany =>
+      'SMS is switched off for your company. An admin can turn it on in Settings → Notifications on the web.';
+
+  @override
+  String get smsAlertsBlockedNoPhone =>
+      'Your profile has no phone number. Add one in your profile.';
+
+  @override
+  String get smsAlertsBlockedInvalidPhone =>
+      'The phone number on your profile is not a valid mobile number.';
+
+  @override
+  String get smsAlertsBlockedLimit =>
+      'Today\'s SMS limit for your company is reached.';
+
+  @override
+  String get smsAlertsBlockedOther => 'SMS cannot be sent right now.';
+
+  @override
+  String get sendTestSms => 'Send test SMS';
+
+  @override
+  String get testSmsSent => 'Test SMS sent';
+
+  @override
+  String get testSmsNotSent => 'Test SMS was not sent';
+
+  @override
+  String get smsAlertsCouldNotSave => 'Could not save. Try again.';
 }

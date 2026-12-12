@@ -109,6 +109,7 @@ abstract final class FleetPermissions {
   static const aiManage = 'Ai.Manage';
   static const aiExecuteWrite = 'Ai.ExecuteWrite';
   static const notificationView = 'Notification.View';
+  static const notificationManage = 'Notification.Manage';
   static const guardianView = 'Guardian.View';
   static const guardianAcknowledge = 'Guardian.Acknowledge';
   static const guardianManage = 'Guardian.Manage';

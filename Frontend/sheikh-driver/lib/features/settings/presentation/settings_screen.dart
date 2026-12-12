@@ -24,6 +24,7 @@ import '../../../shared/widgets/sg_ui.dart';
 import '../../gps/services/background_gps_tracker.dart';
 import '../../notifications/services/push_registration_service.dart';
 import '../domain/settings_access.dart';
+import 'sms_alerts_tile.dart';
 import '../services/app_version_service.dart';
 import '../../auth/presentation/sign_out_warning.dart';
 import '../../../core/l10n/l10n.dart';
@@ -363,6 +364,7 @@ class SettingsScreen extends ConsumerWidget {
     final l10n = _l10n(context);
     final pushOn = ref.read(pushNotificationsEnabledProvider);
     final pushIssue = ref.read(pushRegistrationIssueProvider);
+    final smsSession = ref.read(fleetSessionProvider);
     unawaited(showModalBottomSheet<dynamic>(
       context: context,
       showDragHandle: true,
@@ -398,6 +400,12 @@ class SettingsScreen extends ConsumerWidget {
                     await _togglePushNotifications(context, ref, v);
                   },
                 ),
+                // Vehicle alert SMS go to office users, not to the driver about their own trip.
+                if (smsSession != null && !smsSession.isDriverOnly)
+                  SmsAlertsTile(
+                    canSendTest: smsSession
+                        .hasPermission(FleetPermissions.notificationManage),
+                  ),
               ],
             ),
           ),
