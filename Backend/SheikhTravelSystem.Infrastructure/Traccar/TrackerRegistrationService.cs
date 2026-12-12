@@ -30,15 +30,15 @@ public sealed class TrackerRegistrationService(
         if (model is null)
             return ApiResponse<TrackerRegisteredDto>.FailResponse("Invalid tracker model.");
 
-        var duplicate = await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
-            "SELECT CASE WHEN EXISTS(SELECT 1 FROM GpsDevices WHERE UniqueId = @UniqueId AND IsDeleted = 0) THEN 1 ELSE 0 END",
-            new { dto.UniqueId }, cancellationToken: ct));
-        if (duplicate)
-            return ApiResponse<TrackerRegisteredDto>.FailResponse("IMEI already registered.");
-
         var effectiveTenantId = dto.TargetTenantId is int targetTid && targetTid > 0 && currentUser.IsPlatformSuperAdmin
             ? targetTid
             : tenantContext.GetRequiredTenantId();
+
+        var duplicate = await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
+            "SELECT CASE WHEN EXISTS(SELECT 1 FROM GpsDevices WHERE UniqueId = @UniqueId AND TenantId = @TenantId AND IsDeleted = 0) THEN 1 ELSE 0 END",
+            new { dto.UniqueId, TenantId = effectiveTenantId }, cancellationToken: ct));
+        if (duplicate)
+            return ApiResponse<TrackerRegisteredDto>.FailResponse("IMEI already registered.");
 
         var licenseError = await GpsDeviceLicenseGuard.CheckCapacityAsync(connection, effectiveTenantId, ct);
         if (licenseError is not null)
