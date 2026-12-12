@@ -111,6 +111,7 @@ abstract final class FleetPermissions {
   static const notificationView = 'Notification.View';
   static const guardianView = 'Guardian.View';
   static const guardianAcknowledge = 'Guardian.Acknowledge';
+  static const guardianManage = 'Guardian.Manage';
   static const guardianIncidentManage = 'Guardian.IncidentManage';
 
   static const driverDefaults = [
