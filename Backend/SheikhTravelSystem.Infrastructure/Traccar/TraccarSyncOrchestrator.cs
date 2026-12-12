@@ -8,6 +8,7 @@ using Microsoft.Extensions.Options;
 using SheikhTravelSystem.Application.Common.Interfaces;
 using SheikhTravelSystem.Application.Features.Drivers.Services;
 using SheikhTravelSystem.Application.Features.GpsTracking.Commands;
+using SheikhTravelSystem.Application.Features.Notifications;
 using SheikhTravelSystem.Application.Features.GpsTracking.DTOs;
 using SheikhTravelSystem.Application.Features.GpsTracking.Services;
 using SheikhTravelSystem.Infrastructure.Services.Gps;
@@ -805,7 +806,8 @@ public sealed class TraccarSyncOrchestrator(
                                     device.VehicleId,
                                     alertId,
                                     ignitionOn: string.Equals(eventType, GpsIgnitionAlertDispatch.IgnitionOn, StringComparison.OrdinalIgnoreCase),
-                                    ct);
+                                    ct,
+                                    router: scope.ServiceProvider.GetRequiredService<INotificationRouter>());
                             }
                         }
                         catch (Exception ex)
