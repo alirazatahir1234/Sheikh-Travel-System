@@ -9,6 +9,7 @@ import '../../auth/data/auth_repository.dart';
 import '../../auth/domain/auth_models.dart';
 import '../../fleet/domain/fleet_models.dart';
 import '../../fleet/presentation/fleet_hub_notifier.dart';
+import '../../fleet/presentation/platform_company_filter.dart';
 import '../../fleet/presentation/widgets/geofence_distance.dart';
 import '../data/geofence_api.dart';
 import '../domain/geofence_models.dart';
@@ -49,7 +50,8 @@ class _GeofenceOperatorScreenState
   @override
   void dispose() {
     _search.dispose();
-    _map?.dispose();
+    // The GoogleMap widget disposes its own controller; just drop ours.
+    _map = null;
     super.dispose();
   }
 
@@ -93,6 +95,14 @@ class _GeofenceOperatorScreenState
     if (s == null) return false;
     return s.hasPermission(FleetPermissions.gpsGeofenceManage) ||
         s.hasPermission(FleetPermissions.gpsDeviceManage);
+  }
+
+  /// Super Admin with "All companies" selected: no tenant header is sent, so
+  /// a new zone would land in the wrong company. Pick one first.
+  bool get _allCompaniesMode {
+    final s = ref.watch(fleetSessionProvider);
+    return s?.canCrossTenantVehicles == true &&
+        ref.watch(platformCompanyFilterProvider) == null;
   }
 
   /// Server state first (all shapes, debounced); client geometry as fallback.
@@ -142,21 +152,25 @@ class _GeofenceOperatorScreenState
         add(g.centerLat - pad, g.centerLng - pad);
         add(g.centerLat + pad, g.centerLng + pad);
       } else {
-        for (final p in parseGeofenceRing(g.geoJson)) {
+        for (final p in geofenceShapePoints(g.geoJson)) {
           add(p.lat, p.lng);
         }
       }
     }
     if (minLat == null) return;
-    unawaited(map.animateCamera(
-      CameraUpdate.newLatLngBounds(
-        LatLngBounds(
-          southwest: LatLng(minLat!, minLng!),
-          northeast: LatLng(maxLat! + 1e-5, maxLng! + 1e-5),
-        ),
-        48,
-      ),
-    ));
+    // A controller from a map that has since been switched away from throws;
+    // the error is harmless, the camera simply is not moved.
+    unawaited(map
+        .animateCamera(
+          CameraUpdate.newLatLngBounds(
+            LatLngBounds(
+              southwest: LatLng(minLat!, minLng!),
+              northeast: LatLng(maxLat! + 1e-5, maxLng! + 1e-5),
+            ),
+            48,
+          ),
+        )
+        .catchError((Object _) {}));
   }
 
   @override
@@ -175,8 +189,12 @@ class _GeofenceOperatorScreenState
           if (_disabledMessage == null)
             IconButton(
               tooltip: _view == _ZoneView.list ? context.l10n.mapView : context.l10n.listView,
-              onPressed: () => setState(() => _view =
-                  _view == _ZoneView.list ? _ZoneView.map : _ZoneView.list),
+              onPressed: () => setState(() {
+                // Leaving the map disposes its controller; never reuse it.
+                if (_view == _ZoneView.map) _map = null;
+                _view =
+                    _view == _ZoneView.list ? _ZoneView.map : _ZoneView.list;
+              }),
               icon: Icon(
                 _view == _ZoneView.list
                     ? Icons.map_outlined
@@ -191,11 +209,19 @@ class _GeofenceOperatorScreenState
         ],
       ),
       floatingActionButton: _disabledMessage == null && _canManage
-          ? FloatingActionButton.extended(
-              onPressed: () => _openEditor(),
-              icon: const Icon(Icons.add_location_alt_outlined),
-              label: Text(context.l10n.newZone),
-            )
+          ? (_allCompaniesMode
+              ? FloatingActionButton.extended(
+                  onPressed: null,
+                  backgroundColor: context.sg.divider,
+                  foregroundColor: context.sg.textMuted,
+                  icon: const Icon(Icons.apartment_rounded),
+                  label: Text(context.l10n.geofencePickCompanyFirst),
+                )
+              : FloatingActionButton.extended(
+                  onPressed: () => _openEditor(),
+                  icon: const Icon(Icons.add_location_alt_outlined),
+                  label: Text(context.l10n.newZone),
+                ))
           : null,
       body: _disabledMessage != null
           ? SgEmptyState(
@@ -360,14 +386,16 @@ class _GeofenceOperatorScreenState
     final status = _statusFor(g, selected);
     final insideCount =
         _states.where((s) => s.geofenceId == g.id && s.isInside).length;
-    final shape = g.isCircle
-        ? context.l10n.circleM(g.radiusMeters.toStringAsFixed(0))
-        : (g.areaType.toLowerCase().contains('rect') ? 'Rectangle' : 'Polygon');
+    final l10n = context.l10n;
+    final shape = geofenceShapeLabel(g, l10n);
     final subtitle = [
       shape,
       if ((g.category ?? '').isNotEmpty) g.category!,
-      if (_vehicleId == null) '$insideCount inside',
-      if (status != null) 'pos ${formatFreshness(status.positionUtc)}',
+      if (_vehicleId == null) l10n.geofenceInsideCount(insideCount),
+      if (status != null)
+        l10n.geofencePositionAge(
+          formatFreshness(status.positionUtc, l10n: l10n),
+        ),
     ].join(' · ');
 
     return Card(
@@ -375,7 +403,9 @@ class _GeofenceOperatorScreenState
       child: ListTile(
         onTap: () => _openDetails(g),
         leading: Icon(
-          g.isCircle ? Icons.radio_button_unchecked : Icons.pentagon_outlined,
+          g.isCircle
+              ? Icons.radio_button_unchecked
+              : (g.isCorridor ? Icons.route_outlined : Icons.pentagon_outlined),
           color: g.isActive ? AppColors.primary : p.textMuted,
         ),
         title: Text(
@@ -407,9 +437,19 @@ class _GeofenceOperatorScreenState
   Widget _mapView(FleetVehicleLocation? selected) {
     final circles = <Circle>{};
     final polygons = <Polygon>{};
+    final polylines = <Polyline>{};
     for (final g in _rows) {
       final color = g.isActive ? AppColors.primary : context.sg.textMuted;
-      if (g.isCircle) {
+      if (g.isCorridor) {
+        polylines.addAll(geofenceCorridorPolylines(
+          id: 'gfl${g.id}',
+          line: [
+            for (final p in parseGeofenceLine(g.geoJson)) LatLng(p.lat, p.lng),
+          ],
+          color: color,
+          onTap: () => _openDetails(g),
+        ));
+      } else if (g.isCircle) {
         if (g.radiusMeters <= 0) continue;
         circles.add(
           Circle(
@@ -455,7 +495,9 @@ class _GeofenceOperatorScreenState
           zIndexInt: v.vehicleId == selected?.vehicleId ? 2 : 1,
           infoWindow: InfoWindow(
             title: v.registrationNumber,
-            snippet: 'Updated ${formatFreshness(v.lastUpdated)}',
+            snippet: context.l10n.geofenceUpdatedAge(
+              formatFreshness(v.lastUpdated, l10n: context.l10n),
+            ),
           ),
         ),
     };
@@ -472,6 +514,7 @@ class _GeofenceOperatorScreenState
           ),
           circles: circles,
           polygons: polygons,
+          polylines: polylines,
           markers: markers,
           myLocationButtonEnabled: false,
           mapToolbarEnabled: false,
@@ -508,8 +551,13 @@ class _GeofenceOperatorScreenState
         .where((g) => g.isActive && _statusFor(g, v)?.inside == true)
         .map((g) => g.name)
         .toList();
-    final fresh = 'Position ${formatFreshness(v.lastUpdated)}';
-    if (inside.isNotEmpty) return 'Inside ${inside.join(', ')} · $fresh';
+    final l10n = context.l10n;
+    final fresh = l10n.geofencePositionFull(
+      formatFreshness(v.lastUpdated, l10n: l10n),
+    );
+    if (inside.isNotEmpty) {
+      return l10n.geofenceInsideZones(inside.join(', '), fresh);
+    }
     final nearest = nearestCircleGeofence(
       lat: v.latitude!,
       lng: v.longitude!,
@@ -531,6 +579,6 @@ class _ZoneStatus {
           geofenceStaleAfter;
 
   String get label => stale
-      ? (inside ? 'Inside · stale' : L10n.current.outsideStale)
+      ? (inside ? L10n.current.geofenceInsideStale : L10n.current.outsideStale)
       : (inside ? L10n.current.inside : L10n.current.outside);
 }

@@ -4509,4 +4509,89 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get stop => 'بند کریں';
+
+  @override
+  String get geofenceCorridor => 'راہداری';
+
+  @override
+  String geofenceInsideCount(int count) {
+    return '$count اندر';
+  }
+
+  @override
+  String geofencePositionAge(String age) {
+    return 'پوزیشن $age';
+  }
+
+  @override
+  String geofenceUpdatedAge(String age) {
+    return 'اپ ڈیٹ $age';
+  }
+
+  @override
+  String geofencePositionFull(String age) {
+    return 'پوزیشن $age';
+  }
+
+  @override
+  String geofenceInsideZones(String zones, String fresh) {
+    return '$zones کے اندر · $fresh';
+  }
+
+  @override
+  String get geofenceInsideStale => 'اندر · پرانی لوکیشن';
+
+  @override
+  String get geofenceAlertsEnterExit => 'داخلہ اور اخراج';
+
+  @override
+  String get geofenceAlertsEnter => 'داخلہ';
+
+  @override
+  String get geofenceAlertsExit => 'اخراج';
+
+  @override
+  String get geofenceNoPosition => 'کوئی پوزیشن نہیں';
+
+  @override
+  String get geofenceAssignmentsNotLoaded =>
+      'گاڑیوں کی اسائنمنٹس لوڈ نہیں ہو سکیں — یہ جیسی ہیں ویسی ہی رہیں گی۔ دوبارہ کوشش کے لیے ٹیپ کریں۔';
+
+  @override
+  String get geofenceCorridorEditOnWeb =>
+      'راہداری زون صرف ویب پر ایڈٹ کیے جا سکتے ہیں۔';
+
+  @override
+  String get geofencePickCompanyFirst => 'پہلے کمپنی منتخب کریں';
+
+  @override
+  String get geofenceCoverageAllVehicles => 'تمام گاڑیاں';
+
+  @override
+  String geofenceCoverageVehicles(int count) {
+    return '$count گاڑیاں';
+  }
+
+  @override
+  String geofenceCoverageBranches(int count) {
+    return '$count برانچز';
+  }
+
+  @override
+  String geofenceCoverageDepartments(int count) {
+    return '$count شعبے';
+  }
+
+  @override
+  String geofenceCoverageDrivers(int count) {
+    return '$count ڈرائیورز';
+  }
+
+  @override
+  String get geofenceDriverAssignment => 'ڈرائیور اسائنمنٹ';
+
+  @override
+  String geofenceAlsoWatches(String coverage) {
+    return 'کوئی منتخب نہیں — زون یہ بھی دیکھتا ہے: $coverage';
+  }
 }

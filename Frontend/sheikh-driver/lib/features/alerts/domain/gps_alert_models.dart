@@ -1,3 +1,5 @@
+import '../../../core/time/api_date_parser.dart';
+
 class GpsAlertEvent {
   const GpsAlertEvent({
     required this.id,
@@ -111,9 +113,8 @@ class GpsAlertEvent {
       message: json['message'] as String? ?? '',
       // A missing timestamp is "unknown", not "now" — substituting now() made
       // a stale alert look fresh. The epoch sentinel sorts/ages as very old.
-      timestamp: DateTime.tryParse(
-            (json['timestamp'] ?? '').toString(),
-          ) ??
+      // Server dates are UTC without a 'Z'; parse them as UTC, not local.
+      timestamp: parseApiUtcDate(json['timestamp']) ??
           DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
       isAcknowledged: json['isAcknowledged'] as bool? ?? false,
       severity: json['severity'] as String? ?? '',
@@ -122,27 +123,18 @@ class GpsAlertEvent {
       geofenceName: json['geofenceName'] as String?,
       driverId: iOrNull(json['driverId']),
       driverName: json['driverName'] as String?,
-      readAt: DateTime.tryParse(
-          (json['readAt'] ?? '').toString()),
+      readAt: parseApiUtcDate(json['readAt']),
       readBy: json['readBy'] as String?,
-      acknowledgedAt: DateTime.tryParse(
-        (json['acknowledgedAt'] ?? '').toString(),
-      ),
+      acknowledgedAt: parseApiUtcDate(json['acknowledgedAt']),
       acknowledgedBy: json['acknowledgedBy'] as String?,
-      resolvedAt: DateTime.tryParse(
-        (json['resolvedAt'] ?? '').toString(),
-      ),
+      resolvedAt: parseApiUtcDate(json['resolvedAt']),
       resolvedBy: json['resolvedBy'] as String?,
       resolutionNotes: json['resolutionNotes'] as String?,
-      archivedAt: DateTime.tryParse(
-        (json['archivedAt'] ?? '').toString(),
-      ),
+      archivedAt: parseApiUtcDate(json['archivedAt']),
       archivedBy: json['archivedBy'] as String?,
       assignedToUserId: iOrNull(json['assignedToUserId']),
       assignedToName: json['assignedToName'] as String?,
-      assignedAt: DateTime.tryParse(
-        (json['assignedAt'] ?? '').toString(),
-      ),
+      assignedAt: parseApiUtcDate(json['assignedAt']),
       assignedBy: json['assignedBy'] as String?,
       canAcknowledge: json['canAcknowledge'] as bool? ?? false,
       canResolve: json['canResolve'] as bool? ?? false,

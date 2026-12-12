@@ -4512,4 +4512,89 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get stop => 'إيقاف';
+
+  @override
+  String get geofenceCorridor => 'ممر';
+
+  @override
+  String geofenceInsideCount(int count) {
+    return '$count بالداخل';
+  }
+
+  @override
+  String geofencePositionAge(String age) {
+    return 'الموقع $age';
+  }
+
+  @override
+  String geofenceUpdatedAge(String age) {
+    return 'آخر تحديث $age';
+  }
+
+  @override
+  String geofencePositionFull(String age) {
+    return 'الموقع $age';
+  }
+
+  @override
+  String geofenceInsideZones(String zones, String fresh) {
+    return 'داخل $zones · $fresh';
+  }
+
+  @override
+  String get geofenceInsideStale => 'بالداخل · موقع قديم';
+
+  @override
+  String get geofenceAlertsEnterExit => 'الدخول والخروج';
+
+  @override
+  String get geofenceAlertsEnter => 'الدخول';
+
+  @override
+  String get geofenceAlertsExit => 'الخروج';
+
+  @override
+  String get geofenceNoPosition => 'لا يوجد موقع';
+
+  @override
+  String get geofenceAssignmentsNotLoaded =>
+      'تعذّر تحميل تعيينات المركبات — ستبقى كما هي. اضغط لإعادة المحاولة.';
+
+  @override
+  String get geofenceCorridorEditOnWeb =>
+      'يمكن تعديل مناطق الممرات من الويب فقط.';
+
+  @override
+  String get geofencePickCompanyFirst => 'اختر شركة أولاً';
+
+  @override
+  String get geofenceCoverageAllVehicles => 'جميع المركبات';
+
+  @override
+  String geofenceCoverageVehicles(int count) {
+    return '$count مركبات';
+  }
+
+  @override
+  String geofenceCoverageBranches(int count) {
+    return '$count فروع';
+  }
+
+  @override
+  String geofenceCoverageDepartments(int count) {
+    return '$count أقسام';
+  }
+
+  @override
+  String geofenceCoverageDrivers(int count) {
+    return '$count سائقين';
+  }
+
+  @override
+  String get geofenceDriverAssignment => 'تعيين سائق';
+
+  @override
+  String geofenceAlsoWatches(String coverage) {
+    return 'لم يُحدَّد شيء — المنطقة تراقب أيضاً: $coverage';
+  }
 }

@@ -91,9 +91,11 @@ class _GeofenceDetailState extends ConsumerState<_GeofenceDetail> {
   Widget build(BuildContext context) {
     final p = context.sg;
     final z = widget.zone;
+    final l10n = context.l10n;
     final shape = z.isCircle
         ? context.l10n.circleMRadius(z.radiusMeters.toStringAsFixed(0))
-        : (z.areaType.toLowerCase().contains('rect') ? 'Rectangle' : 'Polygon');
+        : geofenceShapeLabel(z, l10n);
+    final coverage = geofenceCoverageParts(z, l10n);
 
     return ListView(
       controller: widget.scroll,
@@ -144,10 +146,13 @@ class _GeofenceDetailState extends ConsumerState<_GeofenceDetail> {
         const SizedBox(height: 4),
         Text(
           z.alertOnEnter || z.alertOnExit
-              ? context.l10n.alerts2([
-                  if (z.alertOnEnter) 'enter',
-                  if (z.alertOnExit) 'exit',
-                ].join(' & '))
+              ? context.l10n.alerts2(
+                  z.alertOnEnter && z.alertOnExit
+                      ? l10n.geofenceAlertsEnterExit
+                      : (z.alertOnEnter
+                          ? l10n.geofenceAlertsEnter
+                          : l10n.geofenceAlertsExit),
+                )
               : context.l10n.alertsOffEditZoneToEnable,
           style: TextStyle(
             color: z.alertOnEnter || z.alertOnExit
@@ -177,7 +182,7 @@ class _GeofenceDetailState extends ConsumerState<_GeofenceDetail> {
                 overflow: TextOverflow.ellipsis,
               ),
               subtitle: Text(
-                context.l10n.sincePosition(s.isInside ? context.l10n.inside : context.l10n.outside, formatFreshness(s.sinceUtc), formatFreshness(s.lastPositionUtc)),
+                context.l10n.sincePosition(s.isInside ? context.l10n.inside : context.l10n.outside, formatFreshness(s.sinceUtc, l10n: l10n), formatFreshness(s.lastPositionUtc, l10n: l10n)),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: p.textSecondary),
@@ -190,9 +195,21 @@ class _GeofenceDetailState extends ConsumerState<_GeofenceDetail> {
           ),
           const SizedBox(height: 12),
           SgSectionTitle(context.l10n.assigned),
+          // All vehicles / branches / departments / drivers from the zone
+          // itself, so zone-wide coverage is not shown as "not monitored".
+          if (coverage.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(
+                coverage.join(' · '),
+                style: TextStyle(color: p.textSecondary),
+              ),
+            ),
           ..._section(
             _assignments,
-            empty: context.l10n.notAssignedToAnyVehicleBranch,
+            empty: coverage.isEmpty
+                ? context.l10n.notAssignedToAnyVehicleBranch
+                : null,
             build: (a) => ListTile(
               dense: true,
               contentPadding: EdgeInsets.zero,
@@ -226,7 +243,7 @@ class _GeofenceDetailState extends ConsumerState<_GeofenceDetail> {
               ),
               subtitle: Text(
                 '${e.eventType.contains('enter') ? context.l10n.entered : context.l10n.exited} · '
-                '${formatFreshness(e.timestamp)}',
+                '${formatFreshness(e.timestamp, l10n: l10n)}',
                 style: TextStyle(color: p.textSecondary),
               ),
             ),
@@ -238,7 +255,7 @@ class _GeofenceDetailState extends ConsumerState<_GeofenceDetail> {
 
   List<Widget> _section<T>(
     List<T>? items, {
-    required String empty,
+    required String? empty,
     required Widget Function(T) build,
   }) {
     if (items == null) {
@@ -250,6 +267,7 @@ class _GeofenceDetailState extends ConsumerState<_GeofenceDetail> {
       ];
     }
     if (items.isEmpty) {
+      if (empty == null) return const [];
       return [
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
