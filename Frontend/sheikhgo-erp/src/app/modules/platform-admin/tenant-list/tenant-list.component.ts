@@ -46,7 +46,19 @@ interface TenantFilters {
   styleUrls: ['./tenant-list.component.scss']
 })
 export class TenantListComponent implements OnInit {
-  @ViewChild(MatPaginator) paginator?: MatPaginator;
+  private currentPaginator?: MatPaginator;
+
+  /**
+   * The pager lives inside *ngIf blocks, so it is created, destroyed and re-created as the list loads
+   * or the filters empty it. Attaching it in a setter keeps the data source and the pager connected
+   * every time, instead of once from a timeout after the first load.
+   */
+  @ViewChild(MatPaginator)
+  set paginator(value: MatPaginator | undefined) {
+    this.currentPaginator = value;
+    if (value) this.dataSource.paginator = value;
+  }
+  get paginator(): MatPaginator | undefined { return this.currentPaginator; }
 
   loading = true;
   tenants: Tenant[] = [];
@@ -141,7 +153,6 @@ export class TenantListComponent implements OnInit {
         this.modules = modules;
         this.dataSource.data = tenants;
         this.applyFilters();
-        setTimeout(() => { if (this.paginator) this.dataSource.paginator = this.paginator; });
         this.loading = false;
       },
       error: (err) => {
