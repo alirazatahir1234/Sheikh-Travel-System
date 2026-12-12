@@ -1277,7 +1277,15 @@ public sealed partial class GpsTrackingRepository(
                    (SELECT COUNT(1) FROM GeofenceAssignments a
                     WHERE a.GeofenceId = g.Id AND a.IsDeleted = 0 AND a.VehicleId IS NOT NULL) AS AssignedVehicleCount,
                    CAST(ISNULL(r.AlertOnEnter, 0) AS BIT) AS AlertOnEnter,
-                   CAST(ISNULL(r.AlertOnExit, 0) AS BIT) AS AlertOnExit
+                   CAST(ISNULL(r.AlertOnExit, 0) AS BIT) AS AlertOnExit,
+                   g.AppliesToAll,
+                   (SELECT COUNT(1) FROM GeofenceAssignments a
+                    WHERE a.GeofenceId = g.Id AND a.IsDeleted = 0 AND a.BranchId IS NOT NULL) AS BranchCount,
+                   (SELECT COUNT(1) FROM GeofenceAssignments a
+                    WHERE a.GeofenceId = g.Id AND a.IsDeleted = 0 AND a.DepartmentId IS NOT NULL) AS DepartmentCount,
+                   (SELECT COUNT(1) FROM GeofenceAssignments a
+                    WHERE a.GeofenceId = g.Id AND a.IsDeleted = 0 AND a.DriverId IS NOT NULL) AS DriverCount,
+                   g.CorridorWidthMeters
             FROM Geofences g
             OUTER APPLY (
                 SELECT TOP 1 ar.AlertOnEnter, ar.AlertOnExit FROM GpsAlertRules ar
@@ -1296,10 +1304,16 @@ public sealed partial class GpsTrackingRepository(
         if (request.VehicleId.HasValue)
         {
             sql += """
-                 AND EXISTS (
-                   SELECT 1 FROM GeofenceAssignments a
-                   INNER JOIN Vehicles v ON v.Id = a.VehicleId AND v.TenantId = @TenantId AND v.IsDeleted = 0
-                   WHERE a.GeofenceId = g.Id AND a.IsDeleted = 0 AND a.VehicleId = @VehicleId
+                 AND (
+                   g.AppliesToAll = 1
+                   OR EXISTS (
+                     SELECT 1 FROM GeofenceAssignments a
+                     INNER JOIN Vehicles v ON v.Id = @VehicleId AND v.TenantId = @TenantId AND v.IsDeleted = 0
+                     WHERE a.GeofenceId = g.Id AND a.IsDeleted = 0
+                       AND (a.VehicleId = v.Id
+                            OR (a.BranchId IS NOT NULL AND a.BranchId = v.BranchId)
+                            OR (a.DepartmentId IS NOT NULL AND a.DepartmentId = v.DepartmentId))
+                   )
                  )
                 """;
         }
@@ -2617,7 +2631,15 @@ public sealed partial class GpsTrackingRepository(
 
         if (!ingestPlan.SkipMovementAlerts)
         {
-            await EvaluateAlertsAsync(connection, ingestDto, recordedAt, cancellationToken);
+            try
+            {
+                await EvaluateAlertsAsync(connection, ingestDto, recordedAt, ingestPlan.IsGpsValid, cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // Speed/geofence rules must not stop SOS, ignition and the other evaluators below for this fix.
+                logger.LogError(ex, "Speed/geofence alert evaluation failed for vehicle {VehicleId}", dto.VehicleId);
+            }
             try
             {
                 await roadSpeedAlertEvaluator.EvaluateAsync(

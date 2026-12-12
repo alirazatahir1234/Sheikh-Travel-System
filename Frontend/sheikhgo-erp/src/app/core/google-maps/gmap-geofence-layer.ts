@@ -1,12 +1,71 @@
 import type { Geofence } from '../models/gps-tracking.model';
+import { lineFromGeoJson, metersPerPixel } from '../../modules/gps-tracking/geofences/geofence-geometry.util';
 
-export type GmapGeofenceOverlay = google.maps.Circle | google.maps.Data | google.maps.Polygon | google.maps.Rectangle;
+export type GmapGeofenceOverlay = google.maps.Circle | google.maps.Data | google.maps.Polygon | google.maps.Rectangle | google.maps.Polyline;
+
+/** Width used for a corridor whose width the API did not send. */
+export const FALLBACK_CORRIDOR_WIDTH_M = 200;
+
+/** A route corridor read from a geofence: its centre line ([lng, lat] LineString in geoJson) and its width. */
+export interface GmapCorridor {
+  path: google.maps.LatLngLiteral[];
+  widthMeters: number;
+}
+
+/** The corridor of a geofence whose areaType is "corridor"; null for any other shape or an unreadable line. */
+export function corridorFromGeofence(fence: Pick<Geofence, 'areaType' | 'geoJson' | 'corridorWidthMeters'>): GmapCorridor | null {
+  if ((fence.areaType || '').trim().toLowerCase() !== 'corridor') return null;
+  const path = lineFromGeoJson(fence.geoJson);
+  if (!path) return null;
+  const width = Number(fence.corridorWidthMeters);
+  return { path, widthMeters: Number.isFinite(width) && width > 0 ? width : FALLBACK_CORRIDOR_WIDTH_M };
+}
+
+/** Stroke width in pixels that covers `widthMeters` on the ground at this latitude and zoom. */
+export function corridorStrokePixels(lat: number, zoom: number, widthMeters: number): number {
+  return Math.min(600, Math.max(2, widthMeters / metersPerPixel(lat, zoom)));
+}
+
+/**
+ * Draws a corridor as a translucent band as wide as the corridor (re-sized on zoom) with its centre line on top.
+ * Returns the two lines and the zoom listener; remove both to take it off the map.
+ */
+export function createGmapCorridor(
+  map: google.maps.Map,
+  corridor: GmapCorridor,
+  style: { color: string; bandOpacity?: number; lineWeight?: number; zIndex?: number }
+): { overlays: google.maps.Polyline[]; listener: google.maps.MapsEventListener } {
+  const lat = corridor.path[0]?.lat ?? 0;
+  const width = () => corridorStrokePixels(lat, map.getZoom() ?? 12, corridor.widthMeters);
+  const band = new google.maps.Polyline({
+    map,
+    path: corridor.path,
+    strokeColor: style.color,
+    strokeOpacity: style.bandOpacity ?? 0.2,
+    strokeWeight: width(),
+    clickable: false,
+    zIndex: style.zIndex ?? 2
+  });
+  const line = new google.maps.Polyline({
+    map,
+    path: corridor.path,
+    strokeColor: style.color,
+    strokeOpacity: 0.9,
+    strokeWeight: style.lineWeight ?? 2,
+    clickable: false,
+    zIndex: (style.zIndex ?? 2) + 1
+  });
+  const listener = map.addListener('zoom_changed', () => band.setOptions({ strokeWeight: width() }));
+  return { overlays: [band, line], listener };
+}
 
 export type GmapEditableShape = google.maps.Circle | google.maps.Polygon | google.maps.Rectangle;
 
 export interface GmapGeofenceLayerHandle {
   overlays: GmapGeofenceOverlay[];
   dataLayer: google.maps.Data | null;
+  /** Map listeners owned by the overlays (corridor bands follow the zoom). */
+  listeners?: google.maps.MapsEventListener[];
 }
 
 export interface GmapGeofenceGeometry {
@@ -18,18 +77,20 @@ export interface GmapGeofenceGeometry {
 }
 
 export function createGmapGeofenceLayer(): GmapGeofenceLayerHandle {
-  return { overlays: [], dataLayer: null };
+  return { overlays: [], dataLayer: null, listeners: [] };
 }
 
 /** Clear all geofence overlays from the map. */
 export function clearGmapGeofences(handle: GmapGeofenceLayerHandle | null | undefined): void {
   if (!handle) return;
   for (const o of handle.overlays) {
-    if (o instanceof google.maps.Circle || o instanceof google.maps.Polygon || o instanceof google.maps.Rectangle) {
+    if (o instanceof google.maps.Circle || o instanceof google.maps.Polygon || o instanceof google.maps.Rectangle || o instanceof google.maps.Polyline) {
       o.setMap(null);
     }
   }
   handle.overlays = [];
+  for (const l of handle.listeners ?? []) l.remove();
+  handle.listeners = [];
   if (handle.dataLayer) {
     handle.dataLayer.setMap(null);
     handle.dataLayer = null;
@@ -37,7 +98,7 @@ export function clearGmapGeofences(handle: GmapGeofenceLayerHandle | null | unde
 }
 
 /**
- * Render geofence boundaries onto a Google Map (circle + GeoJSON polygon/rectangle).
+ * Render geofence boundaries onto a Google Map (circle, GeoJSON polygon/rectangle, route corridor).
  * Used by Live Map (view-only). Editor page prefers {@link createGmapEditableFenceOverlay}.
  */
 export function addGmapGeofenceBoundary(
@@ -52,29 +113,37 @@ export function addGmapGeofenceBoundary(
   const type = (fence.areaType || 'circle').toLowerCase();
 
   try {
+    if (type === 'corridor') {
+      const corridor = corridorFromGeofence(fence);
+      if (!corridor) return null;
+      const drawn = createGmapCorridor(map, corridor, { color, bandOpacity: Math.max(0.15, fillOpacity * 2), lineWeight: weight });
+      handle.overlays.push(...drawn.overlays);
+      (handle.listeners ??= []).push(drawn.listener);
+      return drawn.overlays[0];
+    }
+
     if ((type === 'polygon' || type === 'rectangle') && fence.geoJson) {
       if (!handle.dataLayer) {
         handle.dataLayer = new google.maps.Data({ map });
-        handle.dataLayer.setStyle({
-          strokeColor: color,
-          strokeWeight: weight,
-          fillColor: color,
-          fillOpacity
+        // One layer holds every fence: each feature carries its own colour, weight and fill.
+        handle.dataLayer.setStyle(feature => {
+          const c = (feature.getProperty('color') as string) || '#0f766e';
+          return {
+            strokeColor: c,
+            strokeWeight: (feature.getProperty('strokeWeight') as number) ?? 2,
+            fillColor: c,
+            fillOpacity: (feature.getProperty('fillOpacity') as number) ?? 0.12
+          };
         });
       }
       const geo = JSON.parse(fence.geoJson) as object;
-      handle.dataLayer.addGeoJson(geo);
-      // Per-feature style (data layer is shared; set style fn once covering all)
-      handle.dataLayer.setStyle(feature => {
-        const c = (feature.getProperty('color') as string) || color;
-        return {
-          strokeColor: c,
-          strokeWeight: weight,
-          fillColor: c,
-          fillOpacity
-        };
-      });
-      handle.overlays.push(handle.dataLayer);
+      const features = handle.dataLayer.addGeoJson(geo);
+      for (const f of features) {
+        f.setProperty('color', color);
+        f.setProperty('strokeWeight', weight);
+        f.setProperty('fillOpacity', fillOpacity);
+      }
+      if (!handle.overlays.includes(handle.dataLayer)) handle.overlays.push(handle.dataLayer);
       return handle.dataLayer;
     }
 

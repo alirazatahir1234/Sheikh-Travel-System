@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { MatDialog } from '@angular/material/dialog';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import {
   GeofenceWorkspaceComponent,
   groupFences,
@@ -20,6 +20,8 @@ import { DriverService } from '../../../../core/services/driver.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import { GoogleMapsLoaderService } from '../../../../core/services/google-maps-loader.service';
 import { UiToastService } from '../../../../shared/components/ui/toast/ui-toast.service';
+import { TenantTimeService } from '../../../../core/services/tenant-time.service';
+import { activeTimeZone, setActiveTimeZone, toZonedDateInput } from '../../../../core/utils/zoned-time.util';
 
 function fence(overrides: Partial<GeofenceListItem>): GeofenceListItem {
   return {
@@ -168,6 +170,67 @@ describe('GeofenceWorkspaceComponent', () => {
   });
 
   it('says why there is no map when Google Maps is not set up', () => {
-    expect(component.mapError).toContain('Google Maps is not set up');
+    expect(component.mapError()).toContain('Google Maps is not set up');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.gw-map__error')?.textContent).toContain('Google Maps is not set up');
+  });
+
+  it('warns when the Alerts module is off for the company, and only then', () => {
+    const banner = () => (fixture.nativeElement as HTMLElement).textContent!.includes('The Alerts module is off for this company');
+    expect(banner()).toBeFalse(); // not in the summary: treated as on
+
+    component.summary = { ...SUMMARY, alertsModuleEnabled: true };
+    fixture.detectChanges();
+    expect(banner()).toBeFalse();
+
+    component.summary = { ...SUMMARY, alertsModuleEnabled: false };
+    fixture.detectChanges();
+    expect(banner()).toBeTrue();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('entry/exit alerts will not be sent.');
+  });
+
+  it('lets the user try an import again after a server error', () => {
+    api.import.and.returnValue(throwError(() => new Error('500')));
+    component.importState = {
+      fileName: 'zones.geojson',
+      items: [{ source: 'Feature 1', payload: { name: 'A', areaType: 'circle' } as never, warnings: [], error: null }],
+      error: null,
+      serverError: null,
+      running: false,
+      result: null
+    };
+    component.runImport();
+    expect(component.importState!.serverError).toBeTruthy();
+    expect(component.importState!.error).toBeNull();
+
+    api.import.and.returnValue(of({ created: 1, skipped: [] }));
+    component.runImport();
+    expect(api.import).toHaveBeenCalledTimes(2);
+    expect(component.importState!.serverError).toBeNull();
+    expect(component.importState!.result).toEqual({ created: 1, skipped: [] });
+  });
+
+  describe('company time zone', () => {
+    const originalZone = activeTimeZone();
+    afterEach(() => setActiveTimeZone(originalZone));
+
+    it('moves the default activity day when branding sets the zone, but keeps a day the user picked', () => {
+      const time = TestBed.inject(TenantTimeService);
+      time.setCompanyTimeZone('Pacific/Kiritimati');
+      fixture.detectChanges();
+      TestBed.tick();
+      expect(component.activityDay).toBe(toZonedDateInput(new Date(), 'Pacific/Kiritimati'));
+
+      // UTC+14 to UTC−11: always a different calendar day.
+      time.setCompanyTimeZone('Pacific/Pago_Pago');
+      fixture.detectChanges();
+      TestBed.tick();
+      expect(component.activityDay).toBe(toZonedDateInput(new Date(), 'Pacific/Pago_Pago'));
+
+      component.activityDay = '2026-01-15';
+      time.setCompanyTimeZone('Asia/Karachi');
+      fixture.detectChanges();
+      TestBed.tick();
+      expect(component.activityDay).toBe('2026-01-15');
+    });
   });
 });

@@ -4516,4 +4516,113 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get stop => 'Stop';
+
+  @override
+  String get geofenceCorridor => 'Corridor';
+
+  @override
+  String geofenceInsideCount(int count) {
+    return '$count inside';
+  }
+
+  @override
+  String geofencePositionAge(String age) {
+    return 'pos $age';
+  }
+
+  @override
+  String geofenceUpdatedAge(String age) {
+    return 'Updated $age';
+  }
+
+  @override
+  String geofencePositionFull(String age) {
+    return 'Position $age';
+  }
+
+  @override
+  String geofenceInsideZones(String zones, String fresh) {
+    return 'Inside $zones · $fresh';
+  }
+
+  @override
+  String get geofenceInsideStale => 'Inside · stale';
+
+  @override
+  String get geofenceAlertsEnterExit => 'enter & exit';
+
+  @override
+  String get geofenceAlertsEnter => 'enter';
+
+  @override
+  String get geofenceAlertsExit => 'exit';
+
+  @override
+  String get geofenceNoPosition => 'no position';
+
+  @override
+  String get geofenceAssignmentsNotLoaded =>
+      'Vehicle assignments could not be loaded — they will be kept as they are. Tap to retry.';
+
+  @override
+  String get geofenceCorridorEditOnWeb =>
+      'Corridor zones can be edited on the web.';
+
+  @override
+  String get geofencePickCompanyFirst => 'Pick a company first';
+
+  @override
+  String get geofenceCoverageAllVehicles => 'All vehicles';
+
+  @override
+  String geofenceCoverageVehicles(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count vehicles',
+      one: '1 vehicle',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String geofenceCoverageBranches(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count branches',
+      one: '1 branch',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String geofenceCoverageDepartments(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count departments',
+      one: '1 department',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String geofenceCoverageDrivers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count drivers',
+      one: '1 driver',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get geofenceDriverAssignment => 'Driver assignment';
+
+  @override
+  String geofenceAlsoWatches(String coverage) {
+    return 'None selected — zone also watches: $coverage';
+  }
 }

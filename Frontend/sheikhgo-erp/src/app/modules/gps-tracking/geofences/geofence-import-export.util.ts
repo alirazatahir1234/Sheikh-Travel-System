@@ -1,6 +1,7 @@
-import { GeofenceAreaType, GeofenceShape, SaveGeofencePayload } from './geofence.models';
+import { GeofenceAreaType, GeofenceGroup, GeofenceShape, SaveGeofencePayload } from './geofence.models';
 import {
   LatLng,
+  MAX_BUFFER_M,
   MAX_CIRCLE_RADIUS_M,
   MAX_CORRIDOR_WIDTH_M,
   MIN_CORRIDOR_WIDTH_M,
@@ -14,7 +15,8 @@ import {
 /**
  * Geofence files in and out: GeoJSON, KML and CSV. Parsing happens in the browser; each parsed row becomes a full
  * save payload that the server validates again on import. Imported geofences apply to all vehicles (so visits are
- * recorded at once) and start with no alerts.
+ * recorded at once) and send entry and exit alerts unless the file turns them off. Group, active and GPS tolerance
+ * come back from the columns or properties our own exports write.
  */
 
 export type GeofenceFileFormat = 'geojson' | 'kml' | 'csv';
@@ -22,11 +24,14 @@ export type GeofenceFileFormat = 'geojson' | 'kml' | 'csv';
 export const MAX_IMPORT_ITEMS = 500;
 export const DEFAULT_IMPORT_RADIUS_M = 100;
 export const DEFAULT_IMPORT_CORRIDOR_WIDTH_M = 100;
+export const DEFAULT_IMPORT_BUFFER_M = 25;
 
 export interface ImportCandidate {
   /** Where the row came from, for the preview: "Feature 3", "Placemark 2", "Row 5". */
   source: string;
   payload: SaveGeofencePayload | null;
+  /** The group named in the file; resolveImportGroups turns it into the company's group id. */
+  groupName?: string | null;
   warnings: string[];
   error: string | null;
 }
@@ -76,10 +81,13 @@ export function parseGeofenceFile(fileName: string, text: string): { format: Geo
   return { format, items, error: null };
 }
 
-/** Builds a save payload around a parsed shape, with the import defaults. */
+/** Builds a save payload around a parsed shape, with the import defaults for anything the file does not say. */
 export function importPayload(
   shape: GeofenceShape,
-  props: { name?: string | null; type?: string | null; color?: string | null; address?: string | null; description?: string | null }
+  props: {
+    name?: string | null; type?: string | null; color?: string | null; address?: string | null; description?: string | null;
+    isActive?: boolean | null; bufferMeters?: number | null; alertOnEnter?: boolean | null; alertOnExit?: boolean | null;
+  }
 ): SaveGeofencePayload {
   const geometry = shapeToApi(shape);
   return {
@@ -88,11 +96,11 @@ export function importPayload(
     address: props.address?.trim().slice(0, 300) || null,
     description: props.description?.trim().slice(0, 500) || null,
     color: validHex(props.color),
-    isActive: true,
+    isActive: props.isActive ?? true,
     ...geometry,
-    bufferMeters: 25,
-    alertOnEnter: false,
-    alertOnExit: false,
+    bufferMeters: props.bufferMeters ?? DEFAULT_IMPORT_BUFFER_M,
+    alertOnEnter: props.alertOnEnter ?? true,
+    alertOnExit: props.alertOnExit ?? true,
     engineBlockOnExit: false,
     afterHoursExitCritical: false,
     appliesTo: 'all',
@@ -121,15 +129,48 @@ function candidate(source: string, shape: GeofenceShape | null, props: Record<st
       return { source, payload: null, warnings, error: `Corridor width must be ${MIN_CORRIDOR_WIDTH_M}–${MAX_CORRIDOR_WIDTH_M} m.` };
     }
   }
+  let buffer = num(props['bufferMeters']) ?? num(props['buffer_m']) ?? num(props['buffer']);
+  if (buffer !== null && (buffer < 0 || buffer > MAX_BUFFER_M)) {
+    warnings.push(`GPS tolerance must be 0–${MAX_BUFFER_M} m; using ${DEFAULT_IMPORT_BUFFER_M} m.`);
+    buffer = null;
+  }
   const payload = importPayload(shape, {
     name: name ?? source,
     type: str(props['type']) ?? str(props['category']),
     color: str(props['color']) ?? str(props['stroke']) ?? str(props['fill']),
     address: str(props['address']),
-    description: str(props['description'])
+    description: str(props['description']),
+    isActive: bool(props['active']) ?? bool(props['isActive']),
+    bufferMeters: buffer,
+    alertOnEnter: bool(props['alertOnEnter']) ?? bool(props['alert_on_enter']),
+    alertOnExit: bool(props['alertOnExit']) ?? bool(props['alert_on_exit'])
   });
   if (!name) warnings.push(`No name in the file; it will be called “${payload.name}”.`);
-  return { source, payload, warnings, error: null };
+  return { source, payload, groupName: str(props['group']) ?? str(props['groupName']), warnings, error: null };
+}
+
+/** true / false, yes / no, 1 / 0 (any case); null when the value is missing or not a yes/no. */
+function bool(v: unknown): boolean | null {
+  if (typeof v === 'boolean') return v;
+  const s = str(v)?.toLowerCase();
+  if (s === 'true' || s === 'yes' || s === '1') return true;
+  if (s === 'false' || s === 'no' || s === '0') return false;
+  return null;
+}
+
+/**
+ * Puts each imported geofence in the company group the file names (matched by name, any case). A group that does
+ * not exist is left out with a warning; the geofence is imported without a group.
+ */
+export function resolveImportGroups(items: ImportCandidate[], groups: readonly GeofenceGroup[]): void {
+  const byName = new Map(groups.map(g => [g.name.trim().toLowerCase(), g.id]));
+  for (const item of items) {
+    const name = item.groupName?.trim();
+    if (!item.payload || !name) continue;
+    const id = byName.get(name.toLowerCase());
+    if (id != null) item.payload = { ...item.payload, groupId: id };
+    else item.warnings.push(`No group called “${name}”; imported without a group.`);
+  }
 }
 
 function str(v: unknown): string | null {
@@ -448,7 +489,7 @@ export function parseCsv(text: string): ImportCandidate[] {
     const get = (k: number): string | null => (k >= 0 ? str(r[k]) : null);
     const warnings: string[] = [];
     const props: Record<string, unknown> = {
-      name: get(idx.name), type: get(idx.type), address: get(idx.address), color: get(idx.color)
+      name: get(idx.name), type: get(idx.type), address: get(idx.address), color: get(idx.color), group: get(idx.group)
     };
     const declared = get(idx.shape)?.toLowerCase();
     const points = (get(idx.points) ?? '')

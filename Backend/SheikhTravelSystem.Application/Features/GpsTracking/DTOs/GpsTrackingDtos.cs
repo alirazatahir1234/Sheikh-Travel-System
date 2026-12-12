@@ -127,7 +127,13 @@ public record GeofenceDto(
     string? Description = null,
     int AssignedVehicleCount = 0,
     bool AlertOnEnter = false,
-    bool AlertOnExit = false);
+    bool AlertOnExit = false,
+    // Coverage the mobile app could not see before (zones set up in the web workspace).
+    bool AppliesToAll = false,
+    int BranchCount = 0,
+    int DepartmentCount = 0,
+    int DriverCount = 0,
+    int? CorridorWidthMeters = null);
 
 public record CreateGeofenceDto(
     string Name,

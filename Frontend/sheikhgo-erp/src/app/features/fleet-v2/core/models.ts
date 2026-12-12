@@ -46,7 +46,11 @@ export interface RegisterKpis {
 }
 export interface SavedView { id?: number | null; key: string; name: string; count: number; builtIn: boolean; filterJson?: string | null; }
 export interface VehicleRegister { kpis: RegisterKpis; views: SavedView[]; page: PagedResult<VehicleRegisterRow>; branches: BranchCount[]; vehicleTypes: string[]; }
-export interface Geofence { id: number; name: string; kind: 'circle' | 'polygon' | 'unknown'; lat?: number | null; lng?: number | null; radiusM?: number | null; polygon?: number[][] | null; }
+export interface Geofence {
+  id: number; name: string; kind: 'circle' | 'polygon' | 'corridor' | 'unknown'; lat?: number | null; lng?: number | null; radiusM?: number | null; polygon?: number[][] | null;
+  /** Corridor only: the centre line as [lat, lng] pairs, and the band's full width in metres. */
+  line?: number[][] | null; widthM?: number | null;
+}
 export interface LiveMap { vehicles: VehicleLive[]; counts: LiveCounts; geofences: Geofence[]; }
 export interface RoutePoint { atUtc: string; lat: number; lng: number; speedKmh: number; course?: number | null; ignition?: boolean | null; }
 export interface ActivitySegment { kind: 'moving' | 'idle' | 'parked' | 'offline'; startUtc: string; endUtc: string; }

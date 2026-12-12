@@ -24,6 +24,24 @@ public sealed class GpsAutomatedCommandService(
         string reason,
         CancellationToken cancellationToken = default)
     {
+        var (previousTenant, previousSlug) = (tenantContext.TenantId, tenantContext.TenantSlug);
+        try
+        {
+            return await QueueCoreAsync(tenantId, gpsDeviceId, commandType, reason, cancellationToken);
+        }
+        finally
+        {
+            tenantContext.RestoreTenant(previousTenant, previousSlug);
+        }
+    }
+
+    private async Task<ApiResponse<int>> QueueCoreAsync(
+        int tenantId,
+        int gpsDeviceId,
+        string commandType,
+        string reason,
+        CancellationToken cancellationToken)
+    {
         tenantContext.SetTenant(tenantId);
         var definition = GpsCommandCatalog.Find(commandType);
         if (definition is null)
@@ -143,6 +161,27 @@ public sealed class GpsAutomatedCommandService(
         string reason,
         string requestedBy,
         CancellationToken cancellationToken = default)
+    {
+        // Called from position ingest (geofence engine block), which runs every company's devices in one scope:
+        // the borrowed tenant must not stay set for the next company's positions.
+        var (previousTenant, previousSlug) = (tenantContext.TenantId, tenantContext.TenantSlug);
+        try
+        {
+            return await QueueForApprovalCoreAsync(tenantId, vehicleId, commandType, reason, requestedBy, cancellationToken);
+        }
+        finally
+        {
+            tenantContext.RestoreTenant(previousTenant, previousSlug);
+        }
+    }
+
+    private async Task<ApiResponse<int>> QueueForApprovalCoreAsync(
+        int tenantId,
+        int vehicleId,
+        string commandType,
+        string reason,
+        string requestedBy,
+        CancellationToken cancellationToken)
     {
         tenantContext.SetTenant(tenantId);
         var definition = GpsCommandCatalog.Find(commandType);

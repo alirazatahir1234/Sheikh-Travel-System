@@ -16,6 +16,7 @@ import 'fleet_vehicle_filters.dart';
 import 'vehicle_commands_sheet.dart';
 import '../services/fleet_realtime_service.dart';
 import 'widgets/fleet_kpi_strip.dart';
+import 'widgets/geofence_distance.dart';
 import 'widgets/pulse_vehicle_overlay.dart';
 import 'widgets/vehicle_live_map_sheet.dart';
 import 'widgets/vehicle_pulse_icons.dart';
@@ -41,6 +42,7 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
   // GeoJSON on every rebuild / camera-move frame.
   Set<Circle> _geofenceCircleCache = const {};
   Set<Polygon> _geofencePolygonCache = const {};
+  Set<Polyline> _geofencePolylineCache = const {};
   MapType _mapType = MapType.normal;
   double _devicePixelRatio = 2;
   final Map<FleetTrackStatus, BitmapDescriptor> _icons = {};
@@ -113,11 +115,16 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
         // Parse the GeoJSON rings and build the shape sets once here.
         _geofenceCircleCache = _buildGeofenceCircles();
         _geofencePolygonCache = _buildGeofencePolygons();
+        _geofencePolylineCache = _buildGeofenceCorridors();
       });
     } catch (_) {
       // Overlay only: no geofences (or the add-on is off) leaves the map as is.
     }
   }
+
+  /// The zone's own colour (as on the web), primary when it has none.
+  static Color _zoneColor(GpsGeofenceItem g) =>
+      parseGeofenceColor(g.color) ?? AppColors.primary;
 
   Set<Circle> _buildGeofenceCircles() {
     return _geofences
@@ -127,12 +134,26 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
             circleId: CircleId('gf${g.id}'),
             center: LatLng(g.centerLat, g.centerLng),
             radius: g.radiusMeters,
-            fillColor: AppColors.primary.withValues(alpha: 0.12),
-            strokeColor: AppColors.primary.withValues(alpha: 0.55),
+            fillColor: _zoneColor(g).withValues(alpha: 0.12),
+            strokeColor: _zoneColor(g).withValues(alpha: 0.55),
             strokeWidth: 2,
           ),
         )
         .toSet();
+  }
+
+  Set<Polyline> _buildGeofenceCorridors() {
+    final out = <Polyline>{};
+    for (final g in _geofences.where((x) => x.isCorridor)) {
+      out.addAll(geofenceCorridorPolylines(
+        id: 'gfc${g.id}',
+        line: [
+          for (final p in parseGeofenceLine(g.geoJson)) LatLng(p.lat, p.lng),
+        ],
+        color: _zoneColor(g),
+      ));
+    }
+    return out;
   }
 
   Set<Polygon> _buildGeofencePolygons() {
@@ -144,8 +165,8 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
         Polygon(
           polygonId: PolygonId('gfp${g.id}'),
           points: points,
-          fillColor: AppColors.primary.withValues(alpha: 0.12),
-          strokeColor: AppColors.primary.withValues(alpha: 0.55),
+          fillColor: _zoneColor(g).withValues(alpha: 0.12),
+          strokeColor: _zoneColor(g).withValues(alpha: 0.55),
           strokeWidth: 2,
         ),
       );
@@ -461,6 +482,8 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
       _initialFitDone = false;
       _userMovedCamera = false;
     }
+    // Zones change on the web too; reload them with the vehicles.
+    unawaited(_loadGeofences());
     await ref.read(fleetHubProvider.notifier).refresh();
     if (refit && mounted) {
       final hub = ref.read(fleetHubProvider).valueOrNull;
@@ -619,6 +642,7 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
             padding: EdgeInsets.only(top: _kpiPanelBottom),
             circles: _geofenceCircleCache,
             polygons: _geofencePolygonCache,
+            polylines: _geofencePolylineCache,
             mapType: _mapType,
             myLocationButtonEnabled: false,
             zoomControlsEnabled: false,

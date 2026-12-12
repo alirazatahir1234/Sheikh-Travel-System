@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
@@ -48,10 +49,24 @@ class _GeofenceEditorScreenState extends ConsumerState<GeofenceEditorScreen> {
   List<LatLng> _vertices = [];
   LatLng? _rectStart;
   Set<int> _vehicleIds = {};
-  bool _loadingAssignments = false;
+  GeofenceAssignmentsLoad _assignmentsLoad = GeofenceAssignmentsLoad.notStarted;
   bool _saving = false;
+  GoogleMapController? _map;
+
+  /// Corridor centre line (read-only: corridors are edited on the web).
+  List<LatLng> _corridorLine = const [];
 
   bool get _isEdit => widget.existing != null;
+  bool get _loadingAssignments =>
+      _assignmentsLoad == GeofenceAssignmentsLoad.loading;
+
+  /// Corridors open read-only so the shape is never silently turned into a
+  /// polygon (and its width lost) by a save from the app.
+  bool get _readOnly => widget.existing?.isCorridor == true;
+
+  bool get _saveBlocked =>
+      _readOnly ||
+      geofenceSaveBlockedByAssignments(isEdit: _isEdit, load: _assignmentsLoad);
 
   @override
   void initState() {
@@ -63,7 +78,12 @@ class _GeofenceEditorScreenState extends ConsumerState<GeofenceEditorScreen> {
     _isActive = g?.isActive ?? true;
     _alertOnEnter = g == null || g.alertOnEnter;
     _alertOnExit = g == null || g.alertOnExit;
-    if (g == null || g.isCircle) {
+    if (g != null && g.isCorridor) {
+      _shape = _Shape.polygon;
+      _corridorLine = [
+        for (final p in parseGeofenceLine(g.geoJson)) LatLng(p.lat, p.lng),
+      ];
+    } else if (g == null || g.isCircle) {
       _shape = _Shape.circle;
       if (g != null) {
         _center = LatLng(g.centerLat, g.centerLng);
@@ -76,35 +96,83 @@ class _GeofenceEditorScreenState extends ConsumerState<GeofenceEditorScreen> {
           ? _Shape.rectangle
           : _Shape.polygon;
     }
-    if (g != null) unawaited(_loadAssignments(g.id));
+    if (g != null && !_readOnly) unawaited(_loadAssignments(g.id));
   }
 
   Future<void> _loadAssignments(int id) async {
-    setState(() => _loadingAssignments = true);
+    setState(() => _assignmentsLoad = GeofenceAssignmentsLoad.loading);
     try {
       final rows = await ref.read(geofenceApiProvider).assignments(id);
       if (!mounted) return;
-      setState(() => _vehicleIds = {
-            for (final a in rows)
-              if (a.vehicleId != null) a.vehicleId!,
-          });
+      setState(() {
+        _vehicleIds = {
+          for (final a in rows)
+            if (a.vehicleId != null) a.vehicleId!,
+        };
+        _assignmentsLoad = GeofenceAssignmentsLoad.loaded;
+      });
     } catch (_) {
-      // Leave selection empty; saving then sends the user's explicit choice.
-    } finally {
-      if (mounted) setState(() => _loadingAssignments = false);
+      // Saving then sends vehicleIds: null — the web's assignments are kept.
+      if (mounted) {
+        setState(() => _assignmentsLoad = GeofenceAssignmentsLoad.failed);
+      }
     }
   }
 
   @override
   void dispose() {
+    _map = null;
     _name.dispose();
     _description.dispose();
     super.dispose();
   }
 
+  /// Fit the camera to the zone being edited (circle bbox from its radius,
+  /// polygon / corridor bbox from its points).
+  void _fitToZone() {
+    final g = widget.existing;
+    if (g == null) return;
+    final pts = <LatLng>[];
+    var padMeters = 0.0;
+    if (_corridorLine.isNotEmpty) {
+      pts.addAll(_corridorLine);
+      padMeters = (g.corridorWidthMeters ?? 0) / 2;
+    } else if (_shape == _Shape.circle && _center != null) {
+      pts.add(_center!);
+      padMeters = _radius;
+    } else {
+      pts.addAll(_vertices);
+    }
+    if (pts.isEmpty) return;
+    var minLat = pts.first.latitude, maxLat = minLat;
+    var minLng = pts.first.longitude, maxLng = minLng;
+    for (final p in pts) {
+      minLat = math.min(minLat, p.latitude);
+      maxLat = math.max(maxLat, p.latitude);
+      minLng = math.min(minLng, p.longitude);
+      maxLng = math.max(maxLng, p.longitude);
+    }
+    final dLat = padMeters / 111320;
+    final cosLat = math.cos((minLat + maxLat) / 2 * math.pi / 180).abs();
+    final dLng = padMeters / (111320 * math.max(cosLat, 0.01));
+    final bounds = LatLngBounds(
+      southwest: LatLng(minLat - dLat, minLng - dLng),
+      northeast: LatLng(maxLat + dLat + 1e-5, maxLng + dLng + 1e-5),
+    );
+    // Wait a frame so the map has its size; newLatLngBounds throws before.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final map = _map;
+      if (map == null || !mounted) return;
+      unawaited(map
+          .animateCamera(CameraUpdate.newLatLngBounds(bounds, 48))
+          .catchError((Object _) {}));
+    });
+  }
+
   LatLng get _initialTarget {
     if (_center != null) return _center!;
     if (_vertices.isNotEmpty) return _vertices.first;
+    if (_corridorLine.isNotEmpty) return _corridorLine.first;
     final hub = ref.read(fleetHubProvider).valueOrNull;
     final v = hub?.locations.where((l) => l.hasMapCoords).firstOrNull;
     if (v != null) return LatLng(v.latitude!, v.longitude!);
@@ -179,6 +247,7 @@ class _GeofenceEditorScreenState extends ConsumerState<GeofenceEditorScreen> {
       };
 
   Future<void> _save() async {
+    if (_saveBlocked) return;
     if (!_form.currentState!.validate()) return;
     final geometryError = validateGeofenceGeometry(
       circle: _shape == _Shape.circle,
@@ -205,7 +274,11 @@ class _GeofenceEditorScreenState extends ConsumerState<GeofenceEditorScreen> {
       isActive: _isActive,
       alertOnEnter: _alertOnEnter,
       alertOnExit: _alertOnExit,
-      vehicleIds: _vehicleIds.toList(),
+      vehicleIds: geofenceVehicleIdsForSave(
+        isEdit: _isEdit,
+        load: _assignmentsLoad,
+        selected: _vehicleIds,
+      ),
     );
 
     setState(() => _saving = true);
@@ -271,6 +344,42 @@ class _GeofenceEditorScreenState extends ConsumerState<GeofenceEditorScreen> {
     if (picked != null) setState(() => _vehicleIds = picked);
   }
 
+  /// Other coverage (all vehicles / branches / departments / drivers) that
+  /// still monitors the zone when no vehicle is picked.
+  List<String> get _otherCoverage {
+    final g = widget.existing;
+    return g == null
+        ? const []
+        : geofenceCoverageParts(g, context.l10n, includeVehicles: false);
+  }
+
+  bool get _vehiclesWarn => _readOnly
+      ? geofenceIsUnassigned(widget.existing!)
+      : _assignmentsLoad == GeofenceAssignmentsLoad.failed ||
+          (!_loadingAssignments &&
+              _vehicleIds.isEmpty &&
+              _otherCoverage.isEmpty);
+
+  String _vehiclesSubtitle() {
+    final l = context.l10n;
+    if (_readOnly) {
+      final parts = geofenceCoverageParts(widget.existing!, l);
+      return parts.isEmpty ? l.noneSelectedZoneWillNotBe : parts.join(' · ');
+    }
+    if (_loadingAssignments ||
+        (_isEdit && _assignmentsLoad == GeofenceAssignmentsLoad.notStarted)) {
+      return l.loading;
+    }
+    if (_assignmentsLoad == GeofenceAssignmentsLoad.failed) {
+      return l.geofenceAssignmentsNotLoaded;
+    }
+    if (_vehicleIds.isNotEmpty) return l.selected(_vehicleIds.length);
+    final other = _otherCoverage;
+    return other.isEmpty
+        ? l.noneSelectedZoneWillNotBe
+        : l.geofenceAlsoWatches(other.join(' · '));
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.sg;
@@ -291,7 +400,7 @@ class _GeofenceEditorScreenState extends ConsumerState<GeofenceEditorScreen> {
               icon: const Icon(Icons.delete_outline_rounded),
             ),
           TextButton(
-            onPressed: _saving ? null : _save,
+            onPressed: _saving || _saveBlocked ? null : _save,
             child: _saving
                 ? const SizedBox(
                     width: 18,
@@ -311,7 +420,11 @@ class _GeofenceEditorScreenState extends ConsumerState<GeofenceEditorScreen> {
                 GoogleMap(
                   initialCameraPosition:
                       CameraPosition(target: _initialTarget, zoom: 14),
-                  onTap: _onMapTap,
+                  onMapCreated: (c) {
+                    _map = c;
+                    _fitToZone();
+                  },
+                  onTap: _readOnly ? null : _onMapTap,
                   myLocationButtonEnabled: false,
                   mapToolbarEnabled: false,
                   circles: {
@@ -336,6 +449,12 @@ class _GeofenceEditorScreenState extends ConsumerState<GeofenceEditorScreen> {
                       ),
                   },
                   polylines: {
+                    if (_corridorLine.length >= 2)
+                      ...geofenceCorridorPolylines(
+                        id: 'draft',
+                        line: _corridorLine,
+                        color: AppColors.primary,
+                      ),
                     if (_shape == _Shape.polygon && _vertices.length == 2)
                       Polyline(
                         polylineId: const PolylineId('draft-edge'),
@@ -382,7 +501,9 @@ class _GeofenceEditorScreenState extends ConsumerState<GeofenceEditorScreen> {
                         vertical: 8,
                       ),
                       child: Text(
-                        _hint,
+                        _readOnly
+                            ? context.l10n.geofenceCorridorEditOnWeb
+                            : _hint,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(color: p.textSecondary, fontSize: 13),
@@ -405,6 +526,13 @@ class _GeofenceEditorScreenState extends ConsumerState<GeofenceEditorScreen> {
                   16 + MediaQuery.paddingOf(context).bottom,
                 ),
                 children: [
+                  if (_readOnly)
+                    Text(
+                      '${geofenceShapeLabel(widget.existing!, context.l10n)} · '
+                      '${context.l10n.geofenceCorridorEditOnWeb}',
+                      style: const TextStyle(color: AppColors.warning),
+                    ),
+                  if (!_readOnly)
                   SegmentedButton<_Shape>(
                     showSelectedIcon: false,
                     segments: [
@@ -428,21 +556,20 @@ class _GeofenceEditorScreenState extends ConsumerState<GeofenceEditorScreen> {
                     onSelectionChanged: (s) => _setShape(s.first),
                   ),
                   const SizedBox(height: 12),
-                  if (_shape == _Shape.circle) ...[
+                  if (_readOnly)
+                    const SizedBox.shrink()
+                  else if (_shape == _Shape.circle) ...[
                     Text(
                       context.l10n.radiusM(_radius.toStringAsFixed(0)),
                       style: TextStyle(color: p.textSecondary),
                     ),
                     Slider(
-                      value: _radius.clamp(
-                        geofenceMinRadiusMeters,
-                        5000,
-                      ),
-                      min: geofenceMinRadiusMeters,
-                      max: 5000,
-                      divisions: 99,
+                      // Log scale up to the 50 km server cap.
+                      value: geofenceRadiusToSlider(_radius),
                       label: '${_radius.toStringAsFixed(0)} m',
-                      onChanged: (v) => setState(() => _radius = v),
+                      onChanged: (v) => setState(
+                        () => _radius = geofenceSliderToRadius(v),
+                      ),
                     ),
                   ] else
                     Wrap(
@@ -473,6 +600,7 @@ class _GeofenceEditorScreenState extends ConsumerState<GeofenceEditorScreen> {
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: _name,
+                    readOnly: _readOnly,
                     maxLength: 100,
                     decoration: InputDecoration(
                       labelText: context.l10n.zoneName,
@@ -497,7 +625,9 @@ class _GeofenceEditorScreenState extends ConsumerState<GeofenceEditorScreen> {
                           child: Text(trUi(context.l10n, c)),
                         ),
                     ],
-                    onChanged: (v) => setState(() => _category = v ?? _category),
+                    onChanged: _readOnly
+                        ? null
+                        : (v) => setState(() => _category = v ?? _category),
                   ),
                   const SizedBox(height: 12),
                   ListTile(
@@ -505,33 +635,37 @@ class _GeofenceEditorScreenState extends ConsumerState<GeofenceEditorScreen> {
                     leading: const Icon(Icons.directions_car_outlined),
                     title: Text(context.l10n.vehiclesToWatch),
                     subtitle: Text(
-                      _loadingAssignments
-                          ? context.l10n.loading
-                          : _vehicleIds.isEmpty
-                              ? context.l10n.noneSelectedZoneWillNotBe
-                              : context.l10n.selected(_vehicleIds.length),
+                      _vehiclesSubtitle(),
                       style: TextStyle(
-                        color: _vehicleIds.isEmpty && !_loadingAssignments
-                            ? AppColors.warning
-                            : p.textSecondary,
+                        color: _vehiclesWarn ? AppColors.warning : p.textSecondary,
                       ),
                     ),
-                    trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: _loadingAssignments
+                    trailing: Icon(
+                      _assignmentsLoad == GeofenceAssignmentsLoad.failed
+                          ? Icons.refresh_rounded
+                          : Icons.chevron_right_rounded,
+                    ),
+                    onTap: _readOnly || _loadingAssignments
                         ? null
-                        : () => _pickVehicles(vehicles),
+                        : _assignmentsLoad == GeofenceAssignmentsLoad.failed
+                            ? () => unawaited(
+                                  _loadAssignments(widget.existing!.id),
+                                )
+                            : () => _pickVehicles(vehicles),
                   ),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(context.l10n.alertOnEnter),
                     value: _alertOnEnter,
-                    onChanged: (v) => setState(() => _alertOnEnter = v),
+                    onChanged:
+                        _readOnly ? null : (v) => setState(() => _alertOnEnter = v),
                   ),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(context.l10n.alertOnExit),
                     value: _alertOnExit,
-                    onChanged: (v) => setState(() => _alertOnExit = v),
+                    onChanged:
+                        _readOnly ? null : (v) => setState(() => _alertOnExit = v),
                   ),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
@@ -541,11 +675,13 @@ class _GeofenceEditorScreenState extends ConsumerState<GeofenceEditorScreen> {
                       style: TextStyle(color: p.textSecondary),
                     ),
                     value: _isActive,
-                    onChanged: (v) => setState(() => _isActive = v),
+                    onChanged:
+                        _readOnly ? null : (v) => setState(() => _isActive = v),
                   ),
                   const SizedBox(height: 8),
                   TextFormField(
                     controller: _description,
+                    readOnly: _readOnly,
                     maxLength: 500,
                     maxLines: 2,
                     decoration: InputDecoration(

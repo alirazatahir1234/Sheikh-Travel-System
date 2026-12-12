@@ -1,6 +1,6 @@
 /// <reference types="google.maps" />
 import {
-  AfterViewInit, ChangeDetectorRef, Component, ElementRef, NgZone, OnDestroy, OnInit, ViewChild, inject
+  AfterViewInit, ChangeDetectorRef, Component, ElementRef, NgZone, OnDestroy, OnInit, ViewChild, effect, inject, signal
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -47,6 +47,7 @@ import {
   ImportCandidate,
   MAX_IMPORT_ITEMS,
   parseGeofenceFile,
+  resolveImportGroups,
   toCsv,
   toGeoJson,
   toKml
@@ -105,6 +106,7 @@ interface MapFence {
 }
 
 const VEHICLE_REFRESH_MS = 30_000;
+const MAPS_NOT_SET_UP = 'Google Maps is not set up for this site, so the map cannot be shown.';
 const LIST_REFRESH_MS = 60_000;
 
 /** Moves focus into a dialog once Angular has rendered it. */
@@ -248,7 +250,8 @@ export class GeofenceWorkspaceComponent implements OnInit, AfterViewInit, OnDest
   drivers: { id: number; name: string }[] = [];
   recipients: GeofenceRecipientOptions | null = null;
 
-  mapError: string | null = null;
+  /** Why there is no map. A signal: it is set from map callbacks that run outside Angular. */
+  readonly mapError = signal<string | null>(null);
   mapReady = false;
   satellite = false;
   showVehicles = true;
@@ -268,7 +271,10 @@ export class GeofenceWorkspaceComponent implements OnInit, AfterViewInit, OnDest
   importState: {
     fileName: string;
     items: ImportCandidate[];
+    /** The file cannot be imported (unreadable, empty, too many rows). */
     error: string | null;
+    /** The last import attempt failed on the server; Import tries again. */
+    serverError: string | null;
     running: boolean;
     result: { created: number; skipped: { name: string; reason: string }[] } | null;
   } | null = null;
@@ -281,11 +287,33 @@ export class GeofenceWorkspaceComponent implements OnInit, AfterViewInit, OnDest
   private fittedOnce = false;
   private resizeObserver: ResizeObserver | null = null;
   private readonly subs = new Subscription();
+  /** The zone activityDay's default "today" was worked out in. */
+  private activityDayZone = '';
+
+  constructor() {
+    // The company zone comes with branding, possibly after this page opened: keep the default day on the company's
+    // today. A day the user picked stays.
+    effect(() => {
+      const zone = this.time.timeZone();
+      if (!this.activityDayZone || zone === this.activityDayZone) return;
+      const wasDefault = this.activityDay === toZonedDateInput(new Date(), this.activityDayZone);
+      this.activityDayZone = zone;
+      if (!wasDefault) return;
+      this.activityDay = toZonedDateInput(new Date(), zone);
+      if (this.tab === 'activity') this.loadDayActivity();
+    });
+  }
+
+  /** The backend says the Alerts module is off for this company (undefined: an older API, treated as on). */
+  get alertsModuleOff(): boolean {
+    return this.summary?.alertsModuleEnabled === false;
+  }
 
   ngOnInit(): void {
     const selected = Number(this.route.snapshot.queryParamMap.get('selected'));
     if (Number.isFinite(selected) && selected > 0) this.selectedId = selected;
-    this.activityDay = toZonedDateInput(new Date(), this.time.timeZone());
+    this.activityDayZone = this.time.timeZone();
+    this.activityDay = toZonedDateInput(new Date(), this.activityDayZone);
     this.load();
     this.loadLookups();
     // Timers tick outside Angular so the page counts as stable between refreshes; each refresh re-enters the zone.
@@ -298,6 +326,10 @@ export class GeofenceWorkspaceComponent implements OnInit, AfterViewInit, OnDest
   }
 
   ngAfterViewInit(): void {
+    if (!this.mapsLoader.isConfigured) {
+      this.mapError.set(MAPS_NOT_SET_UP);
+      return;
+    }
     this.zone.runOutsideAngular(() => {
       setTimeout(() => void this.initMap(), 0);
     });
@@ -714,7 +746,8 @@ export class GeofenceWorkspaceComponent implements OnInit, AfterViewInit, OnDest
     }
     file.text().then(text => this.zone.run(() => {
       const parsed = parseGeofenceFile(file.name, text);
-      this.importState = { fileName: file.name, items: parsed.items, error: parsed.error, running: false, result: null };
+      resolveImportGroups(parsed.items, this.groups);
+      this.importState = { fileName: file.name, items: parsed.items, error: parsed.error, serverError: null, running: false, result: null };
     })).catch(() => this.zone.run(() => this.toast.error('The file could not be read.')));
   }
 
@@ -727,6 +760,7 @@ export class GeofenceWorkspaceComponent implements OnInit, AfterViewInit, OnDest
     const items = this.importReady;
     if (!state || !items.length || state.running || state.error) return;
     state.running = true;
+    state.serverError = null;
     this.subs.add(this.api.import(items.map(i => i.payload!)).subscribe({
       next: r => {
         state.running = false;
@@ -735,7 +769,7 @@ export class GeofenceWorkspaceComponent implements OnInit, AfterViewInit, OnDest
       },
       error: err => {
         state.running = false;
-        state.error = apiErrorMessage(err, 'The import failed. Nothing was created.');
+        state.serverError = apiErrorMessage(err, 'The import failed. Nothing was created.');
       }
     }));
   }
@@ -768,10 +802,10 @@ export class GeofenceWorkspaceComponent implements OnInit, AfterViewInit, OnDest
   private async initMap(): Promise<void> {
     if (!this.mapEl?.nativeElement || this.map) return;
     if (!this.mapsLoader.isConfigured) {
-      this.mapError = 'Google Maps is not set up for this site, so the map cannot be shown.';
+      this.zone.run(() => this.mapError.set(MAPS_NOT_SET_UP));
       return;
     }
-    this.subs.add(this.mapsLoader.authFailures$.subscribe(msg => this.zone.run(() => (this.mapError = msg))));
+    this.subs.add(this.mapsLoader.authFailures$.subscribe(msg => this.zone.run(() => this.mapError.set(msg))));
     try {
       const ok = await this.mapsLoader.load();
       if (!ok) throw new Error(this.mapsLoader.failureMessage || 'Google Maps failed to load.');
@@ -781,7 +815,7 @@ export class GeofenceWorkspaceComponent implements OnInit, AfterViewInit, OnDest
       ]);
       if (this.mapsLoader.authFailed) throw new Error(this.mapsLoader.failureMessage || 'Google Maps rejected the key.');
     } catch (err) {
-      this.zone.run(() => (this.mapError = err instanceof Error ? err.message : 'Google Maps failed to load.'));
+      this.zone.run(() => this.mapError.set(err instanceof Error ? err.message : 'Google Maps failed to load.'));
       return;
     }
 
@@ -833,7 +867,7 @@ export class GeofenceWorkspaceComponent implements OnInit, AfterViewInit, OnDest
         this.tool = 'select';
         return;
       }
-      this.drawTool?.start(tool);
+      this.drawTool?.start(tool, { dragToSize: true });
     }
     this.renderFences();
   }

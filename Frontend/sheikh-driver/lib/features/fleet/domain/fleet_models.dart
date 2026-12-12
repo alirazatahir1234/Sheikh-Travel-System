@@ -1449,6 +1449,11 @@ class GpsGeofenceItem {
     this.assignedVehicleCount = 0,
     this.alertOnEnter = false,
     this.alertOnExit = false,
+    this.appliesToAll = false,
+    this.driverCount = 0,
+    this.branchCount = 0,
+    this.departmentCount = 0,
+    this.corridorWidthMeters,
   });
 
   final int id;
@@ -1468,6 +1473,22 @@ class GpsGeofenceItem {
   final bool alertOnEnter;
   final bool alertOnExit;
 
+  /// Zone watches every vehicle of the company (set on the web).
+  final bool appliesToAll;
+
+  /// Driver / branch / department assignments (0 when the API omits them).
+  final int driverCount;
+  final int branchCount;
+  final int departmentCount;
+
+  /// Full corridor width; the server treats a point as inside when it is
+  /// within half of this from the centre line.
+  final double? corridorWidthMeters;
+
+  /// LineString route with a width — drawn and checked as a line, never
+  /// converted to a polygon.
+  bool get isCorridor => areaType.toLowerCase().contains('corridor');
+
   /// ERP geofences tagged as parking zones (category or name).
   bool get isParkingZone {
     final c = (category ?? '').trim().toLowerCase();
@@ -1478,12 +1499,14 @@ class GpsGeofenceItem {
   bool get isCircle {
     final t = areaType.toLowerCase();
     if (t.contains('polygon') || t.contains('rectangle')) return false;
+    if (t.contains('corridor')) return false;
     if (t.contains('circle')) return true;
     return geoJson == null || geoJson!.trim().isEmpty;
   }
 
   bool get isPolygon {
     final t = areaType.toLowerCase();
+    if (t.contains('corridor')) return false;
     return t.contains('polygon') ||
         t.contains('rectangle') ||
         (geoJson != null && geoJson!.trim().isNotEmpty && !isCircle);
@@ -1507,6 +1530,11 @@ class GpsGeofenceItem {
       assignedVehicleCount: json['assignedVehicleCount'] as int? ?? 0,
       alertOnEnter: json['alertOnEnter'] as bool? ?? false,
       alertOnExit: json['alertOnExit'] as bool? ?? false,
+      appliesToAll: json['appliesToAll'] as bool? ?? false,
+      driverCount: (json['driverCount'] as num?)?.toInt() ?? 0,
+      branchCount: (json['branchCount'] as num?)?.toInt() ?? 0,
+      departmentCount: (json['departmentCount'] as num?)?.toInt() ?? 0,
+      corridorWidthMeters: (json['corridorWidthMeters'] as num?)?.toDouble(),
     );
   }
 }

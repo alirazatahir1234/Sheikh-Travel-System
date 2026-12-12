@@ -328,9 +328,27 @@ export interface DrawToolOptions {
 /** Default circle radius when the map is clicked without dragging. */
 export const DEFAULT_DRAWN_RADIUS_M = 250;
 
+/** How a drawing starts. */
+export interface DrawStartOptions {
+  /**
+   * Circle only: a press-and-drag on the map sizes the circle. Only when the user picked the circle tool; otherwise
+   * the map keeps panning and a click places a circle of DEFAULT_DRAWN_RADIUS_M, resized with its handles.
+   */
+  dragToSize?: boolean;
+}
+
+/** True when a key press belongs to a text box, a select or other editable content rather than to the map. */
+export function isTypingTarget(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  if (!el || typeof el.tagName !== 'string') return false;
+  const tag = el.tagName.toUpperCase();
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!el.isContentEditable;
+}
+
 /**
- * Click-to-draw for all four shapes. Polygon and rectangle use the shared GmapShapeDrawer; a circle is a click (or a
- * press-and-drag to size it); a corridor is clicks along the route, finished with a double-click or Enter.
+ * Click-to-draw for all four shapes. Polygon and rectangle use the shared GmapShapeDrawer; a circle is a click (or,
+ * when the circle tool was picked, a press-and-drag to size it); a corridor is clicks along the route, finished with
+ * a double-click or Enter.
  */
 export class GeofenceDrawTool {
   private mode: GeofenceAreaType | null = null;
@@ -339,9 +357,12 @@ export class GeofenceDrawTool {
   private preview: google.maps.Polyline | google.maps.Circle | null = null;
   private band: google.maps.Polyline | null = null;
   private line: LatLng[] = [];
+  /** Ends a circle drag when the button is released outside the map. */
+  private docMouseUp: (() => void) | null = null;
   private readonly keyHandler = (e: KeyboardEvent) => {
     if (this.mode !== 'corridor') return;
-    if (e.key === 'Enter') this.finishCorridor();
+    // Enter in a form field (name, search, radius…) belongs to that field, not to the corridor being drawn.
+    if (e.key === 'Enter' && !isTypingTarget(e.target)) this.finishCorridor();
     if (e.key === 'Escape') this.cancel();
   };
 
@@ -363,7 +384,7 @@ export class GeofenceDrawTool {
     return this.mode;
   }
 
-  start(mode: GeofenceAreaType): void {
+  start(mode: GeofenceAreaType, options: DrawStartOptions = {}): void {
     this.cancel();
     this.mode = mode;
     if (mode === 'polygon' || mode === 'rectangle') {
@@ -374,7 +395,7 @@ export class GeofenceDrawTool {
       return;
     }
     this.opts.map.setOptions({ draggableCursor: 'crosshair', disableDoubleClickZoom: true });
-    if (mode === 'circle') this.bindCircle();
+    if (mode === 'circle') this.bindCircle(!!options.dragToSize);
     else this.bindCorridor();
   }
 
@@ -398,16 +419,40 @@ export class GeofenceDrawTool {
     this.band = null;
     this.line = [];
     document.removeEventListener('keydown', this.keyHandler);
+    if (this.docMouseUp) document.removeEventListener('mouseup', this.docMouseUp);
+    this.docMouseUp = null;
     this.opts.map.setOptions({ draggableCursor: undefined, disableDoubleClickZoom: false, draggable: true, gestureHandling: 'greedy' });
   }
 
-  private bindCircle(): void {
+  private bindCircle(dragToSize: boolean): void {
     const map = this.opts.map;
-    this.opts.onHint?.('Click the map to place the circle, or press and drag to size it.');
-    let center: google.maps.LatLng | null = null;
+    const place = (center: LatLng, radius: number) => {
+      const shape: GeofenceShape = { areaType: 'circle', center, radiusMeters: radius };
+      this.clear();
+      this.mode = null;
+      this.opts.onComplete(shape);
+    };
+    if (!dragToSize) {
+      // The map keeps panning: Google fires "click" only when the press did not drag.
+      this.opts.onHint?.('Click the map to place the circle, then drag its handles to resize it.');
+      this.listeners.push(map.addListener('click', (e: google.maps.MapMouseEvent) => {
+        if (e.latLng) place(ll(e.latLng), DEFAULT_DRAWN_RADIUS_M);
+      }));
+      return;
+    }
+    this.opts.onHint?.('Press and drag on the map to size the circle, or click to place it.');
+    let center: LatLng | null = null;
+    let radius = 0;
+    const finish = () => {
+      if (!center) return;
+      const c = center;
+      center = null;
+      place(c, radius >= MIN_CIRCLE_RADIUS_M ? Math.round(radius) : DEFAULT_DRAWN_RADIUS_M);
+    };
     this.listeners.push(map.addListener('mousedown', (e: google.maps.MapMouseEvent) => {
-      if (!e.latLng) return;
-      center = e.latLng;
+      if (!e.latLng || center) return;
+      center = ll(e.latLng);
+      radius = 0;
       map.setOptions({ draggable: false, gestureHandling: 'none' });
       this.preview = new google.maps.Circle({
         map, center, radius: 1, fillColor: this.opts.color(), fillOpacity: 0.18, strokeColor: this.opts.color(), strokeWeight: 2, clickable: false
@@ -415,19 +460,17 @@ export class GeofenceDrawTool {
     }));
     this.listeners.push(map.addListener('mousemove', (e: google.maps.MapMouseEvent) => {
       if (!center || !e.latLng || !(this.preview instanceof google.maps.Circle)) return;
-      const r = haversineMeters(ll(center), ll(e.latLng));
-      this.preview.setRadius(r);
-      this.opts.onHint?.(`Radius ${formatDistance(r)}`);
+      radius = haversineMeters(center, ll(e.latLng));
+      this.preview.setRadius(radius);
+      this.opts.onHint?.(`Radius ${formatDistance(radius)}`);
     }));
     this.listeners.push(map.addListener('mouseup', (e: google.maps.MapMouseEvent) => {
-      if (!center) return;
-      const dragged = e.latLng ? haversineMeters(ll(center), ll(e.latLng)) : 0;
-      const radius = dragged >= MIN_CIRCLE_RADIUS_M ? Math.round(dragged) : DEFAULT_DRAWN_RADIUS_M;
-      const shape: GeofenceShape = { areaType: 'circle', center: ll(center), radiusMeters: radius };
-      this.clear();
-      this.mode = null;
-      this.opts.onComplete(shape);
+      if (center && e.latLng) radius = haversineMeters(center, ll(e.latLng));
+      finish();
     }));
+    // Released outside the map: finish with the last size, so panning and gestures always come back.
+    this.docMouseUp = () => finish();
+    document.addEventListener('mouseup', this.docMouseUp);
   }
 
   private bindCorridor(): void {

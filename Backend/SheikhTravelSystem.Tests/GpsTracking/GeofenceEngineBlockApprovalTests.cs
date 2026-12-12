@@ -35,7 +35,7 @@ public class GeofenceEngineBlockApprovalTests
     {
         var body = MethodBody(
             "SheikhTravelSystem.Infrastructure/Services/Gps/GpsAutomatedCommandService.cs",
-            "public async Task<ApiResponse<int>> QueueForApprovalAsync(");
+            "private async Task<ApiResponse<int>> QueueForApprovalCoreAsync(");
 
         body.Should().Contain("N'PendingApproval', N'Pending'");
         body.Should().NotContain("transportRouter", "nothing reaches the device until a manager approves");

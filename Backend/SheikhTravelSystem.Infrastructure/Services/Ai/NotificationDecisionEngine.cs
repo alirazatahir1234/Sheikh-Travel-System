@@ -65,7 +65,9 @@ public sealed class NotificationDecisionEngine(
         var priority = Math.Max(request.SuggestedPriority ?? InferPriority(request.EventType), minPriority);
 
         var channels = ParseChannels(rule?.ChannelsJson, request.RequestedChannels, priority);
-        var cooldownKey = $"ai:cd:{tenantId}:{request.EventType}:{request.ReferenceId ?? 0}";
+        var cooldownKey = string.IsNullOrWhiteSpace(request.CooldownScope)
+            ? $"ai:cd:{tenantId}:{request.EventType}:{request.ReferenceId ?? 0}"
+            : $"ai:cd:{tenantId}:{request.EventType}:{request.ReferenceId ?? 0}:{request.CooldownScope}";
 
         if (cooldownMinutes > 0)
         {
@@ -199,7 +201,9 @@ public sealed class NotificationDecisionEngine(
                     continue;
 
                 var templateKey = TemplateFor(request.EventType);
-                if (await AlreadyDispatchedAsync(
+                // A scoped request (one geofence) is deduplicated by its caller and by the scoped cooldown key; the
+                // per-vehicle history check would swallow the second zone's alert.
+                if (string.IsNullOrWhiteSpace(request.CooldownScope) && await AlreadyDispatchedAsync(
                         userId, tid, request.ReferenceId, templateKey, request.Title, channel,
                         DefaultCooldown(request.EventType), cancellationToken))
                 {

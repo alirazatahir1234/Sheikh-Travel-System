@@ -53,7 +53,8 @@ public sealed class GeofenceAlertNotifier(
                 TenantId: notice.TenantId,
                 SuggestedPriority: notice.Priority,
                 RequestedChannels: channels,
-                TargetUserIds: recipients.Count > 0 ? recipients : null), cancellationToken);
+                TargetUserIds: recipients.Count > 0 ? recipients : null,
+                CooldownScope: $"g{notice.GeofenceId}"), cancellationToken);
         }
 
         if (!chosen.Contains(GeofenceNotifyChannels.DriverPush) || notice.DriverId is not int driverId)
@@ -86,6 +87,7 @@ public sealed class GeofenceAlertNotifier(
             TenantId: notice.TenantId,
             TargetUserId: userId,
             SuggestedPriority: notice.Priority,
-            RequestedChannels: [NotificationChannels.Push]), cancellationToken);
+            RequestedChannels: [NotificationChannels.Push],
+            CooldownScope: $"g{notice.GeofenceId}"), cancellationToken);
     }
 }

@@ -8241,6 +8241,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Stop'**
   String get stop;
+
+  /// No description provided for @geofenceCorridor.
+  ///
+  /// In en, this message translates to:
+  /// **'Corridor'**
+  String get geofenceCorridor;
+
+  /// No description provided for @geofenceInsideCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} inside'**
+  String geofenceInsideCount(int count);
+
+  /// No description provided for @geofencePositionAge.
+  ///
+  /// In en, this message translates to:
+  /// **'pos {age}'**
+  String geofencePositionAge(String age);
+
+  /// No description provided for @geofenceUpdatedAge.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated {age}'**
+  String geofenceUpdatedAge(String age);
+
+  /// No description provided for @geofencePositionFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Position {age}'**
+  String geofencePositionFull(String age);
+
+  /// No description provided for @geofenceInsideZones.
+  ///
+  /// In en, this message translates to:
+  /// **'Inside {zones} · {fresh}'**
+  String geofenceInsideZones(String zones, String fresh);
+
+  /// No description provided for @geofenceInsideStale.
+  ///
+  /// In en, this message translates to:
+  /// **'Inside · stale'**
+  String get geofenceInsideStale;
+
+  /// No description provided for @geofenceAlertsEnterExit.
+  ///
+  /// In en, this message translates to:
+  /// **'enter & exit'**
+  String get geofenceAlertsEnterExit;
+
+  /// No description provided for @geofenceAlertsEnter.
+  ///
+  /// In en, this message translates to:
+  /// **'enter'**
+  String get geofenceAlertsEnter;
+
+  /// No description provided for @geofenceAlertsExit.
+  ///
+  /// In en, this message translates to:
+  /// **'exit'**
+  String get geofenceAlertsExit;
+
+  /// No description provided for @geofenceNoPosition.
+  ///
+  /// In en, this message translates to:
+  /// **'no position'**
+  String get geofenceNoPosition;
+
+  /// No description provided for @geofenceAssignmentsNotLoaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Vehicle assignments could not be loaded — they will be kept as they are. Tap to retry.'**
+  String get geofenceAssignmentsNotLoaded;
+
+  /// No description provided for @geofenceCorridorEditOnWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'Corridor zones can be edited on the web.'**
+  String get geofenceCorridorEditOnWeb;
+
+  /// No description provided for @geofencePickCompanyFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a company first'**
+  String get geofencePickCompanyFirst;
+
+  /// No description provided for @geofenceCoverageAllVehicles.
+  ///
+  /// In en, this message translates to:
+  /// **'All vehicles'**
+  String get geofenceCoverageAllVehicles;
+
+  /// No description provided for @geofenceCoverageVehicles.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 vehicle} other{{count} vehicles}}'**
+  String geofenceCoverageVehicles(int count);
+
+  /// No description provided for @geofenceCoverageBranches.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 branch} other{{count} branches}}'**
+  String geofenceCoverageBranches(int count);
+
+  /// No description provided for @geofenceCoverageDepartments.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 department} other{{count} departments}}'**
+  String geofenceCoverageDepartments(int count);
+
+  /// No description provided for @geofenceCoverageDrivers.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 driver} other{{count} drivers}}'**
+  String geofenceCoverageDrivers(int count);
+
+  /// No description provided for @geofenceDriverAssignment.
+  ///
+  /// In en, this message translates to:
+  /// **'Driver assignment'**
+  String get geofenceDriverAssignment;
+
+  /// No description provided for @geofenceAlsoWatches.
+  ///
+  /// In en, this message translates to:
+  /// **'None selected — zone also watches: {coverage}'**
+  String geofenceAlsoWatches(String coverage);
 }
 
 class _AppLocalizationsDelegate

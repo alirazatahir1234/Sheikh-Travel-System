@@ -14,6 +14,16 @@ public interface ITenantContext
 
     void SetTenant(int tenantId, string? slug = null);
 
+    /// <summary>
+    /// Puts back a tenant captured earlier (null = none). Used by services that borrow the context inside a scope
+    /// shared by many companies (e.g. the tracker sync), so the next company's work does not run as this one.
+    /// </summary>
+    void RestoreTenant(int? tenantId, string? slug)
+    {
+        if (tenantId is int id)
+            SetTenant(id, slug);
+    }
+
     /// <summary>Marks the request as platform cross-tenant (optional working tenant may still be set).</summary>
     void SetCrossTenantBypass(bool enabled);
 

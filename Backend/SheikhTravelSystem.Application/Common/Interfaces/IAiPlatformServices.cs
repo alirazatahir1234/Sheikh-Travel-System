@@ -16,7 +16,12 @@ public record NotificationDecisionRequest(
     bool Broadcast = false,
     bool RequireEscalation = false,
     /// <summary>Explicit recipients (e.g. a geofence's chosen roles and users); caller filters them to the tenant.</summary>
-    IReadOnlyList<int>? TargetUserIds = null);
+    IReadOnlyList<int>? TargetUserIds = null,
+    /// <summary>
+    /// Narrows the cooldown below event type + reference (e.g. "g12" for geofence 12), so the same vehicle entering
+    /// two zones within the cooldown still notifies twice. The caller then owns duplicate suppression.
+    /// </summary>
+    string? CooldownScope = null);
 
 public record NotificationDecisionResult(
     bool ShouldNotify,

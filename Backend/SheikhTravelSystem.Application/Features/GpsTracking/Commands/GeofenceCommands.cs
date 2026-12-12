@@ -37,8 +37,15 @@ public class CreateGeofenceCommandHandler(IGpsTrackingRepository gpsTrackingRepo
         if (result.Success && result.Data > 0)
         {
             var dto = request.Geofence;
+            // A new zone alerts on entry and exit unless the caller says otherwise (as the workspace editor does);
+            // before, a create without the flags made a zone that could never alert.
+            var flagsGiven = dto.AlertOnEnter.HasValue || dto.AlertOnExit.HasValue;
             await gpsTrackingRepository.ApplyGeofenceMonitoringAsync(
-                result.Data, dto.AlertOnEnter, dto.AlertOnExit, dto.VehicleIds, cancellationToken);
+                result.Data,
+                flagsGiven ? dto.AlertOnEnter : true,
+                flagsGiven ? dto.AlertOnExit : true,
+                dto.VehicleIds,
+                cancellationToken);
         }
         return result;
     }

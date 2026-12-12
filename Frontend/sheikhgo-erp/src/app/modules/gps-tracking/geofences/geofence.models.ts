@@ -176,6 +176,8 @@ export interface GeofenceSummary {
   notArrivedToday: number;
   /** Average of completed visits that ended in the last 7 days; null when there were none. */
   avgMinutesOnSiteLast7Days?: number | null;
+  /** False when the company's Alerts module is off, so entry/exit alerts are not sent. Missing (older API): on. */
+  alertsModuleEnabled?: boolean;
 }
 
 export interface GeofenceInsideVehicle {

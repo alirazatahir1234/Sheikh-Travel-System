@@ -1,6 +1,6 @@
 import { fakeAsync, tick } from '@angular/core/testing';
 import { Observable, Subject, of, throwError } from 'rxjs';
-import { PLACE_SEARCH_DEBOUNCE_MS, convertShape, placeBounds, placeSuggestions, shapeAt } from './geofence-editor.component';
+import { GeofenceEditorComponent, PLACE_SEARCH_DEBOUNCE_MS, PlaceSearchResult, convertShape, placeBounds, placeSuggestions, shapeAt } from './geofence-editor.component';
 import { GeofenceShape } from '../geofence.models';
 import { shapeMetrics } from '../geofence-geometry.util';
 import { PlaceSuggestion } from '../../../../core/services/place-search.service';
@@ -53,7 +53,7 @@ describe('geofence editor place search', () => {
 
   function typing(search: (text: string) => Observable<PlaceSuggestion[]>) {
     const query$ = new Subject<string>();
-    const shown: (PlaceSuggestion[] | null)[] = [];
+    const shown: (PlaceSearchResult | null)[] = [];
     const sub = placeSuggestions(query$, search).subscribe(r => shown.push(r));
     return { query$, shown, sub };
   }
@@ -72,11 +72,13 @@ describe('geofence editor place search', () => {
     expect(searched).toEqual([]);
     tick(1);
     expect(searched).toEqual(['Laho']);
-    expect(shown).toEqual([[LAHORE]]);
+    expect(shown[shown.length - 1]).toEqual({ places: [LAHORE], failed: false });
 
+    const before = shown.length;
     query$.next('Laho ');
     tick(PLACE_SEARCH_DEBOUNCE_MS);
     expect(searched).toEqual(['Laho']);
+    expect(shown.length).toBe(before);
     sub.unsubscribe();
   }));
 
@@ -97,7 +99,7 @@ describe('geofence editor place search', () => {
     sub.unsubscribe();
   }));
 
-  it('drops an older search when newer text arrives, and shows no places when the search fails', fakeAsync(() => {
+  it('drops an older search when newer text arrives, and says the search failed rather than "no places"', fakeAsync(() => {
     const slow = new Subject<PlaceSuggestion[]>();
     const { query$, shown, sub } = typing(text =>
       text === 'Gulberg' ? slow : text === 'Broken' ? throwError(() => new Error('429')) : of([LAHORE]));
@@ -107,13 +109,48 @@ describe('geofence editor place search', () => {
     query$.next('Lahore');
     tick(PLACE_SEARCH_DEBOUNCE_MS);
     slow.next([{ label: 'Gulberg, Lahore', lat: 31.51, lng: 74.35 }]);
-    expect(shown).toEqual([[LAHORE]]);
+    expect(shown.filter(r => r)).toEqual([{ places: [LAHORE], failed: false }]);
 
     query$.next('Broken');
     tick(PLACE_SEARCH_DEBOUNCE_MS);
-    expect(shown).toEqual([[LAHORE], []]);
+    expect(shown[shown.length - 1]).toEqual({ places: [], failed: true });
     sub.unsubscribe();
   }));
+
+  it('empties the list as soon as the text changes, so Enter cannot pick a place from the previous search', fakeAsync(() => {
+    const pending = new Subject<PlaceSuggestion[]>();
+    const { query$, shown, sub } = typing(text => (text === 'Lahore' ? of([LAHORE]) : pending));
+
+    query$.next('Lahore');
+    tick(PLACE_SEARCH_DEBOUNCE_MS);
+    expect(shown[shown.length - 1]).toEqual({ places: [LAHORE], failed: false });
+
+    query$.next('Gujranwala');
+    // Before the debounce ends …
+    expect(shown[shown.length - 1]).toBeNull();
+    tick(PLACE_SEARCH_DEBOUNCE_MS);
+    // … and while Geoapify has not answered yet.
+    expect(shown[shown.length - 1]).toBeNull();
+    pending.next([{ label: 'Gujranwala, Punjab', lat: 32.16, lng: 74.19 }]);
+    expect(shown[shown.length - 1]).toEqual({ places: [{ label: 'Gujranwala, Punjab', lat: 32.16, lng: 74.19 }], failed: false });
+
+    // A pasted "lat, lng" lists nothing at all.
+    query$.next('31.52, 74.35');
+    expect(shown[shown.length - 1]).toBeNull();
+    tick(PLACE_SEARCH_DEBOUNCE_MS);
+    expect(shown[shown.length - 1]).toBeNull();
+    sub.unsubscribe();
+  }));
+
+  it('does not let a stale suggestion override a pasted "lat, lng"', () => {
+    const page = { placeQueryText: '31.52, 74.35', goTo: jasmine.createSpy('goTo'), markDirty: jasmine.createSpy('markDirty') };
+    GeofenceEditorComponent.prototype.onPlaceSuggestion.call(page as never, LAHORE);
+    expect(page.goTo).not.toHaveBeenCalled();
+
+    page.placeQueryText = 'Lahore';
+    GeofenceEditorComponent.prototype.onPlaceSuggestion.call(page as never, LAHORE);
+    expect(page.goTo).toHaveBeenCalledWith({ lat: LAHORE.lat, lng: LAHORE.lng }, placeBounds(LAHORE));
+  });
 
   it('fits the map to a town, but shows a shop or a short street like a point', () => {
     expect(placeBounds(LAHORE)).toEqual({ minLat: 31.3, maxLat: 31.7, minLng: 74.1, maxLng: 74.6 });

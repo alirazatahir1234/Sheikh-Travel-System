@@ -35,6 +35,32 @@ function haversineMeters(a: google.maps.LatLng, b: google.maps.LatLng): number {
   return 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
+/** Screen pixels within which a second click counts as the same corner (the two clicks of a double-click). */
+export const DUPLICATE_CORNER_PX = 6;
+
+/** Ground metres per screen pixel at a latitude and zoom (Web Mercator). */
+function metersPerPixel(lat: number, zoom: number): number {
+  return (156_543.033_92 * Math.cos((lat * Math.PI) / 180)) / 2 ** zoom;
+}
+
+/**
+ * Drops corners that repeat the one before them (within `toleranceMeters`), and a last corner that repeats the
+ * first. A double-click fires two clicks before "dblclick", which would otherwise add the final corner twice.
+ */
+export function dedupeCorners<T>(
+  path: readonly T[],
+  toleranceMeters: number,
+  distance: (a: T, b: T) => number
+): T[] {
+  const out: T[] = [];
+  for (const p of path) {
+    if (out.length && distance(out[out.length - 1], p) <= toleranceMeters) continue;
+    out.push(p);
+  }
+  while (out.length > 1 && distance(out[0], out[out.length - 1]) <= toleranceMeters) out.pop();
+  return out;
+}
+
 /**
  * Interactive polygon (click vertices) + rectangle (click-drag) drawer.
  * Circle drafts are created by the host via ensureDefaultDraftCircle — not here.
@@ -48,6 +74,7 @@ export class GmapShapeDrawer {
   private rectStart: google.maps.LatLng | null = null;
   private rectPreview: google.maps.Rectangle | null = null;
   private drawing = false;
+  private zoomRestoreTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(private readonly opts: GmapShapeDrawerOptions) {}
 
@@ -67,7 +94,9 @@ export class GmapShapeDrawer {
       this.opts.onLockedAttempt?.();
       return;
     }
-    this.opts.map.setOptions({ draggableCursor: 'crosshair' });
+    // Double-click finishes a polygon; it must not zoom the map while drawing.
+    this.cancelZoomRestore();
+    this.opts.map.setOptions({ draggableCursor: 'crosshair', disableDoubleClickZoom: true });
     if (mode === 'polygon') this.bindPolygon();
     else if (mode === 'rectangle') this.bindRectangle();
   }
@@ -81,6 +110,30 @@ export class GmapShapeDrawer {
 
   destroy(): void {
     this.cancel();
+    this.cancelZoomRestore();
+    this.opts.map.setOptions({ disableDoubleClickZoom: false });
+  }
+
+  /** Corner tolerance in metres: a few screen pixels at the map's zoom. */
+  private duplicateToleranceMeters(at: google.maps.LatLng): number {
+    return DUPLICATE_CORNER_PX * metersPerPixel(at.lat(), this.opts.map.getZoom() ?? 15);
+  }
+
+  private cancelZoomRestore(): void {
+    if (this.zoomRestoreTimer) clearTimeout(this.zoomRestoreTimer);
+    this.zoomRestoreTimer = null;
+  }
+
+  /**
+   * Gives double-click zoom back once drawing stops. Deferred, so the very double-click that finished a polygon
+   * does not zoom the map on its way out.
+   */
+  private restoreDoubleClickZoomSoon(): void {
+    this.cancelZoomRestore();
+    this.zoomRestoreTimer = setTimeout(() => {
+      this.zoomRestoreTimer = null;
+      if (this.mode !== 'polygon' && this.mode !== 'rectangle') this.opts.map.setOptions({ disableDoubleClickZoom: false });
+    }, 400);
   }
 
   private bindPolygon(): void {
@@ -119,6 +172,10 @@ export class GmapShapeDrawer {
       }
     }
 
+    // The second click of a double-click lands on the corner just added.
+    const n = this.polyPath.getLength();
+    if (n && haversineMeters(this.polyPath.getAt(n - 1), latLng) <= this.duplicateToleranceMeters(latLng)) return;
+
     this.polyPath.push(latLng);
     if (google.maps.marker?.AdvancedMarkerElement) {
       const isFirst = this.polyPath.getLength() === 1;
@@ -153,7 +210,10 @@ export class GmapShapeDrawer {
 
   private finishPolygon(): void {
     if (!this.polyPath || this.polyPath.getLength() < 3) return;
-    const path = this.polyPath.getArray().map(ll => ({ lat: ll.lat(), lng: ll.lng() }));
+    const corners = this.polyPath.getArray();
+    const tolerance = this.duplicateToleranceMeters(corners[0]);
+    const path = dedupeCorners(corners, tolerance, haversineMeters).map(ll => ({ lat: ll.lat(), lng: ll.lng() }));
+    if (path.length < 3) return;
     this.clearInteraction(true);
     this.mode = '';
     this.opts.map.setOptions({ draggableCursor: undefined });
@@ -230,6 +290,7 @@ export class GmapShapeDrawer {
     this.rectStart = null;
     this.drawing = false;
     this.opts.map.setOptions({ draggable: true, gestureHandling: 'greedy' });
+    this.restoreDoubleClickZoomSoon();
   }
 }
 

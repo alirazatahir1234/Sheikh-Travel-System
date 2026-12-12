@@ -327,13 +327,13 @@
         <div class="ge-map__search">
           <input class="in" type="search" aria-label="Search place on map" placeholder="Search place or paste lat, lng"
                  autocomplete="off" [matAutocomplete]="placeAuto" [matAutocompleteDisabled]="placeSearchUnavailable"
-                 (input)="placeQuery$.next($any($event.target).value)"
+                 (input)="onPlaceInput($any($event.target).value)"
                  (keydown.enter)="onSearchEnter($any($event.target).value)">
           <mat-autocomplete #placeAuto="matAutocomplete" autoActiveFirstOption [displayWith]="placeLabel"
                             (optionSelected)="onPlaceSuggestion($event.option.value)">
-            <ng-container *ngIf="placeResults$ | async as places">
-              <mat-option *ngFor="let place of places" class="ge-place" [value]="place">{{ place.label }}</mat-option>
-              <mat-option *ngIf="!places.length" class="ge-place" disabled>No places found</mat-option>
+            <ng-container *ngIf="placeResults$ | async as result">
+              <mat-option *ngFor="let place of result.places" class="ge-place" [value]="place">{{ place.label }}</mat-option>
+              <mat-option *ngIf="!result.places.length" class="ge-place" disabled>{{ result.failed ? 'Place search is unavailable' : 'No places found' }}</mat-option>
               <div class="ge-place-credit">
                 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>
                 | Powered by <a href="https://www.geoapify.com/" target="_blank" rel="noopener">Geoapify</a>

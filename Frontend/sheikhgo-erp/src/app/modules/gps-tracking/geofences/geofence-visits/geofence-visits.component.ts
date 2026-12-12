@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, effect, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
@@ -115,6 +115,17 @@ export function daySpan(from: string, to: string): number {
   return Number.isFinite(a) && Number.isFinite(b) ? Math.round((b - a) / 86_400_000) : NaN;
 }
 
+/** The page to show: a page past the last one (an old link, or rows deleted since) becomes the last page. */
+export function clampPage(page: number, total: number, pageSize: number): number {
+  const last = Math.max(1, Math.ceil(Math.max(0, total) / pageSize));
+  return Math.min(last, Math.max(1, Math.floor(page) || 1));
+}
+
+/** The report's default dates: the last seven days, today included, in the company's zone. */
+export function defaultRange(zone: string, now = new Date()): { from: string; to: string } {
+  return { from: toZonedDateInput(zonedAddDays(now, -6, zone), zone), to: toZonedDateInput(now, zone) };
+}
+
 /** Short zone name for the date filter, e.g. "GMT+5". */
 export function zoneShortName(zone: string): string {
   try {
@@ -180,9 +191,42 @@ export class GeofenceVisitsComponent implements OnInit, OnDestroy {
 
   vehiclePickerOpen = false;
   vehicleSearch = '';
-  readonly zone = this.time.timeZone();
-  readonly zoneLabel = zoneShortName(this.zone);
-  readonly today = toZonedDateInput(new Date(), this.zone);
+  /** Company zone; follows branding, which can arrive after the page opened. */
+  private readonly zoneSignal = computed(() => this.time.timeZone());
+  private readonly zoneLabelSignal = computed(() => zoneShortName(this.zoneSignal()));
+  /** The dates were not in the link: they follow the company's "today" until the user picks some. */
+  private datesDefaulted = false;
+  private datesZone = '';
+
+  get zone(): string {
+    return this.zoneSignal();
+  }
+
+  get zoneLabel(): string {
+    return this.zoneLabelSignal();
+  }
+
+  get today(): string {
+    return toZonedDateInput(new Date(), this.zone);
+  }
+
+  constructor() {
+    // Branding (company time zone) can land after the first load: move default dates to the company's days.
+    effect(() => {
+      const zone = this.zoneSignal();
+      if (!this.datesDefaulted || !this.datesZone || zone === this.datesZone) return;
+      const old = defaultRange(this.datesZone);
+      this.datesZone = zone;
+      // Dates the user picked stay as they are.
+      if (this.from !== old.from || this.to !== old.to) {
+        this.datesDefaulted = false;
+        return;
+      }
+      ({ from: this.from, to: this.to } = defaultRange(zone));
+      this.page = 1;
+      this.reload();
+    });
+  }
 
   private tableSub: Subscription | null = null;
   private summarySub: Subscription | null = null;
@@ -216,8 +260,11 @@ export class GeofenceVisitsComponent implements OnInit, OnDestroy {
     this.driverId = num('driverId');
     this.vehicleIds = (q.get('vehicleIds') ?? '').split(',').map(Number).filter(n => Number.isFinite(n) && n > 0);
     const isDate = (v: string | null) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
-    this.to = isDate(q.get('to')) ? q.get('to')! : this.today;
-    this.from = isDate(q.get('from')) ? q.get('from')! : toZonedDateInput(zonedAddDays(new Date(), -6, this.zone), this.zone);
+    const range = defaultRange(this.zone);
+    this.to = isDate(q.get('to')) ? q.get('to')! : range.to;
+    this.from = isDate(q.get('from')) ? q.get('from')! : range.from;
+    this.datesDefaulted = !isDate(q.get('to')) && !isDate(q.get('from'));
+    this.datesZone = this.zone;
     const status = q.get('status');
     if (this.statusOptions.some(o => o.value === status)) this.status = status as GeofenceVisitStatus | 'all';
     const groupBy = q.get('groupBy');
@@ -294,6 +341,13 @@ export class GeofenceVisitsComponent implements OnInit, OnDestroy {
           done();
           this.rows = p?.items ?? [];
           this.total = p?.total ?? 0;
+          // A page past the end ("Showing 101–10 of 10"): show the last page instead.
+          const page = clampPage(this.page, this.total, this.pageSize);
+          if (page !== this.page) {
+            this.page = page;
+            this.writeQuery();
+            this.loadTable();
+          }
         },
         error: fail
       });
