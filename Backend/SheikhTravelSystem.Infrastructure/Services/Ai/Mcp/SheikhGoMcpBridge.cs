@@ -23,7 +23,8 @@ public sealed class SheikhGoMcpBridge(
     ILogger<SheikhGoMcpBridge> logger,
     IAiVehicleResolver? vehicleResolver = null,
     ITenantTimeZoneResolver? timeZoneResolver = null,
-    SheikhTravelSystem.Infrastructure.Services.Ai.Tools.AiTurnVehicleTracker? vehicleTracker = null) : ISheikhGoMcpBridge
+    SheikhTravelSystem.Infrastructure.Services.Ai.Tools.AiTurnVehicleTracker? vehicleTracker = null,
+    IAiTurnPreferences? turnPreferences = null) : ISheikhGoMcpBridge
 {
     private readonly AiMcpBridgeOptions _options = options.Value;
     // Process-wide schema cache (bridge is scoped for ICurrentUserService; stdio client is singleton).
@@ -96,7 +97,7 @@ public sealed class SheikhGoMcpBridge(
             if (vehicleResolver is not null && AiToolVehicleArguments.TakesVehicle(toolName))
             {
                 var vehicleError = await AiToolVehicleArguments.ResolveAsync(
-                    toolName, safeArgs, tenantId, vehicleResolver, cancellationToken);
+                    toolName, safeArgs, tenantId, vehicleResolver, cancellationToken, turnPreferences?.PageVehicleId);
                 if (vehicleError is not null)
                 {
                     sw.Stop();

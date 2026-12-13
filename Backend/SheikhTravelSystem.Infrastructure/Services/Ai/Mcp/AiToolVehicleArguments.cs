@@ -41,6 +41,29 @@ public static class AiToolVehicleArguments
 
     public static bool TakesVehicle(string toolName) => IdArgByTool.ContainsKey(toolName);
 
+    /// <summary>Shown to the model when the user said "this vehicle" but no vehicle is selected on their screen.</summary>
+    public const string NoVehicleSelectedError =
+        "Which vehicle? The user said 'this vehicle' but none is selected on their screen. Ask the user for the plate.";
+
+    // "this vehicle", "selected car", "is gaari", "it", "this one" … — a pointer to the screen, not a name.
+    private static readonly System.Text.RegularExpressions.Regex VehicleReference = new(
+        @"^(?:(?:this|that|the|selected|current|my|is|iss|ye|yeh|yah|wo|woh)\s+(?:(?:selected|current)\s+)?(?:vehicle|car|truck|van|bus|gaari|gari|gadi)|(?:this|that)\s+one|it|selected|current)$",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant,
+        TimeSpan.FromMilliseconds(100));
+
+    /// <summary>
+    /// True when the model passed the user's pointer ("this vehicle") as if it were a plate or name.
+    /// Such text must never be looked up as a plate; the vehicle selected on the page is meant instead.
+    /// </summary>
+    public static bool IsVehicleReference(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            return false;
+        var cleaned = System.Text.RegularExpressions.Regex.Replace(
+            text.Trim().Trim('\'', '"', '`', '.', '?', '!'), @"\s+", " ");
+        return VehicleReference.IsMatch(cleaned);
+    }
+
     /// <summary>Adds the optional <c>vehicle</c> property and makes the numeric id optional.</summary>
     public static void AugmentSchema(string toolName, JsonObject schema)
     {
@@ -81,16 +104,23 @@ public static class AiToolVehicleArguments
         IDictionary<string, object?> args,
         int tenantId,
         IAiVehicleResolver resolver,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        int? pageVehicleId = null)
     {
         if (!IdArgByTool.TryGetValue(toolName, out var idArg))
             return null;
 
+        var referenced = false;
         string? query = null;
         if (args.TryGetValue(VehicleArg, out var named))
         {
             args.Remove(VehicleArg);
             query = AsText(named);
+            if (IsVehicleReference(query))
+            {
+                query = null;
+                referenced = true;
+            }
         }
 
         if (args.TryGetValue(idArg, out var rawId) && rawId is not null)
@@ -111,12 +141,26 @@ public static class AiToolVehicleArguments
                 // Model put a plate or name in the numeric field.
                 args.Remove(idArg);
                 if (string.IsNullOrWhiteSpace(query))
-                    query = idText;
+                {
+                    if (IsVehicleReference(idText))
+                        referenced = true;
+                    else
+                        query = idText;
+                }
             }
         }
 
         if (string.IsNullOrWhiteSpace(query))
-            return null;
+        {
+            if (!referenced)
+                return null;
+            if (pageVehicleId is > 0)
+            {
+                args[idArg] = pageVehicleId.Value;
+                return null;
+            }
+            return NoVehicleSelectedError;
+        }
 
         var matches = await resolver.ResolveAsync(query, tenantId, cancellationToken);
         if (matches.Count == 1)

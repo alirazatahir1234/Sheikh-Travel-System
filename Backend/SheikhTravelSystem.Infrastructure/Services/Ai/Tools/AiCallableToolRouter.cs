@@ -134,6 +134,11 @@ public sealed class AiCallableToolRouter(
             && !int.TryParse(rawId, NumberStyles.Integer, CultureInfo.InvariantCulture, out _))
             named = rawId; // the model put a plate into the id field
 
+        // "this vehicle" is a pointer to the page, not a plate: fall through to the selected vehicle.
+        var referenced = AiToolVehicleArguments.IsVehicleReference(named);
+        if (referenced)
+            named = null;
+
         if (named is not null)
         {
             var matches = await vehicleResolver.ResolveAsync(named, tenantId, cancellationToken);
@@ -149,11 +154,11 @@ public sealed class AiCallableToolRouter(
         {
             id = n;
         }
-        else if (tool.RequiresVehicle)
+        else if (tool.RequiresVehicle || referenced)
         {
             id = turnPreferences.PageVehicleId;
             if (id is null)
-                return (null, "Which vehicle? Ask the user for the plate.");
+                return (null, referenced ? AiToolVehicleArguments.NoVehicleSelectedError : "Which vehicle? Ask the user for the plate.");
         }
 
         if (id is null)
