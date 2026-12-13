@@ -12,6 +12,12 @@
   flex-direction: column;
   gap: clamp(12px, 2.5vw, 16px);
   min-width: 0;
+  /*
+   * Every layout switch below follows the width of THIS container, not the browser window.
+   * The sidebar and the docked SheikhGo AI panel both take width away from the page, so a
+   * 1512px window can leave only ~850px for the list. Window breakpoints cannot see that.
+   */
+  container: tenants / inline-size;
 }
 
 .tenant-header-link {
@@ -29,7 +35,7 @@
   transition: filter 0.15s ease;
   width: 100%;
 
-  @media (min-width: 576px) {
+  @container tenants (min-width: 480px) {
     width: auto;
   }
 
@@ -62,15 +68,15 @@
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 12px;
 
-  @media (max-width: 1280px) {
+  @container tenants (max-width: 1099px) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  @media (max-width: 900px) {
+  @container tenants (max-width: 699px) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  @media (max-width: 640px) {
+  @container tenants (max-width: 459px) {
     grid-template-columns: 1fr;
   }
 }
@@ -84,7 +90,7 @@
   height: 200px;
   border-radius: 12px;
 
-  @media (min-width: 992px) {
+  @container tenants (min-width: 1000px) {
     height: 88px;
   }
 }
@@ -106,15 +112,15 @@
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 12px;
 
-  @media (max-width: 1280px) {
+  @container tenants (max-width: 1099px) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  @media (max-width: 900px) {
+  @container tenants (max-width: 699px) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  @media (max-width: 640px) {
+  @container tenants (max-width: 459px) {
     grid-template-columns: 1fr;
   }
 }
@@ -154,8 +160,8 @@
 
 .metric-label {
   margin: 0 0 4px;
-  font-size: clamp(0.6875rem, 2vw, 0.75rem);
-  color: var(--stb-text-muted, #64748b);
+  font-size: 0.75rem;
+  color: var(--stb-text-muted, #475569);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   font-weight: 700;
@@ -176,7 +182,7 @@
   margin-top: 6px;
   padding: 2px 8px;
   border-radius: 999px;
-  font-size: clamp(0.625rem, 2vw, 0.6875rem);
+  font-size: 0.75rem;
   font-weight: 600;
   max-width: 100%;
   overflow-wrap: anywhere;
@@ -203,11 +209,15 @@
   padding: 14px 16px 10px;
   border-bottom: 1px solid var(--stb-border, #eef2f7);
 
-  @media (min-width: 576px) {
+  @container tenants (min-width: 480px) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  @media (min-width: 992px) {
+  @container tenants (min-width: 720px) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  @container tenants (min-width: 1040px) {
     grid-template-columns: minmax(220px, 1.5fr) repeat(5, minmax(120px, 1fr));
   }
 
@@ -224,11 +234,11 @@
 }
 
 .stb-field--search {
-  @media (min-width: 576px) {
+  @container tenants (min-width: 480px) {
     grid-column: 1 / -1;
   }
 
-  @media (min-width: 992px) {
+  @container tenants (min-width: 1040px) {
     grid-column: auto;
   }
 }
@@ -251,7 +261,7 @@
   align-items: center;
   width: 100%;
 
-  @media (min-width: 576px) {
+  @container tenants (min-width: 480px) {
     width: auto;
   }
 
@@ -259,7 +269,7 @@
     flex: 1 1 auto;
     min-height: 44px;
 
-    @media (min-width: 576px) {
+    @container tenants (min-width: 480px) {
       flex: 0 1 auto;
     }
   }
@@ -298,10 +308,15 @@
   width: 52px;
 }
 
+/* The company name needs room to wrap at spaces; without a floor the auto table layout squeezes it to one letter per line. */
+.col-company {
+  min-width: 220px;
+}
+
 .compact-table {
   ::ng-deep {
     .mat-mdc-header-cell {
-      font-size: clamp(0.6875rem, 2vw, 0.7rem);
+      font-size: 0.75rem;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.05em;
@@ -323,6 +338,10 @@
   align-items: center;
   gap: 10px;
   min-width: 0;
+
+  > div {
+    min-width: 0;
+  }
 }
 
 .tenant-avatar {
@@ -348,7 +367,7 @@
   color: inherit;
   cursor: pointer;
   text-align: left;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 
   &:hover {
     color: var(--stb-primary, #0f766e);
@@ -358,10 +377,10 @@
 
 .tenant-meta {
   display: block;
-  font-size: 0.72rem;
-  color: var(--stb-text-muted, #64748b);
+  font-size: 0.75rem;
+  color: var(--stb-text-muted, #475569);
   margin-top: 1px;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .module-badges {
@@ -379,15 +398,16 @@
   border-radius: 999px;
   background: #ecfdf5;
   color: #166534;
-  font-size: 0.66rem;
+  font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.03em;
+  overflow-wrap: anywhere;
 }
 
 .module-more {
-  font-size: 0.68rem;
-  color: var(--stb-text-muted, #64748b);
+  font-size: 0.75rem;
+  color: var(--stb-text-muted, #475569);
   font-weight: 600;
 }
 
@@ -397,7 +417,7 @@
   max-width: 100%;
   padding: 3px 8px;
   border-radius: 999px;
-  font-size: clamp(0.6875rem, 2vw, 0.7rem);
+  font-size: 0.75rem;
   font-weight: 700;
   white-space: nowrap;
 
@@ -438,7 +458,7 @@
   max-width: 100%;
   padding: 3px 8px;
   border-radius: 999px;
-  font-size: clamp(0.6875rem, 2vw, 0.72rem);
+  font-size: 0.75rem;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -474,7 +494,7 @@
   align-items: center;
   padding: 4px 10px;
   border-radius: 999px;
-  font-size: clamp(0.6875rem, 2vw, 0.75rem);
+  font-size: 0.75rem;
   font-weight: 600;
 
   &.ok { background: #dcfce7; color: #166534; }
@@ -487,7 +507,7 @@
 }
 
 .muted {
-  color: var(--stb-text-muted, #64748b);
+  color: var(--stb-text-muted, #475569);
   font-size: 0.82rem;
 }
 
@@ -518,13 +538,18 @@
 .tenant-mobile-card__head {
   display: flex;
   align-items: flex-start;
+  flex-wrap: wrap;
   gap: 8px;
   min-width: 0;
 }
 
 .tenant-mobile-card__identity {
-  flex: 1 1 auto;
+  flex: 1 1 140px;
   min-width: 0;
+
+  .tenant-link {
+    overflow-wrap: anywhere;
+  }
 }
 
 .tenant-mobile-card__meta {
@@ -533,7 +558,7 @@
   gap: 10px 12px;
   margin: 0;
 
-  @media (max-width: 430px) {
+  @container tenants (max-width: 400px) {
     grid-template-columns: 1fr;
   }
 }
@@ -543,11 +568,11 @@
 
   dt {
     margin: 0 0 2px;
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    color: var(--stb-text-muted, #64748b);
+    color: var(--stb-text-muted, #475569);
   }
 
   dd {
@@ -566,7 +591,7 @@
   padding-top: 4px;
   border-top: 1px solid var(--stb-border, #e5e7eb);
 
-  @media (max-width: 399px) {
+  @container tenants (max-width: 380px) {
     grid-template-columns: 1fr;
   }
 }
@@ -637,7 +662,7 @@
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
 
-    @media (min-width: 576px) {
+    @container tenants (min-width: 560px) {
       width: auto;
     }
   }
@@ -656,11 +681,11 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
 
-  @media (max-width: 1100px) {
+  @container tenants (max-width: 1099px) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  @media (max-width: 640px) {
+  @container tenants (max-width: 559px) {
     grid-template-columns: 1fr;
   }
 }
@@ -703,8 +728,8 @@
 
   p {
     margin: 0;
-    font-size: clamp(0.8125rem, 2vw, 0.8rem);
-    color: var(--stb-text-muted, #64748b);
+    font-size: 0.8125rem;
+    color: var(--stb-text-muted, #475569);
     line-height: 1.45;
     overflow-wrap: anywhere;
   }
@@ -714,13 +739,18 @@
     min-height: 44px;
     width: 100%;
 
-    @media (min-width: 480px) {
+    @container tenants (min-width: 480px) {
       width: auto;
     }
   }
 }
 
-@media (max-width: 767px) {
+/*
+ * Table <-> cards. The table needs about 1020px; below that it would scroll sideways and hide
+ * Health and the row menu. Cards take over whenever the container is narrower, whatever the
+ * reason: a phone, a small window, or the AI panel docked next to the page.
+ */
+@container tenants (max-width: 1039px) {
   .tenant-table-wrap {
     display: none;
   }
@@ -728,7 +758,9 @@
   .tenant-mobile-cards {
     display: flex;
   }
+}
 
+@container tenants (max-width: 599px) {
   .bulk-toolbar {
     flex-direction: column;
     align-items: stretch;
@@ -757,9 +789,9 @@
 }
 
 .subscription-line {
-  font-size: 11px;
-  line-height: 14px;
-  color: #64748b;
+  font-size: 12px;
+  line-height: 16px;
+  color: #475569;
   white-space: nowrap;
 
   &.urgent {
