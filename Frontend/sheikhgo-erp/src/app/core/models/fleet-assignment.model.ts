@@ -91,6 +91,8 @@ export interface CreateAssignmentRequest {
   reason?: string | null;
   notes?: string | null;
   bookingId?: number | null;
+  /** True parks the assignment in PendingApproval ("Save as draft"); otherwise it is Active (or Scheduled for a future start). */
+  requiresApproval?: boolean;
 }
 
 export interface TransferAssignmentRequest {

@@ -1493,5 +1493,18 @@
   "gaAlertPlateRisk": "{plate} · خطرہ {score}/100",
   "gaThisWasMe": "یہ میں تھا",
   "gaContacts": "رابطے",
-  "gaReportStolenButton": "گاڑی چوری کی رپورٹ کریں"
+  "gaReportStolenButton": "گاڑی چوری کی رپورٹ کریں",
+  "drvAvgScore": "اوسط اسکور",
+  "drvNoScore": "اسکور نہیں",
+  "drvSuspendedAssigned": "{p0} معطل ہے مگر ابھی بھی {p1} پر لگا ہے",
+  "drvReassignHint": "گاڑی کسی فعال ڈرائیور کو دیں",
+  "drvLicencesExpired": "{p0} لائسنس ختم",
+  "drvLicencesExpiring": "{p0} لائسنس جلد ختم",
+  "drvPendingVerification": "{p0} تصدیق کے منتظر",
+  "drvTopDriver": "بہترین ڈرائیور: {p0}",
+  "drvNoVehicle": "گاڑی نہیں",
+  "drvGpsOffline": "GPS آف لائن",
+  "drvTotalDrivers": "کل ڈرائیور",
+  "drvViolations": "کھلی خلاف ورزیاں",
+  "alAcknowledged": "تسلیم شدہ"
 }

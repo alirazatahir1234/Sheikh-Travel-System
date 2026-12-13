@@ -116,6 +116,9 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
   final DraggableScrollableController _sheetController =
       DraggableScrollableController();
   BitmapDescriptor? _vehicleIcon;
+
+  /// ERP status discs for a stopped replay point (Parked "P", Idle pause).
+  final Map<FleetTrackStatus, BitmapDescriptor> _stoppedIcons = {};
   Offset? _pulseScreenPos;
   final GlobalKey _mapStackKey = GlobalKey();
   bool _pulseSyncScheduled = false;
@@ -304,8 +307,24 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
     final visible = await PlaybackMapAssets.vehicleIcon(
       devicePixelRatio: _devicePixelRatio,
     );
+    final stopped = <FleetTrackStatus, BitmapDescriptor>{
+      for (final st in const [
+        FleetTrackStatus.parked,
+        FleetTrackStatus.idle,
+        FleetTrackStatus.unknown,
+      ])
+        st: await PlaybackMapAssets.vehicleIconForStatus(
+          st,
+          devicePixelRatio: _devicePixelRatio,
+        ),
+    };
     if (!mounted) return;
-    setState(() => _vehicleIcon = visible);
+    setState(() {
+      _vehicleIcon = visible;
+      _stoppedIcons
+        ..clear()
+        ..addAll(stopped);
+    });
     if (_bundle != null) _rebuildMapLayers(full: true);
     _schedulePulseSync();
   }
@@ -313,6 +332,23 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
   BitmapDescriptor _iconForPlaybackVehicle() {
     return _vehicleIcon ??
         BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueAzure);
+  }
+
+  /// Same marker as the ERP playback: a heading arrow while moving, a status
+  /// disc (P / pause) while stopped.
+  Marker _replayVehicleMarker(HistoryReplayPoint point) {
+    final status = replayStatusFor(point.speedKmh, point.ignition);
+    final disc =
+        status == FleetTrackStatus.moving ? null : _stoppedIcons[status];
+    return buildVehicleMarker(
+      point: point,
+      vehicleIcon: disc ?? _iconForPlaybackVehicle(),
+      positionOverride: _displayPosition,
+      headingOverride: _displayHeading,
+      // The car always faces its heading, moving or stopped; the body colour
+      // shows the state (blue moving, amber idle, teal parked).
+      rotates: true,
+    );
   }
 
   FleetTrackStatus _statusForPoint(HistoryReplayPoint p) {
@@ -447,12 +483,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
     _displayHeading = headingOverride ?? point.heading ?? 0;
     _markers = {
       ..._staticMarkers,
-      buildVehicleMarker(
-        point: point,
-        vehicleIcon: _iconForPlaybackVehicle(),
-        positionOverride: _displayPosition,
-        headingOverride: _displayHeading,
-      ),
+      _replayVehicleMarker(point),
     };
     _schedulePulseSync();
   }
@@ -2280,6 +2311,14 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
           if (tripIdx >= 0 && nav.length > 1)
             tripNav(Icons.chevron_right_rounded, 'Next trip',
                 tripIdx < nav.length - 1, () => unawaited(_goAdjacentTrip(1))),
+          if (_canExportReports)
+            IconButton(
+              tooltip: context.l10n.historyTripReportPdf,
+              onPressed: () => unawaited(_shareTripReportPdf()),
+              icon: const Icon(Icons.picture_as_pdf_outlined, size: 20),
+              color: AppColors.primary,
+              constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+            ),
           if (!sidePanel)
             IconButton(
               tooltip: expanded ? 'Collapse' : 'Expand',
@@ -2298,9 +2337,12 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
         children: [
           _kpi(metrics.distanceLabel, context.l10n.distance),
           _kpi(drivingLabel, 'Driving'),
-          _kpi(formatDurationMinutesCompact(idleMin), 'Idle'),
+          _kpi(formatDurationMinutesCompact(idleMin), 'Idle',
+              color: idleMin > 0 ? const Color(0xFFB54708) : null,
+              tint: idleMin > 0 ? const Color(0xFFF59E0B) : null),
           _kpi(metrics.maxSpeedLabel, 'Max speed',
-              color: over ? const Color(0xFFDC2626) : null),
+              color: over ? const Color(0xFFDC2626) : null,
+              tint: over ? const Color(0xFFDC2626) : null),
         ],
       ),
       if (showChart) ...[
@@ -2480,39 +2522,52 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
     ];
   }
 
-  Widget _kpi(String value, String label, {Color? color}) {
+  /// Trip stat tile: tinted card, big value, small label. [tint] colours the
+  /// card for values that need a look (idle time, speed over the limit).
+  Widget _kpi(String value, String label, {Color? color, Color? tint}) {
     final p = context.sg;
     return Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              value,
-              maxLines: 1,
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: 15,
-                color: color ?? p.textPrimary,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 3),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(9, 8, 6, 8),
+          decoration: BoxDecoration(
+            color: tint != null ? tint.withValues(alpha: 0.10) : p.chipBg,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  value,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15,
+                    color: color ?? p.textPrimary,
+                  ),
+                ),
               ),
-            ),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
+                  color: p.textMuted,
+                ),
+              ),
+            ],
           ),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w600,
-              color: p.textMuted,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
+
 
   static String _fmtElapsed(Duration d) {
     if (d.isNegative) return '00:00';

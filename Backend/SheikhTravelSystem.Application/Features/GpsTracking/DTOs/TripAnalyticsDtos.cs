@@ -200,4 +200,6 @@ public record TripDeviceContextDto(
     double? LastLongitude,
     string? LastAddress,
     decimal? LastSpeedKmh,
-    bool? LastIgnition);
+    bool? LastIgnition,
+    /// <summary>Overspeed threshold for playback: the vehicle's own speed rule, else the company-wide one.</summary>
+    decimal? SpeedLimitKmh = null);

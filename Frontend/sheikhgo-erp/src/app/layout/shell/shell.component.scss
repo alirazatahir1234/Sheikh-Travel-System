@@ -1072,12 +1072,8 @@
 
 /* ---------- GoFleet Premium AI Assistant FAB + slide-over ---------- */
 .stb-ai-fab {
-  position: fixed;
-  right: 22px;
-  bottom: 28px;
-  z-index: 160; /* above page content; below Material dialogs (~1000) */
-  height: 60px;
-  padding: 0 22px 0 12px;
+  height: 56px;
+  padding: 0 16px 0 8px;
   border: none;
   border-radius: 30px;
   cursor: pointer;
@@ -1087,25 +1083,45 @@
   background: #0f1b19;
   color: #fff;
   font: 700 15px/1 Inter, system-ui, sans-serif;
-  box-shadow: 0 12px 28px rgba(15, 27, 25, 0.3);
+  box-shadow: 0 8px 22px rgba(15, 27, 25, 0.24);
   -webkit-tap-highlight-color: transparent;
-  transition:
-    transform 0.2s ease,
-    box-shadow 0.2s ease;
+  transition: width 0.2s ease, padding 0.2s ease, box-shadow 0.2s ease;
 
-  &:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 16px 32px rgba(15, 27, 25, 0.36);
-  }
+  &:hover { box-shadow: 0 12px 26px rgba(15, 27, 25, 0.32); }
+  &:focus-visible { outline: 3px solid #5b3db5; outline-offset: 3px; }
+}
 
-  &:active {
-    transform: translateY(0);
-  }
+.stb-ai-fab-wrap {
+  position: fixed;
+  right: 22px;
+  bottom: 28px;
+  z-index: 160;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 
-  &:focus-visible {
-    outline: 3px solid #5b3db5;
-    outline-offset: 3px;
-  }
+.stb-ai-fab.is-compact {
+  width: 56px;
+  padding: 0 8px;
+  justify-content: center;
+}
+
+.stb-ai-fab__toggle {
+  width: 32px;
+  height: 32px;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: #5b3db5;
+  color: #fff;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(15, 27, 25, 0.2);
+
+  mat-icon { width: 18px; height: 18px; font-size: 18px; }
+  &:focus-visible { outline: 3px solid #5b3db5; outline-offset: 3px; }
 }
 
 .stb-ai-fab__label {
@@ -1113,29 +1129,13 @@
 }
 
 @media (max-width: 600px) {
-  .stb-ai-fab {
-    height: 56px;
-    padding: 0 8px;
-  }
-
-  /* Icon-only on phones; the button keeps its aria-label. */
-  .stb-ai-fab__label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-  }
+  .stb-ai-fab-wrap { right: 14px; bottom: 18px; }
+  .stb-ai-fab { height: 52px; }
+  .stb-ai-fab.is-compact { width: 52px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .stb-ai-fab {
-    transition: none;
-  }
-
-  .stb-ai-fab:hover {
-    transform: none;
-  }
+  .stb-ai-fab { transition: none; }
 }
 
 .stb-ai-chat-backdrop {
@@ -1403,4 +1403,33 @@ $sg-ai-dock-width: 440px;
 @media (prefers-reduced-motion: reduce) {
   .stb-ai-dock { animation: none; }
   .stb-main.stb-main--ai-docked { transition: none; }
+}
+
+/* Company switch: thin progress bar while the re-created page loads the new company's data. */
+.stb-company-sync {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  height: 3px;
+  margin-bottom: -3px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--stb-primary, #0F766E) 18%, transparent);
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 35%;
+    background: var(--stb-primary, #0F766E);
+    animation: stb-company-sync-slide 1.1s ease-in-out infinite;
+  }
+}
+
+@keyframes stb-company-sync-slide {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(300%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stb-company-sync::after { animation: none; width: 100%; opacity: 0.6; }
 }

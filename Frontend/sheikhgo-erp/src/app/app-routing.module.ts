@@ -31,6 +31,13 @@ const routes: Routes = [
     ],
   },
   {
+    // Public read-only trip playback from the app's "Share trip link".
+    path: 'trip-share/:token',
+    loadComponent: () =>
+      import('./features/trip-share/trip-share.page').then(m => m.TripSharePage),
+    title: 'SheikhGo · Trip playback',
+  },
+  {
     path: 'guardian-ai/share/:token',
     loadComponent: () =>
       import('./features/guardian-ai/guardian-live-share.component').then(m => m.GuardianLiveShareComponent),

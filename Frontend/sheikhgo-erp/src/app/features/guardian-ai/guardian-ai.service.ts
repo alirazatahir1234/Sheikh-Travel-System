@@ -585,4 +585,116 @@ export class GuardianAiService {
   approveImmobilization(commandId: number): Observable<ImmobilizationCommand> {
     return this.http.post<ImmobilizationCommand>(`${this.baseUrl}/immobilization/${commandId}/approve`, {});
   }
+
+  getEventBusStatus(): Observable<GuardianEventBusStatus> {
+    return this.http.get<GuardianEventBusStatus>(`${this.baseUrl}/event-bus/status`);
+  }
+
+  getBehaviorBaselines(vehicleId?: number): Observable<VehicleBehaviorBaseline[]> {
+    let params = new HttpParams();
+    if (vehicleId) params = params.set('vehicleId', String(vehicleId));
+    return this.http.get<VehicleBehaviorBaseline[]>(`${this.baseUrl}/baselines`, { params });
+  }
+
+  retrainBehaviorBaseline(vehicleId: number, lookbackDays = 30): Observable<VehicleBehaviorBaseline> {
+    return this.http.post<VehicleBehaviorBaseline>(
+      `${this.baseUrl}/baselines/${vehicleId}/retrain`,
+      {},
+      { params: new HttpParams().set('lookbackDays', String(lookbackDays)) }
+    );
+  }
+
+  getBackupTrackers(vehicleId?: number): Observable<VehicleBackupTracker[]> {
+    let params = new HttpParams();
+    if (vehicleId) params = params.set('vehicleId', String(vehicleId));
+    return this.http.get<VehicleBackupTracker[]>(`${this.baseUrl}/backup-trackers`, { params });
+  }
+
+  upsertBackupTracker(
+    vehicleId: number,
+    body: { backupImei: string; backupDeviceModel?: string; failoverThresholdMinutes?: number; isActive?: boolean }
+  ): Observable<VehicleBackupTracker> {
+    return this.http.put<VehicleBackupTracker>(`${this.baseUrl}/vehicles/${vehicleId}/backup-tracker`, body);
+  }
+
+  getTrackerFailoverLogs(vehicleId?: number): Observable<TrackerFailoverLog[]> {
+    let params = new HttpParams();
+    if (vehicleId) params = params.set('vehicleId', String(vehicleId));
+    return this.http.get<TrackerFailoverLog[]>(`${this.baseUrl}/backup-trackers/failover-logs`, { params });
+  }
+}
+
+export interface GuardianEventBusStatus {
+  configuredProvider: string;
+  activeProvider: string;
+  asyncDecouplingEnabled: boolean;
+  rabbitMqConfigured: boolean;
+  rabbitMqHealthy: boolean;
+  exchangeName: string;
+  queueName: string;
+  pendingChannelCount: number;
+  publishedCount: number;
+  processedCount: number;
+  retriedCount: number;
+  deadLetterCount: number;
+  lastPublishedAtUtc?: string | null;
+  lastProcessedAtUtc?: string | null;
+  lastError?: string | null;
+}
+
+export interface VehicleBehaviorBaseline {
+  id: number;
+  tenantId: number;
+  vehicleId: number;
+  vehicleName: string;
+  plateNumber: string;
+  sampleCount: number;
+  isMature: boolean;
+  hourlyActivityShare: number[];
+  usualParkLatitude?: number | null;
+  usualParkLongitude?: number | null;
+  usualParkRadiusMeters: number;
+  avgSpeedKmh: number;
+  stdDevSpeedKmh: number;
+  maxObservedSpeedKmh: number;
+  avgDailyDistanceKm: number;
+  stdDevDailyDistanceKm: number;
+  lastTrainedAt: string;
+}
+
+export interface VehicleBackupTracker {
+  id: number;
+  tenantId: number;
+  vehicleId: number;
+  vehicleName: string;
+  plateNumber: string;
+  primaryImei?: string | null;
+  primaryLastSeenAt?: string | null;
+  backupImei: string;
+  backupDeviceModel?: string | null;
+  backupGpsDeviceId?: number | null;
+  isActive: boolean;
+  failoverThresholdMinutes: number;
+  failoverState: string;
+  lastHeartbeatAt?: string | null;
+  lastLatitude?: number | null;
+  lastLongitude?: number | null;
+  lastBatteryPercent?: number | null;
+  lastGsmSignal?: number | null;
+  updatedAt: string;
+}
+
+export interface TrackerFailoverLog {
+  id: number;
+  tenantId: number;
+  vehicleId: number;
+  vehicleName: string;
+  plateNumber: string;
+  primaryImei?: string | null;
+  backupImei: string;
+  eventType: string;
+  details: string;
+  backupLatitude?: number | null;
+  backupLongitude?: number | null;
+  occurredAt: string;
 }

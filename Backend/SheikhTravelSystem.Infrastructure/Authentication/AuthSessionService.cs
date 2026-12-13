@@ -96,9 +96,44 @@ public sealed class AuthSessionService(
 
         using var connection = dbFactory.CreateConnection();
         var hash = HashRefreshToken(refreshToken);
-        var row = await connection.QuerySingleOrDefaultAsync<AuthSessionRecord>(
+
+        if (!_graceColumnMissing)
+        {
+            try
+            {
+                // The previous token stays valid for a short grace window after rotation: a refresh
+                // whose response never reached the phone (mobile network drop), or the background
+                // GPS isolate refreshing alongside the app, must not end the session. The window is
+                // short on purpose, so a stolen old token cannot keep a parallel session alive.
+                return await connection.QueryFirstOrDefaultAsync<AuthSessionRecord>(
+                    new CommandDefinition("""
+                        SELECT TOP (1)
+                               Id, TenantId, UserId, RefreshTokenExpiryUtc, CreatedAtUtc, RevokedAtUtc,
+                               RevokeReason, ClientKind,
+                               CAST(CASE WHEN RefreshTokenHash = @Hash THEN 0 ELSE 1 END AS BIT) AS MatchedPrevious
+                        FROM dbo.AuthSessions
+                        WHERE (RefreshTokenHash = @Hash
+                               OR (PreviousRefreshTokenHash = @Hash
+                                   AND PreviousRefreshTokenValidUntilUtc > SYSUTCDATETIME()))
+                          AND RevokedAtUtc IS NULL
+                          AND RefreshTokenExpiryUtc > SYSUTCDATETIME()
+                        ORDER BY CASE WHEN RefreshTokenHash = @Hash THEN 0 ELSE 1 END
+                        """,
+                        new { Hash = hash },
+                        cancellationToken: cancellationToken));
+            }
+            catch (Exception ex) when (IsMissingGraceColumn(ex))
+            {
+                MarkGraceColumnMissing(ex);
+            }
+        }
+
+        // Fallback before AuthSessionRefreshGraceMigration has run: current token only.
+        return await connection.QueryFirstOrDefaultAsync<AuthSessionRecord>(
             new CommandDefinition("""
-                SELECT Id, TenantId, UserId, RefreshTokenExpiryUtc, CreatedAtUtc, RevokedAtUtc, RevokeReason
+                SELECT TOP (1)
+                       Id, TenantId, UserId, RefreshTokenExpiryUtc, CreatedAtUtc, RevokedAtUtc,
+                       RevokeReason, ClientKind, CAST(0 AS BIT) AS MatchedPrevious
                 FROM dbo.AuthSessions
                 WHERE RefreshTokenHash = @Hash
                   AND RevokedAtUtc IS NULL
@@ -106,8 +141,6 @@ public sealed class AuthSessionService(
                 """,
                 new { Hash = hash },
                 cancellationToken: cancellationToken));
-
-        return row;
     }
 
     public async Task RotateRefreshTokenAsync(
@@ -117,19 +150,55 @@ public sealed class AuthSessionService(
         DateTime refreshExpiryUtc,
         CancellationToken cancellationToken = default)
     {
+        if (!_graceColumnMissing)
+        {
+            try
+            {
+                await RotateCoreAsync(sessionId, userId, newRefreshToken, refreshExpiryUtc, keepPrevious: true, cancellationToken);
+                return;
+            }
+            catch (Exception ex) when (IsMissingGraceColumn(ex))
+            {
+                MarkGraceColumnMissing(ex);
+            }
+        }
+
+        await RotateCoreAsync(sessionId, userId, newRefreshToken, refreshExpiryUtc, keepPrevious: false, cancellationToken);
+    }
+
+    private async Task RotateCoreAsync(
+        Guid sessionId,
+        int userId,
+        string newRefreshToken,
+        DateTime refreshExpiryUtc,
+        bool keepPrevious,
+        CancellationToken cancellationToken)
+    {
         using var connection = dbFactory.CreateConnection();
         if (connection.State != System.Data.ConnectionState.Open)
             connection.Open();
         using var tx = connection.BeginTransaction();
 
-        await connection.ExecuteAsync(new CommandDefinition("""
-            UPDATE dbo.AuthSessions
-            SET RefreshTokenHash = @Hash,
-                RefreshTokenExpiryUtc = @Expiry,
-                LastSeenAtUtc = SYSUTCDATETIME()
-            WHERE Id = @Id AND RevokedAtUtc IS NULL
-            """,
-            new { Id = sessionId, Hash = HashRefreshToken(newRefreshToken), Expiry = refreshExpiryUtc },
+        var sql = keepPrevious
+            ? """
+              UPDATE dbo.AuthSessions
+              SET PreviousRefreshTokenHash = RefreshTokenHash,
+                  PreviousRefreshTokenValidUntilUtc = DATEADD(SECOND, @GraceSeconds, SYSUTCDATETIME()),
+                  RefreshTokenHash = @Hash,
+                  RefreshTokenExpiryUtc = @Expiry,
+                  LastSeenAtUtc = SYSUTCDATETIME()
+              WHERE Id = @Id AND RevokedAtUtc IS NULL
+              """
+            : """
+              UPDATE dbo.AuthSessions
+              SET RefreshTokenHash = @Hash,
+                  RefreshTokenExpiryUtc = @Expiry,
+                  LastSeenAtUtc = SYSUTCDATETIME()
+              WHERE Id = @Id AND RevokedAtUtc IS NULL
+              """;
+        await connection.ExecuteAsync(new CommandDefinition(
+            sql,
+            new { Id = sessionId, Hash = HashRefreshToken(newRefreshToken), Expiry = refreshExpiryUtc, GraceSeconds = RefreshGraceSeconds },
             transaction: tx,
             cancellationToken: cancellationToken));
 
@@ -143,6 +212,23 @@ public sealed class AuthSessionService(
             cancellationToken: cancellationToken));
 
         tx.Commit();
+    }
+
+    /// <summary>Set once the grace column is known to be absent (migration not applied yet).</summary>
+    private static volatile bool _graceColumnMissing;
+
+    /// <summary>How long a rotated-out refresh token is still accepted (lost response / parallel refresh).</summary>
+    internal const int RefreshGraceSeconds = 120;
+
+    private static bool IsMissingGraceColumn(Exception ex) =>
+        ex.Message.Contains("PreviousRefreshToken", StringComparison.OrdinalIgnoreCase);
+
+    private void MarkGraceColumnMissing(Exception ex)
+    {
+        _graceColumnMissing = true;
+        logger.LogWarning(
+            ex,
+            "AuthSessions.PreviousRefreshTokenHash is missing; refresh-token grace is off until AuthSessionRefreshGraceMigration runs.");
     }
 
     public async Task RevokeSessionAsync(

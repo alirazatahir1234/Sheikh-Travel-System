@@ -184,7 +184,7 @@ enum PlaybackPinGlyph {
 
 class PlaybackMapAssets {
   /// Bump when icon art changes so hot restart refreshes descriptors.
-  static const _cacheEpoch = 'v4';
+  static const _cacheEpoch = 'v6';
   static final Map<String, BitmapDescriptor> _iconCache = {};
 
   static Future<BitmapDescriptor> vehicleIcon({double devicePixelRatio = 2}) {
@@ -217,7 +217,8 @@ class PlaybackMapAssets {
       case PlaybackMarkerKind.fuel:
         return const Color(0xFF0EA5E9);
       case PlaybackMarkerKind.vehicle:
-        return const Color(0xFF1D4ED8);
+        // ERP fleet palette: moving = #2563EB (fleet-vehicle-marker.shared.ts).
+        return const Color(0xFF2563EB);
       case PlaybackMarkerKind.eventFallback:
         return const Color(0xFF64748B);
     }
@@ -289,7 +290,7 @@ class PlaybackMapAssets {
 
     try {
       final bytes = kind == PlaybackMarkerKind.vehicle
-          ? await _vehicleArrowBytes(
+          ? await _vehicleCarBytes(
               color,
               devicePixelRatio: devicePixelRatio,
             )
@@ -349,55 +350,176 @@ class PlaybackMapAssets {
   }
 
   /// Compact ~30 logical-px navigation chevron with soft shadow + white stroke.
-  static Future<Uint8List> _vehicleArrowBytes(
+  /// Top-down car (nose pointing north) for the replayed vehicle. The body
+  /// takes the status colour (moving blue, idle amber, parked teal…), with
+  /// white outline, windscreen, rear window and mirrors; the map marker
+  /// rotates it to the GPS heading.
+  static Future<Uint8List> _vehicleCarBytes(
     Color color, {
     required double devicePixelRatio,
   }) async {
-    const logical = 64.0;
-    final size = logical * devicePixelRatio;
+    return _erpGlyphBytes(
+      devicePixelRatio: devicePixelRatio,
+      paint: (canvas, k) {
+        // Mirrors.
+        final mirror = Paint()..color = color;
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(7.2 * k, 10.5 * k, 2.6 * k, 2.2 * k),
+            Radius.circular(k),
+          ),
+          mirror,
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(22.2 * k, 10.5 * k, 2.6 * k, 2.2 * k),
+            Radius.circular(k),
+          ),
+          mirror,
+        );
+        // Body.
+        final body = Path()
+          ..addRRect(
+            RRect.fromRectAndCorners(
+              Rect.fromLTWH(9 * k, 2.5 * k, 14 * k, 27 * k),
+              topLeft: Radius.circular(6 * k),
+              topRight: Radius.circular(6 * k),
+              bottomLeft: Radius.circular(4 * k),
+              bottomRight: Radius.circular(4 * k),
+            ),
+          );
+        _strokeThenFill(canvas, body, color, k);
+        final glass = Paint()..color = Colors.white.withValues(alpha: 0.85);
+        // Windscreen (front).
+        canvas.drawPath(
+          Path()
+            ..moveTo(11 * k, 12 * k)
+            ..quadraticBezierTo(16 * k, 9 * k, 21 * k, 12 * k)
+            ..lineTo(20 * k, 15 * k)
+            ..quadraticBezierTo(16 * k, 13.6 * k, 12 * k, 15 * k)
+            ..close(),
+          glass,
+        );
+        // Rear window.
+        canvas.drawPath(
+          Path()
+            ..moveTo(12 * k, 23.5 * k)
+            ..quadraticBezierTo(16 * k, 24.6 * k, 20 * k, 23.5 * k)
+            ..lineTo(20.6 * k, 26.2 * k)
+            ..quadraticBezierTo(16 * k, 27.4 * k, 11.4 * k, 26.2 * k)
+            ..close(),
+          glass,
+        );
+        // Roof.
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(12 * k, 15.8 * k, 8 * k, 7 * k),
+            Radius.circular(1.6 * k),
+          ),
+          Paint()..color = Colors.white.withValues(alpha: 0.18),
+        );
+        // Headlights.
+        final light = Paint()..color = const Color(0xFFFFF4C2);
+        canvas.drawCircle(Offset(11.6 * k, 4.6 * k), 1.0 * k, light);
+        canvas.drawCircle(Offset(20.4 * k, 4.6 * k), 1.0 * k, light);
+      },
+    );
+  }
+
+  /// ERP fleet palette (`STATUS_COLORS` in fleet-vehicle-marker.shared.ts).
+  static Color erpStatusColor(FleetTrackStatus status) {
+    switch (status) {
+      case FleetTrackStatus.moving:
+        return const Color(0xFF2563EB);
+      case FleetTrackStatus.idle:
+      case FleetTrackStatus.unknown:
+        return const Color(0xFFF59E0B);
+      case FleetTrackStatus.parked:
+        return const Color(0xFF0D9488);
+      case FleetTrackStatus.offline:
+        return const Color(0xFFEF4444);
+      case FleetTrackStatus.neverSeen:
+        return const Color(0xFF94A3B8);
+      case FleetTrackStatus.sos:
+        return const Color(0xFFDC2626);
+    }
+  }
+
+  /// Marker for the replayed vehicle at [status]: the rotating ERP arrow
+  /// while moving, otherwise the ERP status disc. Cached per status + DPR.
+  static Future<BitmapDescriptor> vehicleIconForStatus(
+    FleetTrackStatus status, {
+    double devicePixelRatio = 2,
+  }) async {
+    if (status == FleetTrackStatus.moving) {
+      return vehicleIcon(devicePixelRatio: devicePixelRatio);
+    }
+    final key =
+        '$_cacheEpoch:car:${status.name}:${devicePixelRatio.toStringAsFixed(1)}';
+    final cached = _iconCache[key];
+    if (cached != null) return cached;
+    try {
+      final bytes = await _vehicleCarBytes(
+        erpStatusColor(status),
+        devicePixelRatio: devicePixelRatio,
+      );
+      final icon = BitmapDescriptor.bytes(
+        bytes,
+        imagePixelRatio: devicePixelRatio,
+      );
+      _iconCache[key] = icon;
+      return icon;
+    } catch (_) {
+      final fallback = BitmapDescriptor.defaultMarkerWithHue(
+        BitmapDescriptor.hueAzure,
+      );
+      _iconCache[key] = fallback;
+      return fallback;
+    }
+  }
+
+  /// Renders a 32-unit ERP glyph at 44 logical px with a soft shadow.
+  static Future<Uint8List> _erpGlyphBytes({
+    required double devicePixelRatio,
+    required void Function(Canvas canvas, double k) paint,
+  }) async {
+    const logical = 44.0;
+    const k = logical / 32.0;
+    final size = (logical * devicePixelRatio).round();
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
-    final scale = devicePixelRatio;
-    canvas.scale(scale);
+    canvas.scale(devicePixelRatio);
 
-    const cx = logical / 2;
-    const cy = logical / 2;
-
-    // Soft drop shadow under the arrow
-    final shadowPath = Path()
-      ..moveTo(cx, 10)
-      ..lineTo(cx + 13, cy + 16)
-      ..lineTo(cx, cy + 9)
-      ..lineTo(cx - 13, cy + 16)
-      ..close();
-    canvas.drawPath(
-      shadowPath.shift(const Offset(1.2, 2.2)),
+    // Soft drop shadow so the glyph reads on light and satellite tiles.
+    canvas.saveLayer(
+      const Rect.fromLTWH(0, 0, logical, logical),
       Paint()
-        ..color = Colors.black.withValues(alpha: 0.28)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5),
+        ..colorFilter =
+            const ColorFilter.mode(Color(0x59000000), BlendMode.srcIn)
+        ..imageFilter = ui.ImageFilter.blur(sigmaX: 1.6, sigmaY: 1.6),
     );
+    canvas.translate(0.8, 1.6);
+    paint(canvas, k);
+    canvas.restore();
+    // The glyph itself, on top of its offset, blurred shadow.
+    paint(canvas, k);
 
-    final arrow = Path()
-      ..moveTo(cx, 10)
-      ..lineTo(cx + 13, cy + 16)
-      ..lineTo(cx, cy + 9)
-      ..lineTo(cx - 13, cy + 16)
-      ..close();
+    final image = await recorder.endRecording().toImage(size, size);
+    final data = await image.toByteData(format: ui.ImageByteFormat.png);
+    return data!.buffer.asUint8List();
+  }
 
+  /// SVG `paint-order="stroke fill"` with the ERP's white 1.75 outline.
+  static void _strokeThenFill(Canvas canvas, Path path, Color fill, double k) {
     canvas.drawPath(
-      arrow,
+      path,
       Paint()
         ..color = Colors.white
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 3.2
+        ..strokeWidth = 1.75 * k
         ..strokeJoin = StrokeJoin.round,
     );
-    canvas.drawPath(arrow, Paint()..color = color);
-
-    final image =
-        await recorder.endRecording().toImage(size.toInt(), size.toInt());
-    final data = await image.toByteData(format: ui.ImageByteFormat.png);
-    return data!.buffer.asUint8List();
+    canvas.drawPath(path, Paint()..color = fill);
   }
 
   static Future<Uint8List> _glyphPinBytes({
@@ -779,17 +901,32 @@ void _addActivityPolylines(
   flush(pts.length - 1);
 }
 
+/// Port of the ERP's `resolveReplayStatus` (fleet-vehicle-marker.shared.ts).
+/// Replay points are historical, so freshness rules (which would call every
+/// one "offline") must not decide the marker.
+FleetTrackStatus replayStatusFor(double speedKmh, bool? ignition) {
+  final speed = speedKmh.isFinite ? speedKmh : 0.0;
+  if (speed >= 5) return FleetTrackStatus.moving;
+  if (ignition == true) return FleetTrackStatus.idle;
+  if (ignition == false) return FleetTrackStatus.parked;
+  if (speed < 2) return FleetTrackStatus.parked;
+  return FleetTrackStatus.unknown;
+}
+
 Marker buildVehicleMarker({
   required HistoryReplayPoint point,
   required BitmapDescriptor vehicleIcon,
   double? headingOverride,
   LatLng? positionOverride,
+  bool rotates = true,
 }) {
   return Marker(
     markerId: const MarkerId('vehicle'),
     position: positionOverride ?? LatLng(point.latitude, point.longitude),
     icon: vehicleIcon,
-    rotation: headingOverride ?? point.heading ?? 0,
+    // The arrow turns with the heading; ERP status discs (P, pause) stay
+    // upright.
+    rotation: rotates ? (headingOverride ?? point.heading ?? 0) : 0,
     flat: true,
     anchor: const Offset(0.5, 0.5),
     zIndexInt: 10,

@@ -63,7 +63,8 @@ public record CreateAssignmentRequest(
     decimal? OdometerStart,
     string? Reason,
     string? Notes,
-    int? BookingId = null);
+    int? BookingId = null,
+    bool RequiresApproval = false);
 
 public record TransferAssignmentRequest(
     string TransferType,

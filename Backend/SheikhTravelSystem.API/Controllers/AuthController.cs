@@ -23,7 +23,9 @@ public class AuthController : BaseApiController
     public async Task<IActionResult> Login([FromBody] LoginRequest request)
     {
         var clientIp = HttpContext.Connection.RemoteIpAddress?.ToString();
-        var result = await Mediator.Send(new LoginCommand(request.Email, request.Password, clientIp));
+        var clientKind = AuthSessionLimits.NormalizeClientKind(
+            Request.Headers[AuthSessionLimits.ClientKindHeader].ToString());
+        var result = await Mediator.Send(new LoginCommand(request.Email, request.Password, clientIp, clientKind));
         return Ok(request.UseCookies ? MoveTokensToCookies(result) : result);
     }
 
@@ -40,7 +42,10 @@ public class AuthController : BaseApiController
             return StatusCode(StatusCodes.Status403Forbidden,
                 ApiResponse<LoginResponse>.FailResponse("Missing request header.", code: "CSRF_HEADER_REQUIRED"));
 
-        var result = await Mediator.Send(new RefreshTokenCommand(token ?? string.Empty));
+        var result = await Mediator.Send(new RefreshTokenCommand(
+            token ?? string.Empty,
+            AuthSessionLimits.NormalizeClientKind(
+                Request.Headers[AuthSessionLimits.ClientKindHeader].ToString())));
         var useCookies = fromCookie || request?.UseCookies == true;
         if (useCookies && !result.Success)
             AuthCookies.Clear(Response, UseSecureCookies());

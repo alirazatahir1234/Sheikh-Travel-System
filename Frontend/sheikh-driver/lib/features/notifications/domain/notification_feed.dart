@@ -6,7 +6,8 @@ class NotificationFeedItem {
   NotificationFeedItem(List<AppNotification> members)
       : assert(members.isNotEmpty),
         members = List<AppNotification>.unmodifiable(
-          [...members]..sort((a, b) => b.createdAt.compareTo(a.createdAt)),
+          <AppNotification>[...members]
+            ..sort((a, b) => b.createdAt.compareTo(a.createdAt)),
         );
 
   /// Newest first.

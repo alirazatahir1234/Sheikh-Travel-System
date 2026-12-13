@@ -153,7 +153,12 @@ public class LoginCommandHandler(
             IsDeleted = user.IsDeleted
         };
         var refreshToken = jwtTokenService.GenerateRefreshToken();
-        var expiryDays = int.TryParse(configuration["JwtSettings:RefreshTokenExpiryDays"], out var days) ? days : 7;
+        var clientKind = AuthSessionLimits.NormalizeClientKind(request.ClientKind)
+            ?? AuthSessionLimits.ClientKindWeb;
+        var expiryDays = AuthSessionLimits.RefreshDaysFor(
+            clientKind,
+            configuration["JwtSettings:RefreshTokenExpiryDays"],
+            configuration["JwtSettings:MobileRefreshTokenExpiryDays"]);
         var refreshExpiry = DateTime.UtcNow.AddDays(expiryDays);
 
         // Tenant-wide concurrent sessions — block when over AuthSessionLimits cap (0 = unlimited).
@@ -162,7 +167,7 @@ public class LoginCommandHandler(
             user.Id,
             refreshToken,
             refreshExpiry,
-            AuthSessionLimits.ClientKindWeb,
+            clientKind,
             cancellationToken);
         if (session.LimitReached)
         {

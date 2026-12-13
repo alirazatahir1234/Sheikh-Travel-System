@@ -1,6 +1,6 @@
-import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { Observable, combineLatest, distinctUntilChanged, map, of, skip } from 'rxjs';
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { Observable, of } from 'rxjs';
 import { TenantContextService } from '../../../core/services/tenant-context.service';
 
 /**
@@ -20,19 +20,16 @@ export class TenantService {
   readonly tenantId = computed<number | 'all' | null>(() => (this.all() ? 'all' : this.id()));
   readonly branchIds = this.branchFilter.asReadonly();
   readonly isAllCompanies = computed(() => this.all());
-  /** Bumps after every company switch (and when a page asks for a refresh). */
+  /**
+   * Bumps when a page asks for a refresh (branch filter). A company switch re-creates the open
+   * page (SG-06 shell rebuild), so it does not bump this — that would load every screen twice.
+   */
   readonly version = signal(0);
   /** All companies, or a platform user with no concrete company yet → screens are read-only. */
   readonly readOnly = computed(() => (this.all(), this.id(), !this.ctx.canMutate));
   /** Platform user who has not picked a concrete company → fleet screens ask them to pick one. */
   readonly needsCompanyPick = computed(() => (this.all(), this.id(), this.ctx.canUseSwitcher && !this.ctx.hasConcreteTenant));
   readonly canSwitch = this.ctx.canUseSwitcher;
-
-  constructor() {
-    combineLatest([this.ctx.tenantId$, this.ctx.isAllCompanies$])
-      .pipe(map(([id, all]) => `${all ? 'all' : id ?? ''}`), distinctUntilChanged(), skip(1), takeUntilDestroyed(inject(DestroyRef)))
-      .subscribe(() => this.version.update((v) => v + 1));
-  }
 
   /** For API calls that take an explicit tenant (SUPER_ADMIN act-as); null = JWT home company. */
   scopeId(): number | null { return this.ctx.overrideTenantId; }

@@ -324,7 +324,7 @@ public sealed class AssignmentRepository(IDbConnectionFactory dbFactory) : IAssi
                 connection, tenantId, body.DriverId, body.VehicleId, transaction, cancellationToken);
 
             var startAt = body.StartDate.ToUniversalTime();
-            var status = AssignmentValidation.ResolveInitialStatus(startAt, body.AssignmentType.Trim());
+            var status = AssignmentValidation.ResolveInitialStatus(startAt, body.RequiresApproval);
             var assignmentType = body.AssignmentType.Trim();
             var purpose = string.IsNullOrWhiteSpace(body.Purpose) ? assignmentType : body.Purpose.Trim();
 
@@ -561,9 +561,9 @@ public sealed class AssignmentRepository(IDbConnectionFactory dbFactory) : IAssi
     {
         using var connection = dbFactory.CreateConnection();
 
-        var row = await connection.QuerySingleOrDefaultAsync<(int Id, int VehicleId, int? DriverId, string Status)>(
+        var row = await connection.QuerySingleOrDefaultAsync<(int Id, int VehicleId, int? DriverId, string Status, DateTime StartAt)>(
             new CommandDefinition(
-                @"SELECT a.Id, a.VehicleId, a.DriverId, a.Status
+                @"SELECT a.Id, a.VehicleId, a.DriverId, a.Status, a.StartAt
                   FROM AssignmentHistory a INNER JOIN Vehicles v ON a.VehicleId = v.Id
                   WHERE a.Id = @Id AND v.TenantId = @TenantId AND a.IsDeleted = 0",
                 new { Id = assignmentId, TenantId = tenantId }, cancellationToken: cancellationToken));
@@ -572,7 +572,8 @@ public sealed class AssignmentRepository(IDbConnectionFactory dbFactory) : IAssi
         if (row.Status != "PendingApproval")
             throw new ConflictException("Only pending assignments can be approved.");
 
-        var newStatus = "Scheduled";
+        var newStatus = AssignmentValidation.ResolveApprovedStatus(
+            DateTime.SpecifyKind(row.StartAt, DateTimeKind.Utc));
         await connection.ExecuteAsync(new CommandDefinition(
             @"UPDATE AssignmentHistory SET Status = @Status, ApprovedBy = @ApprovedBy,
               ModifiedAt = GETUTCDATE(), ModifiedBy = @ModifiedBy

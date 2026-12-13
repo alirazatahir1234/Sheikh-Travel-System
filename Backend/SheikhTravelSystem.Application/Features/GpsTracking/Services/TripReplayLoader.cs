@@ -12,13 +12,21 @@ public static class TripReplayLoader
     private const int DefaultPlaybackMaxPoints = 500;
     private const int AbsoluteMaxPoints = 10000;
 
+    /// <summary>
+    /// Events worth a pin on the replay. Ignition on/off was missing, so the app's
+    /// Ignition filter never had anything to show.
+    /// </summary>
     private static bool IsOverlayEventType(string type) =>
         type.Contains("geofenceEnter", StringComparison.OrdinalIgnoreCase)
         || type.Contains("geofenceExit", StringComparison.OrdinalIgnoreCase)
         || type.Contains("alarm", StringComparison.OrdinalIgnoreCase)
         || type.Contains("overspeed", StringComparison.OrdinalIgnoreCase)
+        || type.Contains("ignition", StringComparison.OrdinalIgnoreCase)
         || type.Contains("hardBraking", StringComparison.OrdinalIgnoreCase)
-        || type.Contains("hardAcceleration", StringComparison.OrdinalIgnoreCase);
+        || type.Contains("hardAcceleration", StringComparison.OrdinalIgnoreCase)
+        || type.Contains("hardCornering", StringComparison.OrdinalIgnoreCase)
+        || type.Contains("deviceFuelDrop", StringComparison.OrdinalIgnoreCase)
+        || type.Contains("deviceFuelIncrease", StringComparison.OrdinalIgnoreCase);
 
     public static async Task<TripReplayBundleDto> LoadFromTraccarAsync(
         ITraccarClient traccarClient,
@@ -93,6 +101,11 @@ public static class TripReplayLoader
             .OrderBy(e => e.Time)
             .ToList();
 
+        // Trackers without harsh-driving alarms still get them, worked out from
+        // close-spaced fixes (never duplicating one the tracker sent).
+        events.AddRange(HarshDrivingDetector.Detect(routeFull, events));
+        events.Sort((x, y) => x.Time.CompareTo(y.Time));
+
         var summaries = (await summaryTask).ToArray();
         var replaySummary = TripAnalyticsMapper.BuildReplaySummary(summaries, route);
 
@@ -133,7 +146,7 @@ public static class TripReplayLoader
             route,
             playback,
             [],
-            [],
+            HarshDrivingDetector.Detect(routeFull),
             TripAnalyticsMapper.BuildReplaySummary([], route));
     }
 

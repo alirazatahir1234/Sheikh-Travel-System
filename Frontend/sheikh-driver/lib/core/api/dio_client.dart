@@ -82,6 +82,9 @@ final dioProvider = Provider<Dio>((ref) {
       if (AppConfig.hasExplicitTenantSlug)
         'X-Tenant-Slug': AppConfig.tenantSlug,
       'Content-Type': 'application/json',
+      // Phone session: the API gives it the long, sliding sign-in lifetime
+      // instead of the 7-day web one (customers were signed out weekly).
+      'X-Client-Kind': 'mobile',
       'User-Agent': 'SheikhGoTracking/${AppConfig.appVersion} Flutter',
     },
   );

@@ -18,6 +18,8 @@ public static class GuardianEventBridge
     public const string GpsSignalLoss = "gps_signal_loss";
     public const string LowBackupBattery = "low_backup_battery";
     public const string Towing = "towing";
+    public const string BehaviorAnomaly = "behavior_anomaly";
+    public const string JammingSuspected = "jamming_suspected";
 
     /// <summary>
     /// Maps a GpsAlertEvents.EventType string (Traccar camelCase or SheikhGo snake_case)

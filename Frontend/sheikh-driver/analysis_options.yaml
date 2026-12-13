@@ -10,6 +10,10 @@
 include: package:flutter_lints/flutter.yaml
 
 analyzer:
+  # integration_test is left out of pubspec for Play release builds (see the
+  # note there); re-include this folder when the package is added back.
+  exclude:
+    - integration_test/**
   language:
     # Low #26: no silent dynamic casts, inferred dynamics or raw generics.
     strict-casts: true

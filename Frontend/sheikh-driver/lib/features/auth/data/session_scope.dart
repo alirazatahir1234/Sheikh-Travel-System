@@ -15,7 +15,9 @@ extension SessionScopedRef on Ref {
   /// an empty state without calling the API when it is null.
   String? keepAliveForSession() {
     final scope = watch(sessionScopeKeyProvider);
-    keepAlive();
+    // Signed out: no keep-alive, so the provider is disposed once no screen
+    // listens instead of lingering (empty) until the next sign-in.
+    if (scope != null) keepAlive();
     return scope;
   }
 

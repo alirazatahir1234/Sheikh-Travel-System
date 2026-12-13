@@ -131,6 +131,8 @@ export interface QuickChip {
   text: string;
   /** False = fill the input and let the user finish the question (e.g. add a plate). */
   send: boolean;
+  /** Optional short hint shown when `send` is false so the user knows it pre-fills input. */
+  hint?: string;
 }
 
 /**
@@ -147,8 +149,8 @@ export function quickChips(pageVehicleId: number | null | undefined): QuickChip[
         { label: 'Offline vehicles', text: 'Which vehicles are offline right now?', send: true }
       ]
     : [
-        { label: 'Where is…', text: 'Where is ', send: false },
-        { label: "Today's playback", text: 'Where did this vehicle stop today: ', send: false },
+        { label: 'Where is…', text: 'Where is ', send: false, hint: 'add vehicle #' },
+        { label: "Today's playback", text: 'Where did this vehicle stop today: ', send: false, hint: 'add vehicle #' },
         { label: 'Alerts', text: 'Show today’s GPS alerts for the fleet', send: true },
         { label: 'Offline vehicles', text: 'Which vehicles are offline right now?', send: true }
       ];

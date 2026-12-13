@@ -952,6 +952,8 @@ export interface TripDeviceContext {
   lastAddress?: string | null;
   lastSpeedKmh?: number | null;
   lastIgnition?: boolean | null;
+  /** Overspeed threshold for playback: vehicle speed rule, else company-wide (null = none set). */
+  speedLimitKmh?: number | null;
 }
 
 export interface TripVehicleOption {

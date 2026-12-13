@@ -63,7 +63,13 @@ public sealed class TripVehicleQueryHelper(
             SELECT v.Id AS VehicleId, v.Name AS VehicleName, v.RegistrationNumber AS PlateNumber,
                    d.Id AS GpsDeviceId, d.Name AS DeviceName, d.UniqueId, d.TraccarDeviceId, d.LastSeenAt,
                    vcl.Latitude AS LastLatitude, vcl.Longitude AS LastLongitude,
-                   vcl.Speed AS LastSpeed, vcl.LastUpdate AS LastPositionAt, vcl.Ignition AS LastIgnition
+                   vcl.Speed AS LastSpeed, vcl.LastUpdate AS LastPositionAt, vcl.Ignition AS LastIgnition,
+                   (SELECT TOP 1 r.SpeedLimitKmh
+                      FROM GpsAlertRules r
+                     WHERE r.TenantId = v.TenantId AND r.IsActive = 1 AND r.IsDeleted = 0
+                       AND r.SpeedLimitKmh IS NOT NULL AND r.GeofenceId IS NULL
+                       AND (r.VehicleId = v.Id OR r.VehicleId IS NULL)
+                     ORDER BY CASE WHEN r.VehicleId = v.Id THEN 0 ELSE 1 END, r.Id DESC) AS SpeedLimitKmh
             FROM Vehicles v
             LEFT JOIN GpsDevices d ON d.Id = v.GpsDeviceId AND d.IsDeleted = 0
             LEFT JOIN VehicleCurrentLocation vcl ON vcl.VehicleId = v.Id
@@ -91,6 +97,7 @@ public sealed class TripVehicleQueryHelper(
             (double?)row.LastLongitude,
             null,
             row.LastSpeed is null ? null : (decimal?)row.LastSpeed,
-            (bool?)row.LastIgnition);
+            (bool?)row.LastIgnition,
+            row.SpeedLimitKmh is null ? null : (decimal?)row.SpeedLimitKmh);
     }
 }

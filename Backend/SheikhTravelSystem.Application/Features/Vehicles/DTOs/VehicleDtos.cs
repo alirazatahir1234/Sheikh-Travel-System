@@ -42,7 +42,9 @@ public record AdminCrossTenantVehicleDto(
     string? Address = null,
     string? AlarmType = null,
     bool IsGpsValid = true,
-    string? GpsQualityCode = null);
+    string? GpsQualityCode = null,
+    // Assigned driver's phone, so the Super Admin fleet list can offer "Call".
+    string? DriverPhone = null);
 
 public record VehicleDto(
     int Id, string Name, string RegistrationNumber, string? VehicleCode, string? VIN,

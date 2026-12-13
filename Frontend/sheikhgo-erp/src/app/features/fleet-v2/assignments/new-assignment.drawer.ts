@@ -17,7 +17,6 @@ const ICON: Record<CheckState, { i: string; bg: string; fg: string }> = {
   Ok: { i: '✓', bg: '#15803D', fg: '#5B6B69' }, Blocked: { i: '✕', bg: '#B91C1C', fg: '#991B1B' }, Warning: { i: '!', bg: '#B45309', fg: '#92400E' },
 };
 
-function nextHalfHour(): Date { const d = new Date(Date.now() + 30 * 60000); d.setMinutes(d.getMinutes() < 30 ? 30 : 60, 0, 0); return d; }
 function defaultReturn(): Date { const d = new Date(Date.now() + 3 * 86400000); d.setHours(18, 0, 0, 0); return d; }
 
 @Component({
@@ -208,7 +207,8 @@ export class NewAssignmentDrawer {
   drivers = signal<DriverCandidate[]>([]);
   driverId = signal<number | null>(null);
   type = signal<AssignmentType>('Temporary');
-  start = signal(toLocalInput(nextHalfHour().toISOString()));
+  // Defaults to "now": a start in the future is stored as Scheduled and the vehicle shows no driver until it begins.
+  start = signal(toLocalInput(new Date().toISOString()));
   end = signal(toLocalInput(defaultReturn().toISOString()));
   readiness = signal<Readiness | null>(null);
   checking = signal(false);

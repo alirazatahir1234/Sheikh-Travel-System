@@ -1,6 +1,6 @@
 <section class="dock" [class.dock--embedded]="variant === 'embedded'" aria-label="SheikhGo AI">
   <header class="dock__head dock__head--brand">
-    <app-sg-ai-mark [size]="36" [state]="markState"></app-sg-ai-mark>
+    <app-sg-ai-robot [size]="36" [state]="markState"></app-sg-ai-robot>
     <div class="dock__title">
       <strong>SheikhGo AI</strong>
       <span>Looking at: {{ lookingAt }}</span>
@@ -142,8 +142,16 @@
 
   <footer class="dock__foot" *ngIf="!accessDenied">
     <div class="quick" role="group" aria-label="Quick questions">
-      <button type="button" class="quick__chip" *ngFor="let c of quickChips" (click)="useQuickChip(c)" [disabled]="sending || approving">
-        {{ c.label }}
+      <button
+        type="button"
+        class="quick__chip"
+        [class.quick__chip--prefill]="!c.send"
+        *ngFor="let c of quickChips"
+        (click)="useQuickChip(c)"
+        [disabled]="sending || approving"
+        [matTooltip]="!c.send ? 'Fills the input — add a vehicle number and send' : ''">
+        <span>{{ c.label }}</span>
+        <span class="quick__hint" *ngIf="!c.send && c.hint">{{ c.hint }}</span>
       </button>
     </div>
     <div class="files-row" *ngIf="pendingFiles.length">
@@ -154,6 +162,10 @@
     </div>
     <div class="composer">
       <label for="sg-ai-ask" class="sr-only">Ask SheikhGo AI</label>
+      <div class="voice-status" *ngIf="listening" role="status" aria-live="polite">
+        <span class="voice-status__dot" aria-hidden="true"></span>
+        Listening… Tap the stop button to finish and send.
+      </div>
       <textarea
         id="sg-ai-ask"
         #composer
@@ -168,13 +180,18 @@
         <button type="button" class="ib" (click)="openAttach()" aria-label="Attach file" matTooltip="Attach text, CSV, image or PDF (max 2 MB)">
           <mat-icon>attach_file</mat-icon>
         </button>
-        <button *ngIf="speechSupported" type="button" class="ib" [class.on]="listening" (click)="toggleMic()" [attr.aria-pressed]="listening" aria-label="Speak" matTooltip="Speak">
-          <mat-icon>{{ listening ? 'mic' : 'mic_none' }}</mat-icon>
+        <button *ngIf="speechSupported" type="button" class="ib" [class.on]="listening" (click)="toggleMic()" [attr.aria-pressed]="listening"
+          [attr.aria-label]="listening ? 'Stop voice input and send' : 'Start voice input'"
+          [matTooltip]="listening ? 'Stop and send voice question' : 'Speak a question'">
+          <mat-icon>{{ listening ? 'stop_circle' : 'mic_none' }}</mat-icon>
         </button>
-        <div class="lang" role="group" aria-label="Answer language">
-          <button type="button" [class.on]="language === 'en'" [attr.aria-pressed]="language === 'en'" (click)="setLanguage('en')">EN</button>
-          <button type="button" [class.on]="language === 'ur'" [attr.aria-pressed]="language === 'ur'" (click)="setLanguage('ur')" lang="ur">اردو</button>
-          <button type="button" [class.on]="language === 'roman-ur'" [attr.aria-pressed]="language === 'roman-ur'" (click)="setLanguage('roman-ur')" matTooltip="Roman Urdu">Roman</button>
+        <div class="lang-wrap" matTooltip="Sets the language for AI replies (interface stays in English)">
+          <span class="lang-label" id="sg-ai-lang-lbl">Reply:</span>
+          <div class="lang" role="group" aria-labelledby="sg-ai-lang-lbl">
+            <button type="button" [class.on]="language === 'en'" [attr.aria-pressed]="language === 'en'" (click)="setLanguage('en')">EN</button>
+            <button type="button" [class.on]="language === 'ur'" [attr.aria-pressed]="language === 'ur'" (click)="setLanguage('ur')" lang="ur">اردو</button>
+            <button type="button" [class.on]="language === 'roman-ur'" [attr.aria-pressed]="language === 'roman-ur'" (click)="setLanguage('roman-ur')" matTooltip="Roman Urdu replies">Roman</button>
+          </div>
         </div>
         <span class="grow"></span>
         <button type="button" class="send" (click)="send()" [disabled]="sending || approving || (!draft.trim() && !pendingFiles.length)" aria-label="Send">

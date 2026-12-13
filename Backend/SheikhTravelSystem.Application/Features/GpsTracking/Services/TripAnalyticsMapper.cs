@@ -89,9 +89,17 @@ public static class TripAnalyticsMapper
             return string.IsNullOrWhiteSpace(alarm) ? "Alarm" : AlarmLabel(alarm.Trim());
         if (type.Contains("overspeed", StringComparison.OrdinalIgnoreCase))
             return "Overspeed";
+        if (type.Equals("ignitionOn", StringComparison.OrdinalIgnoreCase))
+            return "Ignition on";
+        if (type.Equals("ignitionOff", StringComparison.OrdinalIgnoreCase))
+            return "Ignition off";
+        if (type.Equals("deviceFuelDrop", StringComparison.OrdinalIgnoreCase))
+            return "Fuel drop";
+        if (type.Equals("deviceFuelIncrease", StringComparison.OrdinalIgnoreCase))
+            return "Refuel";
         if (AlarmLabels.TryGetValue(type, out var named))
             return named;
-        return type;
+        return AlarmLabel(type);
     }
 
     /// <summary>A known alarm by its name; any other camelCase kind as words ("doorOpen" → "Door open").</summary>

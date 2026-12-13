@@ -85,7 +85,9 @@ public sealed record AuthSessionRecord(
     DateTime RefreshTokenExpiryUtc,
     DateTime CreatedAtUtc,
     DateTime? RevokedAtUtc,
-    string? RevokeReason);
+    string? RevokeReason,
+    string? ClientKind,
+    bool MatchedPrevious);
 
 public enum AuthSessionStatus
 {

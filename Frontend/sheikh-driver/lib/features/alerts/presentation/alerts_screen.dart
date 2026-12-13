@@ -18,6 +18,7 @@ import 'widgets/fleet_alerts_colors.dart';
 import 'widgets/fleet_alerts_header.dart';
 
 import '../domain/alert_display.dart';
+import '../../../core/l10n/l10n.dart';
 
 export 'widgets/incident_detail_sheet.dart' show AlertDetailScreen;
 
@@ -174,6 +175,23 @@ class _AlertsBody extends StatelessWidget {
         state.statusTab == FleetAlertStatusTab.active ? countLabel : null;
     final resolvedCount =
         state.statusTab == FleetAlertStatusTab.resolved ? countLabel : null;
+    // Active tab: what still needs someone first, acknowledged below it.
+    final split = splitByAcknowledged<AlertIncident>(
+      visible,
+      (i) => i.isAcknowledged,
+    );
+    final rows = <Object>[
+      if (isResolvedTab)
+        ...visible
+      else ...[
+        if (split.needs.isNotEmpty)
+          '${context.l10n.needsAttention} · ${split.needs.length}',
+        ...split.needs,
+        if (split.done.isNotEmpty)
+          '${context.l10n.alAcknowledged} · ${split.done.length}',
+        ...split.done,
+      ],
+    ];
 
     return Column(
       children: [
@@ -239,9 +257,13 @@ class _AlertsBody extends StatelessWidget {
                               physics: const AlwaysScrollableScrollPhysics(),
                               padding:
                                   const EdgeInsets.fromLTRB(16, 4, 16, 100),
-                              itemCount: visible.length,
+                              itemCount: rows.length,
                               itemBuilder: (context, i) {
-                                final inc = visible[i];
+                                final row = rows[i];
+                                if (row is String) {
+                                  return _SectionHeader(label: row);
+                                }
+                                final inc = row as AlertIncident;
                                 return FleetAlertCard(
                                   incident: inc,
                                   showAsResolved: isResolvedTab,
@@ -255,6 +277,41 @@ class _AlertsBody extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Splits [items] into those still waiting for acknowledgement and those
+/// already acknowledged, keeping each group's order.
+({List<T> needs, List<T> done}) splitByAcknowledged<T>(
+  List<T> items,
+  bool Function(T) isAcknowledged,
+) {
+  final needs = <T>[];
+  final done = <T>[];
+  for (final i in items) {
+    (isAcknowledged(i) ? done : needs).add(i);
+  }
+  return (needs: needs, done: done);
+}
+
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader({required this.label});
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(2, 8, 2, 8),
+      child: Text(
+        label.toUpperCase(),
+        style: const TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.9,
+          color: FleetAlertsColors.secondary,
+        ),
+      ),
     );
   }
 }

@@ -5026,4 +5026,53 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get gaReportStolenButton => 'گاڑی چوری کی رپورٹ کریں';
+
+  @override
+  String get drvAvgScore => 'اوسط اسکور';
+
+  @override
+  String get drvNoScore => 'اسکور نہیں';
+
+  @override
+  String drvSuspendedAssigned(Object p0, Object p1) {
+    return '$p0 معطل ہے مگر ابھی بھی $p1 پر لگا ہے';
+  }
+
+  @override
+  String get drvReassignHint => 'گاڑی کسی فعال ڈرائیور کو دیں';
+
+  @override
+  String drvLicencesExpired(Object p0) {
+    return '$p0 لائسنس ختم';
+  }
+
+  @override
+  String drvLicencesExpiring(Object p0) {
+    return '$p0 لائسنس جلد ختم';
+  }
+
+  @override
+  String drvPendingVerification(Object p0) {
+    return '$p0 تصدیق کے منتظر';
+  }
+
+  @override
+  String drvTopDriver(Object p0) {
+    return 'بہترین ڈرائیور: $p0';
+  }
+
+  @override
+  String get drvNoVehicle => 'گاڑی نہیں';
+
+  @override
+  String get drvGpsOffline => 'GPS آف لائن';
+
+  @override
+  String get drvTotalDrivers => 'کل ڈرائیور';
+
+  @override
+  String get drvViolations => 'کھلی خلاف ورزیاں';
+
+  @override
+  String get alAcknowledged => 'تسلیم شدہ';
 }

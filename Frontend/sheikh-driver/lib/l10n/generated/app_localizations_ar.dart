@@ -5026,4 +5026,53 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get gaReportStolenButton => 'REPORT VEHICLE STOLEN';
+
+  @override
+  String get drvAvgScore => 'متوسط النقاط';
+
+  @override
+  String get drvNoScore => 'بلا نقاط';
+
+  @override
+  String drvSuspendedAssigned(Object p0, Object p1) {
+    return '$p0 موقوف لكنه لا يزال مخصصًا لـ $p1';
+  }
+
+  @override
+  String get drvReassignHint => 'أعد تعيين المركبة لسائق نشط';
+
+  @override
+  String drvLicencesExpired(Object p0) {
+    return '$p0 رخص منتهية';
+  }
+
+  @override
+  String drvLicencesExpiring(Object p0) {
+    return '$p0 رخص تنتهي قريبًا';
+  }
+
+  @override
+  String drvPendingVerification(Object p0) {
+    return '$p0 بانتظار التحقق';
+  }
+
+  @override
+  String drvTopDriver(Object p0) {
+    return 'أفضل سائق: $p0';
+  }
+
+  @override
+  String get drvNoVehicle => 'بلا مركبة';
+
+  @override
+  String get drvGpsOffline => 'GPS غير متصل';
+
+  @override
+  String get drvTotalDrivers => 'إجمالي السائقين';
+
+  @override
+  String get drvViolations => 'مخالفات مفتوحة';
+
+  @override
+  String get alAcknowledged => 'تم الإقرار';
 }

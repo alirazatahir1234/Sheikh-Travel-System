@@ -156,7 +156,10 @@ public class DriverLoginCommandHandler(
         }
 
         var refreshToken = jwtTokenService.GenerateRefreshToken();
-        var refreshExpiry = DateTime.UtcNow.AddDays(30);
+        // Same long, sliding phone lifetime the refresh handler keeps for driver sessions
+        // (it used to be 30 days here, then cut to 7 on the first refresh).
+        var refreshExpiry = DateTime.UtcNow.AddDays(
+            AuthSessionLimits.RefreshDaysFor(AuthSessionLimits.ClientKindDriver, null, null));
         // Tenant-wide AuthSessions cap (web + driver share; 0 = unlimited).
         var session = await authSessions.CreateSessionAsync(
             row.TenantId,

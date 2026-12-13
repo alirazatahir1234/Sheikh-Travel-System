@@ -33,8 +33,9 @@ import {
 } from '../../../core/services/ai-platform.service';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { TenantContextService } from '../../../core/services/tenant-context.service';
 import { AiVehicleCardComponent } from '../shared/ai-vehicle-card/ai-vehicle-card.component';
-import { SgAiMarkComponent, SgAiMarkState } from '../shared/ai-brand/sg-ai-mark.component';
+import { SgAiRobotComponent, SgAiRobotState } from '../shared/ai-brand/sg-ai-robot.component';
 import { AiAssistantResultComponent } from '../shared/ai-assistant-result/ai-assistant-result.component';
 import { polishAssistantEmojis } from '../shared/ai-assistant-ui.constants';
 import { extractFollowUps } from '../shared/assistant-answer.util';
@@ -107,7 +108,7 @@ interface SpeechRecognitionLike {
 @Component({
   selector: 'app-ai-dock',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, MatTooltipModule, AiAssistantResultComponent, AiVehicleCardComponent, SgAiMarkComponent],
+  imports: [CommonModule, FormsModule, MatIconModule, MatTooltipModule, AiAssistantResultComponent, AiVehicleCardComponent, SgAiRobotComponent],
   templateUrl: './ai-dock.component.html',
   styleUrls: ['./ai-dock.component.scss']
 })
@@ -119,6 +120,7 @@ export class AiDockComponent implements OnInit, OnChanges {
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
   private readonly auth = inject(AuthService);
+  private readonly tenantContext = inject(TenantContextService);
 
   /** Admins (Ai.Manage) see which tools ran and the answer mode; everyone else sees the answer only. */
   readonly showTechnical = this.auth.hasPermission(AI_TECHNICAL_DETAILS_PERMISSION);
@@ -176,8 +178,20 @@ export class AiDockComponent implements OnInit, OnChanges {
       this.draft = q;
       this.send();
     });
+    // A conversation belongs to the company it was held in: on a switch, drop it (and any plan
+    // waiting for approval) and start fresh, so nothing from the previous company is reused.
+    // The server also keys pending plans by company, so an old plan cannot be confirmed anyway.
+    this.tenantContext.companyChanged$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      if (!this.sessionId && !this.messages.length && !this.pendingAction && !this.sending) return;
+      this.newChat();
+      this.toast.info('Company changed — started a new SheikhGo AI chat.');
+    });
     if (this.sessionId) this.loadSession(this.sessionId);
-    queueMicrotask(() => this.composer?.nativeElement.focus());
+    // Don't summon the mobile keyboard as soon as the dock opens; it can cover the
+    // composer and conflict with the browser's speech-recognition screen.
+    const isTouchDevice = typeof window !== 'undefined'
+      && window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+    if (!isTouchDevice) queueMicrotask(() => this.composer?.nativeElement.focus());
   }
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -275,7 +289,7 @@ export class AiDockComponent implements OnInit, OnChanges {
   }
 
   /** Header mark: dots while answering, alert while a plan waits for approval. */
-  get markState(): SgAiMarkState {
+  get markState(): SgAiRobotState {
     return this.sending ? 'thinking' : this.pendingAction ? 'attention' : 'ready';
   }
 
@@ -457,23 +471,39 @@ export class AiDockComponent implements OnInit, OnChanges {
     rec.lang = this.language === 'en' ? 'en-US' : 'ur-PK';
     rec.interimResults = false;
     rec.continuous = false;
+    let recognizedText = '';
+    let recognitionFailed = false;
     rec.onresult = e => {
-      const said = Array.from(e.results).map(r => r[0]?.transcript ?? '').join(' ').trim();
-      if (said) this.draft = this.draft ? `${this.draft} ${said}` : said;
+      recognizedText = Array.from(e.results).map(r => r[0]?.transcript ?? '').join(' ').trim();
+      if (recognizedText) this.draft = this.draft ? `${this.draft} ${recognizedText}` : recognizedText;
       this.cdr.markForCheck();
     };
     rec.onend = () => {
       this.listening = false;
       this.recognition = null;
       this.cdr.markForCheck();
+      // Voice questions should behave like a conversation: once recording ends, send the
+      // recognized words so the user gets an answer without needing to find the send button.
+      if (recognizedText && !recognitionFailed) this.send();
     };
     rec.onerror = () => {
+      recognitionFailed = true;
       this.listening = false;
+      this.recognition = null;
+      this.cdr.markForCheck();
       this.toast.error('Could not hear you. Check microphone permission.');
     };
     this.recognition = rec;
     this.listening = true;
-    rec.start();
+    this.cdr.markForCheck();
+    try {
+      rec.start();
+    } catch {
+      this.listening = false;
+      this.recognition = null;
+      this.cdr.markForCheck();
+      this.toast.error('Voice input could not start. Check microphone permission and try again.');
+    }
   }
 
   isUrdu(m: AiDockBubble): boolean {

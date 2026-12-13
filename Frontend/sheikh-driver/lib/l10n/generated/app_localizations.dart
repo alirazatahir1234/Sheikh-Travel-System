@@ -9064,6 +9064,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'REPORT VEHICLE STOLEN'**
   String get gaReportStolenButton;
+
+  /// No description provided for @drvAvgScore.
+  ///
+  /// In en, this message translates to:
+  /// **'Avg score'**
+  String get drvAvgScore;
+
+  /// No description provided for @drvNoScore.
+  ///
+  /// In en, this message translates to:
+  /// **'No score'**
+  String get drvNoScore;
+
+  /// No description provided for @drvSuspendedAssigned.
+  ///
+  /// In en, this message translates to:
+  /// **'{p0} is suspended but still assigned to {p1}'**
+  String drvSuspendedAssigned(Object p0, Object p1);
+
+  /// No description provided for @drvReassignHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Reassign the vehicle to an active driver'**
+  String get drvReassignHint;
+
+  /// No description provided for @drvLicencesExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'{p0} licences expired'**
+  String drvLicencesExpired(Object p0);
+
+  /// No description provided for @drvLicencesExpiring.
+  ///
+  /// In en, this message translates to:
+  /// **'{p0} licences expiring soon'**
+  String drvLicencesExpiring(Object p0);
+
+  /// No description provided for @drvPendingVerification.
+  ///
+  /// In en, this message translates to:
+  /// **'{p0} awaiting verification'**
+  String drvPendingVerification(Object p0);
+
+  /// No description provided for @drvTopDriver.
+  ///
+  /// In en, this message translates to:
+  /// **'Top driver: {p0}'**
+  String drvTopDriver(Object p0);
+
+  /// No description provided for @drvNoVehicle.
+  ///
+  /// In en, this message translates to:
+  /// **'No vehicle'**
+  String get drvNoVehicle;
+
+  /// No description provided for @drvGpsOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'GPS offline'**
+  String get drvGpsOffline;
+
+  /// No description provided for @drvTotalDrivers.
+  ///
+  /// In en, this message translates to:
+  /// **'Total drivers'**
+  String get drvTotalDrivers;
+
+  /// No description provided for @drvViolations.
+  ///
+  /// In en, this message translates to:
+  /// **'Open violations'**
+  String get drvViolations;
+
+  /// No description provided for @alAcknowledged.
+  ///
+  /// In en, this message translates to:
+  /// **'Acknowledged'**
+  String get alAcknowledged;
 }
 
 class _AppLocalizationsDelegate

@@ -150,4 +150,18 @@ public class PlatformAuditorWriteGateReflectionTests
 
         return false;
     }
+
+    [Fact]
+    public void Trip_share_create_needs_its_own_permission_the_auditor_does_not_hold()
+    {
+        var create = typeof(SheikhTravelSystem.API.Controllers.TripShareController)
+            .GetMethod(nameof(SheikhTravelSystem.API.Controllers.TripShareController.Create))!;
+        create.GetCustomAttributes(true).OfType<RequirePermissionAttribute>()
+            .Select(a => a.Policy)
+            .Should().Equal(GpsPermissions.TripShare);
+
+        PlatformOperatorPermissionsMigration.BuildAuditorPermissionList(GpsPermissions.All.Append(AnalyticsPermissions.GpsView))
+            .Should().NotContain(GpsPermissions.TripShare);
+        GpsPermissions.All.Should().Contain(GpsPermissions.TripShare);
+    }
 }

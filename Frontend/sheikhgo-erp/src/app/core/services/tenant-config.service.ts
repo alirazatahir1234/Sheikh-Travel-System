@@ -1,8 +1,9 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, of } from 'rxjs';
 import { catchError, shareReplay, tap } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
+import { COMPANY_INDEPENDENT } from './tenant-context.service';
 import { persistTenantSlug, resolveTenantSlug } from '../utils/tenant-slug';
 
 export interface TenantBranding {
@@ -50,7 +51,9 @@ export class TenantConfigService {
     if (!this.branding$) {
       this.branding$ = this.http
         .get<TenantBranding>(`${environment.apiUrl}/tenants/branding`, {
-          headers: { 'X-Tenant-Slug': resolveTenantSlug(environment.tenantSlug) }
+          headers: { 'X-Tenant-Slug': resolveTenantSlug(environment.tenantSlug) },
+          // Cached for the session (shareReplay) — must not be cancelled by a company switch.
+          context: new HttpContext().set(COMPANY_INDEPENDENT, true)
         })
         .pipe(
           tap(b => {

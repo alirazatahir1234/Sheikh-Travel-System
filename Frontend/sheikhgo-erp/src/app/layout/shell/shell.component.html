@@ -282,21 +282,35 @@
 
     <main class="stb-content" #mainContent>
       <sgs-subscription-banner *ngIf="!isDriverUser"></sgs-subscription-banner>
-      <router-outlet></router-outlet>
+      <div class="stb-company-sync" *ngIf="companySyncing$ | async" role="progressbar" aria-label="Loading the selected company's data"></div>
+      @for (companyKey of [(companyKey$ | async) ?? '']; track companyKey) {
+        <router-outlet></router-outlet>
+      }
     </main>
   </section>
 
   <!-- GoFleet Premium AI Assistant launcher (opens existing slide-over chat) -->
-  <button
-    *ngIf="showAiAssistantFab"
-    type="button"
-    class="stb-ai-fab"
-    aria-label="Ask SheikhGo AI"
-    aria-haspopup="dialog"
-    (click)="openAiChat($event)">
-    <app-sg-ai-mark [size]="40"></app-sg-ai-mark>
-    <span class="stb-ai-fab__label">Ask SheikhGo AI</span>
-  </button>
+  <div *ngIf="showAiAssistantFab" class="stb-ai-fab-wrap" [class.is-expanded]="aiFabExpanded">
+    <button
+      type="button"
+      class="stb-ai-fab"
+      [class.is-compact]="!aiFabExpanded"
+      aria-label="Ask SheikhGo AI"
+      aria-haspopup="dialog"
+      (click)="openAiChat($event)">
+      <app-sg-ai-robot [size]="40"></app-sg-ai-robot>
+      <span class="stb-ai-fab__label" *ngIf="aiFabExpanded">Ask SheikhGo AI</span>
+    </button>
+    <button
+      type="button"
+      class="stb-ai-fab__toggle"
+      [attr.aria-label]="aiFabExpanded ? 'Collapse SheikhGo AI launcher' : 'Expand SheikhGo AI launcher'"
+      [attr.aria-expanded]="aiFabExpanded"
+      [matTooltip]="aiFabExpanded ? 'Collapse assistant launcher' : 'Expand assistant launcher'"
+      (click)="toggleAiFab($event)">
+      <mat-icon>{{ aiFabExpanded ? 'close_fullscreen' : 'open_in_full' }}</mat-icon>
+    </button>
+  </div>
 
   <!-- Docked SheikhGo AI (design canvas screen 1): sits beside the page on wide screens, full screen on phones. -->
   <div class="stb-ai-dock-backdrop" *ngIf="aiChatOpen" (click)="closeAiChat()" aria-hidden="true"></div>

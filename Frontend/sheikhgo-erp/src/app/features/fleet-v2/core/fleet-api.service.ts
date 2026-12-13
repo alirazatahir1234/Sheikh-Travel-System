@@ -830,6 +830,7 @@ export class FleetApi {
       vehicleId: body.vehicleId, driverId: body.driverId, assignmentType: body.type === 'Manual' ? 'Temporary' : body.type,
       startDate: body.startUtc, endDate: body.expectedReturnUtc ?? null, purpose: body.purpose ?? null, odometerStart: body.odometerOutKm ?? null,
       notes: body.fuelOut !== 'NotChecked' ? `Fuel out: ${body.fuelOut}` : null,
+      requiresApproval: body.saveAsDraft === true,
     };
     return this.write(this.assignSvc.create(req).pipe(
       switchMap((id) => this.assignSvc.getById(id).pipe(catchError(() => of(null)), map((a) => ({ id, number: a?.assignmentNo ?? `#${id}`,

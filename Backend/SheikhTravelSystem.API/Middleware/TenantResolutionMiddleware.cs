@@ -10,6 +10,8 @@ public class TenantResolutionMiddleware(RequestDelegate next, ILogger<TenantReso
 {
     public const string TenantIdHeader = "X-Tenant-Id";
     public const string TenantSlugHeader = "X-Tenant-Slug";
+    /// <summary>HttpContext.Items flag: the ERP sent "All companies" (read-only) scope.</summary>
+    public const string AllCompaniesScopeItem = "SheikhGo.AllCompaniesScope";
 
     public async Task InvokeAsync(
         HttpContext context,
@@ -123,6 +125,37 @@ public class TenantResolutionMiddleware(RequestDelegate next, ILogger<TenantReso
                 decision.RejectReason);
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
             await context.Response.WriteAsJsonAsync(new { message = "Forbidden" });
+            return;
+        }
+
+        // SG-06: "All companies" is read-only — refuse company writes instead of letting them
+        // fall through to the operator's own JWT company.
+        context.Request.Headers.TryGetValue(AllCompaniesWritePolicy.ScopeHeader, out var scopeHeader);
+        var allCompaniesScope = canSwitchTenant
+            && !headerTenantId.HasValue
+            && AllCompaniesWritePolicy.IsAllScope(scopeHeader.FirstOrDefault());
+        if (allCompaniesScope)
+            context.Items[AllCompaniesScopeItem] = true;
+
+        if (AllCompaniesWritePolicy.ShouldRejectWrite(
+                canSwitchTenant,
+                scopeHeader.FirstOrDefault(),
+                headerTenantId,
+                context.Request.Method,
+                context.Request.Path.Value))
+        {
+            logger.LogInformation(
+                "All-companies write refused. Path={Path} Method={Method} UserId={UserId}",
+                context.Request.Path.Value,
+                context.Request.Method,
+                GetUserId(context.User));
+            context.Response.StatusCode = StatusCodes.Status409Conflict;
+            await context.Response.WriteAsJsonAsync(new
+            {
+                success = false,
+                code = AllCompaniesWritePolicy.ErrorCode,
+                message = AllCompaniesWritePolicy.ErrorMessage
+            });
             return;
         }
 

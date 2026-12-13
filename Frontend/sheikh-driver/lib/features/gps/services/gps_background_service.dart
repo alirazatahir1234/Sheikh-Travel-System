@@ -47,6 +47,7 @@ Future<void> _backgroundGpsMaintenance({required bool captureFix}) async {
       if (AppConfig.hasExplicitTenantSlug)
         'X-Tenant-Slug': AppConfig.tenantSlug,
       'Content-Type': 'application/json',
+      'X-Client-Kind': 'mobile',
     },
     connectTimeout: const Duration(seconds: 10),
     receiveTimeout: const Duration(seconds: 10),

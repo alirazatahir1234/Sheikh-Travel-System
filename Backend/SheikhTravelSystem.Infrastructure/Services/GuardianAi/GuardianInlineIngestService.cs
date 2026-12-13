@@ -70,6 +70,7 @@ public sealed class GuardianInlineIngestService(
     IGuardianRiskScorer riskScorer,
     IGuardianAnomalyDetector anomalyDetector,
     IGuardianEntitlementService entitlements,
+    IGuardianBehaviorBaselineService behaviorBaselines,
     ITenantTimeZoneResolver timeZones,
     IAssignmentRepository assignments,
     ILogger<GuardianInlineIngestService> logger) : IGuardianInlineIngestService
@@ -252,6 +253,42 @@ public sealed class GuardianInlineIngestService(
                         zone,
                         ct);
                 }
+            }
+
+            // Statistical driving & parking behavior baseline evaluation (30-min dedup).
+            try
+            {
+                var behaviorEval = await behaviorBaselines.EvaluatePositionAsync(
+                    tenantId, vehicleId, latitude, longitude, speed, utcOccurred, ct);
+                if (behaviorEval is { IsAnomaly: true })
+                {
+                    var recentBehavior = await connection.ExecuteScalarAsync<int>(new CommandDefinition("""
+                        SELECT CASE WHEN EXISTS (
+                            SELECT 1 FROM dbo.SecurityEvents
+                            WHERE TenantId = @TenantId AND VehicleId = @VehicleId AND IsDeleted = 0
+                              AND EventType = N'behavior_anomaly'
+                              AND OccurredAt >= @RecentSince
+                        ) THEN 1 ELSE 0 END
+                        """,
+                        new { TenantId = tenantId, VehicleId = vehicleId, RecentSince = utcOccurred.AddMinutes(-30) },
+                        cancellationToken: ct)) == 1;
+
+                    if (!recentBehavior)
+                    {
+                        await EvaluateQueueAndDispatchAsync(
+                            connection,
+                            tenantId,
+                            new EvaluateSecurityEventRequest(
+                                vehicleId, GuardianEventBridge.BehaviorAnomaly,
+                                latitude, longitude, speed, behaviorEval.Summary, OccurredAtUtc: utcOccurred),
+                            zone,
+                            ct);
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogDebug(ex, "Behavior baseline check skipped for vehicle {VehicleId}.", vehicleId);
             }
 
             if (speed < GuardianAlertingPolicy.MovementSpeedKmh || !profile.AlertOnUnauthorizedMovement)

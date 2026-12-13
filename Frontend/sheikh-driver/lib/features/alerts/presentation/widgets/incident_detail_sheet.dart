@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
@@ -8,6 +10,10 @@ import '../../../../shared/widgets/sg_ui.dart';
 import '../../../../shared/widgets/sg_keyboard_fields.dart';
 import '../../domain/alert_display.dart';
 import '../alerts_notifier.dart';
+import '../../../fleet/presentation/fleet_hub_notifier.dart'
+    show vehicleDetailProvider;
+import '../../../fleet/presentation/widgets/vehicle_comms_buttons.dart'
+    show launchPhoneCall;
 import '../../../../core/l10n/l10n.dart';
 
 Future<void> showIncidentDetailSheet(
@@ -236,22 +242,34 @@ class _IncidentDetailSheetState extends ConsumerState<IncidentDetailSheet> {
             ),
             const SizedBox(height: 16),
             SgCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Row(
                 children: [
-                  Text(
-                    context.l10n.vehicleDriver,
-                    style: const TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(a.vehicleName ?? context.l10n.vehicle(a.vehicleId)),
-                  if (a.driverName != null) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      a.driverName!,
-                      style: TextStyle(color: context.sg.textSecondary),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          context.l10n.vehicleDriver,
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          a.vehicleName ?? context.l10n.vehicle(a.vehicleId),
+                        ),
+                        if (a.driverName != null) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            a.driverName!,
+                            style: TextStyle(color: context.sg.textSecondary),
+                          ),
+                        ],
+                      ],
                     ),
-                  ],
+                  ),
+                  // The alert carries no phone; the vehicle record has the
+                  // assigned driver's. No phone → no button (never a guess).
+                  if (!isDemo && a.vehicleId > 0)
+                    _CallDriverButton(vehicleId: a.vehicleId),
                 ],
               ),
             ),
@@ -442,6 +460,33 @@ class _IncidentDetailSheetState extends ConsumerState<IncidentDetailSheet> {
           ],
         );
       },
+    );
+  }
+}
+
+/// "Call driver" for the alert's vehicle, using the assigned driver's phone
+/// from the vehicle record. Renders nothing while loading, on error, or when
+/// no phone is on file.
+class _CallDriverButton extends ConsumerWidget {
+  const _CallDriverButton({required this.vehicleId});
+  final int vehicleId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final phone =
+        ref.watch(vehicleDetailProvider(vehicleId)).valueOrNull?.driverPhone;
+    if (phone == null || phone.trim().isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(start: 8),
+      child: OutlinedButton.icon(
+        onPressed: () => unawaited(launchPhoneCall(phone)),
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(44, 44),
+          foregroundColor: AppColors.primary,
+        ),
+        icon: const Icon(Icons.call_rounded, size: 18),
+        label: Text(context.l10n.callDriver),
+      ),
     );
   }
 }

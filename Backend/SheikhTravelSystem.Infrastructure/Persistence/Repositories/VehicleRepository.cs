@@ -129,7 +129,9 @@ public sealed class VehicleRepository(IDbConnectionFactory dbFactory) : IVehicle
                     vcl.Address,
                     vcl.AlarmType,
                     ISNULL(vcl.IsGpsValid, CAST(1 AS BIT)) AS IsGpsValid,
-                    vcl.GpsQualityCode
+                    vcl.GpsQualityCode,
+                    -- Last column: must match AdminCrossTenantVehicleDto's parameter order.
+                    d.Phone AS DriverPhone
                 FROM Vehicles v
                 LEFT JOIN Tenants t ON t.Id = v.TenantId
                 OUTER APPLY (
@@ -893,7 +895,12 @@ public sealed class VehicleRepository(IDbConnectionFactory dbFactory) : IVehicle
                          vcl.Latitude, vcl.Longitude, vcl.Speed, vcl.LastUpdate AS PositionUpdatedAt,
                          gd.SimNumber, COALESCE(tm.Name, gd.Model, gd.Name) AS ModelName, tb.Name AS BrandName,
                          gd.InstallationDate,
-                         vcl.TotalDistanceKm, vcl.BatteryLevel, vcl.GsmSignal, vcl.Address,
+                         vcl.TotalDistanceKm,
+                         -- Location rows only carry battery/GSM when the last fix sent them;
+                         -- fall back to the device's last telemetry so the card is not blank.
+                         CAST(COALESCE(vcl.BatteryLevel, gd.LastBatteryLevel) AS DECIMAL(9, 2)) AS BatteryLevel,
+                         COALESCE(vcl.GsmSignal, gd.LastRssi) AS GsmSignal,
+                         vcl.Address,
                          CASE
                              WHEN (gd.LastSeenAt IS NOT NULL AND gd.LastSeenAt > DATEADD(minute, -30, GETUTCDATE()))
                                OR (vcl.LastUpdate IS NOT NULL AND vcl.LastUpdate > DATEADD(minute, -30, GETUTCDATE()))

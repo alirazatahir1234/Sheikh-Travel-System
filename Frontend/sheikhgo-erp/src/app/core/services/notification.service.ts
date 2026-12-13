@@ -1,9 +1,10 @@
-import { Injectable, OnDestroy } from '@angular/core';
+import { Injectable, OnDestroy, Optional } from '@angular/core';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { BehaviorSubject, Observable, interval, switchMap, tap, catchError, of, Subscription, Subject, map, throwError } from 'rxjs';
 import * as signalR from '@microsoft/signalr';
 import { environment } from '../../../environments/environment';
 import { signalRLogging } from '../utils/signalr-logging';
+import { TenantContextService } from './tenant-context.service';
 import { PagedResult } from '../models/common.model';
 import type {
   Notification as AppNotification,
@@ -52,8 +53,18 @@ export class NotificationService implements OnDestroy {
   constructor(
     private http: HttpClient,
     private auth: AuthService,
-    private toast: UiToastService
-  ) {}
+    private toast: UiToastService,
+    @Optional() tenantContext?: TenantContextService
+  ) {
+    // The inbox and badge are read for the selected company: reload them on a switch
+    // instead of showing the previous company's notifications until the next poll.
+    tenantContext?.companyChanged$.subscribe(() => {
+      if (!this.pollSub) return;
+      this.notifications$.next([]);
+      this.unreadCount$.next(0);
+      this.refresh();
+    });
+  }
 
   private emptyPaged(page = 1, pageSize = 50): PagedResult<AppNotification> {
     return { items: [], totalCount: 0, page, pageSize, totalPages: 0 };

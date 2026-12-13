@@ -5031,4 +5031,53 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gaReportStolenButton => 'REPORT VEHICLE STOLEN';
+
+  @override
+  String get drvAvgScore => 'Avg score';
+
+  @override
+  String get drvNoScore => 'No score';
+
+  @override
+  String drvSuspendedAssigned(Object p0, Object p1) {
+    return '$p0 is suspended but still assigned to $p1';
+  }
+
+  @override
+  String get drvReassignHint => 'Reassign the vehicle to an active driver';
+
+  @override
+  String drvLicencesExpired(Object p0) {
+    return '$p0 licences expired';
+  }
+
+  @override
+  String drvLicencesExpiring(Object p0) {
+    return '$p0 licences expiring soon';
+  }
+
+  @override
+  String drvPendingVerification(Object p0) {
+    return '$p0 awaiting verification';
+  }
+
+  @override
+  String drvTopDriver(Object p0) {
+    return 'Top driver: $p0';
+  }
+
+  @override
+  String get drvNoVehicle => 'No vehicle';
+
+  @override
+  String get drvGpsOffline => 'GPS offline';
+
+  @override
+  String get drvTotalDrivers => 'Total drivers';
+
+  @override
+  String get drvViolations => 'Open violations';
+
+  @override
+  String get alAcknowledged => 'Acknowledged';
 }

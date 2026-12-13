@@ -171,5 +171,18 @@
   "ncViewAlerts": "عرض التنبيهات",
   "ncCritical": "حرج",
   "ncWarning": "تحذير",
-  "ncNothingInFilter": "لا يوجد شيء لهذا الفلتر"
+  "ncNothingInFilter": "لا يوجد شيء لهذا الفلتر",
+  "drvAvgScore": "متوسط النقاط",
+  "drvNoScore": "بلا نقاط",
+  "drvSuspendedAssigned": "{p0} موقوف لكنه لا يزال مخصصًا لـ {p1}",
+  "drvReassignHint": "أعد تعيين المركبة لسائق نشط",
+  "drvLicencesExpired": "{p0} رخص منتهية",
+  "drvLicencesExpiring": "{p0} رخص تنتهي قريبًا",
+  "drvPendingVerification": "{p0} بانتظار التحقق",
+  "drvTopDriver": "أفضل سائق: {p0}",
+  "drvNoVehicle": "بلا مركبة",
+  "drvGpsOffline": "GPS غير متصل",
+  "drvTotalDrivers": "إجمالي السائقين",
+  "drvViolations": "مخالفات مفتوحة",
+  "alAcknowledged": "تم الإقرار"
 }

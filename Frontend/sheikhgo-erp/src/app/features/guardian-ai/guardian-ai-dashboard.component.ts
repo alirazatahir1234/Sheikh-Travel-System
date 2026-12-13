@@ -19,6 +19,7 @@ import {
   UnknownAlarmLog,
 } from './guardian-ai.service';
 import { GuardianIncidentDetailComponent } from './guardian-incident-detail.component';
+import { GuardianInfrastructurePanelComponent } from './guardian-infrastructure-panel.component';
 import { GuardianLiveMapComponent } from './guardian-live-map.component';
 import { GuardianRealtimeService } from './guardian-realtime.service';
 import { GuardianRuleEditorComponent } from './guardian-rule-editor.component';
@@ -33,7 +34,8 @@ type GuardianTab =
   | 'immobilization'
   | 'tamper'
   | 'rules'
-  | 'soc';
+  | 'soc'
+  | 'infrastructure';
 
 @Component({
   selector: 'app-guardian-ai-dashboard',
@@ -45,6 +47,7 @@ type GuardianTab =
     GuardianVehicleProfileDrawerComponent,
     GuardianIncidentDetailComponent,
     GuardianRuleEditorComponent,
+    GuardianInfrastructurePanelComponent,
   ],
   template: `
     <div class="guardian-page">
@@ -134,6 +137,9 @@ type GuardianTab =
           </button>
           <button [class.active]="tab() === 'soc'" (click)="selectTab('soc')">
             SOC &amp; Plans ({{ operators().length }})
+          </button>
+          <button [class.active]="tab() === 'infrastructure'" (click)="selectTab('infrastructure')">
+            Intelligence &amp; Anti-Jamming
           </button>
         </nav>
 
@@ -613,6 +619,10 @@ type GuardianTab =
               </div>
             }
           </section>
+        }
+
+        @if (tab() === 'infrastructure') {
+          <app-guardian-infrastructure-panel [vehicles]="ov.vehicles"></app-guardian-infrastructure-panel>
         }
       }
     </div>

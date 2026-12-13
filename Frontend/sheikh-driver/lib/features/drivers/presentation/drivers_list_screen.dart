@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,9 +9,14 @@ import '../../../features/auth/domain/auth_models.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import '../../../shared/widgets/sg_keyboard_fields.dart';
 import '../domain/driver_models.dart';
+import '../domain/driver_roster_view.dart';
 import 'drivers_notifier.dart';
 import '../../../core/l10n/l10n.dart';
 
+/// Drivers — fleet roster in the style of modern US telematics apps:
+/// a health summary, what needs attention, duty-status filters with counts,
+/// and a roster where every row shows duty status, vehicle, GPS, licence
+/// state and the driver's score.
 class DriversListScreen extends ConsumerStatefulWidget {
   const DriversListScreen({super.key});
 
@@ -68,24 +75,39 @@ class _DriversListScreenState extends ConsumerState<DriversListScreen> {
             icon: const Icon(Icons.refresh_rounded),
             onPressed: softLoading
                 ? null
-                : () => ref.read(driversHubProvider.notifier).refresh(),
+                : () => unawaited(
+                      ref.read(driversHubProvider.notifier).refresh(),
+                    ),
           ),
+          // In the header, not a FAB: a FAB sat under the AI assistant
+          // bubble and could not be tapped.
+          if (canCreate)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 12, start: 4),
+              child: FilledButton.icon(
+                onPressed: () => unawaited(context.push('/more/drivers/new')),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  minimumSize: const Size(44, 40),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                ),
+                icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
+                label: Text(context.l10n.addDriver),
+              ),
+            ),
         ],
       ),
-      floatingActionButton: canCreate
-          ? FloatingActionButton.extended(
-              onPressed: () => context.push('/more/drivers/new'),
-              icon: const Icon(Icons.person_add_alt_1_rounded),
-              label: Text(context.l10n.addDriver),
-            )
-          : null,
       body: async.when(
         skipLoadingOnReload: true,
         skipLoadingOnRefresh: true,
         loading: () => const _DriversListSkeleton(),
         error: (e, _) => SgErrorView(
           message: '$e',
-          onRetry: () => ref.read(driversHubProvider.notifier).refresh(),
+          onRetry: () =>
+              unawaited(ref.read(driversHubProvider.notifier).refresh()),
         ),
         data: (hub) => _DriversListBody(
           hub: hub,
@@ -107,21 +129,50 @@ class _DriversListSkeleton extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       children: const [
-        SgSkeleton(height: 72, radius: AppRadii.lg),
-        SizedBox(height: 12),
-        SgSkeleton(height: 120, radius: AppRadii.lg),
-        SizedBox(height: 12),
         SgSkeleton(height: 48, radius: AppRadii.md),
         SizedBox(height: 12),
-        SgSkeleton(height: 80, radius: AppRadii.lg),
+        SgSkeleton(height: 110, radius: AppRadii.lg),
+        SizedBox(height: 12),
+        SgSkeleton(height: 72, radius: AppRadii.lg),
+        SizedBox(height: 12),
+        SgSkeleton(height: 84, radius: AppRadii.lg),
         SizedBox(height: 10),
-        SgSkeleton(height: 80, radius: AppRadii.lg),
-        SizedBox(height: 10),
-        SgSkeleton(height: 80, radius: AppRadii.lg),
+        SgSkeleton(height: 84, radius: AppRadii.lg),
       ],
     );
   }
 }
+
+// ── Status helpers ──────────────────────────────────────────────────────
+
+String _statusKey(String s) => s.trim().toLowerCase().replaceAll(' ', '');
+
+String _statusText(BuildContext context, String status) =>
+    switch (_statusKey(status)) {
+      'ontrip' => context.l10n.onTrip,
+      'offduty' => context.l10n.offDuty,
+      'onleave' => context.l10n.onLeave,
+      'available' => context.l10n.available,
+      'suspended' => context.l10n.suspended,
+      _ => status,
+    };
+
+Color _statusColor(String status) => switch (_statusKey(status)) {
+      'ontrip' => AppColors.info,
+      'offduty' => const Color(0xFF667085),
+      'onleave' => const Color(0xFF7A5AF8),
+      'available' => AppColors.success,
+      'suspended' => AppColors.error,
+      _ => AppColors.primary,
+    };
+
+Color _bandColor(DriverScoreBand band) => switch (band) {
+      DriverScoreBand.good => AppColors.success,
+      DriverScoreBand.fair => AppColors.warning,
+      DriverScoreBand.poor => AppColors.error,
+    };
+
+// ── Body ────────────────────────────────────────────────────────────────
 
 class _DriversListBody extends ConsumerWidget {
   const _DriversListBody({
@@ -138,48 +189,63 @@ class _DriversListBody extends ConsumerWidget {
   final bool softLoading;
   final Future<void> Function() onClearFilters;
 
-  static String _statusLabel(String? s) => switch (s) {
-        null => L10n.current.all,
-        'OnTrip' => L10n.current.onTrip,
-        'OffDuty' => L10n.current.offDuty,
-        'OnLeave' => L10n.current.onLeave,
-        _ => s,
-      };
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final visible = hub.visible;
-    final listBottom =
-        24.0 + MediaQuery.of(context).padding.bottom + (canCreate ? 72.0 : 0.0);
+    final ranks = rankByDriverId(hub.ranking);
+    final notifier = ref.read(driversHubProvider.notifier);
+    // Room for the floating AI assistant bubble over the last row.
+    final listBottom = 96.0 + MediaQuery.of(context).padding.bottom;
+    final s = hub.stats;
+
+    final statusFilters = <(String?, String, int, Color)>[
+      (null, context.l10n.all, s.totalDrivers, AppColors.primary),
+      ('OnTrip', context.l10n.onTrip, s.onTrip, _statusColor('OnTrip')),
+      (
+        'Available',
+        context.l10n.available,
+        s.available,
+        _statusColor('Available'),
+      ),
+      ('OffDuty', context.l10n.offDuty, s.offDuty, _statusColor('OffDuty')),
+      ('OnLeave', context.l10n.onLeave, s.onLeave, _statusColor('OnLeave')),
+      (
+        'Suspended',
+        context.l10n.suspended,
+        s.suspended,
+        _statusColor('Suspended'),
+      ),
+    ];
+
     return RefreshIndicator(
       color: AppColors.primary,
-      onRefresh: () => ref.read(driversHubProvider.notifier).refresh(),
+      onRefresh: notifier.refresh,
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
-          SliverToBoxAdapter(child: _StatsRow(stats: hub.stats)),
-          if (hub.stats.licensesExpired > 0 ||
-              hub.stats.licensesExpiringSoon > 0)
-            SliverToBoxAdapter(
-              child: _LicenseAlerts(
-                stats: hub.stats,
-                selected: hub.licenseAlert,
-                onSelect: (f) =>
-                    ref.read(driversHubProvider.notifier).setLicenseAlert(f),
-              ),
-            ),
           SliverToBoxAdapter(
-            child: _RankingStrip(
-              items: hub.ranking,
-              unavailable: hub.rankingUnavailable,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              child: SgSearchField(
+                controller: searchCtrl,
+                hintText: context.l10n.searchNamePhonePlate,
+                onChanged: notifier.setSearch,
+              ),
             ),
           ),
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-              child: _RosterHeader(
-                count: visible.length,
-                softLoading: softLoading,
+              child: _HealthCard(stats: s, ranking: hub.ranking),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: _NeedsAttentionCard(
+              hub: hub,
+              onLicense: (f) => unawaited(
+                notifier.setLicenseAlert(
+                  hub.licenseAlert == f ? DriverLicenseAlertFilter.none : f,
+                ),
               ),
             ),
           ),
@@ -190,25 +256,17 @@ class _DriversListBody extends ConsumerWidget {
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 children: [
-                  for (final s in const [
-                    null,
-                    'Available',
-                    'OnTrip',
-                    'OffDuty',
-                    'OnLeave',
-                    'Suspended',
-                  ])
+                  for (final f in statusFilters)
                     Padding(
                       padding: const EdgeInsetsDirectional.only(end: 8),
-                      child: FilterChip(
-                        visualDensity: VisualDensity.compact,
-                        label: Text(_statusLabel(s)),
-                        selected: hub.statusFilter == s,
-                        onSelected: softLoading
+                      child: _StatusChip(
+                        label: f.$2,
+                        count: f.$3,
+                        dot: f.$1 == null ? null : f.$4,
+                        selected: hub.statusFilter == f.$1,
+                        onTap: softLoading
                             ? null
-                            : (_) => ref
-                                .read(driversHubProvider.notifier)
-                                .setStatusFilter(s),
+                            : () => unawaited(notifier.setStatusFilter(f.$1)),
                       ),
                     ),
                 ],
@@ -217,12 +275,29 @@ class _DriversListBody extends ConsumerWidget {
           ),
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-              child: SgSearchField(
-                controller: searchCtrl,
-                hintText: context.l10n.searchNamePhonePlate,
-                onChanged: (v) =>
-                    ref.read(driversHubProvider.notifier).setSearch(v),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      context.l10n.roster.toUpperCase(),
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.9,
+                        color: context.sg.textMuted,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    softLoading ? '…' : '${visible.length}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -231,7 +306,7 @@ class _DriversListBody extends ConsumerWidget {
               hasScrollBody: false,
               child: SgErrorView(
                 message: hub.loadError!,
-                onRetry: () => ref.read(driversHubProvider.notifier).refresh(),
+                onRetry: () => unawaited(notifier.refresh()),
               ),
             )
           else if (visible.isEmpty)
@@ -253,7 +328,7 @@ class _DriversListBody extends ConsumerWidget {
                           : context.l10n.driversWillAppearHereOnceAdded,
                       actionLabel: canCreate ? context.l10n.addDriver : null,
                       onAction: canCreate
-                          ? () => context.push('/more/drivers/new')
+                          ? () => unawaited(context.push('/more/drivers/new'))
                           : null,
                     ),
             )
@@ -262,7 +337,10 @@ class _DriversListBody extends ConsumerWidget {
               padding: EdgeInsets.fromLTRB(16, 0, 16, listBottom),
               sliver: SliverList.builder(
                 itemCount: visible.length,
-                itemBuilder: (_, i) => _DriverTile(driver: visible[i]),
+                itemBuilder: (_, i) => _DriverRow(
+                  driver: visible[i],
+                  rank: ranks[visible[i].id],
+                ),
               ),
             ),
         ],
@@ -271,503 +349,435 @@ class _DriversListBody extends ConsumerWidget {
   }
 }
 
-class _StatsRow extends StatelessWidget {
-  const _StatsRow({required this.stats});
-  final DriverStats stats;
+// ── Health card ─────────────────────────────────────────────────────────
 
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 76,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-        children: [
-          SgMetricPill(
-              label: context.l10n.total, value: '${stats.totalDrivers}'),
-          const SizedBox(width: 8),
-          SgMetricPill(
-            label: context.l10n.available,
-            value: '${stats.available}',
-            accent: AppColors.success,
-          ),
-          const SizedBox(width: 8),
-          SgMetricPill(
-            label: context.l10n.onTrip,
-            value: '${stats.onTrip}',
-            accent: AppColors.warning,
-          ),
-          const SizedBox(width: 8),
-          SgMetricPill(
-            label: context.l10n.gpsOnline,
-            value: '${stats.gpsOnline}',
-            accent: AppColors.cyan,
-          ),
-          const SizedBox(width: 8),
-          SgMetricPill(
-            label: context.l10n.expired,
-            value: '${stats.licensesExpired}',
-            accent: AppColors.error,
-          ),
-          const SizedBox(width: 8),
-          SgMetricPill(
-            label: context.l10n.pending,
-            value: '${stats.pendingVerification}',
-            accent: AppColors.info,
-          ),
-          const SizedBox(width: 8),
-          SgMetricPill(
-            label: context.l10n.incidents,
-            value: '${stats.openViolations}',
-            accent: AppColors.error,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _LicenseAlerts extends StatelessWidget {
-  const _LicenseAlerts({
-    required this.stats,
-    required this.selected,
-    required this.onSelect,
-  });
+class _HealthCard extends StatelessWidget {
+  const _HealthCard({required this.stats, required this.ranking});
 
   final DriverStats stats;
-  final DriverLicenseAlertFilter selected;
-  final ValueChanged<DriverLicenseAlertFilter> onSelect;
+  final List<DriverRankItem> ranking;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-      child: Row(
+    final avg = averageDriverScore(ranking);
+    final top = ranking.isEmpty ? null : ranking.first;
+    return SgCard(
+      padding: const EdgeInsets.all(14),
+      child: Column(
         children: [
-          if (stats.licensesExpired > 0)
-            Expanded(
-              child: _AlertChip(
-                label: context.l10n.expired2(stats.licensesExpired),
-                color: AppColors.error,
-                selected: selected == DriverLicenseAlertFilter.expired,
-                onTap: () => onSelect(DriverLicenseAlertFilter.expired),
-              ),
-            ),
-          if (stats.licensesExpired > 0 && stats.licensesExpiringSoon > 0)
-            const SizedBox(width: 8),
-          if (stats.licensesExpiringSoon > 0)
-            Expanded(
-              child: _AlertChip(
-                label: context.l10n.expiring2(stats.licensesExpiringSoon),
-                color: AppColors.warning,
-                selected: selected == DriverLicenseAlertFilter.expiring,
-                onTap: () => onSelect(DriverLicenseAlertFilter.expiring),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _AlertChip extends StatelessWidget {
-  const _AlertChip({
-    required this.label,
-    required this.color,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final Color color;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.sg;
-    return Material(
-      color: selected ? color.withValues(alpha: 0.14) : p.card,
-      borderRadius: BorderRadius.circular(AppRadii.md),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadii.md),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadii.md),
-            border: Border.all(
-              color: selected
-                  ? color.withValues(alpha: 0.55)
-                  : p.border.withValues(alpha: 0.75),
-              width: selected ? 1.5 : 1,
-            ),
-          ),
-          child: Row(
+          Row(
             children: [
-              Icon(Icons.badge_outlined, size: 17, color: color),
-              const SizedBox(width: 8),
+              _ScoreRing(
+                score: avg,
+                size: 76,
+                stroke: 7,
+                caption: context.l10n.drvAvgScore,
+              ),
+              const SizedBox(width: 14),
               Expanded(
-                child: Text(
-                  label,
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _Metric(
+                            value: '${stats.totalDrivers}',
+                            label: context.l10n.drvTotalDrivers,
+                          ),
+                        ),
+                        Expanded(
+                          child: _Metric(
+                            value: '${stats.gpsOnline}',
+                            suffix: '/${stats.totalDrivers}',
+                            label: context.l10n.gpsOnline,
+                            color: AppColors.success,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _Metric(
+                            value: '${stats.available}',
+                            label: context.l10n.available,
+                          ),
+                        ),
+                        Expanded(
+                          child: _Metric(
+                            value: '${stats.openViolations}',
+                            label: context.l10n.drvViolations,
+                            color: stats.openViolations > 0
+                                ? AppColors.error
+                                : null,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (top != null) ...[
+            const SizedBox(height: 12),
+            Divider(height: 1, color: context.sg.divider),
+            InkWell(
+              onTap: () =>
+                  unawaited(context.push('/more/drivers/${top.driverId}')),
+              child: Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.emoji_events_rounded,
+                      size: 16,
+                      color: Color(0xFFC9A227),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        context.l10n.drvTopDriver(top.driverName),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: context.sg.textPrimary,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      '${top.score}',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                        color: _bandColor(scoreBand(top.score)),
+                      ),
+                    ),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 18,
+                      color: context.sg.textMuted,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _Metric extends StatelessWidget {
+  const _Metric({
+    required this.value,
+    required this.label,
+    this.suffix,
+    this.color,
+  });
+
+  final String value;
+  final String label;
+  final String? suffix;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text.rich(
+          TextSpan(
+            text: value,
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: color ?? context.sg.textPrimary,
+            ),
+            children: [
+              if (suffix != null)
+                TextSpan(
+                  text: suffix,
                   style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 12.5,
-                    letterSpacing: -0.1,
-                    color: color,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: context.sg.textMuted,
                   ),
                 ),
-              ),
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _RosterHeader extends StatelessWidget {
-  const _RosterHeader({
-    required this.count,
-    required this.softLoading,
-  });
-
-  final int count;
-  final bool softLoading;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.sg;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: AppColors.primary.withValues(alpha: 0.10),
-            borderRadius: BorderRadius.circular(AppRadii.sm),
-            border: Border.all(
-              color: AppColors.primary.withValues(alpha: 0.20),
-            ),
-          ),
-          child: const Icon(
-            Icons.groups_rounded,
-            size: 22,
-            color: AppColors.primary,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                context.l10n.roster,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: p.textPrimary,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.35,
-                      height: 1.15,
-                    ),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                softLoading
-                    ? context.l10n.updating
-                    : context.l10n.tapDriverForProfileDocs,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: p.textSecondary,
-                  height: 1.2,
-                ),
-              ),
-            ],
-          ),
-        ),
-        Container(
-          constraints: const BoxConstraints(minWidth: 36),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          decoration: BoxDecoration(
-            color: AppColors.primary.withValues(alpha: 0.10),
-            borderRadius: BorderRadius.circular(AppRadii.pill),
-            border: Border.all(
-              color: AppColors.primary.withValues(alpha: 0.22),
-            ),
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            softLoading ? '…' : '$count',
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
-              color: AppColors.primary,
-              letterSpacing: -0.2,
-            ),
-          ),
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: 11, color: context.sg.textSecondary),
         ),
       ],
     );
   }
 }
 
-class _RankingStrip extends StatelessWidget {
-  const _RankingStrip({
-    required this.items,
-    required this.unavailable,
+/// Circular score gauge; an empty grey ring with "—" when there is no score.
+class _ScoreRing extends StatelessWidget {
+  const _ScoreRing({
+    required this.score,
+    required this.size,
+    required this.stroke,
+    this.caption,
   });
 
-  final List<DriverRankItem> items;
-  final bool unavailable;
-
-  static Color _rankColor(int index) => switch (index) {
-        0 => const Color(0xFFC9A227),
-        1 => const Color(0xFF7A8796),
-        2 => const Color(0xFFB87333),
-        _ => AppColors.primary,
-      };
-
-  static IconData _rankIcon(int index) => switch (index) {
-        0 => Icons.emoji_events_rounded,
-        1 => Icons.military_tech_rounded,
-        2 => Icons.workspace_premium_rounded,
-        _ => Icons.tag_rounded,
-      };
+  final int? score;
+  final double size;
+  final double stroke;
+  final String? caption;
 
   @override
   Widget build(BuildContext context) {
-    final p = context.sg;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      AppColors.primary.withValues(alpha: 0.20),
-                      AppColors.accent.withValues(alpha: 0.12),
-                    ],
-                  ),
-                  borderRadius: BorderRadius.circular(AppRadii.sm),
-                  border: Border.all(
-                    color: AppColors.primary.withValues(alpha: 0.22),
-                  ),
-                ),
-                child: const Icon(
-                  Icons.leaderboard_rounded,
-                  size: 22,
-                  color: AppColors.primary,
-                ),
+    final sc = score;
+    final color = sc == null ? context.sg.textMuted : _bandColor(scoreBand(sc));
+    return Semantics(
+      label: sc == null ? context.l10n.drvNoScore : '$sc / 100',
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            SizedBox(
+              width: size,
+              height: size,
+              child: CircularProgressIndicator(
+                value: sc == null ? 0 : (sc.clamp(0, 100) / 100),
+                strokeWidth: stroke,
+                strokeCap: StrokeCap.round,
+                backgroundColor: context.sg.border,
+                valueColor: AlwaysStoppedAnimation<Color>(color),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      context.l10n.topDrivers,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            color: p.textPrimary,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.35,
-                            height: 1.15,
-                          ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      context.l10n.byRatingComplianceScore,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: p.textSecondary,
-                        height: 1.2,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (!unavailable && items.isNotEmpty)
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(AppRadii.pill),
-                    border: Border.all(
-                      color: AppColors.primary.withValues(alpha: 0.22),
-                    ),
-                  ),
-                  child: Text(
-                    context.l10n.top(items.length),
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.1,
-                      color: AppColors.primary,
-                    ),
+            ),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  sc == null ? '—' : '$sc',
+                  style: TextStyle(
+                    fontSize: size >= 60 ? 20 : 14,
+                    fontWeight: FontWeight.w800,
+                    height: 1,
+                    color: sc == null
+                        ? context.sg.textMuted
+                        : context.sg.textPrimary,
                   ),
                 ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          SgCard(
-            padding: EdgeInsets.zero,
-            child: unavailable || items.isEmpty
-                ? Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
-                    child: SgInlineEmpty(
-                      message: context.l10n.noRankingAvailableYetTopDrivers,
-                      icon: Icons.leaderboard_outlined,
+                if (caption != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    caption!,
+                    style: TextStyle(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w600,
+                      color: context.sg.textSecondary,
                     ),
-                  )
-                : Column(
-                    children: [
-                      for (var i = 0; i < items.length; i++) ...[
-                        if (i > 0)
-                          Divider(
-                            height: 1,
-                            thickness: 1,
-                            indent: 68,
-                            endIndent: 16,
-                            color: p.divider.withValues(alpha: 0.9),
-                          ),
-                        _RankingRow(
-                          rank: i + 1,
-                          item: items[i],
-                          accent: _rankColor(i),
-                          icon: _rankIcon(i),
-                          highlight: i == 0,
-                        ),
-                      ],
-                    ],
                   ),
-          ),
-        ],
+                ],
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-class _RankingRow extends StatelessWidget {
-  const _RankingRow({
-    required this.rank,
-    required this.item,
-    required this.accent,
-    required this.icon,
-    this.highlight = false,
-  });
+// ── Needs attention ─────────────────────────────────────────────────────
 
-  final int rank;
-  final DriverRankItem item;
-  final Color accent;
-  final IconData icon;
-  final bool highlight;
+class _NeedsAttentionCard extends StatelessWidget {
+  const _NeedsAttentionCard({required this.hub, required this.onLicense});
+
+  final DriversHubState hub;
+  final ValueChanged<DriverLicenseAlertFilter> onLicense;
 
   @override
   Widget build(BuildContext context) {
-    final p = context.sg;
-    final subtitle =
-        item.isPartial ? '${item.rating} · partial score' : item.rating;
+    final s = hub.stats;
+    final suspended = suspendedButAssigned(hub.drivers).take(3).toList();
+    final rows = <Widget>[
+      for (final d in suspended)
+        _AttentionRow(
+          icon: Icons.block_rounded,
+          color: AppColors.error,
+          title: context.l10n.drvSuspendedAssigned(
+            d.fullName.trim().isEmpty ? context.l10n.driver : d.fullName.trim(),
+            assignedVehicleLabel(d) ?? '—',
+          ),
+          subtitle: context.l10n.drvReassignHint,
+          onTap: () => unawaited(context.push('/more/drivers/${d.id}')),
+        ),
+      if (s.licensesExpired > 0)
+        _AttentionRow(
+          icon: Icons.badge_outlined,
+          color: AppColors.error,
+          title: context.l10n.drvLicencesExpired(s.licensesExpired),
+          selected: hub.licenseAlert == DriverLicenseAlertFilter.expired,
+          onTap: () => onLicense(DriverLicenseAlertFilter.expired),
+        ),
+      if (s.licensesExpiringSoon > 0)
+        _AttentionRow(
+          icon: Icons.event_busy_outlined,
+          color: AppColors.warning,
+          title: context.l10n.drvLicencesExpiring(s.licensesExpiringSoon),
+          selected: hub.licenseAlert == DriverLicenseAlertFilter.expiring,
+          onTap: () => onLicense(DriverLicenseAlertFilter.expiring),
+        ),
+      if (s.pendingVerification > 0)
+        _AttentionRow(
+          icon: Icons.verified_user_outlined,
+          color: AppColors.info,
+          title: context.l10n.drvPendingVerification(s.pendingVerification),
+        ),
+    ];
+    if (rows.isEmpty) return const SizedBox.shrink();
 
-    return Material(
-      color: highlight ? accent.withValues(alpha: 0.06) : Colors.transparent,
-      child: InkWell(
-        onTap: () => context.push('/more/drivers/${item.driverId}'),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 11, 8, 11),
-          child: Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(11),
-                  border: Border.all(
-                    color: accent.withValues(alpha: 0.36),
-                    width: 1.2,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      child: Container(
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: context.sg.card,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: context.sg.border),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      context.l10n.needsAttention.toUpperCase(),
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.9,
+                        color: context.sg.textMuted,
+                      ),
+                    ),
                   ),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: AppColors.error.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(AppRadii.pill),
+                    ),
+                    child: Text(
+                      '${rows.length}',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.error,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            for (var i = 0; i < rows.length; i++) ...[
+              if (i > 0)
+                Divider(
+                  height: 1,
+                  indent: 60,
+                  color: context.sg.divider,
                 ),
-                child: rank <= 3
-                    ? Icon(icon, size: 19, color: accent)
-                    : Text(
-                        '$rank',
+              rows[i],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AttentionRow extends StatelessWidget {
+  const _AttentionRow({
+    required this.icon,
+    required this.color,
+    required this.title,
+    this.subtitle,
+    this.onTap,
+    this.selected = false,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String? subtitle;
+  final VoidCallback? onTap;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? color.withValues(alpha: 0.08) : Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 52),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+            child: Row(
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(icon, size: 18, color: color),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
                         style: TextStyle(
                           fontSize: 13,
-                          fontWeight: FontWeight.w800,
-                          color: accent,
+                          fontWeight: FontWeight.w700,
+                          color: context.sg.textPrimary,
                         ),
                       ),
-              ),
-              const SizedBox(width: 12),
-              SgAvatar(label: item.driverName, size: 42, color: accent),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item.driverName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 14.5,
-                        letterSpacing: -0.25,
-                        color: p.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        height: 1.2,
-                        color: p.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                constraints: const BoxConstraints(minWidth: 40),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(AppRadii.pill),
-                  border: Border.all(
-                    color: AppColors.primary.withValues(alpha: 0.28),
+                      if (subtitle != null) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitle!,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: context.sg.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
-                alignment: Alignment.center,
-                child: Text(
-                  '${item.score}',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 13.5,
-                    letterSpacing: -0.25,
-                    color: AppColors.primaryDark,
+                if (onTap != null)
+                  Icon(
+                    selected
+                        ? Icons.filter_alt_rounded
+                        : Icons.chevron_right_rounded,
+                    size: 18,
+                    color: selected ? color : context.sg.textMuted,
                   ),
-                ),
-              ),
-              Icon(
-                Icons.chevron_right_rounded,
-                size: 22,
-                color: p.textMuted.withValues(alpha: 0.9),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -775,9 +785,77 @@ class _RankingRow extends StatelessWidget {
   }
 }
 
-class _DriverTile extends StatelessWidget {
-  const _DriverTile({required this.driver});
+// ── Status chip ─────────────────────────────────────────────────────────
+
+class _StatusChip extends StatelessWidget {
+  const _StatusChip({
+    required this.label,
+    required this.count,
+    required this.dot,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final int count;
+  final Color? dot;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = selected ? context.sg.card : context.sg.textSecondary;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? context.sg.textPrimary : context.sg.card,
+        shape: StadiumBorder(
+          side: BorderSide(
+            color: selected ? context.sg.textPrimary : context.sg.border,
+          ),
+        ),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (dot != null) ...[
+                  Container(
+                    width: 7,
+                    height: 7,
+                    decoration:
+                        BoxDecoration(color: dot, shape: BoxShape.circle),
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                Text(
+                  '$label · $count',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: fg,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ── Roster row ──────────────────────────────────────────────────────────
+
+class _DriverRow extends StatelessWidget {
+  const _DriverRow({required this.driver, required this.rank});
+
   final DriverListItem driver;
+  final DriverRankItem? rank;
 
   @override
   Widget build(BuildContext context) {
@@ -785,174 +863,166 @@ class _DriverTile extends StatelessWidget {
     final name = driver.fullName.trim().isEmpty
         ? context.l10n.driver
         : driver.fullName.trim();
+    final vehicle = assignedVehicleLabel(driver);
+    final statusColor = _statusColor(driver.status);
     final phone = driver.phone.trim();
-    final plate = driver.assignedVehicleRegistration?.trim();
+    final r = rank;
+    final gpsText =
+        driver.gpsOnline ? context.l10n.gpsOnline : context.l10n.drvGpsOffline;
 
-    return SgCard(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
-      onTap: () => context.push('/more/drivers/${driver.id}'),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          SgAvatar(label: name, size: 48),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    String? licenceLine;
+    Color? licenceColor;
+    if (driver.licenseExpired) {
+      licenceLine = context.l10n.licenseExpired;
+      licenceColor = AppColors.error;
+    } else if (driver.licenseExpiringSoon) {
+      licenceLine = context.l10n.licenseExpiring;
+      licenceColor = AppColors.warning;
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: SgCard(
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+        onTap: () => unawaited(context.push('/more/drivers/${driver.id}')),
+        child: Row(
+          children: [
+            Stack(
+              clipBehavior: Clip.none,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 15.5,
-                          letterSpacing: -0.3,
-                          height: 1.15,
-                          color: p.textPrimary,
-                        ),
-                      ),
+                SgAvatar(label: name, size: 46),
+                Positioned(
+                  right: -1,
+                  bottom: -1,
+                  child: Container(
+                    width: 13,
+                    height: 13,
+                    decoration: BoxDecoration(
+                      color: driver.gpsOnline
+                          ? AppColors.success
+                          : const Color(0xFF98A2B3),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: p.card, width: 2),
                     ),
-                    const SizedBox(width: 8),
-                    StatusBadge(driver.status),
-                  ],
+                  ),
                 ),
-                if (phone.isNotEmpty) ...[
-                  const SizedBox(height: 6),
+              ],
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Row(
                     children: [
-                      Icon(
-                        Icons.phone_rounded,
-                        size: 14,
-                        color: p.textMuted,
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
+                      Flexible(
                         child: Text(
-                          phone,
+                          name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 13,
-                            height: 1.2,
-                            color: p.textSecondary,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: p.textPrimary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: statusColor.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          _statusText(context, driver.status).toUpperCase(),
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.3,
+                            color: statusColor,
                           ),
                         ),
                       ),
                     ],
                   ),
-                ],
-                if (plate != null && plate.isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: p.chipBg,
-                      borderRadius: BorderRadius.circular(AppRadii.sm),
-                      border: Border.all(
-                        color: p.border.withValues(alpha: 0.75),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.directions_car_filled_rounded,
-                          size: 13,
-                          color: p.textSecondary,
-                        ),
-                        const SizedBox(width: 5),
-                        Flexible(
-                          child: Text(
-                            plate,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.35,
-                              color: p.textPrimary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-                if (driver.gpsOnline ||
-                    driver.licenseExpired ||
-                    driver.licenseExpiringSoon) ...[
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
+                  const SizedBox(height: 4),
+                  Row(
                     children: [
-                      if (driver.gpsOnline)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.success.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(AppRadii.pill),
-                            border: Border.all(
-                              color: AppColors.success.withValues(alpha: 0.28),
+                      Icon(
+                        Icons.directions_car_filled_rounded,
+                        size: 13,
+                        color: p.textSecondary,
+                      ),
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: Text.rich(
+                          TextSpan(
+                            text: vehicle ?? context.l10n.drvNoVehicle,
+                            style: TextStyle(
+                              fontWeight: vehicle == null
+                                  ? FontWeight.w500
+                                  : FontWeight.w700,
+                              color: vehicle == null
+                                  ? p.textSecondary
+                                  : p.textPrimary,
                             ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              Container(
-                                width: 6,
-                                height: 6,
-                                decoration: const BoxDecoration(
-                                  color: AppColors.success,
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                              const SizedBox(width: 5),
-                              Text(
-                                context.l10n.gpsOnline,
+                              TextSpan(
+                                text: ' · $gpsText',
                                 style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w800,
-                                  color:
-                                      AppColors.success.withValues(alpha: 0.98),
+                                  fontWeight: FontWeight.w500,
+                                  color: p.textSecondary,
                                 ),
                               ),
                             ],
                           ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12),
                         ),
-                      if (driver.licenseExpired || driver.licenseExpiringSoon)
-                        StatusBadge(
-                          driver.licenseExpired
-                              ? context.l10n.licenseExpired
-                              : context.l10n.licenseExpiring,
-                          color: driver.licenseExpired
-                              ? AppColors.error
-                              : AppColors.warning,
-                        ),
+                      ),
                     ],
                   ),
+                  const SizedBox(height: 3),
+                  Text(
+                    licenceLine ?? (phone.isEmpty ? '—' : phone),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: licenceLine != null
+                          ? FontWeight.w600
+                          : FontWeight.w400,
+                      color: licenceColor ?? p.textMuted,
+                    ),
+                  ),
                 ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _ScoreRing(score: r?.score, size: 42, stroke: 3.5),
+                const SizedBox(height: 3),
+                Text(
+                  r == null ? context.l10n.drvNoScore : scoreTier(r),
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                    color: r == null
+                        ? p.textMuted
+                        : _bandColor(scoreBand(r.score)),
+                  ),
+                ),
               ],
             ),
-          ),
-          const SizedBox(width: 2),
-          Icon(
-            Icons.chevron_right_rounded,
-            size: 22,
-            color: p.textMuted.withValues(alpha: 0.9),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

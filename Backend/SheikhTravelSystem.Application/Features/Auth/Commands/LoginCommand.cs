@@ -3,7 +3,8 @@ using SheikhTravelSystem.Application.Common;
 
 namespace SheikhTravelSystem.Application.Features.Auth.Commands;
 
-public record LoginCommand(string Email, string Password, string? ClientIp = null)
+/// <param name="ClientKind">Normalised <c>X-Client-Kind</c> header (mobile) or null for web.</param>
+public record LoginCommand(string Email, string Password, string? ClientIp = null, string? ClientKind = null)
     : IRequest<ApiResponse<LoginResponse>>;
 
 public record LoginResponse(

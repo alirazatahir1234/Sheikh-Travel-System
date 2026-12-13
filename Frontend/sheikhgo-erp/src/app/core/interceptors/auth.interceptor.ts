@@ -3,12 +3,16 @@ import {
   HttpRequest, HttpHandler, HttpEvent, HttpInterceptor, HttpErrorResponse
 } from '@angular/common/http';
 import { Observable, throwError } from 'rxjs';
-import { catchError, finalize, map, shareReplay, switchMap } from 'rxjs/operators';
+import { catchError, finalize, map, shareReplay, switchMap, takeUntil } from 'rxjs/operators';
 import { AuthService } from '../services/auth.service';
 import { environment } from '../../../environments/environment';
 import { resolveTenantSlug } from '../utils/tenant-slug';
 import { UiToastService } from '../../shared/components/ui/toast/ui-toast.service';
-import { TenantContextService } from '../services/tenant-context.service';
+import {
+  COMPANY_INDEPENDENT,
+  TENANT_SCOPE_HEADER,
+  TenantContextService
+} from '../services/tenant-context.service';
 import { AppConfigService } from '../services/app-config.service';
 import { readSubscriptionProblem } from '../subscription/subscription.util';
 import { SubscriptionProblemHandler } from '../subscription/subscription-problem.handler';
@@ -42,6 +46,13 @@ export class AuthInterceptor implements HttpInterceptor {
       if (overrideId != null) {
         headers['X-Tenant-Id'] = String(overrideId);
       }
+      if (nextHeaders.has(TENANT_SCOPE_HEADER)) {
+        nextHeaders = nextHeaders.delete(TENANT_SCOPE_HEADER);
+      }
+      // All companies is read-only: the API refuses company writes carrying this header.
+      if (this.tenantContext.canUseSwitcher && this.tenantContext.isAllCompanies) {
+        headers[TENANT_SCOPE_HEADER] = 'all';
+      }
       // SG-54 cookie session: send the HttpOnly session cookies to our own API, with the
       // custom header the API requires on cookie-authenticated writes (CSRF guard).
       const cookieSession = this.config.authMode === 'cookie' && this.isOwnApi(req.url);
@@ -55,7 +66,19 @@ export class AuthInterceptor implements HttpInterceptor {
       authReq = req.clone({ setHeaders: headers });
     }
 
-    return next.handle(authReq).pipe(
+    let sent = next.handle(authReq);
+    if (req.url.includes('/api')) {
+      // A GET still running when the company changes belongs to the previous company:
+      // cancel it so its answer can never land on the new company's screen. Writes are
+      // left alone — cancelling would not undo them on the server, only hide the result.
+      if (this.isCancellableOnSwitch(req)) {
+        sent = sent.pipe(takeUntil(this.tenantContext.companyChanged$));
+      }
+      const settled = this.tenantContext.trackRequest();
+      sent = sent.pipe(finalize(settled));
+    }
+
+    return sent.pipe(
       catchError((error: HttpErrorResponse) => {
         if (error.status === 401 && !req.url.includes('/auth/')) {
           return this.handle401(authReq, next, error);
@@ -63,9 +86,32 @@ export class AuthInterceptor implements HttpInterceptor {
         if (error.status === 402 || error.status === 403) {
           this.notifyBillingGateIfNeeded(error);
         }
+        if (error.status === 409) {
+          this.notifyCompanyRequiredIfNeeded(error);
+        }
         return throwError(() => error);
       })
     );
+  }
+
+  private isCancellableOnSwitch(req: HttpRequest<unknown>): boolean {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return false;
+    if (req.context.get(COMPANY_INDEPENDENT)) return false;
+    return !req.url.includes('/auth/');
+  }
+
+  /** API refused a write because "All companies" is selected (code company_required). */
+  private notifyCompanyRequiredIfNeeded(error: HttpErrorResponse): void {
+    const body = error.error;
+    if (!body || typeof body !== 'object') return;
+    if (String((body as Record<string, unknown>)['code'] ?? '') !== 'company_required') return;
+    try {
+      this.injector.get(UiToastService).warning(
+        String((body as Record<string, unknown>)['message'] ?? '')
+          || 'Pick a company before making changes. All companies is read-only.');
+    } catch {
+      /* toast optional */
+    }
   }
 
   private notifyBillingGateIfNeeded(error: HttpErrorResponse): void {

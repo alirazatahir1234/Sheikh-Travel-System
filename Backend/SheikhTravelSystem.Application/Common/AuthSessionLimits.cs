@@ -35,6 +35,47 @@ public static class AuthSessionLimits
 
     public const string LimitReachedCode = "SESSION_LIMIT_REACHED";
 
+    /// <summary>Request header the mobile app sends on login / refresh: <c>mobile</c>.</summary>
+    public const string ClientKindHeader = "X-Client-Kind";
+
+    /// <summary>Web (ERP) refresh lifetime when JwtSettings:RefreshTokenExpiryDays is unset.</summary>
+    public const int DefaultWebRefreshDays = 7;
+
+    /// <summary>
+    /// Mobile / driver-app refresh lifetime when JwtSettings:MobileRefreshTokenExpiryDays is
+    /// unset. Sliding: every refresh starts it again, so an app opened at least once in this
+    /// window stays signed in (customers reported repeated sign-outs on the 7-day web value).
+    /// </summary>
+    public const int DefaultMobileRefreshDays = 90;
+
+    /// <summary>The header value, normalised to a known kind; null for anything else.</summary>
+    public static string? NormalizeClientKind(string? header)
+    {
+        var v = header?.Trim();
+        if (string.Equals(v, ClientKindMobile, StringComparison.OrdinalIgnoreCase)) return ClientKindMobile;
+        if (string.Equals(v, ClientKindDriver, StringComparison.OrdinalIgnoreCase)) return ClientKindDriver;
+        return null;
+    }
+
+    /// <summary>Phone apps (staff mobile or driver app) get the long, sliding lifetime.</summary>
+    public static bool IsMobileKind(string? clientKind) =>
+        string.Equals(clientKind, ClientKindMobile, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(clientKind, ClientKindDriver, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Refresh-token lifetime in days for a session kind, from config values (raw strings)
+    /// with safe defaults. Out-of-range values (≤0 or &gt;365) fall back to the default.
+    /// </summary>
+    public static int RefreshDaysFor(string? clientKind, string? webDaysSetting, string? mobileDaysSetting)
+    {
+        static int Parse(string? raw, int fallback) =>
+            int.TryParse(raw, out var d) && d > 0 && d <= 365 ? d : fallback;
+
+        return IsMobileKind(clientKind)
+            ? Parse(mobileDaysSetting, DefaultMobileRefreshDays)
+            : Parse(webDaysSetting, DefaultWebRefreshDays);
+    }
+
     /// <summary>
     /// Legacy copy for sessions previously revoked by kick-oldest (no longer issued on login).
     /// </summary>

@@ -54,7 +54,16 @@ public class RefreshTokenCommandHandler(
             return ApiResponse<LoginResponse>.FailResponse(gate.Message, code: gate.Code);
 
         var newRefreshToken = jwtTokenService.GenerateRefreshToken();
-        var expiryDays = int.TryParse(configuration["JwtSettings:RefreshTokenExpiryDays"], out var days) ? days : 7;
+        // A phone keeps its long, sliding window (it used to drop to the 7-day web value on the
+        // first refresh). Sessions created before this change were all stored as "web", so the
+        // app's X-Client-Kind header also counts: either one saying phone is enough.
+        var kind = AuthSessionLimits.IsMobileKind(request.ClientKind)
+            ? request.ClientKind
+            : session?.ClientKind ?? request.ClientKind;
+        var expiryDays = AuthSessionLimits.RefreshDaysFor(
+            kind,
+            configuration["JwtSettings:RefreshTokenExpiryDays"],
+            configuration["JwtSettings:MobileRefreshTokenExpiryDays"]);
         var refreshExpiry = DateTime.UtcNow.AddDays(expiryDays);
 
         if (sessionId is Guid sid)
@@ -69,7 +78,7 @@ public class RefreshTokenCommandHandler(
                 user.Id,
                 newRefreshToken,
                 refreshExpiry,
-                AuthSessionLimits.ClientKindWeb,
+                kind ?? AuthSessionLimits.ClientKindWeb,
                 cancellationToken);
             if (created.LimitReached)
             {

@@ -49,7 +49,7 @@ void main() {
             children: [
               AlertStatusTabs(
                 selected: FleetAlertStatusTab.active,
-                activeCount: 4,
+                activeCount: '4',
                 resolvedCount: null,
                 onChanged: (_) {},
               ),
@@ -154,7 +154,7 @@ void main() {
                 ),
                 AlertStatusTabs(
                   selected: FleetAlertStatusTab.active,
-                  activeCount: incidents.length,
+                  activeCount: '${incidents.length}',
                   resolvedCount: null,
                   onChanged: (_) {},
                 ),

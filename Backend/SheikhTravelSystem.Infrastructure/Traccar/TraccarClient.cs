@@ -17,6 +17,23 @@ public class TraccarClient(
         PropertyNameCaseInsensitive = true
     };
 
+    /// <summary>
+    /// Traccar report windows must be real UTC. A DateTime that System.Text.Json
+    /// parsed from an offset string is Kind=Local (the API host's zone), so
+    /// formatting it with a literal "Z" shifted every window by the host offset
+    /// (+5 h on a PKT machine): replay loaded the wrong minutes of the day.
+    /// </summary>
+    internal static string ToTraccarUtc(DateTime value)
+    {
+        var utc = value.Kind switch
+        {
+            DateTimeKind.Utc => value,
+            DateTimeKind.Local => value.ToUniversalTime(),
+            _ => DateTime.SpecifyKind(value, DateTimeKind.Utc),
+        };
+        return Uri.EscapeDataString(utc.ToString("yyyy-MM-ddTHH:mm:ssZ"));
+    }
+
     public async Task<TraccarServer?> GetServerAsync(CancellationToken ct = default)
         => await GetAsync<TraccarServer>("/api/server", ct);
 
@@ -163,8 +180,8 @@ public class TraccarClient(
 
     public async Task<IReadOnlyList<TraccarPosition>> GetPositionsByDeviceAsync(int deviceId, DateTime from, DateTime to, CancellationToken ct = default)
     {
-        var f = Uri.EscapeDataString(from.ToString("yyyy-MM-ddTHH:mm:ssZ"));
-        var t = Uri.EscapeDataString(to.ToString("yyyy-MM-ddTHH:mm:ssZ"));
+        var f = ToTraccarUtc(from);
+        var t = ToTraccarUtc(to);
         return await GetListAsync<TraccarPosition>($"/api/positions?deviceId={deviceId}&from={f}&to={t}", ct);
     }
 
@@ -231,37 +248,37 @@ public class TraccarClient(
 
     public async Task<IReadOnlyList<TraccarTrip>> GetTripsAsync(int deviceId, DateTime from, DateTime to, CancellationToken ct = default)
     {
-        var f = Uri.EscapeDataString(from.ToString("yyyy-MM-ddTHH:mm:ssZ"));
-        var t = Uri.EscapeDataString(to.ToString("yyyy-MM-ddTHH:mm:ssZ"));
+        var f = ToTraccarUtc(from);
+        var t = ToTraccarUtc(to);
         return await GetListAsync<TraccarTrip>($"/api/reports/trips?deviceId={deviceId}&from={f}&to={t}", ct);
     }
 
     public async Task<IReadOnlyList<TraccarPosition>> GetRouteAsync(int deviceId, DateTime from, DateTime to, CancellationToken ct = default)
     {
-        var f = Uri.EscapeDataString(from.ToString("yyyy-MM-ddTHH:mm:ssZ"));
-        var t = Uri.EscapeDataString(to.ToString("yyyy-MM-ddTHH:mm:ssZ"));
+        var f = ToTraccarUtc(from);
+        var t = ToTraccarUtc(to);
         return await GetListAsync<TraccarPosition>($"/api/reports/route?deviceId={deviceId}&from={f}&to={t}", ct);
     }
 
     public async Task<IReadOnlyList<TraccarStop>> GetStopsAsync(int deviceId, DateTime from, DateTime to, CancellationToken ct = default)
     {
-        var f = Uri.EscapeDataString(from.ToString("yyyy-MM-ddTHH:mm:ssZ"));
-        var t = Uri.EscapeDataString(to.ToString("yyyy-MM-ddTHH:mm:ssZ"));
+        var f = ToTraccarUtc(from);
+        var t = ToTraccarUtc(to);
         return await GetListAsync<TraccarStop>($"/api/reports/stops?deviceId={deviceId}&from={f}&to={t}", ct);
     }
 
     public async Task<IReadOnlyList<TraccarEvent>> GetEventsAsync(int deviceId, DateTime from, DateTime to, string? type = null, CancellationToken ct = default)
     {
-        var f = Uri.EscapeDataString(from.ToString("yyyy-MM-ddTHH:mm:ssZ"));
-        var t = Uri.EscapeDataString(to.ToString("yyyy-MM-ddTHH:mm:ssZ"));
+        var f = ToTraccarUtc(from);
+        var t = ToTraccarUtc(to);
         var typeParam = type is null ? "" : $"&type={Uri.EscapeDataString(type)}";
         return await GetListAsync<TraccarEvent>($"/api/reports/events?deviceId={deviceId}&from={f}&to={t}{typeParam}", ct);
     }
 
     public async Task<IReadOnlyList<TraccarSummary>> GetSummaryAsync(int deviceId, DateTime from, DateTime to, CancellationToken ct = default)
     {
-        var f = Uri.EscapeDataString(from.ToString("yyyy-MM-ddTHH:mm:ssZ"));
-        var t = Uri.EscapeDataString(to.ToString("yyyy-MM-ddTHH:mm:ssZ"));
+        var f = ToTraccarUtc(from);
+        var t = ToTraccarUtc(to);
         return await GetListAsync<TraccarSummary>($"/api/reports/summary?deviceId={deviceId}&from={f}&to={t}", ct);
     }
 

@@ -121,6 +121,19 @@ public static class DependencyInjection
             SheikhTravelSystem.Infrastructure.Services.GuardianAi.GuardianInlineIngestService>();
         services.AddScoped<SheikhTravelSystem.Infrastructure.Services.GuardianAi.IGuardianEntitlementService,
             SheikhTravelSystem.Infrastructure.Services.GuardianAi.GuardianEntitlementService>();
+        services.Configure<SheikhTravelSystem.Infrastructure.Services.GuardianAi.GuardianEventBusOptions>(
+            configuration.GetSection(SheikhTravelSystem.Infrastructure.Services.GuardianAi.GuardianEventBusOptions.SectionName));
+        services.AddHttpClient(SheikhTravelSystem.Infrastructure.Services.GuardianAi.GuardianEventBus.HttpClientName, client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(5);
+        });
+        services.AddSingleton<SheikhTravelSystem.Application.Features.GuardianAi.Services.IGuardianEventBus,
+            SheikhTravelSystem.Infrastructure.Services.GuardianAi.GuardianEventBus>();
+        services.AddScoped<SheikhTravelSystem.Application.Features.GuardianAi.Services.IGuardianBehaviorBaselineService,
+            SheikhTravelSystem.Infrastructure.Services.GuardianAi.GuardianBehaviorBaselineService>();
+        services.AddScoped<SheikhTravelSystem.Application.Features.GuardianAi.Services.IGuardianDualTrackerService,
+            SheikhTravelSystem.Infrastructure.Services.GuardianAi.GuardianDualTrackerService>();
+        services.AddHostedService<SheikhTravelSystem.Infrastructure.Services.GuardianAi.GuardianEventBusWorkerHostedService>();
         services.AddHostedService<SheikhTravelSystem.Infrastructure.Services.GuardianAi.GuardianSecurityMonitorHostedService>();
         services.AddHostedService<SheikhTravelSystem.Infrastructure.Services.GuardianAi.GuardianAutoArmingHostedService>();
         services.AddScoped<IGeofenceWorkspaceRepository, GeofenceWorkspaceRepository>();
@@ -147,6 +160,7 @@ public static class DependencyInjection
             configuration.GetSection(SheikhTravelSystem.Application.Common.LocalizationOptions.SectionName));
         services.AddScoped<ITenantTimeZoneResolver, SheikhTravelSystem.Infrastructure.Services.TenantTimeZoneResolver>();
         services.AddScoped<ITripVehicleQueryHelper, SheikhTravelSystem.Infrastructure.Services.Gps.TripVehicleQueryHelper>();
+        services.AddScoped<SheikhTravelSystem.Application.Features.GpsTracking.TripShare.ITripShareService, SheikhTravelSystem.Infrastructure.Services.Gps.TripShareService>();
         services.AddScoped<IPublicLeadRepository, PublicLeadRepository>();
         services.AddScoped<ITrackingRepository, TrackingRepository>();
         services.AddScoped<IFuelLogRepository, FuelLogRepository>();
@@ -473,6 +487,7 @@ public static class DependencyInjection
         services.AddHostedService<SheikhTravelSystem.Infrastructure.Services.Subscriptions.SubscriptionLifecycleHostedService>();
         services.AddHostedService<SheikhTravelSystem.Infrastructure.Services.Subscriptions.SubscriptionOutboxDispatcher>();
         services.AddHostedService<ComplianceReminderHostedService>();
+        services.AddHostedService<AssignmentActivationHostedService>();
         services.AddHostedService<MaintenanceAlertHostedService>();
         services.AddHostedService<PredictiveMaintenanceDriverNotifyHostedService>();
         services.Configure<SheikhTravelSystem.Application.Common.DriverVerificationOptions>(

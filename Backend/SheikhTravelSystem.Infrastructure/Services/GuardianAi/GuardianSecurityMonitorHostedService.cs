@@ -33,6 +33,7 @@ public sealed class GuardianSecurityMonitorHostedService(
     private const string AlertWatermarkName = "GpsAlertEvents.LastId";
     private const string DeviceHealthLastRunKey = "DeviceHealth.LastRunUnixSeconds";
     private const string RetentionLastRunKey = "Retention.LastRunUnixSeconds";
+    private const string BaselineRefreshLastRunKey = "BehaviorBaselines.LastRunUnixSeconds";
     private const string CycleAppLockResource = "GuardianSecurityMonitor:Cycle";
     private const int AlertBatchSize = 200;
     private const int DeliveryBatchSize = 50;
@@ -75,6 +76,8 @@ public sealed class GuardianSecurityMonitorHostedService(
         var riskScorer = sp.GetRequiredService<IGuardianRiskScorer>();
         var timeZones = sp.GetRequiredService<ITenantTimeZoneResolver>();
         var entitlements = sp.GetRequiredService<IGuardianEntitlementService>();
+        var behaviorBaselines = sp.GetRequiredService<IGuardianBehaviorBaselineService>();
+        var dualTrackers = sp.GetRequiredService<IGuardianDualTrackerService>();
         var traccar = sp.GetService<ITraccarClient>();
 
         using var connection = dbFactory.CreateConnection();
@@ -134,6 +137,10 @@ public sealed class GuardianSecurityMonitorHostedService(
                 () => RecordDeviceHealthSnapshotsAsync(connection, ct), ct);
             await RunStepAsync("data retention purge",
                 () => PurgeExpiredDataAsync(connection, ct), ct);
+            await RunStepAsync("behavior baseline refresh",
+                () => RefreshStaleBehaviorBaselinesAsync(connection, behaviorBaselines, ct), ct);
+            await RunStepAsync("dual-tracker failover sweep",
+                () => dualTrackers.EvaluateFailoverHealthSweepAsync(ct), ct);
         }
         finally
         {
@@ -638,6 +645,22 @@ public sealed class GuardianSecurityMonitorHostedService(
             """, new { Cutoff = cutoff }, cancellationToken: ct));
 
         await SaveStateAsync(connection, RetentionLastRunKey, nowUnix, ct);
+    }
+
+    private static async Task RefreshStaleBehaviorBaselinesAsync(
+        IDbConnection connection, IGuardianBehaviorBaselineService baselineService, CancellationToken ct)
+    {
+        var nowUnix = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var lastRun = await connection.ExecuteScalarAsync<long?>(new CommandDefinition(
+            "SELECT LastValue FROM dbo.GuardianMonitorState WHERE Name = @Name",
+            new { Name = BaselineRefreshLastRunKey }, cancellationToken: ct)) ?? 0;
+
+        // Refresh stale baselines every 6 hours (21600 s).
+        if (nowUnix - lastRun < 21600)
+            return;
+
+        await baselineService.RebuildAllStaleBaselinesAsync(50, ct);
+        await SaveStateAsync(connection, BaselineRefreshLastRunKey, nowUnix, ct);
     }
 
     private static Task SaveStateAsync(IDbConnection connection, string name, long value, CancellationToken ct)

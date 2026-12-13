@@ -11,6 +11,8 @@ public static class GpsPermissions
     public const string DeviceManage = "Gps.DeviceManage";
     /// <summary>Create, edit, delete geofence zones and their vehicle assignments / Entry-Exit rules.</summary>
     public const string GeofenceManage = "Gps.GeofenceManage";
+    /// <summary>Create a signed, time-limited public link to one trip's playback (a write: it publishes data).</summary>
+    public const string TripShare = "Gps.TripShare";
     public const string CommandSend = "Gps.CommandSend";
     public const string CommandView = "Gps.CommandView";
     public const string CommandEngineCutoff = "Gps.CommandEngineCutoff";
@@ -34,7 +36,7 @@ public static class GpsPermissions
     public static readonly string[] All =
     [
         AlertView, AlertAcknowledge, AlertResolve, AlertArchive, AlertDelete,
-        DeviceManage, GeofenceManage,
+        DeviceManage, GeofenceManage, TripShare,
         ..CommandAll
     ];
 }

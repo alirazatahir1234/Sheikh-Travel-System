@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../../core/errors/error_handler.dart';
+import '../../../core/format/format.dart';
 import '../../../features/auth/data/auth_repository.dart';
 import '../../../features/auth/domain/auth_models.dart';
 import '../../../features/bookings/presentation/dispatch_pickers.dart';
@@ -188,128 +191,125 @@ class _OverviewTab extends StatelessWidget {
     final color = fleetStatusColor(status);
     final df = DateFormat('dd MMM yyyy, HH:mm');
 
+    final lastComms = live?.lastUpdated ?? vehicle.locationLastUpdate;
+    final freshness = (!isStale && lastComms != null)
+        ? formatRelativeTime(lastComms, l10n: l10nOf(context))
+        : null;
+
+    final speedVal = isStale
+        ? '—'
+        : live != null
+            ? '${live!.speed.toStringAsFixed(0)} km/h'
+            : vehicle.locationSpeed != null
+                ? '${vehicle.locationSpeed!.toStringAsFixed(0)} km/h'
+                : '—';
+    final ign = live?.ignition ?? vehicle.engineIgnition;
+    final ignVal = isStale
+        ? '—'
+        : ign == null
+            ? '—'
+            : (ign ? 'On' : 'Off');
+    final batVal = live?.batteryLevel != null
+        ? '${live!.batteryLevel!.toStringAsFixed(0)}%'
+        : '—';
+    final gsmVal = live?.gsmSignal != null ? '${live!.gsmSignal}' : '—';
+    final lastCommsVal =
+        lastComms != null ? df.format(TenantTime.inZone(lastComms)) : '—';
+
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
       children: [
-        if (vehicle.imageUrl != null && vehicle.imageUrl!.trim().isNotEmpty)
-          ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadii.md),
-            child: Image.network(
-              vehicle.imageUrl!,
-              height: 160,
-              width: double.infinity,
-              fit: BoxFit.cover,
-              // Decode near display size instead of the original upload.
-              cacheWidth: 1080,
-              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+        _VehicleHero(
+          vehicle: vehicle,
+          statusLabel: status.label,
+          statusColor: color,
+          freshness: freshness,
+        ),
+        const SizedBox(height: 14),
+        _DriverCard(vehicle: vehicle),
+        const SizedBox(height: 16),
+        const _OverviewLabel('LIVE TELEMETRY'),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: _TeleTile(
+                icon: Icons.speed_rounded,
+                label: 'Speed',
+                value: speedVal,
+              ),
             ),
-          ),
-        if (vehicle.imageUrl != null && vehicle.imageUrl!.trim().isNotEmpty)
-          const SizedBox(height: 12),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _TeleTile(
+                icon: Icons.power_settings_new_rounded,
+                label: 'Ignition',
+                value: ignVal,
+                valueColor: (!isStale && ign == true)
+                    ? AppColors.success
+                    : context.sg.textSecondary,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: _TeleTile(
+                icon: Icons.battery_charging_full_rounded,
+                label: 'Battery',
+                value: batVal,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _TeleTile(
+                icon: Icons.signal_cellular_alt_rounded,
+                label: 'GSM',
+                value: gsmVal,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
         SgCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      vehicle.name,
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                        color: context.sg.textPrimary,
-                      ),
-                    ),
-                  ),
-                  StatusBadge(status.label, color: color),
-                ],
-              ),
-              const SizedBox(height: 4),
               Text(
-                vehicle.registrationNumber,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: context.sg.textSecondary,
-                  fontWeight: FontWeight.w600,
-                ),
+                'Last comms',
+                style: TextStyle(fontSize: 13, color: context.sg.textSecondary),
               ),
-              if (vehicle.make != null || vehicle.model != null) ...[
-                const SizedBox(height: 4),
-                Text(
-                  [
-                    vehicle.make,
-                    vehicle.model,
-                    if (vehicle.year != null) '${vehicle.year}',
-                  ].whereType<String>().where((s) => s.isNotEmpty).join(' · '),
+              Flexible(
+                child: Text(
+                  lastCommsVal,
+                  textAlign: TextAlign.end,
                   style: TextStyle(
                     fontSize: 13,
-                    color: context.sg.textMuted,
+                    fontWeight: FontWeight.w700,
+                    color: context.sg.textPrimary,
                   ),
                 ),
-              ],
+              ),
             ],
           ),
         ),
-        const SizedBox(height: 12),
-        VehicleCommsButtons(
-          phone: vehicle.driverPhone,
-          vehicleLabel: vehicle.name,
-          compact: true,
-        ),
-        const SizedBox(height: 12),
-        const SgSectionTitle('Live telemetry'),
-        const SizedBox(height: 8),
-        SgCard(
-          child: Column(
-            children: [
-              _Row(
-                'Speed',
-                isStale
-                    ? '— (offline)'
-                    : live != null
-                        ? '${live!.speed.toStringAsFixed(0)} km/h'
-                        : vehicle.locationSpeed != null
-                            ? '${vehicle.locationSpeed!.toStringAsFixed(0)} km/h'
-                            : '—',
-              ),
-              _Row(
-                'Ignition',
-                isStale
-                    ? '—'
-                    : (live?.ignition ?? vehicle.engineIgnition) == null
-                        ? '—'
-                        : (live?.ignition ?? vehicle.engineIgnition)!
-                            ? 'On'
-                            : 'Off',
-              ),
-              _Row(
-                'Last comms',
-                live?.lastUpdated != null
-                    ? df.format(TenantTime.inZone(live!.lastUpdated!))
-                    : vehicle.locationLastUpdate != null
-                        ? df.format(
-                            TenantTime.inZone(vehicle.locationLastUpdate!))
-                        : '—',
-              ),
-              _Row(
-                'Battery',
-                live?.batteryLevel != null
-                    ? '${live!.batteryLevel!.toStringAsFixed(0)}%'
-                    : '—',
-              ),
-              _Row('GSM', live?.gsmSignal != null ? '${live!.gsmSignal}' : '—'),
-            ],
-          ),
-        ),
+        if ((vehicle.address != null && vehicle.address!.trim().isNotEmpty) ||
+            (vehicle.locationLatitude != null &&
+                vehicle.locationLongitude != null)) ...[
+          const SizedBox(height: 16),
+          const _OverviewLabel('LOCATION'),
+          const SizedBox(height: 8),
+          _LocationCard(vehicle: vehicle),
+        ],
         const SizedBox(height: 16),
-        const SgSectionTitle('Assignment'),
+        const _OverviewLabel('SERVICE & ODOMETER'),
         const SizedBox(height: 8),
         SgCard(
           child: Column(
             children: [
-              _Row('Driver', vehicle.driverName ?? 'Unassigned'),
-              _Row('Phone', vehicle.driverPhone ?? '—'),
               _Row('Status', vehicle.status),
               _Row(
                 'Mileage',
@@ -329,8 +329,451 @@ class _OverviewTab extends StatelessWidget {
             ],
           ),
         ),
+        const SizedBox(height: 4),
         _VehicleAssignmentActions(vehicle: vehicle),
       ],
+    );
+  }
+}
+
+/// A small all-caps section label for the vehicle Overview.
+class _OverviewLabel extends StatelessWidget {
+  const _OverviewLabel(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      style: TextStyle(
+        fontSize: 11,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 0.8,
+        color: context.sg.textMuted,
+      ),
+    );
+  }
+}
+
+/// Hero: vehicle photo (or a branded placeholder), plate, make/model, status
+/// pill and last-update freshness.
+class _VehicleHero extends StatelessWidget {
+  const _VehicleHero({
+    required this.vehicle,
+    required this.statusLabel,
+    required this.statusColor,
+    required this.freshness,
+  });
+
+  final VehicleDetail vehicle;
+  final String statusLabel;
+  final Color statusColor;
+  final String? freshness;
+
+  @override
+  Widget build(BuildContext context) {
+    final descr = [
+      vehicle.make,
+      vehicle.model,
+      if (vehicle.year != null) '${vehicle.year}',
+      vehicle.color,
+    ].whereType<String>().where((s) => s.trim().isNotEmpty).join(' · ');
+
+    final hasPhoto =
+        vehicle.imageUrl != null && vehicle.imageUrl!.trim().isNotEmpty;
+
+    Widget placeholder() => Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [AppColors.primary, AppColors.primaryDark],
+            ),
+          ),
+          child: Center(
+            child: Icon(
+              Icons.airport_shuttle_rounded,
+              size: 92,
+              color: Colors.white.withValues(alpha: 0.22),
+            ),
+          ),
+        );
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(18),
+      child: SizedBox(
+        height: 200,
+        width: double.infinity,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (hasPhoto)
+              Image.network(
+                vehicle.imageUrl!,
+                fit: BoxFit.cover,
+                cacheWidth: 1080,
+                errorBuilder: (_, __, ___) => placeholder(),
+              )
+            else
+              placeholder(),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.bottomCenter,
+                  end: Alignment.center,
+                  colors: [Color(0xCC0A1E1D), Color(0x000A1E1D)],
+                ),
+              ),
+            ),
+            Positioned(
+              top: 12,
+              right: 12,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.92),
+                  borderRadius: BorderRadius.circular(AppRadii.pill),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                        color: statusColor,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      statusLabel,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF51625F),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Positioned(
+              left: 14,
+              right: 14,
+              bottom: 12,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          vehicle.registrationNumber.isNotEmpty
+                              ? vehicle.registrationNumber
+                              : vehicle.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                            letterSpacing: -0.2,
+                          ),
+                        ),
+                        if (descr.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            descr,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.white.withValues(alpha: 0.82),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (freshness != null)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(AppRadii.pill),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.schedule_rounded,
+                              size: 13, color: Colors.white),
+                          const SizedBox(width: 5),
+                          Text(
+                            freshness!,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Driver row with call / WhatsApp actions.
+class _DriverCard extends StatelessWidget {
+  const _DriverCard({required this.vehicle});
+  final VehicleDetail vehicle;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = vehicle.driverName?.trim();
+    final hasDriver = name != null && name.isNotEmpty;
+    final phone = vehicle.driverPhone?.trim();
+    final hasPhone = phone != null && phone.isNotEmpty;
+
+    return SgCard(
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        children: [
+          Container(
+            width: 46,
+            height: 46,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: AppColors.primary.withValues(alpha: 0.10),
+              shape: BoxShape.circle,
+            ),
+            child: hasDriver
+                ? Text(
+                    name.substring(0, 1).toUpperCase(),
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primary,
+                    ),
+                  )
+                : const Icon(Icons.person_outline_rounded,
+                    color: AppColors.primary),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  hasDriver ? name : 'Unassigned',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: context.sg.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  hasPhone ? 'Driver · $phone' : 'No driver phone',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: context.sg.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          _CommsIcon(
+            icon: Icons.call_rounded,
+            tooltip: 'Call driver',
+            enabled: hasPhone,
+            onTap: () => unawaited(launchPhoneCall(phone)),
+          ),
+          const SizedBox(width: 8),
+          _CommsIcon(
+            icon: Icons.chat_rounded,
+            tooltip: 'WhatsApp driver',
+            enabled: hasPhone,
+            onTap: () => unawaited(launchWhatsApp(phone)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CommsIcon extends StatelessWidget {
+  const _CommsIcon({
+    required this.icon,
+    required this.tooltip,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = enabled ? AppColors.primary : context.sg.textMuted;
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: tooltip,
+      child: Material(
+        color: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          side: BorderSide(color: context.sg.border),
+          borderRadius: BorderRadius.circular(11),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(11),
+          onTap: enabled ? onTap : null,
+          child: SizedBox(
+            width: 40,
+            height: 40,
+            child: Icon(icon, size: 18, color: color),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One live-telemetry tile (icon, label, big value).
+class _TeleTile extends StatelessWidget {
+  const _TeleTile({
+    required this.icon,
+    required this.label,
+    required this.value,
+    this.valueColor,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final Color? valueColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: context.sg.card,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: context.sg.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 15, color: context.sg.textSecondary),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: context.sg.textSecondary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.w800,
+              color: valueColor ?? context.sg.textPrimary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Last known address + coordinates.
+class _LocationCard extends StatelessWidget {
+  const _LocationCard({required this.vehicle});
+  final VehicleDetail vehicle;
+
+  @override
+  Widget build(BuildContext context) {
+    final addr = vehicle.address?.trim();
+    final hasAddr = addr != null && addr.isNotEmpty;
+    final lat = vehicle.locationLatitude;
+    final lng = vehicle.locationLongitude;
+    final coords = (lat != null && lng != null)
+        ? '${lat.toStringAsFixed(3)}, ${lng.toStringAsFixed(3)}'
+        : null;
+
+    return SgCard(
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: AppColors.primary.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: const Icon(Icons.location_on_rounded,
+                size: 20, color: AppColors.primary),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  hasAddr ? addr : (coords ?? '—'),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: context.sg.textPrimary,
+                  ),
+                ),
+                if (coords != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    '$coords · Last known location',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: context.sg.textMuted,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
