@@ -7,6 +7,7 @@ import { catchError, finalize, skip } from 'rxjs/operators';
 import { GpsTrackingService } from '../../../core/services/gps-tracking.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { DriverService } from '../../../core/services/driver.service';
+import { NotificationService } from '../../../core/services/notification.service';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
 import {
   GpsAlertEvent,
@@ -16,6 +17,7 @@ import {
   GpsAlertNotificationSetting
 } from '../../../core/models/gps-tracking.model';
 import { DriverListItem } from '../../../core/models/driver.model';
+import { SmsAlertStatus } from '../../../core/models/notification.model';
 import { GpsScopeFilterService } from '../gps-scope-filter.service';
 import {
   GPS_ALERT_EVENT_TYPES,
@@ -24,6 +26,7 @@ import {
   GpsAlertQuietHours,
   alertRowKey,
   alertsToCsv,
+  describeSmsStatus,
   downloadTextFile,
   groupSimilarAlerts,
   isQuietHoursNow,
@@ -99,6 +102,10 @@ export class GpsAlertsComponent implements OnInit, OnDestroy {
   quietHours: GpsAlertQuietHours = readQuietHours();
   notificationSettings: GpsAlertNotificationSetting[] = [];
   prefsSaving = false;
+  /** Where alert SMS goes for the signed-in user, or why it cannot go out. Null until read (or not readable). */
+  smsStatus: SmsAlertStatus | null = null;
+  smsTestSending = false;
+  canSendTestSms = false;
 
   readonly eventTypes = GPS_ALERT_EVENT_TYPES;
 
@@ -114,6 +121,7 @@ export class GpsAlertsComponent implements OnInit, OnDestroy {
     private auth: AuthService,
     private scopeFilter: GpsScopeFilterService,
     private driversApi: DriverService,
+    private notificationsApi: NotificationService,
     private fb: FormBuilder,
     private toast: UiToastService,
     private router: Router,
@@ -130,6 +138,7 @@ export class GpsAlertsComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.isSuperAdmin = this.auth.hasRole('SUPER_ADMIN');
+    this.canSendTestSms = this.auth.hasPermission('Notification.Manage');
     this.snoozeMap = readSnoozeMap();
     this.mutedTypes = readMutedEventTypes();
     this.quietHours = readQuietHours();
@@ -585,6 +594,33 @@ export class GpsAlertsComponent implements OnInit, OnDestroy {
     this.gps.getAlertNotificationSettings().subscribe({
       next: s => { this.notificationSettings = s ?? []; },
       error: () => { this.notificationSettings = []; }
+    });
+  }
+
+  openPrefsPanel(): void {
+    this.showPrefsPanel = true;
+    this.loadSmsStatus();
+  }
+
+  loadSmsStatus(): void {
+    this.notificationsApi.getSmsAlertStatus().subscribe(status => { this.smsStatus = status; });
+  }
+
+  get smsStatusLine() {
+    return this.smsStatus ? describeSmsStatus(this.smsStatus) : null;
+  }
+
+  sendTestSms(): void {
+    this.smsTestSending = true;
+    this.notificationsApi.sendTestSms().pipe(
+      finalize(() => { this.smsTestSending = false; })
+    ).subscribe({
+      next: result => {
+        if (result?.sent) this.toast.success(result.message || 'Test SMS sent');
+        else this.toast.error(result?.message || 'Test SMS was not sent');
+        this.loadSmsStatus();
+      },
+      error: err => this.toast.error(err?.error?.message ?? 'Test SMS was not sent')
     });
   }
 

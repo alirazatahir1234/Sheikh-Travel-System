@@ -1,4 +1,5 @@
 import { GpsAlertEvent } from '../../../core/models/gps-tracking.model';
+import { SmsAlertStatus } from '../../../core/models/notification.model';
 
 export const GPS_ALERT_EVENT_TYPES = [
   'sos',
@@ -219,4 +220,32 @@ export function downloadTextFile(filename: string, content: string, mime: string
   a.download = filename;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+export interface SmsStatusLine {
+  /** False when no alert SMS can reach the signed-in user right now. */
+  ok: boolean;
+  headline: string;
+  detail: string;
+}
+
+/**
+ * The line above the Prefs table: where alert SMS goes, or the one reason it cannot go out.
+ * The number arrives masked from the API ("***567"); only its last digits are shown.
+ */
+export function describeSmsStatus(status: SmsAlertStatus): SmsStatusLine {
+  if (status.blockedReason) {
+    return {
+      ok: false,
+      headline: 'SMS alerts cannot reach you',
+      detail: status.blockedMessage ?? 'SMS cannot be sent right now.'
+    };
+  }
+
+  const ending = (status.phoneMasked ?? '').replace(/\*/g, '').trim();
+  return {
+    ok: true,
+    headline: ending ? `SMS alerts go to the number ending ${ending}` : 'SMS alerts go to your profile phone',
+    detail: `Change the number in My Profile. ${status.sentLast24Hours} of ${status.dailyCap} company SMS used in the last 24 hours.`
+  };
 }

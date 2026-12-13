@@ -233,7 +233,9 @@ public sealed partial class GpsTrackingRepository
             "Engine stop waiting for approval",
             $"{label} left {zone.Name}. An engine stop is waiting in Device Commands for a manager to approve.",
             Priority: 4,
-            DefaultChannels: [NotificationChannels.InApp, NotificationChannels.Browser, NotificationChannels.Push]),
+            DefaultChannels: [NotificationChannels.InApp, NotificationChannels.Browser, NotificationChannels.Push],
+            SmsEvent: $"left \"{zone.Name}\" - engine stop waiting for approval",
+            EventTimeUtc: exitedUtc),
             cancellationToken);
     }
 
@@ -271,7 +273,9 @@ public sealed partial class GpsTrackingRepository
 
         await geofenceNotifier.NotifyAsync(new GeofenceAlertNotice(
             ctx.TenantId, ctx.Zone.Id, ctx.Position.VehicleId, ctx.DriverId, alertId, eventType, title, text, priority,
-            [NotificationChannels.InApp, NotificationChannels.Browser, NotificationChannels.Push]), cancellationToken);
+            [NotificationChannels.InApp, NotificationChannels.Browser, NotificationChannels.Push],
+            SmsEvent: message.Replace("{vehicle}", string.Empty, StringComparison.Ordinal).Trim(),
+            EventTimeUtc: ctx.Timestamp), cancellationToken);
     }
 
     private static async Task<string> VehicleLabelAsync(

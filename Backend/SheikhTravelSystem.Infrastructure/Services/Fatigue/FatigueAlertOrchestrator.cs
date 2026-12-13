@@ -97,7 +97,13 @@ public sealed class FatigueAlertOrchestrator(
             ReferenceId: eventId,
             TenantId: tenantId,
             SuggestedPriority: 4,
-            RequestedChannels: [NotificationChannels.InApp, NotificationChannels.Push, NotificationChannels.Email]),
+            RequestedChannels:
+            [
+                NotificationChannels.InApp, NotificationChannels.Push,
+                NotificationChannels.Email, NotificationChannels.Sms
+            ],
+            VehicleId: vehicleId,
+            SmsEvent: $"DRIVER FATIGUE - {name}"),
             ct);
 
         if (driverUserId is int uid)

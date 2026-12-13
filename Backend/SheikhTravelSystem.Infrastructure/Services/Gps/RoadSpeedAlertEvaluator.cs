@@ -143,7 +143,10 @@ public sealed class RoadSpeedAlertEvaluator(
             [
                 NotificationChannels.InApp, NotificationChannels.Browser,
                 NotificationChannels.Push, NotificationChannels.Sms
-            ]), cancellationToken);
+            ],
+            VehicleId: dto.VehicleId,
+            SmsEvent: $"OVERSPEED {dto.Speed:F0} km/h (road limit {limit.SpeedLimitKmh:F0})",
+            EventTimeUtc: timestamp), cancellationToken);
 
         try
         {

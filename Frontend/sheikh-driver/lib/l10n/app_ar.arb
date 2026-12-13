@@ -181,5 +181,19 @@
   "geofenceCoverageDepartments": "{count} أقسام",
   "geofenceCoverageDrivers": "{count} سائقين",
   "geofenceDriverAssignment": "تعيين سائق",
-  "geofenceAlsoWatches": "لم يُحدَّد شيء — المنطقة تراقب أيضاً: {coverage}"
+  "geofenceAlsoWatches": "لم يُحدَّد شيء — المنطقة تراقب أيضاً: {coverage}",
+  "smsAlerts": "تنبيهات الرسائل النصية",
+  "smsAlertsOnTo": "تُرسل تنبيهات المركبات إلى الرقم المنتهي بـ {digits}",
+  "smsAlertsOnNoNumber": "تُرسل تنبيهات المركبات إلى رقم هاتف ملفك الشخصي",
+  "smsAlertsOff": "متوقف — لن تستلم تنبيهات الرسائل النصية",
+  "smsAlertsBlockedGateway": "إرسال الرسائل النصية غير مُعدّ على الخادم بعد.",
+  "smsAlertsBlockedCompany": "الرسائل النصية متوقفة لشركتك. يمكن للمسؤول تشغيلها من الإعدادات ← الإشعارات على الويب.",
+  "smsAlertsBlockedNoPhone": "لا يوجد رقم هاتف في ملفك الشخصي. أضف رقمًا في ملفك الشخصي.",
+  "smsAlertsBlockedInvalidPhone": "رقم الهاتف في ملفك الشخصي ليس رقم جوال صالحًا.",
+  "smsAlertsBlockedLimit": "تم بلوغ حد الرسائل النصية اليومي لشركتك.",
+  "smsAlertsBlockedOther": "يتعذّر إرسال الرسائل النصية الآن.",
+  "sendTestSms": "إرسال رسالة اختبار",
+  "testSmsSent": "تم إرسال رسالة الاختبار",
+  "testSmsNotSent": "لم تُرسل رسالة الاختبار",
+  "smsAlertsCouldNotSave": "تعذّر الحفظ. حاول مرة أخرى."
 }

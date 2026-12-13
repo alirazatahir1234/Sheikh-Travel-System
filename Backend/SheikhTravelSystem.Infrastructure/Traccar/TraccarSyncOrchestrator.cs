@@ -8,6 +8,7 @@ using Microsoft.Extensions.Options;
 using SheikhTravelSystem.Application.Common.Interfaces;
 using SheikhTravelSystem.Application.Features.Drivers.Services;
 using SheikhTravelSystem.Application.Features.GpsTracking.Commands;
+using SheikhTravelSystem.Application.Features.Notifications;
 using SheikhTravelSystem.Application.Features.GpsTracking.DTOs;
 using SheikhTravelSystem.Application.Features.GpsTracking.Services;
 using SheikhTravelSystem.Infrastructure.Services.Gps;
@@ -805,7 +806,9 @@ public sealed class TraccarSyncOrchestrator(
                                     device.VehicleId,
                                     alertId,
                                     ignitionOn: string.Equals(eventType, GpsIgnitionAlertDispatch.IgnitionOn, StringComparison.OrdinalIgnoreCase),
-                                    ct);
+                                    ct,
+                                    router: scope.ServiceProvider.GetRequiredService<INotificationRouter>(),
+                                    eventTimeUtc: timestamp);
                             }
                         }
                         catch (Exception ex)
@@ -836,6 +839,34 @@ public sealed class TraccarSyncOrchestrator(
                             logger.LogWarning(ex,
                                 "Harsh braking notification failed for alert {AlertId} vehicle {VehicleId}",
                                 alertId, device.VehicleId);
+                        }
+                    }
+
+                    // Power cut, tow, tamper, low battery and device alarms that arrive only as a Traccar event.
+                    if (GpsAlertNotifyDispatch.Handles(eventType))
+                    {
+                        try
+                        {
+                            var rawAlarm = string.Equals(eventType, "alarm", StringComparison.OrdinalIgnoreCase)
+                                ? ev.Attributes?.Alarm?.Trim()
+                                : null;
+                            await GpsAlertNotifyDispatch.DispatchAsync(
+                                scope.ServiceProvider.GetRequiredService<INotificationDecisionEngine>(),
+                                connection,
+                                tenantId: null,
+                                device.VehicleId,
+                                alertId,
+                                eventType,
+                                string.IsNullOrWhiteSpace(rawAlarm) ? message : $"Device alarm ({rawAlarm})",
+                                timestamp,
+                                ct,
+                                smsEvent: string.IsNullOrWhiteSpace(rawAlarm) ? null : $"Tracker alarm: {rawAlarm}");
+                        }
+                        catch (Exception ex)
+                        {
+                            logger.LogWarning(ex,
+                                "Notification failed for alert {AlertId} ({EventType}) vehicle {VehicleId}",
+                                alertId, eventType, device.VehicleId);
                         }
                     }
 

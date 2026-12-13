@@ -220,6 +220,10 @@ abstract class ApiEndpoints {
   static const staffNotificationsArchive = '/notifications/archive';
   static const staffNotificationsRestore = '/notifications/restore';
   static String staffNotificationById(int id) => '/notifications/$id';
+  // Alert SMS to the signed-in user's own number (same API as the web ERP)
+  static const staffNotificationPreferences = '/notifications/preferences';
+  static const staffSmsStatus = '/notifications/sms/status';
+  static const staffSmsTest = '/notifications/sms/test';
 
   // Maintenance (staff)
   static const maintenanceDashboard = '/Maintenance/dashboard';

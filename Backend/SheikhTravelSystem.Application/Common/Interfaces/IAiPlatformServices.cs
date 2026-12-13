@@ -21,7 +21,16 @@ public record NotificationDecisionRequest(
     /// Narrows the cooldown below event type + reference (e.g. "g12" for geofence 12), so the same vehicle entering
     /// two zones within the cooldown still notifies twice. The caller then owns duplicate suppression.
     /// </summary>
-    string? CooldownScope = null);
+    string? CooldownScope = null,
+    /// <summary>
+    /// The vehicle the alert is about. With it the vehicle's owner is added to the default recipients and the
+    /// SMS is written with the plate, the time and the place.
+    /// </summary>
+    int? VehicleId = null,
+    /// <summary>What happened, as the SMS says it after the plate ("Ignition ON"). The title when not given.</summary>
+    string? SmsEvent = null,
+    /// <summary>When it happened (UTC), for the SMS. Now when not given.</summary>
+    DateTime? EventTimeUtc = null);
 
 public record NotificationDecisionResult(
     bool ShouldNotify,
@@ -39,6 +48,18 @@ public interface INotificationDecisionEngine
 
     Task<int> DispatchIfAllowedAsync(
         NotificationDecisionRequest request,
+        CancellationToken cancellationToken = default);
+}
+
+/// <summary>Writes the SMS for a vehicle alert: plate, what happened, company-local time, place, driver, map link.</summary>
+public interface IAlertSmsWriter
+{
+    /// <summary>The SMS text, or null when the vehicle is not this company's.</summary>
+    Task<string?> ComposeForVehicleAsync(
+        int tenantId,
+        int vehicleId,
+        string eventText,
+        DateTime eventTimeUtc,
         CancellationToken cancellationToken = default);
 }
 

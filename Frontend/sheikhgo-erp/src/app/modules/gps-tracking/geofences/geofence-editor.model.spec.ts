@@ -9,6 +9,7 @@ import {
   loadDraft,
   modelFromDetail,
   saveDraft,
+  smsChipHint,
   validateEditor
 } from './geofence-editor.model';
 import { GeofenceDetail, GeofenceShape } from './geofence.models';
@@ -33,11 +34,11 @@ function detail(overrides: Partial<GeofenceDetail> = {}): GeofenceDetail {
 }
 
 describe('geofence editor model', () => {
-  it('starts a new geofence with entry and exit alerts, all vehicles and in-app notices', () => {
+  it('starts a new geofence with entry and exit alerts, all vehicles, in-app notices and SMS', () => {
     const m = defaultEditorModel();
     expect(m.alertOnEnter && m.alertOnExit).toBeTrue();
     expect(m.appliesTo).toBe('all');
-    expect(m.notifyChannels).toEqual(['InApp']);
+    expect(m.notifyChannels).toEqual(['InApp', 'Sms']);
     expect(m.bufferMeters).toBe(25);
     expect(m.cooldownMinutes).toBe(15);
   });
@@ -151,5 +152,27 @@ describe('geofence editor model', () => {
     h.undo(POLYGON);
     h.push(POLYGON);
     expect(h.canRedo).toBeFalse();
+  });
+});
+
+describe('geofence editor SMS chip note', () => {
+  const working = { gatewayReady: true, companySmsEnabled: true };
+
+  it('says nothing when SMS works, is not asked for, or the status is unknown', () => {
+    expect(smsChipHint(['InApp', 'Sms'], working)).toBeNull();
+    expect(smsChipHint(['InApp'], { gatewayReady: true, companySmsEnabled: false })).toBeNull();
+    expect(smsChipHint(['InApp', 'Sms'], null)).toBeNull();
+  });
+
+  it('points to Settings when the company switch is off', () => {
+    expect(smsChipHint(['Sms'], { gatewayReady: true, companySmsEnabled: false })).toContain('Settings → Notifications');
+  });
+
+  it('says the server is not set up before blaming the company switch', () => {
+    expect(smsChipHint(['Sms'], { gatewayReady: false, companySmsEnabled: false })).toContain('not set up on the server');
+  });
+
+  it('treats a zone with no chip as asking for SMS, because the server adds it', () => {
+    expect(smsChipHint([], { gatewayReady: true, companySmsEnabled: false })).not.toBeNull();
   });
 });

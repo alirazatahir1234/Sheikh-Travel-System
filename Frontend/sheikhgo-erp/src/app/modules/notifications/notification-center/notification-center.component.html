@@ -54,6 +54,12 @@
     <button type="button" [class.active]="section === 'retention'" (click)="setSection('retention')">
       <mat-icon>policy</mat-icon> Retention
     </button>
+    <button type="button" routerLink="/notifications/history">
+      <mat-icon>history</mat-icon> Delivery history
+    </button>
+    <button type="button" *ngIf="canManageCompanyAlerts" routerLink="/notifications/preferences">
+      <mat-icon>sms</mat-icon> Company alert channels
+    </button>
   </div>
 
   <ng-container *ngIf="section === 'inbox'">
@@ -307,7 +313,7 @@
         <mat-slide-toggle [(ngModel)]="prefs.smsEnabled" color="primary"></mat-slide-toggle>
         <span>
           <strong>SMS</strong>
-          <small>Critical fleet alerts (SOS, offline, overspeed)</small>
+          <small>Vehicle alerts to your phone (ignition, geofence, overspeed, SOS)</small>
         </span>
       </label>
       <label class="nc-pref">

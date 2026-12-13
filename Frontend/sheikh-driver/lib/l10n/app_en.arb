@@ -1596,5 +1596,20 @@
   "@geofenceCoverageDrivers": { "placeholders": {"count": {"type": "int"}} },
   "geofenceDriverAssignment": "Driver assignment",
   "geofenceAlsoWatches": "None selected — zone also watches: {coverage}",
-  "@geofenceAlsoWatches": { "placeholders": {"coverage": {"type": "String"}} }
+  "@geofenceAlsoWatches": { "placeholders": {"coverage": {"type": "String"}} },
+  "smsAlerts": "SMS alerts",
+  "smsAlertsOnTo": "Vehicle alerts are sent to the number ending {digits}",
+  "@smsAlertsOnTo": { "placeholders": {"digits": {"type": "String"}} },
+  "smsAlertsOnNoNumber": "Vehicle alerts are sent to your profile phone",
+  "smsAlertsOff": "Off — you will not receive alert SMS",
+  "smsAlertsBlockedGateway": "SMS sending is not set up on the server yet.",
+  "smsAlertsBlockedCompany": "SMS is switched off for your company. An admin can turn it on in Settings → Notifications on the web.",
+  "smsAlertsBlockedNoPhone": "Your profile has no phone number. Add one in your profile.",
+  "smsAlertsBlockedInvalidPhone": "The phone number on your profile is not a valid mobile number.",
+  "smsAlertsBlockedLimit": "Today's SMS limit for your company is reached.",
+  "smsAlertsBlockedOther": "SMS cannot be sent right now.",
+  "sendTestSms": "Send test SMS",
+  "testSmsSent": "Test SMS sent",
+  "testSmsNotSent": "Test SMS was not sent",
+  "smsAlertsCouldNotSave": "Could not save. Try again."
 }

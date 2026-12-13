@@ -16,7 +16,10 @@ public sealed record GeofenceAlertNotice(
     string Message,
     int Priority,
     IReadOnlyList<string> DefaultChannels,
-    int? ReferenceId = null);
+    int? ReferenceId = null,
+    // What the SMS says after the plate, e.g. EXITED "Office Zone". The title when not given.
+    string? SmsEvent = null,
+    DateTime? EventTimeUtc = null);
 
 /// <summary>
 /// Delivers geofence alerts on the geofence's chosen channels to its chosen roles and users (the alert's default

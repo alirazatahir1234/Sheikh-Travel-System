@@ -7,6 +7,11 @@
 #   ./scripts/build_prod.sh android uat
 # Optional overrides:
 #   API_BASE_URL=https://... HUB_URL=https://.../hubs ./scripts/build_prod.sh apk
+# Public release values (legal links and contact shown inside the app):
+#   PRIVACY_URL=https://www.sheikhgo.com/privacy-policy \
+#   TERMS_URL=https://www.sheikhgo.com/terms-and-conditions \
+#   SUPPORT_EMAIL=info@sheikhgo.com PRIVACY_EMAIL=info@sheikhgo.com \
+#   ./scripts/build_prod.sh android
 #
 # Required for maps (Android native SDK key):
 #   android/maps.properties  OR  GOOGLE_MAPS_API_KEY / GOOGLE_MAPS_KEY env
@@ -91,6 +96,15 @@ if [[ -n "${PRIVACY_URL:-}" ]]; then
 fi
 if [[ -n "${TERMS_URL:-}" ]]; then
   DEFINES+=("--dart-define=TERMS_URL=${TERMS_URL}")
+fi
+if [[ -n "${SUPPORT_EMAIL:-}" ]]; then
+  # Shown in Help & Support. The in-app default is a placeholder mailbox.
+  DEFINES+=("--dart-define=SUPPORT_EMAIL=${SUPPORT_EMAIL}")
+else
+  echo "WARNING: SUPPORT_EMAIL not set — Help & Support shows the placeholder support@sheikhgo.local."
+fi
+if [[ -n "${PRIVACY_EMAIL:-}" ]]; then
+  DEFINES+=("--dart-define=PRIVACY_EMAIL=${PRIVACY_EMAIL}")
 fi
 if [[ -n "${CERT_PIN_1:-}" ]]; then
   DEFINES+=("--dart-define=CERT_PIN_1=${CERT_PIN_1}")

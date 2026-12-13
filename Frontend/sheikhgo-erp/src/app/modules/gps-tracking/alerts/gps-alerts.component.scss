@@ -815,8 +815,23 @@ tr.sev-low { border-left: 3px solid #9ca3af; }
 .quiet-hours__row { display: flex; gap: 8px; margin-top: 8px; }
 .prefs-note { font-size: 13px; color: #6b7280; }
 .prefs-table { margin: 12px 0; }
+.sms-status {
+  display: flex; align-items: center; gap: 10px; margin: 12px 0;
+  padding: 10px 12px; border: 1px solid #d1fae5; border-radius: 8px; background: #f0fdf4; font-size: 13px;
+  mat-icon { color: #047857; flex: none; }
+  .btn { flex: none; }
+  &.sms-status--blocked {
+    border-color: #fde68a; background: #fffbeb;
+    mat-icon { color: #b45309; }
+  }
+}
+.sms-status__text {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;
+  strong { font-weight: 600; color: #111827; }
+  span { color: #4b5563; }
+}
 .prefs-row {
-  display: grid; grid-template-columns: 1.5fr repeat(3, 60px); gap: 8px; align-items: center;
+  display: grid; grid-template-columns: 1.5fr repeat(4, 52px); gap: 8px; align-items: center;
   padding: 6px 0; border-bottom: 1px solid #f3f4f6; font-size: 13px;
   &.prefs-head { font-weight: 600; color: #6b7280; font-size: 11px; text-transform: uppercase; }
 }

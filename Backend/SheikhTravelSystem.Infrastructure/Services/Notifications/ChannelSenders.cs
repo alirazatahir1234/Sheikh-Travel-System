@@ -142,16 +142,22 @@ public sealed class EmailNotificationSender(
 
 /// <summary>
 /// SMS channel for alert/notification fan-out.
-/// Providers: Console (log-only), Http (generic JSON/form gateway — Twilio-compatible body fields).
+/// Providers: Console (log-only), Http (generic JSON/form gateway — Twilio-compatible body fields),
+/// AndroidGateway (a phone with a SIM running "SMS Gateway for Android"; see docs/ALERT_SMS.md).
 /// Recipients: <see cref="ChannelSendRequest.Phone"/> or Users.Phone for the target user.
+/// Every SMS passes the company switch and the caps in <see cref="ISmsDeliveryPolicy"/>.
 /// </summary>
 public sealed class SmsNotificationSender(
     IConfiguration configuration,
     IDbConnectionFactory dbFactory,
     IHttpClientFactory httpClientFactory,
+    ISmsDeliveryPolicy policy,
     ILogger<SmsNotificationSender> logger) : INotificationChannelSender
 {
     public const string HttpClientName = "SheikhGoSmsGateway";
+    public const string TestTemplateKey = "sms_test";
+    public const string AndroidGatewayProvider = "AndroidGateway";
+    public const string DefaultAndroidGatewayBaseUrl = "https://api.sms-gate.app/3rdparty/v1";
 
     public string Channel => NotificationChannels.Sms;
 
@@ -162,9 +168,7 @@ public sealed class SmsNotificationSender(
         var provider = section.GetValue<string>("Provider") ?? "Console";
 
         var phone = await ResolvePhoneAsync(request, cancellationToken);
-        var body = string.IsNullOrWhiteSpace(request.Message)
-            ? request.Title
-            : $"{request.Title}\n{request.Message}";
+        var body = SmsText.Compose(request.Title, request.Message);
 
         if (!enabled || string.Equals(provider, "Console", StringComparison.OrdinalIgnoreCase))
         {
@@ -174,16 +178,78 @@ public sealed class SmsNotificationSender(
             return new ChannelSendResult(false, "Unconfigured", $"Not sent ({provider} mode — SMS provider unconfigured)", provider);
         }
 
+        if (request.TenantId is not int tenantId || tenantId <= 0)
+            return new ChannelSendResult(false, "Failed", "Company required to send an SMS", provider);
+
+        // Turning the gateway on must not start SMS for every company: each one has its own switch.
+        if (!await policy.IsCompanySmsEnabledAsync(tenantId, cancellationToken))
+        {
+            return new ChannelSendResult(
+                true, "Skipped", "SMS is switched off for this company (Settings → Notifications)", provider);
+        }
+
         if (string.IsNullOrWhiteSpace(phone))
             return new ChannelSendResult(false, "Failed", "No recipient phone (Users.Phone empty)", provider);
 
-        if (string.Equals(provider, "Http", StringComparison.OrdinalIgnoreCase))
-            return await SendViaHttpAsync(section.GetSection("Http"), phone, body, request.NotificationId, cancellationToken);
+        var country = section.GetValue<string>("DefaultCountryCode") ?? PhoneNumberNormalizer.DefaultCountryCode;
+        var e164 = PhoneNumberNormalizer.ToE164(phone, country);
+        if (e164 is null)
+        {
+            return new ChannelSendResult(
+                false, "Failed", $"Phone number is not valid ({PhoneMasker.MaskLastThree(phone)})", provider);
+        }
 
-        logger.LogWarning(
-            "SMS provider {Provider} is not implemented; refusing live send for notification {Id}",
-            provider, request.NotificationId);
-        return new ChannelSendResult(false, "Failed", $"Provider '{provider}' not implemented — use Console or Http", provider);
+        var source = SourceOf(request);
+        var segments = SmsText.CountSegments(body);
+
+        var cap = await policy.CheckCapsAsync(tenantId, e164, request.Priority ?? 0, cancellationToken);
+        if (!cap.Allowed)
+        {
+            logger.LogWarning(
+                "SMS for notification {Id} held back for tenant {TenantId}: {Reason}",
+                request.NotificationId, tenantId, cap.Reason);
+            await policy.RecordAsync(new SmsSendLogEntry(
+                tenantId, request.UserId, request.NotificationId, source, e164,
+                "Skipped", cap.Reason, provider, null, segments), cancellationToken);
+            return new ChannelSendResult(true, "Skipped", cap.Reason, provider);
+        }
+
+        ChannelSendResult result;
+        string? gatewayMessageId = null;
+        if (string.Equals(provider, "Http", StringComparison.OrdinalIgnoreCase))
+        {
+            var number = PhoneNumberNormalizer.Format(e164, section.GetValue<string>("NumberFormat"), country);
+            result = await SendViaHttpAsync(section.GetSection("Http"), number, body, request.NotificationId, cancellationToken);
+        }
+        else if (string.Equals(provider, AndroidGatewayProvider, StringComparison.OrdinalIgnoreCase))
+        {
+            (result, gatewayMessageId) = await SendViaAndroidGatewayAsync(
+                section.GetSection(AndroidGatewayProvider), e164, body, request, cancellationToken);
+        }
+        else
+        {
+            logger.LogWarning(
+                "SMS provider {Provider} is not implemented; refusing live send for notification {Id}",
+                provider, request.NotificationId);
+            return new ChannelSendResult(
+                false, "Failed", $"Provider '{provider}' not implemented — use Console, Http or AndroidGateway", provider);
+        }
+
+        await policy.RecordAsync(new SmsSendLogEntry(
+            tenantId, request.UserId, request.NotificationId, source, e164,
+            result.Success ? "Sent" : "Failed", result.Success ? null : result.Response,
+            result.Provider ?? provider, gatewayMessageId, segments), cancellationToken);
+
+        return result;
+    }
+
+    private static string SourceOf(ChannelSendRequest request)
+    {
+        if (string.Equals(request.TemplateKey, TestTemplateKey, StringComparison.OrdinalIgnoreCase))
+            return SmsSendSources.Test;
+        if (string.Equals(request.Module, "GuardianAI", StringComparison.OrdinalIgnoreCase))
+            return SmsSendSources.Guardian;
+        return SmsSendSources.Alert;
     }
 
     private async Task<string?> ResolvePhoneAsync(ChannelSendRequest request, CancellationToken cancellationToken)
@@ -191,15 +257,117 @@ public sealed class SmsNotificationSender(
         if (!string.IsNullOrWhiteSpace(request.Phone))
             return request.Phone.Trim();
 
-        if (request.UserId is not int uid)
+        if (request.UserId is not int uid || request.TenantId is not int tenantId)
             return null;
 
         using var connection = dbFactory.CreateConnection();
         var phone = await connection.ExecuteScalarAsync<string?>(new CommandDefinition(
-            "SELECT Phone FROM Users WHERE Id = @Id AND IsDeleted = 0 AND (@TenantId IS NULL OR TenantId = @TenantId)",
-            new { Id = uid, TenantId = request.TenantId },
+            "SELECT Phone FROM Users WHERE Id = @Id AND IsDeleted = 0 AND TenantId = @TenantId",
+            new { Id = uid, TenantId = tenantId },
             cancellationToken: cancellationToken));
         return string.IsNullOrWhiteSpace(phone) ? null : phone.Trim();
+    }
+
+    /// <summary>
+    /// Hands the SMS to a phone running "SMS Gateway for Android" (cloud or private server mode).
+    /// A 2xx answer means the gateway took the message; the phone then sends it from its SIM.
+    /// </summary>
+    private async Task<(ChannelSendResult Result, string? GatewayMessageId)> SendViaAndroidGatewayAsync(
+        IConfigurationSection gateway,
+        string phoneE164,
+        string message,
+        ChannelSendRequest request,
+        CancellationToken cancellationToken)
+    {
+        var username = gateway.GetValue<string>("Username");
+        var password = gateway.GetValue<string>("Password");
+        if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
+        {
+            return (new ChannelSendResult(
+                false, "Failed", "Notifications:Sms:AndroidGateway Username/Password missing", AndroidGatewayProvider), null);
+        }
+
+        var baseUrl = gateway.GetValue<string>("BaseUrl");
+        if (string.IsNullOrWhiteSpace(baseUrl))
+            baseUrl = DefaultAndroidGatewayBaseUrl;
+
+        var payload = new Dictionary<string, object?>
+        {
+            ["textMessage"] = new Dictionary<string, string> { ["text"] = message },
+            ["phoneNumbers"] = new[] { phoneE164 },
+            ["withDeliveryReport"] = true,
+            // 100+ skips the app's own send delay and limits, so an SOS is not queued behind routine alerts.
+            ["priority"] = (request.Priority ?? 0) >= 4 ? 100 : 0
+        };
+
+        // An alert that reaches the phone long after the event is worse than none.
+        var ttlSeconds = gateway.GetValue("TtlSeconds", 900);
+        if (ttlSeconds > 0)
+            payload["ttl"] = ttlSeconds;
+
+        var simNumber = gateway.GetValue<int?>("SimNumber");
+        if (simNumber is >= 1 and <= 3)
+            payload["simNumber"] = simNumber;
+
+        try
+        {
+            var client = httpClientFactory.CreateClient(HttpClientName);
+            using var req = new HttpRequestMessage(HttpMethod.Post, $"{baseUrl.TrimEnd('/')}/messages");
+            var token = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes($"{username}:{password}"));
+            req.Headers.TryAddWithoutValidation("Authorization", $"Basic {token}");
+            req.Content = new StringContent(
+                System.Text.Json.JsonSerializer.Serialize(payload),
+                System.Text.Encoding.UTF8,
+                "application/json");
+
+            using var response = await client.SendAsync(req, cancellationToken);
+            var responseBody = await response.Content.ReadAsStringAsync(cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                logger.LogWarning(
+                    "SMS phone gateway refused notification {Id}: {Status} {Body}",
+                    request.NotificationId, (int)response.StatusCode, Truncate(responseBody, 200));
+                return (new ChannelSendResult(
+                    false, "Failed",
+                    $"Phone gateway HTTP {(int)response.StatusCode}: {Truncate(responseBody, 120)}",
+                    AndroidGatewayProvider), null);
+            }
+
+            var (messageId, state) = ReadGatewayAnswer(responseBody);
+            logger.LogInformation(
+                "SMS phone gateway took notification {Id} → {Phone} (gateway id {GatewayMessageId}, state {State})",
+                request.NotificationId, PhoneMasker.MaskLastThree(phoneE164), messageId ?? "-", state ?? "-");
+            return (new ChannelSendResult(
+                true, "Sent",
+                $"Handed to the phone gateway (id {messageId ?? "-"}, state {state ?? "Pending"})",
+                AndroidGatewayProvider), messageId);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "SMS phone gateway send failed for notification {Id}", request.NotificationId);
+            return (new ChannelSendResult(false, "Failed", ex.Message, AndroidGatewayProvider), null);
+        }
+    }
+
+    private static (string? Id, string? State) ReadGatewayAnswer(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+            return (null, null);
+
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind != System.Text.Json.JsonValueKind.Object)
+                return (null, null);
+
+            var id = doc.RootElement.TryGetProperty("id", out var idProp) ? idProp.ToString() : null;
+            var state = doc.RootElement.TryGetProperty("state", out var stateProp) ? stateProp.ToString() : null;
+            return (id, state);
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return (null, null);
+        }
     }
 
     private async Task<ChannelSendResult> SendViaHttpAsync(

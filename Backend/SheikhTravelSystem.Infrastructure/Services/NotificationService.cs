@@ -145,16 +145,21 @@ public class NotificationService : INotificationService
             INSERT INTO Notifications
                 (TenantId, UserId, Title, Message, Type, ReferenceId, IsRead, Priority, Channel, RecipientType,
                  IsSent, SentDate, TemplateKey, Module, RetryCount, NextRetryAt, DeliveryStatus,
-                 RetentionCategory, NeverAutoDelete, IsArchived, IsInboxVisible, CreatedAt, IsDeleted)
+                 RetentionCategory, NeverAutoDelete, IsArchived, IsInboxVisible, CreatedAt, IsDeleted, RecipientPhone)
             OUTPUT INSERTED.Id
             VALUES
                 (@TenantId, @UserId, @Title, @Message, @Type, @ReferenceId, 0, @Priority, @Channel, @RecipientType,
                  0, NULL, @TemplateKey, @Module, 0, NULL, 'Pending',
-                 @RetentionCategory, @NeverAutoDelete, 0, @IsInboxVisible, @CreatedAt, 0)
+                 @RetentionCategory, @NeverAutoDelete, 0, @IsInboxVisible, @CreatedAt, 0, @RecipientPhone)
             """,
             new
             {
                 options.UserId,
+                // Only a recipient without a user account carries its number on the row (a queued SMS has
+                // nowhere else to find it). A user's number is read from their profile when the SMS is sent.
+                RecipientPhone = options.UserId is null && channel == NotificationChannels.Sms
+                    ? options.Phone
+                    : null,
                 TenantId = tenantId,
                 Title = resolved.Title,
                 Message = resolved.PlainMessage,
@@ -228,7 +233,8 @@ public class NotificationService : INotificationService
         var row = await connection.QuerySingleOrDefaultAsync<PendingRow>(
             new CommandDefinition("""
                 SELECT Id, UserId, Title, Message, ISNULL(Channel,'InApp') AS Channel, TemplateKey,
-                   ISNULL(Module,'System') AS Module, ISNULL(RetryCount,0) AS RetryCount, Priority, Type, TenantId
+                   ISNULL(Module,'System') AS Module, ISNULL(RetryCount,0) AS RetryCount, Priority, Type, TenantId,
+                   RecipientPhone
                 FROM Notifications WHERE Id = @Id AND IsDeleted = 0
                 """,
                 new { Id = notificationId },
@@ -239,7 +245,7 @@ public class NotificationService : INotificationService
         var options = new NotificationCreateOptions(
             row.UserId, row.TenantId, row.Title, row.Message, (NotificationType)row.Type,
             Priority: row.Priority, Channel: row.Channel, TemplateKey: row.TemplateKey,
-            Module: row.Module, SendNow: true);
+            Module: row.Module, SendNow: true, Phone: row.RecipientPhone);
 
         // Re-render email HTML from stored plain text + template on resend/dispatch.
         if (string.Equals(row.Channel, NotificationChannels.Email, StringComparison.OrdinalIgnoreCase))
@@ -287,7 +293,8 @@ public class NotificationService : INotificationService
                     ISNULL(INSERTED.RetryCount,0) AS RetryCount,
                     ISNULL(INSERTED.Priority,2) AS Priority,
                     INSERTED.Type,
-                    INSERTED.TenantId
+                    INSERTED.TenantId,
+                    INSERTED.RecipientPhone
                 FROM Notifications n
                 INNER JOIN cte ON cte.Id = n.Id
                 """,
@@ -299,7 +306,7 @@ public class NotificationService : INotificationService
             var options = new NotificationCreateOptions(
                 row.UserId, row.TenantId, row.Title, row.Message, (NotificationType)row.Type,
                 Priority: row.Priority, Channel: row.Channel, TemplateKey: row.TemplateKey,
-                Module: row.Module, SendNow: true);
+                Module: row.Module, SendNow: true, Phone: row.RecipientPhone);
 
             if (string.Equals(row.Channel, NotificationChannels.Email, StringComparison.OrdinalIgnoreCase))
             {
@@ -326,6 +333,46 @@ public class NotificationService : INotificationService
               AND (NextRetryAt IS NULL OR NextRetryAt <= GETUTCDATE())
             """,
             new { InApp = NotificationChannels.InApp },
+            cancellationToken: cancellationToken));
+    }
+
+    public async Task<bool> WasSmsSentToPhoneAsync(
+        int tenantId,
+        string phone,
+        int? referenceId,
+        string? templateKey,
+        string title,
+        int cooldownMinutes,
+        CancellationToken cancellationToken = default)
+    {
+        if (referenceId is null || cooldownMinutes <= 0 || string.IsNullOrWhiteSpace(phone))
+            return false;
+
+        using var connection = _dbFactory.CreateConnection();
+        return await connection.ExecuteScalarAsync<bool>(new CommandDefinition("""
+            SELECT CASE WHEN EXISTS(
+                SELECT 1 FROM Notifications
+                WHERE TenantId = @TenantId
+                  AND UserId IS NULL
+                  AND RecipientPhone = @Phone
+                  AND IsDeleted = 0
+                  AND ReferenceId = @ReferenceId
+                  AND ISNULL(TemplateKey, '') = ISNULL(@TemplateKey, '')
+                  AND (@TemplateKey IS NOT NULL OR Title = @Title)
+                  AND Channel = @Channel
+                  AND CreatedAt >= DATEADD(MINUTE, -@CooldownMinutes, GETUTCDATE())
+            ) THEN 1 ELSE 0 END
+            """,
+            new
+            {
+                TenantId = tenantId,
+                Phone = phone.Trim(),
+                ReferenceId = referenceId.Value,
+                TemplateKey = templateKey,
+                Title = NotificationChannels.CollapseDuplicateTitlePrefix(title),
+                Channel = NotificationChannels.Sms,
+                CooldownMinutes = Math.Max(cooldownMinutes, 1)
+            },
             cancellationToken: cancellationToken));
     }
 
@@ -381,7 +428,7 @@ public class NotificationService : INotificationService
                 notificationId, options.UserId, options.TenantId, options.Title, options.Message, channel,
                 options.Email, options.Phone, options.TemplateKey,
                 TypeName: options.Type.ToString(), Module: options.Module,
-                ReferenceId: options.ReferenceId), ct);
+                ReferenceId: options.ReferenceId, Priority: options.Priority), ct);
 
             if (result.Success)
             {
@@ -741,7 +788,8 @@ public class NotificationService : INotificationService
 
     private sealed record PendingRow(
         int Id, int? UserId, string Title, string Message, string Channel,
-        string? TemplateKey, string Module, int RetryCount, int Priority, int Type, int TenantId);
+        string? TemplateKey, string Module, int RetryCount, int Priority, int Type, int TenantId,
+        string? RecipientPhone);
 
     private sealed record TemplateRow(
         string TemplateKey, string TemplateName, string Subject, string Body, string Channel);

@@ -38,6 +38,16 @@ public static class GeofenceNotifyChannels
         return parsed.Count == 0 ? null : string.Join(',', parsed);
     }
 
+    /// <summary>
+    /// The channels one alert of a zone goes out on. A zone with no "Notify" chips uses the alert's
+    /// defaults plus SMS. A zone with chips sends exactly those, so leaving the SMS chip off is how a
+    /// busy zone is kept quiet.
+    /// </summary>
+    public static IReadOnlyList<string> ResolveDelivery(IReadOnlyList<string> chosen, IReadOnlyList<string> alertDefaults) =>
+        chosen.Count == 0
+            ? alertDefaults.Append(NotificationChannels.Sms).Distinct().ToList()
+            : ToDeliveryChannels(chosen);
+
     /// <summary>Delivery channels for the recipients. In-app also lights the browser notification.</summary>
     public static IReadOnlyList<string> ToDeliveryChannels(IReadOnlyList<string> chosen)
     {

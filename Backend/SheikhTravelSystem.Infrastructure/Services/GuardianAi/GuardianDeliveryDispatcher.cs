@@ -121,11 +121,21 @@ public sealed class GuardianDeliveryDispatcher(
             Phone: isEmail ? null : delivery.Recipient,
             TypeName: "GuardianSecurityAlert",
             Module: "GuardianAI",
-            ReferenceId: (int?)delivery.SecurityAlertId ?? (int?)delivery.TheftIncidentId);
+            ReferenceId: (int?)delivery.SecurityAlertId ?? (int?)delivery.TheftIncidentId,
+            // Guardian only reaches SMS for a high risk score: never capped, sent ahead of routine alerts.
+            Priority: 4);
 
         try
         {
             var result = await sender.SendAsync(request, ct);
+
+            // The sender reports "Skipped" as handled (company SMS switch off, cap reached).
+            // Nothing went out, and a retry would not change that.
+            if (string.Equals(result.Status, "Skipped", StringComparison.OrdinalIgnoreCase))
+            {
+                return new GuardianDeliveryOutcome(false, "Unconfigured", result.Provider ?? targetChannel, result.Response, null);
+            }
+
             if (result.Success)
             {
                 return new GuardianDeliveryOutcome(true, "Sent", result.Provider ?? targetChannel, result.Response, null);

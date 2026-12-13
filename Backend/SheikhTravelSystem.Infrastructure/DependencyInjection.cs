@@ -250,6 +250,12 @@ public static class DependencyInjection
         services.AddScoped<NotificationRecipientResolver>();
         services.AddScoped<INotificationRetentionService, NotificationRetentionService>();
         services.AddScoped<INotificationRealtimePublisher, NotificationRealtimePublisher>();
+        services.AddScoped<SheikhTravelSystem.Application.Features.Notifications.INotificationRouter,
+            SheikhTravelSystem.Infrastructure.Services.Notifications.NotificationRouter>();
+        services.AddScoped<SheikhTravelSystem.Application.Features.Notifications.INotificationHistoryRepository,
+            SheikhTravelSystem.Infrastructure.Services.Notifications.NotificationHistoryRepository>();
+        services.AddScoped<SheikhTravelSystem.Application.Features.Notifications.INotificationPreferencesRepository,
+            SheikhTravelSystem.Infrastructure.Services.Notifications.NotificationPreferencesRepository>();
         // Singleton: in-memory MX domain cache shared across requests (TTL 5–15 min).
         services.AddSingleton<DnsClient.ILookupClient>(_ =>
         {
@@ -268,6 +274,9 @@ public static class DependencyInjection
         services.AddSingleton<IMxDnsLookup, DnsClientMxDnsLookup>();
         services.AddSingleton<IEmailRecipientMailabilityGuard, EmailRecipientMailabilityGuard>();
         services.AddScoped<INotificationChannelSender, EmailNotificationSender>();
+        services.AddScoped<ISmsDeliveryPolicy, SmsDeliveryPolicy>();
+        services.AddScoped<ISmsAlertService, SmsAlertService>();
+        services.AddScoped<IAlertSmsWriter, AlertSmsWriter>();
         services.AddScoped<INotificationChannelSender, SmsNotificationSender>();
         services.AddHttpClient(SmsNotificationSender.HttpClientName, client =>
         {

@@ -64,7 +64,7 @@ import 'app_localizations_ur.dart';
 /// property.
 abstract class AppLocalizations {
   AppLocalizations(String locale)
-      : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -87,17 +87,17 @@ abstract class AppLocalizations {
   /// of delegates is preferred or required.
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
-    delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
-  ];
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
     Locale('ar'),
     Locale('en'),
-    Locale('ur')
+    Locale('ur'),
   ];
 
   /// No description provided for @appTitle.
@@ -8367,6 +8367,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'None selected — zone also watches: {coverage}'**
   String geofenceAlsoWatches(String coverage);
+
+  /// No description provided for @smsAlerts.
+  ///
+  /// In en, this message translates to:
+  /// **'SMS alerts'**
+  String get smsAlerts;
+
+  /// No description provided for @smsAlertsOnTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Vehicle alerts are sent to the number ending {digits}'**
+  String smsAlertsOnTo(String digits);
+
+  /// No description provided for @smsAlertsOnNoNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Vehicle alerts are sent to your profile phone'**
+  String get smsAlertsOnNoNumber;
+
+  /// No description provided for @smsAlertsOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off — you will not receive alert SMS'**
+  String get smsAlertsOff;
+
+  /// No description provided for @smsAlertsBlockedGateway.
+  ///
+  /// In en, this message translates to:
+  /// **'SMS sending is not set up on the server yet.'**
+  String get smsAlertsBlockedGateway;
+
+  /// No description provided for @smsAlertsBlockedCompany.
+  ///
+  /// In en, this message translates to:
+  /// **'SMS is switched off for your company. An admin can turn it on in Settings → Notifications on the web.'**
+  String get smsAlertsBlockedCompany;
+
+  /// No description provided for @smsAlertsBlockedNoPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Your profile has no phone number. Add one in your profile.'**
+  String get smsAlertsBlockedNoPhone;
+
+  /// No description provided for @smsAlertsBlockedInvalidPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'The phone number on your profile is not a valid mobile number.'**
+  String get smsAlertsBlockedInvalidPhone;
+
+  /// No description provided for @smsAlertsBlockedLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s SMS limit for your company is reached.'**
+  String get smsAlertsBlockedLimit;
+
+  /// No description provided for @smsAlertsBlockedOther.
+  ///
+  /// In en, this message translates to:
+  /// **'SMS cannot be sent right now.'**
+  String get smsAlertsBlockedOther;
+
+  /// No description provided for @sendTestSms.
+  ///
+  /// In en, this message translates to:
+  /// **'Send test SMS'**
+  String get sendTestSms;
+
+  /// No description provided for @testSmsSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Test SMS sent'**
+  String get testSmsSent;
+
+  /// No description provided for @testSmsNotSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Test SMS was not sent'**
+  String get testSmsNotSent;
+
+  /// No description provided for @smsAlertsCouldNotSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save. Try again.'**
+  String get smsAlertsCouldNotSave;
 }
 
 class _AppLocalizationsDelegate
@@ -8398,8 +8482,9 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
   }
 
   throw FlutterError(
-      'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
-      'an issue with the localizations generation tool. Please file an issue '
-      'on GitHub with a reproducible sample app and the gen-l10n configuration '
-      'that was used.');
+    'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+    'an issue with the localizations generation tool. Please file an issue '
+    'on GitHub with a reproducible sample app and the gen-l10n configuration '
+    'that was used.',
+  );
 }
