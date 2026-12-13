@@ -255,8 +255,8 @@ class _ParkingZoneCard extends StatelessWidget {
                   color: accent.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(AppRadii.sm),
                 ),
-                child: Icon(Icons.local_parking_rounded,
-                    color: accent, size: 20),
+                child:
+                    Icon(Icons.local_parking_rounded, color: accent, size: 20),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -320,7 +320,7 @@ class _ParkingZoneCard extends StatelessWidget {
               _MetricItem(
                 'Center',
                 '${zone.centerLat.toStringAsFixed(4)}, '
-                '${zone.centerLng.toStringAsFixed(4)}',
+                    '${zone.centerLng.toStringAsFixed(4)}',
               ),
               _MetricItem('Status', zone.isActive ? 'Monitoring' : 'Off'),
             ],
@@ -328,10 +328,7 @@ class _ParkingZoneCard extends StatelessWidget {
           if (inside.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(
-              inside
-                  .take(3)
-                  .map((v) => v.registrationNumber)
-                  .join(' · '),
+              inside.take(3).map((v) => v.registrationNumber).join(' · '),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(

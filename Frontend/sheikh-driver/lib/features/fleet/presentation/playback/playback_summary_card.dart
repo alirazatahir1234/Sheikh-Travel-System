@@ -56,13 +56,16 @@ class PlaybackSummaryCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: _primaryCell(context, context.l10n.distance, metrics.distanceLabel),
+                child: _primaryCell(
+                    context, context.l10n.distance, metrics.distanceLabel),
               ),
               Expanded(
-                child: _primaryCell(context, context.l10n.moving, metrics.movingLabel),
+                child: _primaryCell(
+                    context, context.l10n.moving, metrics.movingLabel),
               ),
               Expanded(
-                child: _primaryCell(context, context.l10n.total, metrics.totalLabel),
+                child: _primaryCell(
+                    context, context.l10n.total, metrics.totalLabel),
               ),
             ],
           ),
@@ -180,7 +183,8 @@ class PlaybackSummaryCard extends StatelessWidget {
             formatPlaybackDateTime(metrics.endTime),
           ),
           if ((metrics.startAddress ?? '').trim().isNotEmpty)
-            _windowCell(context, context.l10n.from2, metrics.startAddress!.trim()),
+            _windowCell(
+                context, context.l10n.from2, metrics.startAddress!.trim()),
           if ((metrics.endAddress ?? '').trim().isNotEmpty)
             _windowCell(context, context.l10n.to2, metrics.endAddress!.trim()),
         ],

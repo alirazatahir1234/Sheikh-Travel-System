@@ -25,8 +25,8 @@ void main() {
   test('SOS alerts never go out on the connection status stream', () {
     // The Live screen printed "Live link sos" when an SOS overwrote the
     // link state; SOS now has its own stream.
-    final src =
-        File('lib/features/gps/services/signalr_service.dart').readAsStringSync();
+    final src = File('lib/features/gps/services/signalr_service.dart')
+        .readAsStringSync();
     expect(src, isNot(contains("_emitStatus('sos')")));
     expect(src, isNot(contains("_statusController.add('sos')")));
     expect(src, contains('_sosController.add('));

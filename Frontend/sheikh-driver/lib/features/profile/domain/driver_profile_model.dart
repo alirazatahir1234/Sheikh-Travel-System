@@ -114,8 +114,7 @@ class DriverProfile {
           ? json['phone'] as String
           : (session.phone ?? ''),
       email: json['email'] as String? ?? session.email,
-      photoUrl: json['avatarUrl'] as String? ??
-          json['photoUrl'] as String?,
+      photoUrl: json['avatarUrl'] as String? ?? json['photoUrl'] as String?,
       driverCode: 'U${json['id'] as int? ?? session.userId}',
       licenseNumber: '—',
       status: active ? 1 : 0,

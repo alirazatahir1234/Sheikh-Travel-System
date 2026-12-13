@@ -139,7 +139,8 @@ void main() {
 
     await _settle(); // filter _restore
     await container.read(platformCompanyFilterProvider.notifier).select(7);
-    expect(Hive.box<dynamic>('prefs').get('$platformCompanyFilterHiveKey:1:10'), 7);
+    expect(Hive.box<dynamic>('prefs').get('$platformCompanyFilterHiveKey:1:10'),
+        7);
     expect(container.read(platformCompanyFilterProvider), 7);
 
     // Sign out: the shell unmounts, the session goes.

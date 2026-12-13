@@ -158,7 +158,8 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          context.l10n.ocrFilledFieldsConfidenceReviewBefore(suggestion.confidence),
+          context.l10n
+              .ocrFilledFieldsConfidenceReviewBefore(suggestion.confidence),
         ),
         backgroundColor: AppColors.success,
       ),
@@ -389,7 +390,9 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
                         onPressed: fuel.loading ? null : _submitPumpOrder,
                         icon: const Icon(Icons.local_gas_station),
                         label: Text(
-                          fuel.loading ? context.l10n.saving : context.l10n.submitPumpOrder,
+                          fuel.loading
+                              ? context.l10n.saving
+                              : context.l10n.submitPumpOrder,
                         ),
                       ),
                     ),
@@ -441,8 +444,8 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
                   ),
                   const SizedBox(height: 16),
                   Text(context.l10n.fuelType,
-                      style:
-                          const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w600, fontSize: 13)),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
@@ -467,7 +470,8 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
                     unit: 'L',
                     helperExample: 'e.g. 35',
                     validator: (v) {
-                      if (v == null || v.trim().isEmpty) return context.l10n.requiredLabel;
+                      if (v == null || v.trim().isEmpty)
+                        return context.l10n.requiredLabel;
                       final n = double.tryParse(v.trim().replaceAll(',', '.'));
                       if (n == null || n <= 0) return context.l10n.enterLiters;
                       return null;
@@ -537,8 +541,9 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
                     controller: _stationCtrl,
                     label: context.l10n.stationName,
                     helperExample: context.l10n.eGPsoShellMain,
-                    validator: (v) =>
-                        (v == null || v.trim().isEmpty) ? context.l10n.requiredLabel : null,
+                    validator: (v) => (v == null || v.trim().isEmpty)
+                        ? context.l10n.requiredLabel
+                        : null,
                   ),
                   const SizedBox(height: 24),
                   SizedBox(

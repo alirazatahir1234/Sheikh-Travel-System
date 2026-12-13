@@ -178,11 +178,9 @@ class OpsTripTimelineEvent {
   factory OpsTripTimelineEvent.fromJson(Map<String, dynamic> json) {
     return OpsTripTimelineEvent(
       id: json['id'] as int? ?? 0,
-      fromStatus:
-          json['fromStatus']?.toString(),
+      fromStatus: json['fromStatus']?.toString(),
       toStatus: (json['toStatus'] ?? '').toString(),
-      changedAtUtc: _date(json['changedAtUtc']) ??
-          DateTime.now().toUtc(),
+      changedAtUtc: _date(json['changedAtUtc']) ?? DateTime.now().toUtc(),
       changedBy: json['changedBy'] as String?,
       note: json['note'] as String?,
     );

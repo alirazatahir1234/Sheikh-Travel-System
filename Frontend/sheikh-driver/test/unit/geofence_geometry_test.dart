@@ -26,7 +26,8 @@ void main() {
     expect(isInsideGeofence(31.55, 74.35, _zone(geoJson: square)), isTrue);
     expect(isInsideGeofence(31.70, 74.35, _zone(geoJson: square)), isFalse);
     expect(
-      isInsideGeofence(31.55, 74.35, _zone(areaType: 'rectangle', geoJson: square)),
+      isInsideGeofence(
+          31.55, 74.35, _zone(areaType: 'rectangle', geoJson: square)),
       isTrue,
     );
   });
@@ -43,7 +44,8 @@ void main() {
   test('invalid geometry yields null status instead of "outside"', () {
     expect(isInsideGeofence(31.55, 74.35, _zone(geoJson: '{bad')), isNull);
     expect(
-      isInsideGeofence(31.55, 74.35, _zone(geoJson: '{"type":"Polygon","coordinates":[[[1,1],[2,2]]]}')),
+      isInsideGeofence(31.55, 74.35,
+          _zone(geoJson: '{"type":"Polygon","coordinates":[[[1,1],[2,2]]]}')),
       isNull,
     );
     expect(isInsideGeofence(31.55, 74.35, _zone(areaType: 'circle')), isNull);
@@ -67,17 +69,20 @@ void main() {
   });
 
   test('client geometry validation mirrors server rules', () {
-    expect(validateGeofenceGeometry(circle: true, radiusMeters: 300), isNotNull);
+    expect(
+        validateGeofenceGeometry(circle: true, radiusMeters: 300), isNotNull);
     expect(
       validateGeofenceGeometry(circle: true, hasCenter: true, radiusMeters: 10),
       isNotNull,
     );
     expect(
-      validateGeofenceGeometry(circle: true, hasCenter: true, radiusMeters: 300),
+      validateGeofenceGeometry(
+          circle: true, hasCenter: true, radiusMeters: 300),
       isNull,
     );
     const a = (lat: 31.5, lng: 74.3);
-    expect(validateGeofenceGeometry(circle: false, vertices: [a, a, a]), isNotNull);
+    expect(validateGeofenceGeometry(circle: false, vertices: [a, a, a]),
+        isNotNull);
     expect(
       validateGeofenceGeometry(
         circle: false,
@@ -102,7 +107,8 @@ void main() {
     expect(json['vehicleIds'], [4, 7]);
   });
 
-  test('vehicle state parses PascalCase or camelCase and freshness formats', () {
+  test('vehicle state parses PascalCase or camelCase and freshness formats',
+      () {
     final s = GeofenceVehicleState.fromJson({
       'GeofenceId': 3,
       'VehicleId': 9,

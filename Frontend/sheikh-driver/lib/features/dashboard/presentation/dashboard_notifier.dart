@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/app_lifecycle_provider.dart';
 import '../../auth/data/auth_repository.dart';
+import '../../fleet/presentation/platform_company_filter.dart';
 import '../data/dashboard_api.dart';
 import '../domain/dashboard_models.dart';
 import '../domain/dashboard_role.dart';
@@ -27,6 +28,14 @@ class DashboardNotifier extends AutoDisposeAsyncNotifier<RoleDashboardData> {
           quickActions: [],
         ),
       );
+    }
+    // Super Admin switched company in the dashboard dropdown: reload for it
+    // (the request already carries the new X-Tenant-Id — see
+    // PlatformCompanyFilterNotifier.select).
+    if (session.canCrossTenantVehicles) {
+      ref.listen<int?>(platformCompanyFilterProvider, (prev, next) {
+        if (prev != next) unawaited(refresh());
+      });
     }
     if (session.isGpsOperator || session.isOwnerTracking) {
       // The owner dashboard fans out to ~12 endpoints; only poll while the

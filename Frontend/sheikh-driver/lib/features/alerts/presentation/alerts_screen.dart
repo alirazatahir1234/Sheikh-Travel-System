@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../fleet/presentation/fleet_hub_notifier.dart';
 import '../../notifications/presentation/notifications_notifier.dart';
+import '../../notifications/presentation/widgets/notification_center_tabs.dart';
 import 'alerts_notifier.dart';
 import 'widgets/alert_empty_state.dart';
 import 'widgets/alert_error_state.dart';
@@ -83,6 +84,26 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
               unreadNotifications: unread,
               onBell: () => context.push('/notifications'),
             ),
+            // Notification Center switch: alerts (act on) | notifications
+            // (read). `from=alerts` lets the Notifications side come back here.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+              child: NotificationCenterTabs(
+                onDark: false,
+                selected: NotificationCenterTab.alerts,
+                alertsCount: async.valueOrNull?.openAlertsCount ?? 0,
+                notificationsCount: ref
+                        .watch(notificationFeedProvider)
+                        .valueOrNull
+                        ?.unreadCount ??
+                    unread,
+                onSelected: (tab) {
+                  if (tab == NotificationCenterTab.notifications) {
+                    unawaited(context.push('/notifications?from=alerts'));
+                  }
+                },
+              ),
+            ),
             Expanded(
               child: async.when(
                 skipLoadingOnReload: true,
@@ -144,12 +165,15 @@ class _AlertsBody extends StatelessWidget {
     final visible = state.visibleIncidents;
     final isResolvedTab = state.statusTab == FleetAlertStatusTab.resolved;
     final filtered = state.hasSeverityFilters;
-    final activeCount = state.statusTab == FleetAlertStatusTab.active
-        ? state.statusScopedIncidents.length
-        : null;
-    final resolvedCount = state.statusTab == FleetAlertStatusTab.resolved
-        ? state.statusScopedIncidents.length
-        : null;
+    // Counts describe what is loaded for the open tab, not the fleet's whole
+    // history: the feed is fetched per status, per date window, one page at a
+    // time. "50+" says plainly that more pages remain.
+    final loaded = state.statusScopedIncidents.length;
+    final countLabel = state.hasMore ? '$loaded+' : '$loaded';
+    final activeCount =
+        state.statusTab == FleetAlertStatusTab.active ? countLabel : null;
+    final resolvedCount =
+        state.statusTab == FleetAlertStatusTab.resolved ? countLabel : null;
 
     return Column(
       children: [
@@ -157,6 +181,7 @@ class _AlertsBody extends StatelessWidget {
           selected: state.statusTab,
           activeCount: activeCount,
           resolvedCount: resolvedCount,
+          scopeLabel: alertDateScopeLabel(state.datePreset),
           onChanged: onStatusTab,
         ),
         AlertSeverityFilters(

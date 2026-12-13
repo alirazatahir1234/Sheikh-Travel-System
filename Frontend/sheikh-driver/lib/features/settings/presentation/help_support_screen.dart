@@ -39,8 +39,7 @@ class HelpSupportScreen extends ConsumerWidget {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),
                     child: _OfflineBanner(
-                      message:
-                          context.l10n.youAreOfflineEmailAndPhone,
+                      message: context.l10n.youAreOfflineEmailAndPhone,
                     ),
                   ),
                 _HelpCard(
@@ -125,8 +124,7 @@ class HelpSupportScreen extends ConsumerWidget {
                             _showInfoSheet(
                               context,
                               title: context.l10n.gpsTracking,
-                              body:
-                                  context.l10n.locationIsUsedWhileOnDuty,
+                              body: context.l10n.locationIsUsedWhileOnDuty,
                             );
                           }
                         },
@@ -144,8 +142,8 @@ class HelpSupportScreen extends ConsumerWidget {
                             _showInfoSheet(
                               context,
                               title: context.l10n.offlineSynchronization,
-                              body:
-                                  context.l10n.actionsQueuedOfflineAttendanceFuelTrips,
+                              body: context
+                                  .l10n.actionsQueuedOfflineAttendanceFuelTrips,
                             );
                           }
                         },
@@ -202,23 +200,23 @@ class HelpSupportScreen extends ConsumerWidget {
   }
 
   static List<(String, String)> get _faqs => [
-    (
-      L10n.current.whyIsMyLocationShared,
-      L10n.current.gpsPointsAreSharedWithYour,
-    ),
-    (
-      L10n.current.whatHappensWhenIAmOffline,
-      L10n.current.attendanceFuelTripsInspectionsAndDocuments,
-    ),
-    (
-      L10n.current.howDoITurnNotificationsOn,
-      L10n.current.useQuickSettingsNotificationsOrAlerts,
-    ),
-    (
-      L10n.current.whoDoIContactForAccount,
-      L10n.current.contactYourFleetAdministratorForCredentials,
-    ),
-  ];
+        (
+          L10n.current.whyIsMyLocationShared,
+          L10n.current.gpsPointsAreSharedWithYour,
+        ),
+        (
+          L10n.current.whatHappensWhenIAmOffline,
+          L10n.current.attendanceFuelTripsInspectionsAndDocuments,
+        ),
+        (
+          L10n.current.howDoITurnNotificationsOn,
+          L10n.current.useQuickSettingsNotificationsOrAlerts,
+        ),
+        (
+          L10n.current.whoDoIContactForAccount,
+          L10n.current.contactYourFleetAdministratorForCredentials,
+        ),
+      ];
 
   static String _supportBody(String? name) => 'Hello SheikhGo Support,\n\n'
       'User: ${name ?? '—'}\n'

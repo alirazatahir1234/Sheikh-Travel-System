@@ -50,10 +50,18 @@ class DeviceHealthScreen extends ConsumerWidget {
               SgCard(
                 child: Column(
                   children: [
-                    _row(context, context.l10n.device, info.deviceName ?? info.uniqueId ?? '—'),
-                    _row(context, context.l10n.imeiUniqueId, info.uniqueId ?? '—'),
-                    _row(context, context.l10n.model, info.modelName ?? info.brandName ?? '—'),
-                    _row(context, context.l10n.status, info.gpsOnline ? context.l10n.online : context.l10n.offline),
+                    _row(context, context.l10n.device,
+                        info.deviceName ?? info.uniqueId ?? '—'),
+                    _row(context, context.l10n.imeiUniqueId,
+                        info.uniqueId ?? '—'),
+                    _row(context, context.l10n.model,
+                        info.modelName ?? info.brandName ?? '—'),
+                    _row(
+                        context,
+                        context.l10n.status,
+                        info.gpsOnline
+                            ? context.l10n.online
+                            : context.l10n.offline),
                     _row(
                       context,
                       context.l10n.lastSeen2,
@@ -66,7 +74,8 @@ class DeviceHealthScreen extends ConsumerWidget {
                           ? '${info.batteryLevel!.toStringAsFixed(0)}%'
                           : '—',
                     ),
-                    _row(context, context.l10n.gsmSignal, '${info.gsmSignal ?? '—'}'),
+                    _row(context, context.l10n.gsmSignal,
+                        '${info.gsmSignal ?? '—'}'),
                     _row(
                       context,
                       context.l10n.speed,
@@ -77,7 +86,9 @@ class DeviceHealthScreen extends ConsumerWidget {
                       context.l10n.ignition,
                       info.lastIgnition == null
                           ? '—'
-                          : (info.lastIgnition! ? context.l10n.onLabel : context.l10n.offLabel),
+                          : (info.lastIgnition!
+                              ? context.l10n.onLabel
+                              : context.l10n.offLabel),
                     ),
                     _row(
                       context,

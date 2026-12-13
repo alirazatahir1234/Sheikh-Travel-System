@@ -18,6 +18,7 @@ class FleetHubState {
     this.ops = FleetOpsDashboard.empty,
     this.locations = const [],
     this.filters = FleetVehicleFilters.empty,
+    this.sort = FleetSortOption.status,
     this.search = '',
     this.isRefreshing = false,
     this.realtimeStatus = 'disconnected',
@@ -31,6 +32,9 @@ class FleetHubState {
   final FleetOpsDashboard ops;
   final List<FleetVehicleLocation> locations;
   final FleetVehicleFilters filters;
+
+  /// List order chosen from "Sort: …" on the Fleet hub.
+  final FleetSortOption sort;
   final String search;
   final bool isRefreshing;
 
@@ -63,20 +67,13 @@ class FleetHubState {
       )
       .length;
 
+  /// Filtered (status / ignition / signal / driver / alerts), searched
+  /// (name, plate, driver, company, type) and sorted vehicle list.
   List<FleetVehicleLocation> get visible {
-    var list = locations.where(filters.matches).toList();
-    final q = search.trim().toLowerCase();
-    if (q.isNotEmpty) {
-      list = list
-          .where(
-            (v) =>
-                v.vehicleName.toLowerCase().contains(q) ||
-                v.registrationNumber.toLowerCase().contains(q) ||
-                (v.driverName?.toLowerCase().contains(q) ?? false),
-          )
-          .toList();
-    }
-    return list;
+    final list = locations
+        .where((v) => filters.matches(v) && matchesFleetSearch(v, search))
+        .toList();
+    return sortFleetVehicles(list, sort);
   }
 
   FleetHubState copyWith({
@@ -84,6 +81,7 @@ class FleetHubState {
     FleetOpsDashboard? ops,
     List<FleetVehicleLocation>? locations,
     FleetVehicleFilters? filters,
+    FleetSortOption? sort,
     String? search,
     bool? isRefreshing,
     String? realtimeStatus,
@@ -99,6 +97,7 @@ class FleetHubState {
       ops: ops ?? this.ops,
       locations: locations ?? this.locations,
       filters: filters ?? this.filters,
+      sort: sort ?? this.sort,
       search: search ?? this.search,
       isRefreshing: isRefreshing ?? this.isRefreshing,
       realtimeStatus: realtimeStatus ?? this.realtimeStatus,
@@ -124,8 +123,15 @@ class FleetHubNotifier extends AutoDisposeAsyncNotifier<FleetHubState> {
   StreamSubscription<GpsPosition>? _liveSub;
   StreamSubscription<String>? _statusSub;
   Timer? _pollTimer;
+  Timer? _staleTimer;
 
   static const _fallbackPoll = Duration(seconds: 10);
+
+  /// With SignalR up, how long without a position before the guard poll runs.
+  static const _signalRQuietLimit = Duration(seconds: 45);
+
+  /// How often cached rows are re-checked against the offline-stale window.
+  static const _staleSweep = Duration(seconds: 30);
 
   /// SignalR positions are buffered (latest per vehicle) and applied in one
   /// state update per window, instead of one full rebuild + KPI pass + marker
@@ -156,7 +162,9 @@ class FleetHubNotifier extends AutoDisposeAsyncNotifier<FleetHubState> {
           locations,
           alertsToday: current.kpis.alertsToday,
         ),
-        lastGpsAt: newest,
+        // A late packet from a long-offline tracker must not move the
+        // fleet-wide "GPS … ago" backwards.
+        lastGpsAt: _laterOf(current.lastGpsAt, newest),
         realtimeStatus: 'connected',
         clearLiveFeedWarning: true,
       ),
@@ -173,10 +181,12 @@ class FleetHubNotifier extends AutoDisposeAsyncNotifier<FleetHubState> {
       unawaited(_statusSub?.cancel());
       _pollTimer?.cancel();
       _liveFlushTimer?.cancel();
+      _staleTimer?.cancel();
       _liveSub = null;
       _statusSub = null;
       _pollTimer = null;
       _liveFlushTimer = null;
+      _staleTimer = null;
       _pendingLive.clear();
       unawaited(FleetRealtimeService.instance.disconnect());
     });
@@ -198,9 +208,37 @@ class FleetHubNotifier extends AutoDisposeAsyncNotifier<FleetHubState> {
     _startRealtime();
     // SignalR-first: HTTP poll starts only if hub is not connected after connect attempt.
     _syncPollWithRealtime(FleetRealtimeService.instance.currentStatus);
+    // While SignalR is connected the poll is off, so a tracker that goes
+    // silent would keep its last Online status (and wrong KPIs) forever.
+    // Sweep cached rows so vehicles cross the offline threshold on time.
+    _staleTimer?.cancel();
+    _staleTimer = Timer.periodic(_staleSweep, (_) => _rederiveStaleStatuses());
     return hub.copyWith(
       realtimeStatus: FleetRealtimeService.instance.currentStatus,
     );
+  }
+
+  /// Re-derives statuses from cached telemetry; emits only on a real change.
+  void _rederiveStaleStatuses() {
+    final current = state.valueOrNull;
+    if (current == null || current.locations.isEmpty) return;
+    final next = rederiveStatuses(current.locations);
+    if (identical(next, current.locations)) return;
+    state = AsyncData(
+      current.copyWith(
+        locations: next,
+        kpis: deriveFleetKpisFromLocations(
+          next,
+          alertsToday: current.kpis.alertsToday,
+        ),
+      ),
+    );
+  }
+
+  static DateTime? _laterOf(DateTime? a, DateTime? b) {
+    if (a == null) return b;
+    if (b == null) return a;
+    return b.isAfter(a) ? b : a;
   }
 
   DateTime? _freshestGps(List<FleetVehicleLocation> locations) {
@@ -312,18 +350,10 @@ class FleetHubNotifier extends AutoDisposeAsyncNotifier<FleetHubState> {
   }
 
   void _syncPollWithRealtime(String status) {
-    final isConnected = status == 'connected';
-    final crossTenant =
-        ref.read(fleetSessionProvider)?.canCrossTenantVehicles == true;
-    // Always poll when SignalR is down; for cross-tenant sessions keep a quiet
-    // guard timer that only polls if SignalR has delivered no updates recently
-    // (e.g. older backend before platform:dispatchers rollout).
-    final needPoll = !isConnected || crossTenant;
-    if (!needPoll) {
-      _pollTimer?.cancel();
-      _pollTimer = null;
-      return;
-    }
+    // A guard timer always runs. Polls every tick while SignalR is down;
+    // while it is up it polls only when no position has arrived for a while —
+    // a silent hub (missed group join, server restart, backend idle) used to
+    // leave the map frozen until the user pressed refresh.
     if (_pollTimer != null) return;
     _pollTimer = Timer.periodic(_fallbackPoll, (_) {
       // No background polling: on Android the GPS foreground service keeps
@@ -332,8 +362,7 @@ class FleetHubNotifier extends AutoDisposeAsyncNotifier<FleetHubState> {
       if (FleetRealtimeService.instance.isConnected) {
         final lastSignalR = FleetRealtimeService.instance.lastLocationAt;
         if (lastSignalR != null &&
-            DateTime.now().difference(lastSignalR) <
-                const Duration(seconds: 20)) {
+            DateTime.now().difference(lastSignalR) < _signalRQuietLimit) {
           return;
         }
       }
@@ -355,6 +384,7 @@ class FleetHubNotifier extends AutoDisposeAsyncNotifier<FleetHubState> {
       state = AsyncData(
         hub.copyWith(
           filters: current?.filters,
+          sort: current?.sort,
           search: current?.search,
           isRefreshing: false,
           realtimeStatus: FleetRealtimeService.instance.currentStatus,
@@ -385,6 +415,7 @@ class FleetHubNotifier extends AutoDisposeAsyncNotifier<FleetHubState> {
       state = AsyncData(
         hub.copyWith(
           filters: current?.filters,
+          sort: current?.sort,
           search: current?.search,
           isRefreshing: false,
           realtimeStatus: FleetRealtimeService.instance.currentStatus,
@@ -427,6 +458,12 @@ class FleetHubNotifier extends AutoDisposeAsyncNotifier<FleetHubState> {
     final current = state.valueOrNull;
     if (current == null) return;
     state = AsyncData(current.copyWith(filters: FleetVehicleFilters.empty));
+  }
+
+  void setSort(FleetSortOption sort) {
+    final current = state.valueOrNull;
+    if (current == null) return;
+    state = AsyncData(current.copyWith(sort: sort));
   }
 
   void setSearch(String q) {

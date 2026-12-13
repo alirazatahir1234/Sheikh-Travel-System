@@ -27,7 +27,8 @@ void main() {
 
     test('PascalCase keys are not read: camelCase is the contract (Low #28)',
         () {
-      final r = AttendanceRecord.fromJson({'Id': 8, 'AttendanceType': 'CheckIn'});
+      final r =
+          AttendanceRecord.fromJson({'Id': 8, 'AttendanceType': 'CheckIn'});
       expect(r.id, 0);
       expect(r.isCheckIn, isFalse);
     });

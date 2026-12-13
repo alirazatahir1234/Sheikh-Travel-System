@@ -22,7 +22,8 @@ void main() {
   test('an already-dark colour is not lightened', () {
     const dark = Color(0xFF0B3D2E);
     final before = HSLColor.fromColor(dark).lightness;
-    final after = HSLColor.fromColor(StatusBadge.readableOnTint(dark)).lightness;
+    final after =
+        HSLColor.fromColor(StatusBadge.readableOnTint(dark)).lightness;
     expect(after, lessThanOrEqualTo(before));
   });
 }

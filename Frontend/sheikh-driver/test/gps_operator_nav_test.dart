@@ -31,9 +31,8 @@ void main() {
   test('GPS operator More menu excludes fleet documents, reports, and commands',
       () {
     final session = _gpsOperatorSession();
-    final routes = FleetNavConfig.visibleMoreEntries(session)
-        .map((e) => e.route)
-        .toList();
+    final routes =
+        FleetNavConfig.visibleMoreEntries(session).map((e) => e.route).toList();
     expect(routes, contains('/gps/geofences'));
     expect(routes, contains('/gps/trips'));
     expect(routes, contains('/gps/incidents'));

@@ -104,10 +104,14 @@ String formatDisplaySpeedLabel({
     status: status,
     isGpsValid: isGpsValid,
   );
-  if (display > 0) return '${display.toStringAsFixed(0)} km/h';
+  // Offline: never present a stale reading as a live speed (a 3-day-old
+  // 10 km/h must not look current on the vehicle card).
   if (status == FleetTrackStatus.offline) {
-    return 'Last known: stationary';
+    return display > 0
+        ? 'Last known: ${display.toStringAsFixed(0)} km/h'
+        : 'Last known: stationary';
   }
+  if (display > 0) return '${display.toStringAsFixed(0)} km/h';
   if (status == FleetTrackStatus.idle) return '0 km/h · idle';
   if (status == FleetTrackStatus.parked || ignition == false) {
     return '0 km/h · stationary';

@@ -18,6 +18,9 @@ import 'package:sheikh_go_driver/l10n/generated/app_localizations_ur.dart';
 /// Legal text stays English by decision (a person must translate it).
 const _allowed = <String>{
   'lib/features/legal/presentation/legal_document_screen.dart',
+  // PDF report: the bundled PDF font has no Urdu glyphs, so it stays English
+  // until an Urdu font is embedded.
+  'lib/features/fleet/presentation/playback/playback_trip_pdf.dart',
 };
 
 /// Changed on open branches (High fixes, the AI/rebrand work in progress):
@@ -27,7 +30,6 @@ const _pending = <String>{
   'lib/features/ai/presentation/widgets/ai_chat_bubble.dart',
   'lib/features/trips/presentation/trip_detail_screen.dart',
   'lib/features/auth/presentation/login_screen.dart',
-  'lib/features/auth/presentation/splash_screen.dart',
   'lib/features/compliance/presentation/compliance_list_screen.dart',
   'lib/features/fleet/presentation/vehicle_commands_sheet.dart',
   'lib/features/fleet/presentation/vehicle_detail_screen.dart',
@@ -48,9 +50,9 @@ final _universal = RegExp(r'\b([A-Z]{2,5}|L|x|km|km/h|km/L|SheikhGo)\b');
 Map<String, String> _arb(String lang) {
   final raw = File('lib/l10n/app_$lang.arb').readAsStringSync();
   final out = <String, String>{};
-  for (final m in RegExp(r'^\s*"([A-Za-z]\w*)":\s*"((?:[^"\\]|\\.)*)"',
-          multiLine: true)
-      .allMatches(raw)) {
+  for (final m
+      in RegExp(r'^\s*"([A-Za-z]\w*)":\s*"((?:[^"\\]|\\.)*)"', multiLine: true)
+          .allMatches(raw)) {
     out[m.group(1)!] = m.group(2)!;
   }
   return out;
@@ -103,8 +105,7 @@ void main() {
       final src = f.readAsStringSync();
       var hits = 0;
       for (final m in textCall.allMatches(src)) {
-        final words =
-            _literalText(src, m.end).replaceAll(_universal, '');
+        final words = _literalText(src, m.end).replaceAll(_universal, '');
         if (RegExp('[A-Za-z]{2,}').hasMatch(words)) {
           hits++;
           if (!_pending.contains(path)) {
@@ -126,8 +127,8 @@ void main() {
     Set<String> ph(String s) =>
         placeholders.allMatches(s).map((m) => m.group(0)!).toSet();
     final missing = en.keys.where((k) => !ur.containsKey(k)).toList();
-    final mismatched =
-        en.keys.where((k) => ur.containsKey(k) && !setEquals(ph(en[k]!), ph(ur[k]!)));
+    final mismatched = en.keys
+        .where((k) => ur.containsKey(k) && !setEquals(ph(en[k]!), ph(ur[k]!)));
     expect(missing, isEmpty);
     expect(mismatched.toList(), isEmpty);
   });

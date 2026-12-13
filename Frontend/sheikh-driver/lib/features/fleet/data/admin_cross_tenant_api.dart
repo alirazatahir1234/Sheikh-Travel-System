@@ -42,7 +42,8 @@ class AdminCrossTenantApi {
   final Dio _dio;
 
   Future<List<AdminCompanyOption>> getCompanies() async {
-    final res = await _dio.get<Map<String, dynamic>>(ApiEndpoints.adminCompanies);
+    final res =
+        await _dio.get<Map<String, dynamic>>(ApiEndpoints.adminCompanies);
     return ApiResponseParser.dataList(res.data)
         .map(AdminCompanyOption.fromJson)
         .toList();
@@ -116,13 +117,12 @@ class AdminCrossTenantApi {
       status = FleetTrackStatus.neverSeen;
     }
 
-    final displayName = companyName == null || companyName.isEmpty
-        ? name
-        : '$name · $companyName';
+    final company = companyName?.trim();
 
     return FleetVehicleLocation(
       vehicleId: json['id'] as int? ?? 0,
-      vehicleName: displayName,
+      vehicleName: name,
+      companyName: company == null || company.isEmpty ? null : company,
       registrationNumber: plate,
       status: status,
       latitude: hasCoords ? lat : null,
@@ -130,6 +130,7 @@ class AdminCrossTenantApi {
       lastUpdated: lastUpdated,
       speed: speed,
       driverName: json['driverName'] as String?,
+      driverPhone: json['driverPhone'] as String?,
       hasGps: hasGps && hasCoords,
       ignition: ignition,
       heading: heading,
@@ -140,6 +141,7 @@ class AdminCrossTenantApi {
       vehicleType: json['vehicleType'] as String?,
       isGpsValid: isGpsValid,
       gpsQualityCode: gpsQualityCode,
+      tenantId: json['companyId'] as int?,
     );
   }
 }

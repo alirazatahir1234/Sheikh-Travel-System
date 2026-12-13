@@ -203,8 +203,8 @@ class AuthRepository extends ChangeNotifier {
     if (inFlight != null) return inFlight;
     _terminationIsManual = reason == SessionTerminationReason.manual;
     // Started in a microtask so [_termination] is set before any step runs.
-    final run = Future<void>.microtask(() => _runTermination(reason))
-        .whenComplete(() {
+    final run =
+        Future<void>.microtask(() => _runTermination(reason)).whenComplete(() {
       _termination = null;
       _terminationIsManual = false;
     });
@@ -435,7 +435,8 @@ class AuthRepository extends ChangeNotifier {
     }
   }
 
-  Future<void> _persist(FleetSession session, {bool persistTokens = true}) async {
+  Future<void> _persist(FleetSession session,
+      {bool persistTokens = true}) async {
     if (persistTokens) {
       await _storage.write(key: _accessTokenKey, value: session.accessToken);
       await _storage.write(key: _refreshTokenKey, value: session.refreshToken);

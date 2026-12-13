@@ -24,8 +24,9 @@ class SecurityStatusScreen extends ConsumerWidget {
           children: [
             _StatusCard(
               ok: !r.hasBlockingIssue,
-              title:
-                  r.hasBlockingIssue ? context.l10n.blockedOnThisDevice : context.l10n.deviceOk,
+              title: r.hasBlockingIssue
+                  ? context.l10n.blockedOnThisDevice
+                  : context.l10n.deviceOk,
               subtitle: r.hasBlockingIssue
                   ? context.l10n.productionPolicyPreventsUseUntilIssues
                   : context.l10n.integrityChecksPassedForCurrentPolicy,
@@ -39,7 +40,8 @@ class SecurityStatusScreen extends ConsumerWidget {
                 invert: true),
             const SizedBox(height: 16),
             Text(context.l10n.device,
-                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                style:
+                    const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
             const SizedBox(height: 8),
             _Info(context.l10n.platform, r.platform),
             _Info(context.l10n.model, r.model),
@@ -52,7 +54,8 @@ class SecurityStatusScreen extends ConsumerWidget {
             if (r.issues.isNotEmpty) ...[
               const SizedBox(height: 16),
               Text(context.l10n.findings,
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w700, fontSize: 15)),
               const SizedBox(height: 8),
               ...r.issues.map(
                 (i) => ListTile(
@@ -136,8 +139,8 @@ class _Info extends StatelessWidget {
           SizedBox(
             width: 100,
             child: Text(label,
-                style: TextStyle(
-                    color: context.sg.textSecondary, fontSize: 13)),
+                style:
+                    TextStyle(color: context.sg.textSecondary, fontSize: 13)),
           ),
           Expanded(
             child: Text(value,

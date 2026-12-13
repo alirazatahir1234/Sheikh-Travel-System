@@ -166,9 +166,11 @@ class BookingDetailScreen extends ConsumerWidget {
             SgCard(
               child: Column(
                 children: [
-                  _Row(context.l10n.route, b.routeName ?? context.l10n.route2(b.routeId)),
+                  _Row(context.l10n.route,
+                      b.routeName ?? context.l10n.route2(b.routeId)),
                   _Row(context.l10n.passengers, '${b.passengerCount}'),
-                  _Row(context.l10n.amount, 'PKR ${b.totalAmount.toStringAsFixed(0)}'),
+                  _Row(context.l10n.amount,
+                      'PKR ${b.totalAmount.toStringAsFixed(0)}'),
                   if (b.notes != null && b.notes!.isNotEmpty)
                     _Row(context.l10n.attendanceNotes, b.notes!),
                 ],
@@ -180,8 +182,10 @@ class BookingDetailScreen extends ConsumerWidget {
             SgCard(
               child: Column(
                 children: [
-                  _Row(context.l10n.driver, b.driverName ?? context.l10n.unassigned),
-                  _Row(context.l10n.vehicleIdLabel, b.vehicleName ?? context.l10n.unassigned),
+                  _Row(context.l10n.driver,
+                      b.driverName ?? context.l10n.unassigned),
+                  _Row(context.l10n.vehicleIdLabel,
+                      b.vehicleName ?? context.l10n.unassigned),
                 ],
               ),
             ),

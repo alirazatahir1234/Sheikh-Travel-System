@@ -54,16 +54,15 @@ class BookingListItem {
       vehicleName: json['vehicleName'] as String?,
       driverId: json['driverId'] as int?,
       driverName: json['driverName'] as String?,
-      pickupTime: _date(json['pickupTime']) ??
-          DateTime.fromMillisecondsSinceEpoch(0),
+      pickupTime:
+          _date(json['pickupTime']) ?? DateTime.fromMillisecondsSinceEpoch(0),
       dropoffTime: _date(json['dropoffTime']),
       passengerCount: json['passengerCount'] as int? ?? 0,
-      totalAmount: (json['totalAmount'] as num? ?? 0)
-              .toDouble(),
+      totalAmount: (json['totalAmount'] as num? ?? 0).toDouble(),
       status: '${json['status'] ?? ''}',
       notes: json['notes'] as String?,
-      createdAt: _date(json['createdAt']) ??
-          DateTime.fromMillisecondsSinceEpoch(0),
+      createdAt:
+          _date(json['createdAt']) ?? DateTime.fromMillisecondsSinceEpoch(0),
     );
   }
 }

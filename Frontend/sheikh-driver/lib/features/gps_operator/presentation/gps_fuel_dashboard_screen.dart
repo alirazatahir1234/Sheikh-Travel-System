@@ -133,8 +133,8 @@ class _GpsFuelDashboardScreenState
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(label,
-                style: TextStyle(
-                    fontSize: 12, color: context.sg.textSecondary)),
+                style:
+                    TextStyle(fontSize: 12, color: context.sg.textSecondary)),
             const SizedBox(height: 6),
             Text(value,
                 style:

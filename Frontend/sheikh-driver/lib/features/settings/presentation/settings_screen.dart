@@ -58,12 +58,11 @@ class SettingsScreen extends ConsumerWidget {
     final unread = unreadAsync.valueOrNull ?? 0;
     final bodyBg = isDark ? _settingsBodyBgDark : _settingsBodyBg;
     final tracking = BackgroundGpsTracker.instance.isTracking;
-    final languageLabel =
-        switch (normalizeLocaleCode(localeCode)) {
-          'ar' => 'العربية',
-          'ur' => 'اردو',
-          _ => 'English',
-        };
+    final languageLabel = switch (normalizeLocaleCode(localeCode)) {
+      'ar' => 'العربية',
+      'ur' => 'اردو',
+      _ => 'English',
+    };
 
     return Scaffold(
       backgroundColor: bodyBg,
@@ -743,7 +742,8 @@ class _QuickSettingsCard extends StatelessWidget {
                 child: _QuickChip(
                   icon: Icons.dark_mode_outlined,
                   label: context.l10n.darkMode,
-                  status: darkModeOn ? context.l10n.onLabel : context.l10n.offLabel,
+                  status:
+                      darkModeOn ? context.l10n.onLabel : context.l10n.offLabel,
                   onTap: onDarkMode,
                 ),
               ),
@@ -761,7 +761,9 @@ class _QuickSettingsCard extends StatelessWidget {
                 child: _QuickChip(
                   icon: Icons.notifications_outlined,
                   label: context.l10n.notificationsSection,
-                  status: notificationsOn ? context.l10n.onLabel : context.l10n.offLabel,
+                  status: notificationsOn
+                      ? context.l10n.onLabel
+                      : context.l10n.offLabel,
                   onTap: onNotifications,
                 ),
               ),
@@ -1055,7 +1057,8 @@ class _TrackingSyncCard extends StatelessWidget {
                                   ),
                                 ),
                                 Text(
-                                  context.l10n.synchronizationStatusAndDataQueue,
+                                  context
+                                      .l10n.synchronizationStatusAndDataQueue,
                                   style: TextStyle(
                                     fontSize: 11,
                                     color: context.sg.textSecondary,
@@ -1130,7 +1133,10 @@ class _TrackingSyncCard extends StatelessWidget {
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
-                              context.l10n.lastSuccessfulSync(lastSyncAt == null ? context.l10n.never : formatRelativeTime(lastSyncAt!, l10n: l10nOf(context))),
+                              context.l10n.lastSuccessfulSync(lastSyncAt == null
+                                  ? context.l10n.never
+                                  : formatRelativeTime(lastSyncAt!,
+                                      l10n: l10nOf(context))),
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w500,
@@ -1203,7 +1209,6 @@ class _TrackingSyncCard extends StatelessWidget {
       ),
     );
   }
-
 }
 
 class _SyncMetric extends StatelessWidget {
@@ -1549,8 +1554,9 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
               obscureText: true,
               keyboardType: TextInputType.visiblePassword,
               prefixIcon: Icons.lock_outline_rounded,
-              validator: (v) =>
-                  (v == null || v.isEmpty) ? context.l10n.enterCurrentPassword : null,
+              validator: (v) => (v == null || v.isEmpty)
+                  ? context.l10n.enterCurrentPassword
+                  : null,
             ),
             const SizedBox(height: 12),
             SgSheetTextFormField(
@@ -1560,7 +1566,8 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
               keyboardType: TextInputType.visiblePassword,
               prefixIcon: Icons.lock_outline_rounded,
               validator: (v) {
-                if (v == null || v.isEmpty) return context.l10n.enterNewPassword;
+                if (v == null || v.isEmpty)
+                  return context.l10n.enterNewPassword;
                 if (v.length < 8) return context.l10n.minimum8Characters;
                 return null;
               },

@@ -104,13 +104,19 @@ void main() {
     final paged = NotificationsApi(
       _dio({
         'success': true,
-        'data': {'items': [row(1), row(2)], 'totalCount': 2},
+        'data': {
+          'items': [row(1), row(2)],
+          'totalCount': 2
+        },
       }),
       () => true,
     );
     expect((await paged.list()).length, 2);
     final plain = NotificationsApi(
-      _dio({'success': true, 'data': [row(3)]}),
+      _dio({
+        'success': true,
+        'data': [row(3)]
+      }),
       () => true,
     );
     expect((await plain.list()).single.id, 3);

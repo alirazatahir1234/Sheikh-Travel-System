@@ -370,7 +370,8 @@ class _CreateWorkOrderSheetState extends ConsumerState<_CreateWorkOrderSheet> {
             ),
             DropdownButtonFormField<String>(
               initialValue: _type,
-              decoration: InputDecoration(labelText: context.l10n.maintenanceType),
+              decoration:
+                  InputDecoration(labelText: context.l10n.maintenanceType),
               items: _maintenanceTypes
                   .map((e) => DropdownMenuItem(
                         value: e,

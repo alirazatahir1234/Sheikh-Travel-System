@@ -25,7 +25,8 @@ List<({double lat, double lng})> parseGeofenceRing(String? geoJson) {
     final out = <({double lat, double lng})>[];
     for (final pt in coords.first as List) {
       if (pt is List && pt.length >= 2 && pt[0] is num && pt[1] is num) {
-        out.add((lat: (pt[1] as num).toDouble(), lng: (pt[0] as num).toDouble()));
+        out.add(
+            (lat: (pt[1] as num).toDouble(), lng: (pt[0] as num).toDouble()));
       }
     }
     if (out.length > 1 &&
@@ -51,7 +52,8 @@ String geofenceRingToGeoJson(List<({double lat, double lng})> ring) {
   });
 }
 
-bool _insideRing(double lat, double lng, List<({double lat, double lng})> ring) {
+bool _insideRing(
+    double lat, double lng, List<({double lat, double lng})> ring) {
   var inside = false;
   for (var i = 0, j = ring.length - 1; i < ring.length; j = i++) {
     final yi = ring[i].lat, xi = ring[i].lng;

@@ -9,6 +9,7 @@ abstract class ApiEndpoints {
   static const authMe = '/auth/me';
   static const companyContext = '/platform/company/context';
   static const companyContextAlias = '/tenants/me/company-context';
+
   /// Company branding incl. `effectiveTimeZone` (display timezone for GPS times).
   static const tenantBranding = '/tenants/branding';
 
@@ -56,6 +57,7 @@ abstract class ApiEndpoints {
   static const notificationsRestore = '/driver-app/notifications/restore';
   static String notificationById(int id) => '/driver-app/notifications/$id';
   static const deviceToken = '/ai/device-tokens';
+
   /// Sign-out: stop pushes for this user to this phone (body `{token}`).
   static const deviceTokenUnregister = '/ai/device-tokens/unregister';
   static const mobileHeartbeat = '/ai/presence/mobile-heartbeat';
@@ -121,6 +123,9 @@ abstract class ApiEndpoints {
   static const gpsHistoryReplayInsights = '/gps/history/replay/insights';
   static String gpsHistory(int vehicleId) => '/gps/history/$vehicleId';
   static const gpsHistoryReplay = '/gps/history/replay';
+
+  /// POST — signed, expiring read-only link to one trip's playback.
+  static const gpsTripShare = '/gps/trip-share';
   static const gpsTrips = '/gps/trips';
   static String gpsTripByKey(String tripKey) =>
       '/gps/trips/${Uri.encodeComponent(tripKey)}';

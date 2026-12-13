@@ -8,12 +8,12 @@ import '../../../core/errors/error_handler.dart';
 import '../../../core/l10n/l10n.dart';
 
 List<String> get _prompts => [
-  L10n.current.showAllVehiclesOfflineMoreThan,
-  L10n.current.showOverspeedVehiclesRightNow,
-  L10n.current.summarizeTodaySGpsAlerts,
-  L10n.current.whichVehiclesHaveLowBattery,
-  L10n.current.listGeofenceViolationsToday,
-];
+      L10n.current.showAllVehiclesOfflineMoreThan,
+      L10n.current.showOverspeedVehiclesRightNow,
+      L10n.current.summarizeTodaySGpsAlerts,
+      L10n.current.whichVehiclesHaveLowBattery,
+      L10n.current.listGeofenceViolationsToday,
+    ];
 
 class OperatorAiScreen extends ConsumerStatefulWidget {
   const OperatorAiScreen({super.key});

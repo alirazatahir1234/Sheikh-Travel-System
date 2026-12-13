@@ -7,6 +7,7 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:intl/intl.dart';
 
 import '../../domain/fleet_models.dart';
+import 'playback_activity.dart';
 import 'playback_helpers.dart';
 import '../../../../core/time/tenant_time.dart';
 
@@ -648,6 +649,7 @@ Set<Polyline> buildPlaybackPolylines({
   required int trailIndex,
   required List<TripStop> stops,
   bool speedColors = false,
+  double overspeedKmh = defaultOverspeedKmh,
 }) {
   if (trail.length < 2) return {};
 
@@ -656,6 +658,28 @@ Set<Polyline> buildPlaybackPolylines({
       .clamp(0, display.length - 1);
 
   final polylines = <Polyline>{};
+
+  // Speed-coloured route (design default): the whole trip in activity colours,
+  // the part still ahead of the vehicle drawn faded.
+  if (speedColors) {
+    _addActivityPolylines(
+      polylines,
+      display.sublist(0, displayIdx + 1),
+      overspeedKmh: overspeedKmh,
+      prefix: 'done',
+      alpha: 1,
+      zIndex: 3,
+    );
+    _addActivityPolylines(
+      polylines,
+      display.sublist(displayIdx),
+      overspeedKmh: overspeedKmh,
+      prefix: 'ahead',
+      alpha: 0.4,
+      zIndex: 2,
+    );
+    return polylines;
+  }
 
   // Remaining route ahead of the vehicle (full green at playback start).
   if (displayIdx < display.length - 1) {
@@ -716,6 +740,45 @@ Set<Polyline> buildPlaybackPolylines({
   return polylines;
 }
 
+void _addActivityPolylines(
+  Set<Polyline> out,
+  List<HistoryReplayPoint> pts, {
+  required double overspeedKmh,
+  required String prefix,
+  required double alpha,
+  required int zIndex,
+}) {
+  if (pts.length < 2) return;
+  var start = 0;
+  var kind = classifyActivity(pts.first, overspeedKmh: overspeedKmh);
+  var n = 0;
+  void flush(int end) {
+    if (end - start < 1) return;
+    out.add(
+      Polyline(
+        polylineId: PolylineId('${prefix}_${n++}'),
+        color: playbackActivityColor(kind).withValues(alpha: alpha),
+        width: 7,
+        geodesic: true,
+        zIndex: zIndex,
+        points: [
+          for (var i = start; i <= end; i++)
+            LatLng(pts[i].latitude, pts[i].longitude),
+        ],
+      ),
+    );
+  }
+
+  for (var i = 1; i < pts.length; i++) {
+    final k = classifyActivity(pts[i], overspeedKmh: overspeedKmh);
+    if (k == kind) continue;
+    flush(i);
+    start = i;
+    kind = k;
+  }
+  flush(pts.length - 1);
+}
+
 Marker buildVehicleMarker({
   required HistoryReplayPoint point,
   required BitmapDescriptor vehicleIcon,
@@ -742,6 +805,7 @@ Future<Set<Marker>> buildPlaybackStaticMarkers({
   HistoryReplayPoint? vehiclePoint,
   DateTime? playbackTime,
   PlaybackMarkerTapCallback? onMarkerTap,
+  List<PlaybackIdleSpan> idleSpans = const [],
 }) async {
   final markers = <Marker>{};
   if (trail.isEmpty) return markers;
@@ -810,7 +874,8 @@ Future<Set<Marker>> buildPlaybackStaticMarkers({
       position: endPos,
       icon: finishIcon,
       infoWindow: InfoWindow(
-        title: 'End · ${markerTimeFmt.format(TenantTime.inZone(endPoint.timestamp))}',
+        title:
+            'End · ${markerTimeFmt.format(TenantTime.inZone(endPoint.timestamp))}',
         snippet: playbackAddressLine(endPoint),
       ),
       zIndexInt: 1,
@@ -855,6 +920,37 @@ Future<Set<Marker>> buildPlaybackStaticMarkers({
         )),
       ),
     );
+  }
+
+  if (idleSpans.isNotEmpty) {
+    final idleIcon = await PlaybackMapAssets.markerForKind(
+      PlaybackMarkerKind.stop,
+      devicePixelRatio: devicePixelRatio,
+      colorOverride: playbackActivityColor(PlaybackActivity.idle),
+    );
+    for (var i = 0; i < idleSpans.length; i++) {
+      final s = idleSpans[i];
+      if (!isValidPlaybackCoord(s.latitude, s.longitude)) continue;
+      if (nearVehicle(s.latitude, s.longitude)) continue;
+      markers.add(
+        Marker(
+          markerId: MarkerId('idle_$i'),
+          position: LatLng(s.latitude, s.longitude),
+          icon: idleIcon,
+          infoWindow: InfoWindow(
+            title: 'Idle · engine on',
+            snippet: '${formatDurationMinutesCompact(s.minutes)} · '
+                '${markerTimeFmt.format(TenantTime.inZone(s.start))}',
+          ),
+          zIndexInt: 2,
+          onTap: tapHandler(PlaybackMarkerTap(
+            playbackIndex: s.startIndex,
+            eventType: 'Idle',
+            stopDurationMinutes: s.minutes,
+          )),
+        ),
+      );
+    }
   }
 
   for (var i = 0; i < events.length; i++) {

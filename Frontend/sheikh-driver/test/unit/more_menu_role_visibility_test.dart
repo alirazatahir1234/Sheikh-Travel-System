@@ -5,21 +5,46 @@ import 'package:sheikh_go_driver/features/auth/domain/auth_models.dart';
 /// Permission sets mirror Backend TenantRolePermissionTemplates (only the
 /// codes the mobile More menu reads).
 const _fleetManagerPerms = [
-  'Platform.Dashboard.View', 'Trip.View', 'Vehicle.View', 'Driver.View',
-  'GPS.View', 'Fuel.View', 'Maintenance.View', 'Report.View', 'Ai.View',
-  'Invoice.View', 'Notification.View',
+  'Platform.Dashboard.View',
+  'Trip.View',
+  'Vehicle.View',
+  'Driver.View',
+  'GPS.View',
+  'Fuel.View',
+  'Maintenance.View',
+  'Report.View',
+  'Ai.View',
+  'Invoice.View',
+  'Notification.View',
 ];
 const _driverManagerPerms = [
-  'Platform.Dashboard.View', 'Driver.View', 'Vehicle.View', 'GPS.View',
-  'Trip.View', 'Report.View', 'Notification.View',
+  'Platform.Dashboard.View',
+  'Driver.View',
+  'Vehicle.View',
+  'GPS.View',
+  'Trip.View',
+  'Report.View',
+  'Notification.View',
 ];
 const _dispatcherPerms = [
-  'Platform.Dashboard.View', 'Booking.View', 'Trip.View', 'Vehicle.View',
-  'Driver.View', 'GPS.View', 'Ai.View', 'Notification.View',
+  'Platform.Dashboard.View',
+  'Booking.View',
+  'Trip.View',
+  'Vehicle.View',
+  'Driver.View',
+  'GPS.View',
+  'Ai.View',
+  'Notification.View',
 ];
 const _accountantPerms = [
-  'Platform.Dashboard.View', 'Payment.View', 'Invoice.View', 'Invoice.Manage',
-  'Settlement.View', 'Report.View', 'Fuel.View', 'Maintenance.View',
+  'Platform.Dashboard.View',
+  'Payment.View',
+  'Invoice.View',
+  'Invoice.Manage',
+  'Settlement.View',
+  'Report.View',
+  'Fuel.View',
+  'Maintenance.View',
   'Notification.View',
 ];
 
@@ -42,7 +67,9 @@ List<String> _more(String role, List<String> perms, {bool ai = true}) {
     authMode: AuthMode.staff,
     companyContext: ai ? _aiEntitled() : null,
   );
-  return FleetNavConfig.visibleMoreEntries(session).map((e) => e.route).toList();
+  return FleetNavConfig.visibleMoreEntries(session)
+      .map((e) => e.route)
+      .toList();
 }
 
 void main() {
@@ -89,9 +116,8 @@ void main() {
       authMode: AuthMode.staff,
     );
     expect(session.canSeeFinanceTab, isTrue);
-    final routes = FleetNavConfig.visibleMoreEntries(session)
-        .map((e) => e.route)
-        .toList();
+    final routes =
+        FleetNavConfig.visibleMoreEntries(session).map((e) => e.route).toList();
     expect(routes, isNot(contains('/bookings')));
     expect(routes, isNot(contains('/alerts')));
     expect(routes, isNot(contains('/documents')));
@@ -106,9 +132,16 @@ void main() {
     expect(_more(FleetRole.owner, ownerLike), isNot(contains('/gps/commands')));
   });
 
-  test('OWNER menu has no duplicate Fuel / Trips tiles but keeps GPS tiles', () {
-    const ownerPerms = ['GPS.View', 'Fuel.View', 'Trip.View', 'Report.View',
-      'Booking.View', 'Settlement.View'];
+  test('OWNER menu has no duplicate Fuel / Trips tiles but keeps GPS tiles',
+      () {
+    const ownerPerms = [
+      'GPS.View',
+      'Fuel.View',
+      'Trip.View',
+      'Report.View',
+      'Booking.View',
+      'Settlement.View'
+    ];
     final routes = _more(FleetRole.owner, ownerPerms);
     expect(routes, isNot(contains('/fuel')));
     expect(routes, isNot(contains('/trips')));

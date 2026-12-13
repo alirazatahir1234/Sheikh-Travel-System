@@ -84,8 +84,8 @@ class OwnerEarningsSummary {
           .whereType<Map<dynamic, dynamic>>()
           .map((e) => OwnerEarningsDay.fromJson(Map<String, dynamic>.from(e)))
           .toList(),
-      dailyDriverShareIsEstimate: json['dailyDriverShareIsEstimate'] as bool? ??
-          false,
+      dailyDriverShareIsEstimate:
+          json['dailyDriverShareIsEstimate'] as bool? ?? false,
     );
   }
 }

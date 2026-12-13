@@ -7,7 +7,7 @@ import '../../domain/ai_chat_models.dart';
 import '../../domain/ai_structured_payload.dart';
 import '../ai_message_segments.dart';
 import 'ai_structured_cards.dart';
-import 'sg_ai_mark.dart';
+import 'sg_ai_robot.dart';
 
 class AiChatBubbleTile extends StatelessWidget {
   const AiChatBubbleTile({
@@ -91,8 +91,8 @@ class _AssistantAnswer extends StatelessWidget {
       bubble.structuredPayload,
       toolUsed: bubble.toolUsed,
     );
-    final showProse = structured?.fleetStatus == null ||
-        bubble.content.trim().length > 120;
+    final showProse =
+        structured?.fleetStatus == null || bubble.content.trim().length > 120;
     final extraction = extractAiMetrics(bubble.content);
     final prose = extraction.remainder.trim();
     final usedLiveData = bubble.tools.isNotEmpty ||
@@ -106,7 +106,7 @@ class _AssistantAnswer extends StatelessWidget {
       children: [
         Row(
           children: [
-            const SgAiMark(size: 24),
+            const SgAiRobot(size: 24),
             const SizedBox(width: 8),
             if (usedLiveData)
               Flexible(child: _TracePill(ui: ui))
@@ -405,7 +405,6 @@ class _PreformattedBlock extends StatelessWidget {
   }
 }
 
-
 /// Simple vehicle card under an answer: plate, status, address and last update with its
 /// Live / Stale / Offline state. No map and no buttons in the app.
 class AiVehicleCardTile extends StatelessWidget {
@@ -481,8 +480,8 @@ class AiVehicleCardTile extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 'Last update ${formatRelativeAge(updated.toLocal())} · ${card.freshness()}',
-                style:
-                    theme.textTheme.labelSmall?.copyWith(color: theme.hintColor),
+                style: theme.textTheme.labelSmall
+                    ?.copyWith(color: theme.hintColor),
               ),
             ],
           ],

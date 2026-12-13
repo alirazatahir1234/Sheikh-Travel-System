@@ -49,8 +49,10 @@ class BookingsQueueScreen extends ConsumerWidget {
                         _Mini(context.l10n.queue,
                             '${state.pendingCount + state.confirmedCount}'),
                         _Mini(context.l10n.pending, '${state.pendingCount}'),
-                        _Mini(context.l10n.confirmed, '${state.confirmedCount}'),
-                        _Mini(context.l10n.unassigned, '${state.unassignedCount}'),
+                        _Mini(
+                            context.l10n.confirmed, '${state.confirmedCount}'),
+                        _Mini(context.l10n.unassigned,
+                            '${state.unassignedCount}'),
                       ],
                     ),
                   ),
@@ -109,8 +111,7 @@ class BookingsQueueScreen extends ConsumerWidget {
                     child: SgEmptyState(
                       icon: Icons.event_note_outlined,
                       title: context.l10n.noBookingsInQueue,
-                      subtitle:
-                          context.l10n.newOrFilteredBookingsWillAppear,
+                      subtitle: context.l10n.newOrFilteredBookingsWillAppear,
                     ),
                   )
                 else
@@ -142,7 +143,8 @@ class BookingsQueueScreen extends ConsumerWidget {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                b.customerName ?? context.l10n.customer(b.customerId),
+                                b.customerName ??
+                                    context.l10n.customer(b.customerId),
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w600,
                                 ),

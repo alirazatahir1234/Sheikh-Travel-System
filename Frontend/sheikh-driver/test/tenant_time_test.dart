@@ -28,7 +28,8 @@ void main() {
     expect(TenantTime.resolve('Mars/Olympus'), 'Asia/Karachi');
   });
 
-  test('explicit zone beats on-screen vehicle zone, which beats company zone', () {
+  test('explicit zone beats on-screen vehicle zone, which beats company zone',
+      () {
     TenantTime.setCompanyTimeZone('Asia/Karachi');
     TenantTime.setScreenTimeZone('Asia/Dubai');
     expect(TenantTime.resolve(null), 'Asia/Dubai');
@@ -42,7 +43,8 @@ void main() {
     expect(picked.isUtc, isTrue);
     expect(picked, tripUtc);
     expect(
-      TenantTime.fromWallTime(2026, 11, 24, hour: 1, minute: 15, zoneId: 'Asia/Dubai'),
+      TenantTime.fromWallTime(2026, 11, 24,
+          hour: 1, minute: 15, zoneId: 'Asia/Dubai'),
       tripUtc,
     );
   });

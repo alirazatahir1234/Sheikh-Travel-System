@@ -66,6 +66,58 @@ class AppNotification {
     return 'System';
   }
 
+  /// Alert-type rows mirror an incident the Alerts module tracks (SOS,
+  /// vehicle offline, escalations, fleet anomalies). They need someone to act,
+  /// not just to read, so the Notification Center keeps them apart from
+  /// plain informational notifications.
+  bool get isAlertType {
+    final t = type.toLowerCase();
+    final m = (module ?? '').toLowerCase();
+    // The reliable signal is a backend tag. Until GPS alerts carry
+    // module == 'Alerts' (or a referenceId pointing at the alert), match the
+    // event wording too, so a new driving-safety or security event (harsh
+    // braking, overspeed, geofence, tamper, power cut, crash, ...) does not
+    // leak into the notifications inbox as it did before.
+    if (t.contains('sos') || t == 'vehicleoffline') return true;
+    if (m.contains('sos') || m.contains('alert')) return true;
+    final text = '$title $message'.toLowerCase();
+    return kAlertEventPhrases.any(text.contains);
+  }
+
+  /// How urgent an alert-type row is. Plain notifications are [info].
+  NotificationSeverity get severity {
+    if (!isAlertType) return NotificationSeverity.info;
+    final text = '$title $message ${type.toLowerCase()}'.toLowerCase();
+    return kCriticalAlertPhrases.any(text.contains)
+        ? NotificationSeverity.critical
+        : NotificationSeverity.warning;
+  }
+
+  /// Ignition / ACC ON or OFF event — routine, high volume, so the feed
+  /// groups consecutive ones per vehicle.
+  bool get isIgnitionEvent {
+    if (isAlertType) return false;
+    return '$title $message'.toLowerCase().contains('ignition');
+  }
+
+  /// true = ignition ON, false = OFF, null when the row does not say.
+  bool? get ignitionOn {
+    if (!isIgnitionEvent) return null;
+    final s = '$title $message'.toLowerCase();
+    if (RegExp(r'ignition\s+on\b|turned\s+on\b').hasMatch(s)) return true;
+    if (RegExp(r'ignition\s+off\b|turned\s+off\b').hasMatch(s)) return false;
+    return null;
+  }
+
+  /// Plate / vehicle label named in the text ("Vehicle BWY 217: ..."), used
+  /// to group ignition events of the same vehicle.
+  String? get vehicleLabel {
+    final m = RegExp(r'Vehicle\s+([^:.]+?)\s*:').firstMatch(message) ??
+        RegExp(r'Vehicle\s+([^:.]+?)\s*:').firstMatch(title);
+    final v = m?.group(1)?.trim();
+    return (v == null || v.isEmpty) ? null : v;
+  }
+
   factory AppNotification.fromJson(Map<String, dynamic> json) {
     final typeRaw = json['type'];
     String typeName;
@@ -131,6 +183,72 @@ class AppNotification {
         _ => 'System',
       };
 }
+
+/// Event wording that marks a notification as an Alert (someone must act),
+/// kept separate from plain notifications. A stop-gap until the backend tags
+/// GPS alerts with module/referenceId; keep it broad but specific.
+const kAlertEventPhrases = <String>[
+  'escalation',
+  'fleet anomaly',
+  'offline',
+  'vehicle_offline',
+  'not reported gps',
+  'harsh brak',
+  'hard stop',
+  'harsh accel',
+  'rapid accel',
+  'harsh corner',
+  'overspeed',
+  'over speed',
+  'speeding',
+  'geofence',
+  'geo-fence',
+  'geo fence',
+  'tamper',
+  'device removed',
+  'gps unplug',
+  'power cut',
+  'power disconnect',
+  'main power',
+  'battery disconnect',
+  'unplug',
+  'crash',
+  'impact',
+  'collision',
+  'unauthorized',
+  'unauthorised',
+  'towing',
+  'tow detected',
+  'panic',
+  'sos',
+  'fatigue',
+  'drowsi',
+];
+
+/// Alert phrases that are immediate (critical). Everything else is a warning.
+const kCriticalAlertPhrases = <String>[
+  'sos',
+  'panic',
+  'crash',
+  'impact',
+  'collision',
+  'offline',
+  'vehicle_offline',
+  'not reported gps',
+  'escalation',
+  'tamper',
+  'power cut',
+  'power disconnect',
+  'battery disconnect',
+  'unplug',
+  'unauthorized',
+  'unauthorised',
+  'towing',
+  'tow detected',
+];
+
+/// Urgency of a Notification Center row.
+enum NotificationSeverity { critical, warning, info }
 
 class ForegroundBannerEvent {
   const ForegroundBannerEvent({

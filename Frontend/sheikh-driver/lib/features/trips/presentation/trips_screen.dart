@@ -99,8 +99,9 @@ class _TripsScreenState extends ConsumerState<TripsScreen> {
                 if (filtered.isEmpty) {
                   return SgEmptyState(
                     icon: Icons.route_outlined,
-                    title:
-                        _query.isEmpty ? context.l10n.noTripsYet : context.l10n.noMatchingTrips,
+                    title: _query.isEmpty
+                        ? context.l10n.noTripsYet
+                        : context.l10n.noMatchingTrips,
                     subtitle: _query.isEmpty
                         ? context.l10n.assignedTripsWillShowUpHere
                         : context.l10n.tryDifferentSearch,

@@ -45,8 +45,7 @@ class FleetReportRow {
       key: json['key'] as String? ?? '',
       label: json['label'] as String? ?? '',
       count: json['count'] as int? ?? 0,
-      totalValue: (json['totalValue'] as num? ?? 0)
-              .toDouble(),
+      totalValue: (json['totalValue'] as num? ?? 0).toDouble(),
       fields: fields,
     );
   }
@@ -93,8 +92,7 @@ class FleetReport {
               .map((e) => FleetReportRow.fromJson(Map<String, dynamic>.from(e)))
               .toList()
           : const [],
-      totalValue: (json['totalValue'] as num? ?? 0)
-              .toDouble(),
+      totalValue: (json['totalValue'] as num? ?? 0).toDouble(),
       summary: summary,
     );
   }

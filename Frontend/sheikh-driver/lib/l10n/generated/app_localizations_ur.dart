@@ -4509,4 +4509,521 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get stop => 'بند کریں';
+
+  @override
+  String get flLiveTrackingActive => 'لائیو ٹریکنگ فعال ہے';
+
+  @override
+  String get flLiveReconnecting => 'لائیو فیڈ دوبارہ جڑ رہی ہے';
+
+  @override
+  String flOnlineOfTotal(Object p0, Object p1) {
+    return '$p1 میں سے $p0 گاڑیاں آن لائن';
+  }
+
+  @override
+  String get flBadgeLive => 'لائیو';
+
+  @override
+  String get flBadgeSync => 'سنک';
+
+  @override
+  String flCriticalAlertsNeedAttention(Object p0) {
+    return '$p0 اہم الرٹس توجہ کے منتظر ہیں';
+  }
+
+  @override
+  String get flSearchHint => 'پلیٹ، ڈرائیور یا کمپنی تلاش کریں…';
+
+  @override
+  String flVehiclesCount(Object p0) {
+    return 'گاڑیاں · $p0';
+  }
+
+  @override
+  String flVehiclesFiltered(Object p0, Object p1) {
+    return 'گاڑیاں · $p1 میں سے $p0';
+  }
+
+  @override
+  String flSortLabel(Object p0) {
+    return 'ترتیب: $p0';
+  }
+
+  @override
+  String get flSortTitle => 'گاڑیوں کی ترتیب';
+
+  @override
+  String get flSortName => 'نام';
+
+  @override
+  String get flTrackLive => 'لائیو ٹریک کریں';
+
+  @override
+  String get flDetails => 'تفصیل';
+
+  @override
+  String flNotReportingSince(Object p0) {
+    return '$p0 سے رپورٹ نہیں ہو رہی';
+  }
+
+  @override
+  String get flNoTrackerInstalled => 'GPS ٹریکر نصب نہیں';
+
+  @override
+  String get flAwaitingFirstFix => 'ٹریکر نصب ہے · پہلے GPS سگنل کا انتظار';
+
+  @override
+  String get flNoGps => 'GPS نہیں';
+
+  @override
+  String get flLastGps => 'آخری GPS';
+
+  @override
+  String get flDeviceBattery => 'ڈیوائس بیٹری';
+
+  @override
+  String get flTodayDistance => 'آج · فاصلہ';
+
+  @override
+  String get flStops => 'سٹاپس';
+
+  @override
+  String get flDriveTime => 'ڈرائیونگ ٹائم';
+
+  @override
+  String get flRouteHistory => 'روٹ ہسٹری';
+
+  @override
+  String get flNoDriverPhone => 'ڈرائیور کا فون نمبر نہیں';
+
+  @override
+  String get flVehicleDetails => 'گاڑی کی تفصیل';
+
+  @override
+  String get flRecenter => 'گاڑی پر واپس جائیں';
+
+  @override
+  String get flStale => 'پرانا ڈیٹا';
+
+  @override
+  String get flNotifications => 'اطلاعات';
+
+  @override
+  String flSynced(Object p0) {
+    return 'سنک $p0';
+  }
+
+  @override
+  String get flOfflineHint =>
+      'لائیو پوزیشن نہیں — آخری معلوم مقام دکھایا جا رہا ہے';
+
+  @override
+  String get flNoPositionYet => 'اس گاڑی کی ابھی کوئی پوزیشن نہیں';
+
+  @override
+  String get flView => 'دیکھیں';
+
+  @override
+  String get ncTitle => 'نوٹیفکیشن سینٹر';
+
+  @override
+  String get ncToday => 'آج';
+
+  @override
+  String get ncEarlier => 'پہلے';
+
+  @override
+  String ncIgnition(Object p0) {
+    return 'اگنیشن $p0';
+  }
+
+  @override
+  String ncEventsGrouped(Object p0, Object p1) {
+    return '$p0 ایونٹس اکٹھے · $p1';
+  }
+
+  @override
+  String ncAlertsBanner(int p0) {
+    String _temp0 = intl.Intl.pluralLogic(
+      p0,
+      locale: localeName,
+      other: '$p0 الرٹس توجہ چاہتے ہیں',
+      one: '1 الرٹ توجہ چاہتا ہے',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ncAlertsBannerBody =>
+      'انہیں الرٹس میں تسلیم کریں تاکہ ایسکلیشن رک جائے۔';
+
+  @override
+  String get ncViewAlerts => 'الرٹس دیکھیں';
+
+  @override
+  String get ncCritical => 'سنگین';
+
+  @override
+  String get ncWarning => 'انتباہ';
+
+  @override
+  String get ncNothingInFilter => 'اس فلٹر میں کچھ نہیں';
+
+  @override
+  String get onboardingSkip => 'چھوڑیں';
+
+  @override
+  String get otpCodeSent => 'تصدیقی کوڈ بھیج دیا گیا';
+
+  @override
+  String get otpTitle => 'تصدیقی کوڈ';
+
+  @override
+  String get otpEnterCodeSentTo =>
+      'اس نمبر پر بھیجا گیا 6 ہندسوں کا کوڈ درج کریں';
+
+  @override
+  String get otpVerified => 'تصدیق ہو گئی';
+
+  @override
+  String get otpVerifyContinue => 'تصدیق کریں اور جاری رکھیں';
+
+  @override
+  String get otpNoCode => 'کوڈ نہیں ملا؟ ';
+
+  @override
+  String otpResendIn(int seconds) {
+    return '$seconds سیکنڈ میں دوبارہ بھیجیں';
+  }
+
+  @override
+  String get otpResendCode => 'کوڈ دوبارہ بھیجیں';
+
+  @override
+  String get otpEncrypted => 'اینڈ ٹو اینڈ انکرپٹڈ تصدیق';
+
+  @override
+  String get fuelNoReadings => 'ابھی تک ایندھن کی کوئی ریڈنگ نہیں۔';
+
+  @override
+  String get fuelNoRefills => 'ایندھن بھرنے کا کوئی واقعہ نہیں ملا۔';
+
+  @override
+  String get fuelCurrentLevel => 'موجودہ ایندھن کی سطح';
+
+  @override
+  String get fuelNoData => 'ایندھن کا کوئی ڈیٹا دستیاب نہیں۔';
+
+  @override
+  String get dashQuickFleetFilter => 'فلیٹ کا فوری فلٹر';
+
+  @override
+  String dashActivePercent(Object percent) {
+    return '$percent% فعال';
+  }
+
+  @override
+  String get earnWeekendBonusTitle => 'ویک اینڈ VIP شوفر بونس';
+
+  @override
+  String earnWeekendTripsOf(Object target) {
+    return ' / $target ویک اینڈ ٹرپس';
+  }
+
+  @override
+  String get payoutConfirmTitle => 'ادائیگی کی تصدیق کریں';
+
+  @override
+  String payoutConfirmBody(String amount, String bank, String iban) {
+    return 'PKR $amount $bank میں منتقل کریں؟\nاکاؤنٹ: $iban\n\nپروسیسنگ فیس: PKR 0.00 (مفت)';
+  }
+
+  @override
+  String get confirm => 'تصدیق کریں';
+
+  @override
+  String payoutDone(String amount, String bank) {
+    return 'PKR $amount $bank میں منتقل ہو گئے';
+  }
+
+  @override
+  String payoutFailed(String error) {
+    return 'ادائیگی ناکام: $error';
+  }
+
+  @override
+  String get payoutTitle => 'فوری ادائیگی';
+
+  @override
+  String get payoutRaastNetwork => 'SBP RAAST نیٹ ورک';
+
+  @override
+  String get payoutWalletTitle => 'فوری والٹ ادائیگی';
+
+  @override
+  String get payoutWalletBody =>
+      'آپ کے رجسٹرڈ بینک اکاؤنٹ میں براہِ راست ادائیگی، لیجر فوراً کلیئر۔';
+
+  @override
+  String get payoutAvailable => 'فوری نکلوانے کے لیے دستیاب';
+
+  @override
+  String payoutDailyCap(String amount) {
+    return 'روزانہ حد: PKR $amount';
+  }
+
+  @override
+  String get payoutTransferAmount => 'منتقلی کی رقم';
+
+  @override
+  String get payoutTransferTo => 'منتقل کریں بنام';
+
+  @override
+  String get payoutManageBanks => 'بینک منظم کریں';
+
+  @override
+  String get payoutLedgerSummary => 'ادائیگی لیجر خلاصہ';
+
+  @override
+  String get payoutNetCredited => 'کل جمع شدہ رقم';
+
+  @override
+  String get payoutEscrowNote =>
+      'کمرشل ٹرانسپورٹ ہدایت کے تحت SheikhGo فلیٹ ایسکرو کی ضمانت';
+
+  @override
+  String cargoSynced(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count آف لائن اپڈیٹس سنک ہو گئیں',
+      one: '1 آف لائن اپڈیٹ سنک ہو گئی',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cargoSyncFailed(String error) {
+    return 'آف لائن اپڈیٹس سنک نہیں ہو سکیں: $error';
+  }
+
+  @override
+  String get cargoIssuesTitle => 'آف لائن اپڈیٹس جن پر توجہ درکار ہے';
+
+  @override
+  String cargoReadQueueFailed(String error) {
+    return 'آف لائن اپڈیٹس پڑھی نہیں جا سکیں: $error';
+  }
+
+  @override
+  String get cargoAppTitle => 'CargoClear ERP';
+
+  @override
+  String cargoPendingOffline(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count آف لائن اپڈیٹس زیرِ التوا',
+      one: '1 آف لائن اپڈیٹ زیرِ التوا',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cargoQueuedTapToSync => 'ڈیوائس پر محفوظ — سنک کے لیے ٹیپ کریں';
+
+  @override
+  String cargoNeedsAttention(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count آف لائن اپڈیٹس پر توجہ درکار ہے',
+      one: '1 آف لائن اپڈیٹ پر توجہ درکار ہے',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cargoQueueFailed => 'آف لائن قطار پر کارروائی نہیں ہو سکی';
+
+  @override
+  String get cargoNoShipments => 'کوئی شپمنٹ دستیاب نہیں۔';
+
+  @override
+  String get cargoDetailLoadFailed => 'شپمنٹ کی تفصیلات لوڈ نہیں ہو سکیں۔';
+
+  @override
+  String get cargoOrigin => 'روانگی';
+
+  @override
+  String cargoRouteSummary(
+      String mode, String origin, String destination, String reference) {
+    return '$mode · $origin → $destination\nحوالہ: $reference';
+  }
+
+  @override
+  String get cargoUpdateStatusTitle => 'اسٹیٹس اپڈیٹ کریں (آف لائن بھی)';
+
+  @override
+  String get cargoSubmitUpdate => 'اپڈیٹ جمع کریں';
+
+  @override
+  String get cargoTrackingTimeline => 'ٹریکنگ ٹائم لائن';
+
+  @override
+  String get safetyTitle => 'حفاظت اور تھکاوٹ';
+
+  @override
+  String get safetyExecIndex => 'ایگزیکٹو سیفٹی انڈیکس';
+
+  @override
+  String safetyOverall(Object score) {
+    return 'مجموعی کارکردگی $score';
+  }
+
+  @override
+  String get safetyPartialData => 'اس مدت کے لیے ٹیلی میٹکس ڈیٹا نامکمل ہے۔';
+
+  @override
+  String get safetyNotOnShift =>
+      'آپ شفٹ پر نہیں ہیں۔ ڈیوٹی کے گھنٹے ٹریک کرنے کے لیے حاضری سے کلاک اِن کریں۔';
+
+  @override
+  String get safetyHoursToday => 'آج شفٹ کے گھنٹے';
+
+  @override
+  String get safetyCameraTitle => 'کیمرا تھکاوٹ مانیٹر';
+
+  @override
+  String get safetyCameraBody =>
+      'تجرباتی۔ پارکنگ یا ٹرپ کے دوران آنکھوں کے بند ہونے پر نظر رکھتا ہے اور ڈسپیچ کو چیک بھیجتا ہے۔';
+
+  @override
+  String get safetyDispatchWaiting =>
+      'ڈسپیچ آپ کی تصدیق کا منتظر ہے۔ جواب دینے کے لیے ٹیپ کریں۔';
+
+  @override
+  String historyPdfFailed(String error) {
+    return 'PDF نہیں بن سکی: $error';
+  }
+
+  @override
+  String get historyShareTripLink => 'ٹرپ کا لنک شیئر کریں';
+
+  @override
+  String get historyTripReportPdfMenu => 'ٹرپ رپورٹ (PDF)';
+
+  @override
+  String get historyTripReportPdf => 'ٹرپ رپورٹ PDF';
+
+  @override
+  String playbackSpeedLimit(String kmh) {
+    return 'حد $kmh';
+  }
+
+  @override
+  String get gaQueuedSubmitted => 'آف لائن محفوظ چوری کی رپورٹیں جمع ہو گئیں۔';
+
+  @override
+  String get gaMarkedAuthorized =>
+      'مجاز کے طور پر نشان زد۔ مزید کوئی کارروائی نہیں ہو گی۔';
+
+  @override
+  String get gaConfirmFailed => 'تصدیق نہیں ہو سکی۔ دوبارہ کوشش کریں۔';
+
+  @override
+  String get gaArmingFailed => 'گاڑی کی حفاظتی حالت اپڈیٹ نہیں ہو سکی۔';
+
+  @override
+  String gaEmergencyContactsTitle(String plate) {
+    return 'ہنگامی رابطے · $plate';
+  }
+
+  @override
+  String get gaNoContacts => 'ابھی تک کوئی ہنگامی رابطہ شامل نہیں کیا گیا۔';
+
+  @override
+  String get gaIncludeVoiceCall =>
+      'خطرہ بڑھنے پر خودکار وائس کال بھی شامل کریں';
+
+  @override
+  String get gaAddContact => 'رابطہ شامل کریں';
+
+  @override
+  String get gaPrefsTitle => 'گارڈین الرٹ ترجیحات اور رضامندی';
+
+  @override
+  String get gaSmsAlerts => 'SMS الرٹس';
+
+  @override
+  String get gaWhatsAppAlerts => 'واٹس ایپ الرٹس';
+
+  @override
+  String get gaVoiceConsent => 'خودکار سیکیورٹی وائس کال کی رضامندی';
+
+  @override
+  String get gaVoiceConsentBody =>
+      'سنگین الرٹس پر خودکار انٹرایکٹو وائس کالز وصول کرنے کے لیے ضروری ہے۔';
+
+  @override
+  String get gaPrefsSaved => 'گارڈین الرٹ ترجیحات محفوظ ہو گئیں۔';
+
+  @override
+  String get gaSavePrefs => 'ترجیحات محفوظ کریں';
+
+  @override
+  String get gaReportStolenTitle => 'گاڑی چوری کی رپورٹ کریں؟';
+
+  @override
+  String gaReportStolenBody(String plate) {
+    return 'اس سے $plate کے لیے ہنگامی چوری کا واقعہ درج ہو گا۔ سیکیورٹی سینٹر اور آپ کے ہنگامی رابطوں کو اطلاع دی جائے گی۔\n\nپولیس سے رابطہ کریں۔ چوروں کا پیچھا کرنے یا انہیں خود روکنے کی کوشش نہ کریں۔';
+  }
+
+  @override
+  String get gaReportStolen => 'چوری کی رپورٹ کریں';
+
+  @override
+  String gaTheftOpened(String plate) {
+    return '$plate کے لیے چوری کا واقعہ درج ہو گیا۔';
+  }
+
+  @override
+  String gaTheftQueuedOffline(String plate) {
+    return 'نیٹ ورک نہیں: $plate کی چوری کی رپورٹ آف لائن محفوظ ہے اور خود بخود جمع ہو جائے گی۔';
+  }
+
+  @override
+  String get gaTitle => 'گارڈین AI';
+
+  @override
+  String gaQueuedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'چوری کی $count رپورٹیں آف لائن محفوظ',
+      one: 'چوری کی 1 رپورٹ آف لائن محفوظ',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get gaPullToRetry => 'ابھی دوبارہ جمع کرنے کے لیے نیچے کھینچیں۔';
+
+  @override
+  String get gaNoActiveAlerts => 'کوئی فعال سیکیورٹی الرٹ نہیں۔';
+
+  @override
+  String gaAlertPlateRisk(String plate, Object score) {
+    return '$plate · خطرہ $score/100';
+  }
+
+  @override
+  String get gaThisWasMe => 'یہ میں تھا';
+
+  @override
+  String get gaContacts => 'رابطے';
+
+  @override
+  String get gaReportStolenButton => 'گاڑی چوری کی رپورٹ کریں';
 }

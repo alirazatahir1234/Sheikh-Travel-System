@@ -166,6 +166,7 @@ AiMetricExtraction extractAiMetrics(String content) {
     ));
   }
   if (metrics.length < 3) return AiMetricExtraction(const [], content);
-  final remainder = rest.join('\n').replaceAll(RegExp(r'\n{3,}'), '\n\n').trim();
+  final remainder =
+      rest.join('\n').replaceAll(RegExp(r'\n{3,}'), '\n\n').trim();
   return AiMetricExtraction(metrics, remainder);
 }

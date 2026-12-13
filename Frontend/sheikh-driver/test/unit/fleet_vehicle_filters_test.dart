@@ -3,7 +3,8 @@ import 'package:sheikh_go_driver/features/fleet/domain/fleet_models.dart';
 import 'package:sheikh_go_driver/features/fleet/domain/fleet_status.dart';
 import 'package:sheikh_go_driver/features/fleet/presentation/fleet_vehicle_filters.dart';
 
-FleetVehicleLocation _v(int id, FleetTrackStatus status) => FleetVehicleLocation(
+FleetVehicleLocation _v(int id, FleetTrackStatus status) =>
+    FleetVehicleLocation(
       vehicleId: id,
       vehicleName: 'V$id',
       registrationNumber: 'REG-$id',

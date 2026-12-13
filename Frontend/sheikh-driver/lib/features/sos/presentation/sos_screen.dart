@@ -121,7 +121,8 @@ class _SosScreenState extends ConsumerState<SosScreen> {
       if (!mounted) return;
       setState(() {
         _sending = false;
-        _error = context.l10n.sosCouldNotReachServerCall(ErrorHandler.message(e));
+        _error =
+            context.l10n.sosCouldNotReachServerCall(ErrorHandler.message(e));
       });
     }
   }

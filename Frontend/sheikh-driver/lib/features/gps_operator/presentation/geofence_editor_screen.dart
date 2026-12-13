@@ -497,7 +497,8 @@ class _GeofenceEditorScreenState extends ConsumerState<GeofenceEditorScreen> {
                           child: Text(trUi(context.l10n, c)),
                         ),
                     ],
-                    onChanged: (v) => setState(() => _category = v ?? _category),
+                    onChanged: (v) =>
+                        setState(() => _category = v ?? _category),
                   ),
                   const SizedBox(height: 12),
                   ListTile(
@@ -609,11 +610,14 @@ class _VehiclePickerState extends State<_VehiclePicker> {
                   ),
                 ),
                 TextButton(
-                  onPressed: () => setState(() => rows.length == _selected.length
-                      ? _selected.clear()
-                      : _selected.addAll(rows.map((v) => v.vehicleId))),
+                  onPressed: () => setState(() =>
+                      rows.length == _selected.length
+                          ? _selected.clear()
+                          : _selected.addAll(rows.map((v) => v.vehicleId))),
                   child: Text(
-                    rows.length == _selected.length ? context.l10n.clear : context.l10n.selectAll,
+                    rows.length == _selected.length
+                        ? context.l10n.clear
+                        : context.l10n.selectAll,
                   ),
                 ),
                 FilledButton(

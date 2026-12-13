@@ -41,8 +41,7 @@ class GpsTripSummary {
     }
 
     return GpsTripSummary(
-      tripKey: json['tripKey']?.toString() ??
-          json['id']?.toString() ?? '',
+      tripKey: json['tripKey']?.toString() ?? json['id']?.toString() ?? '',
       vehicleId: (json['vehicleId'] as num?)?.toInt() ?? 0,
       vehicleName: json['vehicleName'] as String? ??
           json['plateNumber'] as String? ??
@@ -52,8 +51,7 @@ class GpsTripSummary {
       distanceKm: (json['distanceKm'] as num?)?.toDouble(),
       maxSpeedKmh: (json['maxSpeedKmh'] as num?)?.toDouble(),
       avgSpeedKmh: (json['avgSpeedKmh'] as num?)?.toDouble(),
-      durationMinutes: (json['durationMinutes'] as num?)
-              ?.toInt(),
+      durationMinutes: (json['durationMinutes'] as num?)?.toInt(),
     );
   }
 }
@@ -82,8 +80,8 @@ class _GpsTripsScreenState extends ConsumerState<GpsTripsScreen> {
     final now = DateTime.now();
     switch (_range) {
       case 'yesterday':
-        final start = TenantTime.dayBoundsUtc(now).$1
-            .subtract(const Duration(days: 1));
+        final start =
+            TenantTime.dayBoundsUtc(now).$1.subtract(const Duration(days: 1));
         return (start, start.add(const Duration(days: 1)));
       case 'week':
         return (now.subtract(const Duration(days: 7)), now);
@@ -178,8 +176,7 @@ class _GpsTripsScreenState extends ConsumerState<GpsTripsScreen> {
                         ? SgEmptyState(
                             icon: Icons.route_outlined,
                             title: context.l10n.noGpsTripsInThisRange,
-                            subtitle:
-                                context.l10n.selectAnotherDateRangeOrPull,
+                            subtitle: context.l10n.selectAnotherDateRangeOrPull,
                           )
                         : RefreshIndicator(
                             onRefresh: _load,
@@ -222,7 +219,8 @@ class _GpsTripsScreenState extends ConsumerState<GpsTripsScreen> {
                                       Text(
                                         [
                                           if (t.startAt != null)
-                                            df.format(TenantTime.inZone(t.startAt!)),
+                                            df.format(
+                                                TenantTime.inZone(t.startAt!)),
                                           if (t.endAt != null)
                                             '→ ${df.format(TenantTime.inZone(t.endAt!))}',
                                         ].join(' '),
@@ -237,15 +235,18 @@ class _GpsTripsScreenState extends ConsumerState<GpsTripsScreen> {
                                         children: [
                                           if (t.distanceKm != null)
                                             Text(
-                                              context.l10n.km2(t.distanceKm!.toStringAsFixed(1)),
+                                              context.l10n.km2(t.distanceKm!
+                                                  .toStringAsFixed(1)),
                                               style: const TextStyle(
                                                   fontWeight: FontWeight.w600),
                                             ),
                                           if (t.durationMinutes != null)
-                                            Text(context.l10n.min(t.durationMinutes ?? 0)),
+                                            Text(context.l10n
+                                                .min(t.durationMinutes ?? 0)),
                                           if (t.maxSpeedKmh != null)
                                             Text(
-                                              context.l10n.maxKmH(t.maxSpeedKmh!.toStringAsFixed(0)),
+                                              context.l10n.maxKmH(t.maxSpeedKmh!
+                                                  .toStringAsFixed(0)),
                                             ),
                                         ],
                                       ),

@@ -40,7 +40,10 @@ class PlaybackMapFabs extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              _MapFab(icon: Icons.add, tooltip: context.l10n.zoomIn, onPressed: onZoomIn),
+              _MapFab(
+                  icon: Icons.add,
+                  tooltip: context.l10n.zoomIn,
+                  onPressed: onZoomIn),
               const SizedBox(height: 10),
               _MapFab(
                 icon: Icons.remove,

@@ -354,7 +354,8 @@ class _VehicleCommandsScreenState extends ConsumerState<VehicleCommandsScreen> {
         if (!ok) {
           if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Authentication cancelled — command not sent')),
+            const SnackBar(
+                content: Text('Authentication cancelled — command not sent')),
           );
           return;
         }
@@ -576,9 +577,7 @@ class _VehicleCommandsScreenState extends ConsumerState<VehicleCommandsScreen> {
     final session = ref.watch(fleetSessionProvider);
     final isSuperAdmin = session?.canUseGpsCommands ?? false;
     final hub = ref.watch(fleetHubProvider).valueOrNull;
-    final vehicle = hub?.locations
-        .cast<FleetVehicleLocation?>()
-        .firstWhere(
+    final vehicle = hub?.locations.cast<FleetVehicleLocation?>().firstWhere(
           (v) => v?.vehicleId == widget.vehicleId,
           orElse: () => null,
         );
@@ -587,8 +586,7 @@ class _VehicleCommandsScreenState extends ConsumerState<VehicleCommandsScreen> {
         ? vehicle!.registrationNumber
         : (vehicle?.vehicleName ?? 'Vehicle #${widget.vehicleId}');
     final modelLine = [
-      if (vehicle?.vehicleName != null &&
-          vehicle!.vehicleName != plate)
+      if (vehicle?.vehicleName != null && vehicle!.vehicleName != plate)
         vehicle.vehicleName,
       if (vehicle?.vehicleType != null && vehicle!.vehicleType!.isNotEmpty)
         vehicle.vehicleType,
@@ -715,7 +713,9 @@ class _VehicleCommandsScreenState extends ConsumerState<VehicleCommandsScreen> {
                                         () => _showAllRecent = !_showAllRecent,
                                       ),
                                       child: Text(
-                                        _showAllRecent ? 'Show Less' : 'View All',
+                                        _showAllRecent
+                                            ? 'Show Less'
+                                            : 'View All',
                                         style: const TextStyle(
                                           color: AppColors.primary,
                                           fontWeight: FontWeight.w700,
@@ -994,9 +994,7 @@ class _CategoryChips extends StatelessWidget {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(999),
                   border: Border.all(
-                    color: active
-                        ? AppColors.primary
-                        : const Color(0xFFE2E8F0),
+                    color: active ? AppColors.primary : const Color(0xFFE2E8F0),
                   ),
                 ),
                 child: Row(
@@ -1076,8 +1074,7 @@ class _CommandGrid extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         const gap = 10.0;
-        final cardW =
-            (constraints.maxWidth - gap * (columns - 1)) / columns;
+        final cardW = (constraints.maxWidth - gap * (columns - 1)) / columns;
         return Wrap(
           spacing: gap,
           runSpacing: gap,

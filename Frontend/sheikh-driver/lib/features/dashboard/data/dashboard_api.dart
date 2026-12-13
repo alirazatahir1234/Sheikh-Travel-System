@@ -529,9 +529,8 @@ class DashboardApi {
     );
     final body = res.data;
     ApiResponseParser.ensureSuccess(body);
-    final events = ApiResponseParser.pagedItems(body)
-        .map(GpsAlertEvent.fromJson)
-        .toList();
+    final events =
+        ApiResponseParser.pagedItems(body).map(GpsAlertEvent.fromJson).toList();
     events.sort((a, b) => b.timestamp.compareTo(a.timestamp));
     return events.take(20).toList();
   }
@@ -581,7 +580,9 @@ class DashboardApi {
 
     final total = gps.totalVehicles > 0
         ? gps.totalVehicles
-        : (hasGpsPayload ? 0 : (fleet.totalVehicles < 0 ? 0 : fleet.totalVehicles));
+        : (hasGpsPayload
+            ? 0
+            : (fleet.totalVehicles < 0 ? 0 : fleet.totalVehicles));
 
     if (!hasGpsPayload) {
       return GpsFleetStatusKpis(
@@ -826,19 +827,15 @@ class DashboardApi {
       final items = ApiResponseParser.pagedItems(res.data);
       return items
           .where((raw) {
-            final n =
-                (raw['bookingNumber'] ?? '').toString();
-            final c =
-                (raw['customerName'] ?? '').toString();
+            final n = (raw['bookingNumber'] ?? '').toString();
+            final c = (raw['customerName'] ?? '').toString();
             return n.toLowerCase().contains(lq) || c.toLowerCase().contains(lq);
           })
           .take(10)
           .map((raw) {
             final id = raw['id'] as int? ?? 0;
-            final n =
-                (raw['bookingNumber'] ?? 'Booking').toString();
-            final c =
-                (raw['customerName'] ?? '').toString();
+            final n = (raw['bookingNumber'] ?? 'Booking').toString();
+            final c = (raw['customerName'] ?? '').toString();
             return DashboardSearchHit(
               kind: 'booking',
               title: n,
@@ -1249,7 +1246,8 @@ class DashboardApi {
   Future<void> setStatus(String status) async {
     final session = _session();
     if (session != null && !session.isDriverOnly) return;
-    await _dio.post<dynamic>(ApiEndpoints.driverStatus, data: {'status': status});
+    await _dio
+        .post<dynamic>(ApiEndpoints.driverStatus, data: {'status': status});
   }
 
   Future<T> _safeTagged<T>(

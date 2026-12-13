@@ -55,7 +55,8 @@ class _FleetAssignmentsScreenState
     if (!canAssign) return;
 
     if (!vehicle.isAssignableForDriver) {
-      final reason = vehicle.assignBlockReason ?? context.l10n.vehicleCannotBeAssigned;
+      final reason =
+          vehicle.assignBlockReason ?? context.l10n.vehicleCannotBeAssigned;
       if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(reason)));
@@ -83,7 +84,8 @@ class _FleetAssignmentsScreenState
         builder: (ctx) => AlertDialog(
           title: Text(context.l10n.reassignVehicle),
           content: Text(
-            context.l10n.isAssignedToContinueAndTransfer(vehicle.name, assignee),
+            context.l10n
+                .isAssignedToContinueAndTransfer(vehicle.name, assignee),
           ),
           actions: [
             TextButton(
@@ -130,7 +132,8 @@ class _FleetAssignmentsScreenState
       builder: (ctx) => AlertDialog(
         title: Text(context.l10n.unassignDriver),
         content: Text(
-          context.l10n.willBeRemovedFrom(vehicle.driverName ?? context.l10n.thisDriver, vehicle.name),
+          context.l10n.willBeRemovedFrom(
+              vehicle.driverName ?? context.l10n.thisDriver, vehicle.name),
         ),
         actions: [
           TextButton(
@@ -243,7 +246,8 @@ class _FleetAssignmentsScreenState
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          context.l10n.assignedOpen(assignedCount, unassignedCount),
+                          context.l10n
+                              .assignedOpen(assignedCount, unassignedCount),
                           style: TextStyle(
                             fontSize: 13,
                             color: p.textSecondary,
@@ -262,8 +266,10 @@ class _FleetAssignmentsScreenState
                               ChoiceChip(
                                 label: Text(switch (f) {
                                   _AssignBoardFilter.all => context.l10n.all,
-                                  _AssignBoardFilter.unassigned => context.l10n.open,
-                                  _AssignBoardFilter.assigned => context.l10n.assigned,
+                                  _AssignBoardFilter.unassigned =>
+                                    context.l10n.open,
+                                  _AssignBoardFilter.assigned =>
+                                    context.l10n.assigned,
                                 }),
                                 selected: _filter == f,
                                 onSelected: (_) => setState(() => _filter = f),
@@ -340,7 +346,8 @@ class _FleetAssignmentsScreenState
                               const SizedBox(height: 10),
                               Text(
                                 v.hasAssignee
-                                    ? context.l10n.driver3(v.driverName ?? context.l10n.assigned)
+                                    ? context.l10n.driver3(
+                                        v.driverName ?? context.l10n.assigned)
                                     : context.l10n.driverUnassigned2,
                                 style: TextStyle(
                                   fontSize: 13,
@@ -384,7 +391,9 @@ class _FleetAssignmentsScreenState
                                                 size: 18,
                                               ),
                                         label: Text(
-                                          v.hasAssignee ? context.l10n.reassign : context.l10n.assign,
+                                          v.hasAssignee
+                                              ? context.l10n.reassign
+                                              : context.l10n.assign,
                                         ),
                                       ),
                                     ),

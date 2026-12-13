@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/app_brand.dart';
 import '../../../core/constants/app_theme.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// OTP verification screen — matches Stitch Teal Velocity design.
 /// Used for MFA after login, phone verification, and password reset.
@@ -75,11 +76,9 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
     });
   }
 
-  String get _otpValue =>
-      _controllers.map((c) => c.text).join();
+  String get _otpValue => _controllers.map((c) => c.text).join();
 
-  bool get _isComplete =>
-      _otpValue.length == _otpLength;
+  bool get _isComplete => _otpValue.length == _otpLength;
 
   Future<void> _verify() async {
     if (!_isComplete || _loading) return;
@@ -129,7 +128,7 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Verification code sent'),
+          content: Text(context.l10n.otpCodeSent),
           backgroundColor: AppColors.success,
         ),
       );
@@ -198,7 +197,7 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
 
               // Title
               Text(
-                'Verification Code',
+                context.l10n.otpTitle,
                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                       color: p.textPrimary,
                       fontWeight: FontWeight.w800,
@@ -206,7 +205,7 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                'Enter the 6-digit code sent to',
+                context.l10n.otpEnterCodeSentTo,
                 style: TextStyle(
                   fontSize: 14,
                   color: p.textSecondary,
@@ -254,9 +253,7 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                         style: TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.w800,
-                          color: _verified
-                              ? AppColors.success
-                              : p.textPrimary,
+                          color: _verified ? AppColors.success : p.textPrimary,
                         ),
                         decoration: InputDecoration(
                           counterText: '',
@@ -340,10 +337,11 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(Icons.check_circle, color: AppColors.success, size: 20),
+                    Icon(Icons.check_circle,
+                        color: AppColors.success, size: 20),
                     const SizedBox(width: 6),
                     Text(
-                      'Verified',
+                      context.l10n.otpVerified,
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
@@ -381,9 +379,9 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                                 AlwaysStoppedAnimation<Color>(Colors.white),
                           ),
                         )
-                      : const Text(
-                          'Verify & Continue',
-                          style: TextStyle(
+                      : Text(
+                          context.l10n.otpVerifyContinue,
+                          style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
                           ),
@@ -398,7 +396,7 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Text(
-                    "Didn't receive the code? ",
+                    context.l10n.otpNoCode,
                     style: TextStyle(
                       fontSize: 13,
                       color: p.textSecondary,
@@ -406,7 +404,7 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                   ),
                   if (_resendTimer > 0)
                     Text(
-                      'Resend in ${_resendTimer}s',
+                      context.l10n.otpResendIn(_resendTimer),
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
@@ -417,7 +415,7 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                     GestureDetector(
                       onTap: _resendCode,
                       child: Text(
-                        'Resend Code',
+                        context.l10n.otpResendCode,
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
@@ -447,7 +445,7 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'End-to-end encrypted verification',
+                        context.l10n.otpEncrypted,
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w500,

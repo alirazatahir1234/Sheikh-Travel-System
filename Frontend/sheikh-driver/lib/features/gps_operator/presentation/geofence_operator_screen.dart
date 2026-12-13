@@ -111,7 +111,8 @@ class _GeofenceOperatorScreenState
 
   Future<void> _openEditor([GpsGeofenceItem? existing]) async {
     final saved = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => GeofenceEditorScreen(existing: existing)),
+      MaterialPageRoute(
+          builder: (_) => GeofenceEditorScreen(existing: existing)),
     );
     if (saved == true) unawaited(_load());
   }
@@ -174,7 +175,9 @@ class _GeofenceOperatorScreenState
         actions: [
           if (_disabledMessage == null)
             IconButton(
-              tooltip: _view == _ZoneView.list ? context.l10n.mapView : context.l10n.listView,
+              tooltip: _view == _ZoneView.list
+                  ? context.l10n.mapView
+                  : context.l10n.listView,
               onPressed: () => setState(() => _view =
                   _view == _ZoneView.list ? _ZoneView.map : _ZoneView.list),
               icon: Icon(
@@ -285,7 +288,8 @@ class _GeofenceOperatorScreenState
                     border: const OutlineInputBorder(),
                   ),
                   items: [
-                    DropdownMenuItem(value: null, child: Text(context.l10n.all)),
+                    DropdownMenuItem(
+                        value: null, child: Text(context.l10n.all)),
                     ...vehicles.map(
                       (v) => DropdownMenuItem(
                         value: v.vehicleId,
@@ -310,14 +314,21 @@ class _GeofenceOperatorScreenState
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                chip<String?>(context.l10n.allShapes, null, _areaType, (v) => _areaType = v),
-                chip<String?>(context.l10n.circle, 'circle', _areaType, (v) => _areaType = v),
-                chip<String?>(context.l10n.polygon, 'polygon', _areaType, (v) => _areaType = v),
-                chip<String?>(context.l10n.rectangle, 'rectangle', _areaType, (v) => _areaType = v),
+                chip<String?>(context.l10n.allShapes, null, _areaType,
+                    (v) => _areaType = v),
+                chip<String?>(context.l10n.circle, 'circle', _areaType,
+                    (v) => _areaType = v),
+                chip<String?>(context.l10n.polygon, 'polygon', _areaType,
+                    (v) => _areaType = v),
+                chip<String?>(context.l10n.rectangle, 'rectangle', _areaType,
+                    (v) => _areaType = v),
                 const SizedBox(width: 8),
-                chip<bool?>(context.l10n.anyStatus, null, _isActive, (v) => _isActive = v),
-                chip<bool?>(context.l10n.active, true, _isActive, (v) => _isActive = v),
-                chip<bool?>(context.l10n.inactive, false, _isActive, (v) => _isActive = v),
+                chip<bool?>(context.l10n.anyStatus, null, _isActive,
+                    (v) => _isActive = v),
+                chip<bool?>(
+                    context.l10n.active, true, _isActive, (v) => _isActive = v),
+                chip<bool?>(context.l10n.inactive, false, _isActive,
+                    (v) => _isActive = v),
               ],
             ),
           ),
@@ -516,7 +527,8 @@ class _GeofenceOperatorScreenState
       fences: _rows.where((g) => g.isActive).toList(),
     );
     if (nearest == null) return context.l10n.notInsideAnyZone(fresh);
-    return context.l10n.notInsideAnyZoneNearestCircle(nearest.name, nearest.distanceMeters.toStringAsFixed(0), fresh);
+    return context.l10n.notInsideAnyZoneNearestCircle(
+        nearest.name, nearest.distanceMeters.toStringAsFixed(0), fresh);
   }
 }
 

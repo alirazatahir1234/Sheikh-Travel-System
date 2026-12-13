@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../../../core/constants/app_theme.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../domain/fleet_models.dart';
@@ -15,7 +18,9 @@ Color fleetStatusColor(FleetTrackStatus status) => switch (status) {
       FleetTrackStatus.unknown => const Color(0xFF64748B),
     };
 
-/// Connection (Online/Offline[/Unknown]) + activity — always reconciles with list.
+/// Live-map status filters: one scrollable pill row (All / Online / Moving /
+/// Idle / Parked / Offline [/ Unknown / SOS]) — counts always reconcile with
+/// the roster rows; tap filters, tap again clears.
 class FleetKpiStrip extends StatelessWidget {
   const FleetKpiStrip({
     super.key,
@@ -31,29 +36,26 @@ class FleetKpiStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final connection = <_KpiChipData>[
+    final chips = <_KpiChipData>[
+      if (kpis.sos > 0)
+        _KpiChipData(
+          'SOS',
+          kpis.sos,
+          FleetStatusFilterOption.online,
+          fleetStatusColor(FleetTrackStatus.sos),
+        ),
+      _KpiChipData(
+        l10n.all,
+        kpis.totalVehicles,
+        FleetStatusFilterOption.all,
+        const Color(0xFF0F172A),
+      ),
       _KpiChipData(
         l10n.online,
         kpis.online,
         FleetStatusFilterOption.online,
         const Color(0xFF16A34A),
       ),
-      _KpiChipData(
-        l10n.offline,
-        kpis.offline,
-        FleetStatusFilterOption.offline,
-        fleetStatusColor(FleetTrackStatus.offline),
-      ),
-      if (kpis.neverSeen > 0)
-        _KpiChipData(
-          l10n.neverSeen,
-          kpis.neverSeen,
-          FleetStatusFilterOption.offline,
-          fleetStatusColor(FleetTrackStatus.neverSeen),
-        ),
-    ];
-
-    final activity = <_KpiChipData>[
       _KpiChipData(
         l10n.moving,
         kpis.moving,
@@ -72,8 +74,13 @@ class FleetKpiStrip extends StatelessWidget {
         FleetStatusFilterOption.parked,
         fleetStatusColor(FleetTrackStatus.parked),
       ),
-      // Online but no ignition reading / invalid fix — without this chip the
-      // activity row would not add up to Online.
+      // Never-seen folds into Offline so the row always sums to All.
+      _KpiChipData(
+        l10n.offline,
+        kpis.offline + kpis.neverSeen,
+        FleetStatusFilterOption.offline,
+        fleetStatusColor(FleetTrackStatus.offline),
+      ),
       if (kpis.unknown > 0)
         _KpiChipData(
           l10n.unknown,
@@ -83,83 +90,21 @@ class FleetKpiStrip extends StatelessWidget {
         ),
     ];
 
-    return Padding(
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          const _KpiSectionLabel('Connection'),
-          const SizedBox(height: 6),
-          _KpiRow(chips: connection, selected: selected, onSelect: onSelect),
-          const SizedBox(height: 10),
-          const _KpiSectionLabel('Activity (online vehicles)'),
-          const SizedBox(height: 6),
-          _KpiRow(chips: activity, selected: selected, onSelect: onSelect),
-          if (kpis.sos > 0) ...[
-            const SizedBox(height: 10),
-            _KpiRow(
-              chips: [
-                _KpiChipData(
-                  'SOS',
-                  kpis.sos,
-                  FleetStatusFilterOption.online,
-                  fleetStatusColor(FleetTrackStatus.sos),
-                ),
-              ],
-              selected: selected,
-              onSelect: onSelect,
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _KpiSectionLabel extends StatelessWidget {
-  const _KpiSectionLabel(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: TextStyle(
-        fontSize: 11,
-        fontWeight: FontWeight.w700,
-        color: context.sg.textMuted,
-        letterSpacing: 0.2,
-      ),
-    );
-  }
-}
-
-class _KpiRow extends StatelessWidget {
-  const _KpiRow({
-    required this.chips,
-    required this.selected,
-    required this.onSelect,
-  });
-
-  final List<_KpiChipData> chips;
-  final FleetStatusFilterOption selected;
-  final ValueChanged<FleetStatusFilterOption> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        for (var i = 0; i < chips.length; i++) ...[
-          if (i > 0) const SizedBox(width: 8),
-          Expanded(
-            child: _KpiChip(
+          for (var i = 0; i < chips.length; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            _KpiChip(
               data: chips[i],
               active: chips[i].filter == selected,
               onTap: () => onSelect(chips[i].filter),
             ),
-          ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }
@@ -177,49 +122,61 @@ class _KpiChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(AppRadii.md),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-        decoration: BoxDecoration(
-          color: active
-              ? data.color.withValues(alpha: 0.14)
-              : context.sg.card,
-          borderRadius: BorderRadius.circular(AppRadii.md),
-          border: Border.all(
-            color:
-                active ? data.color.withValues(alpha: 0.45) : context.sg.border,
+    final sg = context.sg;
+    final bg = active ? sg.textPrimary : sg.card;
+    final fg = active ? sg.card : sg.textSecondary;
+    return Material(
+      color: bg,
+      shape: StadiumBorder(
+        side: BorderSide(color: active ? sg.textPrimary : sg.border),
+      ),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: () {
+          // Immediate feedback: taps were previously easy to miss.
+          unawaited(HapticFeedback.selectionClick());
+          onTap();
+        },
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: data.color,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  data.label,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    height: 1.15,
+                    color: fg,
+                    fontFamily: 'PlusJakartaSans',
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  '${data.value}',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    height: 1.15,
+                    color: active ? sg.card : data.color,
+                    fontFamily: 'PlusJakartaSans',
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '${data.value}',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                height: 1.15,
-                color: data.color,
-                fontFamily: 'PlusJakartaSans',
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              data.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                height: 1.15,
-                color: context.sg.textSecondary,
-                fontFamily: 'PlusJakartaSans',
-              ),
-            ),
-          ],
         ),
       ),
     );

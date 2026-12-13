@@ -14,6 +14,7 @@ class PlaybackEventFilters extends StatelessWidget {
       TripEventFilter.all,
       TripEventFilter.stops,
       TripEventFilter.overspeed,
+      TripEventFilter.harsh,
       TripEventFilter.ignition,
       TripEventFilter.fuel,
       TripEventFilter.sos,
@@ -32,6 +33,7 @@ class PlaybackEventFilters extends StatelessWidget {
         TripEventFilter.sos => 'SOS',
         TripEventFilter.ignition => L10n.current.ignition,
         TripEventFilter.geofence => L10n.current.geofence2,
+        TripEventFilter.harsh => 'Harsh driving',
       };
 
   @override

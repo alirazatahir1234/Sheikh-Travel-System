@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/api/api_response.dart';
 import '../../../core/api/dio_client.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../auth/domain/auth_models.dart';
 import '../data/guardian_offline_theft_queue.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// SheikhGo Guardian AI — vehicle security status, arm/disarm, schedules,
 /// emergency contacts, notification preferences/voice consent, active alerts,
@@ -47,10 +49,7 @@ class _GuardianAiScreenState extends ConsumerState<GuardianAiScreen> {
     await _loadData();
   }
 
-  static dynamic _unwrap(dynamic body) =>
-      (body is Map && (body.containsKey('data') || body.containsKey('Data')))
-          ? (body['data'] ?? body['Data'])
-          : body;
+  static dynamic _unwrap(dynamic body) => ApiResponseParser.dataOrBody(body);
 
   static List<Map<String, dynamic>> _asList(dynamic value) => value is List
       ? value
@@ -105,8 +104,8 @@ class _GuardianAiScreenState extends ConsumerState<GuardianAiScreen> {
       await _saveOfflineQueue(remaining);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Queued offline theft report(s) submitted.'),
+          SnackBar(
+            content: Text(context.l10n.gaQueuedSubmitted),
           ),
         );
       }
@@ -150,15 +149,15 @@ class _GuardianAiScreenState extends ConsumerState<GuardianAiScreen> {
       await ref.read(dioProvider).post('/guardian-ai/alerts/$id/acknowledge');
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Marked as authorized. No further escalation.'),
+        SnackBar(
+          content: Text(context.l10n.gaMarkedAuthorized),
         ),
       );
       await _loadData();
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not confirm. Please try again.')),
+        SnackBar(content: Text(context.l10n.gaConfirmFailed)),
       );
     } finally {
       if (mounted) setState(() => _busyAlertIds.remove(id));
@@ -209,7 +208,7 @@ class _GuardianAiScreenState extends ConsumerState<GuardianAiScreen> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not update vehicle arming state.')),
+        SnackBar(content: Text(context.l10n.gaArmingFailed)),
       );
     } finally {
       if (mounted) setState(() => _busyVehicleIds.remove(vehicleId));
@@ -249,7 +248,7 @@ class _GuardianAiScreenState extends ConsumerState<GuardianAiScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Emergency Contacts · $plateNumber',
+                ctx.l10n.gaEmergencyContactsTitle(plateNumber),
                 style: Theme.of(ctx)
                     .textTheme
                     .titleMedium
@@ -257,7 +256,7 @@ class _GuardianAiScreenState extends ConsumerState<GuardianAiScreen> {
               ),
               const SizedBox(height: 8),
               if (contacts.isEmpty)
-                const Text('No emergency contacts added yet.')
+                Text(ctx.l10n.gaNoContacts)
               else
                 ...contacts.map(
                   (c) => ListTile(
@@ -273,7 +272,8 @@ class _GuardianAiScreenState extends ConsumerState<GuardianAiScreen> {
                       onPressed: () async {
                         final cid = (c['id'] as num?)?.toInt();
                         if (cid == null) return;
-                        await dio.delete('/guardian-ai/emergency-contacts/$cid');
+                        await dio
+                            .delete('/guardian-ai/emergency-contacts/$cid');
                         final refreshed = await dio.get(
                           '/guardian-ai/vehicles/$vehicleId/emergency-contacts',
                         );
@@ -298,7 +298,7 @@ class _GuardianAiScreenState extends ConsumerState<GuardianAiScreen> {
                 contentPadding: EdgeInsets.zero,
                 value: receiveVoice,
                 onChanged: (v) => setSheetState(() => receiveVoice = v ?? true),
-                title: const Text('Include automated voice call on escalation'),
+                title: Text(ctx.l10n.gaIncludeVoiceCall),
               ),
               SizedBox(
                 width: double.infinity,
@@ -328,7 +328,7 @@ class _GuardianAiScreenState extends ConsumerState<GuardianAiScreen> {
                       () => contacts = _asList(_unwrap(refreshed.data)),
                     );
                   },
-                  child: const Text('Add Contact'),
+                  child: Text(ctx.l10n.gaAddContact),
                 ),
               ),
             ],
@@ -367,7 +367,7 @@ class _GuardianAiScreenState extends ConsumerState<GuardianAiScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Guardian Alert Preferences & Consent',
+                ctx.l10n.gaPrefsTitle,
                 style: Theme.of(ctx)
                     .textTheme
                     .titleMedium
@@ -375,29 +375,27 @@ class _GuardianAiScreenState extends ConsumerState<GuardianAiScreen> {
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Push notifications'),
+                title: Text(ctx.l10n.pushNotifications),
                 value: pref['allowPush'] == true,
                 onChanged: (v) => setSheetState(() => pref['allowPush'] = v),
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('SMS alerts'),
+                title: Text(ctx.l10n.gaSmsAlerts),
                 value: pref['allowSms'] == true,
                 onChanged: (v) => setSheetState(() => pref['allowSms'] = v),
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('WhatsApp alerts'),
+                title: Text(ctx.l10n.gaWhatsAppAlerts),
                 value: pref['allowWhatsApp'] == true,
                 onChanged: (v) =>
                     setSheetState(() => pref['allowWhatsApp'] = v),
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Automated security voice call consent'),
-                subtitle: const Text(
-                  'Required to receive automated interactive voice calls on Critical alerts.',
-                ),
+                title: Text(ctx.l10n.gaVoiceConsent),
+                subtitle: Text(ctx.l10n.gaVoiceConsentBody),
                 value: pref['voiceCallConsentGranted'] == true,
                 onChanged: (v) => setSheetState(() {
                   pref['voiceCallConsentGranted'] = v;
@@ -427,13 +425,13 @@ class _GuardianAiScreenState extends ConsumerState<GuardianAiScreen> {
                     if (ctx.mounted) Navigator.pop(ctx);
                     if (mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Guardian alert preferences saved.'),
+                        SnackBar(
+                          content: Text(context.l10n.gaPrefsSaved),
                         ),
                       );
                     }
                   },
-                  child: const Text('Save Preferences'),
+                  child: Text(ctx.l10n.gaSavePrefs),
                 ),
               ),
             ],
@@ -447,16 +445,12 @@ class _GuardianAiScreenState extends ConsumerState<GuardianAiScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Report vehicle stolen?'),
-        content: Text(
-          'This opens an emergency theft incident for $plateNumber. '
-          'The security centre and your emergency contacts will be notified.\n\n'
-          'Contact the police. Do not try to follow or stop the thieves yourself.',
-        ),
+        title: Text(ctx.l10n.gaReportStolenTitle),
+        content: Text(ctx.l10n.gaReportStolenBody(plateNumber)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+            child: Text(ctx.l10n.cancel),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -464,7 +458,7 @@ class _GuardianAiScreenState extends ConsumerState<GuardianAiScreen> {
               foregroundColor: Colors.white,
             ),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Report stolen'),
+            child: Text(ctx.l10n.gaReportStolen),
           ),
         ],
       ),
@@ -478,7 +472,9 @@ class _GuardianAiScreenState extends ConsumerState<GuardianAiScreen> {
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Theft incident opened for $plateNumber.')),
+        SnackBar(
+          content: Text(context.l10n.gaTheftOpened(plateNumber)),
+        ),
       );
       await _loadData();
     } catch (_) {
@@ -495,9 +491,7 @@ class _GuardianAiScreenState extends ConsumerState<GuardianAiScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            'No network: theft report for $plateNumber queued offline and will submit automatically.',
-          ),
+          content: Text(context.l10n.gaTheftQueuedOffline(plateNumber)),
         ),
       );
     }
@@ -518,7 +512,7 @@ class _GuardianAiScreenState extends ConsumerState<GuardianAiScreen> {
     return Scaffold(
       backgroundColor: context.sg.surface,
       appBar: AppBar(
-        title: const Text('Guardian AI'),
+        title: Text(context.l10n.gaTitle),
         actions: [
           if (canManage)
             IconButton(
@@ -545,14 +539,13 @@ class _GuardianAiScreenState extends ConsumerState<GuardianAiScreen> {
                       color: AppColors.warning.withValues(alpha: 0.14),
                       margin: const EdgeInsets.only(bottom: 12),
                       child: ListTile(
-                        leading:
-                            const Icon(Icons.cloud_off, color: AppColors.warning),
+                        leading: const Icon(Icons.cloud_off,
+                            color: AppColors.warning),
                         title: Text(
-                          '${_offlineQueue.length} theft report(s) queued offline',
+                          context.l10n.gaQueuedCount(_offlineQueue.length),
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
-                        subtitle:
-                            const Text('Pull down to retry submission now.'),
+                        subtitle: Text(context.l10n.gaPullToRetry),
                       ),
                     ),
                   if (_error != null)
@@ -565,13 +558,14 @@ class _GuardianAiScreenState extends ConsumerState<GuardianAiScreen> {
                       ),
                     )
                   else ...[
-                    _SummaryRow(overview: _overview, activeAlerts: _alerts.length),
+                    _SummaryRow(
+                        overview: _overview, activeAlerts: _alerts.length),
                     const SizedBox(height: 20),
                     _SectionTitle('Active alerts (${_alerts.length})'),
                     const SizedBox(height: 8),
                     if (_alerts.isEmpty)
                       Text(
-                        'No active security alerts.',
+                        context.l10n.gaNoActiveAlerts,
                         style: TextStyle(color: context.sg.textSecondary),
                       )
                     else
@@ -597,8 +591,7 @@ class _GuardianAiScreenState extends ConsumerState<GuardianAiScreen> {
                         return _VehicleCard(
                           vehicle: v,
                           busy: _busyVehicleIds.contains(vid),
-                          onToggleArm:
-                              canManage ? () => _toggleArm(v) : null,
+                          onToggleArm: canManage ? () => _toggleArm(v) : null,
                           onManageContacts: canManage
                               ? () => _openEmergencyContactsSheet(vid, plate)
                               : null,
@@ -670,7 +663,8 @@ class _SummaryRow extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 2),
-                  Text(label, style: TextStyle(color: context.sg.textSecondary)),
+                  Text(label,
+                      style: TextStyle(color: context.sg.textSecondary)),
                 ],
               ),
             ),
@@ -727,7 +721,10 @@ class _AlertCard extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              '${alert['plateNumber'] ?? ''} · Risk ${alert['riskScore'] ?? 0}/100',
+              context.l10n.gaAlertPlateRisk(
+                '${alert['plateNumber'] ?? ''}',
+                '${alert['riskScore'] ?? 0}',
+              ),
               style: TextStyle(color: context.sg.textSecondary),
             ),
             if (onItWasMe != null) ...[
@@ -737,7 +734,7 @@ class _AlertCard extends StatelessWidget {
                 child: OutlinedButton.icon(
                   onPressed: busy ? null : onItWasMe,
                   icon: const Icon(Icons.verified_user_outlined),
-                  label: const Text('This was me'),
+                  label: Text(context.l10n.gaThisWasMe),
                 ),
               ),
             ],
@@ -843,7 +840,7 @@ class _VehicleCard extends StatelessWidget {
                       child: OutlinedButton.icon(
                         onPressed: onManageContacts,
                         icon: const Icon(Icons.contacts_outlined),
-                        label: const Text('Contacts'),
+                        label: Text(context.l10n.gaContacts),
                       ),
                     ),
                 ],
@@ -860,7 +857,7 @@ class _VehicleCard extends StatelessWidget {
                   ),
                   onPressed: onReportStolen,
                   icon: const Icon(Icons.report_outlined),
-                  label: const Text('REPORT VEHICLE STOLEN'),
+                  label: Text(context.l10n.gaReportStolenButton),
                 ),
               ),
             ],

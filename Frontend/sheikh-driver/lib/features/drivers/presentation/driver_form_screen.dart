@@ -207,7 +207,8 @@ class _DriverFormScreenState extends ConsumerState<DriverFormScreen> {
     return Scaffold(
       backgroundColor: context.sg.surface,
       appBar: AppBar(
-        title: Text(widget.isEdit ? context.l10n.editDriver : context.l10n.addDriver),
+        title: Text(
+            widget.isEdit ? context.l10n.editDriver : context.l10n.addDriver),
       ),
       body: _loading
           ? const Center(child: SgBrandLoader())
@@ -237,16 +238,18 @@ class _DriverFormScreenState extends ConsumerState<DriverFormScreen> {
                         controller: _firstName,
                         label: context.l10n.firstName,
                         textCapitalization: TextCapitalization.words,
-                        validator: (v) =>
-                            (v == null || v.trim().isEmpty) ? context.l10n.requiredLabel : null,
+                        validator: (v) => (v == null || v.trim().isEmpty)
+                            ? context.l10n.requiredLabel
+                            : null,
                       ),
                       const SizedBox(height: 12),
                       SgSheetTextFormField(
                         controller: _lastName,
                         label: context.l10n.lastName,
                         textCapitalization: TextCapitalization.words,
-                        validator: (v) =>
-                            (v == null || v.trim().isEmpty) ? context.l10n.requiredLabel : null,
+                        validator: (v) => (v == null || v.trim().isEmpty)
+                            ? context.l10n.requiredLabel
+                            : null,
                       ),
                       const SizedBox(height: 12),
                       SgSheetTextFormField(
@@ -254,8 +257,9 @@ class _DriverFormScreenState extends ConsumerState<DriverFormScreen> {
                         label: context.l10n.phone2,
                         keyboardType: TextInputType.phone,
                         prefixIcon: Icons.phone_outlined,
-                        validator: (v) =>
-                            (v == null || v.trim().isEmpty) ? context.l10n.requiredLabel : null,
+                        validator: (v) => (v == null || v.trim().isEmpty)
+                            ? context.l10n.requiredLabel
+                            : null,
                       ),
                       const SizedBox(height: 12),
                       SgSheetTextFormField(
@@ -266,7 +270,8 @@ class _DriverFormScreenState extends ConsumerState<DriverFormScreen> {
                         validator: (v) {
                           final t = v?.trim() ?? '';
                           if (t.isEmpty) return context.l10n.requiredLabel;
-                          if (!t.contains('@')) return context.l10n.enterValidEmail;
+                          if (!t.contains('@'))
+                            return context.l10n.enterValidEmail;
                           return null;
                         },
                       ),
@@ -274,8 +279,9 @@ class _DriverFormScreenState extends ConsumerState<DriverFormScreen> {
                       SgSheetTextFormField(
                         controller: _license,
                         label: context.l10n.licenseNumber,
-                        validator: (v) =>
-                            (v == null || v.trim().isEmpty) ? context.l10n.requiredLabel : null,
+                        validator: (v) => (v == null || v.trim().isEmpty)
+                            ? context.l10n.requiredLabel
+                            : null,
                       ),
                       const SizedBox(height: 12),
                       ListTile(

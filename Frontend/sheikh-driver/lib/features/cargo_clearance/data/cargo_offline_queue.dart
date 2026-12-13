@@ -28,7 +28,8 @@ class CargoOfflineQueue {
       }
       final action = CargoOfflineAction.fromJson(decoded);
       if (action.id != entry.key) {
-        throw const FormatException('Cargo offline queue key does not match record id.');
+        throw const FormatException(
+            'Cargo offline queue key does not match record id.');
       }
       return action;
     }).toList();

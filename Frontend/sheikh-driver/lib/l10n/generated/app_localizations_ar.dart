@@ -4512,4 +4512,518 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get stop => 'إيقاف';
+
+  @override
+  String get flLiveTrackingActive => 'Live tracking active';
+
+  @override
+  String get flLiveReconnecting => 'Live feed reconnecting';
+
+  @override
+  String flOnlineOfTotal(Object p0, Object p1) {
+    return '$p0 of $p1 vehicles online';
+  }
+
+  @override
+  String get flBadgeLive => 'LIVE';
+
+  @override
+  String get flBadgeSync => 'SYNC';
+
+  @override
+  String flCriticalAlertsNeedAttention(Object p0) {
+    return '$p0 critical alerts need attention';
+  }
+
+  @override
+  String get flSearchHint => 'Search plate, driver, company…';
+
+  @override
+  String flVehiclesCount(Object p0) {
+    return 'VEHICLES · $p0';
+  }
+
+  @override
+  String flVehiclesFiltered(Object p0, Object p1) {
+    return 'VEHICLES · $p0 of $p1';
+  }
+
+  @override
+  String flSortLabel(Object p0) {
+    return 'Sort: $p0';
+  }
+
+  @override
+  String get flSortTitle => 'Sort vehicles';
+
+  @override
+  String get flSortName => 'Name';
+
+  @override
+  String get flTrackLive => 'Track live';
+
+  @override
+  String get flDetails => 'Details';
+
+  @override
+  String flNotReportingSince(Object p0) {
+    return 'Not reporting since $p0';
+  }
+
+  @override
+  String get flNoTrackerInstalled => 'No GPS tracker installed';
+
+  @override
+  String get flAwaitingFirstFix =>
+      'Tracker installed · waiting for first GPS fix';
+
+  @override
+  String get flNoGps => 'No GPS';
+
+  @override
+  String get flLastGps => 'Last GPS';
+
+  @override
+  String get flDeviceBattery => 'Device battery';
+
+  @override
+  String get flTodayDistance => 'Today · distance';
+
+  @override
+  String get flStops => 'Stops';
+
+  @override
+  String get flDriveTime => 'Drive time';
+
+  @override
+  String get flRouteHistory => 'Route history';
+
+  @override
+  String get flNoDriverPhone => 'No driver phone';
+
+  @override
+  String get flVehicleDetails => 'Vehicle details';
+
+  @override
+  String get flRecenter => 'Recenter on vehicle';
+
+  @override
+  String get flStale => 'Stale';
+
+  @override
+  String get flNotifications => 'Notifications';
+
+  @override
+  String flSynced(Object p0) {
+    return 'synced $p0';
+  }
+
+  @override
+  String get flOfflineHint => 'No live position — showing last known location';
+
+  @override
+  String get flNoPositionYet => 'No position yet for this vehicle';
+
+  @override
+  String get flView => 'View';
+
+  @override
+  String get ncTitle => 'مركز الإشعارات';
+
+  @override
+  String get ncToday => 'اليوم';
+
+  @override
+  String get ncEarlier => 'سابقًا';
+
+  @override
+  String ncIgnition(Object p0) {
+    return 'الإشعال $p0';
+  }
+
+  @override
+  String ncEventsGrouped(Object p0, Object p1) {
+    return '$p0 أحداث مجمعة · $p1';
+  }
+
+  @override
+  String ncAlertsBanner(int p0) {
+    String _temp0 = intl.Intl.pluralLogic(
+      p0,
+      locale: localeName,
+      other: '$p0 تنبيهات تحتاج إلى انتباه',
+      one: 'تنبيه واحد يحتاج إلى انتباه',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ncAlertsBannerBody => 'قم بتأكيدها في التنبيهات لإيقاف التصعيد.';
+
+  @override
+  String get ncViewAlerts => 'عرض التنبيهات';
+
+  @override
+  String get ncCritical => 'حرج';
+
+  @override
+  String get ncWarning => 'تحذير';
+
+  @override
+  String get ncNothingInFilter => 'لا يوجد شيء لهذا الفلتر';
+
+  @override
+  String get onboardingSkip => 'Skip';
+
+  @override
+  String get otpCodeSent => 'Verification code sent';
+
+  @override
+  String get otpTitle => 'Verification Code';
+
+  @override
+  String get otpEnterCodeSentTo => 'Enter the 6-digit code sent to';
+
+  @override
+  String get otpVerified => 'Verified';
+
+  @override
+  String get otpVerifyContinue => 'Verify & Continue';
+
+  @override
+  String get otpNoCode => 'Didn\'t receive the code? ';
+
+  @override
+  String otpResendIn(int seconds) {
+    return 'Resend in ${seconds}s';
+  }
+
+  @override
+  String get otpResendCode => 'Resend Code';
+
+  @override
+  String get otpEncrypted => 'End-to-end encrypted verification';
+
+  @override
+  String get fuelNoReadings => 'No fuel readings yet.';
+
+  @override
+  String get fuelNoRefills => 'No refueling events detected.';
+
+  @override
+  String get fuelCurrentLevel => 'Current Fuel Level';
+
+  @override
+  String get fuelNoData => 'No fuel data available.';
+
+  @override
+  String get dashQuickFleetFilter => 'Quick fleet filter';
+
+  @override
+  String dashActivePercent(Object percent) {
+    return '$percent% active';
+  }
+
+  @override
+  String get earnWeekendBonusTitle => 'Weekend VIP chauffeur bonus';
+
+  @override
+  String earnWeekendTripsOf(Object target) {
+    return ' / $target weekend trips';
+  }
+
+  @override
+  String get payoutConfirmTitle => 'Confirm Payout';
+
+  @override
+  String payoutConfirmBody(String amount, String bank, String iban) {
+    return 'Transfer PKR $amount to $bank?\nAccount: $iban\n\nProcessing fee: PKR 0.00 (Free)';
+  }
+
+  @override
+  String get confirm => 'Confirm';
+
+  @override
+  String payoutDone(String amount, String bank) {
+    return 'PKR $amount transferred to $bank';
+  }
+
+  @override
+  String payoutFailed(String error) {
+    return 'Payout failed: $error';
+  }
+
+  @override
+  String get payoutTitle => 'Instant Payout';
+
+  @override
+  String get payoutRaastNetwork => 'SBP RAAST NETWORK';
+
+  @override
+  String get payoutWalletTitle => 'Instant Wallet Payout';
+
+  @override
+  String get payoutWalletBody =>
+      'Direct settlement to your registered bank account with instant ledger clearance.';
+
+  @override
+  String get payoutAvailable => 'Available for Instant Withdrawal';
+
+  @override
+  String payoutDailyCap(String amount) {
+    return 'Daily Cap: PKR $amount';
+  }
+
+  @override
+  String get payoutTransferAmount => 'Transfer Amount';
+
+  @override
+  String get payoutTransferTo => 'Transfer To';
+
+  @override
+  String get payoutManageBanks => 'Manage Banks';
+
+  @override
+  String get payoutLedgerSummary => 'Payout Ledger Summary';
+
+  @override
+  String get payoutNetCredited => 'Net Credited Amount';
+
+  @override
+  String get payoutEscrowNote =>
+      'Guaranteed by SheikhGo Fleet Escrow under Commercial Transport Directive';
+
+  @override
+  String cargoSynced(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Synced $count offline updates',
+      one: 'Synced 1 offline update',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cargoSyncFailed(String error) {
+    return 'Unable to sync offline updates: $error';
+  }
+
+  @override
+  String get cargoIssuesTitle => 'Offline updates needing attention';
+
+  @override
+  String cargoReadQueueFailed(String error) {
+    return 'Unable to read offline updates: $error';
+  }
+
+  @override
+  String get cargoAppTitle => 'CargoClear ERP';
+
+  @override
+  String cargoPendingOffline(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pending offline updates',
+      one: '1 pending offline update',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cargoQueuedTapToSync => 'Queued in Hive — tap to sync';
+
+  @override
+  String cargoNeedsAttention(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count offline updates need attention',
+      one: '1 offline update needs attention',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cargoQueueFailed => 'Offline queue could not be processed';
+
+  @override
+  String get cargoNoShipments => 'No shipments available.';
+
+  @override
+  String get cargoDetailLoadFailed => 'Unable to load shipment details.';
+
+  @override
+  String get cargoOrigin => 'Origin';
+
+  @override
+  String cargoRouteSummary(
+      String mode, String origin, String destination, String reference) {
+    return '$mode · $origin → $destination\nRef: $reference';
+  }
+
+  @override
+  String get cargoUpdateStatusTitle => 'Update Status (Offline-Ready)';
+
+  @override
+  String get cargoSubmitUpdate => 'Submit Update';
+
+  @override
+  String get cargoTrackingTimeline => 'Tracking Timeline';
+
+  @override
+  String get safetyTitle => 'Safety & Fatigue';
+
+  @override
+  String get safetyExecIndex => 'EXECUTIVE SAFETY INDEX';
+
+  @override
+  String safetyOverall(Object score) {
+    return 'Overall performance $score';
+  }
+
+  @override
+  String get safetyPartialData => 'Partial telematics data for this period.';
+
+  @override
+  String get safetyNotOnShift =>
+      'Not on shift. Clock in from Attendance to track duty hours.';
+
+  @override
+  String get safetyHoursToday => 'Hours on shift today';
+
+  @override
+  String get safetyCameraTitle => 'Camera fatigue monitor';
+
+  @override
+  String get safetyCameraBody =>
+      'Prototype. Watches eye closure while parked or on a trip and raises a check with dispatch.';
+
+  @override
+  String get safetyDispatchWaiting =>
+      'Dispatch is waiting for your acknowledgement. Tap to respond.';
+
+  @override
+  String historyPdfFailed(String error) {
+    return 'Could not build the PDF: $error';
+  }
+
+  @override
+  String get historyShareTripLink => 'Share trip link';
+
+  @override
+  String get historyTripReportPdfMenu => 'Trip report (PDF)';
+
+  @override
+  String get historyTripReportPdf => 'Trip report PDF';
+
+  @override
+  String playbackSpeedLimit(String kmh) {
+    return 'Limit $kmh';
+  }
+
+  @override
+  String get gaQueuedSubmitted => 'Queued offline theft report(s) submitted.';
+
+  @override
+  String get gaMarkedAuthorized =>
+      'Marked as authorized. No further escalation.';
+
+  @override
+  String get gaConfirmFailed => 'Could not confirm. Please try again.';
+
+  @override
+  String get gaArmingFailed => 'Could not update vehicle arming state.';
+
+  @override
+  String gaEmergencyContactsTitle(String plate) {
+    return 'Emergency Contacts · $plate';
+  }
+
+  @override
+  String get gaNoContacts => 'No emergency contacts added yet.';
+
+  @override
+  String get gaIncludeVoiceCall => 'Include automated voice call on escalation';
+
+  @override
+  String get gaAddContact => 'Add Contact';
+
+  @override
+  String get gaPrefsTitle => 'Guardian Alert Preferences & Consent';
+
+  @override
+  String get gaSmsAlerts => 'SMS alerts';
+
+  @override
+  String get gaWhatsAppAlerts => 'WhatsApp alerts';
+
+  @override
+  String get gaVoiceConsent => 'Automated security voice call consent';
+
+  @override
+  String get gaVoiceConsentBody =>
+      'Required to receive automated interactive voice calls on Critical alerts.';
+
+  @override
+  String get gaPrefsSaved => 'Guardian alert preferences saved.';
+
+  @override
+  String get gaSavePrefs => 'Save Preferences';
+
+  @override
+  String get gaReportStolenTitle => 'Report vehicle stolen?';
+
+  @override
+  String gaReportStolenBody(String plate) {
+    return 'This opens an emergency theft incident for $plate. The security centre and your emergency contacts will be notified.\n\nContact the police. Do not try to follow or stop the thieves yourself.';
+  }
+
+  @override
+  String get gaReportStolen => 'Report stolen';
+
+  @override
+  String gaTheftOpened(String plate) {
+    return 'Theft incident opened for $plate.';
+  }
+
+  @override
+  String gaTheftQueuedOffline(String plate) {
+    return 'No network: theft report for $plate queued offline and will submit automatically.';
+  }
+
+  @override
+  String get gaTitle => 'Guardian AI';
+
+  @override
+  String gaQueuedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count theft reports queued offline',
+      one: '1 theft report queued offline',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get gaPullToRetry => 'Pull down to retry submission now.';
+
+  @override
+  String get gaNoActiveAlerts => 'No active security alerts.';
+
+  @override
+  String gaAlertPlateRisk(String plate, Object score) {
+    return '$plate · Risk $score/100';
+  }
+
+  @override
+  String get gaThisWasMe => 'This was me';
+
+  @override
+  String get gaContacts => 'Contacts';
+
+  @override
+  String get gaReportStolenButton => 'REPORT VEHICLE STOLEN';
 }

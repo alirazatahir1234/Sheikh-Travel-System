@@ -10,9 +10,11 @@ class ChecklistItem {
   final String key;
   final String label;
   final bool required;
+
   /// Section category: "Exterior & Glass", "Cabin & Chauffeur Protocol",
   /// "Mechanical & Safety", "Compliance & Verification".
   final String? category;
+
   /// Detail shown below the label (e.g. "Bridgestone Turanza 6.1mm depth").
   final String? description;
 

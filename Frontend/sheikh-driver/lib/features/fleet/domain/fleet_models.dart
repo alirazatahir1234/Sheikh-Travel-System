@@ -124,8 +124,7 @@ class FleetOpsDashboard {
       return int.tryParse(raw.toString()) ?? 0;
     }
 
-    num cost =
-        json['monthlyFuelCost'] as num? ?? 0;
+    num cost = json['monthlyFuelCost'] as num? ?? 0;
     return FleetOpsDashboard(
       totalVehicles: n('totalVehicles', 'TotalVehicles'),
       activeVehicles: n('activeVehicles', 'ActiveVehicles'),
@@ -461,12 +460,18 @@ class FleetVehicleLocation {
     this.serviceAlert,
     this.isGpsValid = true,
     this.gpsQualityCode,
+    this.tenantId,
+    this.companyName,
   });
 
   final int vehicleId;
   final String vehicleName;
   final String registrationNumber;
   final FleetTrackStatus status;
+
+  /// Operator company — set only on cross-tenant (Platform Super Admin) rows.
+  /// Kept apart from [vehicleName] so search, sort and the card subtitle work.
+  final String? companyName;
   final double? latitude;
   final double? longitude;
   final DateTime? lastUpdated;
@@ -488,13 +493,14 @@ class FleetVehicleLocation {
   final bool isGpsValid;
   final String? gpsQualityCode;
 
+  /// Owning company, set only on Super Admin cross-tenant rows so per-vehicle
+  /// endpoints can be scoped with `?tenantId=`.
+  final int? tenantId;
+
   /// True when the vehicle has a last-known map position.
   /// Online/offline/never-seen status must not hide pins — style differs by status.
   bool get hasMapCoords =>
-      latitude != null &&
-      longitude != null &&
-      latitude != 0 &&
-      longitude != 0;
+      latitude != null && longitude != null && latitude != 0 && longitude != 0;
 
   FleetVehicleLocation copyWith({
     double? latitude,
@@ -537,6 +543,8 @@ class FleetVehicleLocation {
       serviceAlert: serviceAlert,
       isGpsValid: isGpsValid ?? this.isGpsValid,
       gpsQualityCode: gpsQualityCode ?? this.gpsQualityCode,
+      tenantId: tenantId,
+      companyName: companyName,
     );
   }
 }
@@ -671,8 +679,7 @@ class VehicleFuelSummary {
       items: items,
       totalLiters: (json['totalLiters'] as num? ?? 0).toDouble(),
       totalCost: (json['totalCost'] as num? ?? 0).toDouble(),
-      totalCount: json['totalCount'] as int? ??
-          items.length,
+      totalCount: json['totalCount'] as int? ?? items.length,
     );
   }
 }
@@ -928,17 +935,15 @@ class TripStop {
   factory TripStop.fromJson(Map<String, dynamic> json) {
     // Prefer latitude/longitude (API TripStopDto / ResolvedLat|Lon); fall back
     // to legacy Traccar lat/lon aliases if a raw payload ever leaks through.
-    final lat = (json['latitude'] as num? ??
-            json['lat'] as num? ?? 0)
-        .toDouble();
-    final lon = (json['longitude'] as num? ??
-            json['lon'] as num? ?? 0)
-        .toDouble();
+    final lat =
+        (json['latitude'] as num? ?? json['lat'] as num? ?? 0).toDouble();
+    final lon =
+        (json['longitude'] as num? ?? json['lon'] as num? ?? 0).toDouble();
     return TripStop(
       startTime: _parseDate(json['startTime']) ??
           DateTime.fromMillisecondsSinceEpoch(0),
-      endTime: _parseDate(json['endTime']) ??
-          DateTime.fromMillisecondsSinceEpoch(0),
+      endTime:
+          _parseDate(json['endTime']) ?? DateTime.fromMillisecondsSinceEpoch(0),
       latitude: lat,
       longitude: lon,
       address: json['address'] as String?,
@@ -1001,6 +1006,7 @@ class TripDeviceContext {
     this.lastAddress,
     this.lastSpeedKmh,
     this.lastIgnition,
+    this.speedLimitKmh,
   });
 
   final int vehicleId;
@@ -1017,6 +1023,9 @@ class TripDeviceContext {
   final String? lastAddress;
   final double? lastSpeedKmh;
   final bool? lastIgnition;
+
+  /// Overspeed threshold for playback (vehicle rule, else company-wide).
+  final double? speedLimitKmh;
 
   factory TripDeviceContext.fromJson(Map<String, dynamic> json) {
     return TripDeviceContext(
@@ -1036,6 +1045,7 @@ class TripDeviceContext {
       lastAddress: json['lastAddress'] as String?,
       lastSpeedKmh: (json['lastSpeedKmh'] as num?)?.toDouble(),
       lastIgnition: json['lastIgnition'] as bool?,
+      speedLimitKmh: (json['speedLimitKmh'] as num?)?.toDouble(),
     );
   }
 }
@@ -1195,8 +1205,8 @@ class GpsTrip {
       gpsDeviceId: json['gpsDeviceId'] as int?,
       startTime: _parseDate(json['startTime']) ??
           DateTime.fromMillisecondsSinceEpoch(0),
-      endTime: _parseDate(json['endTime']) ??
-          DateTime.fromMillisecondsSinceEpoch(0),
+      endTime:
+          _parseDate(json['endTime']) ?? DateTime.fromMillisecondsSinceEpoch(0),
       distanceKm: (json['distanceKm'] as num? ?? 0).toDouble(),
       avgSpeedKmh: (json['avgSpeedKmh'] as num? ?? 0).toDouble(),
       maxSpeedKmh: (json['maxSpeedKmh'] as num? ?? 0).toDouble(),
@@ -1493,9 +1503,7 @@ class GpsGeofenceItem {
     return GpsGeofenceItem(
       id: json['id'] as int? ?? 0,
       name: json['name'] as String? ?? '',
-      areaType: json['areaType'] as String? ??
-          json['type'] as String? ??
-          '',
+      areaType: json['areaType'] as String? ?? json['type'] as String? ?? '',
       centerLat: (json['centerLat'] as num? ?? 0).toDouble(),
       centerLng: (json['centerLng'] as num? ?? 0).toDouble(),
       radiusMeters: (json['radiusMeters'] as num? ?? 0).toDouble(),

@@ -58,9 +58,8 @@ class QueuedLocation {
         'longitude': lng,
         'speed': speed,
         if (bookingId != null) 'bookingId': bookingId,
-        'recordedAtUtc':
-            DateTime.fromMillisecondsSinceEpoch(ts, isUtc: true)
-                .toIso8601String(),
+        'recordedAtUtc': DateTime.fromMillisecondsSinceEpoch(ts, isUtc: true)
+            .toIso8601String(),
         if (hasReliableHeading) 'heading': heading,
         if (accuracy != null) 'accuracy': accuracy,
         if (isMocked) 'isMocked': true,

@@ -123,17 +123,14 @@ class FuelAnalyticsSummary {
         if (d.year == today.year &&
             d.month == today.month &&
             d.day == today.day) {
-          todayLiters =
-              (map['liters'] as num? ?? 0).toDouble();
-          todayCost =
-              (map['cost'] as num? ?? 0).toDouble();
+          todayLiters = (map['liters'] as num? ?? 0).toDouble();
+          todayCost = (map['cost'] as num? ?? 0).toDouble();
           break;
         }
       }
     }
     return FuelAnalyticsSummary(
-      totalLiters: (json['totalLiters'] as num? ?? 0)
-              .toDouble(),
+      totalLiters: (json['totalLiters'] as num? ?? 0).toDouble(),
       totalCost: (json['totalCost'] as num? ?? 0).toDouble(),
       fleetLitersPer100Km: (json['fleetLitersPer100Km'] as num?)?.toDouble(),
       todayLiters: todayLiters,

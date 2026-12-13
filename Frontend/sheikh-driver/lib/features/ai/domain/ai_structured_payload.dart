@@ -85,8 +85,11 @@ double? _asDouble(dynamic v) {
   return null;
 }
 
-String? _asString(dynamic v) =>
-    v == null ? null : v.toString().trim().isEmpty ? null : v.toString().trim();
+String? _asString(dynamic v) => v == null
+    ? null
+    : v.toString().trim().isEmpty
+        ? null
+        : v.toString().trim();
 
 AiStructuredAssistantData? parseAiStructuredPayload(
   String? json, {
@@ -128,8 +131,9 @@ AiStructuredAssistantData? parseAiStructuredData(
 
   final fleet = _parseFleetStatus(root, toolUsed);
   final healthAlerts = _alertsFromFleetHealth(root);
-  final vehicleAlerts =
-      fleet != null ? _alertsFromVehicles(fleet.vehicles) : <AiAssistantAlertCard>[];
+  final vehicleAlerts = fleet != null
+      ? _alertsFromVehicles(fleet.vehicles)
+      : <AiAssistantAlertCard>[];
 
   final alerts = [...healthAlerts, ...vehicleAlerts];
   if (fleet == null && alerts.isEmpty) return null;
@@ -229,7 +233,8 @@ List<AiAssistantAlertCard> _alertsFromFleetHealth(Map<String, dynamic> root) {
   ];
 }
 
-List<AiAssistantAlertCard> _alertsFromVehicles(List<AiFleetVehicleRow> vehicles) {
+List<AiAssistantAlertCard> _alertsFromVehicles(
+    List<AiFleetVehicleRow> vehicles) {
   final out = <AiAssistantAlertCard>[];
   for (final v in vehicles) {
     switch (v.gpsBucket) {

@@ -42,20 +42,25 @@ class AppShell extends ConsumerWidget {
         (loc == '/ai' && (uri.queryParameters['q'] ?? '').trim().isNotEmpty);
     final hideBottomNav =
         RegExp(r'^/fleet/vehicles/\d+/history').hasMatch(loc) || aiChatOpen;
-    final showAiFab =
-        (session?.canSeeAiTab ?? false) &&
-            !loc.startsWith('/ai') &&
-            !hideBottomNav;
+    final showAiFab = (session?.canSeeAiTab ?? false) &&
+        !loc.startsWith('/ai') &&
+        !hideBottomNav;
 
     return Scaffold(
-      body: Column(
+      body: Stack(
         children: [
-          const OfflineStatusBanner(),
-          Expanded(child: child),
+          Column(
+            children: [
+              const OfflineStatusBanner(),
+              Expanded(child: child),
+            ],
+          ),
+          // Draggable: the user parks it left / right, at any height, so it
+          // never has to sit on top of the content they are using.
+          if (showAiFab)
+            const Positioned.fill(child: DraggableAiAssistantBubble()),
         ],
       ),
-      floatingActionButton: showAiFab ? const AiAssistantFab() : null,
-      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       bottomNavigationBar: tabs.isEmpty || hideBottomNav
           ? null
           : _ShellBottomBar(tabs: tabs, currentIndex: idx),
@@ -166,7 +171,8 @@ class _TabIcon extends StatelessWidget {
               // Sit outside the glyph so "99+" never covers the More icon.
               right: -6,
               top: -6,
-              child: ExcludeSemantics(child: IgnorePointer(
+              child: ExcludeSemantics(
+                  child: IgnorePointer(
                 child: Opacity(
                   opacity: showBadge ? 1 : 0,
                   child: Container(

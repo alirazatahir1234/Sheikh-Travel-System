@@ -42,8 +42,10 @@ class TripsCache {
       // Maps / directions URLs embed the exact lat,lng, which would defeat the
       // coordinate rounding below — drop them rather than cache a doorstep.
       if (k.contains('mapsurl') || k.contains('directionsurl')) return;
-      if ((k.endsWith('latitude') || k.endsWith('longitude') ||
-              k.endsWith('lat') || k.endsWith('lng')) &&
+      if ((k.endsWith('latitude') ||
+              k.endsWith('longitude') ||
+              k.endsWith('lat') ||
+              k.endsWith('lng')) &&
           value is num) {
         out[key] = double.parse(value.toDouble().toStringAsFixed(3));
         return;

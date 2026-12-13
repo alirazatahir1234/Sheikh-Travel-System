@@ -83,8 +83,8 @@ class GeofenceApi {
 
   Future<List<GeofenceAssignment>> assignments(int geofenceId) =>
       _guard(() async {
-        final res =
-            await _dio.get<Map<String, dynamic>>('$_base/$geofenceId/assignments');
+        final res = await _dio
+            .get<Map<String, dynamic>>('$_base/$geofenceId/assignments');
         return ApiResponseParser.dataList(res.data)
             .map(GeofenceAssignment.fromJson)
             .toList();

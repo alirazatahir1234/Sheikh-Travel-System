@@ -259,8 +259,7 @@ class _VehiclePlaybackTabState extends ConsumerState<VehiclePlaybackTab> {
       return SgEmptyState(
         icon: Icons.lock_outline_rounded,
         title: context.l10n.gpsAccessRequired,
-        subtitle:
-            context.l10n.youDoNotHavePermissionTo2,
+        subtitle: context.l10n.youDoNotHavePermissionTo2,
       );
     }
 
@@ -347,7 +346,8 @@ class _VehiclePlaybackTabState extends ConsumerState<VehiclePlaybackTab> {
               lastActivity: lastTrip == null
                   ? null
                   : (
-                      when: _lastActFmt.format(TenantTime.inZone(lastTrip.endTime)),
+                      when: _lastActFmt
+                          .format(TenantTime.inZone(lastTrip.endTime)),
                       place: formatTripRoute(lastTrip).primary,
                       distanceKm: lastTrip.distanceKm,
                       minutes: lastTrip.durationMinutes,
@@ -513,8 +513,7 @@ class _CustomRangeCard extends StatelessWidget {
                   ],
                 ),
               ),
-              Icon(Icons.chevron_right_rounded,
-                  color: context.sg.textMuted),
+              Icon(Icons.chevron_right_rounded, color: context.sg.textMuted),
             ],
           ),
         ),
@@ -562,7 +561,8 @@ class _SummaryCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Text(
-            context.l10n.available2(tripCount, tripCount == 1 ? context.l10n.trip : context.l10n.trips2),
+            context.l10n.available2(tripCount,
+                tripCount == 1 ? context.l10n.trip : context.l10n.trips2),
             style: const TextStyle(
               fontWeight: FontWeight.w700,
               color: AppColors.primary,
@@ -570,7 +570,8 @@ class _SummaryCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            context.l10n.kmTravelledDriving(distanceKm.toStringAsFixed(1), formatDurationMinutes(driveMinutes)),
+            context.l10n.kmTravelledDriving(distanceKm.toStringAsFixed(1),
+                formatDurationMinutes(driveMinutes)),
             style: TextStyle(
               fontSize: 13,
               color: context.sg.textSecondary,
@@ -622,7 +623,8 @@ class _SummaryCard extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             Text(
-              context.l10n.km(lastActivity!.distanceKm.toStringAsFixed(1), formatDurationMinutesCompact(lastActivity!.minutes)),
+              context.l10n.km(lastActivity!.distanceKm.toStringAsFixed(1),
+                  formatDurationMinutesCompact(lastActivity!.minutes)),
               style: TextStyle(
                 fontSize: 12,
                 color: context.sg.textMuted,
@@ -722,7 +724,10 @@ class _PlaybackTripCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  context.l10n.kmAvg(trip.distanceKm.toStringAsFixed(1), formatDurationMinutesCompact(trip.durationMinutes), formatTripAvgSpeed(trip)),
+                  context.l10n.kmAvg(
+                      trip.distanceKm.toStringAsFixed(1),
+                      formatDurationMinutesCompact(trip.durationMinutes),
+                      formatTripAvgSpeed(trip)),
                   style: TextStyle(
                     fontSize: 12,
                     color: context.sg.textMuted,

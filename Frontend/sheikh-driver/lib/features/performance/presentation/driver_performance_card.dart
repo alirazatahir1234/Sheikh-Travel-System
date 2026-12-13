@@ -34,7 +34,8 @@ class DriverPerformanceCard extends ConsumerWidget {
                   ),
                   Text(
                     s.rank > 0
-                        ? context.l10n.scoreRankOf(s.score, s.rank, s.totalDrivers)
+                        ? context.l10n
+                            .scoreRankOf(s.score, s.rank, s.totalDrivers)
                         : context.l10n.score(s.score, s.rating),
                     style: TextStyle(
                       fontSize: 12,

@@ -41,7 +41,11 @@ class FleetStatsStrip extends StatelessWidget {
           (L10n.current.drivers, '${s?.totalDrivers ?? 0}', AppColors.primary),
           (L10n.current.active, '${s?.active ?? 0}', AppColors.success),
           (L10n.current.onTrip, '${s?.onTrip ?? 0}', AppColors.info),
-          (L10n.current.licSoon, '${s?.licensesExpiringSoon ?? 0}', AppColors.warning),
+          (
+            L10n.current.licSoon,
+            '${s?.licensesExpiringSoon ?? 0}',
+            AppColors.warning
+          ),
         ];
       case DashboardRole.owner:
       case DashboardRole.tenantAdmin:
@@ -236,8 +240,7 @@ class OpsKpiGridCard extends StatelessWidget {
             detail,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style:
-                TextStyle(fontSize: 11, color: context.sg.textSecondary),
+            style: TextStyle(fontSize: 11, color: context.sg.textSecondary),
           ),
         ],
       ),
@@ -293,8 +296,7 @@ class MapSummaryCard extends StatelessWidget {
                   ],
                 ),
               ),
-              Icon(Icons.chevron_right_rounded,
-                  color: context.sg.textMuted),
+              Icon(Icons.chevron_right_rounded, color: context.sg.textMuted),
             ],
           ),
         ),
@@ -309,72 +311,103 @@ class UniversalSearchBarCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.sg;
-    return Material(
-      color: Colors.transparent,
-      borderRadius: BorderRadius.circular(18),
-      elevation: 0,
-      child: InkWell(
+    return Container(
+      height: 44,
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: p.card,
         borderRadius: BorderRadius.circular(18),
-        onTap: () => showUniversalSearchSheet(context),
-        child: Container(
-          height: 42,
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          decoration: BoxDecoration(
-            color: p.card,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: p.border.withValues(alpha: 0.85)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.03),
-                blurRadius: 6,
-                offset: const Offset(0, 2),
-              ),
-            ],
+        border: Border.all(color: p.border.withValues(alpha: 0.85)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
           ),
-          child: Row(
-            children: [
-              Icon(Icons.search_rounded, color: p.textMuted, size: 18),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  context.l10n.searchVehiclesDriversTripsBookings,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: p.textMuted,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
+        ],
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: const BorderRadius.horizontal(
+                  left: Radius.circular(18),
+                ),
+                onTap: () => showUniversalSearchSheet(context),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  child: Row(
+                    children: [
+                      Icon(Icons.search_rounded, color: p.textMuted, size: 18),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          context.l10n.searchVehiclesDriversTripsBookings,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: p.textMuted,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: p.chipBg,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(Icons.tune_rounded, size: 16, color: p.textSecondary),
-              ),
-            ],
+            ),
           ),
-        ),
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 6),
+            child: Tooltip(
+              message: context.l10n.filter,
+              child: Material(
+                color: p.chipBg,
+                borderRadius: BorderRadius.circular(10),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () => showUniversalSearchSheet(
+                    context,
+                    initialShowFilters: true,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(7),
+                    child: Icon(
+                      Icons.tune_rounded,
+                      size: 16,
+                      color: p.textSecondary,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-Future<void> showUniversalSearchSheet(BuildContext context) {
+Future<void> showUniversalSearchSheet(
+  BuildContext context, {
+  bool initialShowFilters = false,
+}) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (ctx) => const _UniversalSearchSheet(),
+    builder: (ctx) => _UniversalSearchSheet(
+      initialShowFilters: initialShowFilters,
+    ),
   );
 }
 
 class _UniversalSearchSheet extends ConsumerStatefulWidget {
-  const _UniversalSearchSheet();
+  const _UniversalSearchSheet({this.initialShowFilters = false});
+  final bool initialShowFilters;
 
   @override
   ConsumerState<_UniversalSearchSheet> createState() =>
@@ -386,6 +419,24 @@ class _UniversalSearchSheetState extends ConsumerState<_UniversalSearchSheet> {
   List<DashboardSearchHit> _hits = const [];
   bool _loading = false;
   Timer? _debounce;
+  String?
+      _selectedKind; // null = All, or 'vehicle' | 'driver' | 'trip' | 'booking'
+  late bool _showFilters = widget.initialShowFilters;
+
+  static const _categories = <(String?, String, IconData)>[
+    (null, 'All', Icons.apps_rounded),
+    ('vehicle', 'Vehicles', Icons.local_shipping_outlined),
+    ('driver', 'Drivers', Icons.badge_outlined),
+    ('trip', 'Trips', Icons.route_outlined),
+    ('booking', 'Bookings', Icons.event_note_outlined),
+  ];
+
+  static const _quickStatuses = <(String, String, Color)>[
+    ('online', 'Online', AppColors.success),
+    ('moving', 'Moving', AppColors.primary),
+    ('idle', 'Idle', AppColors.warning),
+    ('offline', 'Offline', AppColors.error),
+  ];
 
   @override
   void dispose() {
@@ -396,6 +447,13 @@ class _UniversalSearchSheetState extends ConsumerState<_UniversalSearchSheet> {
 
   void _onChanged(String q) {
     _debounce?.cancel();
+    if (q.trim().length < 2) {
+      setState(() {
+        _hits = const [];
+        _loading = false;
+      });
+      return;
+    }
     _debounce = Timer(const Duration(milliseconds: 320), () async {
       if (!mounted) return;
       setState(() => _loading = true);
@@ -416,42 +474,174 @@ class _UniversalSearchSheetState extends ConsumerState<_UniversalSearchSheet> {
     });
   }
 
+  List<DashboardSearchHit> get _filteredHits {
+    if (_selectedKind == null) return _hits;
+    return _hits.where((h) => h.kind == _selectedKind).toList();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final p = context.sg;
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final visibleHits = _filteredHits;
+
     return SafeArea(
       child: Padding(
         padding: EdgeInsets.only(bottom: bottomInset),
         child: SizedBox(
           height: MediaQuery.sizeOf(context).height * 0.72,
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                child: SgSearchField(
-                  controller: _ctrl,
-                  autofocus: true,
-                  hintText: context.l10n.plateDriverTripBooking,
-                  onChanged: _onChanged,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: SgSearchField(
+                        controller: _ctrl,
+                        autofocus: !widget.initialShowFilters,
+                        hintText: context.l10n.plateDriverTripBooking,
+                        onChanged: _onChanged,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Tooltip(
+                      message: context.l10n.filter,
+                      child: Material(
+                        color: (_showFilters || _selectedKind != null)
+                            ? AppColors.primary.withValues(alpha: 0.12)
+                            : p.chipBg,
+                        borderRadius: BorderRadius.circular(12),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(12),
+                          onTap: () =>
+                              setState(() => _showFilters = !_showFilters),
+                          child: Padding(
+                            padding: const EdgeInsets.all(11),
+                            child: Icon(
+                              Icons.tune_rounded,
+                              size: 18,
+                              color: (_showFilters || _selectedKind != null)
+                                  ? AppColors.primary
+                                  : p.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
+              if (_showFilters || _selectedKind != null) ...[
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: Row(
+                    children: [
+                      for (final (kind, label, icon) in _categories)
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(end: 8),
+                          child: ChoiceChip(
+                            selected: _selectedKind == kind,
+                            onSelected: (_) =>
+                                setState(() => _selectedKind = kind),
+                            avatar: Icon(
+                              icon,
+                              size: 15,
+                              color: _selectedKind == kind
+                                  ? AppColors.primary
+                                  : p.textSecondary,
+                            ),
+                            label: Text(label),
+                            labelStyle: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: _selectedKind == kind
+                                  ? AppColors.primary
+                                  : p.textPrimary,
+                            ),
+                            selectedColor:
+                                AppColors.primary.withValues(alpha: 0.12),
+                            backgroundColor: p.card,
+                            side: BorderSide(
+                              color: _selectedKind == kind
+                                  ? AppColors.primary
+                                  : p.border,
+                            ),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        context.l10n.dashQuickFleetFilter,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: p.textMuted,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: [
+                          for (final (statusKey, label, color)
+                              in _quickStatuses)
+                            ActionChip(
+                              onPressed: () {
+                                Navigator.pop(context);
+                                unawaited(
+                                  context.push('/fleet?status=$statusKey'),
+                                );
+                              },
+                              avatar: Container(
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  color: color,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              label: Text(label),
+                              labelStyle: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: p.textPrimary,
+                              ),
+                              backgroundColor: p.card,
+                              side: BorderSide(color: p.border),
+                              visualDensity: VisualDensity.compact,
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               if (_loading) const LinearProgressIndicator(minHeight: 2),
               Expanded(
-                child: _hits.isEmpty
+                child: visibleHits.isEmpty
                     ? Center(
                         child: Text(
                           _ctrl.text.trim().length < 2
                               ? context.l10n.typeAtLeast2Characters
                               : context.l10n.noMatches,
-                          style:
-                              TextStyle(color: context.sg.textSecondary),
+                          style: TextStyle(color: p.textSecondary),
                         ),
                       )
                     : ListView.separated(
-                        itemCount: _hits.length,
+                        itemCount: visibleHits.length,
                         separatorBuilder: (_, __) => const Divider(height: 1),
                         itemBuilder: (_, i) {
-                          final h = _hits[i];
+                          final h = visibleHits[i];
                           return ListTile(
                             leading: Icon(_iconFor(h.kind)),
                             title: Text(h.title),
@@ -491,7 +681,8 @@ class AttentionVehiclesCard extends StatelessWidget {
       children: [
         Row(
           children: [
-            Expanded(child: SgSectionTitle(context.l10n.vehiclesNeedingAttention)),
+            Expanded(
+                child: SgSectionTitle(context.l10n.vehiclesNeedingAttention)),
             TextButton(
               onPressed: () => context.push('/fleet'),
               style: TextButton.styleFrom(
@@ -502,8 +693,8 @@ class AttentionVehiclesCard extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(context.l10n.viewFleet,
-                      style:
-                          const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                      style: const TextStyle(
+                          fontSize: 12, fontWeight: FontWeight.w600)),
                   const SizedBox(width: 2),
                   const Icon(Icons.chevron_right_rounded, size: 16),
                 ],

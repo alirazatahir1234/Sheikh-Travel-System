@@ -50,6 +50,7 @@ import '../../features/fleet/presentation/fleet_assignments_screen.dart';
 import '../../features/fleet/presentation/fleet_live_map_screen.dart';
 import '../../features/fleet/presentation/vehicle_detail_screen.dart';
 import '../../features/fleet/presentation/vehicle_history_screen.dart';
+import '../../features/fleet/presentation/vehicle_live_tracking_screen.dart';
 import '../../features/ai/presentation/ai_assistant_chat_screen.dart';
 import '../../features/ai/presentation/ai_assistant_home_screen.dart';
 import '../../features/more/presentation/more_screen.dart';
@@ -107,9 +108,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       // Prefer the full URI path over matchedLocation so nested pushes like
       // `/more/drivers/:id` are permission-checked on the real destination
       // (matchedLocation can lag/parent-match during ShellRoute transitions).
-      final loc = state.uri.path.isNotEmpty
-          ? state.uri.path
-          : state.matchedLocation;
+      final loc =
+          state.uri.path.isNotEmpty ? state.uri.path : state.matchedLocation;
       final onLogin = loc == '/login';
       final onSplash = loc == '/splash';
       final onAuthFlow = onLogin ||
@@ -321,6 +321,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, state) => TripNavigationScreen(
           tripId: _idParam(state),
           isBookingId: _bookingKind(state),
+        ),
+      ),
+      // Full-screen live tracking (no bottom nav), opened from "Track live".
+      GoRoute(
+        path: '/fleet/vehicles/:id/live',
+        builder: (_, state) => VehicleLiveTrackingScreen(
+          vehicleId: _idParam(state),
         ),
       ),
       GoRoute(

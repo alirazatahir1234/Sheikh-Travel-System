@@ -87,7 +87,8 @@ void main() {
     await tester.pump();
 
     expect(
-      find.text('You are offline · 2 queued · 5 GPS point(s) waiting to upload'),
+      find.text(
+          'You are offline · 2 queued · 5 GPS point(s) waiting to upload'),
       findsOneWidget,
     );
   });

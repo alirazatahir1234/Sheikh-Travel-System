@@ -131,8 +131,8 @@ class DashboardScreen extends ConsumerWidget {
                     Padding(
                       padding: const EdgeInsets.only(top: AppSpacing.sm),
                       child: SectionErrorHint(
-                        message:
-                            context.l10n.serverUnavailableCheckYourConnectionAnd,
+                        message: context
+                            .l10n.serverUnavailableCheckYourConnectionAnd,
                       ),
                     ),
                 ],
@@ -221,8 +221,7 @@ class DashboardScreen extends ConsumerWidget {
         final gps = data.gps;
         final moving = gps?.moving ?? 0;
         // Activity strip is 4 buckets (no Parked/SOS tiles) — fold into Idle.
-        final idle =
-            (gps?.idle ?? 0) + (gps?.parked ?? 0) + (gps?.sos ?? 0);
+        final idle = (gps?.idle ?? 0) + (gps?.parked ?? 0) + (gps?.sos ?? 0);
         final offline = gps?.offline ?? 0;
         final neverSeen = gps?.neverSeen ?? 0;
         return FleetActivityDistributionCard(
@@ -303,7 +302,11 @@ class DashboardScreen extends ConsumerWidget {
             (d.assignedTripsToday - d.completedToday).clamp(0, 999);
         return KpiStrip(
           items: [
-            (context.l10n.tripsToday, '${d.assignedTripsToday}', AppColors.primary),
+            (
+              context.l10n.tripsToday,
+              '${d.assignedTripsToday}',
+              AppColors.primary
+            ),
             (context.l10n.completed, '${d.completedToday}', AppColors.success),
             (context.l10n.remaining, '$remaining', AppColors.warning),
             (context.l10n.inbox, '${d.unreadNotifications}', AppColors.error),
@@ -412,7 +415,8 @@ class DashboardScreen extends ConsumerWidget {
     final keys = data.sectionErrors.keys.toList()..sort();
     final critical = keys.where((k) => k == 'fleet' || k == 'gps').toList();
     if (critical.isNotEmpty) {
-      return L10n.current.couldNotLoadPullToRefresh(critical.join(' & '), keys.join(', '));
+      return L10n.current
+          .couldNotLoadPullToRefresh(critical.join(' & '), keys.join(', '));
     }
     return L10n.current.someSectionsCouldNotLoadPull(keys.join(', '));
   }

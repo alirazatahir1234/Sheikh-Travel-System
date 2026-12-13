@@ -58,27 +58,18 @@ FleetTrackStatus resolveFleetStatus({
 
 /// Maps a `GET /gps/live/fleet` row (ERP GpsLiveFleetVehicleDto).
 FleetVehicleLocation mapLiveFleetRow(Map<String, dynamic> json) {
-  final lat =
-      (json['latitude'] as num?)?.toDouble();
-  final lng =
-      (json['longitude'] as num?)?.toDouble();
-  final lastUpdated =
-      _parseOptionalDate(json['lastUpdated']);
-  final speed =
-      (json['speed'] as num? ?? 0).toDouble();
-  final hasGpsDevice =
-      json['hasGpsDevice'] as bool? ?? false;
+  final lat = (json['latitude'] as num?)?.toDouble();
+  final lng = (json['longitude'] as num?)?.toDouble();
+  final lastUpdated = _parseOptionalDate(json['lastUpdated']);
+  final speed = (json['speed'] as num? ?? 0).toDouble();
+  final hasGpsDevice = json['hasGpsDevice'] as bool? ?? false;
   final hasCoords = _validCoords(lat, lng);
-  final alarmType =
-      json['alarmType'] as String?;
+  final alarmType = json['alarmType'] as String?;
   final ignition = json['ignition'] as bool?;
-  final isGpsValid =
-      json['isGpsValid'] as bool? ?? true;
-  final gpsQualityCode =
-      json['gpsQualityCode'] as String?;
+  final isGpsValid = json['isGpsValid'] as bool? ?? true;
+  final gpsQualityCode = json['gpsQualityCode'] as String?;
   final vehicleId = json['vehicleId'] as int? ?? 0;
-  final rawName =
-      (json['vehicleName'] as String? ?? '').trim();
+  final rawName = (json['vehicleName'] as String? ?? '').trim();
 
   // Online requires a live tracker — leftover coords without a device stay Offline.
   final FleetTrackStatus status;
@@ -325,4 +316,35 @@ GpsFleetStatusKpis deriveFleetKpisFromLocations(
     alertsToday: alertsToday,
     unknown: unknown,
   );
+}
+
+/// Re-evaluates every row's status against the stale window at [now].
+///
+/// SignalR keeps a row's status fresh only while positions arrive, so a
+/// tracker that goes silent used to keep its last Online status forever
+/// (poll is off while the hub is connected). Returns the SAME list instance
+/// when nothing changed so callers can skip a state emit.
+List<FleetVehicleLocation> rederiveStatuses(
+  List<FleetVehicleLocation> locations, {
+  DateTime? now,
+}) {
+  List<FleetVehicleLocation>? next;
+  for (var i = 0; i < locations.length; i++) {
+    final v = locations[i];
+    // Tracker-less / never-seen rows keep their mapped status.
+    if (!v.hasGps || v.status == FleetTrackStatus.neverSeen) continue;
+    final status = resolveFleetStatus(
+      speed: v.speed,
+      ignition: v.ignition,
+      lastUpdated: v.lastUpdated,
+      hasGps: true,
+      alarmType: v.alarmType,
+      isGpsValid: v.isGpsValid,
+      now: now,
+    );
+    if (status == v.status) continue;
+    next ??= List<FleetVehicleLocation>.from(locations);
+    next[i] = v.copyWith(status: status);
+  }
+  return next ?? locations;
 }

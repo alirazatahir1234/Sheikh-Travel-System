@@ -331,8 +331,7 @@ List<DriverRankItem> buildTopDriversFromList(
 String resolveDriverDisplayName(Map<String, dynamic> json) {
   final full = (json['fullName'])?.toString().trim();
   if (full != null && full.isNotEmpty) return full;
-  final first =
-      (json['firstName'])?.toString().trim() ?? '';
+  final first = (json['firstName'])?.toString().trim() ?? '';
   final last = (json['lastName'])?.toString().trim() ?? '';
   final combined = '$first $last'.trim();
   if (combined.isNotEmpty) return combined;
@@ -410,8 +409,8 @@ class DriverViolation {
       id: json['id'] as int? ?? 0,
       violationType: json['violationType'] as String? ?? '',
       severity: json['severity'] as String? ?? '',
-      occurredAt: _date(json['occurredAt']) ??
-          DateTime.fromMillisecondsSinceEpoch(0),
+      occurredAt:
+          _date(json['occurredAt']) ?? DateTime.fromMillisecondsSinceEpoch(0),
       status: (json['status'] ?? '').toString(),
       description: json['description'] as String?,
     );

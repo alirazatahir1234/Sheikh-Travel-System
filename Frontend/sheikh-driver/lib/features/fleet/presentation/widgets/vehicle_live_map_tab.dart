@@ -70,8 +70,7 @@ class _VehicleLiveMapTabState extends ConsumerState<VehicleLiveMapTab> {
       if (_tickCount % 2 == 0) {
         final lastSignal = _lastLiveSignalAt;
         final recentlyPushed = lastSignal != null &&
-            DateTime.now().difference(lastSignal) <
-                const Duration(seconds: 10);
+            DateTime.now().difference(lastSignal) < const Duration(seconds: 10);
         if (!recentlyPushed) {
           widget.onRetryGps();
         }
@@ -371,7 +370,8 @@ class _VehicleLiveMapTabState extends ConsumerState<VehicleLiveMapTab> {
                     Text(
                       gps?.deviceName ??
                           (gpsError != null
-                              ? context.l10n.trackerDetailsUnavailablePullToRetry
+                              ? context
+                                  .l10n.trackerDetailsUnavailablePullToRetry
                               : context.l10n.trackerMayBeOfflineOrAwaiting),
                       textAlign: TextAlign.center,
                       style: TextStyle(color: context.sg.textSecondary),
@@ -583,7 +583,10 @@ class _MapFabColumn extends StatelessWidget {
       children: [
         _MapFab(icon: Icons.add, tooltip: context.l10n.zoomIn, onTap: onZoomIn),
         const SizedBox(height: 6),
-        _MapFab(icon: Icons.remove, tooltip: context.l10n.zoomOut, onTap: onZoomOut),
+        _MapFab(
+            icon: Icons.remove,
+            tooltip: context.l10n.zoomOut,
+            onTap: onZoomOut),
         const SizedBox(height: 6),
         _MapFab(
           icon: Icons.my_location,
@@ -929,7 +932,8 @@ class _LiveMapFullscreenPageState
     super.initState();
     _follow = widget.follow;
     _mapType = widget.mapType;
-    unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
+    unawaited(
+        SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadIcon());
   }
 
@@ -1263,7 +1267,8 @@ class _LiveMapFullscreenPageState
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            context.l10n.kmH(status.label, speed.toStringAsFixed(0)),
+                            context.l10n
+                                .kmH(status.label, speed.toStringAsFixed(0)),
                             style: const TextStyle(fontWeight: FontWeight.w800),
                           ),
                           if ((address ?? '').trim().isNotEmpty)
@@ -1287,7 +1292,9 @@ class _LiveMapFullscreenPageState
                       ),
                     ),
                     IconButton(
-                      tooltip: _follow ? context.l10n.following : context.l10n.follow,
+                      tooltip: _follow
+                          ? context.l10n.following
+                          : context.l10n.follow,
                       onPressed: () {
                         setState(() => _follow = !_follow);
                         widget.onFollowChanged(_follow);

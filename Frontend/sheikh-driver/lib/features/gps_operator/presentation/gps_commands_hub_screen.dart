@@ -66,7 +66,8 @@ class GpsCommandsHubScreen extends ConsumerWidget {
                 const SizedBox(height: 4),
                 Text(
                   context.l10n.selectVehicleToManageGpsCommands,
-                  style: const TextStyle(color: Color(0xFFE0F2F1), fontSize: 13.5),
+                  style:
+                      const TextStyle(color: Color(0xFFE0F2F1), fontSize: 13.5),
                 ),
               ],
             ),
@@ -177,8 +178,7 @@ class _VehiclePickCard extends StatelessWidget {
                 ),
               ),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
                   color: online
                       ? const Color(0xFFDCFCE7)

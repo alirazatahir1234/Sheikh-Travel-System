@@ -35,8 +35,7 @@ PushSetupIssue classifyPushFailure(
 
   if (_looksLikeMissingFirebaseConfig(text)) {
     return PushSetupIssue(
-      message:
-          L10n.current.pushNeedsFirebaseConfigAddAndroid,
+      message: L10n.current.pushNeedsFirebaseConfigAddAndroid,
       reason: PushSetupReason.firebaseNotInitialized,
       showSnackBar: showSnackBar,
     );
@@ -44,8 +43,7 @@ PushSetupIssue classifyPushFailure(
 
   if (_looksLikeMissingPlayServices(text)) {
     return PushSetupIssue(
-      message:
-          L10n.current.googlePlayServicesIsRequiredFor,
+      message: L10n.current.googlePlayServicesIsRequiredFor,
       reason: PushSetupReason.playServicesUnavailable,
       showSnackBar: showSnackBar,
     );

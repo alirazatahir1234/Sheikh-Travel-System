@@ -163,7 +163,8 @@ class OpsTripDetailScreen extends ConsumerWidget {
                         ? () => context.push('/fleet/vehicles/${t.vehicleId}')
                         : null,
                   ),
-                  _Row('GPS', t.gpsOnline ? context.l10n.online : context.l10n.offline),
+                  _Row('GPS',
+                      t.gpsOnline ? context.l10n.online : context.l10n.offline),
                   _Row(context.l10n.openAlerts, '${t.openAlertCount}'),
                   if (t.driverNotes != null && t.driverNotes!.isNotEmpty)
                     _Row(context.l10n.attendanceNotes, t.driverNotes!),
@@ -252,8 +253,7 @@ class _Row extends StatelessWidget {
               width: 110,
               child: Text(
                 label,
-                style:
-                    TextStyle(fontSize: 13, color: context.sg.textMuted),
+                style: TextStyle(fontSize: 13, color: context.sg.textMuted),
               ),
             ),
             Expanded(

@@ -6,35 +6,39 @@ import 'package:flutter/material.dart';
 /// Prefer [SgPalette.of] / [BuildContext.sg] for surfaces and text in UI.
 abstract class AppColors {
   /// Brand — Teal Velocity executive palette.
-  static const navy = Color(0xFF0A2E33);        // Deep Ink (was 0x0B253B)
-  static const emerald = Color(0xFF26C6B2);      // Bright Mint (was 0x14B8A6)
+  static const navy = Color(0xFF0A2E33); // Deep Ink (was 0x0B253B)
+  static const emerald = Color(0xFF26C6B2); // Bright Mint (was 0x14B8A6)
 
-  static const primary = Color(0xFF0E4B52);      // Primary Dark Teal (was 0x0D9488)
-  static const primaryLight = Color(0xFF26C6B2); // Bright Mint accent (was 0x14B8A6)
-  static const primaryDark = Color(0xFF0A3A40);  // Deeper teal for WCAG AA on white
-  static const accent = Color(0xFF26C6B2);       // Bright Mint (was 0x0D9488)
+  static const primary = Color(0xFF0E4B52); // Primary Dark Teal (was 0x0D9488)
+  static const primaryLight =
+      Color(0xFF26C6B2); // Bright Mint accent (was 0x14B8A6)
+  static const primaryDark =
+      Color(0xFF0A3A40); // Deeper teal for WCAG AA on white
+  static const accent = Color(0xFF26C6B2); // Bright Mint (was 0x0D9488)
 
   /// Legacy light-mode aliases — prefer Theme / [SgPalette] in new code.
-  static const surface = Color(0xFFF0F7F6);      // Soft warm teal tint (was 0xF3F7F9)
+  static const surface =
+      Color(0xFFF0F7F6); // Soft warm teal tint (was 0xF3F7F9)
   static const cardBg = Color(0xFFFFFFFF);
-  static const textPrimary = Color(0xFF0A2E33);  // Deep Ink (was 0x0B253B)
-  static const textSecondary = Color(0xFF4A6B6E);// Muted Ink (was 0x64748B)
+  static const textPrimary = Color(0xFF0A2E33); // Deep Ink (was 0x0B253B)
+  static const textSecondary = Color(0xFF4A6B6E); // Muted Ink (was 0x64748B)
   /// 5.1:1 on white (WCAG AA). Teal-tinted muted text.
-  static const textMuted = Color(0xFF4A6B6E);    // Muted Ink (was 0x5F6B7A)
+  static const textMuted = Color(0xFF4A6B6E); // Muted Ink (was 0x5F6B7A)
 
   static const success = Color(0xFF10B981);
-  static const warning = Color(0xFFF59E0B);      // Warning Amber — preserved
-  static const error = Color(0xFFDC2626);        // Danger Red for SOS (was 0xEF4444)
+  static const warning = Color(0xFFF59E0B); // Warning Amber — preserved
+  static const error = Color(0xFFDC2626); // Danger Red for SOS (was 0xEF4444)
   static const info = Color(0xFF2563EB);
-  static const cyan = Color(0xFF26C6B2);         // Bright Mint (was 0x22D3EE)
+  static const cyan = Color(0xFF26C6B2); // Bright Mint (was 0x22D3EE)
 
-  static const divider = Color(0xFFD9E5E6);      // Hairline Border (was 0xE5EDF2)
-  static const border = Color(0xFFD9E5E6);       // Hairline Border (was 0xE5EDF2)
-  static const chipBg = Color(0xFFE0F7F3);       // Soft Mint Tint (was 0xEEF3F6)
+  static const divider = Color(0xFFD9E5E6); // Hairline Border (was 0xE5EDF2)
+  static const border = Color(0xFFD9E5E6); // Hairline Border (was 0xE5EDF2)
+  static const chipBg = Color(0xFFE0F7F3); // Soft Mint Tint (was 0xEEF3F6)
 
-  static const splashNavyTop = Color(0xFF0A2E33);    // Deep Ink gradient top
-  static const splashNavyBottom = Color(0xFF0E4B52);  // Primary Dark Teal gradient bottom
-  static const splashLightTop = Color(0xFFE0F7F3);   // Soft Mint Tint
+  static const splashNavyTop = Color(0xFF0A2E33); // Deep Ink gradient top
+  static const splashNavyBottom =
+      Color(0xFF0E4B52); // Primary Dark Teal gradient bottom
+  static const splashLightTop = Color(0xFFE0F7F3); // Soft Mint Tint
   static const splashLightBottom = Color(0xFFFFFFFF);
 
   static Color statusColor(String status) {
@@ -79,29 +83,29 @@ class SgPalette extends ThemeExtension<SgPalette> {
   final Color heroWash;
 
   static const light = SgPalette(
-    surface: Color(0xFFF0F7F6),      // Soft warm teal surface (was 0xF3F7F9)
+    surface: Color(0xFFF0F7F6), // Soft warm teal surface (was 0xF3F7F9)
     card: Color(0xFFFFFFFF),
-    textPrimary: Color(0xFF0A2E33),  // Deep Ink (was 0x0B253B)
-    textSecondary: Color(0xFF4A6B6E),// Muted Ink (was 0x64748B)
-    textMuted: Color(0xFF4A6B6E),    // Muted Ink — AA on card and surface
-    border: Color(0xFFD9E5E6),       // Hairline Border (was 0xE5EDF2)
-    divider: Color(0xFFD9E5E6),      // Hairline Border (was 0xE5EDF2)
-    chipBg: Color(0xFFE0F7F3),       // Soft Mint Tint (was 0xEEF3F6)
+    textPrimary: Color(0xFF0A2E33), // Deep Ink (was 0x0B253B)
+    textSecondary: Color(0xFF4A6B6E), // Muted Ink (was 0x64748B)
+    textMuted: Color(0xFF4A6B6E), // Muted Ink — AA on card and surface
+    border: Color(0xFFD9E5E6), // Hairline Border (was 0xE5EDF2)
+    divider: Color(0xFFD9E5E6), // Hairline Border (was 0xE5EDF2)
+    chipBg: Color(0xFFE0F7F3), // Soft Mint Tint (was 0xEEF3F6)
     navBar: Color(0xFFFFFFFF),
-    heroWash: Color(0xFF0E4B52),     // Primary Dark Teal (was 0x0D9488)
+    heroWash: Color(0xFF0E4B52), // Primary Dark Teal (was 0x0D9488)
   );
 
   static const dark = SgPalette(
-    surface: Color(0xFF081E22),      // Teal-tinted dark surface (was 0x0E141B)
-    card: Color(0xFF0C2A2F),         // Teal-tinted dark card (was 0x171E27)
-    textPrimary: Color(0xFFF0F7F6),  // Soft mint on dark (was 0xF2F5F8)
-    textSecondary: Color(0xFF8DB5B8),// Muted teal secondary (was 0xA8B3C0)
-    textMuted: Color(0xFF6A9598),    // Muted teal (was 0x7A8796)
-    border: Color(0xFF1A3D42),       // Teal-tinted border (was 0x2A3441)
-    divider: Color(0xFF153538),      // Teal-tinted divider (was 0x243040)
-    chipBg: Color(0xFF133035),       // Teal-tinted chip (was 0x1F2833)
-    navBar: Color(0xFF0A1E22),       // Deep teal nav (was 0x121820)
-    heroWash: Color(0xFF26C6B2),     // Bright Mint accent (was 0x2A9B82)
+    surface: Color(0xFF081E22), // Teal-tinted dark surface (was 0x0E141B)
+    card: Color(0xFF0C2A2F), // Teal-tinted dark card (was 0x171E27)
+    textPrimary: Color(0xFFF0F7F6), // Soft mint on dark (was 0xF2F5F8)
+    textSecondary: Color(0xFF8DB5B8), // Muted teal secondary (was 0xA8B3C0)
+    textMuted: Color(0xFF6A9598), // Muted teal (was 0x7A8796)
+    border: Color(0xFF1A3D42), // Teal-tinted border (was 0x2A3441)
+    divider: Color(0xFF153538), // Teal-tinted divider (was 0x243040)
+    chipBg: Color(0xFF133035), // Teal-tinted chip (was 0x1F2833)
+    navBar: Color(0xFF0A1E22), // Deep teal nav (was 0x121820)
+    heroWash: Color(0xFF26C6B2), // Bright Mint accent (was 0x2A9B82)
   );
 
   static SgPalette of(BuildContext context) =>

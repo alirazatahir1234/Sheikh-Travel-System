@@ -57,7 +57,8 @@ class _FatigueMonitorScreenState extends ConsumerState<FatigueMonitorScreen> {
       setState(() => _status = context.l10n.monitoringPrototype);
       unawaited(_loop());
     } catch (e) {
-      setState(() => _status = context.l10n.cameraUnavailable(ErrorHandler.message(e)));
+      setState(() =>
+          _status = context.l10n.cameraUnavailable(ErrorHandler.message(e)));
     }
   }
 
@@ -99,7 +100,8 @@ class _FatigueMonitorScreenState extends ConsumerState<FatigueMonitorScreen> {
         _drowsyFrames = 0;
       }
       if (_drowsyFrames >= 6 &&
-          DateTime.now().difference(_lastSignal) > const Duration(seconds: 20)) {
+          DateTime.now().difference(_lastSignal) >
+              const Duration(seconds: 20)) {
         _lastSignal = DateTime.now();
         _drowsyFrames = 0;
         await _raiseDrowsyAlert(ear);

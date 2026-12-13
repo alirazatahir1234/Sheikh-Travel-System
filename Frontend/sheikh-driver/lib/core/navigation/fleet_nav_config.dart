@@ -634,14 +634,23 @@ abstract final class FleetNavConfig {
             FleetRole.driver =>
               // Overview · My Trips · Attendance · Fuel · More
               const [dashboard, myTrips, attendance, fuelOps, more],
-            FleetRole.driverManager =>
-              const [dashboard, drivers, trips, more],
-            FleetRole.gpsOperator =>
-              const [dashboard, map, fleet, alertsTab, more],
+            FleetRole.driverManager => const [dashboard, drivers, trips, more],
+            FleetRole.gpsOperator => const [
+                dashboard,
+                map,
+                fleet,
+                alertsTab,
+                more
+              ],
             // Bookings stay in More; Vehicles replaces Trips on the bar.
             FleetRole.dispatcher => fleetManagementTabs,
-            FleetRole.accountant =>
-              const [dashboard, finance, reports, notifications, more],
+            FleetRole.accountant => const [
+                dashboard,
+                finance,
+                reports,
+                notifications,
+                more
+              ],
             FleetRole.owner ||
             FleetRole.fleetManager ||
             FleetRole.superAdmin ||

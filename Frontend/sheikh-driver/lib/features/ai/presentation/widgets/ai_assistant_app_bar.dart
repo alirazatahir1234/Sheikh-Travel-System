@@ -5,7 +5,7 @@ import '../../../../core/constants/app_theme.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../notifications/presentation/notifications_notifier.dart';
 import '../../domain/ai_assistant_theme.dart';
-import 'sg_ai_mark.dart';
+import 'sg_ai_robot.dart';
 
 /// SheikhGo AI header: brand mark, name and status line, then [actions].
 /// Without [actions] it shows the notifications bell (AI home).
@@ -66,7 +66,7 @@ class AiAssistantAppBar extends ConsumerWidget implements PreferredSizeWidget {
       titleSpacing: hasLeading ? 0 : 16,
       title: Row(
         children: [
-          SgAiMark(size: 36, thinking: thinking),
+          SgAiRobot(size: 36, thinking: thinking),
           const SizedBox(width: 10),
           Expanded(
             child: Column(

@@ -51,7 +51,8 @@ class TenantTime {
 
   /// Zone of the vehicle on screen (history / playback `timeZoneId`); null clears it.
   /// Nested playback widgets pick it up without passing a zone through every constructor.
-  static void setScreenTimeZone(String? zoneId) => _screen = isValid(zoneId) ? zoneId!.trim() : null;
+  static void setScreenTimeZone(String? zoneId) =>
+      _screen = isValid(zoneId) ? zoneId!.trim() : null;
 
   /// Back to the platform default; called when a session ends so the next
   /// account does not see times in the previous company's zone.
@@ -64,7 +65,8 @@ class TenantTime {
   static void resetForTest() => reset();
 
   /// Explicit zone when valid, else the on-screen vehicle's zone, else the company zone.
-  static String resolve(String? zoneId) => isValid(zoneId) ? zoneId!.trim() : (_screen ?? _company);
+  static String resolve(String? zoneId) =>
+      isValid(zoneId) ? zoneId!.trim() : (_screen ?? _company);
 
   /// Wall-clock view of [instant] in the zone. Its year/month/day/hour fields are local to the zone,
   /// so `DateFormat` formats it correctly.
@@ -87,28 +89,35 @@ class TenantTime {
     String? zoneId,
   }) {
     ensureInitialized();
-    return tz.TZDateTime(tz.getLocation(resolve(zoneId)), year, month, day, hour, minute, second)
+    return tz.TZDateTime(tz.getLocation(resolve(zoneId)), year, month, day,
+            hour, minute, second)
         .toUtc();
   }
 
   /// [start, endExclusive) in UTC of the zone's calendar day containing [instant].
   static (DateTime, DateTime) dayBoundsUtc(DateTime instant, [String? zoneId]) {
     final local = inZone(instant, zoneId);
-    final start = fromWallTime(local.year, local.month, local.day, zoneId: zoneId);
-    final end = fromWallTime(local.year, local.month, local.day + 1, zoneId: zoneId);
+    final start =
+        fromWallTime(local.year, local.month, local.day, zoneId: zoneId);
+    final end =
+        fromWallTime(local.year, local.month, local.day + 1, zoneId: zoneId);
     return (start, end);
   }
 
   /// Loads `effectiveTimeZone` for the signed-in company. Failures keep the current zone.
   static Future<void> loadCompanyTimeZone(Dio dio) async {
     try {
-      final res = await dio.get<Map<String, dynamic>>(ApiEndpoints.tenantBranding);
+      final res =
+          await dio.get<Map<String, dynamic>>(ApiEndpoints.tenantBranding);
       final body = res.data;
       if (ApiResponseParser.isExplicitFailure(body)) return;
       final data = body?['data'] ?? body?['Data'];
       if (data is Map) {
         setCompanyTimeZone(
-          (data['effectiveTimeZone'] ?? data['EffectiveTimeZone'] ?? data['timeZone'] ?? data['TimeZone'])
+          (data['effectiveTimeZone'] ??
+                  data['EffectiveTimeZone'] ??
+                  data['timeZone'] ??
+                  data['TimeZone'])
               ?.toString(),
         );
       }

@@ -166,7 +166,8 @@ class FleetAlertCard extends StatelessWidget {
                             ),
                           ),
                           const Padding(
-                            padding: EdgeInsetsDirectional.only(start: 2, top: 6),
+                            padding:
+                                EdgeInsetsDirectional.only(start: 2, top: 6),
                             child: Icon(
                               Icons.chevron_right_rounded,
                               color: Color(0xFFB8C4CE),

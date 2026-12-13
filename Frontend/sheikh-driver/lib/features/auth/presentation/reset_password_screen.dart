@@ -54,8 +54,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
           );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-            content: Text(context.l10n.passwordUpdatedSignInWithYour)),
+        SnackBar(content: Text(context.l10n.passwordUpdatedSignInWithYour)),
       );
       context.go('/login');
     } catch (e) {

@@ -10,7 +10,8 @@ import '../helpers/test_fixtures.dart';
 /// Low #10 (rest): the Sync & Connectivity screen shows the GPS backlog,
 /// which is queued separately from the offline outbox.
 void main() {
-  Future<void> pump(WidgetTester tester, {required int gps, bool online = true}) =>
+  Future<void> pump(WidgetTester tester,
+          {required int gps, bool online = true}) =>
       tester.pumpWidget(wrapWithRouter(
         child: const OfflineQueueScreen(),
         overrides: [

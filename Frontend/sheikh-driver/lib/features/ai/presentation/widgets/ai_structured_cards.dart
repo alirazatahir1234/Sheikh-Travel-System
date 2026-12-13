@@ -119,9 +119,8 @@ class AiAlertInsightCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.sg;
-    final critical =
-        alert.severity.toLowerCase().contains('crit') ||
-            alert.severity.toLowerCase().contains('high');
+    final critical = alert.severity.toLowerCase().contains('crit') ||
+        alert.severity.toLowerCase().contains('high');
     return Material(
       color: p.card,
       borderRadius: BorderRadius.circular(AppRadii.lg),

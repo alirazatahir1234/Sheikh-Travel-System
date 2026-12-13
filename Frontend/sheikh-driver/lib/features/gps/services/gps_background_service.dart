@@ -102,7 +102,8 @@ Future<void> _backgroundGpsMaintenance({required bool captureFix}) async {
       final batch = LocationQueue.peek(kLocationBatchSize);
       if (batch.isEmpty) break;
       try {
-        final res = await dio.post<dynamic>('/driver-app/location/batch', data: {
+        final res =
+            await dio.post<dynamic>('/driver-app/location/batch', data: {
           'positions': batch.map((e) => e.location.toApiJson()).toList(),
         });
         if (!locationBatchStored(res.data)) break;

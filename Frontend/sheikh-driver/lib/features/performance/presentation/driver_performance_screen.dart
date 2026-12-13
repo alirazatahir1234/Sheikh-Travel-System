@@ -27,29 +27,31 @@ class DriverPerformanceScreen extends ConsumerWidget {
             const SizedBox(height: AppSpacing.lg),
             _MetricRow(
                 label: context.l10n.fleetRank,
-                value: s.rank > 0 ? context.l10n.ofLabel(s.rank, s.totalDrivers) : '—'),
+                value: s.rank > 0
+                    ? context.l10n.ofLabel(s.rank, s.totalDrivers)
+                    : '—'),
             _MetricRow(label: context.l10n.safety, value: '${s.safetyScore}'),
             _MetricRow(
-                label: context.l10n.fuelEfficiency, value: '${s.fuelEfficiencyScore}'),
-            _MetricRow(label: context.l10n.onTimeDelivery, value: '${s.onTimeScore}'),
-            _MetricRow(label: context.l10n.tripsInPeriod, value: '${s.tripCount}'),
+                label: context.l10n.fuelEfficiency,
+                value: '${s.fuelEfficiencyScore}'),
+            _MetricRow(
+                label: context.l10n.onTimeDelivery, value: '${s.onTimeScore}'),
+            _MetricRow(
+                label: context.l10n.tripsInPeriod, value: '${s.tripCount}'),
             if (s.rewardEligible)
               _NoteCard(
                 color: AppColors.success,
-                text:
-                    context.l10n.topPerformerYouQualifyForFleet,
+                text: context.l10n.topPerformerYouQualifyForFleet,
               ),
             if (s.needsTraining)
               _NoteCard(
                 color: AppColors.warning,
-                text:
-                    context.l10n.coachingRecommendedReviewSafetyAndOn,
+                text: context.l10n.coachingRecommendedReviewSafetyAndOn,
               ),
             if (s.isPartial)
               _NoteCard(
                 color: AppColors.info,
-                text:
-                    context.l10n.someTelematicsInputsWereUnavailableScore,
+                text: context.l10n.someTelematicsInputsWereUnavailableScore,
               ),
           ],
         ),
@@ -78,7 +80,8 @@ class _ScoreHero extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(context.l10n.overallScore, style: Theme.of(context).textTheme.labelLarge),
+          Text(context.l10n.overallScore,
+              style: Theme.of(context).textTheme.labelLarge),
           Text(
             '${score.score}',
             style: Theme.of(context).textTheme.displaySmall?.copyWith(

@@ -17,7 +17,6 @@ import 'maintenance_notifier.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/l10n/ui_text.dart';
 
-
 class MaintenanceHubScreen extends ConsumerStatefulWidget {
   const MaintenanceHubScreen({super.key});
 
@@ -210,7 +209,10 @@ class _DashboardTab extends ConsumerWidget {
                   ),
                   const SizedBox(height: 14),
                   Text(
-                    context.l10n.requestsOpenPendingApproved(state.requestStats.open, state.requestStats.pendingApproval, state.requestStats.approved),
+                    context.l10n.requestsOpenPendingApproved(
+                        state.requestStats.open,
+                        state.requestStats.pendingApproval,
+                        state.requestStats.approved),
                     style: TextStyle(
                       fontSize: 12,
                       color: context.sg.textMuted,
@@ -218,7 +220,10 @@ class _DashboardTab extends ConsumerWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    context.l10n.workOrdersOpenInProgressDone(state.workOrderStats.open, state.workOrderStats.inProgress, state.workOrderStats.completed),
+                    context.l10n.workOrdersOpenInProgressDone(
+                        state.workOrderStats.open,
+                        state.workOrderStats.inProgress,
+                        state.workOrderStats.completed),
                     style: TextStyle(
                       fontSize: 12,
                       color: context.sg.textMuted,
@@ -498,7 +503,9 @@ class _RequestsTab extends ConsumerWidget {
                 onChanged: (v) {
                   ref.read(maintenanceHubProvider.notifier).setSearch(v);
                   if (v.trim().isEmpty) {
-                    unawaited(ref.read(maintenanceHubProvider.notifier).applySearch());
+                    unawaited(ref
+                        .read(maintenanceHubProvider.notifier)
+                        .applySearch());
                   }
                 },
               ),
@@ -567,7 +574,8 @@ class _RequestsTab extends ConsumerWidget {
                                     .read(maintenanceHubProvider.notifier)
                                     .loadMoreRequests(),
                                 child: Text(
-                                  context.l10n.loadMore(items.length, state.requestsTotal),
+                                  context.l10n.loadMore(
+                                      items.length, state.requestsTotal),
                                 ),
                               ),
                       ),
@@ -665,7 +673,9 @@ class _WorkOrdersTab extends ConsumerWidget {
                 onChanged: (v) {
                   ref.read(maintenanceHubProvider.notifier).setSearch(v);
                   if (v.trim().isEmpty) {
-                    unawaited(ref.read(maintenanceHubProvider.notifier).applySearch());
+                    unawaited(ref
+                        .read(maintenanceHubProvider.notifier)
+                        .applySearch());
                   }
                 },
               ),
@@ -734,7 +744,8 @@ class _WorkOrdersTab extends ConsumerWidget {
                                     .read(maintenanceHubProvider.notifier)
                                     .loadMoreWorkOrders(),
                                 child: Text(
-                                  context.l10n.loadMore(items.length, state.workOrdersTotal),
+                                  context.l10n.loadMore(
+                                      items.length, state.workOrdersTotal),
                                 ),
                               ),
                       ),
@@ -832,7 +843,9 @@ class _SchedulesTab extends ConsumerWidget {
                 onChanged: (v) {
                   ref.read(maintenanceHubProvider.notifier).setSearch(v);
                   if (v.trim().isEmpty) {
-                    unawaited(ref.read(maintenanceHubProvider.notifier).applySearch());
+                    unawaited(ref
+                        .read(maintenanceHubProvider.notifier)
+                        .applySearch());
                   }
                 },
               ),

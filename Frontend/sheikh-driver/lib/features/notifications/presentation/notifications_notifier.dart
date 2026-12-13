@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../dashboard/presentation/dashboard_notifier.dart';
 import '../data/notifications_api.dart';
 import '../domain/notification_models.dart';
+import '../domain/notification_feed.dart';
+import 'widgets/notification_center_tabs.dart';
 import '../../auth/data/auth_repository.dart';
 
 enum NotificationMailbox { inbox, archived }
@@ -35,6 +37,10 @@ final notificationsFilterProvider =
 
 final notificationsListProvider =
     FutureProvider.autoDispose<List<AppNotification>>((ref) async {
+  // Tenant isolation: a sign-out or account/company switch drops this list,
+  // so one company's notifications are never shown under another's session.
+  final scope = ref.watch(sessionScopeKeyProvider);
+  if (scope == null) return const <AppNotification>[];
   final filter = ref.watch(notificationsFilterProvider);
   final items = await ref.read(notificationsApiProvider).list(
         archived: filter.mailbox == NotificationMailbox.archived,
@@ -48,9 +54,24 @@ final notificationsListProvider =
   return deduped.where((n) => n.category == cat).toList();
 });
 
+/// The notifications side of the Notification Center, already split from
+/// alerts. Watched by both the Notifications screen and the Alerts screen so
+/// the "Notifications" unread badge is the same number in both places (the
+/// visible unread rows), never the raw server all-channel count.
+final notificationFeedProvider =
+    FutureProvider.autoDispose<NotificationFeed>((ref) async {
+  if (ref.watch(sessionScopeKeyProvider) == null) {
+    return NotificationFeed.empty;
+  }
+  final inbox = await ref.watch(notificationsListProvider.future);
+  final canSeeAlerts = canSeeAlertsFor(ref.watch(fleetSessionProvider));
+  return buildNotificationFeed(inbox, splitAlerts: canSeeAlerts);
+});
+
 /// Keep the newest alert per trip/event so Accept retries don't spam Alerts.
 @visibleForTesting
-List<AppNotification> dedupeNotificationsForInbox(List<AppNotification> items) =>
+List<AppNotification> dedupeNotificationsForInbox(
+        List<AppNotification> items) =>
     _dedupeByReferenceAndType(items.where((n) => n.isInboxChannel).toList());
 
 List<AppNotification> _dedupeByReferenceAndType(List<AppNotification> items) {
@@ -81,6 +102,8 @@ List<AppNotification> _dedupeByReferenceAndType(List<AppNotification> items) {
 final unreadNotificationsCountProvider =
     FutureProvider.autoDispose<int>((ref) async {
   // Keep badge alive with the shell; refresh via invalidate() after mark-read / FCM.
+  // Recomputed for the new account on sign-out / switch (tenant isolation).
+  if (ref.watch(sessionScopeKeyProvider) == null) return 0;
   return ref.read(notificationsApiProvider).unreadCount();
 });
 
@@ -138,6 +161,14 @@ class NotificationsActions {
   /// not keep counting the hidden duplicates after the row is opened.
   Future<void> markReadGroup(AppNotification shown) async {
     await _api.markRead(shown.allIds);
+    _refresh();
+  }
+
+  /// Marks the given ids read — a grouped feed row (every member and its
+  /// collapsed duplicates) or the alert rows behind the attention banner.
+  Future<void> markIdsRead(List<int> ids) async {
+    if (ids.isEmpty) return;
+    await _api.markRead(ids);
     _refresh();
   }
 

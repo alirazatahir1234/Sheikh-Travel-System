@@ -94,7 +94,8 @@ class SecurityBlockScreen extends ConsumerWidget {
               if (kDebugMode) ...[
                 const SizedBox(height: 16),
                 Text(
-                  L10n.current.debugTipBlockemulatorsEnv(AppConfig.blockEmulators, AppConfig.environmentLabel),
+                  L10n.current.debugTipBlockemulatorsEnv(
+                      AppConfig.blockEmulators, AppConfig.environmentLabel),
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Colors.white38, fontSize: 11),
                 ),

@@ -54,7 +54,8 @@ class SecurityPermissionsScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  session.companyName ?? context.l10n.company(session.companyId),
+                  session.companyName ??
+                      context.l10n.company(session.companyId),
                   style: TextStyle(color: p.textSecondary, fontSize: 13),
                 ),
                 const SizedBox(height: 8),

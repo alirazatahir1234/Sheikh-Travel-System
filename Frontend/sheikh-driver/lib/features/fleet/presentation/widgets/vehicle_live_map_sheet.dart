@@ -179,6 +179,10 @@ class _VehicleLiveMapSheetState extends ConsumerState<VehicleLiveMapSheet> {
         ref.read(authRepositoryProvider).session?.canSeeTrackerHardware ??
             false;
     final color = fleetStatusColor(vehicle.status);
+    // Offline / never-seen: telemetry is last-known, not live — show one
+    // honest "Last seen" chip instead of stale speed and ignition readings.
+    final isStale = vehicle.status == FleetTrackStatus.offline ||
+        vehicle.status == FleetTrackStatus.neverSeen;
     final gpsAsync = ref.watch(vehicleGpsInfoProvider(vehicle.vehicleId));
     final todayAsync =
         ref.watch(vehicleTodayAnalyticsProvider(vehicle.vehicleId));
@@ -192,7 +196,7 @@ class _VehicleLiveMapSheetState extends ConsumerState<VehicleLiveMapSheet> {
           )
         : null;
 
-    final maxCardHeight = MediaQuery.sizeOf(context).height * 0.46;
+    final maxCardHeight = MediaQuery.sizeOf(context).height * 0.62;
     final p = context.sg;
 
     // Chat-bubble style card: rounded, soft shadow, teal rim (AI copilot parity).
@@ -203,21 +207,18 @@ class _VehicleLiveMapSheetState extends ConsumerState<VehicleLiveMapSheet> {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: p.card,
-          borderRadius: BorderRadius.circular(AppRadii.lg),
-          border: Border.all(
-            color: AppColors.primary.withValues(alpha: 0.28),
-          ),
-          boxShadow: [
-            ...AppShadows.card,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: p.border),
+          boxShadow: const [
             BoxShadow(
-              color: AppColors.primary.withValues(alpha: 0.08),
-              blurRadius: 18,
-              offset: const Offset(0, 8),
+              color: Color(0x2E0F172A),
+              blurRadius: 30,
+              offset: Offset(0, 10),
             ),
           ],
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(AppRadii.lg),
+          borderRadius: BorderRadius.circular(20),
           child: ConstrainedBox(
             constraints: BoxConstraints(maxHeight: maxCardHeight),
             child: Material(
@@ -261,11 +262,16 @@ class _VehicleLiveMapSheetState extends ConsumerState<VehicleLiveMapSheet> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Container(
-                                  width: 10,
-                                  height: 44,
+                                  width: 46,
+                                  height: 46,
                                   decoration: BoxDecoration(
+                                    color: color.withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                  child: Icon(
+                                    Icons.local_shipping_outlined,
                                     color: color,
-                                    borderRadius: BorderRadius.circular(4),
+                                    size: 24,
                                   ),
                                 ),
                                 const SizedBox(width: 12),
@@ -278,9 +284,10 @@ class _VehicleLiveMapSheetState extends ConsumerState<VehicleLiveMapSheet> {
                                         vehicle.vehicleName,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w800,
-                                          fontSize: 16,
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 15,
+                                          color: p.textPrimary,
                                         ),
                                       ),
                                       const SizedBox(height: 2),
@@ -289,8 +296,9 @@ class _VehicleLiveMapSheetState extends ConsumerState<VehicleLiveMapSheet> {
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
-                                          fontWeight: FontWeight.w600,
-                                          color: context.sg.textSecondary,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w500,
+                                          color: context.sg.textMuted,
                                         ),
                                       ),
                                       if ((vehicle.driverName ?? '')
@@ -349,57 +357,77 @@ class _VehicleLiveMapSheetState extends ConsumerState<VehicleLiveMapSheet> {
                                 runSpacing: 6,
                                 children: [
                                   _Chip(
-                                      label: vehicle.status.label,
-                                      color: color),
-                                  _Chip(
-                                    label: formatDisplaySpeedLabel(
-                                      speed: vehicle.speed,
-                                      ignition: vehicle.ignition,
-                                      status: vehicle.status,
-                                      latitude: vehicle.latitude,
-                                      longitude: vehicle.longitude,
-                                      isGpsValid: vehicle.isGpsValid,
-                                    ),
+                                    label: vehicle.status.label,
+                                    color: color,
+                                    dot: true,
                                   ),
-                                  _Chip(
-                                    label: vehicle.ignition == true
-                                        ? 'Ignition ON'
-                                        : vehicle.ignition == false
-                                            ? 'Ignition OFF'
-                                            : 'Ignition unavailable',
-                                  ),
-                                  _Chip(
-                                    label: formatGpsFreshness(
-                                      latitude: vehicle.latitude,
-                                      longitude: vehicle.longitude,
-                                      lastUpdated: vehicle.lastUpdated,
+                                  if (isStale)
+                                    _Chip(
+                                      label: vehicle.lastUpdated == null
+                                          ? 'No recent data'
+                                          : 'Last seen ${formatRelativeAge(vehicle.lastUpdated)}',
+                                      color: AppColors.warning,
+                                    )
+                                  else ...[
+                                    _Chip(
+                                      label: formatDisplaySpeedLabel(
+                                        speed: vehicle.speed,
+                                        ignition: vehicle.ignition,
+                                        status: vehicle.status,
+                                        latitude: vehicle.latitude,
+                                        longitude: vehicle.longitude,
+                                        isGpsValid: vehicle.isGpsValid,
+                                      ),
                                     ),
+                                    _Chip(
+                                      label: vehicle.ignition == true
+                                          ? 'Ignition ON'
+                                          : vehicle.ignition == false
+                                              ? 'Ignition OFF'
+                                              : 'Ignition unavailable',
+                                      color: vehicle.ignition == true
+                                          ? AppColors.success
+                                          : null,
+                                    ),
+                                  ],
+                                  // Green while the fix is fresh, amber once it
+                                  // is older than the live window.
+                                  _Chip(
+                                    label: _gpsShort(vehicle),
+                                    color: vehicle.lastUpdated != null &&
+                                            DateTime.now()
+                                                    .difference(
+                                                        vehicle.lastUpdated!)
+                                                    .inSeconds <=
+                                                120
+                                        ? AppColors.success
+                                        : (isStale ? null : AppColors.warning),
+                                    dot: vehicle.lastUpdated != null,
                                   ),
                                 ],
                               ),
                             ),
                             const SizedBox(height: 10),
-                            Align(
-                              alignment: AlignmentDirectional.centerStart,
-                              child: Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: [
-                                  _ActionChip(
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _ActionButton(
                                     icon: widget.follow
                                         ? Icons.location_disabled
                                         : Icons.my_location,
-                                    label: widget.follow
-                                        ? 'Following'
-                                        : 'Live track',
-                                    selected: widget.follow,
+                                    label:
+                                        widget.follow ? 'Following' : 'Follow',
+                                    primary: true,
                                     onTap: () {
                                       widget.onFollowToggle();
                                       widget.onCenter();
                                     },
                                   ),
-                                  _ActionChip(
-                                    icon: Icons.timeline_outlined,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: _ActionButton(
+                                    icon: Icons.play_arrow_outlined,
                                     label: 'Playback',
                                     onTap: () => context.push(
                                       Uri(
@@ -408,27 +436,34 @@ class _VehicleLiveMapSheetState extends ConsumerState<VehicleLiveMapSheet> {
                                       ).toString(),
                                     ),
                                   ),
-                                  _ActionChip(
-                                    icon: Icons.navigation_outlined,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: _ActionButton(
+                                    icon: Icons.near_me_outlined,
                                     label: 'Navigate',
                                     onTap: widget.onNavigate,
                                   ),
-                                  if (widget.showDetailsAction)
-                                    _ActionChip(
-                                      icon: Icons.info_outline,
-                                      label: 'Details',
-                                      onTap: () => context.push(
-                                        '/fleet/vehicles/${vehicle.vehicleId}',
-                                      ),
-                                    ),
-                                  if (widget.canCommands &&
-                                      widget.onCommands != null)
-                                    _ActionChip(
-                                      icon: Icons.power_settings_new_outlined,
-                                      label: 'Commands',
-                                      onTap: widget.onCommands!,
-                                    ),
-                                ],
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Align(
+                              child: TextButton.icon(
+                                onPressed: _toggleExpanded,
+                                icon: Icon(
+                                  _expanded
+                                      ? Icons.keyboard_arrow_down_rounded
+                                      : Icons.keyboard_arrow_up_rounded,
+                                  size: 18,
+                                ),
+                                label: Text(
+                                  _expanded ? 'Less' : 'More details',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
                               ),
                             ),
                             const SizedBox(height: 10),
@@ -437,10 +472,9 @@ class _VehicleLiveMapSheetState extends ConsumerState<VehicleLiveMapSheet> {
                       ),
                     ),
                     if (_expanded)
-                      ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxHeight: (maxCardHeight * 0.58).clamp(120.0, 320.0),
-                        ),
+                      // Flexible: takes only the height left under the header,
+                      // so the card never overflows on short screens.
+                      Flexible(
                         child: ListView(
                           padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
                           shrinkWrap: true,
@@ -627,11 +661,7 @@ class _VehicleLiveMapSheetState extends ConsumerState<VehicleLiveMapSheet> {
                                   ),
                                   _Stat(
                                     'GPS',
-                                    formatGpsFreshness(
-                                      latitude: vehicle.latitude,
-                                      longitude: vehicle.longitude,
-                                      lastUpdated: vehicle.lastUpdated,
-                                    ),
+                                    _gpsShort(vehicle),
                                   ),
                                   _Stat('GPS Tracker', tracker),
                                   if (imei.isNotEmpty)
@@ -647,6 +677,21 @@ class _VehicleLiveMapSheetState extends ConsumerState<VehicleLiveMapSheet> {
                               spacing: 8,
                               runSpacing: 8,
                               children: [
+                                if (widget.showDetailsAction)
+                                  _ActionChip(
+                                    icon: Icons.info_outline,
+                                    label: 'Details',
+                                    onTap: () => context.push(
+                                      '/fleet/vehicles/${vehicle.vehicleId}',
+                                    ),
+                                  ),
+                                if (widget.canCommands &&
+                                    widget.onCommands != null)
+                                  _ActionChip(
+                                    icon: Icons.power_settings_new_outlined,
+                                    label: 'Commands',
+                                    onTap: widget.onCommands!,
+                                  ),
                                 _ActionChip(
                                   icon: Icons.share_outlined,
                                   label: 'Share',
@@ -752,14 +797,7 @@ class _DeviceFallback extends StatelessWidget {
           'GSM',
           vehicle.gsmSignal != null ? '${vehicle.gsmSignal}' : '—',
         ),
-        _Stat(
-          'GPS',
-          formatGpsFreshness(
-            latitude: vehicle.latitude,
-            longitude: vehicle.longitude,
-            lastUpdated: vehicle.lastUpdated,
-          ),
-        ),
+        _Stat('GPS', _gpsShort(vehicle)),
         const _Stat('GPS Tracker', '—'),
       ],
     );
@@ -787,9 +825,10 @@ class _SectionTitle extends StatelessWidget {
 }
 
 class _Chip extends StatelessWidget {
-  const _Chip({required this.label, this.color});
+  const _Chip({required this.label, this.color, this.dot = false});
   final String label;
   final Color? color;
+  final bool dot;
 
   @override
   Widget build(BuildContext context) {
@@ -801,12 +840,78 @@ class _Chip extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadii.pill),
         border: Border.all(color: c.withValues(alpha: 0.35)),
       ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-          color: c,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (dot) ...[
+            Container(
+              width: 7,
+              height: 7,
+              decoration: BoxDecoration(color: c, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 6),
+          ],
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: c,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Equal-width card action (design: filled primary + outlined secondaries).
+class _ActionButton extends StatelessWidget {
+  const _ActionButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.primary = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool primary;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = primary ? Colors.white : context.sg.textPrimary;
+    return Material(
+      color: primary ? AppColors.primary : context.sg.card,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: primary ? BorderSide.none : BorderSide(color: context.sg.border),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: SizedBox(
+          height: 44,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 16, color: fg),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: fg,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -827,7 +932,8 @@ class _StatsGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final cellW = (constraints.maxWidth - 16) / 3;
+        final cols = constraints.maxWidth >= 520 ? 3 : 2;
+        final cellW = (constraints.maxWidth - 8 * (cols - 1)) / cols;
         return Wrap(
           spacing: 8,
           runSpacing: 8,
@@ -856,12 +962,17 @@ class _StatsGrid extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        s.value,
-                        maxLines: 1,
+                        s.value == '—' ? 'Not reported' : s.value,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: s.value == '—'
+                              ? FontWeight.w500
+                              : FontWeight.w800,
+                          color: s.value == '—'
+                              ? context.sg.textMuted
+                              : context.sg.textPrimary,
                         ),
                       ),
                     ],
@@ -880,20 +991,16 @@ class _ActionChip extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
-    this.selected = false,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback onTap;
-  final bool selected;
 
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: selected
-          ? AppColors.primary.withValues(alpha: 0.12)
-          : context.sg.surface,
+      color: context.sg.surface,
       borderRadius: BorderRadius.circular(AppRadii.pill),
       child: InkWell(
         onTap: onTap,
@@ -903,7 +1010,7 @@ class _ActionChip extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppRadii.pill),
             border: Border.all(
-              color: selected ? AppColors.primary : context.sg.border,
+              color: context.sg.border,
             ),
           ),
           child: Row(
@@ -912,7 +1019,7 @@ class _ActionChip extends StatelessWidget {
               Icon(
                 icon,
                 size: 16,
-                color: selected ? AppColors.primary : context.sg.textPrimary,
+                color: context.sg.textPrimary,
               ),
               const SizedBox(width: 6),
               Text(
@@ -920,7 +1027,7 @@ class _ActionChip extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: selected ? AppColors.primary : context.sg.textPrimary,
+                  color: context.sg.textPrimary,
                 ),
               ),
             ],
@@ -929,4 +1036,13 @@ class _ActionChip extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Compact GPS freshness for the device grid ("Live · 2s ago").
+String _gpsShort(FleetVehicleLocation v) {
+  if (!v.hasMapCoords) return 'No GPS data';
+  if (v.lastUpdated == null) return 'Position only';
+  final age = formatRelativeAge(v.lastUpdated);
+  final sec = DateTime.now().difference(v.lastUpdated!).inSeconds;
+  return sec <= 120 ? 'Live · $age' : 'Last fix $age';
 }

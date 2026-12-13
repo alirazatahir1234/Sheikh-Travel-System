@@ -79,6 +79,29 @@ class ApiResponseParser {
     return requireDataMap(body);
   }
 
+  /// Like [dataMap], but `null` when the reply carries no data (e.g. "no
+  /// current reading"). Still throws on `success:false`.
+  static Map<String, dynamic>? dataMapOrNull(Map<String, dynamic>? body) {
+    ensureSuccess(body);
+    final data = body?['data'] ?? body?['Data'];
+    if (data is Map<String, dynamic>) return data;
+    if (data is Map) return Map<String, dynamic>.from(data);
+    return null;
+  }
+
+  /// The `data` of an envelope, of any shape; a reply that is not an
+  /// envelope (older endpoints) is returned as it is. Throws on
+  /// `success:false`.
+  static dynamic dataOrBody(Object? body) {
+    if (body is! Map) return body;
+    final map = Map<String, dynamic>.from(body);
+    ensureSuccess(map);
+    if (map.containsKey('data') || map.containsKey('Data')) {
+      return map['data'] ?? map['Data'];
+    }
+    return body;
+  }
+
   /// Parses `{ data: { items: [...], totalCount, page, pageSize } }`.
   static List<Map<String, dynamic>> pagedItems(Map<String, dynamic>? body) {
     ensureSuccess(body);

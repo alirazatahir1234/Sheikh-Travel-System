@@ -1,3 +1,6 @@
+import 'package:flutter/material.dart' show Color;
+import 'package:intl/intl.dart';
+
 import '../domain/fleet_models.dart';
 
 /// Minimum distance to treat a GPS segment as a moving trip (matches backend).
@@ -80,6 +83,10 @@ String tripRangeSummaryLabel(List<GpsTrip> trips) {
 String shortPlaceLabel(String? address, {String fallback = ''}) {
   final raw = (address ?? '').trim();
   if (raw.isEmpty) return fallback;
+  // A bare "32.25581, 74.66" from the geocoder is not a place name.
+  if (RegExp(r'^-?\d+(\.\d+)?(\s*,\s*-?\d+(\.\d+)?)?$').hasMatch(raw)) {
+    return fallback;
+  }
   final parts =
       raw.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
   if (parts.isEmpty) return fallback;
@@ -102,11 +109,14 @@ String _coordLabel(double? lat, double? lng) {
   final startCoord = _coordLabel(t.startLatitude, t.startLongitude);
   final endCoord = _coordLabel(t.endLatitude, t.endLongitude);
 
+  // No place name: say so, instead of printing raw coordinates on the card
+  // (they are still on the detail page).
   final start = startName.isNotEmpty
       ? startName
-      : (startCoord.isNotEmpty ? startCoord : '');
-  final end =
-      endName.isNotEmpty ? endName : (endCoord.isNotEmpty ? endCoord : '');
+      : (startCoord.isNotEmpty ? 'Unnamed location' : '');
+  final end = endName.isNotEmpty
+      ? endName
+      : (endCoord.isNotEmpty ? 'Unnamed location' : '');
 
   final addressMissing = startName.isEmpty || endName.isEmpty;
 
@@ -213,6 +223,67 @@ String tripStatusLabel(GpsTrip t) {
     return 'In progress';
   }
   return (t.status ?? '').trim();
+}
+
+/// Badge colour that matches what the label says: a stop is amber, a trip
+/// still running is blue, a finished one green.
+Color tripStatusColor(GpsTrip t) {
+  if (isStopTrip(t)) return const Color(0xFFF59E0B);
+  final s = (t.status ?? '').trim().toLowerCase();
+  if (s == 'active' ||
+      s == 'inprogress' ||
+      s == 'in progress' ||
+      s == 'ongoing') {
+    return const Color(0xFF2563EB);
+  }
+  return const Color(0xFF16A34A);
+}
+
+/// Day header for the trip list: Today / Yesterday, else the date.
+String tripDayLabel(DateTime localDay, {DateTime? now}) {
+  final today = now ?? DateTime.now();
+  final d = DateTime(localDay.year, localDay.month, localDay.day);
+  final t = DateTime(today.year, today.month, today.day);
+  final diff = t.difference(d).inDays;
+  if (diff == 0) return 'Today';
+  if (diff == 1) return 'Yesterday';
+  return DateFormat(d.year == t.year ? 'EEE, d MMM' : 'EEE, d MMM yyyy')
+      .format(d);
+}
+
+/// One day's worth of trips, newest day first, as the list renders them.
+class TripDayGroup {
+  const TripDayGroup({required this.day, required this.trips});
+
+  final DateTime day;
+  final List<GpsTrip> trips;
+
+  double get distanceKm =>
+      trips.fold<double>(0, (sum, t) => sum + t.distanceKm);
+
+  int get movingCount => trips.where((t) => !isStopTrip(t)).length;
+}
+
+/// Groups by the day each trip STARTED, in the tenant's zone, so a trip that
+/// runs past midnight stays under the day the driver began it.
+List<TripDayGroup> groupTripsByDay(
+  List<GpsTrip> trips,
+  DateTime Function(DateTime) toLocal,
+) {
+  final order = <DateTime>[];
+  final byDay = <DateTime, List<GpsTrip>>{};
+  for (final t in trips) {
+    final local = toLocal(t.startTime);
+    final day = DateTime(local.year, local.month, local.day);
+    final bucket = byDay.putIfAbsent(day, () {
+      order.add(day);
+      return <GpsTrip>[];
+    });
+    bucket.add(t);
+  }
+  return [
+    for (final day in order) TripDayGroup(day: day, trips: byDay[day]!),
+  ];
 }
 
 /// Human-readable trip id for cards — hide opaque / base64 tokens (e.g. MDAwMDBa).

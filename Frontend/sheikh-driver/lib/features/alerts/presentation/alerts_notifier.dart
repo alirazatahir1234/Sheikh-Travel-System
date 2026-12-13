@@ -67,6 +67,12 @@ class AlertsState {
 
   List<AlertIncident> get incidents => groupAlertIncidents(mergedEvents);
 
+  /// Open alerts (the Active tab's count), independent of the current status
+  /// tab and of severity/search filters. One honest "needs attention" number
+  /// for the badges and the notifications banner.
+  int get openAlertsCount =>
+      incidents.where((i) => !alertIncidentIsResolved(i)).length;
+
   /// Incidents for the Active / Resolved tab (before severity filter).
   List<AlertIncident> get statusScopedIncidents {
     return incidents.where((inc) {

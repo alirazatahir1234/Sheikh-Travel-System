@@ -41,6 +41,28 @@ class ExportFileStore {
     }
   }
 
+  /// Binary variant of [withTempFile] (PDF and other non-text exports).
+  static Future<T> withTempBytes<T>(
+    String filename,
+    List<int> bytes,
+    Future<T> Function(File file) use,
+  ) async {
+    final root = await tempRoot();
+    final dir = Directory('${root.path}${Platform.pathSeparator}$_subdir');
+    await dir.create(recursive: true);
+    final file = File('${dir.path}${Platform.pathSeparator}$filename');
+    await file.writeAsBytes(bytes, flush: true);
+    try {
+      return await use(file);
+    } finally {
+      try {
+        if (await file.exists()) await file.delete();
+      } catch (e) {
+        debugPrint('[Export] Could not delete ${file.path}: $e');
+      }
+    }
+  }
+
   /// Sign-out: removes every export and share_plus's cached copies.
   static Future<void> clearAll() async {
     final root = await tempRoot();

@@ -32,5 +32,4 @@ void main() {
     expect(data.alerts, isNotEmpty);
     expect(data.alerts.first.title.toLowerCase(), contains('speed'));
   });
-
 }

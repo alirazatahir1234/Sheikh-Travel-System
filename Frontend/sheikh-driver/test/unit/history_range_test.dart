@@ -54,7 +54,8 @@ void main() {
   group('formatLiveFreshness (SG-04)', () {
     test('Live within 2 minutes', () {
       expect(
-        formatLiveFreshness(now.subtract(const Duration(seconds: 40)), now: now),
+        formatLiveFreshness(now.subtract(const Duration(seconds: 40)),
+            now: now),
         'Live · Updated 40s ago',
       );
     });

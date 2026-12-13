@@ -15,6 +15,7 @@ enum TripEventFilter {
   sos,
   ignition,
   geofence,
+  harsh,
 }
 
 enum PlaybackSegmentKind {
@@ -105,6 +106,19 @@ bool _isIgnitionType(String type) {
   return t.contains('ignition');
 }
 
+/// Harsh braking / acceleration / cornering — from the tracker ("alarm" with
+/// a Harsh… label) or worked out by the API ("harsh_braking" …).
+bool isHarshEventType(String type, [String? label]) {
+  final t = type.toLowerCase();
+  if (t.contains('harsh') ||
+      t.contains('hardbraking') ||
+      t.contains('hardacceleration') ||
+      t.contains('hardcornering')) {
+    return true;
+  }
+  return (label ?? '').toLowerCase().contains('harsh');
+}
+
 bool _isGeofenceType(String type) {
   final t = type.toLowerCase();
   return t.contains('geofence');
@@ -118,7 +132,10 @@ List<TripEvent> filterEvents(List<TripEvent> events, TripEventFilter filter) {
       case TripEventFilter.stops:
         return t.toLowerCase().contains('stop');
       case TripEventFilter.overspeed:
-        return _isOverspeedType(t);
+        // "harsh_acceleration" is not overspeed though both mention speed.
+        return _isOverspeedType(t) && !isHarshEventType(t, e.label);
+      case TripEventFilter.harsh:
+        return isHarshEventType(t, e.label);
       case TripEventFilter.fuel:
         return _isFuelType(t);
       case TripEventFilter.sos:

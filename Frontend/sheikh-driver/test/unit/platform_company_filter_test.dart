@@ -110,6 +110,29 @@ void main() {
     expect(await secure.read(key: platformCompanyFilterStorageKey), isNull);
   });
 
+  test('select: listeners see the new company in the X-Tenant-Id source',
+      () async {
+    // Dashboard / fleet hub refetch the moment the filter changes. That
+    // request must already carry the new company, never the previous one
+    // under the new company's label.
+    AuthHeaderCache.setCrossTenantAllowed(true);
+    addTearDown(() => AuthHeaderCache.setCrossTenantAllowed(false));
+    await start(_session(userId: 10, tenantId: 1, superAdmin: true));
+    await container.read(platformCompanyFilterProvider.notifier).select(3);
+
+    final seen = <Future<int?>>[];
+    container.listen<int?>(platformCompanyFilterProvider, (_, next) {
+      // What the dio interceptor would send right now.
+      seen.add(AuthHeaderCache.companyFilterId(secure));
+    });
+
+    await container.read(platformCompanyFilterProvider.notifier).select(5);
+    expect(await seen.single, 5);
+
+    await container.read(platformCompanyFilterProvider.notifier).select(null);
+    expect(await seen.last, isNull);
+  });
+
   test('signed out: state is null and select is ignored', () async {
     await start(null);
     await container.read(platformCompanyFilterProvider.notifier).select(5);

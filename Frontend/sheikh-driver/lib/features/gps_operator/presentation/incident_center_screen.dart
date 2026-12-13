@@ -7,13 +7,13 @@ import '../../alerts/presentation/alerts_notifier.dart';
 import '../../../core/l10n/l10n.dart';
 
 List<(String, String)> get _incidentTypes => [
-  ('SOS', 'sos'),
-  (L10n.current.tow, 'tow'),
-  (L10n.current.powerCut, 'power_cut'),
-  (L10n.current.lowBattery, 'low_battery'),
-  (L10n.current.offline, 'gps_offline'),
-  (L10n.current.overspeed, 'overspeed'),
-];
+      ('SOS', 'sos'),
+      (L10n.current.tow, 'tow'),
+      (L10n.current.powerCut, 'power_cut'),
+      (L10n.current.lowBattery, 'low_battery'),
+      (L10n.current.offline, 'gps_offline'),
+      (L10n.current.overspeed, 'overspeed'),
+    ];
 
 class IncidentCenterScreen extends ConsumerWidget {
   const IncidentCenterScreen({super.key});
@@ -38,7 +38,8 @@ class IncidentCenterScreen extends ConsumerWidget {
                 title: Text(t.$1),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () {
-                  unawaited(ref.read(alertsProvider.notifier).setEventType(t.$2));
+                  unawaited(
+                      ref.read(alertsProvider.notifier).setEventType(t.$2));
                   unawaited(context.push('/alerts'));
                 },
               ),

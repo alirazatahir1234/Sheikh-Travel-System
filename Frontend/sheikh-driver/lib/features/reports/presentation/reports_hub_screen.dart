@@ -162,7 +162,8 @@ class _ReportsHubScreenState extends ConsumerState<ReportsHubScreen> {
             const SizedBox(height: 4),
             Text(
               _report!.totalValue > 0
-                  ? context.l10n.rows(currency.format(_report!.totalValue), _report!.rows.length)
+                  ? context.l10n.rows(currency.format(_report!.totalValue),
+                      _report!.rows.length)
                   : context.l10n.rows2(_report!.rows.length),
               style: TextStyle(color: context.sg.textSecondary),
             ),

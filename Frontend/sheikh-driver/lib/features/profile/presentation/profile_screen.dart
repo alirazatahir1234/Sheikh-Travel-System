@@ -267,7 +267,8 @@ class ProfileScreen extends ConsumerWidget {
                   _InfoLine(context.l10n.platformRole, platformRole),
                 if (company != null && company.companyName.trim().isNotEmpty)
                   _InfoLine(context.l10n.organization2, company.companyName),
-                if (orgRole != null) _InfoLine(context.l10n.organizationRole2, orgRole),
+                if (orgRole != null)
+                  _InfoLine(context.l10n.organizationRole2, orgRole),
                 if (company?.branchName != null)
                   _InfoLine(context.l10n.branch2, company!.branchName!),
                 if (company?.departmentName != null)
@@ -282,7 +283,8 @@ class ProfileScreen extends ConsumerWidget {
                   if (profile.driverCode.trim().isNotEmpty)
                     _InfoLine(context.l10n.driverId, profile.driverCode),
                   if (profile.currentVehicleName != null)
-                    _InfoLine(context.l10n.vehicleIdLabel, profile.currentVehicleName!),
+                    _InfoLine(context.l10n.vehicleIdLabel,
+                        profile.currentVehicleName!),
                 ],
               ],
             ),
@@ -459,7 +461,8 @@ class _ProfileHeaderCard extends StatelessWidget {
 
     return Semantics(
       container: true,
-      label: context.l10n.profileHeaderFor(displayName, platformRole != null ? context.l10n.platformRole2(platformRole) : ''),
+      label: context.l10n.profileHeaderFor(displayName,
+          platformRole != null ? context.l10n.platformRole2(platformRole) : ''),
       child: _ProfileCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -888,7 +891,8 @@ class _AssignedVehicleCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final name = profile.currentVehicleName?.trim();
     final plate = profile.currentVehiclePlate?.trim();
-    final title = (name != null && name.isNotEmpty) ? name : context.l10n.assignedVehicle;
+    final title =
+        (name != null && name.isNotEmpty) ? name : context.l10n.assignedVehicle;
     final subtitle = [
       if (plate != null && plate.isNotEmpty) plate,
       if (profile.branchName != null && profile.branchName!.trim().isNotEmpty)

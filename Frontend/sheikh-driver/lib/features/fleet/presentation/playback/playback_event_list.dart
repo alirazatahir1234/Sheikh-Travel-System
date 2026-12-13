@@ -31,8 +31,10 @@ class PlaybackEventList extends StatelessWidget {
         _TimelineItem(
           time: s.startTime,
           label: s.durationMinutes >= 120
-              ? context.l10n.parking2(formatDurationMinutesCompact(s.durationMinutes))
-              : context.l10n.stop2(formatDurationMinutesCompact(s.durationMinutes)),
+              ? context.l10n
+                  .parking2(formatDurationMinutesCompact(s.durationMinutes))
+              : context.l10n
+                  .stop2(formatDurationMinutesCompact(s.durationMinutes)),
           detail: shortAddressOrCoords(s),
           icon: Icons.stop_circle_outlined,
           color: AppColors.warning,

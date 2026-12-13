@@ -231,8 +231,7 @@ class _DriversListBody extends ConsumerWidget {
               hasScrollBody: false,
               child: SgErrorView(
                 message: hub.loadError!,
-                onRetry: () =>
-                    ref.read(driversHubProvider.notifier).refresh(),
+                onRetry: () => ref.read(driversHubProvider.notifier).refresh(),
               ),
             )
           else if (visible.isEmpty)
@@ -242,8 +241,7 @@ class _DriversListBody extends ConsumerWidget {
                   ? SgEmptyState(
                       icon: Icons.filter_alt_off_outlined,
                       title: context.l10n.noMatchingDrivers,
-                      subtitle:
-                          context.l10n.tryAnotherStatusLicenseAlertOr,
+                      subtitle: context.l10n.tryAnotherStatusLicenseAlertOr,
                       actionLabel: context.l10n.clearFilters2,
                       onAction: onClearFilters,
                     )
@@ -285,7 +283,8 @@ class _StatsRow extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
         children: [
-          SgMetricPill(label: context.l10n.total, value: '${stats.totalDrivers}'),
+          SgMetricPill(
+              label: context.l10n.total, value: '${stats.totalDrivers}'),
           const SizedBox(width: 8),
           SgMetricPill(
             label: context.l10n.available,
@@ -474,7 +473,9 @@ class _RosterHeader extends StatelessWidget {
               ),
               const SizedBox(height: 3),
               Text(
-                softLoading ? context.l10n.updating : context.l10n.tapDriverForProfileDocs,
+                softLoading
+                    ? context.l10n.updating
+                    : context.l10n.tapDriverForProfileDocs,
                 style: TextStyle(
                   fontSize: 12,
                   color: p.textSecondary,
@@ -622,8 +623,7 @@ class _RankingStrip extends StatelessWidget {
                 ? Padding(
                     padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
                     child: SgInlineEmpty(
-                      message:
-                          context.l10n.noRankingAvailableYetTopDrivers,
+                      message: context.l10n.noRankingAvailableYetTopDrivers,
                       icon: Icons.leaderboard_outlined,
                     ),
                   )
@@ -782,8 +782,9 @@ class _DriverTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.sg;
-    final name =
-        driver.fullName.trim().isEmpty ? context.l10n.driver : driver.fullName.trim();
+    final name = driver.fullName.trim().isEmpty
+        ? context.l10n.driver
+        : driver.fullName.trim();
     final phone = driver.phone.trim();
     final plate = driver.assignedVehicleRegistration?.trim();
 

@@ -274,8 +274,7 @@ class Trip {
       bookingNumber: json['bookingNumber'] as String? ?? '',
       customerName: json['customerName'] as String? ?? '',
       routeName: json['routeName'] as String? ?? '',
-      pickupTime: _parseDateTime(json['pickupTime']) ??
-          missingPickupTime,
+      pickupTime: _parseDateTime(json['pickupTime']) ?? missingPickupTime,
       dropoffTime: _parseDateTime(json['dropoffTime']),
       status: json['status'] as int? ?? 0,
       statusName: json['statusName'] as String? ?? '',

@@ -74,7 +74,8 @@ class _VoiceCommandScreenState extends ConsumerState<VoiceCommandScreen> {
       _snack(
         context.l10n.microphonePermissionIsNeededForVoice,
         action: mic.isPermanentlyDenied
-            ? SnackBarAction(label: context.l10n.settings, onPressed: openAppSettings)
+            ? SnackBarAction(
+                label: context.l10n.settings, onPressed: openAppSettings)
             : null,
       );
       return false;
@@ -191,7 +192,8 @@ class _VoiceCommandScreenState extends ConsumerState<VoiceCommandScreen> {
         title: Text(context.l10n.voiceCommands),
       ),
       body: _initializing
-          ? Center(child: SgBrandLoader(message: context.l10n.preparingMicrophone))
+          ? Center(
+              child: SgBrandLoader(message: context.l10n.preparingMicrophone))
           : ListView(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
               children: [
@@ -223,7 +225,8 @@ class _VoiceCommandScreenState extends ConsumerState<VoiceCommandScreen> {
                   },
                 ),
                 const SizedBox(height: 16),
-                Text(context.l10n.sendAs, style: Theme.of(context).textTheme.titleSmall),
+                Text(context.l10n.sendAs,
+                    style: Theme.of(context).textTheme.titleSmall),
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
@@ -277,7 +280,9 @@ class _VoiceCommandScreenState extends ConsumerState<VoiceCommandScreen> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        _listening ? context.l10n.listening : context.l10n.tapToSpeak,
+                        _listening
+                            ? context.l10n.listening
+                            : context.l10n.tapToSpeak,
                         style: TextStyle(
                           color: context.sg.textSecondary,
                           fontWeight: FontWeight.w600,
@@ -315,7 +320,9 @@ class _VoiceCommandScreenState extends ConsumerState<VoiceCommandScreen> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Icon(Icons.send_rounded),
-                  label: Text(_submitting ? context.l10n.sending : context.l10n.sendToDispatch),
+                  label: Text(_submitting
+                      ? context.l10n.sending
+                      : context.l10n.sendToDispatch),
                 ),
               ],
             ),

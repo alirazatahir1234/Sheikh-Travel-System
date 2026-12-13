@@ -1,7 +1,8 @@
 import '../../../core/format/format.dart';
 
-DateTime? _date(dynamic v) =>
-    v is String ? DateTime.tryParse(v.endsWith('Z') ? v : '${v}Z')?.toUtc() : null;
+DateTime? _date(dynamic v) => v is String
+    ? DateTime.tryParse(v.endsWith('Z') ? v : '${v}Z')?.toUtc()
+    : null;
 
 T? _pick<T>(Map<String, dynamic> json, String camel) {
   final pascal = camel[0].toUpperCase() + camel.substring(1);
@@ -83,7 +84,9 @@ class GeofenceAssignment {
       final reg = registrationNumber?.trim() ?? '';
       final name = vehicleName?.trim() ?? '';
       if (name.isNotEmpty && reg.isNotEmpty) return '$name · $reg';
-      return reg.isNotEmpty ? reg : (name.isNotEmpty ? name : 'Vehicle #$vehicleId');
+      return reg.isNotEmpty
+          ? reg
+          : (name.isNotEmpty ? name : 'Vehicle #$vehicleId');
     }
     if ((branchName ?? '').isNotEmpty) return 'Branch: $branchName';
     if ((departmentName ?? '').isNotEmpty) return 'Department: $departmentName';

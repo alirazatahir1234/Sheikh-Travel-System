@@ -33,12 +33,14 @@ final cargoClearanceRepositoryProvider = Provider<CargoClearanceRepository>(
   ),
 );
 
-final cargoOfflineSyncServiceProvider = Provider<CargoOfflineSyncService>((ref) {
+final cargoOfflineSyncServiceProvider =
+    Provider<CargoOfflineSyncService>((ref) {
   final service = CargoOfflineSyncService(
     ref.read(cargoClearanceRepositoryProvider),
-    onError: (error) =>
-        ref.read(cargoOfflineSyncErrorProvider.notifier).state = error.toString(),
-    onSuccess: () => ref.read(cargoOfflineSyncErrorProvider.notifier).state = null,
+    onError: (error) => ref.read(cargoOfflineSyncErrorProvider.notifier).state =
+        error.toString(),
+    onSuccess: () =>
+        ref.read(cargoOfflineSyncErrorProvider.notifier).state = null,
   );
   ref.onDispose(service.dispose);
   return service;

@@ -15,7 +15,7 @@ import '../domain/ai_assistant_theme.dart';
 import '../domain/ai_chat_models.dart';
 import 'widgets/ai_assistant_app_bar.dart';
 import 'widgets/ai_chat_bubble.dart';
-import 'widgets/sg_ai_mark.dart';
+import 'widgets/sg_ai_robot.dart';
 
 class AiAssistantChatScreen extends ConsumerStatefulWidget {
   const AiAssistantChatScreen({super.key, this.initialPrompt});
@@ -63,7 +63,8 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
     unawaited(_bootstrap());
     final q = widget.initialPrompt?.trim();
     if (q != null && q.isNotEmpty) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _sendInitialIfNeeded(q));
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => _sendInitialIfNeeded(q));
     }
   }
 
@@ -292,7 +293,8 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
       _snack(
         'Microphone permission is needed for voice questions.',
         action: mic.isPermanentlyDenied
-            ? const SnackBarAction(label: 'Settings', onPressed: openAppSettings)
+            ? const SnackBarAction(
+                label: 'Settings', onPressed: openAppSettings)
             : null,
       );
       return false;
@@ -347,9 +349,8 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
       onResult: (r) {
         if (!mounted || !_recording) return;
         final words = r.recognizedWords.trim();
-        final joined = [_draftBeforeRecording, words]
-            .where((s) => s.isNotEmpty)
-            .join(' ');
+        final joined =
+            [_draftBeforeRecording, words].where((s) => s.isNotEmpty).join(' ');
         _draftCtrl.value = TextEditingValue(
           text: joined,
           selection: TextSelection.collapsed(offset: joined.length),
@@ -536,7 +537,10 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
                     onDismiss: () {
                       setState(() => _pendingConfirmMessage = null);
                     }),
-              if (!_sending && !_recording && _suggestions.isNotEmpty)
+              if (!_sending &&
+                  !_recording &&
+                  _messages.isNotEmpty &&
+                  _suggestions.isNotEmpty)
                 _buildSuggestions(),
               _buildComposer(),
             ],
@@ -601,32 +605,85 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
   Widget _buildMessages() {
     final ui = AiUi.of(context);
     if (_messages.isEmpty) {
-      return ListView(
-        controller: _scrollCtrl,
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.fromLTRB(16, 28, 16, 16),
-        children: [
-          const Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: SgAiMark(size: 44),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'What would you like to know?',
-            style: TextStyle(
-              fontSize: 24,
-              height: 1.2,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.4,
-              color: ui.ink,
+      final starterPrompts = [
+        ...AiAssistantCatalog.quickChips,
+        ..._suggestions
+            .where((s) => !AiAssistantCatalog.quickChips.contains(s)),
+      ].take(6).toList();
+
+      return LayoutBuilder(
+        builder: (context, constraints) => SingleChildScrollView(
+          controller: _scrollCtrl,
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: (constraints.maxHeight - 48).clamp(0, double.infinity),
+            ),
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SgAiRobot(size: 48),
+                  const SizedBox(height: 16),
+                  Text(
+                    'What would you like to know?',
+                    style: TextStyle(
+                      fontSize: 24,
+                      height: 1.2,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.4,
+                      color: ui.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    _copilotEmptyHint(_health),
+                    style:
+                        TextStyle(fontSize: 14, height: 1.5, color: ui.muted),
+                  ),
+                  if (starterPrompts.isNotEmpty) ...[
+                    const SizedBox(height: 22),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final s in starterPrompts)
+                          OutlinedButton(
+                            onPressed: _sending
+                                ? null
+                                : () => _send(
+                                      overrideText:
+                                          AiAssistantCatalog.quickChipPrompt(s),
+                                    ),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: ui.ink,
+                              backgroundColor: ui.card,
+                              side: BorderSide(color: ui.controlLine),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              minimumSize: const Size(0, 40),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 10,
+                              ),
+                              textStyle: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            child: Text(s),
+                          ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
-          const SizedBox(height: 8),
-          Text(
-            _copilotEmptyHint(_health),
-            style: TextStyle(fontSize: 14, height: 1.5, color: ui.muted),
-          ),
-        ],
+        ),
       );
     }
 
@@ -795,32 +852,44 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
                           icon: _recording
                               ? Icons.stop_rounded
                               : Icons.mic_none_rounded,
-                          tooltip: _recording ? 'Stop recording' : 'Voice input',
+                          tooltip:
+                              _recording ? 'Stop recording' : 'Voice input',
                           active: _recording,
                           onPressed: _sending
                               ? null
                               : (_recording ? _stopRecording : _startRecording),
                         ),
                         const Spacer(),
-                        IconButton(
-                          tooltip: _sending ? 'Stop' : 'Send',
-                          onPressed: _sending ? _cancelSending : () => _send(),
-                          icon: Icon(
-                            _sending
-                                ? Icons.stop_rounded
-                                : Icons.arrow_forward_rounded,
-                            size: 20,
-                          ),
-                          style: IconButton.styleFrom(
-                            backgroundColor: AiUi.teal,
-                            foregroundColor: Colors.white,
-                            minimumSize: const Size(48, 44),
-                            fixedSize: const Size(48, 44),
-                            padding: EdgeInsets.zero,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
+                        ValueListenableBuilder<TextEditingValue>(
+                          valueListenable: _draftCtrl,
+                          builder: (context, value, _) {
+                            final canSend =
+                                _sending || value.text.trim().isNotEmpty;
+                            return IconButton(
+                              tooltip: _sending ? 'Stop' : 'Send',
+                              onPressed: _sending
+                                  ? _cancelSending
+                                  : (canSend ? () => _send() : null),
+                              icon: Icon(
+                                _sending
+                                    ? Icons.stop_rounded
+                                    : Icons.arrow_forward_rounded,
+                                size: 20,
+                              ),
+                              style: IconButton.styleFrom(
+                                backgroundColor: AiUi.teal,
+                                foregroundColor: Colors.white,
+                                disabledBackgroundColor: ui.track,
+                                disabledForegroundColor: ui.muted,
+                                minimumSize: const Size(48, 44),
+                                fixedSize: const Size(48, 44),
+                                padding: EdgeInsets.zero,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                            );
+                          },
                         ),
                       ],
                     ),

@@ -68,5 +68,6 @@ class AiUi {
       dark ? const Color(0xFF2A2150) : const Color(0xFFEDE7FB);
   Color get violetLine =>
       dark ? const Color(0xFF4A3A8C) : const Color(0xFFD9CFF5);
-  Color get planHead => dark ? const Color(0xFF1B1836) : const Color(0xFFFAF8FF);
+  Color get planHead =>
+      dark ? const Color(0xFF1B1836) : const Color(0xFFFAF8FF);
 }

@@ -72,7 +72,9 @@ class PlaybackControls extends StatelessWidget {
             ),
             Semantics(
               button: true,
-              label: playing ? context.l10n.pause : (atEnd ? context.l10n.replayFromStart : context.l10n.play),
+              label: playing
+                  ? context.l10n.pause
+                  : (atEnd ? context.l10n.replayFromStart : context.l10n.play),
               child: Material(
                 color: AppColors.primary,
                 shape: const CircleBorder(),

@@ -160,5 +160,16 @@
   "notCheckedIn": "لم يتم الحضور",
   "stopTrackingTitle": "إيقاف GPS في الخلفية؟",
   "stopTrackingBody": "سيتوقف مشاركة الموقع المباشر مع الإرسال حتى تعيد التتبع.",
-  "stop": "إيقاف"
+  "stop": "إيقاف",
+  "ncTitle": "مركز الإشعارات",
+  "ncToday": "اليوم",
+  "ncEarlier": "سابقًا",
+  "ncIgnition": "الإشعال {p0}",
+  "ncEventsGrouped": "{p0} أحداث مجمعة · {p1}",
+  "ncAlertsBanner": "{p0, plural, =1{تنبيه واحد يحتاج إلى انتباه} other{{p0} تنبيهات تحتاج إلى انتباه}}",
+  "ncAlertsBannerBody": "قم بتأكيدها في التنبيهات لإيقاف التصعيد.",
+  "ncViewAlerts": "عرض التنبيهات",
+  "ncCritical": "حرج",
+  "ncWarning": "تحذير",
+  "ncNothingInFilter": "لا يوجد شيء لهذا الفلتر"
 }

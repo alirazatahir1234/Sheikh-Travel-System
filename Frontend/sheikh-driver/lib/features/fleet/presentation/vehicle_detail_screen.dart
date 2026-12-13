@@ -36,7 +36,15 @@ final vehicleGpsInfoProvider =
   if (ref.keepAliveForSessionFor(kDetailCacheTtl) == null) {
     return Future.error(StateError('Not signed in'));
   }
-  return ref.watch(fleetApiProvider).getVehicleGps(id);
+  // Super Admin rows carry their company; pass it so the API finds them.
+  final tenantId = ref
+      .read(fleetHubProvider)
+      .valueOrNull
+      ?.locations
+      .where((v) => v.vehicleId == id)
+      .firstOrNull
+      ?.tenantId;
+  return ref.watch(fleetApiProvider).getVehicleGps(id, tenantId: tenantId);
 });
 
 class VehicleDetailScreen extends ConsumerWidget {
@@ -175,8 +183,8 @@ class _OverviewTab extends StatelessWidget {
       lastUpdated: live?.lastUpdated ?? vehicle.locationLastUpdate,
       hasGps: vehicle.hasGpsDevice,
     );
-    final isStale =
-        status == FleetTrackStatus.offline || status == FleetTrackStatus.neverSeen;
+    final isStale = status == FleetTrackStatus.offline ||
+        status == FleetTrackStatus.neverSeen;
     final color = fleetStatusColor(status);
     final df = DateFormat('dd MMM yyyy, HH:mm');
 
@@ -280,7 +288,8 @@ class _OverviewTab extends StatelessWidget {
                 live?.lastUpdated != null
                     ? df.format(TenantTime.inZone(live!.lastUpdated!))
                     : vehicle.locationLastUpdate != null
-                        ? df.format(TenantTime.inZone(vehicle.locationLastUpdate!))
+                        ? df.format(
+                            TenantTime.inZone(vehicle.locationLastUpdate!))
                         : '—',
               ),
               _Row(

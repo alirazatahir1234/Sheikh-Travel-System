@@ -9,8 +9,10 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../../core/errors/error_handler.dart';
 import '../../../features/auth/data/auth_repository.dart';
+import '../../ai/presentation/widgets/ai_assistant_fab.dart';
 import '../../gps_operator/data/geofence_api.dart';
 import '../domain/fleet_models.dart';
+import '../domain/gps_freshness.dart';
 import 'fleet_hub_notifier.dart';
 import 'fleet_vehicle_filters.dart';
 import 'vehicle_commands_sheet.dart';
@@ -197,6 +199,21 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
     } catch (_) {
       return const [];
     }
+  }
+
+  /// Hide the AI bubble while the vehicle card owns the bottom-right corner.
+  void _syncAiFab(bool cardOpen) {
+    final notifier = ref.read(aiFabSuppressedProvider.notifier);
+    if (notifier.state != cardOpen) notifier.state = cardOpen;
+  }
+
+  @override
+  void deactivate() {
+    // Leaving the map: give the bubble back to other tabs. Deferred, since a
+    // provider must not change while the widget tree is being finalised.
+    final notifier = ref.read(aiFabSuppressedProvider.notifier);
+    Future.microtask(() => notifier.state = false);
+    super.deactivate();
   }
 
   @override
@@ -501,13 +518,47 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
                 final sync = _lastSyncAt;
                 final age = sync == null
                     ? context.l10n.noSyncYet
-                    : context.l10n.sAgo(DateTime.now().difference(sync).inSeconds);
+                    : context.l10n
+                        .sAgo(DateTime.now().difference(sync).inSeconds);
                 return context.l10n.realtimeLastUpdate(status, age);
               }(),
-              child: Icon(
-                Icons.circle,
-                size: 10,
-                color: _connectionColor(),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: _connectionColor().withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: _connectionColor().withValues(alpha: 0.4),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.circle, size: 8, color: _connectionColor()),
+                    const SizedBox(width: 5),
+                    Text(
+                      () {
+                        final label =
+                            switch (async.valueOrNull?.realtimeStatus) {
+                          'connected' => 'Live',
+                          'reconnecting' => 'Reconnecting',
+                          _ => 'Offline',
+                        };
+                        // Age of the freshest fix, so "Live" never hides
+                        // that trackers report every few minutes when parked.
+                        final sync = _lastSyncAt;
+                        return sync == null
+                            ? label
+                            : '$label · ${formatRelativeAge(sync)}';
+                      }(),
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: _connectionColor(),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
             if (async.valueOrNull?.isRefreshing == true) ...[
@@ -522,9 +573,11 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
         ),
         actions: [
           IconButton(
-            tooltip: _follow ? context.l10n.stopFollow : context.l10n.followVehicle,
+            tooltip:
+                _follow ? context.l10n.stopFollow : context.l10n.followVehicle,
+            // Crosshair = camera follows the selected vehicle; struck = off.
             icon: Icon(
-              _follow ? Icons.location_disabled : Icons.directions_run,
+              _follow ? Icons.gps_fixed_rounded : Icons.gps_not_fixed_rounded,
               color: _follow ? AppColors.primary : null,
             ),
             onPressed: _selectedId == null
@@ -601,6 +654,10 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
     required bool canCommands,
   }) {
     _scheduleKpiPanelMeasure();
+    final cardOpen = _selectedId != null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _syncAiFab(cardOpen);
+    });
     final visible = _pinLocations(hub);
     final markers = _iconsReady ? _markers(visible) : <Marker>{};
     final selected = _selectedId == null
@@ -682,8 +739,7 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
                     child: Padding(
                       padding: const EdgeInsets.all(16),
                       child: hub.loadError == null
-                          ? Text(
-                              context.l10n.noVehiclesWithGpsPositions0)
+                          ? Text(context.l10n.noVehiclesWithGpsPositions0)
                           : Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [

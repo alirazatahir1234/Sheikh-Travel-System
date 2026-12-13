@@ -12,8 +12,7 @@ void main() {
     expect(yaml, contains('empty_catches: true'));
   });
 
-  test('strict analyzer modes and discarded_futures are on (Low #26 rest)',
-      () {
+  test('strict analyzer modes and discarded_futures are on (Low #26 rest)', () {
     final yaml = File('analysis_options.yaml').readAsStringSync();
     expect(yaml, contains('strict-casts: true'));
     expect(yaml, contains('strict-inference: true'));
@@ -24,7 +23,8 @@ void main() {
   });
 
   test('CI fails on analyzer warnings', () {
-    final ci = File('../../.github/workflows/flutter_ci.yml').readAsStringSync();
+    final ci =
+        File('../../.github/workflows/flutter_ci.yml').readAsStringSync();
     expect(ci, isNot(contains('--no-fatal-warnings')));
   });
 }

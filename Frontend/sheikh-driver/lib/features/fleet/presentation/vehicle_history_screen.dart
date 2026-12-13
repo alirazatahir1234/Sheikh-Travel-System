@@ -21,18 +21,20 @@ import '../domain/fleet_status.dart';
 import '../domain/history_range.dart';
 import '../domain/trip_display.dart';
 import 'fleet_hub_notifier.dart';
-import 'playback/playback_controls.dart';
+import 'playback/playback_activity.dart';
+import 'playback/playback_activity_bar.dart';
+import 'playback/playback_control_bar.dart';
 import 'playback/playback_controller.dart';
 import 'playback/playback_event_filters.dart';
 import 'playback/playback_event_list.dart';
 import 'playback/playback_header.dart';
 import 'playback/playback_helpers.dart';
-import 'playback/playback_legend.dart';
 import 'playback/playback_map_fabs.dart';
 import 'playback/playback_map_builder.dart';
-import 'playback/playback_scrub_footer.dart';
+import 'playback/playback_point_card.dart';
+import 'playback/playback_speed_chart.dart';
+import 'playback/playback_trip_pdf.dart';
 import 'playback/playback_summary_card.dart';
-import 'playback/playback_timeline.dart';
 import 'widgets/pulse_vehicle_overlay.dart';
 import '../../../core/time/tenant_time.dart';
 import '../../../core/offline/export_file_store.dart';
@@ -99,6 +101,18 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
   MapType _mapType = MapType.normal;
   TripEventFilter _eventFilter = TripEventFilter.all;
   double _sheetExtent = 0.28;
+
+  /// Resting (collapsed) sheet height, worked out from the screen so the
+  /// chart, scrubber and controls always fit without scrolling.
+  double _sheetCollapsed = 0.40;
+
+  /// Activity runs and idle pins for the current playback points; rebuilt
+  /// only when the points or the overspeed threshold change.
+  List<PlaybackActivitySpan> _activitySpans = const [];
+  List<PlaybackIdleSpan> _idleSpans = const [];
+  List<HistoryReplayPoint>? _activityFor;
+  double _activityLimit = 0;
+  bool _sharingLink = false;
   final DraggableScrollableController _sheetController =
       DraggableScrollableController();
   BitmapDescriptor? _vehicleIcon;
@@ -155,6 +169,38 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
       _tripDetail == null;
 
   FleetSession? get _session => ref.read(fleetSessionProvider);
+
+  double get _overspeedKmh => resolveOverspeedKmh(_bundle);
+
+  void _ensureActivity() {
+    final pts = _playbackPoints;
+    final limit = _overspeedKmh;
+    if (identical(pts, _activityFor) && limit == _activityLimit) return;
+    _activityFor = pts;
+    _activityLimit = limit;
+    _activitySpans = buildActivitySpans(pts, overspeedKmh: limit);
+    _idleSpans = buildIdleSpans(pts, overspeedKmh: limit);
+  }
+
+  /// Playhead as a fraction (0..1) of the trip's duration.
+  double get _playheadFraction {
+    final pts = _playbackPoints;
+    if (pts.length < 2) return 0;
+    final t0 = pts.first.timestamp;
+    final total = pts.last.timestamp.difference(t0).inMilliseconds;
+    if (total <= 0) return 0;
+    final clock =
+        _virtualTime ?? pts[_index.clamp(0, pts.length - 1)].timestamp;
+    return (clock.difference(t0).inMilliseconds / total).clamp(0.0, 1.0);
+  }
+
+  void _seekFraction(double f) {
+    final pts = _playbackPoints;
+    if (pts.length < 2) return;
+    final t0 = pts.first.timestamp;
+    final total = pts.last.timestamp.difference(t0).inMilliseconds;
+    _seekVirtualTime(t0.add(Duration(milliseconds: (total * f).round())));
+  }
 
   bool get _canExportReports =>
       _session?.hasPermission(FleetPermissions.reportView) ?? false;
@@ -420,6 +466,8 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
       trail: trail,
       trailIndex: trailIdx,
       stops: b.stops,
+      speedColors: true,
+      overspeedKmh: _overspeedKmh,
     );
   }
 
@@ -457,6 +505,10 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
         vehiclePoint: vehiclePoint,
         playbackTime: playbackTime,
         onMarkerTap: _onPlaybackMarkerTap,
+        idleSpans: (() {
+          _ensureActivity();
+          return _idleSpans;
+        })(),
       ).then((staticMarkers) {
         if (!mounted) return;
         setState(() {
@@ -1095,8 +1147,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
           _playingFullRange = false;
           _bundle = null;
           _playbackPoints = const [];
-          _error =
-              context.l10n.noGpsPositionsWereRecordedFor;
+          _error = context.l10n.noGpsPositionsWereRecordedFor;
         });
         _refreshSpinController.stop();
         _refreshSpinController.value = 0;
@@ -1344,6 +1395,73 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
     );
   }
 
+  Future<void> _shareTripReportPdf() async {
+    final b = _bundle;
+    if (b == null || !_canExportReports) return;
+    final name = b.vehicle?.vehicleName ?? 'Vehicle ${widget.vehicleId}';
+    final safe = name.replaceAll(RegExp(r'[^\w\-]+'), '_');
+    try {
+      final bytes = await buildTripReportPdf(
+        bundle: b,
+        vehicleName: name,
+        plate: b.vehicle?.plateNumber ?? '',
+        stops: _allStops.isNotEmpty ? _allStops : b.stops,
+        events: b.events,
+        overspeedKmh: _overspeedKmh,
+      );
+      final filename = 'sheikhgo_trip_report_${safe}_${widget.vehicleId}.pdf';
+      await ExportFileStore.withTempBytes(
+        filename,
+        bytes,
+        (file) => SharePlus.instance.share(
+          ShareParams(
+            files: [
+              XFile(file.path, mimeType: 'application/pdf', name: filename)
+            ],
+            subject: 'Trip report $name',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            context.l10n.historyPdfFailed(ErrorHandler.message(e)),
+          ),
+        ),
+      );
+    }
+  }
+
+  /// Read-only playback link (24 h) for someone without a SheikhGo login.
+  Future<void> _shareTripLink() async {
+    final pts = _playbackPoints;
+    if (pts.length < 2 || _sharingLink) return;
+    setState(() => _sharingLink = true);
+    try {
+      final link = await ref.read(fleetApiProvider).createTripShareLink(
+            vehicleId: widget.vehicleId,
+            from: pts.first.timestamp,
+            to: pts.last.timestamp,
+          );
+      final name = _bundle?.vehicle?.vehicleName ?? 'Vehicle';
+      await SharePlus.instance.share(
+        ShareParams(
+          text: '$name trip playback (link works for 24 hours):\n${link.url}',
+          subject: '$name trip playback',
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(ErrorHandler.message(e))),
+      );
+    } finally {
+      if (mounted) setState(() => _sharingLink = false);
+    }
+  }
+
   Future<void> _shareTripReport() async {
     final b = _bundle;
     if (b == null || !_canExportReports) return;
@@ -1446,7 +1564,9 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
                       ),
                     ),
                     title: Text(
-                      stops[i].durationMinutes >= 120 ? context.l10n.parking : context.l10n.stop,
+                      stops[i].durationMinutes >= 120
+                          ? context.l10n.parking
+                          : context.l10n.stop,
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                     subtitle: Text(
@@ -1567,8 +1687,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.pause_circle_outline),
                 title: Text(context.l10n.stopsParking2(_allStops.length)),
-                subtitle:
-                    Text(context.l10n.openListForAddressTimeAnd),
+                subtitle: Text(context.l10n.openListForAddressTimeAnd),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () {
                   Navigator.pop(ctx);
@@ -1747,7 +1866,8 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
                   const SizedBox(height: 8),
                   _infoRow(context.l10n.event, eventLabel ?? eventType),
                   if (stopDurationMinutes != null)
-                    _infoRow(context.l10n.stopDuration, '$stopDurationMinutes min'),
+                    _infoRow(
+                        context.l10n.stopDuration, '$stopDurationMinutes min'),
                 ],
                 const SizedBox(height: 12),
                 _infoRow(
@@ -1766,10 +1886,11 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
                   formatPlaybackCoords(p.latitude, p.longitude),
                 ),
                 _infoRow('GPS Time', formatPlaybackDateTime(p.timestamp)),
-                _infoRow(context.l10n.speed, '${p.speedKmh.toStringAsFixed(0)} km/h'),
+                _infoRow(context.l10n.speed,
+                    '${p.speedKmh.toStringAsFixed(0)} km/h'),
                 _infoRow(context.l10n.heading, headingToCardinal(p.heading)),
-                _infoRow(
-                    context.l10n.status, status[0].toUpperCase() + status.substring(1)),
+                _infoRow(context.l10n.status,
+                    status[0].toUpperCase() + status.substring(1)),
                 _infoRow(
                   context.l10n.ignition,
                   p.ignition == null ? '—' : (p.ignition! ? 'ON' : 'OFF'),
@@ -1802,7 +1923,8 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
                   ),
                 ),
                 if (p.batteryLevel != null)
-                  _infoRow(context.l10n.battery, '${p.batteryLevel!.toStringAsFixed(0)}%'),
+                  _infoRow(context.l10n.battery,
+                      '${p.batteryLevel!.toStringAsFixed(0)}%'),
                 if (p.satellites != null)
                   _infoRow(context.l10n.accuracy, '${p.satellites} satellites'),
               ],
@@ -1822,8 +1944,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
         children: [
           SizedBox(
             width: 90,
-            child:
-                Text(label, style: TextStyle(color: context.sg.textMuted)),
+            child: Text(label, style: TextStyle(color: context.sg.textMuted)),
           ),
           Expanded(
             child: Text(
@@ -1847,7 +1968,8 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
     final plate =
         b.vehicle?.plateNumber ?? vehicleAsync.valueOrNull?.registrationNumber;
     final metrics = _tripMetrics;
-    final dateLabel = DateFormat('dd MMM').format(TenantTime.inZone(metrics.startTime));
+    final dateLabel =
+        DateFormat('dd MMM').format(TenantTime.inZone(metrics.startTime));
     final canExport = _canExportReports;
 
     return AnimatedOpacity(
@@ -1889,6 +2011,10 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
                     _shareSummary();
                   case 'report':
                     unawaited(_shareTripReport());
+                  case 'pdf':
+                    unawaited(_shareTripReportPdf());
+                  case 'link':
+                    unawaited(_shareTripLink());
                   case 'gpx':
                     unawaited(_shareGpx());
                   case 'kml':
@@ -1929,7 +2055,15 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
                   value: 'text',
                   child: Text(context.l10n.shareSummary),
                 ),
+                PopupMenuItem(
+                  value: 'link',
+                  child: Text(context.l10n.historyShareTripLink),
+                ),
                 if (canExport) ...[
+                  PopupMenuItem(
+                    value: 'pdf',
+                    child: Text(context.l10n.historyTripReportPdfMenu),
+                  ),
                   PopupMenuItem(
                     value: 'report',
                     child: Text(context.l10n.shareTripReport),
@@ -1959,59 +2093,28 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
     );
   }
 
-  Widget _buildLiveSpeedBadge({
-    required HistoryReplayPoint? current,
-    required double distSoFar,
-  }) {
-    final hidden = _playing && !_chromeVisible;
-    final p = Theme.of(context).extension<SgPalette>() ?? SgPalette.light;
-    return AnimatedOpacity(
-      opacity: hidden ? 0 : 1,
-      duration: const Duration(milliseconds: 220),
-      child: IgnorePointer(
-        ignoring: hidden,
-        child: Material(
-          color: p.card.withValues(alpha: 0.96),
-          elevation: 2,
-          borderRadius: BorderRadius.circular(AppRadii.md),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  formatOptionalSpeedKmh(current?.speedKmh),
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 13,
-                    color: p.textPrimary,
-                  ),
-                ),
-                Text(
-                  context.l10n.xKm(_speed, distSoFar.toStringAsFixed(1)),
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: p.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   void _toggleSheetExpanded() {
     _bumpChromeInteraction();
     if (!_sheetController.isAttached) return;
-    final target = _sheetExtent < 0.36 ? 0.62 : 0.26;
+    final target =
+        _sheetExtent < _sheetCollapsed + 0.05 ? 0.74 : _sheetCollapsed;
     unawaited(
       _sheetController.animateTo(
         target,
         duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+      ),
+    );
+  }
+
+  /// Events button: open the sheet onto the filters and event list.
+  void _openEvents() {
+    _bumpChromeInteraction();
+    if (!_sheetController.isAttached) return;
+    unawaited(
+      _sheetController.animateTo(
+        0.74,
+        duration: const Duration(milliseconds: 240),
         curve: Curves.easeOutCubic,
       ),
     );
@@ -2079,136 +2182,216 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
     required HistoryReplayPoint? current,
     required HistoryReplayBundle? bundle,
     required double distSoFar,
+    bool sidePanel = false,
   }) {
     final p = context.sg;
     final metrics = _tripMetrics;
-    final expanded = _sheetExtent > 0.36;
+    final expanded = sidePanel || _sheetExtent > _sheetCollapsed + 0.05;
     final tripIdx = _selectedTripIndex;
     final nav = _navigableTrips;
     final clock = _virtualTime ?? current?.timestamp;
+    final limit = _overspeedKmh;
+    _ensureActivity();
+    final byActivity = activityMinutes(points, overspeedKmh: limit);
+    final idleMin = metrics.idleMinutes > 0
+        ? metrics.idleMinutes
+        : byActivity[PlaybackActivity.idle]!;
+    // Traccar's summary can report 0 driving minutes for a short trip that
+    // clearly moved; fall back to the time the fixes show the vehicle moving.
+    final drivingFromPoints = byActivity[PlaybackActivity.moving]! +
+        byActivity[PlaybackActivity.slow]! +
+        byActivity[PlaybackActivity.overspeed]!;
+    final drivingLabel = metrics.movingMinutes > 0
+        ? metrics.movingLabel
+        : formatDurationMinutesCompact(drivingFromPoints);
+    final over = metrics.maxSpeedKmh >= limit;
+    // Short phones keep the chart for the expanded sheet; scrubber and
+    // controls always stay in the resting sheet.
+    final showChart =
+        sidePanel || expanded || MediaQuery.sizeOf(context).height >= 700;
+    final fraction = _playheadFraction;
+    final first = points.isEmpty ? null : points.first.timestamp;
+    final last = points.isEmpty ? null : points.last.timestamp;
+    final eventCount = _filteredEvents.length +
+        (_eventFilter == TripEventFilter.all ? _allStops.length : 0);
+
+    Widget tripNav(IconData icon, String tip, bool enabled, VoidCallback go) =>
+        IconButton(
+          tooltip: tip,
+          onPressed: enabled
+              ? () {
+                  _bumpChromeInteraction();
+                  go();
+                }
+              : null,
+          icon: Icon(icon, size: 20),
+          visualDensity: VisualDensity.compact,
+          constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+        );
 
     return [
-      GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: _toggleSheetExpanded,
-        child: Column(
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: p.border,
-                  borderRadius: BorderRadius.circular(4),
-                ),
+      if (!sidePanel)
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _toggleSheetExpanded,
+          child: Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              margin: const EdgeInsets.only(bottom: 6),
+              decoration: BoxDecoration(
+                color: p.border,
+                borderRadius: BorderRadius.circular(4),
               ),
             ),
-            const SizedBox(height: 10),
-            Row(
+          ),
+        ),
+      // Trip identity + previous / next trip.
+      Row(
+        children: [
+          if (tripIdx >= 0 && nav.length > 1)
+            tripNav(Icons.chevron_left_rounded, 'Previous trip', tripIdx > 0,
+                () => unawaited(_goAdjacentTrip(-1))),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: Text(
-                    () {
-                      final tripLabel = _tripWindowLabel();
-                      if (tripLabel.isNotEmpty) return tripLabel;
-                      return _playing
-                          ? context.l10n.playing
-                          : (_index >= points.length - 1
-                              ? context.l10n.finished
-                              : context.l10n.paused);
-                    }(),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 13,
-                      color: p.textPrimary,
-                    ),
+                Text(
+                  tripIdx >= 0 && nav.isNotEmpty
+                      ? 'Trip ${tripIdx + 1} of ${nav.length}'
+                      : (_playingFullRange
+                          ? 'Full range'
+                          : context.l10n.tripHistory),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13,
+                    color: p.textPrimary,
                   ),
                 ),
-                if (clock != null)
-                  Text(
-                    formatPlaybackClock(clock),
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 12,
-                      color: p.textSecondary,
-                    ),
-                  ),
-                Icon(
-                  expanded ? Icons.expand_more : Icons.expand_less,
-                  size: 20,
-                  color: p.textSecondary,
+                Text(
+                  _tripWindowLabel(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 11, color: p.textSecondary),
                 ),
               ],
             ),
-          ],
-        ),
-      ),
-      const SizedBox(height: 10),
-      Row(
-        children: [
-          Expanded(
-            child: _metricChip(context, context.l10n.distance, metrics.distanceLabel),
           ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: _metricChip(context, context.l10n.moving, metrics.movingLabel),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: _metricChip(context, context.l10n.max, metrics.maxSpeedLabel),
-          ),
+          if (tripIdx >= 0 && nav.length > 1)
+            tripNav(Icons.chevron_right_rounded, 'Next trip',
+                tripIdx < nav.length - 1, () => unawaited(_goAdjacentTrip(1))),
+          if (!sidePanel)
+            IconButton(
+              tooltip: expanded ? 'Collapse' : 'Expand',
+              onPressed: _toggleSheetExpanded,
+              icon: Icon(
+                expanded ? Icons.expand_more : Icons.expand_less,
+                color: p.textSecondary,
+              ),
+              constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+            ),
         ],
       ),
-      const SizedBox(height: 10),
-      PlaybackTimeline(
-        playback: points,
-        stops: bundle?.stops ?? const [],
-        events: bundle?.events ?? const [],
-        filteredEvents: _filteredEvents,
-        index: _index,
-        virtualTime: _virtualTime,
-        onIndexChanged: (i) {
-          _bumpChromeInteraction();
-          _setIndex(i);
-        },
-        onVirtualTimeChanged: _seekVirtualTime,
-        onScrubStart: _stopPlay,
-        onScrubEnd: _bumpChromeInteraction,
+      const SizedBox(height: 8),
+      // KPIs.
+      Row(
+        children: [
+          _kpi(metrics.distanceLabel, context.l10n.distance),
+          _kpi(drivingLabel, 'Driving'),
+          _kpi(formatDurationMinutesCompact(idleMin), 'Idle'),
+          _kpi(metrics.maxSpeedLabel, 'Max speed',
+              color: over ? const Color(0xFFDC2626) : null),
+        ],
       ),
+      if (showChart) ...[
+        const SizedBox(height: 10),
+        PlaybackSpeedChart(
+          points: points,
+          cursorFraction: fraction,
+          overspeedKmh: limit,
+          onSeek: _seekFraction,
+          onSeekStart: _stopPlay,
+          onSeekEnd: _bumpChromeInteraction,
+        ),
+      ],
       const SizedBox(height: 4),
-      PlaybackControls(
+      PlaybackActivityBar(
+        spans: _activitySpans,
+        ticks: eventTicks(points, _filteredEvents, _mapStops),
+        fraction: fraction,
+        onSeek: _seekFraction,
+        onSeekStart: _stopPlay,
+        onSeekEnd: _bumpChromeInteraction,
+      ),
+      if (first != null && last != null && clock != null)
+        Row(
+          children: [
+            Text(formatPlaybackClock(first),
+                style: TextStyle(fontSize: 11, color: p.textMuted)),
+            Expanded(
+              child: Text(
+                '${formatPlaybackClock(clock)} · '
+                '${_fmtElapsed(clock.difference(first))} / ${_fmtElapsed(last.difference(first))}',
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  color: p.textPrimary,
+                ),
+              ),
+            ),
+            Text(formatPlaybackClock(last),
+                style: TextStyle(fontSize: 11, color: p.textMuted)),
+          ],
+        ),
+      const SizedBox(height: 10),
+      PlaybackControlBar(
         playing: _playing,
-        speed: _speed,
         atEnd: !_playing && points.isNotEmpty && _index >= points.length - 1,
+        speed: _speed,
+        eventCount: eventCount,
         onPlayPause: _togglePlay,
-        onStop: () {
-          _stopPlay();
-          _setIndex(0);
-        },
-        onFirst: () => _setIndex(0),
-        onPrevPoint: () => _setIndex(_index - 1),
-        onNextPoint: () => _setIndex(_index + 1),
-        onPrevEvent: () => _jumpEvent(-1),
-        onNextEvent: () => _jumpEvent(1),
-        onEnd: () => _setIndex(points.length - 1),
-        canPrevTrip: tripIdx > 0,
-        canNextTrip: tripIdx >= 0 && tripIdx < nav.length - 1,
-        onPrevTrip: () => unawaited(_goAdjacentTrip(-1)),
-        onNextTrip: () => unawaited(_goAdjacentTrip(1)),
         onSpeed: (s) {
           _bumpChromeInteraction();
           _playbackController.setSpeed(s);
         },
+        onPrevEvent: () => _jumpEvent(-1),
+        onNextEvent: () => _jumpEvent(1),
+        onEvents: sidePanel ? _bumpChromeInteraction : _openEvents,
       ),
-      const SizedBox(height: 8),
-      PlaybackScrubFooter(
-        time: clock ?? DateTime.now(),
-        speedKmh: current?.speedKmh ?? 0,
-        distanceKm: distSoFar,
-        playbackSpeed: _speed,
-      ),
+      if (expanded) ...[
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed:
+                    _sharingLink ? null : () => unawaited(_shareTripLink()),
+                icon: const Icon(Icons.link_rounded, size: 18),
+                label: Text(context.l10n.historyShareTripLink),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(44),
+                ),
+              ),
+            ),
+            if (_canExportReports) ...[
+              const SizedBox(width: 8),
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: () => unawaited(_shareTripReportPdf()),
+                  icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                  label: Text(context.l10n.historyTripReportPdf),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(44),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ],
       if (expanded) ...[
         const SizedBox(height: 14),
         Text(
@@ -2297,32 +2480,31 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
     ];
   }
 
-  Widget _metricChip(BuildContext context, String label, String value) {
+  Widget _kpi(String value, String label, {Color? color}) {
     final p = context.sg;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-      decoration: BoxDecoration(
-        color: p.chipBg,
-        borderRadius: BorderRadius.circular(AppRadii.md),
-        border: Border.all(color: p.border),
-      ),
+    return Expanded(
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontWeight: FontWeight.w800,
-              fontSize: 13,
-              color: AppColors.primary,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              maxLines: 1,
+              style: TextStyle(
+                fontWeight: FontWeight.w800,
+                fontSize: 15,
+                color: color ?? p.textPrimary,
+              ),
             ),
           ),
-          const SizedBox(height: 2),
           Text(
             label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 11,
+              fontSize: 10.5,
               fontWeight: FontWeight.w600,
               color: p.textMuted,
             ),
@@ -2330,6 +2512,16 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
         ],
       ),
     );
+  }
+
+  static String _fmtElapsed(Duration d) {
+    if (d.isNegative) return '00:00';
+    final t = d.inSeconds;
+    final h = t ~/ 3600;
+    final m = (t % 3600) ~/ 60;
+    final sec = t % 60;
+    String two(int v) => v.toString().padLeft(2, '0');
+    return h > 0 ? '${two(h)}:${two(m)}:${two(sec)}' : '${two(m)}:${two(sec)}';
   }
 
   Widget _buildTripListBody() {
@@ -2411,8 +2603,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
                     if (states.contains(WidgetState.selected)) {
                       return const BorderSide(color: AppColors.primary);
                     }
-                    return BorderSide(
-                        color: context.sg.border, width: 1.2);
+                    return BorderSide(color: context.sg.border, width: 1.2);
                   }),
                 ),
                 showSelectedIcon: false,
@@ -2539,20 +2730,40 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
                     )
                   : RefreshIndicator(
                       onRefresh: _load,
-                      child: ListView.separated(
-                        // Extra top padding so first card is not clipped under filters.
-                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-                        itemCount: visibleTrips.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 6),
-                        itemBuilder: (context, i) {
-                          final t = visibleTrips[i];
-                          return _TripListCard(
-                            trip: t,
-                            vehicleName: t.vehicleName ?? vehicleName,
-                            plate: t.plateNumber ?? plate,
-                            // Single-vehicle history — hide redundant header chrome.
-                            showVehicleHeader: false,
-                            onTap: () => unawaited(_selectTrip(t)),
+                      child: Builder(
+                        builder: (context) {
+                          // Day headers (Today / Yesterday / date) so a long
+                          // range reads as days, not one endless list.
+                          final groups = groupTripsByDay(
+                            visibleTrips,
+                            TenantTime.inZone,
+                          );
+                          final rows = <Widget>[];
+                          for (final g in groups) {
+                            rows.add(_TripDayHeader(group: g));
+                            for (final t in g.trips) {
+                              rows.add(
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 6),
+                                  child: _TripListCard(
+                                    trip: t,
+                                    vehicleName: t.vehicleName ?? vehicleName,
+                                    plate: t.plateNumber ?? plate,
+                                    // Single-vehicle history — hide redundant
+                                    // header chrome.
+                                    showVehicleHeader: false,
+                                    overspeedKmh: _overspeedKmh,
+                                    onTap: () => unawaited(_selectTrip(t)),
+                                  ),
+                                ),
+                              );
+                            }
+                          }
+                          return ListView(
+                            // Extra top padding so the first card is not
+                            // clipped under the filters.
+                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+                            children: rows,
                           );
                         },
                       ),
@@ -2575,8 +2786,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
         body: SgEmptyState(
           icon: Icons.lock_outline_rounded,
           title: context.l10n.gpsAccessRequired,
-          subtitle:
-              context.l10n.youDoNotHavePermissionTo,
+          subtitle: context.l10n.youDoNotHavePermissionTo,
         ),
       );
     }
@@ -2692,163 +2902,298 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
                           ),
                         )
                       : LayoutBuilder(
-                          builder: (context, constraints) {
-                            final fabBottom =
-                                constraints.maxHeight * _sheetExtent + 12;
-                            return Stack(
-                              key: _mapStackKey,
+                          builder: (context, outer) {
+                            // Tablet, or a phone on its side: map and panel
+                            // side by side instead of a bottom sheet.
+                            final side = outer.maxWidth >= 900 ||
+                                (outer.maxWidth >= 640 &&
+                                    outer.maxWidth > outer.maxHeight);
+                            final panelWidth = side
+                                ? (outer.maxWidth * 0.36).clamp(340.0, 420.0)
+                                : 0.0;
+                            final map = LayoutBuilder(
+                              builder: (context, constraints) =>
+                                  _buildPlaybackMapStack(
+                                constraints: constraints,
+                                side: side,
+                                points: points,
+                                current: current,
+                                b: b,
+                                distSoFar: distSoFar,
+                                showContent: showContent,
+                                palette: palette,
+                              ),
+                            );
+                            if (!side) return map;
+                            return Row(
                               children: [
-                                Positioned.fill(
-                                  child: GoogleMap(
-                                    key: ValueKey(
-                                      '${widget.vehicleId}_${_selectedTrip?.tripKey ?? _from.millisecondsSinceEpoch}_$_playingFullRange',
-                                    ),
-                                    mapType: _mapType,
-                                    initialCameraPosition: CameraPosition(
-                                      target: LatLng(
-                                        points.first.latitude,
-                                        points.first.longitude,
+                                Expanded(child: map),
+                                SizedBox(
+                                  width: panelWidth,
+                                  child: Material(
+                                    color: palette.card,
+                                    elevation: 8,
+                                    child: SafeArea(
+                                      left: false,
+                                      child: ListView(
+                                        padding: const EdgeInsets.fromLTRB(
+                                            16, 12, 16, 16),
+                                        children: _bottomPanelChildren(
+                                          points: points,
+                                          current: current,
+                                          bundle: b,
+                                          distSoFar: distSoFar,
+                                          sidePanel: true,
+                                        ),
                                       ),
-                                      zoom: 13,
-                                    ),
-                                    polylines: _polylines,
-                                    markers: _markers,
-                                    myLocationButtonEnabled: false,
-                                    zoomControlsEnabled: false,
-                                    zoomGesturesEnabled: true,
-                                    scrollGesturesEnabled: true,
-                                    rotateGesturesEnabled: true,
-                                    tiltGesturesEnabled: true,
-                                    mapToolbarEnabled: false,
-                                    onMapCreated: (c) {
-                                      _map = c;
-                                      _pulseScreenPos = null;
-                                      _didInitialCameraFocus = false;
-                                      _maybeFocusPlaybackStart();
-                                      _schedulePulseSync();
-                                    },
-                                    onCameraMove: (_) => _schedulePulseSync(),
-                                    onCameraIdle: () {
-                                      _schedulePulseSync();
-                                    },
-                                    onTap: _onMapTap,
-                                  ),
-                                ),
-                                if (_displayPosition != null && current != null)
-                                  Positioned.fill(
-                                    child: PulseVehicleOverlay(
-                                      screenPosition: _pulseScreenPos,
-                                      status: _statusForPoint(current),
-                                      headingDegrees: _displayHeading ??
-                                          current.heading ??
-                                          0,
-                                      visible: true,
-                                      showDisc: false,
-                                    ),
-                                  ),
-                                if (b != null)
-                                  Positioned(
-                                    left: 10,
-                                    right: 10,
-                                    top: 0,
-                                    child: _buildPlaybackChromeHeader(b),
-                                  ),
-                                if (b != null)
-                                  Positioned(
-                                    right: 12,
-                                    top: MediaQuery.paddingOf(context).top + 64,
-                                    child: _buildLiveSpeedBadge(
-                                      current: current,
-                                      distSoFar: distSoFar,
-                                    ),
-                                  ),
-                                Positioned(
-                                  left: 12,
-                                  bottom: fabBottom,
-                                  child: AnimatedOpacity(
-                                    opacity: _chromeVisible ? 1 : 0,
-                                    duration: const Duration(milliseconds: 220),
-                                    child: IgnorePointer(
-                                      ignoring: !_chromeVisible,
-                                      child: const PlaybackLegend(),
                                     ),
                                   ),
                                 ),
-                                if (showContent)
-                                  DraggableScrollableSheet(
-                                    controller: _sheetController,
-                                    initialChildSize: 0.28,
-                                    minChildSize: 0.24,
-                                    maxChildSize: 0.78,
-                                    snap: true,
-                                    snapSizes: const [0.28, 0.48, 0.72],
-                                    builder: (context, scrollController) {
-                                      return _buildBottomSheetContent(
-                                        scrollController: scrollController,
-                                        points: points,
-                                        current: current,
-                                        bundle: b,
-                                        distSoFar: distSoFar,
-                                      );
-                                    },
-                                  ),
-                                // FABs sit above the sheet so controls receive taps.
-                                PlaybackMapFabs(
-                                  bottom: fabBottom,
-                                  visible: _chromeVisible || !_playing,
-                                  mapType: _mapType,
-                                  onZoomIn: () => unawaited(_zoomBy(1)),
-                                  onZoomOut: () => unawaited(_zoomBy(-1)),
-                                  onCenter: () => unawaited(_centerOnVehicle()),
-                                  onMapType: (t) {
-                                    _bumpChromeInteraction();
-                                    setState(() => _mapType = t);
-                                  },
-                                  onFitRoute: () {
-                                    _bumpChromeInteraction();
-                                    unawaited(_fitRoute());
-                                  },
-                                ),
-                                if (_loading)
-                                  Center(
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 14,
-                                        vertical: 10,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: palette.card
-                                            .withValues(alpha: 0.94),
-                                        borderRadius: BorderRadius.circular(12),
-                                        border:
-                                            Border.all(color: palette.border),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          const SizedBox(
-                                            width: 16,
-                                            height: 16,
-                                            child: CircularProgressIndicator(
-                                              strokeWidth: 2,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 10),
-                                          Text(
-                                            context.l10n.loading,
-                                            style: TextStyle(
-                                              color: palette.textPrimary,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
                               ],
                             );
                           },
                         ),
+    );
+  }
+
+  Widget _buildPlaybackMapStack({
+    required BoxConstraints constraints,
+    required bool side,
+    required List<HistoryReplayPoint> points,
+    required HistoryReplayPoint? current,
+    required HistoryReplayBundle? b,
+    required double distSoFar,
+    required bool showContent,
+    required SgPalette palette,
+  }) {
+    // Resting sheet: tall enough for KPIs, chart,
+    // scrubber and controls (chart hidden < 700 px).
+    final restPx = MediaQuery.sizeOf(context).height >= 700 ? 318.0 : 236.0;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    _sheetCollapsed =
+        ((restPx + bottomInset) / constraints.maxHeight).clamp(0.26, 0.6);
+    final fabBottom = side
+        ? 16.0
+        : constraints.maxHeight *
+                (_sheetExtent > _sheetCollapsed
+                    ? _sheetExtent
+                    : _sheetCollapsed) +
+            12;
+    final pos = _pulseScreenPos;
+    return Stack(
+      key: _mapStackKey,
+      children: [
+        Positioned.fill(
+          child: GoogleMap(
+            key: ValueKey(
+              '${widget.vehicleId}_${_selectedTrip?.tripKey ?? _from.millisecondsSinceEpoch}_$_playingFullRange',
+            ),
+            mapType: _mapType,
+            initialCameraPosition: CameraPosition(
+              target: LatLng(
+                points.first.latitude,
+                points.first.longitude,
+              ),
+              zoom: 13,
+            ),
+            polylines: _polylines,
+            markers: _markers,
+            myLocationButtonEnabled: false,
+            zoomControlsEnabled: false,
+            zoomGesturesEnabled: true,
+            scrollGesturesEnabled: true,
+            rotateGesturesEnabled: true,
+            tiltGesturesEnabled: true,
+            mapToolbarEnabled: false,
+            onMapCreated: (c) {
+              _map = c;
+              _pulseScreenPos = null;
+              _didInitialCameraFocus = false;
+              _maybeFocusPlaybackStart();
+              _schedulePulseSync();
+            },
+            onCameraMove: (_) => _schedulePulseSync(),
+            onCameraIdle: () {
+              _schedulePulseSync();
+            },
+            onTap: _onMapTap,
+          ),
+        ),
+        if (_displayPosition != null && current != null)
+          Positioned.fill(
+            child: PulseVehicleOverlay(
+              screenPosition: _pulseScreenPos,
+              status: _statusForPoint(current),
+              headingDegrees: _displayHeading ?? current.heading ?? 0,
+              visible: true,
+              showDisc: false,
+            ),
+          ),
+        if (b != null)
+          Positioned(
+            left: 10,
+            right: 10,
+            top: 0,
+            child: _buildPlaybackChromeHeader(b),
+          ),
+        if (b != null && current != null)
+          Positioned(
+            // Above-right of the vehicle; corner until
+            // the marker's screen position is known.
+            left: pos == null
+                ? null
+                : (pos.dx + 22).clamp(8.0, constraints.maxWidth - 228),
+            right: pos == null ? 12 : null,
+            // Below the legend row at the top.
+            top: pos == null
+                ? MediaQuery.paddingOf(context).top + 100
+                : (pos.dy - 70).clamp(MediaQuery.paddingOf(context).top + 100,
+                    constraints.maxHeight - 80),
+            child: AnimatedOpacity(
+              opacity: _playing && !_chromeVisible ? 0.85 : 1,
+              duration: const Duration(milliseconds: 220),
+              child: IgnorePointer(
+                child: PlaybackPointCard(
+                  point: current,
+                  time: _virtualTime ?? current.timestamp,
+                  overspeedKmh: _overspeedKmh,
+                ),
+              ),
+            ),
+          ),
+        if (b != null)
+          Positioned(
+            left: 12,
+            right: 120,
+            top: MediaQuery.paddingOf(context).top + 64,
+            child: AnimatedOpacity(
+              opacity: _chromeVisible ? 1 : 0,
+              duration: const Duration(milliseconds: 220),
+              child: IgnorePointer(
+                child: _buildActivityLegend(),
+              ),
+            ),
+          ),
+        if (showContent && !side)
+          DraggableScrollableSheet(
+            controller: _sheetController,
+            initialChildSize: _sheetCollapsed,
+            minChildSize: _sheetCollapsed,
+            maxChildSize: 0.86,
+            snap: true,
+            snapSizes: const [0.74],
+            builder: (context, scrollController) {
+              return _buildBottomSheetContent(
+                scrollController: scrollController,
+                points: points,
+                current: current,
+                bundle: b,
+                distSoFar: distSoFar,
+              );
+            },
+          ),
+        // FABs sit above the sheet so controls receive taps.
+        PlaybackMapFabs(
+          bottom: fabBottom,
+          visible: _chromeVisible || !_playing,
+          mapType: _mapType,
+          onZoomIn: () => unawaited(_zoomBy(1)),
+          onZoomOut: () => unawaited(_zoomBy(-1)),
+          onCenter: () => unawaited(_centerOnVehicle()),
+          onMapType: (t) {
+            _bumpChromeInteraction();
+            setState(() => _mapType = t);
+          },
+          onFitRoute: () {
+            _bumpChromeInteraction();
+            unawaited(_fitRoute());
+          },
+        ),
+        if (_loading)
+          Center(
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 10,
+              ),
+              decoration: BoxDecoration(
+                color: palette.card.withValues(alpha: 0.94),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: palette.border),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    context.l10n.loading,
+                    style: TextStyle(
+                      color: palette.textPrimary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// Route colour key (matches the speed-coloured polyline and activity bar).
+  Widget _buildActivityLegend() {
+    final p = context.sg;
+    Widget chip(PlaybackActivity a) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+          decoration: BoxDecoration(
+            color: p.card.withValues(alpha: 0.96),
+            borderRadius: BorderRadius.circular(999),
+            boxShadow: const [
+              BoxShadow(
+                  color: Color(0x1F0F172A),
+                  blurRadius: 8,
+                  offset: Offset(0, 2)),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: playbackActivityColor(a),
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 5),
+              Text(
+                playbackActivityLabel(a),
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                  color: p.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        );
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        chip(PlaybackActivity.moving),
+        chip(PlaybackActivity.slow),
+        chip(PlaybackActivity.overspeed),
+        if (_idleSpans.isNotEmpty) chip(PlaybackActivity.idle),
+      ],
     );
   }
 }
@@ -2883,7 +3228,8 @@ class _DateBar extends StatelessWidget {
               onSelected: onPreset,
               itemBuilder: (_) => [
                 PopupMenuItem(
-                    value: _HistoryPreset.today, child: Text(context.l10n.today2)),
+                    value: _HistoryPreset.today,
+                    child: Text(context.l10n.today2)),
                 PopupMenuItem(
                   value: _HistoryPreset.yesterday,
                   child: Text(context.l10n.yesterday),
@@ -2957,6 +3303,54 @@ class _DateBar extends StatelessWidget {
   }
 }
 
+/// Day separator above each day's trips: Today / Yesterday / date, with that
+/// day's trip count and distance.
+class _TripDayHeader extends StatelessWidget {
+  const _TripDayHeader({required this.group});
+
+  final TripDayGroup group;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.sg;
+    final moving = group.movingCount;
+    final stops = group.trips.length - moving;
+    final parts = [
+      if (moving > 0) '$moving ${moving == 1 ? 'trip' : 'trips'}',
+      if (stops > 0) '$stops ${stops == 1 ? 'stop' : 'stops'}',
+      if (group.distanceKm > 0) '${group.distanceKm.toStringAsFixed(1)} km',
+    ];
+    return Padding(
+      padding: const EdgeInsets.only(top: 6, bottom: 8),
+      child: Row(
+        children: [
+          Text(
+            tripDayLabel(group.day),
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+              color: p.textPrimary,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              parts.join(' · '),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: p.textMuted,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _TripListCard extends StatelessWidget {
   const _TripListCard({
     required this.trip,
@@ -2964,12 +3358,16 @@ class _TripListCard extends StatelessWidget {
     required this.plate,
     required this.onTap,
     this.showVehicleHeader = true,
+    this.overspeedKmh = defaultOverspeedKmh,
   });
 
   final GpsTrip trip;
   final String vehicleName;
   final String plate;
   final VoidCallback onTap;
+
+  /// Threshold that turns the Max stat red — the vehicle's own rule when known.
+  final double overspeedKmh;
 
   /// When false (single-vehicle history), skip redundant plate/name header.
   final bool showVehicleHeader;
@@ -2991,8 +3389,8 @@ class _TripListCard extends StatelessWidget {
     final route = formatTripRoute(trip);
     final stop = isStopTrip(trip);
     final status = tripStatusLabel(trip);
-    final statusColor =
-        stop ? const Color(0xFFF59E0B) : const Color(0xFF16A34A);
+    final statusColor = tripStatusColor(trip);
+    final over = !stop && trip.maxSpeedKmh >= overspeedKmh;
     final idLabel = tripIdLabel(trip);
     final plateText = plate.trim();
     final nameText = vehicleName.trim();
@@ -3146,6 +3544,8 @@ class _TripListCard extends StatelessWidget {
                 child: _TripStat(
                   label: context.l10n.max,
                   value: formatTripMaxSpeed(trip),
+                  // Over the speed rule — same red as the playback graph.
+                  color: over ? const Color(0xFFDC2626) : null,
                 ),
               ),
             ],
@@ -3157,10 +3557,11 @@ class _TripListCard extends StatelessWidget {
 }
 
 class _TripStat extends StatelessWidget {
-  const _TripStat({required this.label, required this.value});
+  const _TripStat({required this.label, required this.value, this.color});
 
   final String label;
   final String value;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -3182,9 +3583,10 @@ class _TripStat extends StatelessWidget {
           textAlign: TextAlign.center,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
+          style: TextStyle(
             fontWeight: FontWeight.w800,
             fontSize: 13,
+            color: color,
           ),
         ),
       ],

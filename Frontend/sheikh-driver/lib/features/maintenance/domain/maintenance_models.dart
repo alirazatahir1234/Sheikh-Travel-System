@@ -454,8 +454,7 @@ class WorkOrderItem {
       notes: json['notes'] as String?,
       technicianNotes: json['technicianNotes'] as String?,
       startDate: _date(json['startDate']),
-      estimatedCompletionDate: _date(
-          json['estimatedCompletionDate']),
+      estimatedCompletionDate: _date(json['estimatedCompletionDate']),
       completedAt: _date(json['completedAt']),
       createdAt: _date(json['createdAt']) ?? DateTime.now(),
       partsUsage: _mapList(partsRaw, WorkOrderPartUsage.fromJson),
@@ -505,8 +504,7 @@ class MaintenanceScheduleItem {
       vehicleId: json['vehicleId'] as int? ?? 0,
       vehicleName: json['vehicleName'] as String?,
       vehicleRegistration: json['vehicleRegistration'] as String?,
-      currentMileage: (json['currentMileage'] as num? ?? 0)
-          .toDouble(),
+      currentMileage: (json['currentMileage'] as num? ?? 0).toDouble(),
       nextServiceMileage: (json['nextServiceMileage'] as num?)?.toDouble(),
       dueDate: _date(json['dueDate']),
       serviceTypeName: json['serviceTypeName'] as String? ?? '',

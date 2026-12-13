@@ -62,7 +62,9 @@ class _DriverDetailScreenState extends ConsumerState<DriverDetailScreen> {
         builder: (ctx) => AlertDialog(
           title: Text(context.l10n.reassignVehicle),
           content: Text(
-            context.l10n.replaceWithAnotherVehicle(driver.assignedVehicleName ?? driver.assignedVehicleRegistration ?? context.l10n.currentVehicle),
+            context.l10n.replaceWithAnotherVehicle(driver.assignedVehicleName ??
+                driver.assignedVehicleRegistration ??
+                context.l10n.currentVehicle),
           ),
           actions: [
             TextButton(
@@ -101,8 +103,9 @@ class _DriverDetailScreenState extends ConsumerState<DriverDetailScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content:
-                Text(isReassign ? context.l10n.vehicleTransferred : context.l10n.vehicleAssigned),
+            content: Text(isReassign
+                ? context.l10n.vehicleTransferred
+                : context.l10n.vehicleAssigned),
           ),
         );
       }
@@ -218,11 +221,16 @@ class _DriverDetailScreenState extends ConsumerState<DriverDetailScreen> {
                 }
               },
               itemBuilder: (_) => [
-                PopupMenuItem(value: 'Available', child: Text(context.l10n.available)),
-                PopupMenuItem(value: 'OnTrip', child: Text(context.l10n.onTrip)),
-                PopupMenuItem(value: 'OffDuty', child: Text(context.l10n.offDuty)),
-                PopupMenuItem(value: 'OnLeave', child: Text(context.l10n.onLeave)),
-                PopupMenuItem(value: 'Suspended', child: Text(context.l10n.suspended)),
+                PopupMenuItem(
+                    value: 'Available', child: Text(context.l10n.available)),
+                PopupMenuItem(
+                    value: 'OnTrip', child: Text(context.l10n.onTrip)),
+                PopupMenuItem(
+                    value: 'OffDuty', child: Text(context.l10n.offDuty)),
+                PopupMenuItem(
+                    value: 'OnLeave', child: Text(context.l10n.onLeave)),
+                PopupMenuItem(
+                    value: 'Suspended', child: Text(context.l10n.suspended)),
               ],
             ),
         ],
@@ -249,8 +257,9 @@ class _DriverDetailScreenState extends ConsumerState<DriverDetailScreen> {
         data: (d) {
           final df = DateFormat('dd MMM yyyy');
           final tf = DateFormat('dd MMM, HH:mm');
-          final displayName =
-              d.fullName.trim().isEmpty ? context.l10n.driver : d.fullName.trim();
+          final displayName = d.fullName.trim().isEmpty
+              ? context.l10n.driver
+              : d.fullName.trim();
           final verified = _isVerified(d);
           final assignBlock = driverAssignmentBlockReason(
             isActive: d.isActive,
@@ -434,7 +443,9 @@ class _DriverDetailScreenState extends ConsumerState<DriverDetailScreen> {
                       ),
                       SgDetailRow(
                         'GPS',
-                        d.gpsOnline ? context.l10n.online : context.l10n.offline,
+                        d.gpsOnline
+                            ? context.l10n.online
+                            : context.l10n.offline,
                         valueColor:
                             d.gpsOnline ? AppColors.success : p.textMuted,
                         showDivider: true,
@@ -496,7 +507,9 @@ class _DriverDetailScreenState extends ConsumerState<DriverDetailScreen> {
                                 )
                               : const Icon(Icons.local_shipping_outlined),
                           label: Text(
-                            d.assignedVehicleId != null ? context.l10n.reassign : context.l10n.assign,
+                            d.assignedVehicleId != null
+                                ? context.l10n.reassign
+                                : context.l10n.assign,
                           ),
                         ),
                       ),
@@ -599,7 +612,8 @@ class _AssignmentsHistoryCard extends ConsumerWidget {
         child: Center(child: SgProgressLoader(size: SgLoaderSize.sm)),
       ),
       error: (_, __) => SgCard(
-        child: SgInlineEmpty(message: context.l10n.assignmentHistoryUnavailable),
+        child:
+            SgInlineEmpty(message: context.l10n.assignmentHistoryUnavailable),
       ),
       data: (items) {
         if (items.isEmpty) {

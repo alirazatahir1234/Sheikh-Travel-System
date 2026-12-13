@@ -66,9 +66,8 @@ class MoreScreen extends ConsumerWidget {
               crossAxisSpacing: 12,
               // A fixed aspect ratio overflowed the icon + label at larger text
               // sizes; grow the tile height with the text scale instead.
-              mainAxisExtent:
-                  (116 * MediaQuery.textScalerOf(context).scale(1))
-                      .clamp(116.0, 188.0),
+              mainAxisExtent: (116 * MediaQuery.textScalerOf(context).scale(1))
+                  .clamp(116.0, 188.0),
             ),
             itemCount: entries.length,
             itemBuilder: (context, index) {

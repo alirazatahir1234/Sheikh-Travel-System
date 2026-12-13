@@ -30,7 +30,9 @@ class SettlementsScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: p.surface,
       appBar: AppBar(
-        title: Text(isOwner ? context.l10n.driverSettlements : context.l10n.settlements),
+        title: Text(isOwner
+            ? context.l10n.driverSettlements
+            : context.l10n.settlements),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
@@ -115,7 +117,8 @@ class SettlementsScreen extends ConsumerWidget {
                             ),
                             if (isOwner && s.grossCollected != null)
                               Text(
-                                context.l10n.gross(money.format(s.grossCollected)),
+                                context.l10n
+                                    .gross(money.format(s.grossCollected)),
                                 style: TextStyle(
                                   fontSize: 11,
                                   color: p.textSecondary,

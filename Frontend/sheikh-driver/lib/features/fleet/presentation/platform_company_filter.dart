@@ -40,12 +40,13 @@ class PlatformCompanyFilterNotifier extends StateNotifier<int?> {
       final raw = box.get(_hiveKey);
       if (raw is int && raw > 0) {
         if (!mounted) return;
-        state = raw;
+        // Header source first, then state (same reason as [select]).
         await _secure.write(
           key: platformCompanyFilterStorageKey,
           value: '$raw',
         );
         AuthHeaderCache.invalidate();
+        if (mounted) state = raw;
         return;
       }
     } catch (_) {}
@@ -62,14 +63,22 @@ class PlatformCompanyFilterNotifier extends StateNotifier<int?> {
       return;
     }
 
-    state = companyId;
+    // Persist and drop the header cache BEFORE publishing the new state:
+    // listeners (dashboard, fleet hub) refetch the moment state changes, and
+    // that request must already carry the new company's X-Tenant-Id — not
+    // the previous one under the new company's label.
     try {
       final box = Hive.box<dynamic>('prefs');
       if (companyId == null) {
         await box.delete(_hiveKey);
-        await _secure.delete(key: platformCompanyFilterStorageKey);
       } else {
         await box.put(_hiveKey, companyId);
+      }
+    } catch (_) {}
+    try {
+      if (companyId == null) {
+        await _secure.delete(key: platformCompanyFilterStorageKey);
+      } else {
         await _secure.write(
           key: platformCompanyFilterStorageKey,
           value: '$companyId',
@@ -77,6 +86,7 @@ class PlatformCompanyFilterNotifier extends StateNotifier<int?> {
       }
     } catch (_) {}
     AuthHeaderCache.invalidate();
+    if (mounted) state = companyId;
   }
 }
 

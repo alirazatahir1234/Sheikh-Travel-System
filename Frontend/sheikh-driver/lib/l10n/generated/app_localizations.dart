@@ -8241,6 +8241,829 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Stop'**
   String get stop;
+
+  /// No description provided for @flLiveTrackingActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Live tracking active'**
+  String get flLiveTrackingActive;
+
+  /// No description provided for @flLiveReconnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Live feed reconnecting'**
+  String get flLiveReconnecting;
+
+  /// No description provided for @flOnlineOfTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'{p0} of {p1} vehicles online'**
+  String flOnlineOfTotal(Object p0, Object p1);
+
+  /// No description provided for @flBadgeLive.
+  ///
+  /// In en, this message translates to:
+  /// **'LIVE'**
+  String get flBadgeLive;
+
+  /// No description provided for @flBadgeSync.
+  ///
+  /// In en, this message translates to:
+  /// **'SYNC'**
+  String get flBadgeSync;
+
+  /// No description provided for @flCriticalAlertsNeedAttention.
+  ///
+  /// In en, this message translates to:
+  /// **'{p0} critical alerts need attention'**
+  String flCriticalAlertsNeedAttention(Object p0);
+
+  /// No description provided for @flSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search plate, driver, company…'**
+  String get flSearchHint;
+
+  /// No description provided for @flVehiclesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'VEHICLES · {p0}'**
+  String flVehiclesCount(Object p0);
+
+  /// No description provided for @flVehiclesFiltered.
+  ///
+  /// In en, this message translates to:
+  /// **'VEHICLES · {p0} of {p1}'**
+  String flVehiclesFiltered(Object p0, Object p1);
+
+  /// No description provided for @flSortLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort: {p0}'**
+  String flSortLabel(Object p0);
+
+  /// No description provided for @flSortTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort vehicles'**
+  String get flSortTitle;
+
+  /// No description provided for @flSortName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get flSortName;
+
+  /// No description provided for @flTrackLive.
+  ///
+  /// In en, this message translates to:
+  /// **'Track live'**
+  String get flTrackLive;
+
+  /// No description provided for @flDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get flDetails;
+
+  /// No description provided for @flNotReportingSince.
+  ///
+  /// In en, this message translates to:
+  /// **'Not reporting since {p0}'**
+  String flNotReportingSince(Object p0);
+
+  /// No description provided for @flNoTrackerInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'No GPS tracker installed'**
+  String get flNoTrackerInstalled;
+
+  /// No description provided for @flAwaitingFirstFix.
+  ///
+  /// In en, this message translates to:
+  /// **'Tracker installed · waiting for first GPS fix'**
+  String get flAwaitingFirstFix;
+
+  /// No description provided for @flNoGps.
+  ///
+  /// In en, this message translates to:
+  /// **'No GPS'**
+  String get flNoGps;
+
+  /// No description provided for @flLastGps.
+  ///
+  /// In en, this message translates to:
+  /// **'Last GPS'**
+  String get flLastGps;
+
+  /// No description provided for @flDeviceBattery.
+  ///
+  /// In en, this message translates to:
+  /// **'Device battery'**
+  String get flDeviceBattery;
+
+  /// No description provided for @flTodayDistance.
+  ///
+  /// In en, this message translates to:
+  /// **'Today · distance'**
+  String get flTodayDistance;
+
+  /// No description provided for @flStops.
+  ///
+  /// In en, this message translates to:
+  /// **'Stops'**
+  String get flStops;
+
+  /// No description provided for @flDriveTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Drive time'**
+  String get flDriveTime;
+
+  /// No description provided for @flRouteHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Route history'**
+  String get flRouteHistory;
+
+  /// No description provided for @flNoDriverPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'No driver phone'**
+  String get flNoDriverPhone;
+
+  /// No description provided for @flVehicleDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Vehicle details'**
+  String get flVehicleDetails;
+
+  /// No description provided for @flRecenter.
+  ///
+  /// In en, this message translates to:
+  /// **'Recenter on vehicle'**
+  String get flRecenter;
+
+  /// No description provided for @flStale.
+  ///
+  /// In en, this message translates to:
+  /// **'Stale'**
+  String get flStale;
+
+  /// No description provided for @flNotifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get flNotifications;
+
+  /// No description provided for @flSynced.
+  ///
+  /// In en, this message translates to:
+  /// **'synced {p0}'**
+  String flSynced(Object p0);
+
+  /// No description provided for @flOfflineHint.
+  ///
+  /// In en, this message translates to:
+  /// **'No live position — showing last known location'**
+  String get flOfflineHint;
+
+  /// No description provided for @flNoPositionYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No position yet for this vehicle'**
+  String get flNoPositionYet;
+
+  /// No description provided for @flView.
+  ///
+  /// In en, this message translates to:
+  /// **'View'**
+  String get flView;
+
+  /// No description provided for @ncTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification Center'**
+  String get ncTitle;
+
+  /// No description provided for @ncToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get ncToday;
+
+  /// No description provided for @ncEarlier.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier'**
+  String get ncEarlier;
+
+  /// No description provided for @ncIgnition.
+  ///
+  /// In en, this message translates to:
+  /// **'Ignition {p0}'**
+  String ncIgnition(Object p0);
+
+  /// No description provided for @ncEventsGrouped.
+  ///
+  /// In en, this message translates to:
+  /// **'{p0} events grouped · {p1}'**
+  String ncEventsGrouped(Object p0, Object p1);
+
+  /// No description provided for @ncAlertsBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'{p0, plural, =1{1 alert needs attention} other{{p0} alerts need attention}}'**
+  String ncAlertsBanner(int p0);
+
+  /// No description provided for @ncAlertsBannerBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Acknowledge them in Alerts so escalation stops.'**
+  String get ncAlertsBannerBody;
+
+  /// No description provided for @ncViewAlerts.
+  ///
+  /// In en, this message translates to:
+  /// **'View alerts'**
+  String get ncViewAlerts;
+
+  /// No description provided for @ncCritical.
+  ///
+  /// In en, this message translates to:
+  /// **'CRITICAL'**
+  String get ncCritical;
+
+  /// No description provided for @ncWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'WARNING'**
+  String get ncWarning;
+
+  /// No description provided for @ncNothingInFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing here for this filter'**
+  String get ncNothingInFilter;
+
+  /// No description provided for @onboardingSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get onboardingSkip;
+
+  /// No description provided for @otpCodeSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Verification code sent'**
+  String get otpCodeSent;
+
+  /// No description provided for @otpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Verification Code'**
+  String get otpTitle;
+
+  /// No description provided for @otpEnterCodeSentTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the 6-digit code sent to'**
+  String get otpEnterCodeSentTo;
+
+  /// No description provided for @otpVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified'**
+  String get otpVerified;
+
+  /// No description provided for @otpVerifyContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify & Continue'**
+  String get otpVerifyContinue;
+
+  /// No description provided for @otpNoCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Didn\'t receive the code? '**
+  String get otpNoCode;
+
+  /// No description provided for @otpResendIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Resend in {seconds}s'**
+  String otpResendIn(int seconds);
+
+  /// No description provided for @otpResendCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Resend Code'**
+  String get otpResendCode;
+
+  /// No description provided for @otpEncrypted.
+  ///
+  /// In en, this message translates to:
+  /// **'End-to-end encrypted verification'**
+  String get otpEncrypted;
+
+  /// No description provided for @fuelNoReadings.
+  ///
+  /// In en, this message translates to:
+  /// **'No fuel readings yet.'**
+  String get fuelNoReadings;
+
+  /// No description provided for @fuelNoRefills.
+  ///
+  /// In en, this message translates to:
+  /// **'No refueling events detected.'**
+  String get fuelNoRefills;
+
+  /// No description provided for @fuelCurrentLevel.
+  ///
+  /// In en, this message translates to:
+  /// **'Current Fuel Level'**
+  String get fuelCurrentLevel;
+
+  /// No description provided for @fuelNoData.
+  ///
+  /// In en, this message translates to:
+  /// **'No fuel data available.'**
+  String get fuelNoData;
+
+  /// No description provided for @dashQuickFleetFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick fleet filter'**
+  String get dashQuickFleetFilter;
+
+  /// No description provided for @dashActivePercent.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}% active'**
+  String dashActivePercent(Object percent);
+
+  /// No description provided for @earnWeekendBonusTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekend VIP chauffeur bonus'**
+  String get earnWeekendBonusTitle;
+
+  /// No description provided for @earnWeekendTripsOf.
+  ///
+  /// In en, this message translates to:
+  /// **' / {target} weekend trips'**
+  String earnWeekendTripsOf(Object target);
+
+  /// No description provided for @payoutConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm Payout'**
+  String get payoutConfirmTitle;
+
+  /// No description provided for @payoutConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer PKR {amount} to {bank}?\nAccount: {iban}\n\nProcessing fee: PKR 0.00 (Free)'**
+  String payoutConfirmBody(String amount, String bank, String iban);
+
+  /// No description provided for @confirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get confirm;
+
+  /// No description provided for @payoutDone.
+  ///
+  /// In en, this message translates to:
+  /// **'PKR {amount} transferred to {bank}'**
+  String payoutDone(String amount, String bank);
+
+  /// No description provided for @payoutFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Payout failed: {error}'**
+  String payoutFailed(String error);
+
+  /// No description provided for @payoutTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Instant Payout'**
+  String get payoutTitle;
+
+  /// No description provided for @payoutRaastNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'SBP RAAST NETWORK'**
+  String get payoutRaastNetwork;
+
+  /// No description provided for @payoutWalletTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Instant Wallet Payout'**
+  String get payoutWalletTitle;
+
+  /// No description provided for @payoutWalletBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct settlement to your registered bank account with instant ledger clearance.'**
+  String get payoutWalletBody;
+
+  /// No description provided for @payoutAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Available for Instant Withdrawal'**
+  String get payoutAvailable;
+
+  /// No description provided for @payoutDailyCap.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily Cap: PKR {amount}'**
+  String payoutDailyCap(String amount);
+
+  /// No description provided for @payoutTransferAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer Amount'**
+  String get payoutTransferAmount;
+
+  /// No description provided for @payoutTransferTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer To'**
+  String get payoutTransferTo;
+
+  /// No description provided for @payoutManageBanks.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage Banks'**
+  String get payoutManageBanks;
+
+  /// No description provided for @payoutLedgerSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Payout Ledger Summary'**
+  String get payoutLedgerSummary;
+
+  /// No description provided for @payoutNetCredited.
+  ///
+  /// In en, this message translates to:
+  /// **'Net Credited Amount'**
+  String get payoutNetCredited;
+
+  /// No description provided for @payoutEscrowNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Guaranteed by SheikhGo Fleet Escrow under Commercial Transport Directive'**
+  String get payoutEscrowNote;
+
+  /// No description provided for @cargoSynced.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Synced 1 offline update} other{Synced {count} offline updates}}'**
+  String cargoSynced(int count);
+
+  /// No description provided for @cargoSyncFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to sync offline updates: {error}'**
+  String cargoSyncFailed(String error);
+
+  /// No description provided for @cargoIssuesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline updates needing attention'**
+  String get cargoIssuesTitle;
+
+  /// No description provided for @cargoReadQueueFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to read offline updates: {error}'**
+  String cargoReadQueueFailed(String error);
+
+  /// No description provided for @cargoAppTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'CargoClear ERP'**
+  String get cargoAppTitle;
+
+  /// No description provided for @cargoPendingOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 pending offline update} other{{count} pending offline updates}}'**
+  String cargoPendingOffline(int count);
+
+  /// No description provided for @cargoQueuedTapToSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Queued in Hive — tap to sync'**
+  String get cargoQueuedTapToSync;
+
+  /// No description provided for @cargoNeedsAttention.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 offline update needs attention} other{{count} offline updates need attention}}'**
+  String cargoNeedsAttention(int count);
+
+  /// No description provided for @cargoQueueFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline queue could not be processed'**
+  String get cargoQueueFailed;
+
+  /// No description provided for @cargoNoShipments.
+  ///
+  /// In en, this message translates to:
+  /// **'No shipments available.'**
+  String get cargoNoShipments;
+
+  /// No description provided for @cargoDetailLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to load shipment details.'**
+  String get cargoDetailLoadFailed;
+
+  /// No description provided for @cargoOrigin.
+  ///
+  /// In en, this message translates to:
+  /// **'Origin'**
+  String get cargoOrigin;
+
+  /// No description provided for @cargoRouteSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{mode} · {origin} → {destination}\nRef: {reference}'**
+  String cargoRouteSummary(
+      String mode, String origin, String destination, String reference);
+
+  /// No description provided for @cargoUpdateStatusTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Status (Offline-Ready)'**
+  String get cargoUpdateStatusTitle;
+
+  /// No description provided for @cargoSubmitUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit Update'**
+  String get cargoSubmitUpdate;
+
+  /// No description provided for @cargoTrackingTimeline.
+  ///
+  /// In en, this message translates to:
+  /// **'Tracking Timeline'**
+  String get cargoTrackingTimeline;
+
+  /// No description provided for @safetyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Safety & Fatigue'**
+  String get safetyTitle;
+
+  /// No description provided for @safetyExecIndex.
+  ///
+  /// In en, this message translates to:
+  /// **'EXECUTIVE SAFETY INDEX'**
+  String get safetyExecIndex;
+
+  /// No description provided for @safetyOverall.
+  ///
+  /// In en, this message translates to:
+  /// **'Overall performance {score}'**
+  String safetyOverall(Object score);
+
+  /// No description provided for @safetyPartialData.
+  ///
+  /// In en, this message translates to:
+  /// **'Partial telematics data for this period.'**
+  String get safetyPartialData;
+
+  /// No description provided for @safetyNotOnShift.
+  ///
+  /// In en, this message translates to:
+  /// **'Not on shift. Clock in from Attendance to track duty hours.'**
+  String get safetyNotOnShift;
+
+  /// No description provided for @safetyHoursToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Hours on shift today'**
+  String get safetyHoursToday;
+
+  /// No description provided for @safetyCameraTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera fatigue monitor'**
+  String get safetyCameraTitle;
+
+  /// No description provided for @safetyCameraBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Prototype. Watches eye closure while parked or on a trip and raises a check with dispatch.'**
+  String get safetyCameraBody;
+
+  /// No description provided for @safetyDispatchWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Dispatch is waiting for your acknowledgement. Tap to respond.'**
+  String get safetyDispatchWaiting;
+
+  /// No description provided for @historyPdfFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not build the PDF: {error}'**
+  String historyPdfFailed(String error);
+
+  /// No description provided for @historyShareTripLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Share trip link'**
+  String get historyShareTripLink;
+
+  /// No description provided for @historyTripReportPdfMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Trip report (PDF)'**
+  String get historyTripReportPdfMenu;
+
+  /// No description provided for @historyTripReportPdf.
+  ///
+  /// In en, this message translates to:
+  /// **'Trip report PDF'**
+  String get historyTripReportPdf;
+
+  /// No description provided for @playbackSpeedLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Limit {kmh}'**
+  String playbackSpeedLimit(String kmh);
+
+  /// No description provided for @gaQueuedSubmitted.
+  ///
+  /// In en, this message translates to:
+  /// **'Queued offline theft report(s) submitted.'**
+  String get gaQueuedSubmitted;
+
+  /// No description provided for @gaMarkedAuthorized.
+  ///
+  /// In en, this message translates to:
+  /// **'Marked as authorized. No further escalation.'**
+  String get gaMarkedAuthorized;
+
+  /// No description provided for @gaConfirmFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not confirm. Please try again.'**
+  String get gaConfirmFailed;
+
+  /// No description provided for @gaArmingFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not update vehicle arming state.'**
+  String get gaArmingFailed;
+
+  /// No description provided for @gaEmergencyContactsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Emergency Contacts · {plate}'**
+  String gaEmergencyContactsTitle(String plate);
+
+  /// No description provided for @gaNoContacts.
+  ///
+  /// In en, this message translates to:
+  /// **'No emergency contacts added yet.'**
+  String get gaNoContacts;
+
+  /// No description provided for @gaIncludeVoiceCall.
+  ///
+  /// In en, this message translates to:
+  /// **'Include automated voice call on escalation'**
+  String get gaIncludeVoiceCall;
+
+  /// No description provided for @gaAddContact.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Contact'**
+  String get gaAddContact;
+
+  /// No description provided for @gaPrefsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Guardian Alert Preferences & Consent'**
+  String get gaPrefsTitle;
+
+  /// No description provided for @gaSmsAlerts.
+  ///
+  /// In en, this message translates to:
+  /// **'SMS alerts'**
+  String get gaSmsAlerts;
+
+  /// No description provided for @gaWhatsAppAlerts.
+  ///
+  /// In en, this message translates to:
+  /// **'WhatsApp alerts'**
+  String get gaWhatsAppAlerts;
+
+  /// No description provided for @gaVoiceConsent.
+  ///
+  /// In en, this message translates to:
+  /// **'Automated security voice call consent'**
+  String get gaVoiceConsent;
+
+  /// No description provided for @gaVoiceConsentBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Required to receive automated interactive voice calls on Critical alerts.'**
+  String get gaVoiceConsentBody;
+
+  /// No description provided for @gaPrefsSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Guardian alert preferences saved.'**
+  String get gaPrefsSaved;
+
+  /// No description provided for @gaSavePrefs.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Preferences'**
+  String get gaSavePrefs;
+
+  /// No description provided for @gaReportStolenTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Report vehicle stolen?'**
+  String get gaReportStolenTitle;
+
+  /// No description provided for @gaReportStolenBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This opens an emergency theft incident for {plate}. The security centre and your emergency contacts will be notified.\n\nContact the police. Do not try to follow or stop the thieves yourself.'**
+  String gaReportStolenBody(String plate);
+
+  /// No description provided for @gaReportStolen.
+  ///
+  /// In en, this message translates to:
+  /// **'Report stolen'**
+  String get gaReportStolen;
+
+  /// No description provided for @gaTheftOpened.
+  ///
+  /// In en, this message translates to:
+  /// **'Theft incident opened for {plate}.'**
+  String gaTheftOpened(String plate);
+
+  /// No description provided for @gaTheftQueuedOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'No network: theft report for {plate} queued offline and will submit automatically.'**
+  String gaTheftQueuedOffline(String plate);
+
+  /// No description provided for @gaTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Guardian AI'**
+  String get gaTitle;
+
+  /// No description provided for @gaQueuedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 theft report queued offline} other{{count} theft reports queued offline}}'**
+  String gaQueuedCount(int count);
+
+  /// No description provided for @gaPullToRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Pull down to retry submission now.'**
+  String get gaPullToRetry;
+
+  /// No description provided for @gaNoActiveAlerts.
+  ///
+  /// In en, this message translates to:
+  /// **'No active security alerts.'**
+  String get gaNoActiveAlerts;
+
+  /// No description provided for @gaAlertPlateRisk.
+  ///
+  /// In en, this message translates to:
+  /// **'{plate} · Risk {score}/100'**
+  String gaAlertPlateRisk(String plate, Object score);
+
+  /// No description provided for @gaThisWasMe.
+  ///
+  /// In en, this message translates to:
+  /// **'This was me'**
+  String get gaThisWasMe;
+
+  /// No description provided for @gaContacts.
+  ///
+  /// In en, this message translates to:
+  /// **'Contacts'**
+  String get gaContacts;
+
+  /// No description provided for @gaReportStolenButton.
+  ///
+  /// In en, this message translates to:
+  /// **'REPORT VEHICLE STOLEN'**
+  String get gaReportStolenButton;
 }
 
 class _AppLocalizationsDelegate

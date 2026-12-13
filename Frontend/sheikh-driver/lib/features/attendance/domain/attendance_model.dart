@@ -31,10 +31,8 @@ class AttendanceRecord {
   }
 
   factory AttendanceRecord.fromJson(Map<String, dynamic> json) {
-    final type =
-        (json['attendanceType'] ?? json['type'] ?? '').toString();
-    final recordedRaw =
-        json['recordedAt'] ?? json['eventTime'];
+    final type = (json['attendanceType'] ?? json['type'] ?? '').toString();
+    final recordedRaw = json['recordedAt'] ?? json['eventTime'];
     return AttendanceRecord(
       id: (json['id'] as num?)?.toInt() ?? 0,
       attendanceType: type,
@@ -107,8 +105,7 @@ class TeamAttendanceRow {
             json['attendanceDate'],
           ) ??
           DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
-      attendanceStatus: (json['attendanceStatus'] ?? 'Absent')
-              .toString(),
+      attendanceStatus: (json['attendanceStatus'] ?? 'Absent').toString(),
       checkInAt: parseDate(json['checkInAt']),
       checkOutAt: parseDate(json['checkOutAt']),
       notes: (json['notes'])?.toString(),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/cargo_clearance_repository.dart';
 import '../models/cargo_clearance_models.dart';
+import '../../../core/l10n/l10n.dart';
 
 class CargoShipmentDetailScreen extends ConsumerStatefulWidget {
   const CargoShipmentDetailScreen({super.key, required this.shipmentId});
@@ -67,26 +68,23 @@ class _CargoShipmentDetailScreenState
   }
 
   Future<void> _submitStatusUpdate() async {
-    final synced = await ref
-        .read(cargoClearanceRepositoryProvider)
-        .addTrackingUpdate(
-          shipmentId: widget.shipmentId,
-          newStatus: _selectedStatus,
-          location: _locationCtrl.text.trim().isEmpty
-              ? null
-              : _locationCtrl.text.trim(),
-          remarks: _remarksCtrl.text.trim().isEmpty
-              ? null
-              : _remarksCtrl.text.trim(),
-        );
+    final synced =
+        await ref.read(cargoClearanceRepositoryProvider).addTrackingUpdate(
+              shipmentId: widget.shipmentId,
+              newStatus: _selectedStatus,
+              location: _locationCtrl.text.trim().isEmpty
+                  ? null
+                  : _locationCtrl.text.trim(),
+              remarks: _remarksCtrl.text.trim().isEmpty
+                  ? null
+                  : _remarksCtrl.text.trim(),
+            );
     if (!mounted) return;
     _remarksCtrl.clear();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          synced
-              ? 'Status updated online'
-              : 'Offline: queued in Hive for sync',
+          synced ? 'Status updated online' : 'Offline: queued in Hive for sync',
         ),
       ),
     );
@@ -97,12 +95,13 @@ class _CargoShipmentDetailScreenState
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(_detail?.summary.shipmentNo ?? 'Shipment #${widget.shipmentId}'),
+        title: Text(
+            _detail?.summary.shipmentNo ?? 'Shipment #${widget.shipmentId}'),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _detail == null
-              ? const Center(child: Text('Unable to load shipment details.'))
+              ? Center(child: Text(context.l10n.cargoDetailLoadFailed))
               : ListView(
                   padding: const EdgeInsets.all(16),
                   children: [
@@ -110,7 +109,13 @@ class _CargoShipmentDetailScreenState
                       child: ListTile(
                         title: Text(_detail!.summary.importerName),
                         subtitle: Text(
-                          '${_detail!.summary.transportMode} · ${_detail!.summary.originCity ?? 'Origin'} → ${_detail!.summary.destinationCity}\nRef: ${_detail!.summary.referenceNumber}',
+                          context.l10n.cargoRouteSummary(
+                            _detail!.summary.transportMode,
+                            _detail!.summary.originCity ??
+                                context.l10n.cargoOrigin,
+                            _detail!.summary.destinationCity,
+                            _detail!.summary.referenceNumber,
+                          ),
                         ),
                         trailing: Chip(label: Text(_detail!.summary.status)),
                       ),
@@ -123,7 +128,7 @@ class _CargoShipmentDetailScreenState
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             Text(
-                              'Update Status (Offline-Ready)',
+                              context.l10n.cargoUpdateStatusTitle,
                               style: Theme.of(context).textTheme.titleSmall,
                             ),
                             const SizedBox(height: 8),
@@ -138,7 +143,8 @@ class _CargoShipmentDetailScreenState
                                   )
                                   .toList(),
                               onChanged: (v) {
-                                if (v != null) setState(() => _selectedStatus = v);
+                                if (v != null)
+                                  setState(() => _selectedStatus = v);
                               },
                               decoration: const InputDecoration(
                                 labelText: 'New Status',
@@ -164,7 +170,7 @@ class _CargoShipmentDetailScreenState
                             const SizedBox(height: 10),
                             ElevatedButton(
                               onPressed: _submitStatusUpdate,
-                              child: const Text('Submit Update'),
+                              child: Text(context.l10n.cargoSubmitUpdate),
                             ),
                           ],
                         ),
@@ -172,7 +178,7 @@ class _CargoShipmentDetailScreenState
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      'Tracking Timeline',
+                      context.l10n.cargoTrackingTimeline,
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 8),

@@ -69,9 +69,8 @@ class StatusBadge extends StatelessWidget {
     // The bright status colour on the 12% tint failed WCAG in light mode
     // (cyan 1.7:1, amber 2.0:1, green 2.3:1). Darken the text on the light
     // tint; on the dark tint the bright colour already has enough contrast.
-    final textColor = Theme.of(context).brightness == Brightness.dark
-        ? c
-        : readableOnTint(c);
+    final textColor =
+        Theme.of(context).brightness == Brightness.dark ? c : readableOnTint(c);
     // State is shown by colour too; screen readers get it as words.
     return Semantics(
       label: context.l10n.status3(shown),
@@ -571,7 +570,8 @@ class SgNotificationBellIcon extends StatelessWidget {
             Positioned(
               right: -4,
               top: -4,
-              child: ExcludeSemantics(child: IgnorePointer(
+              child: ExcludeSemantics(
+                  child: IgnorePointer(
                 child: Opacity(
                   opacity: showBadge ? 1 : 0,
                   child: Container(

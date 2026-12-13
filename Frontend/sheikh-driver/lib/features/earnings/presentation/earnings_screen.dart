@@ -129,7 +129,9 @@ class _OwnerShareHero extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              context.l10n.tripGrossPkrDriverSharePkr(fmt.format(summary.grossTripRevenue), fmt.format(summary.driverShare)),
+              context.l10n.tripGrossPkrDriverSharePkr(
+                  fmt.format(summary.grossTripRevenue),
+                  fmt.format(summary.driverShare)),
               style: TextStyle(
                 fontSize: 12,
                 color: p.textSecondary,
@@ -345,12 +347,16 @@ class _SettlementsTeaser extends ConsumerWidget {
     return Card(
       child: ListTile(
         leading: const Icon(Icons.account_balance_wallet_outlined),
-        title: Text(ownerMode ? context.l10n.driverSettlements : context.l10n.settlements),
+        title: Text(ownerMode
+            ? context.l10n.driverSettlements
+            : context.l10n.settlements),
         subtitle: async.when(
           data: (items) {
             if (items.isEmpty) {
               return Text(
-                ownerMode ? context.l10n.noSettlementsYet : context.l10n.noSettlementsYet,
+                ownerMode
+                    ? context.l10n.noSettlementsYet
+                    : context.l10n.noSettlementsYet,
               );
             }
             final latest = items.first;
@@ -359,7 +365,8 @@ class _SettlementsTeaser extends ConsumerWidget {
                     ? '${latest.driverName} · '
                     : '';
             return Text(
-              context.l10n.pkr(name, latest.status, money.format(latest.payable)),
+              context.l10n
+                  .pkr(name, latest.status, money.format(latest.payable)),
             );
           },
           loading: () => Text(context.l10n.loading),
@@ -791,7 +798,7 @@ class _VipBonusCard extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Weekend VIP chauffeur bonus',
+                  context.l10n.earnWeekendBonusTitle,
                   style: TextStyle(
                     color: p.textPrimary,
                     fontWeight: FontWeight.w700,
@@ -817,7 +824,7 @@ class _VipBonusCard extends StatelessWidget {
                 ),
               ),
               Text(
-                ' / $target weekend trips',
+                context.l10n.earnWeekendTripsOf(target),
                 style: TextStyle(color: p.textSecondary, fontSize: 13),
               ),
             ],

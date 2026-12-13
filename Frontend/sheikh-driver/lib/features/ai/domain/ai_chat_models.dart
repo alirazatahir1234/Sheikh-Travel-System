@@ -22,12 +22,9 @@ class AiChatMessage {
             json['content']?.toString() ?? json['Content']?.toString() ?? '',
         structuredPayload: json['structuredPayload']?.toString() ??
             json['StructuredPayload']?.toString(),
-        toolUsed:
-            json['toolUsed']?.toString() ?? json['ToolUsed']?.toString(),
+        toolUsed: json['toolUsed']?.toString() ?? json['ToolUsed']?.toString(),
         createdAt: DateTime.tryParse(
-          json['createdAt']?.toString() ??
-              json['CreatedAt']?.toString() ??
-              '',
+          json['createdAt']?.toString() ?? json['CreatedAt']?.toString() ?? '',
         ),
       );
 }
@@ -149,7 +146,8 @@ class AiVehicleCard {
   String freshness([DateTime? nowUtc]) {
     final at = lastUpdateUtc;
     if (at == null) return 'Offline';
-    final mins = (nowUtc ?? DateTime.now().toUtc()).difference(at).inSeconds / 60;
+    final mins =
+        (nowUtc ?? DateTime.now().toUtc()).difference(at).inSeconds / 60;
     if (mins < 5) return 'Live';
     if (mins <= 30) return 'Stale';
     return 'Offline';

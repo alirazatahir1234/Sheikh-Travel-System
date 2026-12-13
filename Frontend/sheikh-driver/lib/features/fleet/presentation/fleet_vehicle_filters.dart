@@ -12,6 +12,9 @@ enum FleetStatusFilterOption {
   unknown,
 }
 
+/// Order of the Fleet hub vehicle list ("Sort: …").
+enum FleetSortOption { status, name, lastUpdate, speed }
+
 enum FleetIgnitionFilter { all, on, off, unknown }
 
 enum FleetSignalFilter { all, good, weak, offline }
@@ -104,29 +107,40 @@ class FleetVehicleFilters {
     }
   }
 
+  /// Ignition / GSM readings only count while the tracker is reporting.
+  /// An offline vehicle's last-known "ignition ON" or "good signal" is not
+  /// its state now — the card shows "—" for it, so the filter must agree.
+  static bool _telemetryTrusted(FleetVehicleLocation v) =>
+      v.status != FleetTrackStatus.offline &&
+      v.status != FleetTrackStatus.neverSeen &&
+      v.hasMapCoords;
+
   bool _matchesIgnition(FleetVehicleLocation v) {
+    final ign = _telemetryTrusted(v) ? v.ignition : null;
     switch (ignition) {
       case FleetIgnitionFilter.all:
         return true;
       case FleetIgnitionFilter.on:
-        return v.ignition == true;
+        return ign == true;
       case FleetIgnitionFilter.off:
-        return v.ignition == false;
+        return ign == false;
       case FleetIgnitionFilter.unknown:
-        return v.ignition == null;
+        return ign == null;
     }
   }
 
   bool _matchesSignal(FleetVehicleLocation v) {
+    // Same 0–5 scale as the ERP signal bars: 1 = weak, 2+ = fair/good.
+    final gsm = _telemetryTrusted(v) ? v.gsmSignal : null;
     switch (signal) {
       case FleetSignalFilter.all:
         return true;
       case FleetSignalFilter.good:
-        return (v.gsmSignal ?? 0) >= 2;
+        return (gsm ?? 0) >= 2;
       case FleetSignalFilter.weak:
-        return v.gsmSignal == 1;
+        return gsm == 1;
       case FleetSignalFilter.offline:
-        return v.gsmSignal == null || v.gsmSignal == 0;
+        return gsm == null || gsm == 0;
     }
   }
 
@@ -177,4 +191,62 @@ class FleetVehicleFilters {
       FleetTrackStatus.sos => FleetStatusFilterOption.online,
     };
   }
+}
+
+/// Free-text match for the Fleet search box: name, plate, driver, company
+/// and vehicle type. Blank query matches everything.
+bool matchesFleetSearch(FleetVehicleLocation v, String query) {
+  final q = query.trim().toLowerCase();
+  if (q.isEmpty) return true;
+  bool has(String? s) => s != null && s.toLowerCase().contains(q);
+  return has(v.vehicleName) ||
+      has(v.registrationNumber) ||
+      has(v.driverName) ||
+      has(v.companyName) ||
+      has(v.vehicleType);
+}
+
+/// Status order for "Sort: Status" — what needs attention first, then the
+/// vehicles that are on the road, then the quiet ones.
+int fleetStatusRank(FleetTrackStatus s) => switch (s) {
+      FleetTrackStatus.sos => 0,
+      FleetTrackStatus.moving => 1,
+      FleetTrackStatus.idle => 2,
+      FleetTrackStatus.parked => 3,
+      FleetTrackStatus.unknown => 4,
+      FleetTrackStatus.offline => 5,
+      FleetTrackStatus.neverSeen => 6,
+    };
+
+/// Returns a new sorted list; the input is not modified. Ties fall back to
+/// the newest GPS fix, then the name, so the order is stable between refreshes.
+List<FleetVehicleLocation> sortFleetVehicles(
+  List<FleetVehicleLocation> list,
+  FleetSortOption option,
+) {
+  int byName(FleetVehicleLocation a, FleetVehicleLocation b) =>
+      a.vehicleName.toLowerCase().compareTo(b.vehicleName.toLowerCase());
+  int byNewest(FleetVehicleLocation a, FleetVehicleLocation b) {
+    final at = a.lastUpdated, bt = b.lastUpdated;
+    if (at == null && bt == null) return 0;
+    if (at == null) return 1;
+    if (bt == null) return -1;
+    return bt.compareTo(at);
+  }
+
+  int compare(FleetVehicleLocation a, FleetVehicleLocation b) {
+    final primary = switch (option) {
+      FleetSortOption.status =>
+        fleetStatusRank(a.status).compareTo(fleetStatusRank(b.status)),
+      FleetSortOption.name => byName(a, b),
+      FleetSortOption.lastUpdate => byNewest(a, b),
+      FleetSortOption.speed => b.speed.compareTo(a.speed),
+    };
+    if (primary != 0) return primary;
+    final fresh = byNewest(a, b);
+    if (fresh != 0) return fresh;
+    return byName(a, b);
+  }
+
+  return [...list]..sort(compare);
 }

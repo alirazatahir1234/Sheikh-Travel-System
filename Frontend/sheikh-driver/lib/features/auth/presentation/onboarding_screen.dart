@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/constants/app_brand.dart';
 import '../../../core/constants/app_theme.dart';
+import '../../../core/l10n/l10n.dart';
 
 const _kOnboardingCompleteKey = 'onboarding_complete';
 
@@ -60,8 +61,7 @@ const _pages = [
     icon: Icons.camera_alt_rounded,
     title: 'Camera & QR Scan',
     subtitle: 'Vehicle Inspection & Fuel',
-    description:
-        'Camera access is needed for 14-point pre-trip inspections, '
+    description: 'Camera access is needed for 14-point pre-trip inspections, '
         'fuel receipt OCR scanning, and document uploads.',
     iconBgColor: Color(0xFF0E4B52),
   ),
@@ -132,9 +132,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               child: Row(
                 children: [
                   Image.asset(
-                    isDark
-                        ? AppBrand.logoAsset
-                        : AppBrand.logoOnLightAsset,
+                    isDark ? AppBrand.logoAsset : AppBrand.logoOnLightAsset,
                     width: 36,
                     height: 36,
                   ),
@@ -151,7 +149,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   TextButton(
                     onPressed: _complete,
                     child: Text(
-                      'Skip',
+                      context.l10n.onboardingSkip,
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
@@ -234,7 +232,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     TextButton(
                       onPressed: _goNext,
                       child: Text(
-                        'Not now',
+                        context.l10n.notNow,
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,

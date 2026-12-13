@@ -10,6 +10,7 @@ import '../../fatigue/data/fatigue_api.dart';
 import '../../fatigue/presentation/fatigue_response_screen.dart';
 import '../../performance/presentation/driver_score_notifier.dart';
 import '../../performance/presentation/widgets/score_widgets.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// Hours on shift after which the driver is asked to take a break.
 /// Mirrors the dispatch policy the ERP enforces for duty rosters.
@@ -53,7 +54,7 @@ class SafetyDashboardScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: context.sg.surface,
-      appBar: AppBar(title: const Text('Safety & Fatigue')),
+      appBar: AppBar(title: Text(context.l10n.safetyTitle)),
       body: RefreshIndicator(
         color: AppColors.primary,
         onRefresh: () async {
@@ -162,7 +163,7 @@ class _SafetyIndexHero extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'EXECUTIVE SAFETY INDEX',
+                  context.l10n.safetyExecIndex,
                   style: TextStyle(
                     color: Colors.white.withValues(alpha: 0.7),
                     fontSize: 11,
@@ -188,7 +189,7 @@ class _SafetyIndexHero extends StatelessWidget {
                     borderRadius: BorderRadius.circular(AppRadii.pill),
                   ),
                   child: Text(
-                    'Overall performance $overallScore',
+                    context.l10n.safetyOverall(overallScore),
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 12,
@@ -199,7 +200,7 @@ class _SafetyIndexHero extends StatelessWidget {
                 if (isPartial) ...[
                   const SizedBox(height: 8),
                   Text(
-                    'Partial telematics data for this period.',
+                    context.l10n.safetyPartialData,
                     style: TextStyle(
                       color: Colors.white.withValues(alpha: 0.75),
                       fontSize: 11,
@@ -233,7 +234,7 @@ class _ShiftFatigueCard extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                'Not on shift. Clock in from Attendance to track duty hours.',
+                context.l10n.safetyNotOnShift,
                 style: TextStyle(color: context.sg.textSecondary, fontSize: 13),
               ),
             ),
@@ -272,7 +273,7 @@ class _ShiftFatigueCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  'Hours on shift today',
+                  context.l10n.safetyHoursToday,
                   style: TextStyle(
                     color: context.sg.textSecondary,
                     fontSize: 13,
@@ -333,7 +334,7 @@ class _FatigueMonitorCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Camera fatigue monitor',
+                  context.l10n.safetyCameraTitle,
                   style: TextStyle(
                     color: context.sg.textPrimary,
                     fontWeight: FontWeight.w700,
@@ -342,8 +343,7 @@ class _FatigueMonitorCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Prototype. Watches eye closure while parked or on a trip and '
-                  'raises a check with dispatch.',
+                  context.l10n.safetyCameraBody,
                   style: TextStyle(
                     color: context.sg.textSecondary,
                     fontSize: 12,
@@ -387,7 +387,7 @@ class _ActivePromptCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Dispatch is waiting for your acknowledgement. Tap to respond.',
+                  context.l10n.safetyDispatchWaiting,
                   style: TextStyle(
                     color: context.sg.textSecondary,
                     fontSize: 12,

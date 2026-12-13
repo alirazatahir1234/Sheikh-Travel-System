@@ -64,10 +64,17 @@ Widget _app(_FakeAuthRepository repo, _MemoryBox prefs) {
   );
 }
 
-Finder _field(String label) => find.widgetWithText(TextFormField, label);
+/// Finds a login field by its key; the label text also shows as the hint,
+/// so finding by text would match twice.
+Finder _field(String label) => find.byKey(switch (label) {
+      'Email or phone' => LoginScreen.identifierFieldKey,
+      'Password' => LoginScreen.passwordFieldKey,
+      'Company code' => LoginScreen.companyCodeFieldKey,
+      _ => throw ArgumentError('Unknown login field: $label'),
+    });
 
 Future<void> _tapContinue(WidgetTester tester) async {
-  final button = find.widgetWithText(FilledButton, 'Continue');
+  final button = find.byKey(LoginScreen.continueButtonKey);
   await tester.ensureVisible(button);
   await tester.pumpAndSettle();
   await tester.tap(button);

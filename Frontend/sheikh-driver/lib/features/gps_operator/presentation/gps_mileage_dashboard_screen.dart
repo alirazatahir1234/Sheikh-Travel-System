@@ -134,7 +134,12 @@ class _GpsMileageDashboardScreenState
                                   ),
                                   const SizedBox(height: 6),
                                   Text(
-                                    context.l10n.km2((_n('distanceKm', 'DistanceKm') ?? _n('totalDistanceKm', 'TotalDistanceKm') ?? 0).toStringAsFixed(1)),
+                                    context.l10n.km2(
+                                        (_n('distanceKm', 'DistanceKm') ??
+                                                _n('totalDistanceKm',
+                                                    'TotalDistanceKm') ??
+                                                0)
+                                            .toStringAsFixed(1)),
                                     style: const TextStyle(
                                       fontSize: 28,
                                       fontWeight: FontWeight.w800,
@@ -142,13 +147,18 @@ class _GpsMileageDashboardScreenState
                                   ),
                                   const SizedBox(height: 12),
                                   Text(
-                                    context.l10n.avgDailyKm((_n('avgDailyKm', 'AvgDailyKm') ?? 0).toStringAsFixed(1)),
+                                    context.l10n.avgDailyKm(
+                                        (_n('avgDailyKm', 'AvgDailyKm') ?? 0)
+                                            .toStringAsFixed(1)),
                                     style: TextStyle(
                                       color: context.sg.textSecondary,
                                     ),
                                   ),
                                   Text(
-                                    context.l10n.drivingMin((_n('drivingMinutes', 'DrivingMinutes') ?? 0)),
+                                    context.l10n.drivingMin((_n(
+                                            'drivingMinutes',
+                                            'DrivingMinutes') ??
+                                        0)),
                                     style: TextStyle(
                                       color: context.sg.textSecondary,
                                     ),

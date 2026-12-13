@@ -105,7 +105,8 @@ class SignalRService {
     if (!_wanted || _reconnectTimer != null) return;
     final idx = _reconnectAttempt.clamp(0, _reconnectBackoffSeconds.length - 1);
     _reconnectAttempt++;
-    _reconnectTimer = Timer(Duration(seconds: _reconnectBackoffSeconds[idx]), () {
+    _reconnectTimer =
+        Timer(Duration(seconds: _reconnectBackoffSeconds[idx]), () {
       _reconnectTimer = null;
       if (_wanted) unawaited(connect(vehicleId: _joinedVehicleId));
     });

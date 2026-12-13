@@ -122,8 +122,7 @@ class GpsAlertEvent {
       geofenceName: json['geofenceName'] as String?,
       driverId: iOrNull(json['driverId']),
       driverName: json['driverName'] as String?,
-      readAt: DateTime.tryParse(
-          (json['readAt'] ?? '').toString()),
+      readAt: DateTime.tryParse((json['readAt'] ?? '').toString()),
       readBy: json['readBy'] as String?,
       acknowledgedAt: DateTime.tryParse(
         (json['acknowledgedAt'] ?? '').toString(),

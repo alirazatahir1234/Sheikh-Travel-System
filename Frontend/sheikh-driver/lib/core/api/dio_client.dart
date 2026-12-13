@@ -456,7 +456,8 @@ class _AuthRefreshInterceptor extends QueuedInterceptor {
   final CompanyAccountPauseNotifier _pauseNotifier;
 
   @override
-  void onResponse(Response<dynamic> response, ResponseInterceptorHandler handler) {
+  void onResponse(
+      Response<dynamic> response, ResponseInterceptorHandler handler) {
     final cancelToken = response.requestOptions.cancelToken;
     if (cancelToken != null) {
       _cancelTokens.remove(cancelToken);

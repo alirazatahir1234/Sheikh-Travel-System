@@ -40,7 +40,8 @@ class TimelineScreen extends ConsumerWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.history, size: 64, color: context.sg.textSecondary),
+                  Icon(Icons.history,
+                      size: 64, color: context.sg.textSecondary),
                   const SizedBox(height: 12),
                   Text(context.l10n.noActivityYet,
                       style: TextStyle(
@@ -80,7 +81,8 @@ class _TimelineList extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsetsDirectional.only(top: 20, bottom: 8, start: 48),
+              padding: const EdgeInsetsDirectional.only(
+                  top: 20, bottom: 8, start: 48),
               child: Text(
                 date,
                 style: TextStyle(
@@ -265,8 +267,7 @@ class _ErrorView extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.cloud_off,
-                  size: 48, color: context.sg.textSecondary),
+              Icon(Icons.cloud_off, size: 48, color: context.sg.textSecondary),
               const SizedBox(height: 12),
               Text(message,
                   textAlign: TextAlign.center,

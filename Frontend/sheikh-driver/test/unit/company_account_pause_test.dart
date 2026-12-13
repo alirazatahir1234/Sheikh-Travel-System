@@ -94,7 +94,12 @@ void main() {
 
   group('pausedRedirect', () {
     test('sends every ordinary page to the notice while paused', () {
-      for (final location in ['/dashboard', '/trips', '/trips/7', '/bookings']) {
+      for (final location in [
+        '/dashboard',
+        '/trips',
+        '/trips/7',
+        '/bookings'
+      ]) {
         expect(
           pausedRedirect(isPaused: true, isLoggedIn: true, location: location),
           accountPausedRoute,

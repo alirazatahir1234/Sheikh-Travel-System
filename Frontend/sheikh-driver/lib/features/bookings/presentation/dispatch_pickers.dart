@@ -164,7 +164,8 @@ class _DriverPickerSheetState extends ConsumerState<_DriverPickerSheet> {
       itemCount: visible.length,
       itemBuilder: (context, i) {
         final d = visible[i];
-        final name = d.fullName.trim().isEmpty ? context.l10n.driver : d.fullName.trim();
+        final name =
+            d.fullName.trim().isEmpty ? context.l10n.driver : d.fullName.trim();
         final block = driverAssignmentBlockReason(
           isActive: d.isActive,
           status: d.status,
@@ -272,7 +273,8 @@ class _VehiclePickerSheetState extends ConsumerState<_VehiclePickerSheet> {
         builder: (ctx) => AlertDialog(
           title: Text(context.l10n.vehicleAlreadyAssigned),
           content: Text(
-            context.l10n.isAssignedToReassigningWillTransfer(v.name, v.registrationNumber, assignee),
+            context.l10n.isAssignedToReassigningWillTransfer(
+                v.name, v.registrationNumber, assignee),
           ),
           actions: [
             TextButton(
@@ -442,7 +444,8 @@ class _AssignPickerShell extends StatelessWidget {
                                 title: emptyTitle,
                                 subtitle: query.trim().isEmpty
                                     ? null
-                                    : context.l10n.noMatchesForTryAnotherSearch(query),
+                                    : context.l10n
+                                        .noMatchesForTryAnotherSearch(query),
                               )
                             : ListView.separated(
                                 itemCount: itemCount,

@@ -63,14 +63,16 @@ class DocumentsScreen extends ConsumerWidget {
               ],
               const SizedBox(height: 16),
               Text(context.l10n.driverDocuments,
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w700, fontSize: 15)),
               const SizedBox(height: 8),
               ...bundle.documents
                   .where((d) => d.scope == 'Driver')
                   .map((d) => _DocumentCard(doc: d)),
               const SizedBox(height: 16),
               Text(context.l10n.vehicleDocuments,
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w700, fontSize: 15)),
               const SizedBox(height: 8),
               ...bundle.documents
                   .where((d) => d.scope == 'Vehicle')
@@ -195,13 +197,15 @@ class _DocumentCard extends ConsumerWidget {
               const SizedBox(height: 6),
               Text(
                 doc.isExpired
-                    ? context.l10n.expired3(fmt.format(doc.expiryDate!.toLocal()))
+                    ? context.l10n
+                        .expired3(fmt.format(doc.expiryDate!.toLocal()))
                     : doc.isExpiringSoon
                         ? context.l10n.expiresInDays(
                             doc.daysUntilExpiry ?? 0,
                             fmt.format(doc.expiryDate!.toLocal()),
                           )
-                        : context.l10n.expires(fmt.format(doc.expiryDate!.toLocal())),
+                        : context.l10n
+                            .expires(fmt.format(doc.expiryDate!.toLocal())),
                 style: TextStyle(
                   fontSize: 12,
                   color: doc.needsAttention
@@ -227,7 +231,9 @@ class _DocumentCard extends ConsumerWidget {
                     child: FilledButton.icon(
                       onPressed: () => _upload(context, ref, doc),
                       icon: const Icon(Icons.upload_file, size: 18),
-                      label: Text(doc.hasFile ? context.l10n.replace : context.l10n.upload),
+                      label: Text(doc.hasFile
+                          ? context.l10n.replace
+                          : context.l10n.upload),
                     ),
                   ),
                 if (!doc.canUpload && !doc.hasFile)
@@ -320,7 +326,9 @@ class _DocumentCard extends ConsumerWidget {
       if (context.mounted) {
         Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(ErrorHandler.message(e)), backgroundColor: AppColors.error),
+          SnackBar(
+              content: Text(ErrorHandler.message(e)),
+              backgroundColor: AppColors.error),
         );
       }
     }

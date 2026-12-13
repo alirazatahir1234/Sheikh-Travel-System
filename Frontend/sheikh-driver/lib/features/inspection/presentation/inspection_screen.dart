@@ -194,7 +194,9 @@ class _NewInspectionTabState extends ConsumerState<_NewInspectionTab> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(ErrorHandler.message(e)), backgroundColor: AppColors.error),
+          SnackBar(
+              content: Text(ErrorHandler.message(e)),
+              backgroundColor: AppColors.error),
         );
       }
     } finally {
@@ -278,9 +280,12 @@ class _NewInspectionTabState extends ConsumerState<_NewInspectionTab> {
                       const SizedBox(height: 8),
                       SegmentedButton<String>(
                         segments: [
-                          ButtonSegment(value: 'Pass', label: Text(context.l10n.pass)),
-                          ButtonSegment(value: 'Warning', label: Text(context.l10n.warn)),
-                          ButtonSegment(value: 'Fail', label: Text(context.l10n.fail)),
+                          ButtonSegment(
+                              value: 'Pass', label: Text(context.l10n.pass)),
+                          ButtonSegment(
+                              value: 'Warning', label: Text(context.l10n.warn)),
+                          ButtonSegment(
+                              value: 'Fail', label: Text(context.l10n.fail)),
                         ],
                         selected: {result.status},
                         onSelectionChanged: (s) =>
@@ -292,7 +297,8 @@ class _NewInspectionTabState extends ConsumerState<_NewInspectionTab> {
               );
             }),
             const SizedBox(height: 8),
-            Text(context.l10n.photos, style: const TextStyle(fontWeight: FontWeight.w700)),
+            Text(context.l10n.photos,
+                style: const TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -423,7 +429,8 @@ class _HistoryTab extends ConsumerWidget {
                     backgroundColor: color.withValues(alpha: 0.15),
                     child: Icon(Icons.fact_check, color: color),
                   ),
-                  title: Text(item.vehicleName ?? context.l10n.vehicle(item.vehicleId)),
+                  title: Text(
+                      item.vehicleName ?? context.l10n.vehicle(item.vehicleId)),
                   subtitle: Text(
                     '${fmt.format(item.inspectionDate.toLocal())}'
                     '${item.photoCount > 0 ? ' · ${item.photoCount} photos' : ''}'

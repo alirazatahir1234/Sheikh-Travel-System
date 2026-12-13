@@ -76,7 +76,8 @@ class AlertErrorState extends StatelessWidget {
                         ),
                       )
                     : const Icon(Icons.refresh_rounded),
-                label: Text(retrying ? context.l10n.retrying : context.l10n.retry),
+                label:
+                    Text(retrying ? context.l10n.retrying : context.l10n.retry),
                 style: FilledButton.styleFrom(
                   backgroundColor: FleetAlertsColors.teal,
                   foregroundColor: Colors.white,

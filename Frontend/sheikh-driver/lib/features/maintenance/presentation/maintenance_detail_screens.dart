@@ -14,7 +14,6 @@ import '../data/maintenance_api.dart';
 import 'maintenance_notifier.dart';
 import '../../../core/l10n/l10n.dart';
 
-
 class MaintenanceRequestDetailScreen extends ConsumerStatefulWidget {
   const MaintenanceRequestDetailScreen({super.key, required this.requestId});
   final int requestId;
@@ -145,7 +144,8 @@ class _MaintenanceRequestDetailScreenState
                     _Row(context.l10n.location, r.breakdownLocation!),
                   if (r.driverRemarks != null && r.driverRemarks!.isNotEmpty)
                     _Row(context.l10n.driverNotes, r.driverRemarks!),
-                  if (r.branchName != null) _Row(context.l10n.branch2, r.branchName!),
+                  if (r.branchName != null)
+                    _Row(context.l10n.branch2, r.branchName!),
                   if (r.workOrderId != null)
                     _Row(context.l10n.workOrder, '#${r.workOrderId}'),
                   if (r.approvedBy != null)
@@ -155,7 +155,8 @@ class _MaintenanceRequestDetailScreenState
                     ),
                   if (r.rejectionReason != null)
                     _Row(context.l10n.rejection, r.rejectionReason!),
-                  if (r.rejectedBy != null) _Row(context.l10n.rejectedBy, r.rejectedBy!),
+                  if (r.rejectedBy != null)
+                    _Row(context.l10n.rejectedBy, r.rejectedBy!),
                 ],
               ),
             ),
@@ -314,7 +315,8 @@ class _WorkOrderDetailScreenState extends ConsumerState<WorkOrderDetailScreen> {
                     context.l10n.vehicleIdLabel,
                     w.vehicleName ?? w.vehicleRegistration ?? '#${w.vehicleId}',
                   ),
-                  if (w.driverName != null) _Row(context.l10n.driver, w.driverName!),
+                  if (w.driverName != null)
+                    _Row(context.l10n.driver, w.driverName!),
                   _Row(context.l10n.workshop, w.workshopName ?? '—'),
                   _Row(context.l10n.technician, w.technicianName ?? '—'),
                   _Row(context.l10n.priority, w.priority ?? '—'),
@@ -331,7 +333,8 @@ class _WorkOrderDetailScreenState extends ConsumerState<WorkOrderDetailScreen> {
                       df.format(w.estimatedCompletionDate!.toLocal()),
                     ),
                   if (w.completedAt != null)
-                    _Row(context.l10n.completed, df.format(w.completedAt!.toLocal())),
+                    _Row(context.l10n.completed,
+                        df.format(w.completedAt!.toLocal())),
                   if (w.technicianNotes != null &&
                       w.technicianNotes!.isNotEmpty)
                     _Row(context.l10n.techNotes, w.technicianNotes!),

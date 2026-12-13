@@ -2,7 +2,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sheikh_go_driver/features/ai/domain/ai_chat_models.dart';
 
 void main() {
-  test('AiChatTurnResponse parses vehicle cards (max 3) with Live/Stale/Offline', () {
+  test(
+      'AiChatTurnResponse parses vehicle cards (max 3) with Live/Stale/Offline',
+      () {
     final now = DateTime.utc(2026, 11, 30, 11, 40);
     final r = AiChatTurnResponse.fromJson({
       'sessionId': 's',
@@ -20,8 +22,16 @@ void main() {
           'lastUpdateUtc': '2026-11-30T06:40:00Z',
           'actions': [],
         },
-        {'vehicleId': 1, 'status': 'Moving', 'lastUpdateUtc': '2026-11-30T11:38:00'},
-        {'vehicleId': 2, 'status': 'Idle', 'lastUpdateUtc': '2026-11-30T11:20:00Z'},
+        {
+          'vehicleId': 1,
+          'status': 'Moving',
+          'lastUpdateUtc': '2026-11-30T11:38:00'
+        },
+        {
+          'vehicleId': 2,
+          'status': 'Idle',
+          'lastUpdateUtc': '2026-11-30T11:20:00Z'
+        },
         {'vehicleId': 3, 'status': 'Idle'},
       ],
     });
@@ -33,7 +43,8 @@ void main() {
     expect(c.address, 'Pasrur, Punjab');
     expect(c.freshness(now), 'Offline');
     expect(r.cards[1].title, 'Vehicle 1');
-    expect(r.cards[1].freshness(now), 'Live', reason: 'no Z = UTC from the API');
+    expect(r.cards[1].freshness(now), 'Live',
+        reason: 'no Z = UTC from the API');
     expect(r.cards[2].freshness(now), 'Stale');
   });
 

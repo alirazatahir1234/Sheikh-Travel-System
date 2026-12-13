@@ -46,7 +46,9 @@ class SheikhGoConfig {
       }
       if (kReleaseMode && AppConfig.isUat) {
         final effectiveUat = uatUrl?.isNotEmpty == true ? uatUrl : apiUrl;
-        if (effectiveUat == null || effectiveUat.isEmpty || effectiveUat == _placeholder) {
+        if (effectiveUat == null ||
+            effectiveUat.isEmpty ||
+            effectiveUat == _placeholder) {
           throw const ConfigurationException(
             'UAT build requires a non-placeholder uat_api_url (or api_base_url) '
             'in assets/config.json.',

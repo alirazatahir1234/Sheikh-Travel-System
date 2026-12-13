@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/api_endpoints.dart';
 import '../../../core/api/api_response.dart';
 import '../../../core/api/dio_client.dart';
+import '../../../core/config/app_config.dart';
 import '../domain/fleet_models.dart';
 import '../domain/fleet_status.dart';
 import '../../../core/errors/app_exception.dart';
@@ -241,20 +242,14 @@ class FleetApi {
     final formatted = (data['formattedAddress'] as String?)?.trim();
     if (formatted == null || formatted.isEmpty) return null;
     final road = (data['road'] as String?)?.trim();
-    final placeName =
-        (data['placeName'] as String?)?.trim();
-    final placeType =
-        (data['placeType'] as String?)?.trim();
-    final primaryAddress =
-        (data['primaryAddress'] as String?)?.trim();
+    final placeName = (data['placeName'] as String?)?.trim();
+    final placeType = (data['placeType'] as String?)?.trim();
+    final primaryAddress = (data['primaryAddress'] as String?)?.trim();
     final nearbyPlaceName = (data['nearbyPlaceName'] as String?)?.trim();
-    final localityLine =
-        (data['localityLine'] as String?)?.trim();
-    final addressQuality =
-        (data['addressQuality'] as String?)?.trim();
+    final localityLine = (data['localityLine'] as String?)?.trim();
+    final addressQuality = (data['addressQuality'] as String?)?.trim();
     final city = (data['city'] as String?)?.trim();
-    final state =
-        (data['state'] as String?)?.trim();
+    final state = (data['state'] as String?)?.trim();
 
     var address = formatted;
     if (road != null &&
@@ -362,11 +357,43 @@ class FleetApi {
     return VehicleFuelSummary.fromJson(ApiResponseParser.dataMap(res.data));
   }
 
-  Future<VehicleGpsInfo> getVehicleGps(int vehicleId) async {
+  /// [tenantId] scopes the lookup for Platform Super Admin, whose own tenant
+  /// does not own other companies' vehicles (else the API answers 404).
+  Future<VehicleGpsInfo> getVehicleGps(int vehicleId, {int? tenantId}) async {
     final res = await _dio.get<Map<String, dynamic>>(
       ApiEndpoints.vehicleGps(vehicleId),
+      queryParameters: {if (tenantId != null) 'tenantId': tenantId},
     );
     return VehicleGpsInfo.fromJson(ApiResponseParser.dataMap(res.data));
+  }
+
+  /// Creates a read-only playback link for [vehicleId] over [from]..[to].
+  /// Returns the absolute URL and when it stops working.
+  Future<({String url, DateTime expiresAt})> createTripShareLink({
+    required int vehicleId,
+    required DateTime from,
+    required DateTime to,
+    int expiresInHours = 24,
+  }) async {
+    final res = await _dio.post<Map<String, dynamic>>(
+      ApiEndpoints.gpsTripShare,
+      data: {
+        'vehicleId': vehicleId,
+        'from': from.toUtc().toIso8601String(),
+        'to': to.toUtc().toIso8601String(),
+        'expiresInHours': expiresInHours,
+      },
+    );
+    final data = ApiResponseParser.dataMap(res.data);
+    var url = (data['url'] as String? ?? '').trim();
+    // The API answers a path when no public web origin is configured; the ERP
+    // is served from the same origin as the API.
+    if (url.startsWith('/')) url = '${AppConfig.apiOrigin}$url';
+    return (
+      url: url,
+      expiresAt: DateTime.tryParse(data['expiresAt']?.toString() ?? '') ??
+          DateTime.now().add(Duration(hours: expiresInHours)),
+    );
   }
 
   Future<List<SupportedGpsCommand>> getSupportedCommands(int deviceId) async {
@@ -442,7 +469,6 @@ class FleetApi {
     );
     return GpsDeviceCommandDetail.fromJson(ApiResponseParser.dataMap(res.data));
   }
-
 }
 
 class ReverseGeocodeInfo {

@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../../core/constants/app_theme.dart';
 import '../../../shared/widgets/sg_ui.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// Instant Payout screen — matches Stitch Teal Velocity design.
 /// Transfer earnings to bank account via IPP network.
@@ -44,7 +45,8 @@ class _InstantPayoutScreenState extends ConsumerState<InstantPayoutScreen> {
     ),
   ];
 
-  double get _amount => double.tryParse(
+  double get _amount =>
+      double.tryParse(
         _amountCtrl.text.replaceAll(',', ''),
       ) ??
       0;
@@ -67,20 +69,22 @@ class _InstantPayoutScreenState extends ConsumerState<InstantPayoutScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Confirm Payout'),
+        title: Text(ctx.l10n.payoutConfirmTitle),
         content: Text(
-          'Transfer PKR ${_fmt.format(_amount)} to ${bank.name}?\n'
-          'Account: ${bank.iban}\n\n'
-          'Processing fee: PKR 0.00 (Free)',
+          ctx.l10n.payoutConfirmBody(
+            _fmt.format(_amount),
+            bank.name,
+            bank.iban,
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+            child: Text(ctx.l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Confirm'),
+            child: Text(ctx.l10n.confirm),
           ),
         ],
       ),
@@ -95,7 +99,9 @@ class _InstantPayoutScreenState extends ConsumerState<InstantPayoutScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('PKR ${_fmt.format(_amount)} transferred to ${bank.name}'),
+          content: Text(
+            context.l10n.payoutDone(_fmt.format(_amount), bank.name),
+          ),
           backgroundColor: AppColors.success,
         ),
       );
@@ -103,7 +109,7 @@ class _InstantPayoutScreenState extends ConsumerState<InstantPayoutScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Payout failed: $e'),
+          content: Text(context.l10n.payoutFailed('$e')),
           backgroundColor: AppColors.error,
         ),
       );
@@ -119,7 +125,7 @@ class _InstantPayoutScreenState extends ConsumerState<InstantPayoutScreen> {
     return Scaffold(
       backgroundColor: p.surface,
       appBar: AppBar(
-        title: const Text('Instant Payout'),
+        title: Text(context.l10n.payoutTitle),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -146,7 +152,7 @@ class _InstantPayoutScreenState extends ConsumerState<InstantPayoutScreen> {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  'SBP RAAST NETWORK',
+                  context.l10n.payoutRaastNetwork,
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
@@ -185,7 +191,7 @@ class _InstantPayoutScreenState extends ConsumerState<InstantPayoutScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Instant Wallet Payout',
+                  context.l10n.payoutWalletTitle,
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
@@ -194,7 +200,7 @@ class _InstantPayoutScreenState extends ConsumerState<InstantPayoutScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Direct settlement to your registered bank account with instant ledger clearance.',
+                  context.l10n.payoutWalletBody,
                   style: TextStyle(
                     fontSize: 13,
                     color: p.textSecondary,
@@ -217,7 +223,7 @@ class _InstantPayoutScreenState extends ConsumerState<InstantPayoutScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'Available for Instant Withdrawal',
+                      context.l10n.payoutAvailable,
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -225,7 +231,7 @@ class _InstantPayoutScreenState extends ConsumerState<InstantPayoutScreen> {
                       ),
                     ),
                     Text(
-                      'Daily Cap: PKR ${_fmt.format(_dailyCap)}',
+                      context.l10n.payoutDailyCap(_fmt.format(_dailyCap)),
                       style: TextStyle(
                         fontSize: 11,
                         color: p.textMuted,
@@ -258,7 +264,7 @@ class _InstantPayoutScreenState extends ConsumerState<InstantPayoutScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'Transfer Amount',
+                      context.l10n.payoutTransferAmount,
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
@@ -331,7 +337,8 @@ class _InstantPayoutScreenState extends ConsumerState<InstantPayoutScreen> {
                               fontWeight: FontWeight.w600,
                             ),
                           ),
-                          child: Text('PKR ${NumberFormat('#,##0').format(amt)}'),
+                          child:
+                              Text('PKR ${NumberFormat('#,##0').format(amt)}'),
                         ),
                       ),
                     );
@@ -353,7 +360,7 @@ class _InstantPayoutScreenState extends ConsumerState<InstantPayoutScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'Transfer To',
+                      context.l10n.payoutTransferTo,
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
@@ -362,9 +369,9 @@ class _InstantPayoutScreenState extends ConsumerState<InstantPayoutScreen> {
                     ),
                     TextButton(
                       onPressed: () {},
-                      child: const Text(
-                        'Manage Banks',
-                        style: TextStyle(fontSize: 12),
+                      child: Text(
+                        context.l10n.payoutManageBanks,
+                        style: const TextStyle(fontSize: 12),
                       ),
                     ),
                   ],
@@ -384,9 +391,7 @@ class _InstantPayoutScreenState extends ConsumerState<InstantPayoutScreen> {
                             : Colors.transparent,
                         borderRadius: BorderRadius.circular(AppRadii.md),
                         border: Border.all(
-                          color: selected
-                              ? AppColors.primary
-                              : p.border,
+                          color: selected ? AppColors.primary : p.border,
                           width: selected ? 1.5 : 1,
                         ),
                       ),
@@ -394,9 +399,8 @@ class _InstantPayoutScreenState extends ConsumerState<InstantPayoutScreen> {
                         children: [
                           Icon(
                             bank.icon,
-                            color: selected
-                                ? AppColors.primary
-                                : p.textSecondary,
+                            color:
+                                selected ? AppColors.primary : p.textSecondary,
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -474,7 +478,7 @@ class _InstantPayoutScreenState extends ConsumerState<InstantPayoutScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Payout Ledger Summary',
+                  context.l10n.payoutLedgerSummary,
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
@@ -482,7 +486,8 @@ class _InstantPayoutScreenState extends ConsumerState<InstantPayoutScreen> {
                   ),
                 ),
                 const SizedBox(height: 10),
-                _LedgerRow('Requested Withdrawal', 'PKR ${_fmt.format(_amount)}'),
+                _LedgerRow(
+                    'Requested Withdrawal', 'PKR ${_fmt.format(_amount)}'),
                 _LedgerRow('Processing Fee', 'PKR 0.00'),
                 _LedgerRow('SheikhGo Transit Subsidy', '-PKR 0.00'),
                 const Divider(height: 16),
@@ -490,7 +495,7 @@ class _InstantPayoutScreenState extends ConsumerState<InstantPayoutScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'Net Credited Amount',
+                      context.l10n.payoutNetCredited,
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
@@ -554,7 +559,7 @@ class _InstantPayoutScreenState extends ConsumerState<InstantPayoutScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Guaranteed by SheikhGo Fleet Escrow under Commercial Transport Directive',
+                    context.l10n.payoutEscrowNote,
                     style: TextStyle(
                       fontSize: 11,
                       color: p.textSecondary,

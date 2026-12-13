@@ -61,9 +61,12 @@ class _OpsTripsScreenState extends ConsumerState<OpsTripsScreen> {
                     child: Row(
                       children: [
                         _Mini(context.l10n.total, '${state.dashboard.total}'),
-                        _Mini(context.l10n.scheduled, '${state.dashboard.scheduled}'),
-                        _Mini(context.l10n.live, '${state.dashboard.inProgress}'),
-                        _Mini(context.l10n.done, '${state.dashboard.completed}'),
+                        _Mini(context.l10n.scheduled,
+                            '${state.dashboard.scheduled}'),
+                        _Mini(
+                            context.l10n.live, '${state.dashboard.inProgress}'),
+                        _Mini(
+                            context.l10n.done, '${state.dashboard.completed}'),
                       ],
                     ),
                   ),

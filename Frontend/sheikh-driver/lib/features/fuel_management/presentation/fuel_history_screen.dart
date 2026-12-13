@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../data/fuel_management_api.dart';
 import '../domain/fuel_management_models.dart';
+import '../../../core/l10n/l10n.dart';
 
 class FuelHistoryScreen extends ConsumerStatefulWidget {
   const FuelHistoryScreen({super.key, required this.vehicleId});
@@ -38,7 +39,11 @@ class _FuelHistoryScreenState extends ConsumerState<FuelHistoryScreen>
     try {
       final api = ref.read(fuelManagementApiProvider);
       final readings = await api.getVehicleFuelHistory(widget.vehicleId);
-      if (mounted) setState(() { _readings = readings; _loadingReadings = false; });
+      if (mounted)
+        setState(() {
+          _readings = readings;
+          _loadingReadings = false;
+        });
     } catch (_) {
       if (mounted) setState(() => _loadingReadings = false);
     }
@@ -48,7 +53,11 @@ class _FuelHistoryScreenState extends ConsumerState<FuelHistoryScreen>
     try {
       final api = ref.read(fuelManagementApiProvider);
       final refills = await api.getRefillEvents(vehicleId: widget.vehicleId);
-      if (mounted) setState(() { _refills = refills; _loadingRefills = false; });
+      if (mounted)
+        setState(() {
+          _refills = refills;
+          _loadingRefills = false;
+        });
     } catch (_) {
       if (mounted) setState(() => _loadingRefills = false);
     }
@@ -58,7 +67,7 @@ class _FuelHistoryScreenState extends ConsumerState<FuelHistoryScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Fuel History'),
+        title: Text(context.l10n.fuelHistory),
         bottom: TabBar(
           controller: _tabCtrl,
           tabs: const [
@@ -78,9 +87,10 @@ class _FuelHistoryScreenState extends ConsumerState<FuelHistoryScreen>
   }
 
   Widget _buildReadingsTab() {
-    if (_loadingReadings) return const Center(child: CircularProgressIndicator());
+    if (_loadingReadings)
+      return const Center(child: CircularProgressIndicator());
     if (_readings.isEmpty) {
-      return const Center(child: Text('No fuel readings yet.'));
+      return Center(child: Text(context.l10n.fuelNoReadings));
     }
     return RefreshIndicator(
       onRefresh: _loadReadings,
@@ -104,7 +114,8 @@ class _FuelHistoryScreenState extends ConsumerState<FuelHistoryScreen>
               subtitle: Text(
                 DateFormat('dd MMM yyyy, HH:mm:ss').format(r.deviceTimestamp),
               ),
-              trailing: Text(r.readingSource, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+              trailing: Text(r.readingSource,
+                  style: const TextStyle(fontSize: 11, color: Colors.grey)),
             ),
           );
         },
@@ -113,9 +124,10 @@ class _FuelHistoryScreenState extends ConsumerState<FuelHistoryScreen>
   }
 
   Widget _buildRefillsTab() {
-    if (_loadingRefills) return const Center(child: CircularProgressIndicator());
+    if (_loadingRefills)
+      return const Center(child: CircularProgressIndicator());
     if (_refills.isEmpty) {
-      return const Center(child: Text('No refueling events detected.'));
+      return Center(child: Text(context.l10n.fuelNoRefills));
     }
     return RefreshIndicator(
       onRefresh: _loadRefills,
@@ -132,15 +144,18 @@ class _FuelHistoryScreenState extends ConsumerState<FuelHistoryScreen>
               ),
               title: Text(
                 '+${e.fuelAddedLiters.toStringAsFixed(1)} L',
-                style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.green),
+                style: const TextStyle(
+                    fontWeight: FontWeight.bold, color: Colors.green),
               ),
               subtitle: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('${e.previousLevelLiters.toStringAsFixed(0)} → ${e.newLevelLiters.toStringAsFixed(0)} L'),
+                  Text(
+                      '${e.previousLevelLiters.toStringAsFixed(0)} → ${e.newLevelLiters.toStringAsFixed(0)} L'),
                   Text(DateFormat('dd MMM yyyy, HH:mm').format(e.eventTime)),
                   if (e.locationAddress != null)
-                    Text(e.locationAddress!, style: const TextStyle(fontSize: 12)),
+                    Text(e.locationAddress!,
+                        style: const TextStyle(fontSize: 12)),
                 ],
               ),
               trailing: _verificationChip(e.verificationStatus),
@@ -155,9 +170,14 @@ class _FuelHistoryScreenState extends ConsumerState<FuelHistoryScreen>
   Widget _verificationChip(String status) {
     Color color;
     switch (status.toLowerCase()) {
-      case 'verified': color = Colors.green; break;
-      case 'disputed': color = Colors.red; break;
-      default: color = Colors.orange;
+      case 'verified':
+        color = Colors.green;
+        break;
+      case 'disputed':
+        color = Colors.red;
+        break;
+      default:
+        color = Colors.orange;
     }
     return Chip(
       label: Text(status, style: TextStyle(fontSize: 11, color: color)),

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../data/cargo_clearance_repository.dart';
 import '../models/cargo_clearance_models.dart';
+import '../../../core/l10n/l10n.dart';
 
 class CargoClearanceDashboardScreen extends ConsumerStatefulWidget {
   const CargoClearanceDashboardScreen({super.key});
@@ -53,14 +54,16 @@ class _CargoClearanceDashboardScreenState
       if (!mounted) return;
       ref.read(cargoOfflineSyncErrorProvider.notifier).state = null;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Synced $synced offline update(s)')),
+        SnackBar(content: Text(context.l10n.cargoSynced(synced))),
       );
       await _loadData();
     } catch (error) {
       if (!mounted) return;
       ref.read(cargoOfflineSyncErrorProvider.notifier).state = error.toString();
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Unable to sync offline updates: $error')),
+        SnackBar(
+          content: Text(context.l10n.cargoSyncFailed('$error')),
+        ),
       );
     }
   }
@@ -74,7 +77,7 @@ class _CargoClearanceDashboardScreenState
       await showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Offline updates needing attention'),
+          title: Text(context.l10n.cargoIssuesTitle),
           content: SizedBox(
             width: 420,
             child: ListView(
@@ -93,7 +96,7 @@ class _CargoClearanceDashboardScreenState
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Close'),
+              child: Text(context.l10n.close),
             ),
           ],
         ),
@@ -101,7 +104,9 @@ class _CargoClearanceDashboardScreenState
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Unable to read offline updates: $error')),
+        SnackBar(
+          content: Text(context.l10n.cargoReadQueueFailed('$error')),
+        ),
       );
     }
   }
@@ -114,7 +119,7 @@ class _CargoClearanceDashboardScreenState
     final needsAttention = queueSummary.asData?.value.needsAttention ?? 0;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('CargoClear ERP'),
+        title: Text(context.l10n.cargoAppTitle),
         actions: [
           TextButton(
             onPressed: () =>
@@ -133,11 +138,11 @@ class _CargoClearanceDashboardScreenState
                 color: Colors.amber.shade50,
                 child: ListTile(
                   leading: const Icon(Icons.cloud_off, color: Colors.orange),
-                  title: Text('$pendingOffline pending offline update(s)'),
-                  subtitle: const Text('Queued in Hive — tap to sync'),
+                  title: Text(context.l10n.cargoPendingOffline(pendingOffline)),
+                  subtitle: Text(context.l10n.cargoQueuedTapToSync),
                   trailing: TextButton(
                     onPressed: _syncOffline,
-                    child: const Text('Sync Now'),
+                    child: Text(context.l10n.syncNow),
                   ),
                 ),
               ),
@@ -146,11 +151,10 @@ class _CargoClearanceDashboardScreenState
                 color: Colors.red.shade50,
                 child: ListTile(
                   leading: const Icon(Icons.sync_problem, color: Colors.red),
-                  title:
-                      Text('$needsAttention offline update(s) need attention'),
+                  title: Text(context.l10n.cargoNeedsAttention(needsAttention)),
                   trailing: TextButton(
                     onPressed: _showOfflineIssues,
-                    child: const Text('View'),
+                    child: Text(context.l10n.flView),
                   ),
                 ),
               ),
@@ -159,7 +163,7 @@ class _CargoClearanceDashboardScreenState
                 color: Colors.red.shade50,
                 child: ListTile(
                   leading: const Icon(Icons.error_outline, color: Colors.red),
-                  title: const Text('Offline queue could not be processed'),
+                  title: Text(context.l10n.cargoQueueFailed),
                   subtitle: Text(
                     queueError ?? queueSummary.error.toString(),
                     maxLines: 2,
@@ -216,9 +220,9 @@ class _CargoClearanceDashboardScreenState
                 ),
               ),
             if (!_loading && _shipments.isEmpty)
-              const Padding(
-                padding: EdgeInsets.all(24),
-                child: Center(child: Text('No shipments available.')),
+              Padding(
+                padding: const EdgeInsets.all(24),
+                child: Center(child: Text(context.l10n.cargoNoShipments)),
               ),
           ],
         ),

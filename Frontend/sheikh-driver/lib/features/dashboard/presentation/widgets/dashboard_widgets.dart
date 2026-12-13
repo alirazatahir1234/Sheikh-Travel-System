@@ -13,6 +13,8 @@ import '../../../auth/data/auth_repository.dart';
 import '../../../fleet/domain/fleet_models.dart';
 import '../../../fleet/domain/fleet_status.dart';
 import '../../../fleet/data/admin_cross_tenant_api.dart';
+import '../../../fleet/presentation/fleet_hub_screen.dart'
+    show showCompanyFilterSheet;
 import '../../../fleet/presentation/platform_company_filter.dart';
 import '../../../fleet/presentation/widgets/vehicle_pulse_icons.dart';
 import '../../../notifications/presentation/notifications_notifier.dart';
@@ -71,7 +73,6 @@ Color _severityColor(String severity) {
       return AppColors.info;
   }
 }
-
 
 /// Compact enterprise header matching Ali’s mockup.
 class OpsHeaderCard extends ConsumerWidget {
@@ -140,8 +141,8 @@ class OpsHeaderCard extends ConsumerWidget {
                         // The official logo sits on an opaque white plate, which
                         // reads as a white tile in dark mode — use the nexus mark
                         // there instead.
-                        final dark = Theme.of(context).brightness ==
-                            Brightness.dark;
+                        final dark =
+                            Theme.of(context).brightness == Brightness.dark;
                         final primary = dark
                             ? AppBrand.logoAsset
                             : AppBrand.logoOnLightAsset;
@@ -235,8 +236,11 @@ class OpsHeaderCard extends ConsumerWidget {
                                 return InkWell(
                                   onTap: () {
                                     if (cross) {
-                                      // Fleet hub owns the filter sheet; push Vehicles tab.
-                                      context.go('/fleet');
+                                      // Super Admin: pick a company here;
+                                      // the dashboard reloads for it.
+                                      unawaited(
+                                        showCompanyFilterSheet(context, ref),
+                                      );
                                       return;
                                     }
                                     _showTenantSheet(context, tenantLabel);
@@ -488,7 +492,8 @@ class PlatformBannerCard extends StatelessWidget {
     return SgCard(
       child: Row(
         children: [
-          const Icon(Icons.admin_panel_settings_outlined, color: AppColors.primary),
+          const Icon(Icons.admin_panel_settings_outlined,
+              color: AppColors.primary),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -573,7 +578,8 @@ class _PrimaryKpiTile extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 4),
-                  Icon(Icons.chevron_right_rounded, size: 16, color: p.textMuted),
+                  Icon(Icons.chevron_right_rounded,
+                      size: 16, color: p.textMuted),
                 ],
               ),
               const Spacer(),
@@ -609,7 +615,7 @@ class _PrimaryKpiTile extends StatelessWidget {
   }
 }
 
-/// Horizontal Moving / Idle / Offline / Never Seen distribution (mockup).
+/// Horizontal Moving / Idle / Offline / Never Seen distribution.
 class FleetActivityDistributionCard extends StatelessWidget {
   const FleetActivityDistributionCard({
     super.key,
@@ -627,17 +633,40 @@ class FleetActivityDistributionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.sg;
+    final safeMoving = moving < 0 ? 0 : moving;
+    final safeIdle = idle < 0 ? 0 : idle;
+    final safeOffline = offline < 0 ? 0 : offline;
+    final safeNeverSeen = neverSeen < 0 ? 0 : neverSeen;
     final items = [
-      _DistItem(context.l10n.moving, moving < 0 ? 0 : moving, AppColors.primary,
-          '/fleet?status=moving'),
       _DistItem(
-          context.l10n.idle, idle < 0 ? 0 : idle, AppColors.warning, '/fleet?status=idle'),
-      _DistItem(context.l10n.offline, offline < 0 ? 0 : offline, AppColors.error,
-          '/fleet?status=offline'),
+        context.l10n.moving,
+        safeMoving,
+        AppColors.primary,
+        '/fleet?status=moving',
+      ),
       _DistItem(
-          context.l10n.neverSeen, neverSeen < 0 ? 0 : neverSeen, p.textMuted, '/fleet'),
+        context.l10n.idle,
+        safeIdle,
+        AppColors.warning,
+        '/fleet?status=idle',
+      ),
+      _DistItem(
+        context.l10n.offline,
+        safeOffline,
+        AppColors.error,
+        '/fleet?status=offline',
+      ),
+      _DistItem(
+        context.l10n.neverSeen,
+        safeNeverSeen,
+        p.textMuted,
+        '/fleet',
+      ),
     ];
-    final total = items.fold<int>(0, (s, e) => s + e.count);
+    final total = safeMoving + safeIdle + safeOffline + safeNeverSeen;
+    final activeCount = safeMoving + safeIdle;
+    final activePct = total > 0 ? (activeCount * 100 / total).round() : 0;
+    final nonZero = items.where((it) => it.count > 0).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -679,27 +708,70 @@ class FleetActivityDistributionCard extends StatelessWidget {
         SgCard(
           padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      total <= 0
+                          ? context.l10n.noVehiclesInFleet
+                          : '$activeCount of $total online',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: p.textPrimary,
+                      ),
+                    ),
+                  ),
+                  if (total > 0)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color:
+                            (activeCount > 0 ? AppColors.primary : p.textMuted)
+                                .withValues(alpha: 0.10),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        context.l10n.dashActivePercent(activePct),
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: activeCount > 0
+                              ? AppColors.primary
+                              : p.textSecondary,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
               ClipRRect(
                 borderRadius: BorderRadius.circular(999),
                 child: SizedBox(
                   height: 10,
-                  child: total <= 0
+                  child: nonZero.isEmpty
                       ? ColoredBox(color: p.border)
                       : Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            for (final it in items)
-                              if (it.count > 0)
-                                Expanded(
-                                  flex: it.count,
-                                  child: ColoredBox(color: it.color),
-                                ),
+                            for (var i = 0; i < nonZero.length; i++) ...[
+                              if (i > 0) const SizedBox(width: 2),
+                              Expanded(
+                                flex: nonZero[i].count,
+                                child: ColoredBox(color: nonZero[i].color),
+                              ),
+                            ],
                           ],
                         ),
                 ),
               ),
               const SizedBox(height: 12),
-              // Mockup: 2×2 legend (Moving / Idle / Offline / Never Seen).
+              // 2×2 legend (Moving / Idle / Offline / Never Seen) with clean counts.
               ChunkedGrid(
                 crossAxisCount: 2,
                 mainAxisSpacing: 10,
@@ -740,18 +812,11 @@ class FleetActivityDistributionCard extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w800,
-                                color: p.textPrimary,
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              total <= 0
-                                  ? '(0%)'
-                                  : '(${(it.count * 100 / total).round()}%)',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: it.color,
+                                color:
+                                    it.count > 0 ? p.textPrimary : p.textMuted,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
                               ),
                             ),
                           ],
@@ -790,13 +855,12 @@ class FleetHealthCard extends StatelessWidget {
     final active = fleet?.activeVehicles ?? gps?.online ?? 0;
     final offline = gps?.offline ?? 0;
     final maintenance = fleet?.maintenanceDue ?? maint?.dueForService ?? 0;
-    final updated =
-        data.lastSyncedAt == null
-            ? '—'
-            : formatRelativeTime(
-                data.lastSyncedAt!,
-                l10n: l10nOf(context),
-              );
+    final updated = data.lastSyncedAt == null
+        ? '—'
+        : formatRelativeTime(
+            data.lastSyncedAt!,
+            l10n: l10nOf(context),
+          );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1370,7 +1434,8 @@ class AiCopilotSummaryCard extends StatelessWidget {
             TextButton(
               onPressed: () {
                 if (firstPrompt != null) {
-                  unawaited(context.push('/ai?q=${Uri.encodeComponent(firstPrompt)}'));
+                  unawaited(context
+                      .push('/ai?q=${Uri.encodeComponent(firstPrompt)}'));
                 } else {
                   unawaited(context.push('/ai'));
                 }
@@ -1384,8 +1449,8 @@ class AiCopilotSummaryCard extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(context.l10n.askAi,
-                      style:
-                          const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                      style: const TextStyle(
+                          fontSize: 13, fontWeight: FontWeight.w700)),
                   const SizedBox(width: 2),
                   const Icon(Icons.chevron_right_rounded, size: 16),
                 ],
@@ -1439,7 +1504,9 @@ class CriticalAlertsCard extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    badge > 0 ? context.l10n.viewAll2(badge) : context.l10n.viewAll3,
+                    badge > 0
+                        ? context.l10n.viewAll2(badge)
+                        : context.l10n.viewAll3,
                     style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
@@ -1655,8 +1722,8 @@ class TodayOpsKpiRow extends StatelessWidget {
       _MiniKpi(
         title: context.l10n.todaySTrips,
         value: '${trips?.total ?? 0}',
-        detail:
-            context.l10n.completedInProgress(trips?.completed ?? 0, trips?.inProgress ?? 0),
+        detail: context.l10n
+            .completedInProgress(trips?.completed ?? 0, trips?.inProgress ?? 0),
         onTap: () => context.push('/trips'),
       ),
       _MiniKpi(
@@ -1672,8 +1739,8 @@ class TodayOpsKpiRow extends StatelessWidget {
       _MiniKpi(
         title: context.l10n.maintenance,
         value: '${maint?.activeWorkOrders ?? maint?.dueForService ?? 0}',
-        detail:
-            context.l10n.dueOverdue(maint?.dueForService ?? 0, maint?.overdueServices ?? 0),
+        detail: context.l10n
+            .dueOverdue(maint?.dueForService ?? 0, maint?.overdueServices ?? 0),
         onTap: () => context.push('/more/maintenance'),
       ),
       _MiniKpi(
@@ -1885,7 +1952,9 @@ class RecentActivitiesCard extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    badge > 0 ? context.l10n.viewAll2(badge) : context.l10n.viewAll3,
+                    badge > 0
+                        ? context.l10n.viewAll2(badge)
+                        : context.l10n.viewAll3,
                     style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
@@ -2387,9 +2456,17 @@ class MaintenanceKpisCard extends StatelessWidget {
         SgSectionTitle(context.l10n.maintenance),
         const SizedBox(height: 8),
         KpiStrip(items: [
-          (context.l10n.upcoming, '${m?.dueForService ?? 0}', AppColors.warning),
+          (
+            context.l10n.upcoming,
+            '${m?.dueForService ?? 0}',
+            AppColors.warning
+          ),
           (context.l10n.overdue, '${m?.overdueServices ?? 0}', AppColors.error),
-          (context.l10n.inProgress, '${m?.underMaintenance ?? 0}', AppColors.info),
+          (
+            context.l10n.inProgress,
+            '${m?.underMaintenance ?? 0}',
+            AppColors.info
+          ),
           (context.l10n.wos, '${m?.activeWorkOrders ?? 0}', AppColors.primary),
         ]),
       ],
@@ -2500,7 +2577,9 @@ class FuelAnalyticsCard extends StatelessWidget {
               ),
               Expanded(
                 child: Text(
-                  context.l10n.efficiency(eff == null ? '—' : context.l10n.kmL(eff.toStringAsFixed(1))),
+                  context.l10n.efficiency(eff == null
+                      ? '—'
+                      : context.l10n.kmL(eff.toStringAsFixed(1))),
                   style: TextStyle(
                     fontSize: 12,
                     color: context.sg.textSecondary,
@@ -2509,7 +2588,8 @@ class FuelAnalyticsCard extends StatelessWidget {
               ),
               Expanded(
                 child: Text(
-                  context.l10n.litersL((fuel?.totalLiters ?? 0).toStringAsFixed(0)),
+                  context.l10n
+                      .litersL((fuel?.totalLiters ?? 0).toStringAsFixed(0)),
                   style: TextStyle(
                     fontSize: 12,
                     color: context.sg.textSecondary,
@@ -2673,8 +2753,16 @@ class ComplianceDocsCard extends StatelessWidget {
         KpiStrip(items: [
           (context.l10n.expiredDocs, '${c?.expired ?? 0}', AppColors.error),
           (context.l10n.due7d, '${c?.expiring7Days ?? 0}', AppColors.warning),
-          (context.l10n.licSoon, '${s?.licensesExpiringSoon ?? 0}', AppColors.warning),
-          (context.l10n.licExpired, '${s?.licensesExpired ?? 0}', AppColors.error),
+          (
+            context.l10n.licSoon,
+            '${s?.licensesExpiringSoon ?? 0}',
+            AppColors.warning
+          ),
+          (
+            context.l10n.licExpired,
+            '${s?.licensesExpired ?? 0}',
+            AppColors.error
+          ),
         ]),
       ],
     );

@@ -460,8 +460,7 @@ void main() {
           FleetNavConfig.indexForLocation(tabs, '/more/drivers/42');
       expect(tabs[detailIdx].id, 'drivers');
       expect(tabs[detailIdx].id, isNot('more'));
-      final listIdx =
-          FleetNavConfig.indexForLocation(tabs, '/more/drivers');
+      final listIdx = FleetNavConfig.indexForLocation(tabs, '/more/drivers');
       expect(tabs[listIdx].id, 'drivers');
     });
 

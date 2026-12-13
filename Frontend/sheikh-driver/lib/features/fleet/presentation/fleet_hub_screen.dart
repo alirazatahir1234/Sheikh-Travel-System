@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,14 +6,23 @@ import '../../../core/errors/error_handler.dart';
 import '../../../shared/widgets/sg_keyboard_fields.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import '../../auth/data/auth_repository.dart';
+import '../../notifications/presentation/notifications_notifier.dart';
+import '../domain/fleet_display.dart';
+import '../domain/gps_freshness.dart';
 import 'fleet_hub_notifier.dart';
 import 'fleet_vehicle_filters.dart';
 import 'platform_company_filter.dart';
-import 'widgets/fleet_kpi_strip.dart';
+import 'widgets/fleet_hub_status_row.dart';
 import 'widgets/fleet_vehicle_filter_sheet.dart';
 import 'widgets/fleet_vehicle_tile.dart';
+import 'widgets/live_status_dot.dart';
 import '../../../core/l10n/l10n.dart';
 
+/// Fleet hub — Figma "01 · Fleet — Vehicles".
+///
+/// Header (title, company, bell, assignments, map) → live tracking pill →
+/// status chips → critical-alerts banner → search + filter → count + sort →
+/// vehicle cards. Pull down (or tap the live pill) to refresh.
 class FleetHubScreen extends ConsumerWidget {
   const FleetHubScreen({super.key});
 
@@ -59,36 +67,48 @@ class FleetHubScreen extends ConsumerWidget {
 
     final session = ref.watch(fleetSessionProvider);
     final crossTenant = session?.canCrossTenantVehicles == true;
+    final unread = ref.watch(unreadNotificationsCountProvider).valueOrNull ?? 0;
+    final l10n = context.l10n;
 
     return Scaffold(
       backgroundColor: context.sg.surface,
       appBar: AppBar(
-        title: Text(
-          session?.isGpsOperator == true ? context.l10n.vehicles : context.l10n.fleet,
+        backgroundColor: context.sg.surface,
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
+        toolbarHeight: 68,
+        centerTitle: false,
+        titleSpacing: 20,
+        title: _HubTitle(
+          title: session?.isGpsOperator == true ? l10n.vehicles : l10n.fleet,
+          crossTenant: crossTenant,
+          companyName: session?.companyName,
+          onCompanyTap:
+              crossTenant ? () => showCompanyFilterSheet(context, ref) : null,
         ),
         actions: [
-          if (crossTenant)
-            IconButton(
-              tooltip: context.l10n.companyFilter,
-              icon: const Icon(Icons.business_rounded),
-              onPressed: () => _showCompanyFilterSheet(context, ref),
+          _CircleAction(
+            tooltip: l10n.flNotifications,
+            onTap: () => context.push('/notifications'),
+            child: SgNotificationBellIcon(
+              unreadCount: unread,
+              iconColor: context.sg.textPrimary,
             ),
+          ),
           if (session?.canSeeFleetAssignments == true)
-            IconButton(
-              tooltip: context.l10n.assignments,
-              icon: const Icon(Icons.event_available_outlined),
-              onPressed: () => context.push('/fleet/assignments'),
+            _CircleAction(
+              tooltip: l10n.assignments,
+              onTap: () => context.push('/fleet/assignments'),
+              child: Icon(Icons.event_available_outlined,
+                  size: 20, color: context.sg.textPrimary),
             ),
-          IconButton(
-            tooltip: context.l10n.liveMap2,
-            icon: const Icon(Icons.map_outlined),
-            onPressed: () => context.push('/fleet/map'),
+          _CircleAction(
+            tooltip: l10n.liveMap2,
+            onTap: () => context.push('/fleet/map'),
+            child: Icon(Icons.map_outlined,
+                size: 20, color: context.sg.textPrimary),
           ),
-          IconButton(
-            tooltip: context.l10n.refresh,
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: () => ref.read(fleetHubProvider.notifier).refresh(),
-          ),
+          const SizedBox(width: 12),
         ],
       ),
       body: async.when(
@@ -99,7 +119,8 @@ class FleetHubScreen extends ConsumerWidget {
         ),
         data: (hub) {
           final visible = hub.visible;
-          final filterCount = hub.filters.activeCount;
+          final narrowed =
+              !hub.filters.isDefault || hub.search.trim().isNotEmpty;
           return RefreshIndicator(
             color: AppColors.primary,
             onRefresh: () => ref.read(fleetHubProvider.notifier).refresh(),
@@ -107,84 +128,59 @@ class FleetHubScreen extends ConsumerWidget {
               slivers: [
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
-                    child: _LiveTrackingHeader(
-                      liveVehicleCount: hub.liveVehicleCount,
-                      lastFleetRefreshAt: hub.lastFleetRefreshAt,
-                      lastGpsAt: hub.lastGpsAt,
-                      realtimeStatus: hub.realtimeStatus,
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                    child: _LiveTrackingPill(
+                      hub: hub,
+                      onTap: () =>
+                          ref.read(fleetHubProvider.notifier).refresh(),
                     ),
                   ),
                 ),
-                if (crossTenant)
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                      child: _PlatformCompanyFilterChip(
-                        onTap: () => _showCompanyFilterSheet(context, ref),
-                      ),
-                    ),
-                  ),
                 SliverToBoxAdapter(
-                  child: FleetKpiStrip(
+                  child: FleetHubStatusRow(
                     kpis: hub.kpis,
                     selected: hub.statusFilter,
                     onSelect: (s) =>
                         ref.read(fleetHubProvider.notifier).setStatusFilter(s),
                   ),
                 ),
-                const SliverToBoxAdapter(child: SizedBox(height: 8)),
-                SliverToBoxAdapter(child: FleetOpsSummaryRow(ops: hub.ops)),
-                const SliverToBoxAdapter(child: SizedBox(height: 4)),
+                if (hub.ops.complianceAlerts > 0)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                      child: _CriticalAlertsBanner(
+                        count: hub.ops.complianceAlerts,
+                        onTap: () => context.push('/alerts'),
+                      ),
+                    ),
+                  ),
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
                     child: Row(
                       children: [
                         Expanded(
                           child: SgSearchField(
-                            hintText: context.l10n.searchPlateNameDriver,
+                            hintText: l10n.flSearchHint,
+                            initialQuery: hub.search,
                             onChanged: (v) => ref
                                 .read(fleetHubProvider.notifier)
                                 .setSearch(v),
                           ),
                         ),
                         const SizedBox(width: 8),
-                        IntrinsicWidth(
-                          child: OutlinedButton.icon(
-                            onPressed: () async {
-                              final next = await showFleetVehicleFilterSheet(
-                                context,
-                                initial: hub.filters,
-                              );
-                              if (next == null) return;
-                              ref
-                                  .read(fleetHubProvider.notifier)
-                                  .setFilters(next);
-                            },
-                            icon: const Icon(Icons.tune_rounded, size: 18),
-                            label: Text(
-                              filterCount > 0
-                                  ? context.l10n.filter3(filterCount)
-                                  : context.l10n.filter,
-                            ),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: filterCount > 0
-                                  ? AppColors.primary
-                                  : context.sg.textPrimary,
-                              side: BorderSide(
-                                color: filterCount > 0
-                                    ? AppColors.primary
-                                    : context.sg.border,
-                              ),
-                              backgroundColor: context.sg.card,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 12,
-                              ),
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
-                          ),
+                        _FilterButton(
+                          count: hub.filters.activeCount,
+                          onTap: () async {
+                            final next = await showFleetVehicleFilterSheet(
+                              context,
+                              initial: hub.filters,
+                            );
+                            if (next == null) return;
+                            ref
+                                .read(fleetHubProvider.notifier)
+                                .setFilters(next);
+                          },
                         ),
                       ],
                     ),
@@ -192,92 +188,114 @@ class FleetHubScreen extends ConsumerWidget {
                 ),
                 if (hub.liveFeedWarning != null)
                   SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                      child: Material(
-                        color: const Color(0xFFF59E0B).withValues(alpha: 0.10),
-                        borderRadius: BorderRadius.circular(AppRadii.md),
-                        child: Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Row(
-                            children: [
-                              const Icon(Icons.warning_amber_rounded,
-                                  color: Color(0xFFB45309), size: 20),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  hub.liveFeedWarning!,
-                                  style: TextStyle(
-                                    color: context.sg.textSecondary,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+                    child: _InlineNotice(
+                      icon: Icons.warning_amber_rounded,
+                      color: const Color(0xFFB45309),
+                      tint: const Color(0xFFF59E0B),
+                      text: hub.liveFeedWarning!,
                     ),
                   ),
                 if (hub.loadError != null)
                   SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                      child: Material(
-                        color: AppColors.error.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(AppRadii.md),
-                        child: Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Row(
-                            children: [
-                              Icon(
-                                switch (ErrorHandler.classifyMessage(
-                                    hub.loadError)) {
-                                  ApiErrorKind.unauthorized =>
-                                    Icons.lock_clock_outlined,
-                                  ApiErrorKind.forbidden =>
-                                    Icons.lock_outline_rounded,
-                                  _ => Icons.cloud_off_outlined,
-                                },
-                                color: AppColors.error,
-                                size: 20,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  hub.loadError!,
-                                  style: TextStyle(
-                                    color: context.sg.textSecondary,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              ),
-                              TextButton(
-                                onPressed: () => ref
-                                    .read(fleetHubProvider.notifier)
-                                    .refresh(),
-                                child: Text(context.l10n.retry),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+                    child: _InlineNotice(
+                      icon: switch (
+                          ErrorHandler.classifyMessage(hub.loadError)) {
+                        ApiErrorKind.unauthorized => Icons.lock_clock_outlined,
+                        ApiErrorKind.forbidden => Icons.lock_outline_rounded,
+                        _ => Icons.cloud_off_outlined,
+                      },
+                      color: AppColors.error,
+                      tint: AppColors.error,
+                      text: hub.loadError!,
+                      actionLabel: l10n.retry,
+                      onAction: () =>
+                          ref.read(fleetHubProvider.notifier).refresh(),
                     ),
                   ),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 8, 8, 4),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            narrowed
+                                ? l10n.flVehiclesFiltered(
+                                    visible.length, hub.locations.length)
+                                : l10n.flVehiclesCount(hub.locations.length),
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 1,
+                              color: context.sg.textMuted,
+                            ),
+                          ),
+                        ),
+                        if (hub.filters.activeCount > 0)
+                          TextButton(
+                            onPressed: () => ref
+                                .read(fleetHubProvider.notifier)
+                                .clearFilters(),
+                            style: TextButton.styleFrom(
+                              foregroundColor: AppColors.error,
+                              visualDensity: VisualDensity.compact,
+                            ),
+                            child: Text(
+                              l10n.clearAll,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        TextButton.icon(
+                          onPressed: () async {
+                            final next = await _showSortSheet(
+                              context,
+                              current: hub.sort,
+                            );
+                            if (next == null) return;
+                            ref.read(fleetHubProvider.notifier).setSort(next);
+                          },
+                          iconAlignment: IconAlignment.end,
+                          icon: const Icon(Icons.expand_more_rounded, size: 16),
+                          label: Text(
+                            l10n.flSortLabel(_sortName(l10n, hub.sort)),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          style: TextButton.styleFrom(
+                            foregroundColor: AppColors.primary,
+                            visualDensity: VisualDensity.compact,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
                 if (visible.isEmpty)
                   _EmptyVehiclesSliver(
-                    hasFilters:
-                        !hub.filters.isDefault || hub.search.trim().isNotEmpty,
+                    hasFilters: narrowed,
                     loadFailed: hub.loadError != null,
                     loadError: hub.loadError,
+                    onClearFilters: hub.filters.activeCount > 0
+                        ? () =>
+                            ref.read(fleetHubProvider.notifier).clearFilters()
+                        : null,
                   )
                 else
                   SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                    // Bottom room so the floating AI button never covers the
+                    // last card's buttons.
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 112),
                     sliver: SliverList.builder(
                       itemCount: visible.length,
-                      itemBuilder: (_, i) =>
-                          FleetVehicleTile(vehicle: visible[i]),
+                      itemBuilder: (_, i) => FleetVehicleTile(
+                        key: ValueKey(visible[i].vehicleId),
+                        vehicle: visible[i],
+                      ),
                     ),
                   ),
               ],
@@ -289,16 +307,480 @@ class FleetHubScreen extends ConsumerWidget {
   }
 }
 
+String _sortName(AppLocalizations l10n, FleetSortOption o) => switch (o) {
+      FleetSortOption.status => l10n.status,
+      FleetSortOption.name => l10n.flSortName,
+      FleetSortOption.lastUpdate => l10n.lastUpdate,
+      FleetSortOption.speed => l10n.speed,
+    };
+
+Future<FleetSortOption?> _showSortSheet(
+  BuildContext context, {
+  required FleetSortOption current,
+}) {
+  return showModalBottomSheet<FleetSortOption>(
+    context: context,
+    showDragHandle: true,
+    backgroundColor: context.sg.card,
+    builder: (ctx) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: Text(
+              ctx.l10n.flSortTitle,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: ctx.sg.textPrimary,
+              ),
+            ),
+          ),
+          for (final o in FleetSortOption.values)
+            ListTile(
+              leading: Icon(
+                o == current
+                    ? Icons.radio_button_checked_rounded
+                    : Icons.radio_button_off_rounded,
+                color: AppColors.primary,
+              ),
+              title: Text(_sortName(ctx.l10n, o)),
+              onTap: () => Navigator.pop(ctx, o),
+            ),
+          const SizedBox(height: 8),
+        ],
+      ),
+    ),
+  );
+}
+
+class _HubTitle extends StatelessWidget {
+  const _HubTitle({
+    required this.title,
+    required this.crossTenant,
+    this.companyName,
+    this.onCompanyTap,
+  });
+
+  final String title;
+  final bool crossTenant;
+  final String? companyName;
+  final VoidCallback? onCompanyTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final sg = context.sg;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.w800,
+            color: sg.textPrimary,
+          ),
+        ),
+        if (crossTenant)
+          _CompanySubtitle(onTap: onCompanyTap)
+        else if ((companyName ?? '').trim().isNotEmpty)
+          Text(
+            companyName!.trim(),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w500,
+              color: sg.textSecondary,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// "All Companies ▾" under the title — Platform Super Admin only.
+class _CompanySubtitle extends ConsumerWidget {
+  const _CompanySubtitle({this.onTap});
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final selectedId = ref.watch(platformCompanyFilterProvider);
+    final companies = ref.watch(adminCompaniesProvider).valueOrNull ?? const [];
+    var label = context.l10n.allCompanies;
+    if (selectedId != null) {
+      final match = companies.where((c) => c.id == selectedId).toList();
+      label = match.isEmpty ? 'Company #$selectedId' : match.first.name;
+    }
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(6),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.apartment_rounded,
+                size: 14, color: context.sg.textSecondary),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: context.sg.textSecondary,
+                ),
+              ),
+            ),
+            Icon(Icons.keyboard_arrow_down_rounded,
+                size: 16, color: context.sg.textSecondary),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CircleAction extends StatelessWidget {
+  const _CircleAction({
+    required this.tooltip,
+    required this.onTap,
+    required this.child,
+  });
+
+  final String tooltip;
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 8),
+      child: Tooltip(
+        message: tooltip,
+        child: Material(
+          color: context.sg.card,
+          shape: CircleBorder(side: BorderSide(color: context.sg.border)),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onTap,
+            child: SizedBox(
+              width: 42,
+              height: 42,
+              child: Center(child: child),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "● Live tracking active · 1 of 4 vehicles online · GPS 18m ago  [LIVE]".
+/// Tap refreshes the roster.
+class _LiveTrackingPill extends ConsumerWidget {
+  const _LiveTrackingPill({required this.hub, required this.onTap});
+
+  final FleetHubState hub;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final now = ref.watch(fleetClockProvider).valueOrNull ?? DateTime.now();
+    final l10n = context.l10n;
+    final sg = context.sg;
+    final online = hub.kpis.online;
+    final total = hub.locations.isNotEmpty
+        ? hub.locations.length
+        : hub.kpis.totalVehicles;
+    final connected = hub.realtimeStatus == 'connected';
+    final hasLive = online > 0;
+
+    final title = !hasLive
+        ? l10n.noLiveVehicles
+        : connected
+            ? l10n.flLiveTrackingActive
+            : l10n.flLiveReconnecting;
+    final parts = <String>[
+      hasLive
+          ? l10n.flOnlineOfTotal(online, total)
+          : l10n.noVehiclesCurrentlyReporting,
+      if (hub.lastGpsAt != null)
+        'GPS ${formatRelativeAge(hub.lastGpsAt, now: now)}',
+      if (hub.lastFleetRefreshAt != null)
+        l10n.flSynced(formatRelativeAge(hub.lastFleetRefreshAt, now: now)),
+    ];
+
+    final badgeColor =
+        connected ? const Color(0xFF0E9F5B) : const Color(0xFFB45309);
+    final badgeBg =
+        connected ? const Color(0xFFE7F7EE) : const Color(0xFFFEF4E6);
+
+    return Material(
+      color: sg.card,
+      borderRadius: BorderRadius.circular(AppRadii.md + 2),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadii.md + 2),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadii.md + 2),
+            border: Border.all(color: sg.border),
+          ),
+          child: Row(
+            children: [
+              LiveStatusDot(
+                state: hasLive ? LiveDotState.online : LiveDotState.noGps,
+                pulse: hasLive && connected,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: sg.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      parts.join(' · '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: sg.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              if (hub.isRefreshing)
+                const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: AppColors.primary,
+                  ),
+                )
+              else
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: badgeBg,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    connected ? l10n.flBadgeLive : l10n.flBadgeSync,
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.8,
+                      color: badgeColor,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CriticalAlertsBanner extends StatelessWidget {
+  const _CriticalAlertsBanner({required this.count, required this.onTap});
+
+  final int count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    const fg = Color(0xFFB42318);
+    return Material(
+      color: AppColors.error.withValues(alpha: 0.09),
+      borderRadius: BorderRadius.circular(AppRadii.md),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadii.md),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            children: [
+              const Icon(Icons.warning_amber_rounded,
+                  size: 18, color: AppColors.error),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  context.l10n.flCriticalAlertsNeedAttention(count),
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: fg,
+                  ),
+                ),
+              ),
+              Text(
+                context.l10n.flView,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.error,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FilterButton extends StatelessWidget {
+  const _FilterButton({required this.count, required this.onTap});
+
+  final int count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final active = count > 0;
+    final sg = context.sg;
+    return Tooltip(
+      message: active ? context.l10n.filter3(count) : context.l10n.filter,
+      child: Material(
+        color: active ? AppColors.primary.withValues(alpha: 0.08) : sg.card,
+        borderRadius: BorderRadius.circular(AppRadii.md),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadii.md),
+          child: Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppRadii.md),
+              border: Border.all(
+                color: active ? AppColors.primary : sg.border,
+              ),
+            ),
+            child: Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.center,
+              children: [
+                Icon(
+                  Icons.tune_rounded,
+                  size: 20,
+                  color: active ? AppColors.primary : sg.textPrimary,
+                ),
+                if (active)
+                  Positioned(
+                    top: 5,
+                    right: 5,
+                    child: Container(
+                      constraints:
+                          const BoxConstraints(minWidth: 16, minHeight: 16),
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        '$count',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _InlineNotice extends StatelessWidget {
+  const _InlineNotice({
+    required this.icon,
+    required this.color,
+    required this.tint,
+    required this.text,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  final IconData icon;
+  final Color color;
+  final Color tint;
+  final String text;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Material(
+        color: tint.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(AppRadii.md),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              Icon(icon, color: color, size: 20),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  text,
+                  style: TextStyle(
+                    color: context.sg.textSecondary,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+              if (actionLabel != null && onAction != null)
+                TextButton(onPressed: onAction, child: Text(actionLabel!)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _EmptyVehiclesSliver extends StatelessWidget {
   const _EmptyVehiclesSliver({
     this.hasFilters = false,
     this.loadFailed = false,
     this.loadError,
+    this.onClearFilters,
   });
 
   final bool hasFilters;
   final bool loadFailed;
   final String? loadError;
+  final VoidCallback? onClearFilters;
 
   @override
   Widget build(BuildContext context) {
@@ -306,7 +788,9 @@ class _EmptyVehiclesSliver extends StatelessWidget {
     final (icon, title, subtitle) = !loadFailed
         ? (
             Icons.directions_car_outlined,
-            hasFilters ? context.l10n.noVehiclesFound2 : context.l10n.noVehiclesInFleet,
+            hasFilters
+                ? context.l10n.noVehiclesFound2
+                : context.l10n.noVehiclesInFleet,
             hasFilters
                 ? context.l10n.tryClearingSearchOrFilters
                 : context.l10n.n0VehiclesVehiclesForThisTenant,
@@ -320,8 +804,7 @@ class _EmptyVehiclesSliver extends StatelessWidget {
             ApiErrorKind.forbidden => (
                 Icons.lock_outline_rounded,
                 context.l10n.accessRestricted2,
-                loadError ??
-                    context.l10n.accessRestrictedYourAccountRoleOr,
+                loadError ?? context.l10n.accessRestrictedYourAccountRoleOr,
               ),
             _ => (
                 Icons.cloud_off_outlined,
@@ -357,6 +840,14 @@ class _EmptyVehiclesSliver extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: TextStyle(color: context.sg.textSecondary),
               ),
+              if (onClearFilters != null) ...[
+                const SizedBox(height: 14),
+                OutlinedButton.icon(
+                  onPressed: onClearFilters,
+                  icon: const Icon(Icons.filter_alt_off_outlined, size: 18),
+                  label: Text(context.l10n.clearAll),
+                ),
+              ],
             ],
           ),
         ),
@@ -365,227 +856,9 @@ class _EmptyVehiclesSliver extends StatelessWidget {
   }
 }
 
-class _LiveTrackingHeader extends StatelessWidget {
-  const _LiveTrackingHeader({
-    required this.liveVehicleCount,
-    required this.lastFleetRefreshAt,
-    required this.lastGpsAt,
-    required this.realtimeStatus,
-  });
-
-  final int liveVehicleCount;
-  final DateTime? lastFleetRefreshAt;
-  final DateTime? lastGpsAt;
-  final String realtimeStatus;
-
-  @override
-  Widget build(BuildContext context) {
-    final hasLive = liveVehicleCount > 0;
-    final color = hasLive ? const Color(0xFF16A34A) : const Color(0xFF64748B);
-    final title = hasLive ? context.l10n.liveTracking : context.l10n.noLiveVehicles;
-    final subtitle = hasLive
-        ? '$liveVehicleCount vehicle${liveVehicleCount == 1 ? '' : 's'} connected'
-            '${lastGpsAt != null ? ' · GPS ${_relative(lastGpsAt!)}' : ''}'
-        : context.l10n.noVehiclesCurrentlyReporting;
-
-    final fleetLine = lastFleetRefreshAt == null
-        ? context.l10n.fleetDataNotLoadedYet
-        : context.l10n.fleetDataUpdated(_relative(lastFleetRefreshAt!));
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            _LiveBadge(
-              label: title,
-              color: color,
-              pulse: hasLive && realtimeStatus == 'connected',
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                subtitle,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: hasLive
-                      ? context.sg.textSecondary
-                      : const Color(0xFF64748B),
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        Text(
-          fleetLine,
-          style: TextStyle(
-            fontSize: 11,
-            color: context.sg.textMuted,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-      ],
-    );
-  }
-
-  static String _relative(DateTime at) {
-    var sec = DateTime.now().difference(at).inSeconds;
-    if (sec < 0) sec = 0;
-    if (sec < 5) return 'just now';
-    if (sec < 60) return '${sec}s ago';
-    if (sec < 3600) return '${sec ~/ 60}m ago';
-    return '${sec ~/ 3600}h ago';
-  }
-}
-
-class _LiveBadge extends StatefulWidget {
-  const _LiveBadge({
-    required this.label,
-    required this.color,
-    this.pulse = true,
-  });
-
-  final String label;
-  final Color color;
-  final bool pulse;
-
-  @override
-  State<_LiveBadge> createState() => _LiveBadgeState();
-}
-
-class _LiveBadgeState extends State<_LiveBadge>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  late final Animation<double> _scale;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1200),
-    );
-    _scale = Tween<double>(begin: 0.85, end: 1.25).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
-    );
-    if (widget.pulse) unawaited(_controller.repeat(reverse: true));
-  }
-
-  @override
-  void didUpdateWidget(covariant _LiveBadge oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.pulse && !_controller.isAnimating) {
-      unawaited(_controller.repeat(reverse: true));
-    } else if (!widget.pulse && _controller.isAnimating) {
-      _controller.stop();
-      _controller.value = 1;
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: widget.color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(AppRadii.pill),
-        border: Border.all(color: widget.color.withValues(alpha: 0.35)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ScaleTransition(
-            scale: _scale,
-            child: Icon(
-              Icons.circle,
-              size: 8,
-              color: widget.color,
-            ),
-          ),
-          const SizedBox(width: 6),
-          Text(
-            widget.label,
-            style: TextStyle(
-              color: widget.color,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PlatformCompanyFilterChip extends ConsumerWidget {
-  const _PlatformCompanyFilterChip({required this.onTap});
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final selectedId = ref.watch(platformCompanyFilterProvider);
-    final companies = ref.watch(adminCompaniesProvider).valueOrNull ?? const [];
-    String label = context.l10n.allCompanies;
-    if (selectedId != null) {
-      final match = companies.where((c) => c.id == selectedId).toList();
-      label = match.isEmpty ? 'Company #$selectedId' : match.first.name;
-    }
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: context.sg.border),
-          ),
-          child: Row(
-            children: [
-              const Icon(Icons.apartment_rounded,
-                  size: 18, color: AppColors.primary),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 13,
-                    color: context.sg.textPrimary,
-                  ),
-                ),
-              ),
-              Text(
-                context.l10n.filter,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: context.sg.textMuted,
-                ),
-              ),
-              Icon(Icons.keyboard_arrow_down_rounded,
-                  color: context.sg.textMuted),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-Future<void> _showCompanyFilterSheet(BuildContext context, WidgetRef ref) {
+/// Super Admin company picker ("All Companies" + each company). Shared by
+/// the fleet hub and the dashboard header.
+Future<void> showCompanyFilterSheet(BuildContext context, WidgetRef ref) {
   return showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
@@ -665,7 +938,8 @@ Future<void> _showCompanyFilterSheet(BuildContext context, WidgetRef ref) {
                               ),
                               title: Text(c.name),
                               subtitle: Text(
-                                context.l10n.vehicles5(c.activeVehicleCount, c.isActive ? '' : context.l10n.inactive2),
+                                context.l10n.vehicles5(c.activeVehicleCount,
+                                    c.isActive ? '' : context.l10n.inactive2),
                               ),
                               onTap: () async {
                                 await ref

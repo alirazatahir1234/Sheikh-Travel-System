@@ -6,8 +6,7 @@ import 'package:sheikh_go_driver/features/fleet/domain/gps_freshness_state.dart'
 /// models, with the ERP thresholds (2 min live, 10 min offline).
 void main() {
   final now = DateTime.utc(2026, 12, 1, 9);
-  GpsFreshness at(Duration ago) =>
-      gpsFreshnessOf(now.subtract(ago), now: now);
+  GpsFreshness at(Duration ago) => gpsFreshnessOf(now.subtract(ago), now: now);
 
   test('boundaries', () {
     expect(at(Duration.zero), GpsFreshness.live);

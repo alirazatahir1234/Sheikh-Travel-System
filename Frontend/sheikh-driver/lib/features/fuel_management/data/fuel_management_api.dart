@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/api/api_response.dart';
 import '../../../core/api/dio_client.dart';
 import '../domain/fuel_management_models.dart';
 
@@ -18,7 +19,7 @@ class FuelManagementApi {
     final res = await _dio.get<Map<String, dynamic>>(
       '$_base/vehicles/$vehicleId/current',
     );
-    final data = res.data?['data'] as Map<String, dynamic>?;
+    final data = ApiResponseParser.dataMapOrNull(res.data);
     return data != null ? VehicleFuelStatus.fromJson(data) : null;
   }
 
@@ -39,9 +40,7 @@ class FuelManagementApi {
         if (toDate != null) 'toDate': toDate,
       },
     );
-    final list = (res.data?['data'] as List?) ?? [];
-    return list
-        .cast<Map<String, dynamic>>()
+    return ApiResponseParser.dataList(res.data)
         .map(FuelReading.fromJson)
         .toList();
   }
@@ -60,9 +59,7 @@ class FuelManagementApi {
         if (vehicleId != null) 'vehicleId': vehicleId,
       },
     );
-    final list = (res.data?['data'] as List?) ?? [];
-    return list
-        .cast<Map<String, dynamic>>()
+    return ApiResponseParser.dataList(res.data)
         .map(FuelRefillEvent.fromJson)
         .toList();
   }

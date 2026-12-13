@@ -133,8 +133,7 @@ class FuelRefillEvent {
         locationAddress: json['locationAddress'] as String?,
         detectionMethod: json['detectionMethod'] as String? ?? '',
         verificationStatus: json['verificationStatus'] as String? ?? '',
-        eventTime:
-            DateTime.tryParse(json['eventTime']?.toString() ?? '') ??
-                DateTime.now(),
+        eventTime: DateTime.tryParse(json['eventTime']?.toString() ?? '') ??
+            DateTime.now(),
       );
 }

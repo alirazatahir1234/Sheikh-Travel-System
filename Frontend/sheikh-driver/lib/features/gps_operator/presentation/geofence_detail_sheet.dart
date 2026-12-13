@@ -177,7 +177,10 @@ class _GeofenceDetailState extends ConsumerState<_GeofenceDetail> {
                 overflow: TextOverflow.ellipsis,
               ),
               subtitle: Text(
-                context.l10n.sincePosition(s.isInside ? context.l10n.inside : context.l10n.outside, formatFreshness(s.sinceUtc), formatFreshness(s.lastPositionUtc)),
+                context.l10n.sincePosition(
+                    s.isInside ? context.l10n.inside : context.l10n.outside,
+                    formatFreshness(s.sinceUtc),
+                    formatFreshness(s.lastPositionUtc)),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: p.textSecondary),
@@ -202,7 +205,8 @@ class _GeofenceDetailState extends ConsumerState<_GeofenceDetail> {
                     : Icons.apartment_outlined,
                 color: p.textSecondary,
               ),
-              title: Text(a.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+              title:
+                  Text(a.label, maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
           ),
           const SizedBox(height: 12),
@@ -220,7 +224,9 @@ class _GeofenceDetailState extends ConsumerState<_GeofenceDetail> {
                 color: AppColors.primary,
               ),
               title: Text(
-                e.registrationNumber ?? e.vehicleName ?? context.l10n.vehicle(e.vehicleId),
+                e.registrationNumber ??
+                    e.vehicleName ??
+                    context.l10n.vehicle(e.vehicleId),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),

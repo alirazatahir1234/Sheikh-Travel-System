@@ -123,8 +123,9 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> {
 
   Future<void> _pollVehicleGps(int vehicleId) async {
     try {
-      final res =
-          await ref.read(dioProvider).get<dynamic>(ApiEndpoints.vehicleGps(vehicleId));
+      final res = await ref
+          .read(dioProvider)
+          .get<dynamic>(ApiEndpoints.vehicleGps(vehicleId));
       final data = res.data;
       if (data is! Map) return;
       final map = Map<String, dynamic>.from(data);

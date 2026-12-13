@@ -325,7 +325,11 @@ class _IncidentDetailSheetState extends ConsumerState<IncidentDetailSheet> {
               const SizedBox(height: 8),
               SgCard(
                 child: Text(
-                  context.l10n.assignedToAssignmentIsIndependentOf(a.assignedToName ?? context.l10n.operatorLabel, a.assignedAt != null ? ' · ${df.format(a.assignedAt!.toLocal())}' : ''),
+                  context.l10n.assignedToAssignmentIsIndependentOf(
+                      a.assignedToName ?? context.l10n.operatorLabel,
+                      a.assignedAt != null
+                          ? ' · ${df.format(a.assignedAt!.toLocal())}'
+                          : ''),
                 ),
               ),
             ],
@@ -392,8 +396,7 @@ class _IncidentDetailSheetState extends ConsumerState<IncidentDetailSheet> {
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                                content:
-                                    Text(context.l10n.assignedTo(name))),
+                                content: Text(context.l10n.assignedTo(name))),
                           );
                         }
                       } catch (e) {

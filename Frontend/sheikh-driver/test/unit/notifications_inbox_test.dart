@@ -33,7 +33,8 @@ void main() {
     });
 
     test('a missing channel defaults to InApp', () {
-      expect(AppNotification.fromJson({'id': 1, 'title': 't'}).channel, 'InApp');
+      expect(
+          AppNotification.fromJson({'id': 1, 'title': 't'}).channel, 'InApp');
       expect(
         AppNotification.fromJson({'id': 1, 'channel': '  '}).channel,
         'InApp',

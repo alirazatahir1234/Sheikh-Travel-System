@@ -135,11 +135,11 @@ void main() {
 
     test('network trouble during refresh keeps the session', () {
       expect(
-          isRefreshRejection(withStatus(null, DioExceptionType.connectionError)),
+          isRefreshRejection(
+              withStatus(null, DioExceptionType.connectionError)),
           isFalse);
       expect(
-          isRefreshRejection(
-              withStatus(null, DioExceptionType.receiveTimeout)),
+          isRefreshRejection(withStatus(null, DioExceptionType.receiveTimeout)),
           isFalse);
       expect(isRefreshRejection(withStatus(502, DioExceptionType.badResponse)),
           isFalse);
@@ -247,8 +247,7 @@ void main() {
         () {
       final out = TripsCache.sanitizeForDisk({
         'id': 2,
-        'googleMapsUrl':
-            'https://maps.google.com/?q=31.520412,74.358731',
+        'googleMapsUrl': 'https://maps.google.com/?q=31.520412,74.358731',
         'googleDirectionsUrl':
             'https://maps.google.com/dir/?destination=31.520412,74.358731',
         'pickupLatitude': 31.520412,
