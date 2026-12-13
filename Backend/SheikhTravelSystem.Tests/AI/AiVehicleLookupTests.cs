@@ -88,6 +88,67 @@ public class AiVehicleLookupTests
         args.Should().NotContainKey("vehicleId");
     }
 
+    [Theory]
+    [InlineData("this vehicle")]
+    [InlineData("This Vehicle.")]
+    [InlineData("this gaari")]
+    [InlineData("selected vehicle")]
+    [InlineData("it")]
+    [InlineData("is gaari")]
+    public void Pointers_to_the_screen_are_not_plates(string text)
+        => AiToolVehicleArguments.IsVehicleReference(text).Should().BeTrue();
+
+    [Theory]
+    [InlineData("BWY 217")]
+    [InlineData("Hilux")]
+    [InlineData("LEA-1")]
+    [InlineData("")]
+    [InlineData(null)]
+    public void Real_plates_and_names_are_not_pointers(string? text)
+        => AiToolVehicleArguments.IsVehicleReference(text).Should().BeFalse();
+
+    [Fact]
+    public async Task This_vehicle_uses_the_vehicle_selected_on_the_page_and_never_looks_it_up()
+    {
+        var resolver = new Mock<IAiVehicleResolver>(MockBehavior.Strict);
+        var args = new Dictionary<string, object?> { ["vehicle"] = "this vehicle" };
+
+        var error = await AiToolVehicleArguments.ResolveAsync(
+            "get_gps_trips", args, CallerTenant, resolver.Object, CancellationToken.None, pageVehicleId: 2005);
+
+        error.Should().BeNull();
+        args["vehicleId"].Should().Be(2005);
+        args.Should().NotContainKey("vehicle");
+    }
+
+    [Fact]
+    public async Task This_vehicle_without_a_page_vehicle_asks_for_the_plate_instead_of_no_match()
+    {
+        var resolver = new Mock<IAiVehicleResolver>(MockBehavior.Strict);
+        var args = new Dictionary<string, object?> { ["vehicle"] = "this vehicle" };
+
+        var error = await AiToolVehicleArguments.ResolveAsync(
+            "get_gps_trips", args, CallerTenant, resolver.Object, CancellationToken.None);
+
+        error.Should().StartWith("Which vehicle?").And.NotContain("No vehicle matches");
+        args.Should().NotContainKey("vehicleId");
+    }
+
+    [Fact]
+    public async Task A_named_plate_still_wins_over_the_page_vehicle()
+    {
+        var resolver = new Mock<IAiVehicleResolver>();
+        resolver.Setup(r => r.ResolveAsync("BWY 217", CallerTenant, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new AiResolvedVehicle(2005, "BWY-217", null)]);
+        var args = new Dictionary<string, object?> { ["vehicle"] = "BWY 217" };
+
+        var error = await AiToolVehicleArguments.ResolveAsync(
+            "get_gps_trips", args, CallerTenant, resolver.Object, CancellationToken.None, pageVehicleId: 9999);
+
+        error.Should().BeNull();
+        args["vehicleId"].Should().Be(2005);
+    }
+
     [Fact]
     public async Task Several_matches_are_listed_so_the_model_asks_which_one()
     {
