@@ -905,6 +905,9 @@ public sealed partial class GpsDeviceRepository(
         if (duplicate)
             return ApiResponse<int>.FailResponse("IMEI already registered.");
 
+        if (await GpsDeviceImeiOwnership.IsActiveInOtherCompanyAsync(connection, dto.UniqueId, tenantId, null, cancellationToken))
+            return ApiResponse<int>.FailResponse(GpsDeviceImeiOwnership.OtherCompanyMessage);
+
         var licenseError = await GpsDeviceLicenseGuard.CheckCapacityAsync(connection, tenantId, cancellationToken);
         if (licenseError is not null)
             return ApiResponse<int>.FailResponse(licenseError);

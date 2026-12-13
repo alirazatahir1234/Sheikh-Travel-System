@@ -188,6 +188,7 @@ public static class DatabaseMigrationRegistry
             M("VehicleGeofenceStateMigration", VehicleGeofenceStateMigration.ApplyAsync),
             M("GeofenceManagePermissionMigration", GeofenceManagePermissionMigration.ApplyAsync),
             M("GeofenceManageGpsOperatorMigration", GeofenceManageGpsOperatorMigration.ApplyAsync),
+            M("GpsTripSharePermissionMigration", GpsTripSharePermissionMigration.ApplyAsync),
             M("ModuleCatalogCleanupMigration", ModuleCatalogCleanupMigration.ApplyAsync),
             M("HarshBrakingSmsAlertsMigration", HarshBrakingSmsAlertsMigration.ApplyAsync),
             M("GpsDuplicateTraccarDeviceIdMigration", GpsDuplicateTraccarDeviceIdMigration.ApplyAsync),
@@ -228,6 +229,13 @@ public static class DatabaseMigrationRegistry
             M("GuardianAiHardeningMigration", GuardianAiHardeningMigration.ApplyAsync),
             M("GuardianAutoArmingMigration", GuardianAutoArmingMigration.ApplyAsync),
             M("GuardianAiOperationsMigration", GuardianAiOperationsMigration.ApplyAsync),
+            M("GuardianAiInfrastructureMigration", GuardianAiInfrastructureMigration.ApplyAsync),
+            M("GpsDeviceImeiTenantScopeMigration", GpsDeviceImeiTenantScopeMigration.ApplyAsync),
+            // After the per-company index: one IMEI may still be held by only one company (orphan, company-less rows exempt).
+            M("GpsDeviceImeiOneCompanyMigration", GpsDeviceImeiOneCompanyMigration.ApplyAsync),
+            M("AuthSessionRefreshGraceMigration", AuthSessionRefreshGraceMigration.ApplyAsync),
+            // Same idempotent body, run again so databases that already applied the first version get the grace-window column.
+            M("AuthSessionRefreshGraceWindowMigration", AuthSessionRefreshGraceMigration.ApplyAsync),
             // After every schema migration: closes assignments left open twice / on deleted vehicles (fleet-v2 QA).
             M("FleetAssignmentRepairMigration", FleetAssignmentRepairMigration.ApplyAsync),
         ];

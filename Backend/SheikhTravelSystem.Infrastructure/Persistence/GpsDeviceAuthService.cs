@@ -11,7 +11,8 @@ public sealed class GpsDeviceAuthService(IDbConnectionFactory dbFactory) : IGpsD
         return await connection.ExecuteScalarAsync<int?>(new CommandDefinition(
             """
             SELECT TOP 1 TenantId FROM GpsDevices
-            WHERE UniqueId = @UniqueId AND IsDeleted = 0
+            WHERE UniqueId = @UniqueId AND IsDeleted = 0 AND TenantId IS NOT NULL
+            ORDER BY Id DESC
             """,
             new { UniqueId = uniqueId.Trim() },
             cancellationToken: cancellationToken));
