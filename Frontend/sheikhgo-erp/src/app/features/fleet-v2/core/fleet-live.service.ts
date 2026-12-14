@@ -1,4 +1,5 @@
 import { Injectable, NgZone, inject, signal } from '@angular/core';
+import { TenantContextService } from '../../../core/services/tenant-context.service';
 import { Subject, Subscription } from 'rxjs';
 import { PositionDto } from '../../../core/models/gps-tracking.model';
 import { GpsRealtimeService } from '../../../core/services/gps-realtime.service';
@@ -24,6 +25,12 @@ export class FleetLiveService {
   readonly vehicle$ = new Subject<VehicleLive>();
   /** Emitted after this browser changes an assignment, so open timelines refresh. */
   readonly assignment$ = new Subject<{ id: number; number: string; change: string }>();
+
+  constructor() {
+    // Platform users get every company's positions (platform dispatchers group): forget the
+    // previous company's vehicles on a switch so none of them is merged into the new screens.
+    inject(TenantContextService).companyChanged$.subscribe(() => this.known.clear());
+  }
 
   /** The adapter calls this with every VehicleLive it returns, so hub positions can be merged. */
   remember(list: VehicleLive[]): void { for (const v of list) this.known.set(v.id, v); }

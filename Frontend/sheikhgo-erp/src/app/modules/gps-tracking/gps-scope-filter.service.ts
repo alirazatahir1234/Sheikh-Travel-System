@@ -29,17 +29,13 @@ export class GpsScopeFilterService {
   readonly vehicles$ = this.vehiclesSubject.asObservable();
   readonly vehiclesLoading$ = this.vehiclesLoadingSubject.asObservable();
 
-  /** Emits whenever company and/or vehicle scope changes. */
-  readonly scope$: Observable<GpsScopeState> = combineLatest([
-    this.tenantContext.tenantId$,
-    this.vehicleId$
-  ]).pipe(
-    map(([companyId, vehicleId]) => ({
-      companyId: this.tenantContext.canUseSwitcher
-        ? (this.tenantContext.hasConcreteTenant ? companyId : null)
-        : null,
-      vehicleId
-    })),
+  /**
+   * Emits the current scope, then on every vehicle filter change. A company switch re-creates the
+   * open GPS page (SG-06 shell rebuild), so pages do not reload here on a company change — that
+   * would fire every request twice. companyId is read from the global context each time.
+   */
+  readonly scope$: Observable<GpsScopeState> = this.vehicleId$.pipe(
+    map(vehicleId => ({ companyId: this.companyFilterId, vehicleId })),
     distinctUntilChanged(
       (a, b) => a.companyId === b.companyId && a.vehicleId === b.vehicleId
     )

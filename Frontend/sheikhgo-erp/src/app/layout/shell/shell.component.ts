@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, ViewChild, ElementRef, HostListener } from '@angular/core';
+import { Component, OnInit, OnDestroy, ViewChild, ElementRef, HostListener, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { NavigationEnd, Router } from '@angular/router';
 import { Subject, BehaviorSubject, debounceTime, distinctUntilChanged, switchMap, of, Observable, Subscription, map, filter, combineLatest, startWith, tap, finalize, shareReplay, catchError, take } from 'rxjs';
@@ -19,6 +19,7 @@ import { HelpDialogComponent } from '../../shared/components/help-dialog/help-di
 import { LocalTimeContextService, LocalTimeDisplay } from '../../core/services/local-time-context.service';
 import { TenantTimeService } from '../../core/services/tenant-time.service';
 import { TenantConfigService } from '../../core/services/tenant-config.service';
+import { TenantContextService } from '../../core/services/tenant-context.service';
 import { MenuService } from '../../core/services/menu.service';
 import { LoginResponse } from '../../core/models/auth.model';
 import { NavGroup, NavItem, ResolvedMenu } from '../../core/navigation/nav-models';
@@ -55,6 +56,16 @@ export class ShellComponent implements OnInit, OnDestroy {
   private readonly sidebarPinnedStorageKey = 'stb_sidebar_pinned';
   private readonly enabledModules$ = new BehaviorSubject<string[]>([]);
   private latestMenu?: ResolvedMenu;
+  private readonly tenantContext = inject(TenantContextService);
+
+  /**
+   * Selected company ('all', an id, or ''). The routed page is keyed on it, so a company switch
+   * destroys and re-creates the open page: every module reloads its data for the new company
+   * through its normal ngOnInit, without a browser refresh. Route and query params are kept.
+   */
+  readonly companyKey$ = this.tenantContext.contextKey$;
+  /** Thin bar under the header while the re-created page loads the new company's data. */
+  readonly companySyncing$ = this.tenantContext.syncing$;
 
   menu$!: Observable<ResolvedMenu>;
   currentUser$: AuthService['currentUser$'];
@@ -198,6 +209,19 @@ export class ShellComponent implements OnInit, OnDestroy {
     // The server says when a company's subscription changed; the banner and locks follow at once.
     this.entitlementSub = this.notificationService.entitlementsChanged.subscribe(() => {
       this.entitlements.refresh().subscribe();
+    });
+
+    // SG-06: when the company changes, reload branding (timezone/currency/enabled modules) so the
+    // shell menu, timezone clock and subscription banner follow the selected company.
+    this.tenantContext.companyChanged$.subscribe(() => {
+      this.tenantConfig.loadBranding(true).subscribe(b => {
+        if (b?.enabledModules?.length) {
+          this.enabledModules$.next(b.enabledModules);
+        }
+        this.refreshAiAssistantGate(b?.enabledModules ?? []);
+        this.localTime.setCompanyTimeZone(b?.timeZone);
+        this.tenantTime.setCompanyTimeZone(b?.effectiveTimeZone ?? b?.timeZone);
+      });
     });
 
     this.sessionSub = this.auth.currentUser$.subscribe(user => {

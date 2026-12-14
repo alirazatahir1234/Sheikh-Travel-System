@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging;
+using SheikhTravelSystem.Application.Common;
 using SheikhTravelSystem.Application.Common.Interfaces;
 using SheikhTravelSystem.Application.Common.Security;
 
@@ -49,6 +50,32 @@ public class NotificationHub(IUserPresenceService presence) : Hub
     {
         if (TryGetIdentity(out _, out var userId))
             await presence.SetBrowserOnlineAsync(userId, true);
+    }
+
+    /// <summary>
+    /// SG-06: a Super Admin switching companies joins the new company's notification groups and
+    /// leaves the old ones, so the inbox and badge follow the selected company.
+    /// </summary>
+    public async Task SwitchCompanyGroups(int tenantId, int? leaveTenantId)
+    {
+        if (!PlatformPermissionClaims.CanSwitchTenant(Context.User))
+            throw new HubException("Only platform operators can switch company notifications.");
+        if (!TryGetIdentity(out _, out var userId))
+            throw new HubException("Identity required.");
+        if (tenantId <= 0)
+            throw new HubException("Tenant ID is required.");
+
+        if (leaveTenantId is > 0 && leaveTenantId.Value != tenantId)
+        {
+            await Groups.RemoveFromGroupAsync(Context.ConnectionId, UserGroup(leaveTenantId.Value, userId));
+            await Groups.RemoveFromGroupAsync(Context.ConnectionId, TenantGroup(leaveTenantId.Value));
+            await Groups.RemoveFromGroupAsync(Context.ConnectionId, DispatcherGroup(leaveTenantId.Value));
+        }
+
+        await Groups.AddToGroupAsync(Context.ConnectionId, UserGroup(tenantId, userId));
+        await Groups.AddToGroupAsync(Context.ConnectionId, TenantGroup(tenantId));
+        if (IsDispatcherOrAdmin())
+            await Groups.AddToGroupAsync(Context.ConnectionId, DispatcherGroup(tenantId));
     }
 
     private bool TryGetIdentity(out int tenantId, out int userId)

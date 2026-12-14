@@ -1,7 +1,8 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { COMPANY_INDEPENDENT } from './tenant-context.service';
 import {
   Branch,
   BranchPayload,
@@ -78,7 +79,10 @@ export class PlatformService {
 
   /** Includes Suspended / Expired / Deactivated for renew and inspect workflows (SG-11). */
   getSwitchableTenants(): Observable<SwitchableTenant[]> {
-    return this.http.get<SwitchableTenant[]>(`${this.base}/tenants/switchable`);
+    // The company list itself is not company data — never cancel it on a switch.
+    return this.http.get<SwitchableTenant[]>(`${this.base}/tenants/switchable`, {
+      context: new HttpContext().set(COMPANY_INDEPENDENT, true)
+    });
   }
 
   getTenantById(id: number): Observable<TenantDetail> {

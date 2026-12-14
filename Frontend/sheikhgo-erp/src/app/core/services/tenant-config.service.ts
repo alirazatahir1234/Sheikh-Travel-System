@@ -1,8 +1,9 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, of } from 'rxjs';
 import { catchError, shareReplay, tap } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
+import { COMPANY_INDEPENDENT } from './tenant-context.service';
 import { persistTenantSlug, resolveTenantSlug } from '../utils/tenant-slug';
 
 export interface TenantBranding {
@@ -46,11 +47,18 @@ export class TenantConfigService {
   private readonly http = inject(HttpClient);
   private branding$?: Observable<TenantBranding | null>;
 
-  loadBranding(): Observable<TenantBranding | null> {
+  /**
+   * Load branding (timezone, enabled modules, slug). Cached with shareReplay so callers share the
+   * result. Pass `force = true` on a company switch to bust the cache and re-fetch.
+   */
+  loadBranding(force?: boolean): Observable<TenantBranding | null> {
+    if (force) this.branding$ = undefined;
     if (!this.branding$) {
       this.branding$ = this.http
         .get<TenantBranding>(`${environment.apiUrl}/tenants/branding`, {
-          headers: { 'X-Tenant-Slug': resolveTenantSlug(environment.tenantSlug) }
+          headers: { 'X-Tenant-Slug': resolveTenantSlug(environment.tenantSlug) },
+          // Cached for the session (shareReplay) — must not be cancelled by a company switch.
+          context: new HttpContext().set(COMPANY_INDEPENDENT, true)
         })
         .pipe(
           tap(b => {

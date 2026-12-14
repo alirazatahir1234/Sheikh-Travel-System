@@ -1,8 +1,9 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpErrorResponse, HttpHeaders, HttpParams } from '@angular/common/http';
 import { BehaviorSubject, Observable, forkJoin, of, throwError } from 'rxjs';
 import { map, catchError, switchMap } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
+import { TenantContextService } from './tenant-context.service';
 import { apiMessageOf } from '../interceptors/api-envelope.interceptor';
 import {
   VehicleLocation,
@@ -213,7 +214,11 @@ export class GpsTrackingService {
     private http: HttpClient,
     private vehicleService: VehicleService,
     private driverService: DriverService
-  ) {}
+  ) {
+    // SG-06: trip details are company-specific; clear the cache on a company switch so the
+    // rebuilt page never shows another company's trip data.
+    inject(TenantContextService).companyChanged$.subscribe(() => this.tripDetailCache.clear());
+  }
 
   /**
    * Live-map roster. Prefer GET /gps/live/fleet (GPS.View only) so FLEET_MANAGER / GPS operators

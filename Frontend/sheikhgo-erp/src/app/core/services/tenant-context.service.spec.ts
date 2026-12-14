@@ -67,4 +67,69 @@ describe('TenantContextService', () => {
     expect(service.currentTenantId).toBeNull();
     expect(localStorage.getItem('selectedTenantId')).toBeNull();
   });
+
+  describe('company switch stream (SG-06)', () => {
+    it('companyChanged$ fires once per switch, never on subscribe', () => {
+      service.selectTenantById(3);
+      const seen: string[] = [];
+      const sub = service.companyChanged$.subscribe(k => seen.push(k));
+      expect(seen).toEqual([]);
+
+      service.selectTenantById(4);
+      service.selectTenantById(4); // same company — no event
+      service.selectAll();
+      service.selectTenantById(9); // from All: one event, not an intermediate '' first
+
+      expect(seen).toEqual(['4', 'all', '9']);
+      sub.unsubscribe();
+    });
+
+    it('contextKey reflects the selection', () => {
+      service.selectAll();
+      expect(service.contextKey).toBe('all');
+      service.selectTenantById(12);
+      expect(service.contextKey).toBe('12');
+      service.clear();
+      expect(service.contextKey).toBe('');
+    });
+
+    it('syncing$ is true only while requests started after a switch are running', () => {
+      service.selectTenantById(1);
+      const states: boolean[] = [];
+      const sub = service.syncing$.subscribe(s => states.push(s));
+
+      const before = service.trackRequest(); // no switch yet in this window? first select opened it
+      before();
+      states.length = 0;
+
+      service.selectTenantById(2);
+      const a = service.trackRequest();
+      const b = service.trackRequest();
+      expect(states[states.length - 1]).toBeTrue();
+      a();
+      expect(states[states.length - 1]).toBeTrue();
+      b();
+      expect(states[states.length - 1]).toBeFalse();
+
+      // After the window closes, ordinary requests do not show the bar.
+      const later = service.trackRequest();
+      expect(states[states.length - 1]).toBeFalse();
+      later();
+      sub.unsubscribe();
+    });
+
+    it('a request from before a second switch cannot close the new sync window', () => {
+      service.selectTenantById(1);
+      const old = service.trackRequest();
+      service.selectTenantById(2);
+      const fresh = service.trackRequest();
+      let syncing = false;
+      const sub = service.syncing$.subscribe(s => (syncing = s));
+      old();
+      expect(syncing).toBeTrue();
+      fresh();
+      expect(syncing).toBeFalse();
+      sub.unsubscribe();
+    });
+  });
 });

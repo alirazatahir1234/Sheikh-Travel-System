@@ -1,4 +1,4 @@
-import { Injectable, inject, signal, computed, effect } from '@angular/core';
+import { Injectable, inject, signal, computed } from '@angular/core';
 import { Observable, forkJoin, of, catchError, tap, map } from 'rxjs';
 import { PlatformService } from '../../../core/services/platform.service';
 import { TenantContextService } from '../../../core/services/tenant-context.service';
@@ -296,12 +296,16 @@ export class OrganizationHierarchyService {
   readonly tenants = computed(() => this.tenantsCache());
 
   constructor() {
-    effect(() => {
-      const tenantId = this.tenantContext.currentTenantId;
-      if (tenantId) {
-        this.loadData(tenantId);
-      }
-    }, { allowSignalWrites: true });
+    // SG-06: the shell rebuilds the org-hierarchy page on a company switch, so a fresh page
+    // component runs loadData() in ngOnInit. This root service clears its cached org tree so the
+    // rebuilt page never sees the previous company's data. The old effect read a plain getter
+    // (currentTenantId) which never re-triggered — companyChanged$ is the correct reactive source.
+    this.tenantContext.companyChanged$.subscribe(() => {
+      this.rawOrgTree.set(null);
+      this.rawTenantDetail.set(null);
+      this.selectedBranchId.set(null);
+      this.selectedDepartmentId.set(null);
+    });
   }
 
   loadTenants(): Observable<BackendTenant[]> {

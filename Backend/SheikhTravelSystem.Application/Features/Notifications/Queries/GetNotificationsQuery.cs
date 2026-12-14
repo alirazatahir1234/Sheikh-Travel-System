@@ -100,13 +100,27 @@ public class GetUnreadNotificationCountQueryHandler(
     private static string CacheKey(int userId, string? channel) =>
         $"notifications:unread:{userId}:{channel ?? "inbox"}";
 
+    // The key stays per user so InvalidateUnreadCacheAsync(userId) still clears it, but the value
+    // records the company it was counted for: a platform operator who switches company must not
+    // be shown the previous company's count (SG-06). A different (or legacy, tenant-less) value is a miss.
+    internal static string CachedValue(int tenantId, int count) => $"t{tenantId}:{count}";
+
+    internal static bool TryReadCachedCount(string? cached, int tenantId, out int count)
+    {
+        count = 0;
+        if (string.IsNullOrEmpty(cached)) return false;
+        var prefix = $"t{tenantId}:";
+        return cached.StartsWith(prefix, StringComparison.Ordinal)
+            && int.TryParse(cached.AsSpan(prefix.Length), out count);
+    }
+
     public async Task<ApiResponse<int>> Handle(
         GetUnreadNotificationCountQuery request, CancellationToken cancellationToken)
     {
         try
         {
             var cached = await cache.GetStringAsync(CacheKey(request.UserId, request.Channel), cancellationToken);
-            if (int.TryParse(cached, out var cachedCount))
+            if (TryReadCachedCount(cached, request.TenantId, out var cachedCount))
                 return ApiResponse<int>.SuccessResponse(cachedCount);
         }
         catch (Exception) when (!cancellationToken.IsCancellationRequested)
@@ -121,7 +135,7 @@ public class GetUnreadNotificationCountQueryHandler(
         {
             await cache.SetStringAsync(
                 CacheKey(request.UserId, request.Channel),
-                count.ToString(),
+                CachedValue(request.TenantId, count),
                 new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(2) },
                 cancellationToken);
         }

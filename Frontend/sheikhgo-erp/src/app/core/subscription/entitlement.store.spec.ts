@@ -1,8 +1,10 @@
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { of, throwError, NEVER } from 'rxjs';
 import { BILLING_ROUTE, EntitlementStore, PAUSED_ROUTE, blockedLanding, isOpenWhileBlocked } from './entitlement.store';
 import { MyEntitlements } from './subscription.models';
 import { SubscriptionApiService } from './subscription-api.service';
+import { TenantContextService } from '../services/tenant-context.service';
+import { AuthService } from '../services/auth.service';
 
 function entitlements(overrides: Partial<MyEntitlements> = {}): MyEntitlements {
   return {
@@ -19,7 +21,13 @@ describe('EntitlementStore', () => {
   beforeEach(() => {
     sessionStorage.clear();
     api = jasmine.createSpyObj<SubscriptionApiService>('SubscriptionApiService', ['getMyEntitlements']);
-    TestBed.configureTestingModule({ providers: [{ provide: SubscriptionApiService, useValue: api }] });
+    const authStub = { hasPermission: () => false, getToken: () => null, isLoggedIn: () => false } as unknown as AuthService;
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: SubscriptionApiService, useValue: api },
+        { provide: AuthService, useValue: authStub }
+      ]
+    });
     store = TestBed.inject(EntitlementStore);
   });
 

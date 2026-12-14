@@ -282,7 +282,10 @@
 
     <main class="stb-content" #mainContent>
       <sgs-subscription-banner *ngIf="!isDriverUser"></sgs-subscription-banner>
-      <router-outlet></router-outlet>
+      <div class="stb-company-sync" *ngIf="companySyncing$ | async" role="progressbar" aria-label="Loading the selected company's data"></div>
+      @for (companyKey of [(companyKey$ | async) ?? '']; track companyKey) {
+        <router-outlet></router-outlet>
+      }
     </main>
   </section>
 

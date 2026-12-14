@@ -1,9 +1,10 @@
-import { Injectable, NgZone, OnDestroy } from '@angular/core';
+import { Injectable, NgZone, OnDestroy, Optional } from '@angular/core';
 import * as signalR from '@microsoft/signalr';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { signalRLogging } from '../utils/signalr-logging';
 import { AuthService } from './auth.service';
+import { TenantContextService } from './tenant-context.service';
 import { PositionDto, SosAlertPayload } from '../models/gps-tracking.model';
 
 export type GpsConnectionState = 'connected' | 'reconnecting' | 'disconnected';
@@ -32,10 +33,30 @@ export class GpsRealtimeService implements OnDestroy {
   readonly sosAlerts$ = this.sos$.asObservable();
   readonly connectionState$ = this.connectionState.asObservable();
 
+  private lastHubTenantId: number | null = null;
+
   constructor(
     private auth: AuthService,
-    private ngZone: NgZone
-  ) {}
+    private ngZone: NgZone,
+    @Optional() tenantContext?: TenantContextService
+  ) {
+    tenantContext?.companyChanged$.subscribe(() => {
+      void this.switchCompanyDispatchers(tenantContext!);
+    });
+  }
+
+  private async switchCompanyDispatchers(ctx: TenantContextService): Promise<void> {
+    const newTenant = ctx.currentTenantId;
+    const oldTenant = this.lastHubTenantId;
+    this.lastHubTenantId = newTenant;
+    if (!this.hub || this.hub.state !== signalR.HubConnectionState.Connected) return;
+    if (!this.inDispatcherGroup || newTenant == null) return;
+    try {
+      await this.hub.invoke('JoinCompanyDispatchers', newTenant, oldTenant ?? null);
+    } catch {
+      // best-effort; reconnect handler will rejoin
+    }
+  }
 
   async connect(options?: GpsRealtimeConnectOptions): Promise<void> {
     const asDispatcher = options?.asDispatcher !== false;

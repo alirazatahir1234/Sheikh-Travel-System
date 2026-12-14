@@ -1,8 +1,9 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Observable, of } from 'rxjs';
 import { catchError, map, shareReplay } from 'rxjs/operators';
 import { environment } from '../../../../environments/environment';
+import { COMPANY_INDEPENDENT } from '../../../core/services/tenant-context.service';
 import { SETTINGS_CATEGORIES_FALLBACK } from '../config/settings-categories';
 import { SettingsCategory, SettingsValues } from '../models/settings.model';
 
@@ -14,7 +15,10 @@ export class SettingsService {
 
   getCategories(): Observable<SettingsCategory[]> {
     if (!this.categories$) {
-      this.categories$ = this.http.get<unknown>(`${this.base}/categories`).pipe(
+      this.categories$ = this.http.get<unknown>(`${this.base}/categories`, {
+        // Cached for the session (shareReplay) — must not be cancelled by a company switch.
+        context: new HttpContext().set(COMPANY_INDEPENDENT, true)
+      }).pipe(
         map(raw => this.normalizeCategories(raw)),
         catchError(() => of([...SETTINGS_CATEGORIES_FALLBACK])),
         shareReplay({ bufferSize: 1, refCount: false })
