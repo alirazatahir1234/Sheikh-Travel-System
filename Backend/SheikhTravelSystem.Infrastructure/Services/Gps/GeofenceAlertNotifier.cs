@@ -21,11 +21,8 @@ public sealed class GeofenceAlertNotifier(
         // parking_geofence_exit alert with its full escalation tier. Suppressing here keeps
         // the customer from getting two SMS with different wording for the same breach.
         // Unarmed vehicles continue to produce the ERP geofence notification as before.
-        if (await notificationRouter.ShouldSuppressErpAsync(
-                connection, notice.TenantId, notice.VehicleId, notice.EventType, cancellationToken))
-        {
-            return;
-        }
+        var guardianSuppressed = await notificationRouter.ShouldSuppressErpAsync(
+                connection, notice.TenantId, notice.VehicleId, notice.EventType, cancellationToken);
 
         var notifyChannels = await connection.ExecuteScalarAsync<string?>(new CommandDefinition(
             "SELECT NotifyChannels FROM Geofences WHERE Id = @GeofenceId AND TenantId = @TenantId AND IsDeleted = 0",
@@ -33,7 +30,12 @@ public sealed class GeofenceAlertNotifier(
             cancellationToken: cancellationToken));
 
         var chosen = GeofenceNotifyChannels.Parse(notifyChannels);
-        var channels = GeofenceNotifyChannels.ResolveDelivery(chosen, notice.DefaultChannels);
+        // Guardian handles bell/push for armed vehicles; SMS still goes through the ERP pipeline.
+        var channels = guardianSuppressed
+            ? chosen.Contains(NotificationChannels.Sms)
+                ? [NotificationChannels.Sms]
+                : []
+            : GeofenceNotifyChannels.ResolveDelivery(chosen, notice.DefaultChannels);
 
         // Chosen users plus members of chosen roles, active and in this tenant only.
         var recipients = (await connection.QueryAsync<int>(new CommandDefinition(

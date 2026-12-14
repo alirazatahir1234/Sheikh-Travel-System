@@ -132,10 +132,10 @@ positions does not send a burst of late SMS:
 ### Vehicles armed in Guardian AI
 
 For `ignition_on`, `geofence_exit` and `vehicle_offline` on a vehicle that is armed in Guardian with
-that Guardian alert on, the normal notification is not sent: Guardian sends its own. Guardian sends
-an SMS only when its risk score is above 60. So an armed vehicle can show an ignition alert in
-Guardian without any SMS. Power cut, tow and tamper are always sent by the normal pipeline, so an
-armed vehicle can get two SMS for those (one from each pipeline).
+that Guardian alert on, the in-app/push/browser notification is suppressed (Guardian sends its own
+tiered alert). **SMS is still sent by the normal ERP pipeline** so the vehicle owner always receives
+an SMS regardless of Guardian's risk score. Power cut, tow and tamper are always sent by the normal
+pipeline in full (all channels).
 
 ## Caps
 
