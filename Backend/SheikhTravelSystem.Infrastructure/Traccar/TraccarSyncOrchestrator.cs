@@ -198,77 +198,96 @@ public sealed class TraccarSyncOrchestrator(
             var dbFactory = scope.ServiceProvider.GetRequiredService<IDbConnectionFactory>();
             using var connection = dbFactory.CreateConnection();
 
-            int imported = 0, updated = 0, skipped = 0;
+            int imported = 0, updated = 0, skipped = 0, failed = 0;
 
             foreach (var td in traccarDevices)
             {
-                var isActive = !td.Disabled;
-                var lastSeen = td.LastUpdate?.ToUniversalTime();
-
-                // Match by IMEI/UniqueId only — phone/SIM must never be required for identity.
-                var existing = await connection.QuerySingleOrDefaultAsync<(int Id, int? TraccarDeviceId)>(
-                    new CommandDefinition(
-                        "SELECT Id, TraccarDeviceId FROM GpsDevices WHERE UniqueId = @UniqueId AND IsDeleted = 0",
-                        new { td.UniqueId },
-                        cancellationToken: ct));
-
-                var phone = string.IsNullOrWhiteSpace(td.Phone) ? null : td.Phone.Trim();
-
-                if (existing.Id == 0)
+                try
                 {
-                    // Claim Traccar id before insert so two rows never share it (position sync key).
-                    await ClearTraccarDeviceIdFromOthersAsync(connection, td.Id, keepGpsDeviceId: null, ct);
+                    var isActive = !td.Disabled;
+                    var lastSeen = td.LastUpdate?.ToUniversalTime();
 
-                    await connection.ExecuteAsync(new CommandDefinition("""
-                        INSERT INTO GpsDevices (UniqueId, Name, TraccarDeviceId, Phone, IsActive, LastSeenAt, CreatedAt, IsDeleted)
-                        VALUES (@UniqueId, @Name, @TraccarDeviceId, @Phone, @IsActive, @LastSeenAt, GETUTCDATE(), 0)
-                        """,
-                        new { td.UniqueId, td.Name, TraccarDeviceId = td.Id, Phone = phone, IsActive = isActive, LastSeenAt = lastSeen },
-                        cancellationToken: ct));
-                    imported++;
+                    // Match by IMEI/UniqueId only — phone/SIM must never be required for identity.
+                    // More than one active row may carry the IMEI (tracker re-registered under another
+                    // company); pick one instead of throwing, which used to abort the whole run.
+                    var imeiRows = (await connection.QueryAsync<TraccarDeviceLinkResolver.ImeiRow>(
+                        new CommandDefinition(
+                            "SELECT Id AS GpsDeviceId, TraccarDeviceId, VehicleId, LastSeenAt FROM GpsDevices WHERE UniqueId = @UniqueId AND IsDeleted = 0",
+                            new { td.UniqueId },
+                            cancellationToken: ct))).ToList();
+                    var existing = TraccarDeviceLinkResolver.PreferForImei(td.Id, imeiRows);
+                    if (imeiRows.Count > 1)
+                    {
+                        logger.LogWarning(
+                            "Traccar device sync: IMEI {UniqueId} is active on {Count} GpsDevices rows ({Ids}); syncing Traccar device {TraccarDeviceId} to GpsDevice {GpsDeviceId}",
+                            td.UniqueId, imeiRows.Count, string.Join(",", imeiRows.Select(r => r.GpsDeviceId)), td.Id, existing!.Value.GpsDeviceId);
+                    }
+
+                    var phone = string.IsNullOrWhiteSpace(td.Phone) ? null : td.Phone.Trim();
+
+                    if (existing is null)
+                    {
+                        // Claim Traccar id before insert so two rows never share it (position sync key).
+                        await ClearTraccarDeviceIdFromOthersAsync(connection, td.Id, keepGpsDeviceId: null, ct);
+
+                        await connection.ExecuteAsync(new CommandDefinition("""
+                            INSERT INTO GpsDevices (UniqueId, Name, TraccarDeviceId, Phone, IsActive, LastSeenAt, CreatedAt, IsDeleted)
+                            VALUES (@UniqueId, @Name, @TraccarDeviceId, @Phone, @IsActive, @LastSeenAt, GETUTCDATE(), 0)
+                            """,
+                            new { td.UniqueId, td.Name, TraccarDeviceId = td.Id, Phone = phone, IsActive = isActive, LastSeenAt = lastSeen },
+                            cancellationToken: ct));
+                        imported++;
+                    }
+                    else if (existing.Value.TraccarDeviceId != td.Id)
+                    {
+                        await ClearTraccarDeviceIdFromOthersAsync(connection, td.Id, existing.Value.GpsDeviceId, ct);
+
+                        await connection.ExecuteAsync(new CommandDefinition("""
+                            UPDATE GpsDevices SET TraccarDeviceId = @TraccarDeviceId, Name = @Name, IsActive = @IsActive,
+                                LastSeenAt = COALESCE(@LastSeenAt, LastSeenAt),
+                                Phone = CASE
+                                    WHEN @Phone IS NOT NULL
+                                         AND (Phone IS NULL OR LTRIM(RTRIM(Phone)) = N'')
+                                         AND (SimNumber IS NULL OR LTRIM(RTRIM(SimNumber)) = N'')
+                                    THEN @Phone ELSE Phone END,
+                                UpdatedAt = GETUTCDATE()
+                            WHERE Id = @Id
+                            """,
+                            new { TraccarDeviceId = td.Id, Name = td.Name, Phone = phone, IsActive = isActive, LastSeenAt = lastSeen, Id = existing.Value.GpsDeviceId },
+                            cancellationToken: ct));
+                        updated++;
+                    }
+                    else
+                    {
+                        // Same Traccar id already linked — still clear any accidental duplicate holders.
+                        await ClearTraccarDeviceIdFromOthersAsync(connection, td.Id, existing.Value.GpsDeviceId, ct);
+
+                        await connection.ExecuteAsync(new CommandDefinition("""
+                            UPDATE GpsDevices SET Name = @Name, IsActive = @IsActive,
+                                LastSeenAt = COALESCE(@LastSeenAt, LastSeenAt),
+                                Phone = CASE
+                                    WHEN @Phone IS NOT NULL
+                                         AND (Phone IS NULL OR LTRIM(RTRIM(Phone)) = N'')
+                                         AND (SimNumber IS NULL OR LTRIM(RTRIM(SimNumber)) = N'')
+                                    THEN @Phone ELSE Phone END,
+                                UpdatedAt = GETUTCDATE()
+                            WHERE Id = @Id
+                            """,
+                            new { Name = td.Name, Phone = phone, IsActive = isActive, LastSeenAt = lastSeen, Id = existing.Value.GpsDeviceId },
+                            cancellationToken: ct));
+                        skipped++;
+                    }
                 }
-                else if (existing.TraccarDeviceId != td.Id)
+                catch (Exception ex) when (ex is not OperationCanceledException)
                 {
-                    await ClearTraccarDeviceIdFromOthersAsync(connection, td.Id, existing.Id, ct);
-
-                    await connection.ExecuteAsync(new CommandDefinition("""
-                        UPDATE GpsDevices SET TraccarDeviceId = @TraccarDeviceId, Name = @Name, IsActive = @IsActive,
-                            LastSeenAt = COALESCE(@LastSeenAt, LastSeenAt),
-                            Phone = CASE
-                                WHEN @Phone IS NOT NULL
-                                     AND (Phone IS NULL OR LTRIM(RTRIM(Phone)) = N'')
-                                     AND (SimNumber IS NULL OR LTRIM(RTRIM(SimNumber)) = N'')
-                                THEN @Phone ELSE Phone END,
-                            UpdatedAt = GETUTCDATE()
-                        WHERE Id = @Id
-                        """,
-                        new { TraccarDeviceId = td.Id, Name = td.Name, Phone = phone, IsActive = isActive, LastSeenAt = lastSeen, Id = existing.Id },
-                        cancellationToken: ct));
-                    updated++;
-                }
-                else
-                {
-                    // Same Traccar id already linked — still clear any accidental duplicate holders.
-                    await ClearTraccarDeviceIdFromOthersAsync(connection, td.Id, existing.Id, ct);
-
-                    await connection.ExecuteAsync(new CommandDefinition("""
-                        UPDATE GpsDevices SET Name = @Name, IsActive = @IsActive,
-                            LastSeenAt = COALESCE(@LastSeenAt, LastSeenAt),
-                            Phone = CASE
-                                WHEN @Phone IS NOT NULL
-                                     AND (Phone IS NULL OR LTRIM(RTRIM(Phone)) = N'')
-                                     AND (SimNumber IS NULL OR LTRIM(RTRIM(SimNumber)) = N'')
-                                THEN @Phone ELSE Phone END,
-                            UpdatedAt = GETUTCDATE()
-                        WHERE Id = @Id
-                        """,
-                        new { Name = td.Name, Phone = phone, IsActive = isActive, LastSeenAt = lastSeen, Id = existing.Id },
-                        cancellationToken: ct));
-                    skipped++;
+                    // One bad device must not stop the others from syncing.
+                    failed++;
+                    logger.LogWarning(ex, "Traccar device sync failed for Traccar device {TraccarDeviceId} (IMEI {UniqueId})", td.Id, td.UniqueId);
                 }
             }
 
-            var result = SingleJob("devices", traccarDevices.Count, imported, updated, skipped);
+            var result = SingleJob("devices", traccarDevices.Count, imported, updated, skipped,
+                failed == 0 ? null : $"{failed} device(s) failed to sync; see log.");
             syncState.RecordJobComplete("devices", result.Jobs[0]);
             logger.LogDebug("Traccar device sync: imported {Imported}, updated {Updated}, skipped {Skipped}",
                 imported, updated, skipped);
