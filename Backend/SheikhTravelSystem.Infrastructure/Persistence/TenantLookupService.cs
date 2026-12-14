@@ -32,12 +32,12 @@ public sealed class TenantLookupService(IDbConnectionFactory dbFactory) : ITenan
         using var connection = dbFactory.CreateConnection();
         var found = await connection.ExecuteScalarAsync<int?>(
             new CommandDefinition(
-                // SG-06: a deleted company is no longer switchable. Deactivated stays viewable
-                // so a Super Admin can reactivate it; suspension is a separate branch.
+                // Tenants has no IsDeleted column (see f88a4c72): filtering on it throws, the
+                // middleware fails closed, and every request carrying X-Tenant-Id answers 403.
                 """
                 SELECT TOP 1 1
                 FROM Tenants
-                WHERE Id = @TenantId AND IsDeleted = 0
+                WHERE Id = @TenantId
                 """,
                 new { TenantId = tenantId },
                 cancellationToken: cancellationToken));
