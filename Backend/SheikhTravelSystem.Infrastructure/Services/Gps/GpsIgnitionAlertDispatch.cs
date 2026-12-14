@@ -72,18 +72,24 @@ public static class GpsIgnitionAlertDispatch
         // ERP SMS from firing alongside Guardian's. ignition_off always continues (Guardian
         // uses it only to schedule auto-arm, never to notify). The parameter is optional so
         // other callers of this static helper keep working until they wire the router too.
-        if (router is not null
+        var guardianSuppressed = router is not null
             && await router.ShouldSuppressErpAsync(
-                connection, vehicle.TenantId.Value, vehicleId, eventType, cancellationToken))
-        {
-            return;
-        }
+                connection, vehicle.TenantId.Value, vehicleId, eventType, cancellationToken);
 
         var label = !string.IsNullOrWhiteSpace(vehicle.PlateNumber)
             ? vehicle.PlateNumber.Trim()
             : !string.IsNullOrWhiteSpace(vehicle.Name)
                 ? vehicle.Name.Trim()
                 : $"#{vehicleId}";
+
+        // Guardian handles bell/push for armed vehicles; SMS still goes through the ERP pipeline.
+        var channels = guardianSuppressed
+            ? [NotificationChannels.Sms]
+            : new[]
+            {
+                NotificationChannels.InApp, NotificationChannels.Browser,
+                NotificationChannels.Push, NotificationChannels.Sms
+            };
 
         await decisionEngine.DispatchIfAllowedAsync(new NotificationDecisionRequest(
             eventType,
@@ -96,11 +102,7 @@ public static class GpsIgnitionAlertDispatch
             AlertEventId: alertId,
             TenantId: vehicle.TenantId,
             SuggestedPriority: 3,
-            RequestedChannels:
-            [
-                NotificationChannels.InApp, NotificationChannels.Browser,
-                NotificationChannels.Push, NotificationChannels.Sms
-            ],
+            RequestedChannels: channels,
             VehicleId: vehicleId,
             SmsEvent: ignitionOn ? "Ignition ON" : "Ignition OFF",
             EventTimeUtc: eventTimeUtc), cancellationToken);
