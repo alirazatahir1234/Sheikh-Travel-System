@@ -202,6 +202,17 @@
               <input id="tenant-org-name" class="cc-input" type="text" formControlName="name" />
               <span class="cc-error" *ngIf="form.get('name')?.hasError('required') && form.get('name')?.touched">Name is required</span>
             </div>
+            <div class="cc-grid cc-grid--2">
+              <div class="cc-field">
+                <label for="tenant-legal-name">Legal Name</label>
+                <input id="tenant-legal-name" class="cc-input" type="text" formControlName="legalName" maxlength="200"
+                  placeholder="The registered name, if it differs" />
+              </div>
+              <div class="cc-field">
+                <label for="tenant-trade-license">Trade Licence No.</label>
+                <input id="tenant-trade-license" class="cc-input" type="text" formControlName="tradeLicenseNumber" maxlength="100" />
+              </div>
+            </div>
             <div class="cc-grid cc-grid--4">
               <div class="cc-field">
                 <label>Company Code</label>
@@ -236,6 +247,14 @@
                   <p>Inactive companies cannot sign in or access the platform.</p>
                 </div>
                 <mat-slide-toggle formControlName="isActive" color="primary"></mat-slide-toggle>
+              </div>
+            </div>
+            <div class="cc-grid">
+              <div class="cc-field">
+                <label for="tenant-internal-notes">Internal Notes (platform staff only)</label>
+                <textarea id="tenant-internal-notes" class="cc-input cc-textarea" rows="3" formControlName="internalNotes"
+                  [attr.maxlength]="internalNotesMax"></textarea>
+                <p class="cc-hint">The company never sees these notes.</p>
               </div>
             </div>
           </section>
@@ -346,7 +365,7 @@
                 <p>Company website, support email and regional defaults</p>
               </div>
             </div>
-            <div class="cc-grid cc-grid--2">
+            <div class="cc-grid cc-grid--3">
               <div class="cc-field">
                 <label for="tenant-website">Website</label>
                 <input id="tenant-website" class="cc-input" type="url" formControlName="website" placeholder="https://www.example.com" />
@@ -354,6 +373,15 @@
               <div class="cc-field">
                 <label for="tenant-support-email">Support Email</label>
                 <input id="tenant-support-email" class="cc-input" type="email" formControlName="supportEmail" />
+              </div>
+              <div class="cc-field">
+                <label for="tenant-company-phone">Company Phone</label>
+                <input id="tenant-company-phone" class="cc-input" type="tel" inputmode="numeric" formControlName="companyPhone"
+                  maxlength="20" placeholder="923001234567" />
+                <span class="cc-error" id="company-phone-error" *ngIf="form.get('companyPhone')?.hasError('pattern')">
+                  7 to 20 digits, without spaces or symbols
+                </span>
+                <p class="cc-hint">The company sees and can change this under Settings → General.</p>
               </div>
             </div>
             <div class="cc-grid cc-grid--4">

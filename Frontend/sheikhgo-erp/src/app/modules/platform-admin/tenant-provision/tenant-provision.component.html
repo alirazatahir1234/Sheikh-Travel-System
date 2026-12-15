@@ -73,6 +73,32 @@
             <span class="profile-hint">Auto-generated if empty</span>
           </div>
 
+          <div class="profile-field">
+            <label class="profile-label" for="tenant-legal-name">Legal Name</label>
+            <input
+              id="tenant-legal-name"
+              class="stb-input"
+              type="text"
+              formControlName="legalName"
+              maxlength="200"
+              placeholder="e.g. Sheikh Travel (Pvt) Ltd"
+              autocomplete="off" />
+            <span class="profile-hint">The registered name, if it differs from the company name</span>
+          </div>
+
+          <div class="profile-field">
+            <label class="profile-label" for="tenant-trade-license">Trade Licence No.</label>
+            <input
+              id="tenant-trade-license"
+              class="stb-input"
+              type="text"
+              formControlName="tradeLicenseNumber"
+              maxlength="100"
+              placeholder="Licence or registration number"
+              autocomplete="off" />
+            <span class="profile-hint profile-hint--spacer" aria-hidden="true">&nbsp;</span>
+          </div>
+
           <ui-select
             class="profile-select"
             label="Tenant Type"
@@ -103,6 +129,18 @@
             </div>
             <span class="stb-error" *ngIf="profileGroup.get('slug')?.hasError('required') && profileGroup.get('slug')?.touched">Required</span>
             <span class="stb-error" *ngIf="profileGroup.get('slug')?.hasError('pattern') && profileGroup.get('slug')?.touched">Lowercase letters, numbers, and hyphens only</span>
+            <span class="stb-error" id="slug-taken" role="alert" *ngIf="profileGroup.get('slug')?.hasError('taken')">
+              Already taken by another company. Choose a different slug.
+            </span>
+            <span class="profile-hint slug-status" id="slug-status" aria-live="polite" [ngSwitch]="slugState">
+              <ng-container *ngSwitchCase="'checking'">Checking availability…</ng-container>
+              <span *ngSwitchCase="'available'" class="slug-status__ok">
+                <mat-icon aria-hidden="true">check_circle</mat-icon> Available
+              </span>
+              <ng-container *ngSwitchCase="'unknown'">
+                Availability could not be checked. It is checked again when you create the company.
+              </ng-container>
+            </span>
           </div>
 
           <ui-select
@@ -111,6 +149,20 @@
             formControlName="storageModel"
             [options]="storageModelOptions"
             placeholder="Select storage model" />
+
+          <div class="profile-field profile-field--full">
+            <label class="profile-label" for="tenant-internal-notes">
+              Internal Notes <span class="field-optional">(platform staff only)</span>
+            </label>
+            <textarea
+              id="tenant-internal-notes"
+              class="stb-textarea"
+              rows="3"
+              formControlName="internalNotes"
+              [attr.maxlength]="internalNotesMax"
+              placeholder="e.g. referred by, agreed terms, who to call"></textarea>
+            <span class="profile-hint">The company never sees these notes.</span>
+          </div>
         </div>
       </mat-card>
 
@@ -371,7 +423,7 @@
             placeholder="Select timezone" />
         </div>
 
-        <div class="field-row branding-text-fields">
+        <div class="field-row field-row--3 branding-text-fields">
           <div class="stb-field">
             <label for="tenant-website">Company Website</label>
             <input
@@ -397,6 +449,24 @@
               class="stb-error"
               *ngIf="brandingGroup.get('supportEmail')?.hasError('email') && brandingGroup.get('supportEmail')?.touched">
               Enter a valid email address
+            </span>
+          </div>
+          <div class="stb-field">
+            <label for="tenant-company-phone">Company Phone</label>
+            <input
+              id="tenant-company-phone"
+              class="stb-input"
+              type="tel"
+              inputmode="numeric"
+              formControlName="companyPhone"
+              maxlength="20"
+              placeholder="923001234567"
+              autocomplete="off" />
+            <span
+              class="stb-error"
+              id="company-phone-error"
+              *ngIf="brandingGroup.get('companyPhone')?.hasError('pattern') && brandingGroup.get('companyPhone')?.touched">
+              7 to 20 digits, without spaces or symbols
             </span>
           </div>
         </div>

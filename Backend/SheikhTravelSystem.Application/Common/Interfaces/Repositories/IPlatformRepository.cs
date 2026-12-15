@@ -71,6 +71,10 @@ public interface IPlatformRepository
     Task<TenantDetailDto?> GetTenantDetailRowAsync(int id, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<string>> GetTenantModuleCodesOrderedAsync(int tenantId, CancellationToken cancellationToken = default);
     Task<TenantAdminInfoDto?> GetTenantAdminInfoAsync(int tenantId, CancellationToken cancellationToken = default);
+    /// <summary>Platform scope: legal name, trade licence, phone and internal notes of one company.</summary>
+    Task<SheikhTravelSystem.Application.Features.Tenants.TenantCompanyRecord> GetTenantCompanyRecordAsync(int tenantId, CancellationToken cancellationToken = default);
+    /// <summary>Platform scope. Returns false when the company does not exist.</summary>
+    Task<bool> UpdateTenantCompanyRecordAsync(int tenantId, SheikhTravelSystem.Application.Features.Tenants.TenantCompanyRecord record, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<string>> GetLegacyModuleKeysAsync(int tenantId, CancellationToken cancellationToken = default);
     Task<int> ResetTenantAdminPasswordAsync(int tenantId, string passwordHash, CancellationToken cancellationToken = default);
     Task<TenantManagementStatsDto> GetTenantManagementStatsGlobalAsync(CancellationToken cancellationToken = default);

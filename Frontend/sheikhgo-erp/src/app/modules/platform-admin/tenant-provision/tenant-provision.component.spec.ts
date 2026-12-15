@@ -1,10 +1,10 @@
 import { NO_ERRORS_SCHEMA } from '@angular/core';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { Router } from '@angular/router';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { LookupService } from '../../../core/services/lookup.service';
 import { PlatformService } from '../../../core/services/platform.service';
 import { SubscriptionApiService } from '../../../core/subscription/subscription-api.service';
@@ -68,6 +68,7 @@ describe('TenantProvisionComponent', () => {
   let fixture: ComponentFixture<TenantProvisionComponent>;
   let component: TenantProvisionComponent;
   let provisionTenant: jasmine.Spy;
+  let checkSlug: jasmine.Spy;
   let navigate: jasmine.Spy;
   let toast: jasmine.SpyObj<UiToastService>;
 
@@ -78,6 +79,8 @@ describe('TenantProvisionComponent', () => {
   ): void {
     provisionTenant = jasmine.createSpy('provisionTenant')
       .and.returnValue(of({ tenantId: 1, adminInvitation: 'Sent' }));
+    checkSlug = jasmine.createSpy('checkTenantSlugAvailability')
+      .and.callFake((slug: string) => of({ slug, available: true }));
     navigate = jasmine.createSpy('navigate').and.returnValue(Promise.resolve(true));
     toast = jasmine.createSpyObj('UiToastService', ['error', 'success', 'warning']);
     TestBed.configureTestingModule({
@@ -85,7 +88,10 @@ describe('TenantProvisionComponent', () => {
       imports: [ReactiveFormsModule, MatCheckboxModule, MatSlideToggleModule, UiSelectComponent],
       schemas: [NO_ERRORS_SCHEMA],
       providers: [
-        { provide: PlatformService, useValue: { getModules: () => of(modules), provisionTenant } },
+        {
+          provide: PlatformService,
+          useValue: { getModules: () => of(modules), provisionTenant, checkTenantSlugAvailability: checkSlug }
+        },
         { provide: LookupService, useValue: lookup },
         { provide: SubscriptionApiService, useValue: { getCatalog: () => catalog } },
         { provide: Router, useValue: { navigate } },
@@ -503,5 +509,240 @@ describe('TenantProvisionComponent', () => {
       expect(component.activeModuleCount).toBe(before - 1);
       expect(component.selectedAlertTypeCount).toBe(0);
     });
+  });
+
+  describe('company record', () => {
+    function fillRequired(): void {
+      component.profileGroup.patchValue({ name: 'Gulf Fleet', slug: 'gulf-fleet' });
+      component.adminGroup.patchValue({ adminFullName: 'Test Admin', adminEmail: 'admin@example.com' });
+    }
+
+    it('sends the legal name, trade licence, phone and internal notes, trimmed', () => {
+      setup(workingLookup());
+      fillRequired();
+      component.profileGroup.patchValue({
+        legalName: '  Gulf Fleet (Pvt) Ltd ',
+        tradeLicenseNumber: ' TL-2291 ',
+        internalNotes: '  Referred by a partner.  '
+      });
+      component.brandingGroup.patchValue({ companyPhone: ' 923001234567 ' });
+
+      component.submit();
+
+      const payload = provisionTenant.calls.mostRecent().args[0];
+      expect(payload.legalName).toBe('Gulf Fleet (Pvt) Ltd');
+      expect(payload.tradeLicenseNumber).toBe('TL-2291');
+      expect(payload.companyPhone).toBe('923001234567');
+      expect(payload.internalNotes).toBe('Referred by a partner.');
+    });
+
+    it('leaves the record out when nothing was typed, and asks for none of it', () => {
+      setup(workingLookup());
+      fillRequired();
+
+      component.submit();
+
+      const payload = provisionTenant.calls.mostRecent().args[0];
+      for (const key of ['legalName', 'tradeLicenseNumber', 'companyPhone', 'internalNotes']) {
+        expect(payload[key]).withContext(key).toBeUndefined();
+      }
+      for (const id of ['tenant-legal-name', 'tenant-trade-license', 'tenant-company-phone', 'tenant-internal-notes']) {
+        expect(fixture.nativeElement.querySelector(`#${id}`)).withContext(id).toBeTruthy();
+        expect(fixture.nativeElement.querySelector(`label[for="${id}"] .req`)).withContext(id).toBeNull();
+      }
+    });
+
+    it('says who can read the internal notes', () => {
+      setup(workingLookup());
+
+      const field = (fixture.nativeElement.querySelector('#tenant-internal-notes') as HTMLElement).closest('.profile-field');
+      expect(field?.textContent).toContain('platform staff only');
+      expect(field?.textContent).toContain('The company never sees these notes.');
+    });
+
+    // The company's own Settings page takes digits only; any other shape would stop it saving.
+    for (const phone of ['+923001234567', '0300 1234567', '0300-1234567', '12345', '123456789012345678901']) {
+      it(`does not accept "${phone}" as the company phone`, () => {
+        setup(workingLookup());
+        fillRequired();
+        component.brandingGroup.patchValue({ companyPhone: phone });
+
+        component.submit();
+        fixture.detectChanges();
+
+        expect(provisionTenant).not.toHaveBeenCalled();
+        expect(fixture.nativeElement.querySelector('#company-phone-error')?.textContent)
+          .toContain('7 to 20 digits');
+      });
+    }
+  });
+
+  describe('slug availability', () => {
+    const slugControl = () => component.profileGroup.get('slug')!;
+    const text = (selector: string): string =>
+      (fixture.nativeElement.querySelector(selector)?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+    function typeSlug(slug: string): void {
+      slugControl().setValue(slug);
+      slugControl().markAsDirty();
+      fixture.detectChanges();
+    }
+
+    function settle(): void {
+      tick(400);
+      fixture.detectChanges();
+    }
+
+    function fillRest(): void {
+      component.profileGroup.patchValue({ name: 'Gulf Fleet' }, { emitEvent: false });
+      component.adminGroup.patchValue({ adminFullName: 'Test Admin', adminEmail: 'admin@example.com' });
+    }
+
+    it('says a free slug is available, a moment after the typing stops', fakeAsync(() => {
+      setup(workingLookup());
+
+      typeSlug('gulf-fleet');
+      expect(checkSlug).not.toHaveBeenCalled();
+      expect(text('#slug-status')).toBe('Checking availability…');
+
+      settle();
+
+      expect(checkSlug).toHaveBeenCalledOnceWith('gulf-fleet');
+      expect(text('#slug-status')).toContain('Available');
+      expect(slugControl().valid).toBeTrue();
+    }));
+
+    it('asks once for the slug the typing ended on, not for every keystroke', fakeAsync(() => {
+      setup(workingLookup());
+
+      typeSlug('g');
+      tick(100);
+      typeSlug('gu');
+      tick(100);
+      typeSlug('gulf');
+      settle();
+
+      expect(checkSlug).toHaveBeenCalledOnceWith('gulf');
+    }));
+
+    it('refuses a slug another company has, and does not create the company', fakeAsync(() => {
+      setup(workingLookup());
+      checkSlug.and.callFake((slug: string) => of({ slug, available: false }));
+      fillRest();
+
+      typeSlug('gulf-fleet');
+      settle();
+
+      expect(slugControl().hasError('taken')).toBeTrue();
+      expect(text('#slug-taken')).toContain('Already taken by another company');
+      expect(text('#slug-status')).toBe('');
+
+      component.submit();
+      expect(provisionTenant).not.toHaveBeenCalled();
+    }));
+
+    it('accepts the slug again once it is changed to a free one', fakeAsync(() => {
+      setup(workingLookup());
+      checkSlug.and.callFake((slug: string) => of({ slug, available: slug !== 'gulf-fleet' }));
+      fillRest();
+      typeSlug('gulf-fleet');
+      settle();
+      expect(slugControl().hasError('taken')).toBeTrue();
+
+      typeSlug('gulf-fleet-2');
+      expect(slugControl().hasError('taken')).toBeFalse();
+      settle();
+
+      expect(text('#slug-status')).toContain('Available');
+      component.submit();
+      expect(provisionTenant.calls.mostRecent().args[0].slug).toBe('gulf-fleet-2');
+    }));
+
+    it('checks a slug again when the user comes back to one that was taken', fakeAsync(() => {
+      setup(workingLookup());
+      checkSlug.and.callFake((slug: string) => of({ slug, available: slug !== 'gulf-fleet' }));
+      typeSlug('gulf-fleet');
+      settle();
+      typeSlug('gulf-fleet-2');
+      settle();
+
+      typeSlug('gulf-fleet');
+      settle();
+
+      expect(slugControl().hasError('taken')).toBeTrue();
+      expect(text('#slug-status')).toBe('');
+    }));
+
+    it('ignores an answer about a slug that is no longer in the field', fakeAsync(() => {
+      setup(workingLookup());
+      const answers: Subject<{ slug: string; available: boolean }>[] = [];
+      checkSlug.and.callFake(() => {
+        const answer = new Subject<{ slug: string; available: boolean }>();
+        answers.push(answer);
+        return answer;
+      });
+
+      typeSlug('gulf-fleet');
+      settle();
+      // Changed without telling the form's listeners, as the name field does when it fills the slug in.
+      slugControl().setValue('other-co', { emitEvent: false });
+      answers[0].next({ slug: 'gulf-fleet', available: false });
+      fixture.detectChanges();
+
+      expect(slugControl().hasError('taken')).toBeFalse();
+      expect(text('#slug-taken')).toBe('');
+    }));
+
+    it('does not hold the form up when the check cannot be made', fakeAsync(() => {
+      setup(workingLookup());
+      checkSlug.and.returnValue(throwError(() => new Error('offline')));
+      fillRest();
+
+      typeSlug('gulf-fleet');
+      settle();
+
+      expect(text('#slug-status')).toContain('Availability could not be checked');
+      expect(slugControl().valid).toBeTrue();
+      component.submit();
+      expect(provisionTenant).toHaveBeenCalledTimes(1);
+    }));
+
+    it('keeps checking after a check that failed', fakeAsync(() => {
+      setup(workingLookup());
+      checkSlug.and.returnValue(throwError(() => new Error('offline')));
+      typeSlug('gulf-fleet');
+      settle();
+
+      checkSlug.and.callFake((slug: string) => of({ slug, available: true }));
+      typeSlug('gulf-fleet-2');
+      settle();
+
+      expect(text('#slug-status')).toContain('Available');
+    }));
+
+    for (const slug of ['Gulf Fleet!', 'GulfFleet', ' gulf-fleet', '']) {
+      it(`does not ask about "${slug}", which the field itself rejects`, fakeAsync(() => {
+        setup(workingLookup());
+
+        typeSlug(slug);
+        settle();
+
+        expect(checkSlug).not.toHaveBeenCalled();
+        expect(text('#slug-status')).toBe('');
+        expect(slugControl().valid).toBeFalse();
+      }));
+    }
+
+    it('checks the slug that the company name filled in', fakeAsync(() => {
+      setup(workingLookup());
+      checkSlug.and.callFake((slug: string) => of({ slug, available: false }));
+
+      component.profileGroup.get('name')!.setValue('Gulf Fleet LLC');
+      settle();
+
+      expect(slugControl().value).toBe('gulf-fleet-llc');
+      expect(checkSlug).toHaveBeenCalledOnceWith('gulf-fleet-llc');
+      expect(text('#slug-taken')).toContain('Already taken by another company');
+    }));
   });
 });

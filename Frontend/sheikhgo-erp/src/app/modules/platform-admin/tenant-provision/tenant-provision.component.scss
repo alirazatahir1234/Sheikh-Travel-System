@@ -287,6 +287,25 @@
   }
 }
 
+.slug-status {
+  // No line is kept for it while there is nothing to say.
+  min-height: 0;
+
+  &__ok {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: #15803d;
+    font-weight: 600;
+
+    mat-icon {
+      width: 16px;
+      height: 16px;
+      font-size: 16px;
+    }
+  }
+}
+
 .profile-select {
   display: block;
   width: 100%;

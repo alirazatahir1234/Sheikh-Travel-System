@@ -437,7 +437,20 @@ public class GetTenantByIdQueryHandler(
                 await platformRepository.GetLegacyModuleKeysAsync(request.Id, cancellationToken)).ToList();
 
         var adminInfo = await platformRepository.GetTenantAdminInfoAsync(request.Id, cancellationToken);
-        var detail = row with { ModuleCodes = moduleCodes, AdminInfo = adminInfo };
+        // The record holds the notes of platform staff. The endpoint is platform-only already; this
+        // keeps them out even if the query is ever sent from somewhere a company can reach.
+        var record = platformScope.HasPermission(PlatformPermissions.TenantsView)
+            ? await platformRepository.GetTenantCompanyRecordAsync(request.Id, cancellationToken)
+            : new SheikhTravelSystem.Application.Features.Tenants.TenantCompanyRecord();
+        var detail = row with
+        {
+            ModuleCodes = moduleCodes,
+            AdminInfo = adminInfo,
+            LegalName = record.LegalName,
+            TradeLicenseNumber = record.TradeLicenseNumber,
+            CompanyPhone = record.CompanyPhone,
+            InternalNotes = record.InternalNotes
+        };
         return ApiResponse<TenantDetailDto>.SuccessResponse(detail);
     }
 }

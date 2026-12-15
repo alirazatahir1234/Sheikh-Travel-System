@@ -21,6 +21,12 @@ public class ProvisionTenantCommandValidator : AbstractValidator<ProvisionTenant
 
         RuleFor(x => x.Code).MaximumLength(50).When(x => !string.IsNullOrWhiteSpace(x.Code));
 
+        RuleFor(x => x.LegalName).MaximumLength(TenantCompanyRecord.LegalNameMaxLength);
+        RuleFor(x => x.TradeLicenseNumber).MaximumLength(TenantCompanyRecord.TradeLicenseNumberMaxLength);
+        RuleFor(x => x.CompanyPhone)
+            .Must(TenantCompanyRecord.IsValidCompanyPhone).WithMessage(TenantCompanyRecord.CompanyPhoneMessage);
+        RuleFor(x => x.InternalNotes).MaximumLength(TenantCompanyRecord.InternalNotesMaxLength);
+
         RuleFor(x => x.AdminFullName)
             .NotEmpty().WithMessage("Administrator full name is required.")
             .MaximumLength(200);

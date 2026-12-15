@@ -67,6 +67,13 @@ export interface TenantDetail extends Omit<Tenant, 'moduleCodes'> {
   currencyCode?: string | null;
   timeZone?: string | null;
   adminInfo?: TenantAdminInfo | null;
+  /** The company record: only platform staff receive these. */
+  legalName?: string | null;
+  tradeLicenseNumber?: string | null;
+  /** The company's own "Phone" setting (Settings → General), which its administrators can also change. */
+  companyPhone?: string | null;
+  /** Notes of platform staff. Never shown to the company. */
+  internalNotes?: string | null;
   /** Company aliases (optional; API may omit — id/name remain canonical). */
   companyId?: number;
   companyName?: string;
@@ -104,6 +111,34 @@ export interface CompanyHierarchyCounts {
   moduleCount: number;
   featureCount: number;
 }
+
+/** The company record (PUT /tenants/{id}/company-record). An empty value clears the field. */
+export interface UpdateTenantCompanyRecordPayload {
+  legalName: string | null;
+  tradeLicenseNumber: string | null;
+  companyPhone: string | null;
+  internalNotes: string | null;
+}
+
+export interface TenantSlugAvailability {
+  slug: string;
+  available: boolean;
+}
+
+/**
+ * The rule of the company's own Settings → General "Phone" field. A number saved in another shape
+ * would make that page refuse to save, so the platform forms hold to the same rule.
+ */
+export const COMPANY_PHONE_PATTERN = /^\d{7,20}$/;
+
+/** Empty is allowed; spaces around the number are ignored, as they are trimmed before saving. */
+export function isValidCompanyPhone(value: unknown): boolean {
+  const phone = String(value ?? '').trim();
+  return !phone || COMPANY_PHONE_PATTERN.test(phone);
+}
+export const COMPANY_LEGAL_NAME_MAX = 200;
+export const COMPANY_TRADE_LICENSE_MAX = 100;
+export const COMPANY_INTERNAL_NOTES_MAX = 2000;
 
 export interface UpdateTenantPayload {
   name: string;
@@ -397,6 +432,11 @@ export interface ProvisionTenantRequest {
   sendAdminInvitation?: boolean;
   adminFullName: string;
   code?: string;
+  legalName?: string;
+  tradeLicenseNumber?: string;
+  companyPhone?: string;
+  /** Notes of platform staff. Never shown to the company. */
+  internalNotes?: string;
   tenantType?: string;
   industryType?: string;
   storageModel?: string;

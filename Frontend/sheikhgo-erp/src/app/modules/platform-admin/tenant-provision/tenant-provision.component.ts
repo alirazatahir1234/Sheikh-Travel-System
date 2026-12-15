@@ -1,9 +1,10 @@
 import { Component, ElementRef, OnInit } from '@angular/core';
-import { FormBuilder, FormControl, FormGroup, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, FormControl, FormGroup, ValidationErrors, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
-import { forkJoin, of } from 'rxjs';
-import { catchError, distinctUntilChanged, skip, startWith } from 'rxjs/operators';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subject, forkJoin, of } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, map, skip, startWith, switchMap } from 'rxjs/operators';
 import { PlatformService } from '../../../core/services/platform.service';
 import { LookupService } from '../../../core/services/lookup.service';
 import { SubscriptionApiService } from '../../../core/subscription/subscription-api.service';
@@ -13,6 +14,9 @@ import { apiErrorMessage } from '../../../core/utils/api-error.util';
 import {
   ALERTS_MODULE_CODE,
   BRANCH_CURRENCIES,
+  COMPANY_INTERNAL_NOTES_MAX,
+  COMPANY_LEGAL_NAME_MAX,
+  COMPANY_TRADE_LICENSE_MAX,
   DEFAULT_BILLING_CYCLE,
   DEFAULT_COUNTRY,
   DEFAULT_CURRENCY,
@@ -29,6 +33,7 @@ import {
   TenantModuleDefinition,
   applyPlanDefaults,
   isAlertTypeModule,
+  isValidCompanyPhone,
   subscriptionPeriodEnd,
   tenantPlanMeta,
   toIsoDate
@@ -42,6 +47,15 @@ type SectionKey = 'profile' | 'plan' | 'admin' | 'branding' | 'security' | 'orga
 
 /** How the first administrator gets in: a link by email to set their own password, or a password typed here. */
 type AdminAccess = 'invitation' | 'password';
+
+/**
+ * What is known about the typed slug. `unknown` means the check could not be made: the form is not
+ * held up for it, because creating the company checks the slug again.
+ */
+type SlugState = 'idle' | 'checking' | 'available' | 'taken' | 'unknown';
+
+const SLUG_PATTERN = /^[a-z0-9-]+$/;
+const SLUG_CHECK_DELAY_MS = 400;
 
 /** Country → default currency, used until the country list has loaded and when it cannot be loaded. */
 const FALLBACK_COUNTRY_CURRENCIES: Record<string, string> = {
@@ -98,6 +112,11 @@ export class TenantProvisionComponent implements OnInit {
   /** The alert types sit folded under Fleet Alerts until the operator wants to pick them one by one. */
   alertTypesOpen = false;
   hideAdminPassword = true;
+  slugState: SlugState = 'idle';
+  readonly internalNotesMax = COMPANY_INTERNAL_NOTES_MAX;
+  /** The last slug the API reported as in use; the slug field is invalid while it still holds it. */
+  private takenSlug: string | null = null;
+  private readonly slugChecks = new Subject<string>();
 
   readonly planTiers = TENANT_PLAN_TIERS;
   readonly planDefinitions = PLAN_DEFINITIONS;
@@ -150,10 +169,18 @@ export class TenantProvisionComponent implements OnInit {
       profile: this.fb.group({
         name: ['', [Validators.required, Validators.maxLength(200)]],
         code: [''],
+        legalName: ['', Validators.maxLength(COMPANY_LEGAL_NAME_MAX)],
+        tradeLicenseNumber: ['', Validators.maxLength(COMPANY_TRADE_LICENSE_MAX)],
         tenantType: ['Travel Agency'],
         industryType: ['Logistics & Transport'],
-        slug: ['', [Validators.required, Validators.pattern(/^[a-z0-9-]+$/)]],
-        storageModel: ['SharedDatabase']
+        slug: ['', [
+          Validators.required,
+          Validators.pattern(SLUG_PATTERN),
+          (control: AbstractControl): ValidationErrors | null =>
+            this.takenSlug !== null && control.value === this.takenSlug ? { taken: true } : null
+        ]],
+        storageModel: ['SharedDatabase'],
+        internalNotes: ['', Validators.maxLength(COMPANY_INTERNAL_NOTES_MAX)]
       }),
       plan: this.fb.group({
         planName: ['Enterprise', Validators.required],
@@ -180,7 +207,10 @@ export class TenantProvisionComponent implements OnInit {
         currencyCode: [FALLBACK_COUNTRY_CURRENCIES[DEFAULT_COUNTRY]],
         timeZone: [DEFAULT_TIME_ZONE],
         website: [''],
-        supportEmail: ['', Validators.email]
+        supportEmail: ['', Validators.email],
+        // Becomes the company's own "Phone" setting, which accepts digits only.
+        companyPhone: ['', (control: AbstractControl): ValidationErrors | null =>
+          isValidCompanyPhone(control.value) ? null : { pattern: true }]
       }),
       security: this.fb.group({
         // MFA sign-in is not built yet, so the switch is shown but cannot be turned on.
@@ -222,7 +252,20 @@ export class TenantProvisionComponent implements OnInit {
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-+|-+$/g, '');
       slugCtrl.setValue(slug, { emitEvent: false });
+      this.queueSlugCheck(slug);
     });
+
+    this.profileGroup.get('slug')?.valueChanges.subscribe(slug => this.queueSlugCheck(slug));
+
+    this.slugChecks.pipe(
+      debounceTime(SLUG_CHECK_DELAY_MS),
+      switchMap(slug => SLUG_PATTERN.test(slug)
+        ? this.platform.checkTenantSlugAvailability(slug).pipe(
+            map(result => ({ slug, state: (result?.available ? 'available' : 'taken') as SlugState })),
+            catchError(() => of({ slug, state: 'unknown' as SlugState })))
+        : of({ slug, state: 'idle' as SlugState })),
+      takeUntilDestroyed()
+    ).subscribe(({ slug, state }) => this.applySlugCheck(slug, state));
 
     this.adminGroup.get('adminAccess')?.valueChanges.subscribe((access: AdminAccess) => {
       const password = this.adminGroup.get('adminPassword');
@@ -333,6 +376,26 @@ export class TenantProvisionComponent implements OnInit {
 
   get adminAccess(): AdminAccess {
     return this.adminGroup.get('adminAccess')?.value === 'password' ? 'password' : 'invitation';
+  }
+
+  /**
+   * Asks, a moment after the typing stops, whether another company already has this slug.
+   * A slug the field itself rejects (capitals, spaces) is not asked about.
+   */
+  private queueSlugCheck(value: unknown): void {
+    const slug = String(value ?? '');
+    this.slugState = SLUG_PATTERN.test(slug) ? 'checking' : 'idle';
+    this.slugChecks.next(slug);
+  }
+
+  private applySlugCheck(slug: string, state: SlugState): void {
+    const control = this.profileGroup.get('slug');
+    // An answer about a slug that has since been changed says nothing about the one in the field.
+    if (!control || control.value !== slug) return;
+    this.slugState = state;
+    this.takenSlug = state === 'taken' ? slug : null;
+    control.updateValueAndValidity({ emitEvent: false });
+    if (state === 'taken') control.markAsTouched();
   }
 
   get summaryPlanName(): string {
@@ -615,6 +678,10 @@ export class TenantProvisionComponent implements OnInit {
       name: p.name!.trim(),
       slug: p.slug!.trim().toLowerCase(),
       code: p.code?.trim() || undefined,
+      legalName: p.legalName?.trim() || undefined,
+      tradeLicenseNumber: p.tradeLicenseNumber?.trim() || undefined,
+      companyPhone: b.companyPhone?.trim() || undefined,
+      internalNotes: p.internalNotes?.trim() || undefined,
       tenantType: p.tenantType?.trim() || undefined,
       industryType: p.industryType?.trim() || undefined,
       storageModel: p.storageModel || 'SharedDatabase',

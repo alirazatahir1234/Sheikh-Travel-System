@@ -24,6 +24,13 @@ public record ProvisionTenantCommand : IRequest<ApiResponse<ProvisionTenantResul
     public string StorageModel { get; init; } = "SharedDatabase";
     public string Status { get; init; } = "Active";
     public string? DataRegion { get; init; } = "UAE";
+    /// <summary>The registered name of the company, when it differs from the display name.</summary>
+    public string? LegalName { get; init; }
+    public string? TradeLicenseNumber { get; init; }
+    /// <summary>Seeds the company's own "Phone" setting (Settings → General).</summary>
+    public string? CompanyPhone { get; init; }
+    /// <summary>Notes of platform staff. Never shown to the company.</summary>
+    public string? InternalNotes { get; init; }
 
     // 2. Subscription & modules
     public string? PlanName { get; init; } = "Enterprise";

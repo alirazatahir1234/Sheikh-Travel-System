@@ -25,6 +25,8 @@ import {
   TenantManagementStats,
   TenantModuleDefinition,
   UpdateTenantBrandingPayload,
+  UpdateTenantCompanyRecordPayload,
+  TenantSlugAvailability,
   UpdateTenantPayload,
   CompanyFeature,
   ModuleRegistryEntry,
@@ -135,6 +137,18 @@ export class PlatformService {
 
   updateTenantBranding(id: number, payload: UpdateTenantBrandingPayload): Observable<boolean> {
     return this.http.put<boolean>(`${environment.apiUrl}/tenants/${id}/branding`, payload);
+  }
+
+  /** Legal name, trade licence, company phone and the staff-only internal notes. */
+  updateTenantCompanyRecord(id: number, payload: UpdateTenantCompanyRecordPayload): Observable<boolean> {
+    return this.http.put<boolean>(`${environment.apiUrl}/tenants/${id}/company-record`, payload);
+  }
+
+  /** Whether a slug is still free. Creating the company checks again, so this only saves a failed submit. */
+  checkTenantSlugAvailability(slug: string): Observable<TenantSlugAvailability> {
+    return this.http.get<TenantSlugAvailability>(`${environment.apiUrl}/tenants/slug-availability`, {
+      params: new HttpParams().set('slug', slug)
+    });
   }
 
   resetTenantAdminPassword(tenantId: number, newPassword: string): Observable<boolean> {

@@ -1,5 +1,5 @@
 import { Component, OnInit } from '@angular/core';
-import { FormBuilder, FormControl, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, FormControl, ValidationErrors, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
 import { forkJoin, of } from 'rxjs';
@@ -12,6 +12,9 @@ import { LookupService } from '../../../core/services/lookup.service';
 import { UserService } from '../../../core/services/user.service';
 import { apiErrorMessage } from '../../../core/utils/api-error.util';
 import {
+  COMPANY_INTERNAL_NOTES_MAX,
+  COMPANY_LEGAL_NAME_MAX,
+  COMPANY_TRADE_LICENSE_MAX,
   DEFAULT_COUNTRY,
   DEFAULT_CURRENCY,
   ALWAYS_ON_MODULE_CODES,
@@ -23,11 +26,13 @@ import {
   TenantAdminInfo,
   TenantDetail,
   TenantModuleDefinition,
+  UpdateTenantCompanyRecordPayload,
   CompanyFeature,
   CompanyLicense,
   RoleSummary,
   MenuCatalog,
   applyPlanDefaults,
+  isValidCompanyPhone,
   formatCurrency,
   planYearlyAmount,
   tenantDisplayCode,
@@ -127,8 +132,45 @@ export class TenantDetailComponent implements OnInit {
       supportEmail: ['', Validators.email],
       country: [DEFAULT_COUNTRY],
       currencyCode: [DEFAULT_CURRENCY],
-      timeZone: [DEFAULT_TIME_ZONE]
+      timeZone: [DEFAULT_TIME_ZONE],
+      // The company record. Only platform staff are sent these values.
+      legalName: ['', Validators.maxLength(COMPANY_LEGAL_NAME_MAX)],
+      tradeLicenseNumber: ['', Validators.maxLength(COMPANY_TRADE_LICENSE_MAX)],
+      companyPhone: ['', (control: AbstractControl): ValidationErrors | null => this.companyPhoneError(control.value)],
+      internalNotes: ['', Validators.maxLength(COMPANY_INTERNAL_NOTES_MAX)]
     });
+  }
+
+  readonly internalNotesMax = COMPANY_INTERNAL_NOTES_MAX;
+
+  /**
+   * Digits only, as the company's own Settings page requires. A number that was already saved in
+   * another shape is left alone until someone changes it, so it never blocks saving other fields.
+   */
+  private companyPhoneError(value: unknown): ValidationErrors | null {
+    if (isValidCompanyPhone(value)) return null;
+    return String(value ?? '').trim() === (this.tenant?.companyPhone ?? '').trim() ? null : { pattern: true };
+  }
+
+  private companyRecord(source: {
+    legalName?: string | null;
+    tradeLicenseNumber?: string | null;
+    companyPhone?: string | null;
+    internalNotes?: string | null;
+  }): UpdateTenantCompanyRecordPayload {
+    const clean = (value: string | null | undefined) => value?.trim() || null;
+    return {
+      legalName: clean(source.legalName),
+      tradeLicenseNumber: clean(source.tradeLicenseNumber),
+      companyPhone: clean(source.companyPhone),
+      internalNotes: clean(source.internalNotes)
+    };
+  }
+
+  private companyRecordChanged(record: UpdateTenantCompanyRecordPayload): boolean {
+    const saved = this.companyRecord(this.tenant ?? {});
+    return (Object.keys(record) as (keyof UpdateTenantCompanyRecordPayload)[])
+      .some(key => record[key] !== saved[key]);
   }
 
   /** Route opens with View; mutations require Manage. */
@@ -372,7 +414,11 @@ export class TenantDetailComponent implements OnInit {
       supportEmail: tenant.supportEmail ?? '',
       country,
       currencyCode: tenant.currencyCode ?? this.countryCurrencies.get(country) ?? DEFAULT_CURRENCY,
-      timeZone: tenant.timeZone ?? DEFAULT_TIME_ZONE
+      timeZone: tenant.timeZone ?? DEFAULT_TIME_ZONE,
+      legalName: tenant.legalName ?? '',
+      tradeLicenseNumber: tenant.tradeLicenseNumber ?? '',
+      companyPhone: tenant.companyPhone ?? '',
+      internalNotes: tenant.internalNotes ?? ''
     });
     if (this.canManage) {
       this.form.enable({ emitEvent: false });
@@ -503,9 +549,15 @@ export class TenantDetailComponent implements OnInit {
     if (this.saving) return;
 
     const v = this.form.getRawValue();
+    const record = this.companyRecord(v);
     this.saving = true;
 
     forkJoin({
+      // Sent only when it was changed, so saving another field never writes over the phone
+      // number the company may have changed itself in the meantime.
+      record: this.companyRecordChanged(record)
+        ? this.platform.updateTenantCompanyRecord(this.tenantId, record)
+        : of(true),
       tenant: this.platform.updateTenant(this.tenantId, {
         name: v.name!.trim(),
         subscriptionPlan: v.subscriptionPlan,

@@ -4,6 +4,7 @@ using SheikhTravelSystem.Application.Common;
 using SheikhTravelSystem.Application.Common.Exceptions;
 using SheikhTravelSystem.Application.Common.Interfaces.Repositories;
 using SheikhTravelSystem.Application.Features.Platform;
+using SheikhTravelSystem.Application.Features.Tenants;
 
 namespace SheikhTravelSystem.Infrastructure.Persistence.Repositories;
 
@@ -130,6 +131,74 @@ public sealed partial class PlatformRepository
             WHERE TenantId = @Id AND Role = 1 AND IsDeleted = 0
             ORDER BY Id
             """, new { Id = tenantId }, cancellationToken: cancellationToken));
+    }
+
+    public async Task<TenantCompanyRecord> GetTenantCompanyRecordAsync(int tenantId, CancellationToken cancellationToken = default)
+    {
+        using var connection = dbFactory.CreateConnection();
+        return await connection.QuerySingleOrDefaultAsync<TenantCompanyRecord>(new CommandDefinition("""
+            SELECT tb.LegalName, tb.TradeLicenseNumber, t.InternalNotes,
+                   (SELECT TOP 1 ps.Value
+                    FROM PlatformSettings ps
+                    WHERE ps.TenantId = t.Id AND ps.Category = @PhoneCategory AND ps.[Key] = @PhoneKey) AS CompanyPhone
+            FROM Tenants t
+            LEFT JOIN TenantBilling tb ON tb.TenantId = t.Id
+            WHERE t.Id = @TenantId
+            """, new
+        {
+            TenantId = tenantId,
+            PhoneCategory = TenantCompanyRecord.PhoneSettingCategory,
+            PhoneKey = TenantCompanyRecord.PhoneSettingKey
+        }, cancellationToken: cancellationToken)) ?? new TenantCompanyRecord();
+    }
+
+    public async Task<bool> UpdateTenantCompanyRecordAsync(
+        int tenantId, TenantCompanyRecord record, CancellationToken cancellationToken = default)
+    {
+        using var connection = dbFactory.CreateConnection();
+        // One batch, one transaction: the three places change together or not at all.
+        var found = await connection.ExecuteScalarAsync<int>(new CommandDefinition("""
+            SET XACT_ABORT ON;
+            BEGIN TRANSACTION;
+
+            UPDATE Tenants SET InternalNotes = @InternalNotes, UpdatedAt = GETUTCDATE() WHERE Id = @TenantId;
+            IF @@ROWCOUNT = 0
+            BEGIN
+                ROLLBACK TRANSACTION;
+                SELECT 0;
+                RETURN;
+            END
+
+            IF EXISTS (SELECT 1 FROM TenantBilling WHERE TenantId = @TenantId)
+                UPDATE TenantBilling
+                SET LegalName = @LegalName, TradeLicenseNumber = @TradeLicenseNumber
+                WHERE TenantId = @TenantId;
+            ELSE IF @LegalName IS NOT NULL OR @TradeLicenseNumber IS NOT NULL
+                INSERT INTO TenantBilling (TenantId, LegalName, TradeLicenseNumber)
+                VALUES (@TenantId, @LegalName, @TradeLicenseNumber);
+
+            IF EXISTS (SELECT 1 FROM PlatformSettings
+                       WHERE TenantId = @TenantId AND Category = @PhoneCategory AND [Key] = @PhoneKey)
+                UPDATE PlatformSettings
+                SET Value = @CompanyPhone, UpdatedAt = GETUTCDATE()
+                WHERE TenantId = @TenantId AND Category = @PhoneCategory AND [Key] = @PhoneKey;
+            ELSE IF @CompanyPhone IS NOT NULL
+                INSERT INTO PlatformSettings (TenantId, Category, [Key], Value, DataType)
+                VALUES (@TenantId, @PhoneCategory, @PhoneKey, @CompanyPhone, N'string');
+
+            COMMIT TRANSACTION;
+            SELECT 1;
+            """, new
+        {
+            TenantId = tenantId,
+            record.LegalName,
+            record.TradeLicenseNumber,
+            record.CompanyPhone,
+            record.InternalNotes,
+            PhoneCategory = TenantCompanyRecord.PhoneSettingCategory,
+            PhoneKey = TenantCompanyRecord.PhoneSettingKey
+        }, cancellationToken: cancellationToken));
+        return found == 1;
     }
 
     public async Task<IReadOnlyList<string>> GetLegacyModuleKeysAsync(int tenantId, CancellationToken cancellationToken = default)

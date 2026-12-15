@@ -347,6 +347,13 @@ public record TenantDetailDto(
     public IReadOnlyList<string> ModuleCodes { get; init; } = [];
     public TenantAdminInfoDto? AdminInfo { get; init; }
 
+    // What the platform records about the company. This DTO is served to platform staff only.
+    public string? LegalName { get; init; }
+    public string? TradeLicenseNumber { get; init; }
+    public string? CompanyPhone { get; init; }
+    /// <summary>Notes of platform staff. Must never be copied into a company-facing DTO.</summary>
+    public string? InternalNotes { get; init; }
+
     /// <summary>Company alias for product language (persistence remains Tenant).</summary>
     public int CompanyId => Id;
     public string CompanyName => Name;

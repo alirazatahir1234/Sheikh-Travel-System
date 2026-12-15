@@ -55,12 +55,33 @@ public class TenantsController : BaseApiController
             request.TimeZone)));
 
     [RequirePermission(PlatformPermissions.TenantsManage)]
+    [HttpPut("{id:int}/company-record")]
+    public async Task<IActionResult> UpdateCompanyRecord(int id, [FromBody] UpdateTenantCompanyRecordRequest request)
+        => Ok(await Mediator.Send(new UpdateTenantCompanyRecordCommand(
+            id,
+            request.LegalName,
+            request.TradeLicenseNumber,
+            request.CompanyPhone,
+            request.InternalNotes)));
+
+    [RequirePermission(PlatformPermissions.TenantsManage)]
+    [HttpGet("slug-availability")]
+    public async Task<IActionResult> GetSlugAvailability([FromQuery] string? slug)
+        => Ok(await Mediator.Send(new GetTenantSlugAvailabilityQuery(slug)));
+
+    [RequirePermission(PlatformPermissions.TenantsManage)]
     [HttpPost("{id:int}/reset-admin-password")]
     public async Task<IActionResult> ResetAdminPassword(int id, [FromBody] ResetAdminPasswordRequest request)
         => Ok(await Mediator.Send(new ResetTenantAdminPasswordCommand(id, request.NewPassword)));
 }
 
 public record ResetAdminPasswordRequest(string NewPassword);
+
+public record UpdateTenantCompanyRecordRequest(
+    string? LegalName,
+    string? TradeLicenseNumber,
+    string? CompanyPhone,
+    string? InternalNotes);
 
 public record UpdateTenantBrandingRequest(
     string? Website,

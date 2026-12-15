@@ -47,9 +47,15 @@ describe('TenantDetailComponent', () => {
   let fixture: ComponentFixture<TenantDetailComponent>;
   let component: TenantDetailComponent;
   let updateTenantBranding: jasmine.Spy;
+  let updateTenant: jasmine.Spy;
+  let updateTenantCompanyRecord: jasmine.Spy;
+  let canManage: boolean;
 
-  function setup(company = savedCompany(), lookupOverrides: Partial<LookupService> = {}): void {
+  function setup(company = savedCompany(), lookupOverrides: Partial<LookupService> = {}, manage = true): void {
+    canManage = manage;
     updateTenantBranding = jasmine.createSpy('updateTenantBranding').and.returnValue(of(true));
+    updateTenant = jasmine.createSpy('updateTenant').and.returnValue(of(true));
+    updateTenantCompanyRecord = jasmine.createSpy('updateTenantCompanyRecord').and.returnValue(of(true));
     TestBed.configureTestingModule({
       declarations: [TenantDetailComponent],
       imports: [FormsModule, ReactiveFormsModule, MatSlideToggleModule],
@@ -68,8 +74,9 @@ describe('TenantDetailComponent', () => {
             getPermissions: () => of([]),
             getMenuCatalog: () => of(null),
             getRecentAuditEvents: () => of([]),
-            updateTenant: () => of(true),
-            updateTenantBranding
+            updateTenant,
+            updateTenantBranding,
+            updateTenantCompanyRecord
           }
         },
         { provide: UserService, useValue: { getCompanySummary: () => of(null) } },
@@ -86,7 +93,7 @@ describe('TenantDetailComponent', () => {
           }
         },
         { provide: UiToastService, useValue: { error: () => undefined, success: () => undefined, warning: () => undefined } },
-        { provide: AuthService, useValue: { hasPermission: () => true } },
+        { provide: AuthService, useValue: { hasPermission: () => canManage } },
         { provide: TenantContextService, useValue: { selectTenantById: () => undefined } },
         { provide: SubscriptionApiService, useValue: { getTenant: () => of(null) } }
       ]
@@ -272,5 +279,117 @@ describe('TenantDetailComponent', () => {
     setup(savedCompany({ maxGpsDevices: 0 }));
 
     expect(component.form.valid).toBeTrue();
+  });
+
+  describe('company record', () => {
+    const record = {
+      legalName: 'Gulf Fleet (Pvt) Ltd',
+      tradeLicenseNumber: 'TL-2291',
+      companyPhone: '923001234567',
+      internalNotes: 'Pays late. Call before suspending.'
+    };
+
+    function type(selector: string, value: string): void {
+      const input = el<HTMLInputElement | HTMLTextAreaElement>(selector);
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      render();
+    }
+
+    it('shows the saved legal name, trade licence, phone and internal notes', () => {
+      setup(savedCompany(record));
+
+      expect(el<HTMLInputElement>('#tenant-legal-name').value).toBe('Gulf Fleet (Pvt) Ltd');
+      expect(el<HTMLInputElement>('#tenant-trade-license').value).toBe('TL-2291');
+      expect(el<HTMLInputElement>('#tenant-company-phone').value).toBe('923001234567');
+      expect(el<HTMLTextAreaElement>('#tenant-internal-notes').value).toBe('Pays late. Call before suspending.');
+    });
+
+    it('opens a company that has no record with the four fields empty and the form valid', () => {
+      setup();
+
+      for (const id of ['tenant-legal-name', 'tenant-trade-license', 'tenant-company-phone', 'tenant-internal-notes']) {
+        expect(el<HTMLInputElement>(`#${id}`).value).withContext(id).toBe('');
+      }
+      expect(component.form.valid).toBeTrue();
+    });
+
+    it('says who can read the internal notes and who can change the phone', () => {
+      setup();
+
+      expect(el('#tenant-internal-notes').closest('.cc-field')?.textContent).toContain('The company never sees these notes.');
+      expect(el('#tenant-company-phone').closest('.cc-field')?.textContent).toContain('Settings → General');
+    });
+
+    it('saves a changed record, trimmed, for this company', () => {
+      setup(savedCompany(record));
+
+      type('#tenant-legal-name', '  Gulf Fleet Holdings  ');
+      type('#tenant-internal-notes', '');
+      component.submit();
+
+      expect(updateTenantCompanyRecord).toHaveBeenCalledOnceWith(7, {
+        legalName: 'Gulf Fleet Holdings',
+        tradeLicenseNumber: 'TL-2291',
+        companyPhone: '923001234567',
+        internalNotes: null
+      });
+      expect(updateTenant).toHaveBeenCalledTimes(1);
+      expect(updateTenantBranding).toHaveBeenCalledTimes(1);
+    });
+
+    // The company can change its own phone under Settings; an unrelated save must not write the
+    // number this page loaded earlier over it.
+    it('does not send the record when none of its fields was changed', () => {
+      setup(savedCompany(record));
+
+      type('#tenant-org-name', 'Gulf Fleet Renamed');
+      component.submit();
+
+      expect(updateTenant).toHaveBeenCalledTimes(1);
+      expect(updateTenantCompanyRecord).not.toHaveBeenCalled();
+    });
+
+    it('does not send the record when a field was only padded with spaces', () => {
+      setup(savedCompany(record));
+
+      type('#tenant-legal-name', ' Gulf Fleet (Pvt) Ltd ');
+      component.submit();
+
+      expect(updateTenantCompanyRecord).not.toHaveBeenCalled();
+    });
+
+    it('does not accept a phone with spaces or symbols', () => {
+      setup(savedCompany(record));
+
+      type('#tenant-company-phone', '+92 300 1234567');
+      component.submit();
+      render();
+
+      expect(el('#company-phone-error').textContent).toContain('7 to 20 digits');
+      expect(updateTenant).not.toHaveBeenCalled();
+      expect(updateTenantCompanyRecord).not.toHaveBeenCalled();
+    });
+
+    it('leaves alone a phone that was already saved in another shape, so other fields can still be saved', () => {
+      setup(savedCompany({ ...record, companyPhone: '+92 300 1234567' }));
+
+      expect(component.form.valid).toBeTrue();
+      type('#tenant-org-name', 'Gulf Fleet Renamed');
+      component.submit();
+
+      expect(updateTenant).toHaveBeenCalledTimes(1);
+      expect(updateTenantCompanyRecord).not.toHaveBeenCalled();
+    });
+
+    it('shows the record read-only to someone who may not manage companies', () => {
+      setup(savedCompany(record), {}, false);
+
+      for (const id of ['tenant-legal-name', 'tenant-trade-license', 'tenant-company-phone', 'tenant-internal-notes']) {
+        expect(el<HTMLInputElement>(`#${id}`).disabled).withContext(id).toBeTrue();
+      }
+      component.submit();
+      expect(updateTenantCompanyRecord).not.toHaveBeenCalled();
+    });
   });
 });
