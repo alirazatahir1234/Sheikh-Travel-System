@@ -540,6 +540,10 @@
   color: var(--stb-text-muted);
   text-transform: uppercase;
   letter-spacing: .04em;
+
+  .req {
+    color: #ef4444;
+  }
 }
 
 .module-loading {
