@@ -93,9 +93,13 @@ public class TenantResolutionMiddleware(RequestDelegate next, ILogger<TenantReso
                 headerTenantAllowed = await tenantLookup.IsSwitchableTenantAsync(
                     headerTenantId.Value, context.RequestAborted);
             }
-            catch (Microsoft.Data.SqlClient.SqlException)
+            catch (Microsoft.Data.SqlClient.SqlException ex)
             {
                 // Fail closed for act-as: unknown DB state must not grant a foreign tenant.
+                // Log it: a schema mismatch here turns every request into a 403 with no trace.
+                logger.LogError(ex,
+                    "Switchable-tenant check failed for HeaderTenantId={HeaderTenantId}; rejecting the request.",
+                    headerTenantId.Value);
                 headerTenantAllowed = false;
             }
         }
