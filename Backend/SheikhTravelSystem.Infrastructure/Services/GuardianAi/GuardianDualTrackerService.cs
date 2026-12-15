@@ -25,7 +25,7 @@ public sealed class GuardianDualTrackerService(
                    (SELECT TOP 1 gd.UniqueId FROM dbo.GpsDevices gd
                     WHERE gd.VehicleId = bt.VehicleId AND gd.TenantId = bt.TenantId AND gd.IsDeleted = 0
                     ORDER BY gd.Id DESC) AS PrimaryImei,
-                   (SELECT TOP 1 vcl.Timestamp FROM dbo.VehicleCurrentLocation vcl
+                   (SELECT TOP 1 vcl.LastUpdate FROM dbo.VehicleCurrentLocation vcl
                     WHERE vcl.VehicleId = v.Id) AS PrimaryLastSeenAt,
                    bt.BackupImei, bt.BackupDeviceModel, bt.BackupGpsDeviceId,
                    bt.IsActive, bt.FailoverThresholdMinutes, bt.FailoverState,
