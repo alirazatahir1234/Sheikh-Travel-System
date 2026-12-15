@@ -39,4 +39,29 @@ describe('LookupService country currencies', () => {
 
     expect(currencies.size).toBe(0);
   });
+
+  it('maps each country name to its default time zone from the same request', () => {
+    let currencies = new Map<string, string>();
+    let timeZones = new Map<string, string>();
+    service.getCountryCurrencies().subscribe(v => (currencies = v));
+    service.getCountryTimeZones().subscribe(v => (timeZones = v));
+
+    http.expectOne(`${environment.apiUrl}/lookup/countries`).flush([
+      { name: 'Pakistan', code: 'PK', currencyCode: 'PKR', timeZone: 'Asia/Karachi' },
+      { name: 'United Arab Emirates', code: 'AE', currencyCode: 'AED', timeZone: 'Asia/Dubai' }
+    ]);
+
+    expect(timeZones.get('Pakistan')).toBe('Asia/Karachi');
+    expect(timeZones.get('United Arab Emirates')).toBe('Asia/Dubai');
+    expect(currencies.get('United Arab Emirates')).toBe('AED');
+  });
+
+  it('leaves out countries an older API sends without a time zone', () => {
+    let timeZones = new Map<string, string>([['stale', 'X']]);
+    service.getCountryTimeZones().subscribe(v => (timeZones = v));
+
+    http.expectOne(`${environment.apiUrl}/lookup/countries`).flush([{ name: 'Pakistan', code: 'PK', currencyCode: 'PKR' }]);
+
+    expect(timeZones.size).toBe(0);
+  });
 });

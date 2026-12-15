@@ -14,9 +14,9 @@ import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.ser
 import { TenantDetailComponent } from './tenant-detail.component';
 
 const COUNTRIES = [
-  { name: 'Pakistan', currencyCode: 'PKR' },
-  { name: 'Qatar', currencyCode: 'QAR' },
-  { name: 'United Arab Emirates', currencyCode: 'AED' }
+  { name: 'Pakistan', currencyCode: 'PKR', timeZone: 'Asia/Karachi' },
+  { name: 'Qatar', currencyCode: 'QAR', timeZone: 'Asia/Qatar' },
+  { name: 'United Arab Emirates', currencyCode: 'AED', timeZone: 'Asia/Dubai' }
 ];
 
 function savedCompany(overrides: Record<string, unknown> = {}): Record<string, unknown> {
@@ -48,7 +48,7 @@ describe('TenantDetailComponent', () => {
   let component: TenantDetailComponent;
   let updateTenantBranding: jasmine.Spy;
 
-  function setup(company = savedCompany()): void {
+  function setup(company = savedCompany(), lookupOverrides: Partial<LookupService> = {}): void {
     updateTenantBranding = jasmine.createSpy('updateTenantBranding').and.returnValue(of(true));
     TestBed.configureTestingModule({
       declarations: [TenantDetailComponent],
@@ -78,8 +78,11 @@ describe('TenantDetailComponent', () => {
           useValue: {
             getCountryNames: () => of(COUNTRIES.map(c => c.name)),
             getCountryCurrencies: () => of(new Map(COUNTRIES.map(c => [c.name, c.currencyCode] as [string, string]))),
+            getCountryTimeZones: () => of(new Map(COUNTRIES.map(c => [c.name, c.timeZone] as [string, string]))),
             getCurrencyCodes: () => of(['AED', 'PKR', 'QAR', 'USD']),
-            getTimezoneIds: () => of(['Asia/Karachi', 'Asia/Dubai'])
+            // Asia/Qatar is left out on purpose: a country's zone may be missing from the server's list.
+            getTimezoneIds: () => of(['Asia/Karachi', 'Asia/Dubai', 'UTC']),
+            ...lookupOverrides
           }
         },
         { provide: UiToastService, useValue: { error: () => undefined, success: () => undefined, warning: () => undefined } },
@@ -167,6 +170,59 @@ describe('TenantDetailComponent', () => {
     const branding = updateTenantBranding.calls.mostRecent().args[1];
     expect(branding.country).toBe('Qatar');
     expect(branding.currencyCode).toBe('USD');
+  });
+
+  it('shows the saved time zone when the company opens, even when it does not match the country', () => {
+    setup(savedCompany({ timeZone: 'Asia/Karachi' }));
+
+    expect(selectedText('#tenant-country')).toBe('United Arab Emirates');
+    expect(selectedText('#tenant-timezone')).toBe('Asia/Karachi');
+    expect(component.form.controls.timeZone.dirty).toBeFalse();
+  });
+
+  it('changes the time zone when the user picks another country, and saves it', () => {
+    setup();
+
+    choose('#tenant-country', 'Pakistan');
+
+    expect(selectedText('#tenant-timezone')).toBe('Asia/Karachi');
+    expect(component.form.controls.timeZone.dirty).toBeTrue();
+
+    component.submit();
+    const branding = updateTenantBranding.calls.mostRecent().args[1];
+    expect(branding.country).toBe('Pakistan');
+    expect(branding.timeZone).toBe('Asia/Karachi');
+  });
+
+  it('lets the user override the time zone after the country set it', () => {
+    setup();
+
+    choose('#tenant-country', 'Pakistan');
+    choose('#tenant-timezone', 'UTC');
+    component.submit();
+
+    const branding = updateTenantBranding.calls.mostRecent().args[1];
+    expect(branding.country).toBe('Pakistan');
+    expect(branding.timeZone).toBe('UTC');
+  });
+
+  it('shows the time zone of a country even when the time zone list did not have it', () => {
+    setup();
+
+    choose('#tenant-country', 'Qatar');
+
+    expect(selectedText('#tenant-timezone')).toBe('Asia/Qatar');
+    expect(component.form.controls.timeZone.value).toBe('Asia/Qatar');
+  });
+
+  it('still changes the currency, and leaves the time zone, when an older API sends no time zones', () => {
+    setup(savedCompany(), { getCountryTimeZones: () => of(new Map<string, string>()) });
+
+    choose('#tenant-country', 'Pakistan');
+
+    expect(selectedText('#tenant-currency')).toBe('PKR');
+    expect(selectedText('#tenant-timezone')).toBe('Asia/Dubai');
+    expect(component.form.controls.timeZone.dirty).toBeFalse();
   });
 
   it('clears a currency filter that would hide the newly selected currency', () => {

@@ -92,6 +92,7 @@ export class TenantDetailComponent implements OnInit {
   currencies: string[] = [];
   timezones: string[] = [];
   private countryCurrencies = new Map<string, string>();
+  private countryTimeZones = new Map<string, string>();
   countrySearch = '';
   currencySearch = '';
   readonly tenantDisplayCode = tenantDisplayCode;
@@ -309,12 +310,14 @@ export class TenantDetailComponent implements OnInit {
       ),
       countries: this.lookup.getCountryNames(),
       countryCurrencies: this.lookup.getCountryCurrencies(),
+      countryTimeZones: this.lookup.getCountryTimeZones(),
       currencies: this.lookup.getCurrencyCodes(),
       timezones: this.lookup.getTimezoneIds()
     }).subscribe({
-      next: ({ tenant, modules, features, license, userSummary, roles, permissions, menuCatalog, recentActivity, subscription, countries, countryCurrencies, currencies, timezones }) => {
+      next: ({ tenant, modules, features, license, userSummary, roles, permissions, menuCatalog, recentActivity, subscription, countries, countryCurrencies, countryTimeZones, currencies, timezones }) => {
         this.countries = countries;
         this.countryCurrencies = countryCurrencies;
+        this.countryTimeZones = countryTimeZones;
         this.currencies = currencies;
         this.timezones = timezones;
         this.features = features ?? [];
@@ -558,16 +561,24 @@ export class TenantDetailComponent implements OnInit {
     this.currencySearch = '';
   }
 
-  /** The user picked another country: bring in its default currency (it can still be changed afterwards). */
+  /** The user picked another country: bring in its default currency and time zone (both can still be changed afterwards). */
   onCountryChange(): void {
     const country = this.form.controls.country.value;
     const code = country ? this.countryCurrencies.get(country) : undefined;
-    if (!code) return;
-    if (!this.currencies.includes(code)) this.currencies = [...this.currencies, code];
-    // A leftover currency filter would hide the newly selected option.
-    this.currencySearch = '';
-    this.form.controls.currencyCode.setValue(code);
-    this.form.controls.currencyCode.markAsDirty();
+    if (code) {
+      if (!this.currencies.includes(code)) this.currencies = [...this.currencies, code];
+      // A leftover currency filter would hide the newly selected option.
+      this.currencySearch = '';
+      this.form.controls.currencyCode.setValue(code);
+      this.form.controls.currencyCode.markAsDirty();
+    }
+
+    const timeZone = country ? this.countryTimeZones.get(country) : undefined;
+    if (timeZone) {
+      if (!this.timezones.includes(timeZone)) this.timezones = [...this.timezones, timeZone];
+      this.form.controls.timeZone.setValue(timeZone);
+      this.form.controls.timeZone.markAsDirty();
+    }
   }
 
   /** Live monthly price for the plan + licensed vehicles currently in the form. */

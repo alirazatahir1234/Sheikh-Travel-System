@@ -54,6 +54,19 @@ const FALLBACK_COUNTRY_CURRENCIES: Record<string, string> = {
 
 const FALLBACK_COUNTRIES = Object.keys(FALLBACK_COUNTRY_CURRENCIES);
 
+/** Country → default time zone, for the same countries and the same two cases. */
+const FALLBACK_COUNTRY_TIMEZONES: Record<string, string> = {
+  'United Arab Emirates': 'Asia/Dubai',
+  'Saudi Arabia': 'Asia/Riyadh',
+  'Pakistan': 'Asia/Karachi',
+  'Qatar': 'Asia/Qatar',
+  'Oman': 'Asia/Muscat',
+  'Bahrain': 'Asia/Bahrain',
+  'Kuwait': 'Asia/Kuwait',
+  'United States': 'America/New_York',
+  'United Kingdom': 'Europe/London'
+};
+
 const FALLBACK_TIMEZONES = [
   'Asia/Dubai',
   'Asia/Riyadh',
@@ -102,6 +115,7 @@ export class TenantProvisionComponent implements OnInit {
   currencyOptions: UiSelectOption[] = BRANCH_CURRENCIES.map(value => ({ value, label: value }));
   timezoneOptions: UiSelectOption[] = FALLBACK_TIMEZONES.map(value => ({ value, label: value }));
   private countryCurrencies = new Map<string, string>(Object.entries(FALLBACK_COUNTRY_CURRENCIES));
+  private countryTimeZones = new Map<string, string>(Object.entries(FALLBACK_COUNTRY_TIMEZONES));
 
   form: FormGroup;
 
@@ -202,7 +216,7 @@ export class TenantProvisionComponent implements OnInit {
     const countryCtrl = this.brandingGroup.get('country');
     countryCtrl?.valueChanges
       .pipe(startWith(countryCtrl.value), distinctUntilChanged(), skip(1))
-      .subscribe(country => this.applyCountryCurrency(country));
+      .subscribe(country => this.applyCountryDefaults(country));
   }
 
   ngOnInit(): void {
@@ -210,12 +224,14 @@ export class TenantProvisionComponent implements OnInit {
       modules: this.platform.getModules().pipe(catchError(() => of([] as TenantModuleDefinition[]))),
       countries: this.lookup.getCountryNames().pipe(catchError(() => of([...FALLBACK_COUNTRIES]))),
       countryCurrencies: this.lookup.getCountryCurrencies().pipe(catchError(() => of(new Map<string, string>()))),
+      countryTimeZones: this.lookup.getCountryTimeZones().pipe(catchError(() => of(new Map<string, string>()))),
       currencies: this.lookup.getCurrencyCodes().pipe(catchError(() => of([...BRANCH_CURRENCIES]))),
       timezones: this.lookup.getTimezoneIds().pipe(catchError(() => of([...FALLBACK_TIMEZONES])))
     }).subscribe({
-      next: ({ modules, countries, countryCurrencies, currencies, timezones }) => {
+      next: ({ modules, countries, countryCurrencies, countryTimeZones, currencies, timezones }) => {
         this.modules = modules;
         if (countryCurrencies.size) this.countryCurrencies = countryCurrencies;
+        if (countryTimeZones.size) this.countryTimeZones = countryTimeZones;
         this.countries = countries?.length ? countries : [...FALLBACK_COUNTRIES];
         this.currencies = currencies?.length ? currencies : [...BRANCH_CURRENCIES];
         this.timezones = timezones?.length ? timezones : [...FALLBACK_TIMEZONES];
@@ -346,15 +362,25 @@ export class TenantProvisionComponent implements OnInit {
     this.brandingGroup.patchValue({ country, currencyCode, timeZone }, { emitEvent: false });
   }
 
-  /** A newly picked country brings its default currency; the currency can still be changed afterwards. */
-  private applyCountryCurrency(country: string | null | undefined): void {
+  /** A newly picked country brings its default currency and time zone; both can still be changed afterwards. */
+  private applyCountryDefaults(country: string | null | undefined): void {
     const code = country ? this.countryCurrencies.get(country) : undefined;
-    if (!code) return;
-    if (!this.currencies.includes(code)) {
-      this.currencies = [...this.currencies, code];
-      this.currencyOptions = this.toSelectOptions(this.currencies);
+    if (code) {
+      if (!this.currencies.includes(code)) {
+        this.currencies = [...this.currencies, code];
+        this.currencyOptions = this.toSelectOptions(this.currencies);
+      }
+      this.brandingGroup.get('currencyCode')?.setValue(code);
     }
-    this.brandingGroup.get('currencyCode')?.setValue(code);
+
+    const timeZone = country ? this.countryTimeZones.get(country) : undefined;
+    if (timeZone) {
+      if (!this.timezones.includes(timeZone)) {
+        this.timezones = [...this.timezones, timeZone];
+        this.timezoneOptions = this.toSelectOptions(this.timezones);
+      }
+      this.brandingGroup.get('timeZone')?.setValue(timeZone);
+    }
   }
 
   private pickExistingOrDefault(current: string | null | undefined, options: string[], fallback: string): string {

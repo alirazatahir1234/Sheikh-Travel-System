@@ -7,7 +7,7 @@ namespace SheikhTravelSystem.Tests.Platform;
 
 public class CountryCurrencyLookupTests
 {
-    private sealed record Country(string name, string code, string? currencyCode);
+    private sealed record Country(string name, string code, string? currencyCode, string? timeZone);
     private sealed record Currency(string code, string name);
 
     private static List<T> Read<T>(IActionResult result)
@@ -46,6 +46,36 @@ public class CountryCurrencyLookupTests
     public void Country_maps_to_its_default_currency(string country, string expectedCurrency)
     {
         Countries().Single(c => c.name == country).currencyCode.Should().Be(expectedCurrency);
+    }
+
+    [Fact]
+    public void Every_country_has_a_default_time_zone_the_server_knows()
+    {
+        var broken = Countries()
+            .Where(c => string.IsNullOrWhiteSpace(c.timeZone) || !TimeZoneInfo.TryFindSystemTimeZoneById(c.timeZone!, out _))
+            .Select(c => $"{c.name} -> {c.timeZone ?? "(none)"}")
+            .ToList();
+
+        broken.Should().BeEmpty("the company form selects this time zone when the country is picked");
+    }
+
+    [Theory]
+    [InlineData("Pakistan", "Asia/Karachi")]
+    [InlineData("United Arab Emirates", "Asia/Dubai")]
+    [InlineData("Saudi Arabia", "Asia/Riyadh")]
+    [InlineData("Qatar", "Asia/Qatar")]
+    [InlineData("Oman", "Asia/Muscat")]
+    [InlineData("Bahrain", "Asia/Bahrain")]
+    [InlineData("Kuwait", "Asia/Kuwait")]
+    [InlineData("United Kingdom", "Europe/London")]
+    [InlineData("India", "Asia/Kolkata")]
+    // Several time zones: the capital's is the default.
+    [InlineData("United States", "America/New_York")]
+    [InlineData("Russia", "Europe/Moscow")]
+    [InlineData("Australia", "Australia/Sydney")]
+    public void Country_maps_to_its_default_time_zone(string country, string expectedTimeZone)
+    {
+        Countries().Single(c => c.name == country).timeZone.Should().Be(expectedTimeZone);
     }
 
     [Fact]
