@@ -389,6 +389,39 @@
   }
 }
 
+.admin-access {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 4px 0 16px;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+
+  @media (max-width: 640px) { grid-template-columns: 1fr; }
+
+  legend { grid-column: 1 / -1; padding: 0; }
+
+  &__option {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 14px;
+    border: 1px solid var(--stb-border, #e2e8f0);
+    border-radius: 8px;
+    cursor: pointer;
+
+    &.selected {
+      border-color: #0f766e;
+      box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
+    }
+
+    input { margin-top: 3px; accent-color: #0f766e; }
+    strong { display: block; font-size: .875rem; }
+    small { display: block; margin-top: 2px; font-size: .78rem; color: var(--stb-text-muted); line-height: 1.4; }
+  }
+}
+
 .field-cell {
   display: flex;
   flex-direction: column;

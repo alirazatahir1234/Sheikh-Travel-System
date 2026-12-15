@@ -32,7 +32,12 @@ public class ProvisionTenantCommandValidator : AbstractValidator<ProvisionTenant
 
         RuleFor(x => x.AdminPassword)
             .NotEmpty().WithMessage("Administrator password is required.")
-            .MinimumLength(8).WithMessage("Administrator password must be at least 8 characters.");
+            .MinimumLength(8).WithMessage("Administrator password must be at least 8 characters.")
+            .When(x => !x.SendAdminInvitation);
+
+        RuleFor(x => x.AdminPassword)
+            .Empty().WithMessage("Leave the password empty when the administrator is invited by email.")
+            .When(x => x.SendAdminInvitation);
 
         RuleFor(x => x.AdminMobile).MaximumLength(50).When(x => !string.IsNullOrWhiteSpace(x.AdminMobile));
 

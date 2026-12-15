@@ -22,6 +22,7 @@ public class ProvisionTenantCommandHandlerTests
     private readonly Mock<ISubscriptionRepository> _subscriptions = new();
     private readonly Mock<ISubscriptionModuleSync> _moduleSync = new();
     private readonly Mock<ISecurityEngine> _security = new();
+    private readonly Mock<IAdminInvitationService> _invitations = new();
 
     private ProvisionTenantCommand? _provisioned;
     private IReadOnlyDictionary<string, string>? _policies;
@@ -47,7 +48,7 @@ public class ProvisionTenantCommandHandlerTests
 
     private ProvisionTenantCommandHandler CreateHandler() => new(
         _tenants.Object, _scope.Object, _currentUser.Object, _provisioning.Object, _platform.Object,
-        _subscriptions.Object, _moduleSync.Object, _security.Object,
+        _subscriptions.Object, _moduleSync.Object, _security.Object, _invitations.Object,
         NullLogger<ProvisionTenantCommandHandler>.Instance);
 
     private static ProvisionTenantCommand ValidCommand() => new()
@@ -127,5 +128,63 @@ public class ProvisionTenantCommandHandlerTests
             p => p.ProvisionAsync(It.IsAny<ProvisionTenantCommand>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()),
             Times.Never);
         _security.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task A_typed_password_is_used_as_given_and_nobody_is_invited()
+    {
+        var result = await CreateHandler().Handle(ValidCommand(), CancellationToken.None);
+
+        result.Data.Should().Be(new ProvisionTenantResult(NewTenantId, ProvisionTenantResult.InvitationNotRequested));
+        _provisioned!.AdminPassword.Should().Be("password123");
+        _invitations.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task An_invited_administrator_gets_a_random_password_and_the_invitation()
+    {
+        _invitations
+            .Setup(i => i.InviteAsync(NewTenantId, "admin@test-travel.example", "Test Travel Co", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        var command = ValidCommand() with { AdminPassword = "", SendAdminInvitation = true };
+
+        var result = await CreateHandler().Handle(command, CancellationToken.None);
+        var firstPassword = _provisioned!.AdminPassword;
+        await CreateHandler().Handle(command, CancellationToken.None);
+
+        result.Success.Should().BeTrue();
+        result.Data.Should().Be(new ProvisionTenantResult(NewTenantId, ProvisionTenantResult.InvitationSent));
+        firstPassword.Length.Should().BeGreaterThanOrEqualTo(40);
+        _provisioned.AdminPassword.Should().NotBe(firstPassword, "every invited administrator gets a different random password");
+        result.Message.Should().NotContain(firstPassword);
+    }
+
+    [Fact]
+    public async Task The_company_is_created_and_the_operator_is_told_when_the_invitation_is_not_sent()
+    {
+        _invitations
+            .Setup(i => i.InviteAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+
+        var result = await CreateHandler().Handle(
+            ValidCommand() with { AdminPassword = "", SendAdminInvitation = true }, CancellationToken.None);
+
+        result.Success.Should().BeTrue();
+        result.Data.Should().Be(new ProvisionTenantResult(NewTenantId, ProvisionTenantResult.InvitationFailed));
+        result.Message.Should().Contain("could not be sent");
+    }
+
+    [Fact]
+    public async Task A_crash_while_inviting_does_not_undo_the_company()
+    {
+        _invitations
+            .Setup(i => i.InviteAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("smtp down"));
+
+        var result = await CreateHandler().Handle(
+            ValidCommand() with { AdminPassword = "", SendAdminInvitation = true }, CancellationToken.None);
+
+        result.Success.Should().BeTrue();
+        result.Data!.AdminInvitation.Should().Be(ProvisionTenantResult.InvitationFailed);
     }
 }

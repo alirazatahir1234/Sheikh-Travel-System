@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using SheikhTravelSystem.Application.Common;
@@ -16,21 +17,32 @@ public class ProvisionTenantCommandHandler(
     SheikhTravelSystem.Application.Features.Subscriptions.ISubscriptionRepository subscriptions,
     SheikhTravelSystem.Application.Features.Subscriptions.ISubscriptionModuleSync moduleSync,
     ISecurityEngine securityEngine,
+    IAdminInvitationService adminInvitations,
     ILogger<ProvisionTenantCommandHandler> logger)
-    : IRequestHandler<ProvisionTenantCommand, ApiResponse<int>>
+    : IRequestHandler<ProvisionTenantCommand, ApiResponse<ProvisionTenantResult>>
 {
-    public async Task<ApiResponse<int>> Handle(ProvisionTenantCommand request, CancellationToken cancellationToken)
+    public async Task<ApiResponse<ProvisionTenantResult>> Handle(ProvisionTenantCommand request, CancellationToken cancellationToken)
     {
         if (!platformScope.HasPermission(PlatformPermissions.TenantsManage))
-            return ApiResponse<int>.FailResponse("Only platform operators can provision tenants.");
+            return ApiResponse<ProvisionTenantResult>.FailResponse("Only platform operators can provision tenants.");
 
         var slug = request.Slug.Trim().ToLowerInvariant();
         if (await tenantRepository.SlugExistsAsync(slug, cancellationToken))
-            return ApiResponse<int>.FailResponse("Tenant slug already exists.");
+            return ApiResponse<ProvisionTenantResult>.FailResponse("Tenant slug already exists.");
 
         // Audit is always on for a new company: it is not a choice the Add Company form offers.
+        // An invited administrator starts with a random password that is never shown or stored
+        // anywhere but as its hash; the invitation link is how they set their own.
         var tenantId = await provisioningService.ProvisionAsync(
-            request with { Slug = slug, IsAuditLoggingEnabled = true }, currentUser.UserId, cancellationToken);
+            request with
+            {
+                Slug = slug,
+                IsAuditLoggingEnabled = true,
+                AdminPassword = request.SendAdminInvitation
+                    ? Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
+                    : request.AdminPassword
+            },
+            currentUser.UserId, cancellationToken);
         await ApplySecurityPoliciesAsync(tenantId, request, cancellationToken);
         // The new company gets its subscription on the published version of the chosen plan:
         // Trial when the plan has trial days, otherwise Active with its first invoice. The
@@ -54,7 +66,32 @@ public class ProvisionTenantCommandHandler(
             cancellationToken);
         await moduleSync.SyncAsync(tenantId, cancellationToken);
 
-        return ApiResponse<int>.SuccessResponse(tenantId, "Tenant provisioned.");
+        if (!request.SendAdminInvitation)
+            return ApiResponse<ProvisionTenantResult>.SuccessResponse(
+                new ProvisionTenantResult(tenantId, ProvisionTenantResult.InvitationNotRequested), "Tenant provisioned.");
+
+        return await InviteAdministratorAsync(tenantId, request, cancellationToken)
+            ? ApiResponse<ProvisionTenantResult>.SuccessResponse(
+                new ProvisionTenantResult(tenantId, ProvisionTenantResult.InvitationSent),
+                "Tenant provisioned. The administrator has been emailed a link to set their password.")
+            : ApiResponse<ProvisionTenantResult>.SuccessResponse(
+                new ProvisionTenantResult(tenantId, ProvisionTenantResult.InvitationFailed),
+                "Tenant provisioned, but the invitation email could not be sent. Reset the administrator's password from the company page.");
+    }
+
+    private async Task<bool> InviteAdministratorAsync(
+        int tenantId, ProvisionTenantCommand request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await adminInvitations.InviteAsync(tenantId, request.AdminEmail, request.Name.Trim(), cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            // The company exists whatever happens to the email; the operator is told it did not go out.
+            logger.LogError(ex, "The administrator invitation for new tenant {TenantId} failed", tenantId);
+            return false;
+        }
     }
 
     /// <summary>

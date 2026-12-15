@@ -4,7 +4,16 @@ using SheikhTravelSystem.Domain.Constants;
 
 namespace SheikhTravelSystem.Application.Features.Tenants;
 
-public record ProvisionTenantCommand : IRequest<ApiResponse<int>>
+/// <summary>What creating a company returns: its id and what happened to the administrator's invitation.</summary>
+public sealed record ProvisionTenantResult(int TenantId, string AdminInvitation)
+{
+    public const string InvitationSent = "Sent";
+    /// <summary>The company exists, but the email did not go out: the administrator has no way in yet.</summary>
+    public const string InvitationFailed = "Failed";
+    public const string InvitationNotRequested = "NotRequested";
+}
+
+public record ProvisionTenantCommand : IRequest<ApiResponse<ProvisionTenantResult>>
 {
     // 1. Tenant profile
     public string Name { get; init; } = string.Empty;
@@ -22,7 +31,7 @@ public record ProvisionTenantCommand : IRequest<ApiResponse<int>>
     public int? MaxVehicles { get; init; } = 500;
     public int? MaxDrivers { get; init; } = 500;
     public int? MaxBranches { get; init; } = 50;
-    /// <summary>Licensed GPS devices — the yearly invoice is per-device price × this count.</summary>
+    /// <summary>Licensed GPS devices: each is a billed vehicle, at the plan's unit price (the plan's minimum applies).</summary>
     public int? MaxGpsDevices { get; init; } = 1;
     public IReadOnlyList<string>? ModuleCodes { get; init; }
 
@@ -36,7 +45,13 @@ public record ProvisionTenantCommand : IRequest<ApiResponse<int>>
     // 3. Initial admin
     public string AdminFullName { get; init; } = string.Empty;
     public string AdminEmail { get; init; } = string.Empty;
+    /// <summary>A password typed by the operator. Left empty when <see cref="SendAdminInvitation"/> is set.</summary>
     public string AdminPassword { get; init; } = string.Empty;
+    /// <summary>
+    /// Email the administrator a link to set their own password instead of taking one here.
+    /// The account is created with a random password nobody is told.
+    /// </summary>
+    public bool SendAdminInvitation { get; init; }
     public string? AdminMobile { get; init; }
 
     // 4. Contact & localization

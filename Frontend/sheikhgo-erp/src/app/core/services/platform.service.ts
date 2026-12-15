@@ -18,6 +18,7 @@ import {
   TenantModuleOverview,
   TenantSecuritySettings,
   ProvisionTenantRequest,
+  ProvisionTenantResult,
   Tenant,
   SwitchableTenant,
   TenantDetail,
@@ -124,8 +125,8 @@ export class PlatformService {
     return this.http.get<TenantModuleDefinition[]>(`${this.base}/modules`);
   }
 
-  provisionTenant(payload: ProvisionTenantRequest): Observable<number> {
-    return this.http.post<number>(`${environment.apiUrl}/tenants/provision`, payload);
+  provisionTenant(payload: ProvisionTenantRequest): Observable<ProvisionTenantResult> {
+    return this.http.post<ProvisionTenantResult>(`${environment.apiUrl}/tenants/provision`, payload);
   }
 
   updateTenant(id: number, payload: UpdateTenantPayload): Observable<boolean> {

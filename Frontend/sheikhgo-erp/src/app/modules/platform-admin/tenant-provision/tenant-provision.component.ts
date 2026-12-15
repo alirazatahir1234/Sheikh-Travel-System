@@ -37,6 +37,9 @@ import { DEFAULT_TIME_ZONE } from '../../../core/constants/time-zone.constants';
 
 type SectionKey = 'profile' | 'plan' | 'admin' | 'branding' | 'security' | 'organization' | 'billing';
 
+/** How the first administrator gets in: a link by email to set their own password, or a password typed here. */
+type AdminAccess = 'invitation' | 'password';
+
 /** Country → default currency, used until the country list has loaded and when it cannot be loaded. */
 const FALLBACK_COUNTRY_CURRENCIES: Record<string, string> = {
   'United Arab Emirates': 'AED',
@@ -163,7 +166,9 @@ export class TenantProvisionComponent implements OnInit {
         adminFullName: ['', Validators.required],
         adminEmail: ['', [Validators.required, Validators.email]],
         adminMobile: [''],
-        adminPassword: ['', [Validators.required, Validators.minLength(8)]]
+        adminAccess: ['invitation' as AdminAccess],
+        // Only asked for when the operator sets a temporary password; switched on by adminAccess below.
+        adminPassword: [{ value: '', disabled: true }, [Validators.required, Validators.minLength(8)]]
       }),
       branding: this.fb.group({
         country: [DEFAULT_COUNTRY],
@@ -212,6 +217,16 @@ export class TenantProvisionComponent implements OnInit {
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-+|-+$/g, '');
       slugCtrl.setValue(slug, { emitEvent: false });
+    });
+
+    this.adminGroup.get('adminAccess')?.valueChanges.subscribe((access: AdminAccess) => {
+      const password = this.adminGroup.get('adminPassword');
+      if (access === 'password') {
+        password?.enable();
+      } else {
+        password?.reset('');
+        password?.disable();
+      }
     });
 
     const countryCtrl = this.brandingGroup.get('country');
@@ -269,6 +284,10 @@ export class TenantProvisionComponent implements OnInit {
 
   get activeModuleCount(): number {
     return (this.planGroup.get('moduleCodes')?.value as string[] ?? []).length;
+  }
+
+  get adminAccess(): AdminAccess {
+    return this.adminGroup.get('adminAccess')?.value === 'password' ? 'password' : 'invitation';
   }
 
   get summaryPlanName(): string {
@@ -492,9 +511,20 @@ export class TenantProvisionComponent implements OnInit {
 
     this.saving = true;
     this.platform.provisionTenant(payload).subscribe({
-      next: () => {
+      next: result => {
         this.saving = false;
-        this.toast.success('Company provisioned successfully.');
+        if (result?.adminInvitation === 'Failed') {
+          // The administrator cannot sign in yet, so the operator lands where the password can be reset.
+          this.toast.warning(
+            `The company was created, but the invitation email to ${payload.adminEmail} could not be sent. ` +
+            'Use Reset Password under Administrator Account.',
+            'Invitation not sent', 12000);
+          void this.router.navigate(['/platform/tenants', result.tenantId]);
+          return;
+        }
+        this.toast.success(result?.adminInvitation === 'Sent'
+          ? `Company created. ${payload.adminEmail} has been emailed a link to set their password.`
+          : 'Company provisioned successfully.');
         void this.router.navigate(['/platform/tenants']);
       },
       error: (err: unknown) => {
@@ -549,7 +579,8 @@ export class TenantProvisionComponent implements OnInit {
       moduleCodes: pl.moduleCodes ?? undefined,
       adminFullName: a.adminFullName!.trim(),
       adminEmail: a.adminEmail!.trim(),
-      adminPassword: a.adminPassword!,
+      adminPassword: this.adminAccess === 'password' ? a.adminPassword! : undefined,
+      sendAdminInvitation: this.adminAccess === 'invitation',
       adminMobile: a.adminMobile?.trim() || undefined,
       country: b.country?.trim() || undefined,
       timeZone: b.timeZone?.trim() || undefined,

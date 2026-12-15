@@ -68,9 +68,14 @@ describe('TenantProvisionComponent', () => {
   let fixture: ComponentFixture<TenantProvisionComponent>;
   let component: TenantProvisionComponent;
   let provisionTenant: jasmine.Spy;
+  let navigate: jasmine.Spy;
+  let toast: jasmine.SpyObj<UiToastService>;
 
   function setup(lookup: Partial<LookupService>, catalog: Observable<PlanCatalog> = of(pkrCatalog())): void {
-    provisionTenant = jasmine.createSpy('provisionTenant').and.returnValue(of(1));
+    provisionTenant = jasmine.createSpy('provisionTenant')
+      .and.returnValue(of({ tenantId: 1, adminInvitation: 'Sent' }));
+    navigate = jasmine.createSpy('navigate').and.returnValue(Promise.resolve(true));
+    toast = jasmine.createSpyObj('UiToastService', ['error', 'success', 'warning']);
     TestBed.configureTestingModule({
       declarations: [TenantProvisionComponent],
       imports: [ReactiveFormsModule, MatCheckboxModule, MatSlideToggleModule, UiSelectComponent],
@@ -79,11 +84,8 @@ describe('TenantProvisionComponent', () => {
         { provide: PlatformService, useValue: { getModules: () => of([]), provisionTenant } },
         { provide: LookupService, useValue: lookup },
         { provide: SubscriptionApiService, useValue: { getCatalog: () => catalog } },
-        { provide: Router, useValue: { navigate: () => Promise.resolve(true) } },
-        {
-          provide: UiToastService,
-          useValue: { error: () => undefined, success: () => undefined, warning: () => undefined }
-        }
+        { provide: Router, useValue: { navigate } },
+        { provide: UiToastService, useValue: toast }
       ]
     });
     fixture = TestBed.createComponent(TenantProvisionComponent);
@@ -213,6 +215,8 @@ describe('TenantProvisionComponent', () => {
 
   it('marks every field that has to be filled in', () => {
     setup(workingLookup());
+    component.adminGroup.get('adminAccess')?.setValue('password');
+    fixture.detectChanges();
     const marked = (selector: string): boolean =>
       !!fixture.nativeElement.querySelector(`${selector} .req`);
 
@@ -341,6 +345,78 @@ describe('TenantProvisionComponent', () => {
       expect(password).toMatch(/^[A-HJ-NP-Za-km-z2-9!@#$%]{12}$/);
       expect(secure).toHaveBeenCalled();
       expect(insecure).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('administrator access', () => {
+    function fillRequired(): void {
+      component.profileGroup.patchValue({ name: 'Acme Fleet', slug: 'acme-fleet' });
+      component.adminGroup.patchValue({ adminFullName: 'Jane Admin', adminEmail: 'jane@acme.example' });
+    }
+
+    function choose(access: 'invitation' | 'password'): void {
+      const radio = fixture.nativeElement.querySelector(`input[type="radio"][value="${access}"]`) as HTMLInputElement;
+      radio.click();
+      fixture.detectChanges();
+    }
+
+    const passwordField = (): HTMLElement | null => fixture.nativeElement.querySelector('#admin-password');
+
+    it('invites the administrator by email unless a password is asked for', () => {
+      setup(workingLookup());
+
+      expect(passwordField()).toBeNull();
+
+      fillRequired();
+      component.submit();
+
+      const payload = provisionTenant.calls.mostRecent().args[0];
+      expect(payload.sendAdminInvitation).toBeTrue();
+      expect(payload.adminPassword).toBeUndefined();
+      expect(toast.success.calls.mostRecent().args[0]).toContain('jane@acme.example has been emailed a link');
+      expect(navigate).toHaveBeenCalledWith(['/platform/tenants']);
+    });
+
+    it('asks for a password only when a temporary password is chosen', () => {
+      setup(workingLookup());
+      fillRequired();
+
+      choose('password');
+      expect(passwordField()).not.toBeNull();
+      expect(component.form.valid).toBeFalse();
+
+      component.adminGroup.get('adminPassword')?.setValue('password123');
+      component.submit();
+
+      const payload = provisionTenant.calls.mostRecent().args[0];
+      expect(payload.sendAdminInvitation).toBeFalse();
+      expect(payload.adminPassword).toBe('password123');
+    });
+
+    it('forgets a typed password when the choice goes back to the invitation', () => {
+      setup(workingLookup());
+      fillRequired();
+      choose('password');
+      component.adminGroup.get('adminPassword')?.setValue('password123');
+
+      choose('invitation');
+      component.submit();
+
+      expect(provisionTenant.calls.mostRecent().args[0].adminPassword).toBeUndefined();
+      choose('password');
+      expect((passwordField() as HTMLInputElement).value).toBe('');
+    });
+
+    it('warns and opens the company when the invitation email was not sent', () => {
+      setup(workingLookup());
+      provisionTenant.and.returnValue(of({ tenantId: 77, adminInvitation: 'Failed' }));
+      fillRequired();
+
+      component.submit();
+
+      expect(toast.success).not.toHaveBeenCalled();
+      expect(toast.warning.calls.mostRecent().args[0]).toContain('could not be sent');
+      expect(navigate).toHaveBeenCalledWith(['/platform/tenants', 77]);
     });
   });
 });

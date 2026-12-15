@@ -28,6 +28,7 @@ public static class DependencyInjection
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(AuditLoggingBehavior<,>));
 
         // TravelNexus application services
+        services.AddScoped<Features.Tenants.IAdminInvitationService, Features.Tenants.AdminInvitationService>();
         services.AddScoped<Features.TravelNexus.Common.ITravelBranchScopeResolver, Features.TravelNexus.Common.TravelBranchScopeResolver>();
         services.AddScoped<Features.TravelNexus.Travelers.Commands.TravelTravelerGuard>();
         services.AddScoped<Features.TravelNexus.Enquiries.Commands.TravelEnquiryGuard>();

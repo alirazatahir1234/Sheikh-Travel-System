@@ -265,12 +265,29 @@
             <input id="admin-email" class="stb-input" type="email" formControlName="adminEmail" />
           </div>
         </div>
+        <fieldset class="admin-access">
+          <legend class="section-label">How does the administrator get access?</legend>
+          <label class="admin-access__option" [class.selected]="adminAccess === 'invitation'">
+            <input type="radio" formControlName="adminAccess" value="invitation" />
+            <span>
+              <strong>Send an invitation email</strong>
+              <small>They get a link to set their own password. The link is valid for 72 hours.</small>
+            </span>
+          </label>
+          <label class="admin-access__option" [class.selected]="adminAccess === 'password'">
+            <input type="radio" formControlName="adminAccess" value="password" />
+            <span>
+              <strong>Set a temporary password</strong>
+              <small>You type or generate a password and pass it on yourself.</small>
+            </span>
+          </label>
+        </fieldset>
         <div class="field-row">
           <div class="stb-field">
             <label for="admin-mobile">Mobile Number</label>
             <input id="admin-mobile" class="stb-input" type="tel" formControlName="adminMobile" placeholder="923001234567" autocomplete="tel" />
           </div>
-          <div class="field-cell">
+          <div class="field-cell" *ngIf="adminAccess === 'password'">
             <div class="stb-field">
               <label for="admin-password">Temporary Password <span class="req" aria-hidden="true">*</span></label>
               <div class="stb-input-wrap stb-input-wrap--suffix">

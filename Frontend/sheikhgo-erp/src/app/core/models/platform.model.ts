@@ -372,11 +372,21 @@ export const MODULE_ICONS: Record<string, string> = {
   ALERT_FUEL_FRAUD: 'gpp_bad'
 };
 
+/** `POST /tenants/provision`: the new company and what happened to the administrator's invitation. */
+export interface ProvisionTenantResult {
+  tenantId: number;
+  /** Failed: the company exists, but the email did not go out and the administrator has no way in yet. */
+  adminInvitation: 'Sent' | 'Failed' | 'NotRequested';
+}
+
 export interface ProvisionTenantRequest {
   name: string;
   slug: string;
   adminEmail: string;
-  adminPassword: string;
+  /** Typed by the operator. Left out when the administrator is invited by email. */
+  adminPassword?: string;
+  /** Email the administrator a link to set their own password instead. */
+  sendAdminInvitation?: boolean;
   adminFullName: string;
   code?: string;
   tenantType?: string;
