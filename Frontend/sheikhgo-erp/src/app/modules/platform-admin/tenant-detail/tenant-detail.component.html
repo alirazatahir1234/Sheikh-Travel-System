@@ -245,7 +245,7 @@
               <span class="cc-section-icon"><mat-icon>layers</mat-icon></span>
               <div>
                 <h3>Subscription &amp; Modules</h3>
-                <p>Choose a plan and enable TenantModules for this company. GPS is a core always-on module.</p>
+                <p>Enable TenantModules for this company. The plan is changed on Subscriptions. GPS is a core always-on module.</p>
               </div>
               <button *ngIf="canManage" type="button" class="cc-btn cc-btn--ghost cc-btn--sm"
                 (click)="applyPlan(form.controls.subscriptionPlan.value ?? 'Enterprise')">
@@ -253,20 +253,25 @@
                 Apply Plan Defaults
               </button>
             </div>
+            <div class="cc-module-head">
+              <h4>Subscription Plan</h4>
+              <a class="cc-link" [routerLink]="['/platform/subscriptions', tenantId]">
+                Change plan on Subscriptions <mat-icon>chevron_right</mat-icon>
+              </a>
+            </div>
             <div class="cc-plans">
-              <button type="button" class="cc-plan" *ngFor="let p of planTiers"
+              <div class="cc-plan cc-plan--static" *ngFor="let p of planTiers"
                 [class.cc-plan--active]="form.controls.subscriptionPlan.value === p"
-                [disabled]="!canManage"
-                (click)="selectPlan(p)">
+                [attr.aria-current]="form.controls.subscriptionPlan.value === p ? 'true' : null">
                 <span class="cc-plan__check" *ngIf="form.controls.subscriptionPlan.value === p">
                   <mat-icon>check</mat-icon>
                 </span>
                 <strong>{{ planUiLabel(p) }}</strong>
                 <span>{{ planDef(p).bestFor }}</span>
-              </button>
+              </div>
             </div>
             <div class="cc-module-head">
-              <h4>Module Access ({{ kpiModules ?? 0 }})</h4>
+              <h4>Module Access ({{ kpiModules ?? 0 }}) <span class="req" aria-hidden="true">*</span></h4>
               <span class="cc-error" *ngIf="form.get('moduleCodes')?.invalid && form.get('moduleCodes')?.touched">
                 Select at least one module
               </span>
@@ -356,7 +361,7 @@
                 <label for="tenant-country">Country</label>
                 <input class="cc-input cc-input--filter" type="search" placeholder="Search country"
                   [(ngModel)]="countrySearch" [ngModelOptions]="{ standalone: true }" />
-                <select id="tenant-country" class="cc-select" formControlName="country">
+                <select id="tenant-country" class="cc-select" formControlName="country" (change)="onCountryChange()">
                   <option *ngFor="let c of filteredCountries" [ngValue]="c">{{ c }}</option>
                 </select>
               </div>
@@ -456,28 +461,31 @@
             <div class="cc-grid cc-grid--3">
               <div class="cc-field">
                 <label for="limit-users">Max Users</label>
-                <input id="limit-users" class="cc-input" type="number" formControlName="maxUsers" min="0" placeholder="Unlimited" />
+                <input id="limit-users" class="cc-input cc-input--ro" type="number" formControlName="maxUsers" readonly tabindex="-1" placeholder="Unlimited" />
               </div>
               <div class="cc-field">
                 <label for="limit-vehicles">Max Vehicles</label>
-                <input id="limit-vehicles" class="cc-input" type="number" formControlName="maxVehicles" min="0" placeholder="Unlimited" />
+                <input id="limit-vehicles" class="cc-input cc-input--ro" type="number" formControlName="maxVehicles" readonly tabindex="-1" placeholder="Unlimited" />
               </div>
               <div class="cc-field">
                 <label for="limit-drivers">Max Drivers</label>
-                <input id="limit-drivers" class="cc-input" type="number" formControlName="maxDrivers" min="0" placeholder="Unlimited" />
+                <input id="limit-drivers" class="cc-input cc-input--ro" type="number" formControlName="maxDrivers" readonly tabindex="-1" placeholder="Unlimited" />
               </div>
               <div class="cc-field">
                 <label for="limit-branches">Max Branches</label>
-                <input id="limit-branches" class="cc-input" type="number" formControlName="maxBranches" min="0" placeholder="Unlimited" />
+                <input id="limit-branches" class="cc-input cc-input--ro" type="number" formControlName="maxBranches" readonly tabindex="-1" placeholder="Unlimited" />
               </div>
               <div class="cc-field">
                 <label for="limit-gps">Licensed GPS Devices</label>
-                <input id="limit-gps" class="cc-input" type="number" formControlName="maxGpsDevices" min="1" placeholder="Not set (billed as 1)" />
+                <input id="limit-gps" class="cc-input cc-input--ro" type="number" formControlName="maxGpsDevices" readonly tabindex="-1" placeholder="Not set (billed as 1)" />
               </div>
             </div>
             <p class="cc-muted">
-              Yearly price: {{ yearlyPriceLabel }}. Raising licensed devices reprices the next yearly invoice and lets the
-              company register more trackers.
+              Yearly price: {{ yearlyPriceLabel }}. Limits and licensed devices are part of the subscription and cannot
+              be changed here.
+              <a class="cc-link" [routerLink]="['/platform/subscriptions', tenantId]">
+                Change them on Subscriptions <mat-icon>chevron_right</mat-icon>
+              </a>
             </p>
             <div *ngIf="license" class="cc-usage">
               <p>Current usage from license</p>

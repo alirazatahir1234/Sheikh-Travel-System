@@ -867,6 +867,8 @@ export const BRANCH_TIMEZONES = [
 ] as const;
 
 export const DEFAULT_CURRENCY = 'PKR';
+/** Default country of a new company; keep it the country whose currency is DEFAULT_CURRENCY. */
+export const DEFAULT_COUNTRY = 'Pakistan';
 
 export const BRANCH_CURRENCIES = ['PKR', 'AED', 'SAR', 'QAR', 'OMR', 'BHD', 'KWD', 'USD'] as const;
 

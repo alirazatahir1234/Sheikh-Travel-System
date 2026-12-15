@@ -3,13 +3,14 @@ import { FormBuilder, FormControl, FormGroup, Validators } from '@angular/forms'
 import { Router } from '@angular/router';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
 import { forkJoin, of } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { catchError, distinctUntilChanged, skip, startWith } from 'rxjs/operators';
 import { PlatformService } from '../../../core/services/platform.service';
 import { LookupService } from '../../../core/services/lookup.service';
 import { apiErrorMessage } from '../../../core/utils/api-error.util';
 import {
   BRANCH_CURRENCIES,
   DEFAULT_BILLING_CYCLE,
+  DEFAULT_COUNTRY,
   DEFAULT_CURRENCY,
   DEFAULT_TENANT_MODULE_CODES,
   GPS_PROVIDERS,
@@ -38,17 +39,20 @@ import { DEFAULT_TIME_ZONE } from '../../../core/constants/time-zone.constants';
 
 type SectionKey = 'profile' | 'plan' | 'admin' | 'branding' | 'security' | 'organization' | 'billing';
 
-const FALLBACK_COUNTRIES = [
-  'United Arab Emirates',
-  'Saudi Arabia',
-  'Pakistan',
-  'Qatar',
-  'Oman',
-  'Bahrain',
-  'Kuwait',
-  'United States',
-  'United Kingdom'
-];
+/** Country → default currency, used until the country list has loaded and when it cannot be loaded. */
+const FALLBACK_COUNTRY_CURRENCIES: Record<string, string> = {
+  'United Arab Emirates': 'AED',
+  'Saudi Arabia': 'SAR',
+  'Pakistan': 'PKR',
+  'Qatar': 'QAR',
+  'Oman': 'OMR',
+  'Bahrain': 'BHD',
+  'Kuwait': 'KWD',
+  'United States': 'USD',
+  'United Kingdom': 'GBP'
+};
+
+const FALLBACK_COUNTRIES = Object.keys(FALLBACK_COUNTRY_CURRENCIES);
 
 const FALLBACK_TIMEZONES = [
   'Asia/Dubai',
@@ -97,6 +101,7 @@ export class TenantProvisionComponent implements OnInit {
   countryOptions: UiSelectOption[] = FALLBACK_COUNTRIES.map(value => ({ value, label: value }));
   currencyOptions: UiSelectOption[] = BRANCH_CURRENCIES.map(value => ({ value, label: value }));
   timezoneOptions: UiSelectOption[] = FALLBACK_TIMEZONES.map(value => ({ value, label: value }));
+  private countryCurrencies = new Map<string, string>(Object.entries(FALLBACK_COUNTRY_CURRENCIES));
 
   form: FormGroup;
 
@@ -146,8 +151,8 @@ export class TenantProvisionComponent implements OnInit {
         adminPassword: ['', [Validators.required, Validators.minLength(8)]]
       }),
       branding: this.fb.group({
-        country: ['United Arab Emirates'],
-        currencyCode: [DEFAULT_CURRENCY],
+        country: [DEFAULT_COUNTRY],
+        currencyCode: [FALLBACK_COUNTRY_CURRENCIES[DEFAULT_COUNTRY]],
         timeZone: [DEFAULT_TIME_ZONE],
         website: [''],
         supportEmail: ['', Validators.email]
@@ -193,17 +198,24 @@ export class TenantProvisionComponent implements OnInit {
         .replace(/^-+|-+$/g, '');
       slugCtrl.setValue(slug, { emitEvent: false });
     });
+
+    const countryCtrl = this.brandingGroup.get('country');
+    countryCtrl?.valueChanges
+      .pipe(startWith(countryCtrl.value), distinctUntilChanged(), skip(1))
+      .subscribe(country => this.applyCountryCurrency(country));
   }
 
   ngOnInit(): void {
     forkJoin({
       modules: this.platform.getModules().pipe(catchError(() => of([] as TenantModuleDefinition[]))),
       countries: this.lookup.getCountryNames().pipe(catchError(() => of([...FALLBACK_COUNTRIES]))),
+      countryCurrencies: this.lookup.getCountryCurrencies().pipe(catchError(() => of(new Map<string, string>()))),
       currencies: this.lookup.getCurrencyCodes().pipe(catchError(() => of([...BRANCH_CURRENCIES]))),
       timezones: this.lookup.getTimezoneIds().pipe(catchError(() => of([...FALLBACK_TIMEZONES])))
     }).subscribe({
-      next: ({ modules, countries, currencies, timezones }) => {
+      next: ({ modules, countries, countryCurrencies, currencies, timezones }) => {
         this.modules = modules;
+        if (countryCurrencies.size) this.countryCurrencies = countryCurrencies;
         this.countries = countries?.length ? countries : [...FALLBACK_COUNTRIES];
         this.currencies = currencies?.length ? currencies : [...BRANCH_CURRENCIES];
         this.timezones = timezones?.length ? timezones : [...FALLBACK_TIMEZONES];
@@ -318,7 +330,7 @@ export class TenantProvisionComponent implements OnInit {
     const country = this.pickExistingOrDefault(
       this.brandingGroup.get('country')?.value,
       this.countries,
-      'United Arab Emirates'
+      DEFAULT_COUNTRY
     );
     const currencyCode = this.pickExistingOrDefault(
       this.brandingGroup.get('currencyCode')?.value,
@@ -332,6 +344,17 @@ export class TenantProvisionComponent implements OnInit {
     );
 
     this.brandingGroup.patchValue({ country, currencyCode, timeZone }, { emitEvent: false });
+  }
+
+  /** A newly picked country brings its default currency; the currency can still be changed afterwards. */
+  private applyCountryCurrency(country: string | null | undefined): void {
+    const code = country ? this.countryCurrencies.get(country) : undefined;
+    if (!code) return;
+    if (!this.currencies.includes(code)) {
+      this.currencies = [...this.currencies, code];
+      this.currencyOptions = this.toSelectOptions(this.currencies);
+    }
+    this.brandingGroup.get('currencyCode')?.setValue(code);
   }
 
   private pickExistingOrDefault(current: string | null | undefined, options: string[], fallback: string): string {

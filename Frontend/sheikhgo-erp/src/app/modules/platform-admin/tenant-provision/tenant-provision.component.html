@@ -170,7 +170,7 @@
           <strong class="price-summary__total">{{ formatUsdWithPkr(monthlyTotalUsd) }} / month</strong>
           <span class="price-summary__calc">Annual prepaid: {{ formatUsdWithPkr(yearlyTotal) }}</span>
         </div>
-        <p class="section-label">Select Modules</p>
+        <p class="section-label">Select Modules <span class="req" aria-hidden="true">*</span></p>
         <p class="stb-hint">
           <strong>Bookings &amp; Trips</strong> and <strong>SheikhGo AI Assistant (AI)</strong> are opt-in — leave them unchecked unless this company should receive those resources.
           <strong>Routes</strong> covers roads/route catalog only. SheikhGo AI Assistant is never included in plan defaults.
@@ -232,11 +232,11 @@
         </div>
         <div class="field-row">
           <div class="stb-field">
-            <label for="admin-name">Full Name</label>
+            <label for="admin-name">Full Name <span class="req" aria-hidden="true">*</span></label>
             <input id="admin-name" class="stb-input" type="text" formControlName="adminFullName" />
           </div>
           <div class="stb-field">
-            <label for="admin-email">Email Address</label>
+            <label for="admin-email">Email Address <span class="req" aria-hidden="true">*</span></label>
             <input id="admin-email" class="stb-input" type="email" formControlName="adminEmail" />
           </div>
         </div>
@@ -247,7 +247,7 @@
           </div>
           <div class="field-cell">
             <div class="stb-field">
-              <label for="admin-password">Temporary Password</label>
+              <label for="admin-password">Temporary Password <span class="req" aria-hidden="true">*</span></label>
               <div class="stb-input-wrap stb-input-wrap--suffix">
                 <input id="admin-password" class="stb-input" formControlName="adminPassword"
                   [type]="hideAdminPassword ? 'password' : 'text'" autocomplete="new-password" />

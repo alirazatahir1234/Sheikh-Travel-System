@@ -12,6 +12,7 @@ import { LookupService } from '../../../core/services/lookup.service';
 import { UserService } from '../../../core/services/user.service';
 import { apiErrorMessage } from '../../../core/utils/api-error.util';
 import {
+  DEFAULT_COUNTRY,
   DEFAULT_CURRENCY,
   ALWAYS_ON_MODULE_CODES,
   DEFAULT_TENANT_MODULE_CODES,
@@ -90,6 +91,7 @@ export class TenantDetailComponent implements OnInit {
   countries: string[] = [];
   currencies: string[] = [];
   timezones: string[] = [];
+  private countryCurrencies = new Map<string, string>();
   countrySearch = '';
   currencySearch = '';
   readonly tenantDisplayCode = tenantDisplayCode;
@@ -114,15 +116,15 @@ export class TenantDetailComponent implements OnInit {
       subscriptionPlan: ['Enterprise', Validators.required],
       isActive: [true],
       moduleCodes: new FormControl<string[]>([...DEFAULT_TENANT_MODULE_CODES], atLeastOneModuleValidator()),
-      maxUsers: [null as number | null, Validators.min(0)],
-      maxVehicles: [null as number | null, Validators.min(0)],
-      maxDrivers: [null as number | null, Validators.min(0)],
-      maxBranches: [null as number | null, Validators.min(0)],
-      // Licensed devices: drives the yearly price (per device) and caps tracker registration.
-      maxGpsDevices: [1 as number | null, Validators.min(1)],
+      // Limits are shown read-only: they belong to the subscription and are changed on Subscriptions.
+      maxUsers: [null as number | null],
+      maxVehicles: [null as number | null],
+      maxDrivers: [null as number | null],
+      maxBranches: [null as number | null],
+      maxGpsDevices: [1 as number | null],
       website: ['', optionalHttpUrlValidator()],
       supportEmail: ['', Validators.email],
-      country: ['United Arab Emirates'],
+      country: [DEFAULT_COUNTRY],
       currencyCode: [DEFAULT_CURRENCY],
       timeZone: [DEFAULT_TIME_ZONE]
     });
@@ -306,11 +308,13 @@ export class TenantDetailComponent implements OnInit {
         catchError(() => of(null))
       ),
       countries: this.lookup.getCountryNames(),
+      countryCurrencies: this.lookup.getCountryCurrencies(),
       currencies: this.lookup.getCurrencyCodes(),
       timezones: this.lookup.getTimezoneIds()
     }).subscribe({
-      next: ({ tenant, modules, features, license, userSummary, roles, permissions, menuCatalog, recentActivity, subscription, countries, currencies, timezones }) => {
+      next: ({ tenant, modules, features, license, userSummary, roles, permissions, menuCatalog, recentActivity, subscription, countries, countryCurrencies, currencies, timezones }) => {
         this.countries = countries;
+        this.countryCurrencies = countryCurrencies;
         this.currencies = currencies;
         this.timezones = timezones;
         this.features = features ?? [];
@@ -346,6 +350,8 @@ export class TenantDetailComponent implements OnInit {
     this.tenant = tenant;
     this.modules = modules;
     this.adminInfo = tenant.adminInfo;
+    // A company saved without a country or currency opens on a matching pair, never a mixed one.
+    const country = tenant.country ?? DEFAULT_COUNTRY;
     this.form.patchValue({
       name: tenant.name,
       subscriptionPlan: tenant.subscriptionPlan ?? 'Enterprise',
@@ -361,8 +367,8 @@ export class TenantDetailComponent implements OnInit {
       maxGpsDevices: tenant.maxGpsDevices ?? null,
       website: tenant.website ?? '',
       supportEmail: tenant.supportEmail ?? '',
-      country: tenant.country ?? 'United Arab Emirates',
-      currencyCode: tenant.currencyCode ?? DEFAULT_CURRENCY,
+      country,
+      currencyCode: tenant.currencyCode ?? this.countryCurrencies.get(country) ?? DEFAULT_CURRENCY,
       timeZone: tenant.timeZone ?? DEFAULT_TIME_ZONE
     });
     if (this.canManage) {
@@ -552,10 +558,16 @@ export class TenantDetailComponent implements OnInit {
     this.currencySearch = '';
   }
 
-  selectPlan(planName: string): void {
-    if (!this.canManage) return;
-    this.form.controls.subscriptionPlan.setValue(planName);
-    this.form.markAsDirty();
+  /** The user picked another country: bring in its default currency (it can still be changed afterwards). */
+  onCountryChange(): void {
+    const country = this.form.controls.country.value;
+    const code = country ? this.countryCurrencies.get(country) : undefined;
+    if (!code) return;
+    if (!this.currencies.includes(code)) this.currencies = [...this.currencies, code];
+    // A leftover currency filter would hide the newly selected option.
+    this.currencySearch = '';
+    this.form.controls.currencyCode.setValue(code);
+    this.form.controls.currencyCode.markAsDirty();
   }
 
   /** Live monthly price for the plan + licensed vehicles currently in the form. */
@@ -577,16 +589,10 @@ export class TenantDetailComponent implements OnInit {
     const def = applyPlanDefaults(planName);
     const premiumOptIns = (this.form.controls.moduleCodes.value ?? []).filter(c => this.isPremiumModule(c));
     this.form.patchValue({
-      maxUsers: def.quotas.maxUsers,
-      maxVehicles: def.quotas.maxVehicles,
-      maxDrivers: def.quotas.maxDrivers,
-      maxBranches: def.quotas.maxBranches,
-      // Keep licensed devices — they are what the company pays for; the plan only changes the per-device price.
-      maxGpsDevices: this.form.controls.maxGpsDevices.value ?? def.quotas.maxGpsDevices,
       moduleCodes: this.withAlwaysOn([...new Set([...def.moduleCodes, ...premiumOptIns])])
     });
     this.form.markAsDirty();
-    this.toast.success(`${planName} plan defaults applied.`);
+    this.toast.success(`${planName} plan module defaults applied.`);
   }
 
   resetAdminPassword(): void {
