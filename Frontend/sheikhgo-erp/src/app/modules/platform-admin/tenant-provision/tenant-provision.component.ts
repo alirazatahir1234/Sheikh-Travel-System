@@ -11,6 +11,7 @@ import { PlanCatalog, PlanVersion } from '../../../core/subscription/subscriptio
 import { PlanQuote, formatMoney, quotePlanVersion } from '../../../core/subscription/subscription.util';
 import { apiErrorMessage } from '../../../core/utils/api-error.util';
 import {
+  ALERTS_MODULE_CODE,
   BRANCH_CURRENCIES,
   DEFAULT_BILLING_CYCLE,
   DEFAULT_COUNTRY,
@@ -20,12 +21,14 @@ import {
   INDUSTRY_TYPES,
   MODULE_ICONS,
   PLAN_DEFINITIONS,
+  PREMIUM_ALERT_MODULE_CODES,
   ProvisionTenantRequest,
   STORAGE_MODELS,
   TENANT_PLAN_TIERS,
   TENANT_TYPES,
   TenantModuleDefinition,
   applyPlanDefaults,
+  isAlertTypeModule,
   subscriptionPeriodEnd,
   tenantPlanMeta,
   toIsoDate
@@ -92,6 +95,8 @@ export class TenantProvisionComponent implements OnInit {
   loadingModules = true;
   lookupLoading = true;
   modules: TenantModuleDefinition[] = [];
+  /** The alert types sit folded under Fleet Alerts until the operator wants to pick them one by one. */
+  alertTypesOpen = false;
   hideAdminPassword = true;
 
   readonly planTiers = TENANT_PLAN_TIERS;
@@ -282,8 +287,48 @@ export class TenantProvisionComponent implements OnInit {
     blockNonOrgNameKey(event);
   }
 
+  /** Modules as the operator counts them: Fleet Alerts is one, however many alert types are on under it. */
   get activeModuleCount(): number {
-    return (this.planGroup.get('moduleCodes')?.value as string[] ?? []).length;
+    return this.selectedModuleCodes.filter(code => !isAlertTypeModule(code)).length;
+  }
+
+  private get selectedModuleCodes(): string[] {
+    return (this.planGroup.get('moduleCodes')?.value as string[] | null) ?? [];
+  }
+
+  /** Every module except Fleet Alerts and its alert types, which are shown as one group. */
+  get generalModules(): TenantModuleDefinition[] {
+    return this.modules.filter(m => !isAlertTypeModule(m.code) && (m.code || '').toUpperCase() !== ALERTS_MODULE_CODE);
+  }
+
+  get alertTypeModules(): TenantModuleDefinition[] {
+    return this.modules.filter(m => isAlertTypeModule(m.code));
+  }
+
+  get hasAlertModules(): boolean {
+    return this.modules.some(m => isAlertTypeModule(m.code) || (m.code || '').toUpperCase() === ALERTS_MODULE_CODE);
+  }
+
+  get alertsModuleName(): string {
+    const parent = this.modules.find(m => (m.code || '').toUpperCase() === ALERTS_MODULE_CODE);
+    return parent?.displayName || parent?.name || 'Fleet Alerts';
+  }
+
+  get alertsEnabled(): boolean {
+    return this.selectedModuleCodes.some(code => code.toUpperCase() === ALERTS_MODULE_CODE);
+  }
+
+  get selectedAlertTypeCount(): number {
+    return this.alertTypeModules.filter(m => this.isModuleSelected(m.code)).length;
+  }
+
+  isPremiumAlert(code: string): boolean {
+    return (PREMIUM_ALERT_MODULE_CODES as readonly string[]).includes((code || '').toUpperCase());
+  }
+
+  /** An alert type cannot be picked while Fleet Alerts is off. */
+  isModuleLocked(code: string): boolean {
+    return isAlertTypeModule(code) && !this.alertsEnabled;
   }
 
   get adminAccess(): AdminAccess {
@@ -476,12 +521,18 @@ export class TenantProvisionComponent implements OnInit {
   }
 
   toggleModule(code: string): void {
-    if (this.isCoreModule(code)) return;
+    if (this.isCoreModule(code) || this.isModuleLocked(code)) return;
     const ctrl = this.planGroup.get('moduleCodes');
     const current = [...(ctrl?.value as string[] ?? [])];
-    const next = current.includes(code)
+    let next = current.includes(code)
       ? current.filter(c => c !== code)
       : [...new Set([...current, code])];
+    if (code.toUpperCase() === ALERTS_MODULE_CODE) {
+      // The alert types go with Fleet Alerts: off takes them all off, on brings back the plan's own.
+      const planAlertTypes = applyPlanDefaults(this.summaryPlanName).moduleCodes.filter(isAlertTypeModule);
+      next = next.filter(c => !isAlertTypeModule(c));
+      if (!current.includes(code)) next = [...next, ...planAlertTypes];
+    }
     if (!next.some(c => c.toUpperCase() === 'GPS')) {
       next.push('GPS');
     }

@@ -71,7 +71,11 @@ describe('TenantProvisionComponent', () => {
   let navigate: jasmine.Spy;
   let toast: jasmine.SpyObj<UiToastService>;
 
-  function setup(lookup: Partial<LookupService>, catalog: Observable<PlanCatalog> = of(pkrCatalog())): void {
+  function setup(
+    lookup: Partial<LookupService>,
+    catalog: Observable<PlanCatalog> = of(pkrCatalog()),
+    modules: { code: string; name: string }[] = []
+  ): void {
     provisionTenant = jasmine.createSpy('provisionTenant')
       .and.returnValue(of({ tenantId: 1, adminInvitation: 'Sent' }));
     navigate = jasmine.createSpy('navigate').and.returnValue(Promise.resolve(true));
@@ -81,7 +85,7 @@ describe('TenantProvisionComponent', () => {
       imports: [ReactiveFormsModule, MatCheckboxModule, MatSlideToggleModule, UiSelectComponent],
       schemas: [NO_ERRORS_SCHEMA],
       providers: [
-        { provide: PlatformService, useValue: { getModules: () => of([]), provisionTenant } },
+        { provide: PlatformService, useValue: { getModules: () => of(modules), provisionTenant } },
         { provide: LookupService, useValue: lookup },
         { provide: SubscriptionApiService, useValue: { getCatalog: () => catalog } },
         { provide: Router, useValue: { navigate } },
@@ -417,6 +421,87 @@ describe('TenantProvisionComponent', () => {
       expect(toast.success).not.toHaveBeenCalled();
       expect(toast.warning.calls.mostRecent().args[0]).toContain('could not be sent');
       expect(navigate).toHaveBeenCalledWith(['/platform/tenants', 77]);
+    });
+  });
+
+  describe('fleet alerts', () => {
+    const MODULES = [
+      { code: 'GPS', name: 'GPS Tracking' },
+      { code: 'FINANCE', name: 'Finance' },
+      { code: 'ALERTS', name: 'Fleet Alerts' },
+      { code: 'ALERT_SOS', name: 'SOS' },
+      { code: 'ALERT_POWER_CUT', name: 'Power Cut' },
+      { code: 'ALERT_GPS_LOST', name: 'GPS Lost' }
+    ];
+
+    const names = (selector: string): string[] =>
+      (Array.from(fixture.nativeElement.querySelectorAll(selector)) as HTMLElement[])
+        .map(el => el.querySelector('span')?.textContent?.trim() ?? '');
+    const selected = (): string[] => component.planGroup.get('moduleCodes')?.value as string[];
+    const parent = (): HTMLButtonElement => fixture.nativeElement.querySelector('.alert-group__parent');
+    const customize = (): HTMLButtonElement => fixture.nativeElement.querySelector('.alert-group__customize');
+    const alertType = (name: string): HTMLButtonElement =>
+      (Array.from(fixture.nativeElement.querySelectorAll('#alert-types .module-card')) as HTMLButtonElement[])
+        .find(b => b.textContent?.includes(name)) as HTMLButtonElement;
+
+    function click(button: HTMLButtonElement): void {
+      button.click();
+      fixture.detectChanges();
+    }
+
+    beforeEach(() => setup(workingLookup(), of(pkrCatalog()), MODULES));
+
+    it('shows the alert types as one group, folded, apart from the other modules', () => {
+      expect(names('.module-cards:not(.alert-group__types) > .module-card')).toEqual(['GPS Tracking', 'Finance']);
+      expect(parent().textContent).toContain('Fleet Alerts');
+      expect(fixture.nativeElement.querySelector('#alert-types')).toBeNull();
+      // The plan's default alert types that this company can have: SOS and Power Cut, not the premium one.
+      expect(fixture.nativeElement.querySelector('.alert-group__count').textContent).toContain('2 of 3 alert types on');
+    });
+
+    it('lets alert types be picked one by one after Customize', () => {
+      click(customize());
+      expect(customize().getAttribute('aria-expanded')).toBe('true');
+
+      click(alertType('GPS Lost'));
+      expect(selected()).toContain('ALERT_GPS_LOST');
+
+      click(alertType('SOS'));
+      expect(selected()).not.toContain('ALERT_SOS');
+      expect(selected()).toContain('ALERTS');
+    });
+
+    it('takes every alert type off and locks them when Fleet Alerts is switched off', () => {
+      click(customize());
+      click(alertType('GPS Lost'));
+
+      click(parent());
+
+      expect(selected().filter(code => code.startsWith('ALERT'))).toEqual([]);
+      expect(alertType('SOS').disabled).toBeTrue();
+      expect(alertType('SOS').getAttribute('title')).toBe('Enable Fleet Alerts first');
+      click(alertType('SOS'));
+      expect(selected()).not.toContain('ALERT_SOS');
+      expect(fixture.nativeElement.querySelector('.alert-group__count').textContent).toContain('All alert types off');
+    });
+
+    it('brings back the plan\'s alert types when Fleet Alerts is switched on again', () => {
+      click(parent());
+      click(parent());
+
+      expect(selected()).toContain('ALERTS');
+      expect(selected()).toContain('ALERT_SOS');
+      expect(selected()).toContain('ALERT_POWER_CUT');
+      expect(selected()).not.toContain('ALERT_GPS_LOST');
+    });
+
+    it('counts Fleet Alerts as one module in the summary', () => {
+      const before = component.activeModuleCount;
+
+      click(parent());
+
+      expect(component.activeModuleCount).toBe(before - 1);
+      expect(component.selectedAlertTypeCount).toBe(0);
     });
   });
 });

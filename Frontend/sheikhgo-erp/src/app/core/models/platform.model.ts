@@ -195,6 +195,14 @@ export const DEFAULT_ALERT_MODULE_CODES = [
 /** Premium opt-in alert modules — never in plan defaults. */
 export const PREMIUM_ALERT_MODULE_CODES = ['ALERT_GPS_LOST', 'ALERT_LOW_FUEL'] as const;
 
+/** The module that switches fleet alerts on; every alert type (ALERT_*) depends on it. */
+export const ALERTS_MODULE_CODE = 'ALERTS';
+
+/** An alert type under the Fleet Alerts module, e.g. ALERT_SOS. */
+export function isAlertTypeModule(code: string | null | undefined): boolean {
+  return (code || '').toUpperCase().startsWith('ALERT_');
+}
+
 /** Modules always included (GPS is core; FLEET + DASHBOARD are its dependencies). */
 export const ALWAYS_ON_MODULE_CODES = ['GPS', 'FLEET', 'DASHBOARD'] as const;
 

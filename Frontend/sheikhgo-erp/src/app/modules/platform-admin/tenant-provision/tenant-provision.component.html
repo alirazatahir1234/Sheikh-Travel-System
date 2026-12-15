@@ -206,7 +206,7 @@
           <span>Module catalog could not be loaded. You can still continue and adjust modules later.</span>
         </div>
         <div class="module-cards" *ngIf="!loadingModules && modules.length">
-          <button type="button" class="module-card" *ngFor="let mod of modules"
+          <button type="button" class="module-card" *ngFor="let mod of generalModules"
             [class.selected]="isModuleSelected(mod.code)"
             [class.premium]="mod.code === 'AI'"
             [class.opt-in]="mod.code === 'BOOKINGS' || mod.code === 'AI'"
@@ -220,6 +220,39 @@
             <span class="opt-in-chip" *ngIf="mod.code === 'BOOKINGS'">Opt-in</span>
             <mat-icon class="check-icon" *ngIf="isModuleSelected(mod.code)">check_circle</mat-icon>
           </button>
+        </div>
+        <div class="alert-group" *ngIf="!loadingModules && hasAlertModules">
+          <div class="alert-group__head">
+            <button type="button" class="module-card alert-group__parent"
+              [class.selected]="alertsEnabled"
+              [attr.aria-pressed]="alertsEnabled"
+              (click)="toggleModule('ALERTS')">
+              <mat-icon>{{ moduleIcon('ALERTS') }}</mat-icon>
+              <span>{{ alertsModuleName }}</span>
+              <mat-icon class="check-icon" *ngIf="alertsEnabled">check_circle</mat-icon>
+            </button>
+            <span class="alert-group__count" *ngIf="alertTypeModules.length">
+              {{ alertsEnabled ? selectedAlertTypeCount + ' of ' + alertTypeModules.length + ' alert types on' : 'All alert types off' }}
+            </span>
+            <button type="button" class="alert-group__customize stb-touch" *ngIf="alertTypeModules.length"
+              [attr.aria-expanded]="alertTypesOpen" aria-controls="alert-types"
+              (click)="alertTypesOpen = !alertTypesOpen">
+              {{ alertTypesOpen ? 'Hide alert types' : 'Customize' }}
+            </button>
+          </div>
+          <div id="alert-types" class="module-cards alert-group__types" *ngIf="alertTypesOpen">
+            <button type="button" class="module-card" *ngFor="let mod of alertTypeModules"
+              [class.selected]="isModuleSelected(mod.code)"
+              [class.premium]="isPremiumAlert(mod.code)"
+              [disabled]="isModuleLocked(mod.code)"
+              [attr.title]="isModuleLocked(mod.code) ? 'Enable Fleet Alerts first' : null"
+              (click)="toggleModule(mod.code)">
+              <mat-icon>{{ moduleIcon(mod.code) }}</mat-icon>
+              <span>{{ mod.displayName || mod.name }}</span>
+              <span class="premium-chip" *ngIf="isPremiumAlert(mod.code)">Premium</span>
+              <mat-icon class="check-icon" *ngIf="isModuleSelected(mod.code)">check_circle</mat-icon>
+            </button>
+          </div>
         </div>
         <p class="section-label">License Limits</p>
         <p class="stb-hint limits-hint">
@@ -524,6 +557,7 @@
         </div>
         <dl class="summary-stats">
           <div><dt>Active Modules</dt><dd>{{ activeModuleCount }}</dd></div>
+          <div *ngIf="alertTypeModules.length"><dt>Alert Types</dt><dd>{{ selectedAlertTypeCount }} of {{ alertTypeModules.length }}</dd></div>
           <div><dt>User Quota</dt><dd>{{ summaryUserQuota }}</dd></div>
           <div><dt>Licensed GPS Devices</dt><dd>{{ licensedDevices }}</dd></div>
           <ng-container *ngIf="quote as q; else summaryPriceUnavailable">
