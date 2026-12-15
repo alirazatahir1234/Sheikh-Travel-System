@@ -83,7 +83,7 @@ class FleetKpiStrip extends StatelessWidget {
       ),
       if (kpis.unknown > 0)
         _KpiChipData(
-          l10n.unknown,
+          l10n.online,
           kpis.unknown,
           FleetStatusFilterOption.unknown,
           fleetStatusColor(FleetTrackStatus.unknown),

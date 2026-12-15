@@ -50,7 +50,7 @@ class FleetHubStatusRow extends StatelessWidget {
         _ChipData(l10n.parked, kpis.parked, FleetStatusFilterOption.parked,
             fleetStatusColor(FleetTrackStatus.parked)),
       if (kpis.unknown > 0 || selected == FleetStatusFilterOption.unknown)
-        _ChipData(l10n.unknown, kpis.unknown, FleetStatusFilterOption.unknown,
+        _ChipData(l10n.online, kpis.unknown, FleetStatusFilterOption.unknown,
             fleetStatusColor(FleetTrackStatus.unknown)),
     ];
 

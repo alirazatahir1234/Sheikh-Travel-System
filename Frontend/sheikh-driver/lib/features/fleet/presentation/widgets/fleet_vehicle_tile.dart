@@ -113,7 +113,7 @@ class FleetVehicleTile extends ConsumerWidget {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      FleetStatusChip(snapshot: snap),
+                      Flexible(child: FleetStatusChip(snapshot: snap)),
                     ],
                   ),
                   const SizedBox(height: 12),
@@ -174,16 +174,20 @@ class FleetVehicleTile extends ConsumerWidget {
                       ),
                       const SizedBox(width: 8),
                       if (snap.isLive && v.hasMapCoords)
-                        _PillButton(
-                          label: l10n.flTrackLive,
-                          icon: Icons.near_me_rounded,
-                          filled: true,
-                          onTap: openLive,
+                        Flexible(
+                          child: _PillButton(
+                            label: l10n.flTrackLive,
+                            icon: Icons.near_me_rounded,
+                            filled: true,
+                            onTap: openLive,
+                          ),
                         )
                       else
-                        _PillButton(
-                          label: l10n.flDetails,
-                          onTap: openDetail,
+                        Flexible(
+                          child: _PillButton(
+                            label: l10n.flDetails,
+                            onTap: openDetail,
+                          ),
                         ),
                     ],
                   ),

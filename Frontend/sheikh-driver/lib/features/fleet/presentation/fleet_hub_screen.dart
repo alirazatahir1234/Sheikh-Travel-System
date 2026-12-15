@@ -472,8 +472,8 @@ class _CircleAction extends StatelessWidget {
             customBorder: const CircleBorder(),
             onTap: onTap,
             child: SizedBox(
-              width: 42,
-              height: 42,
+              width: 38,
+              height: 38,
               child: Center(child: child),
             ),
           ),

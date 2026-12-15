@@ -101,10 +101,8 @@ List<AppNotification> _dedupeByReferenceAndType(List<AppNotification> items) {
 
 final unreadNotificationsCountProvider =
     FutureProvider.autoDispose<int>((ref) async {
-  // Keep badge alive with the shell; refresh via invalidate() after mark-read / FCM.
-  // Recomputed for the new account on sign-out / switch (tenant isolation).
-  if (ref.watch(sessionScopeKeyProvider) == null) return 0;
-  return ref.read(notificationsApiProvider).unreadCount();
+  final feed = await ref.watch(notificationFeedProvider.future);
+  return feed.unreadCount;
 });
 
 final foregroundBannerProvider =

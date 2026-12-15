@@ -22,7 +22,7 @@ extension FleetTrackStatusX on FleetTrackStatus {
         FleetTrackStatus.offline => 'Offline',
         FleetTrackStatus.neverSeen => 'Never seen',
         FleetTrackStatus.sos => 'SOS',
-        FleetTrackStatus.unknown => 'Unknown',
+        FleetTrackStatus.unknown => 'Online',
       };
 
   String get filterKey => switch (this) {

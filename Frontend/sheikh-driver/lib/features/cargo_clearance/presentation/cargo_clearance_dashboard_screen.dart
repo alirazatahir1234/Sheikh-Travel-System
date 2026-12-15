@@ -78,8 +78,8 @@ class _CargoClearanceDashboardScreenState
         context: context,
         builder: (context) => AlertDialog(
           title: Text(context.l10n.cargoIssuesTitle),
-          content: SizedBox(
-            width: 420,
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
             child: ListView(
               shrinkWrap: true,
               children: [

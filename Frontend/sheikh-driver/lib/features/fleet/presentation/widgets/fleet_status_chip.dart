@@ -111,7 +111,7 @@ class FleetLiveSnapshot {
       FleetTrackStatus.idle => l10n.idle,
       FleetTrackStatus.parked => l10n.parked,
       FleetTrackStatus.sos => 'SOS',
-      FleetTrackStatus.unknown => l10n.unknown,
+      FleetTrackStatus.unknown => l10n.online,
       FleetTrackStatus.offline => l10n.offline,
       FleetTrackStatus.neverSeen => l10n.flNoGps,
     };
