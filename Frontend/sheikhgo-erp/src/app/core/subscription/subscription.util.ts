@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import {
-  CurrencyAmount, SUBSCRIPTION_BLOCK_CODES, SUBSCRIPTION_STATUSES, SubscriptionBlockCode,
+  CurrencyAmount, PlanVersion, SUBSCRIPTION_BLOCK_CODES, SUBSCRIPTION_STATUSES, SubscriptionBlockCode,
   SubscriptionKpis, SubscriptionStatus
 } from './subscription.models';
 
@@ -44,6 +44,46 @@ export function formatNumber(value: number, fractionDigits = 0): string {
 export function formatAmounts(amounts: readonly CurrencyAmount[] | null | undefined): string {
   if (!amounts?.length) return '—';
   return amounts.map(a => formatMoney(a.amount, a.currencyCode)).join(' · ');
+}
+
+/** What a company on a plan version is billed for a given number of licensed devices. */
+export interface PlanQuote {
+  currencyCode: string;
+  unitPriceMonthly: number;
+  minUnits: number;
+  /** Vehicles billed: the plan's minimum or the licensed devices, whichever is larger. */
+  billedUnits: number;
+  /** A flat plan costs the same whatever the number of vehicles. */
+  flat: boolean;
+  monthly: number;
+  yearly: number;
+  yearlyDiscountPct: number;
+  trialDays: number;
+}
+
+/**
+ * The price of a plan version for `licensedUnits` devices, by the API's rules
+ * (SubscriptionPricing.BillableUnits and PeriodAmount): the total is rounded once.
+ */
+export function quotePlanVersion(version: PlanVersion, licensedUnits: number | null | undefined): PlanQuote {
+  const licensed = Number.isFinite(Number(licensedUnits)) ? Math.floor(Number(licensedUnits)) : 0;
+  const billedUnits = Math.max(1, version.minUnits || 0, licensed);
+  const flat = version.pricingModel === 'Flat';
+  const priced = flat ? 1 : billedUnits;
+  const yearlyDiscountPct = version.yearlyDiscountPct || 0;
+  const factor = ZERO_DECIMAL.has((version.currencyCode || '').trim().toUpperCase()) ? 1 : 100;
+  const round = (amount: number) => Math.round(amount * factor) / factor;
+  return {
+    currencyCode: version.currencyCode,
+    unitPriceMonthly: version.unitPriceMonthly,
+    minUnits: version.minUnits || 0,
+    billedUnits,
+    flat,
+    monthly: round(version.unitPriceMonthly * priced),
+    yearly: round(version.unitPriceMonthly * 12 * (1 - yearlyDiscountPct / 100) * priced),
+    yearlyDiscountPct,
+    trialDays: version.trialDays || 0
+  };
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

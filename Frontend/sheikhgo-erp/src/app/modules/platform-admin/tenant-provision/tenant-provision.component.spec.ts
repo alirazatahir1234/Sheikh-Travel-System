@@ -7,6 +7,8 @@ import { Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { LookupService } from '../../../core/services/lookup.service';
 import { PlatformService } from '../../../core/services/platform.service';
+import { SubscriptionApiService } from '../../../core/subscription/subscription-api.service';
+import { PlanCard, PlanCatalog, PlanVersion } from '../../../core/subscription/subscription.models';
 import { UiSelectComponent } from '../../../shared/components/ui/select/ui-select.component';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
 import { TenantProvisionComponent } from './tenant-provision.component';
@@ -29,6 +31,28 @@ function workingLookup(): Partial<LookupService> {
   };
 }
 
+function published(planCode: string, planName: string, over: Partial<PlanVersion>): PlanVersion {
+  return {
+    planCode, planName, status: 'Published', pricingModel: 'PerUnit', currencyCode: 'PKR',
+    unitPriceMonthly: 0, yearlyDiscountPct: 15, minUnits: 1, trialDays: 0, ...over
+  } as PlanVersion;
+}
+
+function card(current: PlanVersion): PlanCard {
+  return { planCode: current.planCode, planName: current.planName, current, olderVersions: [] } as unknown as PlanCard;
+}
+
+/** The plans as the API seeds them: PKR only, with a minimum number of vehicles and a trial on two of them. */
+function pkrCatalog(): PlanCatalog {
+  return {
+    plans: [
+      card(published('STARTER', 'Starter', { unitPriceMonthly: 1_500, minUnits: 5, trialDays: 14 })),
+      card(published('PRO', 'Pro', { unitPriceMonthly: 2_500, minUnits: 10, trialDays: 14 })),
+      card(published('ENTERPRISE', 'Enterprise', { unitPriceMonthly: 5_500, minUnits: 30, trialDays: 0 }))
+    ]
+  } as PlanCatalog;
+}
+
 function failingLookup(): Partial<LookupService> {
   const fail = <T>(): Observable<T> => throwError(() => new Error('lookup down'));
   return {
@@ -45,7 +69,7 @@ describe('TenantProvisionComponent', () => {
   let component: TenantProvisionComponent;
   let provisionTenant: jasmine.Spy;
 
-  function setup(lookup: Partial<LookupService>): void {
+  function setup(lookup: Partial<LookupService>, catalog: Observable<PlanCatalog> = of(pkrCatalog())): void {
     provisionTenant = jasmine.createSpy('provisionTenant').and.returnValue(of(1));
     TestBed.configureTestingModule({
       declarations: [TenantProvisionComponent],
@@ -54,6 +78,7 @@ describe('TenantProvisionComponent', () => {
       providers: [
         { provide: PlatformService, useValue: { getModules: () => of([]), provisionTenant } },
         { provide: LookupService, useValue: lookup },
+        { provide: SubscriptionApiService, useValue: { getCatalog: () => catalog } },
         { provide: Router, useValue: { navigate: () => Promise.resolve(true) } },
         {
           provide: UiToastService,
@@ -202,5 +227,120 @@ describe('TenantProvisionComponent', () => {
     for (const id of ['admin-mobile', 'tenant-code', 'limit-users']) {
       expect(marked(`label[for="${id}"]`)).withContext(id).toBeFalse();
     }
+  });
+
+  describe('price', () => {
+    const text = (selector: string): string =>
+      (fixture.nativeElement.querySelector(selector)?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+    function setLicensedDevices(count: number): void {
+      component.planGroup.get('maxGpsDevices')?.setValue(count);
+      fixture.detectChanges();
+    }
+
+    it('is the published plan price for the plan minimum when fewer devices are licensed', () => {
+      setup(workingLookup());
+
+      expect(text('.price-summary')).toContain('PKR 5,500 × 30 vehicles / mo');
+      expect(text('.price-summary')).toContain('(plan minimum; 1 licensed)');
+      expect(text('.price-summary__total')).toBe('PKR 165,000 / month');
+      expect(text('.price-summary')).toContain('Invoice currency: PKR');
+    });
+
+    it('follows the licensed devices once they pass the plan minimum', () => {
+      setup(workingLookup());
+
+      setLicensedDevices(40);
+
+      expect(text('.price-summary__total')).toBe('PKR 220,000 / month');
+      expect(text('.price-summary')).not.toContain('plan minimum');
+    });
+
+    it('says whether the plan starts with a trial', () => {
+      setup(workingLookup());
+      expect(text('#subscription-end-hint')).toContain('no trial');
+
+      component.onPlanChange('Pro');
+      fixture.detectChanges();
+
+      expect(text('#subscription-end-hint')).toContain('14-day trial');
+      expect(text('.price-summary__total')).toBe('PKR 25,000 / month');
+    });
+
+    it('shows the currency the plan is published in, whatever the country', () => {
+      setup(workingLookup());
+
+      pick('Country', 'United Arab Emirates');
+
+      expect(text('.price-summary')).toContain('Invoice currency: PKR');
+    });
+
+    it('shows a plan published in another currency in that currency', () => {
+      const usd = published('ENTERPRISE', 'Enterprise', { currencyCode: 'USD', unitPriceMonthly: 20, minUnits: 30 });
+      setup(workingLookup(), of({ plans: [card(usd)] } as PlanCatalog));
+
+      expect(text('.price-summary')).toContain('Invoice currency: USD');
+      expect(text('.price-summary__total')).toBe('USD 600.00 / month');
+    });
+
+    it('shows no numbers when the published plan cannot be loaded', () => {
+      setup(workingLookup(), throwError(() => new Error('no access to plans')));
+
+      expect(text('.price-summary')).toContain('could not be loaded');
+      expect(text('.price-summary')).not.toMatch(/\d/);
+      expect(component.form.get('plan')?.valid).toBeTrue();
+    });
+  });
+
+  describe('security', () => {
+    function fillRequired(): void {
+      component.profileGroup.patchValue({ name: 'Acme Fleet', slug: 'acme-fleet' });
+      component.adminGroup.patchValue({
+        adminFullName: 'Jane Admin', adminEmail: 'jane@acme.example', adminPassword: 'password123'
+      });
+    }
+
+    it('does not offer audit logging as a choice and always sends it on', () => {
+      setup(workingLookup());
+      const audit = fixture.nativeElement.querySelector('#audit-always-on') as HTMLElement;
+
+      expect(audit.querySelector('mat-slide-toggle')).toBeNull();
+      expect(audit.textContent).toContain('Always on');
+
+      fillRequired();
+      component.submit();
+      expect(provisionTenant.calls.mostRecent().args[0].isAuditLoggingEnabled).toBeTrue();
+    });
+
+    it('shows MFA as not available and never sends it on', () => {
+      setup(workingLookup());
+
+      expect(component.securityGroup.get('isMfaRequired')?.disabled).toBeTrue();
+      expect(fixture.nativeElement.querySelector('#mfa-unavailable')?.textContent).toContain('Not available yet');
+
+      fillRequired();
+      component.submit();
+      expect(provisionTenant.calls.mostRecent().args[0].isMfaRequired).toBeFalse();
+    });
+
+    it('labels the tax number for any country', () => {
+      setup(workingLookup());
+
+      expect(fixture.nativeElement.querySelector('label[for="billing-trn"]')?.textContent)
+        .toContain('Tax Registration No.');
+    });
+
+    it('generates the password from the browser\'s secure random source', () => {
+      setup(workingLookup());
+      const secure = spyOn(crypto, 'getRandomValues').and.callThrough();
+      const insecure = spyOn(Math, 'random').and.callThrough();
+
+      component.generatePassword();
+
+      const password = component.adminGroup.get('adminPassword')?.value as string;
+      expect(password).toMatch(/^[A-HJ-NP-Za-km-z2-9!@#$%]{12}$/);
+      expect(secure).toHaveBeenCalled();
+      expect(insecure).not.toHaveBeenCalled();
+    });
   });
 });

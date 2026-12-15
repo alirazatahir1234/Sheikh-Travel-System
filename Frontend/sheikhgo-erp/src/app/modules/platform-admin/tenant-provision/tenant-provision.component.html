@@ -136,9 +136,10 @@
             {{ formatQuota(planDef.quotas.maxVehicles) }} vehicles,
             {{ formatQuota(planDef.quotas.maxDrivers) }} drivers,
             {{ formatQuota(planDef.quotas.maxBranches) }} branches
-            · {{ formatUsdWithPkr(planDef.monthlyPricePerVehicleUsd) }} per vehicle / month
-            <span *ngIf="planDef.platformFeeMonthlyUsd">
-              · + {{ formatUsdWithPkr(planDef.platformFeeMonthlyUsd) }} platform fee (waived on annual)
+            <span class="plan-price-hint" *ngIf="quote as q">
+              · {{ money(q.unitPriceMonthly, q.currencyCode) }} {{ q.flat ? 'flat' : 'per vehicle' }} / month
+              <ng-container *ngIf="!q.flat && q.minUnits > 1">· minimum {{ q.minUnits }} vehicles</ng-container>
+              · {{ q.trialDays > 0 ? q.trialDays + '-day trial' : 'no trial' }}
             </span>
           </p>
         </div>
@@ -147,7 +148,7 @@
           <div class="stb-field">
             <label for="billing-cycle">Billing Cycle</label>
             <input id="billing-cycle" class="stb-input stb-input--readonly" type="text" readonly tabindex="-1"
-              value="Monthly · USD per vehicle (15% off annual)" />
+              [value]="billingCycleLabel" />
           </div>
           <div class="stb-field">
             <label for="subscription-start">Start Date <span class="req" aria-hidden="true">*</span></label>
@@ -160,16 +161,39 @@
           </div>
         </div>
         <span id="subscription-end-hint" class="stb-hint period-hint">
-          End date follows the billing cycle (1 month by default). The first invoice is raised on the
-          start date; annual prepaid is 15% off vehicle seats (Pro platform fee waived).
+          End date follows the billing cycle (1 month by default).
+          <ng-container *ngIf="quote as q">
+            <ng-container *ngIf="q.trialDays > 0">
+              This plan starts the company on a {{ q.trialDays }}-day trial, so no invoice is raised when it is created.
+            </ng-container>
+            <ng-container *ngIf="q.trialDays === 0">
+              This plan has no trial: the invoice for the first period is raised when the company is created.
+            </ng-container>
+          </ng-container>
         </span>
-        <div class="price-summary" aria-live="polite">
-          <span class="price-summary__calc">
-            {{ formatUsdWithPkr(pricePerVehicleMonthlyUsd) }} × {{ licensedDevices }} vehicle{{ licensedDevices === 1 ? '' : 's' }} / mo
+        <div class="price-summary" aria-live="polite" *ngIf="quote as q; else priceUnavailable">
+          <span class="price-summary__calc" *ngIf="!q.flat">
+            {{ money(q.unitPriceMonthly, q.currencyCode) }} × {{ q.billedUnits }} vehicle{{ q.billedUnits === 1 ? '' : 's' }} / mo
+            <ng-container *ngIf="q.billedUnits > licensedDevices">
+              (plan minimum; {{ licensedDevices }} licensed)
+            </ng-container>
           </span>
-          <strong class="price-summary__total">{{ formatUsdWithPkr(monthlyTotalUsd) }} / month</strong>
-          <span class="price-summary__calc">Annual prepaid: {{ formatUsdWithPkr(yearlyTotal) }}</span>
+          <span class="price-summary__calc" *ngIf="q.flat">Flat price, whatever the number of vehicles</span>
+          <strong class="price-summary__total">{{ money(q.monthly, q.currencyCode) }} / month</strong>
+          <span class="price-summary__calc">
+            Annual prepaid<ng-container *ngIf="q.yearlyDiscountPct > 0"> ({{ q.yearlyDiscountPct }}% off)</ng-container>:
+            {{ money(q.yearly, q.currencyCode) }}
+          </span>
+          <span class="price-summary__calc price-summary__currency">Invoice currency: <strong>{{ q.currencyCode }}</strong></span>
         </div>
+        <ng-template #priceUnavailable>
+          <div class="price-summary price-summary--unavailable" aria-live="polite">
+            <span class="price-summary__calc">
+              The price comes from the published plan, which could not be loaded here. It is shown on the
+              company's subscription once the company is created.
+            </span>
+          </div>
+        </ng-template>
         <p class="section-label">Select Modules <span class="req" aria-hidden="true">*</span></p>
         <p class="stb-hint">
           <strong>Bookings &amp; Trips</strong> and <strong>SheikhGo AI Assistant (AI)</strong> are opt-in — leave them unchecked unless this company should receive those resources.
@@ -199,7 +223,8 @@
         </div>
         <p class="section-label">License Limits</p>
         <p class="stb-hint limits-hint">
-          Leave blank for unlimited. Licensed GPS Devices is required — it sets the yearly price and caps how many trackers the company can register.
+          Leave blank for unlimited. Licensed GPS Devices is required: each licensed device is one billed vehicle
+          (the plan's minimum applies). It sets the price above and caps how many trackers the company can register.
         </p>
         <div class="limits-row">
           <div class="stb-field">
@@ -334,8 +359,11 @@
         </div>
         <div class="toggle-grid">
           <div class="toggle-row">
-            <div><strong>MFA Required for All Users</strong><p>Require multi-factor authentication</p></div>
-            <mat-slide-toggle formControlName="isMfaRequired"></mat-slide-toggle>
+            <div>
+              <strong>MFA Required for All Users</strong>
+              <p id="mfa-unavailable">Not available yet: multi-factor sign-in is not built, so nothing would be enforced.</p>
+            </div>
+            <mat-slide-toggle formControlName="isMfaRequired" aria-describedby="mfa-unavailable"></mat-slide-toggle>
           </div>
           <div class="toggle-row toggle-row--inline">
             <div><strong>Enforce Password Expiry</strong><p>Rotate credentials periodically</p></div>
@@ -361,7 +389,10 @@
         <p class="section-label">Compliance Protocols</p>
         <div class="toggle-grid">
           <div class="toggle-row"><div><strong>GDPR Compliance Enabled</strong></div><mat-slide-toggle formControlName="isGdprEnabled"></mat-slide-toggle></div>
-          <div class="toggle-row"><div><strong>Audit Logging (7 Years)</strong></div><mat-slide-toggle formControlName="isAuditLoggingEnabled"></mat-slide-toggle></div>
+          <div class="toggle-row toggle-row--fixed" id="audit-always-on">
+            <div><strong>Audit Logging (7 Years)</strong><p>Every change is recorded. This cannot be switched off.</p></div>
+            <span class="always-on"><mat-icon>lock</mat-icon> Always on</span>
+          </div>
           <div class="toggle-row"><div><strong>VAT/Tax Calculation Enabled</strong></div><mat-slide-toggle formControlName="isVatEnabled"></mat-slide-toggle></div>
         </div>
       </mat-card>
@@ -417,7 +448,7 @@
           </div>
 
           <div class="profile-field">
-            <label class="profile-label" for="billing-trn">Company TRN</label>
+            <label class="profile-label" for="billing-trn">Tax Registration No. (NTN / TRN / VAT)</label>
             <input
               id="billing-trn"
               class="stb-input"
@@ -477,9 +508,16 @@
         <dl class="summary-stats">
           <div><dt>Active Modules</dt><dd>{{ activeModuleCount }}</dd></div>
           <div><dt>User Quota</dt><dd>{{ summaryUserQuota }}</dd></div>
-          <div><dt>GPS Devices</dt><dd>{{ licensedDevices }}</dd></div>
-          <div><dt>Monthly Price</dt><dd>{{ formatUsdWithPkr(monthlyTotalUsd) }}</dd></div>
-          <div><dt>Annual (15% off)</dt><dd>{{ formatUsdWithPkr(yearlyTotal) }}</dd></div>
+          <div><dt>Licensed GPS Devices</dt><dd>{{ licensedDevices }}</dd></div>
+          <ng-container *ngIf="quote as q; else summaryPriceUnavailable">
+            <div *ngIf="!q.flat"><dt>Billed Vehicles</dt><dd>{{ q.billedUnits }}</dd></div>
+            <div><dt>Monthly Price</dt><dd>{{ money(q.monthly, q.currencyCode) }}</dd></div>
+            <div><dt>Annual<ng-container *ngIf="q.yearlyDiscountPct > 0"> ({{ q.yearlyDiscountPct }}% off)</ng-container></dt><dd>{{ money(q.yearly, q.currencyCode) }}</dd></div>
+            <div><dt>Trial</dt><dd>{{ q.trialDays > 0 ? q.trialDays + ' days' : 'None' }}</dd></div>
+          </ng-container>
+          <ng-template #summaryPriceUnavailable>
+            <div><dt>Monthly Price</dt><dd>—</dd></div>
+          </ng-template>
           <div><dt>Starts</dt><dd>{{ (planGroup.get('subscriptionStartDate')?.value | date:'mediumDate') || '—' }}</dd></div>
           <div><dt>Ends</dt><dd>{{ (subscriptionEndDate | date:'mediumDate') || '—' }}</dd></div>
         </dl>

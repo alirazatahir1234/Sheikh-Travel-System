@@ -692,6 +692,7 @@
 
   &__calc { font-size: 13px; color: var(--stb-text-muted); }
   &__total { font-size: 15px; }
+  &__currency { flex-basis: 100%; }
 }
 
 .limits-row {
@@ -826,6 +827,17 @@
     align-items: center;
     gap: 8px;
     flex-shrink: 0;
+  }
+
+  .always-on {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: .78rem;
+    font-weight: 600;
+    color: var(--stb-text-muted);
+
+    mat-icon { font-size: 16px; width: 16px; height: 16px; }
   }
 }
 

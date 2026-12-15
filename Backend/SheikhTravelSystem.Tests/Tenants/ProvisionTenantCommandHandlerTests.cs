@@ -1,0 +1,131 @@
+using FluentAssertions;
+using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
+using SheikhTravelSystem.Application.Common;
+using SheikhTravelSystem.Application.Common.Interfaces;
+using SheikhTravelSystem.Application.Common.Interfaces.Repositories;
+using SheikhTravelSystem.Application.Features.Subscriptions;
+using SheikhTravelSystem.Application.Features.Tenants;
+
+namespace SheikhTravelSystem.Tests.Tenants;
+
+public class ProvisionTenantCommandHandlerTests
+{
+    private const int NewTenantId = 41;
+    private const int OperatorUserId = 7;
+
+    private readonly Mock<ITenantRepository> _tenants = new();
+    private readonly Mock<IPlatformScope> _scope = new();
+    private readonly Mock<ICurrentUserService> _currentUser = new();
+    private readonly Mock<ITenantProvisioningService> _provisioning = new();
+    private readonly Mock<IPlatformRepository> _platform = new();
+    private readonly Mock<ISubscriptionRepository> _subscriptions = new();
+    private readonly Mock<ISubscriptionModuleSync> _moduleSync = new();
+    private readonly Mock<ISecurityEngine> _security = new();
+
+    private ProvisionTenantCommand? _provisioned;
+    private IReadOnlyDictionary<string, string>? _policies;
+
+    public ProvisionTenantCommandHandlerTests()
+    {
+        _scope.Setup(s => s.HasPermission(PlatformPermissions.TenantsManage)).Returns(true);
+        _currentUser.SetupGet(u => u.UserId).Returns(OperatorUserId);
+        _tenants.Setup(t => t.SlugExistsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        _provisioning
+            .Setup(p => p.ProvisionAsync(It.IsAny<ProvisionTenantCommand>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()))
+            .Callback<ProvisionTenantCommand, int?, CancellationToken>((command, _, _) => _provisioned = command)
+            .ReturnsAsync(NewTenantId);
+        _platform
+            .Setup(p => p.GetTenantModuleCodesOrderedAsync(NewTenantId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<string> { "GPS" });
+        _security
+            .Setup(s => s.SetCompanyPoliciesAsync(
+                It.IsAny<int>(), It.IsAny<IReadOnlyDictionary<string, string>>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()))
+            .Callback<int, IReadOnlyDictionary<string, string>, int?, CancellationToken>((_, values, _, _) => _policies = values)
+            .Returns(Task.CompletedTask);
+    }
+
+    private ProvisionTenantCommandHandler CreateHandler() => new(
+        _tenants.Object, _scope.Object, _currentUser.Object, _provisioning.Object, _platform.Object,
+        _subscriptions.Object, _moduleSync.Object, _security.Object,
+        NullLogger<ProvisionTenantCommandHandler>.Instance);
+
+    private static ProvisionTenantCommand ValidCommand() => new()
+    {
+        Name = "Test Travel Co",
+        Slug = "test-travel",
+        AdminFullName = "Jane Admin",
+        AdminEmail = "admin@test-travel.example",
+        AdminPassword = "password123"
+    };
+
+    [Fact]
+    public async Task The_security_choices_are_written_as_policies_for_the_new_company()
+    {
+        var command = ValidCommand() with
+        {
+            PasswordExpiryDays = 60,
+            SessionTimeoutMinutes = 45,
+            IsGdprEnabled = false,
+            IsVatEnabled = true
+        };
+
+        var result = await CreateHandler().Handle(command, CancellationToken.None);
+
+        result.Success.Should().BeTrue();
+        _security.Verify(s => s.SetCompanyPoliciesAsync(
+            NewTenantId, It.IsAny<IReadOnlyDictionary<string, string>>(), OperatorUserId, It.IsAny<CancellationToken>()),
+            Times.Once);
+        _policies.Should().NotBeNull();
+        _policies![SecurityPolicyKeys.PasswordMaxAgeDays].Should().Be("60");
+        _policies[SecurityPolicyKeys.SessionIdleTimeoutMinutes].Should().Be("45");
+        _policies[SecurityPolicyKeys.ComplianceGdprLogging].Should().Be("false");
+        _policies[SecurityPolicyKeys.ComplianceVatEnabled].Should().Be("true");
+        _policies[SecurityPolicyKeys.ComplianceMfaRequired].Should().Be("false");
+    }
+
+    [Fact]
+    public async Task Password_expiry_switched_off_is_written_as_zero()
+    {
+        await CreateHandler().Handle(ValidCommand() with { PasswordExpiryDays = 0 }, CancellationToken.None);
+
+        _policies![SecurityPolicyKeys.PasswordMaxAgeDays].Should().Be("0");
+    }
+
+    [Fact]
+    public async Task Audit_stays_on_even_when_the_request_switches_it_off()
+    {
+        await CreateHandler().Handle(ValidCommand() with { IsAuditLoggingEnabled = false }, CancellationToken.None);
+
+        _policies![SecurityPolicyKeys.AuditLevel].Should().Be("Always");
+        _provisioned!.IsAuditLoggingEnabled.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task The_company_is_still_created_when_the_policies_cannot_be_written()
+    {
+        _security
+            .Setup(s => s.SetCompanyPoliciesAsync(
+                It.IsAny<int>(), It.IsAny<IReadOnlyDictionary<string, string>>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("policy registry unavailable"));
+
+        var result = await CreateHandler().Handle(ValidCommand(), CancellationToken.None);
+
+        result.Success.Should().BeTrue();
+        _moduleSync.Verify(m => m.SyncAsync(NewTenantId, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task No_policies_are_written_when_the_slug_is_taken()
+    {
+        _tenants.Setup(t => t.SlugExistsAsync("test-travel", It.IsAny<CancellationToken>())).ReturnsAsync(true);
+
+        var result = await CreateHandler().Handle(ValidCommand(), CancellationToken.None);
+
+        result.Success.Should().BeFalse();
+        _provisioning.Verify(
+            p => p.ProvisionAsync(It.IsAny<ProvisionTenantCommand>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+        _security.VerifyNoOtherCalls();
+    }
+}

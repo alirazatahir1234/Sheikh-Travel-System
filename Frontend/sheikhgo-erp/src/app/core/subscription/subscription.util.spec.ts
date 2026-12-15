@@ -1,8 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { SUBSCRIPTION_STATUSES, SubscriptionKpis } from './subscription.models';
+import { PlanVersion, SUBSCRIPTION_STATUSES, SubscriptionKpis } from './subscription.models';
 import {
-  STATUS_TOKENS, addDays, daysBetween, formatAmounts, formatDay, formatMoney, readSubscriptionProblem,
-  relativeDays, statusCount, statusCounterSum, subscriptionErrorMessage, usagePercent
+  STATUS_TOKENS, addDays, daysBetween, formatAmounts, formatDay, formatMoney, quotePlanVersion,
+  readSubscriptionProblem, relativeDays, statusCount, statusCounterSum, subscriptionErrorMessage, usagePercent
 } from './subscription.util';
 
 /** The eight companies of the design's overview page (S1). */
@@ -55,6 +55,49 @@ describe('subscription.util', () => {
       expect(formatAmounts([{ currencyCode: 'PKR', amount: 261_875 }, { currencyCode: 'USD', amount: 60 }]))
         .toBe('PKR 261,875 · USD 60.00');
       expect(formatAmounts([])).toBe('—');
+    });
+  });
+
+  describe('plan quote', () => {
+    const version = (over: Partial<PlanVersion>): PlanVersion => ({
+      pricingModel: 'PerUnit', currencyCode: 'PKR', unitPriceMonthly: 5_500, yearlyDiscountPct: 15,
+      minUnits: 30, trialDays: 0, ...over
+    } as PlanVersion);
+
+    it('bills the plan minimum when fewer devices are licensed', () => {
+      const quote = quotePlanVersion(version({}), 1);
+
+      expect(quote.billedUnits).toBe(30);
+      expect(quote.monthly).toBe(165_000);
+    });
+
+    it('bills the licensed devices once they pass the minimum', () => {
+      expect(quotePlanVersion(version({}), 40).monthly).toBe(220_000);
+    });
+
+    it('takes the yearly discount off twelve months, as the API does', () => {
+      // API example: 2,500 yearly at 15% = 25,500 a unit.
+      const quote = quotePlanVersion(version({ unitPriceMonthly: 2_500, minUnits: 1 }), 1);
+
+      expect(quote.yearly).toBe(25_500);
+    });
+
+    it('rounds once, on the total, to the currency', () => {
+      const usd = quotePlanVersion(version({ currencyCode: 'USD', unitPriceMonthly: 9.99, minUnits: 1 }), 3);
+
+      expect(usd.monthly).toBe(29.97);
+      expect(usd.yearly).toBe(305.69);
+    });
+
+    it('charges a flat plan once, whatever the number of vehicles', () => {
+      const quote = quotePlanVersion(version({ pricingModel: 'Flat', unitPriceMonthly: 20_000, minUnits: 1 }), 12);
+
+      expect(quote.flat).toBeTrue();
+      expect(quote.monthly).toBe(20_000);
+    });
+
+    it('carries the trial days of the plan', () => {
+      expect(quotePlanVersion(version({ trialDays: 14 }), 5).trialDays).toBe(14);
     });
   });
 

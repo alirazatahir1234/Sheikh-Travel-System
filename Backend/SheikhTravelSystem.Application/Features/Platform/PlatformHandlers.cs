@@ -895,15 +895,9 @@ public class UpdateTenantSecuritySettingsCommandHandler(
         platformScope.EnsureTenantAccess(request.TenantId);
         var p = request.Payload;
 
-        var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-        {
-            [SecurityPolicyKeys.ComplianceMfaRequired] = p.IsMfaRequired ? "true" : "false",
-            [SecurityPolicyKeys.PasswordMaxAgeDays] = (p.PasswordExpiryDays ?? 0).ToString(),
-            [SecurityPolicyKeys.SessionIdleTimeoutMinutes] = (p.SessionTimeoutMinutes ?? 30).ToString(),
-            [SecurityPolicyKeys.ComplianceGdprLogging] = p.IsGdprEnabled ? "true" : "false",
-            [SecurityPolicyKeys.AuditLevel] = p.IsAuditLoggingEnabled ? "Always" : "Disabled",
-            [SecurityPolicyKeys.ComplianceVatEnabled] = p.IsVatEnabled ? "true" : "false"
-        };
+        var values = TenantSecurityPolicyValues.From(
+            p.IsMfaRequired, p.PasswordExpiryDays, p.SessionTimeoutMinutes,
+            p.IsGdprEnabled, p.IsAuditLoggingEnabled, p.IsVatEnabled);
 
         try
         {

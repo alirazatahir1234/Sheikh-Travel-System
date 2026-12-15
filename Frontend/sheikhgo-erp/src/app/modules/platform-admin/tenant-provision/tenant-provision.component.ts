@@ -6,6 +6,9 @@ import { forkJoin, of } from 'rxjs';
 import { catchError, distinctUntilChanged, skip, startWith } from 'rxjs/operators';
 import { PlatformService } from '../../../core/services/platform.service';
 import { LookupService } from '../../../core/services/lookup.service';
+import { SubscriptionApiService } from '../../../core/subscription/subscription-api.service';
+import { PlanCatalog, PlanVersion } from '../../../core/subscription/subscription.models';
+import { PlanQuote, formatMoney, quotePlanVersion } from '../../../core/subscription/subscription.util';
 import { apiErrorMessage } from '../../../core/utils/api-error.util';
 import {
   BRANCH_CURRENCIES,
@@ -23,12 +26,7 @@ import {
   TENANT_TYPES,
   TenantModuleDefinition,
   applyPlanDefaults,
-  formatCurrency,
-  planMonthlyAmountUsd,
-  planYearlyAmount,
   subscriptionPeriodEnd,
-  usdToPkr,
-  USD_TO_PKR_DEFAULT,
   tenantPlanMeta,
   toIsoDate
 } from '../../../core/models/platform.model';
@@ -116,6 +114,8 @@ export class TenantProvisionComponent implements OnInit {
   timezoneOptions: UiSelectOption[] = FALLBACK_TIMEZONES.map(value => ({ value, label: value }));
   private countryCurrencies = new Map<string, string>(Object.entries(FALLBACK_COUNTRY_CURRENCIES));
   private countryTimeZones = new Map<string, string>(Object.entries(FALLBACK_COUNTRY_TIMEZONES));
+  /** The published version of each plan, which the API bills from. Empty when the plan catalog cannot be read. */
+  private planVersions: PlanVersion[] = [];
 
   form: FormGroup;
 
@@ -133,6 +133,7 @@ export class TenantProvisionComponent implements OnInit {
     private fb: FormBuilder,
     private platform: PlatformService,
     private lookup: LookupService,
+    private subscriptions: SubscriptionApiService,
     private toast: UiToastService,
     private router: Router,
     private el: ElementRef<HTMLElement>
@@ -155,7 +156,7 @@ export class TenantProvisionComponent implements OnInit {
         maxVehicles: [null as number | null, [Validators.min(0)]],
         maxDrivers: [null as number | null, [Validators.min(0)]],
         maxBranches: [null as number | null, [Validators.min(0)]],
-        // Licensed devices — the yearly invoice is per-device price × this count.
+        // Licensed devices: each one is a billed vehicle (the plan's minimum applies).
         maxGpsDevices: [1 as number | null, [Validators.required, Validators.min(1)]]
       }),
       admin: this.fb.group({
@@ -172,13 +173,13 @@ export class TenantProvisionComponent implements OnInit {
         supportEmail: ['', Validators.email]
       }),
       security: this.fb.group({
-        isMfaRequired: [false],
+        // MFA sign-in is not built yet, so the switch is shown but cannot be turned on.
+        isMfaRequired: [{ value: false, disabled: true }],
         enforcePasswordExpiry: [true],
         passwordExpiryDays: [90, [Validators.min(1)]],
         enforceSessionTimeout: [true],
         sessionTimeoutMinutes: [30, [Validators.min(1)]],
         isGdprEnabled: [true],
-        isAuditLoggingEnabled: [true],
         isVatEnabled: [false]
       }),
       organization: this.fb.group({
@@ -226,10 +227,14 @@ export class TenantProvisionComponent implements OnInit {
       countryCurrencies: this.lookup.getCountryCurrencies().pipe(catchError(() => of(new Map<string, string>()))),
       countryTimeZones: this.lookup.getCountryTimeZones().pipe(catchError(() => of(new Map<string, string>()))),
       currencies: this.lookup.getCurrencyCodes().pipe(catchError(() => of([...BRANCH_CURRENCIES]))),
-      timezones: this.lookup.getTimezoneIds().pipe(catchError(() => of([...FALLBACK_TIMEZONES])))
+      timezones: this.lookup.getTimezoneIds().pipe(catchError(() => of([...FALLBACK_TIMEZONES]))),
+      catalog: this.subscriptions.getCatalog().pipe(catchError(() => of(null as PlanCatalog | null)))
     }).subscribe({
-      next: ({ modules, countries, countryCurrencies, countryTimeZones, currencies, timezones }) => {
+      next: ({ modules, countries, countryCurrencies, countryTimeZones, currencies, timezones, catalog }) => {
         this.modules = modules;
+        this.planVersions = (catalog?.plans ?? [])
+          .map(plan => plan.current)
+          .filter((version): version is PlanVersion => !!version);
         if (countryCurrencies.size) this.countryCurrencies = countryCurrencies;
         if (countryTimeZones.size) this.countryTimeZones = countryTimeZones;
         this.countries = countries?.length ? countries : [...FALLBACK_COUNTRIES];
@@ -298,33 +303,30 @@ export class TenantProvisionComponent implements OnInit {
     return Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) : 1;
   }
 
-  get pricePerVehicleMonthlyUsd(): number {
-    return applyPlanDefaults(this.summaryPlanName).monthlyPricePerVehicleUsd;
+  /** The published version of the chosen plan: a company created now is placed on it and billed in its currency. */
+  get planVersion(): PlanVersion | null {
+    const plan = this.summaryPlanName.trim().toUpperCase();
+    return this.planVersions.find(v =>
+      (v.planCode || '').toUpperCase() === plan || (v.planName || '').toUpperCase() === plan) ?? null;
   }
 
-  get monthlyTotalUsd(): number {
-    return planMonthlyAmountUsd(this.summaryPlanName, this.licensedDevices, 'Monthly');
+  /** What the company will be billed; null when the published plan could not be loaded. */
+  get quote(): PlanQuote | null {
+    const version = this.planVersion;
+    return version ? quotePlanVersion(version, this.licensedDevices) : null;
   }
 
-  get yearlyTotal(): number {
-    return planYearlyAmount(this.summaryPlanName, this.licensedDevices);
+  get billingCycleLabel(): string {
+    const quote = this.quote;
+    if (!quote) return 'Monthly';
+    const unit = quote.flat ? 'flat price' : 'per vehicle';
+    return quote.yearlyDiscountPct > 0
+      ? `Monthly · ${quote.currencyCode} ${unit} (${quote.yearlyDiscountPct}% off annual)`
+      : `Monthly · ${quote.currencyCode} ${unit}`;
   }
 
-  /** @deprecated alias — templates may still call pricePerDevice */
-  get pricePerDevice(): number {
-    return this.pricePerVehicleMonthlyUsd;
-  }
-
-  formatUsd(amount: number): string {
-    return formatCurrency(amount, 'USD');
-  }
-
-  formatPkr(amount: number): string {
-    return formatCurrency(amount, 'PKR');
-  }
-
-  formatUsdWithPkr(usd: number): string {
-    return `${this.formatUsd(usd)} (~${this.formatPkr(usdToPkr(usd, USD_TO_PKR_DEFAULT))})`;
+  money(amount: number, currencyCode: string): string {
+    return formatMoney(amount, currencyCode);
   }
 
   get summaryUserQuota(): string | number {
@@ -391,9 +393,13 @@ export class TenantProvisionComponent implements OnInit {
 
   generatePassword(): void {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%';
+    // Bytes at or above the limit are thrown away so every character stays equally likely.
+    const limit = 256 - (256 % chars.length);
     let value = '';
-    for (let i = 0; i < 12; i++) {
-      value += chars.charAt(Math.floor(Math.random() * chars.length));
+    while (value.length < 12) {
+      for (const byte of crypto.getRandomValues(new Uint8Array(16))) {
+        if (byte < limit && value.length < 12) value += chars.charAt(byte % chars.length);
+      }
     }
     this.adminGroup.get('adminPassword')?.setValue(value);
     this.adminGroup.get('adminPassword')?.markAsDirty();
@@ -550,11 +556,12 @@ export class TenantProvisionComponent implements OnInit {
       currencyCode: b.currencyCode?.trim() || undefined,
       website: b.website?.trim() || undefined,
       supportEmail: b.supportEmail?.trim() || undefined,
-      isMfaRequired: s.isMfaRequired ?? false,
+      isMfaRequired: false,
       passwordExpiryDays: s.enforcePasswordExpiry ? (s.passwordExpiryDays ?? 90) : 0,
       sessionTimeoutMinutes: s.enforceSessionTimeout ? (s.sessionTimeoutMinutes ?? 30) : 0,
       isGdprEnabled: s.isGdprEnabled ?? true,
-      isAuditLoggingEnabled: s.isAuditLoggingEnabled ?? true,
+      // Audit is always on; the API does not take it as a choice at creation.
+      isAuditLoggingEnabled: true,
       isVatEnabled: s.isVatEnabled ?? false,
       generateOrganizationStructure: o.generateOrganizationStructure ?? true,
       defaultBranchName: o.defaultBranchName?.trim() || undefined,
