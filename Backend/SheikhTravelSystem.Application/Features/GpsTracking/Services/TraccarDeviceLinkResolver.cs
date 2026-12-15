@@ -30,4 +30,34 @@ public static class TraccarDeviceLinkResolver
                     .ThenBy(r => r.GpsDeviceId)
                     .First());
     }
+
+    /// <summary>An active GpsDevices row that carries the IMEI a Traccar device reports.</summary>
+    public readonly record struct ImeiRow(
+        int GpsDeviceId,
+        int? TraccarDeviceId,
+        int? VehicleId,
+        DateTime? LastSeenAt);
+
+    /// <summary>
+    /// One canonical GpsDevice for an IMEI when more than one active row carries it (the same
+    /// tracker re-registered under another company, or a company-less sync row next to a company
+    /// row). Device sync used to read a single row and threw on the second, which aborted the
+    /// whole run. Preference: already linked to this Traccar id → vehicle-linked → freshest
+    /// LastSeenAt → lowest GpsDeviceId. Null when there is no row.
+    /// </summary>
+    public static ImeiRow? PreferForImei(int traccarDeviceId, IEnumerable<ImeiRow> rows)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+
+        var list = rows.ToList();
+        if (list.Count == 0)
+            return null;
+
+        return list
+            .OrderBy(r => r.TraccarDeviceId == traccarDeviceId ? 0 : 1)
+            .ThenBy(r => r.VehicleId.HasValue ? 0 : 1)
+            .ThenByDescending(r => r.LastSeenAt ?? DateTime.MinValue)
+            .ThenBy(r => r.GpsDeviceId)
+            .First();
+    }
 }
