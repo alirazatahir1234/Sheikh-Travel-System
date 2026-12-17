@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using FluentValidation;
 using MediatR;
 using SheikhTravelSystem.Application.Common;
@@ -50,39 +49,12 @@ public class ResetUserPasswordCommandHandler(
 
         platformScope.EnsureTenantAccess(tenantId.Value);
 
-        var temporaryPassword = GenerateTemporaryPassword();
+        var temporaryPassword = TemporaryPasswordGenerator.Generate();
         var passwordHash = passwordHasher.Hash(temporaryPassword);
 
         await userRepository.AdminResetPasswordAsync(request.Id, tenantId.Value, passwordHash, cancellationToken);
 
         var response = new ResetUserPasswordResponse(temporaryPassword);
         return ApiResponse<ResetUserPasswordResponse>.SuccessResponse(response, "Password reset successfully.");
-    }
-
-    private static string GenerateTemporaryPassword()
-    {
-        const string uppercase = "ABCDEFGHJKLMNPQRSTUVWXYZ";
-        const string lowercase = "abcdefghijkmnopqrstuvwxyz";
-        const string digits = "23456789";
-        const string symbols = "!@#$%";
-        const string all = uppercase + lowercase + digits + symbols;
-        const int length = 12;
-
-        var chars = new char[length];
-        chars[0] = uppercase[RandomNumberGenerator.GetInt32(uppercase.Length)];
-        chars[1] = lowercase[RandomNumberGenerator.GetInt32(lowercase.Length)];
-        chars[2] = digits[RandomNumberGenerator.GetInt32(digits.Length)];
-        chars[3] = symbols[RandomNumberGenerator.GetInt32(symbols.Length)];
-
-        for (var i = 4; i < length; i++)
-            chars[i] = all[RandomNumberGenerator.GetInt32(all.Length)];
-
-        for (var i = chars.Length - 1; i > 0; i--)
-        {
-            var j = RandomNumberGenerator.GetInt32(i + 1);
-            (chars[i], chars[j]) = (chars[j], chars[i]);
-        }
-
-        return new string(chars);
     }
 }

@@ -79,6 +79,29 @@ public class AdminInvitationServiceTests
     }
 
     [Fact]
+    public async Task A_reset_by_staff_says_so_and_carries_the_same_kind_of_link()
+    {
+        var sent = await CreateService(_email.Object).SendPasswordResetAsync(TenantId, AdminEmail, "Tom & Sons <Fleet>");
+
+        sent.Should().BeTrue();
+        _sent!.Title.Should().Be("Set a new SheikhGo password");
+        _sent.Message.Should().Contain("password reset").And.Contain("Tom &amp; Sons &lt;Fleet&gt;");
+        _sent.Message.Should().NotContain("An account has been created");
+        _sent.Message.Should().MatchRegex(@"https://erp\.test/auth/reset-password\?token=[0-9A-F]{64}");
+        _storedHash.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task A_reset_never_goes_to_another_company_s_user()
+    {
+        var sent = await CreateService(_email.Object).SendPasswordResetAsync(TenantId + 1, AdminEmail, "Other Co");
+
+        sent.Should().BeFalse();
+        _sent.Should().BeNull();
+        _storedHash.Should().BeNull();
+    }
+
+    [Fact]
     public async Task A_user_of_another_company_is_never_sent_a_link()
     {
         _auth.Setup(a => a.FindActiveUserByEmailAsync(AdminEmail, It.IsAny<CancellationToken>()))

@@ -16,6 +16,13 @@ public interface IAdminInvitationService
     /// Returns false when the email did not go out; the company is not affected either way.
     /// </summary>
     Task<bool> InviteAsync(int tenantId, string adminEmail, string companyName, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Emails a company's administrator a link to set a new password, when SheikhGo staff reset it
+    /// from the company page. Same link and page as the invitation; different wording.
+    /// Returns false when the email did not go out.
+    /// </summary>
+    Task<bool> SendPasswordResetAsync(int tenantId, string adminEmail, string companyName, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -30,14 +37,35 @@ public class AdminInvitationService(
 {
     public static readonly TimeSpan LinkLifetime = TimeSpan.FromHours(72);
 
-    public async Task<bool> InviteAsync(
+    public Task<bool> InviteAsync(
         int tenantId, string adminEmail, string companyName, CancellationToken cancellationToken = default)
+        => SendLinkAsync(
+            tenantId, adminEmail, companyName,
+            "You have been invited to SheikhGo",
+            company => $"An account has been created for you as the administrator of {company} on SheikhGo. Set your password to sign in.",
+            "Set your password",
+            cancellationToken);
+
+    public Task<bool> SendPasswordResetAsync(
+        int tenantId, string adminEmail, string companyName, CancellationToken cancellationToken = default)
+        => SendLinkAsync(
+            tenantId, adminEmail, companyName,
+            "Set a new SheikhGo password",
+            company => $"SheikhGo support started a password reset for your administrator account at {company}. Your old password no longer works. Set a new one to sign in.",
+            "Set a new password",
+            cancellationToken);
+
+    /// <param name="intro">Takes the HTML-encoded company name.</param>
+    private async Task<bool> SendLinkAsync(
+        int tenantId, string adminEmail, string companyName,
+        string subject, Func<string, string> intro, string buttonText,
+        CancellationToken cancellationToken)
     {
         var user = await authRepository.FindActiveUserByEmailAsync(adminEmail.Trim(), cancellationToken);
         // Emails are unique across companies; the check keeps a link from ever going to another company's user.
         if (user is null || user.TenantId != tenantId)
         {
-            logger.LogWarning("No administrator to invite was found for new tenant {TenantId}", tenantId);
+            logger.LogWarning("No administrator was found for tenant {TenantId}; no password link sent", tenantId);
             return false;
         }
 
@@ -45,7 +73,7 @@ public class AdminInvitationService(
             string.Equals(s.Channel, NotificationChannels.Email, StringComparison.OrdinalIgnoreCase));
         if (sender is null)
         {
-            logger.LogWarning("Invitation for user {UserId} was not sent: the email channel is unavailable", user.Id);
+            logger.LogWarning("Password link for user {UserId} was not sent: the email channel is unavailable", user.Id);
             return false;
         }
 
@@ -57,17 +85,15 @@ public class AdminInvitationService(
             ?? "https://app.sheikhgo.com";
         var setPasswordUrl = $"{portal}/auth/reset-password?token={Uri.EscapeDataString(token)}";
 
-        const string subject = "You have been invited to SheikhGo";
         var html = $"""
             <!DOCTYPE html><html><body style="font-family:Segoe UI,Arial,sans-serif;background:#f4f7fb;padding:24px;">
             <div style="max-width:640px;margin:0 auto;background:#fff;border-radius:10px;overflow:hidden;">
               <div style="background:#0F766E;color:#fff;padding:20px;font-weight:700;">{WebUtility.HtmlEncode(subject)}</div>
               <div style="padding:20px;color:#334155;">
                 <p>Hi {WebUtility.HtmlEncode(user.FullName)},</p>
-                <p>An account has been created for you as the administrator of {WebUtility.HtmlEncode(companyName)} on SheikhGo.
-                   Set your password to sign in. This link expires in {(int)LinkLifetime.TotalHours} hours.</p>
+                <p>{intro(WebUtility.HtmlEncode(companyName))} This link expires in {(int)LinkLifetime.TotalHours} hours.</p>
                 <p style="margin:24px 0;"><a href="{WebUtility.HtmlEncode(setPasswordUrl)}"
-                   style="background:#0F766E;color:#fff;padding:12px 18px;border-radius:8px;text-decoration:none;font-weight:700;">Set your password</a></p>
+                   style="background:#0F766E;color:#fff;padding:12px 18px;border-radius:8px;text-decoration:none;font-weight:700;">{WebUtility.HtmlEncode(buttonText)}</a></p>
                 <p style="font-size:13px;color:#64748b;">Your sign-in email is {WebUtility.HtmlEncode(user.Email)}.
                    If the link has expired, use "Forgot password" on the sign-in page.</p>
               </div>
@@ -79,7 +105,7 @@ public class AdminInvitationService(
             cancellationToken);
 
         if (!result.Success)
-            logger.LogWarning("Invitation email failed for user {UserId}: {Detail}", user.Id, result.Response);
+            logger.LogWarning("Password link email failed for user {UserId}: {Detail}", user.Id, result.Response);
 
         return result.Success;
     }

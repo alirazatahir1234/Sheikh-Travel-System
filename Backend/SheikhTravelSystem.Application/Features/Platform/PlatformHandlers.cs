@@ -455,26 +455,6 @@ public class GetTenantByIdQueryHandler(
     }
 }
 
-public class ResetTenantAdminPasswordCommandHandler(
-    IPlatformRepository platformRepository,
-    IPlatformScope platformScope,
-    IPasswordHasher passwordHasher) : IRequestHandler<ResetTenantAdminPasswordCommand, ApiResponse<bool>>
-{
-    public async Task<ApiResponse<bool>> Handle(ResetTenantAdminPasswordCommand request, CancellationToken cancellationToken)
-    {
-        platformScope.EnsureTenantAccess(request.TenantId);
-
-        if (string.IsNullOrWhiteSpace(request.NewPassword) || request.NewPassword.Length < 8)
-            return ApiResponse<bool>.FailResponse("Password must be at least 8 characters.");
-
-        var hash = passwordHasher.Hash(request.NewPassword);
-        var rows = await platformRepository.ResetTenantAdminPasswordAsync(request.TenantId, hash, cancellationToken);
-        return rows > 0
-            ? ApiResponse<bool>.SuccessResponse(true)
-            : ApiResponse<bool>.FailResponse("Admin user not found for this tenant.");
-    }
-}
-
 public class GetTenantManagementStatsQueryHandler(
     IPlatformRepository platformRepository,
     IPlatformScope platformScope) : IRequestHandler<GetTenantManagementStatsQuery, ApiResponse<TenantManagementStatsDto>>
@@ -516,12 +496,12 @@ public class UpdateTenantCommandHandler(
 
         // The plan, the licensed units and the limits belong to the subscription (plan version
         // + overrides) and are changed on Subscriptions, with a reason. This screen keeps the
-        // company's name and whether it is switched on; a module list is turned into overrides.
+        // company's name; a module list is turned into overrides. Switching the company off or on
+        // is SetTenantActiveCommand (reason required, audited in the same transaction).
         await platformRepository.UpdateTenantAsync(
             request.Id,
             request.Name.Trim(),
             request.SubscriptionPlan,
-            request.IsActive,
             null, null, null, null, null,
             null,
             cancellationToken);

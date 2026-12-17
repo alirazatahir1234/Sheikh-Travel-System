@@ -1,3 +1,4 @@
+using System.Data;
 using System.Text.Json;
 using Dapper;
 using SheikhTravelSystem.Application.Common;
@@ -212,15 +213,6 @@ public sealed partial class PlatformRepository
         catch { return Array.Empty<string>(); }
     }
 
-    public async Task<int> ResetTenantAdminPasswordAsync(int tenantId, string passwordHash, CancellationToken cancellationToken = default)
-    {
-        using var connection = dbFactory.CreateConnection();
-        return await connection.ExecuteAsync(new CommandDefinition("""
-            UPDATE Users SET PasswordHash = @Hash
-            WHERE TenantId = @TenantId AND Role = 1 AND IsDeleted = 0
-            """, new { Hash = passwordHash, TenantId = tenantId }, cancellationToken: cancellationToken));
-    }
-
     public async Task<TenantManagementStatsDto> GetTenantManagementStatsGlobalAsync(CancellationToken cancellationToken = default)
     {
         using var connection = dbFactory.CreateConnection();
@@ -273,8 +265,28 @@ public sealed partial class PlatformRepository
             """, new { TenantId = tenantId }, cancellationToken: cancellationToken));
     }
 
+    public async Task<bool?> SetTenantActiveAsync(
+        IDbConnection connection, IDbTransaction transaction, int id, bool isActive,
+        CancellationToken cancellationToken = default)
+    {
+        // The row is locked for the rest of the transaction, so the state read here is the one replaced.
+        var current = (await connection.QueryAsync<bool>(new CommandDefinition("""
+            SELECT CAST(COALESCE(IsActive, 0) AS BIT) FROM Tenants WITH (UPDLOCK, ROWLOCK) WHERE Id = @Id
+            """, new { Id = id }, transaction, cancellationToken: cancellationToken))).ToList();
+        if (current.Count == 0) return null;
+
+        await connection.ExecuteAsync(new CommandDefinition("""
+            UPDATE Tenants
+            SET IsActive = @IsActive,
+                Status = CASE WHEN @IsActive = 1 THEN N'Active' ELSE N'Suspended' END,
+                UpdatedAt = GETUTCDATE()
+            WHERE Id = @Id
+            """, new { Id = id, IsActive = isActive }, transaction, cancellationToken: cancellationToken));
+        return current[0];
+    }
+
     public async Task UpdateTenantAsync(
-        int id, string name, string? subscriptionPlan, bool isActive,
+        int id, string name, string? subscriptionPlan,
         int? maxUsers, int? maxVehicles, int? maxDrivers, int? maxBranches, int? maxGpsDevices,
         IReadOnlyList<string>? moduleCodes, CancellationToken cancellationToken = default)
     {
@@ -287,16 +299,14 @@ public sealed partial class PlatformRepository
                 SubscriptionPlan = CASE
                     WHEN EXISTS (SELECT 1 FROM TenantSubscriptions s WHERE s.TenantId = @Id AND s.PlanVersionId IS NOT NULL)
                     THEN SubscriptionPlan ELSE @SubscriptionPlan END,
-                IsActive = @IsActive,
-                Status = CASE WHEN @IsActive = 1 THEN N'Active' ELSE N'Suspended' END,
+                -- Switching a company off or on is its own audited action (SetTenantActiveAsync).
                 UpdatedAt = GETUTCDATE()
             WHERE Id = @Id
             """, new
         {
             Id = id,
             Name = name,
-            SubscriptionPlan = subscriptionPlan,
-            IsActive = isActive
+            SubscriptionPlan = subscriptionPlan
         }, cancellationToken: cancellationToken));
 
         if (affected == 0) throw new NotFoundException("Tenant", id);

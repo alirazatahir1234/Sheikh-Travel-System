@@ -309,9 +309,6 @@ public record TenantAdminInfoDto(
     bool IsActive,
     string Status);
 
-public record ResetTenantAdminPasswordCommand(int TenantId, string NewPassword)
-    : IRequest<ApiResponse<bool>>;
-
 public record TenantDetailDto(
     int Id,
     string Name,
@@ -365,7 +362,6 @@ public record UpdateTenantCommand(
     int Id,
     string Name,
     string? SubscriptionPlan,
-    bool IsActive,
     IReadOnlyList<string>? EnabledModules,
     IReadOnlyList<string>? ModuleCodes,
     int? MaxUsers,
