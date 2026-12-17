@@ -71,6 +71,21 @@
             <label for="sgs-plan-price">{{ form.pricingModel === 'PerUnit' ? 'Price per vehicle per month' : 'Price per month' }}</label>
             <input id="sgs-plan-price" class="sgs-input" type="number" min="0" step="any" [(ngModel)]="form.unitPriceMonthly" (ngModelChange)="touch()" />
           </div>
+          @if (form.offerYearly) {
+            <div class="sgs-field" style="max-width:420px;margin-bottom:12px">
+              <label for="sgs-plan-price-yearly">{{ form.pricingModel === 'PerUnit' ? 'Price per vehicle per year' : 'Price per company per year' }} ({{ form.currencyCode }})</label>
+              <input id="sgs-plan-price-yearly" class="sgs-input" style="max-width:260px" type="number" min="0" step="any"
+                     [(ngModel)]="form.priceYearly" (ngModelChange)="touch()" />
+              <span class="help">
+                @if (hasYearlyPrice) {
+                  Invoiced once a year at exactly {{ money(form.priceYearly!) }}; the yearly discount does not apply.
+                  Reports count {{ effectiveMonthly(cycles[2]) }} a month.
+                } @else {
+                  Empty: a year costs the monthly price × 12 less the yearly discount.
+                }
+              </span>
+            </div>
+          }
           <div class="sgs-table-wrap">
             <table class="sgs-table">
               <thead>
@@ -87,7 +102,7 @@
                     <td><input type="checkbox" [attr.aria-label]="'Offer ' + row.label" [checked]="offered(row)" (change)="setOffered(row, $any($event.target).checked)" /></td>
                     <td class="sgs-right sgs-num">{{ cyclePrice(row) }}</td>
                     <td class="sgs-right">
-                      @if (row.key === 'Monthly') { 0% } @else {
+                      @if (row.key === 'Monthly') { 0% } @else if (row.key === 'Yearly' && hasYearlyPrice) { <span class="sgs-muted" title="A yearly price is charged as it is">—</span> } @else {
                         <input class="sgs-input" style="width:64px;text-align:right" type="number" min="0" max="90" step="any"
                                [attr.aria-label]="row.label + ' discount percent'" [ngModel]="discount(row)" (ngModelChange)="setDiscount(row, $event)"
                                [ngModelOptions]="{ standalone: true }" /> %

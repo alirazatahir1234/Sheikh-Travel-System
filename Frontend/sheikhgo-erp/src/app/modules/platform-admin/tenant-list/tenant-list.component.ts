@@ -4,12 +4,12 @@ import { MatPaginator } from '@angular/material/paginator';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
 import { MatTableDataSource } from '@angular/material/table';
 import { forkJoin, of } from 'rxjs';
-import { catchError, map } from 'rxjs/operators';
+import { catchError } from 'rxjs/operators';
 import { AuthService } from '../../../core/services/auth.service';
 import { PlatformService } from '../../../core/services/platform.service';
 import { SubscriptionApiService } from '../../../core/subscription/subscription-api.service';
-import { SUBSCRIPTION_PERMISSIONS, SubscriptionListRow } from '../../../core/subscription/subscription.models';
-import { formatDay } from '../../../core/subscription/subscription.util';
+import { SUBSCRIPTION_PERMISSIONS, SubscriptionKpis, SubscriptionListRow } from '../../../core/subscription/subscription.models';
+import { formatDay, formatReportingAmounts } from '../../../core/subscription/subscription.util';
 import { ReasonDialogConfig, ReasonDialogResult } from '../../subscriptions/dialogs/reason-dialog.component';
 import {
   PLATFORM_TENANT_ID,
@@ -18,7 +18,6 @@ import {
   TenantModuleDefinition,
   TENANT_PLAN_TIERS,
   TENANT_TYPES,
-  formatCurrency,
   formatModuleBadge,
   normalizeTenantManagementStats,
   tenantDisplayCode,
@@ -72,7 +71,6 @@ export class TenantListComponent implements OnInit {
     activeUsers: 0,
     activeVehicles: 0,
     expiringPlans: 0,
-    monthlyRevenue: 0,
     tenantsAddedThisMonth: 0
   };
 
@@ -91,6 +89,8 @@ export class TenantListComponent implements OnInit {
   readonly canViewSubscriptions: boolean;
   readonly displayedColumns: string[];
   private subscriptionByTenant = new Map<number, SubscriptionListRow>();
+  /** The Subscriptions summary (one source for revenue, SG-47); null without the permission or when it failed. */
+  subscriptionKpis: SubscriptionKpis | null = null;
   readonly planOptions = TENANT_PLAN_TIERS;
   readonly tenantTypeOptions = TENANT_TYPES;
   readonly tenantDisplayCode = tenantDisplayCode;
@@ -148,11 +148,12 @@ export class TenantListComponent implements OnInit {
         catchError(() => of([] as TenantModuleDefinition[]))
       ),
       subscriptions: this.canViewSubscriptions
-        ? this.subscriptionApi.getPage().pipe(map(page => page.rows), catchError(() => of([] as SubscriptionListRow[])))
-        : of([] as SubscriptionListRow[])
+        ? this.subscriptionApi.getPage().pipe(catchError(() => of(null)))
+        : of(null)
     }).subscribe({
       next: ({ tenants, stats, modules, subscriptions }) => {
-        this.subscriptionByTenant = new Map(subscriptions.map(row => [row.tenantId, row]));
+        this.subscriptionByTenant = new Map((subscriptions?.rows ?? []).map(row => [row.tenantId, row]));
+        this.subscriptionKpis = subscriptions?.kpis ?? null;
         this.tenants = tenants;
         this.stats = normalizeTenantManagementStats(
           (stats ?? undefined) as unknown as Record<string, unknown> | undefined
@@ -492,7 +493,6 @@ export class TenantListComponent implements OnInit {
     return tenantPlanMeta(tenant.subscriptionPlan);
   }
 
-  formatRevenue(value?: number | null): string {
-    return formatCurrency(value);
-  }
+  /** MRR / ARR per currency, with paise: "Rs. 14,166.67". */
+  readonly formatReportingAmounts = formatReportingAmounts;
 }

@@ -3,7 +3,8 @@ import { healthCell, stageIndex } from './maintenance-models';
 
 describe('fleet-v2 maintenance formatting', () => {
   it('formats money in the currency code the API returned, never a guessed symbol', () => {
-    expect(money(184000, 'PKR')).toBe('PKR 184,000');
+    expect(money(184000, 'PKR')).toBe('Rs. 184,000');
+    expect(money(184000, 'AED')).toBe('AED 184,000');
     expect(money(1250.5, 'SAR', false, 2)).toBe('SAR 1,250.50');
     expect(money(184000, null)).toBe('184,000');
     expect(money(184000, 'not-a-code')).toBe('184,000');

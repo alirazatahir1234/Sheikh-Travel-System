@@ -252,21 +252,56 @@ describe('TenantProvisionComponent', () => {
       fixture.detectChanges();
     }
 
-    it('is the published plan price for the plan minimum when fewer devices are licensed', () => {
+    function useCycle(cycle: 'Monthly' | 'Yearly'): void {
+      component.planGroup.get('billingCycle')?.setValue(cycle);
+      fixture.detectChanges();
+    }
+
+    it('bills a new company once a year by default (SG-47)', () => {
       setup(workingLookup());
 
-      expect(text('.price-summary')).toContain('PKR 5,500 × 30 vehicles / mo');
+      expect(component.planGroup.get('billingCycle')?.value).toBe('Yearly');
+      expect(component.billingCycleOptions).toEqual(['Yearly', 'Monthly']);
+      // Enterprise: 30 vehicles × 5,500 × 12, less the plan's 15% yearly discount.
+      expect(text('.price-summary__total')).toBe('Rs. 1,683,000 / year');
+      expect(text('.price-summary')).toContain('Paid once for 12 months (15% off the monthly price)');
+    });
+
+    it('charges a plan\'s own yearly price exactly, per company on a flat plan', () => {
+      const flat = published('STARTER', 'Starter', { pricingModel: 'Flat', unitPriceMonthly: 1_500, priceYearly: 17_000, minUnits: 1 });
+      setup(workingLookup(), of({ plans: [card(flat)] } as PlanCatalog));
+      component.onPlanChange('Starter');
+      setLicensedDevices(25);
+
+      expect(text('.price-summary__total')).toBe('Rs. 17,000 / year');
+      expect(text('.price-summary')).toContain('Monthly equivalent for reports: Rs. 1,416.67');
+      expect(text('.price-summary')).not.toContain('% off');
+    });
+
+    it('offers only the cycles the plan offers', () => {
+      const yearlyOnly = published('ENTERPRISE', 'Enterprise', { unitPriceMonthly: 5_500, minUnits: 30, offerMonthly: false, offerYearly: true });
+      setup(workingLookup(), of({ plans: [card(yearlyOnly)] } as PlanCatalog));
+
+      expect(component.billingCycleOptions).toEqual(['Yearly']);
+    });
+
+    it('is the published plan price for the plan minimum when fewer devices are licensed', () => {
+      setup(workingLookup());
+      useCycle('Monthly');
+
+      expect(text('.price-summary')).toContain('Rs. 5,500 × 30 vehicles / mo');
       expect(text('.price-summary')).toContain('(plan minimum; 1 licensed)');
-      expect(text('.price-summary__total')).toBe('PKR 165,000 / month');
+      expect(text('.price-summary__total')).toBe('Rs. 165,000 / month');
       expect(text('.price-summary')).toContain('Invoice currency: PKR');
     });
 
     it('follows the licensed devices once they pass the plan minimum', () => {
       setup(workingLookup());
+      useCycle('Monthly');
 
       setLicensedDevices(40);
 
-      expect(text('.price-summary__total')).toBe('PKR 220,000 / month');
+      expect(text('.price-summary__total')).toBe('Rs. 220,000 / month');
       expect(text('.price-summary')).not.toContain('plan minimum');
     });
 
@@ -278,7 +313,8 @@ describe('TenantProvisionComponent', () => {
       fixture.detectChanges();
 
       expect(text('#subscription-end-hint')).toContain('14-day trial');
-      expect(text('.price-summary__total')).toBe('PKR 25,000 / month');
+      useCycle('Monthly');
+      expect(text('.price-summary__total')).toBe('Rs. 25,000 / month');
     });
 
     it('shows the currency the plan is published in, whatever the country', () => {
@@ -292,6 +328,7 @@ describe('TenantProvisionComponent', () => {
     it('shows a plan published in another currency in that currency', () => {
       const usd = published('ENTERPRISE', 'Enterprise', { currencyCode: 'USD', unitPriceMonthly: 20, minUnits: 30 });
       setup(workingLookup(), of({ plans: [card(usd)] } as PlanCatalog));
+      useCycle('Monthly');
 
       expect(text('.price-summary')).toContain('Invoice currency: USD');
       expect(text('.price-summary__total')).toBe('USD 600.00 / month');

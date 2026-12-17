@@ -41,9 +41,9 @@ describe('subscription.util', () => {
 
   describe('money', () => {
     it('writes the ISO code and the amount, never a symbol', () => {
-      expect(formatMoney(165_000, 'PKR')).toBe('PKR 165,000');
+      expect(formatMoney(165_000, 'PKR')).toBe('Rs. 165,000');
       expect(formatMoney(20, 'USD')).toBe('USD 20.00');
-      expect(formatMoney(-11_500, 'PKR')).toBe('− PKR 11,500');
+      expect(formatMoney(-11_500, 'PKR')).toBe('− Rs. 11,500');
     });
 
     it('does not invent a currency when none is given', () => {
@@ -53,7 +53,7 @@ describe('subscription.util', () => {
 
     it('lists currencies side by side instead of adding them', () => {
       expect(formatAmounts([{ currencyCode: 'PKR', amount: 261_875 }, { currencyCode: 'USD', amount: 60 }]))
-        .toBe('PKR 261,875 · USD 60.00');
+        .toBe('Rs. 261,875 · USD 60.00');
       expect(formatAmounts([])).toBe('—');
     });
   });

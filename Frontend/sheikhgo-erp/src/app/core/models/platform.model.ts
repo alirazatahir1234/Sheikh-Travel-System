@@ -1,4 +1,5 @@
 import { STATUS_TOKENS, StatusToken, isSubscriptionStatus } from '../subscription/subscription.util';
+import { currencyLabel } from '../utils/currency-label';
 
 export type SwitchableTenantStatus = 'Active' | 'Suspended' | 'Expired' | 'Deactivated';
 
@@ -185,7 +186,6 @@ export interface TenantManagementStats {
   activeUsers: number;
   activeVehicles: number;
   expiringPlans: number;
-  monthlyRevenue: number;
   tenantsAddedThisMonth: number;
 }
 
@@ -266,7 +266,8 @@ export const TENANT_PLAN_TIERS = ['Enterprise', 'Pro', 'Starter'] as const;
 export type BillingCycle = 'Monthly' | 'Yearly';
 /** Platform admins may set Monthly or Yearly; default for new provisions is Monthly. */
 export const BILLING_CYCLES: readonly BillingCycle[] = ['Monthly', 'Yearly'];
-export const DEFAULT_BILLING_CYCLE: BillingCycle = 'Monthly';
+/** New companies are billed once a year (SG-47); Monthly when the plan offers no yearly cycle. */
+export const DEFAULT_BILLING_CYCLE: BillingCycle = 'Yearly';
 
 export function billingCycleMonths(cycle: string | null | undefined): number {
   return (cycle ?? '').trim().toLowerCase() === 'yearly' ? 12 : 1;
@@ -288,6 +289,8 @@ export function subscriptionPeriodEnd(startIso: string | null | undefined, cycle
   const target = new Date(y, m + billingCycleMonths(cycle), 1);
   const lastDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
   target.setDate(Math.min(d, lastDay));
+  // The last day of the period, both ends included, as the API counts it: 12 Nov yearly ends 11 Nov.
+  target.setDate(target.getDate() - 1);
   return toIsoDate(target);
 }
 
@@ -954,10 +957,11 @@ export const BRANCH_CURRENCIES = ['PKR', 'AED', 'SAR', 'QAR', 'OMR', 'BHD', 'KWD
 
 export function formatCurrency(amount?: number | null, currency = DEFAULT_CURRENCY): string {
   const value = Number(amount ?? 0);
-  if (!Number.isFinite(value)) return `${currency} 0`;
-  if (value >= 1_000_000) return `${currency} ${(value / 1_000_000).toFixed(1)}M`;
-  if (value >= 1000) return `${currency} ${Math.round(value / 1000)}k`;
-  return `${currency} ${value.toLocaleString('en-PK')}`;
+  const label = currencyLabel(currency);
+  if (!Number.isFinite(value)) return `${label} 0`;
+  if (value >= 1_000_000) return `${label} ${(value / 1_000_000).toFixed(1)}M`;
+  if (value >= 1000) return `${label} ${Math.round(value / 1000)}k`;
+  return `${label} ${value.toLocaleString('en-PK')}`;
 }
 
 /** Normalizes API stats from current or legacy management-stats payloads. */
@@ -973,7 +977,6 @@ export function normalizeTenantManagementStats(raw: Record<string, unknown> | nu
       activeUsers: n('activeUsers'),
       activeVehicles: n('activeVehicles'),
       expiringPlans: n('expiringPlans'),
-      monthlyRevenue: n('monthlyRevenue'),
       tenantsAddedThisMonth: n('tenantsAddedThisMonth')
     };
   }
@@ -983,7 +986,6 @@ export function normalizeTenantManagementStats(raw: Record<string, unknown> | nu
     activeUsers: 0,
     activeVehicles: 0,
     expiringPlans: 0,
-    monthlyRevenue: 0,
     tenantsAddedThisMonth: n('tenantsAddedThisMonth')
   };
 }

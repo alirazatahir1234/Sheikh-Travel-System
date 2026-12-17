@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { currencyLabel } from '../utils/currency-label';
 import {
   CurrencyAmount, PlanVersion, SUBSCRIPTION_BLOCK_CODES, SUBSCRIPTION_STATUSES, SubscriptionBlockCode,
   SubscriptionKpis, SubscriptionStatus
@@ -26,24 +27,45 @@ export function statusToken(status: string | null | undefined): StatusToken {
 /** Currencies that are written without decimals (same list as the API's SubscriptionPricing). */
 const ZERO_DECIMAL = new Set(['PKR', 'JPY', 'KRW', 'VND', 'IDR', 'CLP', 'HUF', 'UGX']);
 
-/** "PKR 165,000": the ISO code and the amount. Never a symbol, never an assumed currency. */
-export function formatMoney(amount: number | null | undefined, currencyCode: string | null | undefined): string {
+/**
+ * "Rs. 165,000", "AED 1,200.00": the currency's label (currency-label.ts) and the amount; never an
+ * assumed currency. <paramref name="fractionDigits"/> overrides the currency's usual decimals.
+ */
+export function formatMoney(
+  amount: number | null | undefined, currencyCode: string | null | undefined, fractionDigits?: number
+): string {
   if (amount === null || amount === undefined || Number.isNaN(amount)) return '—';
   const code = (currencyCode || '').trim().toUpperCase();
-  const digits = ZERO_DECIMAL.has(code) ? 0 : 2;
+  const digits = fractionDigits ?? (ZERO_DECIMAL.has(code) ? 0 : 2);
   const text = formatNumber(Math.abs(amount), digits);
   const sign = amount < 0 ? '− ' : '';
-  return code ? `${sign}${code} ${text}` : `${sign}${text}`;
+  const label = currencyLabel(code);
+  return label ? `${sign}${label} ${text}` : `${sign}${text}`;
+}
+
+/**
+ * A reporting figure (MRR) keeps its paise: 17,000 a year is "Rs. 1,416.67" a month, while whole
+ * amounts stay whole ("Rs. 17,000").
+ */
+export function formatReportingMoney(amount: number | null | undefined, currencyCode: string | null | undefined): string {
+  if (amount === null || amount === undefined || Number.isNaN(amount)) return '—';
+  return formatMoney(amount, currencyCode, Number.isInteger(Math.round(amount * 100) / 100) ? undefined : 2);
 }
 
 export function formatNumber(value: number, fractionDigits = 0): string {
   return value.toLocaleString('en-US', { minimumFractionDigits: fractionDigits, maximumFractionDigits: fractionDigits });
 }
 
-/** One line for a list of per-currency totals: "PKR 261,875 · USD 60". */
+/** One line for a list of per-currency totals: "Rs. 261,875 · USD 60.00". */
 export function formatAmounts(amounts: readonly CurrencyAmount[] | null | undefined): string {
   if (!amounts?.length) return '—';
   return amounts.map(a => formatMoney(a.amount, a.currencyCode)).join(' · ');
+}
+
+/** Per-currency reporting totals (MRR, ARR) with their paise: "Rs. 14,166.67 · AED 100". */
+export function formatReportingAmounts(amounts: readonly CurrencyAmount[] | null | undefined): string {
+  if (!amounts?.length) return '—';
+  return amounts.map(a => formatReportingMoney(a.amount, a.currencyCode)).join(' · ');
 }
 
 /** What a company on a plan version is billed for a given number of licensed devices. */
@@ -58,7 +80,11 @@ export interface PlanQuote {
   monthly: number;
   yearly: number;
   yearlyDiscountPct: number;
+  /** The plan has its own yearly price (SG-47): the year costs exactly that, no discount on top. */
+  yearlyExact: boolean;
   trialDays: number;
+  offerMonthly: boolean;
+  offerYearly: boolean;
 }
 
 /**
@@ -71,6 +97,7 @@ export function quotePlanVersion(version: PlanVersion, licensedUnits: number | n
   const flat = version.pricingModel === 'Flat';
   const priced = flat ? 1 : billedUnits;
   const yearlyDiscountPct = version.yearlyDiscountPct || 0;
+  const yearlyExact = (version.priceYearly ?? 0) > 0;
   const factor = ZERO_DECIMAL.has((version.currencyCode || '').trim().toUpperCase()) ? 1 : 100;
   const round = (amount: number) => Math.round(amount * factor) / factor;
   return {
@@ -80,9 +107,14 @@ export function quotePlanVersion(version: PlanVersion, licensedUnits: number | n
     billedUnits,
     flat,
     monthly: round(version.unitPriceMonthly * priced),
-    yearly: round(version.unitPriceMonthly * 12 * (1 - yearlyDiscountPct / 100) * priced),
-    yearlyDiscountPct,
-    trialDays: version.trialDays || 0
+    yearly: yearlyExact
+      ? round((version.priceYearly as number) * priced)
+      : round(version.unitPriceMonthly * 12 * (1 - yearlyDiscountPct / 100) * priced),
+    yearlyDiscountPct: yearlyExact ? 0 : yearlyDiscountPct,
+    yearlyExact,
+    trialDays: version.trialDays || 0,
+    offerMonthly: version.offerMonthly !== false,
+    offerYearly: version.offerYearly !== false
   };
 }
 

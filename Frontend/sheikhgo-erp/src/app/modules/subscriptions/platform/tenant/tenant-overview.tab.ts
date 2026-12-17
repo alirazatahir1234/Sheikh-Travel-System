@@ -2,7 +2,7 @@ import { Component, DestroyRef, computed, inject, input, output, signal } from '
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../../../core/services/auth.service';
-import { SUBSCRIPTION_PERMISSIONS, TenantSubscription } from '../../../../core/subscription/subscription.models';
+import { SUBSCRIPTION_PERMISSIONS, SubscriptionPaymentStatus, TenantSubscription } from '../../../../core/subscription/subscription.models';
 import { SubscriptionApiService } from '../../../../core/subscription/subscription-api.service';
 import { CYCLE_LABEL, relativeDays, subscriptionErrorMessage } from '../../../../core/subscription/subscription.util';
 import { TenantDatePipe } from '../../../../shared/pipes/tenant-date.pipe';
@@ -58,6 +58,17 @@ export class TenantOverviewTab {
         : ['The subscription ends at the current period end unless it is renewed by hand. No further invoices are issued.']
     };
   });
+
+  /** Words for the payment status (SG-47). */
+  paymentStatusLabel(status: SubscriptionPaymentStatus): string {
+    switch (status) {
+      case 'Paid': return 'Paid';
+      case 'NothingDue': return 'Nothing due';
+      case 'Due': return 'Due';
+      case 'PartiallyPaid': return 'Partly paid';
+      case 'Overdue': return 'Overdue';
+    }
+  }
 
   relative(date: string | null | undefined): string {
     return relativeDays(this.tenant().dates.today, date);

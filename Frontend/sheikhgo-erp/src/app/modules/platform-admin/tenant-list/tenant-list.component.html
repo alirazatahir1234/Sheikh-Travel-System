@@ -60,11 +60,19 @@
         </div>
       </mat-card>
 
-      <mat-card class="metric-card">
+      <mat-card class="metric-card" *ngIf="canViewSubscriptions">
         <div class="metric-icon metric-icon--revenue"><mat-icon>payments</mat-icon></div>
         <div>
-          <p class="metric-label">Monthly Revenue</p>
-          <p class="metric-value">{{ formatRevenue(stats.monthlyRevenue) }}</p>
+          <p class="metric-label">Recurring Revenue · now</p>
+          <ng-container *ngIf="subscriptionKpis as k; else revenueUnavailable">
+            <p class="metric-value" title="Monthly recurring revenue: yearly plans count 1/12 a month">
+              {{ formatReportingAmounts(k.mrr) }}<span class="metric-unit"> / mo</span>
+            </p>
+            <a class="metric-badge metric-badge--muted metric-link" routerLink="/platform/subscription-revenue">
+              ARR {{ formatReportingAmounts(k.arr ?? []) }} · Revenue
+            </a>
+          </ng-container>
+          <ng-template #revenueUnavailable><p class="metric-value">—</p></ng-template>
         </div>
       </mat-card>
     </div>

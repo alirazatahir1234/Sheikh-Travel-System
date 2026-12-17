@@ -27,7 +27,11 @@ The admin/ERP front end. This is the app the audit in docs/audit/audit.md covers
 
 ## Money and formatting
 - Currency from tenant settings, never a hardcoded symbol. No `$` and no `PKR`
-  literals in templates — currency pipe with the tenant's ISO code.
+  literals in templates — format through the shared money formatters (`formatMoney` /
+  `sgsMoney`, `formatCurrency`, `sgMoney`), which take the ISO code from the data.
+- Owner's decision 2026-12-17 (SG-47): PKR is shown as "Rs." ("Rs. 17,000"); every other
+  currency keeps its ISO code. The mapping lives in one place, `core/utils/currency-label.ts`.
+  Do not write "Rs." or "PKR" by hand.
 - Dates through a shared pipe using the tenant's timezone and format.
 
 ## Freshness
