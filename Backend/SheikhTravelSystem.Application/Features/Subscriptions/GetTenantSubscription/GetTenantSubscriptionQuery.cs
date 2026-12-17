@@ -48,7 +48,11 @@ public sealed class GetTenantSubscriptionQueryHandler(ISubscriptionRepository re
             SubscriptionViewBuilder.Dates(s, today),
             new SubscriptionBalanceDto(
                 s.Outstanding, s.OpenInvoiceCount, s.CurrencyCode, data.OldestOpenInvoiceNumber, data.OldestOpenInvoiceId,
-                lastPayment?.Amount, lastPayment?.ReceivedOn, lastPayment?.Method, lastPayment?.Reference, reminders, lastReminderAt),
+                lastPayment?.Amount, lastPayment?.ReceivedOn, lastPayment?.Method, lastPayment?.Reference, reminders, lastReminderAt)
+            {
+                PaymentStatus = SubscriptionViewBuilder.PaymentStatus(s, today, data.OldestOpenInvoiceId, payments),
+                PaidToDate = SubscriptionViewBuilder.PaidToDate(s, payments)
+            },
             SubscriptionViewBuilder.Experience(s, today, licences.Count(l => l.Status == "Active")),
             SubscriptionViewBuilder.Usage(EntitlementBuilder.Limits(data, today), UsageKeys),
             activity,

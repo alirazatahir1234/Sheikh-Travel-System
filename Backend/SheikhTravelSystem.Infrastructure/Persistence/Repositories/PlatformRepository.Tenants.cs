@@ -225,15 +225,7 @@ public sealed partial class PlatformRepository
                      WHERE SubscriptionEndDate IS NOT NULL
                        AND SubscriptionEndDate >= GETUTCDATE()
                        AND SubscriptionEndDate <= DATEADD(day, 30, GETUTCDATE())) AS ExpiringPlans,
-                    (SELECT CAST(ISNULL(SUM(
-                        CASE
-                            WHEN LOWER(COALESCE(s.PlanName, t.SubscriptionPlan, N'')) LIKE N'%enterprise%' THEN 25000
-                            WHEN LOWER(COALESCE(s.PlanName, t.SubscriptionPlan, N'')) LIKE N'%pro%' THEN 15000
-                            ELSE 5000
-                        END), 0) AS DECIMAL(18,2))
-                     FROM Tenants t
-                     LEFT JOIN TenantSubscriptions s ON s.TenantId = t.Id
-                     WHERE t.IsActive = 1) AS MonthlyRevenue,
+                    -- No revenue here: it comes from the subscriptions (MRR, ARR, collected), SG-47.
                     (SELECT COUNT(*) FROM Tenants
                      WHERE CreatedAt >= DATEFROMPARTS(YEAR(GETUTCDATE()), MONTH(GETUTCDATE()), 1)) AS TenantsAddedThisMonth
                 """, cancellationToken: cancellationToken));
@@ -252,15 +244,7 @@ public sealed partial class PlatformRepository
                    AND SubscriptionEndDate IS NOT NULL
                    AND SubscriptionEndDate >= GETUTCDATE()
                    AND SubscriptionEndDate <= DATEADD(day, 30, GETUTCDATE())) AS ExpiringPlans,
-                (SELECT CAST(ISNULL(SUM(
-                    CASE
-                        WHEN LOWER(COALESCE(s.PlanName, t.SubscriptionPlan, N'')) LIKE N'%enterprise%' THEN 25000
-                        WHEN LOWER(COALESCE(s.PlanName, t.SubscriptionPlan, N'')) LIKE N'%pro%' THEN 15000
-                        ELSE 5000
-                    END), 0) AS DECIMAL(18,2))
-                 FROM Tenants t
-                 LEFT JOIN TenantSubscriptions s ON s.TenantId = t.Id
-                 WHERE t.Id = @TenantId AND t.IsActive = 1) AS MonthlyRevenue,
+                -- No revenue here: it comes from the subscriptions (MRR, ARR, collected), SG-47.
                 0 AS TenantsAddedThisMonth
             """, new { TenantId = tenantId }, cancellationToken: cancellationToken));
     }

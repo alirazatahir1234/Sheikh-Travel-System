@@ -22,7 +22,10 @@ public class GetSubscriptionRevenueDashboardQueryHandler(ISubscriptionRepository
 
         var utcNow = context.UtcNow;
         var states = await repository.GetAllStatesAsync(cancellationToken);
-        var kpis = SubscriptionViewBuilder.Kpis(states, utcNow, await repository.GetLastLifecycleRunAsync(cancellationToken));
+        var (monthStart, monthStartUtc) = SubscriptionViewBuilder.RevenueMonth(utcNow);
+        var kpis = SubscriptionViewBuilder.Kpis(
+            states, utcNow, await repository.GetLastLifecycleRunAsync(cancellationToken),
+            await repository.GetCollectedAsync(monthStart, monthStartUtc, cancellationToken));
         var currency = kpis.Mrr.FirstOrDefault()?.CurrencyCode ?? kpis.Outstanding.FirstOrDefault()?.CurrencyCode ?? "PKR";
         decimal In(IReadOnlyList<CurrencyAmountDto> amounts)
             => amounts.FirstOrDefault(a => a.CurrencyCode == currency)?.Amount ?? 0m;
@@ -56,11 +59,12 @@ public class GetSubscriptionRevenueDashboardQueryHandler(ISubscriptionRepository
             OverdueAccounts: overdue.Count,
             MonthlyRecurringRevenue: mrr,
             OutstandingAmount: In(kpis.Outstanding),
-            CollectedLast30Days: 0m,
+            CollectedThisMonth: In(kpis.CollectedThisMonth),
             UpcomingRenewals: renewals,
             OverdueAccountRows: overdue,
-            AnnualRecurringRevenue: mrr * 12m,
+            AnnualRecurringRevenue: In(kpis.Arr),
             ExpiredSubscriptions: kpis.Expired,
-            DeactivatedTenants: kpis.Suspended));
+            DeactivatedTenants: kpis.Suspended,
+            CollectedAllTime: In(kpis.CollectedAllTime)));
     }
 }

@@ -40,10 +40,17 @@ public sealed record PlanVersionInfo(
     public decimal Discount(BillingCycle cycle)
         => SubscriptionPricing.DiscountPercent(cycle, QuarterlyDiscountPct, YearlyDiscountPct);
 
+    /// <summary>
+    /// Exact price of a whole year per unit (per company for a flat plan), SG-47. When set, a yearly
+    /// period costs this, not the monthly price × 12 less the yearly discount. Null = derived.
+    /// </summary>
+    public decimal? PriceYearly { get; init; }
+
     /// <summary>Amount of one billing period on this version. A flat plan ignores the unit count.</summary>
     public decimal PeriodAmount(int units, BillingCycle cycle)
         => SubscriptionPricing.PeriodAmount(
             UnitPriceMonthly,
+            PriceYearly,
             PricingModel == SubscriptionPlanVersionSeed.PricingFlat ? 1 : units,
             cycle, Discount(cycle), CurrencyCode);
 }
@@ -99,12 +106,17 @@ public sealed record SubscriptionState(
 {
     public decimal DiscountPct => SubscriptionPricing.DiscountPercent(Cycle, QuarterlyDiscountPct, YearlyDiscountPct);
 
+    /// <summary>The subscription's own copy of the plan's yearly price (SG-47), taken with <see cref="UnitPrice"/>.</summary>
+    public decimal? UnitPriceYearly { get; init; }
+
     /// <summary>What one billing period costs: the subscription's own snapshot price, not the plan's list price.</summary>
     public decimal RecurringAmount => SubscriptionPricing.PeriodAmount(
         UnitPrice,
+        UnitPriceYearly,
         PricingModel == SubscriptionPlanVersionSeed.PricingFlat ? 1 : LicensedUnits,
         Cycle, DiscountPct, CurrencyCode);
 
+    /// <summary>Monthly equivalent of <see cref="RecurringAmount"/>, two decimals (reporting only).</summary>
     public decimal MonthlyRecurring => SubscriptionPricing.MonthlyEquivalent(RecurringAmount, Cycle, CurrencyCode);
 
     public DateOnly StatusChangedOn => SubscriptionClock.ToLocalDate(StatusChangedAtUtc, TimeZoneId);

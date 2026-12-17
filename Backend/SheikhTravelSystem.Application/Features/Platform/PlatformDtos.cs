@@ -93,7 +93,6 @@ public record TenantManagementStatsDto(
     int ActiveUsers,
     int ActiveVehicles,
     int ExpiringPlans,
-    decimal MonthlyRevenue,
     int TenantsAddedThisMonth);
 
 public record GetTenantManagementStatsQuery : IRequest<ApiResponse<TenantManagementStatsDto>>;
@@ -619,12 +618,15 @@ public record SubscriptionRevenueDashboardDto(
     int OverdueAccounts,
     decimal MonthlyRecurringRevenue,
     decimal OutstandingAmount,
-    decimal CollectedLast30Days,
+    /// <summary>Completed payments this calendar month (Pakistan time), in the dashboard's currency.</summary>
+    decimal CollectedThisMonth,
     IReadOnlyList<SubscriptionRenewalRowDto> UpcomingRenewals,
     IReadOnlyList<SubscriptionOverdueAccountDto> OverdueAccountRows,
     decimal AnnualRecurringRevenue = 0,
     int ExpiredSubscriptions = 0,
-    int DeactivatedTenants = 0);
+    int DeactivatedTenants = 0,
+    /// <summary>Completed payments, all time, in the dashboard's currency.</summary>
+    decimal CollectedAllTime = 0);
 
 public record GetSubscriptionRevenueDashboardQuery : IRequest<ApiResponse<SubscriptionRevenueDashboardDto>>;
 
