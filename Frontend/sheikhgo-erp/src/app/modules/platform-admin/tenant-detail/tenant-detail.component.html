@@ -15,7 +15,7 @@
           class="cc-badge"
           [class.cc-badge--ok]="tenant.isActive"
           [class.cc-badge--off]="!tenant.isActive">
-          {{ tenant.isActive ? 'Active' : 'Inactive' }}
+          {{ tenant.isActive ? 'Active' : 'Switched off' }}
         </span>
       </div>
       <p class="cc-subtitle">Company details and configuration</p>
@@ -244,9 +244,13 @@
               <div class="cc-toggle">
                 <div>
                   <strong>Active Status</strong>
-                  <p>Inactive companies cannot sign in or access the platform.</p>
+                  <p *ngIf="!isPlatformCompany">A switched-off company's users can't sign in or use the platform. Asks for a reason; recorded in Audit Center.</p>
+                  <p *ngIf="isPlatformCompany">SheikhGo's own company is always on.</p>
                 </div>
-                <mat-slide-toggle formControlName="isActive" color="primary"></mat-slide-toggle>
+                <mat-slide-toggle color="primary" [checked]="tenant.isActive"
+                  [disabled]="!canManage || (tenant.isActive && isPlatformCompany)"
+                  [attr.aria-label]="tenant.isActive ? 'Switch the company off' : 'Switch the company on'"
+                  (change)="askStatus($event)"></mat-slide-toggle>
               </div>
             </div>
             <div class="cc-grid">
@@ -343,10 +347,24 @@
                 </div>
               </div>
               <div class="cc-admin-actions" *ngIf="canManage">
-                <button type="button" class="cc-btn cc-btn--ghost" (click)="resetAdminPassword()" [disabled]="resettingPassword">
+                <button type="button" class="cc-btn cc-btn--ghost" (click)="resetAdminPassword()" [disabled]="resettingPassword || !adminInfo.isActive"
+                  [attr.title]="adminInfo.isActive ? null : 'The administrator account is disabled'">
                   <mat-icon>lock_reset</mat-icon>
                   Reset Password
                 </button>
+              </div>
+              <div class="cc-temp-password" *ngIf="resetResult?.temporaryPassword as password" role="status">
+                <div>
+                  <strong>Temporary password for {{ resetResult!.adminEmail }}</strong>
+                  <p>Shown once. Give it to the administrator over a trusted channel; it is not stored anywhere you can see it again.</p>
+                  <code class="cc-temp-password__value">{{ password }}</code>
+                </div>
+                <div class="cc-temp-password__actions">
+                  <button type="button" class="cc-btn cc-btn--primary cc-btn--sm" (click)="copyTemporaryPassword()">
+                    <mat-icon>content_copy</mat-icon> Copy
+                  </button>
+                  <button type="button" class="cc-btn cc-btn--ghost cc-btn--sm" (click)="closeTemporaryPassword()">Done</button>
+                </div>
               </div>
             </ng-container>
             <ng-template #noAdmin>
@@ -601,3 +619,8 @@
     </aside>
   </div>
 </div>
+
+<sgs-reason-dialog *ngIf="statusAsk !== null" [config]="statusDialogConfig" [busy]="statusBusy" [error]="statusError"
+                   (closed)="closeStatusDialog()" (confirmed)="confirmStatus($event)"></sgs-reason-dialog>
+<sgs-reason-dialog *ngIf="resetAsk" [config]="resetDialogConfig" [busy]="resettingPassword" [error]="resetError"
+                   (closed)="closeResetDialog()" (confirmed)="confirmReset($event)"></sgs-reason-dialog>

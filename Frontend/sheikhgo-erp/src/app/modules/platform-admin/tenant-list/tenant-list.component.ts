@@ -10,9 +10,10 @@ import { PlatformService } from '../../../core/services/platform.service';
 import { SubscriptionApiService } from '../../../core/subscription/subscription-api.service';
 import { SUBSCRIPTION_PERMISSIONS, SubscriptionListRow } from '../../../core/subscription/subscription.models';
 import { formatDay } from '../../../core/subscription/subscription.util';
+import { ReasonDialogConfig, ReasonDialogResult } from '../../subscriptions/dialogs/reason-dialog.component';
 import {
+  PLATFORM_TENANT_ID,
   Tenant,
-  TenantHealthStatus,
   TenantManagementStats,
   TenantModuleDefinition,
   TENANT_PLAN_TIERS,
@@ -21,6 +22,7 @@ import {
   formatModuleBadge,
   normalizeTenantManagementStats,
   tenantDisplayCode,
+  tenantHealth,
   tenantHealthStatus,
   tenantModuleList,
   tenantPlanMeta,
@@ -97,8 +99,13 @@ export class TenantListComponent implements OnInit {
   readonly formatModuleBadge = formatModuleBadge;
   readonly tenantUsageLabel = tenantUsageLabel;
   readonly tenantUsagePercent = tenantUsagePercent;
-  readonly tenantHealthStatus = tenantHealthStatus;
+  readonly tenantHealth = tenantHealth;
   readonly Math = Math;
+
+  /** The switch off / on dialog: which companies and which way. Null when closed. */
+  statusAsk: { targets: Tenant[]; activate: boolean } | null = null;
+  statusBusy = false;
+  statusError: string | null = null;
 
   constructor(
     private platform: PlatformService,
@@ -227,15 +234,6 @@ export class TenantListComponent implements OnInit {
     return palette[Math.abs(hash) % palette.length];
   }
 
-  healthClass(health: TenantHealthStatus): string {
-    switch (health) {
-      case 'Healthy': return 'health-healthy';
-      case 'Trial Ending': return 'health-trial';
-      case 'Expired': return 'health-expired';
-      default: return 'health-suspended';
-    }
-  }
-
   openAddTenant(): void {
     if (!this.canManage) {
       this.toast.error('You do not have permission to add companies.');
@@ -252,24 +250,18 @@ export class TenantListComponent implements OnInit {
     this.selectedRow = tenant;
   }
 
+  /** SheikhGo's own company: never switched off, never in a bulk selection. */
+  isPlatformCompany(tenant: Tenant | null | undefined): boolean {
+    return tenant?.id === PLATFORM_TENANT_ID;
+  }
+
   toggleActive(tenant: Tenant): void {
     if (!this.canManage) {
       this.toast.error('You do not have permission to update companies.');
       return;
     }
-    this.platform.updateTenant(tenant.id, {
-      name: tenant.name,
-      subscriptionPlan: tenant.subscriptionPlan ?? undefined,
-      isActive: !tenant.isActive
-    }).subscribe({
-      next: () => {
-        tenant.isActive = !tenant.isActive;
-        this.dataSource.data = [...this.tenants];
-        this.applyFilters();
-        this.toast.success(tenant.isActive ? 'Company activated.' : 'Company suspended.');
-      },
-      error: (err) => this.toast.error(apiErrorMessage(err, 'Update failed.'))
-    });
+    if (tenant.isActive && this.isPlatformCompany(tenant)) return;
+    this.openStatusDialog([tenant], !tenant.isActive);
   }
 
   manageUsers(tenant?: Tenant | null): void {
@@ -296,8 +288,13 @@ export class TenantListComponent implements OnInit {
     return this.selectedIds.has(tenant.id);
   }
 
+  /** The rows on the current page: what the header checkbox selects. */
+  private pageRows(): Tenant[] {
+    return this.dataSource.connect().value.filter(t => !this.isPlatformCompany(t));
+  }
+
   isAllSelected(): boolean {
-    const rows = this.dataSource.filteredData;
+    const rows = this.pageRows();
     return rows.length > 0 && rows.every(t => this.selectedIds.has(t.id));
   }
 
@@ -310,9 +307,23 @@ export class TenantListComponent implements OnInit {
     else this.selectedIds.delete(tenant.id);
   }
 
+  /** Selects the companies on this page only (SheikhGo's own company never), never rows the user can't see. */
   toggleAll(checked: boolean): void {
     this.selectedIds.clear();
-    if (checked) this.dataSource.filteredData.forEach(t => this.selectedIds.add(t.id));
+    if (checked) this.pageRows().forEach(t => this.selectedIds.add(t.id));
+  }
+
+  /** A new page starts with nothing selected, so a bulk action never reaches rows out of sight. */
+  onPage(): void {
+    this.selectedIds.clear();
+  }
+
+  /** "Showing 11 to 20 of 23": from the pager's own page size, which the user can change. */
+  get footerRange(): { from: number; to: number; total: number } {
+    const total = this.dataSource.filteredData.length;
+    const size = this.paginator?.pageSize ?? this.pageSize;
+    const index = this.paginator?.pageIndex ?? 0;
+    return { from: total ? index * size + 1 : 0, to: Math.min((index + 1) * size, total), total };
   }
 
   bulkActivate(): void {
@@ -328,42 +339,94 @@ export class TenantListComponent implements OnInit {
       this.toast.error('You do not have permission to update companies.');
       return;
     }
-    const targets = this.tenants.filter(t => this.selectedIds.has(t.id) && t.isActive !== active);
+    const targets = this.tenants.filter(t =>
+      this.selectedIds.has(t.id) && t.isActive !== active && !(this.isPlatformCompany(t) && !active));
     if (!targets.length) {
-      this.toast.warning('No companies selected for this action.');
+      this.toast.warning(active
+        ? 'None of the selected companies is switched off.'
+        : 'None of the selected companies can be switched off.');
       return;
     }
-
-    let done = 0;
-    let failed = 0;
-    targets.forEach(tenant => {
-      this.platform.updateTenant(tenant.id, {
-        name: tenant.name,
-        subscriptionPlan: tenant.subscriptionPlan ?? undefined,
-        isActive: active
-      }).subscribe({
-        next: () => {
-          tenant.isActive = active;
-          done++;
-          if (done + failed === targets.length) this.finishBulk(done, failed, active);
-        },
-        error: () => {
-          failed++;
-          if (done + failed === targets.length) this.finishBulk(done, failed, active);
-        }
-      });
-    });
+    this.openStatusDialog(targets, active);
   }
 
-  private finishBulk(done: number, failed: number, active: boolean): void {
+  private openStatusDialog(targets: Tenant[], activate: boolean): void {
+    this.statusError = null;
+    this.statusBusy = false;
+    this.statusAsk = { targets, activate };
+  }
+
+  get statusDialogConfig(): ReasonDialogConfig {
+    const ask = this.statusAsk!;
+    const one = ask.targets.length === 1 ? ask.targets[0] : null;
+    const what = one ? one.name : `${ask.targets.length} companies`;
+    return {
+      title: ask.activate ? `Switch on ${what}` : `Switch off ${what}`,
+      context: one ? tenantDisplayCode(one) : ask.targets.map(t => t.name).slice(0, 6).join(', ')
+        + (ask.targets.length > 6 ? ` and ${ask.targets.length - 6} more` : ''),
+      confirmLabel: ask.activate ? 'Switch on' : 'Switch off',
+      danger: !ask.activate,
+      reasonPlaceholder: 'Why? Stored with your name in Audit Center',
+      consequences: ask.activate
+        ? ['Its users can sign in again. Billing and the subscription are not changed.']
+        : [
+            'Its users can\'t sign in, and every request from them is refused, until it is switched on again.',
+            'Billing and the subscription are not changed; GPS data keeps arriving.'
+          ]
+    };
+  }
+
+  closeStatusDialog(): void {
+    if (this.statusBusy) return;
+    this.statusAsk = null;
+  }
+
+  /** One request per company, one after another, so the result per company is known. */
+  confirmStatus(result: ReasonDialogResult): void {
+    const ask = this.statusAsk;
+    if (!ask || this.statusBusy) return;
+    this.statusBusy = true;
+    this.statusError = null;
+
+    const failures: string[] = [];
+    let done = 0;
+    const next = (index: number): void => {
+      if (index >= ask.targets.length) {
+        this.finishStatus(ask, done, failures);
+        return;
+      }
+      const tenant = ask.targets[index];
+      this.platform.setTenantStatus(tenant.id, ask.activate, result.reason).subscribe({
+        next: () => {
+          tenant.isActive = ask.activate;
+          done++;
+          next(index + 1);
+        },
+        error: (err) => {
+          failures.push(`${tenant.name}: ${apiErrorMessage(err, 'failed')}`);
+          next(index + 1);
+        }
+      });
+    };
+    next(0);
+  }
+
+  private finishStatus(ask: { targets: Tenant[]; activate: boolean }, done: number, failures: string[]): void {
+    this.statusBusy = false;
     this.dataSource.data = [...this.tenants];
     this.applyFilters();
-    const action = active ? 'activated' : 'suspended';
-    if (failed) {
-      this.toast.error(`${done} company(ies) ${action}, ${failed} failed.`);
-    } else {
-      this.toast.success(`${done} company(ies) ${action}.`);
+    const action = ask.activate ? 'switched on' : 'switched off';
+    if (!failures.length) {
+      this.statusAsk = null;
+      this.toast.success(done === 1 ? `${ask.targets[0].name} ${action}.` : `${done} companies ${action}.`);
+      return;
     }
+    if (done) {
+      this.statusAsk = null;
+      this.toast.error(`${done} ${action}, ${failures.length} failed. ${failures.join(' · ')}`);
+      return;
+    }
+    this.statusError = failures.join(' · ');
   }
 
   exportCsv(): void {

@@ -1,3 +1,5 @@
+import { STATUS_TOKENS, StatusToken, isSubscriptionStatus } from '../subscription/subscription.util';
+
 export type SwitchableTenantStatus = 'Active' | 'Suspended' | 'Expired' | 'Deactivated';
 
 export interface Tenant {
@@ -37,7 +39,26 @@ export interface SwitchableTenant {
   subscriptionStatus?: string | null;
 }
 
-export type TenantHealthStatus = 'Healthy' | 'Trial Ending' | 'Expired' | 'Suspended';
+/** SheikhGo's own company (the platform operator). It can never be switched off. */
+export const PLATFORM_TENANT_ID = 1;
+
+/**
+ * What the Health column shows: "Switched off" when SheikhGo staff switched the company off,
+ * otherwise the subscription status in the same words and colours as the Subscriptions pages
+ * ("Healthy" for Active). Never derived from the legacy subscription end date.
+ */
+export type TenantHealth = StatusToken;
+
+/** How SheikhGo staff reset a company administrator's password. */
+export type TenantAdminPasswordResetMode = 'Link' | 'TemporaryPassword';
+
+export interface TenantAdminPasswordResetResult {
+  mode: TenantAdminPasswordResetMode;
+  adminEmail: string;
+  emailSent: boolean;
+  /** Only for TemporaryPassword; shown once and never stored. */
+  temporaryPassword?: string | null;
+}
 
 export interface TenantAdminInfo {
   id: number;
@@ -143,7 +164,6 @@ export const COMPANY_INTERNAL_NOTES_MAX = 2000;
 export interface UpdateTenantPayload {
   name: string;
   subscriptionPlan?: string | null;
-  isActive: boolean;
   moduleCodes?: string[];
   maxUsers?: number | null;
   maxVehicles?: number | null;
@@ -520,19 +540,21 @@ export function tenantUsagePercent(tenant: Tenant): number {
   return Math.min(100, Math.round(((tenant.activeUserCount ?? 0) / max) * 100));
 }
 
-export function tenantHealthStatus(tenant: Tenant): TenantHealthStatus {
-  if (!tenant.isActive) return 'Suspended';
-  if (tenant.subscriptionEndDate) {
-    const end = new Date(tenant.subscriptionEndDate);
-    const now = new Date();
-    if (end < now) return 'Expired';
-    const days = (end.getTime() - now.getTime()) / (1000 * 60 * 60 * 24);
-    if (days <= 30) return 'Trial Ending';
-  }
-  const status = (tenant.subscriptionStatus ?? '').toLowerCase();
-  if (status.includes('expired')) return 'Expired';
-  if (status.includes('trial')) return 'Trial Ending';
-  return 'Healthy';
+const SWITCHED_OFF: TenantHealth = { label: 'Switched off', text: '#991B1B', background: '#FEE2E2', dot: '#B91C1C' };
+const NO_SUBSCRIPTION: TenantHealth = { label: 'No subscription', text: '#475569', background: '#F8FAFC', dot: '#94A3B8' };
+
+export function tenantHealth(tenant: Pick<Tenant, 'isActive' | 'subscriptionStatus'>): TenantHealth {
+  if (!tenant.isActive) return SWITCHED_OFF;
+  const status = tenant.subscriptionStatus?.trim();
+  if (!status) return NO_SUBSCRIPTION;
+  if (!isSubscriptionStatus(status)) return { ...NO_SUBSCRIPTION, label: status };
+  const token = STATUS_TOKENS[status];
+  return status === 'Active' ? { ...token, label: 'Healthy' } : token;
+}
+
+/** The Health label alone (CSV export, search). */
+export function tenantHealthStatus(tenant: Pick<Tenant, 'isActive' | 'subscriptionStatus'>): string {
+  return tenantHealth(tenant).label;
 }
 
 export function formatModuleBadge(code: string): string {

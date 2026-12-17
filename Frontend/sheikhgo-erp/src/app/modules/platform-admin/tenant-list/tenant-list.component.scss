@@ -470,25 +470,6 @@
   flex-shrink: 0;
 }
 
-.health-healthy {
-  background: #ecfdf5;
-  color: #166534;
-  .health-dot { background: #22c55e; }
-}
-
-.health-trial {
-  background: #f5f3ff;
-  color: #6d28d9;
-  .health-dot { background: #8b5cf6; }
-}
-
-.health-expired,
-.health-suspended {
-  background: #fef2f2;
-  color: #991b1b;
-  .health-dot { background: #ef4444; }
-}
-
 .status-pill {
   display: inline-flex;
   align-items: center;

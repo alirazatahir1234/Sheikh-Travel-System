@@ -28,6 +28,8 @@ import {
   UpdateTenantCompanyRecordPayload,
   TenantSlugAvailability,
   UpdateTenantPayload,
+  TenantAdminPasswordResetMode,
+  TenantAdminPasswordResetResult,
   CompanyFeature,
   ModuleRegistryEntry,
   CompanyLicense,
@@ -151,11 +153,17 @@ export class PlatformService {
     });
   }
 
-  resetTenantAdminPassword(tenantId: number, newPassword: string): Observable<boolean> {
-    return this.http.post<boolean>(
+  /** Resets the password of the administrator shown on the company page only. Link = email a set-password link. */
+  resetTenantAdminPassword(tenantId: number, mode: TenantAdminPasswordResetMode): Observable<TenantAdminPasswordResetResult> {
+    return this.http.post<TenantAdminPasswordResetResult>(
       `${environment.apiUrl}/tenants/${tenantId}/reset-admin-password`,
-      { newPassword }
+      { mode }
     );
+  }
+
+  /** Switches a company off (its users can't sign in) or back on. A reason is required; it is audited. */
+  setTenantStatus(tenantId: number, isActive: boolean, reason: string): Observable<boolean> {
+    return this.http.post<boolean>(`${environment.apiUrl}/tenants/${tenantId}/status`, { isActive, reason });
   }
 
   getBranches(): Observable<Branch[]> {
