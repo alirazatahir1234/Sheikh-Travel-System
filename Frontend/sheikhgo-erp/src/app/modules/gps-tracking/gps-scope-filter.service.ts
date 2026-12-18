@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
-import { BehaviorSubject, Observable, Subscription, combineLatest } from 'rxjs';
-import { distinctUntilChanged, map, skip } from 'rxjs/operators';
+import { BehaviorSubject, Observable, Subscription } from 'rxjs';
+import { distinctUntilChanged, map } from 'rxjs/operators';
 import { TenantContextService } from '../../core/services/tenant-context.service';
 import { VehicleService } from '../../core/services/vehicle.service';
 import { VehicleListItem, VehicleStatus } from '../../core/models/vehicle.model';
@@ -51,13 +51,11 @@ export class GpsScopeFilterService {
 
   constructor() {
     this.restoreVehicleOnly();
-    // One vehicles load at start, then one per real company change. Both tenant streams are
-    // BehaviorSubjects: subscribing to each separately fired /api/vehicles three times on
-    // every GPS page open and wiped the vehicle filter that had just been restored.
-    combineLatest([this.tenantContext.tenantId$, this.tenantContext.isAllCompanies$]).pipe(
-      distinctUntilChanged(([idA, allA], [idB, allB]) => idA === idB && allA === allB),
-      skip(1)
-    ).subscribe(() => this.onCompanyChanged());
+    // One vehicles load at start, then one per real company change. Listen to companyChanged$,
+    // not tenantId$: the context sets the id before it announces the switch, so a load started
+    // on tenantId$ was cancelled by the interceptor's switch cancel a moment later and the list
+    // kept the previous company's vehicles.
+    this.tenantContext.companyChanged$.subscribe(() => this.onCompanyChanged());
     this.loadVehicles();
   }
 
@@ -157,12 +155,15 @@ export class GpsScopeFilterService {
       return;
     }
 
+    // Never show the previous company's vehicles while this company's list is on its way.
+    // Loading is set first, so a subscriber of vehicles$ can tell an empty list still loading.
     this.vehiclesLoadingSubject.next(true);
+    this.vehiclesSubject.next([]);
     this.vehiclesSub = this.vehiclesApi.getAll(1, 500, false).subscribe({
       next: r => {
         const items = r.items.filter(v => v.status !== VehicleStatus.Retired);
-        this.vehiclesSubject.next(items);
         this.vehiclesLoadingSubject.next(false);
+        this.vehiclesSubject.next(items);
         if (
           this.vehicleFilterId != null &&
           !items.some(v => v.id === this.vehicleFilterId)
@@ -172,8 +173,8 @@ export class GpsScopeFilterService {
         }
       },
       error: () => {
-        this.vehiclesSubject.next([]);
         this.vehiclesLoadingSubject.next(false);
+        this.vehiclesSubject.next([]);
       }
     });
   }
