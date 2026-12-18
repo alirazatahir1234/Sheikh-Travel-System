@@ -440,6 +440,11 @@ export class GpsHistoryComponent implements OnInit, OnDestroy {
 
     this.vehiclesSub = this.scopeFilter.vehicles$.subscribe(list => {
       this.vehicles = list;
+      // Still loading: the list is empty for now, not the company's fleet. Judge nothing yet.
+      if (this.scopeFilter.vehiclesLoading) {
+        this.refreshVehicleCards();
+        return;
+      }
       if (this.vehicleId != null && !list.some(v => v.id === this.vehicleId)) {
         this.clearHistorySelection();
       }
@@ -658,6 +663,7 @@ export class GpsHistoryComponent implements OnInit, OnDestroy {
     if (this.vehicleCards.length) return null;
     if (this.vehicleSearch.trim()) return 'No vehicles match your search.';
     if (this.filterStationaryOverOneHour) return 'No vehicles have been stationary for over an hour.';
+    if (!this.vehicles.length && this.scopeFilter.vehiclesLoading) return 'Loading vehicles…';
     if (!this.vehicles.length) return 'No vehicles in this company yet.';
     return null;
   }
@@ -1992,16 +1998,27 @@ export class GpsHistoryComponent implements OnInit, OnDestroy {
     if (qp.get('from') || qp.get('to')) this.preset = 'custom';
     this.refreshRangeLabels();
 
-    if (vehicleParam) {
-      const id = Number(vehicleParam);
-      if (Number.isFinite(id)) {
-        this.vehicleId = id;
-        this.pushRecentVehicle(id);
+    let staleLink = false;
+    const linkedId = vehicleParam ? Number(vehicleParam) : NaN;
+    if (Number.isFinite(linkedId)) {
+      // A link's vehicle is used only once the company's list holds it. After a company switch the
+      // URL still names the previous company's vehicle; loading it answered "Vehicle not found".
+      // While the list loads, wait: the vehicles$ subscription calls back here when it arrives.
+      if (this.scopeFilter.vehiclesLoading) return;
+      if (this.vehicles.some(v => v.id === linkedId)) {
+        this.vehicleId = linkedId;
+        this.pushRecentVehicle(linkedId);
         timer(300).subscribe(() => this.load());
+        return;
       }
-    } else if (this.vehicles.length && !this.vehicleId) {
-      this.vehicleId = this.recentVehicleIds[0] ?? this.vehicles[0].id;
+      staleLink = true;
     }
+    if (this.vehicles.length && !this.vehicleId) {
+      // Recent is shared by every company: take the newest one that belongs to this company.
+      const recent = this.recentVehicleIds.find(id => this.vehicles.some(v => v.id === id));
+      this.vehicleId = recent ?? this.vehicles[0].id;
+    }
+    if (staleLink) this.updateUrl();
   }
 
   private updateUrl(): void {
