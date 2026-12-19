@@ -303,7 +303,8 @@ public static class VehicleActivityReportBuilder
         for (var i = 0; i < segments.Count; i++)
         {
             var s = segments[i];
-            if (s.Kind == HistorySegmentKinds.Trip) continue;
+            // Trips are not stops, and neither is a period the tracker sent nothing (its own gap logic covers it).
+            if (!HistoryTimelineBuilder.IsStandstill(s)) continue;
 
             var arrived = s.StartTime < knownFrom ? knownFrom : s.StartTime;
             var left = s.EndTime > knownTo ? knownTo : s.EndTime;

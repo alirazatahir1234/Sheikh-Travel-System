@@ -353,6 +353,14 @@ button {
     border-radius: 50%;
     background: #fcd34d;
   }
+
+  &--nodata {
+    border-radius: 7px;
+    background: repeating-linear-gradient(135deg, #e2e8f0 0 3px, #f8fafc 3px 6px);
+    color: #475569;
+    font-size: 12px;
+    font-weight: 700;
+  }
 }
 
 .tl-note {

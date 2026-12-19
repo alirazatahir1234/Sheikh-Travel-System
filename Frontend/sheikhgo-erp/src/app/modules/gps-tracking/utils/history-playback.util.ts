@@ -230,7 +230,7 @@ export function axisTicks(range: TimeRange, zone?: string | null, count = 5): Ax
 
 export interface ActivityBlock {
   id: string;
-  kind: 'trip' | 'stop' | 'parking';
+  kind: 'trip' | 'stop' | 'parking' | 'no_data';
   leftPercent: number;
   widthPercent: number;
   label: string;
@@ -252,7 +252,7 @@ export function activityBlocks(
     const end = Math.min(segmentEndMs(s), range.endMs);
     if (!(end > start)) continue;
     const left = timeToPercent(start, range);
-    const when = s.kind === 'trip'
+    const when = s.kind === 'trip' || s.kind === 'no_data'
       ? formatTimeRange(s.startTime, s.endTime, zone)
       : standstillWhen(s, zone, ongoingLive);
     blocks.push({
@@ -263,7 +263,9 @@ export function activityBlocks(
       label:
         s.kind === 'trip'
           ? `Trip ${tripTitle(s).replace(' → ', ' to ')}, ${when}`
-          : `${s.kind === 'parking' ? 'Parked' : 'Stop'} at ${standstillWhere(s)}, ${when}`
+          : s.kind === 'no_data'
+            ? `No data: tracker sent nothing, ${when}`
+            : `${s.kind === 'parking' ? 'Parked' : 'Stop'} at ${standstillWhere(s)}, ${when}`
     });
   }
   return blocks;

@@ -1116,6 +1116,7 @@ export class GpsHistoryComponent implements OnInit, OnDestroy {
     ms: number
   ): string {
     if (!here) return this.motionLabel(fix);
+    if (here.kind === 'no_data') return 'No data';
     if (here.kind === 'parking') return 'Parked';
     if (here.kind === 'stop') return fix?.ignition === true ? 'Idling' : 'Stopped';
     const paused = (here.briefStops ?? []).some(b =>
