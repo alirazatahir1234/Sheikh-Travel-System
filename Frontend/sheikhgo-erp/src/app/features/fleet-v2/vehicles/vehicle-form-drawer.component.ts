@@ -83,7 +83,8 @@ export function vehicleFormProblems(m: CreateVehicleData, opts: { edit: boolean;
 
         <div class="eyebrow">Usage</div>
         <div class="grid">
-          <label class="field">Odometer (km)<input name="odo" type="number" min="0" [(ngModel)]="m.currentMileage" /></label>
+          <label class="field">Odometer (km)<input name="odo" type="number" min="0" [(ngModel)]="m.currentMileage" />
+            <span class="muted" style="font-size:12px">Goes up by itself with the tracker's distance.</span></label>
           <label class="field">Fuel average (km/l)<input name="avg" type="number" min="0" step="0.1" [(ngModel)]="m.fuelAverage" /></label>
         </div>
 

@@ -88,7 +88,10 @@ export function toVehicleLive(v: VehicleListItem | undefined, loc: VehicleLocati
     lat: hasFix ? loc!.latitude : v?.locationLatitude ?? null,
     lng: hasFix ? loc!.longitude : v?.locationLongitude ?? null,
     course: loc?.heading ?? null,
-    odometerKm: loc?.totalDistanceKm ?? v?.currentMileage ?? null,
+    // The vehicle's odometer (entered by hand, moved forward by the server with every fix);
+    // the tracker's own counter only when no odometer was ever entered.
+    odometerKm: v?.currentMileage ? v.currentMileage : loc?.totalDistanceKm ?? v?.currentMileage ?? null,
+    trackerKm: loc?.totalDistanceKm ?? null,
     address: loc?.address ?? null,
     deviceModel: loc?.trackerName ?? null,
     imei: loc?.imei ?? v?.gpsImei ?? null,
@@ -102,6 +105,23 @@ export function toVehicleLive(v: VehicleListItem | undefined, loc: VehicleLocati
     fleetGroupName: null,
     flags: flagsFor(v, loc, status),
   };
+}
+
+/** Same as the server's GpsPositionIngestionHelper.MaxOdometerStepKm: a larger jump is a bad reading. */
+export const MAX_ODOMETER_STEP_KM = 2000;
+
+/**
+ * The odometer after one live position: grows by how far the tracker's counter grew since the last
+ * one (the server applies the same rule to Vehicles.CurrentMileage). A reset, a huge jump or a
+ * missing counter leaves it as it was.
+ */
+export function advanceOdometer(odometerKm: number | null | undefined, prevTrackerKm: number | null | undefined, trackerKm: number | null | undefined): number | null {
+  const odo = odometerKm ?? null;
+  if (trackerKm == null) return odo;
+  if (odo == null) return trackerKm;
+  if (prevTrackerKm == null) return odo;
+  const step = trackerKm - prevTrackerKm;
+  return step > 0 && step <= MAX_ODOMETER_STEP_KM ? odo + step : odo;
 }
 
 /** Merge one TrackingHub position into a known vehicle and re-classify it (same rule as the ERP live map). */
@@ -120,7 +140,8 @@ export function applyPosition(prev: M.VehicleLive, p: PositionDto): M.VehicleLiv
     course: p.heading ?? prev.course,
     batteryPct: p.batteryLevel ?? prev.batteryPct,
     gsmSignal: gsmBars(p.gsmSignal) ?? prev.gsmSignal,
-    odometerKm: p.totalDistanceKm ?? prev.odometerKm,
+    odometerKm: advanceOdometer(prev.odometerKm, prev.trackerKm, p.totalDistanceKm),
+    trackerKm: p.totalDistanceKm ?? prev.trackerKm ?? null,
     address: p.address ?? prev.address,
     flags: prev.flags.filter((f) => f.code !== 'tracker_silent' && f.code !== 'never_seen'),
   };

@@ -36,6 +36,8 @@ export interface VehicleLive {
   status: LiveStatus; statusSinceUtc?: string | null; lastFixUtc?: string | null; speedKmh?: number | null; ignition?: boolean | null;
   batteryPct?: number | null; gsmSignal?: number | null; lat?: number | null; lng?: number | null; course?: number | null;
   odometerKm?: number | null; address?: string | null; deviceModel?: string | null; imei?: string | null; sim?: string | null;
+  /** The tracker's own distance counter at the last fix; only used to move `odometerKm` forward on live positions. */
+  trackerKm?: number | null;
   driverId?: number | null; driverName?: string | null; assignmentNumber?: string | null; branchId?: number | null; branchName?: string | null;
   fleetGroupId?: number | null; fleetGroupName?: string | null; flags: VehicleFlag[];
 }

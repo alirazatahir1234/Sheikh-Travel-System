@@ -75,6 +75,30 @@ describe('fleet-v2 erp-bridge', () => {
       expect(next.lat).toBe(32.3);
       expect(next.statusSinceUtc).not.toBeNull();
     });
+
+    it('shows the entered odometer, not the tracker counter', () => {
+      const v = B.toVehicleLive(vehicle({ currentMileage: 77990 }), location({ totalDistanceKm: 12036 }));
+      expect(v.odometerKm).toBe(77990);
+      expect(v.trackerKm).toBe(12036);
+    });
+
+    it('falls back to the tracker counter when no odometer was entered', () => {
+      expect(B.toVehicleLive(vehicle({ currentMileage: 0 }), location({ totalDistanceKm: 12036 })).odometerKm).toBe(12036);
+      expect(B.toVehicleLive(vehicle({ currentMileage: 0 }), location()).odometerKm).toBe(0);
+      expect(B.toVehicleLive(undefined, location({ totalDistanceKm: 500 })).odometerKm).toBe(500);
+    });
+
+    it('a live position moves the odometer by what the tracker counted', () => {
+      const prev = B.toVehicleLive(vehicle({ currentMileage: 77990 }), location({ totalDistanceKm: 12036 }));
+      const pos = (km?: number) => ({ id: 1, vehicleId: 1, latitude: 32.3, longitude: 74.7, speed: 40, timestamp: new Date().toISOString(), totalDistanceKm: km });
+      const a = B.applyPosition(prev, pos(12050));
+      expect(a.odometerKm).toBe(78004);
+      expect(B.applyPosition(a, pos(undefined)).odometerKm).toBe(78004);
+      const reset = B.applyPosition(a, pos(3));
+      expect(reset.odometerKm).toBe(78004);
+      expect(B.applyPosition(reset, pos(10)).odometerKm).toBe(78011);
+      expect(B.applyPosition(a, pos(12050 + 5000)).odometerKm).toBe(78004);
+    });
   });
 
   describe('assignments', () => {
