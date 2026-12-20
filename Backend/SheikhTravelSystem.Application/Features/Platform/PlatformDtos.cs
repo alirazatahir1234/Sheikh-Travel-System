@@ -81,11 +81,16 @@ public record TenantListDto(
     int? MaxVehicles,
     string? ModuleCodes,
     DateTime? SubscriptionEndDate,
-    string? SubscriptionStatus)
+    string? SubscriptionStatus,
+    int ActiveLicenceCount,
+    int? LicensedUnits)
 {
     /// <summary>Company alias for product language (persistence remains Tenant).</summary>
     public int CompanyId => Id;
     public string CompanyName => Name;
+
+    /// <summary>Billing units in use: the higher of vehicles and active tracker licences.</summary>
+    public int UnitsInUse => Math.Max(ActiveVehicleCount, ActiveLicenceCount);
 }
 
 public record TenantManagementStatsDto(

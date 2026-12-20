@@ -24,6 +24,7 @@ import {
   tenantHealth,
   tenantHealthStatus,
   tenantModuleList,
+  tenantOverLimit,
   tenantPlanMeta,
   tenantUsageLabel,
   tenantUsagePercent,
@@ -104,6 +105,7 @@ export class TenantListComponent implements OnInit {
   readonly formatModuleBadge = formatModuleBadge;
   readonly tenantUsageLabel = tenantUsageLabel;
   readonly tenantUsagePercent = tenantUsagePercent;
+  readonly tenantOverLimit = tenantOverLimit;
   readonly tenantHealth = tenantHealth;
   readonly Math = Math;
 

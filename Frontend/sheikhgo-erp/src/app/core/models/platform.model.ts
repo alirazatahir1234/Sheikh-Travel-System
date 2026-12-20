@@ -34,6 +34,12 @@ export interface Tenant {
   subscriptionStatus?: string | null;
   /** Present on /platform/tenants/switchable (SG-11). */
   status?: SwitchableTenantStatus | string | null;
+  /** L5: active tracker licences. */
+  activeLicenceCount?: number;
+  /** L5: licensed units (floored at 1 by billing); null when there is no subscription. */
+  licensedUnits?: number | null;
+  /** L5: billing units in use = max(vehicles, licences). */
+  unitsInUse?: number;
 }
 
 /** Platform act-as list including suspended/expired/deactivated (SG-11). */
@@ -571,15 +577,23 @@ export function tenantModuleList(tenant: Pick<Tenant, 'moduleCodes'>): string[] 
 }
 
 export function tenantUsageLabel(tenant: Tenant): string {
-  const used = tenant.activeUserCount ?? 0;
-  const max = tenant.maxUsers;
-  return max && max > 0 ? `${used}/${max}` : `${used}`;
+  const used = tenant.unitsInUse ?? tenant.activeVehicleCount ?? 0;
+  const max = tenant.licensedUnits;
+  return max && max > 0 ? `${used} / ${max} units` : `${used} units`;
 }
 
 export function tenantUsagePercent(tenant: Tenant): number {
-  const max = tenant.maxUsers;
+  const max = tenant.licensedUnits;
   if (!max || max <= 0) return 0;
-  return Math.min(100, Math.round(((tenant.activeUserCount ?? 0) / max) * 100));
+  const used = tenant.unitsInUse ?? tenant.activeVehicleCount ?? 0;
+  return Math.min(100, Math.round((used / max) * 100));
+}
+
+export function tenantOverLimit(tenant: Tenant): boolean {
+  const max = tenant.licensedUnits;
+  if (!max || max <= 0) return false;
+  const used = tenant.unitsInUse ?? tenant.activeVehicleCount ?? 0;
+  return used > max;
 }
 
 const SWITCHED_OFF: TenantHealth = { label: 'Switched off', text: '#991B1B', background: '#FEE2E2', dot: '#B91C1C' };

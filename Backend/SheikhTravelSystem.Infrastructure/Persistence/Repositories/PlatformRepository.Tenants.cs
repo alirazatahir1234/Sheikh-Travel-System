@@ -33,7 +33,12 @@ public sealed partial class PlatformRepository
                 INNER JOIN Modules m ON m.Id = tm.ModuleId
                 WHERE tm.TenantId = t.Id) AS ModuleCodes,
                s.SubscriptionEndDate,
-               s.Status AS SubscriptionStatus
+               s.Status AS SubscriptionStatus,
+               (SELECT COUNT(*) FROM DeviceLicences l WHERE l.TenantId = t.Id AND l.Status = N'Active') AS ActiveLicenceCount,
+               CASE WHEN s.TenantId IS NULL THEN NULL
+                    WHEN COALESCE(s.LicensedUnits, s.MaxGpsDevices, 1) < 1 THEN 1
+                    ELSE COALESCE(s.LicensedUnits, s.MaxGpsDevices, 1)
+               END AS LicensedUnits
         FROM Tenants t
         LEFT JOIN TenantSubscriptions s ON s.TenantId = t.Id
         LEFT JOIN TenantBranding tb ON tb.TenantId = t.Id
