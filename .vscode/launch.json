@@ -8,7 +8,8 @@
       "projectPath": "${workspaceFolder}/Backend/SheikhTravelSystem.API/SheikhTravelSystem.API.csproj",
       "env": {
         "ASPNETCORE_ENVIRONMENT": "Development",
-        "ASPNETCORE_URLS": "http://127.0.0.1:5082"
+        "ASPNETCORE_URLS": "http://127.0.0.1:5082",
+        "Notifications__Email__PortalUrl": "http://localhost:4200"
       },
       "serverReadyAction": {
         "action": "openExternally",
@@ -27,7 +28,8 @@
       "console": "integratedTerminal",
       "env": {
         "ASPNETCORE_ENVIRONMENT": "Development",
-        "ASPNETCORE_URLS": "http://127.0.0.1:5082"
+        "ASPNETCORE_URLS": "http://127.0.0.1:5082",
+        "Notifications__Email__PortalUrl": "http://localhost:4200"
       },
       "serverReadyAction": {
         "action": "openExternally",

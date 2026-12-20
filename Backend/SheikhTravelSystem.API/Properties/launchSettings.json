@@ -8,7 +8,8 @@
       "launchUrl": "swagger",
       "applicationUrl": "http://0.0.0.0:5082",
       "environmentVariables": {
-        "ASPNETCORE_ENVIRONMENT": "Development"
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "Notifications__Email__PortalUrl": "http://localhost:4200"
       }
     },
     "https": {
@@ -18,7 +19,8 @@
       "launchUrl": "swagger",
       "applicationUrl": "https://0.0.0.0:7012;http://0.0.0.0:5082",
       "environmentVariables": {
-        "ASPNETCORE_ENVIRONMENT": "Development"
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "Notifications__Email__PortalUrl": "http://localhost:4200"
       }
     }
   }

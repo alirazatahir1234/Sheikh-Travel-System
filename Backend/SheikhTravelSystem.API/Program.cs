@@ -66,7 +66,11 @@ builder.Services.AddHealthChecks()
     .AddCheck<RedisHealthCheck>("redis")
     .AddCheck<TraccarHealthCheck>("traccar")
     .AddCheck<SignalRHealthCheck>("signalr")
-    .AddCheck<PlatformOperatorPermissionsHealthCheck>("platform-operator-permissions");
+    .AddCheck<PlatformOperatorPermissionsHealthCheck>("platform-operator-permissions")
+    .AddCheck<PortalUrlHealthCheck>(
+        "portal-url",
+        failureStatus: HealthStatus.Degraded,
+        tags: [PortalUrlHealthCheck.DetailOnlyTag]);
 
 // JWT Authentication
 var jwtSettings = builder.Configuration.GetSection("JwtSettings");
@@ -359,6 +363,15 @@ builder.Services.AddSwaggerGen(c =>
 
 var app = builder.Build();
 
+// Email links are built from PortalUrl; a wrong value in Production is logged (and shown on
+// /health/detail) but does not stop the API.
+{
+    var (portalUrlOk, portalUrlStatus) = PortalUrlHealthCheck.Evaluate(
+        app.Configuration[PortalUrlHealthCheck.ConfigKey], app.Environment.IsProduction());
+    if (!portalUrlOk)
+        app.Logger.LogError("Email links will be wrong: {PortalUrlStatus} Set Notifications__Email__PortalUrl.", portalUrlStatus);
+}
+
 // Run pending database migrations before seeding (gated by config).
 using (var scope = app.Services.CreateScope())
 {
@@ -498,9 +511,10 @@ app.MapHealthChecks("/health/live", new HealthCheckOptions
 });
 
 // /health — dependency checks; plain text "Healthy" for ADO/Caddy/curl probes
-// (HTTP 200 even when Degraded so simple up checks stay green).
+// (HTTP 200 even when Degraded so simple up checks stay green). Detail-only checks are left out.
 app.MapHealthChecks("/health", new HealthCheckOptions
 {
+    Predicate = PortalUrlHealthCheck.ExcludeDetailOnly,
     ResponseWriter = HealthCheckPlainTextResponseWriter.WriteAsync
 });
 
@@ -510,9 +524,10 @@ app.MapHealthChecks("/health/detail", new HealthCheckOptions
     ResponseWriter = HealthCheckJsonResponseWriter.WriteAsync
 });
 
-// /health/ready — JSON; Degraded (e.g. Traccar unreachable) → 503.
+// /health/ready — JSON; Degraded (e.g. Traccar unreachable) → 503. Detail-only checks are left out.
 app.MapHealthChecks("/health/ready", new HealthCheckOptions
 {
+    Predicate = PortalUrlHealthCheck.ExcludeDetailOnly,
     ResponseWriter = HealthCheckJsonResponseWriter.WriteAsync,
     ResultStatusCodes =
     {

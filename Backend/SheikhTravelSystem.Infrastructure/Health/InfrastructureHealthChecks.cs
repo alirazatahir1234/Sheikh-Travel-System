@@ -1,7 +1,9 @@
 using Dapper;
 using Microsoft.Extensions.Caching.Distributed;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SheikhTravelSystem.Application.Common;
@@ -167,5 +169,64 @@ public sealed class PlatformOperatorPermissionsHealthCheck(
             logger.LogCritical(ex, "SG-05 platform operator permissions health check threw.");
             return HealthCheckResult.Unhealthy("Platform operator permissions health check failed.", ex);
         }
+    }
+}
+
+/// <summary>
+/// Every invite and password-reset email builds its link from <c>Notifications:Email:PortalUrl</c>.
+/// In Production that must be an https URL that is not localhost; otherwise the links point at a
+/// developer's machine. Degraded (never Unhealthy) and shown only on <c>/health/detail</c>
+/// (tag <see cref="DetailOnlyTag"/>): the plain <c>/health</c> must stay "Healthy" for deploy probes
+/// and <c>/health/ready</c> must not turn 503 because of it. The API keeps running.
+/// </summary>
+public sealed class PortalUrlHealthCheck(
+    IConfiguration configuration,
+    IHostEnvironment environment) : IHealthCheck
+{
+    public const string ConfigKey = "Notifications:Email:PortalUrl";
+
+    /// <summary>Checks with this tag are left out of <c>/health</c> and <c>/health/ready</c>.</summary>
+    public const string DetailOnlyTag = "detail-only";
+
+    /// <summary>The predicate <c>/health</c> and <c>/health/ready</c> use: every check but the detail-only ones.</summary>
+    public static bool ExcludeDetailOnly(HealthCheckRegistration registration) =>
+        !registration.Tags.Contains(DetailOnlyTag);
+
+    public Task<HealthCheckResult> CheckHealthAsync(
+        HealthCheckContext context,
+        CancellationToken cancellationToken = default)
+    {
+        var (healthy, description) = Evaluate(configuration[ConfigKey], environment.IsProduction());
+        return Task.FromResult(healthy
+            ? HealthCheckResult.Healthy(description)
+            : HealthCheckResult.Degraded(description));
+    }
+
+    /// <summary>
+    /// Healthy outside Production. In Production: Degraded when empty, not https, or localhost / 127.0.0.1.
+    /// The description names only the scheme and host, never a path, query string or other setting.
+    /// </summary>
+    public static (bool Healthy, string Description) Evaluate(string? portalUrl, bool isProduction)
+    {
+        var value = portalUrl?.Trim();
+        if (string.IsNullOrEmpty(value))
+            return (!isProduction, "PortalUrl is not set.");
+
+        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri))
+            return (!isProduction, "PortalUrl is not an absolute URL.");
+
+        var shown = $"PortalUrl is {uri.Scheme}://{uri.Host}";
+        if (!isProduction)
+            return (true, shown + ".");
+
+        if (!string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+            return (false, shown + "; it must be https in Production.");
+
+        if (uri.IsLoopback
+            || string.Equals(uri.Host, "localhost", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(uri.Host, "127.0.0.1", StringComparison.Ordinal))
+            return (false, shown + "; it must not be localhost in Production.");
+
+        return (true, shown + ".");
     }
 }
