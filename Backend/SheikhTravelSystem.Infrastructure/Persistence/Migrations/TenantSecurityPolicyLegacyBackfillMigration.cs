@@ -46,11 +46,10 @@ public static class TenantSecurityPolicyLegacyBackfillMigration
 
         // IsMfaRequired → compliance.mfa_required
         var mfaCount = await connection.ExecuteAsync(new CommandDefinition("""
-            INSERT INTO TenantSecurityPolicies (TenantId, PolicyKey, PolicyValue, UpdatedBy, UpdatedDate)
+            INSERT INTO TenantSecurityPolicies (TenantId, PolicyKey, PolicyValue, UpdatedDate)
             SELECT s.TenantId,
                    'compliance.mfa_required',
                    CASE WHEN s.IsMfaRequired = 1 THEN 'true' ELSE 'false' END,
-                   'migration',
                    GETUTCDATE()
             FROM TenantSecuritySettings s
             WHERE NOT EXISTS (
@@ -61,11 +60,10 @@ public static class TenantSecurityPolicyLegacyBackfillMigration
 
         // SessionTimeoutMinutes → session.idle_timeout_minutes
         var sessionCount = await connection.ExecuteAsync(new CommandDefinition("""
-            INSERT INTO TenantSecurityPolicies (TenantId, PolicyKey, PolicyValue, UpdatedBy, UpdatedDate)
+            INSERT INTO TenantSecurityPolicies (TenantId, PolicyKey, PolicyValue, UpdatedDate)
             SELECT s.TenantId,
                    'session.idle_timeout_minutes',
                    CAST(ISNULL(s.SessionTimeoutMinutes, 30) AS NVARCHAR(10)),
-                   'migration',
                    GETUTCDATE()
             FROM TenantSecuritySettings s
             WHERE NOT EXISTS (
@@ -76,11 +74,10 @@ public static class TenantSecurityPolicyLegacyBackfillMigration
 
         // IsGdprEnabled → compliance.gdpr_logging
         var gdprCount = await connection.ExecuteAsync(new CommandDefinition("""
-            INSERT INTO TenantSecurityPolicies (TenantId, PolicyKey, PolicyValue, UpdatedBy, UpdatedDate)
+            INSERT INTO TenantSecurityPolicies (TenantId, PolicyKey, PolicyValue, UpdatedDate)
             SELECT s.TenantId,
                    'compliance.gdpr_logging',
                    CASE WHEN s.IsGdprEnabled = 1 THEN 'true' ELSE 'false' END,
-                   'migration',
                    GETUTCDATE()
             FROM TenantSecuritySettings s
             WHERE NOT EXISTS (
@@ -91,11 +88,10 @@ public static class TenantSecurityPolicyLegacyBackfillMigration
 
         // IsAuditLoggingEnabled → audit.level (true→Always, false→Errors)
         var auditCount = await connection.ExecuteAsync(new CommandDefinition("""
-            INSERT INTO TenantSecurityPolicies (TenantId, PolicyKey, PolicyValue, UpdatedBy, UpdatedDate)
+            INSERT INTO TenantSecurityPolicies (TenantId, PolicyKey, PolicyValue, UpdatedDate)
             SELECT s.TenantId,
                    'audit.level',
                    CASE WHEN s.IsAuditLoggingEnabled = 1 THEN 'Always' ELSE 'Errors' END,
-                   'migration',
                    GETUTCDATE()
             FROM TenantSecuritySettings s
             WHERE NOT EXISTS (
@@ -106,11 +102,10 @@ public static class TenantSecurityPolicyLegacyBackfillMigration
 
         // IsVatEnabled → compliance.vat_enabled
         var vatCount = await connection.ExecuteAsync(new CommandDefinition("""
-            INSERT INTO TenantSecurityPolicies (TenantId, PolicyKey, PolicyValue, UpdatedBy, UpdatedDate)
+            INSERT INTO TenantSecurityPolicies (TenantId, PolicyKey, PolicyValue, UpdatedDate)
             SELECT s.TenantId,
                    'compliance.vat_enabled',
                    CASE WHEN s.IsVatEnabled = 1 THEN 'true' ELSE 'false' END,
-                   'migration',
                    GETUTCDATE()
             FROM TenantSecuritySettings s
             WHERE NOT EXISTS (

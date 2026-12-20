@@ -4,7 +4,7 @@ namespace SheikhTravelSystem.Application.Features.Tenants;
 
 /// <summary>
 /// Builds audit row payloads for company management. Never includes passwords, billing details,
-/// staff notes or trade numbers. The word InternalNotes must not appear in this file.
+/// staff notes or trade numbers. This file must not reference the internal-notes field.
 /// </summary>
 public static class TenantAuditPayloads
 {
