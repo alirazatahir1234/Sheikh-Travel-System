@@ -14,13 +14,22 @@ public static class TenantSecurityPolicyValues
         int? sessionTimeoutMinutes,
         bool isGdprEnabled,
         bool isAuditLoggingEnabled,
-        bool isVatEnabled) => new(StringComparer.OrdinalIgnoreCase)
+        bool isVatEnabled)
     {
-        [SecurityPolicyKeys.ComplianceMfaRequired] = isMfaRequired ? "true" : "false",
-        [SecurityPolicyKeys.PasswordMaxAgeDays] = (passwordExpiryDays ?? 0).ToString(),
-        [SecurityPolicyKeys.SessionIdleTimeoutMinutes] = (sessionTimeoutMinutes ?? 30).ToString(),
-        [SecurityPolicyKeys.ComplianceGdprLogging] = isGdprEnabled ? "true" : "false",
-        [SecurityPolicyKeys.AuditLevel] = isAuditLoggingEnabled ? "Always" : "Disabled",
-        [SecurityPolicyKeys.ComplianceVatEnabled] = isVatEnabled ? "true" : "false"
-    };
+        var dict = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            [SecurityPolicyKeys.ComplianceMfaRequired] = isMfaRequired ? "true" : "false",
+            [SecurityPolicyKeys.PasswordMaxAgeDays] = (passwordExpiryDays ?? 0).ToString(),
+            [SecurityPolicyKeys.SessionIdleTimeoutMinutes] = (sessionTimeoutMinutes ?? 30).ToString(),
+            [SecurityPolicyKeys.ComplianceGdprLogging] = isGdprEnabled ? "true" : "false",
+            [SecurityPolicyKeys.ComplianceVatEnabled] = isVatEnabled ? "true" : "false"
+        };
+
+        // Audit on: 'Always'. Audit off: leave the key out so the company keeps its current level.
+        // 'Disabled' is no longer accepted as a value.
+        if (isAuditLoggingEnabled)
+            dict[SecurityPolicyKeys.AuditLevel] = AuditLevels.Always;
+
+        return dict;
+    }
 }

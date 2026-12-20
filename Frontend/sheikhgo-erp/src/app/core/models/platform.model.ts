@@ -1088,6 +1088,9 @@ export interface SecurityPolicyDefinition {
   isSystem: boolean;
 }
 
+export type AuditLevel = 'Always' | 'Errors' | 'Critical';
+export const AUDIT_LEVELS: AuditLevel[] = ['Always', 'Errors', 'Critical'];
+
 export interface UpdateSecurityCompanyPoliciesPayload {
   tenantId?: number | null;
   values: Record<string, string>;
