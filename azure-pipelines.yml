@@ -203,7 +203,9 @@ stages:
                 exit 0
               fi
               if git rev-parse HEAD^ >/dev/null 2>&1; then
-                if git diff --name-only HEAD^ HEAD | grep -qE '^Backend/|^deploy/azure-vm/|^azure-pipelines\.yml'; then
+                # Capture first: grep -q exits early, git gets SIGPIPE and pipefail made a real change look like none.
+                CHANGED="$(git diff --name-only HEAD^ HEAD)"
+                if grep -qE '^Backend/|^deploy/azure-vm/|^azure-pipelines\.yml' <<<"$CHANGED"; then
                   echo "##vso[task.setvariable variable=SKIP_VM]false"
                   echo "Backend paths changed — will deploy to Azure VM."
                 else
@@ -239,7 +241,9 @@ stages:
                 exit 0
               fi
               if git rev-parse HEAD^ >/dev/null 2>&1; then
-                if git diff --name-only HEAD^ HEAD | grep -qE '^Frontend/sheikhgo-erp/|^Frontend/sheikh-travel-customer-hub/|^deploy/vercel/|^azure-pipelines\.yml'; then
+                # Capture first: grep -q exits early, git gets SIGPIPE and pipefail made a real change look like none.
+                CHANGED="$(git diff --name-only HEAD^ HEAD)"
+                if grep -qE '^Frontend/sheikhgo-erp/|^Frontend/sheikh-travel-customer-hub/|^deploy/vercel/|^azure-pipelines\.yml' <<<"$CHANGED"; then
                   echo "##vso[task.setvariable variable=SKIP_VERCEL]false"
                   echo "Frontend paths changed — will deploy to Vercel."
                 else
