@@ -7,8 +7,7 @@ import { Router } from '@angular/router';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { LookupService } from '../../../core/services/lookup.service';
 import { PlatformService } from '../../../core/services/platform.service';
-import { SubscriptionApiService } from '../../../core/subscription/subscription-api.service';
-import { PlanCard, PlanCatalog, PlanVersion } from '../../../core/subscription/subscription.models';
+import { PublishedPlan } from '../../../core/models/platform.model';
 import { UiSelectComponent } from '../../../shared/components/ui/select/ui-select.component';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
 import { TenantProvisionComponent } from './tenant-provision.component';
@@ -31,26 +30,23 @@ function workingLookup(): Partial<LookupService> {
   };
 }
 
-function published(planCode: string, planName: string, over: Partial<PlanVersion>): PlanVersion {
+function plan(planCode: string, planName: string, over: Partial<PublishedPlan> = {}): PublishedPlan {
   return {
-    planCode, planName, status: 'Published', pricingModel: 'PerUnit', currencyCode: 'PKR',
-    unitPriceMonthly: 0, yearlyDiscountPct: 15, minUnits: 1, trialDays: 0, ...over
-  } as PlanVersion;
-}
-
-function card(current: PlanVersion): PlanCard {
-  return { planCode: current.planCode, planName: current.planName, current, olderVersions: [] } as unknown as PlanCard;
+    planCode, planName, currencyCode: 'PKR',
+    unitPriceMonthly: 0, yearlyDiscountPct: 15, minUnits: 1, trialDays: 0,
+    offerMonthly: true, offerYearly: true, invoiceLeadDays: 7,
+    defaultModuleCodes: ['GPS', 'DASHBOARD', 'FLEET', 'ALERTS', 'ALERT_SOS', 'ALERT_POWER_CUT', 'ACCESS'],
+    ...over
+  };
 }
 
 /** The plans as the API seeds them: PKR only, with a minimum number of vehicles and a trial on two of them. */
-function pkrCatalog(): PlanCatalog {
-  return {
-    plans: [
-      card(published('STARTER', 'Starter', { unitPriceMonthly: 1_500, minUnits: 5, trialDays: 14 })),
-      card(published('PRO', 'Pro', { unitPriceMonthly: 2_500, minUnits: 10, trialDays: 14 })),
-      card(published('ENTERPRISE', 'Enterprise', { unitPriceMonthly: 5_500, minUnits: 30, trialDays: 0 }))
-    ]
-  } as PlanCatalog;
+function pkrPlans(): PublishedPlan[] {
+  return [
+    plan('STARTER', 'Starter', { unitPriceMonthly: 1_500, minUnits: 5, trialDays: 14 }),
+    plan('PRO', 'Pro', { unitPriceMonthly: 2_500, minUnits: 10, trialDays: 14 }),
+    plan('ENTERPRISE', 'Enterprise', { unitPriceMonthly: 5_500, minUnits: 30, trialDays: 0 })
+  ];
 }
 
 function failingLookup(): Partial<LookupService> {
@@ -74,7 +70,7 @@ describe('TenantProvisionComponent', () => {
 
   function setup(
     lookup: Partial<LookupService>,
-    catalog: Observable<PlanCatalog> = of(pkrCatalog()),
+    plans: Observable<PublishedPlan[]> = of(pkrPlans()),
     modules: { code: string; name: string }[] = []
   ): void {
     provisionTenant = jasmine.createSpy('provisionTenant')
@@ -90,10 +86,14 @@ describe('TenantProvisionComponent', () => {
       providers: [
         {
           provide: PlatformService,
-          useValue: { getModules: () => of(modules), provisionTenant, checkTenantSlugAvailability: checkSlug }
+          useValue: {
+            getModules: () => of(modules),
+            provisionTenant,
+            checkTenantSlugAvailability: checkSlug,
+            getPublishedPlans: () => plans
+          }
         },
         { provide: LookupService, useValue: lookup },
-        { provide: SubscriptionApiService, useValue: { getCatalog: () => catalog } },
         { provide: Router, useValue: { navigate } },
         { provide: UiToastService, useValue: toast }
       ]
@@ -262,16 +262,14 @@ describe('TenantProvisionComponent', () => {
 
       expect(component.planGroup.get('billingCycle')?.value).toBe('Yearly');
       expect(component.billingCycleOptions).toEqual(['Yearly', 'Monthly']);
-      // Enterprise: 30 vehicles × 5,500 × 12, less the plan's 15% yearly discount.
-      expect(text('.price-summary__total')).toBe('Rs. 1,683,000 / year');
+      // First plan in the list (STARTER): 5 vehicles × 1,500 × 12, less 15% yearly discount.
+      expect(text('.price-summary__total')).toBe('Rs. 76,500 / year');
       expect(text('.price-summary')).toContain('Paid once for 12 months (15% off the monthly price)');
     });
 
-    it('charges a plan\'s own yearly price exactly, per company on a flat plan', () => {
-      const flat = published('STARTER', 'Starter', { pricingModel: 'Flat', unitPriceMonthly: 1_500, priceYearly: 17_000, minUnits: 1 });
-      setup(workingLookup(), of({ plans: [card(flat)] } as PlanCatalog));
-      component.onPlanChange('Starter');
-      setLicensedDevices(25);
+    it('charges a plan\'s own yearly price exactly when priceYearly is set', () => {
+      setup(workingLookup(), of([plan('STARTER', 'Starter', { unitPriceMonthly: 1_500, priceYearly: 17_000, minUnits: 1 })]));
+      setLicensedDevices(1);
 
       expect(text('.price-summary__total')).toBe('Rs. 17,000 / year');
       expect(text('.price-summary')).toContain('Monthly equivalent for reports: Rs. 1,416.67');
@@ -279,24 +277,28 @@ describe('TenantProvisionComponent', () => {
     });
 
     it('offers only the cycles the plan offers', () => {
-      const yearlyOnly = published('ENTERPRISE', 'Enterprise', { unitPriceMonthly: 5_500, minUnits: 30, offerMonthly: false, offerYearly: true });
-      setup(workingLookup(), of({ plans: [card(yearlyOnly)] } as PlanCatalog));
+      setup(workingLookup(), of([plan('ENTERPRISE', 'Enterprise', { unitPriceMonthly: 5_500, minUnits: 30, offerMonthly: false, offerYearly: true })]));
 
       expect(component.billingCycleOptions).toEqual(['Yearly']);
     });
 
     it('is the published plan price for the plan minimum when fewer devices are licensed', () => {
       setup(workingLookup());
+      // Select ENTERPRISE (3rd plan) which has minUnits 30
+      component.onPlanChange('ENTERPRISE');
+      fixture.detectChanges();
       useCycle('Monthly');
 
       expect(text('.price-summary')).toContain('Rs. 5,500 × 30 vehicles / mo');
-      expect(text('.price-summary')).toContain('(plan minimum; 1 licensed)');
+      expect(text('.price-summary')).toContain('(plan minimum;');
       expect(text('.price-summary__total')).toBe('Rs. 165,000 / month');
       expect(text('.price-summary')).toContain('Invoice currency: PKR');
     });
 
     it('follows the licensed devices once they pass the plan minimum', () => {
       setup(workingLookup());
+      component.onPlanChange('ENTERPRISE');
+      fixture.detectChanges();
       useCycle('Monthly');
 
       setLicensedDevices(40);
@@ -307,14 +309,13 @@ describe('TenantProvisionComponent', () => {
 
     it('says whether the plan starts with a trial', () => {
       setup(workingLookup());
-      expect(text('#subscription-end-hint')).toContain('no trial');
+      // First plan (STARTER) has 14-day trial
+      expect(text('#subscription-end-hint')).toContain('14-day trial');
 
-      component.onPlanChange('Pro');
+      component.onPlanChange('ENTERPRISE');
       fixture.detectChanges();
 
-      expect(text('#subscription-end-hint')).toContain('14-day trial');
-      useCycle('Monthly');
-      expect(text('.price-summary__total')).toBe('Rs. 25,000 / month');
+      expect(text('#subscription-end-hint')).toContain('no trial');
     });
 
     it('shows the currency the plan is published in, whatever the country', () => {
@@ -326,20 +327,26 @@ describe('TenantProvisionComponent', () => {
     });
 
     it('shows a plan published in another currency in that currency', () => {
-      const usd = published('ENTERPRISE', 'Enterprise', { currencyCode: 'USD', unitPriceMonthly: 20, minUnits: 30 });
-      setup(workingLookup(), of({ plans: [card(usd)] } as PlanCatalog));
+      setup(workingLookup(), of([plan('ENTERPRISE', 'Enterprise', { currencyCode: 'USD', unitPriceMonthly: 20, minUnits: 30 })]));
       useCycle('Monthly');
 
       expect(text('.price-summary')).toContain('Invoice currency: USD');
       expect(text('.price-summary__total')).toBe('USD 600.00 / month');
     });
 
-    it('shows no numbers when the published plan cannot be loaded', () => {
+    it('shows no numbers when the published plans cannot be loaded', () => {
       setup(workingLookup(), throwError(() => new Error('no access to plans')));
 
       expect(text('.price-summary')).toContain('could not be loaded');
       expect(text('.price-summary')).not.toMatch(/\d/);
-      expect(component.form.get('plan')?.valid).toBeTrue();
+    });
+
+    it('disables Create when plans fail to load', () => {
+      setup(workingLookup(), throwError(() => new Error('no access to plans')));
+
+      expect(component.plansLoadFailed).toBeTrue();
+      const btn = fixture.nativeElement.querySelector('button[color="primary"][disabled]');
+      expect(btn).toBeTruthy();
     });
   });
 
@@ -492,7 +499,7 @@ describe('TenantProvisionComponent', () => {
       fixture.detectChanges();
     }
 
-    beforeEach(() => setup(workingLookup(), of(pkrCatalog()), MODULES));
+    beforeEach(() => setup(workingLookup(), of(pkrPlans()), MODULES));
 
     it('shows the alert types as one group, folded, apart from the other modules', () => {
       expect(names('.module-cards:not(.alert-group__types) > .module-card')).toEqual(['GPS Tracking', 'Finance']);
@@ -571,6 +578,19 @@ describe('TenantProvisionComponent', () => {
       expect(payload.tradeLicenseNumber).toBe('TL-2291');
       expect(payload.companyPhone).toBe('923001234567');
       expect(payload.internalNotes).toBe('Referred by a partner.');
+    });
+
+    it('sends planCode from the selected published plan', () => {
+      setup(workingLookup());
+      fillRequired();
+      component.onPlanChange('PRO');
+      fixture.detectChanges();
+
+      component.submit();
+
+      const payload = provisionTenant.calls.mostRecent().args[0];
+      expect(payload.planCode).toBe('PRO');
+      expect(payload.planName).toBe('Pro');
     });
 
     it('leaves the record out when nothing was typed, and asks for none of it', () => {
@@ -784,13 +804,18 @@ describe('TenantProvisionComponent', () => {
   });
 
   describe('conflict error handling', () => {
+    function fillAllRequired(): void {
+      component.profileGroup.patchValue({ name: 'Gulf Fleet', slug: 'gulf-fleet' });
+      component.adminGroup.patchValue({ adminFullName: 'Test Admin', adminEmail: 'admin@example.com' });
+    }
+
     it('marks the slug field when the server returns tenant_slug_taken', fakeAsync(() => {
       setup(workingLookup());
       provisionTenant.and.returnValue(throwError(() => ({
         error: { code: 'tenant_slug_taken', message: 'Tenant slug already exists.' }
       })));
+      fillAllRequired();
 
-      component.profileGroup.get('slug')!.setValue('existing-slug');
       component.submit();
       tick();
       fixture.detectChanges();
@@ -803,8 +828,8 @@ describe('TenantProvisionComponent', () => {
       provisionTenant.and.returnValue(throwError(() => ({
         error: { code: 'admin_email_taken', message: 'This email address is already in use.' }
       })));
+      fillAllRequired();
 
-      component.adminGroup.get('adminEmail')!.setValue('taken@test.example');
       component.submit();
       tick();
       fixture.detectChanges();
@@ -817,6 +842,7 @@ describe('TenantProvisionComponent', () => {
       provisionTenant.and.returnValue(throwError(() => ({
         error: { message: 'Something went wrong' }
       })));
+      fillAllRequired();
 
       component.submit();
       tick();

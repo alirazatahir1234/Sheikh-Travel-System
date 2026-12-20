@@ -465,6 +465,22 @@ export interface ProvisionTenantResult {
   adminInvitation: 'Sent' | 'Failed' | 'NotRequested';
 }
 
+/** A published plan available for Add Company, from GET /tenants/published-plans. */
+export interface PublishedPlan {
+  planCode: string;
+  planName: string;
+  currencyCode: string;
+  unitPriceMonthly: number;
+  priceYearly?: number;
+  yearlyDiscountPct: number;
+  minUnits: number;
+  trialDays: number;
+  offerMonthly: boolean;
+  offerYearly: boolean;
+  invoiceLeadDays: number;
+  defaultModuleCodes: string[];
+}
+
 export interface ProvisionTenantRequest {
   name: string;
   slug: string;
@@ -486,6 +502,8 @@ export interface ProvisionTenantRequest {
   status?: string;
   dataRegion?: string;
   planName?: string;
+  /** Plan code from the published plans list. Takes precedence over planName. */
+  planCode?: string;
   maxUsers?: number;
   maxVehicles?: number;
   maxDrivers?: number;

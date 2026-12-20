@@ -18,6 +18,12 @@ public class TenantsController : BaseApiController
     public async Task<IActionResult> GetBranding()
         => Ok(await Mediator.Send(new GetTenantBrandingQuery()));
 
+    /// <summary>Published plans available for Add Company. Requires TenantsManage, not Subscriptions.View.</summary>
+    [RequirePermission(PlatformPermissions.TenantsManage)]
+    [HttpGet("published-plans")]
+    public async Task<IActionResult> GetPublishedPlans()
+        => Ok(await Mediator.Send(new GetPublishedPlansQuery()));
+
     [AllowInAllCompaniesScope]
     [RequirePermission(PlatformPermissions.TenantsManage)]
     [HttpPost("provision")]

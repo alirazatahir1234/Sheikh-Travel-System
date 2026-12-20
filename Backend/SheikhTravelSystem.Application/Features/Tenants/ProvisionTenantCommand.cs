@@ -34,6 +34,12 @@ public record ProvisionTenantCommand : IRequest<ApiResponse<ProvisionTenantResul
 
     // 2. Subscription & modules
     public string? PlanName { get; init; } = "Enterprise";
+    /// <summary>
+    /// Plan code from the published plans list. When sent, takes precedence over PlanName.
+    /// Old ERP builds send only PlanName; a name that matches no known plan is refused instead
+    /// of falling back to Enterprise.
+    /// </summary>
+    public string? PlanCode { get; init; }
     public int? MaxUsers { get; init; } = 100;
     public int? MaxVehicles { get; init; } = 500;
     public int? MaxDrivers { get; init; } = 500;

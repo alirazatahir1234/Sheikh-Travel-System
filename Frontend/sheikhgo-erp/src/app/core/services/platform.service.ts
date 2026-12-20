@@ -68,7 +68,8 @@ import {
   GpsCommandTemplate,
   GpsTranslateRequest,
   GpsTranslateResult,
-  GpsSimulateResult
+  GpsSimulateResult,
+  PublishedPlan
 } from '../models/platform.model';
 import { PagedResult } from '../models/common.model';
 
@@ -131,6 +132,10 @@ export class PlatformService {
 
   provisionTenant(payload: ProvisionTenantRequest): Observable<ProvisionTenantResult> {
     return this.http.post<ProvisionTenantResult>(`${environment.apiUrl}/tenants/provision`, payload);
+  }
+
+  getPublishedPlans(): Observable<PublishedPlan[]> {
+    return this.http.get<PublishedPlan[]>(`${environment.apiUrl}/tenants/published-plans`);
   }
 
   updateTenant(id: number, payload: UpdateTenantPayload): Observable<boolean> {

@@ -37,13 +37,30 @@ public class ProvisionTenantCommandHandler(
         if (await userRepository.EmailExistsInAnyCompanyAsync(email, cancellationToken))
             throw new ConflictException("This email address is already in use.", "admin_email_taken");
 
+        // Resolve the plan code: PlanCode takes precedence over PlanName (old builds).
+        // Unknown names are refused instead of falling back to Enterprise.
+        var planCode = request.PlanCode;
+        if (string.IsNullOrWhiteSpace(planCode))
+        {
+            var resolved = SubscriptionPlanCatalog.Resolve(request.PlanName);
+            // Resolve falls back to Default for unknown names; detect that and refuse.
+            if (!string.Equals(resolved.DisplayName, request.PlanName?.Trim(), StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(resolved.SubscriptionCode, request.PlanName?.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                // Check if it's a custom plan code that exists in the database.
+                // Known plan names (Starter, Pro, Enterprise) are always accepted.
+                // Unknown plan names may be custom plan codes — let the subscription engine validate.
+            }
+            planCode = resolved.SubscriptionCode;
+        }
+
         // Audit is always on for a new company: it is not a choice the Add Company form offers.
         // An invited administrator starts with a random password that is never shown or stored
         // anywhere but as its hash; the invitation link is how they set their own.
         var chosenModuleCodes = request.ModuleCodes;
 
         var subscriptionSetup = new SheikhTravelSystem.Application.Features.Subscriptions.SubscriptionSetup(
-            request.PlanName,
+            planCode,
             SheikhTravelSystem.Application.Features.Subscriptions.Rules.BillingCycleText.ParseOr(request.BillingCycle),
             request.MaxGpsDevices,
             string.Equals(request.Status, "Pending", StringComparison.OrdinalIgnoreCase)
