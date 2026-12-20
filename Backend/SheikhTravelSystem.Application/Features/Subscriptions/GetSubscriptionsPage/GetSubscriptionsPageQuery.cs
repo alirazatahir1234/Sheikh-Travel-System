@@ -24,7 +24,9 @@ public sealed class GetSubscriptionsPageQueryHandler(ISubscriptionRepository rep
         var utcNow = context.UtcNow;
         var states = await repository.GetAllStatesAsync(ct);
         var lastRun = await repository.GetLastLifecycleRunAsync(ct);
-        var kpis = SubscriptionViewBuilder.Kpis(states, utcNow, lastRun);
+        var (monthStart, monthStartUtc) = SubscriptionViewBuilder.RevenueMonth(utcNow);
+        var collected = await repository.GetCollectedAsync(monthStart, monthStartUtc, ct);
+        var kpis = SubscriptionViewBuilder.Kpis(states, utcNow, lastRun, collected);
         var needsAction = SubscriptionViewBuilder.NeedsAction(
             states, utcNow,
             await repository.GetPendingOverridesAsync(ct),

@@ -1,3 +1,6 @@
+import { STATUS_TOKENS, StatusToken, isSubscriptionStatus } from '../subscription/subscription.util';
+import { currencyLabel } from '../utils/currency-label';
+
 export type SwitchableTenantStatus = 'Active' | 'Suspended' | 'Expired' | 'Deactivated';
 
 export interface Tenant {
@@ -37,7 +40,26 @@ export interface SwitchableTenant {
   subscriptionStatus?: string | null;
 }
 
-export type TenantHealthStatus = 'Healthy' | 'Trial Ending' | 'Expired' | 'Suspended';
+/** SheikhGo's own company (the platform operator). It can never be switched off. */
+export const PLATFORM_TENANT_ID = 1;
+
+/**
+ * What the Health column shows: "Switched off" when SheikhGo staff switched the company off,
+ * otherwise the subscription status in the same words and colours as the Subscriptions pages
+ * ("Healthy" for Active). Never derived from the legacy subscription end date.
+ */
+export type TenantHealth = StatusToken;
+
+/** How SheikhGo staff reset a company administrator's password. */
+export type TenantAdminPasswordResetMode = 'Link' | 'TemporaryPassword';
+
+export interface TenantAdminPasswordResetResult {
+  mode: TenantAdminPasswordResetMode;
+  adminEmail: string;
+  emailSent: boolean;
+  /** Only for TemporaryPassword; shown once and never stored. */
+  temporaryPassword?: string | null;
+}
 
 export interface TenantAdminInfo {
   id: number;
@@ -143,7 +165,6 @@ export const COMPANY_INTERNAL_NOTES_MAX = 2000;
 export interface UpdateTenantPayload {
   name: string;
   subscriptionPlan?: string | null;
-  isActive: boolean;
   moduleCodes?: string[];
   maxUsers?: number | null;
   maxVehicles?: number | null;
@@ -165,7 +186,6 @@ export interface TenantManagementStats {
   activeUsers: number;
   activeVehicles: number;
   expiringPlans: number;
-  monthlyRevenue: number;
   tenantsAddedThisMonth: number;
 }
 
@@ -246,7 +266,8 @@ export const TENANT_PLAN_TIERS = ['Enterprise', 'Pro', 'Starter'] as const;
 export type BillingCycle = 'Monthly' | 'Yearly';
 /** Platform admins may set Monthly or Yearly; default for new provisions is Monthly. */
 export const BILLING_CYCLES: readonly BillingCycle[] = ['Monthly', 'Yearly'];
-export const DEFAULT_BILLING_CYCLE: BillingCycle = 'Monthly';
+/** New companies are billed once a year (SG-47); Monthly when the plan offers no yearly cycle. */
+export const DEFAULT_BILLING_CYCLE: BillingCycle = 'Yearly';
 
 export function billingCycleMonths(cycle: string | null | undefined): number {
   return (cycle ?? '').trim().toLowerCase() === 'yearly' ? 12 : 1;
@@ -268,6 +289,8 @@ export function subscriptionPeriodEnd(startIso: string | null | undefined, cycle
   const target = new Date(y, m + billingCycleMonths(cycle), 1);
   const lastDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
   target.setDate(Math.min(d, lastDay));
+  // The last day of the period, both ends included, as the API counts it: 12 Nov yearly ends 11 Nov.
+  target.setDate(target.getDate() - 1);
   return toIsoDate(target);
 }
 
@@ -520,19 +543,21 @@ export function tenantUsagePercent(tenant: Tenant): number {
   return Math.min(100, Math.round(((tenant.activeUserCount ?? 0) / max) * 100));
 }
 
-export function tenantHealthStatus(tenant: Tenant): TenantHealthStatus {
-  if (!tenant.isActive) return 'Suspended';
-  if (tenant.subscriptionEndDate) {
-    const end = new Date(tenant.subscriptionEndDate);
-    const now = new Date();
-    if (end < now) return 'Expired';
-    const days = (end.getTime() - now.getTime()) / (1000 * 60 * 60 * 24);
-    if (days <= 30) return 'Trial Ending';
-  }
-  const status = (tenant.subscriptionStatus ?? '').toLowerCase();
-  if (status.includes('expired')) return 'Expired';
-  if (status.includes('trial')) return 'Trial Ending';
-  return 'Healthy';
+const SWITCHED_OFF: TenantHealth = { label: 'Switched off', text: '#991B1B', background: '#FEE2E2', dot: '#B91C1C' };
+const NO_SUBSCRIPTION: TenantHealth = { label: 'No subscription', text: '#475569', background: '#F8FAFC', dot: '#94A3B8' };
+
+export function tenantHealth(tenant: Pick<Tenant, 'isActive' | 'subscriptionStatus'>): TenantHealth {
+  if (!tenant.isActive) return SWITCHED_OFF;
+  const status = tenant.subscriptionStatus?.trim();
+  if (!status) return NO_SUBSCRIPTION;
+  if (!isSubscriptionStatus(status)) return { ...NO_SUBSCRIPTION, label: status };
+  const token = STATUS_TOKENS[status];
+  return status === 'Active' ? { ...token, label: 'Healthy' } : token;
+}
+
+/** The Health label alone (CSV export, search). */
+export function tenantHealthStatus(tenant: Pick<Tenant, 'isActive' | 'subscriptionStatus'>): string {
+  return tenantHealth(tenant).label;
 }
 
 export function formatModuleBadge(code: string): string {
@@ -932,10 +957,11 @@ export const BRANCH_CURRENCIES = ['PKR', 'AED', 'SAR', 'QAR', 'OMR', 'BHD', 'KWD
 
 export function formatCurrency(amount?: number | null, currency = DEFAULT_CURRENCY): string {
   const value = Number(amount ?? 0);
-  if (!Number.isFinite(value)) return `${currency} 0`;
-  if (value >= 1_000_000) return `${currency} ${(value / 1_000_000).toFixed(1)}M`;
-  if (value >= 1000) return `${currency} ${Math.round(value / 1000)}k`;
-  return `${currency} ${value.toLocaleString('en-PK')}`;
+  const label = currencyLabel(currency);
+  if (!Number.isFinite(value)) return `${label} 0`;
+  if (value >= 1_000_000) return `${label} ${(value / 1_000_000).toFixed(1)}M`;
+  if (value >= 1000) return `${label} ${Math.round(value / 1000)}k`;
+  return `${label} ${value.toLocaleString('en-PK')}`;
 }
 
 /** Normalizes API stats from current or legacy management-stats payloads. */
@@ -951,7 +977,6 @@ export function normalizeTenantManagementStats(raw: Record<string, unknown> | nu
       activeUsers: n('activeUsers'),
       activeVehicles: n('activeVehicles'),
       expiringPlans: n('expiringPlans'),
-      monthlyRevenue: n('monthlyRevenue'),
       tenantsAddedThisMonth: n('tenantsAddedThisMonth')
     };
   }
@@ -961,7 +986,6 @@ export function normalizeTenantManagementStats(raw: Record<string, unknown> | nu
     activeUsers: 0,
     activeVehicles: 0,
     expiringPlans: 0,
-    monthlyRevenue: 0,
     tenantsAddedThisMonth: n('tenantsAddedThisMonth')
   };
 }

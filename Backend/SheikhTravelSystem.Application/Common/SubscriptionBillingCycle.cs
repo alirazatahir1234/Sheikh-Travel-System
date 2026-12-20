@@ -1,17 +1,16 @@
 namespace SheikhTravelSystem.Application.Common;
 
 /// <summary>
-/// Billing-cycle rules for Nexus subscriptions. Default commercial cycle is <see cref="Monthly"/>
-/// (USD per vehicle). Yearly is prepaid with <see cref="SubscriptionPlanPricing.AnnualDiscountPercent"/> off.
-/// Amounts come from <see cref="SubscriptionPlanPricing.ResolveCycleAmount"/>.
+/// Billing-cycle names for Nexus subscriptions. New companies start on <see cref="Yearly"/> (SG-47:
+/// Pakistan is sold as one payment a year); prices come from the published plan version.
 /// </summary>
 public static class SubscriptionBillingCycle
 {
     public const string Monthly = "Monthly";
     public const string Yearly = "Yearly";
 
-    /// <summary>Cycle applied to newly provisioned companies.</summary>
-    public const string Default = Monthly;
+    /// <summary>Cycle applied to newly provisioned companies (the plan's next offered cycle if it has no yearly one).</summary>
+    public const string Default = Yearly;
 
     public static bool IsValid(string? cycle) => TryNormalize(cycle) is not null;
 
@@ -39,7 +38,10 @@ public static class SubscriptionBillingCycle
     public static int MonthsPerCycle(string? cycle)
         => Normalize(cycle) == Yearly ? 12 : 1;
 
-    /// <summary>End of a subscription period that starts on <paramref name="periodStart"/>.</summary>
+    /// <summary>
+    /// Last day of a subscription period that starts on <paramref name="periodStart"/>, both days included,
+    /// as the subscription engine counts it (<c>BillingCycleText.PeriodEnd</c>): 12 Nov 2026 yearly ends 11 Nov 2027.
+    /// </summary>
     public static DateTime PeriodEnd(DateTime periodStart, string? cycle)
-        => periodStart.AddMonths(MonthsPerCycle(cycle));
+        => periodStart.AddMonths(MonthsPerCycle(cycle)).AddDays(-1);
 }

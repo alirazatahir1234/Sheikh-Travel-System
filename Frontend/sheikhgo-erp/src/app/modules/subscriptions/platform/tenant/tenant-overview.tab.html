@@ -30,6 +30,10 @@
     <div class="sgs-card-head"><h2 class="sgs-section-title">Billing dates</h2><span class="sgs-caption">{{ t.dates.timeZoneId }}</span></div>
     <dl class="sgs-kv">
       <dt>Current period</dt><dd>{{ t.dates.currentPeriodStart | sgsDay }} – {{ t.dates.currentPeriodEnd | sgsDay:true }}</dd>
+      @if (t.dates.expiresOn) {
+        <dt>Expires</dt><dd>{{ t.dates.expiresOn | sgsDay:true }} <span class="sgs-muted">{{ relative(t.dates.expiresOn) }}</span></dd>
+      }
+      <dt>Renews</dt><dd>{{ t.dates.renewsOn ? (t.dates.renewsOn | sgsDay:true) : 'Does not renew by itself' }}</dd>
       @if (t.dates.trialEndsOn) {
         <dt>Trial ends</dt><dd>{{ t.dates.trialEndsOn | sgsDay:true }} <span class="sgs-muted">{{ relative(t.dates.trialEndsOn) }}</span></dd>
       }
@@ -67,6 +71,12 @@
       outstanding · {{ t.balance.openInvoiceCount }} open invoice{{ t.balance.openInvoiceCount === 1 ? '' : 's' }}
     </div>
     <dl class="sgs-kv">
+      @if (t.balance.paymentStatus) {
+        <dt>Payment status</dt>
+        <dd><span class="sgs-tag" [class.violet]="t.balance.paymentStatus === 'PartiallyPaid'"
+                  [class.sgs-danger-text]="t.balance.paymentStatus === 'Overdue'">{{ paymentStatusLabel(t.balance.paymentStatus) }}</span></dd>
+      }
+      <dt>Paid to date</dt><dd>{{ (t.balance.paidToDate ?? 0) | sgsMoney:t.balance.currencyCode }}</dd>
       <dt>Last payment</dt>
       <dd>
         @if (t.balance.lastPaymentOn) { {{ t.balance.lastPaymentAmount | sgsMoney:t.balance.currencyCode }} · {{ t.balance.lastPaymentOn | sgsDay:true }} }

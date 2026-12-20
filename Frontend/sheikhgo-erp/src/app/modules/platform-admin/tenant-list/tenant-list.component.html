@@ -60,11 +60,19 @@
         </div>
       </mat-card>
 
-      <mat-card class="metric-card">
+      <mat-card class="metric-card" *ngIf="canViewSubscriptions">
         <div class="metric-icon metric-icon--revenue"><mat-icon>payments</mat-icon></div>
         <div>
-          <p class="metric-label">Monthly Revenue</p>
-          <p class="metric-value">{{ formatRevenue(stats.monthlyRevenue) }}</p>
+          <p class="metric-label">Recurring Revenue · now</p>
+          <ng-container *ngIf="subscriptionKpis as k; else revenueUnavailable">
+            <p class="metric-value" title="Monthly recurring revenue: yearly plans count 1/12 a month">
+              {{ formatReportingAmounts(k.mrr) }}<span class="metric-unit"> / mo</span>
+            </p>
+            <a class="metric-badge metric-badge--muted metric-link" routerLink="/platform/subscription-revenue">
+              ARR {{ formatReportingAmounts(k.arr ?? []) }} · Revenue
+            </a>
+          </ng-container>
+          <ng-template #revenueUnavailable><p class="metric-value">—</p></ng-template>
         </div>
       </mat-card>
     </div>
@@ -84,7 +92,7 @@
                   [(ngModel)]="filters.status" (ngModelChange)="applyFilters()">
             <option value="all">All</option>
             <option value="active">Active</option>
-            <option value="inactive">Suspended</option>
+            <option value="inactive">Switched off</option>
           </select>
         </div>
 
@@ -128,10 +136,10 @@
       <div class="bulk-toolbar">
         <div class="bulk-actions" *ngIf="canManage">
           <ui-button variant="outline" size="sm" (clicked)="bulkActivate()" [disabled]="!selectedIds.size">
-            Bulk Activate
+            Switch on
           </ui-button>
           <ui-button variant="danger" size="sm" (clicked)="bulkSuspend()" [disabled]="!selectedIds.size">
-            Bulk Suspend
+            Switch off
           </ui-button>
           <span class="bulk-selection" *ngIf="selectedIds.size">{{ selectedIds.size }} selected</span>
         </div>
@@ -145,14 +153,14 @@
         <article class="tenant-mobile-card" *ngFor="let t of dataSource.filteredData"
                  [class.tenant-mobile-card--selected]="isSelected(t)">
           <div class="tenant-mobile-card__head">
-            <mat-checkbox [checked]="isSelected(t)" (change)="toggleRow(t, $event.checked)" aria-label="Select tenant"></mat-checkbox>
+            <mat-checkbox [checked]="isSelected(t)" [disabled]="isPlatformCompany(t)" (change)="toggleRow(t, $event.checked)" [aria-label]="'Select ' + t.name"></mat-checkbox>
             <span class="tenant-avatar" [style.background]="avatarColor(t.name)">{{ initials(t.name) }}</span>
             <div class="tenant-mobile-card__identity">
               <button type="button" class="tenant-link" (click)="openTenant(t)">{{ t.name }}</button>
               <span class="tenant-meta">{{ tenantDisplayCode(t) }}</span>
             </div>
-            <span class="health-pill" [ngClass]="healthClass(tenantHealthStatus(t))">
-              <span class="health-dot"></span>{{ tenantHealthStatus(t) }}
+            <span class="health-pill" *ngIf="tenantHealth(t) as h" [style.color]="h.text" [style.background]="h.background">
+              <span class="health-dot" [style.background]="h.dot"></span>{{ h.label }}
             </span>
           </div>
 
@@ -179,7 +187,7 @@
               <dt>Status</dt>
               <dd>
                 <span class="status-pill" [class.ok]="t.isActive" [class.off]="!t.isActive">
-                  {{ t.isActive ? 'Active' : 'Suspended' }}
+                  {{ t.isActive ? 'On' : 'Switched off' }}
                 </span>
               </dd>
             </div>
@@ -215,7 +223,7 @@
               </mat-checkbox>
             </th>
             <td mat-cell *matCellDef="let t" class="select-col">
-              <mat-checkbox [checked]="isSelected(t)" (change)="toggleRow(t, $event.checked)"></mat-checkbox>
+              <mat-checkbox [checked]="isSelected(t)" [disabled]="isPlatformCompany(t)" (change)="toggleRow(t, $event.checked)" [aria-label]="'Select ' + t.name"></mat-checkbox>
             </td>
           </ng-container>
 
@@ -288,8 +296,8 @@
           <ng-container matColumnDef="health">
             <th mat-header-cell *matHeaderCellDef>Health</th>
             <td mat-cell *matCellDef="let t">
-              <span class="health-pill" [ngClass]="healthClass(tenantHealthStatus(t))">
-                <span class="health-dot"></span>{{ tenantHealthStatus(t) }}
+              <span class="health-pill" *ngIf="tenantHealth(t) as h" [style.color]="h.text" [style.background]="h.background">
+                <span class="health-dot" [style.background]="h.dot"></span>{{ h.label }}
               </span>
             </td>
           </ng-container>
@@ -324,9 +332,9 @@
         <button mat-menu-item type="button" (click)="manageUsers(selectedRow)">
           <mat-icon>groups</mat-icon><span>Manage Users</span>
         </button>
-        <button mat-menu-item type="button" *ngIf="canManage" (click)="toggleActive(selectedRow!)">
+        <button mat-menu-item type="button" *ngIf="canManage && !(selectedRow?.isActive && isPlatformCompany(selectedRow))" (click)="toggleActive(selectedRow!)">
           <mat-icon>{{ selectedRow?.isActive ? 'pause_circle' : 'play_circle' }}</mat-icon>
-          <span>{{ selectedRow?.isActive ? 'Suspend' : 'Activate' }}</span>
+          <span>{{ selectedRow?.isActive ? 'Switch off…' : 'Switch on…' }}</span>
         </button>
         <button mat-menu-item type="button" (click)="openBilling(selectedRow!)">
           <mat-icon>payments</mat-icon><span>Billing</span>
@@ -346,12 +354,10 @@
       </div>
 
       <div class="table-footer" *ngIf="dataSource.filteredData.length">
-        <span class="table-footer__text">
-          Showing {{ (paginator?.pageIndex ?? 0) * pageSize + 1 }} to
-          {{ Math.min(((paginator?.pageIndex ?? 0) + 1) * pageSize, dataSource.filteredData.length) }}
-          of {{ dataSource.filteredData.length }} companies
+        <span class="table-footer__text" *ngIf="footerRange as r">
+          Showing {{ r.from }} to {{ r.to }} of {{ r.total }} companies
         </span>
-        <mat-paginator [pageSize]="pageSize" [pageSizeOptions]="[5, 10, 25, 50]" showFirstLastButtons></mat-paginator>
+        <mat-paginator [pageSize]="pageSize" [pageSizeOptions]="[5, 10, 25, 50]" showFirstLastButtons (page)="onPage()"></mat-paginator>
       </div>
     </mat-card>
 
@@ -390,4 +396,7 @@
       </mat-card>
     </div>
   </ng-container>
+
+  <sgs-reason-dialog *ngIf="statusAsk" [config]="statusDialogConfig" [busy]="statusBusy" [error]="statusError"
+                     (closed)="closeStatusDialog()" (confirmed)="confirmStatus($event)"></sgs-reason-dialog>
 </div>

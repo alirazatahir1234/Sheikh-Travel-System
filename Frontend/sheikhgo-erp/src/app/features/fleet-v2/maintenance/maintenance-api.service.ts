@@ -1,3 +1,4 @@
+import { relabelCurrency } from '../../../core/utils/currency-label';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, Pipe, PipeTransform, inject, signal } from '@angular/core';
 import { Observable, catchError, map, of, shareReplay, tap, throwError } from 'rxjs';
@@ -188,10 +189,10 @@ export function money(amount: number | null | undefined, code: string | null | u
   if (amount == null || Number.isNaN(amount)) return '—';
   if (code && /^[A-Z]{3}$/.test(code)) {
     try {
-      return new Intl.NumberFormat('en-US', {
+      return relabelCurrency(new Intl.NumberFormat('en-US', {
         style: 'currency', currency: code, currencyDisplay: 'code',
         notation: compact ? 'compact' : 'standard', minimumFractionDigits: digits ?? 0, maximumFractionDigits: digits ?? (compact ? 1 : 0),
-      }).format(amount).replace(/ /g, ' ');
+      }).format(amount).replace(/ /g, ' '), code);
     } catch { /* unknown ISO code → fall through */ }
   }
   return new Intl.NumberFormat('en-US', { notation: compact ? 'compact' : 'standard', minimumFractionDigits: digits ?? 0, maximumFractionDigits: digits ?? (compact ? 1 : 0) }).format(amount);

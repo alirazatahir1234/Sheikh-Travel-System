@@ -76,10 +76,14 @@ public interface IPlatformRepository
     /// <summary>Platform scope. Returns false when the company does not exist.</summary>
     Task<bool> UpdateTenantCompanyRecordAsync(int tenantId, SheikhTravelSystem.Application.Features.Tenants.TenantCompanyRecord record, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<string>> GetLegacyModuleKeysAsync(int tenantId, CancellationToken cancellationToken = default);
-    Task<int> ResetTenantAdminPasswordAsync(int tenantId, string passwordHash, CancellationToken cancellationToken = default);
     Task<TenantManagementStatsDto> GetTenantManagementStatsGlobalAsync(CancellationToken cancellationToken = default);
     Task<TenantManagementStatsDto> GetTenantManagementStatsScopedAsync(int tenantId, CancellationToken cancellationToken = default);
-    Task UpdateTenantAsync(int id, string name, string? subscriptionPlan, bool isActive, int? maxUsers, int? maxVehicles, int? maxDrivers, int? maxBranches, int? maxGpsDevices, IReadOnlyList<string>? moduleCodes, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Switches a company on or off inside the caller's transaction (the audit row shares it).
+    /// Returns the state before the change, or null when the company does not exist.
+    /// </summary>
+    Task<bool?> SetTenantActiveAsync(System.Data.IDbConnection connection, System.Data.IDbTransaction transaction, int id, bool isActive, CancellationToken cancellationToken = default);
+    Task UpdateTenantAsync(int id, string name, string? subscriptionPlan, int? maxUsers, int? maxVehicles, int? maxDrivers, int? maxBranches, int? maxGpsDevices, IReadOnlyList<string>? moduleCodes, CancellationToken cancellationToken = default);
 
     // ── User menu / profile ───────────────────────────────────────────────
     Task<(string? DefaultWorkspaceKey, string? HomeRoute, string? RoleCode)?> GetUserWorkspaceProfileAsync(int userId, int tenantId, CancellationToken cancellationToken = default);

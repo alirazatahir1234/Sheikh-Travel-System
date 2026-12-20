@@ -205,6 +205,11 @@ export class SubscriptionApiService {
     return this.http.post<unknown>(`${this.plans}/versions/${planVersionId}/publish`, { applyMode, reason });
   }
 
+  /** Brings an archived plan back and publishes its last published version again (SG-47). */
+  restorePlan(planCode: string): Observable<boolean> {
+    return this.http.post<boolean>(`${this.plans}/${encodeURIComponent(planCode)}/restore`, {});
+  }
+
   archivePlan(planCode: string): Observable<boolean> {
     return this.http.post<boolean>(`${this.plans}/${encodeURIComponent(planCode)}/archive`, {});
   }

@@ -206,6 +206,37 @@ public sealed class AuthSessionService(
         tx.Commit();
     }
 
+    public async Task RevokeAllForUserAsync(
+        int userId,
+        string reason,
+        CancellationToken cancellationToken = default)
+    {
+        using var connection = dbFactory.CreateConnection();
+        if (connection.State != System.Data.ConnectionState.Open)
+            connection.Open();
+        using var tx = connection.BeginTransaction();
+
+        await connection.ExecuteAsync(new CommandDefinition("""
+            UPDATE dbo.AuthSessions
+            SET RevokedAtUtc = SYSUTCDATETIME(), RevokeReason = @Reason
+            WHERE UserId = @UserId AND RevokedAtUtc IS NULL
+            """,
+            new { UserId = userId, Reason = Truncate(reason, 40) },
+            transaction: tx,
+            cancellationToken: cancellationToken));
+
+        await connection.ExecuteAsync(new CommandDefinition("""
+            UPDATE dbo.Users
+            SET RefreshToken = NULL, RefreshTokenExpiryTime = NULL
+            WHERE Id = @UserId
+            """,
+            new { UserId = userId },
+            transaction: tx,
+            cancellationToken: cancellationToken));
+
+        tx.Commit();
+    }
+
     public async Task<AuthSessionStatus> GetStatusAsync(
         Guid sessionId,
         CancellationToken cancellationToken = default)

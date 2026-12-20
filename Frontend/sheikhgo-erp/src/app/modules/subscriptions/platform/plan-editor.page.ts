@@ -17,6 +17,13 @@ type ModuleState = 'Included' | 'AddOn' | 'None';
 
 interface CycleRow { key: 'Monthly' | 'Quarterly' | 'Yearly'; label: string; months: number; }
 
+/**
+ * The yearly price offered in an empty "Price per year" box of a PKR draft (SG-47: Pakistan is sold at
+ * Rs. 17,000 a year). Only a starting value for the form: nothing is saved until staff save the draft,
+ * and they can change it (e.g. to 16,500) before publishing.
+ */
+export const SUGGESTED_YEARLY_PRICE_PKR = 17_000;
+
 const CYCLES: CycleRow[] = [
   { key: 'Monthly', label: 'Monthly', months: 1 },
   { key: 'Quarterly', label: 'Quarterly', months: 3 },
@@ -133,6 +140,8 @@ export class PlanEditorPage implements OnInit {
       pricingModel: v.pricingModel,
       currencyCode: v.currencyCode,
       unitPriceMonthly: v.unitPriceMonthly,
+      priceYearly: v.priceYearly ?? (
+        v.status === 'Draft' && v.offerYearly && (v.currencyCode || '').toUpperCase() === 'PKR' ? SUGGESTED_YEARLY_PRICE_PKR : null),
       quarterlyDiscountPct: v.quarterlyDiscountPct,
       yearlyDiscountPct: v.yearlyDiscountPct,
       offerMonthly: v.offerMonthly,
@@ -202,11 +211,21 @@ export class PlanEditorPage implements OnInit {
     this.touch();
   }
 
+  /** The plan has its own price for a year: the yearly row costs exactly that, without the discount. */
+  get hasYearlyPrice(): boolean {
+    return (Number(this.form.priceYearly) || 0) > 0;
+  }
+
   cyclePrice(row: CycleRow): string {
+    if (row.key === 'Yearly' && this.hasYearlyPrice) return formatNumber(Number(this.form.priceYearly));
     return formatNumber(Math.round((this.form.unitPriceMonthly || 0) * row.months * (1 - this.discount(row) / 100)));
   }
 
   effectiveMonthly(row: CycleRow): string {
+    if (row.key === 'Yearly' && this.hasYearlyPrice) {
+      const monthly = Number(this.form.priceYearly) / 12;
+      return formatNumber(monthly, Number.isInteger(Math.round(monthly * 100) / 100) ? 0 : 2);
+    }
     return formatNumber(Math.round((this.form.unitPriceMonthly || 0) * (1 - this.discount(row) / 100)));
   }
 
@@ -245,6 +264,7 @@ export class PlanEditorPage implements OnInit {
     return {
       ...this.form,
       currencyCode: this.form.currencyCode.trim().toUpperCase(),
+      priceYearly: this.hasYearlyPrice ? Number(this.form.priceYearly) : null,
       changeNotes: this.form.changeNotes?.trim() || null,
       modules,
       addOnModules: addOns,

@@ -25,6 +25,8 @@ export interface ReasonDialogConfig {
   reasonLabel?: string;
   reasonRequired?: boolean;
   reasonPlaceholder?: string;
+  /** No reason box at all (implies not required), for an action whose record needs no free text. */
+  hideReason?: boolean;
   fields?: ReasonDialogField[];
   /** Fixed "What happens" lines for actions the API has no preview route for. */
   consequences?: string[];
@@ -99,11 +101,13 @@ export interface ReasonDialogResult {
         }
       }
 
-      <div class="sgs-field">
-        <label for="sgs-reason-text">{{ config().reasonLabel ?? 'Reason' }}{{ reasonRequired() ? ' *' : '' }}</label>
-        <textarea id="sgs-reason-text" class="sgs-textarea" rows="2" maxlength="480" [(ngModel)]="reason" (ngModelChange)="touch()"
-                  [placeholder]="config().reasonPlaceholder ?? 'Stored with your name on the Activity tab and in Audit Center'"></textarea>
-      </div>
+      @if (!config().hideReason) {
+        <div class="sgs-field">
+          <label for="sgs-reason-text">{{ config().reasonLabel ?? 'Reason' }}{{ reasonRequired() ? ' *' : '' }}</label>
+          <textarea id="sgs-reason-text" class="sgs-textarea" rows="2" maxlength="480" [(ngModel)]="reason" (ngModelChange)="touch()"
+                    [placeholder]="config().reasonPlaceholder ?? 'Stored with your name on the Activity tab and in Audit Center'"></textarea>
+        </div>
+      }
     </sgs-action-dialog>
   `
 })
@@ -122,7 +126,7 @@ export class ReasonDialogComponent implements OnInit {
   private readonly revision = signal(0);
 
   readonly fields = computed(() => this.config().fields ?? []);
-  readonly reasonRequired = computed(() => this.config().reasonRequired ?? true);
+  readonly reasonRequired = computed(() => !this.config().hideReason && (this.config().reasonRequired ?? true));
   readonly invalid = computed(() => {
     this.revision();
     return this.problem() !== null;

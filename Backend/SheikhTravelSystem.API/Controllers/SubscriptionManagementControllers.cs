@@ -7,6 +7,7 @@ using SheikhTravelSystem.Application.Common.Interfaces;
 using SheikhTravelSystem.Application.Features.Subscriptions;
 using SheikhTravelSystem.Application.Features.Subscriptions.AddOverride;
 using SheikhTravelSystem.Application.Features.Subscriptions.ArchivePlan;
+using SheikhTravelSystem.Application.Features.Subscriptions.RestorePlan;
 using SheikhTravelSystem.Application.Features.Subscriptions.ChangeDeviceLicence;
 using SheikhTravelSystem.Application.Features.Subscriptions.CloseChangeRequest;
 using SheikhTravelSystem.Application.Features.Subscriptions.CreateManualInvoice;
@@ -362,6 +363,12 @@ public class PlatformPlansController : BaseApiController
     [HttpPost("{planCode}/archive")]
     public async Task<IActionResult> Archive(string planCode)
         => Ok(await Mediator.Send(new ArchivePlanCommand(planCode, null)));
+
+    /// <summary>Brings an archived plan back and publishes its last published version again.</summary>
+    [RequirePermission(SubscriptionPermissions.PlansManage)]
+    [HttpPost("{planCode}/restore")]
+    public async Task<IActionResult> Restore(string planCode)
+        => Ok(await Mediator.Send(new RestorePlanCommand(planCode)));
 }
 
 /// <summary>

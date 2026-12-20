@@ -1,10 +1,10 @@
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { CurrencyAmount, SubscriptionsPage } from '../../../core/subscription/subscription.models';
+import { SubscriptionsPage } from '../../../core/subscription/subscription.models';
 import { SubscriptionApiService } from '../../../core/subscription/subscription-api.service';
 import { formatDay, statusCounterSum, subscriptionErrorMessage } from '../../../core/subscription/subscription.util';
-import { SgsAmountsPipe, SgsMoneyPipe } from '../shared/sgs.pipes';
+import { SgsAmountsPipe, SgsMoneyPipe, SgsReportingAmountsPipe, SgsReportingMoneyPipe } from '../shared/sgs.pipes';
 import { StatusChipComponent } from '../shared/status-chip.component';
 import { SubscriptionsNavComponent } from './subscriptions-nav.component';
 
@@ -15,14 +15,14 @@ import { SubscriptionsNavComponent } from './subscriptions-nav.component';
 @Component({
   selector: 'app-subscription-revenue-page',
   standalone: true,
-  imports: [RouterLink, SgsAmountsPipe, SgsMoneyPipe, StatusChipComponent, SubscriptionsNavComponent],
+  imports: [RouterLink, SgsAmountsPipe, SgsMoneyPipe, SgsReportingAmountsPipe, SgsReportingMoneyPipe, StatusChipComponent, SubscriptionsNavComponent],
   template: `
     <div class="sgs sgs-page">
       <div class="sgs-crumbs">Platform › Commercial</div>
       <div class="sgs-head">
         <div>
           <h1 class="sgs-title">Revenue</h1>
-          <p class="sgs-sub">Recurring revenue and collections, from the same status source as Subscriptions.</p>
+          <p class="sgs-sub">Recurring revenue (MRR, ARR) from the subscriptions, money collected from recorded payments. Same source as Subscriptions.</p>
         </div>
         <div class="sgs-actions"><button type="button" class="sgs-btn" (click)="load()" [disabled]="loading()">Refresh</button></div>
       </div>
@@ -34,10 +34,13 @@ import { SubscriptionsNavComponent } from './subscriptions-nav.component';
       @if (page(); as data) {
         @let k = data.kpis;
         <div class="sgs-kpis" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
-          <div class="sgs-kpi money"><div class="label">MRR</div><div class="value" [title]="k.mrr | sgsAmounts">{{ k.mrr | sgsAmounts }}</div><div class="hint">active + dunning + cancelling</div></div>
-          <div class="sgs-kpi money"><div class="label">ARR</div><div class="value" [title]="arr() | sgsAmounts">{{ arr() | sgsAmounts }}</div><div class="hint">MRR × 12</div></div>
-          <div class="sgs-kpi money"><div class="label">Outstanding</div><div class="value" [title]="k.outstanding | sgsAmounts">{{ k.outstanding | sgsAmounts }}</div>
-            <div class="hint">{{ k.tenantsWithOutstanding }} tenant{{ k.tenantsWithOutstanding === 1 ? '' : 's' }}</div></div>
+          <div class="sgs-kpi money"><div class="label">MRR · now</div><div class="value" [title]="k.mrr | sgsReportingAmounts">{{ k.mrr | sgsReportingAmounts }}</div><div class="hint">a yearly plan counts 1/12 a month</div></div>
+          <div class="sgs-kpi money"><div class="label">ARR · now</div><div class="value" [title]="(k.arr ?? []) | sgsReportingAmounts">{{ (k.arr ?? []) | sgsReportingAmounts }}</div><div class="hint">yearly value of the same subscriptions</div></div>
+          <div class="sgs-kpi money"><div class="label">Collected · this month</div><div class="value" [title]="(k.collectedThisMonth ?? []) | sgsAmounts">{{ (k.collectedThisMonth ?? []) | sgsAmounts }}</div>
+            <div class="hint">all time {{ (k.collectedAllTime ?? []) | sgsAmounts }}</div></div>
+          <div class="sgs-kpi money"><div class="label">Pending payments · now</div><div class="value" [title]="k.outstanding | sgsAmounts">{{ k.outstanding | sgsAmounts }}</div>
+            <div class="hint">open invoices · {{ k.tenantsWithOutstanding }} compan{{ k.tenantsWithOutstanding === 1 ? 'y' : 'ies' }}</div></div>
+          <div class="sgs-kpi"><div class="label">Expired subscriptions</div><div class="value">{{ k.expired }}</div><div class="hint">period ended, not renewed</div></div>
           <div class="sgs-kpi money"><div class="label">Past due</div><div class="value">{{ k.pastDueOutstanding | sgsAmounts }}</div><div class="hint">{{ k.pastDue }} compan{{ k.pastDue === 1 ? 'y' : 'ies' }}</div></div>
           <div class="sgs-kpi money"><div class="label">Restricted</div><div class="value">{{ k.restrictedOutstanding | sgsAmounts }}</div><div class="hint">{{ k.restricted }} compan{{ k.restricted === 1 ? 'y' : 'ies' }}</div></div>
           <div class="sgs-kpi"><div class="label">Paying companies</div><div class="value">{{ paying() }}</div><div class="hint">of {{ total() }} in total</div></div>
@@ -73,7 +76,7 @@ import { SubscriptionsNavComponent } from './subscriptions-nav.component';
                       <td><a class="sgs-link" [routerLink]="['/platform/subscriptions', row.tenantId]">{{ row.tenantName }}</a></td>
                       <td>{{ row.planName }} v{{ row.planVersion }} <span class="sgs-muted">· {{ row.billingCycle }}</span></td>
                       <td>{{ keyDate('', row.keyDate) }}</td>
-                      <td class="sgs-right sgs-num">{{ row.mrr | sgsMoney:row.currencyCode }}</td>
+                      <td class="sgs-right sgs-num">{{ row.mrr | sgsReportingMoney:row.currencyCode }}</td>
                     </tr>
                   } @empty { <tr><td colspan="4" class="sgs-empty">No renewals coming up.</td></tr> }
                 </tbody>
@@ -93,9 +96,6 @@ export class SubscriptionRevenuePage implements OnInit {
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
 
-  /** MRR × 12, per currency. */
-  readonly arr = computed<CurrencyAmount[]>(() =>
-    (this.page()?.kpis.mrr ?? []).map(m => ({ currencyCode: m.currencyCode, amount: m.amount * 12 })));
   readonly total = computed(() => this.page()?.kpis.total ?? 0);
   /** The statuses that count towards MRR, as the API counts them. */
   readonly paying = computed(() => {

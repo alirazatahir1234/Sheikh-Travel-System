@@ -47,6 +47,7 @@ public sealed partial class SubscriptionRepository(IDbConnectionFactory dbFactor
         public string? BillingCycle { get; set; }
         public string CurrencyCode { get; set; } = "PKR";
         public decimal UnitPrice { get; set; }
+        public decimal? UnitPriceYearly { get; set; }
         public int MinUnits { get; set; }
         public int LicensedUnits { get; set; }
         public decimal QuarterlyDiscountPct { get; set; }
@@ -107,6 +108,8 @@ public sealed partial class SubscriptionRepository(IDbConnectionFactory dbFactor
             s.BillingCycle,
             COALESCE(NULLIF(s.CurrencyCode, N''), v.CurrencyCode, N'PKR') AS CurrencyCode,
             COALESCE(s.UnitPrice, v.UnitPriceMonthly, 0) AS UnitPrice,
+            -- The subscription's own yearly price; the plan's only for a row that never took a snapshot.
+            CASE WHEN s.UnitPrice IS NULL THEN v.PriceYearly ELSE s.UnitPriceYearly END AS UnitPriceYearly,
             COALESCE(s.MinUnits, v.MinUnits, 1) AS MinUnits,
             COALESCE(s.LicensedUnits, s.MaxGpsDevices, 1) AS LicensedUnits,
             COALESCE(v.QuarterlyDiscountPct, 0) AS QuarterlyDiscountPct,
@@ -187,7 +190,10 @@ public sealed partial class SubscriptionRepository(IDbConnectionFactory dbFactor
             row.PendingUnits,
             row.TerminationRequestedByUserId, row.TerminationRequestedAtUtc, row.TerminationReason,
             rules, Date(row.OldestUnpaidDueOn), row.Outstanding, row.OpenInvoiceCount,
-            Math.Max(row.VehiclesInUse, row.ActiveLicences), row.RowVersion);
+            Math.Max(row.VehiclesInUse, row.ActiveLicences), row.RowVersion)
+        {
+            UnitPriceYearly = row.UnitPriceYearly is > 0m ? row.UnitPriceYearly : null
+        };
     }
 
     private static async Task<SubscriptionState?> LoadStateAsync(
@@ -505,6 +511,7 @@ public sealed partial class SubscriptionRepository(IDbConnectionFactory dbFactor
                 BillingCycle = @BillingCycle,
                 CurrencyCode = @CurrencyCode,
                 UnitPrice = @UnitPrice,
+                UnitPriceYearly = @UnitPriceYearly,
                 MinUnits = @MinUnits,
                 LicensedUnits = @LicensedUnits,
                 MaxGpsDevices = @LicensedUnits,
@@ -550,6 +557,7 @@ public sealed partial class SubscriptionRepository(IDbConnectionFactory dbFactor
             BillingCycle = next.Cycle.ToString(),
             next.CurrencyCode,
             next.UnitPrice,
+            next.UnitPriceYearly,
             next.MinUnits,
             next.LicensedUnits,
             MonthlyAmount = next.MonthlyRecurring,

@@ -37,10 +37,15 @@ import {
   planYearlyAmount,
   tenantDisplayCode,
   tenantPlanMeta,
-  AuditEventListItem
+  AuditEventListItem,
+  PLATFORM_TENANT_ID,
+  TenantAdminPasswordResetMode,
+  TenantAdminPasswordResetResult
 } from '../../../core/models/platform.model';
 import { CompanyUserSummary } from '../../../core/models/user.model';
 import { DEFAULT_TIME_ZONE } from '../../../core/constants/time-zone.constants';
+import { MatSlideToggleChange } from '@angular/material/slide-toggle';
+import { ReasonDialogConfig, ReasonDialogResult } from '../../subscriptions/dialogs/reason-dialog.component';
 
 const OPTIONAL_HTTP_URL = /^(https?:\/\/)?([\w-]+\.)+[\w-]{2,}(\/\S*)?$/i;
 
@@ -120,7 +125,6 @@ export class TenantDetailComponent implements OnInit {
     this.form = this.fb.group({
       name: ['', [Validators.required, Validators.maxLength(200)]],
       subscriptionPlan: ['Enterprise', Validators.required],
-      isActive: [true],
       moduleCodes: new FormControl<string[]>([...DEFAULT_TENANT_MODULE_CODES], atLeastOneModuleValidator()),
       // Limits are shown read-only: they belong to the subscription and are changed on Subscriptions.
       maxUsers: [null as number | null],
@@ -400,7 +404,6 @@ export class TenantDetailComponent implements OnInit {
     this.form.patchValue({
       name: tenant.name,
       subscriptionPlan: tenant.subscriptionPlan ?? 'Enterprise',
-      isActive: tenant.isActive,
       moduleCodes: (() => {
         const codes = tenant.moduleCodes?.length ? [...tenant.moduleCodes] : [...DEFAULT_TENANT_MODULE_CODES];
         return this.withAlwaysOn(codes);
@@ -561,7 +564,6 @@ export class TenantDetailComponent implements OnInit {
       tenant: this.platform.updateTenant(this.tenantId, {
         name: v.name!.trim(),
         subscriptionPlan: v.subscriptionPlan,
-        isActive: !!v.isActive,
         moduleCodes: v.moduleCodes ?? [],
         maxUsers: v.maxUsers,
         maxVehicles: v.maxVehicles,
@@ -658,32 +660,145 @@ export class TenantDetailComponent implements OnInit {
     this.toast.success(`${planName} plan module defaults applied.`);
   }
 
+  // ── Switch the company off / on ─────────────────────────────────────────────────────────
+
+  /** Open dialog: true = switch on, false = switch off. Null when closed. */
+  statusAsk: boolean | null = null;
+  statusBusy = false;
+  statusError: string | null = null;
+
+  get isPlatformCompany(): boolean {
+    return this.tenantId === PLATFORM_TENANT_ID;
+  }
+
+  /** The toggle never changes anything by itself: it opens the dialog and waits for a reason. */
+  askStatus(event: MatSlideToggleChange): void {
+    event.source.checked = !!this.tenant?.isActive;
+    if (!this.canManage || !this.tenant) return;
+    if (this.tenant.isActive && this.isPlatformCompany) return;
+    this.statusError = null;
+    this.statusAsk = !this.tenant.isActive;
+  }
+
+  get statusDialogConfig(): ReasonDialogConfig {
+    const activate = !!this.statusAsk;
+    return {
+      title: activate ? `Switch on ${this.tenant?.name ?? 'company'}` : `Switch off ${this.tenant?.name ?? 'company'}`,
+      context: this.tenant ? tenantDisplayCode(this.tenant) : null,
+      confirmLabel: activate ? 'Switch on' : 'Switch off',
+      danger: !activate,
+      reasonPlaceholder: 'Why? Stored with your name in Audit Center',
+      consequences: activate
+        ? ['Its users can sign in again. Billing and the subscription are not changed.']
+        : [
+            'Its users can\'t sign in, and every request from them is refused, until it is switched on again.',
+            'Billing and the subscription are not changed; GPS data keeps arriving.'
+          ]
+    };
+  }
+
+  closeStatusDialog(): void {
+    if (!this.statusBusy) this.statusAsk = null;
+  }
+
+  confirmStatus(result: ReasonDialogResult): void {
+    if (this.statusAsk === null || !this.tenantId || this.statusBusy) return;
+    const activate = this.statusAsk;
+    this.statusBusy = true;
+    this.statusError = null;
+    this.platform.setTenantStatus(this.tenantId, activate, result.reason).subscribe({
+      next: () => {
+        this.statusBusy = false;
+        this.statusAsk = null;
+        if (this.tenant) this.tenant = { ...this.tenant, isActive: activate };
+        this.toast.success(activate ? 'Company switched on.' : 'Company switched off.');
+      },
+      error: (err: unknown) => {
+        this.statusBusy = false;
+        this.statusError = apiErrorMessage(err, 'The company could not be updated.');
+      }
+    });
+  }
+
+  // ── Reset the administrator's password ──────────────────────────────────────────────────
+
+  resetAsk = false;
+  resetError: string | null = null;
+  /** The temporary password, shown once on this page until closed. Never stored anywhere else. */
+  resetResult: TenantAdminPasswordResetResult | null = null;
+
   resetAdminPassword(): void {
     if (!this.canManage) {
       this.toast.error('You do not have permission to reset admin passwords.');
       return;
     }
-    const password = prompt(
-      `Enter new password for ${this.adminInfo?.email ?? 'admin'} (min 8 characters):`
-    );
-    if (!password) return;
-    if (password.length < 8) {
-      this.toast.error('Password must be at least 8 characters.');
-      return;
-    }
-    if (!this.tenantId) return;
+    this.resetResult = null;
+    this.resetError = null;
+    this.resetAsk = true;
+  }
 
+  get resetDialogConfig(): ReasonDialogConfig {
+    return {
+      title: 'Reset administrator password',
+      context: this.adminInfo ? `${this.adminInfo.fullName} · ${this.adminInfo.email}` : null,
+      confirmLabel: 'Reset password',
+      danger: true,
+      hideReason: true,
+      fields: [{
+        key: 'mode',
+        label: 'How',
+        type: 'radio',
+        required: true,
+        value: 'Link',
+        options: [
+          { value: 'Link', label: 'Email a link to set a new password (72 hours)' },
+          { value: 'TemporaryPassword', label: 'Create a temporary password and show it to me once' }
+        ]
+      }],
+      consequences: [
+        'Only this administrator is affected. Their current password stops working and they are signed out everywhere.',
+        'The reset is recorded in Audit Center. No password is ever stored or logged.'
+      ]
+    };
+  }
+
+  closeResetDialog(): void {
+    if (!this.resettingPassword) this.resetAsk = false;
+  }
+
+  confirmReset(result: ReasonDialogResult): void {
+    if (!this.tenantId || this.resettingPassword) return;
+    const mode = (result.values['mode'] === 'TemporaryPassword' ? 'TemporaryPassword' : 'Link') as TenantAdminPasswordResetMode;
     this.resettingPassword = true;
-    this.platform.resetTenantAdminPassword(this.tenantId, password).subscribe({
-      next: () => {
+    this.resetError = null;
+    this.platform.resetTenantAdminPassword(this.tenantId, mode).subscribe({
+      next: reset => {
         this.resettingPassword = false;
-        this.toast.success('Admin password reset successfully.');
+        this.resetAsk = false;
+        if (reset.temporaryPassword) {
+          this.resetResult = reset;
+        } else {
+          this.toast.success(`A link to set a new password was emailed to ${reset.adminEmail}.`);
+        }
       },
       error: (err: unknown) => {
         this.resettingPassword = false;
-        this.toast.error(apiErrorMessage(err, 'Password reset failed.'));
+        this.resetError = apiErrorMessage(err, 'Password reset failed.');
       }
     });
+  }
+
+  copyTemporaryPassword(): void {
+    const password = this.resetResult?.temporaryPassword;
+    if (!password) return;
+    void navigator.clipboard.writeText(password).then(
+      () => this.toast.success('Temporary password copied.'),
+      () => this.toast.error('Could not copy. Select it and copy by hand.')
+    );
+  }
+
+  closeTemporaryPassword(): void {
+    this.resetResult = null;
   }
 
   cancel(): void {

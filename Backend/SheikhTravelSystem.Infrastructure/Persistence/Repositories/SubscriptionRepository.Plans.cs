@@ -22,6 +22,7 @@ public sealed partial class SubscriptionRepository
         public string PricingModel { get; set; } = SubscriptionPlanVersionSeed.PricingPerUnit;
         public string CurrencyCode { get; set; } = "PKR";
         public decimal UnitPriceMonthly { get; set; }
+        public decimal? PriceYearly { get; set; }
         public decimal QuarterlyDiscountPct { get; set; }
         public decimal YearlyDiscountPct { get; set; }
         public bool OfferMonthly { get; set; }
@@ -51,7 +52,7 @@ public sealed partial class SubscriptionRepository
     private const string PlanVersionSelect = """
         SELECT
             v.Id, v.PlanCode, COALESCE(p.DisplayName, v.PlanCode) AS PlanName, p.Description AS PlanDescription,
-            v.Version, v.Status, v.PricingModel, v.CurrencyCode, v.UnitPriceMonthly,
+            v.Version, v.Status, v.PricingModel, v.CurrencyCode, v.UnitPriceMonthly, v.PriceYearly,
             v.QuarterlyDiscountPct, v.YearlyDiscountPct, v.OfferMonthly, v.OfferQuarterly, v.OfferYearly,
             v.MinUnits, v.SetupFee, v.TrialDays, v.InvoiceLeadDays, v.PaymentTermsDays, v.GraceDays, v.RestrictDays,
             v.SuspendedIngestDays, v.RetentionDays, v.ReminderDays, v.PlanGroup, v.AllowSelfUpgrade, v.AllowSelfDowngrade,
@@ -69,7 +70,10 @@ public sealed partial class SubscriptionRepository
         r.UnitPriceMonthly, r.QuarterlyDiscountPct, r.YearlyDiscountPct, r.OfferMonthly, r.OfferQuarterly, r.OfferYearly,
         Math.Max(1, r.MinUnits),
         new LifecycleRules(r.TrialDays, r.InvoiceLeadDays, r.PaymentTermsDays, r.GraceDays, r.RestrictDays,
-            r.SuspendedIngestDays, r.RetentionDays, LifecycleRules.ParseReminderDays(r.ReminderDays)));
+            r.SuspendedIngestDays, r.RetentionDays, LifecycleRules.ParseReminderDays(r.ReminderDays)))
+    {
+        PriceYearly = r.PriceYearly
+    };
 
     private static async Task<PlanVersionInfo?> LoadPlanVersionAsync(
         IDbConnection connection, IDbTransaction? tx, int planVersionId, CancellationToken ct)
@@ -149,7 +153,7 @@ public sealed partial class SubscriptionRepository
                     ? new PlanLimitDto(key, SubscriptionLabels.Limit(key), l.LimitValue, l.IsHard, l.Note)
                     : new PlanLimitDto(key, SubscriptionLabels.Limit(key), null, false, null))
                 .ToList(),
-            r.TenantCount, r.PublishedAtUtc, r.UpdatedAtUtc, r.UpdatedByName)).ToList();
+            r.TenantCount, r.PublishedAtUtc, r.UpdatedAtUtc, r.UpdatedByName) { PriceYearly = r.PriceYearly }).ToList();
     }
 
     public async Task<IReadOnlyList<PlanVersionDto>> GetPlanVersionsAsync(CancellationToken ct = default)
@@ -229,11 +233,11 @@ public sealed partial class SubscriptionRepository
 
         var newId = await connection.ExecuteScalarAsync<int>(new CommandDefinition("""
             INSERT INTO SubscriptionPlanVersions (
-                PlanCode, Version, Status, PricingModel, CurrencyCode, UnitPriceMonthly, QuarterlyDiscountPct, YearlyDiscountPct,
+                PlanCode, Version, Status, PricingModel, CurrencyCode, UnitPriceMonthly, PriceYearly, QuarterlyDiscountPct, YearlyDiscountPct,
                 OfferMonthly, OfferQuarterly, OfferYearly, MinUnits, SetupFee, TrialDays, InvoiceLeadDays, PaymentTermsDays,
                 GraceDays, RestrictDays, SuspendedIngestDays, RetentionDays, ReminderDays, PlanGroup, AllowSelfUpgrade,
                 AllowSelfDowngrade, CreatedByUserId)
-            SELECT PlanCode, @Version, N'Draft', PricingModel, CurrencyCode, UnitPriceMonthly, QuarterlyDiscountPct, YearlyDiscountPct,
+            SELECT PlanCode, @Version, N'Draft', PricingModel, CurrencyCode, UnitPriceMonthly, PriceYearly, QuarterlyDiscountPct, YearlyDiscountPct,
                    OfferMonthly, OfferQuarterly, OfferYearly, MinUnits, SetupFee, TrialDays, InvoiceLeadDays, PaymentTermsDays,
                    GraceDays, RestrictDays, SuspendedIngestDays, RetentionDays, ReminderDays, PlanGroup, AllowSelfUpgrade,
                    AllowSelfDowngrade, @UserId
@@ -275,6 +279,7 @@ public sealed partial class SubscriptionRepository
             SET PricingModel = @PricingModel,
                 CurrencyCode = @CurrencyCode,
                 UnitPriceMonthly = @UnitPriceMonthly,
+                PriceYearly = @PriceYearly,
                 QuarterlyDiscountPct = @QuarterlyDiscountPct,
                 YearlyDiscountPct = @YearlyDiscountPct,
                 OfferMonthly = @OfferMonthly,
@@ -302,6 +307,7 @@ public sealed partial class SubscriptionRepository
             draft.PricingModel,
             CurrencyCode = draft.CurrencyCode.Trim().ToUpperInvariant(),
             draft.UnitPriceMonthly,
+            PriceYearly = draft.PriceYearly is > 0m ? draft.PriceYearly : null,
             draft.QuarterlyDiscountPct,
             draft.YearlyDiscountPct,
             draft.OfferMonthly,
@@ -454,6 +460,15 @@ public sealed partial class SubscriptionRepository
                 UPDATE SubscriptionPlanVersions
                 SET Status = N'Archived', UpdatedAtUtc = SYSUTCDATETIME()
                 WHERE PlanCode = @PlanCode AND Status = N'Published';
+
+            -- Restoring publishes again the last version that was ever published, unless one is published.
+            IF @Archived = 0 AND NOT EXISTS (
+                SELECT 1 FROM SubscriptionPlanVersions WHERE PlanCode = @PlanCode AND Status = N'Published')
+                UPDATE SubscriptionPlanVersions
+                SET Status = N'Published', UpdatedAtUtc = SYSUTCDATETIME()
+                WHERE Id = (SELECT TOP 1 Id FROM SubscriptionPlanVersions
+                            WHERE PlanCode = @PlanCode AND Status = N'Archived' AND PublishedAtUtc IS NOT NULL
+                            ORDER BY Version DESC);
             """, new { PlanCode = planCode, Archived = archived }, cancellationToken: ct));
         if (rows == 0) throw new NotFoundException("Plan", planCode);
     }

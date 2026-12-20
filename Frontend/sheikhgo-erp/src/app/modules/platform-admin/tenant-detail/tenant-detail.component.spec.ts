@@ -49,6 +49,8 @@ describe('TenantDetailComponent', () => {
   let updateTenantBranding: jasmine.Spy;
   let updateTenant: jasmine.Spy;
   let updateTenantCompanyRecord: jasmine.Spy;
+  let setTenantStatus: jasmine.Spy;
+  let resetTenantAdminPassword: jasmine.Spy;
   let canManage: boolean;
 
   function setup(company = savedCompany(), lookupOverrides: Partial<LookupService> = {}, manage = true): void {
@@ -56,6 +58,8 @@ describe('TenantDetailComponent', () => {
     updateTenantBranding = jasmine.createSpy('updateTenantBranding').and.returnValue(of(true));
     updateTenant = jasmine.createSpy('updateTenant').and.returnValue(of(true));
     updateTenantCompanyRecord = jasmine.createSpy('updateTenantCompanyRecord').and.returnValue(of(true));
+    setTenantStatus = jasmine.createSpy('setTenantStatus').and.returnValue(of(true));
+    resetTenantAdminPassword = jasmine.createSpy('resetTenantAdminPassword');
     TestBed.configureTestingModule({
       declarations: [TenantDetailComponent],
       imports: [FormsModule, ReactiveFormsModule, MatSlideToggleModule],
@@ -76,7 +80,9 @@ describe('TenantDetailComponent', () => {
             getRecentAuditEvents: () => of([]),
             updateTenant,
             updateTenantBranding,
-            updateTenantCompanyRecord
+            updateTenantCompanyRecord,
+            setTenantStatus,
+            resetTenantAdminPassword
           }
         },
         { provide: UserService, useValue: { getCompanySummary: () => of(null) } },
@@ -390,6 +396,86 @@ describe('TenantDetailComponent', () => {
       }
       component.submit();
       expect(updateTenantCompanyRecord).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('switching the company off or on', () => {
+    it('does not save the on/off state with the rest of the form', () => {
+      setup();
+      component.submit();
+      expect(updateTenant.calls.mostRecent().args[1]).not.toEqual(jasmine.objectContaining({ isActive: jasmine.anything() }));
+      expect(setTenantStatus).not.toHaveBeenCalled();
+    });
+
+    it('opens the reason dialog from the toggle, puts the toggle back, and sends nothing until confirmed', () => {
+      setup();
+      const source = { checked: false };
+      component.askStatus({ source, checked: false } as never);
+
+      expect(source.checked).toBeTrue();
+      expect(component.statusAsk).toBeFalse();
+      expect(component.statusDialogConfig.confirmLabel).toBe('Switch off');
+      expect(setTenantStatus).not.toHaveBeenCalled();
+
+      component.confirmStatus({ reason: 'Unpaid since March', values: {} });
+
+      expect(setTenantStatus).toHaveBeenCalledOnceWith(7, false, 'Unpaid since March');
+      expect(component.tenant!.isActive).toBeFalse();
+      expect(component.statusAsk).toBeNull();
+    });
+
+    it('never offers to switch off SheikhGo\'s own company', () => {
+      TestBed.resetTestingModule();
+      setup(savedCompany({ id: 1 }));
+      component.tenantId = 1;
+      component.askStatus({ source: { checked: false }, checked: false } as never);
+      expect(component.statusAsk).toBeNull();
+    });
+  });
+
+  describe('resetting the administrator password', () => {
+    const admin = { id: 9, fullName: 'Owner', email: 'owner@gulf.example', isActive: true, status: 'Active' };
+
+    it('asks how, with the email link chosen by default, and says only this administrator is affected', () => {
+      setup(savedCompany({ adminInfo: admin }));
+      component.resetAdminPassword();
+
+      const config = component.resetDialogConfig;
+      expect(component.resetAsk).toBeTrue();
+      expect(config.hideReason).toBeTrue();
+      expect(config.fields![0].value).toBe('Link');
+      expect(config.consequences!.join(' ')).toContain('Only this administrator');
+      expect(resetTenantAdminPassword).not.toHaveBeenCalled();
+    });
+
+    it('shows a temporary password once, and forgets it when closed', () => {
+      setup(savedCompany({ adminInfo: admin }));
+      resetTenantAdminPassword.and.returnValue(of({
+        mode: 'TemporaryPassword', adminEmail: admin.email, emailSent: false, temporaryPassword: 'Ab3$xyzPQRst'
+      }));
+      component.resetAdminPassword();
+
+      component.confirmReset({ reason: '', values: { mode: 'TemporaryPassword' } });
+      render();
+
+      expect(resetTenantAdminPassword).toHaveBeenCalledOnceWith(7, 'TemporaryPassword');
+      expect(el('.cc-temp-password__value').textContent).toContain('Ab3$xyzPQRst');
+      component.closeTemporaryPassword();
+      render();
+      expect(fixture.nativeElement.querySelector('.cc-temp-password')).toBeNull();
+    });
+
+    it('emails a link and shows no password', () => {
+      setup(savedCompany({ adminInfo: admin }));
+      resetTenantAdminPassword.and.returnValue(of({ mode: 'Link', adminEmail: admin.email, emailSent: true, temporaryPassword: null }));
+      component.resetAdminPassword();
+
+      component.confirmReset({ reason: '', values: { mode: 'Link' } });
+      render();
+
+      expect(resetTenantAdminPassword).toHaveBeenCalledOnceWith(7, 'Link');
+      expect(component.resetResult).toBeNull();
+      expect(fixture.nativeElement.querySelector('.cc-temp-password')).toBeNull();
     });
   });
 });

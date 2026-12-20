@@ -42,6 +42,17 @@ public static class SubscriptionPricing
         => Round(unitPriceMonthly * cycle.Months() * (1m - discountPct / 100m) * Math.Max(0, units), currencyCode);
 
     /// <summary>
+    /// Amount of one billing period when the plan may also carry an exact yearly price (SG-47).
+    /// For a yearly period with a yearly price, that price × units is the amount, with no discount:
+    /// PKR 17,000 a year is invoiced as 17,000. Otherwise it is <see cref="PeriodAmount(decimal,int,BillingCycle,decimal,string?)"/>.
+    /// </summary>
+    public static decimal PeriodAmount(
+        decimal unitPriceMonthly, decimal? unitPriceYearly, int units, BillingCycle cycle, decimal discountPct, string? currencyCode)
+        => cycle == BillingCycle.Yearly && unitPriceYearly is > 0m
+            ? Round(unitPriceYearly.Value * Math.Max(0, units), currencyCode)
+            : PeriodAmount(unitPriceMonthly, units, cycle, discountPct, currencyCode);
+
+    /// <summary>
     /// The monthly unit price that makes <see cref="PeriodAmount"/> give <paramref name="periodAmount"/>.
     /// Used once, by the data migration, to keep what a tenant is billed today.
     /// </summary>
@@ -51,9 +62,26 @@ public static class SubscriptionPricing
         return divisor <= 0 ? 0m : Math.Round(periodAmount / divisor, 2, MidpointRounding.AwayFromZero);
     }
 
-    /// <summary>Monthly equivalent of a period amount, for MRR: a yearly 382,500 counts as 31,875 a month.</summary>
+    /// <summary>
+    /// Monthly equivalent of a period amount, for reporting only (MRR), never for billing: a yearly
+    /// 382,500 counts as 31,875 a month and a yearly 17,000 as 1,416.67. Always two decimals, whatever
+    /// the currency, so twelve months add back up to the year. Totals add <see cref="MonthlyShare"/>
+    /// and round once.
+    /// </summary>
     public static decimal MonthlyEquivalent(decimal periodAmount, BillingCycle cycle, string? currencyCode)
-        => Round(periodAmount / cycle.Months(), currencyCode);
+        => Math.Round(MonthlyShare(periodAmount, cycle), 2, MidpointRounding.AwayFromZero);
+
+    /// <summary>The unrounded monthly share of a period amount, for adding up before rounding.</summary>
+    public static decimal MonthlyShare(decimal periodAmount, BillingCycle cycle)
+        => periodAmount / cycle.Months();
+
+    /// <summary>The yearly value of a period amount (ARR): a quarterly 30,000 counts as 120,000.</summary>
+    public static decimal YearlyShare(decimal periodAmount, BillingCycle cycle)
+        => periodAmount * 12m / cycle.Months();
+
+    /// <summary>Rounds a reporting total (MRR, ARR) to two decimals.</summary>
+    public static decimal ReportingTotal(decimal amount)
+        => Math.Round(amount, 2, MidpointRounding.AwayFromZero);
 
     /// <summary>Days of the period still to be delivered, today included.</summary>
     public static int DaysLeft(DateOnly periodEnd, DateOnly today)

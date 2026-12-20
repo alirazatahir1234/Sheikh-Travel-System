@@ -9,7 +9,7 @@ import { PlatformService } from '../../../core/services/platform.service';
 import { LookupService } from '../../../core/services/lookup.service';
 import { SubscriptionApiService } from '../../../core/subscription/subscription-api.service';
 import { PlanCatalog, PlanVersion } from '../../../core/subscription/subscription.models';
-import { PlanQuote, formatMoney, quotePlanVersion } from '../../../core/subscription/subscription.util';
+import { PlanQuote, formatMoney, formatReportingMoney, quotePlanVersion } from '../../../core/subscription/subscription.util';
 import { apiErrorMessage } from '../../../core/utils/api-error.util';
 import {
   ALERTS_MODULE_CODE,
@@ -17,6 +17,7 @@ import {
   COMPANY_INTERNAL_NOTES_MAX,
   COMPANY_LEGAL_NAME_MAX,
   COMPANY_TRADE_LICENSE_MAX,
+  BillingCycle,
   DEFAULT_BILLING_CYCLE,
   DEFAULT_COUNTRY,
   DEFAULT_CURRENCY,
@@ -443,17 +444,33 @@ export class TenantProvisionComponent implements OnInit {
     return version ? quotePlanVersion(version, this.licensedDevices) : null;
   }
 
-  get billingCycleLabel(): string {
+  /** The cycles the chosen plan offers, Yearly first (SG-47); both when the plan could not be loaded. */
+  get billingCycleOptions(): BillingCycle[] {
     const quote = this.quote;
-    if (!quote) return 'Monthly';
-    const unit = quote.flat ? 'flat price' : 'per vehicle';
-    return quote.yearlyDiscountPct > 0
-      ? `Monthly · ${quote.currencyCode} ${unit} (${quote.yearlyDiscountPct}% off annual)`
-      : `Monthly · ${quote.currencyCode} ${unit}`;
+    const options: BillingCycle[] = [];
+    if (!quote || quote.offerYearly) options.push('Yearly');
+    if (!quote || quote.offerMonthly) options.push('Monthly');
+    return options.length ? options : ['Yearly', 'Monthly'];
+  }
+
+  get isYearly(): boolean {
+    return this.billingCycle === 'Yearly';
+  }
+
+  /** Keeps the chosen cycle one the plan offers (a plan change can take it away). */
+  private keepOfferedCycle(): void {
+    const control = this.planGroup.get('billingCycle');
+    const options = this.billingCycleOptions;
+    if (control && !options.includes(control.value)) control.setValue(options[0], { emitEvent: false });
   }
 
   money(amount: number, currencyCode: string): string {
     return formatMoney(amount, currencyCode);
+  }
+
+  /** A monthly equivalent for reporting keeps its paise: 17,000 a year is Rs. 1,416.67 a month. */
+  reportingMoney(amount: number, currencyCode: string): string {
+    return formatReportingMoney(amount, currencyCode);
   }
 
   get summaryUserQuota(): string | number {
@@ -566,6 +583,7 @@ export class TenantProvisionComponent implements OnInit {
       maxGpsDevices: currentDevices ?? parseOptionalPositiveInt(def.quotas.maxGpsDevices) ?? 1,
       moduleCodes: [...def.moduleCodes]
     }, { emitEvent: false });
+    this.keepOfferedCycle();
     this.planGroup.markAsDirty();
   }
 
