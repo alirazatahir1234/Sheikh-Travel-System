@@ -571,8 +571,8 @@
               </div>
             </div>
             <p class="cc-muted">
-              Yearly price: {{ yearlyPriceLabel }}. Limits and licensed devices are part of the subscription and cannot
-              be changed here.
+              <span *ngIf="priceLine">{{ priceLine }}.</span>
+              Limits and licensed devices are part of the subscription and cannot be changed here.
               <a *ngIf="canOpenSubscriptions" class="cc-link" [routerLink]="['/platform/subscriptions', tenantId]">
                 Change them on Subscriptions <mat-icon>chevron_right</mat-icon>
               </a>

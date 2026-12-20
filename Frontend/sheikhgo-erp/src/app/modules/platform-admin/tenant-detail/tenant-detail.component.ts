@@ -9,6 +9,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { PlatformService } from '../../../core/services/platform.service';
 import { SubscriptionApiService } from '../../../core/subscription/subscription-api.service';
 import { PlanCatalog, PlanCard, PlanVersion, SUBSCRIPTION_PERMISSIONS, TenantSubscription } from '../../../core/subscription/subscription.models';
+import { formatMoney, formatDay, CYCLE_LABEL, statusToken } from '../../../core/subscription/subscription.util';
 import { TenantContextService } from '../../../core/services/tenant-context.service';
 import { LookupService } from '../../../core/services/lookup.service';
 import { UserService } from '../../../core/services/user.service';
@@ -39,8 +40,6 @@ import {
   MenuCatalog,
   applyPlanDefaults,
   isValidCompanyPhone,
-  formatCurrency,
-  planYearlyAmount,
   tenantDisplayCode,
   tenantPlanMeta,
   AuditEventListItem,
@@ -864,18 +863,36 @@ export class TenantDetailComponent implements OnInit {
     }
   }
 
-  /** Live monthly price for the plan + licensed vehicles currently in the form. */
-  get yearlyPriceLabel(): string {
-    const plan = this.form.controls.subscriptionPlan.value;
-    const devices = this.form.controls.maxGpsDevices.value;
-    const def = applyPlanDefaults(plan ?? 'Enterprise');
-    const count = Math.max(1, Math.floor(devices ?? 1));
-    const monthly = def.monthlyPricePerVehicleUsd * count + def.platformFeeMonthlyUsd;
-    const yearly = planYearlyAmount(plan, count);
-    return `${formatCurrency(def.monthlyPricePerVehicleUsd, 'USD')}/veh × ${count}`
-      + (def.platformFeeMonthlyUsd ? ` + ${formatCurrency(def.platformFeeMonthlyUsd, 'USD')} fee` : '')
-      + ` = ${formatCurrency(monthly, 'USD')}/mo`
-      + ` · annual ${formatCurrency(yearly, 'USD')} (15% off)`;
+  /** Real subscription price from the loaded TenantSubscription, using shared helpers. */
+  get priceLine(): string | null {
+    const sub = this.subscription;
+    if (!sub?.plan) return null;
+    const p = sub.plan;
+    const d = sub.dates;
+    const parts: string[] = [];
+    // Amount and cycle
+    parts.push(formatMoney(p.recurringAmount, p.currencyCode) + ' / ' + (CYCLE_LABEL[p.billingCycle] ?? p.billingCycle));
+    // Vehicles or flat
+    if (p.pricingModel === 'PerUnit' && p.licensedUnits) {
+      parts.push(`for ${p.licensedUnits} vehicles`);
+    } else if (p.pricingModel === 'Flat') {
+      parts.push('flat price');
+    }
+    // Plan name + version
+    parts.push(`${p.planName ?? ''} v${p.planVersion ?? ''}`.trim());
+    // Date / status
+    const st = (sub.status ?? '').trim();
+    const terminal = ['Pending', 'Cancelled', 'Expired', 'Terminated'];
+    if (terminal.includes(st)) {
+      parts.push(statusToken(st).label);
+    } else if (st === 'Trial' && d?.trialEndsOn) {
+      parts.push(`after the trial (trial ends ${formatDay(d.trialEndsOn, true)})`);
+    } else if (d?.renewsOn) {
+      parts.push(`renews ${formatDay(d.renewsOn, true)}`);
+    } else if (d?.expiresOn) {
+      parts.push(`ends ${formatDay(d.expiresOn, true)}, does not renew`);
+    }
+    return parts.join(' · ');
   }
 
   applyPlan(planName: string): void {
