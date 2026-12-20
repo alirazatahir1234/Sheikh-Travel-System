@@ -9,7 +9,8 @@ import { AuthService } from '../../../core/services/auth.service';
 import { PlatformService } from '../../../core/services/platform.service';
 import { SubscriptionApiService } from '../../../core/subscription/subscription-api.service';
 import { SUBSCRIPTION_PERMISSIONS, SubscriptionKpis, SubscriptionListRow } from '../../../core/subscription/subscription.models';
-import { formatDay, formatReportingAmounts } from '../../../core/subscription/subscription.util';
+import { formatDay, formatReportingAmounts, STATUS_TOKENS, isSubscriptionStatus } from '../../../core/subscription/subscription.util';
+import { toCsv, downloadText } from '../../subscriptions/shared/subscription-actions';
 import { ReasonDialogConfig, ReasonDialogResult } from '../../subscriptions/dialogs/reason-dialog.component';
 import {
   PLATFORM_TENANT_ID,
@@ -448,25 +449,57 @@ export class TenantListComponent implements OnInit {
       this.toast.warning('No companies to export.');
       return;
     }
-    const header = ['Code', 'Name', 'Type', 'Country', 'Modules', 'Plan', 'Usage', 'Health'];
-    const lines = rows.map(t => [
-      tenantDisplayCode(t),
-      t.name,
-      t.tenantType ?? '',
-      t.country ?? '',
-      tenantModuleList(t).join('; '),
-      t.subscriptionPlan ?? '',
-      tenantUsageLabel(t),
-      tenantHealthStatus(t)
-    ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
-    const csv = [header.join(','), ...lines].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'tenants.csv';
-    a.click();
-    URL.revokeObjectURL(url);
+    this.download(this.exportFileName(), this.csvFor(rows));
+  }
+
+  /** Pure: build RFC 4180 CSV text for the filtered companies. */
+  csvFor(rows: Tenant[]): string {
+    const header: string[] = ['Code', 'Name', 'Type', 'Country', 'Status'];
+    if (this.canViewSubscriptions) header.push('Subscription');
+    header.push('Plan', 'Modules', 'Units used', 'Units licensed', 'Health');
+
+    const dataRows = rows.map(t => {
+      const row: (string | number | null)[] = [
+        tenantDisplayCode(t),
+        t.name,
+        t.tenantType ?? '',
+        t.country ?? '',
+        t.isActive ? 'On' : 'Switched off'
+      ];
+      if (this.canViewSubscriptions) {
+        const status = t.subscriptionStatus?.trim();
+        if (!status) {
+          row.push('No subscription');
+        } else if (isSubscriptionStatus(status)) {
+          row.push(STATUS_TOKENS[status].label);
+        } else {
+          row.push(status);
+        }
+      }
+      row.push(
+        tenantPlanMeta(t.subscriptionPlan).label,
+        tenantModuleList(t).join('; '),
+        t.unitsInUse ?? t.activeVehicleCount ?? null,
+        t.licensedUnits ?? null,
+        tenantHealthStatus(t)
+      );
+      return row;
+    });
+
+    return toCsv(header, dataRows);
+  }
+
+  /** File name: companies-YYYY-MM-DD.csv (local date, not UTC). */
+  exportFileName(now = new Date()): string {
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `companies-${y}-${m}-${d}.csv`;
+  }
+
+  /** Wrapper so specs can spy on the download without mocking ES module exports. */
+  protected download(name: string, text: string): void {
+    downloadText(name, text);
   }
 
   openOrganizationDesigner(tenant?: Tenant): void {

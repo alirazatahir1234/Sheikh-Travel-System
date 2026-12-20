@@ -293,3 +293,153 @@ describe('TenantListComponent row menu (L1)', () => {
     expect(items).toEqual(['View details', 'Organization Structure', 'Manage Users']);
   });
 });
+
+describe('TenantListComponent CSV export (L4)', () => {
+  let component: TenantListComponent;
+
+  function setupCsvComponent(manage = true, subscriptions = true): void {
+    const fixture = TestBed.configureTestingModule({
+      declarations: [TenantListComponent],
+      imports: [
+        NoopAnimationsModule, FormsModule, MatCardModule, MatCheckboxModule,
+        MatIconModule, MatMenuModule, MatPaginatorModule, MatTableModule
+      ],
+      schemas: [NO_ERRORS_SCHEMA],
+      providers: [
+        {
+          provide: PlatformService,
+          useValue: {
+            getTenants: () => of([]),
+            getTenantManagementStats: () => of(null),
+            getModules: () => of([])
+          }
+        },
+        {
+          provide: AuthService,
+          useValue: {
+            hasPermission: (p: string) =>
+              manage && (p === 'Platform.Tenants.Manage' ||
+                (subscriptions && p === 'Platform.Subscriptions.View'))
+          }
+        },
+        { provide: Router, useValue: { navigate: () => Promise.resolve(true) } },
+        { provide: UiToastService, useValue: { error: () => undefined, success: () => undefined, warning: () => undefined } },
+        { provide: SubscriptionApiService, useValue: { getPage: () => of({ rows: [] }) } },
+        { provide: CompanySwitchConfirmService, useValue: { openIn: () => Promise.resolve() } }
+      ]
+    }).createComponent(TenantListComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  }
+
+  beforeEach(() => setupCsvComponent());
+
+  it('neutralises formula injection in names', () => {
+    const rows = [
+      { id: 2, name: '=HYPERLINK("x")', slug: 'a', isActive: true, activeVehicleCount: 0, branchCount: 0, departmentCount: 0, roleCount: 0, createdAt: '', activeUserCount: 0 },
+      { id: 3, name: '+1 Cabs', slug: 'b', isActive: true, activeVehicleCount: 0, branchCount: 0, departmentCount: 0, roleCount: 0, createdAt: '', activeUserCount: 0 },
+      { id: 4, name: '@x', slug: 'c', isActive: true, activeVehicleCount: 0, branchCount: 0, departmentCount: 0, roleCount: 0, createdAt: '', activeUserCount: 0 },
+      { id: 5, name: '-A1', slug: 'd', isActive: true, activeVehicleCount: 0, branchCount: 0, departmentCount: 0, roleCount: 0, createdAt: '', activeUserCount: 0 }
+    ] as any[];
+    const csv = component.csvFor(rows);
+    expect(csv).toContain("'=HYPERLINK");
+    expect(csv).toContain("'+1 Cabs");
+    expect(csv).toContain("'@x");
+    expect(csv).toContain("'-A1");
+  });
+
+  it('quotes names with commas or double quotes', () => {
+    const rows = [
+      { id: 2, name: 'Acme, Inc.', slug: 'a', isActive: true, activeVehicleCount: 0, branchCount: 0, departmentCount: 0, roleCount: 0, createdAt: '', activeUserCount: 0 },
+      { id: 3, name: 'He said "hi"', slug: 'b', isActive: true, activeVehicleCount: 0, branchCount: 0, departmentCount: 0, roleCount: 0, createdAt: '', activeUserCount: 0 }
+    ] as any[];
+    const csv = component.csvFor(rows);
+    expect(csv).toContain('"Acme, Inc."');
+    expect(csv).toContain('"He said ""hi"""');
+  });
+
+  it('uses CRLF line endings', () => {
+    const rows = [
+      { id: 2, name: 'Test', slug: 'a', isActive: true, activeVehicleCount: 0, branchCount: 0, departmentCount: 0, roleCount: 0, createdAt: '', activeUserCount: 0 }
+    ] as any[];
+    const csv = component.csvFor(rows);
+    expect(csv).toContain('\r\n');
+    expect(csv.split('\r\n').length).toBe(2); // header + 1 row
+  });
+
+  it('includes Subscription column with Subscriptions view', () => {
+    setupCsvComponent(true, true);
+    const rows = [
+      { id: 2, name: 'Test', slug: 'a', isActive: true, activeVehicleCount: 0, branchCount: 0, departmentCount: 0, roleCount: 0, createdAt: '', activeUserCount: 0 }
+    ] as any[];
+    const csv = component.csvFor(rows);
+    const header = csv.split('\r\n')[0];
+    expect(header).toContain('Subscription');
+    expect(header).toContain('Status');
+  });
+
+  it('omits Subscription column without Subscriptions view', () => {
+    setupCsvComponent(true, false);
+    const rows = [
+      { id: 2, name: 'Test', slug: 'a', isActive: true, activeVehicleCount: 0, branchCount: 0, departmentCount: 0, roleCount: 0, createdAt: '', activeUserCount: 0 }
+    ] as any[];
+    const csv = component.csvFor(rows);
+    const header = csv.split('\r\n')[0];
+    expect(header).not.toContain('Subscription');
+    expect(header).toContain('Status');
+  });
+
+  it('shows "Switched off" for inactive companies', () => {
+    const rows = [
+      { id: 2, name: 'Off Co', slug: 'a', isActive: false, activeVehicleCount: 0, branchCount: 0, departmentCount: 0, roleCount: 0, createdAt: '', activeUserCount: 0 }
+    ] as any[];
+    const csv = component.csvFor(rows);
+    expect(csv).toContain('Switched off');
+  });
+
+  it('shows "No subscription" when subscriptionStatus is empty', () => {
+    setupCsvComponent(true, true);
+    const rows = [
+      { id: 2, name: 'Test', slug: 'a', isActive: true, subscriptionStatus: null, activeVehicleCount: 0, branchCount: 0, departmentCount: 0, roleCount: 0, createdAt: '', activeUserCount: 0 }
+    ] as any[];
+    const csv = component.csvFor(rows);
+    expect(csv).toContain('No subscription');
+    expect(csv).not.toContain('Pending');
+  });
+
+  it('writes usage cells as bare numbers and null as empty', () => {
+    const rows = [
+      { id: 2, name: 'Test', slug: 'a', isActive: true, unitsInUse: 12, licensedUnits: 20, activeVehicleCount: 10, branchCount: 0, departmentCount: 0, roleCount: 0, createdAt: '', activeUserCount: 0 },
+      { id: 3, name: 'NoSub', slug: 'b', isActive: true, unitsInUse: 5, licensedUnits: null, activeVehicleCount: 5, branchCount: 0, departmentCount: 0, roleCount: 0, createdAt: '', activeUserCount: 0 }
+    ] as any[];
+    const csv = component.csvFor(rows);
+    const lines = csv.split('\r\n');
+    // Numbers should appear unquoted
+    expect(lines[1]).toContain(',12,');
+    expect(lines[1]).toContain(',20,');
+    // Null licensedUnits becomes empty cell
+    expect(lines[2]).toContain(',,');
+  });
+
+  it('builds the file name from local date parts', () => {
+    expect(component.exportFileName(new Date(2026, 11, 20, 2, 0))).toBe('companies-2026-12-20.csv');
+    expect(component.exportFileName(new Date(2026, 0, 5))).toBe('companies-2026-01-05.csv');
+  });
+
+  it('shows a warning and does not download when there are no rows', () => {
+    const warnSpy = spyOn(component['toast'], 'warning');
+    const downloadSpy = spyOn(component as any, 'download');
+    component.exportCsv();
+    expect(warnSpy).toHaveBeenCalledWith('No companies to export.');
+    expect(downloadSpy).not.toHaveBeenCalled();
+  });
+
+  it('uses planFor(t).label for the Plan column', () => {
+    const rows = [
+      { id: 2, name: 'Test', slug: 'a', isActive: true, subscriptionPlan: 'some-enterprise-v2', activeVehicleCount: 0, branchCount: 0, departmentCount: 0, roleCount: 0, createdAt: '', activeUserCount: 0 }
+    ] as any[];
+    const csv = component.csvFor(rows);
+    expect(csv).toContain('Enterprise');
+    expect(csv).not.toContain('some-enterprise-v2');
+  });
+});
