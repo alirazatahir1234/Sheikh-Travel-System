@@ -17,6 +17,22 @@ public sealed partial class SubscriptionRepository
         using var connection = Open();
         using var tx = connection.BeginTransaction();
 
+        await InitialiseOnConnectionAsync(connection, tx, tenantId, setup, actor, utcNow, ct);
+        tx.Commit();
+
+        return await LoadStateAsync(connection, null, tenantId, false, utcNow, ct)
+               ?? throw new NotFoundException("Subscription", tenantId);
+    }
+
+    /// <summary>
+    /// Core subscription setup on an open connection and transaction. Used by both InitialiseAsync
+    /// (Lazy path, its own transaction) and the provisioning service (shared transaction with the
+    /// company, admin, legacy row, etc.).
+    /// </summary>
+    internal async Task InitialiseOnConnectionAsync(
+        System.Data.IDbConnection connection, System.Data.IDbTransaction tx,
+        int tenantId, SubscriptionSetup setup, SubscriptionActor actor, DateTimeOffset utcNow, CancellationToken ct)
+    {
         var tenant = await connection.QuerySingleOrDefaultAsync<TenantSetupRow>(new CommandDefinition("""
             SELECT t.Id, t.SubscriptionPlan AS TenantPlan, b.TimeZone, b.CurrencyCode AS BrandCurrency, b.Country,
                    s.Id AS SubscriptionId, s.PlanVersionId, s.Status AS LegacyStatus, s.SubscriptionCode, s.PlanName,
@@ -29,12 +45,7 @@ public sealed partial class SubscriptionRepository
             ?? throw new NotFoundException("Company", tenantId);
 
         if (tenant.PlanVersionId is not null)
-        {
-            // Someone else initialised it in the meantime.
-            tx.Commit();
-            return await LoadStateAsync(connection, null, tenantId, false, utcNow, ct)
-                   ?? throw new NotFoundException("Subscription", tenantId);
-        }
+            return; // Someone else initialised it in the meantime.
 
         var planCode = SubscriptionPlanCatalog.ToSubscriptionCode(
             setup.PlanCode ?? tenant.SubscriptionCode ?? tenant.PlanName ?? tenant.TenantPlan);
@@ -144,10 +155,6 @@ public sealed partial class SubscriptionRepository
 
         await EnqueueAsync(connection, tx, tenantId, SubscriptionOutboxTypes.EntitlementsChanged,
             new { tenantId, status = status.ToString(), previousStatus = status.ToString(), syncModules = true }, ct);
-        tx.Commit();
-
-        return await LoadStateAsync(connection, null, tenantId, false, utcNow, ct)
-               ?? throw new NotFoundException("Subscription", tenantId);
     }
 
     private sealed class TenantSetupRow

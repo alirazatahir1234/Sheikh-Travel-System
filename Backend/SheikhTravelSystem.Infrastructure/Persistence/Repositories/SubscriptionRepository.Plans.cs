@@ -83,7 +83,7 @@ public sealed partial class SubscriptionRepository
         return row is null ? null : ToInfo(row);
     }
 
-    private static async Task<PlanVersionInfo?> LoadPublishedVersionAsync(
+    internal static async Task<PlanVersionInfo?> LoadPublishedVersionAsync(
         IDbConnection connection, IDbTransaction? tx, string planCode, string? currencyCode, CancellationToken ct)
     {
         var row = await connection.QueryFirstOrDefaultAsync<PlanVersionRow>(new CommandDefinition(

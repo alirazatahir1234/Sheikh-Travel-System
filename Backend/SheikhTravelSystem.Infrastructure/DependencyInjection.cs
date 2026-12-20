@@ -462,8 +462,9 @@ public static class DependencyInjection
         // engine or by an audited platform command. Replaces the daily billing job.
         services.Configure<SheikhTravelSystem.Application.Features.Subscriptions.SubscriptionManagementOptions>(
             configuration.GetSection(SheikhTravelSystem.Application.Features.Subscriptions.SubscriptionManagementOptions.Section));
-        services.AddScoped<SheikhTravelSystem.Application.Features.Subscriptions.ISubscriptionRepository,
-            SheikhTravelSystem.Infrastructure.Persistence.Repositories.SubscriptionRepository>();
+        services.AddScoped<SheikhTravelSystem.Infrastructure.Persistence.Repositories.SubscriptionRepository>();
+        services.AddScoped<SheikhTravelSystem.Application.Features.Subscriptions.ISubscriptionRepository>(
+            sp => sp.GetRequiredService<SheikhTravelSystem.Infrastructure.Persistence.Repositories.SubscriptionRepository>());
         services.AddScoped<SheikhTravelSystem.Application.Features.Subscriptions.IEntitlementService,
             SheikhTravelSystem.Infrastructure.Services.Subscriptions.EntitlementService>();
         services.AddScoped<SheikhTravelSystem.Application.Features.Subscriptions.ISubscriptionModuleSync,

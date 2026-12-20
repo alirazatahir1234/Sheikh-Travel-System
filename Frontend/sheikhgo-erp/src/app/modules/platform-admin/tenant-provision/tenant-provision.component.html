@@ -359,6 +359,9 @@
           <div class="stb-field">
             <label for="admin-email">Email Address <span class="req" aria-hidden="true">*</span></label>
             <input id="admin-email" class="stb-input" type="email" formControlName="adminEmail" />
+            @if (form.get('admin.adminEmail')?.hasError('takenEmail')) {
+              <span class="field-error">This email address is already in use.</span>
+            }
           </div>
         </div>
         <fieldset class="admin-access">

@@ -117,6 +117,8 @@ export class TenantProvisionComponent implements OnInit {
   readonly internalNotesMax = COMPANY_INTERNAL_NOTES_MAX;
   /** The last slug the API reported as in use; the slug field is invalid while it still holds it. */
   private takenSlug: string | null = null;
+  /** The last email the API reported as already in use (cross-company). */
+  private takenEmail: string | null = null;
   private readonly slugChecks = new Subject<string>();
 
   readonly planTiers = TENANT_PLAN_TIERS;
@@ -197,7 +199,11 @@ export class TenantProvisionComponent implements OnInit {
       }),
       admin: this.fb.group({
         adminFullName: ['', Validators.required],
-        adminEmail: ['', [Validators.required, Validators.email]],
+        adminEmail: ['', [
+          Validators.required, Validators.email,
+          (control: AbstractControl): ValidationErrors | null =>
+            this.takenEmail !== null && control.value === this.takenEmail ? { takenEmail: true } : null
+        ]],
         adminMobile: [''],
         adminAccess: ['invitation' as AdminAccess],
         // Only asked for when the operator sets a temporary password; switched on by adminAccess below.
@@ -659,8 +665,21 @@ export class TenantProvisionComponent implements OnInit {
           : 'Company provisioned successfully.');
         void this.router.navigate(['/platform/tenants']);
       },
-      error: (err: unknown) => {
+      error: (err: any) => {
         this.saving = false;
+        const code = err?.error?.code;
+        if (code === 'tenant_slug_taken') {
+          this.takenSlug = this.form.get('profile.slug')?.value;
+          this.form.get('profile.slug')?.updateValueAndValidity();
+          this.scrollToFirstInvalid();
+          return;
+        }
+        if (code === 'admin_email_taken') {
+          this.takenEmail = this.form.get('admin.adminEmail')?.value;
+          this.form.get('admin.adminEmail')?.updateValueAndValidity();
+          this.scrollToFirstInvalid();
+          return;
+        }
         this.toast.error(apiErrorMessage(err, 'Provisioning failed.'));
       }
     });

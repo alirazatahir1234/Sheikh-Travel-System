@@ -38,6 +38,14 @@ public interface IUserRepository
         int tenantId,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Cross-company email check: returns true when any user (including deleted) has this email.
+    /// Matches the global UQ_Users_Email constraint. Called only from TenantsManage handlers.
+    /// </summary>
+    Task<bool> EmailExistsInAnyCompanyAsync(
+        string email,
+        CancellationToken cancellationToken = default);
+
     Task<bool> EmailExistsForOtherAsync(
         string email,
         int excludeUserId,

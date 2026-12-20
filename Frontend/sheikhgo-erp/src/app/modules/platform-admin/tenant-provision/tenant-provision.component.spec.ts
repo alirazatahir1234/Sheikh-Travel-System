@@ -782,4 +782,47 @@ describe('TenantProvisionComponent', () => {
       expect(text('#slug-taken')).toContain('Already taken by another company');
     }));
   });
+
+  describe('conflict error handling', () => {
+    it('marks the slug field when the server returns tenant_slug_taken', fakeAsync(() => {
+      setup(workingLookup());
+      provisionTenant.and.returnValue(throwError(() => ({
+        error: { code: 'tenant_slug_taken', message: 'Tenant slug already exists.' }
+      })));
+
+      component.profileGroup.get('slug')!.setValue('existing-slug');
+      component.submit();
+      tick();
+      fixture.detectChanges();
+
+      expect(component.profileGroup.get('slug')!.hasError('taken')).toBeTrue();
+    }));
+
+    it('marks the email field when the server returns admin_email_taken', fakeAsync(() => {
+      setup(workingLookup());
+      provisionTenant.and.returnValue(throwError(() => ({
+        error: { code: 'admin_email_taken', message: 'This email address is already in use.' }
+      })));
+
+      component.adminGroup.get('adminEmail')!.setValue('taken@test.example');
+      component.submit();
+      tick();
+      fixture.detectChanges();
+
+      expect(component.adminGroup.get('adminEmail')!.hasError('takenEmail')).toBeTrue();
+    }));
+
+    it('shows a toast for other errors', fakeAsync(() => {
+      setup(workingLookup());
+      provisionTenant.and.returnValue(throwError(() => ({
+        error: { message: 'Something went wrong' }
+      })));
+
+      component.submit();
+      tick();
+      fixture.detectChanges();
+
+      expect(toast.error).toHaveBeenCalled();
+    }));
+  });
 });

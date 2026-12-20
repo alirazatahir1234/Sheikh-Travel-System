@@ -281,6 +281,22 @@ public sealed class UserRepository(IDbConnectionFactory dbFactory) : IUserReposi
                 cancellationToken: cancellationToken));
     }
 
+    /// <inheritdoc />
+    public async Task<bool> EmailExistsInAnyCompanyAsync(
+        string email,
+        CancellationToken cancellationToken = default)
+    {
+        // Cross-company: matches the global UQ_Users_Email constraint, which covers all rows
+        // including deleted ones. This is intentional — a duplicate email would violate the
+        // constraint regardless of company or deletion state.
+        using var connection = dbFactory.CreateConnection();
+        return await connection.ExecuteScalarAsync<bool>(
+            new CommandDefinition(
+                "SELECT CASE WHEN EXISTS(SELECT 1 FROM Users WHERE Email = @Email) THEN 1 ELSE 0 END",
+                new { Email = email },
+                cancellationToken: cancellationToken));
+    }
+
     public async Task<bool> EmailExistsInTenantAsync(
         string email,
         int tenantId,
