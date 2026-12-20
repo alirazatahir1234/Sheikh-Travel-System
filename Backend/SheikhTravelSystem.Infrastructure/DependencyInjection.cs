@@ -132,6 +132,16 @@ public static class DependencyInjection
         services.AddScoped<SheikhTravelSystem.Application.Features.GpsTracking.SimAlerts.IGpsSimAlertService,
             SheikhTravelSystem.Infrastructure.Services.Gps.GpsSimAlertService>();
         services.AddHostedService<SheikhTravelSystem.Infrastructure.Services.Gps.GpsSimAlertQueueWorkerHostedService>();
+
+        // Phase 1 SMS gateway: provider-agnostic dispatcher + adapters. Adapters own payload & signature.
+        services.AddScoped<SheikhTravelSystem.Application.Features.GpsTracking.SimAlerts.Sms.ISmsGatewayAdapter,
+            SheikhTravelSystem.Infrastructure.Services.Gps.SimAlertSms.ConsoleSmsAdapter>();
+        services.AddScoped<SheikhTravelSystem.Application.Features.GpsTracking.SimAlerts.Sms.ISmsGatewayAdapter,
+            SheikhTravelSystem.Infrastructure.Services.Gps.SimAlertSms.BizSmsAdapter>();
+        services.AddScoped<SheikhTravelSystem.Application.Features.GpsTracking.SimAlerts.Sms.ISmsGatewayDispatcher,
+            SheikhTravelSystem.Infrastructure.Services.Gps.SimAlertSms.SmsGatewayDispatcher>();
+        services.AddHttpClient(SheikhTravelSystem.Infrastructure.Services.Gps.SimAlertSms.BizSmsAdapter.HttpClientName,
+            c => c.Timeout = TimeSpan.FromSeconds(20));
         services.AddScoped<SheikhTravelSystem.Application.Features.GpsTracking.Services.IGeofenceAlertNotifier,
             SheikhTravelSystem.Infrastructure.Services.Gps.GeofenceAlertNotifier>();
         services.AddScoped<SheikhTravelSystem.Application.Features.Drivers.Services.IDriverTelematicsEnforcementService,

@@ -7,6 +7,7 @@ using SheikhTravelSystem.API.Authorization;
 using SheikhTravelSystem.Application.Common;
 using SheikhTravelSystem.Application.Common.Interfaces;
 using SheikhTravelSystem.Application.Features.GpsTracking.SimAlerts;
+using SheikhTravelSystem.Application.Features.GpsTracking.SimAlerts.Sms;
 
 namespace SheikhTravelSystem.API.Controllers;
 
@@ -221,5 +222,100 @@ public sealed class GpsSimAlertsController : BaseApiController
             SourceType: "TraccarWebhook"), ct);
 
         return Ok(new { accepted = true, dispatched });
+    }
+
+    // ── SMS Delivery-Receipt (DLR) webhook ──────────────────────────────────
+    // Provider pushes here after its carrier network confirms delivery / failure.
+    // Only the DLR authoritatively moves a queue row from Sent → Delivered | Failed.
+    // The adapter owns signature verification and payload parsing — the controller is thin.
+    [AllowAnonymous]
+    [HttpPost("webhooks/sms-dlr/{providerKey}")]
+    public async Task<IActionResult> ReceiveSmsDlr(
+        string providerKey,
+        [FromServices] ISmsGatewayDispatcher dispatcher,
+        [FromServices] IDbConnectionFactory dbFactory,
+        CancellationToken ct)
+    {
+        var adapter = dispatcher.GetAdapter(providerKey);
+        if (adapter is null)
+            return NotFound(new { message = $"No SMS adapter registered for provider '{providerKey}'." });
+
+        // Materialize the request into a provider-agnostic input for the Application layer.
+        string? rawBody = null;
+        if (Request.ContentLength is > 0)
+        {
+            Request.EnableBuffering();
+            using var reader = new System.IO.StreamReader(Request.Body, leaveOpen: true);
+            rawBody = await reader.ReadToEndAsync(ct);
+            Request.Body.Position = 0;
+        }
+        var headers = Request.Headers.ToDictionary(
+            kv => kv.Key,
+            kv => kv.Value.ToString(),
+            StringComparer.OrdinalIgnoreCase);
+        var query = Request.Query.ToDictionary(
+            kv => kv.Key,
+            kv => kv.Value.ToString(),
+            StringComparer.OrdinalIgnoreCase);
+        var dlrInput = new SmsDlrInput(headers, query, rawBody, Request.ContentType);
+
+        bool signatureOk;
+        try
+        {
+            signatureOk = await adapter.VerifyDlrSignatureAsync(dlrInput, ct);
+        }
+        catch (NotImplementedException ex)
+        {
+            // Adapter is deliberately refusing to accept DLRs until its spec is confirmed.
+            // Returning 501 (not 200) so the provider retries, and we don't silently drop DLR traffic.
+            return StatusCode(StatusCodes.Status501NotImplemented, new { message = ex.Message });
+        }
+
+        if (!signatureOk)
+            return Unauthorized(new { message = "DLR signature verification failed." });
+
+        SmsDlrPayload? payload;
+        try
+        {
+            payload = await adapter.ParseDlrAsync(dlrInput, ct);
+        }
+        catch (NotImplementedException ex)
+        {
+            return StatusCode(StatusCodes.Status501NotImplemented, new { message = ex.Message });
+        }
+
+        if (payload is null || string.IsNullOrWhiteSpace(payload.ProviderMessageId))
+            return BadRequest(new { message = "DLR payload missing provider message id." });
+
+        var terminalStatus = payload.DeliveryStatus switch
+        {
+            "Delivered" => "Delivered",
+            "Failed" or "Expired" => "Failed",
+            _ => null
+        };
+        if (terminalStatus is null)
+            return BadRequest(new { message = $"Unknown DLR status '{payload.DeliveryStatus}'." });
+
+        using var conn = dbFactory.CreateConnection();
+        // Match on (ProviderName, ProviderMessageId) so one provider cannot deliver a DLR
+        // for a message id that belongs to another provider's namespace.
+        var affected = await conn.ExecuteAsync(new CommandDefinition("""
+            UPDATE GpsAlerts.NotificationQueue
+            SET Status = @FinalStatus,
+                ProcessedAtUtc = SYSUTCDATETIME(),
+                LastError = @Err
+            WHERE ProviderMessageId = @ProviderMessageId
+              AND ProviderName = @ProviderName
+              AND Status IN (N'Sent', N'Processing', N'RetryScheduled');
+            """,
+            new
+            {
+                FinalStatus = terminalStatus,
+                payload.ProviderMessageId,
+                ProviderName = adapter.ProviderKey,
+                Err = terminalStatus == "Failed" ? payload.FailReason : null
+            }, cancellationToken: ct));
+
+        return Ok(new { accepted = true, updated = affected, status = terminalStatus });
     }
 }

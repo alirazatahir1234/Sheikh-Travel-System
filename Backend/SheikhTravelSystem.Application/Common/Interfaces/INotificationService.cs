@@ -39,7 +39,14 @@ public record ChannelSendRequest(
     // 4+ = critical. The SMS sender never caps these and asks the gateway to send them first.
     int? Priority = null);
 
-public record ChannelSendResult(bool Success, string Status, string? Response, string? Provider = null);
+public record ChannelSendResult(
+    bool Success,
+    string Status,
+    string? Response,
+    string? Provider = null,
+    // Carrier/aggregator message id, set when the provider accepted the message and will DLR later.
+    // Dispatchers should store this on the queue row so a later DLR webhook can match it.
+    string? ProviderMessageId = null);
 
 public interface INotificationChannelSender
 {

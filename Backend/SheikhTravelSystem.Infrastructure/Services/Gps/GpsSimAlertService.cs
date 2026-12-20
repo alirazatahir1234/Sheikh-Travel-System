@@ -8,6 +8,7 @@ using SheikhTravelSystem.Application.Common.Exceptions;
 using SheikhTravelSystem.Application.Common.Interfaces;
 using SheikhTravelSystem.Application.Features.GpsTracking.Services;
 using SheikhTravelSystem.Application.Features.GpsTracking.SimAlerts;
+using SheikhTravelSystem.Application.Features.GpsTracking.SimAlerts.Sms;
 using SheikhTravelSystem.Application.Features.Notifications;
 namespace SheikhTravelSystem.Infrastructure.Services.Gps;
 
@@ -16,7 +17,8 @@ public sealed class GpsSimAlertService(
     IGpsTransportRouter transportRouter,
     IEnumerable<INotificationChannelSender> channelSenders,
     IMemoryCache memoryCache,
-    ILogger<GpsSimAlertService> logger) : IGpsSimAlertService
+    ILogger<GpsSimAlertService> logger,
+    ISmsGatewayDispatcher? smsDispatcher = null) : IGpsSimAlertService
 {
     private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
 
@@ -1322,6 +1324,7 @@ public sealed class GpsSimAlertService(
             var status = "Failed";
             string? provider = null;
             string? providerRef = null;
+            string? providerMessageId = null;
             string? responseText = null;
             var unconfigured = false;
 
@@ -1329,7 +1332,28 @@ public sealed class GpsSimAlertService(
             {
                 if (string.Equals(item.DeliveryChannel, "ServerSms", StringComparison.OrdinalIgnoreCase))
                 {
-                    if (smsSender is null)
+                    if (smsDispatcher is not null)
+                    {
+                        // Phase 1 path: provider adapters; "Accepted by gateway" becomes Sent, not Delivered.
+                        // A later DLR webhook moves Sent → Delivered | Failed.
+                        var smsRes = await smsDispatcher.SendAsync(new SmsSendRequest(
+                            QueueId: item.Id,
+                            TenantId: item.TenantId,
+                            ToPhone: item.RecipientPhone,
+                            Body: string.IsNullOrWhiteSpace(item.RenderedMessage)
+                                ? item.RenderedTitle
+                                : $"{item.RenderedTitle}\n{item.RenderedMessage}",
+                            SenderId: null,
+                            Priority: item.Priority), ct);
+
+                        success = smsRes.Accepted;
+                        status = smsRes.Accepted ? "Sent" : smsRes.Status;
+                        provider = smsRes.ProviderMessageId is not null ? "SmsGateway" : "SmsGateway";
+                        providerMessageId = smsRes.ProviderMessageId;
+                        responseText = smsRes.RawResponse ?? smsRes.FailReason;
+                        unconfigured = string.Equals(smsRes.Status, "Unconfigured", StringComparison.OrdinalIgnoreCase);
+                    }
+                    else if (smsSender is null)
                     {
                         unconfigured = true;
                         status = "Unconfigured";
@@ -1337,6 +1361,7 @@ public sealed class GpsSimAlertService(
                     }
                     else
                     {
+                        // Legacy generic HTTP sender. Treats res.Success as accepted-not-delivered.
                         var res = await smsSender.SendAsync(new ChannelSendRequest(
                             NotificationId: (int)Math.Clamp(item.Id, 1, int.MaxValue),
                             UserId: null,
@@ -1354,6 +1379,7 @@ public sealed class GpsSimAlertService(
                         // Gateway accepted the SMS; carrier → handset delivery is not observed here.
                         status = res.Success ? "DeliveryUnknown" : res.Status;
                         provider = res.Provider ?? "SmsGateway";
+                        providerMessageId = res.ProviderMessageId;
                         responseText = res.Response;
                         unconfigured = string.Equals(res.Status, "Unconfigured", StringComparison.OrdinalIgnoreCase);
                     }
@@ -1378,11 +1404,28 @@ public sealed class GpsSimAlertService(
 
             if (success)
             {
+                // "Sent" means the gateway accepted the message; a later DLR will move it to Delivered.
+                // "Delivered" is written only when the status came from an adapter path that confirms delivery
+                // synchronously (e.g. voice-call "Sent" path or an SMS provider that is DLR-free).
+                var finalStatus = string.Equals(status, "Delivered", StringComparison.OrdinalIgnoreCase)
+                    ? "Delivered"
+                    : "Sent";
                 await conn.ExecuteAsync(new CommandDefinition("""
                     UPDATE GpsAlerts.NotificationQueue
-                    SET Status = N'Delivered', ProcessedAtUtc = SYSUTCDATETIME(), LastError = NULL
+                    SET Status = @FinalStatus,
+                        ProcessedAtUtc = SYSUTCDATETIME(),
+                        SentAtUtc = SYSUTCDATETIME(),
+                        ProviderMessageId = COALESCE(@ProviderMessageId, ProviderMessageId),
+                        ProviderName = COALESCE(@ProviderName, ProviderName),
+                        LastError = NULL
                     WHERE Id = @Id;
-                    """, new { item.Id }, cancellationToken: ct));
+                    """, new
+                    {
+                        item.Id,
+                        FinalStatus = finalStatus,
+                        ProviderMessageId = providerMessageId,
+                        ProviderName = provider
+                    }, cancellationToken: ct));
             }
             else if (unconfigured || item.AttemptCount >= item.MaxAttempts)
             {
