@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '../../../core/services/auth.service';
+import { TenantContextService } from '../../../core/services/tenant-context.service';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
 import {
   CustomerAlertContact,
@@ -37,6 +38,7 @@ const REPLY_CLOCK_SLACK_MS = 10000;
 export class GpsSimAlertManagementComponent implements OnInit {
   private readonly api = inject(GpsSimAlertsService);
   private readonly auth = inject(AuthService);
+  private readonly tenantContext = inject(TenantContextService);
   private readonly toast = inject(UiToastService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -145,6 +147,18 @@ export class GpsSimAlertManagementComponent implements OnInit {
     this.canSendCommands = this.auth.hasPermission('Gps.CommandSend');
     this.destroyRef.onDestroy(() => this.stopRepliesPolling());
     this.refreshAll();
+
+    // SG-06: switching the active company must refresh this screen so it does not keep
+    // showing the previous company's dashboard, rules, contacts, logs or capabilities.
+    // AuthInterceptor already cancels in-flight requests on companyChanged$, so we only
+    // need to re-trigger the loads.
+    this.tenantContext.companyChanged$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.canManageDevices = this.auth.hasPermission('Gps.DeviceManage');
+        this.canSendCommands = this.auth.hasPermission('Gps.CommandSend');
+        this.refreshAll();
+      });
   }
 
   refreshAll(): void {
