@@ -8,10 +8,14 @@ public class SwitchableTenantStatusTests
     [Theory]
     [InlineData(true, "Active", "Active", SwitchableTenantStatus.Active)]
     [InlineData(true, "Active", "PastDue", SwitchableTenantStatus.Active)]
-    [InlineData(true, "Suspended", "Active", SwitchableTenantStatus.Suspended)]
+    // Tenants.Status 'Suspended' is the stored word for a switched-off company, not billing.
+    [InlineData(true, "Suspended", "Active", SwitchableTenantStatus.Active)]
     [InlineData(true, "Active", "Suspended", SwitchableTenantStatus.Suspended)]
-    [InlineData(false, "Active", "Suspended", SwitchableTenantStatus.Suspended)]
-    [InlineData(false, "Active", "Expired", SwitchableTenantStatus.Expired)]
+    // Switched off wins over billing states: users hit the 403 first.
+    [InlineData(false, "Active", "Suspended", SwitchableTenantStatus.Deactivated)]
+    [InlineData(false, "Active", "Expired", SwitchableTenantStatus.Deactivated)]
+    [InlineData(false, "Suspended", "Active", SwitchableTenantStatus.Deactivated)]
+    [InlineData(true, "Active", "Expired", SwitchableTenantStatus.Expired)]
     [InlineData(true, "Expired", "Active", SwitchableTenantStatus.Expired)]
     [InlineData(false, "Active", "Active", SwitchableTenantStatus.Deactivated)]
     [InlineData(false, null, null, SwitchableTenantStatus.Deactivated)]
@@ -27,8 +31,8 @@ public class SwitchableTenantStatusTests
     {
         var statuses = new[]
         {
-            SwitchableTenantStatus.Resolve(false, "Suspended", "Suspended"),
-            SwitchableTenantStatus.Resolve(false, "Active", "Expired"),
+            SwitchableTenantStatus.Resolve(true, "Active", "Suspended"),
+            SwitchableTenantStatus.Resolve(true, "Active", "Expired"),
             SwitchableTenantStatus.Resolve(false, "Active", "Active"),
             SwitchableTenantStatus.Resolve(true, "Active", "Active"),
         };

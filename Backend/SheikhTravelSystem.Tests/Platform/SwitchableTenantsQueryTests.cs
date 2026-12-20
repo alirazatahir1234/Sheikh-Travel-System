@@ -16,9 +16,11 @@ public class SwitchableTenantsQueryTests
             .ReturnsAsync(
             [
                 new SwitchableTenantRow(1, "Active Co", "active", "A1", true, "Active", "Active"),
-                new SwitchableTenantRow(2, "Suspended Co", "susp", "S1", false, "Suspended", "Suspended"),
-                new SwitchableTenantRow(3, "Expired Co", "exp", "E1", false, "Active", "Expired"),
+                new SwitchableTenantRow(2, "Suspended Co", "susp", "S1", true, "Suspended", "Suspended"),
+                new SwitchableTenantRow(3, "Expired Co", "exp", "E1", true, "Active", "Expired"),
                 new SwitchableTenantRow(4, "Deactivated Co", "dea", "D1", false, "Active", "Active"),
+                // Switched off by staff: IsActive = 0 and the stored word 'Suspended', subscription fine.
+                new SwitchableTenantRow(5, "Switched Off Co", "off", "O1", false, "Suspended", "Active"),
             ]);
 
         var handler = new GetSwitchableTenantsQueryHandler(repo.Object);
@@ -26,7 +28,7 @@ public class SwitchableTenantsQueryTests
 
         result.Success.Should().BeTrue();
         result.Data.Should().NotBeNull();
-        result.Data!.Should().HaveCount(4);
+        result.Data!.Should().HaveCount(5);
 
         result.Data.Should().Contain(t =>
             t.Name == "Suspended Co" && t.Status == SwitchableTenantStatus.Suspended);
@@ -36,5 +38,7 @@ public class SwitchableTenantsQueryTests
             t.Name == "Deactivated Co" && t.Status == SwitchableTenantStatus.Deactivated);
         result.Data.Should().Contain(t =>
             t.Name == "Active Co" && t.Status == SwitchableTenantStatus.Active);
+        result.Data.Should().Contain(t =>
+            t.Name == "Switched Off Co" && t.Status == SwitchableTenantStatus.Deactivated);
     }
 }

@@ -14,6 +14,10 @@ public static class SubscriptionLoginGate
 {
     public const string CodeTenantDeactivated = "tenant_deactivated";
 
+    /// <summary>What a user of a company switched off by SheikhGo staff (Tenants.IsActive = 0) reads.</summary>
+    public const string SwitchedOffMessage =
+        "This company has been switched off by SheikhGo. Contact SheikhGo support to switch it back on.";
+
     /// <summary>Null = may sign in. Otherwise the message and machine code to answer with.</summary>
     public static async Task<(string Message, string Code)?> CheckAsync(
         IPlatformRepository platformRepository,
@@ -28,7 +32,7 @@ public static class SubscriptionLoginGate
 
         var gate = await platformRepository.GetTenantSubscriptionAccessAsync(tenantId, ct);
         if (gate is { TenantIsActive: false })
-            return ("This company account is deactivated. Contact SheikhGo billing to restore access.", CodeTenantDeactivated);
+            return (SwitchedOffMessage, CodeTenantDeactivated);
 
         Entitlements entitlement;
         try

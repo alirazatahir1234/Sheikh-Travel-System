@@ -422,7 +422,7 @@
   "fleet": "Fleet",
   "filter3": "Filter ({p0})",
   "@filter3": { "placeholders": { "p0": {} } },
-  "inactive2": " · inactive",
+  "inactive2": " · switched off",
   "disconnected": "disconnected",
   "noSyncYet": "no sync yet",
   "sAgo": "{p0}s ago",

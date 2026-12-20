@@ -200,6 +200,8 @@ public class DriverLoginCommandHandlerTests
 
         result.Success.Should().BeFalse();
         result.Code.Should().Be(SubscriptionLoginGate.CodeTenantDeactivated);
+        result.Message.Should().Be(SubscriptionLoginGate.SwitchedOffMessage);
+        result.Message.Should().NotContainEquivalentOf("billing");
     }
 
     [Fact]

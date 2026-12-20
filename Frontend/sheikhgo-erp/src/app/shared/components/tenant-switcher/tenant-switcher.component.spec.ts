@@ -44,4 +44,15 @@ describe('TenantSwitcherComponent', () => {
     expect(component.tenants.map(t => t.id)).toEqual([2]);
     expect(component.label).toBe('Pick a company');
   });
+
+  it('shows a switched-off company as "Switched off", billing states by their chip labels, Active as the plain name', () => {
+    const component = create(jasmine.createSpy().and.returnValue(of([])));
+    const label = (status: string) => component.optionLabel({ ...tenant, status } as SwitchableTenant);
+
+    expect(label('Deactivated')).toBe('Acme Fleet — Switched off');
+    expect(label('Suspended')).toBe('Acme Fleet — Suspended');
+    expect(label('Expired')).toBe('Acme Fleet — Expired');
+    expect(label('Active')).toBe('Acme Fleet');
+    expect(label('SomethingNew')).toBe('Acme Fleet — SomethingNew');
+  });
 });

@@ -2425,7 +2425,7 @@ abstract class AppLocalizations {
   /// No description provided for @inactive2.
   ///
   /// In en, this message translates to:
-  /// **' · inactive'**
+  /// **' · switched off'**
   String get inactive2;
 
   /// No description provided for @disconnected.

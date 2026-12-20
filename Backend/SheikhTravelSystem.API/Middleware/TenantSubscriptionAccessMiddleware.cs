@@ -56,7 +56,7 @@ public sealed class TenantSubscriptionAccessMiddleware(RequestDelegate next)
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
             await context.Response.WriteAsJsonAsync(new
             {
-                message = "This company account is deactivated. Contact SheikhGo billing to restore access.",
+                message = SubscriptionLoginGate.SwitchedOffMessage,
                 code = CodeTenantDeactivated
             });
             return;

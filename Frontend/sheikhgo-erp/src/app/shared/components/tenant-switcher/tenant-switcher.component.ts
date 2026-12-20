@@ -3,8 +3,16 @@ import { Subject, takeUntil } from 'rxjs';
 import { PlatformService } from '../../../core/services/platform.service';
 import { TenantContextService } from '../../../core/services/tenant-context.service';
 import { SwitchableTenant } from '../../../core/models/platform.model';
+import { STATUS_TOKENS } from '../../../core/subscription/subscription.util';
 
 const ALL_VALUE = '__all__';
+
+/** Switcher words for the wire status: "Switched off" is the Health column's word, billing states use the chip labels. */
+const STATUS_LABELS: Record<string, string> = {
+  Deactivated: 'Switched off',
+  Suspended: STATUS_TOKENS.Suspended.label,
+  Expired: STATUS_TOKENS.Expired.label
+};
 
 @Component({
   standalone: false,
@@ -74,7 +82,7 @@ export class TenantSwitcherComponent implements OnInit, OnDestroy {
   optionLabel(tenant: SwitchableTenant): string {
     const base = tenant.name;
     if (!tenant.status || tenant.status === 'Active') return base;
-    return `${base} — ${tenant.status}`;
+    return `${base} — ${STATUS_LABELS[tenant.status] ?? tenant.status}`;
   }
 
   private loadTenants(): void {

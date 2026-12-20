@@ -1282,7 +1282,7 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get inactive2 => ' · inactive';
+  String get inactive2 => ' · تم إيقافها';
 
   @override
   String get disconnected => 'disconnected';

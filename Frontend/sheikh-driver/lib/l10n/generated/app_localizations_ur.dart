@@ -1281,7 +1281,7 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
-  String get inactive2 => ' · غیر فعال';
+  String get inactive2 => ' · بند کر دی گئی';
 
   @override
   String get disconnected => 'منقطع';

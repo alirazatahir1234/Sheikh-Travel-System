@@ -3,6 +3,13 @@ import { currencyLabel } from '../utils/currency-label';
 
 export type SwitchableTenantStatus = 'Active' | 'Suspended' | 'Expired' | 'Deactivated';
 
+/**
+ * What a user of a company switched off by SheikhGo staff reads when the server sends
+ * `tenant_deactivated` without a message. Same text as the API's SubscriptionLoginGate.SwitchedOffMessage.
+ */
+export const TENANT_SWITCHED_OFF_MESSAGE =
+  'This company has been switched off by SheikhGo. Contact SheikhGo support to switch it back on.';
+
 export interface Tenant {
   id: number;
   name: string;

@@ -121,6 +121,8 @@ public class SubscriptionLoginGateTests
         var blocked = await Check(Tenant, SubscriptionPermissions.TenantBillingView);
 
         blocked!.Value.Code.Should().Be(SubscriptionLoginGate.CodeTenantDeactivated);
+        blocked.Value.Message.Should().Be(SubscriptionLoginGate.SwitchedOffMessage);
+        blocked.Value.Message.Should().NotContainEquivalentOf("billing");
         _entitlements.Verify(e => e.GetAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 

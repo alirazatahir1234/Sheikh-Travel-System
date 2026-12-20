@@ -195,5 +195,6 @@
   "sendTestSms": "إرسال رسالة اختبار",
   "testSmsSent": "تم إرسال رسالة الاختبار",
   "testSmsNotSent": "لم تُرسل رسالة الاختبار",
-  "smsAlertsCouldNotSave": "تعذّر الحفظ. حاول مرة أخرى."
+  "smsAlertsCouldNotSave": "تعذّر الحفظ. حاول مرة أخرى.",
+  "inactive2": " · تم إيقافها"
 }

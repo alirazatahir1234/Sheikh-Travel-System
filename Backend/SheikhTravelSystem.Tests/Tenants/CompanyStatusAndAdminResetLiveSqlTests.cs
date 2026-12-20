@@ -3,6 +3,8 @@ using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using SheikhTravelSystem.Application.Common;
 using SheikhTravelSystem.Application.Common.Interfaces;
+using SheikhTravelSystem.Application.Common.Multitenancy;
+using SheikhTravelSystem.Application.Features.Platform;
 using SheikhTravelSystem.Application.Features.Tenants;
 using SheikhTravelSystem.Tests.TravelNexus.LiveSql;
 
@@ -66,6 +68,30 @@ public class CompanyStatusAndAdminResetLiveSqlTests(TravelNexusLiveDbFixture fix
         rows[1].NewValues.Should().Contain("Invoice paid");
         rows.Should().OnlyContain(r => r.EntityId == company.TenantId);
         (await AuditRowsAsync(bystander.TenantId, "platform.tenant.")).Should().BeEmpty();
+    }
+
+    [TravelLiveSqlFact]
+    public async Task A_switched_off_company_shows_as_Deactivated_in_the_switcher_not_Suspended()
+    {
+        var company = await fixture.CreateTenantAsync(Unique("st-sw"), enableTravel: false);
+
+        using (var session = fixture.Open(fixture.A))
+            (await session.Ok(new SetTenantActiveCommand(company.TenantId, false, "Test switch off"))).Should().BeTrue();
+
+        using (var session = fixture.Open(fixture.A))
+        {
+            var list = await session.Ok(new GetSwitchableTenantsQuery());
+            list.Single(t => t.Id == company.TenantId).Status.Should().Be(SwitchableTenantStatus.Deactivated);
+        }
+
+        using (var session = fixture.Open(fixture.A))
+            (await session.Ok(new SetTenantActiveCommand(company.TenantId, true, "Test switch on"))).Should().BeTrue();
+
+        using (var session = fixture.Open(fixture.A))
+        {
+            var list = await session.Ok(new GetSwitchableTenantsQuery());
+            list.Single(t => t.Id == company.TenantId).Status.Should().Be(SwitchableTenantStatus.Active);
+        }
     }
 
     [TravelLiveSqlFact]

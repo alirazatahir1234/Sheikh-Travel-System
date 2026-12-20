@@ -5,6 +5,7 @@ import { catchError, of, switchMap } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { PlatformService } from '../../../core/services/platform.service';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
+import { TENANT_SWITCHED_OFF_MESSAGE } from '../../../core/models/platform.model';
 
 @Component({
   standalone: false,
@@ -91,7 +92,9 @@ export class LoginComponent implements OnInit {
           err?.error?.Message ||
           err?.message ||
           'Invalid email or password';
-        if (code === 'SUBSCRIPTION_SUSPENDED' || code === 'subscription_expired' || code === 'tenant_deactivated') {
+        if (code === 'tenant_deactivated') {
+          message = err?.error?.message || TENANT_SWITCHED_OFF_MESSAGE;
+        } else if (code === 'SUBSCRIPTION_SUSPENDED' || code === 'subscription_expired') {
           message = err?.error?.message
             || 'Your company subscription has expired and access is blocked. Contact SheikhGo billing to renew.';
         }
