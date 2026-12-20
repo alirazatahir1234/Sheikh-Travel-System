@@ -35,8 +35,16 @@ public sealed class GetInvoiceDocumentQueryHandler(ISubscriptionRepository repos
                       ?? throw new NotFoundException("Invoice", request.InvoiceId);
         var payments = (await repository.GetPaymentsAsync(tenantId, ct)).Where(p => p.InvoiceId == invoice.Id).ToList();
 
+        var party = await repository.GetInvoicePartyAsync(tenantId, ct);
+
         if (request.TenantId is not null) await operations.AuditReadAsync(tenantId, "ViewInvoice", ct);
         return ApiResponse<InvoiceDocumentDto>.SuccessResponse(new InvoiceDocumentDto(
-            invoice, state.TenantName, state.TenantCode, await repository.GetBillingEmailAsync(tenantId, ct), payments));
+            invoice, state.TenantName, state.TenantCode, await repository.GetBillingEmailAsync(tenantId, ct), payments)
+        {
+            LegalName = party.LegalName,
+            CompanyTRN = party.CompanyTRN,
+            BillingAddress = party.BillingAddress,
+            BillingContactName = party.BillingContactName
+        });
     }
 }

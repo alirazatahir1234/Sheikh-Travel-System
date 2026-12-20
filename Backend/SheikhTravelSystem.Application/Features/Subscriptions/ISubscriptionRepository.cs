@@ -227,6 +227,8 @@ public interface ISubscriptionRepository
     Task<(int InvoiceId, string Number)> CreateManualInvoiceAsync(int tenantId, InvoiceDraft draft, SubscriptionActor actor, DateTimeOffset utcNow, CancellationToken ct = default);
     Task MarkInvoiceEmailedAsync(int tenantId, int invoiceId, CancellationToken ct = default);
     Task<string?> GetBillingEmailAsync(int tenantId, CancellationToken ct = default);
+    /// <summary>The company's billing party for invoices: legal name, TRN, address, contact name.</summary>
+    Task<GetInvoiceDocument.InvoicePartyRecord> GetInvoicePartyAsync(int tenantId, CancellationToken ct = default);
 
     // ── Overrides and modules ───────────────────────────────────────────────────────────────
     Task<IReadOnlyList<OverrideRecord>> GetOverridesAsync(int tenantId, CancellationToken ct = default);

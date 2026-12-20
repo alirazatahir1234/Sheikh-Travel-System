@@ -4,6 +4,7 @@ using Dapper;
 using SheikhTravelSystem.Application.Common;
 using SheikhTravelSystem.Application.Common.Exceptions;
 using SheikhTravelSystem.Application.Features.Subscriptions;
+using SheikhTravelSystem.Application.Features.Subscriptions.GetInvoiceDocument;
 using SheikhTravelSystem.Application.Features.Subscriptions.Rules;
 
 namespace SheikhTravelSystem.Infrastructure.Persistence.Repositories;
@@ -149,6 +150,17 @@ public sealed partial class SubscriptionRepository
         using var connection = Open();
         return await connection.ExecuteScalarAsync<string?>(new CommandDefinition(
             PlatformRepository.ResolveBillingEmailSql, new { TenantId = tenantId }, cancellationToken: ct));
+    }
+
+    public async Task<InvoicePartyRecord> GetInvoicePartyAsync(int tenantId, CancellationToken ct = default)
+    {
+        using var connection = Open();
+        return await connection.QuerySingleOrDefaultAsync<InvoicePartyRecord>(new CommandDefinition("""
+            SELECT LegalName, CompanyTRN, BillingAddress, BillingContactName
+            FROM TenantBilling
+            WHERE TenantId = @TenantId
+            """, new { TenantId = tenantId }, cancellationToken: ct))
+            ?? new InvoicePartyRecord();
     }
 
     public async Task MarkInvoiceEmailedAsync(int tenantId, int invoiceId, CancellationToken ct = default)

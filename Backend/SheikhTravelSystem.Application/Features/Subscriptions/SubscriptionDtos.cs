@@ -522,7 +522,14 @@ public sealed record InvoiceDocumentDto(
     string TenantName,
     string? TenantCode,
     string? BillingEmail,
-    IReadOnlyList<SubscriptionPaymentDto> Payments);
+    IReadOnlyList<SubscriptionPaymentDto> Payments)
+{
+    // Billing party from TenantBilling — set via object initializer after the constructor call.
+    public string? LegalName { get; init; }
+    public string? CompanyTRN { get; init; }
+    public string? BillingAddress { get; init; }
+    public string? BillingContactName { get; init; }
+}
 
 /// <summary>One company's row of the migration review: the old label next to the evaluated status.</summary>
 public sealed record MigrationReviewRowDto(
