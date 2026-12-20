@@ -91,13 +91,15 @@ public enum SubscriptionSetupMode
 }
 
 /// <param name="ModuleCodes">The modules chosen for the company; null = exactly the plan's modules.</param>
+/// <param name="StartDate">When the subscription starts; null = today (the company's local date).</param>
 public sealed record SubscriptionSetup(
     string? PlanCode,
     BillingCycle Cycle,
     int? Units,
     SubscriptionSetupMode Mode,
     IReadOnlyList<string>? ModuleCodes = null,
-    string? ModuleReason = null);
+    string? ModuleReason = null,
+    DateOnly? StartDate = null);
 
 public sealed record OutboxMessage(long Id, string Type, int TenantId, string Payload, int Attempts);
 

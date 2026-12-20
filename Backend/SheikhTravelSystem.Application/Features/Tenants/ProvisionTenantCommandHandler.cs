@@ -59,6 +59,9 @@ public class ProvisionTenantCommandHandler(
         // anywhere but as its hash; the invitation link is how they set their own.
         var chosenModuleCodes = request.ModuleCodes;
 
+        // Extract the date part if the ERP sent a start date; null = today.
+        DateOnly? startDate = request.SubscriptionStartDate is { } startDt ? DateOnly.FromDateTime(startDt) : null;
+
         var subscriptionSetup = new SheikhTravelSystem.Application.Features.Subscriptions.SubscriptionSetup(
             planCode,
             SheikhTravelSystem.Application.Features.Subscriptions.Rules.BillingCycleText.ParseOr(request.BillingCycle),
@@ -66,7 +69,8 @@ public class ProvisionTenantCommandHandler(
             string.Equals(request.Status, "Pending", StringComparison.OrdinalIgnoreCase)
                 ? SheikhTravelSystem.Application.Features.Subscriptions.SubscriptionSetupMode.Pending
                 : SheikhTravelSystem.Application.Features.Subscriptions.SubscriptionSetupMode.Provisioned,
-            chosenModuleCodes);
+            chosenModuleCodes,
+            StartDate: startDate);
 
         var actor = new SheikhTravelSystem.Application.Features.Subscriptions.SubscriptionActor(
             SheikhTravelSystem.Application.Features.Subscriptions.SubscriptionActor.TypePlatform,

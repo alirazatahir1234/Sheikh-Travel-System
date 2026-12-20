@@ -634,6 +634,52 @@ describe('TenantProvisionComponent', () => {
     }
   });
 
+  describe('start date', () => {
+    function fillRequired(): void {
+      component.profileGroup.patchValue({ name: 'Gulf Fleet', slug: 'gulf-fleet' });
+      component.adminGroup.patchValue({ adminFullName: 'Test Admin', adminEmail: 'admin@example.com' });
+    }
+
+    it('sends subscriptionStartDate and no end date in the payload', () => {
+      setup(workingLookup());
+      fillRequired();
+
+      component.submit();
+
+      const payload = provisionTenant.calls.mostRecent().args[0];
+      expect(payload.subscriptionStartDate).toBeDefined();
+      expect(payload.subscriptionEndDate).toBeUndefined();
+    });
+
+    it('constrains the date picker to the last 31 days', () => {
+      setup(workingLookup());
+      const min = component.minStartDate;
+      const max = component.maxStartDate;
+
+      // Max should be today
+      const today = new Date();
+      const yyyy = today.getFullYear();
+      const mm = String(today.getMonth() + 1).padStart(2, '0');
+      const dd = String(today.getDate()).padStart(2, '0');
+      expect(max).toBe(`${yyyy}-${mm}-${dd}`);
+
+      // Min should be 31 days ago
+      const ago = new Date(Date.now() - 31 * 86_400_000);
+      const my = ago.getFullYear();
+      const mn = String(ago.getMonth() + 1).padStart(2, '0');
+      const md = String(ago.getDate()).padStart(2, '0');
+      expect(min).toBe(`${my}-${mn}-${md}`);
+    });
+
+    it('shows the computed period end read-only', () => {
+      setup(workingLookup());
+      const endInput = fixture.nativeElement.querySelector('#subscription-end') as HTMLInputElement;
+
+      expect(endInput).toBeTruthy();
+      expect(endInput.readOnly).toBeTrue();
+    });
+  });
+
   describe('slug availability', () => {
     const slugControl = () => component.profileGroup.get('slug')!;
     const text = (selector: string): string =>

@@ -463,6 +463,16 @@ export class TenantProvisionComponent implements OnInit {
     return this.planGroup.get('billingCycle')?.value ?? DEFAULT_BILLING_CYCLE;
   }
 
+  /** Earliest allowed start date: 31 days ago. */
+  get minStartDate(): string {
+    return toIsoDate(new Date(Date.now() - 31 * 86_400_000));
+  }
+
+  /** Latest allowed start date: today. */
+  get maxStartDate(): string {
+    return toIsoDate(new Date());
+  }
+
   /** Auto-calculated: start date + one billing cycle (same rule the backend applies). */
   get subscriptionEndDate(): string | null {
     return subscriptionPeriodEnd(this.planGroup.get('subscriptionStartDate')?.value, this.billingCycle);
@@ -783,7 +793,7 @@ export class TenantProvisionComponent implements OnInit {
       planName: this.selectedPlan?.planName ?? pl.planName ?? 'Enterprise',
       billingCycle: pl.billingCycle ?? DEFAULT_BILLING_CYCLE,
       subscriptionStartDate: pl.subscriptionStartDate || undefined,
-      subscriptionEndDate: this.subscriptionEndDate ?? undefined,
+      // End date is computed by the server from the billing cycle; not sent.
       maxUsers: pl.maxUsers ?? undefined,
       maxVehicles: pl.maxVehicles ?? undefined,
       maxDrivers: pl.maxDrivers ?? undefined,

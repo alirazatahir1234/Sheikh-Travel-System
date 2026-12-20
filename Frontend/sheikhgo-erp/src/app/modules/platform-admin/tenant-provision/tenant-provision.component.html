@@ -208,7 +208,8 @@
           </div>
           <div class="stb-field">
             <label for="subscription-start">Start Date <span class="req" aria-hidden="true">*</span></label>
-            <input id="subscription-start" class="stb-input" type="date" formControlName="subscriptionStartDate" />
+            <input id="subscription-start" class="stb-input" type="date" formControlName="subscriptionStartDate"
+              [attr.min]="minStartDate" [attr.max]="maxStartDate" />
           </div>
           <div class="stb-field">
             <label for="subscription-end">End Date</label>

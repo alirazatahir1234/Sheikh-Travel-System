@@ -61,6 +61,8 @@ public sealed partial class SubscriptionRepository
         var cycleNote = cycle == setup.Cycle ? string.Empty : $"; {setup.Cycle} is not offered by this plan, so {cycle}";
         var timeZoneId = SubscriptionClock.Normalize(tenant.TimeZone);
         var today = SubscriptionClock.Today(utcNow, timeZoneId);
+        var start = SheikhTravelSystem.Application.Features.Subscriptions.Rules.ProvisionedStart.Resolve(
+            setup.StartDate, today, cycle, version.Rules.InvoiceLeadDays, version.Rules.TrialDays);
         var usage = await LoadUsageAsync(connection, tx, tenantId, ct);
         var units = Math.Max(
             Math.Max(SubscriptionPricing.BillableUnits(version.MinUnits, usage.GpsDevices), usage.Vehicles),
@@ -75,9 +77,9 @@ public sealed partial class SubscriptionRepository
             _ => SubscriptionStatus.Active
         };
         DateOnly? trialEndsOn = status == SubscriptionStatus.Trial
-            ? tenant.TrialEndDate is { } legacyEnd && Date(legacyEnd) >= today ? Date(legacyEnd) : today.AddDays(version.Rules.TrialDays)
+            ? tenant.TrialEndDate is { } legacyEnd && Date(legacyEnd) >= today ? Date(legacyEnd) : start.AddDays(version.Rules.TrialDays)
             : null;
-        var periodEnd = BillingCycleText.PeriodEnd(today, cycle);
+        var periodEnd = BillingCycleText.PeriodEnd(start, cycle);
         var recurring = version.PeriodAmount(units, cycle);
 
         var values = new
@@ -89,7 +91,7 @@ public sealed partial class SubscriptionRepository
             BillingCycle = cycle.ToString(),
             version.CurrencyCode,
             MonthlyAmount = SubscriptionPricing.MonthlyEquivalent(recurring, cycle, version.CurrencyCode),
-            PeriodStart = Db(today),
+            PeriodStart = Db(start),
             PeriodEnd = Db(periodEnd),
             PlanVersionId = version.Id,
             UnitPrice = version.UnitPriceMonthly,
@@ -132,7 +134,7 @@ public sealed partial class SubscriptionRepository
                 """, values, transaction: tx, cancellationToken: ct));
         }
 
-        await WriteModuleChoiceAsync(connection, tx, tenantId, version.Id, setup, today, actor, ct);
+        await WriteModuleChoiceAsync(connection, tx, tenantId, version.Id, setup, start, actor, ct);
 
         var state = await LoadStateAsync(connection, tx, tenantId, false, utcNow, ct)
                     ?? throw new NotFoundException("Subscription", tenantId);
@@ -147,7 +149,7 @@ public sealed partial class SubscriptionRepository
         // A new paying company gets the invoice for its first period straight away.
         if (setup.Mode == SubscriptionSetupMode.Provisioned && status == SubscriptionStatus.Active && state.RecurringAmount > 0)
         {
-            var draft = SubscriptionDecisions.RenewalInvoice(state, today, periodEnd, today);
+            var draft = SubscriptionDecisions.RenewalInvoice(state, start, periodEnd, today);
             var inserted = await InsertInvoiceAsync(connection, tx, tenantId, draft, actor, utcNow, ct);
             if (inserted is not null)
                 await InsertEventAsync(connection, tx, tenantId, state.Id, InvoiceIssuedEvent(draft, inserted.Value.Number), actor, utcNow, ct);
