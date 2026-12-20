@@ -92,6 +92,7 @@ public class ResetTenantAdminPasswordCommandHandler(
         {
             temporaryPassword = TemporaryPasswordGenerator.Generate();
             await ReplacePasswordAsync(admin.Id, request.TenantId, temporaryPassword, cancellationToken);
+            await userRepository.SetMustChangePasswordAsync(admin.Id, request.TenantId, true, cancellationToken);
         }
 
         await auditEngine.RecordAsync(new AuditEventWrite(

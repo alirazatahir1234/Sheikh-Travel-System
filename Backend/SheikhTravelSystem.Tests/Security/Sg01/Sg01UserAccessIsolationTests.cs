@@ -107,7 +107,8 @@ public class Sg01UserAccessIsolationTests
         var hasher = new Mock<IPasswordHasher>();
         hasher.Setup(h => h.Hash(It.IsAny<string>())).Returns("hash");
 
-        await new ResetUserPasswordCommandHandler(repo.Object, hasher.Object, scope.Object)
+        var sessions = new Mock<IAuthSessionService>();
+        await new ResetUserPasswordCommandHandler(repo.Object, hasher.Object, sessions.Object, scope.Object)
             .Handle(new ResetUserPasswordCommand(TargetUser), CancellationToken.None);
 
         repo.Verify(r => r.AdminResetPasswordAsync(TargetUser, OtherTenant, "hash", It.IsAny<CancellationToken>()), Times.Once);

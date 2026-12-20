@@ -9,10 +9,13 @@ import '../../../core/errors/error_handler.dart';
 import '../../../core/l10n/l10n.dart';
 
 /// Completes driver password reset with the one-time code from SMS (or DevMode).
+/// When [ticket] is set (from a forced password change), the code field is hidden
+/// and the screen calls setStaffPassword instead of resetPassword.
 class ResetPasswordScreen extends ConsumerStatefulWidget {
-  const ResetPasswordScreen({super.key, this.initialToken});
+  const ResetPasswordScreen({super.key, this.initialToken, this.ticket});
 
   final String? initialToken;
+  final String? ticket;
 
   @override
   ConsumerState<ResetPasswordScreen> createState() =>
@@ -26,6 +29,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
   final _formKey = GlobalKey<FormState>();
   bool _busy = false;
   String? _error;
+  bool get _isTicketMode => widget.ticket != null && widget.ticket!.isNotEmpty;
 
   @override
   void initState() {
@@ -48,10 +52,17 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
       _error = null;
     });
     try {
-      await ref.read(authApiProvider).resetPassword(
-            token: _token.text,
-            newPassword: _password.text,
-          );
+      if (_isTicketMode) {
+        await ref.read(authApiProvider).setStaffPassword(
+              ticket: widget.ticket!,
+              newPassword: _password.text,
+            );
+      } else {
+        await ref.read(authApiProvider).resetPassword(
+              token: _token.text,
+              newPassword: _password.text,
+            );
+      }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -81,7 +92,9 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  context.l10n.chooseNewPassword,
+                  _isTicketMode
+                      ? context.l10n.setNewPasswordToSignIn
+                      : context.l10n.chooseNewPassword,
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         color: p.textPrimary,
                         fontWeight: FontWeight.w800,
@@ -89,27 +102,30 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                       ),
                 ),
                 const SizedBox(height: 8),
-                Text(
-                  context.l10n.enterResetCodeFromSmsAnd,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: p.textSecondary,
-                    height: 1.4,
+                if (!_isTicketMode)
+                  Text(
+                    context.l10n.enterResetCodeFromSmsAnd,
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: p.textSecondary,
+                      height: 1.4,
+                    ),
                   ),
-                ),
                 const SizedBox(height: 20),
                 Form(
                   key: _formKey,
                   child: Column(
                     children: [
-                      SgSheetTextFormField(
-                        controller: _token,
-                        label: context.l10n.resetCode,
-                        validator: (v) => (v == null || v.trim().isEmpty)
-                            ? context.l10n.codeIsRequired
-                            : null,
-                      ),
-                      const SizedBox(height: 12),
+                      if (!_isTicketMode) ...[
+                        SgSheetTextFormField(
+                          controller: _token,
+                          label: context.l10n.resetCode,
+                          validator: (v) => (v == null || v.trim().isEmpty)
+                              ? context.l10n.codeIsRequired
+                              : null,
+                        ),
+                        const SizedBox(height: 12),
+                      ],
                       SgSheetTextFormField(
                         controller: _password,
                         label: context.l10n.newPassword,

@@ -16,4 +16,5 @@ public record LoginResponse(
     int? TenantId = null,
     int? UserId = null,
     IReadOnlyList<string>? Roles = null,
-    IReadOnlyList<string>? Permissions = null);
+    IReadOnlyList<string>? Permissions = null,
+    string? PasswordChangeTicket = null);

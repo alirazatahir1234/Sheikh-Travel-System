@@ -11,7 +11,8 @@ public record DriverAuthResultDto(
     string RefreshToken,
     int DriverId,
     string FullName,
-    string Phone);
+    string Phone,
+    string? PasswordChangeTicket = null);
 
 public record DriverTripDto(
     int Id,

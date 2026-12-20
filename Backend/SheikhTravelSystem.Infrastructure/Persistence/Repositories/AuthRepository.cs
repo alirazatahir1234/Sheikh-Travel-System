@@ -1,4 +1,5 @@
 using Dapper;
+using Microsoft.Extensions.Logging;
 using SheikhTravelSystem.Application.Common.Exceptions;
 using SheikhTravelSystem.Application.Common.Interfaces;
 using SheikhTravelSystem.Application.Common.Interfaces.Repositories;
@@ -7,7 +8,7 @@ using SheikhTravelSystem.Domain.Entities;
 
 namespace SheikhTravelSystem.Infrastructure.Persistence.Repositories;
 
-public sealed class AuthRepository(IDbConnectionFactory dbFactory) : IAuthRepository
+public sealed class AuthRepository(IDbConnectionFactory dbFactory, ILogger<AuthRepository> logger) : IAuthRepository
 {
     public async Task<AuthLoginUser?> FindActiveUserByEmailOrPhoneAsync(
         string emailOrPhone,
@@ -175,7 +176,7 @@ public sealed class AuthRepository(IDbConnectionFactory dbFactory) : IAuthReposi
         using var connection = dbFactory.CreateConnection();
         return await connection.QuerySingleOrDefaultAsync<AuthPasswordResetTarget>(
             new CommandDefinition(
-                @"SELECT TOP 1 Id, TenantId
+                @"SELECT TOP 1 Id, TenantId, PasswordHash
                   FROM Users
                   WHERE PasswordResetTokenHash = @TokenHash
                     AND PasswordResetTokenExpiryUtc IS NOT NULL
@@ -200,10 +201,28 @@ public sealed class AuthRepository(IDbConnectionFactory dbFactory) : IAuthReposi
                   PasswordChangedAt = @Now,
                   FailedLoginAttempts = 0,
                   LockoutEndUtc = NULL,
+                  MustChangePassword = 0,
                   UpdatedAt = @Now
               WHERE Id = @Id",
             new { Hash = passwordHash, Now = DateTime.UtcNow, Id = userId },
             cancellationToken: cancellationToken));
+    }
+
+    public async Task<bool> ReadMustChangePasswordAsync(int userId, int tenantId, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            using var connection = dbFactory.CreateConnection();
+            return await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
+                "SELECT MustChangePassword FROM Users WHERE Id = @Id AND TenantId = @TenantId",
+                new { Id = userId, TenantId = tenantId },
+                cancellationToken: cancellationToken));
+        }
+        catch (Microsoft.Data.SqlClient.SqlException ex) when (ex.Number == 207)
+        {
+            logger.LogWarning(ex, "MustChangePassword column missing — migration has not run yet");
+            return false;
+        }
     }
 
     public async Task<UserDto> GetCurrentUserAsync(

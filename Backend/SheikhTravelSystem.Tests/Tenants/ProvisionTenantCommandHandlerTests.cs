@@ -20,6 +20,7 @@ public class ProvisionTenantCommandHandlerTests
     private readonly Mock<ICurrentUserService> _currentUser = new();
     private readonly Mock<ITenantProvisioningService> _provisioning = new();
     private readonly Mock<IUserRepository> _users = new();
+    private readonly Mock<IPlatformRepository> _platformRepo = new();
     private readonly Mock<ISubscriptionModuleSync> _moduleSync = new();
     private readonly Mock<ISecurityEngine> _security = new();
     private readonly Mock<IAdminInvitationService> _invitations = new();
@@ -50,7 +51,7 @@ public class ProvisionTenantCommandHandlerTests
 
     private ProvisionTenantCommandHandler CreateHandler() => new(
         _tenants.Object, _scope.Object, _currentUser.Object, _provisioning.Object,
-        _users.Object, _moduleSync.Object, _security.Object, _invitations.Object,
+        _users.Object, _platformRepo.Object, _moduleSync.Object, _security.Object, _invitations.Object,
         NullLogger<ProvisionTenantCommandHandler>.Instance);
 
     private static ProvisionTenantCommand ValidCommand() => new()

@@ -124,14 +124,22 @@ public sealed partial class PlatformRepository
     public async Task<TenantAdminInfoDto?> GetTenantAdminInfoAsync(int tenantId, CancellationToken cancellationToken = default)
     {
         using var connection = dbFactory.CreateConnection();
-        return await connection.QuerySingleOrDefaultAsync<TenantAdminInfoDto>(new CommandDefinition("""
-            SELECT TOP 1 Id, FullName, Email, Phone,
-                   IsActive,
-                   CASE WHEN IsActive = 1 THEN N'Active' ELSE N'Disabled' END AS Status
-            FROM Users
-            WHERE TenantId = @Id AND Role = 1 AND IsDeleted = 0
-            ORDER BY Id
+        var row = await connection.QuerySingleOrDefaultAsync<TenantAdminInfoDto>(new CommandDefinition("""
+            SELECT TOP 1 u.Id, u.FullName, u.Email, u.Phone,
+                   u.IsActive,
+                   CASE WHEN u.IsActive = 1 THEN N'Active' ELSE N'Disabled' END AS Status,
+                   COALESCE(
+                       up.LastLoginAt,
+                       (SELECT MAX(s.CreatedAtUtc) FROM AuthSessions s WHERE s.TenantId = u.TenantId AND s.UserId = u.Id)
+                   ) AS LastSignInAt
+            FROM Users u
+            LEFT JOIN UserPresence up ON up.UserId = u.Id
+            WHERE u.TenantId = @Id AND u.Role = 1 AND u.IsDeleted = 0
+            ORDER BY u.Id
             """, new { Id = tenantId }, cancellationToken: cancellationToken));
+        if (row?.LastSignInAt is { } ts && ts.Kind == DateTimeKind.Unspecified)
+            row = row with { LastSignInAt = DateTime.SpecifyKind(ts, DateTimeKind.Utc) };
+        return row;
     }
 
     public async Task<TenantCompanyRecord> GetTenantCompanyRecordAsync(int tenantId, CancellationToken cancellationToken = default)

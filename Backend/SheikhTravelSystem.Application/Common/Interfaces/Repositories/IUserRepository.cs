@@ -97,6 +97,16 @@ public interface IUserRepository
         string passwordHash,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Sets or clears the forced password-change flag. The WHERE includes TenantId for tenant isolation.
+    /// Tolerant: logs and returns on SqlException 207 (column missing before migration).
+    /// </summary>
+    Task SetMustChangePasswordAsync(
+        int userId,
+        int tenantId,
+        bool value,
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<AssignedRoleDto>> GetAssignedRolesAsync(
         int userId,
         CancellationToken cancellationToken = default);
@@ -175,7 +185,8 @@ public sealed record UserInsertModel(
     string? TimeZone,
     string? Language,
     string? Theme,
-    string? AvatarUrl);
+    string? AvatarUrl,
+    bool MustChangePassword = false);
 
 public sealed record UserUpdateModel(
     int TenantId,

@@ -71,6 +71,16 @@ class CompanyCodeRequiredException extends AppException {
   static const code = 'COMPANY_CODE_REQUIRED';
 }
 
+class PasswordChangeRequiredException extends AppException {
+  const PasswordChangeRequiredException(this.ticket, [
+    super.message = 'Set a new password to continue.',
+  ]);
+
+  final String ticket;
+
+  static const code = 'password_change_required';
+}
+
 class UnknownException extends AppException {
   const UnknownException([
     super.message = 'An unexpected error occurred.',

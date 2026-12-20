@@ -306,7 +306,8 @@ public record TenantAdminInfoDto(
     string Email,
     string? Phone,
     bool IsActive,
-    string Status);
+    string Status,
+    DateTime? LastSignInAt = null);
 
 public record TenantDetailDto(
     int Id,

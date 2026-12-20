@@ -75,6 +75,7 @@ export interface TenantAdminInfo {
   phone?: string | null;
   isActive: boolean;
   status: string;
+  lastSignInAt?: string | null;
 }
 
 export interface TenantDetail extends Omit<Tenant, 'moduleCodes'> {

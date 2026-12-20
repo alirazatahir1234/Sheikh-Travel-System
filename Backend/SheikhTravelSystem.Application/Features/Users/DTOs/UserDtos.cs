@@ -99,7 +99,8 @@ public record CreateUserDto(
     string? TimeZone = null,
     string? Language = null,
     string? Theme = null,
-    string? AvatarUrl = null);
+    string? AvatarUrl = null,
+    bool RequirePasswordChange = false);
 
 public record UpdateUserDto(
     string FullName,

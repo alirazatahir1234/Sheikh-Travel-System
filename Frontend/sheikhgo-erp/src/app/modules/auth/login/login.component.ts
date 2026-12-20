@@ -87,11 +87,18 @@ export class LoginComponent implements OnInit {
       error: err => {
         this.loading = false;
         const code = err?.error?.code || err?.error?.Code || '';
+        const data = err?.error?.data;
         let message =
           err?.error?.message ||
           err?.error?.Message ||
           err?.message ||
           'Invalid email or password';
+        if (code === 'password_change_required' && data?.passwordChangeTicket) {
+          this.router.navigate(['/auth/reset-password'], {
+            state: { ticket: data.passwordChangeTicket, mustChange: true }
+          });
+          return;
+        }
         if (code === 'tenant_deactivated') {
           message = err?.error?.message || TENANT_SWITCHED_OFF_MESSAGE;
         } else if (code === 'SUBSCRIPTION_SUSPENDED' || code === 'subscription_expired') {

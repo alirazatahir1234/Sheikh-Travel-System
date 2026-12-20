@@ -4,6 +4,7 @@ abstract class ApiEndpoints {
   static const driverLogin = '/driver-app/auth/login';
   static const driverForgotPassword = '/driver-app/auth/forgot-password';
   static const driverResetPassword = '/driver-app/auth/reset-password';
+  static const staffResetPassword = '/auth/reset-password';
   static const refreshToken = '/auth/refresh-token';
   static const logout = '/auth/logout';
   static const authMe = '/auth/me';

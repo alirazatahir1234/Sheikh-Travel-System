@@ -15,6 +15,7 @@ void main() {
     expect(anonymous(ApiEndpoints.driverLogin), isTrue);
     expect(anonymous(ApiEndpoints.driverForgotPassword), isTrue);
     expect(anonymous(ApiEndpoints.driverResetPassword), isTrue);
+    expect(anonymous(ApiEndpoints.staffResetPassword), isTrue);
   });
 
   test('logout and /auth/me carry the Bearer', () {

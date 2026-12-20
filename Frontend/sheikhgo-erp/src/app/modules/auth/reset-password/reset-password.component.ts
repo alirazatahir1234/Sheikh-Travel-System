@@ -15,6 +15,7 @@ export class ResetPasswordComponent implements OnInit {
   loading = false;
   hidePassword = true;
   token = '';
+  mustChange = false;
   readonly year = new Date().getFullYear();
 
   constructor(
@@ -28,13 +29,25 @@ export class ResetPasswordComponent implements OnInit {
       password: ['', [Validators.required, Validators.minLength(6)]],
       confirm: ['', Validators.required]
     });
+    const nav = this.router.getCurrentNavigation();
+    const state = nav?.extras?.state as { ticket?: string; mustChange?: boolean } | undefined;
+    if (state?.ticket) {
+      this.token = state.ticket;
+      this.mustChange = !!state.mustChange;
+    }
   }
 
   ngOnInit(): void {
-    this.token = this.route.snapshot.queryParamMap.get('token') || '';
+    if (!this.token) {
+      this.token = this.route.snapshot.queryParamMap.get('token') || '';
+    }
     if (!this.token) {
       this.toast.error('This reset link is missing a token.');
     }
+  }
+
+  get heading(): string {
+    return this.mustChange ? 'Set a new password to finish signing in' : 'Reset your password';
   }
 
   submit(): void {

@@ -39,6 +39,7 @@ public class ResetUserPasswordCommandValidator : AbstractValidator<ResetUserPass
 public class ResetUserPasswordCommandHandler(
     IUserRepository userRepository,
     IPasswordHasher passwordHasher,
+    IAuthSessionService authSessions,
     IPlatformScope platformScope) : IRequestHandler<ResetUserPasswordCommand, ApiResponse<ResetUserPasswordResponse>>
 {
     public async Task<ApiResponse<ResetUserPasswordResponse>> Handle(ResetUserPasswordCommand request, CancellationToken cancellationToken)
@@ -53,6 +54,8 @@ public class ResetUserPasswordCommandHandler(
         var passwordHash = passwordHasher.Hash(temporaryPassword);
 
         await userRepository.AdminResetPasswordAsync(request.Id, tenantId.Value, passwordHash, cancellationToken);
+        await userRepository.SetMustChangePasswordAsync(request.Id, tenantId.Value, true, cancellationToken);
+        await authSessions.RevokeAllForUserAsync(request.Id, AuthSessionLimits.RevokeReasonPasswordReset, cancellationToken);
 
         var response = new ResetUserPasswordResponse(temporaryPassword);
         return ApiResponse<ResetUserPasswordResponse>.SuccessResponse(response, "Password reset successfully.");

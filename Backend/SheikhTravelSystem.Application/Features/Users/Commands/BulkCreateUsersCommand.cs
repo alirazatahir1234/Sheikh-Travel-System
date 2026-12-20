@@ -190,7 +190,8 @@ public class BulkCreateUsersCommandHandler(
                 TimeZone = string.IsNullOrWhiteSpace(dto.TimeZone) ? null : dto.TimeZone.Trim(),
                 Language = string.IsNullOrWhiteSpace(dto.Language) ? null : dto.Language.Trim(),
                 Theme = string.IsNullOrWhiteSpace(dto.Theme) ? null : dto.Theme.Trim(),
-                AvatarUrl = string.IsNullOrWhiteSpace(dto.AvatarUrl) ? null : dto.AvatarUrl.Trim()
+                AvatarUrl = string.IsNullOrWhiteSpace(dto.AvatarUrl) ? null : dto.AvatarUrl.Trim(),
+                RequirePasswordChange = true
             };
 
             try

@@ -15,6 +15,7 @@ public class ProvisionTenantCommandHandler(
     ICurrentUserService currentUser,
     ITenantProvisioningService provisioningService,
     IUserRepository userRepository,
+    IPlatformRepository platformRepository,
     SheikhTravelSystem.Application.Features.Subscriptions.ISubscriptionModuleSync moduleSync,
     ISecurityEngine securityEngine,
     IAdminInvitationService adminInvitations,
@@ -109,8 +110,11 @@ public class ProvisionTenantCommandHandler(
         }
 
         if (!request.SendAdminInvitation)
+        {
+            await SetAdminMustChangePasswordAsync(tenantId, cancellationToken);
             return ApiResponse<ProvisionTenantResult>.SuccessResponse(
                 new ProvisionTenantResult(tenantId, ProvisionTenantResult.InvitationNotRequested), "Tenant provisioned.");
+        }
 
         return await InviteAdministratorAsync(tenantId, request, cancellationToken)
             ? ApiResponse<ProvisionTenantResult>.SuccessResponse(
@@ -159,6 +163,20 @@ public class ProvisionTenantCommandHandler(
             // The company already exists; failing here would leave the operator with a
             // half-reported create. It keeps the policy defaults until security is saved again.
             logger.LogError(ex, "Security policies were not written for new tenant {TenantId}", tenantId);
+        }
+    }
+
+    private async Task SetAdminMustChangePasswordAsync(int tenantId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var admin = await platformRepository.GetTenantAdminInfoAsync(tenantId, cancellationToken);
+            if (admin is not null)
+                await userRepository.SetMustChangePasswordAsync(admin.Id, tenantId, true, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "MustChangePassword flag not set for admin of new tenant {TenantId}", tenantId);
         }
     }
 }

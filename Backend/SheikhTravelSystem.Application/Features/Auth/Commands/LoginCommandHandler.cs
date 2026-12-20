@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using MediatR;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
@@ -112,12 +113,17 @@ public class LoginCommandHandler(
             return ApiResponse<LoginResponse>.FailResponse("Invalid email or password.");
         }
 
-        var maxAge = securityEngine.GetInt(policies, SecurityPolicyKeys.PasswordMaxAgeDays, 0);
-        var passwordChangedAt = user.PasswordChangedAt ?? user.CreatedAt;
-        if (securityEngine.IsPasswordExpired(passwordChangedAt, maxAge))
+        var mustChangePassword = await authRepository.ReadMustChangePasswordAsync(user.Id, user.TenantId, cancellationToken);
+
+        if (!mustChangePassword)
         {
-            return ApiResponse<LoginResponse>.FailResponse(
-                "Password expired. Please reset your password or contact an administrator.");
+            var maxAge = securityEngine.GetInt(policies, SecurityPolicyKeys.PasswordMaxAgeDays, 0);
+            var passwordChangedAt = user.PasswordChangedAt ?? user.CreatedAt;
+            if (securityEngine.IsPasswordExpired(passwordChangedAt, maxAge))
+            {
+                return ApiResponse<LoginResponse>.FailResponse(
+                    "Password expired. Please reset your password or contact an administrator.");
+            }
         }
 
         await authRepository.ClearFailedLoginAttemptsAsync(user.Id, cancellationToken);
@@ -129,12 +135,22 @@ public class LoginCommandHandler(
         }
 
         var access = await userAccessService.ResolveAsync(user.Id, user.TenantId, cancellationToken);
-        // The subscription decides who may sign in. Platform staff (a platform-scope permission
-        // on a platform-tenant account) are never blocked by a company's status.
         var blocked = await SheikhTravelSystem.Application.Features.Subscriptions.SubscriptionLoginGate.CheckAsync(
             platformRepository, entitlements, user.TenantId, access.Permissions, cancellationToken);
         if (blocked is { } gate)
             return ApiResponse<LoginResponse>.FailResponse(gate.Message, code: gate.Code);
+
+        if (mustChangePassword)
+        {
+            var ticket = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+            var ticketHash = ForgotPasswordCommandHandler.Sha256(ticket);
+            await authRepository.SetPasswordResetTokenAsync(user.Id, ticketHash, DateTime.UtcNow.AddMinutes(15), cancellationToken);
+            var fail = ApiResponse<LoginResponse>.FailResponse(
+                "Set a new password first: update the app, or sign in once at www.sheikhgo.com.",
+                code: "password_change_required");
+            fail.Data = new LoginResponse("", "", user.FullName, "", PasswordChangeTicket: ticket);
+            return fail;
+        }
 
         var domainUser = new Domain.Entities.User
         {
