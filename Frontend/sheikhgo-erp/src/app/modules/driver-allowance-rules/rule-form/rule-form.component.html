@@ -37,9 +37,9 @@
           <input id="rule-value" class="stb-input" type="number" formControlName="value" min="0" step="0.01" />
           <span class="stb-hint">
             <ng-container [ngSwitch]="form.value.calculationType">
-              <span *ngSwitchCase="1">Flat amount in PKR</span>
-              <span *ngSwitchCase="2">Rate per kilometer (PKR/km)</span>
-              <span *ngSwitchCase="3">Rate per day (PKR/day)</span>
+              <span *ngSwitchCase="1">{{ 'Flat amount in {c}' | currencyText }}</span>
+              <span *ngSwitchCase="2">{{ 'Rate per kilometer ({c}/km)' | currencyText }}</span>
+              <span *ngSwitchCase="3">{{ 'Rate per day ({c}/day)' | currencyText }}</span>
               <span *ngSwitchCase="4">Percent of trip profit (0–100)</span>
             </ng-container>
           </span>

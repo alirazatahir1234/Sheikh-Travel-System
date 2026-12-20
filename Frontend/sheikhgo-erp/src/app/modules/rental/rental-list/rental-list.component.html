@@ -217,7 +217,7 @@
                   placeholder="0.00"
                   aria-label="Discount amount in currency"
                   (change)="onCreateFieldChange()" />
-                <span class="rental-input-suffix" aria-hidden="true">PKR</span>
+                <span class="rental-input-suffix" aria-hidden="true">{{ '{c}' | currencyText }}</span>
               </div>
             </div>
           </div>

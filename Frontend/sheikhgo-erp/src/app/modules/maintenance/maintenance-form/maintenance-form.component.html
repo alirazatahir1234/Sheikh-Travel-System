@@ -22,7 +22,7 @@
       </div>
 
       <div class="stb-field">
-        <label for="maint-cost">Estimated Cost (PKR)</label>
+        <label for="maint-cost">{{ 'Estimated Cost ({c})' | currencyText }}</label>
         <input id="maint-cost" class="stb-input" type="number" formControlName="cost" min="0" />
         <span class="stb-error" *ngIf="form.get('cost')?.hasError('required') && form.get('cost')?.touched">Required</span>
         <span class="stb-error" *ngIf="form.get('cost')?.hasError('min') && form.get('cost')?.touched">Cannot be negative</span>

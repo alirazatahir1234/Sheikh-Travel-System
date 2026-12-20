@@ -5,10 +5,10 @@
   </div>
 
   <div class="analytics-grid">
-    <stb-info-card title="Weekly revenue" subtitle="PKR from bookings · last 7 days" icon="show_chart" class="chart-card chart-card--revenue">
+    <stb-info-card title="Weekly revenue" [subtitle]="('{c} from bookings · last 7 days' | currencyText)" icon="show_chart" class="chart-card chart-card--revenue">
       <div class="chart-meta" *ngIf="!loading">
-        <span class="meta-val">{{ revenueTotal | number }}</span>
-        <span class="meta-lbl">PKR this week</span>
+        <span class="meta-val">{{ revenueTotal | money }}</span>
+        <span class="meta-lbl">{{ '{c} this week' | currencyText }}</span>
         <span class="meta-trend" *ngIf="revenueTrend && revenueTrend !== '—'"
               [class.is-up]="revenueTrendUp === true"
               [class.is-down]="revenueTrendUp === false">

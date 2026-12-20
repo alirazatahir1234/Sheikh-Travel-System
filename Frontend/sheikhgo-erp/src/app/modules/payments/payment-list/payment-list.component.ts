@@ -5,6 +5,8 @@ import { Router } from '@angular/router';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
 import { PaymentService } from '../../../core/services/payment.service';
 import { Payment, PaymentFilter, PaymentStatus } from '../../../core/models/payment.model';
+import { formatMoney } from '../../../core/subscription/subscription.util';
+import { DEFAULT_CURRENCY } from '../../../core/models/platform.model';
 
 @Component({
   standalone: false,
@@ -81,7 +83,7 @@ export class PaymentListComponent implements OnInit {
   viewReceipt(id: number): void { this.router.navigate(['/payments', id, 'receipt']); }
 
   refund(payment: Payment): void {
-    if (!confirm(`Refund payment of PKR ${payment.amount.toLocaleString()} for Booking #${payment.bookingId}?`)) return;
+    if (!confirm(`Refund payment of ${formatMoney(payment.amount, DEFAULT_CURRENCY)} for Booking #${payment.bookingId}?`)) return;
     this.paymentService.updateStatus(payment.id, { status: 'Refunded' }).subscribe({
       next: () => {
         this.toast.success('Payment marked as refunded.');

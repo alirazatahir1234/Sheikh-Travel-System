@@ -12,6 +12,8 @@ import { AuthService } from '../../../../core/services/auth.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { SmartAlertService } from '../../../../core/services/smart-alert.service';
 import { GpsTrackingService } from '../../../../core/services/gps-tracking.service';
+import { formatMoney } from '../../../../core/subscription/subscription.util';
+import { DEFAULT_CURRENCY } from '../../../../core/models/platform.model';
 import { DashboardSummary } from '../../../../core/models/common.model';
 import { Booking } from '../../../../core/models/booking.model';
 import { NotificationStats } from '../../../../core/models/notification.model';
@@ -118,7 +120,7 @@ export class DefaultDashboardComponent implements OnInit, OnDestroy {
     { key: 'pickupTime',    header: 'Pickup', cell: r => this.formatDate(r.pickupTime) },
     { key: 'status', header: 'Status', badge: true },
     { key: 'totalAmount',   header: 'Amount', align: 'right',
-      cell: r => 'PKR ' + (r.totalAmount || 0).toLocaleString() },
+      cell: r => formatMoney(r.totalAmount, DEFAULT_CURRENCY) },
   ];
   recentBookings: Booking[] = [];
 
@@ -915,7 +917,7 @@ export class DefaultDashboardComponent implements OnInit, OnDestroy {
   }
 
   private money(v: number): string {
-    return 'PKR ' + (v || 0).toLocaleString();
+    return formatMoney(v, DEFAULT_CURRENCY);
   }
 
   private formatDate(iso: string): string {

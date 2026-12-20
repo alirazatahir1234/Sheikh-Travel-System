@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { MoneyPipe } from '../../pipes/money.pipes';
 import {
   LedgerPaymentUiStatus,
   calculateLedgerRemaining,
@@ -12,7 +13,7 @@ import {
 @Component({
   selector: 'stb-booking-ledger-payment-summary',
   standalone: true,
-  imports: [CommonModule, RouterModule, MatButtonModule, MatIconModule],
+  imports: [CommonModule, RouterModule, MatButtonModule, MatIconModule, MoneyPipe],
   templateUrl: './booking-ledger-payment-summary.component.html',
   styleUrls: ['./booking-ledger-payment-summary.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush

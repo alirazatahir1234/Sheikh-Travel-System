@@ -73,7 +73,7 @@
           </div>
           @if (form.offerYearly) {
             <div class="sgs-field" style="max-width:420px;margin-bottom:12px">
-              <label for="sgs-plan-price-yearly">{{ form.pricingModel === 'PerUnit' ? 'Price per vehicle per year' : 'Price per company per year' }} ({{ form.currencyCode }})</label>
+              <label for="sgs-plan-price-yearly">{{ form.pricingModel === 'PerUnit' ? 'Price per vehicle per year' : 'Price per company per year' }} {{ '({c})' | currencyText: form.currencyCode }}</label>
               <input id="sgs-plan-price-yearly" class="sgs-input" style="max-width:260px" type="number" min="0" step="any"
                      [(ngModel)]="form.priceYearly" (ngModelChange)="touch()" />
               <span class="help">
@@ -120,7 +120,7 @@
               <input id="sgs-plan-min" class="sgs-input" type="number" min="1" [(ngModel)]="form.minUnits" (ngModelChange)="touch()" />
             </div>
             <div class="sgs-field">
-              <label for="sgs-plan-setup">One-time setup fee ({{ form.currencyCode }})</label>
+              <label for="sgs-plan-setup">One-time setup fee {{ '({c})' | currencyText: form.currencyCode }}</label>
               <input id="sgs-plan-setup" class="sgs-input" type="number" min="0" step="any" [(ngModel)]="form.setupFee" (ngModelChange)="touch()" />
             </div>
           </div>

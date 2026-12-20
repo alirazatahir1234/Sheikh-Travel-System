@@ -10,6 +10,8 @@ import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.ser
 import { TrackerAnnualPlan, TrackerDetail, TrackerRegisteredResult } from '../../../core/models/gps-tracking.model';
 import { TrackerBrand, TrackerModel } from '../../../core/models/tracker-catalog.model';
 import { UiSelectOption } from '../../../shared/components/ui/types/ui.types';
+import { formatMoney } from '../../../core/subscription/subscription.util';
+import { DEFAULT_CURRENCY } from '../../../core/models/platform.model';
 import {
   countrySelectOptions,
   DEFAULT_TRACKER_COUNTRY,
@@ -210,7 +212,7 @@ export class TrackerRegisterPageComponent implements OnInit {
     const none: UiSelectOption = { value: '', label: 'No annual plan assigned' };
     const rows = this.annualPlans.map(p => ({
       value: p.planCode,
-      label: `${p.displayName} — PKR ${p.annualAmountPkr.toLocaleString()}/year`
+      label: `${p.displayName} — ${formatMoney(p.annualAmountPkr, DEFAULT_CURRENCY)}/year`
     }));
     return [none, ...rows];
   }

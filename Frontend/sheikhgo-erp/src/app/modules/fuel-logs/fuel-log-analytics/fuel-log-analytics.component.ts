@@ -10,6 +10,8 @@ import {
 } from '@angular/core';
 import { Chart, registerables } from 'chart.js';
 import { AppChartInstance, createAppChart } from '../../../core/utils/chart.util';
+import { currencyLabel } from '../../../core/utils/currency-label';
+import { DEFAULT_CURRENCY } from '../../../core/models/platform.model';
 
 Chart.register(...registerables);
 
@@ -85,7 +87,7 @@ export class FuelLogAnalyticsComponent implements AfterViewInit, OnChanges, OnDe
       data: {
         labels: this.expenseLabels,
         datasets: [{
-          label: 'PKR',
+          label: currencyLabel(DEFAULT_CURRENCY),
           data: this.expenseValues,
           borderColor: '#F59E0B',
           backgroundColor: g,

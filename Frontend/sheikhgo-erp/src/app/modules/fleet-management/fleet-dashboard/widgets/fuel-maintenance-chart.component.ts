@@ -3,6 +3,8 @@ import { ChartData } from 'chart.js';
 import { UiChartComponent, UiChartOptions } from '../../../../shared/components/ui';
 import { FuelMaintenanceChart } from '../fleet-dashboard.model';
 import { FLEET_PRIMARY, FLEET_SECONDARY } from '../fleet-dashboard.mock';
+import { formatMoney } from '../../../../core/subscription/subscription.util';
+import { DEFAULT_CURRENCY } from '../../../../core/models/platform.model';
 
 @Component({
   selector: 'fleet-fuel-maintenance-chart',
@@ -65,7 +67,7 @@ export class FuelMaintenanceChartComponent {
       y: {
         beginAtZero: true,
         grid: { color: 'rgba(15, 23, 42, 0.06)' },
-        ticks: { callback: (v) => `PKR ${Number(v).toLocaleString()}` }
+        ticks: { callback: (v) => formatMoney(Number(v), DEFAULT_CURRENCY) }
       }
     }
   };

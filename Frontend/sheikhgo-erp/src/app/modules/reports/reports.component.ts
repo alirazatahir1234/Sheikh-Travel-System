@@ -7,6 +7,8 @@ import { ReportService } from '../../core/services/report.service';
 import { ExportService, ExportColumn } from '../../core/services/export.service';
 import { UiToastService } from '../../shared/components/ui/toast/ui-toast.service';
 import { apiErrorMessage } from '../../core/utils/api-error.util';
+import { currencyLabel } from '../../core/utils/currency-label';
+import { DEFAULT_CURRENCY } from '../../core/models/platform.model';
 import {
   VehicleProfitDto,
   DriverPerformanceDto,
@@ -356,7 +358,7 @@ export class ReportsComponent implements OnInit, AfterViewInit, OnDestroy {
       data: {
         labels,
         datasets: [{
-          label: 'Amount (PKR)',
+          label: `Amount (${currencyLabel(DEFAULT_CURRENCY)})`,
           data,
           backgroundColor: [
             'rgba(11, 107, 80, 0.75)', 'rgba(198, 40, 40, 0.7)',
@@ -497,7 +499,7 @@ export class ReportsComponent implements OnInit, AfterViewInit, OnDestroy {
     ];
     const columns: ExportColumn<(typeof rows)[number]>[] = [
       { header: 'Metric', accessor: r => r.metric },
-      { header: 'Amount (PKR)', accessor: r => r.amount }
+      { header: `Amount (${currencyLabel(DEFAULT_CURRENCY)})`, accessor: r => r.amount }
     ];
     this.exportService.exportExcel(rows, columns, {
       filename: `revenue-report-${this.fromDate}-to-${this.toDate}`,
@@ -516,7 +518,7 @@ export class ReportsComponent implements OnInit, AfterViewInit, OnDestroy {
     ];
     const columns: ExportColumn<(typeof rows)[number]>[] = [
       { header: 'Metric', accessor: r => r.metric },
-      { header: 'Amount (PKR)', accessor: r => r.amount }
+      { header: `Amount (${currencyLabel(DEFAULT_CURRENCY)})`, accessor: r => r.amount }
     ];
     void this.exportService.exportPdf(rows, columns, {
       filename: `revenue-report-${this.fromDate}-to-${this.toDate}`,
@@ -527,10 +529,10 @@ export class ReportsComponent implements OnInit, AfterViewInit, OnDestroy {
   exportVehicleProfitExcel(): void {
     const columns: ExportColumn<VehicleProfitDto>[] = [
       { header: 'Vehicle', accessor: r => r.vehicleName },
-      { header: 'Revenue (PKR)', accessor: r => r.revenue },
-      { header: 'Fuel Cost (PKR)', accessor: r => r.fuelCost },
-      { header: 'Maintenance Cost (PKR)', accessor: r => r.maintenanceCost },
-      { header: 'Net Profit (PKR)', accessor: r => r.profit }
+      { header: `Revenue (${currencyLabel(DEFAULT_CURRENCY)})`, accessor: r => r.revenue },
+      { header: `Fuel Cost (${currencyLabel(DEFAULT_CURRENCY)})`, accessor: r => r.fuelCost },
+      { header: `Maintenance Cost (${currencyLabel(DEFAULT_CURRENCY)})`, accessor: r => r.maintenanceCost },
+      { header: `Net Profit (${currencyLabel(DEFAULT_CURRENCY)})`, accessor: r => r.profit }
     ];
     this.exportService.exportExcel(this.vehicleProfitRows, columns, {
       filename: `vehicle-profit-${this.fromDate}-to-${this.toDate}`,
@@ -542,10 +544,10 @@ export class ReportsComponent implements OnInit, AfterViewInit, OnDestroy {
   exportVehicleProfitPdf(): void {
     const columns: ExportColumn<VehicleProfitDto>[] = [
       { header: 'Vehicle', accessor: r => r.vehicleName },
-      { header: 'Revenue (PKR)', accessor: r => r.revenue },
-      { header: 'Fuel Cost (PKR)', accessor: r => r.fuelCost },
-      { header: 'Maintenance (PKR)', accessor: r => r.maintenanceCost },
-      { header: 'Net Profit (PKR)', accessor: r => r.profit }
+      { header: `Revenue (${currencyLabel(DEFAULT_CURRENCY)})`, accessor: r => r.revenue },
+      { header: `Fuel Cost (${currencyLabel(DEFAULT_CURRENCY)})`, accessor: r => r.fuelCost },
+      { header: `Maintenance (${currencyLabel(DEFAULT_CURRENCY)})`, accessor: r => r.maintenanceCost },
+      { header: `Net Profit (${currencyLabel(DEFAULT_CURRENCY)})`, accessor: r => r.profit }
     ];
     void this.exportService.exportPdf(this.vehicleProfitRows, columns, {
       filename: `vehicle-profit-${this.fromDate}-to-${this.toDate}`,
@@ -558,7 +560,7 @@ export class ReportsComponent implements OnInit, AfterViewInit, OnDestroy {
       { header: 'Driver', accessor: r => r.driverName },
       { header: 'Total Trips', accessor: r => r.totalTrips },
       { header: 'Completed Trips', accessor: r => r.completedTrips },
-      { header: 'Revenue (PKR)', accessor: r => r.totalRevenue }
+      { header: `Revenue (${currencyLabel(DEFAULT_CURRENCY)})`, accessor: r => r.totalRevenue }
     ];
     this.exportService.exportExcel(this.driverRows, columns, {
       filename: `driver-performance-${this.fromDate}-to-${this.toDate}`,
@@ -572,7 +574,7 @@ export class ReportsComponent implements OnInit, AfterViewInit, OnDestroy {
       { header: 'Driver', accessor: r => r.driverName },
       { header: 'Total Trips', accessor: r => r.totalTrips },
       { header: 'Completed', accessor: r => r.completedTrips },
-      { header: 'Revenue (PKR)', accessor: r => r.totalRevenue }
+      { header: `Revenue (${currencyLabel(DEFAULT_CURRENCY)})`, accessor: r => r.totalRevenue }
     ];
     void this.exportService.exportPdf(this.driverRows, columns, {
       filename: `driver-performance-${this.fromDate}-to-${this.toDate}`,
@@ -585,7 +587,7 @@ export class ReportsComponent implements OnInit, AfterViewInit, OnDestroy {
     const columns: ExportColumn<PaymentReportItemDto>[] = [
       { header: 'Date', accessor: r => new Date(r.paymentDate).toLocaleDateString() },
       { header: 'Booking ID', accessor: r => r.bookingId },
-      { header: 'Amount (PKR)', accessor: r => r.amount },
+      { header: `Amount (${currencyLabel(DEFAULT_CURRENCY)})`, accessor: r => r.amount },
       { header: 'Method', accessor: r => r.paymentMethod },
       { header: 'Status', accessor: r => this.paymentStatusLabel(r.status) }
     ];
@@ -601,7 +603,7 @@ export class ReportsComponent implements OnInit, AfterViewInit, OnDestroy {
     const columns: ExportColumn<PaymentReportItemDto>[] = [
       { header: 'Date', accessor: r => new Date(r.paymentDate).toLocaleDateString() },
       { header: 'Booking ID', accessor: r => r.bookingId },
-      { header: 'Amount (PKR)', accessor: r => r.amount },
+      { header: `Amount (${currencyLabel(DEFAULT_CURRENCY)})`, accessor: r => r.amount },
       { header: 'Method', accessor: r => r.paymentMethod },
       { header: 'Status', accessor: r => this.paymentStatusLabel(r.status) }
     ];

@@ -2,7 +2,7 @@
   <div class="chart-card">
     <div class="chart-head">
       <h3>Maintenance cost trend</h3>
-      <span class="chart-meta" *ngIf="!loading">PKR {{ costTotal | number:'1.0-0' }} (6 mo)</span>
+      <span class="chart-meta" *ngIf="!loading">{{ costTotal | money }} (6 mo)</span>
     </div>
     <div class="chart-body">
       <canvas #costCanvas height="160"></canvas>

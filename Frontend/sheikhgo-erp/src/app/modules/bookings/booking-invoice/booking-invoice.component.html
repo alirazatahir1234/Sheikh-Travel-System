@@ -64,22 +64,22 @@
       <tr>
         <td>Travel Service – {{ booking.routeName || 'Booking ' + (booking.bookingNumber || '#' + booking.id) }}</td>
         <td class="text-center">{{ booking.passengerCount }}</td>
-        <td class="text-right">PKR {{ booking.totalAmount | number:'1.0-0' }}</td>
+        <td class="text-right">{{ booking.totalAmount | money }}</td>
       </tr>
     </tbody>
     <tfoot>
       <tr class="subtotal-row">
         <td colspan="2" class="text-right">Subtotal</td>
-        <td class="text-right">PKR {{ booking.totalAmount | number:'1.0-0' }}</td>
+        <td class="text-right">{{ booking.totalAmount | money }}</td>
       </tr>
       <tr class="paid-row" *ngIf="totalPaid > 0">
         <td colspan="2" class="text-right">Amount Paid</td>
-        <td class="text-right paid-amount">– PKR {{ totalPaid | number:'1.0-0' }}</td>
+        <td class="text-right paid-amount">– {{ totalPaid | money }}</td>
       </tr>
       <tr class="balance-row" [class.balance-zero]="balanceDue <= 0">
         <td colspan="2" class="text-right"><strong>{{ balanceDue > 0 ? 'BALANCE DUE' : 'FULLY PAID' }}</strong></td>
         <td class="text-right">
-          <strong>PKR {{ (balanceDue > 0 ? balanceDue : 0) | number:'1.0-0' }}</strong>
+          <strong>{{ (balanceDue > 0 ? balanceDue : 0) | money }}</strong>
         </td>
       </tr>
     </tfoot>
@@ -104,7 +104,7 @@
           <td>{{ p.paymentDate | date:'mediumDate' }}</td>
           <td>{{ p.paymentMethod }}</td>
           <td>{{ p.transactionReference || '—' }}</td>
-          <td class="text-right">PKR {{ p.amount | number:'1.0-0' }}</td>
+          <td class="text-right">{{ p.amount | money }}</td>
           <td [attr.data-status]="p.status" class="status-cell">{{ p.status }}</td>
         </tr>
       </tbody>

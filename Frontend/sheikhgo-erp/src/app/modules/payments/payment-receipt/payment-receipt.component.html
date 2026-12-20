@@ -58,17 +58,17 @@
     <tbody>
       <tr>
         <td>Travel Service – {{ payment.routeName || 'Booking #' + payment.bookingId }}</td>
-        <td class="text-right">PKR {{ payment.amount | number:'1.0-0' }}</td>
+        <td class="text-right">{{ payment.amount | money }}</td>
       </tr>
     </tbody>
     <tfoot>
       <tr class="total-row">
         <td><strong>AMOUNT PAID</strong></td>
-        <td class="text-right"><strong>PKR {{ payment.amount | number:'1.0-0' }}</strong></td>
+        <td class="text-right"><strong>{{ payment.amount | money }}</strong></td>
       </tr>
       <tr class="balance-row" *ngIf="payment.totalBookingAmount > payment.amount">
         <td>Balance Remaining</td>
-        <td class="text-right">PKR {{ (payment.totalBookingAmount - payment.amount) | number:'1.0-0' }}</td>
+        <td class="text-right">{{ (payment.totalBookingAmount - payment.amount) | money }}</td>
       </tr>
     </tfoot>
   </table>

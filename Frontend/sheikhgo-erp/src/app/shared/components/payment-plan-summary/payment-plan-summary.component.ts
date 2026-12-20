@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { MoneyPipe } from '../../pipes/money.pipes';
 import {
   ConfirmPaymentMessage,
   PaymentPlan,
@@ -20,7 +21,7 @@ export type PaymentPlanSummaryVariant = 'compact' | 'detailed';
 @Component({
   selector: 'stb-payment-plan-summary',
   standalone: true,
-  imports: [CommonModule, MatIconModule, MatTooltipModule],
+  imports: [CommonModule, MatIconModule, MatTooltipModule, MoneyPipe],
   templateUrl: './payment-plan-summary.component.html',
   styleUrls: ['./payment-plan-summary.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush

@@ -298,6 +298,7 @@ describe('TenantListComponent CSV export (L4)', () => {
   let component: TenantListComponent;
 
   function setupCsvComponent(manage = true, subscriptions = true): void {
+    TestBed.resetTestingModule();
     const fixture = TestBed.configureTestingModule({
       declarations: [TenantListComponent],
       imports: [

@@ -2,7 +2,7 @@
   <header class="page-header">
     <h2>Driver wallets &amp; cash-outs</h2>
     <p class="page-subtitle" *ngIf="policy">
-      Policy: minimum {{ policy.minimumCashOutAmountPkr | number:'1.0-0' }} PKR gross ·
+      Policy: minimum {{ policy.minimumCashOutAmountPkr | money }} gross ·
       {{ policy.processingFeePercent }}% processing fee (deducted from payout; net is paid to driver).
     </p>
   </header>

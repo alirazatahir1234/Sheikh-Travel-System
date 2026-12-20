@@ -1,3 +1,6 @@
+import { currencyLabel } from '../../core/utils/currency-label';
+import { DEFAULT_CURRENCY } from '../../core/models/platform.model';
+
 /** Wizard payment plan (matches booking-wizard step 3). */
 export type PaymentPlan = 'FULL' | 'PARTIAL' | 'PAY_LATER';
 
@@ -77,7 +80,7 @@ export function getConfirmPaymentMessage(plan: PaymentPlan, total: number, parti
     case 'PARTIAL':
       return {
         headline: 'Partial payment done',
-        detail: `Remaining amount: PKR ${remStr}. Please pay before the trip date.`,
+        detail: `Remaining amount: ${currencyLabel(DEFAULT_CURRENCY)} ${remStr}. Please pay before the trip date.`,
         severity: 'warning'
       };
     default:

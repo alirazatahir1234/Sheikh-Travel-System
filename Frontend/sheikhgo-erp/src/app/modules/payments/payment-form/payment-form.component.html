@@ -14,7 +14,7 @@
         </div>
 
         <div class="stb-field">
-          <label for="payment-amount">Amount (PKR)</label>
+          <label for="payment-amount">{{ 'Amount ({c})' | currencyText }}</label>
           <input id="payment-amount" class="stb-input" type="number" formControlName="amount" min="1" />
           <span class="stb-error" *ngIf="form.get('amount')?.hasError('required') && form.get('amount')?.touched">Required</span>
         </div>

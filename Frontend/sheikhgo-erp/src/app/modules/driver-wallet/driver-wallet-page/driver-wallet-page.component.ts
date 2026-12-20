@@ -10,6 +10,8 @@ import {
   DriverWalletPolicy
 } from '../../../core/models/driver-wallet.model';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
+import { formatMoney as fmtMoney } from '../../../core/subscription/subscription.util';
+import { DEFAULT_CURRENCY } from '../../../core/models/platform.model';
 
 @Component({
   standalone: false,
@@ -141,7 +143,7 @@ export class DriverWalletPageComponent implements OnInit {
     const gross = Number(v.grossAmount);
     const min = this.policy?.minimumCashOutAmountPkr ?? 500;
     if (gross < min) {
-      this.toast.error(`Minimum cash-out is ${min} PKR.`);
+      this.toast.error(`Minimum cash-out is ${fmtMoney(min, DEFAULT_CURRENCY)}.`);
       return;
     }
     this.submitting = true;
@@ -166,6 +168,6 @@ export class DriverWalletPageComponent implements OnInit {
   }
 
   formatMoney(n: number | null | undefined): string {
-    return `${(n ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} PKR`;
+    return fmtMoney(n, DEFAULT_CURRENCY, 2);
   }
 }
