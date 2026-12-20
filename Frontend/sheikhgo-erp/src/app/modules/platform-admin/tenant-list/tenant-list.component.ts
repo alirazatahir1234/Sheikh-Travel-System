@@ -87,6 +87,10 @@ export class TenantListComponent implements OnInit {
   readonly pageSize = 10;
   /** The Subscription column (status, units, next key date) is shown to whoever may view subscriptions. */
   readonly canViewSubscriptions: boolean;
+  /** Row menu "Manage Users": mirrors the API permission, not only the route data (UsersController needs Platform.Users.View). */
+  readonly canOpenUsers: boolean;
+  /** Row menu "Audit Logs": mirrors the API permission, not only the route data (every PlatformAuditController endpoint needs Platform.Audit.View). */
+  readonly canOpenAudit: boolean;
   readonly displayedColumns: string[];
   private subscriptionByTenant = new Map<number, SubscriptionListRow>();
   /** The Subscriptions summary (one source for revenue, SG-47); null without the permission or when it failed. */
@@ -116,6 +120,8 @@ export class TenantListComponent implements OnInit {
   ) {
     this.dataSource.filterPredicate = (tenant, raw) => this.matchesFilters(tenant, raw);
     this.canViewSubscriptions = this.auth.hasPermission(SUBSCRIPTION_PERMISSIONS.view);
+    this.canOpenUsers = this.auth.hasPermission('Platform.Users.View');
+    this.canOpenAudit = this.auth.hasPermission('Platform.Audit.View');
     this.displayedColumns = this.canViewSubscriptions
       ? ['select', 'tenant', 'type', 'country', 'modules', 'plan', 'subscription', 'usage', 'health', 'actions']
       : ['select', 'tenant', 'type', 'country', 'modules', 'plan', 'usage', 'health', 'actions'];

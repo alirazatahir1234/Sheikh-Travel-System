@@ -318,28 +318,25 @@
 
       <mat-menu #tenantMenu="matMenu">
         <button mat-menu-item type="button" (click)="openTenant(selectedRow!)">
-          <mat-icon>visibility</mat-icon><span>View Details</span>
-        </button>
-        <button mat-menu-item type="button" *ngIf="canManage" (click)="openTenant(selectedRow!)">
-          <mat-icon>edit</mat-icon><span>Edit Company</span>
+          <mat-icon>{{ canManage ? 'edit' : 'visibility' }}</mat-icon><span>{{ canManage ? 'Edit company' : 'View details' }}</span>
         </button>
         <button mat-menu-item type="button" (click)="openOrganizationDesigner(selectedRow!)">
           <mat-icon>account_tree</mat-icon><span>Organization Structure</span>
         </button>
-        <button mat-menu-item type="button" (click)="openModuleManagement(selectedRow!)">
+        <button mat-menu-item type="button" *ngIf="canManage" (click)="openModuleManagement(selectedRow!)">
           <mat-icon>extension</mat-icon><span>Manage Modules</span>
         </button>
-        <button mat-menu-item type="button" (click)="manageUsers(selectedRow)">
+        <button mat-menu-item type="button" *ngIf="canOpenUsers" (click)="manageUsers(selectedRow)">
           <mat-icon>groups</mat-icon><span>Manage Users</span>
         </button>
         <button mat-menu-item type="button" *ngIf="canManage && !(selectedRow?.isActive && isPlatformCompany(selectedRow))" (click)="toggleActive(selectedRow!)">
           <mat-icon>{{ selectedRow?.isActive ? 'pause_circle' : 'play_circle' }}</mat-icon>
           <span>{{ selectedRow?.isActive ? 'Switch off…' : 'Switch on…' }}</span>
         </button>
-        <button mat-menu-item type="button" (click)="openBilling(selectedRow!)">
+        <button mat-menu-item type="button" *ngIf="canViewSubscriptions" (click)="openBilling(selectedRow!)">
           <mat-icon>payments</mat-icon><span>Billing</span>
         </button>
-        <button mat-menu-item type="button" (click)="openAuditLogs(selectedRow)">
+        <button mat-menu-item type="button" *ngIf="canOpenAudit" (click)="openAuditLogs(selectedRow)">
           <mat-icon>history</mat-icon><span>Audit Logs</span>
         </button>
       </mat-menu>

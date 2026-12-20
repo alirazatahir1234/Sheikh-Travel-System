@@ -40,42 +40,42 @@
       </div>
     </ng-container>
     <ng-template #kpiReady>
-      <a class="cc-kpi" routerLink="/users" [queryParams]="{ tenantId: tenantId }">
+      <a *ngIf="canOpenUsers" class="cc-kpi" routerLink="/users" [queryParams]="{ tenantId: tenantId }">
         <mat-icon>badge</mat-icon>
         <div>
           <span class="cc-kpi__label">Employees</span>
           <strong>{{ kpiEmployees ?? 0 }}</strong>
         </div>
       </a>
-      <a class="cc-kpi" routerLink="/platform/departments" [queryParams]="{ tenantId: tenantId }">
+      <a *ngIf="canOpenDepartments" class="cc-kpi" routerLink="/platform/departments" [queryParams]="{ tenantId: tenantId }">
         <mat-icon>apartment</mat-icon>
         <div>
           <span class="cc-kpi__label">Departments</span>
           <strong>{{ kpiDepartments ?? 0 }}</strong>
         </div>
       </a>
-      <a class="cc-kpi" routerLink="/users" [queryParams]="{ tenantId: tenantId }">
+      <a *ngIf="canOpenUsers" class="cc-kpi" routerLink="/users" [queryParams]="{ tenantId: tenantId }">
         <mat-icon>group</mat-icon>
         <div>
           <span class="cc-kpi__label">Users</span>
           <strong>{{ kpiUsers ?? 0 }}</strong>
         </div>
       </a>
-      <a class="cc-kpi" routerLink="/drivers" [queryParams]="{ tenantId: tenantId }">
+      <a *ngIf="canOpenDrivers" class="cc-kpi" routerLink="/drivers" [queryParams]="{ tenantId: tenantId }">
         <mat-icon>directions_car</mat-icon>
         <div>
           <span class="cc-kpi__label">Drivers</span>
           <strong>{{ kpiDrivers ?? 0 }}</strong>
         </div>
       </a>
-      <a class="cc-kpi" routerLink="/vehicles" [queryParams]="{ tenantId: tenantId }">
+      <a *ngIf="canOpenVehicles" class="cc-kpi" routerLink="/vehicles" [queryParams]="{ tenantId: tenantId }">
         <mat-icon>local_shipping</mat-icon>
         <div>
           <span class="cc-kpi__label">Vehicles</span>
           <strong>{{ kpiVehicles ?? 0 }}</strong>
         </div>
       </a>
-      <a class="cc-kpi" routerLink="/platform/module-management" [queryParams]="{ tenantId: tenantId }">
+      <a *ngIf="canManage" class="cc-kpi" routerLink="/platform/module-management" [queryParams]="{ tenantId: tenantId }">
         <mat-icon>extension</mat-icon>
         <div>
           <span class="cc-kpi__label">Modules</span>
@@ -89,7 +89,7 @@
           <strong>{{ kpiFeatures ?? 0 }}</strong>
         </div>
       </a>
-      <a class="cc-kpi" [routerLink]="['/platform/subscriptions', tenantId]">
+      <a *ngIf="canOpenSubscriptions" class="cc-kpi" [routerLink]="['/platform/subscriptions', tenantId]">
         <mat-icon>credit_card</mat-icon>
         <div>
           <span class="cc-kpi__label">Subscriptions</span>
@@ -110,7 +110,7 @@
   <section class="cc-card cc-activity" aria-label="Recent activity">
     <div class="cc-activity__head">
       <h2>Recent Activity</h2>
-      <a [routerLink]="['/platform/audit-center']" [queryParams]="{ tenantId: tenantId }">View all</a>
+      <a *ngIf="canOpenAudit" [routerLink]="['/platform/audit-center']" [queryParams]="{ tenantId: tenantId }">View all</a>
     </div>
     <div *ngIf="loading" class="cc-activity__state" aria-busy="true">Loading activity…</div>
     <div *ngIf="!loading && activityError" class="cc-activity__state cc-activity__state--error">
@@ -278,7 +278,7 @@
             </div>
             <div class="cc-module-head">
               <h4>Subscription Plan</h4>
-              <a class="cc-link" [routerLink]="['/platform/subscriptions', tenantId]">
+              <a *ngIf="canOpenSubscriptions" class="cc-link" [routerLink]="['/platform/subscriptions', tenantId]">
                 Change plan on Subscriptions <mat-icon>chevron_right</mat-icon>
               </a>
             </div>
@@ -529,7 +529,7 @@
             <p class="cc-muted">
               Yearly price: {{ yearlyPriceLabel }}. Limits and licensed devices are part of the subscription and cannot
               be changed here.
-              <a class="cc-link" [routerLink]="['/platform/subscriptions', tenantId]">
+              <a *ngIf="canOpenSubscriptions" class="cc-link" [routerLink]="['/platform/subscriptions', tenantId]">
                 Change them on Subscriptions <mat-icon>chevron_right</mat-icon>
               </a>
             </p>
@@ -578,7 +578,7 @@
           <span>Active Modules</span>
           <div class="cc-overview__val">
             <strong>{{ kpiModules ?? 0 }}</strong>
-            <a [routerLink]="['/platform/module-management']" [queryParams]="{ tenantId: tenantId }">View</a>
+            <a *ngIf="canManage" [routerLink]="['/platform/module-management']" [queryParams]="{ tenantId: tenantId }">View</a>
           </div>
         </div>
         <div class="cc-overview__row">
@@ -600,19 +600,19 @@
 
       <section class="cc-card cc-quick">
         <h3>Quick Actions</h3>
-        <a [routerLink]="['/users']" [queryParams]="{ tenantId: tenantId }">
+        <a *ngIf="canOpenUsers" [routerLink]="['/users']" [queryParams]="{ tenantId: tenantId }">
           Manage Users <mat-icon>chevron_right</mat-icon>
         </a>
-        <a [routerLink]="['/platform/module-management']" [queryParams]="{ tenantId: tenantId }">
+        <a *ngIf="canManage" [routerLink]="['/platform/module-management']" [queryParams]="{ tenantId: tenantId }">
           Manage Modules <mat-icon>chevron_right</mat-icon>
         </a>
-        <a [routerLink]="['/platform/audit-center']" [queryParams]="{ tenantId: tenantId }">
+        <a *ngIf="canOpenAudit" [routerLink]="['/platform/audit-center']" [queryParams]="{ tenantId: tenantId }">
           View Audit Logs <mat-icon>chevron_right</mat-icon>
         </a>
         <button type="button" (click)="reset()" [disabled]="loading || saving">
           Reset Configuration <mat-icon>chevron_right</mat-icon>
         </button>
-        <a [routerLink]="['/platform/subscriptions', tenantId, 'billing']">
+        <a *ngIf="canOpenSubscriptions" [routerLink]="['/platform/subscriptions', tenantId, 'billing']">
           Export / Billing <mat-icon>chevron_right</mat-icon>
         </a>
       </section>

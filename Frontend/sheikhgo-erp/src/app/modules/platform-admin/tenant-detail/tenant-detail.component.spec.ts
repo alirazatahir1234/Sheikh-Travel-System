@@ -52,9 +52,17 @@ describe('TenantDetailComponent', () => {
   let setTenantStatus: jasmine.Spy;
   let resetTenantAdminPassword: jasmine.Spy;
   let canManage: boolean;
+  /** When set, only these permissions are granted (instead of all-or-nothing by `manage`). */
+  let granted: Set<string> | null;
 
-  function setup(company = savedCompany(), lookupOverrides: Partial<LookupService> = {}, manage = true): void {
+  function setup(
+    company = savedCompany(),
+    lookupOverrides: Partial<LookupService> = {},
+    manage = true,
+    permissions?: string[]
+  ): void {
     canManage = manage;
+    granted = permissions ? new Set(permissions) : null;
     updateTenantBranding = jasmine.createSpy('updateTenantBranding').and.returnValue(of(true));
     updateTenant = jasmine.createSpy('updateTenant').and.returnValue(of(true));
     updateTenantCompanyRecord = jasmine.createSpy('updateTenantCompanyRecord').and.returnValue(of(true));
@@ -99,7 +107,7 @@ describe('TenantDetailComponent', () => {
           }
         },
         { provide: UiToastService, useValue: { error: () => undefined, success: () => undefined, warning: () => undefined } },
-        { provide: AuthService, useValue: { hasPermission: () => canManage } },
+        { provide: AuthService, useValue: { hasPermission: (p: string) => granted ? granted.has(p) : canManage } },
         { provide: TenantContextService, useValue: { selectTenantById: () => undefined } },
         { provide: SubscriptionApiService, useValue: { getTenant: () => of(null) } }
       ]
@@ -279,6 +287,52 @@ describe('TenantDetailComponent', () => {
     }
     expect(el<HTMLInputElement>('#limit-gps').value).toBe('12');
     expect(fixture.nativeElement.querySelector('p.cc-muted a.cc-link')?.textContent).toContain('Subscriptions');
+  });
+
+  describe('shortcut links (L1)', () => {
+    function linkTexts(): string[] {
+      return (Array.from(fixture.nativeElement.querySelectorAll('a')) as HTMLElement[])
+        .map(a => (a.textContent ?? '').replace(/chevron_right/g, '').replace(/\s+/g, ' ').trim());
+    }
+    const has = (text: string) => linkTexts().some(t => t.includes(text));
+
+    it('hides every shortcut the user cannot open with only Platform.Tenants.View', () => {
+      setup(savedCompany(), {}, false, ['Platform.Tenants.View']);
+
+      for (const text of ['Employees', 'Departments', 'Drivers', 'Vehicles', 'Modules', 'Subscriptions',
+        'View all', 'Manage Users', 'Manage Modules', 'View Audit Logs', 'Export / Billing']) {
+        expect(has(text)).withContext(text).toBeFalse();
+      }
+      expect(linkTexts().filter(t => t === 'Users').length).toBe(0);
+      // Feature Management only needs Tenants.View.
+      expect(has('Features')).toBeTrue();
+      expect(linkTexts().filter(t => t === 'View').length).toBe(1);
+      component.setTab('limits');
+      render();
+      expect(fixture.nativeElement.querySelector('p.cc-muted a.cc-link')).toBeNull();
+    });
+
+    const cases: [string, string[]][] = [
+      ['Platform.Users.View', ['Employees', 'Manage Users']],
+      ['Platform.Departments.Manage', ['Departments']],
+      ['Driver.View', ['Drivers']],
+      ['Vehicle.View', ['Vehicles']],
+      ['Platform.Tenants.Manage', ['Modules', 'Manage Modules']],
+      ['Platform.Audit.View', ['View all', 'View Audit Logs']],
+      ['Platform.Subscriptions.View', ['Subscriptions', 'Change plan on Subscriptions', 'Export / Billing']]
+    ];
+    for (const [permission, texts] of cases) {
+      it(`shows the ${texts.join(', ')} link(s) once ${permission} is granted`, () => {
+        setup(savedCompany(), {}, false, ['Platform.Tenants.View', permission]);
+        texts.forEach(text => expect(has(text)).withContext(text).toBeTrue());
+      });
+    }
+
+    it('AuditLogs.View alone does not show the Audit Center links (their API needs Audit.View)', () => {
+      setup(savedCompany(), {}, false, ['Platform.Tenants.View', 'Platform.AuditLogs.View']);
+      expect(has('View all')).toBeFalse();
+      expect(has('View Audit Logs')).toBeFalse();
+    });
   });
 
   it('can still be saved when a company has no licensed device count', () => {

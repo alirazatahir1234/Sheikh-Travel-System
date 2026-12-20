@@ -214,3 +214,78 @@ describe('TenantListComponent switch off / on, selection and footer', () => {
     expect(component.tenantHealth({ isActive: true, subscriptionStatus: 'PastDue' }).label).toBe('Past due');
   });
 });
+
+describe('TenantListComponent row menu (L1)', () => {
+  let fixture: ComponentFixture<TenantListComponent>;
+
+  async function openMenuWith(permissions: string[]): Promise<string[]> {
+    const granted = new Set(permissions);
+    TestBed.configureTestingModule({
+      declarations: [TenantListComponent],
+      imports: [
+        NoopAnimationsModule, FormsModule, MatCardModule, MatCheckboxModule,
+        MatIconModule, MatMenuModule, MatPaginatorModule, MatTableModule
+      ],
+      schemas: [NO_ERRORS_SCHEMA],
+      providers: [
+        {
+          provide: PlatformService,
+          useValue: {
+            getTenants: () => of(makeTenants(3)),
+            getTenantManagementStats: () => of(null),
+            getModules: () => of([])
+          }
+        },
+        { provide: AuthService, useValue: { hasPermission: (p: string) => granted.has(p) } },
+        { provide: Router, useValue: { navigate: () => Promise.resolve(true) } },
+        { provide: UiToastService, useValue: { error: () => undefined, success: () => undefined } },
+        { provide: SubscriptionApiService, useValue: { getPage: () => of({ rows: [] }) } }
+      ]
+    });
+    fixture = TestBed.createComponent(TenantListComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    // Row 2: not SheikhGo's own company, so "Switch off" depends only on the permission.
+    const triggers = fixture.nativeElement.querySelectorAll('button[aria-label="Tenant actions"]');
+    (triggers[1] as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    return Array.from(document.querySelectorAll('.mat-mdc-menu-panel .mat-mdc-menu-item'))
+      .map(el => (el.querySelector('span')?.textContent ?? '').trim());
+  }
+
+  const ALL_SHORTCUTS = ['Organization Structure', 'Manage Modules', 'Manage Users', 'Billing', 'Audit Logs'];
+
+  it('a View-only user sees only "View details" and Organization Structure', async () => {
+    const items = await openMenuWith(['Platform.Tenants.View']);
+
+    expect(items).toEqual(['View details', 'Organization Structure']);
+  });
+
+  it('a manager with every permission sees a single "Edit company" and every shortcut', async () => {
+    const items = await openMenuWith([
+      'Platform.Tenants.View', 'Platform.Tenants.Manage', 'Platform.Users.View',
+      'Platform.Subscriptions.View', 'Platform.Audit.View'
+    ]);
+
+    expect(items.filter(i => i === 'Edit company').length).toBe(1);
+    expect(items).not.toContain('View details');
+    ALL_SHORTCUTS.forEach(s => expect(items).toContain(s));
+    expect(items).toContain('Switch off…');
+  });
+
+  it('AuditLogs.View without Audit.View does not show Audit Logs (its API needs Audit.View)', async () => {
+    const items = await openMenuWith(['Platform.Tenants.View', 'Platform.AuditLogs.View']);
+
+    expect(items).not.toContain('Audit Logs');
+  });
+
+  it('adding Users.View shows Manage Users', async () => {
+    const items = await openMenuWith(['Platform.Tenants.View', 'Platform.Users.View']);
+
+    expect(items).toEqual(['View details', 'Organization Structure', 'Manage Users']);
+  });
+});

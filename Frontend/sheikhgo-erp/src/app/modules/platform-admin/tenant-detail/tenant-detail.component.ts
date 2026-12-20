@@ -7,6 +7,7 @@ import { catchError } from 'rxjs/operators';
 import { AuthService } from '../../../core/services/auth.service';
 import { PlatformService } from '../../../core/services/platform.service';
 import { SubscriptionApiService } from '../../../core/subscription/subscription-api.service';
+import { SUBSCRIPTION_PERMISSIONS } from '../../../core/subscription/subscription.models';
 import { TenantContextService } from '../../../core/services/tenant-context.service';
 import { LookupService } from '../../../core/services/lookup.service';
 import { UserService } from '../../../core/services/user.service';
@@ -180,6 +181,40 @@ export class TenantDetailComponent implements OnInit {
   /** Route opens with View; mutations require Manage. */
   get canManage(): boolean {
     return this.auth.hasPermission('Platform.Tenants.Manage');
+  }
+
+  // Shortcut links on this page are hidden when the user cannot open the target.
+  // Each mirrors the permission the target needs (its API, not only its route data).
+  // Module Management uses canManage (its API needs Platform.Tenants.Manage); Feature Management needs only Tenants.View.
+
+  /** Users screen: UsersController needs Platform.Users.View. */
+  get canOpenUsers(): boolean {
+    return this.auth.hasPermission('Platform.Users.View');
+  }
+
+  /** Departments screen: route and API need Platform.Departments.Manage. */
+  get canOpenDepartments(): boolean {
+    return this.auth.hasPermission('Platform.Departments.Manage');
+  }
+
+  /** Drivers screen: Driver.View. */
+  get canOpenDrivers(): boolean {
+    return this.auth.hasPermission('Driver.View');
+  }
+
+  /** Vehicles screen: Vehicle.View. */
+  get canOpenVehicles(): boolean {
+    return this.auth.hasPermission('Vehicle.View');
+  }
+
+  /** Audit Center: every PlatformAuditController endpoint needs Platform.Audit.View. */
+  get canOpenAudit(): boolean {
+    return this.auth.hasPermission('Platform.Audit.View');
+  }
+
+  /** Subscriptions screens: Platform.Subscriptions.View. */
+  get canOpenSubscriptions(): boolean {
+    return this.auth.hasPermission(SUBSCRIPTION_PERMISSIONS.view);
   }
 
   /** True opt-in TenantFeatures only (GPS add-ons etc.) — never module-legacy duplicates. */
