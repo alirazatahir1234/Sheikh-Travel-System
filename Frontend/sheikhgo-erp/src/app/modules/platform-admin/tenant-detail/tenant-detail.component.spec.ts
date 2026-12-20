@@ -299,7 +299,7 @@ describe('TenantDetailComponent', () => {
     it('hides every shortcut the user cannot open with only Platform.Tenants.View', () => {
       setup(savedCompany(), {}, false, ['Platform.Tenants.View']);
 
-      for (const text of ['Employees', 'Departments', 'Drivers', 'Vehicles', 'Modules', 'Subscriptions',
+      for (const text of ['Departments', 'Drivers', 'Vehicles', 'Modules', 'Subscriptions',
         'View all', 'Manage Users', 'Manage Modules', 'View Audit Logs', 'Export / Billing']) {
         expect(has(text)).withContext(text).toBeFalse();
       }
@@ -313,7 +313,7 @@ describe('TenantDetailComponent', () => {
     });
 
     const cases: [string, string[]][] = [
-      ['Platform.Users.View', ['Employees', 'Manage Users']],
+      ['Platform.Users.View', ['Active Users', 'Manage Users']],
       ['Platform.Departments.Manage', ['Departments']],
       ['Driver.View', ['Drivers']],
       ['Vehicle.View', ['Vehicles']],
@@ -394,8 +394,9 @@ describe('TenantDetailComponent', () => {
         companyPhone: '923001234567',
         internalNotes: null
       });
-      expect(updateTenant).toHaveBeenCalledTimes(1);
-      expect(updateTenantBranding).toHaveBeenCalledTimes(1);
+      // M3: only the changed part is sent.
+      expect(updateTenant).not.toHaveBeenCalled();
+      expect(updateTenantBranding).not.toHaveBeenCalled();
     });
 
     // The company can change its own phone under Settings; an unrelated save must not write the
@@ -456,8 +457,9 @@ describe('TenantDetailComponent', () => {
   describe('switching the company off or on', () => {
     it('does not save the on/off state with the rest of the form', () => {
       setup();
+      // M3: an unchanged form sends nothing at all, which is a stronger guarantee.
       component.submit();
-      expect(updateTenant.calls.mostRecent().args[1]).not.toEqual(jasmine.objectContaining({ isActive: jasmine.anything() }));
+      expect(updateTenant).not.toHaveBeenCalled();
       expect(setTenantStatus).not.toHaveBeenCalled();
     });
 
