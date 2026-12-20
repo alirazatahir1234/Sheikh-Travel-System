@@ -74,7 +74,7 @@ describe('TenantDetailComponent', () => {
       schemas: [NO_ERRORS_SCHEMA],
       providers: [
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => '7' } } } },
-        { provide: Router, useValue: { navigate: () => Promise.resolve(true) } },
+        { provide: Router, useValue: { navigate: () => Promise.resolve(true), createUrlTree: () => ({}), serializeUrl: () => '/mock' } },
         {
           provide: PlatformService,
           useValue: {
