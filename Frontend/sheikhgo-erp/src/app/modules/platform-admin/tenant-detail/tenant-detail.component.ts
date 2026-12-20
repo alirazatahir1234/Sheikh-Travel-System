@@ -28,8 +28,6 @@ import {
   DEFAULT_TENANT_MODULE_CODES,
   MODULE_ICONS,
   PREMIUM_ALERT_MODULE_CODES,
-  PLAN_DEFINITIONS,
-  TENANT_PLAN_TIERS,
   TenantAdminInfo,
   TenantDetail,
   TenantModuleDefinition,
@@ -110,8 +108,6 @@ export class TenantDetailComponent implements OnInit {
   /** Module codes the form started with, for dirty-checking (H4). */
   private moduleBaseline = new Set<string>();
 
-  readonly planTiers = TENANT_PLAN_TIERS;
-  readonly planDefinitions = PLAN_DEFINITIONS;
   readonly moduleIcons = MODULE_ICONS;
   countries: string[] = [];
   currencies: string[] = [];
@@ -139,7 +135,6 @@ export class TenantDetailComponent implements OnInit {
   ) {
     this.form = this.fb.group({
       name: ['', [Validators.required, Validators.maxLength(200)]],
-      subscriptionPlan: ['Enterprise', Validators.required],
       moduleCodes: new FormControl<string[]>([...DEFAULT_TENANT_MODULE_CODES], atLeastOneModuleValidator()),
       // Limits are shown read-only: they belong to the subscription and are changed on Subscriptions.
       maxUsers: [null as number | null],
@@ -392,11 +387,6 @@ export class TenantDetailComponent implements OnInit {
     return 0;
   }
 
-  /** UI label: Starter plan shown as Basic to match configuration mock. */
-  planUiLabel(planName: string): string {
-    return planName === 'Starter' ? 'Basic' : planName;
-  }
-
   setTab(tab: 'configuration' | 'domains' | 'limits'): void {
     this.activeTab = tab;
   }
@@ -520,7 +510,6 @@ export class TenantDetailComponent implements OnInit {
     const country = tenant.country ?? DEFAULT_COUNTRY;
     this.form.patchValue({
       name: tenant.name,
-      subscriptionPlan: tenant.subscriptionPlan ?? 'Enterprise',
       moduleCodes: (() => {
         if (tenant.moduleCodes?.length) return this.withAlwaysOn([...tenant.moduleCodes]);
         // A company with no module rows starts from the plan version modules, not the hardcoded defaults.
@@ -819,10 +808,6 @@ export class TenantDetailComponent implements OnInit {
     });
   }
 
-  planDef(planName: string) {
-    return this.planDefinitions[planName] ?? this.planDefinitions['Enterprise'];
-  }
-
   get filteredCountries(): string[] {
     const query = this.countrySearch.trim().toLowerCase();
     if (!query) return this.countries;
@@ -1059,6 +1044,52 @@ export class TenantDetailComponent implements OnInit {
 
   cancel(): void {
     void this.router.navigate(['/platform/tenants']);
+  }
+
+  // ── L3: Plan cards from real catalog ────────────────────────────────────────────────────────
+
+  /** The plan name shown for this company (from subscription or stored field). */
+  get activePlanName(): string {
+    return this.subscription?.plan?.planName ?? this.tenant?.subscriptionPlan ?? '';
+  }
+
+  /** The planCode of the company's active subscription, if any. */
+  private get activePlanCode(): string | null {
+    return this.subscription?.plan?.planCode ?? null;
+  }
+
+  /** Published plan cards from the catalog, plus a fallback card for an archived/missing plan. */
+  get planCards(): { name: string; description: string; active: boolean; archived: boolean }[] {
+    const cards: { name: string; description: string; active: boolean; archived: boolean }[] = [];
+    const activeName = this.activePlanName;
+    const activeCode = this.activePlanCode;
+    let activeFound = false;
+
+    if (this.catalog) {
+      for (const plan of this.catalog.plans) {
+        if (!plan.current) continue; // only published plans
+        const isActive = activeCode ? plan.planCode === activeCode : plan.planName === activeName;
+        if (isActive) activeFound = true;
+        cards.push({
+          name: plan.planName ?? plan.planCode,
+          description: plan.description ?? '',
+          active: isActive,
+          archived: false
+        });
+      }
+    }
+
+    // If the company's plan is not among published cards, add a read-only card for it.
+    if (!activeFound && activeName) {
+      cards.push({
+        name: activeName,
+        description: 'This plan is no longer published',
+        active: true,
+        archived: true
+      });
+    }
+
+    return cards;
   }
 
   // ── H4: Module plan lock + real plan defaults ──────────────────────────────────────────────

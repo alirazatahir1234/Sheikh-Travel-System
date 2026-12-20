@@ -2,7 +2,7 @@
   <header class="cc-header">
     <div class="cc-header__left">
       <nav class="cc-breadcrumb" aria-label="Breadcrumb">
-        <a routerLink="/settings">Settings</a>
+        <span>Organization</span>
         <mat-icon>chevron_right</mat-icon>
         <a routerLink="/platform/tenants">Companies</a>
         <mat-icon>chevron_right</mat-icon>
@@ -271,7 +271,7 @@
                 <p>Enable TenantModules for this company. The plan is changed on Subscriptions. GPS is a core always-on module.</p>
               </div>
               <button *ngIf="canManage" type="button" class="cc-btn cc-btn--ghost cc-btn--sm"
-                (click)="applyPlan(form.controls.subscriptionPlan.value ?? 'Enterprise')"
+                (click)="applyPlan(activePlanName || 'Enterprise')"
                 [disabled]="!companyPlanVersion"
                 [attr.title]="companyPlanVersion ? null : 'No plan version found'">
                 <mat-icon>auto_fix_high</mat-icon>
@@ -285,14 +285,15 @@
               </a>
             </div>
             <div class="cc-plans">
-              <div class="cc-plan cc-plan--static" *ngFor="let p of planTiers"
-                [class.cc-plan--active]="form.controls.subscriptionPlan.value === p"
-                [attr.aria-current]="form.controls.subscriptionPlan.value === p ? 'true' : null">
-                <span class="cc-plan__check" *ngIf="form.controls.subscriptionPlan.value === p">
+              <div class="cc-plan cc-plan--static" *ngFor="let card of planCards"
+                [class.cc-plan--active]="card.active"
+                [class.cc-plan--archived]="card.archived"
+                [attr.aria-current]="card.active ? 'true' : null">
+                <span class="cc-plan__check" *ngIf="card.active">
                   <mat-icon>check</mat-icon>
                 </span>
-                <strong>{{ planUiLabel(p) }}</strong>
-                <span>{{ planDef(p).bestFor }}</span>
+                <strong>{{ card.name }}</strong>
+                <span>{{ card.description }}</span>
               </div>
             </div>
             <div class="cc-module-head">
@@ -637,7 +638,7 @@
         </div>
         <div class="cc-overview__row">
           <span>Subscription Plan</span>
-          <strong>{{ planUiLabel(form.controls.subscriptionPlan.value || 'Enterprise') }}</strong>
+          <strong>{{ activePlanName || '—' }}</strong>
         </div>
         <div class="cc-overview__row">
           <span>Integrations</span>
