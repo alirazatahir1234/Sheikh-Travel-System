@@ -271,7 +271,9 @@
                 <p>Enable TenantModules for this company. The plan is changed on Subscriptions. GPS is a core always-on module.</p>
               </div>
               <button *ngIf="canManage" type="button" class="cc-btn cc-btn--ghost cc-btn--sm"
-                (click)="applyPlan(form.controls.subscriptionPlan.value ?? 'Enterprise')">
+                (click)="applyPlan(form.controls.subscriptionPlan.value ?? 'Enterprise')"
+                [disabled]="!companyPlanVersion"
+                [attr.title]="companyPlanVersion ? null : 'No plan version found'">
                 <mat-icon>auto_fix_high</mat-icon>
                 Apply Plan Defaults
               </button>
@@ -295,6 +297,10 @@
             </div>
             <div class="cc-module-head">
               <h4>Module Access ({{ kpiModules ?? 0 }}) <span class="req" aria-hidden="true">*</span></h4>
+              <a *ngIf="canOpenSubscriptions && companyPlanVersion" class="cc-link"
+                [routerLink]="['/platform/subscriptions', tenantId, 'entitlements']">
+                Manage entitlements <mat-icon>chevron_right</mat-icon>
+              </a>
               <span class="cc-error" *ngIf="form.get('moduleCodes')?.invalid && form.get('moduleCodes')?.touched">
                 Select at least one module
               </span>
@@ -305,11 +311,11 @@
                 [class.cc-module--core]="isCoreModule(m.code)"
                 [disabled]="!canManage || isModuleLocked(m.code)"
                 (click)="toggleModule(m.code)"
-                [attr.title]="isCoreModule(m.code) ? 'Core module — always on' : (isModuleLocked(m.code) ? 'Enable Fleet Alerts first' : null)">
+                [attr.title]="isCoreModule(m.code) ? 'Core module — always on' : (isModulePlanLocked(m.code) ? (modulePlanBadge(m.code) + ' — manage on Subscriptions > Entitlements') : (isModuleLocked(m.code) ? (m.code.toUpperCase() === 'ALERTS' && isAlertsLockedByAddOn() ? 'An alert add-on is on. End it on Subscriptions first.' : 'Enable Fleet Alerts first') : null))">
                 <mat-icon>{{ moduleIcon(m) }}</mat-icon>
                 <span>{{ m.displayName || m.name }}</span>
                 <small *ngIf="isCoreModule(m.code)">Core</small>
-                <small *ngIf="isPremiumModule(m.code)">Premium</small>
+                <small *ngIf="modulePlanBadge(m.code) as badge">{{ badge }}</small>
               </button>
             </div>
           </section>
@@ -544,6 +550,9 @@
           </section>
         </ng-container>
 
+        <div *ngIf="saveBanner" class="cc-banner cc-banner--warn" role="status">
+          {{ saveBanner }}
+        </div>
         <div class="cc-form-actions">
           <button type="button" class="cc-btn cc-btn--ghost" (click)="cancel()" [disabled]="saving">Cancel</button>
           <button *ngIf="canManage" type="submit" class="cc-btn cc-btn--primary" [disabled]="saving || form.invalid">

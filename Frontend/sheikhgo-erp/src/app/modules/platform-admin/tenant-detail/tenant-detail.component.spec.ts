@@ -109,7 +109,7 @@ describe('TenantDetailComponent', () => {
         { provide: UiToastService, useValue: { error: () => undefined, success: () => undefined, warning: () => undefined } },
         { provide: AuthService, useValue: { hasPermission: (p: string) => granted ? granted.has(p) : canManage } },
         { provide: TenantContextService, useValue: { selectTenantById: () => undefined } },
-        { provide: SubscriptionApiService, useValue: { getTenant: () => of(null) } }
+        { provide: SubscriptionApiService, useValue: { getTenant: () => of(null), getCatalog: () => of(null) } }
       ]
     });
     fixture = TestBed.createComponent(TenantDetailComponent);

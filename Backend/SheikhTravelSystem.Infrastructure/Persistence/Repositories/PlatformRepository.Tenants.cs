@@ -290,7 +290,7 @@ public sealed partial class PlatformRepository
             SET Name = @Name,
                 SubscriptionPlan = CASE
                     WHEN EXISTS (SELECT 1 FROM TenantSubscriptions s WHERE s.TenantId = @Id AND s.PlanVersionId IS NOT NULL)
-                    THEN SubscriptionPlan ELSE @SubscriptionPlan END,
+                    THEN SubscriptionPlan ELSE COALESCE(@SubscriptionPlan, SubscriptionPlan) END,
                 UpdatedAt = GETUTCDATE()
             WHERE Id = @Id
             """, new { Id = id, Name = name, SubscriptionPlan = subscriptionPlan },

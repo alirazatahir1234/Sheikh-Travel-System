@@ -171,13 +171,7 @@ export const COMPANY_INTERNAL_NOTES_MAX = 2000;
 
 export interface UpdateTenantPayload {
   name: string;
-  subscriptionPlan?: string | null;
   moduleCodes?: string[];
-  maxUsers?: number | null;
-  maxVehicles?: number | null;
-  maxDrivers?: number | null;
-  maxBranches?: number | null;
-  maxGpsDevices?: number | null;
 }
 
 export interface UpdateTenantBrandingPayload {

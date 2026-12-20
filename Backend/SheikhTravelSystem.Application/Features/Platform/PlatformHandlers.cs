@@ -486,9 +486,7 @@ public class UpdateTenantCommandHandler(
     {
         platformScope.EnsureTenantAccess(request.Id);
 
-        if (string.IsNullOrWhiteSpace(request.Name))
-            return ApiResponse<bool>.FailResponse("Company name is required.");
-
+        // M3: Module changes first — a refusal comes before any write.
         IReadOnlyList<string>? moduleCodes = null;
         if (request.ModuleCodes is { Count: > 0 })
             moduleCodes = request.ModuleCodes;
@@ -498,7 +496,18 @@ public class UpdateTenantCommandHandler(
         if (request.ModuleCodes is { Count: 0 } && request.EnabledModules is null or { Count: 0 })
             return ApiResponse<bool>.FailResponse("Select at least one module.");
 
-        // Name and plan label in a transaction with an audit row.
+        if (moduleCodes is { Count: > 0 })
+        {
+            var expanded = ModuleRegistrySeed.ExpandToggleableWithDependencies(
+                moduleCodes.Concat(TenantModuleCatalog.CoreModuleCodes));
+            var refused = await moduleChoice.ApplyAsync(request.Id, expanded, "Changed in Company Management",
+                planModulesOnly: true, cancellationToken);
+            if (refused is not null)
+                return ApiResponse<bool>.FailResponse(refused);
+        }
+
+        // M3: Name in a transaction with an audit row. Plan is not written from Edit:
+        // pass null so COALESCE keeps the stored plan of an unmanaged company.
         using var connection = dbFactory.CreateConnection();
         if (connection.State != System.Data.ConnectionState.Open)
             connection.Open();
@@ -506,7 +515,7 @@ public class UpdateTenantCommandHandler(
         try
         {
             var change = await platformRepository.UpdateTenantAsync(
-                connection, tx, request.Id, request.Name.Trim(), request.SubscriptionPlan, cancellationToken)
+                connection, tx, request.Id, request.Name.Trim(), null, cancellationToken)
                 ?? throw new NotFoundException("Tenant", request.Id);
 
             var diff = TenantAuditPayloads.Update(
@@ -522,7 +531,7 @@ public class UpdateTenantCommandHandler(
                     OldValues: oldVals,
                     NewValues: newVals,
                     Success: true,
-                    Message: "Company name or plan label updated",
+                    Message: "Company name updated",
                     TenantId: request.Id,
                     TargetTenantId: request.Id,
                     FailPolicy: AuditFailPolicy.FailClosed), connection, tx, cancellationToken);
@@ -534,16 +543,6 @@ public class UpdateTenantCommandHandler(
         {
             tx.Rollback();
             throw;
-        }
-
-        // Module changes run outside the rename transaction (existing behaviour).
-        if (moduleCodes is { Count: > 0 })
-        {
-            var expanded = ModuleRegistrySeed.ExpandToggleableWithDependencies(
-                moduleCodes.Concat(TenantModuleCatalog.CoreModuleCodes));
-            var refused = await moduleChoice.ApplyAsync(request.Id, expanded, "Changed in Company Management", cancellationToken);
-            if (refused is not null)
-                return ApiResponse<bool>.FailResponse(refused);
         }
 
         return ApiResponse<bool>.SuccessResponse(true, "Tenant updated.");
@@ -1096,7 +1095,8 @@ public class SetTenantModulesCommandHandler(
         // A company's modules are its plan plus overrides: the list is turned into the overrides
         // that produce it. The module rows, the legacy menu keys and the permission grants for
         // newly enabled modules follow from that in one place (SubscriptionModuleSync).
-        var refused = await moduleChoice.ApplyAsync(request.TenantId, moduleCodes, request.Reason, cancellationToken);
+        var refused = await moduleChoice.ApplyAsync(request.TenantId, moduleCodes, request.Reason,
+            planModulesOnly: false, cancellationToken);
         return refused is null
             ? ApiResponse<bool>.SuccessResponse(true, "Modules updated.")
             : ApiResponse<bool>.FailResponse(refused);
