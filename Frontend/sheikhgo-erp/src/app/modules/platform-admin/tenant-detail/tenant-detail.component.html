@@ -34,17 +34,17 @@
   <!-- KPI strip -->
   <section class="cc-kpi-strip" aria-label="Company metrics">
     <ng-container *ngIf="loading; else kpiReady">
-      <div class="cc-kpi cc-kpi--skeleton" *ngFor="let _ of [1,2,3,4,5,6,7,8,9]">
+      <div class="cc-kpi cc-kpi--skeleton" *ngFor="let _ of [1,2,3,4,5,6,7,8]">
         <span class="cc-skel cc-skel--icon"></span>
         <span class="cc-skel cc-skel--text"></span>
       </div>
     </ng-container>
     <ng-template #kpiReady>
-      <a *ngIf="canOpenUsers" class="cc-kpi" routerLink="/users" [queryParams]="{ tenantId: tenantId }">
-        <mat-icon>badge</mat-icon>
+      <a class="cc-kpi" routerLink="/platform/branches" [queryParams]="{ tenantId: tenantId }">
+        <mat-icon>account_tree</mat-icon>
         <div>
-          <span class="cc-kpi__label">Employees</span>
-          <strong>{{ kpiEmployees ?? 0 }}</strong>
+          <span class="cc-kpi__label">Branches</span>
+          <strong>{{ tenant?.branchCount ?? 0 }}</strong>
         </div>
       </a>
       <a *ngIf="canOpenDepartments" class="cc-kpi" routerLink="/platform/departments" [queryParams]="{ tenantId: tenantId }">
@@ -57,8 +57,8 @@
       <a *ngIf="canOpenUsers" class="cc-kpi" routerLink="/users" [queryParams]="{ tenantId: tenantId }">
         <mat-icon>group</mat-icon>
         <div>
-          <span class="cc-kpi__label">Users</span>
-          <strong>{{ kpiUsers ?? 0 }}</strong>
+          <span class="cc-kpi__label">Active Users</span>
+          <strong>{{ tenant?.activeUserCount ?? 0 }}</strong>
         </div>
       </a>
       <a *ngIf="canOpenDrivers" class="cc-kpi" routerLink="/drivers" [queryParams]="{ tenantId: tenantId }">
@@ -96,13 +96,6 @@
           <strong>{{ kpiSubscriptions ?? 0 }}</strong>
         </div>
       </a>
-      <div class="cc-kpi cc-kpi--static" title="Integrations API not available yet">
-        <mat-icon>hub</mat-icon>
-        <div>
-          <span class="cc-kpi__label">Integrations</span>
-          <strong>{{ kpiIntegrations ?? 0 }}</strong>
-        </div>
-      </div>
     </ng-template>
   </section>
 
@@ -137,10 +130,6 @@
           [class.cc-tab--active]="activeTab === 'configuration'"
           [attr.aria-selected]="activeTab === 'configuration'"
           (click)="setTab('configuration')">Configuration</button>
-        <button type="button" role="tab" class="cc-tab"
-          [class.cc-tab--active]="activeTab === 'domains'"
-          [attr.aria-selected]="activeTab === 'domains'"
-          (click)="setTab('domains')">Domains</button>
         <button type="button" role="tab" class="cc-tab"
           [class.cc-tab--active]="activeTab === 'limits'"
           [attr.aria-selected]="activeTab === 'limits'"
@@ -221,7 +210,7 @@
               <div class="cc-field">
                 <label>Internal Code</label>
                 <input class="cc-input cc-input--ro" type="text" [value]="tenant.slug" readonly tabindex="-1" />
-                <p class="cc-hint">sheikh-travel.app/{{ tenant.slug }}</p>
+                <p class="cc-hint">{{ tenant.slug }}</p>
               </div>
               <div class="cc-field">
                 <label>Type</label>
@@ -523,22 +512,6 @@
           </section>
         </ng-container>
 
-        <!-- DOMAINS (no API yet — honest empty) -->
-        <ng-container *ngIf="activeTab === 'domains'">
-          <section class="cc-card">
-            <div class="cc-section-head">
-              <span class="cc-section-icon"><mat-icon>language</mat-icon></span>
-              <div>
-                <h3>Domains</h3>
-                <p>Custom domains for this company</p>
-              </div>
-            </div>
-            <div class="cc-activity__state">
-              No domains configured. Domain management will appear here when the API is available.
-            </div>
-          </section>
-        </ng-container>
-
         <!-- LIMITS -->
         <ng-container *ngIf="activeTab === 'limits'">
           <section class="cc-card">
@@ -606,8 +579,8 @@
       <section class="cc-card cc-overview">
         <h3>Overview</h3>
         <div class="cc-overview__row">
-          <span>Total Users</span>
-          <strong>{{ kpiUsers ?? 0 }}</strong>
+          <span>Active Users</span>
+          <strong>{{ tenant?.activeUserCount ?? 0 }}</strong>
         </div>
         <div class="cc-overview__row">
           <span>Departments</span>
@@ -639,10 +612,6 @@
         <div class="cc-overview__row">
           <span>Subscription Plan</span>
           <strong>{{ activePlanName || '—' }}</strong>
-        </div>
-        <div class="cc-overview__row">
-          <span>Integrations</span>
-          <strong>{{ kpiIntegrations ?? 0 }}</strong>
         </div>
       </section>
 

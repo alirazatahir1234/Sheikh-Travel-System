@@ -93,8 +93,8 @@ export class TenantDetailComponent implements OnInit {
   menuTopLabels: string[] = [];
   recentActivity: AuditEventListItem[] = [];
   adminInfo?: TenantAdminInfo | null;
-  /** Configuration | Domains | Limits — Domains empty until a real domains API exists. */
-  activeTab: 'configuration' | 'domains' | 'limits' = 'configuration';
+  /** Configuration | Limits. */
+  activeTab: 'configuration' | 'limits' = 'configuration';
   /** M3: per-part save result banner. */
   saveBanner: string | null = null;
   /** 1 when the company has a subscription (any status but Pending); else license presence drives KPI. */
@@ -308,19 +308,9 @@ export class TenantDetailComponent implements OnInit {
     return this.addonFeatures.filter(f => f.isEnabled).length;
   }
 
-  get kpiEmployees(): number | null {
-    if (!this.userSummary && !this.tenant) return null;
-    return this.userSummary?.totalUsers ?? this.tenant?.activeUserCount ?? 0;
-  }
-
   get kpiDepartments(): number | null {
     if (!this.tenant && !this.userSummary) return null;
     return this.tenant?.departmentCount ?? this.userSummary?.departmentCount ?? 0;
-  }
-
-  get kpiUsers(): number | null {
-    if (!this.userSummary && !this.tenant) return null;
-    return this.userSummary?.totalUsers ?? this.tenant?.activeUserCount ?? 0;
   }
 
   get kpiDrivers(): number | null {
@@ -381,13 +371,7 @@ export class TenantDetailComponent implements OnInit {
     return this.license ? 1 : 0;
   }
 
-  /** No dedicated integrations API — show 0 until one exists (never invent). */
-  get kpiIntegrations(): number | null {
-    if (this.loading) return null;
-    return 0;
-  }
-
-  setTab(tab: 'configuration' | 'domains' | 'limits'): void {
+  setTab(tab: 'configuration' | 'limits'): void {
     this.activeTab = tab;
   }
 
