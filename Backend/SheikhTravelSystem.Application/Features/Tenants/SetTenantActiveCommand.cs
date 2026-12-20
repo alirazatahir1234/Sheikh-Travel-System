@@ -74,6 +74,7 @@ public class SetTenantActiveCommandHandler(
                 NewValues: JsonSerializer.Serialize(new { isActive = request.IsActive, reason }),
                 Success: true,
                 Message: request.IsActive ? "Company switched on by SheikhGo staff" : "Company switched off by SheikhGo staff",
+                TenantId: request.TenantId,
                 TargetTenantId: request.TenantId,
                 FailPolicy: AuditFailPolicy.FailClosed), connection, tx, cancellationToken);
 

@@ -234,9 +234,11 @@ public class AuditEngine(
 
         if (!filter.AllCompanies && filter.TenantId is int tenantId)
         {
-            // Subject company finds events retained under TenantId or targeted at them.
-            where.Add("(e.TenantId = @TenantId OR e.TargetTenantId = @TenantId)");
+            // Subject company finds events targeted at them, plus events filed under their own TenantId
+            // that have no cross-tenant target (or where the viewer IS the platform company, which sees everything under it).
+            where.Add("(e.TargetTenantId = @TenantId OR (e.TenantId = @TenantId AND (e.TargetTenantId IS NULL OR @TenantId = @PlatformTenantId)))");
             p.Add("TenantId", tenantId);
+            p.Add("PlatformTenantId", PlatformTenant.Id);
         }
 
         if (filter.UserId is int uid)
@@ -330,10 +332,10 @@ public class AuditEngine(
             WHERE e.Id = @Id
             """;
         if (tenantId is int tid)
-            sql += " AND (e.TenantId = @TenantId OR e.TargetTenantId = @TenantId)";
+            sql += " AND (e.TargetTenantId = @TenantId OR (e.TenantId = @TenantId AND (e.TargetTenantId IS NULL OR @TenantId = @PlatformTenantId)))";
 
         return await connection.QuerySingleOrDefaultAsync<AuditEventDetailDto>(
-            new CommandDefinition(sql, new { Id = id, TenantId = tenantId }, cancellationToken: cancellationToken));
+            new CommandDefinition(sql, new { Id = id, TenantId = tenantId, PlatformTenantId = PlatformTenant.Id }, cancellationToken: cancellationToken));
     }
 
     public async Task<IReadOnlyList<AuditEventListItemDto>> GetRecentAsync(
@@ -349,14 +351,14 @@ public class AuditEngine(
             INNER JOIN AuditEventDefinitions d ON d.EventKey = e.EventKey
             LEFT JOIN Tenants t ON t.Id = e.TenantId
             LEFT JOIN Users u ON u.Id = e.UserId
-            WHERE (e.TenantId = @TenantId OR e.TargetTenantId = @TenantId)
+            WHERE (e.TargetTenantId = @TenantId OR (e.TenantId = @TenantId AND (e.TargetTenantId IS NULL OR @TenantId = @PlatformTenantId)))
             """;
         if (userId is int)
             sql += " AND e.UserId = @UserId";
         sql += " ORDER BY e.CreatedOn DESC";
 
         var rows = await connection.QueryAsync<AuditEventListItemDto>(
-            new CommandDefinition(sql, new { TenantId = tenantId, UserId = userId, Take = take },
+            new CommandDefinition(sql, new { TenantId = tenantId, UserId = userId, Take = take, PlatformTenantId = PlatformTenant.Id },
                 cancellationToken: cancellationToken));
         return rows.ToList();
     }

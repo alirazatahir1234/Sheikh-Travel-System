@@ -54,12 +54,13 @@ public record UpdateTenantCompanyRecordCommand(
     string? LegalName,
     string? TradeLicenseNumber,
     string? CompanyPhone,
-    string? InternalNotes) : IRequest<ApiResponse<bool>>, IAuditableCommand
+    string? InternalNotes) : IRequest<ApiResponse<bool>>, IAuditableCommand, IAuditTargetsTenant
 {
     // The audit trail records who changed which company's record and when, never the values.
     public string AuditAction => "Update";
     public string AuditEntityName => "TenantCompanyRecord";
     public int? AuditEntityId => TenantId;
+    public int AuditTargetTenantId => TenantId;
 }
 
 public class UpdateTenantCompanyRecordCommandValidator : AbstractValidator<UpdateTenantCompanyRecordCommand>

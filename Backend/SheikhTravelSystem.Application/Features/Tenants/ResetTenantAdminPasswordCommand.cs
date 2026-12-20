@@ -103,6 +103,7 @@ public class ResetTenantAdminPasswordCommandHandler(
             Message: request.Mode == TenantAdminPasswordResetMode.Link
                 ? "Administrator password reset by SheikhGo staff: link emailed, sessions ended"
                 : "Administrator password reset by SheikhGo staff: temporary password issued, sessions ended",
+            TenantId: request.TenantId,
             TargetTenantId: request.TenantId,
             FailPolicy: AuditFailPolicy.FailLoud), cancellationToken);
 

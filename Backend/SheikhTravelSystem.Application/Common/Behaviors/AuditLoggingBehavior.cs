@@ -45,6 +45,8 @@ public class AuditLoggingBehavior<TRequest, TResponse>(
             var eventKey = AuditEventRegistrySeed.ResolveEventKey(
                 auditable.AuditEntityName, auditable.AuditAction);
 
+            int? targetTenantId = request is IAuditTargetsTenant target ? target.AuditTargetTenantId : null;
+
             await auditEngine.RecordAsync(new AuditEventWrite(
                 EventKey: eventKey,
                 EntityType: auditable.AuditEntityName,
@@ -52,6 +54,8 @@ public class AuditLoggingBehavior<TRequest, TResponse>(
                 Action: auditable.AuditAction,
                 Success: success,
                 Message: $"{auditable.AuditAction} {auditable.AuditEntityName}",
+                TenantId: targetTenantId,
+                TargetTenantId: targetTenantId,
                 FailPolicy: AuditFailPolicy.FailOpenLoud), cancellationToken);
 
             return response;
@@ -60,6 +64,8 @@ public class AuditLoggingBehavior<TRequest, TResponse>(
         {
             try
             {
+                int? errorTargetTenantId = request is IAuditTargetsTenant errorTarget ? errorTarget.AuditTargetTenantId : null;
+
                 await auditEngine.RecordAsync(new AuditEventWrite(
                     EventKey: AuditEventKeys.GenericError,
                     EntityType: auditable.AuditEntityName,
@@ -67,6 +73,8 @@ public class AuditLoggingBehavior<TRequest, TResponse>(
                     Action: auditable.AuditAction,
                     Success: false,
                     Message: Truncate(ex.Message, 500),
+                    TenantId: errorTargetTenantId,
+                    TargetTenantId: errorTargetTenantId,
                     FailPolicy: AuditFailPolicy.FailOpenLoud), cancellationToken);
             }
             catch (Exception auditEx)

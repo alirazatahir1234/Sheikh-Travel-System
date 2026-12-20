@@ -175,7 +175,9 @@ public class SecurityEngine(IDbConnectionFactory dbFactory) : ISecurityEngine
         var level = (auditLevel ?? "Always").Trim();
         return level.ToLowerInvariant() switch
         {
-            "disabled" => false,
+            // "disabled" is no longer accepted by validation; treat any existing row like "critical"
+            // so fail-closed and fail-loud security rows are never dropped.
+            "disabled" => isCritical,
             "critical" => isCritical,
             "errors" => isError || isCritical,
             _ => true // Always
