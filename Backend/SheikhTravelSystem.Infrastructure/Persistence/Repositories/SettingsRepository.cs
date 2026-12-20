@@ -1,4 +1,3 @@
-using System.Globalization;
 using Dapper;
 using SheikhTravelSystem.Application.Common.Interfaces;
 using SheikhTravelSystem.Application.Common.Interfaces.Repositories;
@@ -8,7 +7,12 @@ namespace SheikhTravelSystem.Infrastructure.Persistence.Repositories;
 
 public sealed class SettingsRepository(IDbConnectionFactory dbFactory) : ISettingsRepository
 {
-    private static readonly HashSet<string> SecurityKeys = new(StringComparer.OrdinalIgnoreCase)
+    /// <summary>
+    /// Legacy security keys that belonged to TenantSecuritySettings. After SEC2 these are
+    /// managed exclusively by the Security Center (TenantSecurityPolicies). The Settings page
+    /// must never read or write them.
+    /// </summary>
+    private static readonly HashSet<string> LegacySecurityKeys = new(StringComparer.OrdinalIgnoreCase)
     {
         "IsMfaRequired", "PasswordExpiryDays", "SessionTimeoutMinutes",
         "IsGdprEnabled", "IsAuditLoggingEnabled", "IsVatEnabled"
@@ -28,9 +32,8 @@ public sealed class SettingsRepository(IDbConnectionFactory dbFactory) : ISettin
 
         var values = await LoadGenericAsync(connection, tenantId, category, cancellationToken);
 
-        if (string.Equals(category, SettingsCategories.Security, StringComparison.OrdinalIgnoreCase))
-            await OverlaySecurityAsync(connection, tenantId, values, cancellationToken);
-        else if (string.Equals(category, SettingsCategories.Branding, StringComparison.OrdinalIgnoreCase))
+        // SEC2: security settings are now managed exclusively by Security Center — no overlay.
+        if (string.Equals(category, SettingsCategories.Branding, StringComparison.OrdinalIgnoreCase))
             await OverlayBrandingAsync(connection, tenantId, values, cancellationToken);
         else if (string.Equals(category, SettingsCategories.General, StringComparison.OrdinalIgnoreCase)
                  || string.Equals(category, SettingsCategories.Localization, StringComparison.OrdinalIgnoreCase))
@@ -47,25 +50,26 @@ public sealed class SettingsRepository(IDbConnectionFactory dbFactory) : ISettin
     {
         using var connection = dbFactory.CreateConnection();
 
-        var isSecurity = string.Equals(category, SettingsCategories.Security, StringComparison.OrdinalIgnoreCase);
         var isBranding = string.Equals(category, SettingsCategories.Branding, StringComparison.OrdinalIgnoreCase);
+        var isSecurity = string.Equals(category, SettingsCategories.Security, StringComparison.OrdinalIgnoreCase);
 
-        var tableManagedKeys = isSecurity
-            ? SecurityKeys
+        // SEC2: legacy security keys are now managed by Security Center. Strip them so they
+        // are neither written to PlatformSettings nor to TenantSecuritySettings.
+        var keysToStrip = isSecurity
+            ? LegacySecurityKeys
             : isBranding
                 ? BrandingKeys
                 : null;
 
-        var genericValues = tableManagedKeys is null
+        var genericValues = keysToStrip is null
             ? values
-            : values.Where(kv => !tableManagedKeys.Contains(kv.Key))
+            : values.Where(kv => !keysToStrip.Contains(kv.Key))
                 .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.OrdinalIgnoreCase);
 
         await SaveGenericAsync(connection, tenantId, category, genericValues, cancellationToken);
 
-        if (isSecurity)
-            await SaveSecurityAsync(connection, tenantId, values, cancellationToken);
-        else if (isBranding)
+        // SEC2: SaveSecurityAsync removed — TenantSecuritySettings is read-only after backfill.
+        if (isBranding)
             await SaveBrandingAsync(connection, tenantId, values, cancellationToken);
         else if (string.Equals(category, SettingsCategories.General, StringComparison.OrdinalIgnoreCase)
                  || string.Equals(category, SettingsCategories.Localization, StringComparison.OrdinalIgnoreCase))
@@ -102,58 +106,6 @@ public sealed class SettingsRepository(IDbConnectionFactory dbFactory) : ISettin
                 """, new { TenantId = tenantId, Category = category, Key = key, Value = value },
                 cancellationToken: ct));
         }
-    }
-
-    private static async Task OverlaySecurityAsync(
-        System.Data.IDbConnection connection, int tenantId, Dictionary<string, string?> target, CancellationToken ct)
-    {
-        var row = await connection.QuerySingleOrDefaultAsync<(bool IsMfaRequired, int? PasswordExpiryDays,
-            int? SessionTimeoutMinutes, bool IsGdprEnabled, bool IsAuditLoggingEnabled, bool IsVatEnabled)?>(
-            new CommandDefinition("""
-                SELECT IsMfaRequired, PasswordExpiryDays, SessionTimeoutMinutes,
-                       IsGdprEnabled, IsAuditLoggingEnabled, IsVatEnabled
-                FROM TenantSecuritySettings WHERE TenantId = @TenantId
-                """, new { TenantId = tenantId }, cancellationToken: ct));
-
-        var s = row ?? (false, 90, 30, true, true, false);
-
-        target["IsMfaRequired"] = Bool(s.IsMfaRequired);
-        target["PasswordExpiryDays"] = Int(s.PasswordExpiryDays);
-        target["SessionTimeoutMinutes"] = Int(s.SessionTimeoutMinutes);
-        target["IsGdprEnabled"] = Bool(s.IsGdprEnabled);
-        target["IsAuditLoggingEnabled"] = Bool(s.IsAuditLoggingEnabled);
-        target["IsVatEnabled"] = Bool(s.IsVatEnabled);
-    }
-
-    private static async Task SaveSecurityAsync(
-        System.Data.IDbConnection connection, int tenantId,
-        IReadOnlyDictionary<string, string?> values, CancellationToken ct)
-    {
-        await connection.ExecuteAsync(new CommandDefinition("""
-            IF EXISTS (SELECT 1 FROM TenantSecuritySettings WHERE TenantId = @TenantId)
-                UPDATE TenantSecuritySettings SET
-                    IsMfaRequired = @IsMfaRequired,
-                    PasswordExpiryDays = @PasswordExpiryDays,
-                    SessionTimeoutMinutes = @SessionTimeoutMinutes,
-                    IsGdprEnabled = @IsGdprEnabled,
-                    IsAuditLoggingEnabled = @IsAuditLoggingEnabled,
-                    IsVatEnabled = @IsVatEnabled
-                WHERE TenantId = @TenantId;
-            ELSE
-                INSERT INTO TenantSecuritySettings (TenantId, IsMfaRequired, PasswordExpiryDays, SessionTimeoutMinutes,
-                    IsGdprEnabled, IsAuditLoggingEnabled, IsVatEnabled)
-                VALUES (@TenantId, @IsMfaRequired, @PasswordExpiryDays, @SessionTimeoutMinutes,
-                    @IsGdprEnabled, @IsAuditLoggingEnabled, @IsVatEnabled);
-            """, new
-        {
-            TenantId = tenantId,
-            IsMfaRequired = ParseBool(values, "IsMfaRequired"),
-            PasswordExpiryDays = ParseInt(values, "PasswordExpiryDays"),
-            SessionTimeoutMinutes = ParseInt(values, "SessionTimeoutMinutes"),
-            IsGdprEnabled = ParseBool(values, "IsGdprEnabled"),
-            IsAuditLoggingEnabled = ParseBool(values, "IsAuditLoggingEnabled"),
-            IsVatEnabled = ParseBool(values, "IsVatEnabled"),
-        }, cancellationToken: ct));
     }
 
     private static async Task OverlayBrandingAsync(
@@ -234,15 +186,6 @@ public sealed class SettingsRepository(IDbConnectionFactory dbFactory) : ISettin
         }, cancellationToken: ct));
     }
 
-    private static string Bool(bool value) => value ? "true" : "false";
-    private static string? Int(int? value) => value?.ToString(CultureInfo.InvariantCulture);
-
     private static string? Get(IReadOnlyDictionary<string, string?> values, string key) =>
         values.TryGetValue(key, out var v) ? v : null;
-
-    private static bool ParseBool(IReadOnlyDictionary<string, string?> values, string key) =>
-        bool.TryParse(Get(values, key), out var v) && v;
-
-    private static int? ParseInt(IReadOnlyDictionary<string, string?> values, string key) =>
-        int.TryParse(Get(values, key), NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : null;
 }
