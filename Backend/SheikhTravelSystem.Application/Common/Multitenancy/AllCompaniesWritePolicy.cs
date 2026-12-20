@@ -4,7 +4,9 @@ namespace SheikhTravelSystem.Application.Common.Multitenancy;
 /// "All companies" in the ERP header is read-only (SG-06). The ERP marks those requests with
 /// <c>X-Tenant-Scope: all</c> and sends no <c>X-Tenant-Id</c>, so without this policy a write would
 /// silently land in the platform operator's own (JWT) company. A write in that scope is refused
-/// unless its path is not company data (sign-in, the operator's own inbox, platform catalogue).
+/// unless its path is not company data (sign-in, the operator's own inbox, platform catalogue),
+/// or its endpoint opts in because it names its company in the route or creates one
+/// (<c>AllowInAllCompaniesScopeAttribute</c> on the Companies-screen writes under <c>/api/tenants</c>).
 /// </summary>
 /// <remarks>
 /// This is a safety net for the ERP's own mode, not an authorization boundary: a caller that
@@ -54,18 +56,25 @@ public static class AllCompaniesWritePolicy
 
     /// <summary>
     /// True when the request must be refused: a platform operator in "All companies" scope,
-    /// no concrete company header, a write method, and a path that is company data.
+    /// no concrete company header, a write method, a path that is company data, and an endpoint
+    /// that has not opted in.
     /// </summary>
+    /// <param name="endpointAllowsAllScope">
+    /// The matched endpoint names its company in the route or creates one, so it never writes to the
+    /// ambient company (<c>AllowInAllCompaniesScopeAttribute</c>).
+    /// </param>
     public static bool ShouldRejectWrite(
         bool canSwitchTenant,
         string? scopeHeader,
         int? headerTenantId,
         string method,
-        string? path)
+        string? path,
+        bool endpointAllowsAllScope = false)
     {
         if (!canSwitchTenant || !IsAllScope(scopeHeader)) return false;
         if (headerTenantId.HasValue) return false; // a concrete company wins
         if (IsSafeMethod(method)) return false;
+        if (endpointAllowsAllScope) return false;
         return !IsAllowedPath(path);
     }
 

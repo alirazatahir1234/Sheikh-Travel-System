@@ -18,6 +18,7 @@ public class TenantsController : BaseApiController
     public async Task<IActionResult> GetBranding()
         => Ok(await Mediator.Send(new GetTenantBrandingQuery()));
 
+    [AllowInAllCompaniesScope]
     [RequirePermission(PlatformPermissions.TenantsManage)]
     [HttpPost("provision")]
     public async Task<IActionResult> Provision([FromBody] ProvisionTenantCommand command)
@@ -38,17 +39,20 @@ public class TenantsController : BaseApiController
     public async Task<IActionResult> GetById(int id)
         => Ok(await Mediator.Send(new GetTenantByIdQuery(id)));
 
+    [AllowInAllCompaniesScope]
     [RequirePermission(PlatformPermissions.TenantsManage)]
     [HttpPut("{id:int}")]
     public async Task<IActionResult> Update(int id, [FromBody] UpdateTenantCommand command)
         => Ok(await Mediator.Send(command with { Id = id }));
 
     /// <summary>Switch a company off or on, with a reason. Audited in the same transaction.</summary>
+    [AllowInAllCompaniesScope]
     [RequirePermission(PlatformPermissions.TenantsManage)]
     [HttpPost("{id:int}/status")]
     public async Task<IActionResult> SetStatus(int id, [FromBody] SetTenantStatusRequest request)
         => Ok(await Mediator.Send(new SetTenantActiveCommand(id, request.IsActive, request.Reason ?? string.Empty)));
 
+    [AllowInAllCompaniesScope]
     [RequirePermission(PlatformPermissions.TenantsManage)]
     [HttpPut("{id:int}/branding")]
     public async Task<IActionResult> UpdateBranding(int id, [FromBody] UpdateTenantBrandingRequest request)
@@ -60,6 +64,7 @@ public class TenantsController : BaseApiController
             request.CurrencyCode,
             request.TimeZone)));
 
+    [AllowInAllCompaniesScope]
     [RequirePermission(PlatformPermissions.TenantsManage)]
     [HttpPut("{id:int}/company-record")]
     public async Task<IActionResult> UpdateCompanyRecord(int id, [FromBody] UpdateTenantCompanyRecordRequest request)
@@ -75,6 +80,7 @@ public class TenantsController : BaseApiController
     public async Task<IActionResult> GetSlugAvailability([FromQuery] string? slug)
         => Ok(await Mediator.Send(new GetTenantSlugAvailabilityQuery(slug)));
 
+    [AllowInAllCompaniesScope]
     [RequirePermission(PlatformPermissions.TenantsManage)]
     [HttpPost("{id:int}/reset-admin-password")]
     public async Task<IActionResult> ResetAdminPassword(int id, [FromBody] ResetAdminPasswordRequest request)
