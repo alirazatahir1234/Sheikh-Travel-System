@@ -245,6 +245,7 @@ public static class DatabaseMigrationRegistry
             M("TenantSoftDeleteMigration", TenantSoftDeleteMigration.ApplyAsync),
             M("TenantPurgeMigration", TenantPurgeMigration.ApplyAsync),
             M("SmsGatewayDlrAndTenantProviderMigration", SmsGatewayDlrAndTenantProviderMigration.ApplyAsync),
+            M("SimAlertCriticalEscalationMigration", SimAlertCriticalEscalationMigration.ApplyAsync),
             // After every schema migration: closes assignments left open twice / on deleted vehicles (fleet-v2 QA).
             M("FleetAssignmentRepairMigration", FleetAssignmentRepairMigration.ApplyAsync),
         ];

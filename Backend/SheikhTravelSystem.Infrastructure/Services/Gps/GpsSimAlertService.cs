@@ -18,7 +18,8 @@ public sealed class GpsSimAlertService(
     IEnumerable<INotificationChannelSender> channelSenders,
     IMemoryCache memoryCache,
     ILogger<GpsSimAlertService> logger,
-    ISmsGatewayDispatcher? smsDispatcher = null) : IGpsSimAlertService
+    ISmsGatewayDispatcher? smsDispatcher = null,
+    IAuditService? auditService = null) : IGpsSimAlertService
 {
     private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
 
@@ -1465,6 +1466,124 @@ public sealed class GpsSimAlertService(
         }
 
         return processed;
+    }
+
+    public async Task<int> SweepCriticalEscalationsAsync(
+        TimeSpan? escalationAfter = null,
+        int batchSize = 50,
+        CancellationToken ct = default)
+    {
+        var window = escalationAfter ?? TimeSpan.FromMinutes(2);
+
+        using var conn = dbFactory.CreateConnection();
+        var schemaReady = await conn.ExecuteScalarAsync<int>(new CommandDefinition("""
+            SELECT CASE WHEN COL_LENGTH(N'GpsAlerts.DeviceEventLogs', N'EscalatedAtUtc') IS NOT NULL
+                        AND OBJECT_ID(N'GpsAlerts.NotificationQueue', N'U') IS NOT NULL
+                   THEN 1 ELSE 0 END;
+            """, cancellationToken: ct)) == 1;
+        if (!schemaReady)
+            return 0;
+
+        // A critical event needs escalation when:
+        //  - It is Critical and not a duplicate.
+        //  - It is older than the escalation window.
+        //  - It has not been escalated yet.
+        //  - No existing queue row for it has reached Delivered.
+        // Claim via UPDATE ... OUTPUT so two concurrent workers don't both escalate the same event.
+        var events = (await conn.QueryAsync<EscalationRow>(new CommandDefinition("""
+            UPDATE TOP (@BatchSize) GpsAlerts.DeviceEventLogs
+            SET EscalatedAtUtc = SYSUTCDATETIME(),
+                EscalationReason = N'No channel delivered within window'
+            OUTPUT INSERTED.Id, INSERTED.TenantId, INSERTED.VehicleId, INSERTED.GpsDeviceId,
+                   INSERTED.CanonicalEventType, INSERTED.Priority, INSERTED.Latitude, INSERTED.Longitude,
+                   INSERTED.SpeedKmh, INSERTED.LocationText, INSERTED.EventTimestampUtc
+            WHERE Priority = N'Critical'
+              AND IsDuplicate = 0
+              AND EscalatedAtUtc IS NULL
+              AND EventTimestampUtc <= DATEADD(SECOND, -@WindowSec, SYSUTCDATETIME())
+              AND NOT EXISTS (
+                  SELECT 1 FROM GpsAlerts.NotificationQueue q
+                  WHERE q.DeviceEventLogId = GpsAlerts.DeviceEventLogs.Id
+                    AND q.Status = N'Delivered'
+              );
+            """,
+            new { BatchSize = Math.Clamp(batchSize, 1, 200), WindowSec = (int)window.TotalSeconds },
+            cancellationToken: ct))).ToList();
+
+        if (events.Count == 0)
+            return 0;
+
+        var escalated = 0;
+        foreach (var ev in events)
+        {
+            try
+            {
+                var snapshot = await ResolveVehicleSnapshotAsync(conn, ev.TenantId, ev.VehicleId, ev.GpsDeviceId, ct);
+                var contacts = (await GetContactsAsync(ev.TenantId, ev.VehicleId, ct))
+                    .Where(c => c.IsActive && c.ReceiveAutoVoiceCall && IsContactSubscribed(c, ev.CanonicalEventType))
+                    .ToList();
+
+                var location = !string.IsNullOrWhiteSpace(ev.LocationText)
+                    ? ev.LocationText!
+                    : $"{ev.Latitude.ToString("0.0000", CultureInfo.InvariantCulture)}, {ev.Longitude.ToString("0.0000", CultureInfo.InvariantCulture)}";
+
+                foreach (var contact in contacts)
+                {
+                    var (title, body) = await RenderAlertContentAsync(
+                        conn, ev.TenantId, ev.CanonicalEventType, "en", "VoiceCall", ev.Priority,
+                        snapshot.vehicleName, snapshot.plate,
+                        ev.Latitude, ev.Longitude, ev.SpeedKmh, location, null, ev.EventTimestampUtc, ct);
+
+                    await EnqueueAsync(conn, ev.TenantId, ev.Id, ev.VehicleId, ev.GpsDeviceId, contact.Id,
+                        contact.ContactName, contact.PhoneNumber, ev.CanonicalEventType,
+                        "ServerVoiceCall", ev.Priority, title, body, null, ct);
+                }
+
+                if (auditService is not null)
+                {
+                    try
+                    {
+                        await auditService.LogAsync(
+                            action: $"SimAlert.CriticalEscalation:{ev.CanonicalEventType}",
+                            entityName: "GpsAlerts.DeviceEventLogs",
+                            entityId: (int)Math.Clamp(ev.Id, 1, int.MaxValue),
+                            cancellationToken: ct);
+                    }
+                    catch (Exception auditEx)
+                    {
+                        logger.LogWarning(auditEx, "Audit write failed for escalation of event #{EventId}", ev.Id);
+                    }
+                }
+
+                logger.LogWarning(
+                    "SimAlert critical escalation fired: event #{EventId} ({Type}) tenant={TenantId} vehicle={VehicleId} " +
+                    "— enqueued {ContactCount} server voice call(s) because no channel reached Delivered in {WindowSec}s.",
+                    ev.Id, ev.CanonicalEventType, ev.TenantId, ev.VehicleId, contacts.Count, (int)window.TotalSeconds);
+
+                escalated++;
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "SimAlert escalation failed for event #{EventId}", ev.Id);
+            }
+        }
+
+        return escalated;
+    }
+
+    private sealed class EscalationRow
+    {
+        public long Id { get; init; }
+        public int TenantId { get; init; }
+        public int? VehicleId { get; init; }
+        public int? GpsDeviceId { get; init; }
+        public string CanonicalEventType { get; init; } = "";
+        public string Priority { get; init; } = "Critical";
+        public double Latitude { get; init; }
+        public double Longitude { get; init; }
+        public decimal SpeedKmh { get; init; }
+        public string? LocationText { get; init; }
+        public DateTime EventTimestampUtc { get; init; }
     }
 
     private static bool IsContactSubscribed(CustomerAlertContactDto contact, string eventType)

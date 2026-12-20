@@ -28,6 +28,15 @@ public sealed class GpsSimAlertQueueWorkerHostedService(
                 var count = await service.ProcessPendingQueueBatchAsync(25, stoppingToken);
                 if (count > 0)
                     logger.LogInformation("GpsSimAlertQueueWorker processed {Count} queued SMS/Call alert(s).", count);
+
+                // Phase 2 guardrail: Critical events with no delivery in 2 min get a server-voice fallback,
+                // regardless of the per-rule AutoCallMode setting.
+                var escalated = await service.SweepCriticalEscalationsAsync(
+                    escalationAfter: TimeSpan.FromMinutes(2),
+                    batchSize: 50,
+                    ct: stoppingToken);
+                if (escalated > 0)
+                    logger.LogWarning("GpsSimAlertQueueWorker escalated {Count} undelivered Critical event(s) to server voice.", escalated);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {

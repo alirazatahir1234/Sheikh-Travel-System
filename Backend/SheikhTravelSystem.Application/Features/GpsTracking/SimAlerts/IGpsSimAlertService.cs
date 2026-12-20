@@ -48,4 +48,15 @@ public interface IGpsSimAlertService
 
     /// <summary>Processes due items in <c>GpsAlerts.NotificationQueue</c> with exponential backoff retry.</summary>
     Task<int> ProcessPendingQueueBatchAsync(int batchSize = 25, CancellationToken ct = default);
+
+    /// <summary>
+    /// Phase 2 guardrail: for every Critical event older than <paramref name="escalationAfter"/>
+    /// that has no Delivered channel and has not yet been escalated, enqueues a server-voice call
+    /// to every subscribed contact (even when the rule's AutoCallMode is Off), stamps
+    /// <c>EscalatedAtUtc</c>, and writes an audit entry. Returns the number of events escalated.
+    /// </summary>
+    Task<int> SweepCriticalEscalationsAsync(
+        TimeSpan? escalationAfter = null,
+        int batchSize = 50,
+        CancellationToken ct = default);
 }
