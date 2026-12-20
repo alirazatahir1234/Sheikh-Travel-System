@@ -14,6 +14,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { PlatformService } from '../../../core/services/platform.service';
 import { SubscriptionApiService } from '../../../core/subscription/subscription-api.service';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
+import { CompanySwitchConfirmService } from '../../../core/services/company-switch-confirm.service';
 import { TenantListComponent } from './tenant-list.component';
 
 function makeTenants(count: number): unknown[] {
@@ -51,7 +52,8 @@ describe('TenantListComponent pager', () => {
         { provide: AuthService, useValue: { hasPermission: () => false } },
         { provide: Router, useValue: { navigate: () => Promise.resolve(true) } },
         { provide: UiToastService, useValue: { error: () => undefined, success: () => undefined } },
-        { provide: SubscriptionApiService, useValue: { getPage: () => of({ rows: [] }) } }
+        { provide: SubscriptionApiService, useValue: { getPage: () => of({ rows: [] }) } },
+        { provide: CompanySwitchConfirmService, useValue: { openIn: () => Promise.resolve() } }
       ]
     });
     fixture = TestBed.createComponent(TenantListComponent);
@@ -125,7 +127,8 @@ describe('TenantListComponent switch off / on, selection and footer', () => {
           provide: UiToastService,
           useValue: { error: () => undefined, success: () => undefined, warning: () => undefined }
         },
-        { provide: SubscriptionApiService, useValue: { getPage: () => of({ rows: [] }) } }
+        { provide: SubscriptionApiService, useValue: { getPage: () => of({ rows: [] }) } },
+        { provide: CompanySwitchConfirmService, useValue: { openIn: () => Promise.resolve() } }
       ]
     });
     fixture = TestBed.createComponent(TenantListComponent);
@@ -239,7 +242,8 @@ describe('TenantListComponent row menu (L1)', () => {
         { provide: AuthService, useValue: { hasPermission: (p: string) => granted.has(p) } },
         { provide: Router, useValue: { navigate: () => Promise.resolve(true) } },
         { provide: UiToastService, useValue: { error: () => undefined, success: () => undefined } },
-        { provide: SubscriptionApiService, useValue: { getPage: () => of({ rows: [] }) } }
+        { provide: SubscriptionApiService, useValue: { getPage: () => of({ rows: [] }) } },
+        { provide: CompanySwitchConfirmService, useValue: { openIn: () => Promise.resolve() } }
       ]
     });
     fixture = TestBed.createComponent(TenantListComponent);

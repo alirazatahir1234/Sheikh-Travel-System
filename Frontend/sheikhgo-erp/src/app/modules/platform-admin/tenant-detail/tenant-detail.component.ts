@@ -10,7 +10,7 @@ import { PlatformService } from '../../../core/services/platform.service';
 import { SubscriptionApiService } from '../../../core/subscription/subscription-api.service';
 import { PlanCatalog, PlanCard, PlanVersion, SUBSCRIPTION_PERMISSIONS, TenantSubscription } from '../../../core/subscription/subscription.models';
 import { formatMoney, formatDay, CYCLE_LABEL, statusToken } from '../../../core/subscription/subscription.util';
-import { TenantContextService } from '../../../core/services/tenant-context.service';
+import { CompanySwitchConfirmService } from '../../../core/services/company-switch-confirm.service';
 import { LookupService } from '../../../core/services/lookup.service';
 import { UserService } from '../../../core/services/user.service';
 import { apiErrorMessage } from '../../../core/utils/api-error.util';
@@ -130,7 +130,7 @@ export class TenantDetailComponent implements OnInit {
     private lookup: LookupService,
     private toast: UiToastService,
     private auth: AuthService,
-    private tenantContext: TenantContextService,
+    private companySwitchConfirm: CompanySwitchConfirmService,
     private subscriptions: SubscriptionApiService
   ) {
     this.form = this.fb.group({
@@ -406,8 +406,6 @@ export class TenantDetailComponent implements OnInit {
       void this.router.navigate(['/platform/tenants']);
       return;
     }
-
-    this.tenantContext.selectTenantById(this.tenantId);
 
     forkJoin({
       tenant: this.platform.getTenantById(this.tenantId),
@@ -1139,6 +1137,31 @@ export class TenantDetailComponent implements OnInit {
   private takeModuleBaseline(): void {
     this.moduleBaseline = new Set(
       (this.form.controls.moduleCodes.value ?? []).map(c => c.toUpperCase())
+    );
+  }
+
+  // --- M4: shortcut links ask before switching the global company ---
+
+  /** Build an absolute URL for an anchor's href so Ctrl/Cmd/middle-click still opens a new tab. */
+  shortcutHref(commands: any[], extras?: Record<string, string | number>): string {
+    const tree = this.router.createUrlTree(commands, {
+      queryParams: { tenantId: this.tenantId, ...extras }
+    });
+    return this.router.serializeUrl(tree);
+  }
+
+  /**
+   * Handle a plain left-click on a shortcut link: ask the user before switching the header company.
+   * Ctrl, Cmd and middle-click fall through to the browser's normal new-tab behaviour.
+   */
+  navigateShortcut(event: MouseEvent, commands: any[], extras?: Record<string, string | number>): void {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0) return;
+    event.preventDefault();
+    if (!this.tenantId || !this.tenant) return;
+    void this.companySwitchConfirm.openIn(
+      { id: this.tenantId, name: this.tenant.name },
+      commands,
+      extras
     );
   }
 }

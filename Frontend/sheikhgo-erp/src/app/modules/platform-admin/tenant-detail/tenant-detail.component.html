@@ -40,49 +40,49 @@
       </div>
     </ng-container>
     <ng-template #kpiReady>
-      <a class="cc-kpi" routerLink="/platform/branches" [queryParams]="{ tenantId: tenantId }">
+      <a class="cc-kpi" [href]="shortcutHref(['/platform/branches'])" (click)="navigateShortcut($event, ['/platform/branches'])">
         <mat-icon>account_tree</mat-icon>
         <div>
           <span class="cc-kpi__label">Branches</span>
           <strong>{{ tenant?.branchCount ?? 0 }}</strong>
         </div>
       </a>
-      <a *ngIf="canOpenDepartments" class="cc-kpi" routerLink="/platform/departments" [queryParams]="{ tenantId: tenantId }">
+      <a *ngIf="canOpenDepartments" class="cc-kpi" [href]="shortcutHref(['/platform/departments'])" (click)="navigateShortcut($event, ['/platform/departments'])">
         <mat-icon>apartment</mat-icon>
         <div>
           <span class="cc-kpi__label">Departments</span>
           <strong>{{ kpiDepartments ?? 0 }}</strong>
         </div>
       </a>
-      <a *ngIf="canOpenUsers" class="cc-kpi" routerLink="/users" [queryParams]="{ tenantId: tenantId }">
+      <a *ngIf="canOpenUsers" class="cc-kpi" [href]="shortcutHref(['/users'])" (click)="navigateShortcut($event, ['/users'])">
         <mat-icon>group</mat-icon>
         <div>
           <span class="cc-kpi__label">Active Users</span>
           <strong>{{ tenant?.activeUserCount ?? 0 }}</strong>
         </div>
       </a>
-      <a *ngIf="canOpenDrivers" class="cc-kpi" routerLink="/drivers" [queryParams]="{ tenantId: tenantId }">
+      <a *ngIf="canOpenDrivers" class="cc-kpi" [href]="shortcutHref(['/drivers'])" (click)="navigateShortcut($event, ['/drivers'])">
         <mat-icon>directions_car</mat-icon>
         <div>
           <span class="cc-kpi__label">Drivers</span>
           <strong>{{ kpiDrivers ?? 0 }}</strong>
         </div>
       </a>
-      <a *ngIf="canOpenVehicles" class="cc-kpi" routerLink="/vehicles" [queryParams]="{ tenantId: tenantId }">
+      <a *ngIf="canOpenVehicles" class="cc-kpi" [href]="shortcutHref(['/vehicles'])" (click)="navigateShortcut($event, ['/vehicles'])">
         <mat-icon>local_shipping</mat-icon>
         <div>
           <span class="cc-kpi__label">Vehicles</span>
           <strong>{{ kpiVehicles ?? 0 }}</strong>
         </div>
       </a>
-      <a *ngIf="canManage" class="cc-kpi" routerLink="/platform/module-management" [queryParams]="{ tenantId: tenantId }">
+      <a *ngIf="canManage" class="cc-kpi" [href]="shortcutHref(['/platform/module-management'])" (click)="navigateShortcut($event, ['/platform/module-management'])">
         <mat-icon>extension</mat-icon>
         <div>
           <span class="cc-kpi__label">Modules</span>
           <strong>{{ kpiModules ?? 0 }}</strong>
         </div>
       </a>
-      <a class="cc-kpi" routerLink="/platform/feature-management" [queryParams]="{ tenantId: tenantId }">
+      <a class="cc-kpi" [href]="shortcutHref(['/platform/feature-management'])" (click)="navigateShortcut($event, ['/platform/feature-management'])">
         <mat-icon>tune</mat-icon>
         <div>
           <span class="cc-kpi__label">Features</span>
@@ -103,7 +103,7 @@
   <section class="cc-card cc-activity" aria-label="Recent activity">
     <div class="cc-activity__head">
       <h2>Recent Activity</h2>
-      <a *ngIf="canOpenAudit" [routerLink]="['/platform/audit-center']" [queryParams]="{ tenantId: tenantId }">View all</a>
+      <a *ngIf="canOpenAudit" [href]="shortcutHref(['/platform/audit-center'])" (click)="navigateShortcut($event, ['/platform/audit-center'])">View all</a>
     </div>
     <div *ngIf="loading" class="cc-activity__state" aria-busy="true">Loading activity…</div>
     <div *ngIf="!loading && activityError" class="cc-activity__state cc-activity__state--error">
@@ -484,7 +484,7 @@
                   Core modules above are separate — GPS itself is always-on.
                 </p>
               </div>
-              <a class="cc-link" [routerLink]="['/platform/feature-management']" [queryParams]="{ tenantId: tenantId }">
+              <a class="cc-link" [href]="shortcutHref(['/platform/feature-management'])" (click)="navigateShortcut($event, ['/platform/feature-management'])">
                 Manage Add-ons <mat-icon>chevron_right</mat-icon>
               </a>
             </div>
@@ -605,14 +605,14 @@
           <span>Active Modules</span>
           <div class="cc-overview__val">
             <strong>{{ kpiModules ?? 0 }}</strong>
-            <a *ngIf="canManage" [routerLink]="['/platform/module-management']" [queryParams]="{ tenantId: tenantId }">View</a>
+            <a *ngIf="canManage" [href]="shortcutHref(['/platform/module-management'])" (click)="navigateShortcut($event, ['/platform/module-management'])">View</a>
           </div>
         </div>
         <div class="cc-overview__row">
           <span>Active Features</span>
           <div class="cc-overview__val">
             <strong>{{ kpiFeatures ?? 0 }}</strong>
-            <a [routerLink]="['/platform/feature-management']" [queryParams]="{ tenantId: tenantId }">View</a>
+            <a [href]="shortcutHref(['/platform/feature-management'])" (click)="navigateShortcut($event, ['/platform/feature-management'])">View</a>
           </div>
         </div>
         <div class="cc-overview__row">
@@ -623,13 +623,13 @@
 
       <section class="cc-card cc-quick">
         <h3>Quick Actions</h3>
-        <a *ngIf="canOpenUsers" [routerLink]="['/users']" [queryParams]="{ tenantId: tenantId }">
+        <a *ngIf="canOpenUsers" [href]="shortcutHref(['/users'])" (click)="navigateShortcut($event, ['/users'])">
           Manage Users <mat-icon>chevron_right</mat-icon>
         </a>
-        <a *ngIf="canManage" [routerLink]="['/platform/module-management']" [queryParams]="{ tenantId: tenantId }">
+        <a *ngIf="canManage" [href]="shortcutHref(['/platform/module-management'])" (click)="navigateShortcut($event, ['/platform/module-management'])">
           Manage Modules <mat-icon>chevron_right</mat-icon>
         </a>
-        <a *ngIf="canOpenAudit" [routerLink]="['/platform/audit-center']" [queryParams]="{ tenantId: tenantId }">
+        <a *ngIf="canOpenAudit" [href]="shortcutHref(['/platform/audit-center'])" (click)="navigateShortcut($event, ['/platform/audit-center'])">
           View Audit Logs <mat-icon>chevron_right</mat-icon>
         </a>
         <button type="button" (click)="reset()" [disabled]="loading || saving">

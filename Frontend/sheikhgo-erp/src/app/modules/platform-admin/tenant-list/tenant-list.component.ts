@@ -30,6 +30,7 @@ import {
   TenantPlanMeta
 } from '../../../core/models/platform.model';
 import { apiErrorMessage } from '../../../core/utils/api-error.util';
+import { CompanySwitchConfirmService } from '../../../core/services/company-switch-confirm.service';
 
 interface TenantFilters {
   search: string;
@@ -116,7 +117,8 @@ export class TenantListComponent implements OnInit {
     private auth: AuthService,
     private router: Router,
     private toast: UiToastService,
-    private subscriptionApi: SubscriptionApiService
+    private subscriptionApi: SubscriptionApiService,
+    private companySwitchConfirm: CompanySwitchConfirmService
   ) {
     this.dataSource.filterPredicate = (tenant, raw) => this.matchesFilters(tenant, raw);
     this.canViewSubscriptions = this.auth.hasPermission(SUBSCRIPTION_PERMISSIONS.view);
@@ -272,11 +274,12 @@ export class TenantListComponent implements OnInit {
   }
 
   manageUsers(tenant?: Tenant | null): void {
-    const id = tenant?.id ?? this.selectedRow?.id;
-    void this.router.navigate(
-      ['/users'],
-      id != null ? { queryParams: { tenantId: id } } : undefined
-    );
+    const t = tenant ?? this.selectedRow;
+    if (t) {
+      void this.companySwitchConfirm.openIn({ id: t.id, name: t.name }, ['/users']);
+    } else {
+      void this.router.navigate(['/users']);
+    }
   }
 
   openBilling(tenant: Tenant): void {
@@ -284,11 +287,12 @@ export class TenantListComponent implements OnInit {
   }
 
   openAuditLogs(tenant?: Tenant | null): void {
-    const id = tenant?.id ?? this.selectedRow?.id;
-    void this.router.navigate(
-      ['/platform/audit-center'],
-      id != null ? { queryParams: { tenantId: id } } : undefined
-    );
+    const t = tenant ?? this.selectedRow;
+    if (t) {
+      void this.companySwitchConfirm.openIn({ id: t.id, name: t.name }, ['/platform/audit-center']);
+    } else {
+      void this.router.navigate(['/platform/audit-center']);
+    }
   }
 
   isSelected(tenant: Tenant): boolean {
@@ -465,7 +469,7 @@ export class TenantListComponent implements OnInit {
 
   openOrganizationDesigner(tenant?: Tenant): void {
     if (tenant) {
-      void this.router.navigate(['/platform/organization-designer'], { queryParams: { tenantId: tenant.id } });
+      void this.companySwitchConfirm.openIn({ id: tenant.id, name: tenant.name }, ['/platform/organization-designer']);
     } else {
       void this.router.navigate(['/platform/organization-designer']);
     }
@@ -473,7 +477,7 @@ export class TenantListComponent implements OnInit {
 
   openAccessControl(tenant?: Tenant): void {
     if (tenant) {
-      void this.router.navigate(['/platform/access-control'], { queryParams: { tenantId: tenant.id } });
+      void this.companySwitchConfirm.openIn({ id: tenant.id, name: tenant.name }, ['/platform/access-control']);
     } else {
       void this.router.navigate(['/platform/access-control']);
     }
@@ -481,7 +485,7 @@ export class TenantListComponent implements OnInit {
 
   openModuleManagement(tenant?: Tenant): void {
     if (tenant) {
-      void this.router.navigate(['/platform/module-management'], { queryParams: { tenantId: tenant.id } });
+      void this.companySwitchConfirm.openIn({ id: tenant.id, name: tenant.name }, ['/platform/module-management']);
     } else {
       void this.router.navigate(['/platform/module-management']);
     }

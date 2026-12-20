@@ -7,7 +7,7 @@ import { of } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { LookupService } from '../../../core/services/lookup.service';
 import { PlatformService } from '../../../core/services/platform.service';
-import { TenantContextService } from '../../../core/services/tenant-context.service';
+import { CompanySwitchConfirmService } from '../../../core/services/company-switch-confirm.service';
 import { UserService } from '../../../core/services/user.service';
 import { SubscriptionApiService } from '../../../core/subscription/subscription-api.service';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
@@ -108,7 +108,7 @@ describe('TenantDetailComponent', () => {
         },
         { provide: UiToastService, useValue: { error: () => undefined, success: () => undefined, warning: () => undefined } },
         { provide: AuthService, useValue: { hasPermission: (p: string) => granted ? granted.has(p) : canManage } },
-        { provide: TenantContextService, useValue: { selectTenantById: () => undefined } },
+        { provide: CompanySwitchConfirmService, useValue: { openIn: () => Promise.resolve() } },
         { provide: SubscriptionApiService, useValue: { getTenant: () => of(null), getCatalog: () => of(null) } }
       ]
     });
