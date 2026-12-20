@@ -1,9 +1,11 @@
+using System.Text.Json;
 using MediatR;
 using SheikhTravelSystem.Application.Common;
 using SheikhTravelSystem.Application.Common.Exceptions;
 using SheikhTravelSystem.Application.Common.Interfaces;
 using SheikhTravelSystem.Application.Common.Interfaces.Repositories;
 using SheikhTravelSystem.Application.Common.Multitenancy;
+using SheikhTravelSystem.Application.Features.Tenants;
 
 namespace SheikhTravelSystem.Application.Features.Platform;
 
@@ -475,6 +477,8 @@ public class GetTenantManagementStatsQueryHandler(
 public class UpdateTenantCommandHandler(
     IPlatformRepository platformRepository,
     IPlatformScope platformScope,
+    IDbConnectionFactory dbFactory,
+    IAuditEngine auditEngine,
     SheikhTravelSystem.Application.Features.Subscriptions.SubscriptionModuleChoice moduleChoice)
     : IRequestHandler<UpdateTenantCommand, ApiResponse<bool>>
 {
@@ -494,18 +498,45 @@ public class UpdateTenantCommandHandler(
         if (request.ModuleCodes is { Count: 0 } && request.EnabledModules is null or { Count: 0 })
             return ApiResponse<bool>.FailResponse("Select at least one module.");
 
-        // The plan, the licensed units and the limits belong to the subscription (plan version
-        // + overrides) and are changed on Subscriptions, with a reason. This screen keeps the
-        // company's name; a module list is turned into overrides. Switching the company off or on
-        // is SetTenantActiveCommand (reason required, audited in the same transaction).
-        await platformRepository.UpdateTenantAsync(
-            request.Id,
-            request.Name.Trim(),
-            request.SubscriptionPlan,
-            null, null, null, null, null,
-            null,
-            cancellationToken);
+        // Name and plan label in a transaction with an audit row.
+        using var connection = dbFactory.CreateConnection();
+        if (connection.State != System.Data.ConnectionState.Open)
+            connection.Open();
+        using var tx = connection.BeginTransaction();
+        try
+        {
+            var change = await platformRepository.UpdateTenantAsync(
+                connection, tx, request.Id, request.Name.Trim(), request.SubscriptionPlan, cancellationToken)
+                ?? throw new NotFoundException("Tenant", request.Id);
 
+            var diff = TenantAuditPayloads.Update(
+                change.OldName, change.NewName, change.OldPlan, change.NewPlan, change.SubscriptionCreated);
+
+            if (diff is var (oldVals, newVals))
+            {
+                await auditEngine.RecordAsync(new AuditEventWrite(
+                    EventKey: TenantAuditEventKeys.Update,
+                    EntityType: "Tenant",
+                    EntityId: request.Id,
+                    Action: "Update",
+                    OldValues: oldVals,
+                    NewValues: newVals,
+                    Success: true,
+                    Message: "Company name or plan label updated",
+                    TenantId: request.Id,
+                    TargetTenantId: request.Id,
+                    FailPolicy: AuditFailPolicy.FailClosed), connection, tx, cancellationToken);
+            }
+
+            tx.Commit();
+        }
+        catch
+        {
+            tx.Rollback();
+            throw;
+        }
+
+        // Module changes run outside the rename transaction (existing behaviour).
         if (moduleCodes is { Count: > 0 })
         {
             var expanded = ModuleRegistrySeed.ExpandToggleableWithDependencies(

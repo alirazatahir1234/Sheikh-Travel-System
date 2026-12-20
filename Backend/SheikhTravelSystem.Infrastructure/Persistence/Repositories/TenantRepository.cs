@@ -26,7 +26,9 @@ public sealed class TenantRepository(IDbConnectionFactory dbFactory) : ITenantRe
         return row is null || row.Id == 0 ? null : row;
     }
 
-    public async Task UpdateBrandingAsync(
+    public async Task<TenantBrandingOld?> UpdateBrandingAsync(
+        System.Data.IDbConnection connection,
+        System.Data.IDbTransaction transaction,
         int tenantId,
         string? website,
         string? supportEmail,
@@ -35,12 +37,16 @@ public sealed class TenantRepository(IDbConnectionFactory dbFactory) : ITenantRe
         string? timeZone,
         CancellationToken cancellationToken = default)
     {
-        using var connection = dbFactory.CreateConnection();
-
+        // Lock the company row first so rename, update and branding all wait on the same lock.
         var exists = await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
-            "SELECT CASE WHEN EXISTS(SELECT 1 FROM Tenants WHERE Id = @Id) THEN 1 ELSE 0 END",
-            new { Id = tenantId }, cancellationToken: cancellationToken));
+            "SELECT CASE WHEN EXISTS(SELECT 1 FROM Tenants WITH (UPDLOCK, ROWLOCK) WHERE Id = @Id) THEN 1 ELSE 0 END",
+            new { Id = tenantId }, transaction: transaction, cancellationToken: cancellationToken));
         if (!exists) throw new NotFoundException("Tenant", tenantId);
+
+        // Read old values (null when no row exists).
+        var old = await connection.QuerySingleOrDefaultAsync<TenantBrandingOld>(new CommandDefinition(
+            "SELECT Website, SupportEmail, Country, CurrencyCode, TimeZone FROM TenantBranding WHERE TenantId = @TenantId",
+            new { TenantId = tenantId }, transaction: transaction, cancellationToken: cancellationToken));
 
         await connection.ExecuteAsync(new CommandDefinition("""
             IF EXISTS (SELECT 1 FROM TenantBranding WHERE TenantId = @TenantId)
@@ -59,7 +65,9 @@ public sealed class TenantRepository(IDbConnectionFactory dbFactory) : ITenantRe
             Country = country,
             CurrencyCode = currencyCode,
             TimeZone = timeZone
-        }, cancellationToken: cancellationToken));
+        }, transaction: transaction, cancellationToken: cancellationToken));
+
+        return old;
     }
 
     public async Task<bool> SlugExistsAsync(string slug, CancellationToken cancellationToken = default)

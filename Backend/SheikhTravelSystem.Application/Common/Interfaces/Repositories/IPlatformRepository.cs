@@ -83,7 +83,11 @@ public interface IPlatformRepository
     /// Returns the state before the change, or null when the company does not exist.
     /// </summary>
     Task<bool?> SetTenantActiveAsync(System.Data.IDbConnection connection, System.Data.IDbTransaction transaction, int id, bool isActive, CancellationToken cancellationToken = default);
-    Task UpdateTenantAsync(int id, string name, string? subscriptionPlan, int? maxUsers, int? maxVehicles, int? maxDrivers, int? maxBranches, int? maxGpsDevices, IReadOnlyList<string>? moduleCodes, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Updates a company's name and optionally its plan label. Returns the change details,
+    /// or null when the company does not exist. Runs on the caller's connection/transaction.
+    /// </summary>
+    Task<TenantUpdateChange?> UpdateTenantAsync(System.Data.IDbConnection connection, System.Data.IDbTransaction transaction, int id, string name, string? subscriptionPlan, CancellationToken cancellationToken = default);
 
     // ── User menu / profile ───────────────────────────────────────────────
     Task<(string? DefaultWorkspaceKey, string? HomeRoute, string? RoleCode)?> GetUserWorkspaceProfileAsync(int userId, int tenantId, CancellationToken cancellationToken = default);
@@ -180,3 +184,14 @@ public sealed record SwitchableTenantRow(
     bool IsActive,
     string? TenantStatus,
     string? SubscriptionStatus);
+
+/// <summary>What changed in an UpdateTenantAsync call. Never a nullable tuple (Dapper bug).</summary>
+public sealed class TenantUpdateChange
+{
+    public string? OldName { get; init; }
+    public string? NewName { get; init; }
+    public string? OldPlan { get; init; }
+    public string? NewPlan { get; init; }
+    /// <summary>True when a TenantSubscriptions row was created because none existed.</summary>
+    public bool SubscriptionCreated { get; init; }
+}

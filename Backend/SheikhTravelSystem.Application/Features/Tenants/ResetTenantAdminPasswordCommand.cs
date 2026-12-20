@@ -142,4 +142,7 @@ public static class TenantAuditEventKeys
     public const string AdminPasswordReset = "platform.tenant.admin_password_reset";
     public const string Activate = "platform.tenant.activate";
     public const string Deactivate = "platform.tenant.deactivate";
+    public const string Provision = "platform.tenant.provision";
+    public const string Update = "platform.tenant.update";
+    public const string BrandingUpdate = "platform.tenant.branding_update";
 }

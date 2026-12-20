@@ -12,7 +12,8 @@ namespace SheikhTravelSystem.Infrastructure.Persistence;
 public class TenantProvisioningService(
     IDbConnectionFactory dbFactory,
     IPasswordHasher passwordHasher,
-    IOptions<LocalizationOptions> localization) : ITenantProvisioningService
+    IOptions<LocalizationOptions> localization,
+    IAuditEngine auditEngine) : ITenantProvisioningService
 {
     private static readonly (string Name, string Code)[] DefaultRoles =
     [
@@ -250,6 +251,27 @@ public class TenantProvisioningService(
         if (request.GenerateOrganizationStructure)
             await LinkAdminToOrganizationAsync(
                 connection, transaction, tenantId, adminUserId, request, cancellationToken);
+
+        // Audit row: last statement before the commit so it rolls back with the company.
+        var adminAccess = string.IsNullOrWhiteSpace(request.AdminPassword)
+            ? "invitation" : "password";
+        var (provOld, provNew) = TenantAuditPayloads.Provision(
+            request.Name.Trim(), slug, request.Code?.Trim(), request.PlanName,
+            moduleCodes.ToList(), request.Country, request.CurrencyCode ?? AppConstants.DefaultCurrency,
+            request.TimeZone, request.AdminEmail.Trim(), adminAccess);
+
+        await auditEngine.RecordAsync(new AuditEventWrite(
+            EventKey: TenantAuditEventKeys.Provision,
+            EntityType: "Tenant",
+            EntityId: tenantId,
+            Action: "Create",
+            OldValues: provOld,
+            NewValues: provNew,
+            Success: true,
+            Message: "Company provisioned",
+            TenantId: tenantId,
+            TargetTenantId: tenantId,
+            FailPolicy: AuditFailPolicy.FailClosed), connection, transaction, cancellationToken);
 
         return tenantId;
     }

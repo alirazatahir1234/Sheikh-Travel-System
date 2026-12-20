@@ -269,89 +269,76 @@ public sealed partial class PlatformRepository
         return current[0];
     }
 
-    public async Task UpdateTenantAsync(
+    public async Task<TenantUpdateChange?> UpdateTenantAsync(
+        System.Data.IDbConnection connection, System.Data.IDbTransaction transaction,
         int id, string name, string? subscriptionPlan,
-        int? maxUsers, int? maxVehicles, int? maxDrivers, int? maxBranches, int? maxGpsDevices,
-        IReadOnlyList<string>? moduleCodes, CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default)
     {
-        using var connection = dbFactory.CreateConnection();
+        // 1) Read current state under UPDLOCK so the caller's audit row is consistent.
+        var before = await connection.QuerySingleOrDefaultAsync<(string Name, string? SubscriptionPlan)>(new CommandDefinition(
+            "SELECT Name, SubscriptionPlan FROM Tenants WITH (UPDLOCK, ROWLOCK) WHERE Id = @Id",
+            new { Id = id }, transaction: transaction, cancellationToken: cancellationToken));
+        if (before.Name is null) return null; // company not found
 
-        var affected = await connection.ExecuteAsync(new CommandDefinition("""
+        var hadSubscription = await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
+            "SELECT CASE WHEN EXISTS(SELECT 1 FROM TenantSubscriptions WHERE TenantId = @Id) THEN 1 ELSE 0 END",
+            new { Id = id }, transaction: transaction, cancellationToken: cancellationToken));
+
+        // 2) UPDATE Tenants — plan of a managed subscription is not changed here.
+        await connection.ExecuteAsync(new CommandDefinition("""
             UPDATE Tenants
             SET Name = @Name,
-                -- The plan of a managed subscription is changed on Subscriptions, not here.
                 SubscriptionPlan = CASE
                     WHEN EXISTS (SELECT 1 FROM TenantSubscriptions s WHERE s.TenantId = @Id AND s.PlanVersionId IS NOT NULL)
                     THEN SubscriptionPlan ELSE @SubscriptionPlan END,
-                -- Switching a company off or on is its own audited action (SetTenantActiveAsync).
                 UpdatedAt = GETUTCDATE()
             WHERE Id = @Id
-            """, new
-        {
-            Id = id,
-            Name = name,
-            SubscriptionPlan = subscriptionPlan
-        }, cancellationToken: cancellationToken));
+            """, new { Id = id, Name = name, SubscriptionPlan = subscriptionPlan },
+            transaction: transaction, cancellationToken: cancellationToken));
 
-        if (affected == 0) throw new NotFoundException("Tenant", id);
-
-        if (!string.IsNullOrWhiteSpace(subscriptionPlan)
-            || maxUsers.HasValue
-            || maxVehicles.HasValue
-            || maxDrivers.HasValue
-            || maxBranches.HasValue
-            || maxGpsDevices.HasValue)
+        // 3) Update or create TenantSubscriptions when not managed.
+        if (!string.IsNullOrWhiteSpace(subscriptionPlan))
         {
             await connection.ExecuteAsync(new CommandDefinition("""
                 IF EXISTS (SELECT 1 FROM TenantSubscriptions WHERE TenantId = @Id AND PlanVersionId IS NOT NULL)
-                    SELECT 0; -- managed subscription: plan and limits are not edited from here
+                    SELECT 0;
                 ELSE IF EXISTS (SELECT 1 FROM TenantSubscriptions WHERE TenantId = @Id)
                     UPDATE TenantSubscriptions
                     SET PlanName = COALESCE(@PlanName, PlanName),
                         SubscriptionCode = COALESCE(@SubscriptionCode, SubscriptionCode),
-                        MaxUsers = COALESCE(@MaxUsers, MaxUsers),
-                        MaxVehicles = COALESCE(@MaxVehicles, MaxVehicles),
-                        MaxDrivers = COALESCE(@MaxDrivers, MaxDrivers),
-                        MaxBranches = COALESCE(@MaxBranches, MaxBranches),
-                        MaxGpsDevices = COALESCE(@MaxGpsDevices, MaxGpsDevices),
                         UpdatedAt = GETUTCDATE()
                     WHERE TenantId = @Id;
                 ELSE
                     INSERT INTO TenantSubscriptions (TenantId, PlanName, MaxUsers, MaxVehicles, MaxDrivers, MaxBranches, MaxGpsDevices, Status,
                         SubscriptionStartDate, SubscriptionEndDate, NextBillingDate, BillingCycle, CurrencyCode, AutoRenew)
-                    VALUES (@Id, COALESCE(@PlanName, N'Enterprise'), @MaxUsers, @MaxVehicles, @MaxDrivers, @MaxBranches, COALESCE(@MaxGpsDevices, 1), N'Active',
+                    VALUES (@Id, COALESCE(@PlanName, N'Enterprise'), NULL, NULL, NULL, NULL, 1, N'Active',
                         GETUTCDATE(), DATEADD(month, 12, GETUTCDATE()), GETUTCDATE(), @Cycle, N'PKR', 1);
                 """, new
             {
                 Id = id,
                 PlanName = subscriptionPlan,
-                MaxUsers = maxUsers,
-                MaxVehicles = maxVehicles,
-                MaxDrivers = maxDrivers,
-                MaxBranches = maxBranches,
-                MaxGpsDevices = maxGpsDevices,
-                SubscriptionCode = string.IsNullOrWhiteSpace(subscriptionPlan)
-                    ? null
-                    : SubscriptionPlanCatalog.Resolve(subscriptionPlan).SubscriptionCode,
+                SubscriptionCode = SubscriptionPlanCatalog.Resolve(subscriptionPlan).SubscriptionCode,
                 Cycle = SubscriptionBillingCycle.Default
-            }, cancellationToken: cancellationToken));
-
+            }, transaction: transaction, cancellationToken: cancellationToken));
         }
 
-        if (moduleCodes is { Count: > 0 })
+        // 4) Re-read to see the actual new state (the CASE may have kept the old plan).
+        var after = await connection.QuerySingleAsync<(string Name, string? SubscriptionPlan)>(new CommandDefinition(
+            "SELECT Name, SubscriptionPlan FROM Tenants WHERE Id = @Id",
+            new { Id = id }, transaction: transaction, cancellationToken: cancellationToken));
+
+        var subscriptionCreated = !hadSubscription && await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
+            "SELECT CASE WHEN EXISTS(SELECT 1 FROM TenantSubscriptions WHERE TenantId = @Id) THEN 1 ELSE 0 END",
+            new { Id = id }, transaction: transaction, cancellationToken: cancellationToken));
+
+        return new TenantUpdateChange
         {
-            await connection.ExecuteAsync(new CommandDefinition(
-                "DELETE FROM TenantModules WHERE TenantId = @Id",
-                new { Id = id }, cancellationToken: cancellationToken));
-
-            foreach (var code in moduleCodes)
-            {
-                await connection.ExecuteAsync(new CommandDefinition("""
-                    INSERT INTO TenantModules (TenantId, ModuleId)
-                    SELECT @Id, m.Id FROM Modules m WHERE m.ModuleCode = @Code;
-                    """, new { Id = id, Code = code }, cancellationToken: cancellationToken));
-            }
-        }
+            OldName = before.Name,
+            NewName = after.Name,
+            OldPlan = before.SubscriptionPlan,
+            NewPlan = after.SubscriptionPlan,
+            SubscriptionCreated = subscriptionCreated
+        };
     }
 
     public async Task<(string? DefaultWorkspaceKey, string? HomeRoute, string? RoleCode)?> GetUserWorkspaceProfileAsync(
