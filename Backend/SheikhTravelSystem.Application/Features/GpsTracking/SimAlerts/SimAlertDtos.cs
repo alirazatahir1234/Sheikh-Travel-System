@@ -1,0 +1,257 @@
+namespace SheikhTravelSystem.Application.Features.GpsTracking.SimAlerts;
+
+public sealed record SimAlertDeliveryDashboardDto(
+    int TotalSmsSent,
+    int TrackerSimSmsCount,
+    int ServerSmsCount,
+    int SmsDelivered,
+    int SmsFailed,
+    int SmsPending,
+    int TotalCalls,
+    int CallsAnswered,
+    int CallsUnanswered,
+    int CallsFailed,
+    int TotalFleetDevices,
+    int OnlineDeviceSims,
+    int OfflineDeviceSims,
+    int SyncedSimDevices,
+    int PendingFirmwareVerificationDevices,
+    IReadOnlyList<DeviceSimStatusItemDto> DeviceSimStatuses);
+
+public sealed record DeviceSimStatusItemDto(
+    int GpsDeviceId,
+    int? VehicleId,
+    string? VehicleName,
+    string? PlateNumber,
+    string DeviceName,
+    string UniqueId,
+    string? CatalogKey,
+    string BrandName,
+    string ModelName,
+    string? SimNumber,
+    string? SimOperator,
+    bool IsOnline,
+    bool IsTraccarLinked,
+    DateTime? LastSeenAt,
+    bool SupportsDirectTrackerSms,
+    bool SupportsDirectTrackerVoiceCall,
+    string FirmwareVerificationStatus,
+    int SyncedContactsCount);
+
+public sealed record DeviceAlertCapabilityDto(
+    int Id,
+    int? TenantId,
+    int? GpsDeviceId,
+    string CatalogKey,
+    string BrandName,
+    string ModelName,
+    string CommandProtocolFamily,
+    bool SupportsDirectTrackerSms,
+    bool SupportsDirectTrackerVoiceCall,
+    bool SupportsPerEventSmsToggle,
+    bool SupportsDeviceSideGeofence,
+    int MaxAuthorizedNumbers,
+    string FirmwareVerificationStatus,
+    IReadOnlyList<string> SupportedEvents,
+    string? Notes,
+    DateTime UpdatedAt);
+
+public sealed record UpdateDeviceAlertCapabilityRequest(
+    string CatalogKey,
+    int? GpsDeviceId,
+    bool SupportsDirectTrackerSms,
+    bool SupportsDirectTrackerVoiceCall,
+    bool SupportsPerEventSmsToggle,
+    bool SupportsDeviceSideGeofence,
+    int MaxAuthorizedNumbers,
+    string FirmwareVerificationStatus,
+    string? Notes);
+
+public sealed record CustomerAlertContactDto(
+    int Id,
+    int? VehicleId,
+    string? VehicleName,
+    string? PlateNumber,
+    int? GpsDeviceId,
+    string ContactName,
+    string PhoneNumber,
+    string MobileOperator,
+    int SlotIndex,
+    string PreferredLanguage,
+    bool ReceiveDirectTrackerSms,
+    bool ReceiveServerSmsFallback,
+    bool ReceiveAutoVoiceCall,
+    bool ReceivePush,
+    IReadOnlyList<string>? SubscribedEvents,
+    bool IsActive,
+    bool IsSyncedToTracker,
+    DateTime? LastSyncedAt);
+
+public sealed record UpsertCustomerAlertContactRequest(
+    int? Id,
+    int? VehicleId,
+    int? GpsDeviceId,
+    string ContactName,
+    string PhoneNumber,
+    string? MobileOperator,
+    int SlotIndex,
+    string PreferredLanguage,
+    bool ReceiveDirectTrackerSms,
+    bool ReceiveServerSmsFallback,
+    bool ReceiveAutoVoiceCall,
+    bool ReceivePush,
+    IReadOnlyList<string>? SubscribedEvents,
+    bool IsActive);
+
+public sealed record SimNotificationRuleDto(
+    int Id,
+    int? VehicleId,
+    string EventType,
+    string EventLabel,
+    string EventSummary,
+    string Priority,
+    bool IsEnabled,
+    bool TrackerSimSmsEnabled,
+    bool ServerSmsFallbackEnabled,
+    string AutoCallMode,
+    bool PushEnabled,
+    string GeofenceEvaluationMode,
+    int CooldownSeconds,
+    int? SpeedThresholdKmh,
+    string Language,
+    bool SupportsAutoCall);
+
+public sealed record SaveSimNotificationRulesRequest(
+    int? VehicleId,
+    IReadOnlyList<SaveSimNotificationRuleItem> Rules);
+
+public sealed record SaveSimNotificationRuleItem(
+    string EventType,
+    string Priority,
+    bool IsEnabled,
+    bool TrackerSimSmsEnabled,
+    bool ServerSmsFallbackEnabled,
+    string AutoCallMode,
+    bool PushEnabled,
+    string GeofenceEvaluationMode,
+    int CooldownSeconds,
+    int? SpeedThresholdKmh,
+    string Language);
+
+public sealed record SimNotificationTemplateDto(
+    int Id,
+    int? TenantId,
+    string EventType,
+    string EventLabel,
+    string Language,
+    string Channel,
+    string TitleTemplate,
+    string BodyTemplate,
+    bool IsCustomTenantOverride,
+    DateTime UpdatedAt);
+
+public sealed record UpsertSimNotificationTemplateRequest(
+    string EventType,
+    string Language,
+    string Channel,
+    string TitleTemplate,
+    string BodyTemplate);
+
+public sealed record SimNotificationLogItemDto(
+    long Id,
+    int? VehicleId,
+    string? VehicleName,
+    string? PlateNumber,
+    string? RecipientName,
+    string RecipientPhone,
+    string EventType,
+    string DeliveryChannel,
+    string SenderSource,
+    string? TrackerSimNumber,
+    string Status,
+    int AttemptNumber,
+    string? ProviderName,
+    string? ProviderReference,
+    string? FailureReason,
+    string? RenderedMessage,
+    bool IsTest,
+    DateTime SentAtUtc,
+    DateTime? ConfirmedAtUtc);
+
+public sealed record TrackerProvisioningResultDto(
+    int GpsDeviceId,
+    string DeviceName,
+    string? SimNumber,
+    string FirmwareVerificationStatus,
+    bool TraccarConnected,
+    int CommandsCompiled,
+    int CommandsSentViaGprs,
+    IReadOnlyList<TrackerProvisionCommandOutcomeDto> Commands,
+    string JimiTechnicalInquiryEmail);
+
+public sealed record TrackerProvisionCommandOutcomeDto(
+    string Purpose,
+    string EventType,
+    string Payload,
+    string Description,
+    bool SentViaGprs,
+    string StatusNote);
+
+public sealed record TestSimAlertRequest(
+    int? VehicleId,
+    int? GpsDeviceId,
+    string PhoneNumber,
+    string EventType,
+    string Language,
+    string Mode); // TrackerSim | ServerSms | ServerVoiceCall
+
+public sealed record TestSimAlertResultDto(
+    bool Success,
+    string Mode,
+    string Status,
+    string RenderedMessage,
+    string? TrackerCommandPayload,
+    string? ProviderDetails);
+
+public sealed record TraccarWebhookPayloadDto(
+    TraccarWebhookEventNode? Event,
+    TraccarWebhookDeviceNode? Device,
+    TraccarWebhookPositionNode? Position);
+
+public sealed record TraccarWebhookEventNode(
+    long? Id,
+    string? Type,
+    DateTime? EventTime,
+    int? DeviceId,
+    int? GeofenceId,
+    Dictionary<string, object?>? Attributes);
+
+public sealed record TraccarWebhookDeviceNode(
+    int? Id,
+    string? Name,
+    string? UniqueId,
+    string? Phone,
+    string? Model,
+    string? Status);
+
+public sealed record TraccarWebhookPositionNode(
+    double? Latitude,
+    double? Longitude,
+    double? Speed,
+    string? Address,
+    DateTime? FixTime);
+
+public sealed record InboundGpsAlertTrigger(
+    int TenantId,
+    int VehicleId,
+    int? GpsDeviceId,
+    int? AlertEventId,
+    string RawEventType,
+    string? RawAlarmAttribute,
+    double Latitude,
+    double Longitude,
+    decimal SpeedKmh,
+    string? LocationText,
+    string? GeofenceName,
+    DateTime TimestampUtc,
+    string SourceType);

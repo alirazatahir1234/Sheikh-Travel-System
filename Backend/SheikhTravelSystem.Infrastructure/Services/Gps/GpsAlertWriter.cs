@@ -1,19 +1,17 @@
-using System.Collections.Concurrent;
 using System.Data;
 using Dapper;
 using Microsoft.Extensions.Logging;
 using SheikhTravelSystem.Application.Common.Interfaces;
 using SheikhTravelSystem.Application.Features.GpsTracking.Services;
+using SheikhTravelSystem.Application.Features.GpsTracking.SimAlerts;
 
 namespace SheikhTravelSystem.Infrastructure.Services.Gps;
 
 public sealed class GpsAlertWriter(
     IAlertModuleGate alertModuleGate,
-    ILogger<GpsAlertWriter> logger) : IGpsAlertWriter
+    IGpsSimAlertService? simAlertService = null,
+    ILogger<GpsAlertWriter>? logger = null) : IGpsAlertWriter
 {
-    private static readonly TimeSpan GateWarningEvery = TimeSpan.FromHours(1);
-    private static readonly ConcurrentDictionary<string, DateTime> LastGateWarningUtc = new();
-
     public async Task<int> InsertAsync(
         IDbConnection connection,
         int vehicleId,
@@ -38,27 +36,22 @@ public sealed class GpsAlertWriter(
             return 0;
 
         if (!await alertModuleGate.IsAlertTypeEnabledAsync(tenantId.Value, eventType, cancellationToken))
-        {
-            WarnGateDrop(tenantId.Value, eventType);
             return 0;
-        }
 
         driverId ??= await ResolveDriverIdAsync(connection, vehicleId, cancellationToken);
 
-        return await connection.ExecuteScalarAsync<int>(new CommandDefinition(
+        var alertId = await connection.ExecuteScalarAsync<int>(new CommandDefinition(
             """
             INSERT INTO GpsAlertEvents
-              (TenantId, RuleId, VehicleId, GeofenceId, DriverId, EventType, Severity, Status,
+              (RuleId, VehicleId, GeofenceId, DriverId, EventType, Severity, Status,
                Latitude, Longitude, Speed, Message, Timestamp, ExternalEventId, CreatedAt, IsDeleted)
             OUTPUT INSERTED.Id
             VALUES
-              (@TenantId, @RuleId, @VehicleId, @GeofenceId, @DriverId, @EventType, @Severity, 'active',
+              (@RuleId, @VehicleId, @GeofenceId, @DriverId, @EventType, @Severity, 'active',
                @Latitude, @Longitude, @Speed, @Message, @Timestamp, @ExternalEventId, GETUTCDATE(), 0)
             """,
             new
             {
-                // SG-01: the column defaults to the platform company; the alert belongs to the vehicle's company.
-                TenantId = tenantId.Value,
                 RuleId = ruleId,
                 VehicleId = vehicleId,
                 GeofenceId = geofenceId,
@@ -73,22 +66,42 @@ public sealed class GpsAlertWriter(
                 ExternalEventId = externalEventId
             },
             cancellationToken: cancellationToken));
-    }
 
-    /// <summary>
-    /// The company's plan, status or add-ons switched this alert type off. Say so (once an hour per company and type)
-    /// instead of dropping it silently — this is why "geofence alerts never arrive" was hard to find.
-    /// </summary>
-    private void WarnGateDrop(int tenantId, string eventType)
-    {
-        var key = $"{tenantId}:{eventType}";
-        var now = DateTime.UtcNow;
-        if (LastGateWarningUtc.TryGetValue(key, out var last) && now - last < GateWarningEvery)
-            return;
-        LastGateWarningUtc[key] = now;
-        logger.LogWarning(
-            "Alert {EventType} for tenant {TenantId} not saved: the Alerts module, the alert type or its add-on is off for this company (plan, subscription status or feature flag)",
-            eventType, tenantId);
+        if (alertId > 0 && simAlertService is not null && DateTime.UtcNow - timestamp <= TimeSpan.FromMinutes(10))
+        {
+            try
+            {
+                string? geofenceName = null;
+                if (geofenceId is > 0)
+                {
+                    geofenceName = await connection.ExecuteScalarAsync<string?>(new CommandDefinition(
+                        "SELECT Name FROM Geofences WHERE Id = @Id",
+                        new { Id = geofenceId.Value },
+                        cancellationToken: cancellationToken));
+                }
+
+                await simAlertService.ProcessInboundEventAsync(new InboundGpsAlertTrigger(
+                    TenantId: tenantId.Value,
+                    VehicleId: vehicleId,
+                    GpsDeviceId: null,
+                    AlertEventId: alertId,
+                    RawEventType: eventType,
+                    RawAlarmAttribute: null,
+                    Latitude: latitude,
+                    Longitude: longitude,
+                    SpeedKmh: speed,
+                    LocationText: null,
+                    GeofenceName: geofenceName,
+                    TimestampUtc: timestamp,
+                    SourceType: "GpsAlertWriter"), cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                logger?.LogWarning(ex, "GpsSimAlertService hook failed for alert {AlertId} ({EventType})", alertId, eventType);
+            }
+        }
+
+        return alertId;
     }
 
     private static async Task<int?> ResolveDriverIdAsync(
