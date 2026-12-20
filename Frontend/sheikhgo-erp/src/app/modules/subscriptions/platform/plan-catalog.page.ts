@@ -10,12 +10,15 @@ import { SubscriptionApiService } from '../../../core/subscription/subscription-
 import { formatMoney, formatNumber, subscriptionErrorMessage } from '../../../core/subscription/subscription.util';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
 import { SubscriptionsNavComponent } from './subscriptions-nav.component';
+import {
+  ReasonDialogComponent, ReasonDialogConfig, ReasonDialogResult
+} from '../dialogs/reason-dialog.component';
 
 /** S2 — plans as cards (one per plan, older versions below) and the module matrix. */
 @Component({
   selector: 'app-plan-catalog-page',
   standalone: true,
-  imports: [FormsModule, RouterLink, SubscriptionsNavComponent],
+  imports: [FormsModule, RouterLink, SubscriptionsNavComponent, ReasonDialogComponent],
   templateUrl: './plan-catalog.page.html'
 })
 export class PlanCatalogPage implements OnInit {
@@ -136,21 +139,61 @@ export class PlanCatalogPage implements OnInit {
     });
   }
 
+  // ── Reason dialog for archive / restore ──────────────────────────────
+  readonly reasonTarget = signal<PlanCard | null>(null);
+  readonly reasonAction = signal<'archive' | 'restore'>('archive');
+  readonly reasonBusy = signal(false);
+  readonly reasonError = signal<string | null>(null);
+
+  readonly reasonConfig = computed<ReasonDialogConfig | null>(() => {
+    const card = this.reasonTarget();
+    if (!card) return null;
+    const isArchive = this.reasonAction() === 'archive';
+    return {
+      title: `${isArchive ? 'Archive' : 'Restore'} ${card.planName}`,
+      context: isArchive
+        ? 'It can no longer be assigned to new companies. Companies already on it keep it.'
+        : 'Its last published version becomes assignable again.',
+      confirmLabel: isArchive ? 'Archive' : 'Restore',
+      danger: isArchive,
+      reasonRequired: true,
+      reasonPlaceholder: 'Why is this plan being ' + (isArchive ? 'archived' : 'restored') + '?'
+    };
+  });
+
   archive(card: PlanCard): void {
-    if (!confirm(`Archive ${card.planName}? It can no longer be assigned; companies on it keep it.`)) return;
-    this.working.set(true);
-    this.api.archivePlan(card.planCode).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => { this.working.set(false); this.toast.success(`${card.planName} archived.`); this.load(); },
-      error: err => { this.working.set(false); this.toast.error(subscriptionErrorMessage(err, 'The plan could not be archived.')); }
-    });
+    this.reasonAction.set('archive');
+    this.reasonError.set(null);
+    this.reasonTarget.set(card);
   }
 
   /** Brings an archived plan back; its last published version becomes assignable again. */
   restore(card: PlanCard): void {
-    this.working.set(true);
-    this.api.restorePlan(card.planCode).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => { this.working.set(false); this.toast.success(`${card.planName} restored. It can be assigned again.`); this.load(); },
-      error: err => { this.working.set(false); this.toast.error(subscriptionErrorMessage(err, 'The plan could not be restored.')); }
+    this.reasonAction.set('restore');
+    this.reasonError.set(null);
+    this.reasonTarget.set(card);
+  }
+
+  confirmReason(result: ReasonDialogResult): void {
+    const card = this.reasonTarget();
+    if (!card) return;
+    this.reasonBusy.set(true);
+    this.reasonError.set(null);
+    const action = this.reasonAction();
+    const call = action === 'archive'
+      ? this.api.archivePlan(card.planCode, result.reason)
+      : this.api.restorePlan(card.planCode, result.reason);
+    call.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.reasonBusy.set(false);
+        this.reasonTarget.set(null);
+        this.toast.success(`${card.planName} ${action === 'archive' ? 'archived' : 'restored'}.`);
+        this.load();
+      },
+      error: err => {
+        this.reasonBusy.set(false);
+        this.reasonError.set(subscriptionErrorMessage(err, `The plan could not be ${action === 'archive' ? 'archived' : 'restored'}.`));
+      }
     });
   }
 

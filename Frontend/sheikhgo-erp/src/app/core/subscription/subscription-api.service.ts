@@ -206,12 +206,12 @@ export class SubscriptionApiService {
   }
 
   /** Brings an archived plan back and publishes its last published version again (SG-47). */
-  restorePlan(planCode: string): Observable<boolean> {
-    return this.http.post<boolean>(`${this.plans}/${encodeURIComponent(planCode)}/restore`, {});
+  restorePlan(planCode: string, reason?: string): Observable<boolean> {
+    return this.http.post<boolean>(`${this.plans}/${encodeURIComponent(planCode)}/restore`, { reason: reason ?? null });
   }
 
-  archivePlan(planCode: string): Observable<boolean> {
-    return this.http.post<boolean>(`${this.plans}/${encodeURIComponent(planCode)}/archive`, {});
+  archivePlan(planCode: string, reason?: string): Observable<boolean> {
+    return this.http.post<boolean>(`${this.plans}/${encodeURIComponent(planCode)}/archive`, { reason: reason ?? null });
   }
 
   // ── The signed-in user's own company ────────────────────────────────────────────────────

@@ -352,7 +352,7 @@ public class PlatformPlansController : BaseApiController
     [RequirePermission(SubscriptionPermissions.PlansManage)]
     [HttpDelete("versions/{planVersionId:int}")]
     public async Task<IActionResult> DeleteDraft(int planVersionId)
-        => Ok(await Mediator.Send(new ArchivePlanCommand(null, planVersionId)));
+        => Ok(await Mediator.Send(new ArchivePlanCommand(null, planVersionId, null)));
 
     [RequirePermission(SubscriptionPermissions.PlansManage)]
     [HttpPost("versions/{planVersionId:int}/publish")]
@@ -361,14 +361,14 @@ public class PlatformPlansController : BaseApiController
 
     [RequirePermission(SubscriptionPermissions.PlansManage)]
     [HttpPost("{planCode}/archive")]
-    public async Task<IActionResult> Archive(string planCode)
-        => Ok(await Mediator.Send(new ArchivePlanCommand(planCode, null)));
+    public async Task<IActionResult> Archive(string planCode, [FromBody] ReasonBody? body)
+        => Ok(await Mediator.Send(new ArchivePlanCommand(planCode, null, body?.Reason)));
 
     /// <summary>Brings an archived plan back and publishes its last published version again.</summary>
     [RequirePermission(SubscriptionPermissions.PlansManage)]
     [HttpPost("{planCode}/restore")]
-    public async Task<IActionResult> Restore(string planCode)
-        => Ok(await Mediator.Send(new RestorePlanCommand(planCode)));
+    public async Task<IActionResult> Restore(string planCode, [FromBody] ReasonBody? body)
+        => Ok(await Mediator.Send(new RestorePlanCommand(planCode, body?.Reason)));
 }
 
 /// <summary>

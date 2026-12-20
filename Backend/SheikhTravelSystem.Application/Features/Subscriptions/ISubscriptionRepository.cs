@@ -208,10 +208,12 @@ public interface ISubscriptionRepository
     Task<int> CreatePlanAsync(string planCode, string name, string? description, PlanVersionDraft firstVersion, SubscriptionActor actor, CancellationToken ct = default);
     Task<int> CreateDraftVersionAsync(string planCode, SubscriptionActor actor, CancellationToken ct = default);
     Task SaveDraftVersionAsync(int planVersionId, PlanVersionDraft draft, SubscriptionActor actor, CancellationToken ct = default);
-    Task DeleteDraftVersionAsync(int planVersionId, CancellationToken ct = default);
+    /// <summary>Deletes a draft version and returns the plan code and version number.</summary>
+    Task<DraftVersionDeleted> DeleteDraftVersionAsync(int planVersionId, CancellationToken ct = default);
     /// <summary>Publishes a draft and archives the version it replaces. Returns the tenants on the replaced version.</summary>
     Task<IReadOnlyList<int>> PublishVersionAsync(int planVersionId, SubscriptionActor actor, CancellationToken ct = default);
-    Task SetPlanArchivedAsync(string planCode, bool archived, CancellationToken ct = default);
+    /// <summary>Archives or restores a plan on the caller's connection/tx. Returns the change details, or null when the plan doesn't exist.</summary>
+    Task<PlanArchiveChange?> SetPlanArchivedAsync(System.Data.IDbConnection connection, System.Data.IDbTransaction transaction, string planCode, bool archived, CancellationToken ct = default);
     Task<IReadOnlyList<(int TenantId, string TenantName)>> GetTenantsOnVersionAsync(int planVersionId, CancellationToken ct = default);
 
     // ── Billing ─────────────────────────────────────────────────────────────────────────────
@@ -289,4 +291,21 @@ public interface ISubscriptionRepository
     Task SyncLegacyLimitsAsync(int tenantId, int? users, int? drivers, int? branches, int? storageGb, int? aiCredits, CancellationToken ct = default);
 
     Task EnsureCapacityAsync(System.Data.IDbConnection connection, System.Data.IDbTransaction transaction, int tenantId, string limitKey, int adding = 1, CancellationToken ct = default);
+}
+
+/// <summary>What DeleteDraftVersionAsync returns. Never a nullable tuple (Dapper bug).</summary>
+public sealed class DraftVersionDeleted
+{
+    public required string PlanCode { get; init; }
+    public int Version { get; init; }
+}
+
+/// <summary>What SetPlanArchivedAsync returns. Never a nullable tuple (Dapper bug).</summary>
+public sealed class PlanArchiveChange
+{
+    public required string PlanCode { get; init; }
+    public string? PlanName { get; init; }
+    public required string StatusBefore { get; init; }
+    public required string StatusAfter { get; init; }
+    public IReadOnlyList<int> VersionIds { get; init; } = [];
 }

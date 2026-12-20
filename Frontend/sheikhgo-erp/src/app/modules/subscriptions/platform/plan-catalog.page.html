@@ -143,6 +143,11 @@
   }
 </div>
 
+@if (reasonTarget()) {
+  <sgs-reason-dialog [config]="reasonConfig()!" [busy]="reasonBusy()" [error]="reasonError()"
+                     (closed)="reasonTarget.set(null)" (confirmed)="confirmReason($event)" />
+}
+
 @if (newOpen()) {
   <div class="sgs sgs-backdrop" (mousedown)="$event.target === $event.currentTarget && newOpen.set(false)">
     <div class="sgs-dialog" role="dialog" aria-modal="true" aria-label="New plan">

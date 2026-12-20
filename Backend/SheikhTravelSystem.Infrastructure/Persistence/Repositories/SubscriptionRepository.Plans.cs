@@ -370,14 +370,15 @@ public sealed partial class SubscriptionRepository
         tx.Commit();
     }
 
-    public async Task DeleteDraftVersionAsync(int planVersionId, CancellationToken ct = default)
+    public async Task<DraftVersionDeleted> DeleteDraftVersionAsync(int planVersionId, CancellationToken ct = default)
     {
         using var connection = Open();
         using var tx = connection.BeginTransaction();
-        var isDraft = await connection.ExecuteScalarAsync<int>(new CommandDefinition(
-            "SELECT COUNT(*) FROM SubscriptionPlanVersions WHERE Id = @Id AND Status = N'Draft'",
+
+        var draft = await connection.QuerySingleOrDefaultAsync<(string? PlanCode, int Version)>(new CommandDefinition(
+            "SELECT PlanCode, Version FROM SubscriptionPlanVersions WHERE Id = @Id AND Status = N'Draft'",
             new { Id = planVersionId }, transaction: tx, cancellationToken: ct));
-        if (isDraft == 0) throw new SubscriptionRuleException("Only a draft version can be deleted.");
+        if (draft.PlanCode is null) throw new SubscriptionRuleException("Only a draft version can be deleted.");
 
         await connection.ExecuteAsync(new CommandDefinition("""
             DELETE FROM SubscriptionPlanVersionModules WHERE PlanVersionId = @Id;
@@ -385,6 +386,7 @@ public sealed partial class SubscriptionRepository
             DELETE FROM SubscriptionPlanVersions WHERE Id = @Id AND Status = N'Draft';
             """, new { Id = planVersionId }, transaction: tx, cancellationToken: ct));
         tx.Commit();
+        return new DraftVersionDeleted { PlanCode = draft.PlanCode, Version = draft.Version };
     }
 
     public async Task<IReadOnlyList<int>> PublishVersionAsync(int planVersionId, SubscriptionActor actor, CancellationToken ct = default)
@@ -445,31 +447,67 @@ public sealed partial class SubscriptionRepository
         return affected;
     }
 
-    public async Task SetPlanArchivedAsync(string planCode, bool archived, CancellationToken ct = default)
+    public async Task<PlanArchiveChange?> SetPlanArchivedAsync(
+        System.Data.IDbConnection connection, System.Data.IDbTransaction transaction,
+        string planCode, bool archived, CancellationToken ct = default)
     {
-        using var connection = Open();
-        var rows = await connection.ExecuteAsync(new CommandDefinition("""
+        // 1) Read the current plan under UPDLOCK.
+        var plan = await connection.QuerySingleOrDefaultAsync<(string? DisplayName, string? Status)>(new CommandDefinition(
+            "SELECT DisplayName, Status FROM SubscriptionPlans WITH (UPDLOCK, ROWLOCK) WHERE SubscriptionCode = @PlanCode",
+            new { PlanCode = planCode }, transaction: transaction, cancellationToken: ct));
+        if (plan.Status is null) return null;
+
+        var statusBefore = plan.Status;
+        var targetStatus = archived ? "Archived" : "Active";
+
+        // 2) UPDATE the plan.
+        await connection.ExecuteAsync(new CommandDefinition("""
             UPDATE SubscriptionPlans
             SET Status = CASE WHEN @Archived = 1 THEN N'Archived' ELSE N'Active' END,
                 Visible = CASE WHEN @Archived = 1 THEN 0 ELSE 1 END
             WHERE SubscriptionCode = @PlanCode;
+            """, new { PlanCode = planCode, Archived = archived }, transaction: transaction, cancellationToken: ct));
 
-            -- An archived plan is not assignable: its published version is archived with it.
-            -- Companies already on that version keep it.
-            IF @Archived = 1
+        // 3) Archive or restore versions.
+        var versionIds = new List<int>();
+        if (archived)
+        {
+            var ids = await connection.QueryAsync<int>(new CommandDefinition("""
                 UPDATE SubscriptionPlanVersions
                 SET Status = N'Archived', UpdatedAtUtc = SYSUTCDATETIME()
+                OUTPUT INSERTED.Id
                 WHERE PlanCode = @PlanCode AND Status = N'Published';
+                """, new { PlanCode = planCode }, transaction: transaction, cancellationToken: ct));
+            versionIds.AddRange(ids);
+        }
+        else
+        {
+            // Restore: re-publish the last version that was ever published, unless one is already published.
+            var existsPublished = await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
+                "SELECT CASE WHEN EXISTS(SELECT 1 FROM SubscriptionPlanVersions WHERE PlanCode = @PlanCode AND Status = N'Published') THEN 1 ELSE 0 END",
+                new { PlanCode = planCode }, transaction: transaction, cancellationToken: ct));
 
-            -- Restoring publishes again the last version that was ever published, unless one is published.
-            IF @Archived = 0 AND NOT EXISTS (
-                SELECT 1 FROM SubscriptionPlanVersions WHERE PlanCode = @PlanCode AND Status = N'Published')
-                UPDATE SubscriptionPlanVersions
-                SET Status = N'Published', UpdatedAtUtc = SYSUTCDATETIME()
-                WHERE Id = (SELECT TOP 1 Id FROM SubscriptionPlanVersions
-                            WHERE PlanCode = @PlanCode AND Status = N'Archived' AND PublishedAtUtc IS NOT NULL
-                            ORDER BY Version DESC);
-            """, new { PlanCode = planCode, Archived = archived }, cancellationToken: ct));
-        if (rows == 0) throw new NotFoundException("Plan", planCode);
+            if (!existsPublished)
+            {
+                var ids = await connection.QueryAsync<int>(new CommandDefinition("""
+                    UPDATE SubscriptionPlanVersions
+                    SET Status = N'Published', UpdatedAtUtc = SYSUTCDATETIME()
+                    OUTPUT INSERTED.Id
+                    WHERE Id = (SELECT TOP 1 Id FROM SubscriptionPlanVersions
+                                WHERE PlanCode = @PlanCode AND Status = N'Archived' AND PublishedAtUtc IS NOT NULL
+                                ORDER BY Version DESC);
+                    """, new { PlanCode = planCode }, transaction: transaction, cancellationToken: ct));
+                versionIds.AddRange(ids);
+            }
+        }
+
+        return new PlanArchiveChange
+        {
+            PlanCode = planCode,
+            PlanName = plan.DisplayName,
+            StatusBefore = statusBefore,
+            StatusAfter = targetStatus,
+            VersionIds = versionIds
+        };
     }
 }
