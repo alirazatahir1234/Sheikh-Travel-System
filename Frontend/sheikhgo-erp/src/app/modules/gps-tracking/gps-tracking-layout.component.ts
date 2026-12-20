@@ -30,6 +30,7 @@ export class GpsTrackingLayoutComponent implements OnInit, OnDestroy {
     { label: 'Live Map', icon: 'my_location', route: 'live' },
     { label: 'Devices', icon: 'sensors', route: 'devices', permission: 'Gps.DeviceManage' },
     { label: 'Alerts', icon: 'notifications_active', route: 'alerts', permission: 'Gps.AlertView' },
+    { label: 'SIM SMS & Calls', icon: 'sms', route: 'sim-alerts', permission: 'Gps.AlertView' },
     // The module route also opens for Gps.AlertView alone; geofences need GPS.View like the API does.
     { label: 'Geofences', icon: 'fence', route: 'geofences', permission: 'GPS.View' },
     { label: 'Trips', icon: 'route', route: 'trips' },
@@ -51,7 +52,7 @@ export class GpsTrackingLayoutComponent implements OnInit, OnDestroy {
   }
 
   get isAlertsRoute(): boolean {
-    return this.activeChild === 'alerts';
+    return this.activeChild === 'alerts' || this.activeChild === 'sim-alerts';
   }
 
   get isDriverPerformanceRoute(): boolean {

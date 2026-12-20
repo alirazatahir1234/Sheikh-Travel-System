@@ -44,6 +44,7 @@ import { ClientTrackingLinksPageComponent } from './client-tracking-links/client
 import { FatigueEventsPageComponent } from './fatigue-events/fatigue-events-page.component';
 import { AccidentRiskPageComponent } from './accident-risk/accident-risk-page.component';
 import { GpsTripModePageComponent } from './trip-mode/gps-trip-mode-page.component';
+import { GpsSimAlertManagementComponent } from './sim-alerts/gps-sim-alert-management.component';
 import { permissionGuard } from '../../core/guards/permission.guard';
 
 const routes: Routes = [
@@ -89,6 +90,12 @@ const routes: Routes = [
       {
         path: 'alerts',
         component: GpsAlertsComponent,
+        canActivate: [permissionGuard],
+        data: { permissions: ['Gps.AlertView'] }
+      },
+      {
+        path: 'sim-alerts',
+        component: GpsSimAlertManagementComponent,
         canActivate: [permissionGuard],
         data: { permissions: ['Gps.AlertView'] }
       },
@@ -190,6 +197,7 @@ const routes: Routes = [
     CriticalAlertsCardComponent, RecentActivitiesCardComponent,
     AnalyticsReportSchedulesComponent,
     FatigueEventsPageComponent,
+    GpsSimAlertManagementComponent,
     // History workspace: overlay + focus trap for its pickers, and its five panels.
     OverlayModule, A11yModule,
     HistoryVehiclePickerComponent, HistoryTimelinePanelComponent, HistoryMapComponent,
