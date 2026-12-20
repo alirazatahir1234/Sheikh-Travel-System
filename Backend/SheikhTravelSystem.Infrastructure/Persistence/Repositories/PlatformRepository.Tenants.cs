@@ -139,6 +139,7 @@ public sealed partial class PlatformRepository
         using var connection = dbFactory.CreateConnection();
         return await connection.QuerySingleOrDefaultAsync<TenantCompanyRecord>(new CommandDefinition("""
             SELECT tb.LegalName, tb.TradeLicenseNumber, t.InternalNotes,
+                   tb.BillingContactName, tb.BillingEmail, tb.BillingAddress, tb.CompanyTRN,
                    (SELECT TOP 1 ps.Value
                     FROM PlatformSettings ps
                     WHERE ps.TenantId = t.Id AND ps.Category = @PhoneCategory AND ps.[Key] = @PhoneKey) AS CompanyPhone
@@ -172,11 +173,18 @@ public sealed partial class PlatformRepository
 
             IF EXISTS (SELECT 1 FROM TenantBilling WHERE TenantId = @TenantId)
                 UPDATE TenantBilling
-                SET LegalName = @LegalName, TradeLicenseNumber = @TradeLicenseNumber
+                SET LegalName = @LegalName,
+                    TradeLicenseNumber = @TradeLicenseNumber,
+                    BillingContactName = CASE WHEN @UpdateBilling = 1 THEN @BillingContactName ELSE BillingContactName END,
+                    BillingEmail        = CASE WHEN @UpdateBilling = 1 THEN @BillingEmail        ELSE BillingEmail END,
+                    BillingAddress      = CASE WHEN @UpdateBilling = 1 THEN @BillingAddress      ELSE BillingAddress END,
+                    CompanyTRN          = CASE WHEN @UpdateBilling = 1 THEN @CompanyTRN          ELSE CompanyTRN END
                 WHERE TenantId = @TenantId;
             ELSE IF @LegalName IS NOT NULL OR @TradeLicenseNumber IS NOT NULL
-                INSERT INTO TenantBilling (TenantId, LegalName, TradeLicenseNumber)
-                VALUES (@TenantId, @LegalName, @TradeLicenseNumber);
+                    OR (@UpdateBilling = 1 AND (@BillingContactName IS NOT NULL OR @BillingEmail IS NOT NULL
+                        OR @BillingAddress IS NOT NULL OR @CompanyTRN IS NOT NULL))
+                INSERT INTO TenantBilling (TenantId, LegalName, TradeLicenseNumber, BillingContactName, BillingEmail, BillingAddress, CompanyTRN)
+                VALUES (@TenantId, @LegalName, @TradeLicenseNumber, @BillingContactName, @BillingEmail, @BillingAddress, @CompanyTRN);
 
             IF EXISTS (SELECT 1 FROM PlatformSettings
                        WHERE TenantId = @TenantId AND Category = @PhoneCategory AND [Key] = @PhoneKey)
@@ -196,6 +204,11 @@ public sealed partial class PlatformRepository
             record.TradeLicenseNumber,
             record.CompanyPhone,
             record.InternalNotes,
+            UpdateBilling = record.IncludesBilling ? 1 : 0,
+            record.BillingContactName,
+            record.BillingEmail,
+            record.BillingAddress,
+            record.CompanyTRN,
             PhoneCategory = TenantCompanyRecord.PhoneSettingCategory,
             PhoneKey = TenantCompanyRecord.PhoneSettingKey
         }, cancellationToken: cancellationToken));

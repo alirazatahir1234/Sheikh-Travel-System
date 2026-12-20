@@ -16,6 +16,10 @@ public sealed class TenantCompanyRecord
     public const int LegalNameMaxLength = 200;
     public const int TradeLicenseNumberMaxLength = 100;
     public const int InternalNotesMaxLength = 2000;
+    public const int BillingContactNameMaxLength = 200;
+    public const int BillingEmailMaxLength = 200;
+    public const int BillingAddressMaxLength = 500;
+    public const int CompanyTrnMaxLength = 100;
 
     /// <summary>
     /// The rule of the company's own Settings → General "Phone" field (digits only, 7 to 20).
@@ -37,24 +41,48 @@ public sealed class TenantCompanyRecord
     public string? CompanyPhone { get; set; }
     public string? InternalNotes { get; set; }
 
+    // Billing fields — read from TenantBilling, written only when IncludesBilling is true.
+    /// <summary>False when no billing input was sent; Dapper leaves it false on reads.</summary>
+    public bool IncludesBilling { get; set; }
+    public string? BillingContactName { get; set; }
+    public string? BillingEmail { get; set; }
+    public string? BillingAddress { get; set; }
+    public string? CompanyTRN { get; set; }
+
     /// <summary>Trimmed, with a blank field stored as nothing.</summary>
     public TenantCompanyRecord Normalized() => new()
     {
         LegalName = Clean(LegalName),
         TradeLicenseNumber = Clean(TradeLicenseNumber),
         CompanyPhone = Clean(CompanyPhone),
-        InternalNotes = Clean(InternalNotes)
+        InternalNotes = Clean(InternalNotes),
+        IncludesBilling = IncludesBilling,
+        BillingContactName = Clean(BillingContactName),
+        BillingEmail = Clean(BillingEmail),
+        BillingAddress = Clean(BillingAddress),
+        CompanyTRN = Clean(CompanyTRN)
     };
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }
+
+/// <summary>
+/// Optional billing input on the company record. When absent the stored values stay;
+/// when present all four are replaced (blanks become NULL).
+/// </summary>
+public record TenantBillingInput(
+    string? BillingContactName,
+    string? BillingEmail,
+    string? BillingAddress,
+    string? CompanyTRN);
 
 public record UpdateTenantCompanyRecordCommand(
     int TenantId,
     string? LegalName,
     string? TradeLicenseNumber,
     string? CompanyPhone,
-    string? InternalNotes) : IRequest<ApiResponse<bool>>, IAuditableCommand, IAuditTargetsTenant
+    string? InternalNotes,
+    TenantBillingInput? Billing = null) : IRequest<ApiResponse<bool>>, IAuditableCommand, IAuditTargetsTenant
 {
     // The audit trail records who changed which company's record and when, never the values.
     public string AuditAction => "Update";
@@ -73,6 +101,20 @@ public class UpdateTenantCompanyRecordCommandValidator : AbstractValidator<Updat
         RuleFor(x => x.CompanyPhone)
             .Must(TenantCompanyRecord.IsValidCompanyPhone).WithMessage(TenantCompanyRecord.CompanyPhoneMessage);
         RuleFor(x => x.InternalNotes).MaximumLength(TenantCompanyRecord.InternalNotesMaxLength);
+
+        // Billing rules apply only when billing input is sent.
+        When(x => x.Billing is not null, () =>
+        {
+            RuleFor(x => x.Billing!.BillingContactName)
+                .MaximumLength(TenantCompanyRecord.BillingContactNameMaxLength);
+            RuleFor(x => x.Billing!.BillingEmail)
+                .MaximumLength(TenantCompanyRecord.BillingEmailMaxLength)
+                .EmailAddress().When(x => !string.IsNullOrWhiteSpace(x.Billing?.BillingEmail));
+            RuleFor(x => x.Billing!.BillingAddress)
+                .MaximumLength(TenantCompanyRecord.BillingAddressMaxLength);
+            RuleFor(x => x.Billing!.CompanyTRN)
+                .MaximumLength(TenantCompanyRecord.CompanyTrnMaxLength);
+        });
     }
 }
 
@@ -93,7 +135,12 @@ public class UpdateTenantCompanyRecordCommandHandler(
             LegalName = request.LegalName,
             TradeLicenseNumber = request.TradeLicenseNumber,
             CompanyPhone = request.CompanyPhone,
-            InternalNotes = request.InternalNotes
+            InternalNotes = request.InternalNotes,
+            IncludesBilling = request.Billing is not null,
+            BillingContactName = request.Billing?.BillingContactName,
+            BillingEmail = request.Billing?.BillingEmail,
+            BillingAddress = request.Billing?.BillingAddress,
+            CompanyTRN = request.Billing?.CompanyTRN
         }.Normalized();
 
         if (!await platformRepository.UpdateTenantCompanyRecordAsync(request.TenantId, record, cancellationToken))

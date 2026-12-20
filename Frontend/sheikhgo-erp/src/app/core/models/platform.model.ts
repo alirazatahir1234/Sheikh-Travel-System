@@ -103,6 +103,11 @@ export interface TenantDetail extends Omit<Tenant, 'moduleCodes'> {
   companyPhone?: string | null;
   /** Notes of platform staff. Never shown to the company. */
   internalNotes?: string | null;
+  /** Billing details from TenantBilling — platform staff only. */
+  billingContactName?: string | null;
+  billingEmail?: string | null;
+  billingAddress?: string | null;
+  companyTRN?: string | null;
   /** Company aliases (optional; API may omit — id/name remain canonical). */
   companyId?: number;
   companyName?: string;
@@ -141,13 +146,27 @@ export interface CompanyHierarchyCounts {
   featureCount: number;
 }
 
+/** Optional billing input on the company record. When absent the stored values stay. */
+export interface TenantBillingInput {
+  billingContactName: string | null;
+  billingEmail: string | null;
+  billingAddress: string | null;
+  companyTRN: string | null;
+}
+
 /** The company record (PUT /tenants/{id}/company-record). An empty value clears the field. */
 export interface UpdateTenantCompanyRecordPayload {
   legalName: string | null;
   tradeLicenseNumber: string | null;
   companyPhone: string | null;
   internalNotes: string | null;
+  billing?: TenantBillingInput;
 }
+
+export const COMPANY_BILLING_CONTACT_NAME_MAX = 200;
+export const COMPANY_BILLING_EMAIL_MAX = 200;
+export const COMPANY_BILLING_ADDRESS_MAX = 500;
+export const COMPANY_TRN_MAX = 100;
 
 export interface TenantSlugAvailability {
   slug: string;

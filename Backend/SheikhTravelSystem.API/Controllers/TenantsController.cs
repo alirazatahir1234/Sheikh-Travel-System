@@ -73,7 +73,8 @@ public class TenantsController : BaseApiController
             request.LegalName,
             request.TradeLicenseNumber,
             request.CompanyPhone,
-            request.InternalNotes)));
+            request.InternalNotes,
+            request.Billing)));
 
     [RequirePermission(PlatformPermissions.TenantsManage)]
     [HttpGet("slug-availability")]
@@ -96,7 +97,8 @@ public record UpdateTenantCompanyRecordRequest(
     string? LegalName,
     string? TradeLicenseNumber,
     string? CompanyPhone,
-    string? InternalNotes);
+    string? InternalNotes,
+    TenantBillingInput? Billing = null);
 
 public record UpdateTenantBrandingRequest(
     string? Website,

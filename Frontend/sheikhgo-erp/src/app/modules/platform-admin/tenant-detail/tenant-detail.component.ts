@@ -14,6 +14,10 @@ import { LookupService } from '../../../core/services/lookup.service';
 import { UserService } from '../../../core/services/user.service';
 import { apiErrorMessage } from '../../../core/utils/api-error.util';
 import {
+  COMPANY_BILLING_ADDRESS_MAX,
+  COMPANY_BILLING_CONTACT_NAME_MAX,
+  COMPANY_BILLING_EMAIL_MAX,
+  COMPANY_TRN_MAX,
   COMPANY_INTERNAL_NOTES_MAX,
   COMPANY_LEGAL_NAME_MAX,
   COMPANY_TRADE_LICENSE_MAX,
@@ -153,11 +157,21 @@ export class TenantDetailComponent implements OnInit {
       legalName: ['', Validators.maxLength(COMPANY_LEGAL_NAME_MAX)],
       tradeLicenseNumber: ['', Validators.maxLength(COMPANY_TRADE_LICENSE_MAX)],
       companyPhone: ['', (control: AbstractControl): ValidationErrors | null => this.companyPhoneError(control.value)],
-      internalNotes: ['', Validators.maxLength(COMPANY_INTERNAL_NOTES_MAX)]
+      internalNotes: ['', Validators.maxLength(COMPANY_INTERNAL_NOTES_MAX)],
+      // Billing details (TenantBilling). Sent only when one of these four changes.
+      billingContactName: ['', Validators.maxLength(COMPANY_BILLING_CONTACT_NAME_MAX)],
+      billingEmail: ['', [Validators.maxLength(COMPANY_BILLING_EMAIL_MAX),
+        (control: AbstractControl): ValidationErrors | null => this.billingEmailError(control.value)]],
+      billingAddress: ['', Validators.maxLength(COMPANY_BILLING_ADDRESS_MAX)],
+      companyTRN: ['', Validators.maxLength(COMPANY_TRN_MAX)]
     });
   }
 
   readonly internalNotesMax = COMPANY_INTERNAL_NOTES_MAX;
+  readonly billingContactNameMax = COMPANY_BILLING_CONTACT_NAME_MAX;
+  readonly billingEmailMax = COMPANY_BILLING_EMAIL_MAX;
+  readonly billingAddressMax = COMPANY_BILLING_ADDRESS_MAX;
+  readonly companyTrnMax = COMPANY_TRN_MAX;
 
   /**
    * Digits only, as the company's own Settings page requires. A number that was already saved in
@@ -168,25 +182,72 @@ export class TenantDetailComponent implements OnInit {
     return String(value ?? '').trim() === (this.tenant?.companyPhone ?? '').trim() ? null : { pattern: true };
   }
 
+  /**
+   * A billing email that was already saved is left alone (the server never validated it at Add Company).
+   * A newly typed value must be a valid address, or blank.
+   */
+  private billingEmailError(value: unknown): ValidationErrors | null {
+    const v = String(value ?? '').trim();
+    if (!v) return null; // blank is fine
+    // Simple email pattern — matches the server's FluentValidation EmailAddress rule.
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return null;
+    // If it's exactly the saved value, let it through (bad email already in DB).
+    return v === (this.tenant?.billingEmail ?? '').trim() ? null : { email: true };
+  }
+
   private companyRecord(source: {
     legalName?: string | null;
     tradeLicenseNumber?: string | null;
     companyPhone?: string | null;
     internalNotes?: string | null;
+    billingContactName?: string | null;
+    billingEmail?: string | null;
+    billingAddress?: string | null;
+    companyTRN?: string | null;
   }): UpdateTenantCompanyRecordPayload {
     const clean = (value: string | null | undefined) => value?.trim() || null;
-    return {
+    const payload: UpdateTenantCompanyRecordPayload = {
       legalName: clean(source.legalName),
       tradeLicenseNumber: clean(source.tradeLicenseNumber),
       companyPhone: clean(source.companyPhone),
       internalNotes: clean(source.internalNotes)
     };
+    // Add billing only when one of the four billing values changed (flat comparison, not nested object).
+    if (this.billingChanged(source)) {
+      payload.billing = {
+        billingContactName: clean(source.billingContactName),
+        billingEmail: clean(source.billingEmail),
+        billingAddress: clean(source.billingAddress),
+        companyTRN: clean(source.companyTRN)
+      };
+    }
+    return payload;
+  }
+
+  /** Compare the four billing values one by one against what was loaded. */
+  private billingChanged(source: {
+    billingContactName?: string | null;
+    billingEmail?: string | null;
+    billingAddress?: string | null;
+    companyTRN?: string | null;
+  }): boolean {
+    const clean = (v: string | null | undefined) => v?.trim() || null;
+    const t = this.tenant;
+    return clean(source.billingContactName) !== clean(t?.billingContactName)
+      || clean(source.billingEmail) !== clean(t?.billingEmail)
+      || clean(source.billingAddress) !== clean(t?.billingAddress)
+      || clean(source.companyTRN) !== clean(t?.companyTRN);
   }
 
   private companyRecordChanged(record: UpdateTenantCompanyRecordPayload): boolean {
     const saved = this.companyRecord(this.tenant ?? {});
-    return (Object.keys(record) as (keyof UpdateTenantCompanyRecordPayload)[])
-      .some(key => record[key] !== saved[key]);
+    // Compare the four base fields.
+    if (record.legalName !== saved.legalName
+      || record.tradeLicenseNumber !== saved.tradeLicenseNumber
+      || record.companyPhone !== saved.companyPhone
+      || record.internalNotes !== saved.internalNotes) return true;
+    // Billing changed is detected by its presence in the payload.
+    return !!record.billing;
   }
 
   /** Route opens with View; mutations require Manage. */
@@ -480,7 +541,11 @@ export class TenantDetailComponent implements OnInit {
       legalName: tenant.legalName ?? '',
       tradeLicenseNumber: tenant.tradeLicenseNumber ?? '',
       companyPhone: tenant.companyPhone ?? '',
-      internalNotes: tenant.internalNotes ?? ''
+      internalNotes: tenant.internalNotes ?? '',
+      billingContactName: tenant.billingContactName ?? '',
+      billingEmail: tenant.billingEmail ?? '',
+      billingAddress: tenant.billingAddress ?? '',
+      companyTRN: tenant.companyTRN ?? ''
     });
     if (this.canManage) {
       this.form.enable({ emitEvent: false });
@@ -714,6 +779,10 @@ export class TenantDetailComponent implements OnInit {
       result['tradeLicenseNumber'] = v.tradeLicenseNumber;
       result['companyPhone'] = v.companyPhone;
       result['internalNotes'] = v.internalNotes;
+      result['billingContactName'] = v.billingContactName;
+      result['billingEmail'] = v.billingEmail;
+      result['billingAddress'] = v.billingAddress;
+      result['companyTRN'] = v.companyTRN;
     }
     if (failedParts.has('Name and modules')) {
       result['name'] = v.name;

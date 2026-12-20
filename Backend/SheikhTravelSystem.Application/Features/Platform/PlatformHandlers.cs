@@ -451,7 +451,11 @@ public class GetTenantByIdQueryHandler(
             LegalName = record.LegalName,
             TradeLicenseNumber = record.TradeLicenseNumber,
             CompanyPhone = record.CompanyPhone,
-            InternalNotes = record.InternalNotes
+            InternalNotes = record.InternalNotes,
+            BillingContactName = record.BillingContactName,
+            BillingEmail = record.BillingEmail,
+            BillingAddress = record.BillingAddress,
+            CompanyTRN = record.CompanyTRN
         };
         return ApiResponse<TenantDetailDto>.SuccessResponse(detail);
     }

@@ -350,6 +350,12 @@ public record TenantDetailDto(
     /// <summary>Notes of platform staff. Must never be copied into a company-facing DTO.</summary>
     public string? InternalNotes { get; init; }
 
+    // Billing details from TenantBilling — platform staff only.
+    public string? BillingContactName { get; init; }
+    public string? BillingEmail { get; init; }
+    public string? BillingAddress { get; init; }
+    public string? CompanyTRN { get; init; }
+
     /// <summary>Company alias for product language (persistence remains Tenant).</summary>
     public int CompanyId => Id;
     public string CompanyName => Name;

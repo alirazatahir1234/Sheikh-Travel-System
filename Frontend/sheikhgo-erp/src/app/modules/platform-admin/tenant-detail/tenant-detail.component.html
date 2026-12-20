@@ -440,6 +440,44 @@
             <span class="cc-error" *ngIf="form.get('website')?.hasError('url') && form.get('website')?.touched">Enter a valid website URL</span>
           </section>
 
+          <section class="cc-card">
+            <div class="cc-section-head">
+              <span class="cc-section-icon"><mat-icon>receipt_long</mat-icon></span>
+              <div>
+                <h3>Billing Details</h3>
+                <p>Contact and tax details for invoicing</p>
+              </div>
+            </div>
+            <div class="cc-grid cc-grid--2">
+              <div class="cc-field">
+                <label for="tenant-billing-contact">Billing Contact Name</label>
+                <input id="tenant-billing-contact" class="cc-input" type="text" formControlName="billingContactName"
+                  [attr.maxlength]="billingContactNameMax" />
+              </div>
+              <div class="cc-field">
+                <label for="tenant-billing-trn">Tax Registration No. (NTN / TRN / VAT)</label>
+                <input id="tenant-billing-trn" class="cc-input" type="text" formControlName="companyTRN"
+                  [attr.maxlength]="companyTrnMax" />
+              </div>
+            </div>
+            <div class="cc-grid cc-grid--2">
+              <div class="cc-field">
+                <label for="tenant-billing-email">Billing Email</label>
+                <input id="tenant-billing-email" class="cc-input" type="email" formControlName="billingEmail"
+                  [attr.maxlength]="billingEmailMax" placeholder="billing@example.com" />
+                <span class="cc-error" *ngIf="form.get('billingEmail')?.hasError('email') && form.get('billingEmail')?.touched">
+                  Enter a valid email address
+                </span>
+                <p class="cc-hint">Invoices are emailed here. When empty they go to the support email, then to an administrator.</p>
+              </div>
+              <div class="cc-field">
+                <label for="tenant-billing-address">Billing Address</label>
+                <textarea id="tenant-billing-address" class="cc-input cc-textarea" rows="2" formControlName="billingAddress"
+                  [attr.maxlength]="billingAddressMax"></textarea>
+              </div>
+            </div>
+          </section>
+
           <section class="cc-card cc-features" id="company-features">
             <div class="cc-section-head">
               <span class="cc-section-icon"><mat-icon>extension</mat-icon></span>
