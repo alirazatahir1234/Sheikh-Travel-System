@@ -119,7 +119,27 @@ What this shows:
 **No matrix cell flips on this evidence.** Accepting a configuration command
 is not proof the tracker SIM delivers the SMS, and a rejected `DISALM` /
 `HARSHALM` says nothing about the events themselves. The SMS columns move to
-**Y*** only with an observed SMS for that event (B.2 onward).
+**Y*** only with an observed SMS for that event (B.3 onward).
+
+### B.2 — 2026-12-21, read-only queries (same tracker, parked, ACC OFF)
+
+| UTC | Query | Device reply |
+|---|---|---|
+| 12:13:22.9 | `VERSION#` | `[VERSION]EV26R_EV26R_WAAM_V13.5_260330.1712` |
+| 12:14:20.5 | `SOSPERMIT#` | `SOSPERMIT:0,1` |
+| 12:14:20.9 | `ACCALM#` | `ACCALM: ON,1,10,0` |
+| 12:14:22.6 | `SOS#` | `SOS1:<owner> SOS2:<other number> SOS3:<other number>` |
+
+- The firmware is **EV26R** (V13.5). The "VG03" in Traccar is only a label, so
+  this unit belongs in the EV26R columns.
+- Alarm SMS go to all three SOS numbers (`SOSPERMIT` P2 = 1, the default), and
+  the ignition alarm fires on any ACC change with SMS + GPRS after 10 s
+  (`ACCALM` mode 1, trigger 0). The short `ACCALM,ON,1#` from B.1 kept
+  P3 = 10 and P4 = 0.
+- Two earlier queries sent at about 12:10 got no reply while the parked unit was
+  asleep between heartbeats; the same queries answered at once at 12:14.
+  Commands sent to a parked, sleeping unit can be lost: the Device Reply
+  column shows which ones.
 
 ## Appendix C — Command reference (as currently assumed in code)
 

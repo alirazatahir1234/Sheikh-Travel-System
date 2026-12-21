@@ -80,7 +80,8 @@ public static class TrackerSimCommandCompiler
     /// True for the models that get the EV26R command set (Jimi IoT EV26R Operational Commands
     /// Manual V1.0, 2025-05-21). Field evidence, BWY-217 rehearsal 2026-12-21: a tracker Traccar
     /// labels "VG03" answered "invalid command!" to DISALM and HARSHALM and "OK!" to every
-    /// EV26R-manual command it was sent. So jimi_vg03 compiles the EV26R set too. Other GT06-family
+    /// EV26R-manual command it was sent, and VERSION# reported EV26R firmware (V13.5). So
+    /// jimi_vg03 compiles the EV26R set too. Other GT06-family
     /// models keep their old commands until a device of that model has been tested.
     /// </summary>
     public static bool UsesEv26rCommandSet(string? catalogKey) =>

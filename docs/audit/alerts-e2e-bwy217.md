@@ -180,6 +180,14 @@ evidence (redacted) is in Appendix B of
   with ACC OFF the tracker now uploads a position every 30 minutes instead
   of 10 seconds. This branch does not send TIMER; send `TIMER,10,10#` to go
   back to the factory interval if wanted.
+- Read-only queries at 12:13–12:14 UTC: `VERSION#` →
+  `EV26R_EV26R_WAAM_V13.5_260330.1712` (the "VG03" label is wrong: it is an
+  EV26R), `SOSPERMIT:0,1`, `ACCALM: ON,1,10,0`. So the next ignition ON and
+  the next ignition OFF should each SMS all three SOS numbers, if the
+  tracker SIM can send SMS.
+- Two queries sent while the parked unit slept got no reply; resent two
+  minutes later they answered at once. Sync while the ignition is ON (or
+  right after switching it off), and re-sync if a row shows "No reply".
 - Steps 3–7 not run yet: no ignition change had happened since the sync.
 
 Not covered by this rehearsal — tracked separately:
