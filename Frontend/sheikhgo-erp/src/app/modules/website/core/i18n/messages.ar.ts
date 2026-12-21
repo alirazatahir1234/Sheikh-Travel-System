@@ -851,4 +851,10 @@ export const MESSAGES_AR: WebsiteMessageDictionary = {
   'home.driverVerification.opsTitle': 'بوابة الأسطول والتنبيهات',
   'home.driverVerification.opsText':
     'الرحلات للسائقين Verified فقط. المراجعون في Verification Hub مع إعادة التحقق يدوياً وتنبيهات push عند الرفض أو قرب انتهاء المستندات.',
+
+  'pages.notFound.title': 'الصفحة غير موجودة',
+  'pages.notFound.lead': 'قد يكون الرابط قديمًا أو تم نقل الصفحة. جرّب الصفحة الرئيسية أو أحد الروابط أدناه.',
+  'pages.notFound.home': 'الذهاب إلى الرئيسية',
+  'pages.notFound.features': 'عرض الميزات',
+  'pages.notFound.contact': 'اتصل بنا',
 };

@@ -552,7 +552,17 @@ const routes: Routes = [
       { path: 'profile', loadChildren: () => import('./modules/profile/profile.module').then(m => m.ProfileModule) }
     ]
   },
-  { path: '**', redirectTo: '' }
+  {
+    path: '**',
+    component: WebsiteShellComponent,
+    children: [
+      {
+        path: '',
+        loadComponent: () =>
+          import('./modules/website/pages/not-found/not-found.page').then(m => m.NotFoundPage),
+      },
+    ],
+  },
 ];
 
 @NgModule({
