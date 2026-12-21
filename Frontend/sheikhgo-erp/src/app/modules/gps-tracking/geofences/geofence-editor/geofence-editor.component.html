@@ -93,10 +93,23 @@
 
         <label class="fl">
           Address or place
-          <input #addressInput class="in" maxlength="300" [(ngModel)]="model.address" placeholder="Search an address or type one"
-                 autocomplete="off">
+          <input class="in" maxlength="300" [(ngModel)]="model.address" placeholder="Search an address or type one"
+                 autocomplete="off" [matAutocomplete]="addressAuto" [matAutocompleteDisabled]="placeSearchUnavailable"
+                 (input)="addressQuery$.next($any($event.target).value)">
+          <span class="hint" *ngIf="placeSearchUnavailable">Address search is unavailable; type the address and draw the shape on the map.</span>
           <span class="hint">Picking an address drops a shape there. Reports show this name instead of raw coordinates.</span>
         </label>
+        <mat-autocomplete #addressAuto="matAutocomplete">
+          <ng-container *ngIf="addressResults$ | async as result">
+            <mat-option *ngFor="let place of result.places" class="ge-place" [value]="place.label | slice:0:300"
+                        (onSelectionChange)="$event.isUserInput && onAddressSuggestion(place)">{{ place.label }}</mat-option>
+            <mat-option *ngIf="!result.places.length" class="ge-place" disabled>{{ result.error || 'No places found' }}</mat-option>
+            <div class="ge-place-credit">
+              © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>
+              | Powered by <a href="https://www.geoapify.com/" target="_blank" rel="noopener">Geoapify</a>
+            </div>
+          </ng-container>
+        </mat-autocomplete>
         <div class="ge-colours">
           <span class="ge-colours__label">Colour</span>
           <div class="ge-swatches" role="radiogroup" aria-label="Colour">
@@ -334,7 +347,7 @@
                             (optionSelected)="onPlaceSuggestion($event.option.value)">
             <ng-container *ngIf="placeResults$ | async as result">
               <mat-option *ngFor="let place of result.places" class="ge-place" [value]="place">{{ place.label }}</mat-option>
-              <mat-option *ngIf="!result.places.length" class="ge-place" disabled>{{ result.failed ? 'Place search is unavailable' : 'No places found' }}</mat-option>
+              <mat-option *ngIf="!result.places.length" class="ge-place" disabled>{{ result.error || 'No places found' }}</mat-option>
               <div class="ge-place-credit">
                 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>
                 | Powered by <a href="https://www.geoapify.com/" target="_blank" rel="noopener">Geoapify</a>
