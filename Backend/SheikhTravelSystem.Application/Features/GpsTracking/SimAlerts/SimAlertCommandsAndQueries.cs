@@ -99,7 +99,8 @@ public sealed class UpsertSimDeviceCapabilityCommandHandler(
 {
     public async Task<DeviceAlertCapabilityDto> Handle(UpsertSimDeviceCapabilityCommand cmd, CancellationToken ct)
     {
-        var dto = await service.UpsertCapabilityAsync(tenantContext.GetRequiredTenantId(), currentUser.UserId, cmd.Request, ct);
+        var tenantId = tenantContext.RequireTenantForWrite("updating tracker firmware capabilities");
+        var dto = await service.UpsertCapabilityAsync(tenantId, currentUser.UserId, cmd.Request, ct);
         await audit.LogAsync("Updated", "DeviceAlertCapability", dto.Id, ct);
         return dto;
     }
@@ -125,7 +126,8 @@ public sealed class UpsertSimAlertContactCommandHandler(
 {
     public async Task<int> Handle(UpsertSimAlertContactCommand cmd, CancellationToken ct)
     {
-        var id = await service.UpsertContactAsync(tenantContext.GetRequiredTenantId(), cmd.Request, ct);
+        var tenantId = tenantContext.RequireTenantForWrite("saving a customer SIM contact");
+        var id = await service.UpsertContactAsync(tenantId, cmd.Request, ct);
         await audit.LogAsync(cmd.Request.Id is > 0 ? "Updated" : "Created", "CustomerAlertContact", id, ct);
         return id;
     }
@@ -148,7 +150,8 @@ public sealed class DeleteSimAlertContactCommandHandler(
 {
     public async Task<bool> Handle(DeleteSimAlertContactCommand cmd, CancellationToken ct)
     {
-        var ok = await service.DeleteContactAsync(tenantContext.GetRequiredTenantId(), cmd.ContactId, ct);
+        var tenantId = tenantContext.RequireTenantForWrite("deleting a customer SIM contact");
+        var ok = await service.DeleteContactAsync(tenantId, cmd.ContactId, ct);
         if (ok)
             await audit.LogAsync("Deleted", "CustomerAlertContact", cmd.ContactId, ct);
         return ok;
@@ -178,7 +181,8 @@ public sealed class SaveSimNotificationRulesCommandHandler(
 {
     public async Task<Unit> Handle(SaveSimNotificationRulesCommand cmd, CancellationToken ct)
     {
-        await service.SaveRulesAsync(tenantContext.GetRequiredTenantId(), currentUser.UserId, cmd.Request, ct);
+        var tenantId = tenantContext.RequireTenantForWrite("saving notification rules");
+        await service.SaveRulesAsync(tenantId, currentUser.UserId, cmd.Request, ct);
         await audit.LogAsync("Updated", "GpsSimNotificationRules", cmd.Request.VehicleId ?? 0, ct);
         return Unit.Value;
     }
@@ -205,7 +209,8 @@ public sealed class UpsertSimNotificationTemplateCommandHandler(
 {
     public async Task<int> Handle(UpsertSimNotificationTemplateCommand cmd, CancellationToken ct)
     {
-        var id = await service.UpsertTemplateAsync(tenantContext.GetRequiredTenantId(), cmd.Request, ct);
+        var tenantId = tenantContext.RequireTenantForWrite("saving an SMS or voice template");
+        var id = await service.UpsertTemplateAsync(tenantId, cmd.Request, ct);
         await audit.LogAsync("Upserted", "GpsSimNotificationTemplate", id, ct);
         return id;
     }
@@ -230,8 +235,9 @@ public sealed class ProvisionTrackerSimRulesCommandHandler(
 {
     public async Task<TrackerProvisioningResultDto> Handle(ProvisionTrackerSimRulesCommand cmd, CancellationToken ct)
     {
+        var tenantId = tenantContext.RequireTenantForWrite("provisioning a tracker's SIM alerts");
         var res = await service.ProvisionDeviceSimRulesAsync(
-            tenantContext.GetRequiredTenantId(), currentUser.UserId, cmd.GpsDeviceId, cmd.SendViaGprs, ct);
+            tenantId, currentUser.UserId, cmd.GpsDeviceId, cmd.SendViaGprs, ct);
         if (cmd.SendViaGprs)
             await audit.LogAsync($"ProvisionedSimAlerts:{res.CommandsSentViaGprs}", "GpsDevice", cmd.GpsDeviceId, ct);
         return res;
@@ -245,7 +251,8 @@ public sealed class RetrySimAlertQueueCommandHandler(
     ITenantContext tenantContext) : IRequestHandler<RetrySimAlertQueueCommand, int>
 {
     public Task<int> Handle(RetrySimAlertQueueCommand request, CancellationToken ct)
-        => service.RetryFailedQueueItemsAsync(tenantContext.GetRequiredTenantId(), ct);
+        => service.RetryFailedQueueItemsAsync(
+            tenantContext.RequireTenantForWrite("retrying failed alert dispatches"), ct);
 }
 
 public sealed record SendTestSimSmsCommand(TestSimAlertRequest Request) : IRequest<TestSimAlertResultDto>;
@@ -265,7 +272,9 @@ public sealed class SendTestSimSmsCommandHandler(
     ICurrentUserService currentUser) : IRequestHandler<SendTestSimSmsCommand, TestSimAlertResultDto>
 {
     public Task<TestSimAlertResultDto> Handle(SendTestSimSmsCommand cmd, CancellationToken ct)
-        => service.SendTestSmsAsync(tenantContext.GetRequiredTenantId(), currentUser.UserId, cmd.Request, ct);
+        => service.SendTestSmsAsync(
+            tenantContext.RequireTenantForWrite("sending a test SMS"),
+            currentUser.UserId, cmd.Request, ct);
 }
 
 public sealed record SendTestSimCallCommand(TestSimAlertRequest Request) : IRequest<TestSimAlertResultDto>;
@@ -284,5 +293,7 @@ public sealed class SendTestSimCallCommandHandler(
     ICurrentUserService currentUser) : IRequestHandler<SendTestSimCallCommand, TestSimAlertResultDto>
 {
     public Task<TestSimAlertResultDto> Handle(SendTestSimCallCommand cmd, CancellationToken ct)
-        => service.SendTestCallAsync(tenantContext.GetRequiredTenantId(), currentUser.UserId, cmd.Request, ct);
+        => service.SendTestCallAsync(
+            tenantContext.RequireTenantForWrite("sending a test voice call"),
+            currentUser.UserId, cmd.Request, ct);
 }

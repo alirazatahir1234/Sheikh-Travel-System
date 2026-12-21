@@ -2,6 +2,7 @@ using System.Data;
 using System.Globalization;
 using System.Text.Json;
 using Dapper;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using SheikhTravelSystem.Application.Common.Exceptions;
 using SheikhTravelSystem.Application.Common.Interfaces;
@@ -17,9 +18,16 @@ public sealed class GpsSimAlertService(
     IGpsTransportRouter transportRouter,
     IEnumerable<INotificationChannelSender> channelSenders,
     IGuardianVoiceCallProvider voiceCallProvider,
+    IMemoryCache memoryCache,
     ILogger<GpsSimAlertService> logger) : IGpsSimAlertService
 {
     private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
+
+    // EV26R hardware limit: max 3 SOS numbers per tracker (operational commands manual §4.13).
+    private const int MaxActiveContactsPerVehicle = 3;
+
+    // Per-tenant test-SMS throttle to stop a dashboard button being used as a bulk SMS gun.
+    private const int TestSmsMaxPerMinute = 5;
 
     public async Task<SimAlertDeliveryDashboardDto> GetDashboardAsync(
         int tenantId, DateTime? fromUtc, DateTime? toUtc, CancellationToken ct = default)
@@ -280,7 +288,38 @@ public sealed class GpsSimAlertService(
                 new { TenantId = tenantId, VehicleId = request.VehicleId.Value }, cancellationToken: ct));
             if (vExists == 0)
                 throw new NotFoundException("Vehicle", request.VehicleId.Value);
+
+            if (request.IsActive)
+            {
+                var activeCount = await conn.ExecuteScalarAsync<int>(new CommandDefinition("""
+                    SELECT COUNT(1)
+                    FROM GpsAlerts.CustomerAlertContacts
+                    WHERE TenantId = @TenantId AND VehicleId = @VehicleId AND IsActive = 1
+                      AND (@Id IS NULL OR Id <> @Id);
+                    """,
+                    new { TenantId = tenantId, VehicleId = request.VehicleId.Value, Id = (int?)(request.Id > 0 ? request.Id : null) },
+                    cancellationToken: ct));
+                if (activeCount >= MaxActiveContactsPerVehicle)
+                    throw new ConflictException(
+                        $"This vehicle already has {MaxActiveContactsPerVehicle} active alert contacts. " +
+                        "The tracker SIM only accepts 3 SOS numbers (EV26R hardware limit) — " +
+                        "disable an existing contact before adding another.");
+            }
         }
+
+        // GpsAlerts.OptOutNumbers may not exist yet on older environments; tolerate that.
+        var isOptedOut = await conn.ExecuteScalarAsync<int>(new CommandDefinition("""
+            IF OBJECT_ID(N'GpsAlerts.OptOutNumbers', N'U') IS NULL
+                SELECT 0;
+            ELSE
+                SELECT COUNT(1) FROM GpsAlerts.OptOutNumbers
+                WHERE TenantId = @TenantId AND NormalizedPhone = @Phone;
+            """,
+            new { TenantId = tenantId, Phone = normalizedPhone }, cancellationToken: ct));
+        if (isOptedOut > 0)
+            throw new ConflictException(
+                $"The number {normalizedPhone} is on the opt-out list and cannot receive alerts. " +
+                "Remove it from the opt-out list first if the customer re-consents.");
 
         if (request.Id is > 0)
         {
@@ -737,6 +776,8 @@ public sealed class GpsSimAlertService(
     {
         var phone = SimAlertEventCatalog.NormalizeCustomerPhone(request.PhoneNumber)
             ?? throw new ConflictException("Enter a valid recipient mobile number (e.g. +923001234567).");
+
+        EnforceTestSmsRateLimit(tenantId);
 
         using var conn = dbFactory.CreateConnection();
         var (vehicleName, plate, lat, lng, speed, simNumber, traccarId, catalogKey, gpsDeviceId) =
@@ -1625,5 +1666,26 @@ public sealed class GpsSimAlertService(
         public int AttemptCount { get; init; }
         public int MaxAttempts { get; init; }
         public bool IsTest { get; init; }
+    }
+
+    private void EnforceTestSmsRateLimit(int tenantId)
+    {
+        var key = $"GpsSimAlert:TestSms:{tenantId}:{DateTime.UtcNow:yyyyMMddHHmm}";
+        var count = memoryCache.GetOrCreate(key, entry =>
+        {
+            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(2);
+            return new TestSmsCounter();
+        })!;
+
+        var hits = Interlocked.Increment(ref count.Hits);
+        if (hits > TestSmsMaxPerMinute)
+            throw new ConflictException(
+                $"Test SMS limit reached — this company already sent {TestSmsMaxPerMinute} test messages in the last minute. " +
+                "Please wait a minute before sending another test.");
+    }
+
+    private sealed class TestSmsCounter
+    {
+        public int Hits;
     }
 }
