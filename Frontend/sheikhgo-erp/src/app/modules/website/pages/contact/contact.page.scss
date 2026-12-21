@@ -14,6 +14,20 @@
   gap: 1rem;
 }
 
+.field-error {
+  display: block;
+  margin-top: 0.3rem;
+  color: #b91c1c;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.field input[aria-invalid='true'],
+.field textarea[aria-invalid='true'] {
+  border-color: #b91c1c;
+  outline-color: #b91c1c;
+}
+
 .aside {
   background: var(--sg-ink);
   color: rgba(255, 255, 255, 0.85);

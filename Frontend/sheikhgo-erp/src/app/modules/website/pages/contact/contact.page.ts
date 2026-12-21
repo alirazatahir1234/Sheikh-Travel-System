@@ -57,18 +57,26 @@ export class ContactPage implements OnInit {
     'Other',
   ];
 
-  readonly form = this.fb.nonNullable.group({
-    firstName: ['', Validators.required],
-    lastName: ['', Validators.required],
-    company: ['', Validators.required],
-    email: ['', [Validators.required, Validators.email]],
-    phone: [''],
-    country: [''],
-    fleetSize: [''],
-    interestedIn: ['Fleet Management'],
-    message: ['', Validators.required],
-    website: [''],
-  });
+  readonly form = this.fb.nonNullable.group(
+    {
+      firstName: ['', Validators.required],
+      lastName: ['', Validators.required],
+      company: ['', Validators.required],
+      email: ['', [Validators.required, Validators.email]],
+      phone: [''],
+      country: [''],
+      fleetSize: [''],
+      interestedIn: ['Fleet Management'],
+      message: ['', Validators.required],
+      website: [''],
+    },
+    { updateOn: 'blur' },
+  );
+
+  hasError(name: 'firstName' | 'lastName' | 'company' | 'email' | 'message'): boolean {
+    const c = this.form.controls[name];
+    return c.touched && c.invalid;
+  }
 
   ngOnInit(): void {
     this.seo.set('Contact', 'Contact SheikhGo sales and support for fleet and travel management.', '/contact');
