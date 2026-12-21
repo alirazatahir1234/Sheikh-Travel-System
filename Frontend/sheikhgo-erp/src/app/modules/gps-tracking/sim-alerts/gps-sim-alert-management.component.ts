@@ -78,7 +78,7 @@ export class GpsSimAlertManagementComponent implements OnInit {
     phoneNumber: '+923001234567',
     eventType: 'collision',
     language: 'en' as 'en' | 'ur',
-    smsMode: 'TrackerSim' as 'TrackerSim' | 'ServerSms'
+    smsMode: 'TrackerSim' as 'TrackerSim'
   };
   testingInFlight = false;
   lastTestResult: TestSimAlertResult | null = null;
@@ -159,7 +159,7 @@ export class GpsSimAlertManagementComponent implements OnInit {
   toggleAllAutoCalls(enabled: boolean): void {
     this.rules = this.rules.map(r =>
       r.supportsAutoCall
-        ? { ...r, autoCallMode: enabled ? 'TrackerThenServerFallback' : 'Off' }
+        ? { ...r, autoCallMode: enabled ? 'TrackerSim' : 'Off' }
         : r
     );
   }
@@ -473,7 +473,7 @@ export class GpsSimAlertManagementComponent implements OnInit {
       slotIndex: 1,
       preferredLanguage: 'en',
       receiveDirectTrackerSms: true,
-      receiveServerSmsFallback: true,
+      receiveServerSmsFallback: false,
       receiveAutoVoiceCall: true,
       receivePush: true,
       subscribedEvents: null,
