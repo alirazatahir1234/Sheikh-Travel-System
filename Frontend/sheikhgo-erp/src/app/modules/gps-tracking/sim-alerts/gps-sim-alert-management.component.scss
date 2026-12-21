@@ -528,3 +528,29 @@ pre {
   width: 100%;
   max-width: 720px;
 }
+
+/* Tracker command replies ("OK!" / "invalid command!") */
+.device-reply {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-family: var(--bs-font-monospace, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 0.8rem;
+  color: var(--stb-text, #0f172a);
+  background: #f1f5f9;
+  border: 1px solid var(--stb-border, #d8e0ea);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.device-reply--accepted {
+  color: #166534;
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+
+.device-reply--rejected {
+  color: #991b1b;
+  background: #fef2f2;
+  border-color: #fecaca;
+}

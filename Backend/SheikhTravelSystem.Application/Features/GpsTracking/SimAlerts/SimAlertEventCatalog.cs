@@ -22,12 +22,13 @@ public sealed record SimAlertEventDefinition(
 /// </summary>
 public static partial class SimAlertEventCatalog
 {
-    // SupportsAutoCall reflects the EV26R / GT06 alarm commands: only SENALM (collision),
-    // POWERALM (power cut), PULLALM (tamper), MOVING (vehicle movement) and SOS accept
-    // reporting-method modes 2/3 (SMS+GPRS+Call / GPRS+Call). ACCALM, SPEED, BATALM,
-    // SWERVE, SPEEDCHECK, FENCE accept 0/1 only (GPRS or SMS+GPRS). AutoCallMode is
-    // "Off" or "TrackerSim" — there is no server voice fallback, the device auto-dials
-    // its own SOS numbers.
+    // SupportsAutoCall reflects the EV26R / GT06 alarm commands: POWERALM (power cut),
+    // PULLALM (tamper), MOVING (vehicle movement) and SOS accept reporting-method modes 2/3
+    // (SMS+GPRS+Call / GPRS+Call). ACCALM, SPEED, BATALM, SWERVE, SPEEDCHECK, FENCE accept
+    // 0/1 only (GPRS or SMS+GPRS). Collision stays call-capable here for the older GT06
+    // keys, which still send SENALM; on the EV26R set it is COLLIDE (0/1 only) and the
+    // compiler clamps it to SMS. AutoCallMode is "Off" or "TrackerSim" — there is no
+    // server voice fallback, the device auto-dials its own SOS numbers.
     public static readonly IReadOnlyList<SimAlertEventDefinition> All =
     [
         new("ignition_on",        "Ignition ON",        "Vehicle started",              "Normal",   true,  false, "Off",         120, null, false),

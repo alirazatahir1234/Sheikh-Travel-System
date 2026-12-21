@@ -715,6 +715,7 @@ public sealed class GpsSimAlertService(
         var outcomes = new List<TrackerProvisionCommandOutcomeDto>(compiled.Count);
         var sentCount = 0;
         var traccarConnected = device.TraccarDeviceId is > 0;
+        var dispatchedAtUtc = DateTime.UtcNow;
 
         foreach (var cmd in compiled)
         {
@@ -780,7 +781,54 @@ public sealed class GpsSimAlertService(
             CommandsCompiled: compiled.Count,
             CommandsSentViaGprs: sentCount,
             Commands: outcomes,
-            JimiTechnicalInquiryEmail: SimAlertEventCatalog.BuildJimiTechnicalInquiryEmail(vg03Count));
+            JimiTechnicalInquiryEmail: SimAlertEventCatalog.BuildJimiTechnicalInquiryEmail(vg03Count),
+            DispatchedAtUtc: dispatchedAtUtc);
+    }
+
+    public async Task<IReadOnlyList<TrackerCommandReplyDto>> GetTrackerCommandRepliesAsync(
+        int tenantId, int gpsDeviceId, DateTime? sinceUtc, CancellationToken ct = default)
+    {
+        using var conn = dbFactory.CreateConnection();
+
+        // Replies are stored per vehicle (GpsAlertEvents has no TenantId): resolve the
+        // device inside the caller's tenant first, then read only that vehicle's rows,
+        // joined back to Vehicles on the same tenant.
+        var device = await conn.QueryFirstOrDefaultAsync<DeviceVehicleRow>(new CommandDefinition("""
+            SELECT d.VehicleId
+            FROM dbo.GpsDevices d
+            WHERE d.TenantId = @TenantId AND d.Id = @GpsDeviceId AND d.IsDeleted = 0;
+            """, new { TenantId = tenantId, GpsDeviceId = gpsDeviceId }, cancellationToken: ct))
+            ?? throw new NotFoundException("GpsDevice", gpsDeviceId);
+
+        if (device.VehicleId is not > 0)
+            return [];
+
+        DateTime? since = sinceUtc switch
+        {
+            null => null,
+            { Kind: DateTimeKind.Local } local => local.ToUniversalTime(),
+            { } other => DateTime.SpecifyKind(other, DateTimeKind.Utc),
+        };
+
+        var rows = await conn.QueryAsync<CommandReplyRow>(new CommandDefinition("""
+            SELECT TOP (50) e.Id, e.Message AS ReplyText, e.Timestamp AS ReceivedAtUtc
+            FROM dbo.GpsAlertEvents e
+            INNER JOIN dbo.Vehicles v ON v.Id = e.VehicleId AND v.TenantId = @TenantId
+            WHERE e.VehicleId = @VehicleId
+              AND e.EventType = N'command_result'
+              AND e.IsDeleted = 0
+              AND (@SinceUtc IS NULL OR e.Timestamp >= @SinceUtc)
+            ORDER BY e.Timestamp DESC, e.Id DESC;
+            """, new { TenantId = tenantId, device.VehicleId, SinceUtc = since }, cancellationToken: ct));
+
+        return rows
+            .OrderBy(r => r.ReceivedAtUtc).ThenBy(r => r.Id)
+            .Select(r => new TrackerCommandReplyDto(
+                r.Id,
+                r.ReplyText,
+                TrackerCommandReplyClassifier.Classify(r.ReplyText),
+                DateTime.SpecifyKind(r.ReceivedAtUtc, DateTimeKind.Utc)))
+            .ToList();
     }
 
     public async Task<TestSimAlertResultDto> SendTestSmsAsync(
@@ -807,7 +855,9 @@ public sealed class GpsSimAlertService(
             var trigger = TrackerSimCommandCompiler.CompileTestSmsTrigger(catalogKey, cap.CommandProtocolFamily);
 
             var sent = false;
-            var details = "Device has no active Traccar link. Send command manually via SMS to the tracker SIM.";
+            var details =
+                $"Tracker is not linked to Traccar. From your own phone, SMS '{trigger.Payload}' to the tracker SIM: " +
+                "the tracker answers that phone by SMS with its location.";
             if (traccarId is > 0)
             {
                 var res = await transportRouter.SendAsync(new GpsTransportSendRequest(
@@ -818,22 +868,23 @@ public sealed class GpsSimAlertService(
                     Attributes: null,
                     SmsPhone: simNumber), ct);
                 sent = res.Success;
+                // A tracker answers on the channel the command came in on. This one went over
+                // GPRS, so the location reply comes back to the server (Device replies), and no
+                // SMS reaches any phone. The real SMS path is an alarm: ACCALM, POWERALM, …
                 details = res.Success
-                    ? $"Sent '{trigger.Payload}' to tracker over GPRS; tracker SIM ({simNumber ?? "installed SIM"}) will SMS its Google Maps URL."
+                    ? $"Sent '{trigger.Payload}' to the tracker over GPRS. The tracker answers over GPRS, so its " +
+                      "location reply appears under Device Replies (Dashboard tab) and no SMS is sent to the " +
+                      "test number. To test the SMS itself, switch the vehicle's ignition ON or OFF: the tracker SIM " +
+                      "then SMSes its SOS numbers (the tracker SIM needs SMS balance)."
                     : (res.Error ?? "Traccar command failed.");
             }
 
-            var parts = EstimateSmsParts(body);
-            var detailsWithParts = sent
-                ? $"{details} Estimated SMS parts billed by the carrier: {parts}."
-                : details;
-
             await InsertLogAsync(conn, tenantId, null, null, request.VehicleId, gpsDeviceId, null,
                 "Test Recipient", phone, eventDef.EventType, "TrackerSimSms", "TrackerSim", simNumber,
-                sent ? "CommandSent" : "Failed", 1, "TraccarGprsCommand", trigger.Payload, detailsWithParts,
+                sent ? "CommandSent" : "Failed", 1, "TraccarGprsCommand", trigger.Payload, details,
                 sent ? null : details, body, isTest: true, ct);
 
-            return new TestSimAlertResultDto(sent, "TrackerSim", sent ? "CommandSent" : "ManualFallback", body, trigger.Payload, detailsWithParts);
+            return new TestSimAlertResultDto(sent, "TrackerSim", sent ? "CommandSent" : "ManualFallback", body, trigger.Payload, details);
         }
 
         var smsSender = channelSenders.FirstOrDefault(s =>
@@ -1646,6 +1697,18 @@ public sealed class GpsSimAlertService(
         public string CatalogKey { get; init; } = "jimi_vg03";
         public string BrandName { get; init; } = "Jimi IoT";
         public string ModelName { get; init; } = "JM-VG03";
+    }
+
+    private sealed class DeviceVehicleRow
+    {
+        public int? VehicleId { get; init; }
+    }
+
+    private sealed class CommandReplyRow
+    {
+        public int Id { get; init; }
+        public string ReplyText { get; init; } = string.Empty;
+        public DateTime ReceivedAtUtc { get; init; }
     }
 
     private sealed class DeviceSimRow

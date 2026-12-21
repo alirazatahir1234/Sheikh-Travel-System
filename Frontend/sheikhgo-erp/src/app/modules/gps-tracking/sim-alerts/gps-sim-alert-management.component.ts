@@ -14,9 +14,16 @@ import {
   SimNotificationRule,
   SimNotificationTemplate,
   TestSimAlertResult,
+  TrackerCommandReply,
   TrackerProvisioningResult,
   UpsertCustomerAlertContactPayload
 } from '../../../core/services/gps-sim-alerts.service';
+
+/** Replies reach SheikhGo with the Traccar event sync (every ~10 s): poll this often, this many times. */
+const REPLY_POLL_INTERVAL_MS = 5000;
+const REPLY_POLL_ATTEMPTS = 12;
+/** Allow for clock drift between the API server and Traccar when asking for "replies since this sync". */
+const REPLY_CLOCK_SLACK_MS = 10000;
 
 @Component({
   selector: 'app-gps-sim-alert-management',
@@ -55,6 +62,19 @@ export class GpsSimAlertManagementComponent implements OnInit {
   savingContact = false;
   provisioningDeviceId: number | null = null;
   provisionResult: TrackerProvisioningResult | null = null;
+
+  // Device replies: what the tracker answered ("OK!", "invalid command!").
+  // 'sync' = replies since the last Sync via GPRS (paired with its commands); 'recent' = last 24 h.
+  repliesDeviceId: number | null = null;
+  repliesDeviceLabel = '';
+  repliesMode: 'sync' | 'recent' = 'recent';
+  commandReplies: TrackerCommandReply[] = [];
+  loadingReplies = false;
+  repliesError: string | null = null;
+  private repliesSinceUtc: string | null = null;
+  private repliesPollTimer: ReturnType<typeof setTimeout> | null = null;
+  private repliesPollsLeft = 0;
+
   jimiEmailText = '';
   showJimiEmailModal = false;
 
@@ -116,6 +136,7 @@ export class GpsSimAlertManagementComponent implements OnInit {
   ngOnInit(): void {
     this.canManageDevices = this.auth.hasPermission('Gps.DeviceManage');
     this.canSendCommands = this.auth.hasPermission('Gps.CommandSend');
+    this.destroyRef.onDestroy(() => this.stopRepliesPolling());
     this.refreshAll();
   }
 
@@ -267,10 +288,15 @@ export class GpsSimAlertManagementComponent implements OnInit {
       next: res => {
         this.provisioningDeviceId = null;
         this.provisionResult = res;
+        if (this.repliesMode === 'sync') this.closeReplies();
         if (sendViaGprs) {
           this.toast.success(`Dispatched ${res.commandsSentViaGprs}/${res.commandsCompiled} command(s) to ${res.deviceName}.`);
           this.loadContacts();
           this.refreshDashboardOnly();
+          if (res.commandsSentViaGprs > 0) {
+            const since = new Date(new Date(res.dispatchedAtUtc).getTime() - REPLY_CLOCK_SLACK_MS).toISOString();
+            this.startReplies(res.gpsDeviceId, device.plateNumber || res.deviceName, since, 'sync', REPLY_POLL_ATTEMPTS);
+          }
         }
       },
       error: err => {
@@ -278,6 +304,106 @@ export class GpsSimAlertManagementComponent implements OnInit {
         this.toast.error(err?.error?.message || 'Tracker SIM provisioning failed.');
       }
     });
+  }
+
+  closeProvisionResult(): void {
+    if (this.repliesMode === 'sync') this.closeReplies();
+    this.provisionResult = null;
+  }
+
+  /** Last 24 h of the tracker's replies, e.g. to read the answer to a Test command. */
+  showRecentReplies(device: DeviceSimStatusItem): void {
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    this.startReplies(device.gpsDeviceId, device.plateNumber || device.deviceName, since, 'recent', 0);
+  }
+
+  loadReplies(): void {
+    const deviceId = this.repliesDeviceId;
+    if (!deviceId) return;
+    this.loadingReplies = true;
+    this.api.getCommandReplies(deviceId, this.repliesSinceUtc).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: list => {
+        if (this.repliesDeviceId !== deviceId) return;
+        this.loadingReplies = false;
+        this.repliesError = null;
+        this.commandReplies = list ?? [];
+        this.scheduleRepliesPoll();
+      },
+      error: err => {
+        if (this.repliesDeviceId !== deviceId) return;
+        this.loadingReplies = false;
+        this.repliesError = this.describeApiError(err, 'Could not load the tracker replies.');
+        this.scheduleRepliesPoll();
+      }
+    });
+  }
+
+  closeReplies(): void {
+    this.stopRepliesPolling();
+    this.repliesDeviceId = null;
+    this.repliesMode = 'recent';
+    this.commandReplies = [];
+    this.repliesError = null;
+    this.loadingReplies = false;
+  }
+
+  get repliesStillComing(): boolean {
+    return this.loadingReplies || this.repliesPollTimer !== null;
+  }
+
+  /** True when the reply column below pairs replies with this sync's commands. */
+  get showSyncReplies(): boolean {
+    return !!this.provisionResult
+      && this.provisionResult.commandsSentViaGprs > 0
+      && this.repliesMode === 'sync'
+      && this.repliesDeviceId === this.provisionResult.gpsDeviceId;
+  }
+
+  /**
+   * The tracker answers commands in the order it gets them, so the n-th command sent in this
+   * sync is paired with the n-th reply received after it. A lost or extra reply shifts the pairing,
+   * which is why the raw list is shown too.
+   */
+  replyForCommand(index: number): TrackerCommandReply | null {
+    const commands = this.provisionResult?.commands ?? [];
+    if (!this.showSyncReplies || !commands[index]?.sentViaGprs) return null;
+    let sentBefore = 0;
+    for (let i = 0; i < index; i++) {
+      if (commands[i].sentViaGprs) sentBefore++;
+    }
+    return this.commandReplies[sentBefore] ?? null;
+  }
+
+  private startReplies(gpsDeviceId: number, label: string, sinceUtc: string, mode: 'sync' | 'recent', polls: number): void {
+    this.stopRepliesPolling();
+    this.repliesDeviceId = gpsDeviceId;
+    this.repliesDeviceLabel = label;
+    this.repliesMode = mode;
+    this.repliesSinceUtc = sinceUtc;
+    this.commandReplies = [];
+    this.repliesError = null;
+    this.repliesPollsLeft = polls;
+    this.loadReplies();
+  }
+
+  private scheduleRepliesPoll(): void {
+    if (this.repliesPollTimer) {
+      clearTimeout(this.repliesPollTimer);
+      this.repliesPollTimer = null;
+    }
+    const expected = this.repliesMode === 'sync' ? (this.provisionResult?.commandsSentViaGprs ?? 0) : 0;
+    if (this.repliesPollsLeft <= 0 || (expected > 0 && this.commandReplies.length >= expected)) return;
+    this.repliesPollsLeft--;
+    this.repliesPollTimer = setTimeout(() => {
+      this.repliesPollTimer = null;
+      this.loadReplies();
+    }, REPLY_POLL_INTERVAL_MS);
+  }
+
+  private stopRepliesPolling(): void {
+    if (this.repliesPollTimer) clearTimeout(this.repliesPollTimer);
+    this.repliesPollTimer = null;
+    this.repliesPollsLeft = 0;
   }
 
   loadCapabilities(): void {
