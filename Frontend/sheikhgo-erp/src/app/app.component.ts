@@ -1,4 +1,5 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, Inject, OnDestroy, OnInit, PLATFORM_ID } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
 import { NavigationEnd, Router } from '@angular/router';
 import { Subject, filter, take, takeUntil, timer } from 'rxjs';
 
@@ -20,10 +21,19 @@ export class AppComponent implements OnInit, OnDestroy {
   private hideScheduled = false;
   private navigationReady = false;
 
-  constructor(private readonly router: Router) {}
+  private readonly isBrowser: boolean;
+
+  constructor(
+    private readonly router: Router,
+    @Inject(PLATFORM_ID) platformId: object,
+  ) {
+    this.isBrowser = isPlatformBrowser(platformId);
+  }
 
   ngOnInit(): void {
-    document.getElementById('app-initial-splash')?.remove();
+    if (this.isBrowser) {
+      document.getElementById('app-initial-splash')?.remove();
+    }
     this.splashStartedAt = Date.now();
 
     if (this.router.navigated) {

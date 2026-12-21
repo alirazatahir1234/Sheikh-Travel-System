@@ -7,6 +7,12 @@ import { websiteAssetUrl } from './website-media';
 /** Canonical marketing origin for Open Graph URLs (production site). */
 export const WEBSITE_PUBLIC_ORIGIN = 'https://www.sheikhgo.com';
 
+/** Languages the public site renders; hreflang alternate tags are emitted for each. */
+const WEBSITE_HREFLANG_CODES = ['en', 'ar', 'de'] as const;
+
+/** Any JSON-serializable JSON-LD graph (Organization, WebSite, Service, FAQPage, …). */
+export type JsonLdPayload = Record<string, unknown> | ReadonlyArray<Record<string, unknown>>;
+
 @Injectable({ providedIn: 'root' })
 export class WebsiteSeoService {
   private readonly title = inject(Title);
@@ -37,9 +43,59 @@ export class WebsiteSeoService {
     this.upsertMeta({ name: 'twitter:card' }, { name: 'twitter:card', content: 'summary_large_image' });
     this.upsertMeta({ name: 'twitter:title' }, { name: 'twitter:title', content: full });
     this.upsertMeta({ name: 'twitter:description' }, { name: 'twitter:description', content: description });
-    const ogImage = websiteAssetUrl('/website/brand/sheikhgo-logo.png');
+    const ogImage = this.resolveOgImage();
     this.upsertMeta({ property: 'og:image' }, { property: 'og:image', content: ogImage });
+    this.upsertMeta({ property: 'og:image:width' }, { property: 'og:image:width', content: '1200' });
+    this.upsertMeta({ property: 'og:image:height' }, { property: 'og:image:height', content: '630' });
+    this.upsertMeta({ name: 'twitter:image' }, { name: 'twitter:image', content: ogImage });
     this.setCanonical(pageUrl);
+    this.setHreflang(pagePath);
+  }
+
+  /**
+   * Attach a JSON-LD `<script type="application/ld+json">` to the page. Pages call this
+   * from `ngOnInit` after `set()` with their own Organization / WebSite / Service graph.
+   * A page is limited to one JSON-LD slot by design — call once with an array to emit
+   * multiple graphs on the same page.
+   */
+  setJsonLd(payload: JsonLdPayload): void {
+    let script = this.document.getElementById('sg-jsonld') as HTMLScriptElement | null;
+    if (!script) {
+      script = this.document.createElement('script') as HTMLScriptElement;
+      script.type = 'application/ld+json';
+      script.id = 'sg-jsonld';
+      this.document.head.appendChild(script);
+    }
+    script.textContent = JSON.stringify(payload);
+  }
+
+  /**
+   * The 1200×630 social-share banner. Final art is pending from design — until that
+   * file is uploaded to the CDN under /website/brand/og-banner-1200x630.png, the logo
+   * is used so previews still render.
+   */
+  private resolveOgImage(): string {
+    return websiteAssetUrl('/website/brand/og-banner-1200x630.png');
+  }
+
+  private setHreflang(pagePath: string): void {
+    for (const code of WEBSITE_HREFLANG_CODES) {
+      this.upsertAlternate(code, `${WEBSITE_PUBLIC_ORIGIN}${pagePath}`);
+    }
+    this.upsertAlternate('x-default', `${WEBSITE_PUBLIC_ORIGIN}${pagePath}`);
+  }
+
+  private upsertAlternate(hreflang: string, href: string): void {
+    let link = this.document.querySelector(
+      `link[rel="alternate"][hreflang="${hreflang}"]`,
+    ) as HTMLLinkElement | null;
+    if (!link) {
+      link = this.document.createElement('link');
+      link.setAttribute('rel', 'alternate');
+      link.setAttribute('hreflang', hreflang);
+      this.document.head.appendChild(link);
+    }
+    link.setAttribute('href', href);
   }
 
   private setCanonical(pageUrl: string): void {

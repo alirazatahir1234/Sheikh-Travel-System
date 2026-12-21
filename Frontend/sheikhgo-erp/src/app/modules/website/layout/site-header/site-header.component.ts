@@ -1,6 +1,6 @@
-import { ElementRef, Component, HostListener, NgZone, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { ElementRef, Component, HostListener, NgZone, OnDestroy, OnInit, PLATFORM_ID, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
-import { DOCUMENT, NgClass } from '@angular/common';
+import { DOCUMENT, NgClass, isPlatformBrowser } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { filter } from 'rxjs/operators';
 import { WEBSITE_BRAND } from '../../core/brand';
@@ -36,6 +36,7 @@ export class SiteHeaderComponent implements OnInit, OnDestroy {
   private readonly host = inject(ElementRef<HTMLElement>);
   private readonly ngZone = inject(NgZone);
   private readonly doc = inject(DOCUMENT);
+  private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
   /** Chrome wordmark — prefer short mark so nav never shades logo text */
   siteName: string = WEBSITE_BRAND.productName;
@@ -71,6 +72,7 @@ export class SiteHeaderComponent implements OnInit, OnDestroy {
 
     // Scroll must stay outside NgZone — HostListener('window:scroll') re-ran CD
     // every frame (impure wsTranslate pipe on the whole marketing shell → flicker).
+    if (!this.isBrowser) return;
     this.ngZone.runOutsideAngular(() => {
       this.scrollHandler = () => {
         const y =
@@ -89,7 +91,7 @@ export class SiteHeaderComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    if (this.scrollHandler) {
+    if (this.scrollHandler && this.isBrowser) {
       window.removeEventListener('scroll', this.scrollHandler);
       this.scrollHandler = undefined;
     }
