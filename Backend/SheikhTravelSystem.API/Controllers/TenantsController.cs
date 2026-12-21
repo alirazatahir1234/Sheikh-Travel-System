@@ -109,7 +109,6 @@ public class TenantsController : BaseApiController
     public async Task<IActionResult> Restore(int id, [FromBody] RestoreTenantRequest request)
         => Ok(await Mediator.Send(new RestoreTenantCommand(id, request.Reason)));
 
-    [AllowInAllCompaniesScope]
     [RequirePermission(PlatformPermissions.TenantsDelete)]
     [HttpGet("{id:int}/purge-preview")]
     public async Task<IActionResult> PurgePreview(int id)

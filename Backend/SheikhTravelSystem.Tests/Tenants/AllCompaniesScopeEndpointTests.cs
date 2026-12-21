@@ -33,6 +33,9 @@ public class AllCompaniesScopeEndpointTests
         nameof(TenantsController.UpdateBranding),
         nameof(TenantsController.UpdateCompanyRecord),
         nameof(TenantsController.ResetAdminPassword),
+        nameof(TenantsController.Archive),
+        nameof(TenantsController.Restore),
+        nameof(TenantsController.Purge),
     ];
 
     /// <summary>
