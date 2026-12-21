@@ -22,22 +22,28 @@ public sealed record SimAlertEventDefinition(
 /// </summary>
 public static partial class SimAlertEventCatalog
 {
+    // SupportsAutoCall reflects the EV26R / GT06 alarm commands: only SENALM (collision),
+    // POWERALM (power cut), PULLALM (tamper), MOVING (vehicle movement) and SOS accept
+    // reporting-method modes 2/3 (SMS+GPRS+Call / GPRS+Call). ACCALM, SPEED, BATALM,
+    // SWERVE, SPEEDCHECK, FENCE accept 0/1 only (GPRS or SMS+GPRS). AutoCallMode is
+    // "Off" or "TrackerSim" — there is no server voice fallback, the device auto-dials
+    // its own SOS numbers.
     public static readonly IReadOnlyList<SimAlertEventDefinition> All =
     [
-        new("ignition_on",        "Ignition ON",        "Vehicle started",              "Normal",   true,  false, "Off",                        120, null, true),
-        new("ignition_off",       "Ignition OFF",       "Vehicle stopped",              "Normal",   true,  false, "Off",                        120, null, true),
-        new("geofence_enter",     "Geofence Enter",     "Entered restricted zone",      "High",     true,  true,  "Off",                        180, null, false),
-        new("geofence_exit",      "Geofence Exit",      "Left permitted zone",          "High",     true,  true,  "ServerVoice",                180, null, true),
-        new("collision",          "Collision",          "Accident detected + location", "Critical", true,  true,  "TrackerThenServerFallback",  60,  null, true),
-        new("harsh_cornering",    "Harsh Cornering",    "Sharp turn detected",          "Medium",   true,  false, "Off",                        180, null, false),
-        new("harsh_braking",      "Harsh Braking",      "Sudden braking",               "Medium",   true,  false, "Off",                        180, null, false),
-        new("harsh_acceleration", "Harsh Acceleration", "Sudden acceleration",          "Medium",   true,  false, "Off",                        180, null, false),
-        new("speed_exceeded",     "Overspeed",          "Speed limit exceeded",         "High",     true,  true,  "Off",                        300, 100,  false),
-        new("power_cut",          "Power Disconnect",   "External power disconnected",  "Critical", true,  true,  "TrackerThenServerFallback",  60,  null, true),
-        new("device_tamper",      "Device Tamper",      "Device tampered",              "Critical", true,  true,  "TrackerThenServerFallback",  60,  null, true),
-        new("low_battery",        "Low Battery",        "Battery low",                  "High",     true,  true,  "Off",                        900, null, false),
-        new("vehicle_movement",   "Vehicle Movement",   "Unexpected movement",          "High",     true,  true,  "Off",                        180, null, false),
-        new("sos",                "SOS",                "Emergency alert",              "Critical", true,  true,  "TrackerThenServerFallback",  30,  null, true),
+        new("ignition_on",        "Ignition ON",        "Vehicle started",              "Normal",   true,  false, "Off",         120, null, false),
+        new("ignition_off",       "Ignition OFF",       "Vehicle stopped",              "Normal",   true,  false, "Off",         120, null, false),
+        new("geofence_enter",     "Geofence Enter",     "Entered restricted zone",      "High",     true,  false, "Off",         180, null, false),
+        new("geofence_exit",      "Geofence Exit",      "Left permitted zone",          "High",     true,  false, "Off",         180, null, false),
+        new("collision",          "Collision",          "Accident detected + location", "Critical", true,  false, "TrackerSim",  60,  null, true),
+        new("harsh_cornering",    "Harsh Cornering",    "Sharp turn detected",          "Medium",   true,  false, "Off",         180, null, false),
+        new("harsh_braking",      "Harsh Braking",      "Sudden braking",               "Medium",   true,  false, "Off",         180, null, false),
+        new("harsh_acceleration", "Harsh Acceleration", "Sudden acceleration",          "Medium",   true,  false, "Off",         180, null, false),
+        new("speed_exceeded",     "Overspeed",          "Speed limit exceeded",         "High",     true,  false, "Off",         300, 100,  false),
+        new("power_cut",          "Power Disconnect",   "External power disconnected",  "Critical", true,  false, "TrackerSim",  60,  null, true),
+        new("device_tamper",      "Device Tamper",      "Device tampered",              "Critical", true,  false, "TrackerSim",  60,  null, true),
+        new("low_battery",        "Low Battery",        "Battery low",                  "High",     true,  false, "Off",         900, null, false),
+        new("vehicle_movement",   "Vehicle Movement",   "Unexpected movement",          "High",     true,  false, "Off",         180, null, true),
+        new("sos",                "SOS",                "Emergency alert",              "Critical", true,  false, "TrackerSim",  30,  null, true),
     ];
 
     private static readonly Dictionary<string, SimAlertEventDefinition> ByType =
@@ -166,34 +172,31 @@ public static partial class SimAlertEventCatalog
         });
     }
 
-    public static string BuildJimiTechnicalInquiryEmail(int vg03Count) =>
+    public static string BuildJimiTechnicalInquiryEmail(int trackerCount) =>
         $"""
         Dear Jimi IoT Technical Support Team,
 
-        We are integrating the JM-VG03 GPS tracker ({Math.Max(vg03Count, 1)} unit(s) in our fleet) into our SheikhGo Fleet Management Platform.
+        We are integrating the EV26R GPS tracker ({Math.Max(trackerCount, 1)} unit(s) in our fleet) into our SheikhGo Fleet Management Platform.
 
-        We would like to implement direct SMS notifications from the tracker's installed SIM card to the vehicle owner's personal mobile number.
-        Currently, we receive telemetry and alarm packets through our tracking server, and we want to enable autonomous device-SIM alerts alongside server fallback.
+        We would like to implement direct SMS notifications from the tracker's installed SIM card to the vehicle owner's personal mobile number, using the EV26R alarm commands (SENALM / BATALM / POWERALM / MOVING / SPEED / ACCALM / FENCE / PULLALM / COLLIDE / SWERVE / SPEEDCHECK) with reporting-method modes 1, 2, and 3 from the EV26R Operational Commands Manual (V1.0, 2025-05-21), so that the device SIM carries the SMS and Auto-Call to the SOS numbers directly.
 
-        Please confirm the following technical capabilities for JM-VG03:
-        1. Can JM-VG03 send SMS messages directly from its installed SIM to predefined customer mobile numbers (via SOS,A,n1,n2,n3# / CENTER,A,n1#)?
+        Please confirm the following technical capabilities for the EV26R batch we have deployed:
+        1. Can the EV26R send SMS messages directly from its installed SIM to predefined customer mobile numbers (via SOS,A,n1,n2,n3# / CENTER,A,n1#)?
         2. Can multiple authorized mobile numbers (up to 3 SOS slots) be configured on the device?
-        3. Does the device firmware support direct SIM SMS alerts (alarm mode 1) for:
+        3. Does the device firmware support direct SIM SMS alerts (alarm reporting method 1) for:
            - Ignition ON/OFF (ACCALM)
            - Geofence Enter/Exit (FENCE)
-           - Collision / Crash Detection (SENALM / ACLRALM)
-           - Harsh Cornering, Harsh Braking, Harsh Acceleration
+           - Collision / Crash Detection (SENALM / COLLIDE)
+           - Harsh Cornering (SWERVE), Harsh Braking / Acceleration (SPEEDCHECK)
            - Overspeed (SPEED)
            - Power Disconnection (POWERALM)
-           - Device Tampering (DISALM / TAMPERALM)
-           - Unexpected Vehicle Movement (MOVING)
-        4. Can individual SMS alerts be toggled per event over GPRS custom commands?
-        5. Does JM-VG03 support automatic outgoing GSM voice calls (alarm mode 2/3) to customer mobile numbers?
-        6. Does it support automatic calling after collision detection, SOS, or power disconnection?
-        7. Are any specific firmware revisions or activation commands required to unlock these features?
-        8. Please share the complete JM-VG03 SMS Command Protocol & Alarm Configuration Manual for our current hardware batch.
+           - Device Tampering / Removal (PULLALM)
+           - Unexpected Vehicle Movement / Towing (MOVING)
+        4. Which EV26R alarm commands accept Auto-Call (reporting method 2 / 3) and which are SMS+GPRS only (0 / 1)? The manual we received lists SENALM, POWERALM, PULLALM, MOVING, SOS with modes 0–3 and ACCALM, SPEED, BATALM, SWERVE, SPEEDCHECK, FENCE with modes 0–1 only — please confirm this matches current firmware.
+        5. Any specific firmware revisions or activation commands required to unlock these features on our batch?
+        6. Please share the latest EV26R SMS Command Protocol & Alarm Configuration Manual for our hardware batch (we have V1.0 2025-05-21 — confirm it is current).
 
-        If outgoing voice auto-dial is not supported on JM-VG03 hardware, please recommend the closest compatible Jimi IoT 4G tracker model that supports both direct SIM SMS alerts and automatic voice calling from its installed SIM.
+        If any of the listed alarm commands do not accept the reporting mode we expect, please recommend the closest compatible Jimi IoT 4G tracker model that supports both direct SIM SMS alerts and automatic voice calling from its installed SIM for every alarm.
 
         Best regards,
         SheikhGo Technologies

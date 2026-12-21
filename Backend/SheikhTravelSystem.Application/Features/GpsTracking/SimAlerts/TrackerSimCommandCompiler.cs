@@ -110,13 +110,25 @@ public static class TrackerSimCommandCompiler
         if (!supportsPerEvent)
             return cmds;
 
+        // Per-command reporting-method capability from the EV26R manual (sec. 6.1–6.19):
+        //   SENALM (collision), POWERALM, PULLALM/DISALM (tamper), MOVING, SOS → modes 0/1/2/3
+        //   ACCALM (ignition), SPEED, BATALM, SWERVE, SPEEDCHECK, FENCE      → modes 0/1 only
+        // We clamp the compiled P2 so we never emit a mode the device will reject.
+        static bool CommandAcceptsCall(string eventType) => eventType.ToLowerInvariant() switch
+        {
+            "collision" or "power_cut" or "device_tamper" or "vehicle_movement" or "sos" => true,
+            _ => false,
+        };
+
         int ModeFor(SimNotificationRuleDto? r)
         {
             if (r is null || !r.IsEnabled)
                 return -1;
 
             var wantSms = supportsSms && r.TrackerSimSmsEnabled;
-            var wantCall = supportsVoice && r.AutoCallMode is "TrackerSim" or "TrackerThenServerFallback";
+            var wantCall = supportsVoice
+                           && r.AutoCallMode is "TrackerSim" or "TrackerThenServerFallback"
+                           && CommandAcceptsCall(r.EventType);
 
             if (wantSms && wantCall) return 2; // 2 = GPRS + SMS + Call
             if (wantSms) return 1;             // 1 = GPRS + SMS

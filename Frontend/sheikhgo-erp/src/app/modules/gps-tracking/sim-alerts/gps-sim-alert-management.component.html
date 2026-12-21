@@ -4,17 +4,16 @@
     <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
       <div>
         <div class="d-flex align-items-center gap-2 mb-1">
-          <span class="badge bg-primary-subtle text-primary">Hybrid Architecture</span>
-          <span class="badge bg-success-subtle text-success">Tracker SIM &rarr; Customer SIM + Server Fallback</span>
+          <span class="badge bg-success-subtle text-success">Device-SIM SMS + Auto-Call (EV26R / GT06)</span>
         </div>
-        <h4 class="mb-1 fw-bold">Alert &amp; Notification Management (Tracker SIM SMS &amp; Auto-Call)</h4>
+        <h4 class="mb-1 fw-bold">Alert &amp; Notification Management (Direct Tracker SIM)</h4>
         <p class="text-muted small mb-0">
-          Direct Tracker-SIM SMS &amp; Auto-Dial provisioning (Jimi JM-VG03 / GT06 / Teltonika / Queclink) + SheikhGo Server Geofencing, Voice Escalation &amp; Delivery Audit.
+          The tracker's own SIM sends SMS and places Auto-Call to the registered SOS numbers (per the EV26R / GT06 alarm commands). The server queues the GPRS commands; final delivery to the customer phone is done by the device and the GSM carrier and is not visible server-side.
         </p>
       </div>
       <div class="d-flex flex-wrap gap-2">
         <button type="button" class="btn btn-outline-primary btn-sm" (click)="openJimiInquiryModal()">
-          Jimi VG03 Firmware Inquiry Email
+          Jimi EV26R Firmware Inquiry Email
         </button>
         <button type="button" class="btn btn-outline-secondary btn-sm" (click)="refreshAll()" [disabled]="loading">
           {{ loading ? 'Refreshing...' : 'Refresh Dashboard' }}
@@ -81,23 +80,23 @@
         <div class="col-md-3 col-sm-6">
           <div class="card border-0 shadow-sm h-100 kpi-card">
             <div class="card-body">
-              <div class="text-muted small">SMS Delivery Status</div>
-              <div class="fs-3 fw-bold text-success">{{ dashboard.smsDelivered }} <span class="fs-6 fw-normal text-muted">Delivered</span></div>
+              <div class="text-muted small" title="Carrier delivery to the customer phone is not visible server-side.">Tracker Commands (30d)</div>
+              <div class="fs-3 fw-bold">{{ dashboard.smsDelivered + dashboard.smsPending + dashboard.smsFailed }} <span class="fs-6 fw-normal text-muted">Sent</span></div>
               <div class="small">
                 <span class="text-warning fw-semibold">Pending: {{ dashboard.smsPending }}</span> &middot;
-                <span class="text-danger fw-semibold">Failed: {{ dashboard.smsFailed }}</span>
+                <span class="text-danger fw-semibold">Rejected: {{ dashboard.smsFailed }}</span>
               </div>
+              <div class="small text-muted mt-1">Carrier delivery not observed here.</div>
             </div>
           </div>
         </div>
         <div class="col-md-3 col-sm-6">
           <div class="card border-0 shadow-sm h-100 kpi-card">
             <div class="card-body">
-              <div class="text-muted small">Automatic Voice Calls</div>
+              <div class="text-muted small">Tracker Voice-Call Commands</div>
               <div class="fs-3 fw-bold text-primary">{{ dashboard.totalCalls }}</div>
-              <div class="small">
-                <span class="text-success">Answered/Dialed: {{ dashboard.callsAnswered }}</span> &middot;
-                <span class="text-muted">Unanswered: {{ dashboard.callsUnanswered }}</span>
+              <div class="small text-muted">
+                Configured on devices; connection outcome is not reported by the tracker.
               </div>
             </div>
           </div>
@@ -108,7 +107,7 @@
               <div class="text-muted small">Device SIM Status</div>
               <div class="fs-3 fw-bold">{{ dashboard.onlineDeviceSims }} / {{ dashboard.totalFleetDevices }} <span class="fs-6 fw-normal text-muted">Online</span></div>
               <div class="small text-muted">
-                Synced SIMs: <strong>{{ dashboard.syncedSimDevices }}</strong> &middot; VG03 Pending Verify: <strong>{{ dashboard.pendingFirmwareVerificationDevices }}</strong>
+                Synced SIMs: <strong>{{ dashboard.syncedSimDevices }}</strong> &middot; Pending Verify: <strong>{{ dashboard.pendingFirmwareVerificationDevices }}</strong>
               </div>
             </div>
           </div>
@@ -258,16 +257,13 @@
           <select class="form-select form-select-sm w-auto" [(ngModel)]="logChannelFilter" (ngModelChange)="loadLogs()">
             <option value="">All Channels</option>
             <option value="TrackerSimSms">Tracker SIM SMS</option>
-            <option value="ServerSms">Server SMS Fallback</option>
             <option value="TrackerSimCall">Tracker SIM Auto-Call</option>
-            <option value="ServerVoiceCall">Server Voice Call</option>
           </select>
           <select class="form-select form-select-sm w-auto" [(ngModel)]="logStatusFilter" (ngModelChange)="loadLogs()">
             <option value="">All Statuses</option>
-            <option value="Delivered">Delivered</option>
-            <option value="Sent">Sent</option>
-            <option value="TrackerAutonomous">Tracker Autonomous</option>
-            <option value="Failed">Failed</option>
+            <option value="Sent">Command Sent</option>
+            <option value="TrackerAutonomous">Device Confirmed</option>
+            <option value="Failed">Rejected</option>
             <option value="Unconfigured">Unconfigured</option>
           </select>
           @if (canManageDevices) {
@@ -310,7 +306,7 @@
                 <td>
                   <span
                     class="badge"
-                    [class.bg-success]="l.status === 'Delivered' || l.status === 'Sent' || l.status === 'TrackerAutonomous'"
+                    [class.bg-success]="l.status === 'Sent' || l.status === 'CommandSent' || l.status === 'CommandAcked' || l.status === 'TrackerAutonomous' || l.status === 'AlarmReceived' || l.status === 'DeliveryUnknown'"
                     [class.bg-danger]="l.status === 'Failed'"
                     [class.bg-warning]="l.status === 'Unconfigured'"
                     [class.text-dark]="l.status === 'Unconfigured'">
@@ -361,7 +357,6 @@
               <th>Event</th>
               <th>Priority</th>
               <th>Tracker SIM SMS</th>
-              <th>Server SMS Fallback</th>
               <th>Auto Voice Call</th>
               <th>Push</th>
               <th>Geofence / Speed Option</th>
@@ -388,23 +383,19 @@
                   </select>
                 </td>
                 <td>
-                  <input type="checkbox" class="form-check-input" [(ngModel)]="r.trackerSimSmsEnabled" [disabled]="!canManageDevices" />
+                  <input type="checkbox" class="form-check-input" [(ngModel)]="r.trackerSimSmsEnabled"
+                         [disabled]="!canManageDevices || ((r.eventType === 'geofence_enter' || r.eventType === 'geofence_exit') && r.geofenceEvaluationMode === 'ServerSide')"
+                         [title]="(r.eventType === 'geofence_enter' || r.eventType === 'geofence_exit') && r.geofenceEvaluationMode === 'ServerSide' ? 'Server-side geofence crossings do not reach the tracker, so the device cannot send an SMS for them. Switch to Device-Side or Hybrid to enable.' : ''" />
                   <span class="small ms-1">Device SIM</span>
-                </td>
-                <td>
-                  <input type="checkbox" class="form-check-input" [(ngModel)]="r.serverSmsFallbackEnabled" [disabled]="!canManageDevices" />
-                  <span class="small ms-1">Backup</span>
                 </td>
                 <td>
                   @if (r.supportsAutoCall) {
                     <select class="form-select form-select-sm" [(ngModel)]="r.autoCallMode" [disabled]="!canManageDevices">
                       <option value="Off">Off</option>
-                      <option value="TrackerSim">Tracker SIM Call</option>
-                      <option value="ServerVoice">Server Voice API</option>
-                      <option value="TrackerThenServerFallback">Tracker + Server Fallback</option>
+                      <option value="TrackerSim">Tracker SIM Auto-Call</option>
                     </select>
                   } @else {
-                    <span class="text-muted small">—</span>
+                    <span class="text-muted small" title="This event type does not support voice call on the tracker (per device manual).">— SMS only</span>
                   }
                 </td>
                 <td>
@@ -504,10 +495,6 @@
                 Direct Tracker SIM SMS
               </label>
               <label class="form-check-label small">
-                <input type="checkbox" class="form-check-input me-1" [(ngModel)]="contactForm.receiveServerSmsFallback" />
-                Server SMS Fallback
-              </label>
-              <label class="form-check-label small">
                 <input type="checkbox" class="form-check-input me-1" [(ngModel)]="contactForm.receiveAutoVoiceCall" />
                 Automatic Phone Call (Collision / SOS / Power Cut)
               </label>
@@ -569,7 +556,6 @@
                 <td class="small">{{ c.plateNumber || c.vehicleName || 'All Fleet Vehicles' }}</td>
                 <td class="small">
                   @if (c.receiveDirectTrackerSms) { <span class="badge bg-primary-subtle text-primary me-1">Tracker SMS</span> }
-                  @if (c.receiveServerSmsFallback) { <span class="badge bg-secondary-subtle text-dark me-1">Server SMS</span> }
                   @if (c.receiveAutoVoiceCall) { <span class="badge bg-danger-subtle text-danger">Auto-Call</span> }
                 </td>
                 <td class="small">
@@ -604,7 +590,7 @@
     </div>
   }
 
-  <!-- TAB 4: TRACKER FIRMWARE CAPABILITIES (JM-VG03 & MULTI-MODEL) -->
+  <!-- TAB 4: TRACKER FIRMWARE CAPABILITIES -->
   @if (activeTab === 'capabilities') {
     @if (editingCap) {
       <div class="card border-primary shadow-sm mb-3">
@@ -616,7 +602,7 @@
               <select class="form-select form-select-sm" [(ngModel)]="editingCap.firmwareVerificationStatus">
                 <option value="PendingConfirmation">Pending Manufacturer Confirmation</option>
                 <option value="Verified">Verified (Tracker SIM Autonomous Active)</option>
-                <option value="ServerFallbackOnly">Unsupported (Server Fallback Only)</option>
+                <option value="ServerFallbackOnly">Unsupported on Tracker</option>
               </select>
             </div>
             <div class="col-md-2">
@@ -658,7 +644,7 @@
       <div class="card-header bg-white d-flex justify-content-between align-items-center">
         <div>
           <h6 class="mb-0 fw-semibold">Supported GPS Tracker Hardware Matrix</h6>
-          <span class="small text-muted">Jimi JM-VG03 defaults to "PendingConfirmation" for voice calls (Server Voice Fallback handles auto-calling automatically until verified).</span>
+          <span class="small text-muted">Each tracker is listed with the SMS / Auto-Call it can do from its own SIM. Until a model is marked Verified, enable Tracker SIM SMS cautiously — the device may ignore commands it does not support.</span>
         </div>
       </div>
       <div class="table-responsive">
@@ -682,7 +668,7 @@
                 <td class="fw-semibold">{{ cap.brandName }} {{ cap.modelName }}</td>
                 <td class="small"><code>{{ cap.commandProtocolFamily }}</code></td>
                 <td>{{ cap.supportsDirectTrackerSms ? 'Supported' : 'No' }}</td>
-                <td>{{ cap.supportsDirectTrackerVoiceCall ? 'Supported' : 'No (Server Voice)' }}</td>
+                <td>{{ cap.supportsDirectTrackerVoiceCall ? 'Supported' : 'No' }}</td>
                 <td>{{ cap.supportsDeviceSideGeofence ? 'Supported' : 'Server Only' }}</td>
                 <td>{{ cap.maxAuthorizedNumbers }}</td>
                 <td>
@@ -715,7 +701,7 @@
       <div class="col-lg-5">
         <div class="card border-0 shadow-sm h-100">
           <div class="card-header bg-white">
-            <h6 class="mb-0 fw-semibold">Live Test SMS &amp; Test Auto-Call Console</h6>
+            <h6 class="mb-0 fw-semibold">Tracker Test Command Console</h6>
           </div>
           <div class="card-body">
             <div class="mb-2">
@@ -748,18 +734,14 @@
               </div>
             </div>
             <div class="mb-3">
-              <label class="form-label small">SMS Dispatch Path</label>
-              <select class="form-select form-select-sm" [(ngModel)]="testForm.smsMode">
-                <option value="TrackerSim">Direct Tracker SIM (Send URL# / WHERE# over GPRS)</option>
-                <option value="ServerSms">SheikhGo Server SMS Gateway (Formatted Alert + Maps Link)</option>
-              </select>
+              <label class="form-label small">Command to Send</label>
+              <div class="form-text small">
+                Sends the device a <code>WHERE#</code> / <code>URL#</code> GPRS command. The tracker replies to the server with its current location; it does not itself SMS the operator for a test. Real alerts (collision, power-cut, ignition) are sent by the device to the configured SOS numbers when they fire for real.
+              </div>
             </div>
             <div class="d-flex gap-2">
               <button type="button" class="btn btn-primary btn-sm flex-fill" (click)="runTestSms()" [disabled]="testingInFlight || !canManageDevices">
-                Send Test SMS
-              </button>
-              <button type="button" class="btn btn-danger btn-sm flex-fill" (click)="runTestCall()" [disabled]="testingInFlight || !canManageDevices">
-                Initiate Test Auto-Call
+                Send GPRS Test Command
               </button>
             </div>
 
@@ -838,12 +820,12 @@
     <div class="sim-modal-backdrop" (click)="showJimiEmailModal = false">
       <div class="sim-modal card shadow-lg border-0" (click)="$event.stopPropagation()">
         <div class="card-header bg-white d-flex justify-content-between align-items-center">
-          <h6 class="mb-0 fw-bold">Jimi IoT JM-VG03 Technical Capability Verification Email</h6>
+          <h6 class="mb-0 fw-bold">Jimi IoT EV26R Technical Capability Verification Email</h6>
           <button type="button" class="btn-close" (click)="showJimiEmailModal = false"></button>
         </div>
         <div class="card-body">
           <p class="small text-muted mb-2">
-            Send this technical questionnaire to Jimi IoT support to confirm direct SIM SMS alarm commands and voice-call support for your JM-VG03 batch:
+            Send this technical questionnaire to Jimi IoT support to confirm direct SIM SMS alarm commands and voice-call support for your EV26R batch:
           </p>
           <textarea class="form-control form-control-sm font-monospace" rows="16" readonly [value]="jimiEmailText"></textarea>
         </div>
