@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { CtaBandComponent } from '../../shared/cta-band.component';
 import { WebsiteSeoService } from '../../core/seo.service';
+import { serviceGraph } from '../../core/schema/organization.schema';
 import { WebsiteTranslatePipe } from '../../shared/website-translate.pipe';
 import { websiteCssUrl } from '../../core/website-media';
 
@@ -130,6 +131,13 @@ export class FuelPage implements OnInit {
       'Fuel Management — SheikhGo Nexus',
       'OBD fuel telemetry, petrol-station stop alerts, fuel receipts, and km/L reports by vehicle, driver, and route in SheikhGo Nexus.',
       '/fuel-management'
+    );
+    this.seo.setJsonLd(
+      serviceGraph({
+        name: 'Fuel Management — SheikhGo Nexus',
+        description: 'OBD fuel telemetry, petrol-station stop alerts, fuel receipts, and km/L reports by vehicle, driver, and route.',
+        path: '/fuel-management',
+      }),
     );
   }
 }

@@ -272,7 +272,12 @@ export class AuthService {
   }
 
   private getStoredUser(): LoginResponse | null {
-    const stored = localStorage.getItem(this.userKey);
+    let stored: string | null = null;
+    try {
+      stored = localStorage.getItem(this.userKey);
+    } catch {
+      return null;
+    }
     if (!stored) return null;
     try {
       const user = JSON.parse(stored) as LoginResponse;

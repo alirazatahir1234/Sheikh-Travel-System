@@ -3,6 +3,7 @@ import { SolutionLandingComponent } from '../../shared/solution-landing/solution
 import { GPS_TRACKING_SOLUTION } from '../../core/channel-c-solutions';
 import { WebsiteSeoService } from '../../core/seo.service';
 import { WebsitePublicContentService } from '../../core/website-public-content.service';
+import { serviceGraph } from '../../core/schema/organization.schema';
 
 @Component({
   selector: 'app-gps-page',
@@ -30,6 +31,9 @@ export class GpsPage implements OnInit {
 
   ngOnInit(): void {
     this.seo.set(this.page.seoTitle, this.page.seoDescription, this.page.path);
+    this.seo.setJsonLd(
+      serviceGraph({ name: this.page.seoTitle, description: this.page.seoDescription, path: this.page.path }),
+    );
 
     this.content.getPage('gps-tracking').subscribe(cms => {
       if (!cms?.page) return;

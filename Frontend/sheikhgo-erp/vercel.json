@@ -1,6 +1,8 @@
 {
   "buildCommand": "npm run build:prod",
   "outputDirectory": "dist/sheikhgo-erp/browser",
+  "cleanUrls": true,
+  "trailingSlash": false,
   "functions": {
     "api/website-demo/erp-walkthrough.js": {
       "includeFiles": "public/website/demo/sheikhgo-nexus-erp-walkthrough.mp4"
