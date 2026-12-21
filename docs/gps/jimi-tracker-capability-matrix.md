@@ -76,7 +76,50 @@ Three guardrails hold whatever Jimi says:
 
 ## Appendix B — Real-device test logs (BWY-217 rehearsal)
 
-*(empty — paste timestamp + command sent + device response for each confirmed row. Redact IMEI / SIM MSISDN / customer phone before committing: the repo is public.)*
+### B.1 — 2026-12-21, first GPRS sync (configuration commands only)
+
+Tracker: the BWY-217 unit. Its Traccar `model` field reads `VG03`; that field is
+typed in by whoever registers the device, the device does not report it.
+SheikhGo resolved it to catalog key `jimi_vg03` (capability `PendingConfirmation`).
+Sent from a local API build over GPRS (Traccar custom command), 12 commands;
+replies are Traccar `commandResult` events, UTC, in arrival order. Phone numbers
+redacted.
+
+| UTC | Command sent | Device reply |
+|---|---|---|
+| 11:19:47.6 | `SOS,A,<owner>,,#` | `OK! SOS1:<owner> SOS2:<other number> SOS3:<other number>` |
+| 11:19:48.7 | `CENTER,A,<owner>#` | `OK Center Number:<owner>` |
+| 11:19:49.1 | `TIMER,10,1800#` | `OK!` |
+| 11:19:49.7 | `SENDS,5#` | `OK!` |
+| 11:19:50.0 | `ACCALM,ON,1#` | `OK!` |
+| 11:19:50.6 | `SENALM,ON,1#` | `OK!` |
+| 11:19:51.3 | `SPEED,ON,10,100,1#` | `OK!` |
+| 11:19:51.9 | `POWERALM,ON,1#` | `OK!` |
+| 11:19:52.1 | `DISALM,ON,1#` | `invalid command!` |
+| 11:19:52.7 | `BATALM,ON,1#` | `OK!` |
+| 11:19:53.3 | `MOVING,ON,200,1#` | `OK! Moving Switch:ON; Radius:200m; Alarm type:1` |
+| 11:19:53.6 | `HARSHALM,ON,1#` | `invalid command!` |
+
+Commands and replies are paired by order. The three replies that name their
+command (SOS, CENTER, MOVING) sit exactly at their send positions, which
+supports the pairing.
+
+What this shows:
+- The firmware knows the EV26R-manual commands it was sent with mode 1
+  (SMS + GPRS): ACCALM, SENALM, SPEED, POWERALM, BATALM, MOVING, plus SOS,
+  CENTER, TIMER, SENDS.
+- `DISALM` and `HARSHALM` are unknown to it. Neither is in the EV26R manual;
+  the manual's commands for those events are `PULLALM` (§6.10) and
+  `SPEEDCHECK` / `SWERVE` (§6.6, §6.7). Those were not sent in this run.
+- `SOS,A` with empty slots kept two older numbers in SOS2 / SOS3 (manual §3
+  rule 6: for `SOS#` an empty parameter leaves the setting unchanged).
+- No alarm had fired yet (the vehicle stayed parked, ignition off since
+  07:33 UTC), so no SMS or call has been observed.
+
+**No matrix cell flips on this evidence.** Accepting a configuration command
+is not proof the tracker SIM delivers the SMS, and a rejected `DISALM` /
+`HARSHALM` says nothing about the events themselves. The SMS columns move to
+**Y*** only with an observed SMS for that event (B.2 onward).
 
 ## Appendix C — Command reference (as currently assumed in code)
 
@@ -86,7 +129,7 @@ Three guardrails hold whatever Jimi says:
 |---|---|---|
 | `ignition_on` / `ignition_off` | `ACCALM` | 0 / 1 (SMS+GPRS only) |
 | `geofence_enter` / `geofence_exit` | `FENCE` | 0 / 1 |
-| `collision` | `SENALM` / `COLLIDE` | 0 / 1 / 2 / 3 |
+| `collision` | `COLLIDE` (§6.8; `SENALM` §6.1 is the *parked vibration* alarm) | 0 / 1 |
 | `harsh_cornering` | `SWERVE` | 0 / 1 |
 | `harsh_braking` / `harsh_acceleration` | `SPEEDCHECK` | 0 / 1 |
 | `speed_exceeded` | `SPEED` | 0 / 1 |
@@ -97,3 +140,5 @@ Three guardrails hold whatever Jimi says:
 | `sos` | `SOS` | 0 / 1 / 2 / 3 |
 
 Source: EV26R Operational Commands Manual V1.0 (2025-05-21), as cited in `SimAlertEventCatalog.BuildJimiTechnicalInquiryEmail`. Confirm against current firmware before Phase 3 ships.
+
+Correction (2026-12-21, from the manual text): `COLLIDE` accepts reporting modes 0 / 1 only, so collision cannot place a device Auto-Call on EV26R. The compiler now sends `COLLIDE` for collision on `jimi_vg03` / `jimi_ev26r`, clamps it to SMS, and keeps `SENALM` on GPRS-only while the towing alarm (`MOVING`) is wanted. Other GT06-family keys keep the old mapping until a device of that model is tested.
