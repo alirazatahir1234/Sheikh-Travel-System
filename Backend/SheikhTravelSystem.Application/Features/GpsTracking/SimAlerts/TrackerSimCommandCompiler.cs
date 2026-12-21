@@ -99,6 +99,18 @@ public static class TrackerSimCommandCompiler
                 $"SOS,A,{s1},{s2},{s3}#",
                 $"Programs up to 3 authorized customer SIM numbers ({string.Join(", ", phones)}) into tracker SOS slots 1–3."));
 
+            // SOSPERMIT,0,1# — grant the SOS numbers permission to receive SMS from the tracker SIM.
+            // Without this, the tracker auto-SMS path stays DISABLED on EV26R / VG03 firmware even
+            // when SOS,A,… was accepted. Any alarm with a non-zero reporting mode will emit over
+            // GPRS but NOT send the owner-facing SMS. Must land before any SENALM / POWERALM /
+            // ACCALM switch — order matters.
+            cmds.Add(new(
+                "AuthorizeSosSms",
+                "contacts",
+                "custom",
+                "SOSPERMIT,0,1#",
+                "Permits the three SOS numbers to receive SMS alerts from the tracker SIM (SOSPERMIT,0,1 = type 0 permit, enabled)."));
+
             cmds.Add(new(
                 "SetCenterNumber",
                 "contacts",

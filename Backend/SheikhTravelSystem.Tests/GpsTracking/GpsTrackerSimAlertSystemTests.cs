@@ -93,6 +93,10 @@ public class GpsTrackerSimAlertSystemTests
 
         var payloads = commands.Select(c => c.Payload).ToList();
         payloads.Should().Contain("SOS,A,+923001234567,+923129876543,#");
+        // SOSPERMIT,0,1# is required right after SOS,A: without it the device never SMSes
+        // the SOS numbers, no matter what per-event modes are set.
+        payloads.Should().Contain("SOSPERMIT,0,1#");
+        payloads.IndexOf("SOSPERMIT,0,1#").Should().BeGreaterThan(payloads.IndexOf("SOS,A,+923001234567,+923129876543,#"));
         payloads.Should().Contain("CENTER,A,+923001234567#");
         payloads.Should().Contain("ACCALM,ON,1#");
         payloads.Should().Contain("SENALM,ON,1#"); // mode 1 (SMS), not mode 2 (SMS+Call)
