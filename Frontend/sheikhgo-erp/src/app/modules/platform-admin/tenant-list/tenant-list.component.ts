@@ -19,6 +19,8 @@ import {
   TenantModuleDefinition,
   TENANT_PLAN_TIERS,
   TENANT_TYPES,
+  TENANT_DELETION_TOKENS,
+  TenantDeletionState,
   formatModuleBadge,
   normalizeTenantManagementStats,
   tenantDisplayCode,
@@ -115,6 +117,23 @@ export class TenantListComponent implements OnInit {
   statusBusy = false;
   statusError: string | null = null;
 
+  /** X1: showing archived companies instead of the live list. */
+  showingArchived = false;
+  /** X1: archive dialog target. */
+  archiveTarget: Tenant | null = null;
+  archiveBusy = false;
+  archiveError: string | null = null;
+  /** X1: restore dialog target. */
+  restoreTarget: Tenant | null = null;
+  restoreBusy = false;
+  restoreError: string | null = null;
+  /** X1: purge dialog target. */
+  purgeTarget: Tenant | null = null;
+  purgeBusy = false;
+  purgeError: string | null = null;
+
+  readonly TENANT_DELETION_TOKENS = TENANT_DELETION_TOKENS;
+
   constructor(
     private platform: PlatformService,
     private auth: AuthService,
@@ -151,7 +170,7 @@ export class TenantListComponent implements OnInit {
   load(): void {
     this.loading = true;
     forkJoin({
-      tenants: this.platform.getTenants(),
+      tenants: this.showingArchived ? this.platform.getDeletedTenants() : this.platform.getTenants(),
       stats: this.platform.getTenantManagementStats().pipe(
         catchError(() => of(null as TenantManagementStats | null))
       ),
@@ -540,4 +559,173 @@ export class TenantListComponent implements OnInit {
 
   /** MRR / ARR per currency, with paise: "Rs. 14,166.67". */
   readonly formatReportingAmounts = formatReportingAmounts;
+
+  /** Platform.Tenants.Delete — purge only; archive and restore need Manage. */
+  get canDelete(): boolean {
+    return this.auth.hasPermission('Platform.Tenants.Delete');
+  }
+
+  // ── X1 Archive ─────────────────────────────────────────────────
+  openArchiveDialog(tenant: Tenant): void {
+    if (!this.canManage || this.isPlatformCompany(tenant)) return;
+    this.archiveTarget = tenant;
+    this.archiveBusy = false;
+    this.archiveError = null;
+  }
+
+  get archiveDialogConfig(): ReasonDialogConfig {
+    const t = this.archiveTarget!;
+    return {
+      title: `Archive ${t.name}`,
+      context: tenantDisplayCode(t),
+      confirmLabel: 'Archive',
+      danger: true,
+      reasonPlaceholder: 'Why is this company being archived?',
+      consequences: [
+        'Its users can\'t sign in. GPS intake and Guardian AI stop.',
+        'All company data is kept. You can restore it later.',
+      ],
+      fields: [{
+        key: 'confirmName',
+        label: 'Type the company name to confirm',
+        type: 'text',
+        required: true,
+        mustMatch: t.name,
+        placeholder: t.name,
+      }],
+    };
+  }
+
+  closeArchiveDialog(): void {
+    if (this.archiveBusy) return;
+    this.archiveTarget = null;
+  }
+
+  confirmArchive(result: ReasonDialogResult): void {
+    const t = this.archiveTarget;
+    if (!t || this.archiveBusy) return;
+    this.archiveBusy = true;
+    this.archiveError = null;
+    this.platform.archiveTenant(t.id, result.reason, String(result.values['confirmName'])).subscribe({
+      next: () => {
+        this.archiveTarget = null;
+        this.archiveBusy = false;
+        this.toast.success(`${t.name} archived.`);
+        this.load();
+      },
+      error: err => {
+        this.archiveBusy = false;
+        this.archiveError = apiErrorMessage(err, 'Archive failed.');
+      },
+    });
+  }
+
+  // ── X1 Restore ─────────────────────────────────────────────────
+  openRestoreDialog(tenant: Tenant): void {
+    if (!this.canManage) return;
+    this.restoreTarget = tenant;
+    this.restoreBusy = false;
+    this.restoreError = null;
+  }
+
+  get restoreDialogConfig(): ReasonDialogConfig {
+    const t = this.restoreTarget!;
+    return {
+      title: `Restore ${t.name}`,
+      context: tenantDisplayCode(t),
+      confirmLabel: 'Restore',
+      danger: false,
+      reasonPlaceholder: 'Why is this company being restored?',
+      consequences: [
+        'The company is restored but stays switched off. Switch it on separately.',
+        'GPS intake and Guardian AI resume when the company is switched on.',
+      ],
+    };
+  }
+
+  closeRestoreDialog(): void {
+    if (this.restoreBusy) return;
+    this.restoreTarget = null;
+  }
+
+  confirmRestore(result: ReasonDialogResult): void {
+    const t = this.restoreTarget;
+    if (!t || this.restoreBusy) return;
+    this.restoreBusy = true;
+    this.restoreError = null;
+    this.platform.restoreTenant(t.id, result.reason).subscribe({
+      next: () => {
+        this.restoreTarget = null;
+        this.restoreBusy = false;
+        this.toast.success(`${t.name} restored (still switched off).`);
+        this.load();
+      },
+      error: err => {
+        this.restoreBusy = false;
+        this.restoreError = apiErrorMessage(err, 'Restore failed.');
+      },
+    });
+  }
+
+  // ── X1 Purge ───────────────────────────────────────────────────
+  openPurgeDialog(tenant: Tenant): void {
+    if (!this.canDelete) return;
+    this.purgeTarget = tenant;
+    this.purgeBusy = false;
+    this.purgeError = null;
+  }
+
+  get purgeDialogConfig(): ReasonDialogConfig {
+    const t = this.purgeTarget!;
+    return {
+      title: `Permanently delete ${t.name}`,
+      context: tenantDisplayCode(t),
+      confirmLabel: 'Delete permanently',
+      danger: true,
+      reasonPlaceholder: 'Why is this company being permanently deleted?',
+      consequences: [
+        'All company data (vehicles, drivers, trips, GPS history, users) is permanently removed.',
+        'Only the company record, billing history, and audit logs are kept.',
+        'This cannot be undone.',
+      ],
+      fields: [{
+        key: 'confirmName',
+        label: 'Type the company name to confirm',
+        type: 'text',
+        required: true,
+        mustMatch: t.name,
+        placeholder: t.name,
+      }],
+    };
+  }
+
+  closePurgeDialog(): void {
+    if (this.purgeBusy) return;
+    this.purgeTarget = null;
+  }
+
+  confirmPurge(result: ReasonDialogResult): void {
+    const t = this.purgeTarget;
+    if (!t || this.purgeBusy) return;
+    this.purgeBusy = true;
+    this.purgeError = null;
+    this.platform.purgeTenant(t.id, result.reason, String(result.values['confirmName'])).subscribe({
+      next: () => {
+        this.purgeTarget = null;
+        this.purgeBusy = false;
+        this.toast.success(`Permanent delete of ${t.name} started.`);
+        this.load();
+      },
+      error: err => {
+        this.purgeBusy = false;
+        this.purgeError = apiErrorMessage(err, 'Permanent delete failed.');
+      },
+    });
+  }
+
+  // ── X1 Archived view toggle ────────────────────────────────────
+  toggleArchivedView(): void {
+    this.showingArchived = !this.showingArchived;
+    this.load();
+  }
 }

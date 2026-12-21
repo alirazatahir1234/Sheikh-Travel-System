@@ -3,6 +3,45 @@ import { currencyLabel } from '../utils/currency-label';
 
 export type SwitchableTenantStatus = 'Active' | 'Suspended' | 'Expired' | 'Deactivated';
 
+// ── X1 Company Lifecycle ─────────────────────────────────────────
+export type TenantDeletionState = 'Archived' | 'Deleting' | 'Failed' | 'Deleted';
+
+export const TENANT_DELETION_TOKENS: Record<TenantDeletionState, { label: string; icon: string; color: string }> = {
+  Archived:  { label: 'Archived',   icon: 'archive',       color: '#92400E' },
+  Deleting:  { label: 'Deleting…',  icon: 'delete_sweep',  color: '#B91C1C' },
+  Failed:    { label: 'Delete failed', icon: 'error',       color: '#B91C1C' },
+  Deleted:   { label: 'Deleted',    icon: 'delete_forever', color: '#6B7280' },
+};
+
+export interface TenantDeletionStatus {
+  id: number;
+  name: string;
+  deletedAt?: string | null;
+  purgeRequestedAt?: string | null;
+  purgedAt?: string | null;
+  purgeError?: string | null;
+  state?: TenantDeletionState | null;
+  isArchived: boolean;
+}
+
+export interface TenantPurgeTableRow {
+  table: string;
+  rows: number;
+}
+
+export interface TenantPurgePreview {
+  tenantId: number;
+  name: string;
+  state?: string | null;
+  rowsToDelete: number;
+  deleted: TenantPurgeTableRow[];
+  kept: TenantPurgeTableRow[];
+  linksCleared: TenantPurgeTableRow[];
+  blockers: string[];
+  protectedReason?: string | null;
+  purgeError?: string | null;
+}
+
 /**
  * What a user of a company switched off by SheikhGo staff reads when the server sends
  * `tenant_deactivated` without a message. Same text as the API's SubscriptionLoginGate.SwitchedOffMessage.
@@ -40,6 +79,9 @@ export interface Tenant {
   licensedUnits?: number | null;
   /** L5: billing units in use = max(vehicles, licences). */
   unitsInUse?: number;
+  /** X1: present on the archived list. */
+  deletionState?: TenantDeletionState | null;
+  purgeError?: string | null;
 }
 
 /** Platform act-as list including suspended/expired/deactivated (SG-11). */

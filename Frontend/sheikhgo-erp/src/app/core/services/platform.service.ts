@@ -69,7 +69,8 @@ import {
   GpsTranslateRequest,
   GpsTranslateResult,
   GpsSimulateResult,
-  PublishedPlan
+  PublishedPlan,
+  TenantPurgePreview
 } from '../models/platform.model';
 import { PagedResult } from '../models/common.model';
 
@@ -169,6 +170,26 @@ export class PlatformService {
   /** Switches a company off (its users can't sign in) or back on. A reason is required; it is audited. */
   setTenantStatus(tenantId: number, isActive: boolean, reason: string): Observable<boolean> {
     return this.http.post<boolean>(`${environment.apiUrl}/tenants/${tenantId}/status`, { isActive, reason });
+  }
+
+  getDeletedTenants(): Observable<Tenant[]> {
+    return this.http.get<Tenant[]>(`${environment.apiUrl}/tenants`, { params: { deleted: 'true' } });
+  }
+
+  archiveTenant(tenantId: number, reason: string, confirmName: string): Observable<boolean> {
+    return this.http.post<boolean>(`${environment.apiUrl}/tenants/${tenantId}/archive`, { reason, confirmName });
+  }
+
+  restoreTenant(tenantId: number, reason: string): Observable<boolean> {
+    return this.http.post<boolean>(`${environment.apiUrl}/tenants/${tenantId}/restore`, { reason });
+  }
+
+  getPurgePreview(tenantId: number): Observable<TenantPurgePreview> {
+    return this.http.get<TenantPurgePreview>(`${environment.apiUrl}/tenants/${tenantId}/purge-preview`);
+  }
+
+  purgeTenant(tenantId: number, reason: string, confirmName: string): Observable<boolean> {
+    return this.http.post<boolean>(`${environment.apiUrl}/tenants/${tenantId}/purge`, { reason, confirmName });
   }
 
   getBranches(): Observable<Branch[]> {

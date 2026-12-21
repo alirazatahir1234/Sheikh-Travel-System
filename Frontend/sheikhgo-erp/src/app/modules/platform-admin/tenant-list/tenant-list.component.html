@@ -135,18 +135,27 @@
 
       <div class="bulk-toolbar">
         <div class="bulk-actions" *ngIf="canManage">
-          <ui-button variant="outline" size="sm" (clicked)="bulkActivate()" [disabled]="!selectedIds.size">
+          <ui-button variant="outline" size="sm" (clicked)="bulkActivate()" [disabled]="!selectedIds.size || showingArchived">
             Switch on
           </ui-button>
-          <ui-button variant="danger" size="sm" (clicked)="bulkSuspend()" [disabled]="!selectedIds.size">
+          <ui-button variant="danger" size="sm" (clicked)="bulkSuspend()" [disabled]="!selectedIds.size || showingArchived">
             Switch off
           </ui-button>
           <span class="bulk-selection" *ngIf="selectedIds.size">{{ selectedIds.size }} selected</span>
         </div>
         <div class="toolbar-actions">
+          <ui-button [variant]="showingArchived ? 'primary' : 'ghost'" size="sm" icon="archive"
+                     (clicked)="toggleArchivedView()" [title]="showingArchived ? 'Show live companies' : 'Show archived'">
+            {{ showingArchived ? 'Live' : 'Archived' }}
+          </ui-button>
           <ui-button variant="ghost" size="sm" icon="download" (clicked)="exportCsv()" title="Export CSV"></ui-button>
           <ui-button variant="ghost" size="sm" icon="refresh" (clicked)="load()" title="Refresh"></ui-button>
         </div>
+      </div>
+
+      <div class="archived-banner" *ngIf="showingArchived">
+        <mat-icon>archive</mat-icon>
+        <span>Showing archived companies. These companies are hidden from users and no longer active.</span>
       </div>
 
       <div *ngIf="dataSource.filteredData.length" class="tenant-mobile-cards">
@@ -339,6 +348,16 @@
         <button mat-menu-item type="button" *ngIf="canOpenAudit" (click)="openAuditLogs(selectedRow)">
           <mat-icon>history</mat-icon><span>Audit Logs</span>
         </button>
+        <mat-divider *ngIf="canManage && !isPlatformCompany(selectedRow)"></mat-divider>
+        <button mat-menu-item type="button" *ngIf="canManage && !showingArchived && !isPlatformCompany(selectedRow)" class="menu-danger" (click)="openArchiveDialog(selectedRow!)">
+          <mat-icon>archive</mat-icon><span>Archive…</span>
+        </button>
+        <button mat-menu-item type="button" *ngIf="canManage && showingArchived" (click)="openRestoreDialog(selectedRow!)">
+          <mat-icon>unarchive</mat-icon><span>Restore…</span>
+        </button>
+        <button mat-menu-item type="button" *ngIf="canDelete && showingArchived" class="menu-danger" (click)="openPurgeDialog(selectedRow!)">
+          <mat-icon>delete_forever</mat-icon><span>Delete permanently…</span>
+        </button>
       </mat-menu>
 
       <div *ngIf="!dataSource.filteredData.length" class="tenant-empty">
@@ -396,4 +415,13 @@
 
   <sgs-reason-dialog *ngIf="statusAsk" [config]="statusDialogConfig" [busy]="statusBusy" [error]="statusError"
                      (closed)="closeStatusDialog()" (confirmed)="confirmStatus($event)"></sgs-reason-dialog>
+
+  <sgs-reason-dialog *ngIf="archiveTarget" [config]="archiveDialogConfig" [busy]="archiveBusy" [error]="archiveError"
+                     (closed)="closeArchiveDialog()" (confirmed)="confirmArchive($event)"></sgs-reason-dialog>
+
+  <sgs-reason-dialog *ngIf="restoreTarget" [config]="restoreDialogConfig" [busy]="restoreBusy" [error]="restoreError"
+                     (closed)="closeRestoreDialog()" (confirmed)="confirmRestore($event)"></sgs-reason-dialog>
+
+  <sgs-reason-dialog *ngIf="purgeTarget" [config]="purgeDialogConfig" [busy]="purgeBusy" [error]="purgeError"
+                     (closed)="closePurgeDialog()" (confirmed)="confirmPurge($event)"></sgs-reason-dialog>
 </div>

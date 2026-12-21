@@ -14,6 +14,8 @@ export interface ReasonDialogField {
   max?: string | number;
   help?: string;
   placeholder?: string;
+  /** Case-insensitive match the user must type (e.g. the company name to confirm deletion). */
+  mustMatch?: string;
 }
 
 export interface ReasonDialogConfig {
@@ -161,10 +163,14 @@ export class ReasonDialogComponent implements OnInit {
 
   private problem(): string | null {
     for (const field of this.fields()) {
-      if (!field.required) continue;
       const value = this.values[field.key];
-      if (value === null || value === undefined || value === '') return `${field.label} is required.`;
-      if (field.type === 'number' && !(Number(value) > 0)) return `${field.label} must be more than zero.`;
+      if (field.required) {
+        if (value === null || value === undefined || value === '') return `${field.label} is required.`;
+        if (field.type === 'number' && !(Number(value) > 0)) return `${field.label} must be more than zero.`;
+      }
+      if (field.mustMatch && String(value ?? '').trim().toLowerCase() !== field.mustMatch.trim().toLowerCase()) {
+        return `${field.label} does not match.`;
+      }
     }
     if (this.reasonRequired() && !this.reason.trim()) return 'A reason is required.';
     return null;
