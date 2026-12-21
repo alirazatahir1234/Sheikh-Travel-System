@@ -5,6 +5,7 @@ import { CtaBandComponent } from '../../shared/cta-band.component';
 import { MobileAppPromoComponent } from '../../shared/mobile-app-promo/mobile-app-promo.component';
 import { WEBSITE_DEMO_MAP_ADDRESS_SHORT, WEBSITE_DEMO_MAP_COORDINATES } from '../../core/brand';
 import { WebsiteSeoService } from '../../core/seo.service';
+import { serviceGraph } from '../../core/schema/organization.schema';
 import { WebsiteTranslatePipe } from '../../shared/website-translate.pipe';
 import { websiteCssUrl } from '../../core/website-media';
 
@@ -768,6 +769,14 @@ export class LiveTrackingPage implements OnInit, AfterViewInit {
       'Live Tracking',
       'SheikhGo Live Tracking — real-time fleet map, speed and status, geofence layers, history playback and fleet health for GPS-tracked vehicles.',
       '/live-tracking',
+    );
+    this.seo.setJsonLd(
+      serviceGraph({
+        name: 'Live Tracking — SheikhGo Nexus',
+        description:
+          'Real-time fleet map, speed and status, geofence layers, history playback and fleet health for GPS-tracked vehicles.',
+        path: '/live-tracking',
+      }),
     );
   }
 

@@ -2,6 +2,7 @@ import { Component, OnInit, inject } from '@angular/core';
 import { SolutionLandingComponent } from '../../shared/solution-landing/solution-landing.component';
 import { LOGISTICS_FLEET_SOLUTION } from '../../core/channel-c-solutions';
 import { WebsiteSeoService } from '../../core/seo.service';
+import { serviceGraph } from '../../core/schema/organization.schema';
 
 @Component({
   selector: 'app-logistics-fleet-page',
@@ -28,5 +29,8 @@ export class LogisticsFleetPage implements OnInit {
 
   ngOnInit(): void {
     this.seo.set(this.page.seoTitle, this.page.seoDescription, this.page.path);
+    this.seo.setJsonLd(
+      serviceGraph({ name: this.page.seoTitle, description: this.page.seoDescription, path: this.page.path }),
+    );
   }
 }

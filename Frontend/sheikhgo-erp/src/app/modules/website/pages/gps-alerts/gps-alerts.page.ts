@@ -4,6 +4,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { Subscription } from 'rxjs';
 import { CtaBandComponent } from '../../shared/cta-band.component';
 import { WebsiteSeoService } from '../../core/seo.service';
+import { serviceGraph } from '../../core/schema/organization.schema';
 import { WebsiteTranslatePipe } from '../../shared/website-translate.pipe';
 import { websiteAssetUrl } from '../../core/website-media';
 
@@ -244,6 +245,14 @@ export class GpsAlertsPage implements OnInit, AfterViewInit, OnDestroy {
       'GPS Alerts',
       'SheikhGo GPS Alerts for fleet owners — safety, tracking and vehicle health notifications including road speed, geofence, SOS, ignition, fuel and more.',
       '/gps-alerts',
+    );
+    this.seo.setJsonLd(
+      serviceGraph({
+        name: 'GPS Alerts — SheikhGo Nexus',
+        description:
+          'Safety, tracking and vehicle health notifications including road speed, geofence, SOS, ignition, and fuel for fleet owners.',
+        path: '/gps-alerts',
+      }),
     );
   }
 
