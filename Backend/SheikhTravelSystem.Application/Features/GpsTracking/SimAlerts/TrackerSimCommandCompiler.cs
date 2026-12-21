@@ -70,10 +70,22 @@ public static class TrackerSimCommandCompiler
         if (family == "queclink")
             return new("TestSimSms", "test_sms", "custom", "AT+GTRTO=gl300,1,,,,,,FFFF$", "Requests immediate position SMS/report from Queclink SIM.");
 
-        var isVg03 = string.Equals(catalogKey, "jimi_vg03", StringComparison.OrdinalIgnoreCase);
-        var payload = isVg03 ? "URL#" : "WHERE#";
-        return new("TestSimSms", "test_sms", "custom", payload, $"Commands Jimi/GT06 tracker ({payload}) to reply with a Google Maps location SMS from its installed SIM.");
+        var payload = UsesEv26rCommandSet(catalogKey) ? "URL#" : "WHERE#";
+        return new("TestSimSms", "test_sms", "custom", payload,
+            $"Asks the Jimi/GT06 tracker for its location ({payload}). Sent over GPRS, the answer comes back to the server " +
+            "as a device reply; it is not sent as an SMS to any phone.");
     }
+
+    /// <summary>
+    /// True for the models that get the EV26R command set (Jimi IoT EV26R Operational Commands
+    /// Manual V1.0, 2025-05-21). Field evidence, BWY-217 rehearsal 2026-12-21: a tracker Traccar
+    /// labels "VG03" answered "invalid command!" to DISALM and HARSHALM and "OK!" to every
+    /// EV26R-manual command it was sent. So jimi_vg03 compiles the EV26R set too. Other GT06-family
+    /// models keep their old commands until a device of that model has been tested.
+    /// </summary>
+    public static bool UsesEv26rCommandSet(string? catalogKey) =>
+        string.Equals(catalogKey, "jimi_vg03", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(catalogKey, "jimi_ev26r", StringComparison.OrdinalIgnoreCase);
 
     private static IReadOnlyList<CompiledTrackerSimCommand> CompileJimiGt06(
         string? catalogKey,
@@ -86,12 +98,28 @@ public static class TrackerSimCommandCompiler
         IReadOnlyList<TrackerGeofenceSpec>? geofences)
     {
         var cmds = new List<CompiledTrackerSimCommand>();
+        var ev26r = UsesEv26rCommandSet(catalogKey);
 
         if (phones.Count > 0)
         {
             var s1 = phones.ElementAtOrDefault(0) ?? "";
             var s2 = phones.ElementAtOrDefault(1) ?? "";
             var s3 = phones.ElementAtOrDefault(2) ?? "";
+
+            if (ev26r)
+            {
+                // SOS,A only writes the slots it is given: an empty slot keeps the number already
+                // there (manual §3 rule 6). The BWY-217 rehearsal found two such leftover numbers
+                // in SOS2/SOS3 that no ERP contact had, and alarms go to them too. Clear all three
+                // slots first (delete by sequence, manual §4.13) so the tracker holds the ERP list.
+                cmds.Add(new(
+                    "ClearAuthorizedNumbers",
+                    "contacts",
+                    "custom",
+                    "SOS,D,1,2,3#",
+                    "Clears tracker SOS slots 1–3, so only the numbers in the next command remain."));
+            }
+
             cmds.Add(new(
                 "AuthorizeNumbers",
                 "contacts",
@@ -99,17 +127,19 @@ public static class TrackerSimCommandCompiler
                 $"SOS,A,{s1},{s2},{s3}#",
                 $"Programs up to 3 authorized customer SIM numbers ({string.Join(", ", phones)}) into tracker SOS slots 1–3."));
 
-            // SOSPERMIT,0,1# — grant the SOS numbers permission to receive SMS from the tracker SIM.
-            // Without this, the tracker auto-SMS path stays DISABLED on EV26R / VG03 firmware even
-            // when SOS,A,… was accepted. Any alarm with a non-zero reporting mode will emit over
-            // GPRS but NOT send the owner-facing SMS. Must land before any SENALM / POWERALM /
-            // ACCALM switch — order matters.
-            cmds.Add(new(
-                "AuthorizeSosSms",
-                "contacts",
-                "custom",
-                "SOSPERMIT,0,1#",
-                "Permits the three SOS numbers to receive SMS alerts from the tracker SIM (SOSPERMIT,0,1 = type 0 permit, enabled)."));
+            if (ev26r)
+            {
+                // SOSPERMIT,0,1# is the EV26R factory default (manual §4.14): P1 = 0 lets any number
+                // query or change settings by SMS; P2 = 1 sends alarms to ALL SOS numbers (P2 = 0
+                // would send them to SOS1 only). The tracker already SMSes on this default; we send
+                // it so an earlier SOSPERMIT,x,0 cannot leave SOS2 and SOS3 without alerts.
+                cmds.Add(new(
+                    "SetAlertRecipients",
+                    "contacts",
+                    "custom",
+                    "SOSPERMIT,0,1#",
+                    "Sends alarm SMS to all SOS numbers, not only SOS1 (SOSPERMIT,0,1 — the factory default)."));
+            }
 
             cmds.Add(new(
                 "SetCenterNumber",
@@ -122,13 +152,15 @@ public static class TrackerSimCommandCompiler
         if (!supportsPerEvent)
             return cmds;
 
-        // Per-command reporting-method capability from the EV26R manual (sec. 6.1–6.19):
-        //   SENALM (collision), POWERALM, PULLALM/DISALM (tamper), MOVING, SOS → modes 0/1/2/3
-        //   ACCALM (ignition), SPEED, BATALM, SWERVE, SPEEDCHECK, FENCE      → modes 0/1 only
-        // We clamp the compiled P2 so we never emit a mode the device will reject.
-        static bool CommandAcceptsCall(string eventType) => eventType.ToLowerInvariant() switch
+        // Per-command reporting-method capability from the EV26R manual (sec. 6.1–6.15):
+        //   SENALM, POWERALM, PULLALM (tamper), MOVING, SOS                          → modes 0/1/2/3
+        //   COLLIDE, ACCALM, SPEED, BATALM, SWERVE, SPEEDCHECK, FENCE                → modes 0/1 only
+        // We clamp the compiled P2 so we never emit a mode the device will reject. On the EV26R
+        // set, collision is COLLIDE (0/1); other GT06 models still use SENALM for it (0–3).
+        bool CommandAcceptsCall(string eventType) => eventType.ToLowerInvariant() switch
         {
-            "collision" or "power_cut" or "device_tamper" or "vehicle_movement" or "sos" => true,
+            "collision" => !ev26r,
+            "power_cut" or "device_tamper" or "vehicle_movement" or "sos" => true,
             _ => false,
         };
 
@@ -153,16 +185,50 @@ public static class TrackerSimCommandCompiler
         // 1. Ignition ON / OFF (ACCALM)
         var ignOn = ruleMap.GetValueOrDefault("ignition_on");
         var ignOff = ruleMap.GetValueOrDefault("ignition_off");
-        var ignMode = Math.Max(ModeFor(ignOn), ModeFor(ignOff));
-        cmds.Add(ignMode > 0
-            ? new("ConfigureAlarm", "ignition_on", "custom", $"ACCALM,ON,{ignMode}#", $"Enables direct tracker SIM alert on Ignition ON/OFF (mode {ignMode}).")
-            : new("ConfigureAlarm", "ignition_on", "custom", "ACCALM,OFF#", "Keeps Ignition reporting on GPRS without direct tracker SIM SMS."));
+        var ignOnMode = ModeFor(ignOn);
+        var ignOffMode = ModeFor(ignOff);
+        var ignMode = Math.Max(ignOnMode, ignOffMode);
+        if (ignMode > 0 && ev26r)
+        {
+            // ACCALM,ON,P2,P3,P4# (manual §6.15): P3 = 10 s detection (default), P4 = which edge
+            // alerts: 0 any change, 1 ACC OFF only, 2 ACC ON only. Only the edges the ERP enables.
+            var trigger = (ignOnMode > 0, ignOffMode > 0) switch
+            {
+                (true, false) => 2,
+                (false, true) => 1,
+                _ => 0,
+            };
+            var edges = trigger switch { 2 => "Ignition ON", 1 => "Ignition OFF", _ => "Ignition ON and OFF" };
+            cmds.Add(new("ConfigureAlarm", "ignition_on", "custom", $"ACCALM,ON,{ignMode},10,{trigger}#",
+                $"Enables direct tracker SIM alert on {edges} (mode {ignMode}, 10 s detection)."));
+        }
+        else
+        {
+            cmds.Add(ignMode > 0
+                ? new("ConfigureAlarm", "ignition_on", "custom", $"ACCALM,ON,{ignMode}#", $"Enables direct tracker SIM alert on Ignition ON/OFF (mode {ignMode}).")
+                : new("ConfigureAlarm", "ignition_on", "custom", "ACCALM,OFF#", "Keeps Ignition reporting on GPRS without direct tracker SIM SMS."));
+        }
 
-        // 2. Collision / Severe Impact (SENALM)
-        var colMode = ModeFor(ruleMap.GetValueOrDefault("collision"));
-        cmds.Add(colMode > 0
-            ? new("ConfigureAlarm", "collision", "custom", $"SENALM,ON,{colMode}#", $"Enables G-sensor collision/impact SIM alert (mode {colMode}).")
-            : new("ConfigureAlarm", "collision", "custom", "SENALM,OFF#", "Disables direct SIM SMS on G-sensor vibration/impact."));
+        // 2. Collision
+        var colRule = ruleMap.GetValueOrDefault("collision");
+        var colMode = ModeFor(colRule);
+        if (ev26r)
+        {
+            // COLLIDE is the EV26R crash alarm (manual §6.8): impact, then low speed. It takes
+            // modes 0/1 only, so no Auto-Call. Manual defaults: impact level 480, 10 s, 90 s, 5 km/h.
+            var callDropped = colRule?.IsEnabled == true && colRule.AutoCallMode != "Off" && supportsVoice;
+            cmds.Add(colMode > 0
+                ? new("ConfigureAlarm", "collision", "custom", $"COLLIDE,ON,{colMode},480,10,90,5#",
+                    $"Enables collision alarm (impact followed by low speed) direct SIM SMS (mode {colMode})." +
+                    (callDropped ? " COLLIDE cannot place a call: SMS only." : ""))
+                : new("ConfigureAlarm", "collision", "custom", "COLLIDE,OFF#", "Disables the tracker's collision alarm SMS."));
+        }
+        else
+        {
+            cmds.Add(colMode > 0
+                ? new("ConfigureAlarm", "collision", "custom", $"SENALM,ON,{colMode}#", $"Enables G-sensor collision/impact SIM alert (mode {colMode}).")
+                : new("ConfigureAlarm", "collision", "custom", "SENALM,OFF#", "Disables direct SIM SMS on G-sensor vibration/impact."));
+        }
 
         // 3. Overspeed (SPEED,ON,10,{kmh},{mode}#)
         var speedRule = ruleMap.GetValueOrDefault("speed_exceeded");
@@ -178,11 +244,16 @@ public static class TrackerSimCommandCompiler
             ? new("ConfigureAlarm", "power_cut", "custom", $"POWERALM,ON,{pwrMode}#", $"Enables external power-cut direct SIM SMS/Call (mode {pwrMode}).")
             : new("ConfigureAlarm", "power_cut", "custom", "POWERALM,OFF#", "Disables direct SIM SMS on external power cut."));
 
-        // 5. Device Tamper (DISALM)
+        // 5. Device Tamper — EV26R: PULLALM, the removal alarm (manual §6.10, modes 0–3). The
+        //    BWY-217 tracker answered "invalid command!" to DISALM.
         var tamperMode = ModeFor(ruleMap.GetValueOrDefault("device_tamper"));
+        var tamperCmd = ev26r ? "PULLALM" : "DISALM";
         cmds.Add(tamperMode > 0
-            ? new("ConfigureAlarm", "device_tamper", "custom", $"DISALM,ON,{tamperMode}#", $"Enables light/removal tamper direct SIM alert (mode {tamperMode}).")
-            : new("ConfigureAlarm", "device_tamper", "custom", "DISALM,OFF#", "Disables direct SIM SMS on tamper sensor."));
+            ? new("ConfigureAlarm", "device_tamper", "custom", $"{tamperCmd},ON,{tamperMode}#",
+                ev26r
+                    ? $"Enables tracker removal (tamper) direct SIM alert (mode {tamperMode})."
+                    : $"Enables light/removal tamper direct SIM alert (mode {tamperMode}).")
+            : new("ConfigureAlarm", "device_tamper", "custom", $"{tamperCmd},OFF#", "Disables direct SIM SMS on tamper sensor."));
 
         // 6. Low Battery (BATALM)
         var batMode = ModeFor(ruleMap.GetValueOrDefault("low_battery"));
@@ -192,13 +263,44 @@ public static class TrackerSimCommandCompiler
 
         // 7. Unexpected Vehicle Movement / Towing (MOVING,ON,200,{mode}#)
         var movMode = ModeFor(ruleMap.GetValueOrDefault("vehicle_movement"));
+        if (ev26r)
+        {
+            // SENALM is the PARKED vibration alarm (manual §6.1), not a crash alarm, and the tracker
+            // only enters defense state — which the towing alarm starts from (§6.4) — while SENALM
+            // is on. So: on while towing alerts are wanted, but GPRS-only (mode 0), so a bump on a
+            // parked car reaches the server without SMSing every SOS number; off otherwise.
+            cmds.Add(movMode > 0
+                ? new("ConfigureAlarm", "vehicle_movement", "custom", "SENALM,ON,0#",
+                    "Keeps the parked vibration sensor on (needed for the towing alarm), reported over GPRS only — no SMS per bump.")
+                : new("ConfigureAlarm", "vehicle_movement", "custom", "SENALM,OFF#",
+                    "Turns the parked vibration alarm off (no towing alert wanted)."));
+        }
         cmds.Add(movMode > 0
             ? new("ConfigureAlarm", "vehicle_movement", "custom", $"MOVING,ON,200,{movMode}#", $"Enables parked movement/towing (>200m) direct SIM alert (mode {movMode}).")
             : new("ConfigureAlarm", "vehicle_movement", "custom", "MOVING,OFF#", "Disables device-side parked movement SIM SMS."));
 
-        // 8. Harsh Driving (Jimi VG03 / VL103M / VL802 extended harsh driving alarm)
-        var isJimi4G = string.Equals(catalogKey, "jimi_vg03", StringComparison.OrdinalIgnoreCase)
-                       || string.Equals(catalogKey, "jimi_vl103m", StringComparison.OrdinalIgnoreCase)
+        // 8. Harsh Driving
+        if (ev26r)
+        {
+            // EV26R has two commands (manual §6.6, §6.7), modes 0/1 only, manual default thresholds.
+            // The BWY-217 tracker answered "invalid command!" to HARSHALM.
+            var accelBrakeMode = Math.Max(
+                ModeFor(ruleMap.GetValueOrDefault("harsh_braking")),
+                ModeFor(ruleMap.GetValueOrDefault("harsh_acceleration")));
+            cmds.Add(accelBrakeMode > 0
+                ? new("ConfigureAlarm", "harsh_braking", "custom", $"SPEEDCHECK,ON,{accelBrakeMode},4,30,50#",
+                    $"Enables harsh acceleration (+30 km/h in 4 s) and harsh braking (−50 km/h in 4 s) direct SIM alert (mode {accelBrakeMode}).")
+                : new("ConfigureAlarm", "harsh_braking", "custom", "SPEEDCHECK,OFF#", "Disables the harsh acceleration / braking alarm."));
+
+            var turnMode = ModeFor(ruleMap.GetValueOrDefault("harsh_cornering"));
+            cmds.Add(turnMode > 0
+                ? new("ConfigureAlarm", "harsh_cornering", "custom", $"SWERVE,ON,{turnMode},30,60,3#",
+                    $"Enables harsh cornering (30° in 3 s above 60 km/h) direct SIM alert (mode {turnMode}).")
+                : new("ConfigureAlarm", "harsh_cornering", "custom", "SWERVE,OFF#", "Disables the harsh cornering alarm."));
+        }
+
+        // Jimi VL103M / VL802 extended harsh driving alarm (not tested on a device yet)
+        var isJimi4G = string.Equals(catalogKey, "jimi_vl103m", StringComparison.OrdinalIgnoreCase)
                        || string.Equals(catalogKey, "jimi_vl802", StringComparison.OrdinalIgnoreCase);
         if (isJimi4G)
         {
@@ -227,9 +329,13 @@ public static class TrackerSimCommandCompiler
         {
             var g = geofences[0];
             var geoMode = Math.Max(Math.Max(ModeFor(geoEnter), ModeFor(geoExit)), 1);
-            var direction = (geoEnter?.IsEnabled == true && geoExit?.IsEnabled == true)
-                ? "INOUT"
+            var bothWays = geoEnter?.IsEnabled == true && geoExit?.IsEnabled == true;
+            // EV26R manual §6.13: the trigger is IN, OUT or empty, and empty means "crossed the
+            // border either way". "INOUT" is not a value it lists.
+            var direction = bothWays
+                ? (ev26r ? "" : "INOUT")
                 : geoExit?.IsEnabled == true ? "OUT" : "IN";
+            var directionLabel = bothWays ? "IN and OUT" : direction;
             var radiusHundredMeters = Math.Clamp((int)Math.Round(g.RadiusMeters / 100.0), 1, 99);
             var lat = g.CenterLatitude.ToString("0.000000", CultureInfo.InvariantCulture);
             var lng = g.CenterLongitude.ToString("0.000000", CultureInfo.InvariantCulture);
@@ -239,7 +345,7 @@ public static class TrackerSimCommandCompiler
                 "geofence_exit",
                 "custom",
                 $"FENCE,ON,0,{lat},{lng},{radiusHundredMeters},{direction},{geoMode}#",
-                $"Programs circular geofence '{g.Name}' ({radiusHundredMeters * 100}m, {direction}) directly into tracker firmware."));
+                $"Programs circular geofence '{g.Name}' ({radiusHundredMeters * 100}m, {directionLabel}) directly into tracker firmware."));
         }
 
         return cmds;

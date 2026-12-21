@@ -74,6 +74,25 @@ public sealed class GetSimNotificationLogsQueryHandler(
         => service.GetLogsAsync(tenantContext.GetRequiredTenantId(), request.VehicleId, request.Channel, request.Status, request.Limit, ct);
 }
 
+public sealed record GetTrackerCommandRepliesQuery(int GpsDeviceId, DateTime? SinceUtc = null)
+    : IRequest<IReadOnlyList<TrackerCommandReplyDto>>;
+
+public sealed class GetTrackerCommandRepliesQueryValidator : AbstractValidator<GetTrackerCommandRepliesQuery>
+{
+    public GetTrackerCommandRepliesQueryValidator()
+    {
+        RuleFor(x => x.GpsDeviceId).GreaterThan(0);
+    }
+}
+
+public sealed class GetTrackerCommandRepliesQueryHandler(
+    IGpsSimAlertService service,
+    ITenantContext tenantContext) : IRequestHandler<GetTrackerCommandRepliesQuery, IReadOnlyList<TrackerCommandReplyDto>>
+{
+    public Task<IReadOnlyList<TrackerCommandReplyDto>> Handle(GetTrackerCommandRepliesQuery request, CancellationToken ct)
+        => service.GetTrackerCommandRepliesAsync(tenantContext.GetRequiredTenantId(), request.GpsDeviceId, request.SinceUtc, ct);
+}
+
 // ── Commands ─────────────────────────────────────────────────────────────────
 
 public sealed record UpsertSimDeviceCapabilityCommand(UpdateDeviceAlertCapabilityRequest Request)

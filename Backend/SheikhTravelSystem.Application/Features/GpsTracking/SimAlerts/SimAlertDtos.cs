@@ -187,7 +187,10 @@ public sealed record TrackerProvisioningResultDto(
     int CommandsCompiled,
     int CommandsSentViaGprs,
     IReadOnlyList<TrackerProvisionCommandOutcomeDto> Commands,
-    string JimiTechnicalInquiryEmail);
+    string JimiTechnicalInquiryEmail,
+    // UTC instant just before the first command left the server. The ERP asks for
+    // device replies received since then (GET devices/{id}/command-replies?sinceUtc=).
+    DateTime DispatchedAtUtc);
 
 public sealed record TrackerProvisionCommandOutcomeDto(
     string Purpose,
@@ -196,6 +199,19 @@ public sealed record TrackerProvisionCommandOutcomeDto(
     string Description,
     bool SentViaGprs,
     string StatusNote);
+
+/// <summary>
+/// One text reply the tracker sent back for a GPRS command ("OK!", "invalid command!",
+/// "OK! SOS1:… SOS2:…"). Traccar reports it as a <c>commandResult</c> event; the sync
+/// stores it in <c>dbo.GpsAlertEvents</c> as EventType <c>command_result</c>.
+/// Outcome is <see cref="TrackerCommandReplyClassifier"/>'s reading of the text:
+/// Accepted | Rejected | Info.
+/// </summary>
+public sealed record TrackerCommandReplyDto(
+    int Id,
+    string ReplyText,
+    string Outcome,
+    DateTime ReceivedAtUtc);
 
 public sealed record TestSimAlertRequest(
     int? VehicleId,

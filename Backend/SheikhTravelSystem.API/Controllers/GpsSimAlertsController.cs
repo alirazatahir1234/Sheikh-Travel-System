@@ -125,6 +125,14 @@ public sealed class GpsSimAlertsController : BaseApiController
         CancellationToken ct = default)
         => Ok(await Mediator.Send(new ProvisionTrackerSimRulesCommand(gpsDeviceId, sendViaGprs), ct));
 
+    // What the tracker answered ("OK!", "invalid command!") — read-only, AlertView.
+    [HttpGet("devices/{gpsDeviceId:int}/command-replies")]
+    public async Task<IActionResult> GetTrackerCommandReplies(
+        int gpsDeviceId,
+        [FromQuery] DateTime? sinceUtc,
+        CancellationToken ct)
+        => Ok(await Mediator.Send(new GetTrackerCommandRepliesQuery(gpsDeviceId, sinceUtc), ct));
+
     // ── Test SMS & Test Auto-Call ───────────────────────────────────────────
     [RequirePermission(GpsPermissions.DeviceManage)]
     [HttpPost("test-sms")]

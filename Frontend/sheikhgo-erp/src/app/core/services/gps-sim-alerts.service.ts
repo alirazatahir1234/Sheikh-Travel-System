@@ -173,6 +173,16 @@ export interface TrackerProvisioningResult {
   commandsSentViaGprs: number;
   commands: TrackerProvisionCommandOutcome[];
   jimiTechnicalInquiryEmail: string;
+  /** UTC instant just before the first command left the server. */
+  dispatchedAtUtc: string;
+}
+
+/** A tracker's text answer to a GPRS command, e.g. "OK!" or "invalid command!". */
+export interface TrackerCommandReply {
+  id: number;
+  replyText: string;
+  outcome: 'Accepted' | 'Rejected' | 'Info';
+  receivedAtUtc: string;
 }
 
 export interface TestSimAlertPayload {
@@ -304,6 +314,12 @@ export class GpsSimAlertsService {
       {},
       { params: new HttpParams().set('sendViaGprs', String(sendViaGprs)) }
     );
+  }
+
+  getCommandReplies(gpsDeviceId: number, sinceUtc?: string | null): Observable<TrackerCommandReply[]> {
+    let params = new HttpParams();
+    if (sinceUtc) params = params.set('sinceUtc', sinceUtc);
+    return this.http.get<TrackerCommandReply[]>(`${this.baseUrl}/devices/${gpsDeviceId}/command-replies`, { params });
   }
 
   testSms(body: TestSimAlertPayload): Observable<TestSimAlertResult> {
