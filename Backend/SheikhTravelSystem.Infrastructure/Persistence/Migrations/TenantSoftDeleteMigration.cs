@@ -29,12 +29,13 @@ public static class TenantSoftDeleteMigration
             """, cancellationToken: cancellationToken));
 
         // If the hotfix column IsDeleted has rows set to 1, log a warning (do not drop it).
+        // Dynamic SQL: SQL Server validates column names even in unreachable CASE branches.
         var deletedCount = await connection.ExecuteScalarAsync<int>(new CommandDefinition("""
-            SELECT CASE
-                WHEN COL_LENGTH('Tenants', 'IsDeleted') IS NOT NULL
-                THEN (SELECT COUNT(*) FROM Tenants WHERE IsDeleted = 1)
-                ELSE 0
-            END
+            DECLARE @cnt INT = 0;
+            IF COL_LENGTH('Tenants', 'IsDeleted') IS NOT NULL
+                EXEC sp_executesql N'SELECT @c = COUNT(*) FROM Tenants WHERE IsDeleted = 1',
+                     N'@c INT OUTPUT', @c = @cnt OUTPUT;
+            SELECT @cnt;
             """, cancellationToken: cancellationToken));
         if (deletedCount > 0)
             logger.LogWarning("TenantSoftDeleteMigration: {Count} Tenants row(s) have IsDeleted = 1. These should be migrated to DeletedAt.", deletedCount);
