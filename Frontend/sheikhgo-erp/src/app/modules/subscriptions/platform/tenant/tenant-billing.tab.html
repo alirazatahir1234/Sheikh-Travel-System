@@ -85,7 +85,7 @@
         @for (pay of data.payments; track pay.id) {
           <tr>
             <td class="sgs-nowrap">{{ pay.receivedOn | sgsDay:true }}</td>
-            <td class="sgs-right sgs-num">{{ pay.currencyCode }} {{ pay.amount | sgsNumber }}</td>
+            <td class="sgs-right sgs-num">{{ pay.amount | sgsMoney: pay.currencyCode }}</td>
             <td>{{ pay.method || '—' }}</td>
             <td>{{ pay.reference || '—' }}</td>
             <td>{{ pay.invoiceNumber || '—' }}</td>

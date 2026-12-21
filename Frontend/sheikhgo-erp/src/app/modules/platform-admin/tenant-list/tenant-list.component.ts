@@ -9,7 +9,8 @@ import { AuthService } from '../../../core/services/auth.service';
 import { PlatformService } from '../../../core/services/platform.service';
 import { SubscriptionApiService } from '../../../core/subscription/subscription-api.service';
 import { SUBSCRIPTION_PERMISSIONS, SubscriptionKpis, SubscriptionListRow } from '../../../core/subscription/subscription.models';
-import { formatDay, formatReportingAmounts } from '../../../core/subscription/subscription.util';
+import { formatDay, formatReportingAmounts, STATUS_TOKENS, isSubscriptionStatus } from '../../../core/subscription/subscription.util';
+import { toCsv, downloadText } from '../../subscriptions/shared/subscription-actions';
 import { ReasonDialogConfig, ReasonDialogResult } from '../../subscriptions/dialogs/reason-dialog.component';
 import {
   PLATFORM_TENANT_ID,
@@ -18,18 +19,22 @@ import {
   TenantModuleDefinition,
   TENANT_PLAN_TIERS,
   TENANT_TYPES,
+  TENANT_DELETION_TOKENS,
+  TenantDeletionState,
   formatModuleBadge,
   normalizeTenantManagementStats,
   tenantDisplayCode,
   tenantHealth,
   tenantHealthStatus,
   tenantModuleList,
+  tenantOverLimit,
   tenantPlanMeta,
   tenantUsageLabel,
   tenantUsagePercent,
   TenantPlanMeta
 } from '../../../core/models/platform.model';
 import { apiErrorMessage } from '../../../core/utils/api-error.util';
+import { CompanySwitchConfirmService } from '../../../core/services/company-switch-confirm.service';
 
 interface TenantFilters {
   search: string;
@@ -87,6 +92,10 @@ export class TenantListComponent implements OnInit {
   readonly pageSize = 10;
   /** The Subscription column (status, units, next key date) is shown to whoever may view subscriptions. */
   readonly canViewSubscriptions: boolean;
+  /** Row menu "Manage Users": mirrors the API permission, not only the route data (UsersController needs Platform.Users.View). */
+  readonly canOpenUsers: boolean;
+  /** Row menu "Audit Logs": mirrors the API permission, not only the route data (every PlatformAuditController endpoint needs Platform.Audit.View). */
+  readonly canOpenAudit: boolean;
   readonly displayedColumns: string[];
   private subscriptionByTenant = new Map<number, SubscriptionListRow>();
   /** The Subscriptions summary (one source for revenue, SG-47); null without the permission or when it failed. */
@@ -99,6 +108,7 @@ export class TenantListComponent implements OnInit {
   readonly formatModuleBadge = formatModuleBadge;
   readonly tenantUsageLabel = tenantUsageLabel;
   readonly tenantUsagePercent = tenantUsagePercent;
+  readonly tenantOverLimit = tenantOverLimit;
   readonly tenantHealth = tenantHealth;
   readonly Math = Math;
 
@@ -107,15 +117,39 @@ export class TenantListComponent implements OnInit {
   statusBusy = false;
   statusError: string | null = null;
 
+  /** X1: showing archived companies instead of the live list. */
+  showingArchived = false;
+  /** X1: archive dialog target. */
+  archiveTarget: Tenant | null = null;
+  archiveBusy = false;
+  archiveError: string | null = null;
+  /** X1: restore dialog target. */
+  restoreTarget: Tenant | null = null;
+  restoreBusy = false;
+  restoreError: string | null = null;
+  /** X1: purge dialog target. */
+  purgeTarget: Tenant | null = null;
+  purgeBusy = false;
+  purgeError: string | null = null;
+
+  readonly TENANT_DELETION_TOKENS = TENANT_DELETION_TOKENS;
+
+  deletionToken(state: TenantDeletionState | null | undefined): { label: string; icon: string; color: string } | null {
+    return state ? TENANT_DELETION_TOKENS[state] ?? null : null;
+  }
+
   constructor(
     private platform: PlatformService,
     private auth: AuthService,
     private router: Router,
     private toast: UiToastService,
-    private subscriptionApi: SubscriptionApiService
+    private subscriptionApi: SubscriptionApiService,
+    private companySwitchConfirm: CompanySwitchConfirmService
   ) {
     this.dataSource.filterPredicate = (tenant, raw) => this.matchesFilters(tenant, raw);
     this.canViewSubscriptions = this.auth.hasPermission(SUBSCRIPTION_PERMISSIONS.view);
+    this.canOpenUsers = this.auth.hasPermission('Platform.Users.View');
+    this.canOpenAudit = this.auth.hasPermission('Platform.Audit.View');
     this.displayedColumns = this.canViewSubscriptions
       ? ['select', 'tenant', 'type', 'country', 'modules', 'plan', 'subscription', 'usage', 'health', 'actions']
       : ['select', 'tenant', 'type', 'country', 'modules', 'plan', 'usage', 'health', 'actions'];
@@ -140,7 +174,7 @@ export class TenantListComponent implements OnInit {
   load(): void {
     this.loading = true;
     forkJoin({
-      tenants: this.platform.getTenants(),
+      tenants: this.showingArchived ? this.platform.getDeletedTenants() : this.platform.getTenants(),
       stats: this.platform.getTenantManagementStats().pipe(
         catchError(() => of(null as TenantManagementStats | null))
       ),
@@ -266,11 +300,12 @@ export class TenantListComponent implements OnInit {
   }
 
   manageUsers(tenant?: Tenant | null): void {
-    const id = tenant?.id ?? this.selectedRow?.id;
-    void this.router.navigate(
-      ['/users'],
-      id != null ? { queryParams: { tenantId: id } } : undefined
-    );
+    const t = tenant ?? this.selectedRow;
+    if (t) {
+      void this.companySwitchConfirm.openIn({ id: t.id, name: t.name }, ['/users']);
+    } else {
+      void this.router.navigate(['/users']);
+    }
   }
 
   openBilling(tenant: Tenant): void {
@@ -278,11 +313,12 @@ export class TenantListComponent implements OnInit {
   }
 
   openAuditLogs(tenant?: Tenant | null): void {
-    const id = tenant?.id ?? this.selectedRow?.id;
-    void this.router.navigate(
-      ['/platform/audit-center'],
-      id != null ? { queryParams: { tenantId: id } } : undefined
-    );
+    const t = tenant ?? this.selectedRow;
+    if (t) {
+      void this.companySwitchConfirm.openIn({ id: t.id, name: t.name }, ['/platform/audit-center']);
+    } else {
+      void this.router.navigate(['/platform/audit-center']);
+    }
   }
 
   isSelected(tenant: Tenant): boolean {
@@ -436,30 +472,65 @@ export class TenantListComponent implements OnInit {
       this.toast.warning('No companies to export.');
       return;
     }
-    const header = ['Code', 'Name', 'Type', 'Country', 'Modules', 'Plan', 'Usage', 'Health'];
-    const lines = rows.map(t => [
-      tenantDisplayCode(t),
-      t.name,
-      t.tenantType ?? '',
-      t.country ?? '',
-      tenantModuleList(t).join('; '),
-      t.subscriptionPlan ?? '',
-      tenantUsageLabel(t),
-      tenantHealthStatus(t)
-    ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
-    const csv = [header.join(','), ...lines].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'tenants.csv';
-    a.click();
-    URL.revokeObjectURL(url);
+    this.download(this.exportFileName(), this.csvFor(rows));
+  }
+
+  /** Pure: build RFC 4180 CSV text for the filtered companies. */
+  csvFor(rows: Tenant[]): string {
+    const header: string[] = ['Code', 'Name', 'Type', 'Country', 'Status'];
+    if (this.canViewSubscriptions) header.push('Subscription');
+    header.push('Plan', 'Modules', 'Units used', 'Units licensed');
+    header.push(this.showingArchived ? 'State' : 'Health');
+
+    const dataRows = rows.map(t => {
+      const row: (string | number | null)[] = [
+        tenantDisplayCode(t),
+        t.name,
+        t.tenantType ?? '',
+        t.country ?? '',
+        this.showingArchived ? 'Archived' : (t.isActive ? 'On' : 'Switched off')
+      ];
+      if (this.canViewSubscriptions) {
+        const status = t.subscriptionStatus?.trim();
+        if (!status) {
+          row.push('No subscription');
+        } else if (isSubscriptionStatus(status)) {
+          row.push(STATUS_TOKENS[status].label);
+        } else {
+          row.push(status);
+        }
+      }
+      row.push(
+        tenantPlanMeta(t.subscriptionPlan).label,
+        tenantModuleList(t).join('; '),
+        t.unitsInUse ?? t.activeVehicleCount ?? null,
+        t.licensedUnits ?? null,
+        this.showingArchived
+          ? (TENANT_DELETION_TOKENS[t.deletionState!]?.label ?? 'Archived')
+          : tenantHealthStatus(t)
+      );
+      return row;
+    });
+
+    return toCsv(header, dataRows);
+  }
+
+  /** File name: companies-YYYY-MM-DD.csv (local date, not UTC). */
+  exportFileName(now = new Date()): string {
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `companies-${y}-${m}-${d}.csv`;
+  }
+
+  /** Wrapper so specs can spy on the download without mocking ES module exports. */
+  protected download(name: string, text: string): void {
+    downloadText(name, text);
   }
 
   openOrganizationDesigner(tenant?: Tenant): void {
     if (tenant) {
-      void this.router.navigate(['/platform/organization-designer'], { queryParams: { tenantId: tenant.id } });
+      void this.companySwitchConfirm.openIn({ id: tenant.id, name: tenant.name }, ['/platform/organization-designer']);
     } else {
       void this.router.navigate(['/platform/organization-designer']);
     }
@@ -467,7 +538,7 @@ export class TenantListComponent implements OnInit {
 
   openAccessControl(tenant?: Tenant): void {
     if (tenant) {
-      void this.router.navigate(['/platform/access-control'], { queryParams: { tenantId: tenant.id } });
+      void this.companySwitchConfirm.openIn({ id: tenant.id, name: tenant.name }, ['/platform/access-control']);
     } else {
       void this.router.navigate(['/platform/access-control']);
     }
@@ -475,7 +546,7 @@ export class TenantListComponent implements OnInit {
 
   openModuleManagement(tenant?: Tenant): void {
     if (tenant) {
-      void this.router.navigate(['/platform/module-management'], { queryParams: { tenantId: tenant.id } });
+      void this.companySwitchConfirm.openIn({ id: tenant.id, name: tenant.name }, ['/platform/module-management']);
     } else {
       void this.router.navigate(['/platform/module-management']);
     }
@@ -495,4 +566,173 @@ export class TenantListComponent implements OnInit {
 
   /** MRR / ARR per currency, with paise: "Rs. 14,166.67". */
   readonly formatReportingAmounts = formatReportingAmounts;
+
+  /** Platform.Tenants.Delete — purge only; archive and restore need Manage. */
+  get canDelete(): boolean {
+    return this.auth.hasPermission('Platform.Tenants.Delete');
+  }
+
+  // ── X1 Archive ─────────────────────────────────────────────────
+  openArchiveDialog(tenant: Tenant): void {
+    if (!this.canManage || this.isPlatformCompany(tenant)) return;
+    this.archiveTarget = tenant;
+    this.archiveBusy = false;
+    this.archiveError = null;
+  }
+
+  get archiveDialogConfig(): ReasonDialogConfig {
+    const t = this.archiveTarget!;
+    return {
+      title: `Archive ${t.name}`,
+      context: tenantDisplayCode(t),
+      confirmLabel: 'Archive',
+      danger: true,
+      reasonPlaceholder: 'Why is this company being archived?',
+      consequences: [
+        'Its users can\'t sign in. GPS intake and Guardian AI stop.',
+        'All company data is kept. You can restore it later.',
+      ],
+      fields: [{
+        key: 'confirmName',
+        label: 'Type the company name to confirm',
+        type: 'text',
+        required: true,
+        mustMatch: t.name,
+        placeholder: t.name,
+      }],
+    };
+  }
+
+  closeArchiveDialog(): void {
+    if (this.archiveBusy) return;
+    this.archiveTarget = null;
+  }
+
+  confirmArchive(result: ReasonDialogResult): void {
+    const t = this.archiveTarget;
+    if (!t || this.archiveBusy) return;
+    this.archiveBusy = true;
+    this.archiveError = null;
+    this.platform.archiveTenant(t.id, result.reason, String(result.values['confirmName'])).subscribe({
+      next: () => {
+        this.archiveTarget = null;
+        this.archiveBusy = false;
+        this.toast.success(`${t.name} archived.`);
+        this.load();
+      },
+      error: err => {
+        this.archiveBusy = false;
+        this.archiveError = apiErrorMessage(err, 'Archive failed.');
+      },
+    });
+  }
+
+  // ── X1 Restore ─────────────────────────────────────────────────
+  openRestoreDialog(tenant: Tenant): void {
+    if (!this.canManage) return;
+    this.restoreTarget = tenant;
+    this.restoreBusy = false;
+    this.restoreError = null;
+  }
+
+  get restoreDialogConfig(): ReasonDialogConfig {
+    const t = this.restoreTarget!;
+    return {
+      title: `Restore ${t.name}`,
+      context: tenantDisplayCode(t),
+      confirmLabel: 'Restore',
+      danger: false,
+      reasonPlaceholder: 'Why is this company being restored?',
+      consequences: [
+        'The company is restored but stays switched off. Switch it on separately.',
+        'GPS intake and Guardian AI resume when the company is switched on.',
+      ],
+    };
+  }
+
+  closeRestoreDialog(): void {
+    if (this.restoreBusy) return;
+    this.restoreTarget = null;
+  }
+
+  confirmRestore(result: ReasonDialogResult): void {
+    const t = this.restoreTarget;
+    if (!t || this.restoreBusy) return;
+    this.restoreBusy = true;
+    this.restoreError = null;
+    this.platform.restoreTenant(t.id, result.reason).subscribe({
+      next: () => {
+        this.restoreTarget = null;
+        this.restoreBusy = false;
+        this.toast.success(`${t.name} restored (still switched off).`);
+        this.load();
+      },
+      error: err => {
+        this.restoreBusy = false;
+        this.restoreError = apiErrorMessage(err, 'Restore failed.');
+      },
+    });
+  }
+
+  // ── X1 Purge ───────────────────────────────────────────────────
+  openPurgeDialog(tenant: Tenant): void {
+    if (!this.canDelete) return;
+    this.purgeTarget = tenant;
+    this.purgeBusy = false;
+    this.purgeError = null;
+  }
+
+  get purgeDialogConfig(): ReasonDialogConfig {
+    const t = this.purgeTarget!;
+    return {
+      title: `Permanently delete ${t.name}`,
+      context: tenantDisplayCode(t),
+      confirmLabel: 'Delete permanently',
+      danger: true,
+      reasonPlaceholder: 'Why is this company being permanently deleted?',
+      consequences: [
+        'All company data (vehicles, drivers, trips, GPS history, users) is permanently removed.',
+        'Only the company record, billing history, and audit logs are kept.',
+        'This cannot be undone.',
+      ],
+      fields: [{
+        key: 'confirmName',
+        label: 'Type the company name to confirm',
+        type: 'text',
+        required: true,
+        mustMatch: t.name,
+        placeholder: t.name,
+      }],
+    };
+  }
+
+  closePurgeDialog(): void {
+    if (this.purgeBusy) return;
+    this.purgeTarget = null;
+  }
+
+  confirmPurge(result: ReasonDialogResult): void {
+    const t = this.purgeTarget;
+    if (!t || this.purgeBusy) return;
+    this.purgeBusy = true;
+    this.purgeError = null;
+    this.platform.purgeTenant(t.id, result.reason, String(result.values['confirmName'])).subscribe({
+      next: () => {
+        this.purgeTarget = null;
+        this.purgeBusy = false;
+        this.toast.success(`Permanent delete of ${t.name} started.`);
+        this.load();
+      },
+      error: err => {
+        this.purgeBusy = false;
+        this.purgeError = apiErrorMessage(err, 'Permanent delete failed.');
+      },
+    });
+  }
+
+  // ── X1 Archived view toggle ────────────────────────────────────
+  toggleArchivedView(): void {
+    this.showingArchived = !this.showingArchived;
+    this.load();
+  }
 }

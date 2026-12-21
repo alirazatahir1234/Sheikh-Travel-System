@@ -28,6 +28,7 @@ public class DriverLoginCommandHandlerTests
     private readonly Mock<ITenantLookupService> _tenantLookup = new();
     private readonly Mock<IPlatformRepository> _platform = new();
     private readonly Mock<IEntitlementService> _entitlements = new();
+    private readonly Mock<IAuthRepository> _authRepo = new();
     private readonly Mock<IAuditEngine> _audit = new();
 
     public DriverLoginCommandHandlerTests()
@@ -51,7 +52,7 @@ public class DriverLoginCommandHandlerTests
     }
 
     private DriverLoginCommandHandler Handler() => new(
-        _repo.Object, _hasher.Object, _jwt.Object, _sessions.Object, _tenantLookup.Object,
+        _repo.Object, _authRepo.Object, _hasher.Object, _jwt.Object, _sessions.Object, _tenantLookup.Object,
         _platform.Object, _entitlements.Object, _audit.Object, NullLogger<DriverLoginCommandHandler>.Instance);
 
     private static DriverLoginRow Row(int tenantId, int userId, int driverId, string password, string company = "Co")
@@ -200,6 +201,8 @@ public class DriverLoginCommandHandlerTests
 
         result.Success.Should().BeFalse();
         result.Code.Should().Be(SubscriptionLoginGate.CodeTenantDeactivated);
+        result.Message.Should().Be(SubscriptionLoginGate.SwitchedOffMessage);
+        result.Message.Should().NotContainEquivalentOf("billing");
     }
 
     [Fact]

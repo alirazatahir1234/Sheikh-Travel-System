@@ -1,3 +1,6 @@
+import { formatReportingMoney } from '../../../../core/subscription/subscription.util';
+import { DEFAULT_CURRENCY } from '../../../../core/models/platform.model';
+
 export const REPORT_CATALOG = [
   { id: 'trip', label: 'Trip Report', icon: 'route', description: 'Per-trip vehicle movement, duration, distance, and speed. Idle/engine-hour totals shown only for fleet-wide (no single vehicle selected).' },
   { id: 'vehicle', label: 'Vehicle Report', icon: 'directions_bus', description: 'Fleet roster with driver, tracker, status, and mileage. Registration Expiry is not tracked in this system — only Insurance Expiry is shown.' },
@@ -52,7 +55,7 @@ export function showStatusFilter(reportType: string): boolean {
 
 export function formatFieldValue(value: unknown, format: string): string {
   if (value == null || value === '') return '—';
-  if (format === 'currency') return `PKR ${Number(value).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+  if (format === 'currency') return formatReportingMoney(Number(value), DEFAULT_CURRENCY);
   if (format === 'date') {
     const d = new Date(String(value));
     return Number.isNaN(d.getTime()) ? String(value) : d.toLocaleString();

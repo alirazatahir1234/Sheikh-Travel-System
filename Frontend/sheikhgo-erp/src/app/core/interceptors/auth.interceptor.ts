@@ -16,6 +16,7 @@ import {
 import { AppConfigService } from '../services/app-config.service';
 import { readSubscriptionProblem } from '../subscription/subscription.util';
 import { SubscriptionProblemHandler } from '../subscription/subscription-problem.handler';
+import { TENANT_SWITCHED_OFF_MESSAGE } from '../models/platform.model';
 
 @Injectable()
 export class AuthInterceptor implements HttpInterceptor {
@@ -143,7 +144,9 @@ export class AuthInterceptor implements HttpInterceptor {
         toast.warning(
           message || (error.status === 402
             ? 'Subscription payment required. Premium modules are locked.'
-            : 'Account access is restricted. Contact SheikhGo billing.')
+            : code === 'tenant_deactivated'
+              ? TENANT_SWITCHED_OFF_MESSAGE
+              : 'Account access is restricted. Contact SheikhGo billing.')
         );
       } catch {
         /* toast optional */

@@ -139,6 +139,9 @@ public class ResetPasswordWithTokenCommandHandler(
             logger.LogDebug(ex, "Password policy lookup failed during reset; using FluentValidation floor.");
         }
 
+        if (passwordHasher.Verify(request.NewPassword, user.PasswordHash))
+            return ApiResponse<object>.FailResponse("New password must be different from the current password.");
+
         var hash = passwordHasher.Hash(request.NewPassword);
         await authRepository.ResetPasswordAsync(user.Id, hash, cancellationToken);
 

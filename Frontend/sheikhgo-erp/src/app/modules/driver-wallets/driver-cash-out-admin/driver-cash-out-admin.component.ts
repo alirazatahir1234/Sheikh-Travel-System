@@ -7,6 +7,8 @@ import { DriverCashOutRequest, DriverWallet, DriverWalletPolicy } from '../../..
 import { DriverListItem } from '../../../core/models/driver.model';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { formatMoney } from '../../../core/subscription/subscription.util';
+import { DEFAULT_CURRENCY } from '../../../core/models/platform.model';
 
 @Component({
   standalone: false,
@@ -124,6 +126,6 @@ export class DriverCashOutAdminComponent implements OnInit {
   }
 
   formatMoney(n: number): string {
-    return `${n.toLocaleString(undefined, { minimumFractionDigits: 2 })} PKR`;
+    return formatMoney(n, DEFAULT_CURRENCY, 2);
   }
 }

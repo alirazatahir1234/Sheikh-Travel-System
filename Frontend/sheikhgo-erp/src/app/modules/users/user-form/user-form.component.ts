@@ -787,6 +787,7 @@ export class UserFormComponent implements OnInit, OnDestroy {
         password: f.password,
         phone: f.phone.trim(),
         role: Number(f.role),
+        requirePasswordChange: !!f.requirePasswordChange,
         ...orgFields
       };
 

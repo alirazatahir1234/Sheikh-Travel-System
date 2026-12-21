@@ -8,6 +8,8 @@ import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.ser
 import { TrackerAssignment, TrackerDetail } from '../../../core/models/gps-tracking.model';
 import { GpsScopeFilterService } from '../gps-scope-filter.service';
 import { relayOutputLabel } from '../utils/relay-immobilizer.util';
+import { formatMoney } from '../../../core/subscription/subscription.util';
+import { DEFAULT_CURRENCY } from '../../../core/models/platform.model';
 import {
   assignmentBadgeClass,
   assignmentLabel,
@@ -75,7 +77,7 @@ export class TrackerDetailsPageComponent implements OnInit {
     const name = this.tracker.trackerAnnualPlanDisplayName ?? this.tracker.trackerAnnualPlanCode;
     const amount = this.tracker.trackerAnnualAmountPkr;
     if (amount != null) {
-      return `${name} — PKR ${Math.round(amount).toLocaleString()}/year`;
+      return `${name} — ${formatMoney(amount, DEFAULT_CURRENCY)}/year`;
     }
     return name;
   }

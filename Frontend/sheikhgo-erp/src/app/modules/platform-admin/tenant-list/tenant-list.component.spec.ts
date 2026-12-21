@@ -14,6 +14,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { PlatformService } from '../../../core/services/platform.service';
 import { SubscriptionApiService } from '../../../core/subscription/subscription-api.service';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
+import { CompanySwitchConfirmService } from '../../../core/services/company-switch-confirm.service';
 import { TenantListComponent } from './tenant-list.component';
 
 function makeTenants(count: number): unknown[] {
@@ -51,7 +52,8 @@ describe('TenantListComponent pager', () => {
         { provide: AuthService, useValue: { hasPermission: () => false } },
         { provide: Router, useValue: { navigate: () => Promise.resolve(true) } },
         { provide: UiToastService, useValue: { error: () => undefined, success: () => undefined } },
-        { provide: SubscriptionApiService, useValue: { getPage: () => of({ rows: [] }) } }
+        { provide: SubscriptionApiService, useValue: { getPage: () => of({ rows: [] }) } },
+        { provide: CompanySwitchConfirmService, useValue: { openIn: () => Promise.resolve() } }
       ]
     });
     fixture = TestBed.createComponent(TenantListComponent);
@@ -125,7 +127,8 @@ describe('TenantListComponent switch off / on, selection and footer', () => {
           provide: UiToastService,
           useValue: { error: () => undefined, success: () => undefined, warning: () => undefined }
         },
-        { provide: SubscriptionApiService, useValue: { getPage: () => of({ rows: [] }) } }
+        { provide: SubscriptionApiService, useValue: { getPage: () => of({ rows: [] }) } },
+        { provide: CompanySwitchConfirmService, useValue: { openIn: () => Promise.resolve() } }
       ]
     });
     fixture = TestBed.createComponent(TenantListComponent);
@@ -212,5 +215,232 @@ describe('TenantListComponent switch off / on, selection and footer', () => {
     await setup(2, [{}, { isActive: false, subscriptionStatus: 'Active' }]);
     expect(component.tenantHealth(component.tenants[1]).label).toBe('Switched off');
     expect(component.tenantHealth({ isActive: true, subscriptionStatus: 'PastDue' }).label).toBe('Past due');
+  });
+});
+
+describe('TenantListComponent row menu (L1)', () => {
+  let fixture: ComponentFixture<TenantListComponent>;
+
+  async function openMenuWith(permissions: string[]): Promise<string[]> {
+    const granted = new Set(permissions);
+    TestBed.configureTestingModule({
+      declarations: [TenantListComponent],
+      imports: [
+        NoopAnimationsModule, FormsModule, MatCardModule, MatCheckboxModule,
+        MatIconModule, MatMenuModule, MatPaginatorModule, MatTableModule
+      ],
+      schemas: [NO_ERRORS_SCHEMA],
+      providers: [
+        {
+          provide: PlatformService,
+          useValue: {
+            getTenants: () => of(makeTenants(3)),
+            getTenantManagementStats: () => of(null),
+            getModules: () => of([])
+          }
+        },
+        { provide: AuthService, useValue: { hasPermission: (p: string) => granted.has(p) } },
+        { provide: Router, useValue: { navigate: () => Promise.resolve(true) } },
+        { provide: UiToastService, useValue: { error: () => undefined, success: () => undefined } },
+        { provide: SubscriptionApiService, useValue: { getPage: () => of({ rows: [] }) } },
+        { provide: CompanySwitchConfirmService, useValue: { openIn: () => Promise.resolve() } }
+      ]
+    });
+    fixture = TestBed.createComponent(TenantListComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    // Row 2: not SheikhGo's own company, so "Switch off" depends only on the permission.
+    const triggers = fixture.nativeElement.querySelectorAll('button[aria-label="Tenant actions"]');
+    (triggers[1] as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    return Array.from(document.querySelectorAll('.mat-mdc-menu-panel .mat-mdc-menu-item'))
+      .map(el => (el.querySelector('span')?.textContent ?? '').trim());
+  }
+
+  const ALL_SHORTCUTS = ['Organization Structure', 'Manage Modules', 'Manage Users', 'Billing', 'Audit Logs'];
+
+  it('a View-only user sees only "View details" and Organization Structure', async () => {
+    const items = await openMenuWith(['Platform.Tenants.View']);
+
+    expect(items).toEqual(['View details', 'Organization Structure']);
+  });
+
+  it('a manager with every permission sees a single "Edit company" and every shortcut', async () => {
+    const items = await openMenuWith([
+      'Platform.Tenants.View', 'Platform.Tenants.Manage', 'Platform.Users.View',
+      'Platform.Subscriptions.View', 'Platform.Audit.View'
+    ]);
+
+    expect(items.filter(i => i === 'Edit company').length).toBe(1);
+    expect(items).not.toContain('View details');
+    ALL_SHORTCUTS.forEach(s => expect(items).toContain(s));
+    expect(items).toContain('Switch off…');
+  });
+
+  it('AuditLogs.View without Audit.View does not show Audit Logs (its API needs Audit.View)', async () => {
+    const items = await openMenuWith(['Platform.Tenants.View', 'Platform.AuditLogs.View']);
+
+    expect(items).not.toContain('Audit Logs');
+  });
+
+  it('adding Users.View shows Manage Users', async () => {
+    const items = await openMenuWith(['Platform.Tenants.View', 'Platform.Users.View']);
+
+    expect(items).toEqual(['View details', 'Organization Structure', 'Manage Users']);
+  });
+});
+
+describe('TenantListComponent CSV export (L4)', () => {
+  let component: TenantListComponent;
+
+  function setupCsvComponent(manage = true, subscriptions = true): void {
+    TestBed.resetTestingModule();
+    const fixture = TestBed.configureTestingModule({
+      declarations: [TenantListComponent],
+      imports: [
+        NoopAnimationsModule, FormsModule, MatCardModule, MatCheckboxModule,
+        MatIconModule, MatMenuModule, MatPaginatorModule, MatTableModule
+      ],
+      schemas: [NO_ERRORS_SCHEMA],
+      providers: [
+        {
+          provide: PlatformService,
+          useValue: {
+            getTenants: () => of([]),
+            getTenantManagementStats: () => of(null),
+            getModules: () => of([])
+          }
+        },
+        {
+          provide: AuthService,
+          useValue: {
+            hasPermission: (p: string) =>
+              manage && (p === 'Platform.Tenants.Manage' ||
+                (subscriptions && p === 'Platform.Subscriptions.View'))
+          }
+        },
+        { provide: Router, useValue: { navigate: () => Promise.resolve(true) } },
+        { provide: UiToastService, useValue: { error: () => undefined, success: () => undefined, warning: () => undefined } },
+        { provide: SubscriptionApiService, useValue: { getPage: () => of({ rows: [] }) } },
+        { provide: CompanySwitchConfirmService, useValue: { openIn: () => Promise.resolve() } }
+      ]
+    }).createComponent(TenantListComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  }
+
+  beforeEach(() => setupCsvComponent());
+
+  it('neutralises formula injection in names', () => {
+    const rows = [
+      { id: 2, name: '=HYPERLINK("x")', slug: 'a', isActive: true, activeVehicleCount: 0, branchCount: 0, departmentCount: 0, roleCount: 0, createdAt: '', activeUserCount: 0 },
+      { id: 3, name: '+1 Cabs', slug: 'b', isActive: true, activeVehicleCount: 0, branchCount: 0, departmentCount: 0, roleCount: 0, createdAt: '', activeUserCount: 0 },
+      { id: 4, name: '@x', slug: 'c', isActive: true, activeVehicleCount: 0, branchCount: 0, departmentCount: 0, roleCount: 0, createdAt: '', activeUserCount: 0 },
+      { id: 5, name: '-A1', slug: 'd', isActive: true, activeVehicleCount: 0, branchCount: 0, departmentCount: 0, roleCount: 0, createdAt: '', activeUserCount: 0 }
+    ] as any[];
+    const csv = component.csvFor(rows);
+    expect(csv).toContain("'=HYPERLINK");
+    expect(csv).toContain("'+1 Cabs");
+    expect(csv).toContain("'@x");
+    expect(csv).toContain("'-A1");
+  });
+
+  it('quotes names with commas or double quotes', () => {
+    const rows = [
+      { id: 2, name: 'Acme, Inc.', slug: 'a', isActive: true, activeVehicleCount: 0, branchCount: 0, departmentCount: 0, roleCount: 0, createdAt: '', activeUserCount: 0 },
+      { id: 3, name: 'He said "hi"', slug: 'b', isActive: true, activeVehicleCount: 0, branchCount: 0, departmentCount: 0, roleCount: 0, createdAt: '', activeUserCount: 0 }
+    ] as any[];
+    const csv = component.csvFor(rows);
+    expect(csv).toContain('"Acme, Inc."');
+    expect(csv).toContain('"He said ""hi"""');
+  });
+
+  it('uses CRLF line endings', () => {
+    const rows = [
+      { id: 2, name: 'Test', slug: 'a', isActive: true, activeVehicleCount: 0, branchCount: 0, departmentCount: 0, roleCount: 0, createdAt: '', activeUserCount: 0 }
+    ] as any[];
+    const csv = component.csvFor(rows);
+    expect(csv).toContain('\r\n');
+    expect(csv.split('\r\n').length).toBe(2); // header + 1 row
+  });
+
+  it('includes Subscription column with Subscriptions view', () => {
+    setupCsvComponent(true, true);
+    const rows = [
+      { id: 2, name: 'Test', slug: 'a', isActive: true, activeVehicleCount: 0, branchCount: 0, departmentCount: 0, roleCount: 0, createdAt: '', activeUserCount: 0 }
+    ] as any[];
+    const csv = component.csvFor(rows);
+    const header = csv.split('\r\n')[0];
+    expect(header).toContain('Subscription');
+    expect(header).toContain('Status');
+  });
+
+  it('omits Subscription column without Subscriptions view', () => {
+    setupCsvComponent(true, false);
+    const rows = [
+      { id: 2, name: 'Test', slug: 'a', isActive: true, activeVehicleCount: 0, branchCount: 0, departmentCount: 0, roleCount: 0, createdAt: '', activeUserCount: 0 }
+    ] as any[];
+    const csv = component.csvFor(rows);
+    const header = csv.split('\r\n')[0];
+    expect(header).not.toContain('Subscription');
+    expect(header).toContain('Status');
+  });
+
+  it('shows "Switched off" for inactive companies', () => {
+    const rows = [
+      { id: 2, name: 'Off Co', slug: 'a', isActive: false, activeVehicleCount: 0, branchCount: 0, departmentCount: 0, roleCount: 0, createdAt: '', activeUserCount: 0 }
+    ] as any[];
+    const csv = component.csvFor(rows);
+    expect(csv).toContain('Switched off');
+  });
+
+  it('shows "No subscription" when subscriptionStatus is empty', () => {
+    setupCsvComponent(true, true);
+    const rows = [
+      { id: 2, name: 'Test', slug: 'a', isActive: true, subscriptionStatus: null, activeVehicleCount: 0, branchCount: 0, departmentCount: 0, roleCount: 0, createdAt: '', activeUserCount: 0 }
+    ] as any[];
+    const csv = component.csvFor(rows);
+    expect(csv).toContain('No subscription');
+    expect(csv).not.toContain('Pending');
+  });
+
+  it('writes usage cells as bare numbers and null as empty', () => {
+    const rows = [
+      { id: 2, name: 'Test', slug: 'a', isActive: true, unitsInUse: 12, licensedUnits: 20, activeVehicleCount: 10, branchCount: 0, departmentCount: 0, roleCount: 0, createdAt: '', activeUserCount: 0 },
+      { id: 3, name: 'NoSub', slug: 'b', isActive: true, unitsInUse: 5, licensedUnits: null, activeVehicleCount: 5, branchCount: 0, departmentCount: 0, roleCount: 0, createdAt: '', activeUserCount: 0 }
+    ] as any[];
+    const csv = component.csvFor(rows);
+    const lines = csv.split('\r\n');
+    // Numbers should appear unquoted
+    expect(lines[1]).toContain(',12,');
+    expect(lines[1]).toContain(',20,');
+    // Null licensedUnits becomes empty cell
+    expect(lines[2]).toContain(',,');
+  });
+
+  it('builds the file name from local date parts', () => {
+    expect(component.exportFileName(new Date(2026, 11, 20, 2, 0))).toBe('companies-2026-12-20.csv');
+    expect(component.exportFileName(new Date(2026, 0, 5))).toBe('companies-2026-01-05.csv');
+  });
+
+  it('shows a warning and does not download when there are no rows', () => {
+    const warnSpy = spyOn(component['toast'], 'warning');
+    const downloadSpy = spyOn(component as any, 'download');
+    component.exportCsv();
+    expect(warnSpy).toHaveBeenCalledWith('No companies to export.');
+    expect(downloadSpy).not.toHaveBeenCalled();
+  });
+
+  it('uses planFor(t).label for the Plan column', () => {
+    const rows = [
+      { id: 2, name: 'Test', slug: 'a', isActive: true, subscriptionPlan: 'some-enterprise-v2', activeVehicleCount: 0, branchCount: 0, departmentCount: 0, roleCount: 0, createdAt: '', activeUserCount: 0 }
+    ] as any[];
+    const csv = component.csvFor(rows);
+    expect(csv).toContain('Enterprise');
+    expect(csv).not.toContain('some-enterprise-v2');
   });
 });

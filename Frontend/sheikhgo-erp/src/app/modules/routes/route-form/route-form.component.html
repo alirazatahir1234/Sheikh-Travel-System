@@ -174,7 +174,7 @@
             </mat-form-field>
           </div>
           <mat-form-field appearance="outline" class="compact-field full soft-field">
-            <mat-label>Base price (PKR)</mat-label>
+            <mat-label>{{ 'Base price ({c})' | currencyText }}</mat-label>
             <mat-icon matPrefix>payments</mat-icon>
             <input matInput type="number" formControlName="basePrice" min="0" step="50">
             <mat-hint *ngIf="computedBasePriceText">Suggested {{ computedBasePriceText }}</mat-hint>
@@ -204,15 +204,15 @@
             </div>
             <div class="sum-item">
               <span class="sum-lbl">Base price</span>
-              <strong>PKR {{ form.get('basePrice')?.value | number:'1.0-0' }}</strong>
+              <strong>{{ form.get('basePrice')?.value | money }}</strong>
             </div>
             <div class="sum-item">
               <span class="sum-lbl">Fuel (rough est.)</span>
-              <strong>PKR {{ fuelEstimate | number:'1.0-0' }}</strong>
+              <strong>{{ fuelEstimate | money }}</strong>
             </div>
             <div class="sum-item" *ngIf="tollEstimate">
               <span class="sum-lbl">Tolls (rough est.)</span>
-              <strong>PKR {{ tollEstimate | number:'1.0-0' }}</strong>
+              <strong>{{ tollEstimate | money }}</strong>
             </div>
             <div class="sum-item">
               <span class="sum-lbl">Stops</span>

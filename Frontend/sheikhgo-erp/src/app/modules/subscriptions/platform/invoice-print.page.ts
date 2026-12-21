@@ -43,8 +43,12 @@ import { SgsDayPipe, SgsMoneyPipe } from '../shared/sgs.pipes';
           <div class="parties">
             <div>
               <div class="sgs-caption">Billed to</div>
-              <div class="sgs-strong">{{ d.tenantName }}</div>
+              <div class="sgs-strong">{{ d.legalName || d.tenantName }}</div>
+              @if (d.legalName && d.legalName !== d.tenantName) { <div class="sgs-muted">Trading as {{ d.tenantName }}</div> }
               @if (d.tenantCode) { <div class="sgs-muted">{{ d.tenantCode }}</div> }
+              @if (d.billingContactName) { <div class="sgs-muted">Attn: {{ d.billingContactName }}</div> }
+              @if (d.billingAddress) { <div class="sgs-muted" style="white-space:pre-line">{{ d.billingAddress }}</div> }
+              @if (d.companyTRN) { <div class="sgs-muted">Tax registration no.: {{ d.companyTRN }}</div> }
               @if (d.billingEmail) { <div class="sgs-muted">{{ d.billingEmail }}</div> }
             </div>
             <dl class="sgs-kv" style="grid-template-columns:auto auto;justify-content:end">

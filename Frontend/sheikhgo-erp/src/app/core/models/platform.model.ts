@@ -3,6 +3,52 @@ import { currencyLabel } from '../utils/currency-label';
 
 export type SwitchableTenantStatus = 'Active' | 'Suspended' | 'Expired' | 'Deactivated';
 
+// ── X1 Company Lifecycle ─────────────────────────────────────────
+export type TenantDeletionState = 'Archived' | 'Deleting' | 'Failed' | 'Deleted';
+
+export const TENANT_DELETION_TOKENS: Record<TenantDeletionState, { label: string; icon: string; color: string }> = {
+  Archived:  { label: 'Archived',   icon: 'archive',       color: '#92400E' },
+  Deleting:  { label: 'Deleting…',  icon: 'delete_sweep',  color: '#B91C1C' },
+  Failed:    { label: 'Delete failed', icon: 'error',       color: '#B91C1C' },
+  Deleted:   { label: 'Deleted',    icon: 'delete_forever', color: '#6B7280' },
+};
+
+export interface TenantDeletionStatus {
+  id: number;
+  name: string;
+  deletedAt?: string | null;
+  purgeRequestedAt?: string | null;
+  purgedAt?: string | null;
+  purgeError?: string | null;
+  state?: TenantDeletionState | null;
+  isArchived: boolean;
+}
+
+export interface TenantPurgeTableRow {
+  table: string;
+  rows: number;
+}
+
+export interface TenantPurgePreview {
+  tenantId: number;
+  name: string;
+  state?: string | null;
+  rowsToDelete: number;
+  deleted: TenantPurgeTableRow[];
+  kept: TenantPurgeTableRow[];
+  linksCleared: TenantPurgeTableRow[];
+  blockers: string[];
+  protectedReason?: string | null;
+  purgeError?: string | null;
+}
+
+/**
+ * What a user of a company switched off by SheikhGo staff reads when the server sends
+ * `tenant_deactivated` without a message. Same text as the API's SubscriptionLoginGate.SwitchedOffMessage.
+ */
+export const TENANT_SWITCHED_OFF_MESSAGE =
+  'This company has been switched off by SheikhGo. Contact SheikhGo support to switch it back on.';
+
 export interface Tenant {
   id: number;
   name: string;
@@ -27,6 +73,15 @@ export interface Tenant {
   subscriptionStatus?: string | null;
   /** Present on /platform/tenants/switchable (SG-11). */
   status?: SwitchableTenantStatus | string | null;
+  /** L5: active tracker licences. */
+  activeLicenceCount?: number;
+  /** L5: licensed units (floored at 1 by billing); null when there is no subscription. */
+  licensedUnits?: number | null;
+  /** L5: billing units in use = max(vehicles, licences). */
+  unitsInUse?: number;
+  /** X1: present on the archived list. */
+  deletionState?: TenantDeletionState | null;
+  purgeError?: string | null;
 }
 
 /** Platform act-as list including suspended/expired/deactivated (SG-11). */
@@ -68,6 +123,7 @@ export interface TenantAdminInfo {
   phone?: string | null;
   isActive: boolean;
   status: string;
+  lastSignInAt?: string | null;
 }
 
 export interface TenantDetail extends Omit<Tenant, 'moduleCodes'> {
@@ -96,6 +152,11 @@ export interface TenantDetail extends Omit<Tenant, 'moduleCodes'> {
   companyPhone?: string | null;
   /** Notes of platform staff. Never shown to the company. */
   internalNotes?: string | null;
+  /** Billing details from TenantBilling — platform staff only. */
+  billingContactName?: string | null;
+  billingEmail?: string | null;
+  billingAddress?: string | null;
+  companyTRN?: string | null;
   /** Company aliases (optional; API may omit — id/name remain canonical). */
   companyId?: number;
   companyName?: string;
@@ -134,13 +195,27 @@ export interface CompanyHierarchyCounts {
   featureCount: number;
 }
 
+/** Optional billing input on the company record. When absent the stored values stay. */
+export interface TenantBillingInput {
+  billingContactName: string | null;
+  billingEmail: string | null;
+  billingAddress: string | null;
+  companyTRN: string | null;
+}
+
 /** The company record (PUT /tenants/{id}/company-record). An empty value clears the field. */
 export interface UpdateTenantCompanyRecordPayload {
   legalName: string | null;
   tradeLicenseNumber: string | null;
   companyPhone: string | null;
   internalNotes: string | null;
+  billing?: TenantBillingInput;
 }
+
+export const COMPANY_BILLING_CONTACT_NAME_MAX = 200;
+export const COMPANY_BILLING_EMAIL_MAX = 200;
+export const COMPANY_BILLING_ADDRESS_MAX = 500;
+export const COMPANY_TRN_MAX = 100;
 
 export interface TenantSlugAvailability {
   slug: string;
@@ -164,13 +239,7 @@ export const COMPANY_INTERNAL_NOTES_MAX = 2000;
 
 export interface UpdateTenantPayload {
   name: string;
-  subscriptionPlan?: string | null;
   moduleCodes?: string[];
-  maxUsers?: number | null;
-  maxVehicles?: number | null;
-  maxDrivers?: number | null;
-  maxBranches?: number | null;
-  maxGpsDevices?: number | null;
 }
 
 export interface UpdateTenantBrandingPayload {
@@ -445,6 +514,22 @@ export interface ProvisionTenantResult {
   adminInvitation: 'Sent' | 'Failed' | 'NotRequested';
 }
 
+/** A published plan available for Add Company, from GET /tenants/published-plans. */
+export interface PublishedPlan {
+  planCode: string;
+  planName: string;
+  currencyCode: string;
+  unitPriceMonthly: number;
+  priceYearly?: number;
+  yearlyDiscountPct: number;
+  minUnits: number;
+  trialDays: number;
+  offerMonthly: boolean;
+  offerYearly: boolean;
+  invoiceLeadDays: number;
+  defaultModuleCodes: string[];
+}
+
 export interface ProvisionTenantRequest {
   name: string;
   slug: string;
@@ -466,6 +551,8 @@ export interface ProvisionTenantRequest {
   status?: string;
   dataRegion?: string;
   planName?: string;
+  /** Plan code from the published plans list. Takes precedence over planName. */
+  planCode?: string;
   maxUsers?: number;
   maxVehicles?: number;
   maxDrivers?: number;
@@ -532,15 +619,23 @@ export function tenantModuleList(tenant: Pick<Tenant, 'moduleCodes'>): string[] 
 }
 
 export function tenantUsageLabel(tenant: Tenant): string {
-  const used = tenant.activeUserCount ?? 0;
-  const max = tenant.maxUsers;
-  return max && max > 0 ? `${used}/${max}` : `${used}`;
+  const used = tenant.unitsInUse ?? tenant.activeVehicleCount ?? 0;
+  const max = tenant.licensedUnits;
+  return max && max > 0 ? `${used} / ${max} units` : `${used} units`;
 }
 
 export function tenantUsagePercent(tenant: Tenant): number {
-  const max = tenant.maxUsers;
+  const max = tenant.licensedUnits;
   if (!max || max <= 0) return 0;
-  return Math.min(100, Math.round(((tenant.activeUserCount ?? 0) / max) * 100));
+  const used = tenant.unitsInUse ?? tenant.activeVehicleCount ?? 0;
+  return Math.min(100, Math.round((used / max) * 100));
+}
+
+export function tenantOverLimit(tenant: Tenant): boolean {
+  const max = tenant.licensedUnits;
+  if (!max || max <= 0) return false;
+  const used = tenant.unitsInUse ?? tenant.activeVehicleCount ?? 0;
+  return used > max;
 }
 
 const SWITCHED_OFF: TenantHealth = { label: 'Switched off', text: '#991B1B', background: '#FEE2E2', dot: '#B91C1C' };
@@ -1080,6 +1175,9 @@ export interface SecurityPolicyDefinition {
   isActive: boolean;
   isSystem: boolean;
 }
+
+export type AuditLevel = 'Always' | 'Errors' | 'Critical';
+export const AUDIT_LEVELS: AuditLevel[] = ['Always', 'Errors', 'Critical'];
 
 export interface UpdateSecurityCompanyPoliciesPayload {
   tenantId?: number | null;

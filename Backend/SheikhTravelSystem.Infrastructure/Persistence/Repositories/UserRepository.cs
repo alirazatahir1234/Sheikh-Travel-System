@@ -1,4 +1,5 @@
 using Dapper;
+using Microsoft.Extensions.Logging;
 using SheikhTravelSystem.Application.Common;
 using SheikhTravelSystem.Application.Common.Exceptions;
 using SheikhTravelSystem.Application.Common.Interfaces;
@@ -8,7 +9,7 @@ using SheikhTravelSystem.Domain.Enums;
 
 namespace SheikhTravelSystem.Infrastructure.Persistence.Repositories;
 
-public sealed class UserRepository(IDbConnectionFactory dbFactory) : IUserRepository
+public sealed class UserRepository(IDbConnectionFactory dbFactory, ILogger<UserRepository> logger) : IUserRepository
 {
     private const string SelectSql = """
         SELECT u.Id, u.FullName, u.Email, u.Phone, u.Role, u.IsActive, u.CreatedAt,
@@ -281,6 +282,22 @@ public sealed class UserRepository(IDbConnectionFactory dbFactory) : IUserReposi
                 cancellationToken: cancellationToken));
     }
 
+    /// <inheritdoc />
+    public async Task<bool> EmailExistsInAnyCompanyAsync(
+        string email,
+        CancellationToken cancellationToken = default)
+    {
+        // Cross-company: matches the global UQ_Users_Email constraint, which covers all rows
+        // including deleted ones. This is intentional — a duplicate email would violate the
+        // constraint regardless of company or deletion state.
+        using var connection = dbFactory.CreateConnection();
+        return await connection.ExecuteScalarAsync<bool>(
+            new CommandDefinition(
+                "SELECT CASE WHEN EXISTS(SELECT 1 FROM Users WHERE Email = @Email) THEN 1 ELSE 0 END",
+                new { Email = email },
+                cancellationToken: cancellationToken));
+    }
+
     public async Task<bool> EmailExistsInTenantAsync(
         string email,
         int tenantId,
@@ -374,12 +391,12 @@ public sealed class UserRepository(IDbConnectionFactory dbFactory) : IUserReposi
                         TenantId, FullName, Email, PasswordHash, Phone, Role, IsActive, CreatedAt, IsDeleted,
                         BranchId, DepartmentId, JobTitle, EmployeeCode, EmployeeType, Status,
                         DefaultWorkspaceKey, DefaultDashboardKey, HomeRoute, TimeZone, Language, Theme, AvatarUrl,
-                        PasswordChangedAt)
+                        PasswordChangedAt, MustChangePassword)
                       VALUES (
                         @TenantId, @FullName, @Email, @PasswordHash, @Phone, @Role, @IsActive, @CreatedAt, 0,
                         @BranchId, @DepartmentId, @JobTitle, @EmployeeCode, @EmployeeType, @Status,
                         @DefaultWorkspaceKey, @DefaultDashboardKey, @HomeRoute, @TimeZone, @Language, @Theme, @AvatarUrl,
-                        @PasswordChangedAt);
+                        @PasswordChangedAt, @MustChangePassword);
                       SELECT SCOPE_IDENTITY();",
                     new
                     {
@@ -404,7 +421,8 @@ public sealed class UserRepository(IDbConnectionFactory dbFactory) : IUserReposi
                         model.TimeZone,
                         model.Language,
                         model.Theme,
-                        model.AvatarUrl
+                        model.AvatarUrl,
+                        model.MustChangePassword
                     },
                     cancellationToken: cancellationToken));
         }
@@ -610,7 +628,8 @@ public sealed class UserRepository(IDbConnectionFactory dbFactory) : IUserReposi
         await connection.ExecuteAsync(
             new CommandDefinition(
                 @"UPDATE Users SET PasswordHash = @Hash, UpdatedAt = @UpdatedAt,
-                  PasswordChangedAt = @PasswordChangedAt, FailedLoginAttempts = 0, LockoutEndUtc = NULL
+                  PasswordChangedAt = @PasswordChangedAt, FailedLoginAttempts = 0, LockoutEndUtc = NULL,
+                  MustChangePassword = 0
                   WHERE Id = @Id",
                 new
                 {
@@ -650,6 +669,28 @@ public sealed class UserRepository(IDbConnectionFactory dbFactory) : IUserReposi
                 },
                 cancellationToken: cancellationToken));
         if (affected == 0) throw new NotFoundException("User", userId);
+    }
+
+    public async Task SetMustChangePasswordAsync(
+        int userId,
+        int tenantId,
+        bool value,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            using var connection = dbFactory.CreateConnection();
+            await connection.ExecuteAsync(
+                new CommandDefinition(
+                    @"UPDATE Users SET MustChangePassword = @Value, UpdatedAt = @Now
+                      WHERE Id = @Id AND TenantId = @TenantId",
+                    new { Value = value, Now = DateTime.UtcNow, Id = userId, TenantId = tenantId },
+                    cancellationToken: cancellationToken));
+        }
+        catch (Microsoft.Data.SqlClient.SqlException ex) when (ex.Number == 207)
+        {
+            logger.LogError(ex, "MustChangePassword column missing — migration has not run yet");
+        }
     }
 
     public async Task<IReadOnlyList<AssignedRoleDto>> GetAssignedRolesAsync(

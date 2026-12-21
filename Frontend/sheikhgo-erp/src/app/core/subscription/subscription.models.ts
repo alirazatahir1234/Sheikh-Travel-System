@@ -581,6 +581,11 @@ export interface InvoiceDocument {
   tenantCode?: string | null;
   billingEmail?: string | null;
   payments: SubscriptionPayment[];
+  /** Billing party from TenantBilling. */
+  legalName?: string | null;
+  companyTRN?: string | null;
+  billingAddress?: string | null;
+  billingContactName?: string | null;
 }
 
 export interface MigrationReviewRow {

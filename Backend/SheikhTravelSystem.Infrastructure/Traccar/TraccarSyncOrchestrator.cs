@@ -529,9 +529,11 @@ public sealed class TraccarSyncOrchestrator(
             var linkedRows = await connection.QueryAsync<(int TraccarDeviceId, int GpsDeviceId, int? VehicleId, DateTime? LastSeenAt)>(
                 new CommandDefinition(
                     """
-                    SELECT TraccarDeviceId, Id AS GpsDeviceId, VehicleId, LastSeenAt
-                    FROM GpsDevices
-                    WHERE TraccarDeviceId IS NOT NULL AND VehicleId IS NOT NULL AND IsDeleted = 0
+                    SELECT d.TraccarDeviceId, d.Id AS GpsDeviceId, d.VehicleId, d.LastSeenAt
+                    FROM GpsDevices d
+                    INNER JOIN Vehicles v ON v.Id = d.VehicleId
+                    INNER JOIN Tenants tn ON tn.Id = v.TenantId AND tn.DeletedAt IS NULL
+                    WHERE d.TraccarDeviceId IS NOT NULL AND d.VehicleId IS NOT NULL AND d.IsDeleted = 0
                     """,
                     cancellationToken: ct));
             var linked = TraccarDeviceLinkResolver.PreferCanonical(

@@ -7,7 +7,7 @@ import { of } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { LookupService } from '../../../core/services/lookup.service';
 import { PlatformService } from '../../../core/services/platform.service';
-import { TenantContextService } from '../../../core/services/tenant-context.service';
+import { CompanySwitchConfirmService } from '../../../core/services/company-switch-confirm.service';
 import { UserService } from '../../../core/services/user.service';
 import { SubscriptionApiService } from '../../../core/subscription/subscription-api.service';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
@@ -52,9 +52,17 @@ describe('TenantDetailComponent', () => {
   let setTenantStatus: jasmine.Spy;
   let resetTenantAdminPassword: jasmine.Spy;
   let canManage: boolean;
+  /** When set, only these permissions are granted (instead of all-or-nothing by `manage`). */
+  let granted: Set<string> | null;
 
-  function setup(company = savedCompany(), lookupOverrides: Partial<LookupService> = {}, manage = true): void {
+  function setup(
+    company = savedCompany(),
+    lookupOverrides: Partial<LookupService> = {},
+    manage = true,
+    permissions?: string[]
+  ): void {
     canManage = manage;
+    granted = permissions ? new Set(permissions) : null;
     updateTenantBranding = jasmine.createSpy('updateTenantBranding').and.returnValue(of(true));
     updateTenant = jasmine.createSpy('updateTenant').and.returnValue(of(true));
     updateTenantCompanyRecord = jasmine.createSpy('updateTenantCompanyRecord').and.returnValue(of(true));
@@ -66,7 +74,7 @@ describe('TenantDetailComponent', () => {
       schemas: [NO_ERRORS_SCHEMA],
       providers: [
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => '7' } } } },
-        { provide: Router, useValue: { navigate: () => Promise.resolve(true) } },
+        { provide: Router, useValue: { navigate: () => Promise.resolve(true), createUrlTree: () => ({}), serializeUrl: () => '/mock' } },
         {
           provide: PlatformService,
           useValue: {
@@ -99,9 +107,9 @@ describe('TenantDetailComponent', () => {
           }
         },
         { provide: UiToastService, useValue: { error: () => undefined, success: () => undefined, warning: () => undefined } },
-        { provide: AuthService, useValue: { hasPermission: () => canManage } },
-        { provide: TenantContextService, useValue: { selectTenantById: () => undefined } },
-        { provide: SubscriptionApiService, useValue: { getTenant: () => of(null) } }
+        { provide: AuthService, useValue: { hasPermission: (p: string) => granted ? granted.has(p) : canManage } },
+        { provide: CompanySwitchConfirmService, useValue: { openIn: () => Promise.resolve() } },
+        { provide: SubscriptionApiService, useValue: { getTenant: () => of(null), getCatalog: () => of(null) } }
       ]
     });
     fixture = TestBed.createComponent(TenantDetailComponent);
@@ -281,6 +289,52 @@ describe('TenantDetailComponent', () => {
     expect(fixture.nativeElement.querySelector('p.cc-muted a.cc-link')?.textContent).toContain('Subscriptions');
   });
 
+  describe('shortcut links (L1)', () => {
+    function linkTexts(): string[] {
+      return (Array.from(fixture.nativeElement.querySelectorAll('a')) as HTMLElement[])
+        .map(a => (a.textContent ?? '').replace(/chevron_right/g, '').replace(/\s+/g, ' ').trim());
+    }
+    const has = (text: string) => linkTexts().some(t => t.includes(text));
+
+    it('hides every shortcut the user cannot open with only Platform.Tenants.View', () => {
+      setup(savedCompany(), {}, false, ['Platform.Tenants.View']);
+
+      for (const text of ['Departments', 'Drivers', 'Vehicles', 'Modules', 'Subscriptions',
+        'View all', 'Manage Users', 'Manage Modules', 'View Audit Logs', 'Export / Billing']) {
+        expect(has(text)).withContext(text).toBeFalse();
+      }
+      expect(linkTexts().filter(t => t === 'Users').length).toBe(0);
+      // Feature Management only needs Tenants.View.
+      expect(has('Features')).toBeTrue();
+      expect(linkTexts().filter(t => t === 'View').length).toBe(1);
+      component.setTab('limits');
+      render();
+      expect(fixture.nativeElement.querySelector('p.cc-muted a.cc-link')).toBeNull();
+    });
+
+    const cases: [string, string[]][] = [
+      ['Platform.Users.View', ['Active Users', 'Manage Users']],
+      ['Platform.Departments.Manage', ['Departments']],
+      ['Driver.View', ['Drivers']],
+      ['Vehicle.View', ['Vehicles']],
+      ['Platform.Tenants.Manage', ['Modules', 'Manage Modules']],
+      ['Platform.Audit.View', ['View all', 'View Audit Logs']],
+      ['Platform.Subscriptions.View', ['Subscriptions', 'Change plan on Subscriptions', 'Export / Billing']]
+    ];
+    for (const [permission, texts] of cases) {
+      it(`shows the ${texts.join(', ')} link(s) once ${permission} is granted`, () => {
+        setup(savedCompany(), {}, false, ['Platform.Tenants.View', permission]);
+        texts.forEach(text => expect(has(text)).withContext(text).toBeTrue());
+      });
+    }
+
+    it('AuditLogs.View alone does not show the Audit Center links (their API needs Audit.View)', () => {
+      setup(savedCompany(), {}, false, ['Platform.Tenants.View', 'Platform.AuditLogs.View']);
+      expect(has('View all')).toBeFalse();
+      expect(has('View Audit Logs')).toBeFalse();
+    });
+  });
+
   it('can still be saved when a company has no licensed device count', () => {
     setup(savedCompany({ maxGpsDevices: 0 }));
 
@@ -340,8 +394,9 @@ describe('TenantDetailComponent', () => {
         companyPhone: '923001234567',
         internalNotes: null
       });
-      expect(updateTenant).toHaveBeenCalledTimes(1);
-      expect(updateTenantBranding).toHaveBeenCalledTimes(1);
+      // M3: only the changed part is sent.
+      expect(updateTenant).not.toHaveBeenCalled();
+      expect(updateTenantBranding).not.toHaveBeenCalled();
     });
 
     // The company can change its own phone under Settings; an unrelated save must not write the
@@ -402,8 +457,9 @@ describe('TenantDetailComponent', () => {
   describe('switching the company off or on', () => {
     it('does not save the on/off state with the rest of the form', () => {
       setup();
+      // M3: an unchanged form sends nothing at all, which is a stronger guarantee.
       component.submit();
-      expect(updateTenant.calls.mostRecent().args[1]).not.toEqual(jasmine.objectContaining({ isActive: jasmine.anything() }));
+      expect(updateTenant).not.toHaveBeenCalled();
       expect(setTenantStatus).not.toHaveBeenCalled();
     });
 

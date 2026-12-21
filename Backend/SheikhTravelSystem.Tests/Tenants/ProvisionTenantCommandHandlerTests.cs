@@ -2,6 +2,7 @@ using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using SheikhTravelSystem.Application.Common;
+using SheikhTravelSystem.Application.Common.Exceptions;
 using SheikhTravelSystem.Application.Common.Interfaces;
 using SheikhTravelSystem.Application.Common.Interfaces.Repositories;
 using SheikhTravelSystem.Application.Features.Subscriptions;
@@ -18,8 +19,8 @@ public class ProvisionTenantCommandHandlerTests
     private readonly Mock<IPlatformScope> _scope = new();
     private readonly Mock<ICurrentUserService> _currentUser = new();
     private readonly Mock<ITenantProvisioningService> _provisioning = new();
-    private readonly Mock<IPlatformRepository> _platform = new();
-    private readonly Mock<ISubscriptionRepository> _subscriptions = new();
+    private readonly Mock<IUserRepository> _users = new();
+    private readonly Mock<IPlatformRepository> _platformRepo = new();
     private readonly Mock<ISubscriptionModuleSync> _moduleSync = new();
     private readonly Mock<ISecurityEngine> _security = new();
     private readonly Mock<IAdminInvitationService> _invitations = new();
@@ -32,13 +33,15 @@ public class ProvisionTenantCommandHandlerTests
         _scope.Setup(s => s.HasPermission(PlatformPermissions.TenantsManage)).Returns(true);
         _currentUser.SetupGet(u => u.UserId).Returns(OperatorUserId);
         _tenants.Setup(t => t.SlugExistsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        _users.Setup(u => u.EmailExistsInAnyCompanyAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
         _provisioning
-            .Setup(p => p.ProvisionAsync(It.IsAny<ProvisionTenantCommand>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()))
-            .Callback<ProvisionTenantCommand, int?, CancellationToken>((command, _, _) => _provisioned = command)
+            .Setup(p => p.ProvisionAsync(
+                It.IsAny<ProvisionTenantCommand>(), It.IsAny<SubscriptionSetup>(),
+                It.IsAny<SubscriptionActor>(), It.IsAny<DateTimeOffset>(),
+                It.IsAny<int?>(), It.IsAny<CancellationToken>()))
+            .Callback<ProvisionTenantCommand, SubscriptionSetup, SubscriptionActor, DateTimeOffset, int?, CancellationToken>(
+                (command, _, _, _, _, _) => _provisioned = command)
             .ReturnsAsync(NewTenantId);
-        _platform
-            .Setup(p => p.GetTenantModuleCodesOrderedAsync(NewTenantId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new List<string> { "GPS" });
         _security
             .Setup(s => s.SetCompanyPoliciesAsync(
                 It.IsAny<int>(), It.IsAny<IReadOnlyDictionary<string, string>>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()))
@@ -47,8 +50,8 @@ public class ProvisionTenantCommandHandlerTests
     }
 
     private ProvisionTenantCommandHandler CreateHandler() => new(
-        _tenants.Object, _scope.Object, _currentUser.Object, _provisioning.Object, _platform.Object,
-        _subscriptions.Object, _moduleSync.Object, _security.Object, _invitations.Object,
+        _tenants.Object, _scope.Object, _currentUser.Object, _provisioning.Object,
+        _users.Object, _platformRepo.Object, _moduleSync.Object, _security.Object, _invitations.Object,
         NullLogger<ProvisionTenantCommandHandler>.Instance);
 
     private static ProvisionTenantCommand ValidCommand() => new()
@@ -117,17 +120,39 @@ public class ProvisionTenantCommandHandlerTests
     }
 
     [Fact]
-    public async Task No_policies_are_written_when_the_slug_is_taken()
+    public async Task No_provisioning_when_the_slug_is_taken()
     {
         _tenants.Setup(t => t.SlugExistsAsync("test-travel", It.IsAny<CancellationToken>())).ReturnsAsync(true);
 
-        var result = await CreateHandler().Handle(ValidCommand(), CancellationToken.None);
+        var act = () => CreateHandler().Handle(ValidCommand(), CancellationToken.None);
 
-        result.Success.Should().BeFalse();
+        var ex = await act.Should().ThrowAsync<ConflictException>();
+        ex.Which.Code.Should().Be("tenant_slug_taken");
         _provisioning.Verify(
-            p => p.ProvisionAsync(It.IsAny<ProvisionTenantCommand>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()),
+            p => p.ProvisionAsync(
+                It.IsAny<ProvisionTenantCommand>(), It.IsAny<SubscriptionSetup>(),
+                It.IsAny<SubscriptionActor>(), It.IsAny<DateTimeOffset>(),
+                It.IsAny<int?>(), It.IsAny<CancellationToken>()),
             Times.Never);
         _security.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task No_provisioning_when_the_admin_email_is_taken()
+    {
+        _users.Setup(u => u.EmailExistsInAnyCompanyAsync("admin@test-travel.example", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+
+        var act = () => CreateHandler().Handle(ValidCommand(), CancellationToken.None);
+
+        var ex = await act.Should().ThrowAsync<ConflictException>();
+        ex.Which.Code.Should().Be("admin_email_taken");
+        _provisioning.Verify(
+            p => p.ProvisionAsync(
+                It.IsAny<ProvisionTenantCommand>(), It.IsAny<SubscriptionSetup>(),
+                It.IsAny<SubscriptionActor>(), It.IsAny<DateTimeOffset>(),
+                It.IsAny<int?>(), It.IsAny<CancellationToken>()),
+            Times.Never);
     }
 
     [Fact]
@@ -186,5 +211,17 @@ public class ProvisionTenantCommandHandlerTests
 
         result.Success.Should().BeTrue();
         result.Data!.AdminInvitation.Should().Be(ProvisionTenantResult.InvitationFailed);
+    }
+
+    [Fact]
+    public async Task Module_sync_failure_after_commit_still_returns_success()
+    {
+        _moduleSync
+            .Setup(m => m.SyncAsync(NewTenantId, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("sync failed"));
+
+        var result = await CreateHandler().Handle(ValidCommand(), CancellationToken.None);
+
+        result.Success.Should().BeTrue();
     }
 }

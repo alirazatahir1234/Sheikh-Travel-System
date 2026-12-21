@@ -62,7 +62,7 @@ public static class SecurityPolicyRegistrySeed
             "ERP absolute session ceiling from login. 0 = disabled.", "480", "Int", 20),
 
         new(SecurityPolicyKeys.AuditLevel, "Audit level", "Audit",
-            "Always | Errors | Critical | Disabled", "Always", "String", 10),
+            "Always | Errors | Critical. Security events are always recorded.", "Always", "String", 10),
         new(SecurityPolicyKeys.AuditLoginEvents, "Audit login events", "Audit",
             "Record login success/failure when audit is enabled.", "true", "Bool", 20),
 

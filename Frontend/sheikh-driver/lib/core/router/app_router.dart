@@ -304,9 +304,17 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/reset-password',
-        builder: (_, state) => ResetPasswordScreen(
-          initialToken: state.uri.queryParameters['token'],
-        ),
+        builder: (_, state) {
+          final extra = state.extra;
+          String? ticket;
+          if (extra is Map<String, dynamic>) {
+            ticket = extra['ticket'] as String?;
+          }
+          return ResetPasswordScreen(
+            initialToken: state.uri.queryParameters['token'],
+            ticket: ticket,
+          );
+        },
       ),
       GoRoute(
         path: '/session-expired',

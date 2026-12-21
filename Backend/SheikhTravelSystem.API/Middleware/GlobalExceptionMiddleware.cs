@@ -63,7 +63,8 @@ public class GlobalExceptionMiddleware(RequestDelegate next, ILogger<GlobalExcep
         context.Response.StatusCode = (int)statusCode;
         context.Response.ContentType = "application/json";
 
-        var response = ApiResponse<object>.FailResponse(message);
+        var conflictCode = (exception as ConflictException)?.Code;
+        var response = ApiResponse<object>.FailResponse(message, code: conflictCode);
         var json = JsonSerializer.Serialize(response, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
         await context.Response.WriteAsync(json);
     }

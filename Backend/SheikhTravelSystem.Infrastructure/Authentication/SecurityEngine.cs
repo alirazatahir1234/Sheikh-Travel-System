@@ -62,6 +62,14 @@ public class SecurityEngine(IDbConnectionFactory dbFactory) : ISecurityEngine
         {
             if (!known.Contains(key)) continue;
             var normalized = value ?? string.Empty;
+
+            // Backstop: refuse disallowed audit levels, normalize allowed ones.
+            if (string.Equals(key, SecurityPolicyKeys.AuditLevel, StringComparison.OrdinalIgnoreCase))
+            {
+                if (!AuditLevels.IsAllowed(normalized))
+                    throw new FluentValidation.ValidationException("Audit level must be Always, Errors or Critical.");
+                normalized = AuditLevels.Normalize(normalized);
+            }
             await connection.ExecuteAsync(new CommandDefinition("""
                 IF EXISTS (SELECT 1 FROM TenantSecurityPolicies WHERE TenantId = @TenantId AND PolicyKey = @PolicyKey)
                     UPDATE TenantSecurityPolicies
@@ -175,7 +183,9 @@ public class SecurityEngine(IDbConnectionFactory dbFactory) : ISecurityEngine
         var level = (auditLevel ?? "Always").Trim();
         return level.ToLowerInvariant() switch
         {
-            "disabled" => false,
+            // "disabled" is no longer accepted by validation; treat any existing row like "critical"
+            // so fail-closed and fail-loud security rows are never dropped.
+            "disabled" => isCritical,
             "critical" => isCritical,
             "errors" => isError || isCritical,
             _ => true // Always

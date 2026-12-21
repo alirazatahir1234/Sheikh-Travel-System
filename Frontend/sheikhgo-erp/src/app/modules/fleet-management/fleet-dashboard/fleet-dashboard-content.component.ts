@@ -23,6 +23,8 @@ import { CriticalAlertsCardComponent } from './widgets/critical-alerts-card.comp
 import { RecentActivitiesCardComponent } from './widgets/recent-activities-card.component';
 import { ActiveAssignmentsTableComponent } from './widgets/active-assignments-table.component';
 import { FleetFabComponent } from './widgets/fleet-fab.component';
+import { formatMoney } from '../../../core/subscription/subscription.util';
+import { DEFAULT_CURRENCY } from '../../../core/models/platform.model';
 
 /**
  * Fleet dashboard content (bento grid only, no shell).
@@ -611,7 +613,7 @@ export class FleetDashboardContentComponent {
 
   private currency(value: number | undefined, fallback: number): string {
     const amount = value != null ? value : fallback;
-    return 'PKR ' + Math.round(amount).toLocaleString();
+    return formatMoney(amount, DEFAULT_CURRENCY);
   }
 
   private eta(endAt?: string | null): string {

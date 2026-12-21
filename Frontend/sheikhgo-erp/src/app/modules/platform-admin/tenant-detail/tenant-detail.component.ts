@@ -1,17 +1,24 @@
 import { Component, OnInit } from '@angular/core';
 import { AbstractControl, FormBuilder, FormControl, ValidationErrors, Validators } from '@angular/forms';
+import { map } from 'rxjs/operators';
 import { ActivatedRoute, Router } from '@angular/router';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
-import { forkJoin, of } from 'rxjs';
+import { forkJoin, Observable, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { AuthService } from '../../../core/services/auth.service';
 import { PlatformService } from '../../../core/services/platform.service';
 import { SubscriptionApiService } from '../../../core/subscription/subscription-api.service';
-import { TenantContextService } from '../../../core/services/tenant-context.service';
+import { PlanCatalog, PlanCard, PlanVersion, SUBSCRIPTION_PERMISSIONS, TenantSubscription } from '../../../core/subscription/subscription.models';
+import { formatMoney, formatDay, CYCLE_LABEL, statusToken } from '../../../core/subscription/subscription.util';
+import { CompanySwitchConfirmService } from '../../../core/services/company-switch-confirm.service';
 import { LookupService } from '../../../core/services/lookup.service';
 import { UserService } from '../../../core/services/user.service';
 import { apiErrorMessage } from '../../../core/utils/api-error.util';
 import {
+  COMPANY_BILLING_ADDRESS_MAX,
+  COMPANY_BILLING_CONTACT_NAME_MAX,
+  COMPANY_BILLING_EMAIL_MAX,
+  COMPANY_TRN_MAX,
   COMPANY_INTERNAL_NOTES_MAX,
   COMPANY_LEGAL_NAME_MAX,
   COMPANY_TRADE_LICENSE_MAX,
@@ -21,8 +28,6 @@ import {
   DEFAULT_TENANT_MODULE_CODES,
   MODULE_ICONS,
   PREMIUM_ALERT_MODULE_CODES,
-  PLAN_DEFINITIONS,
-  TENANT_PLAN_TIERS,
   TenantAdminInfo,
   TenantDetail,
   TenantModuleDefinition,
@@ -33,8 +38,6 @@ import {
   MenuCatalog,
   applyPlanDefaults,
   isValidCompanyPhone,
-  formatCurrency,
-  planYearlyAmount,
   tenantDisplayCode,
   tenantPlanMeta,
   AuditEventListItem,
@@ -90,13 +93,21 @@ export class TenantDetailComponent implements OnInit {
   menuTopLabels: string[] = [];
   recentActivity: AuditEventListItem[] = [];
   adminInfo?: TenantAdminInfo | null;
-  /** Configuration | Domains | Limits — Domains empty until a real domains API exists. */
-  activeTab: 'configuration' | 'domains' | 'limits' = 'configuration';
+  /** Configuration | Limits. */
+  activeTab: 'configuration' | 'limits' = 'configuration';
+  /** M3: per-part save result banner. */
+  saveBanner: string | null = null;
   /** 1 when the company has a subscription (any status but Pending); else license presence drives KPI. */
   subscriptionCount = 0;
+  /** The company's subscription, loaded from the subscription API. */
+  subscription: TenantSubscription | null = null;
+  /** The plan catalog (GET /platform/plans). */
+  catalog: PlanCatalog | null = null;
+  /** The plan version the company is on (from the catalog). */
+  companyPlanVersion: PlanVersion | null = null;
+  /** Module codes the form started with, for dirty-checking (H4). */
+  private moduleBaseline = new Set<string>();
 
-  readonly planTiers = TENANT_PLAN_TIERS;
-  readonly planDefinitions = PLAN_DEFINITIONS;
   readonly moduleIcons = MODULE_ICONS;
   countries: string[] = [];
   currencies: string[] = [];
@@ -119,12 +130,11 @@ export class TenantDetailComponent implements OnInit {
     private lookup: LookupService,
     private toast: UiToastService,
     private auth: AuthService,
-    private tenantContext: TenantContextService,
+    private companySwitchConfirm: CompanySwitchConfirmService,
     private subscriptions: SubscriptionApiService
   ) {
     this.form = this.fb.group({
       name: ['', [Validators.required, Validators.maxLength(200)]],
-      subscriptionPlan: ['Enterprise', Validators.required],
       moduleCodes: new FormControl<string[]>([...DEFAULT_TENANT_MODULE_CODES], atLeastOneModuleValidator()),
       // Limits are shown read-only: they belong to the subscription and are changed on Subscriptions.
       maxUsers: [null as number | null],
@@ -141,11 +151,21 @@ export class TenantDetailComponent implements OnInit {
       legalName: ['', Validators.maxLength(COMPANY_LEGAL_NAME_MAX)],
       tradeLicenseNumber: ['', Validators.maxLength(COMPANY_TRADE_LICENSE_MAX)],
       companyPhone: ['', (control: AbstractControl): ValidationErrors | null => this.companyPhoneError(control.value)],
-      internalNotes: ['', Validators.maxLength(COMPANY_INTERNAL_NOTES_MAX)]
+      internalNotes: ['', Validators.maxLength(COMPANY_INTERNAL_NOTES_MAX)],
+      // Billing details (TenantBilling). Sent only when one of these four changes.
+      billingContactName: ['', Validators.maxLength(COMPANY_BILLING_CONTACT_NAME_MAX)],
+      billingEmail: ['', [Validators.maxLength(COMPANY_BILLING_EMAIL_MAX),
+        (control: AbstractControl): ValidationErrors | null => this.billingEmailError(control.value)]],
+      billingAddress: ['', Validators.maxLength(COMPANY_BILLING_ADDRESS_MAX)],
+      companyTRN: ['', Validators.maxLength(COMPANY_TRN_MAX)]
     });
   }
 
   readonly internalNotesMax = COMPANY_INTERNAL_NOTES_MAX;
+  readonly billingContactNameMax = COMPANY_BILLING_CONTACT_NAME_MAX;
+  readonly billingEmailMax = COMPANY_BILLING_EMAIL_MAX;
+  readonly billingAddressMax = COMPANY_BILLING_ADDRESS_MAX;
+  readonly companyTrnMax = COMPANY_TRN_MAX;
 
   /**
    * Digits only, as the company's own Settings page requires. A number that was already saved in
@@ -156,30 +176,111 @@ export class TenantDetailComponent implements OnInit {
     return String(value ?? '').trim() === (this.tenant?.companyPhone ?? '').trim() ? null : { pattern: true };
   }
 
+  /**
+   * A billing email that was already saved is left alone (the server never validated it at Add Company).
+   * A newly typed value must be a valid address, or blank.
+   */
+  private billingEmailError(value: unknown): ValidationErrors | null {
+    const v = String(value ?? '').trim();
+    if (!v) return null; // blank is fine
+    // Simple email pattern — matches the server's FluentValidation EmailAddress rule.
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return null;
+    // If it's exactly the saved value, let it through (bad email already in DB).
+    return v === (this.tenant?.billingEmail ?? '').trim() ? null : { email: true };
+  }
+
   private companyRecord(source: {
     legalName?: string | null;
     tradeLicenseNumber?: string | null;
     companyPhone?: string | null;
     internalNotes?: string | null;
+    billingContactName?: string | null;
+    billingEmail?: string | null;
+    billingAddress?: string | null;
+    companyTRN?: string | null;
   }): UpdateTenantCompanyRecordPayload {
     const clean = (value: string | null | undefined) => value?.trim() || null;
-    return {
+    const payload: UpdateTenantCompanyRecordPayload = {
       legalName: clean(source.legalName),
       tradeLicenseNumber: clean(source.tradeLicenseNumber),
       companyPhone: clean(source.companyPhone),
       internalNotes: clean(source.internalNotes)
     };
+    // Add billing only when one of the four billing values changed (flat comparison, not nested object).
+    if (this.billingChanged(source)) {
+      payload.billing = {
+        billingContactName: clean(source.billingContactName),
+        billingEmail: clean(source.billingEmail),
+        billingAddress: clean(source.billingAddress),
+        companyTRN: clean(source.companyTRN)
+      };
+    }
+    return payload;
+  }
+
+  /** Compare the four billing values one by one against what was loaded. */
+  private billingChanged(source: {
+    billingContactName?: string | null;
+    billingEmail?: string | null;
+    billingAddress?: string | null;
+    companyTRN?: string | null;
+  }): boolean {
+    const clean = (v: string | null | undefined) => v?.trim() || null;
+    const t = this.tenant;
+    return clean(source.billingContactName) !== clean(t?.billingContactName)
+      || clean(source.billingEmail) !== clean(t?.billingEmail)
+      || clean(source.billingAddress) !== clean(t?.billingAddress)
+      || clean(source.companyTRN) !== clean(t?.companyTRN);
   }
 
   private companyRecordChanged(record: UpdateTenantCompanyRecordPayload): boolean {
     const saved = this.companyRecord(this.tenant ?? {});
-    return (Object.keys(record) as (keyof UpdateTenantCompanyRecordPayload)[])
-      .some(key => record[key] !== saved[key]);
+    // Compare the four base fields.
+    if (record.legalName !== saved.legalName
+      || record.tradeLicenseNumber !== saved.tradeLicenseNumber
+      || record.companyPhone !== saved.companyPhone
+      || record.internalNotes !== saved.internalNotes) return true;
+    // Billing changed is detected by its presence in the payload.
+    return !!record.billing;
   }
 
   /** Route opens with View; mutations require Manage. */
   get canManage(): boolean {
     return this.auth.hasPermission('Platform.Tenants.Manage');
+  }
+
+  // Shortcut links on this page are hidden when the user cannot open the target.
+  // Each mirrors the permission the target needs (its API, not only its route data).
+  // Module Management uses canManage (its API needs Platform.Tenants.Manage); Feature Management needs only Tenants.View.
+
+  /** Users screen: UsersController needs Platform.Users.View. */
+  get canOpenUsers(): boolean {
+    return this.auth.hasPermission('Platform.Users.View');
+  }
+
+  /** Departments screen: route and API need Platform.Departments.Manage. */
+  get canOpenDepartments(): boolean {
+    return this.auth.hasPermission('Platform.Departments.Manage');
+  }
+
+  /** Drivers screen: Driver.View. */
+  get canOpenDrivers(): boolean {
+    return this.auth.hasPermission('Driver.View');
+  }
+
+  /** Vehicles screen: Vehicle.View. */
+  get canOpenVehicles(): boolean {
+    return this.auth.hasPermission('Vehicle.View');
+  }
+
+  /** Audit Center: every PlatformAuditController endpoint needs Platform.Audit.View. */
+  get canOpenAudit(): boolean {
+    return this.auth.hasPermission('Platform.Audit.View');
+  }
+
+  /** Subscriptions screens: Platform.Subscriptions.View. */
+  get canOpenSubscriptions(): boolean {
+    return this.auth.hasPermission(SUBSCRIPTION_PERMISSIONS.view);
   }
 
   /** True opt-in TenantFeatures only (GPS add-ons etc.) — never module-legacy duplicates. */
@@ -207,19 +308,9 @@ export class TenantDetailComponent implements OnInit {
     return this.addonFeatures.filter(f => f.isEnabled).length;
   }
 
-  get kpiEmployees(): number | null {
-    if (!this.userSummary && !this.tenant) return null;
-    return this.userSummary?.totalUsers ?? this.tenant?.activeUserCount ?? 0;
-  }
-
   get kpiDepartments(): number | null {
     if (!this.tenant && !this.userSummary) return null;
     return this.tenant?.departmentCount ?? this.userSummary?.departmentCount ?? 0;
-  }
-
-  get kpiUsers(): number | null {
-    if (!this.userSummary && !this.tenant) return null;
-    return this.userSummary?.totalUsers ?? this.tenant?.activeUserCount ?? 0;
   }
 
   get kpiDrivers(): number | null {
@@ -261,7 +352,12 @@ export class TenantDetailComponent implements OnInit {
   }
 
   isModuleLocked(code: string): boolean {
-    return this.isCoreModule(code) || (this.isAlertChild(code) && !this.isModuleSelected('ALERTS'));
+    if (this.isCoreModule(code)) return true;
+    if (this.isAlertChild(code) && !this.isModuleSelected('ALERTS')) return true;
+    if (this.isModulePlanLocked(code)) return true;
+    // ALERTS is locked when an alert add-on child is on (unticking would cascade-remove it, server refuses).
+    if ((code || '').toUpperCase() === 'ALERTS' && this.isAlertsLockedByAddOn()) return true;
+    return false;
   }
 
   get kpiFeatures(): number | null {
@@ -275,18 +371,7 @@ export class TenantDetailComponent implements OnInit {
     return this.license ? 1 : 0;
   }
 
-  /** No dedicated integrations API — show 0 until one exists (never invent). */
-  get kpiIntegrations(): number | null {
-    if (this.loading) return null;
-    return 0;
-  }
-
-  /** UI label: Starter plan shown as Basic to match configuration mock. */
-  planUiLabel(planName: string): string {
-    return planName === 'Starter' ? 'Basic' : planName;
-  }
-
-  setTab(tab: 'configuration' | 'domains' | 'limits'): void {
+  setTab(tab: 'configuration' | 'limits'): void {
     this.activeTab = tab;
   }
 
@@ -322,8 +407,6 @@ export class TenantDetailComponent implements OnInit {
       return;
     }
 
-    this.tenantContext.selectTenantById(this.tenantId);
-
     forkJoin({
       tenant: this.platform.getTenantById(this.tenantId),
       modules: this.platform.getModules(),
@@ -352,7 +435,10 @@ export class TenantDetailComponent implements OnInit {
         })
       ),
       subscription: this.subscriptions.getTenant(this.tenantId).pipe(
-        catchError(() => of(null))
+        catchError(() => of(null as TenantSubscription | null))
+      ),
+      catalog: this.subscriptions.getCatalog().pipe(
+        catchError(() => of(null as PlanCatalog | null))
       ),
       countries: this.lookup.getCountryNames(),
       countryCurrencies: this.lookup.getCountryCurrencies(),
@@ -360,7 +446,7 @@ export class TenantDetailComponent implements OnInit {
       currencies: this.lookup.getCurrencyCodes(),
       timezones: this.lookup.getTimezoneIds()
     }).subscribe({
-      next: ({ tenant, modules, features, license, userSummary, roles, permissions, menuCatalog, recentActivity, subscription, countries, countryCurrencies, countryTimeZones, currencies, timezones }) => {
+      next: ({ tenant, modules, features, license, userSummary, roles, permissions, menuCatalog, recentActivity, subscription, catalog, countries, countryCurrencies, countryTimeZones, currencies, timezones }) => {
         this.countries = countries;
         this.countryCurrencies = countryCurrencies;
         this.countryTimeZones = countryTimeZones;
@@ -371,7 +457,10 @@ export class TenantDetailComponent implements OnInit {
         this.userSummary = userSummary;
         this.companyRoles = roles ?? [];
         this.recentActivity = recentActivity ?? [];
+        this.subscription = subscription;
+        this.catalog = catalog;
         this.subscriptionCount = subscription && subscription.status !== 'Pending' ? 1 : 0;
+        this.resolvePlanVersion();
         this.permissionCatalogCount = permissions?.length ?? 0;
         this.permissionCategories = [...new Set(
           (permissions ?? [])
@@ -403,10 +492,11 @@ export class TenantDetailComponent implements OnInit {
     const country = tenant.country ?? DEFAULT_COUNTRY;
     this.form.patchValue({
       name: tenant.name,
-      subscriptionPlan: tenant.subscriptionPlan ?? 'Enterprise',
       moduleCodes: (() => {
-        const codes = tenant.moduleCodes?.length ? [...tenant.moduleCodes] : [...DEFAULT_TENANT_MODULE_CODES];
-        return this.withAlwaysOn(codes);
+        if (tenant.moduleCodes?.length) return this.withAlwaysOn([...tenant.moduleCodes]);
+        // A company with no module rows starts from the plan version modules, not the hardcoded defaults.
+        if (this.companyPlanVersion) return this.withAlwaysOn([...this.companyPlanVersion.modules]);
+        return this.withAlwaysOn([...DEFAULT_TENANT_MODULE_CODES]);
       })(),
       maxUsers: tenant.maxUsers ?? null,
       maxVehicles: tenant.maxVehicles ?? null,
@@ -421,13 +511,19 @@ export class TenantDetailComponent implements OnInit {
       legalName: tenant.legalName ?? '',
       tradeLicenseNumber: tenant.tradeLicenseNumber ?? '',
       companyPhone: tenant.companyPhone ?? '',
-      internalNotes: tenant.internalNotes ?? ''
+      internalNotes: tenant.internalNotes ?? '',
+      billingContactName: tenant.billingContactName ?? '',
+      billingEmail: tenant.billingEmail ?? '',
+      billingAddress: tenant.billingAddress ?? '',
+      companyTRN: tenant.companyTRN ?? ''
     });
     if (this.canManage) {
       this.form.enable({ emitEvent: false });
     } else {
       this.form.disable({ emitEvent: false });
     }
+    this.form.markAsPristine();
+    this.takeModuleBaseline();
     this.loading = false;
   }
 
@@ -539,6 +635,24 @@ export class TenantDetailComponent implements OnInit {
     return map[key] || 'extension';
   }
 
+  /** Whether any of the five branding fields changed from what was loaded. */
+  private brandingChanged(): boolean {
+    const v = this.form.getRawValue();
+    const t = this.tenant;
+    if (!t) return true;
+    return (v.website?.trim() || null) !== (t.website?.trim() || null)
+      || (v.supportEmail?.trim() || null) !== (t.supportEmail?.trim() || null)
+      || (v.country || null) !== (t.country || null)
+      || (v.currencyCode?.trim()?.toUpperCase() || null) !== (t.currencyCode?.trim()?.toUpperCase() || null)
+      || (v.timeZone || null) !== (t.timeZone || null);
+  }
+
+  /** Whether the tenant name changed from what was loaded. */
+  private nameChanged(): boolean {
+    const v = this.form.getRawValue();
+    return (v.name?.trim() ?? '') !== (this.tenant?.name ?? '');
+  }
+
   submit(): void {
     if (!this.canManage) {
       this.toast.error('You do not have permission to update companies.');
@@ -550,49 +664,130 @@ export class TenantDetailComponent implements OnInit {
       return;
     }
     if (this.saving) return;
+    this.saveBanner = null;
 
     const v = this.form.getRawValue();
     const record = this.companyRecord(v);
-    this.saving = true;
+    const recordChanged = this.companyRecordChanged(record);
+    const nameOrModulesChanged = this.nameChanged() || this.moduleCodesChanged;
+    const brandingDirty = this.brandingChanged();
 
-    forkJoin({
-      // Sent only when it was changed, so saving another field never writes over the phone
-      // number the company may have changed itself in the meantime.
-      record: this.companyRecordChanged(record)
-        ? this.platform.updateTenantCompanyRecord(this.tenantId, record)
-        : of(true),
-      tenant: this.platform.updateTenant(this.tenantId, {
-        name: v.name!.trim(),
-        subscriptionPlan: v.subscriptionPlan,
-        moduleCodes: v.moduleCodes ?? [],
-        maxUsers: v.maxUsers,
-        maxVehicles: v.maxVehicles,
-        maxDrivers: v.maxDrivers,
-        maxBranches: v.maxBranches,
-        maxGpsDevices: v.maxGpsDevices
-      }),
-      branding: this.platform.updateTenantBranding(this.tenantId, {
+    if (!recordChanged && !nameOrModulesChanged && !brandingDirty) {
+      this.toast.warning('No changes to save.');
+      return;
+    }
+
+    this.saving = true;
+    const id = this.tenantId;
+
+    const calls: Record<string, Observable<{ part: string; ok: boolean; message?: string }>> = {};
+
+    if (recordChanged) {
+      calls['record'] = this.platform.updateTenantCompanyRecord(id, record).pipe(
+        map(() => ({ part: 'Company record', ok: true as boolean })),
+        catchError((err: unknown) => of({ part: 'Company record', ok: false as boolean, message: apiErrorMessage(err, 'Not saved.') }))
+      );
+    }
+
+    if (nameOrModulesChanged) {
+      const payload: { name: string; moduleCodes?: string[] } = { name: v.name!.trim() };
+      if (this.moduleCodesChanged) payload.moduleCodes = v.moduleCodes ?? [];
+      calls['tenant'] = this.platform.updateTenant(id, payload).pipe(
+        map(() => ({ part: 'Name and modules', ok: true as boolean })),
+        catchError((err: unknown) => of({ part: 'Name and modules', ok: false as boolean, message: apiErrorMessage(err, 'Not saved.') }))
+      );
+    }
+
+    if (brandingDirty) {
+      calls['branding'] = this.platform.updateTenantBranding(id, {
         website: v.website?.trim() || null,
         supportEmail: v.supportEmail?.trim() || null,
         country: v.country || null,
         currencyCode: v.currencyCode?.trim()?.toUpperCase() || null,
         timeZone: v.timeZone || null
-      })
-    }).subscribe({
-      next: () => {
+      }).pipe(
+        map(() => ({ part: 'Contact & locale', ok: true as boolean })),
+        catchError((err: unknown) => of({ part: 'Contact & locale', ok: false as boolean, message: apiErrorMessage(err, 'Not saved.') }))
+      );
+    }
+
+    forkJoin(calls).subscribe({
+      next: (results) => {
         this.saving = false;
-        this.toast.success('Company updated.');
-        this.reset();
-      },
-      error: (err: unknown) => {
-        this.saving = false;
-        this.toast.error(apiErrorMessage(err, 'Save failed.'));
+        const parts = Object.values(results);
+        const saved = parts.filter(p => p.ok);
+        const failed = parts.filter(p => !p.ok);
+
+        if (failed.length === 0) {
+          this.toast.success('Company updated.');
+          this.saveBanner = null;
+          this.reset();
+        } else {
+          const lines: string[] = [];
+          if (saved.length) lines.push(`Saved: ${saved.map(p => p.part).join(', ')}.`);
+          lines.push(`Not saved: ${failed.map(p => `${p.part} — ${p.message}`).join('; ')}`);
+          this.saveBanner = lines.join(' ');
+          if (saved.length) {
+            // Reload, then put the failed parts' typed values back.
+            const failedValues = this.captureFailedValues(failed, v);
+            this.reloadAndRestore(failedValues);
+          }
+        }
       }
     });
   }
 
-  planDef(planName: string) {
-    return this.planDefinitions[planName] ?? this.planDefinitions['Enterprise'];
+  /** Capture the typed values for the parts that failed so we can restore them after reload. */
+  private captureFailedValues(
+    failed: { part: string }[],
+    v: ReturnType<typeof this.form.getRawValue>
+  ): Partial<ReturnType<typeof this.form.getRawValue>> {
+    const result: Record<string, unknown> = {};
+    const failedParts = new Set(failed.map(f => f.part));
+    if (failedParts.has('Company record')) {
+      result['legalName'] = v.legalName;
+      result['tradeLicenseNumber'] = v.tradeLicenseNumber;
+      result['companyPhone'] = v.companyPhone;
+      result['internalNotes'] = v.internalNotes;
+      result['billingContactName'] = v.billingContactName;
+      result['billingEmail'] = v.billingEmail;
+      result['billingAddress'] = v.billingAddress;
+      result['companyTRN'] = v.companyTRN;
+    }
+    if (failedParts.has('Name and modules')) {
+      result['name'] = v.name;
+      result['moduleCodes'] = v.moduleCodes;
+    }
+    if (failedParts.has('Contact & locale')) {
+      result['website'] = v.website;
+      result['supportEmail'] = v.supportEmail;
+      result['country'] = v.country;
+      result['currencyCode'] = v.currencyCode;
+      result['timeZone'] = v.timeZone;
+    }
+    return result as Partial<ReturnType<typeof this.form.getRawValue>>;
+  }
+
+  /** Reload the tenant, then patch back the failed values and mark them dirty. */
+  private reloadAndRestore(failedValues: Record<string, unknown>): void {
+    if (!this.tenantId) return;
+    this.loading = true;
+    this.platform.getTenantById(this.tenantId).subscribe({
+      next: tenant => {
+        this.initForm(tenant, this.modules);
+        // Put the typed values back into the failed controls and mark them dirty.
+        const keys = Object.keys(failedValues) as (keyof typeof failedValues)[];
+        for (const key of keys) {
+          const control = (this.form.controls as Record<string, AbstractControl>)[key];
+          if (control) {
+            control.setValue(failedValues[key]);
+            control.markAsDirty();
+          }
+        }
+        this.loading = false;
+      },
+      error: () => { this.loading = false; }
+    });
   }
 
   get filteredCountries(): string[] {
@@ -635,29 +830,57 @@ export class TenantDetailComponent implements OnInit {
     }
   }
 
-  /** Live monthly price for the plan + licensed vehicles currently in the form. */
-  get yearlyPriceLabel(): string {
-    const plan = this.form.controls.subscriptionPlan.value;
-    const devices = this.form.controls.maxGpsDevices.value;
-    const def = applyPlanDefaults(plan ?? 'Enterprise');
-    const count = Math.max(1, Math.floor(devices ?? 1));
-    const monthly = def.monthlyPricePerVehicleUsd * count + def.platformFeeMonthlyUsd;
-    const yearly = planYearlyAmount(plan, count);
-    return `${formatCurrency(def.monthlyPricePerVehicleUsd, 'USD')}/veh × ${count}`
-      + (def.platformFeeMonthlyUsd ? ` + ${formatCurrency(def.platformFeeMonthlyUsd, 'USD')} fee` : '')
-      + ` = ${formatCurrency(monthly, 'USD')}/mo`
-      + ` · annual ${formatCurrency(yearly, 'USD')} (15% off)`;
+  /** Real subscription price from the loaded TenantSubscription, using shared helpers. */
+  get priceLine(): string | null {
+    const sub = this.subscription;
+    if (!sub?.plan) return null;
+    const p = sub.plan;
+    const d = sub.dates;
+    const parts: string[] = [];
+    // Amount and cycle
+    parts.push(formatMoney(p.recurringAmount, p.currencyCode) + ' / ' + (CYCLE_LABEL[p.billingCycle] ?? p.billingCycle));
+    // Vehicles or flat
+    if (p.pricingModel === 'PerUnit' && p.licensedUnits) {
+      parts.push(`for ${p.licensedUnits} vehicles`);
+    } else if (p.pricingModel === 'Flat') {
+      parts.push('flat price');
+    }
+    // Plan name + version
+    parts.push(`${p.planName ?? ''} v${p.planVersion ?? ''}`.trim());
+    // Date / status
+    const st = (sub.status ?? '').trim();
+    const terminal = ['Pending', 'Cancelled', 'Expired', 'Terminated'];
+    if (terminal.includes(st)) {
+      parts.push(statusToken(st).label);
+    } else if (st === 'Trial' && d?.trialEndsOn) {
+      parts.push(`after the trial (trial ends ${formatDay(d.trialEndsOn, true)})`);
+    } else if (d?.renewsOn) {
+      parts.push(`renews ${formatDay(d.renewsOn, true)}`);
+    } else if (d?.expiresOn) {
+      parts.push(`ends ${formatDay(d.expiresOn, true)}, does not renew`);
+    }
+    return parts.join(' · ');
   }
 
   applyPlan(planName: string): void {
     if (!this.canManage) return;
-    const def = applyPlanDefaults(planName);
-    const premiumOptIns = (this.form.controls.moduleCodes.value ?? []).filter(c => this.isPremiumModule(c));
-    this.form.patchValue({
-      moduleCodes: this.withAlwaysOn([...new Set([...def.moduleCodes, ...premiumOptIns])])
-    });
-    this.form.markAsDirty();
-    this.toast.success(`${planName} plan module defaults applied.`);
+    if (this.companyPlanVersion) {
+      // Use the real plan version modules. Keep locked modules the company already has.
+      const versionModules = [...this.companyPlanVersion.modules];
+      const locked = (this.form.controls.moduleCodes.value ?? []).filter(c => this.isModulePlanLocked(c));
+      this.form.patchValue({
+        moduleCodes: this.withAlwaysOn([...new Set([...versionModules, ...locked])])
+      });
+    } else {
+      // Fallback to hardcoded definitions.
+      const def = applyPlanDefaults(planName);
+      const premiumOptIns = (this.form.controls.moduleCodes.value ?? []).filter(c => this.isPremiumModule(c));
+      this.form.patchValue({
+        moduleCodes: this.withAlwaysOn([...new Set([...def.moduleCodes, ...premiumOptIns])])
+      });
+    }
+    this.form.controls.moduleCodes.markAsDirty();
+    this.toast.success(`Plan module defaults applied.`);
   }
 
   // ── Switch the company off / on ─────────────────────────────────────────────────────────
@@ -803,5 +1026,142 @@ export class TenantDetailComponent implements OnInit {
 
   cancel(): void {
     void this.router.navigate(['/platform/tenants']);
+  }
+
+  // ── L3: Plan cards from real catalog ────────────────────────────────────────────────────────
+
+  /** The plan name shown for this company (from subscription or stored field). */
+  get activePlanName(): string {
+    return this.subscription?.plan?.planName ?? this.tenant?.subscriptionPlan ?? '';
+  }
+
+  /** The planCode of the company's active subscription, if any. */
+  private get activePlanCode(): string | null {
+    return this.subscription?.plan?.planCode ?? null;
+  }
+
+  /** Published plan cards from the catalog, plus a fallback card for an archived/missing plan. */
+  get planCards(): { name: string; description: string; active: boolean; archived: boolean }[] {
+    const cards: { name: string; description: string; active: boolean; archived: boolean }[] = [];
+    const activeName = this.activePlanName;
+    const activeCode = this.activePlanCode;
+    let activeFound = false;
+
+    if (this.catalog) {
+      for (const plan of this.catalog.plans) {
+        if (!plan.current) continue; // only published plans
+        const isActive = activeCode ? plan.planCode === activeCode : plan.planName === activeName;
+        if (isActive) activeFound = true;
+        cards.push({
+          name: plan.planName ?? plan.planCode,
+          description: plan.description ?? '',
+          active: isActive,
+          archived: false
+        });
+      }
+    }
+
+    // If the company's plan is not among published cards, add a read-only card for it.
+    if (!activeFound && activeName) {
+      cards.push({
+        name: activeName,
+        description: 'This plan is no longer published',
+        active: true,
+        archived: true
+      });
+    }
+
+    return cards;
+  }
+
+  // ── H4: Module plan lock + real plan defaults ──────────────────────────────────────────────
+
+  /** Find the plan version the company is on from the catalog. */
+  private resolvePlanVersion(): void {
+    this.companyPlanVersion = null;
+    if (!this.catalog || !this.subscription) return;
+    const planCode = this.subscription.plan?.planCode;
+    const versionId = this.subscription.plan?.planVersionId;
+    if (!planCode) return;
+    const card = this.catalog.plans.find(p => p.planCode === planCode);
+    if (!card) return;
+    const all = [card.current, ...card.olderVersions].filter((v): v is PlanVersion => !!v);
+    this.companyPlanVersion = all.find(v => v.id === versionId)
+      ?? all.find(v => v.version === this.subscription!.plan?.planVersion)
+      ?? card.current
+      ?? null;
+  }
+
+  /** Module codes that the catalog says are assignable by the server. */
+  private get catalogModuleOptions(): Set<string> {
+    if (!this.catalog) return new Set();
+    return new Set(this.catalog.moduleOptions.map(m => m.code.toUpperCase()));
+  }
+
+  /** Whether a module is outside the plan and should be locked on Edit. */
+  isModulePlanLocked(code: string): boolean {
+    const upper = (code || '').toUpperCase();
+    if (!this.companyPlanVersion) return false; // no version → server guard only
+    const options = this.catalogModuleOptions;
+    if (!options.has(upper)) return false; // not in assignable list → keep today's behaviour
+    const planModules = new Set(this.companyPlanVersion.modules.map(m => m.toUpperCase()));
+    return !planModules.has(upper);
+  }
+
+  /** Badge text for a plan-locked module. */
+  modulePlanBadge(code: string): string | null {
+    if (!this.isModulePlanLocked(code)) return null;
+    if (!this.companyPlanVersion) return null;
+    const addOns = new Set(this.companyPlanVersion.addOnModules.map(m => m.toUpperCase()));
+    return addOns.has((code || '').toUpperCase()) ? 'Add-on' : 'Not in plan';
+  }
+
+  /** Whether ALERTS is locked because an alert add-on child is on. */
+  isAlertsLockedByAddOn(): boolean {
+    if (!this.companyPlanVersion) return false;
+    const addOns = new Set(this.companyPlanVersion.addOnModules.map(m => m.toUpperCase()));
+    const selected = new Set((this.form.controls.moduleCodes.value ?? []).map(c => c.toUpperCase()));
+    return [...addOns].some(c => c.startsWith('ALERT_') && selected.has(c));
+  }
+
+  /** Whether the module codes have changed from what was loaded. */
+  get moduleCodesChanged(): boolean {
+    const current = new Set((this.form.controls.moduleCodes.value ?? []).map(c => c.toUpperCase()));
+    if (current.size !== this.moduleBaseline.size) return true;
+    for (const c of current) {
+      if (!this.moduleBaseline.has(c)) return true;
+    }
+    return false;
+  }
+
+  private takeModuleBaseline(): void {
+    this.moduleBaseline = new Set(
+      (this.form.controls.moduleCodes.value ?? []).map(c => c.toUpperCase())
+    );
+  }
+
+  // --- M4: shortcut links ask before switching the global company ---
+
+  /** Build an absolute URL for an anchor's href so Ctrl/Cmd/middle-click still opens a new tab. */
+  shortcutHref(commands: any[], extras?: Record<string, string | number>): string {
+    const tree = this.router.createUrlTree(commands, {
+      queryParams: { tenantId: this.tenantId, ...extras }
+    });
+    return this.router.serializeUrl(tree);
+  }
+
+  /**
+   * Handle a plain left-click on a shortcut link: ask the user before switching the header company.
+   * Ctrl, Cmd and middle-click fall through to the browser's normal new-tab behaviour.
+   */
+  navigateShortcut(event: MouseEvent, commands: any[], extras?: Record<string, string | number>): void {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0) return;
+    event.preventDefault();
+    if (!this.tenantId || !this.tenant) return;
+    void this.companySwitchConfirm.openIn(
+      { id: this.tenantId, name: this.tenant.name },
+      commands,
+      extras
+    );
   }
 }

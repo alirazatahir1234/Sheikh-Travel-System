@@ -98,6 +98,7 @@ public class GpsOfflineDetectionHostedService(
                 FROM VehicleCurrentLocation vcl
                 INNER JOIN Vehicles v ON v.Id = vcl.VehicleId AND v.IsDeleted = 0
                 AND v.Status <> 5
+                INNER JOIN Tenants tn ON tn.Id = v.TenantId AND tn.DeletedAt IS NULL
                 LEFT JOIN GpsDevices d ON d.Id = v.GpsDeviceId AND d.IsDeleted = 0
                 LEFT JOIN TrackerModels m ON m.Id = d.TrackerModelId
                 LEFT JOIN TrackerBrands b ON b.Id = m.TrackerBrandId

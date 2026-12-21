@@ -2,6 +2,7 @@ using Dapper;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using SheikhTravelSystem.Application.Common.Interfaces;
 using SheikhTravelSystem.Application.Features.Subscriptions;
 using SheikhTravelSystem.Application.Features.Subscriptions.Rules;
 using SheikhTravelSystem.Infrastructure.Persistence.Migrations;
@@ -138,14 +139,29 @@ public class SubscriptionAnnualPriceLiveSqlTests(TravelNexusLiveDbFixture fixtur
     {
         using var scope = Scope();
         var repo = Repo(scope);
+        var dbFactory = scope.ServiceProvider.GetRequiredService<IDbConnectionFactory>();
         var code = $"R{Guid.NewGuid():N}"[..12].ToUpperInvariant();
         var versionId = await repo.CreatePlanAsync(code, "Restore test", null, FlatYearly(17_000m), Admin);
         await repo.PublishVersionAsync(versionId, Admin);
 
-        await repo.SetPlanArchivedAsync(code, archived: true);
+        // Archive: open connection/tx as the handler now does.
+        using (var conn = dbFactory.CreateConnection())
+        {
+            conn.Open();
+            using var tx = conn.BeginTransaction();
+            await repo.SetPlanArchivedAsync(conn, tx, code, archived: true);
+            tx.Commit();
+        }
         (await repo.GetPublishedPlanVersionAsync(code, "PKR")).Should().BeNull();
 
-        await repo.SetPlanArchivedAsync(code, archived: false);
+        // Restore
+        using (var conn = dbFactory.CreateConnection())
+        {
+            conn.Open();
+            using var tx = conn.BeginTransaction();
+            await repo.SetPlanArchivedAsync(conn, tx, code, archived: false);
+            tx.Commit();
+        }
         (await repo.GetPublishedPlanVersionAsync(code, "PKR"))!.Id.Should().Be(versionId);
         (await repo.GetPlanVersionAsync(versionId))!.PriceYearly.Should().Be(17_000m);
     }

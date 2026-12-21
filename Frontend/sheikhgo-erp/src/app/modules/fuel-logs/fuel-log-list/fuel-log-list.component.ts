@@ -14,6 +14,8 @@ import { exportDocumentTitle } from '../../../core/constants/app-brand';
 import { FuelLog, FuelType, FuelTypeLabels } from '../../../core/models/fuel-log.model';
 import { Vehicle } from '../../../core/models/vehicle.model';
 import { Driver } from '../../../core/models/driver.model';
+import { currencyLabel } from '../../../core/utils/currency-label';
+import { DEFAULT_CURRENCY } from '../../../core/models/platform.model';
 import { StatTile } from '../../../shared/ui/ui.types';
 import { ConfirmDialogComponent, ConfirmDialogData } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 
@@ -129,9 +131,9 @@ export class FuelLogListComponent implements OnInit {
   private initStatsPlaceholder(): void {
     this.stats = [
       { key: 'liters', label: 'Total liters', value: '—', icon: 'opacity', color: 'teal' },
-      { key: 'expense', label: 'Total expense', value: '—', icon: 'payments', color: 'amber', prefix: 'PKR ' },
+      { key: 'expense', label: 'Total expense', value: '—', icon: 'payments', color: 'amber', prefix: currencyLabel(DEFAULT_CURRENCY) + ' ' },
       { key: 'avgday', label: 'Avg / day', value: '—', icon: 'speed', color: 'blue', suffix: ' L' },
-      { key: 'price', label: 'Avg price/L', value: '—', icon: 'local_gas_station', color: 'green', prefix: 'PKR ' }
+      { key: 'price', label: 'Avg price/L', value: '—', icon: 'local_gas_station', color: 'green', prefix: currencyLabel(DEFAULT_CURRENCY) + ' ' }
     ];
   }
 
@@ -239,7 +241,7 @@ export class FuelLogListComponent implements OnInit {
         key: 'expense',
         label: 'Total expense',
         value: this.formatNumber(this.totalCost),
-        prefix: 'PKR ',
+        prefix: currencyLabel(DEFAULT_CURRENCY) + ' ',
         icon: 'payments',
         color: 'amber',
         trend:
@@ -264,7 +266,7 @@ export class FuelLogListComponent implements OnInit {
         key: 'price',
         label: 'Avg price/L',
         value: this.formatNumber(this.avgPricePerLiter, '1.2-2'),
-        prefix: 'PKR ',
+        prefix: currencyLabel(DEFAULT_CURRENCY) + ' ',
         icon: 'local_gas_station',
         color: 'green',
         trendDetail: 'blended rate',
@@ -367,7 +369,7 @@ export class FuelLogListComponent implements OnInit {
       .map(l => ({
         id: l.id,
         title: `${this.formatNumber(l.liters, '1.1-1')} L · ${this.fuelTypeLabel(l.fuelType)}`,
-        subtitle: `${l.vehicleName} · PKR ${this.formatNumber(l.totalCost)}`,
+        subtitle: `${l.vehicleName} · ${currencyLabel(DEFAULT_CURRENCY)} ${this.formatNumber(l.totalCost)}`,
         date: l.fuelDate,
         icon: 'local_gas_station'
       }));
@@ -599,7 +601,7 @@ export class FuelLogListComponent implements OnInit {
     this.exportService.exportPdf(this.dataSource.filteredData, this.getColumns(), {
       filename: 'fuel-logs',
       title: exportDocumentTitle('Fuel Analytics'),
-      subtitle: `Total: ${this.formatNumber(this.totalLiters, '1.1-1')} L | PKR ${this.formatNumber(this.totalCost)}`
+      subtitle: `Total: ${this.formatNumber(this.totalLiters, '1.1-1')} L | ${currencyLabel(DEFAULT_CURRENCY)} ${this.formatNumber(this.totalCost)}`
     });
   }
 
@@ -611,7 +613,7 @@ export class FuelLogListComponent implements OnInit {
       { header: 'Fuel Type', accessor: (l: FuelLog) => this.fuelTypeLabel(l.fuelType), excelWidth: 12, pdfWeight: 0.8 },
       { header: 'Liters', accessor: (l: FuelLog) => l.liters, align: 'right', excelWidth: 10, pdfWeight: 0.8 },
       { header: 'Price/L', accessor: (l: FuelLog) => l.pricePerLiter, align: 'right', excelWidth: 10, pdfWeight: 0.8 },
-      { header: 'Total (PKR)', accessor: (l: FuelLog) => l.totalCost, align: 'right', excelWidth: 12, pdfWeight: 1 },
+      { header: `Total (${currencyLabel(DEFAULT_CURRENCY)})`, accessor: (l: FuelLog) => l.totalCost, align: 'right', excelWidth: 12, pdfWeight: 1 },
       { header: 'Odometer', accessor: (l: FuelLog) => l.odometerReading, align: 'right', excelWidth: 12, pdfWeight: 0.9 },
       { header: 'Station', accessor: (l: FuelLog) => l.station ?? '—', excelWidth: 18, pdfWeight: 1.2 }
     ];

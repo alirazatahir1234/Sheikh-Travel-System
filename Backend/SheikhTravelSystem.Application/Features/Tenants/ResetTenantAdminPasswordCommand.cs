@@ -64,6 +64,12 @@ public class ResetTenantAdminPasswordCommandHandler(
     {
         platformScope.EnsureTenantAccess(request.TenantId);
 
+        // Guard: an archived company must be restored first (409).
+        var archiveCheck = await platformRepository.GetTenantArchiveCheckAsync(request.TenantId, cancellationToken)
+            ?? throw new NotFoundException("Tenant", request.TenantId);
+        if (archiveCheck.DeletedAt is not null)
+            throw new ConflictException("Restore the company first.", "company_archived");
+
         var company = await platformRepository.GetTenantDetailRowAsync(request.TenantId, cancellationToken)
             ?? throw new NotFoundException("Tenant", request.TenantId);
         var admin = await platformRepository.GetTenantAdminInfoAsync(request.TenantId, cancellationToken);
@@ -92,6 +98,7 @@ public class ResetTenantAdminPasswordCommandHandler(
         {
             temporaryPassword = TemporaryPasswordGenerator.Generate();
             await ReplacePasswordAsync(admin.Id, request.TenantId, temporaryPassword, cancellationToken);
+            await userRepository.SetMustChangePasswordAsync(admin.Id, request.TenantId, true, cancellationToken);
         }
 
         await auditEngine.RecordAsync(new AuditEventWrite(
@@ -103,6 +110,7 @@ public class ResetTenantAdminPasswordCommandHandler(
             Message: request.Mode == TenantAdminPasswordResetMode.Link
                 ? "Administrator password reset by SheikhGo staff: link emailed, sessions ended"
                 : "Administrator password reset by SheikhGo staff: temporary password issued, sessions ended",
+            TenantId: request.TenantId,
             TargetTenantId: request.TenantId,
             FailPolicy: AuditFailPolicy.FailLoud), cancellationToken);
 
@@ -141,4 +149,7 @@ public static class TenantAuditEventKeys
     public const string AdminPasswordReset = "platform.tenant.admin_password_reset";
     public const string Activate = "platform.tenant.activate";
     public const string Deactivate = "platform.tenant.deactivate";
+    public const string Provision = "platform.tenant.provision";
+    public const string Update = "platform.tenant.update";
+    public const string BrandingUpdate = "platform.tenant.branding_update";
 }

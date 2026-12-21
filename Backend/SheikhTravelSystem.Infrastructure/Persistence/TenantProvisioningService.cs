@@ -1,18 +1,25 @@
 using System.Data;
 using Dapper;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SheikhTravelSystem.Application.Common;
+using SheikhTravelSystem.Application.Common.Exceptions;
 using SheikhTravelSystem.Application.Common.Interfaces;
+using SheikhTravelSystem.Application.Features.Subscriptions;
 using SheikhTravelSystem.Application.Features.Tenants;
 using SheikhTravelSystem.Domain.Constants;
 using SheikhTravelSystem.Domain.Enums;
+using SheikhTravelSystem.Infrastructure.Persistence.Repositories;
 
 namespace SheikhTravelSystem.Infrastructure.Persistence;
 
 public class TenantProvisioningService(
     IDbConnectionFactory dbFactory,
     IPasswordHasher passwordHasher,
-    IOptions<LocalizationOptions> localization) : ITenantProvisioningService
+    IOptions<LocalizationOptions> localization,
+    IAuditEngine auditEngine,
+    SubscriptionRepository subscriptionRepository,
+    ILogger<TenantProvisioningService> logger) : ITenantProvisioningService
 {
     private static readonly (string Name, string Code)[] DefaultRoles =
     [
@@ -26,7 +33,13 @@ public class TenantProvisioningService(
         ("Driver", "DRIVER"),
     ];
 
-    public async Task<int> ProvisionAsync(ProvisionTenantCommand request, int? createdByUserId, CancellationToken cancellationToken = default)
+    public async Task<int> ProvisionAsync(
+        ProvisionTenantCommand request,
+        SubscriptionSetup subscriptionSetup,
+        SubscriptionActor actor,
+        DateTimeOffset utcNow,
+        int? createdByUserId,
+        CancellationToken cancellationToken = default)
     {
         // One timezone for branding, the General/Timezone setting and the HQ branch: the requested one,
         // else the platform default (Localization:DefaultTimeZone). An explicit value (e.g. Asia/Dubai) is kept.
@@ -45,8 +58,33 @@ public class TenantProvisioningService(
         {
             var tenantId = await ProvisionCoreAsync(
                 connection, transaction, request, createdByUserId, cancellationToken);
+
+            // Subscription state, first invoice, module choice and EntitlementsChanged outbox row
+            // all commit in this same transaction. If the plan has no published version, nothing is
+            // written and the operator gets a 422.
+            await subscriptionRepository.InitialiseOnConnectionAsync(
+                connection, transaction, tenantId, subscriptionSetup, actor, utcNow, cancellationToken);
+
             transaction.Commit();
             return tenantId;
+        }
+        catch (Microsoft.Data.SqlClient.SqlException ex) when (ex.Number is 2601 or 2627)
+        {
+            // Race: another request committed the same slug or email between our pre-checks and
+            // the INSERT. Map the constraint name to the same codes the pre-checks use.
+            transaction.Rollback();
+            var code = ex.Message.Contains("UQ_Users_Email", StringComparison.OrdinalIgnoreCase)
+                ? "admin_email_taken"
+                : ex.Message.Contains("UQ_Tenants_Slug", StringComparison.OrdinalIgnoreCase)
+                    ? "tenant_slug_taken"
+                    : null;
+            if (code is not null)
+                throw new ConflictException(
+                    code == "admin_email_taken"
+                        ? "This email address is already in use."
+                        : "Tenant slug already exists.",
+                    code);
+            throw; // some other unique constraint — let the global handler deal with it
         }
         catch
         {
@@ -109,14 +147,12 @@ public class TenantProvisioningService(
                 cancellationToken: cancellationToken));
         }
 
-        // Subscription period: start (default today) → start + one billing cycle (Monthly by default).
-        // NextBillingDate = start date, so the billing job raises the first-period invoice on the start date;
-        // each renewal invoice then advances NextBillingDate / SubscriptionEndDate by one cycle.
+        // Legacy TenantSubscriptions row: filled from the resolved plan version so the row's
+        // values match what the subscription engine will write over it in InitialiseOnConnectionAsync.
         var billingCycle = SubscriptionBillingCycle.Normalize(request.BillingCycle, SubscriptionBillingCycle.Default);
         var startDate = (request.SubscriptionStartDate ?? DateTime.UtcNow).Date;
         var endDate = request.SubscriptionEndDate?.Date ?? SubscriptionBillingCycle.PeriodEnd(startDate, billingCycle);
         var plan = SubscriptionPlanCatalog.Resolve(request.PlanName);
-        // Billed per licensed vehicle/GPS seat / month (USD); Pakistan market stores PKR equivalent.
         var licensedDevices = request.MaxGpsDevices ?? plan.MaxGpsDevices ?? 1;
         var brandingCurrency = request.CurrencyCode ?? AppConstants.DefaultCurrency;
         var billingCurrency = SubscriptionPlanPricing.ResolveBillingCurrency(request.Country, brandingCurrency);
@@ -250,6 +286,27 @@ public class TenantProvisioningService(
         if (request.GenerateOrganizationStructure)
             await LinkAdminToOrganizationAsync(
                 connection, transaction, tenantId, adminUserId, request, cancellationToken);
+
+        // Audit row: last statement before the subscription core so it rolls back with the company.
+        var adminAccess = string.IsNullOrWhiteSpace(request.AdminPassword)
+            ? "invitation" : "password";
+        var (provOld, provNew) = TenantAuditPayloads.Provision(
+            request.Name.Trim(), slug, request.Code?.Trim(), request.PlanName,
+            moduleCodes.ToList(), request.Country, request.CurrencyCode ?? AppConstants.DefaultCurrency,
+            request.TimeZone, request.AdminEmail.Trim(), adminAccess);
+
+        await auditEngine.RecordAsync(new AuditEventWrite(
+            EventKey: TenantAuditEventKeys.Provision,
+            EntityType: "Tenant",
+            EntityId: tenantId,
+            Action: "Create",
+            OldValues: provOld,
+            NewValues: provNew,
+            Success: true,
+            Message: "Company provisioned",
+            TenantId: tenantId,
+            TargetTenantId: tenantId,
+            FailPolicy: AuditFailPolicy.FailClosed), connection, transaction, cancellationToken);
 
         return tenantId;
     }

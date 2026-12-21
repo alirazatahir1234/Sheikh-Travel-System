@@ -40,6 +40,9 @@ public class ResetTenantAdminPasswordCommandTests
         _audit.Setup(a => a.RecordAsync(It.IsAny<AuditEventWrite>(), It.IsAny<CancellationToken>()))
             .Callback<AuditEventWrite, CancellationToken>((w, _) => _audited = w)
             .Returns(Task.CompletedTask);
+        // X1: the archive guard runs before anything else; return a non-archived row by default.
+        _platform.Setup(p => p.GetTenantArchiveCheckAsync(TenantId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TenantArchiveCheckRow { DeletedAt = null });
     }
 
     private ResetTenantAdminPasswordCommandHandler Handler() => new(

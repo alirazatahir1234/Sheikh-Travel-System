@@ -422,7 +422,7 @@
   "fleet": "Fleet",
   "filter3": "Filter ({p0})",
   "@filter3": { "placeholders": { "p0": {} } },
-  "inactive2": " · inactive",
+  "inactive2": " · switched off",
   "disconnected": "disconnected",
   "noSyncYet": "no sync yet",
   "sAgo": "{p0}s ago",
@@ -1611,5 +1611,8 @@
   "sendTestSms": "Send test SMS",
   "testSmsSent": "Test SMS sent",
   "testSmsNotSent": "Test SMS was not sent",
-  "smsAlertsCouldNotSave": "Could not save. Try again."
+  "smsAlertsCouldNotSave": "Could not save. Try again.",
+  "setNewPasswordToSignIn": "Set a new password to finish signing in",
+  "passwordChangeRequired": "Password change required",
+  "newPasswordMustBeDifferent": "New password must be different from the current password"
 }

@@ -13,15 +13,15 @@
   <div class="pps-grid">
     <div class="pps-cell">
       <span class="pps-muted">Total amount</span>
-      <strong>PKR {{ total | number:'1.0-0' }}</strong>
+      <strong>{{ total | money }}</strong>
     </div>
     <div class="pps-cell">
       <span class="pps-muted">You pay now</span>
-      <strong>PKR {{ paidNow | number:'1.0-0' }}</strong>
+      <strong>{{ paidNow | money }}</strong>
     </div>
     <div class="pps-cell" [class.pps-cell--danger]="showRemainingAlert()">
       <span class="pps-muted">Remaining balance</span>
-      <strong>PKR {{ remaining | number:'1.0-0' }}</strong>
+      <strong>{{ remaining | money }}</strong>
     </div>
   </div>
 

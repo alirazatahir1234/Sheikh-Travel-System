@@ -7,9 +7,7 @@ import { Subject, forkJoin, of } from 'rxjs';
 import { catchError, debounceTime, distinctUntilChanged, map, skip, startWith, switchMap } from 'rxjs/operators';
 import { PlatformService } from '../../../core/services/platform.service';
 import { LookupService } from '../../../core/services/lookup.service';
-import { SubscriptionApiService } from '../../../core/subscription/subscription-api.service';
-import { PlanCatalog, PlanVersion } from '../../../core/subscription/subscription.models';
-import { PlanQuote, formatMoney, formatReportingMoney, quotePlanVersion } from '../../../core/subscription/subscription.util';
+import { PlanQuote, formatMoney, formatReportingMoney } from '../../../core/subscription/subscription.util';
 import { apiErrorMessage } from '../../../core/utils/api-error.util';
 import {
   ALERTS_MODULE_CODE,
@@ -25,14 +23,12 @@ import {
   GPS_PROVIDERS,
   INDUSTRY_TYPES,
   MODULE_ICONS,
-  PLAN_DEFINITIONS,
   PREMIUM_ALERT_MODULE_CODES,
   ProvisionTenantRequest,
+  PublishedPlan,
   STORAGE_MODELS,
-  TENANT_PLAN_TIERS,
   TENANT_TYPES,
   TenantModuleDefinition,
-  applyPlanDefaults,
   isAlertTypeModule,
   isValidCompanyPhone,
   subscriptionPeriodEnd,
@@ -117,10 +113,14 @@ export class TenantProvisionComponent implements OnInit {
   readonly internalNotesMax = COMPANY_INTERNAL_NOTES_MAX;
   /** The last slug the API reported as in use; the slug field is invalid while it still holds it. */
   private takenSlug: string | null = null;
+  /** The last email the API reported as already in use (cross-company). */
+  private takenEmail: string | null = null;
   private readonly slugChecks = new Subject<string>();
 
-  readonly planTiers = TENANT_PLAN_TIERS;
-  readonly planDefinitions = PLAN_DEFINITIONS;
+  /** Plans loaded from the API; empty until loaded. */
+  publishedPlans: PublishedPlan[] = [];
+  /** True when the plan list could not be loaded; Save is disabled until a successful Retry. */
+  plansLoadFailed = false;
   readonly tenantTypes = TENANT_TYPES;
   readonly industryTypes = INDUSTRY_TYPES;
   readonly storageModels = STORAGE_MODELS;
@@ -142,9 +142,6 @@ export class TenantProvisionComponent implements OnInit {
   timezoneOptions: UiSelectOption[] = FALLBACK_TIMEZONES.map(value => ({ value, label: value }));
   private countryCurrencies = new Map<string, string>(Object.entries(FALLBACK_COUNTRY_CURRENCIES));
   private countryTimeZones = new Map<string, string>(Object.entries(FALLBACK_COUNTRY_TIMEZONES));
-  /** The published version of each plan, which the API bills from. Empty when the plan catalog cannot be read. */
-  private planVersions: PlanVersion[] = [];
-
   form: FormGroup;
 
   private readonly sectionOrder: { key: SectionKey; id: string }[] = [
@@ -161,7 +158,6 @@ export class TenantProvisionComponent implements OnInit {
     private fb: FormBuilder,
     private platform: PlatformService,
     private lookup: LookupService,
-    private subscriptions: SubscriptionApiService,
     private toast: UiToastService,
     private router: Router,
     private el: ElementRef<HTMLElement>
@@ -184,7 +180,7 @@ export class TenantProvisionComponent implements OnInit {
         internalNotes: ['', Validators.maxLength(COMPANY_INTERNAL_NOTES_MAX)]
       }),
       plan: this.fb.group({
-        planName: ['Enterprise', Validators.required],
+        planName: ['', Validators.required],
         billingCycle: [DEFAULT_BILLING_CYCLE, Validators.required],
         subscriptionStartDate: [toIsoDate(new Date()), Validators.required],
         moduleCodes: new FormControl<string[]>([...DEFAULT_TENANT_MODULE_CODES], Validators.required),
@@ -197,7 +193,11 @@ export class TenantProvisionComponent implements OnInit {
       }),
       admin: this.fb.group({
         adminFullName: ['', Validators.required],
-        adminEmail: ['', [Validators.required, Validators.email]],
+        adminEmail: ['', [
+          Validators.required, Validators.email,
+          (control: AbstractControl): ValidationErrors | null =>
+            this.takenEmail !== null && control.value === this.takenEmail ? { takenEmail: true } : null
+        ]],
         adminMobile: [''],
         adminAccess: ['invitation' as AdminAccess],
         // Only asked for when the operator sets a temporary password; switched on by adminAccess below.
@@ -238,10 +238,9 @@ export class TenantProvisionComponent implements OnInit {
       })
     });
 
-    this.applyPlan(this.planGroup.get('planName')?.value ?? 'Enterprise');
-
-    this.planGroup.get('planName')?.valueChanges.subscribe(plan => {
-      if (plan) this.applyPlan(String(plan));
+    // Plan defaults are applied in applyLoadedPlans() after the plan list arrives.
+    this.planGroup.get('planName')?.valueChanges.subscribe(planCode => {
+      if (planCode) this.applyPlan(String(planCode));
     });
 
     this.profileGroup.get('name')?.valueChanges.subscribe(name => {
@@ -285,6 +284,18 @@ export class TenantProvisionComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.loadInitialData();
+  }
+
+  /** Reloads the plan list (called on first load and by the Retry button). */
+  retryLoadPlans(): void {
+    this.plansLoadFailed = false;
+    this.platform.getPublishedPlans().pipe(
+      catchError(() => of(null as PublishedPlan[] | null))
+    ).subscribe(plans => this.applyLoadedPlans(plans));
+  }
+
+  private loadInitialData(): void {
     forkJoin({
       modules: this.platform.getModules().pipe(catchError(() => of([] as TenantModuleDefinition[]))),
       countries: this.lookup.getCountryNames().pipe(catchError(() => of([...FALLBACK_COUNTRIES]))),
@@ -292,13 +303,11 @@ export class TenantProvisionComponent implements OnInit {
       countryTimeZones: this.lookup.getCountryTimeZones().pipe(catchError(() => of(new Map<string, string>()))),
       currencies: this.lookup.getCurrencyCodes().pipe(catchError(() => of([...BRANCH_CURRENCIES]))),
       timezones: this.lookup.getTimezoneIds().pipe(catchError(() => of([...FALLBACK_TIMEZONES]))),
-      catalog: this.subscriptions.getCatalog().pipe(catchError(() => of(null as PlanCatalog | null)))
+      plans: this.platform.getPublishedPlans().pipe(catchError(() => of(null as PublishedPlan[] | null)))
     }).subscribe({
-      next: ({ modules, countries, countryCurrencies, countryTimeZones, currencies, timezones, catalog }) => {
+      next: ({ modules, countries, countryCurrencies, countryTimeZones, currencies, timezones, plans }) => {
         this.modules = modules;
-        this.planVersions = (catalog?.plans ?? [])
-          .map(plan => plan.current)
-          .filter((version): version is PlanVersion => !!version);
+        this.applyLoadedPlans(plans);
         if (countryCurrencies.size) this.countryCurrencies = countryCurrencies;
         if (countryTimeZones.size) this.countryTimeZones = countryTimeZones;
         this.countries = countries?.length ? countries : [...FALLBACK_COUNTRIES];
@@ -312,11 +321,32 @@ export class TenantProvisionComponent implements OnInit {
       error: () => {
         this.loadingModules = false;
         this.lookupLoading = false;
+        this.plansLoadFailed = true;
         this.refreshBrandingOptions();
         this.toast.error('Failed to load catalog. Using default country/currency/timezone lists.');
         this.syncBrandingSelectValues();
       }
     });
+  }
+
+  /** Applies the loaded plan list; selects the first plan if none is selected yet. */
+  private applyLoadedPlans(plans: PublishedPlan[] | null): void {
+    if (!plans || !plans.length) {
+      this.plansLoadFailed = true;
+      return;
+    }
+    this.publishedPlans = plans;
+    this.plansLoadFailed = false;
+    // Auto-select the first plan when nothing is selected yet, or the previous selection is gone.
+    const current = this.planGroup.get('planName')?.value;
+    const matchesCurrent = plans.some(p => p.planCode === current);
+    if (!matchesCurrent) {
+      const first = plans[0].planCode;
+      this.planGroup.get('planName')?.setValue(first, { emitEvent: false });
+      this.applyPlan(first);
+    } else {
+      this.applyPlan(current);
+    }
   }
 
   get profileGroup(): FormGroup { return this.form.get('profile') as FormGroup; }
@@ -400,15 +430,27 @@ export class TenantProvisionComponent implements OnInit {
   }
 
   get summaryPlanName(): string {
-    return this.planGroup.get('planName')?.value ?? 'Enterprise';
+    return this.planGroup.get('planName')?.value ?? '';
+  }
+
+  /** The published plan whose planCode matches the currently selected plan control. */
+  get selectedPlan(): PublishedPlan | null {
+    const code = this.summaryPlanName;
+    return this.publishedPlans.find(p => p.planCode === code) ?? null;
+  }
+
+  /** Display name for the sidebar and header: the plan's name, or the code when the plan isn't loaded. */
+  get summaryPlanLabel(): string {
+    return this.selectedPlan?.planName ?? (this.summaryPlanName || '—');
   }
 
   formatQuota(value: number | null | undefined): string {
     return value == null ? 'Unlimited' : String(value);
   }
 
-  onPlanChange(planName: string): void {
-    const next = (planName || 'Enterprise').trim();
+  onPlanChange(planCode: string): void {
+    const next = (planCode || '').trim();
+    if (!next) return;
     const ctrl = this.planGroup.get('planName');
     if (ctrl && ctrl.value !== next) {
       ctrl.setValue(next);
@@ -421,6 +463,16 @@ export class TenantProvisionComponent implements OnInit {
     return this.planGroup.get('billingCycle')?.value ?? DEFAULT_BILLING_CYCLE;
   }
 
+  /** Earliest allowed start date: 31 days ago. */
+  get minStartDate(): string {
+    return toIsoDate(new Date(Date.now() - 31 * 86_400_000));
+  }
+
+  /** Latest allowed start date: today. */
+  get maxStartDate(): string {
+    return toIsoDate(new Date());
+  }
+
   /** Auto-calculated: start date + one billing cycle (same rule the backend applies). */
   get subscriptionEndDate(): string | null {
     return subscriptionPeriodEnd(this.planGroup.get('subscriptionStartDate')?.value, this.billingCycle);
@@ -431,17 +483,31 @@ export class TenantProvisionComponent implements OnInit {
     return Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) : 1;
   }
 
-  /** The published version of the chosen plan: a company created now is placed on it and billed in its currency. */
-  get planVersion(): PlanVersion | null {
-    const plan = this.summaryPlanName.trim().toUpperCase();
-    return this.planVersions.find(v =>
-      (v.planCode || '').toUpperCase() === plan || (v.planName || '').toUpperCase() === plan) ?? null;
-  }
-
-  /** What the company will be billed; null when the published plan could not be loaded. */
+  /** What the company will be billed; null when no plan is selected or plans haven't loaded. */
   get quote(): PlanQuote | null {
-    const version = this.planVersion;
-    return version ? quotePlanVersion(version, this.licensedDevices) : null;
+    const plan = this.selectedPlan;
+    if (!plan) return null;
+    const licensed = this.licensedDevices;
+    const billedUnits = Math.max(1, plan.minUnits || 0, licensed);
+    const yearlyExact = (plan.priceYearly ?? 0) > 0;
+    const factor = plan.currencyCode.trim().toUpperCase() === 'JPY' ? 1 : 100;
+    const round = (a: number) => Math.round(a * factor) / factor;
+    return {
+      currencyCode: plan.currencyCode,
+      unitPriceMonthly: plan.unitPriceMonthly,
+      minUnits: plan.minUnits || 0,
+      billedUnits,
+      flat: false,
+      monthly: round(plan.unitPriceMonthly * billedUnits),
+      yearly: yearlyExact
+        ? round((plan.priceYearly as number) * billedUnits)
+        : round(plan.unitPriceMonthly * 12 * (1 - plan.yearlyDiscountPct / 100) * billedUnits),
+      yearlyDiscountPct: yearlyExact ? 0 : plan.yearlyDiscountPct,
+      yearlyExact,
+      trialDays: plan.trialDays || 0,
+      offerMonthly: plan.offerMonthly,
+      offerYearly: plan.offerYearly
+    };
   }
 
   /** The cycles the chosen plan offers, Yearly first (SG-47); both when the plan could not be loaded. */
@@ -566,22 +632,22 @@ export class TenantProvisionComponent implements OnInit {
     return this.checklistItems.filter(i => i.done).length;
   }
 
-  applyPlan(planName: string): void {
-    const resolved = PLAN_DEFINITIONS[planName] ? planName : 'Enterprise';
-    const def = applyPlanDefaults(resolved);
+  applyPlan(planCode: string): void {
+    const plan = this.publishedPlans.find(p => p.planCode === planCode);
+    if (!plan) return; // plan not found in loaded list — no-op
     // Keep the licensed device count the admin already entered; plan change only reprices it.
     const currentDevices = parseOptionalPositiveInt(this.planGroup.get('maxGpsDevices')?.value);
     const planCtrl = this.planGroup.get('planName');
-    if (planCtrl && planCtrl.value !== resolved) {
-      planCtrl.setValue(resolved, { emitEvent: false });
+    if (planCtrl && planCtrl.value !== planCode) {
+      planCtrl.setValue(planCode, { emitEvent: false });
     }
     this.planGroup.patchValue({
-      maxUsers: parseOptionalPositiveInt(def.quotas.maxUsers),
-      maxVehicles: parseOptionalPositiveInt(def.quotas.maxVehicles),
-      maxDrivers: parseOptionalPositiveInt(def.quotas.maxDrivers),
-      maxBranches: parseOptionalPositiveInt(def.quotas.maxBranches),
-      maxGpsDevices: currentDevices ?? parseOptionalPositiveInt(def.quotas.maxGpsDevices) ?? 1,
-      moduleCodes: [...def.moduleCodes]
+      maxUsers: null,
+      maxVehicles: null,
+      maxDrivers: null,
+      maxBranches: null,
+      maxGpsDevices: currentDevices ?? Math.max(plan.minUnits, 1),
+      moduleCodes: [...plan.defaultModuleCodes]
     }, { emitEvent: false });
     this.keepOfferedCycle();
     this.planGroup.markAsDirty();
@@ -610,7 +676,10 @@ export class TenantProvisionComponent implements OnInit {
       : [...new Set([...current, code])];
     if (code.toUpperCase() === ALERTS_MODULE_CODE) {
       // The alert types go with Fleet Alerts: off takes them all off, on brings back the plan's own.
-      const planAlertTypes = applyPlanDefaults(this.summaryPlanName).moduleCodes.filter(isAlertTypeModule);
+      const selectedPlan = this.selectedPlan;
+      const planAlertTypes = selectedPlan
+        ? selectedPlan.defaultModuleCodes.filter(isAlertTypeModule)
+        : [];
       next = next.filter(c => !isAlertTypeModule(c));
       if (!current.includes(code)) next = [...next, ...planAlertTypes];
     }
@@ -636,6 +705,10 @@ export class TenantProvisionComponent implements OnInit {
 
   submit(): void {
     if (this.saving) return;
+    if (this.plansLoadFailed || !this.publishedPlans.length) {
+      this.toast.error('The plan list could not be loaded. Click Retry above.');
+      return;
+    }
     if (!this.validateConfiguration(false)) return;
 
     const payload = this.buildPayload();
@@ -659,8 +732,21 @@ export class TenantProvisionComponent implements OnInit {
           : 'Company provisioned successfully.');
         void this.router.navigate(['/platform/tenants']);
       },
-      error: (err: unknown) => {
+      error: (err: any) => {
         this.saving = false;
+        const code = err?.error?.code;
+        if (code === 'tenant_slug_taken') {
+          this.takenSlug = this.form.get('profile.slug')?.value;
+          this.form.get('profile.slug')?.updateValueAndValidity();
+          this.scrollToFirstInvalid();
+          return;
+        }
+        if (code === 'admin_email_taken') {
+          this.takenEmail = this.form.get('admin.adminEmail')?.value;
+          this.form.get('admin.adminEmail')?.updateValueAndValidity();
+          this.scrollToFirstInvalid();
+          return;
+        }
         this.toast.error(apiErrorMessage(err, 'Provisioning failed.'));
       }
     });
@@ -703,10 +789,11 @@ export class TenantProvisionComponent implements OnInit {
       tenantType: p.tenantType?.trim() || undefined,
       industryType: p.industryType?.trim() || undefined,
       storageModel: p.storageModel || 'SharedDatabase',
-      planName: pl.planName ?? 'Enterprise',
+      planCode: pl.planName || undefined,
+      planName: this.selectedPlan?.planName ?? pl.planName ?? 'Enterprise',
       billingCycle: pl.billingCycle ?? DEFAULT_BILLING_CYCLE,
       subscriptionStartDate: pl.subscriptionStartDate || undefined,
-      subscriptionEndDate: this.subscriptionEndDate ?? undefined,
+      // End date is computed by the server from the billing cycle; not sent.
       maxUsers: pl.maxUsers ?? undefined,
       maxVehicles: pl.maxVehicles ?? undefined,
       maxDrivers: pl.maxDrivers ?? undefined,

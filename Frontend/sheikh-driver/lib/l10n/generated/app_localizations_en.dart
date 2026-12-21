@@ -1283,7 +1283,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get inactive2 => ' · inactive';
+  String get inactive2 => ' · switched off';
 
   @override
   String get disconnected => 'disconnected';

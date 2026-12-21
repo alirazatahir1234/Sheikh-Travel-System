@@ -462,6 +462,10 @@
   background: #16a34a;
 }
 
+.usage-bar--over .usage-fill {
+  background: #dc2626;
+}
+
 .health-pill {
   display: inline-flex;
   align-items: center;
@@ -790,4 +794,43 @@
     color: #dc2626;
     font-weight: 600;
   }
+}
+
+.archived-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  margin: 0 0 4px;
+  background: #FEF3C7;
+  border: 1px solid #F59E0B;
+  border-radius: 8px;
+  color: #92400E;
+  font-size: 13px;
+  font-weight: 500;
+
+  mat-icon { font-size: 18px; width: 18px; height: 18px; }
+}
+
+.deletion-icon {
+  font-size: 14px;
+  width: 14px;
+  height: 14px;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+
+.purge-error-hint {
+  display: block;
+  font-size: 11px;
+  color: #B91C1C;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+::ng-deep .menu-danger {
+  color: #dc2626 !important;
+  mat-icon { color: #dc2626 !important; }
 }

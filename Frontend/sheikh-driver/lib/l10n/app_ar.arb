@@ -195,5 +195,9 @@
   "sendTestSms": "إرسال رسالة اختبار",
   "testSmsSent": "تم إرسال رسالة الاختبار",
   "testSmsNotSent": "لم تُرسل رسالة الاختبار",
-  "smsAlertsCouldNotSave": "تعذّر الحفظ. حاول مرة أخرى."
+  "smsAlertsCouldNotSave": "تعذّر الحفظ. حاول مرة أخرى.",
+  "inactive2": " · تم إيقافها",
+  "setNewPasswordToSignIn": "عيّن كلمة مرور جديدة لإكمال تسجيل الدخول",
+  "passwordChangeRequired": "يجب تغيير كلمة المرور",
+  "newPasswordMustBeDifferent": "يجب أن تكون كلمة المرور الجديدة مختلفة عن الحالية"
 }

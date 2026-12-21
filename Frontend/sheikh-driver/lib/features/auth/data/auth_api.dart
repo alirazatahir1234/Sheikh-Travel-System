@@ -33,6 +33,7 @@ class AuthApi {
       data: request.toStaffJson(),
       options: _loginOptions,
     );
+    _checkPasswordChangeRequired(res.data);
     final data = _unwrapLoginData(res.data);
     final session = FleetSession.fromStaffJson(data);
     _ensureSessionTokens(session, res.data);
@@ -46,6 +47,7 @@ class AuthApi {
       options: _loginOptions,
     );
     final body = res.data;
+    _checkPasswordChangeRequired(body);
     if (ApiResponseParser.isExplicitFailure(body) &&
         ApiResponseParser.codeOf(body) == CompanyCodeRequiredException.code) {
       final message = ApiResponseParser.messageOf(body);
@@ -122,6 +124,30 @@ class AuthApi {
         return CompanyContext.fromJson(data);
       } catch (_) {
         return null;
+      }
+    }
+  }
+
+  Future<void> setStaffPassword(
+      {required String ticket, required String newPassword}) async {
+    final res = await _dio.post<Map<String, dynamic>>(
+      ApiEndpoints.staffResetPassword,
+      data: {'token': ticket.trim(), 'newPassword': newPassword},
+    );
+    final body = res.data;
+    if (body == null) throw const UnknownException('Empty response');
+    ApiResponseParser.ensureSuccess(body);
+  }
+
+  void _checkPasswordChangeRequired(Map<String, dynamic>? body) {
+    if (body == null) return;
+    if (!ApiResponseParser.isExplicitFailure(body)) return;
+    if (ApiResponseParser.codeOf(body) != PasswordChangeRequiredException.code) return;
+    final dataMap = body['data'] ?? body['Data'];
+    if (dataMap is Map<String, dynamic>) {
+      final ticket = dataMap['passwordChangeTicket']?.toString() ?? '';
+      if (ticket.isNotEmpty) {
+        throw PasswordChangeRequiredException(ticket);
       }
     }
   }

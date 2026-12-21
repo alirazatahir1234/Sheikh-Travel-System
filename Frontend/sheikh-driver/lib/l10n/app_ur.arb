@@ -387,7 +387,7 @@
   "driverUnassigned2": "ڈرائیور: کوئی نہیں",
   "fleet": "فلیٹ",
   "filter3": "فلٹر ({p0})",
-  "inactive2": " · غیر فعال",
+  "inactive2": " · بند کر دی گئی",
   "disconnected": "منقطع",
   "noSyncYet": "ابھی سنک نہیں ہوا",
   "sAgo": "{p0} سیکنڈ پہلے",
@@ -1391,5 +1391,8 @@
   "sendTestSms": "ٹیسٹ ایس ایم ایس بھیجیں",
   "testSmsSent": "ٹیسٹ ایس ایم ایس بھیج دیا گیا",
   "testSmsNotSent": "ٹیسٹ ایس ایم ایس نہیں بھیجا جا سکا",
-  "smsAlertsCouldNotSave": "محفوظ نہیں ہو سکا۔ دوبارہ کوشش کریں۔"
+  "smsAlertsCouldNotSave": "محفوظ نہیں ہو سکا۔ دوبارہ کوشش کریں۔",
+  "setNewPasswordToSignIn": "سائن ان مکمل کرنے کے لیے نیا پاس ورڈ سیٹ کریں",
+  "passwordChangeRequired": "پاس ورڈ تبدیل کرنا ضروری ہے",
+  "newPasswordMustBeDifferent": "نیا پاس ورڈ موجودہ پاس ورڈ سے مختلف ہونا چاہیے"
 }

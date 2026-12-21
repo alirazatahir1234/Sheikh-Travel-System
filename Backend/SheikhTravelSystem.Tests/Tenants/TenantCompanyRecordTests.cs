@@ -6,6 +6,7 @@ using SheikhTravelSystem.Application.Common.Interfaces;
 using SheikhTravelSystem.Application.Common.Interfaces.Repositories;
 using SheikhTravelSystem.Application.Features.Platform;
 using SheikhTravelSystem.Application.Features.Tenants;
+using TenantArchiveCheckRow = SheikhTravelSystem.Application.Features.Platform.TenantArchiveCheckRow;
 
 namespace SheikhTravelSystem.Tests.Tenants;
 
@@ -31,6 +32,9 @@ public class TenantCompanyRecordTests
                 It.IsAny<int>(), It.IsAny<TenantCompanyRecord>(), It.IsAny<CancellationToken>()))
             .Callback<int, TenantCompanyRecord, CancellationToken>((_, record, _) => _saved = record)
             .ReturnsAsync(true);
+        // X1: the archive guard runs before the update; return a non-archived row by default.
+        _platform.Setup(p => p.GetTenantArchiveCheckAsync(TenantId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TenantArchiveCheckRow { DeletedAt = null });
     }
 
     private UpdateTenantCompanyRecordCommandHandler UpdateHandler() => new(_platform.Object, _scope.Object);
@@ -368,6 +372,8 @@ public class TenantCompanyRecordTests
             "SheikhTravelSystem.Infrastructure/Persistence/Migrations/TenantCompanyRecordMigration.cs",
             "SheikhTravelSystem.Infrastructure/Persistence/Repositories/PlatformRepository.Tenants.cs",
             "SheikhTravelSystem.Infrastructure/Persistence/TenantProvisioningService.cs",
+            // X1: the purge tombstone clears InternalNotes — this is platform-only code.
+            "SheikhTravelSystem.Infrastructure/Services/Tenants/TenantPurgeService.cs",
         ];
 
         var root = FindBackendRoot();

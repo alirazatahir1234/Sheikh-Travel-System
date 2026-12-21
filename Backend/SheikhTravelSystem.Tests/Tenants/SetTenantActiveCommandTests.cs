@@ -5,6 +5,7 @@ using SheikhTravelSystem.Application.Common;
 using SheikhTravelSystem.Application.Common.Exceptions;
 using SheikhTravelSystem.Application.Common.Interfaces;
 using SheikhTravelSystem.Application.Common.Interfaces.Repositories;
+using SheikhTravelSystem.Application.Features.Platform;
 using SheikhTravelSystem.Application.Features.Tenants;
 
 namespace SheikhTravelSystem.Tests.Tenants;
@@ -33,6 +34,9 @@ public class SetTenantActiveCommandTests
         _audit.Setup(a => a.RecordAsync(It.IsAny<AuditEventWrite>(), _connection.Object, _tx.Object, It.IsAny<CancellationToken>()))
             .Callback<AuditEventWrite, IDbConnection, IDbTransaction?, CancellationToken>((w, _, _, _) => _audited = w)
             .Returns(Task.CompletedTask);
+        // X1: the archive guard runs before the transaction; return a non-archived row by default.
+        _platform.Setup(p => p.GetTenantArchiveCheckAsync(TenantId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TenantArchiveCheckRow { DeletedAt = null });
     }
 
     private SetTenantActiveCommandHandler Handler() => new(_platform.Object, _scope.Object, _db.Object, _audit.Object);

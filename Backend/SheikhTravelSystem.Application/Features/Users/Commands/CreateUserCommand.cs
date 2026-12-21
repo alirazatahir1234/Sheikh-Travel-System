@@ -84,7 +84,8 @@ public class CreateUserCommandHandler(
                 dto.TimeZone,
                 dto.Language,
                 dto.Theme,
-                dto.AvatarUrl),
+                dto.AvatarUrl,
+                dto.RequirePasswordChange),
             cancellationToken);
 
         if (!string.IsNullOrWhiteSpace(dto.PlatformRoleCode))

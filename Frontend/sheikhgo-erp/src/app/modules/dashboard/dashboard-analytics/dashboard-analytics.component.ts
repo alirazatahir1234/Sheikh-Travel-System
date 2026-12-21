@@ -10,6 +10,9 @@ import {
 } from '@angular/core';
 import { Chart, registerables } from 'chart.js';
 import { AppChartInstance, createAppChart } from '../../../core/utils/chart.util';
+import { currencyLabel } from '../../../core/utils/currency-label';
+import { DEFAULT_CURRENCY } from '../../../core/models/platform.model';
+import { formatMoney } from '../../../core/subscription/subscription.util';
 import { SharedModule } from '../../../shared/shared.module';
 
 Chart.register(...registerables);
@@ -132,7 +135,7 @@ export class DashboardAnalyticsComponent implements AfterViewInit, OnChanges, On
       data: {
         labels,
         datasets: [{
-          label: 'Revenue (PKR)',
+          label: `Revenue (${currencyLabel(DEFAULT_CURRENCY)})`,
           data: values,
           borderColor: primary,
           backgroundColor: (context: any) => {
@@ -164,7 +167,7 @@ export class DashboardAnalyticsComponent implements AfterViewInit, OnChanges, On
             bodyFont: { size: 12 },
             padding: 12,
             callbacks: {
-              label: (ctx: any) => ` PKR ${Number(ctx.parsed.y).toLocaleString()}`
+              label: (ctx: any) => ` ${formatMoney(Number(ctx.parsed.y), DEFAULT_CURRENCY)}`
             }
           }
         },

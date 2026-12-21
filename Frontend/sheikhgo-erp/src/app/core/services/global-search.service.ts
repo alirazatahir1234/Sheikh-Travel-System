@@ -10,6 +10,8 @@ import { PaymentService } from './payment.service';
 import { FuelLogService } from './fuel-log.service';
 import { MaintenanceService } from './maintenance.service';
 import { NavItem, ResolvedMenu } from '../navigation/nav-models';
+import { formatMoney } from '../subscription/subscription.util';
+import { DEFAULT_CURRENCY } from '../models/platform.model';
 
 export type SearchResultType =
   | 'module'
@@ -185,7 +187,7 @@ export class GlobalSearchService {
               type: 'payment',
               id: p.id,
               title: `Payment #${p.id}`,
-              subtitle: `PKR ${p.amount?.toLocaleString() || '0'} - Booking #${p.bookingId}`,
+              subtitle: `${formatMoney(p.amount, DEFAULT_CURRENCY)} - Booking #${p.bookingId}`,
               icon: 'payment',
               route: `/payments`
             });
@@ -203,7 +205,7 @@ export class GlobalSearchService {
               type: 'fuel_log',
               id: f.id,
               title: `Fuel: ${f.vehicleName || 'Vehicle'}`,
-              subtitle: `${f.liters}L - PKR ${f.totalCost?.toLocaleString() || '0'}`,
+              subtitle: `${f.liters}L - ${formatMoney(f.totalCost, DEFAULT_CURRENCY)}`,
               icon: 'local_gas_station',
               route: `/fuel-logs/${f.id}/edit`
             });

@@ -3,6 +3,8 @@ import { Subject, interval, startWith, switchMap, takeUntil } from 'rxjs';
 import { FuelManagementService } from '../../../core/services/fuel-management.service';
 import { FuelDashboard, VehicleFuelStatus } from '../../../core/models/fuel-management.model';
 import { StatTile } from '../../../shared/ui/ui.types';
+import { formatMoney } from '../../../core/subscription/subscription.util';
+import { DEFAULT_CURRENCY } from '../../../core/models/platform.model';
 
 @Component({
   standalone: false,
@@ -50,7 +52,7 @@ export class FuelDashboardComponent implements OnInit, OnDestroy {
         this.statTiles = [
           { key: 'fuel-available', label: 'Total Fuel Available', value: `${d.totalFuelAvailableLiters.toFixed(0)} L`, icon: 'local_gas_station', color: 'blue' },
           { key: 'today-consumption', label: "Today's Consumption", value: `${d.todayConsumptionLiters.toFixed(1)} L`, icon: 'speed', color: 'teal' },
-          { key: 'today-expenses', label: "Today's Expenses", value: `PKR ${d.todayFuelExpensesPkr.toLocaleString()}`, icon: 'payments', color: 'orange' },
+          { key: 'today-expenses', label: "Today's Expenses", value: formatMoney(d.todayFuelExpensesPkr, DEFAULT_CURRENCY), icon: 'payments', color: 'orange' },
           { key: 'refueling-events', label: 'Refueling Events', value: `${d.refuelingEventsThisWeek}`, icon: 'ev_station', color: 'green' },
           { key: 'theft-alerts', label: 'Theft Alerts', value: `${d.openTheftAlerts}`, icon: 'gpp_bad', color: d.openTheftAlerts > 0 ? ('rose' as const) : ('blue' as const) },
           { key: 'avg-km-litre', label: 'Avg KM/Litre', value: d.averageKmPerLiter ? `${d.averageKmPerLiter.toFixed(1)}` : '—', icon: 'trending_up', color: 'purple' }

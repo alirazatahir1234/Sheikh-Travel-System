@@ -10,6 +10,9 @@ import { MaintenanceService } from '../../../core/services/maintenance.service';
 import { VehicleService } from '../../../core/services/vehicle.service';
 import { ExportService, ExportColumn } from '../../../core/services/export.service';
 import { exportDocumentTitle } from '../../../core/constants/app-brand';
+import { currencyLabel } from '../../../core/utils/currency-label';
+import { DEFAULT_CURRENCY } from '../../../core/models/platform.model';
+import { formatMoney } from '../../../core/subscription/subscription.util';
 import {
   Maintenance,
   MaintenanceStatus,
@@ -146,7 +149,7 @@ export class MaintenanceListComponent implements OnInit {
       { key: 'scheduled', label: 'Scheduled', value: '—', icon: 'schedule', color: 'blue' },
       { key: 'progress', label: 'In progress', value: '—', icon: 'build', color: 'amber' },
       { key: 'overdue', label: 'Overdue', value: '—', icon: 'warning', color: 'rose', variant: 'danger' },
-      { key: 'cost', label: 'Total cost', value: '—', icon: 'payments', color: 'teal', prefix: 'PKR ' }
+      { key: 'cost', label: 'Total cost', value: '—', icon: 'payments', color: 'teal', prefix: currencyLabel(DEFAULT_CURRENCY) + ' ' }
     ];
   }
 
@@ -275,7 +278,7 @@ export class MaintenanceListComponent implements OnInit {
         value: this.formatNumber(this.totalCost),
         icon: 'payments',
         color: 'teal',
-        prefix: 'PKR ',
+        prefix: currencyLabel(DEFAULT_CURRENCY) + ' ',
         trendDetail: 'all records',
         sparkline: this.costChartValues.length ? this.costChartValues : [10, 20, 15, 30, 25, 40, 35]
       }
@@ -580,7 +583,7 @@ export class MaintenanceListComponent implements OnInit {
     this.exportService.exportPdf(this.dataSource.filteredData, this.getColumns(), {
       filename: 'maintenance-records',
       title: exportDocumentTitle('Maintenance Records'),
-      subtitle: `Total Cost: PKR ${this.formatNumber(this.totalCost)}`
+      subtitle: `Total Cost: ${formatMoney(this.totalCost, DEFAULT_CURRENCY)}`
     });
   }
 
@@ -590,7 +593,7 @@ export class MaintenanceListComponent implements OnInit {
       { header: 'Vehicle', accessor: (m: Maintenance) => `${m.vehicleName} (${m.vehicleRegistration})`, excelWidth: 26, pdfWeight: 2 },
       { header: 'Description', accessor: (m: Maintenance) => m.description, excelWidth: 30, pdfWeight: 2.2 },
       { header: 'Status', accessor: (m: Maintenance) => this.displayStatusLabel(m), excelWidth: 14, pdfWeight: 1 },
-      { header: 'Cost (PKR)', accessor: (m: Maintenance) => m.cost, align: 'right', excelWidth: 12, pdfWeight: 1 },
+      { header: `Cost (${currencyLabel(DEFAULT_CURRENCY)})`, accessor: (m: Maintenance) => m.cost, align: 'right', excelWidth: 12, pdfWeight: 1 },
       { header: 'Provider', accessor: (m: Maintenance) => m.serviceProvider ?? '—', excelWidth: 18, pdfWeight: 1.4 },
       { header: 'Next Due', accessor: (m: Maintenance) => this.datePipe.transform(m.nextDueDate, 'mediumDate') ?? '—', excelWidth: 14, pdfWeight: 1.2 }
     ];

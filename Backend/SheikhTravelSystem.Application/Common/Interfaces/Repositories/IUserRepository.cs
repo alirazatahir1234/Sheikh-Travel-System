@@ -38,6 +38,14 @@ public interface IUserRepository
         int tenantId,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Cross-company email check: returns true when any user (including deleted) has this email.
+    /// Matches the global UQ_Users_Email constraint. Called only from TenantsManage handlers.
+    /// </summary>
+    Task<bool> EmailExistsInAnyCompanyAsync(
+        string email,
+        CancellationToken cancellationToken = default);
+
     Task<bool> EmailExistsForOtherAsync(
         string email,
         int excludeUserId,
@@ -87,6 +95,16 @@ public interface IUserRepository
         int userId,
         int tenantId,
         string passwordHash,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Sets or clears the forced password-change flag. The WHERE includes TenantId for tenant isolation.
+    /// Tolerant: logs and returns on SqlException 207 (column missing before migration).
+    /// </summary>
+    Task SetMustChangePasswordAsync(
+        int userId,
+        int tenantId,
+        bool value,
         CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<AssignedRoleDto>> GetAssignedRolesAsync(
@@ -167,7 +185,8 @@ public sealed record UserInsertModel(
     string? TimeZone,
     string? Language,
     string? Theme,
-    string? AvatarUrl);
+    string? AvatarUrl,
+    bool MustChangePassword = false);
 
 public sealed record UserUpdateModel(
     int TenantId,

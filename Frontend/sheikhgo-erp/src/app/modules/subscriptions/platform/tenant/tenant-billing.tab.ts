@@ -8,9 +8,10 @@ import {
 } from '../../../../core/subscription/subscription.models';
 import { SubscriptionApiService } from '../../../../core/subscription/subscription-api.service';
 import { formatMoney, subscriptionErrorMessage } from '../../../../core/subscription/subscription.util';
+import { currencyLabel } from '../../../../core/utils/currency-label';
 import { UiToastService } from '../../../../shared/components/ui/toast/ui-toast.service';
 import { ReasonDialogComponent, ReasonDialogConfig, ReasonDialogResult } from '../../dialogs/reason-dialog.component';
-import { SgsDayPipe, SgsNumberPipe } from '../../shared/sgs.pipes';
+import { SgsDayPipe, SgsMoneyPipe, SgsNumberPipe } from '../../shared/sgs.pipes';
 
 type InvoiceWrite = 'void' | 'credit' | 'manual';
 
@@ -21,7 +22,7 @@ type InvoiceWrite = 'void' | 'credit' | 'manual';
 @Component({
   selector: 'sgs-tenant-billing-tab',
   standalone: true,
-  imports: [RouterLink, SgsDayPipe, SgsNumberPipe, ReasonDialogComponent],
+  imports: [RouterLink, SgsDayPipe, SgsMoneyPipe, SgsNumberPipe, ReasonDialogComponent],
   templateUrl: './tenant-billing.tab.html'
 })
 export class TenantBillingTab {
@@ -124,7 +125,7 @@ export class TenantBillingTab {
         return {
           title: 'Issue credit note', context: invoice ? `Against ${invoice.number} · total ${formatMoney(invoice.total, invoice.currencyCode)}` : null,
           confirmLabel: 'Issue credit note',
-          fields: [{ key: 'amount', label: `Amount (${invoice?.currencyCode ?? ''})`, type: 'number', required: true, min: 0,
+          fields: [{ key: 'amount', label: `Amount (${currencyLabel(invoice?.currencyCode)})`, type: 'number', required: true, min: 0,
             value: invoice && invoice.balance > 0 ? invoice.balance : null }],
           consequences: ['A credit note is issued in the invoice\'s currency and applied to it; any rest is kept as credit for the next invoice.']
         };
@@ -133,7 +134,7 @@ export class TenantBillingTab {
           title: 'Manual invoice', context: `${t.tenantName} · billed in ${t.plan.currencyCode}`, confirmLabel: 'Issue invoice',
           fields: [
             { key: 'description', label: 'Description', type: 'text', required: true, placeholder: 'What is being charged' },
-            { key: 'amount', label: `Amount (${t.plan.currencyCode})`, type: 'number', required: true, min: 0 },
+            { key: 'amount', label: `Amount (${currencyLabel(t.plan.currencyCode)})`, type: 'number', required: true, min: 0 },
             { key: 'dueOn', label: 'Due on', type: 'date', min: t.dates.today, help: 'Empty: the plan\'s payment terms apply.' },
             { key: 'periodStart', label: 'Service period from (optional)', type: 'date' },
             { key: 'periodEnd', label: 'Service period to (optional)', type: 'date' }

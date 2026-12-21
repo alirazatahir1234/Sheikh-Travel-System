@@ -9,6 +9,8 @@ import { environment } from '../../../environments/environment';
 import { Subject, of } from 'rxjs';
 import { LoginResponse } from '../models/auth.model';
 import { AppConfigService } from '../services/app-config.service';
+import { UiToastService } from '../../shared/components/ui/toast/ui-toast.service';
+import { TENANT_SWITCHED_OFF_MESSAGE } from '../models/platform.model';
 
 describe('AuthInterceptor X-Tenant-Id (SG-06)', () => {
   let http: HttpClient;
@@ -248,5 +250,55 @@ describe('AuthInterceptor company switch (SG-06)', () => {
     expect(settled).not.toHaveBeenCalled();
     req.flush([]);
     expect(settled).toHaveBeenCalled();
+  });
+});
+
+describe('AuthInterceptor switched-off company (M7)', () => {
+  let http: HttpClient;
+  let httpMock: HttpTestingController;
+  let auth: jasmine.SpyObj<AuthService>;
+  let toast: jasmine.SpyObj<UiToastService>;
+
+  beforeEach(() => {
+    auth = jasmine.createSpyObj('AuthService', ['getToken', 'logout', 'refreshToken']);
+    auth.getToken.and.returnValue('tok');
+    toast = jasmine.createSpyObj('UiToastService', ['warning', 'error', 'info', 'success']);
+    const tenantContext = jasmine.createSpyObj('TenantContextService', ['trackRequest'], {
+      overrideTenantId: null as number | null,
+      companyChanged$: new Subject<string>()
+    });
+    tenantContext.trackRequest.and.returnValue(() => {});
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptorsFromDi()),
+        provideHttpClientTesting(),
+        { provide: AuthService, useValue: auth },
+        { provide: TenantContextService, useValue: tenantContext },
+        { provide: UiToastService, useValue: toast },
+        { provide: HTTP_INTERCEPTORS, useClass: AuthInterceptor, multi: true }
+      ]
+    });
+    http = TestBed.inject(HttpClient);
+    httpMock = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => httpMock.verify());
+
+  it('403 tenant_deactivated without a message: switched-off text, no billing, and signs out', () => {
+    http.get(`${environment.apiUrl}/vehicles`).subscribe({ error: () => {} });
+    httpMock.expectOne(`${environment.apiUrl}/vehicles`)
+      .flush({ code: 'tenant_deactivated' }, { status: 403, statusText: 'Forbidden' });
+
+    expect(toast.warning).toHaveBeenCalledWith(TENANT_SWITCHED_OFF_MESSAGE);
+    expect(toast.warning.calls.mostRecent().args[0]).not.toMatch(/billing/i);
+    expect(auth.logout).toHaveBeenCalled();
+  });
+
+  it('402 without a message still talks about payment', () => {
+    http.get(`${environment.apiUrl}/vehicles`).subscribe({ error: () => {} });
+    httpMock.expectOne(`${environment.apiUrl}/vehicles`)
+      .flush({}, { status: 402, statusText: 'Payment Required' });
+
+    expect(toast.warning.calls.mostRecent().args[0]).toMatch(/payment/i);
   });
 });

@@ -354,6 +354,7 @@ class _RetryInterceptor extends Interceptor {
 /// named by the token, so it needs the Bearer.
 const _anonymousAuthPaths = <String>{
   ApiEndpoints.staffLogin,
+  ApiEndpoints.staffResetPassword,
   ApiEndpoints.refreshToken,
   ApiEndpoints.driverLogin,
   ApiEndpoints.driverForgotPassword,

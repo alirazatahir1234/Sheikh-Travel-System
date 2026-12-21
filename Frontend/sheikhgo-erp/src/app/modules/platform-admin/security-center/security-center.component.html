@@ -100,14 +100,22 @@
         </select>
       </label>
       <ng-template #valueInput>
-        <label>
+        <label *ngIf="isAuditLevel(editing!); else otherInput">
           Value
-          <input
-            [type]="isInt(editing!) ? 'number' : 'text'"
-            formControlName="policyValue"
-            [attr.placeholder]="editing!.defaultValue"
-          />
+          <select formControlName="policyValue">
+            <option *ngFor="let level of auditLevels" [value]="level">{{ level }}</option>
+          </select>
         </label>
+        <ng-template #otherInput>
+          <label>
+            Value
+            <input
+              [type]="isInt(editing!) ? 'number' : 'text'"
+              formControlName="policyValue"
+              [attr.placeholder]="editing!.defaultValue"
+            />
+          </label>
+        </ng-template>
       </ng-template>
       <p class="hint">Default: <code>{{ editing.defaultValue }}</code></p>
       <footer>

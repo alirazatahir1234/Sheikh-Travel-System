@@ -53,6 +53,7 @@ import { SgProgressLoaderComponent } from './components/sg-progress-loader/sg-pr
 import { PhoneDigitsOnlyDirective } from './directives/phone-digits-only.directive';
 import { PositiveIntegerOnlyDirective } from './directives/positive-integer-only.directive';
 import { TenantDatePipe } from './pipes/tenant-date.pipe';
+import { MoneyPipe, MoneyExactPipe, CurrencyTextPipe } from './pipes/money.pipes';
 
 const MATERIAL = [
   MatButtonModule, MatCardModule, MatFormFieldModule, MatInputModule,
@@ -85,7 +86,7 @@ const UI = [
     TenantSwitcherComponent,
     CompanySelectComponent
   ],
-  imports: [CommonModule, ReactiveFormsModule, FormsModule, RouterModule, AppBrandLoaderComponent, SgProgressLoaderComponent, PhoneDigitsOnlyDirective, PositiveIntegerOnlyDirective, TenantDatePipe, ...MATERIAL],
+  imports: [CommonModule, ReactiveFormsModule, FormsModule, RouterModule, AppBrandLoaderComponent, SgProgressLoaderComponent, PhoneDigitsOnlyDirective, PositiveIntegerOnlyDirective, TenantDatePipe, MoneyPipe, MoneyExactPipe, CurrencyTextPipe, ...MATERIAL],
   exports: [
     CommonModule, ReactiveFormsModule, FormsModule, RouterModule,
     ...MATERIAL,
@@ -99,6 +100,9 @@ const UI = [
     PhoneDigitsOnlyDirective,
     PositiveIntegerOnlyDirective,
     TenantDatePipe,
+    MoneyPipe,
+    MoneyExactPipe,
+    CurrencyTextPipe,
   ]
 })
 export class SharedModule {}

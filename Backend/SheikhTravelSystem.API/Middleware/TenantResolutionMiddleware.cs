@@ -142,7 +142,8 @@ public class TenantResolutionMiddleware(RequestDelegate next, ILogger<TenantReso
                 scopeHeader.FirstOrDefault(),
                 headerTenantId,
                 context.Request.Method,
-                context.Request.Path.Value))
+                context.Request.Path.Value,
+                context.GetEndpoint()?.Metadata.GetMetadata<AllowInAllCompaniesScopeAttribute>() is not null))
         {
             logger.LogInformation(
                 "All-companies write refused. Path={Path} Method={Method} UserId={UserId}",

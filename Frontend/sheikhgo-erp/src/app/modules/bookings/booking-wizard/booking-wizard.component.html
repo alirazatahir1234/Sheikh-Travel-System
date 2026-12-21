@@ -336,7 +336,7 @@
               </mat-form-field>
 
               <mat-form-field appearance="outline">
-                <mat-label>Fuel Price (PKR/L)</mat-label>
+                <mat-label>{{ 'Fuel Price ({c}/L)' | currencyText }}</mat-label>
                 <mat-icon matPrefix>local_gas_station</mat-icon>
                 <input matInput type="number" formControlName="fuelPricePerLiter">
                 <mat-hint>Pre-filled with current market rate — update if needed</mat-hint>
@@ -364,7 +364,7 @@
               <!-- Driver Allowance -->
               <mat-form-field *ngIf="step1Form.value.driverRequired" appearance="outline" class="span-2"
                               [class.calculated-field]="!allowanceOverridden && !!allowanceResult?.matchedAnyRule">
-                <mat-label>Driver Allowance (PKR)</mat-label>
+                <mat-label>{{ 'Driver Allowance ({c})' | currencyText }}</mat-label>
                 <mat-icon matPrefix>badge</mat-icon>
                 <input matInput type="number" formControlName="driverAllowance"
                        [readonly]="!allowanceOverridden && !!allowanceResult?.matchedAnyRule"
@@ -406,14 +406,14 @@
                 </div>
                 <ul>
                   <li>Customer drives vehicle</li>
-                  <li>Driver allowance is automatically set to PKR 0</li>
+                  <li>Driver allowance is automatically set to {{ 0 | money }}</li>
                   <li>Fuel, toll, and other charges still apply</li>
                 </ul>
               </div>
 
               <!-- Toll Charges -->
               <mat-form-field appearance="outline">
-                <mat-label>Toll Charges (PKR)</mat-label>
+                <mat-label>{{ 'Toll Charges ({c})' | currencyText }}</mat-label>
                 <mat-icon matPrefix>toll</mat-icon>
                 <input matInput type="number" formControlName="tollCharges" min="0">
                 <mat-hint>Optional</mat-hint>
@@ -421,7 +421,7 @@
 
               <!-- Discount / Adjustment (was: Other Charges) -->
               <mat-form-field appearance="outline">
-                <mat-label>Discount / Adjustment (PKR)</mat-label>
+                <mat-label>{{ 'Discount / Adjustment ({c})' | currencyText }}</mat-label>
                 <mat-icon matPrefix>tune</mat-icon>
                 <input matInput type="number" formControlName="otherCharges">
                 <mat-hint>
@@ -478,7 +478,7 @@
                   <span class="round-trip-badge" *ngIf="priceBreakdown?.isRoundTrip">×2 Round Trip</span>
                 </span>
                 <span class="summary-value">
-                  {{ priceBreakdown ? ('PKR ' + (priceBreakdown.fuelCost | number:'1.0-0')) : '—' }}
+                  {{ priceBreakdown ? (priceBreakdown.fuelCost | money) : '—' }}
                 </span>
               </div>
               <div class="summary-row">
@@ -487,12 +487,12 @@
                   {{ step1Form.value.driverRequired ? 'Driver Allowance' : 'Self Drive' }}
                 </span>
                 <span class="summary-value">
-                  {{ step1Form.value.driverRequired ? ('PKR ' + ((step1Form.value.driverAllowance || 0) | number:'1.0-0')) : 'No driver charges' }}
+                  {{ step1Form.value.driverRequired ? ((step1Form.value.driverAllowance || 0) | money) : 'No driver charges' }}
                 </span>
               </div>
               <div class="summary-row">
                 <span class="summary-label"><mat-icon>toll</mat-icon> Toll Charges</span>
-                <span class="summary-value">PKR {{ (step1Form.value.tollCharges || 0) | number:'1.0-0' }}</span>
+                <span class="summary-value">{{ (step1Form.value.tollCharges || 0) | money }}</span>
               </div>
               <div class="summary-row" *ngIf="step1Form.value.otherCharges && step1Form.value.otherCharges !== 0">
                 <span class="summary-label">
@@ -503,7 +503,7 @@
                       [class.discount-value]="step1Form.value.otherCharges < 0"
                       [class.extra-value]="step1Form.value.otherCharges > 0">
                   {{ step1Form.value.otherCharges < 0 ? '−' : '+' }}
-                  PKR {{ absVal(step1Form.value.otherCharges) | number:'1.0-0' }}
+                  {{ absVal(step1Form.value.otherCharges) | money }}
                 </span>
               </div>
 
@@ -512,7 +512,7 @@
               <div class="summary-row total-row">
                 <span>Total Amount</span>
                 <span class="total-value">
-                  {{ priceBreakdown ? ('PKR ' + (priceBreakdown.totalAmount | number:'1.0-0')) : '—' }}
+                  {{ priceBreakdown ? (priceBreakdown.totalAmount | money) : '—' }}
                 </span>
               </div>
 
@@ -645,7 +645,7 @@
 
           <div class="payment-meta-row">
             <span>Total Booking Amount</span>
-            <strong>PKR {{ totalBookingAmount | number:'1.0-0' }}</strong>
+            <strong>{{ totalBookingAmount | money }}</strong>
           </div>
 
           <stb-payment-plan-summary
@@ -715,7 +715,7 @@
 
             <mat-form-field appearance="outline" *ngIf="step3Form.value.paymentPlan === 'PARTIAL'"
                 matTooltip="Amount must be greater than zero and less than the total booking amount.">
-              <mat-label>Partial Amount (PKR)</mat-label>
+              <mat-label>{{ 'Partial Amount ({c})' | currencyText }}</mat-label>
               <input matInput type="number" formControlName="partialAmount" min="1">
               <mat-hint>Must be less than total amount.</mat-hint>
             </mat-form-field>

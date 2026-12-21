@@ -50,14 +50,14 @@
       </div>
 
       <div class="stb-field">
-        <label for="fuel-pricePerLiter">Price per Liter (PKR)</label>
+        <label for="fuel-pricePerLiter">{{ 'Price per Liter ({c})' | currencyText }}</label>
         <input id="fuel-pricePerLiter" class="stb-input" type="number" formControlName="pricePerLiter" min="0" step="0.01" />
         <span class="stb-error" *ngIf="form.get('pricePerLiter')?.hasError('required') && form.get('pricePerLiter')?.touched">Required</span>
       </div>
 
       <div class="total-cost-display">
         <span class="label">Total Cost</span>
-        <span class="value">PKR {{ totalCost | number:'1.2-2' }}</span>
+        <span class="value">{{ totalCost | money:null:2 }}</span>
       </div>
 
       <div class="stb-field">

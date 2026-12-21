@@ -68,6 +68,7 @@ internal static class DriverLoginCandidates
 
 public class DriverLoginCommandHandler(
     IDriverAppRepository repository,
+    IAuthRepository authRepository,
     IPasswordHasher passwordHasher,
     IJwtTokenService jwtTokenService,
     IAuthSessionService authSessions,
@@ -153,6 +154,19 @@ public class DriverLoginCommandHandler(
         {
             await AuditFailureAsync("Blocked by company subscription", row, cancellationToken);
             return ApiResponse<DriverAuthResultDto>.FailResponse(gate.Message, code: gate.Code);
+        }
+
+        var mustChangePassword = await authRepository.ReadMustChangePasswordAsync(row.UserId, row.TenantId, cancellationToken);
+        if (mustChangePassword)
+        {
+            var ticket = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+            var ticketHash = ForgotPasswordCommandHandler.Sha256(ticket);
+            await authRepository.SetPasswordResetTokenAsync(row.UserId, ticketHash, DateTime.UtcNow.AddMinutes(15), cancellationToken);
+            var fail = ApiResponse<DriverAuthResultDto>.FailResponse(
+                "Set a new password first: update the app, or sign in once at www.sheikhgo.com.",
+                code: "password_change_required");
+            fail.Data = new DriverAuthResultDto("", "", row.DriverId, row.FullName, row.Phone, PasswordChangeTicket: ticket);
+            return fail;
         }
 
         var refreshToken = jwtTokenService.GenerateRefreshToken();

@@ -1,3 +1,6 @@
+import { currencyLabel } from '../utils/currency-label';
+import { DEFAULT_CURRENCY } from './platform.model';
+
 /**
  * Mirrors SheikhTravelSystem.Application.Features.DriverAllowance.DTOs.
  * Keep enum ids in sync with Domain.Enums.AllowanceCalculationType.
@@ -10,18 +13,20 @@ export enum AllowanceCalculationType {
   ProfitPercent  = 4
 }
 
+const cur = currencyLabel(DEFAULT_CURRENCY);
+
 export const AllowanceCalculationTypeLabels: Record<AllowanceCalculationType, string> = {
-  [AllowanceCalculationType.FixedAmount]:   'Fixed amount (PKR)',
-  [AllowanceCalculationType.PerKm]:         'Per kilometer (PKR/km)',
-  [AllowanceCalculationType.PerDay]:        'Per day (PKR/day)',
+  [AllowanceCalculationType.FixedAmount]:   `Fixed amount (${cur})`,
+  [AllowanceCalculationType.PerKm]:         `Per kilometer (${cur}/km)`,
+  [AllowanceCalculationType.PerDay]:        `Per day (${cur}/day)`,
   [AllowanceCalculationType.ProfitPercent]: 'Profit share (%)'
 };
 
 /** Short unit label rendered next to the `value` field in the UI. */
 export const AllowanceCalculationUnit: Record<AllowanceCalculationType, string> = {
-  [AllowanceCalculationType.FixedAmount]:   'PKR',
-  [AllowanceCalculationType.PerKm]:         'PKR/km',
-  [AllowanceCalculationType.PerDay]:        'PKR/day',
+  [AllowanceCalculationType.FixedAmount]:   cur,
+  [AllowanceCalculationType.PerKm]:         `${cur}/km`,
+  [AllowanceCalculationType.PerDay]:        `${cur}/day`,
   [AllowanceCalculationType.ProfitPercent]: '%'
 };
 

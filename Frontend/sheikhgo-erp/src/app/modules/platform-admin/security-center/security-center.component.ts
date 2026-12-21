@@ -5,7 +5,7 @@ import { Subject, takeUntil } from 'rxjs';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
 import { TenantContextService } from '../../../core/services/tenant-context.service';
 import { PlatformService } from '../../../core/services/platform.service';
-import { SecurityPolicyValue, Tenant } from '../../../core/models/platform.model';
+import { AUDIT_LEVELS, SecurityPolicyValue, Tenant } from '../../../core/models/platform.model';
 import { apiErrorMessage } from '../../../core/utils/api-error.util';
 
 @Component({
@@ -151,12 +151,18 @@ export class SecurityCenterComponent implements OnInit, OnDestroy {
     }
   }
 
+  readonly auditLevels = AUDIT_LEVELS;
+
   isBool(policy: SecurityPolicyValue): boolean {
     return (policy.valueType || '').toLowerCase() === 'bool';
   }
 
   isInt(policy: SecurityPolicyValue): boolean {
     return (policy.valueType || '').toLowerCase() === 'int';
+  }
+
+  isAuditLevel(policy: SecurityPolicyValue): boolean {
+    return policy.policyKey === 'audit.level';
   }
 
   back(): void {

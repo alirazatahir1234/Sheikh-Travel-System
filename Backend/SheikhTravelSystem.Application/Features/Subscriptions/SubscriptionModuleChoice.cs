@@ -15,7 +15,8 @@ public sealed class SubscriptionModuleChoice(ISubscriptionRepository repository,
     public const string SwitchedOnReason = "Switched back on in Module Registry";
 
     /// <returns>Null when done; otherwise the message explaining why nothing was changed.</returns>
-    public async Task<string?> ApplyAsync(int tenantId, IReadOnlyCollection<string> requestedCodes, string? reason, CancellationToken ct)
+    public async Task<string?> ApplyAsync(int tenantId, IReadOnlyCollection<string> requestedCodes, string? reason,
+        bool planModulesOnly, CancellationToken ct)
     {
         var context = operations.Context;
         var utcNow = context.UtcNow;
@@ -33,19 +34,52 @@ public sealed class SubscriptionModuleChoice(ISubscriptionRepository repository,
                         && o.Kind is OverrideRecord.KindAddModule or OverrideRecord.KindRemoveModule)
             .ToList();
 
+        // Always-on modules (GPS + its dependencies FLEET, DASHBOARD) are never counted as outside
+        // the plan, because SubscriptionModuleSync keeps them on through the GPS dependency anyway.
+        // Without this, a plan made in the plan editor that lacks FLEET or DASHBOARD would cause
+        // every Edit save to fail.
+        var alwaysOn = ModuleRegistrySeed.ExpandToggleableWithDependencies(TenantModuleCatalog.CoreModuleCodes)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
         var toSwitchOn = requested.Where(c => !licensed.Contains(c)).OrderBy(c => c).ToList();
         var toSwitchOff = licensed.Where(c => assignable.Contains(c) && !requested.Contains(c) && !TenantModuleCatalog.IsCore(c))
             .OrderBy(c => c).ToList();
 
-        var outsidePlan = toSwitchOn.Where(c => !plan.Contains(c)).ToList();
-        if (outsidePlan.Count > 0)
+        if (planModulesOnly)
         {
-            context.Require(SubscriptionPermissions.Override);
-            if (string.IsNullOrWhiteSpace(reason))
+            // Strip always-on from both sides: they stay whatever happens.
+            toSwitchOn = toSwitchOn.Where(c => !alwaysOn.Contains(c)).ToList();
+            toSwitchOff = toSwitchOff.Where(c => !alwaysOn.Contains(c)).ToList();
+
+            // Any switch-on that is outside the plan (an add-on or not in plan at all) is refused.
+            var outsidePlan = toSwitchOn.Where(c => !plan.Contains(c)).ToList();
+            if (outsidePlan.Count > 0)
             {
                 var names = string.Join(", ", outsidePlan.Select(SubscriptionLabels.Module));
-                return $"{names} {(outsidePlan.Count == 1 ? "is" : "are")} outside the {data.State.PlanName} plan. " +
-                       "Give a reason, or add it with an end date on Subscriptions → Entitlements.";
+                return $"{names} {(outsidePlan.Count == 1 ? "is" : "are")} not part of the {data.State.PlanName} plan. " +
+                       "Add it with an end date on Subscriptions > Entitlements.";
+            }
+
+            // Any switch-off of a licensed add-on (not a plan module) is refused.
+            var addOns = toSwitchOff.Where(c => licensed.Contains(c) && !plan.Contains(c) && assignable.Contains(c)).ToList();
+            if (addOns.Count > 0)
+            {
+                var names = string.Join(", ", addOns.Select(SubscriptionLabels.Module));
+                return $"{names} {(addOns.Count == 1 ? "is" : "are")} an add-on. End it on Subscriptions > Entitlements.";
+            }
+        }
+        else
+        {
+            var outsidePlan = toSwitchOn.Where(c => !plan.Contains(c)).ToList();
+            if (outsidePlan.Count > 0)
+            {
+                context.Require(SubscriptionPermissions.Override);
+                if (string.IsNullOrWhiteSpace(reason))
+                {
+                    var names = string.Join(", ", outsidePlan.Select(SubscriptionLabels.Module));
+                    return $"{names} {(outsidePlan.Count == 1 ? "is" : "are")} outside the {data.State.PlanName} plan. " +
+                           "Give a reason, or add it with an end date on Subscriptions → Entitlements.";
+                }
             }
         }
 

@@ -100,6 +100,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       ref.invalidate(dashboardProvider);
       ref.invalidate(tripsProvider);
       if (mounted) context.go('/dashboard');
+    } on PasswordChangeRequiredException catch (e) {
+      if (!mounted) return;
+      context.go('/reset-password', extra: {'ticket': e.ticket});
     } on CompanyCodeRequiredException catch (e) {
       if (!mounted) return;
       setState(() {

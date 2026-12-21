@@ -10,12 +10,12 @@
           <mat-icon>chevron_right</mat-icon>
           <a routerLink="/platform/tenants">Companies</a>
           <mat-icon>chevron_right</mat-icon>
-          <span class="current">Configure Enterprise Company</span>
+          <span class="current">Add Company</span>
         </nav>
         <div class="title-row">
           <span class="title-icon"><mat-icon>domain</mat-icon></span>
           <div>
-            <h1>Configure Enterprise Company</h1>
+            <h1>Add Company</h1>
             <p class="page-sub">Architect the company's architecture, security policies, and initial administrative hierarchy.</p>
           </div>
         </div>
@@ -23,7 +23,7 @@
     </div>
     <div class="page-header-actions">
       <button mat-stroked-button type="button" (click)="cancel()" [disabled]="saving">Cancel</button>
-      <button mat-flat-button color="primary" type="button" (click)="submit()" [disabled]="saving">
+      <button mat-flat-button color="primary" type="button" (click)="submit()" [disabled]="saving || plansLoadFailed">
         <mat-icon>add_business</mat-icon>
         {{ saving ? 'Creating…' : 'Create Company & Initialize Hierarchy' }}
       </button>
@@ -173,21 +173,23 @@
         </div>
         <div class="stb-field stb-field--full plan-select">
           <label for="tenant-plan">Subscription Plan <span class="req" aria-hidden="true">*</span></label>
+          <div class="plan-load-error" *ngIf="plansLoadFailed">
+            <mat-icon>error_outline</mat-icon>
+            <span>The plan list could not be loaded.</span>
+            <button mat-stroked-button type="button" (click)="retryLoadPlans()">Retry</button>
+          </div>
           <select
             id="tenant-plan"
             class="stb-select"
             formControlName="planName"
+            [attr.disabled]="plansLoadFailed ? '' : null"
             (change)="onPlanChange($any($event.target).value)">
-            <option *ngFor="let tier of planTiers" [value]="tier">{{ tier }}</option>
+            <option value="" disabled>Select a plan</option>
+            <option *ngFor="let plan of publishedPlans" [value]="plan.planCode">{{ plan.planName }}</option>
           </select>
           <span class="stb-hint">Changing the plan updates license limits and module selection</span>
-          <p class="plan-quota-hint" *ngIf="planDefinitions[summaryPlanName] as planDef">
-            {{ planDef.description }}
-            · Limits:
-            {{ formatQuota(planDef.quotas.maxUsers) }} users,
-            {{ formatQuota(planDef.quotas.maxVehicles) }} vehicles,
-            {{ formatQuota(planDef.quotas.maxDrivers) }} drivers,
-            {{ formatQuota(planDef.quotas.maxBranches) }} branches
+          <p class="plan-quota-hint" *ngIf="selectedPlan as sp">
+            {{ sp.planName }}
             <span class="plan-price-hint" *ngIf="quote as q">
               · <ng-container *ngIf="q.yearlyExact; else monthlyHint">{{ money(q.yearly / (q.flat ? 1 : q.billedUnits), q.currencyCode) }} {{ q.flat ? 'flat' : 'per vehicle' }} / year</ng-container>
               <ng-template #monthlyHint>{{ money(q.unitPriceMonthly, q.currencyCode) }} {{ q.flat ? 'flat' : 'per vehicle' }} / month</ng-template>
@@ -206,7 +208,8 @@
           </div>
           <div class="stb-field">
             <label for="subscription-start">Start Date <span class="req" aria-hidden="true">*</span></label>
-            <input id="subscription-start" class="stb-input" type="date" formControlName="subscriptionStartDate" />
+            <input id="subscription-start" class="stb-input" type="date" formControlName="subscriptionStartDate"
+              [attr.min]="minStartDate" [attr.max]="maxStartDate" />
           </div>
           <div class="stb-field">
             <label for="subscription-end">End Date</label>
@@ -359,6 +362,9 @@
           <div class="stb-field">
             <label for="admin-email">Email Address <span class="req" aria-hidden="true">*</span></label>
             <input id="admin-email" class="stb-input" type="email" formControlName="adminEmail" />
+            @if (form.get('admin.adminEmail')?.hasError('takenEmail')) {
+              <span class="field-error">This email address is already in use.</span>
+            }
           </div>
         </div>
         <fieldset class="admin-access">
@@ -631,9 +637,9 @@
         <h4>Configuration Summary</h4>
         <div class="summary-plan-row">
           <span class="summary-plan-label">Plan Type</span>
-          <div class="summary-plan" [ngClass]="tenantPlanMeta(summaryPlanName).cssClass">
-            <mat-icon>{{ tenantPlanMeta(summaryPlanName).icon }}</mat-icon>
-            <span>{{ summaryPlanName }}</span>
+          <div class="summary-plan" [ngClass]="tenantPlanMeta(summaryPlanLabel).cssClass">
+            <mat-icon>{{ tenantPlanMeta(summaryPlanLabel).icon }}</mat-icon>
+            <span>{{ summaryPlanLabel }}</span>
           </div>
         </div>
         <dl class="summary-stats">

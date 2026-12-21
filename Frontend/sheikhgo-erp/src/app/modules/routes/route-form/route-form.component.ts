@@ -18,6 +18,8 @@ import { Observable, Subscription } from 'rxjs';
 
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
 import { RouteService } from '../../../core/services/route.service';
+import { formatMoney } from '../../../core/subscription/subscription.util';
+import { DEFAULT_CURRENCY } from '../../../core/models/platform.model';
 import { GoogleMapsLoaderService } from '../../../core/services/google-maps-loader.service';
 import {
   attachSheikhGoPlacesAutocomplete,
@@ -338,7 +340,7 @@ export class RouteFormComponent implements OnInit, AfterViewInit, OnDestroy {
         this.optimizeMode = (r.optimizeMode as RouteOptimizeMode) || 'balanced';
         this.computedDistanceText = r.distance ? `${r.distance} km` : '';
         this.computedDurationText = r.estimatedMinutes ? `${r.estimatedMinutes} min` : '';
-        this.computedBasePriceText = r.basePrice ? `PKR ${r.basePrice.toLocaleString('en-PK')}` : '';
+        this.computedBasePriceText = r.basePrice ? formatMoney(r.basePrice, DEFAULT_CURRENCY) : '';
         this.formDirty = false;
         if (this.mapsReady && r.source && r.destination) {
           this.scheduleRecompute();
@@ -666,7 +668,7 @@ export class RouteFormComponent implements OnInit, AfterViewInit, OnDestroy {
 
         this.computedDistanceText = `${km} km`;
         this.computedDurationText = `${minutes} min`;
-        this.computedBasePriceText = `PKR ${basePrice.toLocaleString('en-PK')}`;
+        this.computedBasePriceText = formatMoney(basePrice, DEFAULT_CURRENCY);
 
         if (!this.form.get('name')?.value?.trim()) {
           this.form.patchValue({ name: this.routePathLabels.join(' → ') }, { emitEvent: false });

@@ -8,6 +8,7 @@ import { CustomerService } from '../../../core/services/customer.service';
 import { RentalAvailability, RentalBookingListItem } from '../../../core/models/rental.model';
 import { AuthService } from '../../../core/services/auth.service';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
+import { formatMoney } from '../../../core/subscription/subscription.util';
 
 @Component({
   standalone: false,
@@ -141,7 +142,7 @@ export class RentalListComponent implements OnInit {
     }
     this.rentalService.quote(+v.vehicleId, v.rateType, start, end, +v.discountAmount || 0).subscribe({
       next: q => {
-        this.quoteText = `${q.billableUnits} × ${q.rateAmount} = ${q.baseCharge} − discount ${q.discountAmount} → ${q.estimatedTotal} ${q.currency} (deposit ${q.depositAmount})`;
+        this.quoteText = `${q.billableUnits} × ${formatMoney(q.rateAmount, q.currency)} = ${formatMoney(q.baseCharge, q.currency)} − discount ${formatMoney(q.discountAmount, q.currency)} → ${formatMoney(q.estimatedTotal, q.currency)} (deposit ${formatMoney(q.depositAmount, q.currency)})`;
       },
       error: () => { this.quoteText = 'No rate found for quotation.'; }
     });

@@ -11,6 +11,7 @@ import {
 import { SubscriptionApiService } from '../../../core/subscription/subscription-api.service';
 import { formatMoney, formatNumber, subscriptionErrorMessage } from '../../../core/subscription/subscription.util';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
+import { CurrencyTextPipe } from '../../../shared/pipes/money.pipes';
 import { TenantDatePipe } from '../../../shared/pipes/tenant-date.pipe';
 
 type ModuleState = 'Included' | 'AddOn' | 'None';
@@ -53,7 +54,7 @@ const SECTIONS = [
 @Component({
   selector: 'app-plan-editor-page',
   standalone: true,
-  imports: [FormsModule, RouterLink, TenantDatePipe],
+  imports: [FormsModule, RouterLink, CurrencyTextPipe, TenantDatePipe],
   templateUrl: './plan-editor.page.html',
   styles: [`
     .layout { display: grid; grid-template-columns: 168px minmax(0, 1fr) 280px; gap: 16px; align-items: start; }

@@ -67,6 +67,11 @@ public interface IAuthRepository
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Tolerant read: returns false when the column does not exist (migration not yet run).
+    /// </summary>
+    Task<bool> ReadMustChangePasswordAsync(int userId, int tenantId, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Throws <see cref="Exceptions.NotFoundException"/> when the user is missing.
     /// </summary>
     Task<UserDto> GetCurrentUserAsync(int userId, CancellationToken cancellationToken = default);
@@ -92,4 +97,4 @@ public sealed record AuthLoginUser(
 
 public sealed record AuthPasswordResetUser(int Id, int TenantId, string Email, string FullName);
 
-public sealed record AuthPasswordResetTarget(int Id, int TenantId);
+public sealed record AuthPasswordResetTarget(int Id, int TenantId, string PasswordHash);

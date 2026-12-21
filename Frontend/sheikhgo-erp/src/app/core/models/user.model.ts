@@ -123,6 +123,7 @@ export interface CreateUserDto {
   language?: string | null;
   theme?: string | null;
   avatarUrl?: string | null;
+  requirePasswordChange?: boolean;
 }
 
 export interface UpdateUserDto {

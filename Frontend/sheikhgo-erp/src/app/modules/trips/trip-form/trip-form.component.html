@@ -101,7 +101,7 @@
         </mat-form-field>
 
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <mat-label>Estimated revenue (PKR)</mat-label>
+          <mat-label>{{ 'Estimated revenue ({c})' | currencyText }}</mat-label>
           <input matInput type="number" formControlName="estimatedRevenue" />
         </mat-form-field>
 
@@ -545,7 +545,7 @@
             </button>
           </div>
           <p *ngIf="costEstimate as est">
-            Estimated cost: <strong>{{ est.totalEstimatedCost | number:'1.0-0' }} PKR</strong>
+            Estimated cost: <strong>{{ est.totalEstimatedCost | money }}</strong>
             <span class="muted">({{ est.source }}{{ est.note ? ' — ' + est.note : '' }})</span>
           </p>
           <p *ngIf="!costEstimate" class="muted">Run calculate to preview fuel + allowances before creating the trip.</p>

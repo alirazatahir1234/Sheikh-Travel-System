@@ -66,6 +66,39 @@ public class AllCompaniesWritePolicyTests
     }
 
     [Fact]
+    public void AllScope_EndpointThatOptsIn_IsNotRejected()
+    {
+        AllCompaniesWritePolicy.ShouldRejectWrite(
+                true, "all", null, "POST", "/api/tenants/5/status", endpointAllowsAllScope: true)
+            .Should().BeFalse();
+    }
+
+    [Fact]
+    public void AllScope_SameTenantsWrite_WithoutOptIn_IsRejected_NoBlanketPrefix()
+    {
+        AllCompaniesWritePolicy.ShouldRejectWrite(
+                true, "all", null, "POST", "/api/tenants/5/status", endpointAllowsAllScope: false)
+            .Should().BeTrue();
+    }
+
+    [Fact]
+    public void AllScope_OwnCompanyWrite_UnderTenantsMe_IsRejected()
+    {
+        AllCompaniesWritePolicy.ShouldRejectWrite(
+                true, "all", null, "POST", "/api/tenants/me/x", endpointAllowsAllScope: false)
+            .Should().BeTrue();
+    }
+
+    [Fact]
+    public void ConcreteCompanyHeader_And_Get_StillPass_WithoutOptIn()
+    {
+        AllCompaniesWritePolicy.ShouldRejectWrite(true, "all", headerTenantId: 5, "POST", "/api/tenants/5/status")
+            .Should().BeFalse();
+        AllCompaniesWritePolicy.ShouldRejectWrite(true, "all", null, "GET", "/api/tenants/5")
+            .Should().BeFalse();
+    }
+
+    [Fact]
     public void ScopeHeader_IsCaseInsensitive()
     {
         AllCompaniesWritePolicy.IsAllScope(" ALL ").Should().BeTrue();

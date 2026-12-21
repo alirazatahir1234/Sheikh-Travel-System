@@ -237,6 +237,12 @@ public static class DatabaseMigrationRegistry
             M("SubscriptionAnnualPriceMigration", SubscriptionAnnualPriceMigration.ApplyAsync),
             M("GpsTrackerSimAlertSystemMigration", GpsTrackerSimAlertSystemMigration.ApplyAsync),
             M("GpsSimAlertOptOutMigration", GpsSimAlertOptOutMigration.ApplyAsync),
+            M("CompanyAuditEventDefinitionsMigration", CompanyAuditEventDefinitionsMigration.ApplyAsync),
+            M("AuditLevelNoDisabledMigration", AuditLevelNoDisabledMigration.ApplyAsync),
+            M("TenantSecurityPolicyLegacyBackfillMigration", TenantSecurityPolicyLegacyBackfillMigration.ApplyAsync),
+            M("UserMustChangePasswordMigration", UserMustChangePasswordMigration.ApplyAsync),
+            M("TenantSoftDeleteMigration", TenantSoftDeleteMigration.ApplyAsync),
+            M("TenantPurgeMigration", TenantPurgeMigration.ApplyAsync),
             // After every schema migration: closes assignments left open twice / on deleted vehicles (fleet-v2 QA).
             M("FleetAssignmentRepairMigration", FleetAssignmentRepairMigration.ApplyAsync),
         ];

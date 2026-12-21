@@ -5,6 +5,7 @@ import { catchError, of, switchMap } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { PlatformService } from '../../../core/services/platform.service';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
+import { TENANT_SWITCHED_OFF_MESSAGE } from '../../../core/models/platform.model';
 
 @Component({
   standalone: false,
@@ -86,12 +87,21 @@ export class LoginComponent implements OnInit {
       error: err => {
         this.loading = false;
         const code = err?.error?.code || err?.error?.Code || '';
+        const data = err?.error?.data;
         let message =
           err?.error?.message ||
           err?.error?.Message ||
           err?.message ||
           'Invalid email or password';
-        if (code === 'SUBSCRIPTION_SUSPENDED' || code === 'subscription_expired' || code === 'tenant_deactivated') {
+        if (code === 'password_change_required' && data?.passwordChangeTicket) {
+          this.router.navigate(['/auth/reset-password'], {
+            state: { ticket: data.passwordChangeTicket, mustChange: true }
+          });
+          return;
+        }
+        if (code === 'tenant_deactivated') {
+          message = err?.error?.message || TENANT_SWITCHED_OFF_MESSAGE;
+        } else if (code === 'SUBSCRIPTION_SUSPENDED' || code === 'subscription_expired') {
           message = err?.error?.message
             || 'Your company subscription has expired and access is blocked. Contact SheikhGo billing to renew.';
         }
