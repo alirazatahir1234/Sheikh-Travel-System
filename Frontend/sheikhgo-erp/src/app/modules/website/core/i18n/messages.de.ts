@@ -856,4 +856,10 @@ export const MESSAGES_DE: WebsiteMessageDictionary = {
     'Öffentliche /t/{token}-Seiten mit verkehrsangepasster ETA (leicht/mittel/stark), wenn Routes aktiv ist.',
   'home.liveTraffic.costNote':
     'Saudi-Arabien: gleiche Routes-Pro-SKU wie VAE/PK. Schätzung: ca. +24–72 USD/Monat für 10–30 SA-Fahrzeuge bei moderatem Routing — siehe LIVE_TRAFFIC_REGIONS.md.',
+
+  'pages.notFound.title': 'Diese Seite existiert nicht',
+  'pages.notFound.lead': 'Der Link ist möglicherweise veraltet oder die Seite wurde verschoben. Versuche die Startseite oder einen der untenstehenden Links.',
+  'pages.notFound.home': 'Zur Startseite',
+  'pages.notFound.features': 'Funktionen ansehen',
+  'pages.notFound.contact': 'Kontakt',
 };

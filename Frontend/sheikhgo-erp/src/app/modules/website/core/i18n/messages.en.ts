@@ -877,4 +877,10 @@ export const MESSAGES_EN: WebsiteMessageDictionary = {
   'pages.anomalyDetection.f2.text': 'Sharp deceleration from highway speeds — possible incident signal.',
   'pages.anomalyDetection.f3.title': 'Off-route',
   'pages.anomalyDetection.f3.text': 'Active trip deviates far from pickup–destination corridor.',
+
+  'pages.notFound.title': "This page isn't here",
+  'pages.notFound.lead': 'The link may be out of date, or the page has moved. Try the home page or one of the links below.',
+  'pages.notFound.home': 'Go to home',
+  'pages.notFound.features': 'See features',
+  'pages.notFound.contact': 'Contact us',
 };

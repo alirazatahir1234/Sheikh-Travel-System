@@ -218,6 +218,21 @@ const routes: Routes = [
         loadComponent: () => import('./modules/website/pages/fuel/fuel.page').then(m => m.FuelPage),
       },
       {
+        path: 'electric-fleet',
+        loadComponent: () =>
+          import('./modules/website/pages/electric-fleet/electric-fleet.page').then(m => m.ElectricFleetPage),
+      },
+      {
+        path: 'anomaly-detection',
+        loadComponent: () =>
+          import('./modules/website/pages/anomaly-detection/anomaly-detection.page').then(m => m.AnomalyDetectionPage),
+      },
+      {
+        path: 'document-tracker',
+        loadComponent: () =>
+          import('./modules/website/pages/document-tracker/document-tracker.page').then(m => m.DocumentTrackerPage),
+      },
+      {
         path: 'features',
         loadComponent: () => import('./modules/website/pages/features/features.page').then(m => m.FeaturesPage),
       },
@@ -537,7 +552,17 @@ const routes: Routes = [
       { path: 'profile', loadChildren: () => import('./modules/profile/profile.module').then(m => m.ProfileModule) }
     ]
   },
-  { path: '**', redirectTo: '' }
+  {
+    path: '**',
+    component: WebsiteShellComponent,
+    children: [
+      {
+        path: '',
+        loadComponent: () =>
+          import('./modules/website/pages/not-found/not-found.page').then(m => m.NotFoundPage),
+      },
+    ],
+  },
 ];
 
 @NgModule({
