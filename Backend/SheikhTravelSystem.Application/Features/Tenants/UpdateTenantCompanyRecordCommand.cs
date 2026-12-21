@@ -130,6 +130,12 @@ public class UpdateTenantCompanyRecordCommandHandler(
             return ApiResponse<bool>.FailResponse("Only platform operators can change a company's record.");
         platformScope.EnsureTenantAccess(request.TenantId);
 
+        // Guard: an archived company must be restored first (409).
+        var archiveCheck = await platformRepository.GetTenantArchiveCheckAsync(request.TenantId, cancellationToken)
+            ?? throw new NotFoundException("Tenant", request.TenantId);
+        if (archiveCheck.DeletedAt is not null)
+            throw new ConflictException("Restore the company first.", "company_archived");
+
         var record = new TenantCompanyRecord
         {
             LegalName = request.LegalName,

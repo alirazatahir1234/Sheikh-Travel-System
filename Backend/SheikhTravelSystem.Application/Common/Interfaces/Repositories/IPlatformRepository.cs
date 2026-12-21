@@ -66,6 +66,7 @@ public interface IPlatformRepository
 
     // ── Tenants ───────────────────────────────────────────────────────────
     Task<IReadOnlyList<TenantListDto>> GetAllTenantsAsync(CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<TenantListDto>> GetDeletedTenantsAsync(CancellationToken cancellationToken = default);
     Task<IReadOnlyList<SwitchableTenantRow>> GetSwitchableTenantsAsync(CancellationToken cancellationToken = default);
     Task<IReadOnlyList<TenantListDto>> GetTenantByScopeAsync(int tenantId, CancellationToken cancellationToken = default);
     Task<TenantDetailDto?> GetTenantDetailRowAsync(int id, CancellationToken cancellationToken = default);
@@ -88,6 +89,20 @@ public interface IPlatformRepository
     /// or null when the company does not exist. Runs on the caller's connection/transaction.
     /// </summary>
     Task<TenantUpdateChange?> UpdateTenantAsync(System.Data.IDbConnection connection, System.Data.IDbTransaction transaction, int id, string name, string? subscriptionPlan, CancellationToken cancellationToken = default);
+
+    // ── Company lifecycle (X1) ─────────────────────────────────────────
+    /// <summary>Deletion status columns for one company (class, not tuple).</summary>
+    Task<TenantDeletionStatusRow?> GetTenantDeletionStatusAsync(int tenantId, CancellationToken cancellationToken = default);
+    /// <summary>Facts behind the deletion protection rule.</summary>
+    Task<TenantDeletionProtectionFacts> GetTenantDeletionProtectionFactsAsync(int tenantId, CancellationToken cancellationToken = default);
+    /// <summary>Sets DeletedAt. Returns false when the company is already archived or does not exist.</summary>
+    Task<bool> SoftDeleteTenantAsync(int tenantId, int userId, CancellationToken cancellationToken = default);
+    /// <summary>Clears DeletedAt. Returns false when the company is not archived or purge has started.</summary>
+    Task<bool> RestoreTenantAsync(int tenantId, CancellationToken cancellationToken = default);
+    /// <summary>Sets PurgeRequestedAt. Returns false when the company is not archived or purge has already started.</summary>
+    Task<bool> RequestTenantPurgeAsync(int tenantId, int userId, CancellationToken cancellationToken = default);
+    /// <summary>Minimal check: is this company archived (DeletedAt IS NOT NULL)? Class, not tuple.</summary>
+    Task<TenantArchiveCheckRow?> GetTenantArchiveCheckAsync(int tenantId, CancellationToken cancellationToken = default);
 
     // ── User menu / profile ───────────────────────────────────────────────
     Task<(string? DefaultWorkspaceKey, string? HomeRoute, string? RoleCode)?> GetUserWorkspaceProfileAsync(int userId, int tenantId, CancellationToken cancellationToken = default);

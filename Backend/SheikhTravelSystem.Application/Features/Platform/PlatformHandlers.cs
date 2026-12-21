@@ -390,9 +390,15 @@ public class GetTenantsQueryHandler(
 {
     public async Task<ApiResponse<IReadOnlyList<TenantListDto>>> Handle(GetTenantsQuery request, CancellationToken cancellationToken)
     {
-        var rows = platformScope.HasPermission(PlatformPermissions.TenantsView)
-            ? await platformRepository.GetAllTenantsAsync(cancellationToken)
-            : await platformRepository.GetTenantByScopeAsync(platformScope.TenantId, cancellationToken);
+        var canViewAll = platformScope.HasPermission(PlatformPermissions.TenantsView);
+        if (request.Deleted && !canViewAll)
+            return ApiResponse<IReadOnlyList<TenantListDto>>.SuccessResponse([]);
+
+        var rows = !canViewAll
+            ? await platformRepository.GetTenantByScopeAsync(platformScope.TenantId, cancellationToken)
+            : request.Deleted
+                ? await platformRepository.GetDeletedTenantsAsync(cancellationToken)
+                : await platformRepository.GetAllTenantsAsync(cancellationToken);
         return ApiResponse<IReadOnlyList<TenantListDto>>.SuccessResponse(rows.ToList());
     }
 }
@@ -489,6 +495,12 @@ public class UpdateTenantCommandHandler(
     public async Task<ApiResponse<bool>> Handle(UpdateTenantCommand request, CancellationToken cancellationToken)
     {
         platformScope.EnsureTenantAccess(request.Id);
+
+        // Guard: an archived company must be restored first (409).
+        var archiveCheck = await platformRepository.GetTenantArchiveCheckAsync(request.Id, cancellationToken)
+            ?? throw new Application.Common.Exceptions.NotFoundException("Tenant", request.Id);
+        if (archiveCheck.DeletedAt is not null)
+            throw new Application.Common.Exceptions.ConflictException("Restore the company first.", "company_archived");
 
         // M3: Module changes first — a refusal comes before any write.
         IReadOnlyList<string>? moduleCodes = null;

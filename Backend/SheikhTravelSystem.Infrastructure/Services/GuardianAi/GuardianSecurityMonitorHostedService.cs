@@ -192,6 +192,7 @@ public sealed class GuardianSecurityMonitorHostedService(
                 {geofenceExpr} AS IsInsideGeofence
             FROM dbo.VehicleSecurityProfiles vsp
             INNER JOIN dbo.Vehicles v ON v.Id = vsp.VehicleId AND v.TenantId = vsp.TenantId AND v.IsDeleted = 0
+            INNER JOIN dbo.Tenants tn ON tn.Id = vsp.TenantId AND tn.DeletedAt IS NULL
             LEFT JOIN dbo.VehicleCurrentLocation vcl ON vcl.VehicleId = vsp.VehicleId
             WHERE vsp.IsDeleted = 0
               AND vsp.ArmMode IN (N'Scheduled', N'IgnitionOff', N'Geofence')
@@ -289,6 +290,7 @@ public sealed class GuardianSecurityMonitorHostedService(
                 vsp.AlertOnGeofenceExit, vsp.AlertOnOffline, vsp.AlertOnTamper
             FROM dbo.GpsAlertEvents ga
             INNER JOIN dbo.Vehicles v ON v.Id = ga.VehicleId
+            INNER JOIN dbo.Tenants tn ON tn.Id = v.TenantId AND tn.DeletedAt IS NULL
             LEFT JOIN dbo.VehicleSecurityProfiles vsp
                 ON vsp.VehicleId = ga.VehicleId AND vsp.TenantId = v.TenantId
                AND vsp.IsDeleted = 0

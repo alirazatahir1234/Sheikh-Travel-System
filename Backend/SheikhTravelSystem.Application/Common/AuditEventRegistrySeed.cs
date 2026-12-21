@@ -36,6 +36,13 @@ public static class AuditEventKeys
     /// <summary>Seeded permission Platform.Tenants.Impersonate; write when an impersonation endpoint lands.</summary>
     public const string Impersonation = "platform.impersonation";
 
+    // ── Company lifecycle (X1) ───────────────────────────────────────────
+    public const string TenantArchive = "platform.tenant.archive";
+    public const string TenantRestore = "platform.tenant.restore";
+    public const string TenantPurgeRequested = "platform.tenant.purge_requested";
+    public const string TenantPurged = "platform.tenant.purged";
+    public const string TenantPurgeFailed = "platform.tenant.purge_failed";
+
     public const string GenericCreate = "generic.create";
     public const string GenericUpdate = "generic.update";
     public const string GenericDelete = "generic.delete";
@@ -127,6 +134,32 @@ public static class AuditEventRegistrySeed
         new("finance.payment.create", "Payment recorded", "Finance", "Information", null, 610),
         new("ai.action.execute", "AI action executed", "AI", "Information", null, 710),
         new("reports.export", "Report exported", "Reports", "Information", null, 810),
+
+        // Company lifecycle — X1
+        new(AuditEventKeys.TenantArchive, "Company archived", "Platform", "Critical",
+            "Company hidden, users blocked, data kept.", 1010),
+        new(AuditEventKeys.TenantRestore, "Company restored", "Platform", "Warning",
+            "Archived company brought back (still switched off).", 1020),
+        new(AuditEventKeys.TenantPurgeRequested, "Permanent delete requested", "Platform", "Critical",
+            "Staff requested permanent deletion of an archived company.", 1030),
+        new(AuditEventKeys.TenantPurged, "Company permanently deleted", "Platform", "Critical",
+            "An archived company's data was removed.", 1040),
+        new(AuditEventKeys.TenantPurgeFailed, "Permanent delete failed", "Platform", "Error",
+            "The background worker stopped with an error; the company is still archived.", 1050),
+
+        // Part A keys that may have been auto-inserted under their raw names (upsert renames them)
+        new("platform.tenant.activate", "Company switched on", "Platform", "Warning",
+            "SheikhGo staff switched a company on.", 1110),
+        new("platform.tenant.deactivate", "Company switched off", "Platform", "Critical",
+            "SheikhGo staff switched a company off.", 1120),
+        new("platform.tenant.admin_password_reset", "Admin password reset", "Platform", "Critical",
+            "SheikhGo staff reset a company administrator's password.", 1130),
+        new("platform.tenant.provision", "Company provisioned", "Platform", "Information",
+            "A new company was created.", 1140),
+        new("platform.tenant.update", "Company updated", "Platform", "Information",
+            "A company's name or plan label was changed.", 1150),
+        new("platform.tenant.branding_update", "Company locale updated", "Platform", "Information",
+            "A company's contact and locale settings were changed.", 1160),
     ];
 
     /// <summary>

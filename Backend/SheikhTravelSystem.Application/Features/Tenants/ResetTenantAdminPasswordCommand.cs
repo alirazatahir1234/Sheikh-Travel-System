@@ -64,6 +64,12 @@ public class ResetTenantAdminPasswordCommandHandler(
     {
         platformScope.EnsureTenantAccess(request.TenantId);
 
+        // Guard: an archived company must be restored first (409).
+        var archiveCheck = await platformRepository.GetTenantArchiveCheckAsync(request.TenantId, cancellationToken)
+            ?? throw new NotFoundException("Tenant", request.TenantId);
+        if (archiveCheck.DeletedAt is not null)
+            throw new ConflictException("Restore the company first.", "company_archived");
+
         var company = await platformRepository.GetTenantDetailRowAsync(request.TenantId, cancellationToken)
             ?? throw new NotFoundException("Tenant", request.TenantId);
         var admin = await platformRepository.GetTenantAdminInfoAsync(request.TenantId, cancellationToken);

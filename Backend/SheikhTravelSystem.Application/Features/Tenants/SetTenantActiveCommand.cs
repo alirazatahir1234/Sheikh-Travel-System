@@ -47,6 +47,12 @@ public class SetTenantActiveCommandHandler(
         if (request.TenantId == PlatformTenant.Id && !request.IsActive)
             return ApiResponse<bool>.FailResponse(PlatformCompanyRefused);
 
+        // Guard: an archived company must be restored first (409, not 404).
+        var archiveCheck = await platformRepository.GetTenantArchiveCheckAsync(request.TenantId, cancellationToken)
+            ?? throw new NotFoundException("Tenant", request.TenantId);
+        if (archiveCheck.DeletedAt is not null)
+            throw new ConflictException("Restore the company first.", "company_archived");
+
         var reason = request.Reason.Trim();
         using var connection = dbFactory.CreateConnection();
         if (connection.State != System.Data.ConnectionState.Open)

@@ -5,6 +5,10 @@ using SheikhTravelSystem.Application.Common;
 using SheikhTravelSystem.Application.Features.Tenants.Queries;
 using SheikhTravelSystem.Application.Features.Tenants;
 using SheikhTravelSystem.Application.Features.Platform;
+using SheikhTravelSystem.Application.Features.Tenants.ArchiveTenant;
+using SheikhTravelSystem.Application.Features.Tenants.RestoreTenant;
+using SheikhTravelSystem.Application.Features.Tenants.GetTenantPurgePreview;
+using SheikhTravelSystem.Application.Features.Tenants.PurgeTenant;
 
 namespace SheikhTravelSystem.API.Controllers;
 
@@ -32,8 +36,8 @@ public class TenantsController : BaseApiController
 
     [RequirePermission(PlatformPermissions.TenantsView)]
     [HttpGet]
-    public async Task<IActionResult> GetAll()
-        => Ok(await Mediator.Send(new GetTenantsQuery()));
+    public async Task<IActionResult> GetAll([FromQuery] bool deleted = false)
+        => Ok(await Mediator.Send(new GetTenantsQuery(deleted)));
 
     [RequirePermission(PlatformPermissions.TenantsView)]
     [HttpGet("management-stats")]
@@ -92,6 +96,30 @@ public class TenantsController : BaseApiController
     [HttpPost("{id:int}/reset-admin-password")]
     public async Task<IActionResult> ResetAdminPassword(int id, [FromBody] ResetAdminPasswordRequest request)
         => Ok(await Mediator.Send(new ResetTenantAdminPasswordCommand(id, request.Mode ?? TenantAdminPasswordResetMode.Link)));
+
+    [AllowInAllCompaniesScope]
+    [RequirePermission(PlatformPermissions.TenantsManage)]
+    [HttpPost("{id:int}/archive")]
+    public async Task<IActionResult> Archive(int id, [FromBody] ArchiveTenantRequest request)
+        => Ok(await Mediator.Send(new ArchiveTenantCommand(id, request.ConfirmName, request.Reason)));
+
+    [AllowInAllCompaniesScope]
+    [RequirePermission(PlatformPermissions.TenantsManage)]
+    [HttpPost("{id:int}/restore")]
+    public async Task<IActionResult> Restore(int id, [FromBody] RestoreTenantRequest request)
+        => Ok(await Mediator.Send(new RestoreTenantCommand(id, request.Reason)));
+
+    [AllowInAllCompaniesScope]
+    [RequirePermission(PlatformPermissions.TenantsDelete)]
+    [HttpGet("{id:int}/purge-preview")]
+    public async Task<IActionResult> PurgePreview(int id)
+        => Ok(await Mediator.Send(new GetTenantPurgePreviewQuery(id)));
+
+    [AllowInAllCompaniesScope]
+    [RequirePermission(PlatformPermissions.TenantsDelete)]
+    [HttpPost("{id:int}/purge")]
+    public async Task<IActionResult> Purge(int id, [FromBody] PurgeTenantRequest request)
+        => Ok(await Mediator.Send(new PurgeTenantCommand(id, request.ConfirmName, request.Reason)));
 }
 
 public record SetTenantStatusRequest(bool IsActive, string? Reason);
@@ -112,3 +140,7 @@ public record UpdateTenantBrandingRequest(
     string? Country,
     string? CurrencyCode,
     string? TimeZone);
+
+public record ArchiveTenantRequest(string Reason, string ConfirmName);
+public record RestoreTenantRequest(string Reason);
+public record PurgeTenantRequest(string Reason, string ConfirmName);

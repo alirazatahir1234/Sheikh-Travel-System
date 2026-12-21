@@ -4,6 +4,7 @@ using SheikhTravelSystem.Application.Common.Exceptions;
 using SheikhTravelSystem.Application.Common.Interfaces;
 using SheikhTravelSystem.Application.Common.Interfaces.Repositories;
 using SheikhTravelSystem.Application.Features.GpsTracking.Services;
+using SheikhTravelSystem.Application.Features.Platform;
 
 namespace SheikhTravelSystem.Application.Features.Tenants.Queries;
 
@@ -57,6 +58,7 @@ public class GetTenantBrandingQueryHandler(
 public class UpdateTenantBrandingCommandHandler(
     ITenantRepository tenantRepository,
     IPlatformScope platformScope,
+    IPlatformRepository platformRepository,
     IDbConnectionFactory dbFactory,
     IAuditEngine auditEngine)
     : IRequestHandler<UpdateTenantBrandingCommand, ApiResponse<bool>>
@@ -64,6 +66,12 @@ public class UpdateTenantBrandingCommandHandler(
     public async Task<ApiResponse<bool>> Handle(UpdateTenantBrandingCommand request, CancellationToken cancellationToken)
     {
         platformScope.EnsureTenantAccess(request.TenantId);
+
+        // Guard: an archived company must be restored first (409).
+        var archiveCheck = await platformRepository.GetTenantArchiveCheckAsync(request.TenantId, cancellationToken)
+            ?? throw new NotFoundException("Tenant", request.TenantId);
+        if (archiveCheck.DeletedAt is not null)
+            throw new ConflictException("Restore the company first.", "company_archived");
 
         using var connection = dbFactory.CreateConnection();
         if (connection.State != System.Data.ConnectionState.Open)

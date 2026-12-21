@@ -48,9 +48,26 @@ public sealed partial class PlatformRepository
     {
         using var connection = dbFactory.CreateConnection();
         var rows = await connection.QueryAsync<TenantListDto>(new CommandDefinition(
-            TenantSelectSql + " ORDER BY t.Name",
+            TenantSelectSql + " WHERE t.DeletedAt IS NULL ORDER BY t.Name",
             cancellationToken: cancellationToken));
         return rows.ToList();
+    }
+
+    public async Task<IReadOnlyList<TenantListDto>> GetDeletedTenantsAsync(CancellationToken cancellationToken = default)
+    {
+        using var connection = dbFactory.CreateConnection();
+        var rows = await connection.QueryAsync<TenantListDto>(new CommandDefinition(
+            TenantSelectSql + " WHERE t.DeletedAt IS NOT NULL ORDER BY t.DeletedAt DESC",
+            cancellationToken: cancellationToken));
+        var states = (await connection.QueryAsync<TenantDeletionStatusRow>(new CommandDefinition(
+                "SELECT Id, Name, DeletedAt, PurgeRequestedAt, PurgedAt, PurgeError FROM Tenants WHERE DeletedAt IS NOT NULL",
+                cancellationToken: cancellationToken)))
+            .ToDictionary(r => r.Id);
+        return rows
+            .Select(r => states.TryGetValue(r.Id, out var st)
+                ? r with { DeletionState = st.State, PurgeError = st.PurgeError }
+                : r)
+            .ToList();
     }
 
     public async Task<IReadOnlyList<SwitchableTenantRow>> GetSwitchableTenantsAsync(
@@ -68,6 +85,7 @@ public sealed partial class PlatformRepository
                    s.Status AS SubscriptionStatus
             FROM Tenants t
             LEFT JOIN TenantSubscriptions s ON s.TenantId = t.Id
+            WHERE t.DeletedAt IS NULL
             ORDER BY t.Name
             """,
             cancellationToken: cancellationToken));
@@ -245,15 +263,19 @@ public sealed partial class PlatformRepository
         return await connection.QuerySingleAsync<TenantManagementStatsDto>(new CommandDefinition("""
                 SELECT
                     (SELECT COUNT(*) FROM Tenants WHERE IsActive = 1) AS ActiveTenants,
-                    (SELECT COUNT(*) FROM Users WHERE IsDeleted = 0 AND IsActive = 1) AS ActiveUsers,
-                    (SELECT COUNT(*) FROM Vehicles WHERE IsDeleted = 0) AS ActiveVehicles,
+                    (SELECT COUNT(*) FROM Users WHERE IsDeleted = 0 AND IsActive = 1
+                       AND TenantId NOT IN (SELECT Id FROM Tenants WHERE DeletedAt IS NOT NULL)) AS ActiveUsers,
+                    (SELECT COUNT(*) FROM Vehicles WHERE IsDeleted = 0
+                       AND TenantId NOT IN (SELECT Id FROM Tenants WHERE DeletedAt IS NOT NULL)) AS ActiveVehicles,
                     (SELECT COUNT(*) FROM TenantSubscriptions
-                     WHERE SubscriptionEndDate IS NOT NULL
+                     WHERE TenantId NOT IN (SELECT Id FROM Tenants WHERE DeletedAt IS NOT NULL)
+                       AND SubscriptionEndDate IS NOT NULL
                        AND SubscriptionEndDate >= GETUTCDATE()
                        AND SubscriptionEndDate <= DATEADD(day, 30, GETUTCDATE())) AS ExpiringPlans,
                     -- No revenue here: it comes from the subscriptions (MRR, ARR, collected), SG-47.
                     (SELECT COUNT(*) FROM Tenants
-                     WHERE CreatedAt >= DATEFROMPARTS(YEAR(GETUTCDATE()), MONTH(GETUTCDATE()), 1)) AS TenantsAddedThisMonth
+                     WHERE DeletedAt IS NULL
+                       AND CreatedAt >= DATEFROMPARTS(YEAR(GETUTCDATE()), MONTH(GETUTCDATE()), 1)) AS TenantsAddedThisMonth
                 """, cancellationToken: cancellationToken));
     }
 
@@ -281,7 +303,7 @@ public sealed partial class PlatformRepository
     {
         // The row is locked for the rest of the transaction, so the state read here is the one replaced.
         var current = (await connection.QueryAsync<bool>(new CommandDefinition("""
-            SELECT CAST(COALESCE(IsActive, 0) AS BIT) FROM Tenants WITH (UPDLOCK, ROWLOCK) WHERE Id = @Id
+            SELECT CAST(COALESCE(IsActive, 0) AS BIT) FROM Tenants WITH (UPDLOCK, ROWLOCK) WHERE Id = @Id AND DeletedAt IS NULL
             """, new { Id = id }, transaction, cancellationToken: cancellationToken))).ToList();
         if (current.Count == 0) return null;
 
@@ -290,7 +312,7 @@ public sealed partial class PlatformRepository
             SET IsActive = @IsActive,
                 Status = CASE WHEN @IsActive = 1 THEN N'Active' ELSE N'Suspended' END,
                 UpdatedAt = GETUTCDATE()
-            WHERE Id = @Id
+            WHERE Id = @Id AND DeletedAt IS NULL
             """, new { Id = id, IsActive = isActive }, transaction, cancellationToken: cancellationToken));
         return current[0];
     }
@@ -301,10 +323,12 @@ public sealed partial class PlatformRepository
         CancellationToken cancellationToken = default)
     {
         // 1) Read current state under UPDLOCK so the caller's audit row is consistent.
-        var before = await connection.QuerySingleOrDefaultAsync<(string Name, string? SubscriptionPlan)>(new CommandDefinition(
-            "SELECT Name, SubscriptionPlan FROM Tenants WITH (UPDLOCK, ROWLOCK) WHERE Id = @Id",
+        var before = await connection.QuerySingleOrDefaultAsync<(string Name, string? SubscriptionPlan, DateTime? DeletedAt)>(new CommandDefinition(
+            "SELECT Name, SubscriptionPlan, DeletedAt FROM Tenants WITH (UPDLOCK, ROWLOCK) WHERE Id = @Id",
             new { Id = id }, transaction: transaction, cancellationToken: cancellationToken));
         if (before.Name is null) return null; // company not found
+        if (before.DeletedAt is not null)
+            throw new ConflictException("This company is archived. Restore it before making changes.");
 
         var hadSubscription = await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
             "SELECT CASE WHEN EXISTS(SELECT 1 FROM TenantSubscriptions WHERE TenantId = @Id) THEN 1 ELSE 0 END",
@@ -406,5 +430,95 @@ public sealed partial class PlatformRepository
             """,
             new { UserId = userId, TenantId = tenantId },
             cancellationToken: cancellationToken));
+    }
+
+    // ── Company lifecycle (X1) ───────────────────────────────────────────
+
+    public async Task<TenantDeletionStatusRow?> GetTenantDeletionStatusAsync(int tenantId, CancellationToken cancellationToken = default)
+    {
+        using var connection = dbFactory.CreateConnection();
+        return await connection.QuerySingleOrDefaultAsync<TenantDeletionStatusRow>(new CommandDefinition(
+            "SELECT Id, Name, DeletedAt, PurgeRequestedAt, PurgedAt, PurgeError FROM Tenants WHERE Id = @TenantId",
+            new { TenantId = tenantId }, cancellationToken: cancellationToken));
+    }
+
+    public async Task<TenantDeletionProtectionFacts> GetTenantDeletionProtectionFactsAsync(int tenantId, CancellationToken cancellationToken = default)
+    {
+        using var connection = dbFactory.CreateConnection();
+        return await connection.QuerySingleAsync<TenantDeletionProtectionFacts>(new CommandDefinition("""
+            SELECT
+                (SELECT TOP 1 s.Status FROM TenantSubscriptions s WHERE s.TenantId = @TenantId) AS SubscriptionStatus,
+                CAST(ISNULL((SELECT TOP 1
+                    CASE
+                        WHEN s.UnitPriceYearly IS NOT NULL AND s.UnitPriceYearly > 0
+                            THEN s.UnitPriceYearly * CASE WHEN ISNULL(s.LicensedUnits, s.MaxGpsDevices) > 1 THEN ISNULL(s.LicensedUnits, s.MaxGpsDevices) ELSE 1 END
+                        WHEN ISNULL(s.UnitPrice, 0) > 0
+                            THEN s.UnitPrice * CASE WHEN ISNULL(s.LicensedUnits, s.MaxGpsDevices) > 1 THEN ISNULL(s.LicensedUnits, s.MaxGpsDevices) ELSE 1 END
+                        ELSE ISNULL(s.MonthlyAmount, 0)
+                    END
+                    FROM TenantSubscriptions s WHERE s.TenantId = @TenantId), 0) AS DECIMAL(18, 2)) AS SubscriptionAmount,
+                (SELECT COUNT(*) FROM TenantInvoices i WHERE i.TenantId = @TenantId AND i.Kind = N'Invoice'
+                   AND i.Status IN (N'Open', N'PartiallyPaid') AND i.Amount - i.AmountPaid > 0) AS UnpaidInvoiceCount,
+                CAST(ISNULL((SELECT SUM(i.Amount - i.AmountPaid) FROM TenantInvoices i WHERE i.TenantId = @TenantId AND i.Kind = N'Invoice'
+                   AND i.Status IN (N'Open', N'PartiallyPaid') AND i.Amount - i.AmountPaid > 0), 0) AS DECIMAL(18, 2)) AS UnpaidBalance,
+                COALESCE(
+                    (SELECT TOP 1 i.CurrencyCode FROM TenantInvoices i WHERE i.TenantId = @TenantId AND i.Kind = N'Invoice'
+                       AND i.Status IN (N'Open', N'PartiallyPaid') AND i.Amount - i.AmountPaid > 0),
+                    (SELECT TOP 1 s.CurrencyCode FROM TenantSubscriptions s WHERE s.TenantId = @TenantId),
+                    N'PKR'
+                ) AS CurrencyCode
+            """, new { TenantId = tenantId }, cancellationToken: cancellationToken));
+    }
+
+    public async Task<bool> SoftDeleteTenantAsync(int tenantId, int userId, CancellationToken cancellationToken = default)
+    {
+        using var connection = dbFactory.CreateConnection();
+        var affected = await connection.ExecuteAsync(new CommandDefinition("""
+            UPDATE Tenants
+            SET IsActive = 0,
+                Status = N'Suspended',
+                DeletedAt = SYSUTCDATETIME(),
+                DeletedByUserId = @UserId,
+                UpdatedAt = GETUTCDATE()
+            WHERE Id = @TenantId AND Id <> 1 AND DeletedAt IS NULL
+            """, new { TenantId = tenantId, UserId = userId }, cancellationToken: cancellationToken));
+        return affected > 0;
+    }
+
+    public async Task<bool> RestoreTenantAsync(int tenantId, CancellationToken cancellationToken = default)
+    {
+        using var connection = dbFactory.CreateConnection();
+        // Can only restore if archived and purge has not started (PurgeRequestedAt IS NULL or PurgeError IS NOT NULL for a failed retry).
+        var affected = await connection.ExecuteAsync(new CommandDefinition("""
+            UPDATE Tenants
+            SET DeletedAt = NULL,
+                DeletedByUserId = NULL,
+                PurgeError = NULL,
+                UpdatedAt = GETUTCDATE()
+            WHERE Id = @TenantId AND DeletedAt IS NOT NULL AND PurgeRequestedAt IS NULL
+            """, new { TenantId = tenantId }, cancellationToken: cancellationToken));
+        return affected > 0;
+    }
+
+    public async Task<bool> RequestTenantPurgeAsync(int tenantId, int userId, CancellationToken cancellationToken = default)
+    {
+        using var connection = dbFactory.CreateConnection();
+        var affected = await connection.ExecuteAsync(new CommandDefinition("""
+            UPDATE Tenants
+            SET PurgeRequestedAt = SYSUTCDATETIME(),
+                PurgeRequestedByUserId = @UserId,
+                PurgeError = NULL,
+                UpdatedAt = GETUTCDATE()
+            WHERE Id = @TenantId AND Id <> 1 AND DeletedAt IS NOT NULL AND PurgeRequestedAt IS NULL AND PurgedAt IS NULL
+            """, new { TenantId = tenantId, UserId = userId }, cancellationToken: cancellationToken));
+        return affected > 0;
+    }
+
+    public async Task<TenantArchiveCheckRow?> GetTenantArchiveCheckAsync(int tenantId, CancellationToken cancellationToken = default)
+    {
+        using var connection = dbFactory.CreateConnection();
+        return await connection.QuerySingleOrDefaultAsync<TenantArchiveCheckRow>(new CommandDefinition(
+            "SELECT DeletedAt FROM Tenants WHERE Id = @TenantId",
+            new { TenantId = tenantId }, cancellationToken: cancellationToken));
     }
 }
