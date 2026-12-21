@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Meta, Title } from '@angular/platform-browser';
 import { WEBSITE_BRAND } from './brand';
 import { websiteAssetUrl } from './website-media';
+import { serviceGraph } from './schema/organization.schema';
 
 /** Canonical marketing origin for Open Graph URLs (production site). */
 export const WEBSITE_PUBLIC_ORIGIN = 'https://www.sheikhgo.com';
@@ -19,9 +20,27 @@ export class WebsiteSeoService {
   private readonly meta = inject(Meta);
   private readonly document = inject(DOCUMENT);
 
-  /** Object form used by newer marketing pages (accident-risk, etc.). */
-  setPage(opts: { title: string; description: string; path?: string }): void {
+  /**
+   * Object form used by newer marketing pages (accident-risk, etc.). Defaults to emitting a
+   * `Service` JSON-LD graph since every caller today is a marketing service page; pass
+   * `schema: 'none'` for non-service surfaces (rate-your-trip, legal, etc.).
+   */
+  setPage(opts: {
+    title: string;
+    description: string;
+    path?: string;
+    schema?: 'service' | 'none';
+  }): void {
     this.set(opts.title, opts.description, opts.path);
+    if (opts.schema !== 'none') {
+      this.setJsonLd(
+        serviceGraph({
+          name: opts.title,
+          description: opts.description,
+          path: opts.path ?? '/',
+        }),
+      );
+    }
   }
 
   set(pageTitle: string, description: string, path?: string): void {
