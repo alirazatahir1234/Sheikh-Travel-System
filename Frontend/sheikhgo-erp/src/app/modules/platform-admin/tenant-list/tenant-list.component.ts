@@ -134,6 +134,10 @@ export class TenantListComponent implements OnInit {
 
   readonly TENANT_DELETION_TOKENS = TENANT_DELETION_TOKENS;
 
+  deletionToken(state: TenantDeletionState | null | undefined): { label: string; icon: string; color: string } | null {
+    return state ? TENANT_DELETION_TOKENS[state] ?? null : null;
+  }
+
   constructor(
     private platform: PlatformService,
     private auth: AuthService,
@@ -475,7 +479,8 @@ export class TenantListComponent implements OnInit {
   csvFor(rows: Tenant[]): string {
     const header: string[] = ['Code', 'Name', 'Type', 'Country', 'Status'];
     if (this.canViewSubscriptions) header.push('Subscription');
-    header.push('Plan', 'Modules', 'Units used', 'Units licensed', 'Health');
+    header.push('Plan', 'Modules', 'Units used', 'Units licensed');
+    header.push(this.showingArchived ? 'State' : 'Health');
 
     const dataRows = rows.map(t => {
       const row: (string | number | null)[] = [
@@ -483,7 +488,7 @@ export class TenantListComponent implements OnInit {
         t.name,
         t.tenantType ?? '',
         t.country ?? '',
-        t.isActive ? 'On' : 'Switched off'
+        this.showingArchived ? 'Archived' : (t.isActive ? 'On' : 'Switched off')
       ];
       if (this.canViewSubscriptions) {
         const status = t.subscriptionStatus?.trim();
@@ -500,7 +505,9 @@ export class TenantListComponent implements OnInit {
         tenantModuleList(t).join('; '),
         t.unitsInUse ?? t.activeVehicleCount ?? null,
         t.licensedUnits ?? null,
-        tenantHealthStatus(t)
+        this.showingArchived
+          ? (TENANT_DELETION_TOKENS[t.deletionState!]?.label ?? 'Archived')
+          : tenantHealthStatus(t)
       );
       return row;
     });

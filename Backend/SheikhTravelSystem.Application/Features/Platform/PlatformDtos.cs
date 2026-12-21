@@ -91,6 +91,10 @@ public record TenantListDto(
 
     /// <summary>Billing units in use: the higher of vehicles and active tracker licences.</summary>
     public int UnitsInUse => Math.Max(ActiveVehicleCount, ActiveLicenceCount);
+
+    /// <summary>Archived / Deleting / Failed / Deleted; null for a normal company. Filled only on the archived list.</summary>
+    public string? DeletionState { get; init; }
+    public string? PurgeError { get; init; }
 }
 
 public record TenantManagementStatsDto(
@@ -290,7 +294,7 @@ public record GetModuleCatalogQuery : IRequest<ApiResponse<IReadOnlyList<ModuleR
 public record GetCompanyModulesQuery : IRequest<ApiResponse<IReadOnlyList<ModuleRegistryDto>>>;
 public record GetModuleByKeyQuery(string CodeOrId) : IRequest<ApiResponse<ModuleRegistryDto>>;
 
-public record GetTenantsQuery : IRequest<ApiResponse<IReadOnlyList<TenantListDto>>>;
+public record GetTenantsQuery(bool Deleted = false) : IRequest<ApiResponse<IReadOnlyList<TenantListDto>>>;
 
 /// <summary>Tenants the platform caller may act in, including suspended/expired/deactivated (SG-11).</summary>
 public record SwitchableTenantDto(

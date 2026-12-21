@@ -379,6 +379,7 @@ public sealed class GuardianSecurityMonitorHostedService(
                     vcl.Latitude, vcl.Longitude, vcl.Speed, vcl.LastUpdate
                 FROM dbo.VehicleSecurityProfiles vsp
                 INNER JOIN dbo.Vehicles v ON v.Id = vsp.VehicleId AND v.TenantId = vsp.TenantId AND v.IsDeleted = 0
+                INNER JOIN dbo.Tenants tn ON tn.Id = vsp.TenantId AND tn.DeletedAt IS NULL
                 INNER JOIN dbo.VehicleCurrentLocation vcl ON vcl.VehicleId = vsp.VehicleId
                 WHERE vsp.IsDeleted = 0
                   AND vsp.IsArmed = 1
@@ -427,6 +428,7 @@ public sealed class GuardianSecurityMonitorHostedService(
                 vcl.Latitude, vcl.Longitude, vcl.Speed, vcl.LastUpdate
             FROM dbo.VehicleSecurityProfiles vsp
             INNER JOIN dbo.Vehicles v ON v.Id = vsp.VehicleId AND v.TenantId = vsp.TenantId AND v.IsDeleted = 0
+            INNER JOIN dbo.Tenants tn ON tn.Id = vsp.TenantId AND tn.DeletedAt IS NULL
             INNER JOIN dbo.VehicleCurrentLocation vcl ON vcl.VehicleId = vsp.VehicleId
             WHERE vsp.IsDeleted = 0
               AND vsp.AlertOnUnauthorizedMovement = 1

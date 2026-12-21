@@ -1363,6 +1363,7 @@ public sealed class GuardianSecurityRepository(
             FROM dbo.VehicleSecurityProfiles vsp
             INNER JOIN dbo.GuardianAiSettings gas
                     ON gas.TenantId = vsp.TenantId AND gas.AutoArmEnabled = 1
+            INNER JOIN dbo.Tenants tn ON tn.Id = vsp.TenantId AND tn.DeletedAt IS NULL
             WHERE vsp.IsDeleted = 0
               AND vsp.ArmingMode = N'Automatic'
               AND vsp.IsArmed = 0
