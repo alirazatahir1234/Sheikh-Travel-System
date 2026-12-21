@@ -306,7 +306,7 @@
                 <td>
                   <span
                     class="badge"
-                    [class.bg-success]="l.status === 'Sent' || l.status === 'TrackerAutonomous'"
+                    [class.bg-success]="l.status === 'Sent' || l.status === 'CommandSent' || l.status === 'CommandAcked' || l.status === 'TrackerAutonomous' || l.status === 'AlarmReceived' || l.status === 'DeliveryUnknown'"
                     [class.bg-danger]="l.status === 'Failed'"
                     [class.bg-warning]="l.status === 'Unconfigured'"
                     [class.text-dark]="l.status === 'Unconfigured'">

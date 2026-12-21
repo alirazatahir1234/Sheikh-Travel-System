@@ -9,15 +9,12 @@ using SheikhTravelSystem.Application.Common.Interfaces;
 using SheikhTravelSystem.Application.Features.GpsTracking.Services;
 using SheikhTravelSystem.Application.Features.GpsTracking.SimAlerts;
 using SheikhTravelSystem.Application.Features.Notifications;
-using SheikhTravelSystem.Infrastructure.Services.GuardianAi;
-
 namespace SheikhTravelSystem.Infrastructure.Services.Gps;
 
 public sealed class GpsSimAlertService(
     IDbConnectionFactory dbFactory,
     IGpsTransportRouter transportRouter,
     IEnumerable<INotificationChannelSender> channelSenders,
-    IGuardianVoiceCallProvider voiceCallProvider,
     IMemoryCache memoryCache,
     ILogger<GpsSimAlertService> logger) : IGpsSimAlertService
 {
@@ -28,6 +25,19 @@ public sealed class GpsSimAlertService(
 
     // Per-tenant test-SMS throttle to stop a dashboard button being used as a bulk SMS gun.
     private const int TestSmsMaxPerMinute = 5;
+
+    /// <summary>
+    /// Estimate the number of SMS parts a message will be billed as.
+    /// GSM-7 (plain ASCII/Latin) packs 160 chars per part, UCS-2 (anything with non-ASCII, e.g. Urdu) packs 70.
+    /// We can only estimate — the carrier decides the final split, and we never see the real part count.
+    /// </summary>
+    internal static int EstimateSmsParts(string? body)
+    {
+        if (string.IsNullOrEmpty(body)) return 0;
+        var isUnicode = body.Any(c => c > 127);
+        var perPart = isUnicode ? 70 : 160;
+        return (int)Math.Ceiling(body.Length / (double)perPart);
+    }
 
     public async Task<SimAlertDeliveryDashboardDto> GetDashboardAsync(
         int tenantId, DateTime? fromUtc, DateTime? toUtc, CancellationToken ct = default)
@@ -42,7 +52,9 @@ public sealed class GpsSimAlertService(
                 SUM(CASE WHEN DeliveryChannel = N'TrackerSimSms' THEN 1 ELSE 0 END) AS TrackerSimSmsCount,
                 SUM(CASE WHEN DeliveryChannel = N'ServerSms' THEN 1 ELSE 0 END) AS ServerSmsCount,
                 SUM(CASE WHEN DeliveryChannel IN (N'TrackerSimSms', N'ServerSms')
-                          AND Status IN (N'Sent', N'Delivered', N'TrackerAutonomous') THEN 1 ELSE 0 END) AS SmsDelivered,
+                          AND Status IN (N'Sent', N'CommandSent', N'CommandAcked', N'Delivered',
+                                         N'DeliveryUnknown', N'TrackerAutonomous', N'AlarmReceived')
+                     THEN 1 ELSE 0 END) AS SmsDelivered,
                 SUM(CASE WHEN DeliveryChannel IN (N'TrackerSimSms', N'ServerSms')
                           AND Status IN (N'Failed', N'Unconfigured') THEN 1 ELSE 0 END) AS SmsFailed,
                 SUM(CASE WHEN DeliveryChannel IN (N'TrackerSimCall', N'ServerVoiceCall') THEN 1 ELSE 0 END) AS TotalCalls,
@@ -811,12 +823,17 @@ public sealed class GpsSimAlertService(
                     : (res.Error ?? "Traccar command failed.");
             }
 
+            var parts = EstimateSmsParts(body);
+            var detailsWithParts = sent
+                ? $"{details} Estimated SMS parts billed by the carrier: {parts}."
+                : details;
+
             await InsertLogAsync(conn, tenantId, null, null, request.VehicleId, gpsDeviceId, null,
                 "Test Recipient", phone, eventDef.EventType, "TrackerSimSms", "TrackerSim", simNumber,
-                sent ? "Sent" : "Failed", 1, "TraccarGprsCommand", trigger.Payload, details,
+                sent ? "CommandSent" : "Failed", 1, "TraccarGprsCommand", trigger.Payload, detailsWithParts,
                 sent ? null : details, body, isTest: true, ct);
 
-            return new TestSimAlertResultDto(sent, "TrackerSim", sent ? "Sent" : "ManualFallback", body, trigger.Payload, details);
+            return new TestSimAlertResultDto(sent, "TrackerSim", sent ? "CommandSent" : "ManualFallback", body, trigger.Payload, detailsWithParts);
         }
 
         var smsSender = channelSenders.FirstOrDefault(s =>
@@ -861,12 +878,18 @@ public sealed class GpsSimAlertService(
             conn, tenantId, eventDef.EventType, "en", "VoiceCall", "Critical",
             vehicleName, plate, lat, lng, speed, "Live Test Location", null, DateTime.UtcNow, ct);
 
-        var callRes = await voiceCallProvider.InitiateAlertCallAsync(phone, alertId: null, voiceScript, ct);
+        // Voice calls are the tracker SIM's job (device Auto-Call on P2 modes 2/3).
+        // The server does not place calls — no Twilio path from this module.
+        const string reason =
+            "Server-side voice-call test is not supported. The tracker SIM places the Auto-Call " +
+            "directly from the vehicle when an alarm fires (EV26R P2 reporting mode 2/3).";
 
         await InsertLogAsync(conn, tenantId, null, null, request.VehicleId, gpsDeviceId, null,
             "Test Recipient", phone, eventDef.EventType, "ServerVoiceCall", "SheikhGoServer", simNumber,
-            callRes.Success ? "Sent" : callRes.Status, 1, "TwilioVoice", callRes.ProviderReference, callRes.Details,
-            callRes.Success ? null : callRes.Details, voiceScript, isTest: true, ct);
+            "Unconfigured", 1, "NotApplicable", null, reason,
+            reason, voiceScript, isTest: true, ct);
+
+        var callRes = (Success: false, Status: "Unconfigured", ProviderReference: (string?)null, Details: reason);
 
         return new TestSimAlertResultDto(
             callRes.Success,
@@ -1103,7 +1126,8 @@ public sealed class GpsSimAlertService(
                             ReferenceId: item.VehicleId), ct);
 
                         success = res.Success;
-                        status = res.Success ? "Delivered" : res.Status;
+                        // Gateway accepted the SMS; carrier → handset delivery is not observed here.
+                        status = res.Success ? "DeliveryUnknown" : res.Status;
                         provider = res.Provider ?? "SmsGateway";
                         responseText = res.Response;
                         unconfigured = string.Equals(res.Status, "Unconfigured", StringComparison.OrdinalIgnoreCase);
@@ -1111,14 +1135,14 @@ public sealed class GpsSimAlertService(
                 }
                 else if (string.Equals(item.DeliveryChannel, "ServerVoiceCall", StringComparison.OrdinalIgnoreCase))
                 {
-                    var res = await voiceCallProvider.InitiateAlertCallAsync(
-                        item.RecipientPhone, item.DeviceEventLogId, item.RenderedMessage, ct);
-                    success = res.Success;
-                    status = res.Success ? "Sent" : res.Status;
-                    provider = "TwilioVoice";
-                    providerRef = res.ProviderReference;
-                    responseText = res.Details;
-                    unconfigured = string.Equals(res.Status, "Unconfigured", StringComparison.OrdinalIgnoreCase);
+                    // The tracker SIM places voice calls autonomously (EV26R Auto-Call, P2 mode 2/3).
+                    // The server does not — any queued ServerVoiceCall row is closed as Unconfigured.
+                    unconfigured = true;
+                    status = "Unconfigured";
+                    provider = "NotApplicable";
+                    responseText =
+                        "Server-side voice calls are not available in this module. " +
+                        "Voice-call alerts are placed by the tracker SIM directly.";
                 }
             }
             catch (Exception ex)
@@ -1199,6 +1223,17 @@ public sealed class GpsSimAlertService(
         string? trackerCmd,
         CancellationToken ct) =>
         conn.ExecuteAsync(new CommandDefinition("""
+            -- Dedup: skip when an identical (tenant, device, channel, event, recipient) row was
+            -- enqueued or logged in the last hour. Prevents ignition-flap SMS storms.
+            IF NOT EXISTS (
+                SELECT 1 FROM GpsAlerts.NotificationQueue
+                WHERE TenantId = @TenantId
+                  AND ISNULL(GpsDeviceId, 0) = ISNULL(@GpsDeviceId, 0)
+                  AND DeliveryChannel = @Channel
+                  AND EventType = @EventType
+                  AND RecipientPhone = @RecipientPhone
+                  AND Status IN (N'Pending', N'Processing', N'RetryScheduled')
+                  AND CreatedAtUtc > DATEADD(HOUR, -1, SYSUTCDATETIME()))
             INSERT INTO GpsAlerts.NotificationQueue (
                 TenantId, DeviceEventLogId, VehicleId, GpsDeviceId, ContactId,
                 RecipientName, RecipientPhone, EventType, DeliveryChannel, Priority,
