@@ -45,7 +45,7 @@ const WHATSAPP_PREFILL = 'DEMO';
         gap: 0.55rem;
         padding: 0.75rem 1.1rem 0.75rem 0.9rem;
         border-radius: 999px;
-        background: #25d366;
+        background: #128c7e;
         color: #fff !important;
         font-weight: 700;
         font-size: 0.95rem;
@@ -56,7 +56,7 @@ const WHATSAPP_PREFILL = 'DEMO';
       }
 
       .wa-fab:hover {
-        background: #1ebe57;
+        background: #0f7265;
         transform: translateY(-2px);
         box-shadow: 0 14px 32px rgba(0, 0, 0, 0.4);
       }

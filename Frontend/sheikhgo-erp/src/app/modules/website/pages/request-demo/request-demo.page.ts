@@ -70,18 +70,26 @@ export class RequestDemoPage implements OnInit {
     'Optional paid campaign readiness',
   ];
 
-  readonly form = this.fb.nonNullable.group({
-    firstName: ['', Validators.required],
-    lastName: ['', Validators.required],
-    company: ['', Validators.required],
-    email: ['', [Validators.required, Validators.email]],
-    phone: [''],
-    country: [''],
-    vehicleCount: [''],
-    interests: this.fb.nonNullable.control<string[]>([]),
-    message: [''],
-    website: [''],
-  });
+  readonly form = this.fb.nonNullable.group(
+    {
+      firstName: ['', Validators.required],
+      lastName: ['', Validators.required],
+      company: ['', Validators.required],
+      email: ['', [Validators.required, Validators.email]],
+      phone: [''],
+      country: [''],
+      vehicleCount: [''],
+      interests: this.fb.nonNullable.control<string[]>([]),
+      message: [''],
+      website: [''],
+    },
+    { updateOn: 'blur' },
+  );
+
+  hasError(name: 'firstName' | 'lastName' | 'company' | 'email'): boolean {
+    const c = this.form.controls[name];
+    return c.touched && c.invalid;
+  }
 
   ngOnInit(): void {
     const dataIntent = this.route.snapshot.data['intent'] as LeadFormIntent | undefined;

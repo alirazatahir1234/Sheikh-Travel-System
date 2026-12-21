@@ -29,21 +29,41 @@
       <div class="form-grid two">
         <div class="field">
           <label for="firstName">{{ 'form.firstName' | wsTranslate }}</label>
-          <input id="firstName" formControlName="firstName" autocomplete="given-name" />
+          <input id="firstName" formControlName="firstName" autocomplete="given-name"
+                 [attr.aria-invalid]="hasError('firstName') ? 'true' : null"
+                 [attr.aria-describedby]="hasError('firstName') ? 'firstName-err' : null" />
+          @if (hasError('firstName')) {
+            <small class="field-error" id="firstName-err">Please enter your first name.</small>
+          }
         </div>
         <div class="field">
           <label for="lastName">{{ 'form.lastName' | wsTranslate }}</label>
-          <input id="lastName" formControlName="lastName" autocomplete="family-name" />
+          <input id="lastName" formControlName="lastName" autocomplete="family-name"
+                 [attr.aria-invalid]="hasError('lastName') ? 'true' : null"
+                 [attr.aria-describedby]="hasError('lastName') ? 'lastName-err' : null" />
+          @if (hasError('lastName')) {
+            <small class="field-error" id="lastName-err">Please enter your last name.</small>
+          }
         </div>
       </div>
       <div class="field">
         <label for="company">{{ 'form.company' | wsTranslate }}</label>
-        <input id="company" formControlName="company" autocomplete="organization" />
+        <input id="company" formControlName="company" autocomplete="organization"
+               [attr.aria-invalid]="hasError('company') ? 'true' : null"
+               [attr.aria-describedby]="hasError('company') ? 'company-err' : null" />
+        @if (hasError('company')) {
+          <small class="field-error" id="company-err">Please enter your company name.</small>
+        }
       </div>
       <div class="form-grid two">
         <div class="field">
           <label for="email">{{ 'form.email' | wsTranslate }}</label>
-          <input id="email" type="email" formControlName="email" autocomplete="email" />
+          <input id="email" type="email" formControlName="email" autocomplete="email"
+                 [attr.aria-invalid]="hasError('email') ? 'true' : null"
+                 [attr.aria-describedby]="hasError('email') ? 'email-err' : null" />
+          @if (hasError('email')) {
+            <small class="field-error" id="email-err">Please enter a valid email address.</small>
+          }
         </div>
         <div class="field">
           <label for="phone">{{ 'form.phone' | wsTranslate }}</label>
