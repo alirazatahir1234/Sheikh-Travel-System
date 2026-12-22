@@ -146,13 +146,18 @@ public sealed class RentalRepository(IDbConnectionFactory dbFactory) : IRentalRe
     public async Task<RentalRateDto?> FindBestRateAsync(
         int tenantId, int vehicleId, string rateType, CancellationToken cancellationToken = default)
     {
+        // Several active rates can match: the fleet default (VehicleId NULL) beside a rate for this vehicle, or a
+        // newer rate added beside an older one. Exactly one prices the booking: the vehicle's own rate before the
+        // fleet default, then the newest (highest Id). The row limit keeps that a single row — reading every match
+        // with a single-row reader threw as soon as two rates matched.
         using var connection = dbFactory.CreateConnection();
-        return await connection.QuerySingleOrDefaultAsync<RentalRateDto>(new CommandDefinition($"""
+        return await connection.QueryFirstOrDefaultAsync<RentalRateDto>(new CommandDefinition($"""
             {RateSelect}
             WHERE r.TenantId = @TenantId AND r.IsDeleted = 0 AND r.IsActive = 1
               AND r.RateType = @RateType
               AND (r.VehicleId = @VehicleId OR r.VehicleId IS NULL)
             ORDER BY CASE WHEN r.VehicleId = @VehicleId THEN 0 ELSE 1 END, r.Id DESC
+            OFFSET 0 ROWS FETCH NEXT 1 ROWS ONLY
             """,
             new { TenantId = tenantId, VehicleId = vehicleId, RateType = rateType.Trim() },
             cancellationToken: cancellationToken));

@@ -17,6 +17,11 @@ public interface IRentalRepository
 
     Task<bool> SoftDeleteRateAsync(int id, int tenantId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// The one active rate that prices this vehicle and rate type, or null when the company has none.
+    /// Precedence when several match: a rate for this vehicle beats the fleet default (no vehicle); among
+    /// equals the newest rate wins. Never throws for duplicates.
+    /// </summary>
     Task<RentalRateDto?> FindBestRateAsync(
         int tenantId, int vehicleId, string rateType, CancellationToken cancellationToken = default);
 
