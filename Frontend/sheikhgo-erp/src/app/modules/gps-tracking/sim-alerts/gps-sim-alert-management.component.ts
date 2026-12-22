@@ -140,6 +140,38 @@ export class GpsSimAlertManagementComponent implements OnInit {
     return list;
   }
 
+  /** Count of active contacts in the selected vehicle scope whose number has not reached every tracker yet. */
+  get selectedVehicleUnsyncedCount(): number {
+    const vid = this.selectedContactVehicleId;
+    return this.contacts
+      .filter(c => c.isActive)
+      .filter(c => vid == null || c.vehicleId == null || c.vehicleId === vid)
+      .filter(c => c.syncedTrackerCount < c.targetTrackerCount)
+      .length;
+  }
+
+  /** The DeviceSimStatus row for the vehicle filter — the "Push to tracker" button's target. */
+  get selectedVehicleDevice(): DeviceSimStatusItem | null {
+    const vid = this.selectedContactVehicleId;
+    if (vid == null) return null;
+    return this.dashboard?.deviceSimStatuses?.find(d => d.vehicleId === vid) ?? null;
+  }
+
+  /** "Push to tracker" on the Contacts tab: send SOS,D + SOS,A + CENTER,A for this vehicle's tracker. */
+  pushSelectedVehicleToTracker(): void {
+    const device = this.selectedVehicleDevice;
+    if (!device) {
+      this.toast.warning('Select a vehicle first, or no tracker is linked to it.');
+      return;
+    }
+    const unsynced = this.selectedVehicleUnsyncedCount;
+    const msg = unsynced > 0
+      ? `Push ${unsynced} unsaved change${unsynced === 1 ? '' : 's'} to ${device.plateNumber || device.vehicleName || 'the tracker'} via GPRS? The tracker SIM may be billed for an alarm SMS.`
+      : `Re-push all contacts to ${device.plateNumber || device.vehicleName || 'the tracker'} via GPRS? The tracker SIM may be billed for an alarm SMS.`;
+    if (!confirm(msg)) return;
+    this.provisionDevice(device, true);
+  }
+
   ngOnInit(): void {
     this.canManageDevices = this.auth.hasPermission('Gps.DeviceManage');
     this.canSendCommands = this.auth.hasPermission('Gps.CommandSend');

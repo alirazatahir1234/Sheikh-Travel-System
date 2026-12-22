@@ -628,9 +628,29 @@
             }
           </select>
         </div>
-        @if (canManageDevices) {
-          <button type="button" class="btn btn-primary btn-sm" (click)="openNewContact()">+ Add Customer SIM Number</button>
-        }
+        <div class="d-flex align-items-center gap-2">
+          @if (canSendCommands && selectedContactVehicleId != null && selectedVehicleDevice != null) {
+            <button
+              type="button"
+              class="btn btn-sm"
+              [class.btn-warning]="selectedVehicleUnsyncedCount > 0"
+              [class.btn-outline-primary]="selectedVehicleUnsyncedCount === 0"
+              [disabled]="provisioningDeviceId === selectedVehicleDevice.gpsDeviceId"
+              (click)="pushSelectedVehicleToTracker()"
+              title="Send SOS,D + the current contacts to this vehicle's tracker over GPRS.">
+              @if (provisioningDeviceId === selectedVehicleDevice.gpsDeviceId) {
+                Pushing…
+              } @else if (selectedVehicleUnsyncedCount > 0) {
+                Push to tracker · {{ selectedVehicleUnsyncedCount }} unsynced
+              } @else {
+                Push to tracker
+              }
+            </button>
+          }
+          @if (canManageDevices) {
+            <button type="button" class="btn btn-primary btn-sm" (click)="openNewContact()">+ Add Customer SIM Number</button>
+          }
+        </div>
       </div>
 
       @if (showContactForm) {
