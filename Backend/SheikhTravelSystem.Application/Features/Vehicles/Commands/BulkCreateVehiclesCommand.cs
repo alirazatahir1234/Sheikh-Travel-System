@@ -51,6 +51,8 @@ public class BulkCreateVehiclesCommandHandler(
     ITenantContext tenantContext)
     : IRequestHandler<BulkCreateVehiclesCommand, ApiResponse<BulkCreateVehiclesResult>>
 {
+    private static readonly CreateVehicleCommandValidator RowValidator = new();
+
     public async Task<ApiResponse<BulkCreateVehiclesResult>> Handle(
         BulkCreateVehiclesCommand request,
         CancellationToken cancellationToken)
@@ -92,6 +94,17 @@ public class BulkCreateVehiclesCommandHandler(
                 continue;
             }
 
+            // The rules of a single save, checked here so a dry run reports the row the real run would refuse
+            // and the row's error is the field message, not the validation exception's text.
+            var rowCommand = new CreateVehicleCommand(dto with { RegistrationNumber = reg, Name = dto.Name.Trim() });
+            var rowCheck = RowValidator.Validate(rowCommand);
+            if (!rowCheck.IsValid)
+            {
+                errors.Add(new BulkCreateVehicleFailure(
+                    row, reg, string.Join("; ", rowCheck.Errors.Select(e => e.ErrorMessage).Distinct())));
+                continue;
+            }
+
             if (options.DryRun)
             {
                 created.Add(new BulkCreateVehicleSuccess(row, reg, 0, DryRun: true));
@@ -100,9 +113,7 @@ public class BulkCreateVehiclesCommandHandler(
 
             try
             {
-                var result = await mediator.Send(
-                    new CreateVehicleCommand(dto with { RegistrationNumber = reg, Name = dto.Name.Trim() }),
-                    cancellationToken);
+                var result = await mediator.Send(rowCommand, cancellationToken);
                 if (result.Success && result.Data > 0)
                     created.Add(new BulkCreateVehicleSuccess(row, reg, result.Data));
                 else

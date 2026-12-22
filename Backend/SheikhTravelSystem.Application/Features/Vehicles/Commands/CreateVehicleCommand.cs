@@ -19,20 +19,42 @@ public class CreateVehicleCommandValidator : AbstractValidator<CreateVehicleComm
 {
     public CreateVehicleCommandValidator()
     {
+        var nameTooLong = VehicleFieldRules.LengthMessage("Vehicle name", VehicleFieldLimits.Name);
+        var plateTooLong = VehicleFieldRules.LengthMessage("Registration number", VehicleFieldLimits.RegistrationNumber);
         When(x => !x.SaveAsDraft, () =>
         {
-            RuleFor(x => x.Vehicle.Name).NotEmpty().MaximumLength(100);
-            RuleFor(x => x.Vehicle.RegistrationNumber).NotEmpty().MaximumLength(20);
+            RuleFor(x => x.Vehicle.Name).NotEmpty().MaximumLength(VehicleFieldLimits.Name).WithMessage(nameTooLong);
+            RuleFor(x => x.Vehicle.RegistrationNumber).NotEmpty().MaximumLength(VehicleFieldLimits.RegistrationNumber).WithMessage(plateTooLong);
             RuleFor(x => x.Vehicle.FuelAverage).GreaterThan(0);
             RuleFor(x => x.Vehicle.SeatingCapacity).GreaterThan(0);
+        });
+        // A draft skips the required-field rules, not the sizes: an over-long value used to reach
+        // SQL Server and come back as a truncation error (HTTP 500).
+        When(x => x.SaveAsDraft, () =>
+        {
+            RuleFor(x => x.Vehicle.Name).MaximumLength(VehicleFieldLimits.Name).WithMessage(nameTooLong);
+            RuleFor(x => x.Vehicle.RegistrationNumber).MaximumLength(VehicleFieldLimits.RegistrationNumber).WithMessage(plateTooLong);
         });
         RuleFor(x => x.Vehicle.Year)
             .Must(VehicleYearRule.IsValid)
             .When(x => x.Vehicle.Year.HasValue)
             .WithMessage(VehicleYearRule.Message);
         RuleFor(x => x.Vehicle.SeatingCapacity).LessThanOrEqualTo(100);
-        RuleFor(x => x.Vehicle.VehicleCode).MaximumLength(40).When(x => x.Vehicle.VehicleCode != null);
-        RuleFor(x => x.Vehicle.VIN).MaximumLength(64).When(x => x.Vehicle.VIN != null);
+        RuleFor(x => x.Vehicle.CurrentMileage)
+            .InclusiveBetween(0m, VehicleFieldLimits.MaxMileage)
+            .WithMessage(VehicleFieldRules.MileageMessage);
+
+        RuleFor(x => x.Vehicle.Name).Must(VehicleFieldRules.IsPlainText).WithMessage(VehicleFieldRules.PlainTextMessage("Vehicle name"));
+        RuleFor(x => x.Vehicle.RegistrationNumber).Must(VehicleFieldRules.IsPlainPlate).WithMessage(VehicleFieldRules.PlainTextMessage("Registration number"));
+        RuleFor(x => x.Vehicle.VehicleCode).VehicleText("Vehicle code", VehicleFieldLimits.VehicleCode);
+        RuleFor(x => x.Vehicle.Make).VehicleText("Make", VehicleFieldLimits.Make);
+        RuleFor(x => x.Vehicle.Model).VehicleText("Model", VehicleFieldLimits.Model);
+        RuleFor(x => x.Vehicle.Color).VehicleText("Color", VehicleFieldLimits.Color);
+        RuleFor(x => x.Vehicle.VehicleType).VehicleText("Vehicle type", VehicleFieldLimits.VehicleType);
+        RuleFor(x => x.Vehicle.PurchaseCurrencyCode).VehicleText("Currency", VehicleFieldLimits.PurchaseCurrencyCode);
+        RuleFor(x => x.Vehicle.VIN).VehicleIdentityNumber("VIN", VehicleFieldLimits.Vin);
+        RuleFor(x => x.Vehicle.EngineNo).VehicleIdentityNumber("Engine number", VehicleFieldLimits.EngineNo);
+        RuleFor(x => x.Vehicle.ChassisNo).VehicleIdentityNumber("Chassis number", VehicleFieldLimits.ChassisNo);
 
         RuleFor(x => x.Vehicle.Name)
             .Must(IsValid)

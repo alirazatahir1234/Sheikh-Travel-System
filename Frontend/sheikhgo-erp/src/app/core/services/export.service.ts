@@ -55,6 +55,19 @@ export interface ExportMeta {
 const PAGE_MARGIN_PT = 32;
 
 /**
+ * CSV formula injection: Excel, LibreOffice and Sheets run a CSV cell that starts with = + - @, a tab or a CR as a
+ * formula, so such a text cell gets a leading ' and opens as text (the rule of the fleet CSV, FleetApi.exportVehicles).
+ * A number, a signed number written as text ("-12.5", "+923001234567") and the "-" placeholder stay as they are:
+ * none of them can be a formula, and quoting them would turn figures into text.
+ * Only the CSV needs this: in .xlsx a text cell is never a formula.
+ */
+function csvSafeCell(value: string | number | null | undefined): string | number | null | undefined {
+  if (typeof value !== 'string' || !/^[=+\-@\t\r]/.test(value)) return value;
+  if (value === '-' || /^[+-]?\d[\d,]*(\.\d+)?$/.test(value)) return value;
+  return `'${value}`;
+}
+
+/**
  * Centralises Excel (.xlsx) and PDF exports so every list page exports in a
  * consistent style. Callers just provide rows, column definitions, and metadata.
  */
@@ -67,7 +80,9 @@ export class ExportService {
 
   /** No banner — CSVs are consumed by re-import/tooling, not presentation; branding would break a clean header + data read. */
   exportCsv<T>(rows: T[], columns: ExportColumn<T>[], meta: ExportMeta): void {
-    const book = this.buildWorkbook(rows, columns, meta, /* withBanner */ false);
+    // Plates, names and addresses are typed by users: a cell a spreadsheet would run as a formula goes out as text.
+    const safe = columns.map(col => ({ ...col, accessor: (row: T) => csvSafeCell(col.accessor(row)) }));
+    const book = this.buildWorkbook(rows, safe, meta, /* withBanner */ false);
     XLSX.writeFile(book, `${this.sanitize(meta.filename)}.csv`, { bookType: 'csv' });
   }
 

@@ -393,7 +393,7 @@ export class FleetApi {
    * and fitness expiry dates go on those documents. A failed step keeps the vehicle and says what was not saved.
    */
   createVehicle(d: M.CreateVehicleData): Observable<number> {
-    const vehicle = { name: d.name?.trim() || [d.make, d.model].filter(Boolean).join(' ') || d.registrationNo, ...vehicleFields(d) };
+    const vehicle = { name: d.name?.trim() || defaultVehicleName(d), ...vehicleFields(d) };
     const create$ = hasTracker(d) ? this.vehiclesSvc.create({ vehicle }) : this.vehiclesSvc.createDraft(vehicle);
     return this.write(create$).pipe(
       switchMap((id) => this.afterSave(id, d, { tracker: true, schedule: true }).pipe(map(() => id))),
@@ -1014,6 +1014,11 @@ function expiryOf(docs: VehicleDocument[], type: string): string | null {
 export function splitName(fullName: string): { firstName: string; lastName: string } {
   const [firstName, ...rest] = fullName.trim().split(/\s+/);
   return { firstName, lastName: rest.join(' ') || '-' };
+}
+
+/** The name of a new vehicle saved without one: "Make Model", else the plate. The vehicle form checks it fits. */
+export function defaultVehicleName(d: M.CreateVehicleData): string {
+  return [d.make?.trim(), d.model?.trim()].filter(Boolean).join(' ') || d.registrationNo;
 }
 
 /** The form's values as the ERP vehicle create/update DTO fields (everything but name and status). */
