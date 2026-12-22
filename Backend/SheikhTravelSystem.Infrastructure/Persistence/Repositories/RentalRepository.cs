@@ -299,12 +299,30 @@ public sealed class RentalRepository(IDbConnectionFactory dbFactory) : IRentalRe
     }
 
     public async Task<int> CreateBookingAsync(
-        int tenantId, CreateRentalBookingDto dto, string rentalNumber, decimal totalAmount,
-        decimal depositAmount, decimal rateAmount, string? vehicleCategory, string? agreementText,
+        int tenantId, CreateRentalBookingDto dto, decimal totalAmount,
+        decimal depositAmount, decimal rateAmount, string? vehicleCategory,
+        Func<string, string?> agreementTextFor,
         int? createdBy, CancellationToken cancellationToken = default)
     {
         using var connection = dbFactory.CreateConnection();
-        return await connection.ExecuteScalarAsync<int>(new CommandDefinition("""
+        if (connection.State != ConnectionState.Open) connection.Open();
+        using var transaction = connection.BeginTransaction();
+
+        // One booking at a time per company gets a number: the lock is held until the insert commits, so the
+        // next request reads a number that already includes this row. Other companies never wait.
+        var locked = await connection.ExecuteScalarAsync<int>(new CommandDefinition("""
+            DECLARE @rc INT;
+            EXEC @rc = sp_getapplock @Resource = @Resource, @LockMode = N'Exclusive',
+                                     @LockOwner = N'Transaction', @LockTimeout = 5000;
+            SELECT @rc;
+            """,
+            new { Resource = $"rental-number:{tenantId}" },
+            transaction, cancellationToken: cancellationToken));
+        if (locked < 0) throw new ConflictException("Another rental is being created for this company. Try again.");
+
+        var rentalNumber = await NextRentalNumberAsync(connection, transaction, tenantId, cancellationToken);
+
+        var id = await connection.ExecuteScalarAsync<int>(new CommandDefinition("""
             INSERT INTO RentalBookings (
                 TenantId, RentalNumber, CustomerId, VehicleId, VehicleCategory, RateId, RateType, RateAmount,
                 StartAt, EndAt, PickupLocation, ReturnLocation, DiscountAmount,
@@ -338,11 +356,14 @@ public sealed class RentalRepository(IDbConnectionFactory dbFactory) : IRentalRe
                 DepositAmount = depositAmount,
                 Status = RentalBookingStatuses.Draft,
                 DepositStatus = RentalDepositStatuses.Pending,
-                AgreementText = agreementText,
+                AgreementText = agreementTextFor(rentalNumber),
                 dto.Notes,
                 CreatedBy = createdBy
             },
-            cancellationToken: cancellationToken));
+            transaction, cancellationToken: cancellationToken));
+
+        transaction.Commit();
+        return id;
     }
 
     public async Task<RentalWriteOutcome> UpdateBookingScheduleAsync(
@@ -712,12 +733,18 @@ public sealed class RentalRepository(IDbConnectionFactory dbFactory) : IRentalRe
             conflicts);
     }
 
-    public async Task<string> NextRentalNumberAsync(int tenantId, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// The company's next rental number. Call it only inside the transaction that holds the company's
+    /// "rental-number" lock and inserts the booking: read outside it, two requests got the same number and the
+    /// second insert broke the unique key. The number is one above the company's highest booking id, which is
+    /// above every number the company already holds (a booking's id is never below its number).
+    /// </summary>
+    private static async Task<string> NextRentalNumberAsync(
+        IDbConnection connection, IDbTransaction transaction, int tenantId, CancellationToken cancellationToken)
     {
-        using var connection = dbFactory.CreateConnection();
         var seq = await connection.ExecuteScalarAsync<int>(new CommandDefinition("""
             SELECT ISNULL(MAX(Id), 0) + 1 FROM RentalBookings WHERE TenantId = @TenantId
-            """, new { TenantId = tenantId }, cancellationToken: cancellationToken));
+            """, new { TenantId = tenantId }, transaction, cancellationToken: cancellationToken));
         return $"RNT-{tenantId}-{seq:D5}";
     }
 }

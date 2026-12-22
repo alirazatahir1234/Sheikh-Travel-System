@@ -40,9 +40,16 @@ public interface IRentalRepository
         int tenantId, int vehicleId, DateTime startAt, DateTime endAt, int? excludeBookingId,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Stores a draft booking and gives it the company's next rental number. Number and insert are one
+    /// transaction under a per-company lock, so two bookings created at the same moment never get the same
+    /// number. <paramref name="agreementTextFor"/> receives that number and returns the agreement text to
+    /// store (the default agreement quotes the number).
+    /// </summary>
     Task<int> CreateBookingAsync(
-        int tenantId, CreateRentalBookingDto dto, string rentalNumber, decimal totalAmount,
-        decimal depositAmount, decimal rateAmount, string? vehicleCategory, string? agreementText,
+        int tenantId, CreateRentalBookingDto dto, decimal totalAmount,
+        decimal depositAmount, decimal rateAmount, string? vehicleCategory,
+        Func<string, string?> agreementTextFor,
         int? createdBy, CancellationToken cancellationToken = default);
 
     Task<(string? Name, string? RegistrationNumber, string? Model)?> GetVehicleSnapshotAsync(
@@ -112,6 +119,4 @@ public interface IRentalRepository
     Task<RentalAvailabilityDto> CheckAvailabilityAsync(
         int tenantId, int vehicleId, DateTime from, DateTime to,
         CancellationToken cancellationToken = default);
-
-    Task<string> NextRentalNumberAsync(int tenantId, CancellationToken cancellationToken = default);
 }

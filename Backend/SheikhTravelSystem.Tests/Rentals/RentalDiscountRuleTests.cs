@@ -37,10 +37,9 @@ public class RentalDiscountRuleTests
         _repository.Setup(r => r.GetVehicleSnapshotAsync(Vehicle, Tenant, It.IsAny<CancellationToken>()))
             .ReturnsAsync(("Corolla", "ABC-123", "Sedan"));
         _repository.Setup(r => r.GetCustomerNameAsync(Customer, Tenant, It.IsAny<CancellationToken>())).ReturnsAsync("Test Customer");
-        _repository.Setup(r => r.NextRentalNumberAsync(Tenant, It.IsAny<CancellationToken>())).ReturnsAsync("RNT-7-00001");
         _repository.Setup(r => r.CreateBookingAsync(
-                Tenant, It.IsAny<CreateRentalBookingDto>(), It.IsAny<string>(), It.IsAny<decimal>(), It.IsAny<decimal>(),
-                It.IsAny<decimal>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()))
+                Tenant, It.IsAny<CreateRentalBookingDto>(), It.IsAny<decimal>(), It.IsAny<decimal>(),
+                It.IsAny<decimal>(), It.IsAny<string?>(), It.IsAny<Func<string, string?>>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(99);
     }
 
@@ -55,13 +54,13 @@ public class RentalDiscountRuleTests
 
     private void VerifyCreatedWithTotal(decimal total)
         => _repository.Verify(r => r.CreateBookingAsync(
-            Tenant, It.IsAny<CreateRentalBookingDto>(), "RNT-7-00001", total, It.IsAny<decimal>(),
-            1000m, It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()), Times.Once);
+            Tenant, It.IsAny<CreateRentalBookingDto>(), total, It.IsAny<decimal>(),
+            1000m, It.IsAny<string?>(), It.IsAny<Func<string, string?>>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()), Times.Once);
 
     private void VerifyNothingCreated()
         => _repository.Verify(r => r.CreateBookingAsync(
-            It.IsAny<int>(), It.IsAny<CreateRentalBookingDto>(), It.IsAny<string>(), It.IsAny<decimal>(), It.IsAny<decimal>(),
-            It.IsAny<decimal>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()), Times.Never);
+            It.IsAny<int>(), It.IsAny<CreateRentalBookingDto>(), It.IsAny<decimal>(), It.IsAny<decimal>(),
+            It.IsAny<decimal>(), It.IsAny<string?>(), It.IsAny<Func<string, string?>>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()), Times.Never);
 
     // ── Create ──────────────────────────────────────────────────────────────
 

@@ -93,15 +93,15 @@ public class CreateRentalBookingCommandHandler(
         var vehicle = await rentalRepository.GetVehicleSnapshotAsync(dto.VehicleId, tenantId, cancellationToken);
         var customerName = await rentalRepository.GetCustomerNameAsync(dto.CustomerId, tenantId, cancellationToken) ?? "Customer";
         var vehicleLabel = $"{vehicle?.Name ?? "Vehicle"} ({vehicle?.RegistrationNumber ?? "-"})";
-        var rentalNumber = await rentalRepository.NextRentalNumberAsync(tenantId, cancellationToken);
-        var agreement = string.IsNullOrWhiteSpace(dto.AgreementText)
-            ? RentalPricing.DefaultAgreementText(rentalNumber, vehicleLabel, customerName)
-            : dto.AgreementText;
-
         var createDto = dto with { RateId = rateId };
+        // The repository assigns the rental number while it inserts (reading the number here and inserting
+        // later let two simultaneous bookings take the same one); the default agreement quotes that number.
         var id = await rentalRepository.CreateBookingAsync(
-            tenantId, createDto, rentalNumber, totalAmount, depositAmount, rateAmount,
-            vehicle?.Model, agreement, currentUser.UserId, cancellationToken);
+            tenantId, createDto, totalAmount, depositAmount, rateAmount, vehicle?.Model,
+            rentalNumber => string.IsNullOrWhiteSpace(dto.AgreementText)
+                ? RentalPricing.DefaultAgreementText(rentalNumber, vehicleLabel, customerName)
+                : dto.AgreementText,
+            currentUser.UserId, cancellationToken);
 
         return ApiResponse<int>.SuccessResponse(id, "Rental booking created.");
     }
