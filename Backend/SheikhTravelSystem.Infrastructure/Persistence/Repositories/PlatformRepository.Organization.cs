@@ -1,4 +1,5 @@
 using Dapper;
+using Microsoft.Data.SqlClient;
 using SheikhTravelSystem.Application.Common.Exceptions;
 using SheikhTravelSystem.Application.Common.Interfaces.Repositories;
 using SheikhTravelSystem.Application.Features.Platform;
@@ -73,9 +74,49 @@ public sealed partial class PlatformRepository
     public async Task<int> DeleteBranchAsync(int tenantId, int id, CancellationToken cancellationToken = default)
     {
         using var connection = dbFactory.CreateConnection();
-        return await connection.ExecuteAsync(new CommandDefinition(
-            "DELETE FROM Branches WHERE Id = @Id AND TenantId = @TenantId",
-            new { Id = id, TenantId = tenantId }, cancellationToken: cancellationToken));
+        connection.Open();
+        // One transaction: a delete that is refused or finds nothing leaves the departments where they were.
+        using var tx = connection.BeginTransaction();
+        try
+        {
+            await connection.ExecuteAsync(new CommandDefinition(
+                "UPDATE Departments SET BranchId = NULL WHERE BranchId = @BranchId AND TenantId = @TenantId",
+                new { BranchId = id, TenantId = tenantId }, transaction: tx, cancellationToken: cancellationToken));
+            var affected = await connection.ExecuteAsync(new CommandDefinition(
+                "DELETE FROM Branches WHERE Id = @Id AND TenantId = @TenantId",
+                new { Id = id, TenantId = tenantId }, transaction: tx, cancellationToken: cancellationToken));
+            if (affected == 0)
+            {
+                tx.Rollback();
+                return 0;
+            }
+
+            tx.Commit();
+            return affected;
+        }
+        catch (SqlException ex) when (ex.Number == 547)
+        {
+            // A foreign key still points at the branch (for example travel bookings or invoices filed under it).
+            throw new ConflictException(
+                "This branch is still used by other records and cannot be deleted.",
+                OrganizationDeleteRules.BranchInUseCode);
+        }
+    }
+
+    public async Task<BranchUsage> GetBranchUsageAsync(int tenantId, int branchId, CancellationToken cancellationToken = default)
+    {
+        using var connection = dbFactory.CreateConnection();
+        return await connection.QuerySingleAsync<BranchUsage>(new CommandDefinition("""
+            SELECT
+                (SELECT COUNT(*) FROM Users u
+                 WHERE u.BranchId = @BranchId AND u.TenantId = @TenantId AND u.IsDeleted = 0) AS Users,
+                (SELECT COUNT(*) FROM Vehicles v
+                 WHERE v.BranchId = @BranchId AND v.TenantId = @TenantId AND v.IsDeleted = 0) AS Vehicles,
+                (SELECT COUNT(*) FROM Drivers d
+                 WHERE d.BranchId = @BranchId AND d.TenantId = @TenantId AND d.IsDeleted = 0) AS Drivers,
+                (SELECT COUNT(*) FROM Branches c
+                 WHERE c.ParentBranchId = @BranchId AND c.TenantId = @TenantId) AS ChildBranches
+            """, new { BranchId = branchId, TenantId = tenantId }, cancellationToken: cancellationToken));
     }
 
     public async Task UnassignDepartmentsFromBranchAsync(int tenantId, int branchId, CancellationToken cancellationToken = default)
@@ -195,6 +236,20 @@ public sealed partial class PlatformRepository
         return await connection.ExecuteAsync(new CommandDefinition(
             "DELETE FROM Departments WHERE Id = @Id AND TenantId = @TenantId",
             new { Id = id, TenantId = tenantId }, cancellationToken: cancellationToken));
+    }
+
+    public async Task<DepartmentUsage> GetDepartmentUsageAsync(int tenantId, int departmentId, CancellationToken cancellationToken = default)
+    {
+        using var connection = dbFactory.CreateConnection();
+        return await connection.QuerySingleAsync<DepartmentUsage>(new CommandDefinition("""
+            SELECT
+                (SELECT COUNT(*) FROM Users u
+                 WHERE u.DepartmentId = @DepartmentId AND u.TenantId = @TenantId AND u.IsDeleted = 0) AS Users,
+                (SELECT COUNT(*) FROM Vehicles v
+                 WHERE v.DepartmentId = @DepartmentId AND v.TenantId = @TenantId AND v.IsDeleted = 0) AS Vehicles,
+                (SELECT COUNT(*) FROM Drivers d
+                 WHERE d.DepartmentId = @DepartmentId AND d.TenantId = @TenantId AND d.IsDeleted = 0) AS Drivers
+            """, new { DepartmentId = departmentId, TenantId = tenantId }, cancellationToken: cancellationToken));
     }
 
     public async Task<int> MoveDepartmentAsync(int tenantId, int departmentId, int? newBranchId, CancellationToken cancellationToken = default)
