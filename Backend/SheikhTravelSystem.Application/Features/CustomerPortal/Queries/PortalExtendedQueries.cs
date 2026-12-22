@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text;
 using FluentValidation;
 using MediatR;
@@ -137,13 +138,18 @@ public class GetPortalBookingInvoiceQueryHandler(ICustomerPortalRepository porta
             return ApiResponse<byte[]>.FailResponse("Booking not found.");
 
         var remaining = Math.Max(0, row.TotalAmount - row.PaidAmount);
+
+        // Everything below that came from a person (customer name, phone, route name) is text,
+        // not markup: encode it before it goes into the page.
+        var bookingNumber = WebUtility.HtmlEncode(row.BookingNumber);
         var html = new StringBuilder();
         html.Append("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Invoice ")
-            .Append(row.BookingNumber)
+            .Append(bookingNumber)
             .Append("</title><style>body{font-family:system-ui,sans-serif;padding:24px;color:#0f172a}table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid #e2e8f0;text-align:left}h1{color:#1B7F75}</style></head><body>");
-        html.Append("<h1>Sheikh Travel</h1><p>Invoice for booking <strong>").Append(row.BookingNumber).Append("</strong></p>");
-        html.Append("<table><tr><th>Customer</th><td>").Append(row.CustomerName).Append(" (").Append(row.CustomerPhone).Append(")</td></tr>");
-        html.Append("<tr><th>Route</th><td>").Append(row.RouteLabel).Append("</td></tr>");
+        html.Append("<h1>Sheikh Travel</h1><p>Invoice for booking <strong>").Append(bookingNumber).Append("</strong></p>");
+        html.Append("<table><tr><th>Customer</th><td>").Append(WebUtility.HtmlEncode(row.CustomerName))
+            .Append(" (").Append(WebUtility.HtmlEncode(row.CustomerPhone)).Append(")</td></tr>");
+        html.Append("<tr><th>Route</th><td>").Append(WebUtility.HtmlEncode(row.RouteLabel)).Append("</td></tr>");
         html.Append("<tr><th>Pickup</th><td>").Append(row.PickupTime.ToString("f")).Append("</td></tr>");
         html.Append("<tr><th>Total</th><td>PKR ").Append(row.TotalAmount.ToString("N2")).Append("</td></tr>");
         html.Append("<tr><th>Paid</th><td>PKR ").Append(row.PaidAmount.ToString("N2")).Append("</td></tr>");
