@@ -1,4 +1,5 @@
 using SheikhTravelSystem.Application.Common;
+using SheikhTravelSystem.Application.Features.Rentals;
 using SheikhTravelSystem.Application.Features.Rentals.DTOs;
 
 namespace SheikhTravelSystem.Application.Common.Interfaces.Repositories;
@@ -49,13 +50,28 @@ public interface IRentalRepository
 
     Task<string?> GetCustomerNameAsync(int customerId, int tenantId, CancellationToken cancellationToken = default);
 
-    Task<bool> UpdateBookingScheduleAsync(
+    /// <summary>
+    /// Moves a draft or confirmed booking to a new period unless a confirmed or picked-up booking of the same
+    /// vehicle overlaps it. The availability check and the write are one atomic step under a lock on the
+    /// vehicle's bookings, so two concurrent writes cannot both pass the check.
+    /// </summary>
+    Task<RentalWriteOutcome> UpdateBookingScheduleAsync(
         int id, int tenantId, DateTime startAt, DateTime endAt,
         string? pickupLocation, string? returnLocation, string? notes,
         CancellationToken cancellationToken = default);
 
-    Task<bool> UpdateBookingStatusAsync(
-        int id, int tenantId, string status, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Confirms a draft booking unless a confirmed or picked-up booking of the same vehicle overlaps its
+    /// period. Atomic in the same way as <see cref="UpdateBookingScheduleAsync"/>: of two concurrent confirms
+    /// for overlapping periods exactly one succeeds.
+    /// </summary>
+    Task<RentalWriteOutcome> ConfirmBookingAsync(int id, int tenantId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Cancels a draft or confirmed booking. False when the booking is missing or has moved on (picked up,
+    /// returned, closed, already cancelled) — the status is checked in the same statement that writes it.
+    /// </summary>
+    Task<bool> CancelBookingAsync(int id, int tenantId, CancellationToken cancellationToken = default);
 
     Task<bool> MarkPickedUpAsync(
         int id, int tenantId, DateTime pickedUpAt, int? odometer, string? fuelLevel, string? notes,

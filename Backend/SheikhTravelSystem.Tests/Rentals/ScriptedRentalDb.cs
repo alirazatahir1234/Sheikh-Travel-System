@@ -9,18 +9,43 @@ namespace SheikhTravelSystem.Tests.Rentals;
 /// <summary>
 /// A connection factory for repository tests that need no SQL Server: every statement the repository sends is
 /// recorded (text + parameter values) and answered by the test's <paramref name="respond"/> function with the
-/// rows SQL Server would return. It proves how the repository reads a result; the SQL itself is proven by the
+/// rows SQL Server would return (for an UPDATE: one row per row affected). It proves how the repository reads
+/// a result and in which order and transaction it sends its statements; the SQL itself is proven by the
 /// live-SQL tests.
 /// </summary>
 internal sealed class ScriptedRentalDb(Func<string, DataTable?> respond) : IDbConnectionFactory
 {
     public List<(string Sql, IReadOnlyDictionary<string, object?> Parameters)> Executed { get; } = [];
 
+    /// <summary>For each executed statement, in order: did it run inside a transaction?</summary>
+    public List<bool> InTransaction { get; } = [];
+    public int TransactionsBegun { get; private set; }
+    public int Commits { get; private set; }
+
     public IDbConnection CreateConnection() => new Connection(this);
 
-    private DataTable Answer(string sql, IReadOnlyDictionary<string, object?> parameters)
+    /// <summary>A one-cell result, as a scalar query returns it.</summary>
+    public static DataTable Scalar<T>(T value)
+    {
+        var table = new DataTable();
+        table.Columns.Add("Value", typeof(T));
+        table.Rows.Add(value);
+        return table;
+    }
+
+    /// <summary>The answer to an UPDATE / DELETE that affected <paramref name="rows"/> rows.</summary>
+    public static DataTable Affected(int rows)
+    {
+        var table = new DataTable();
+        table.Columns.Add("Row", typeof(int));
+        for (var i = 0; i < rows; i++) table.Rows.Add(i);
+        return table;
+    }
+
+    private DataTable Answer(string sql, IReadOnlyDictionary<string, object?> parameters, bool inTransaction)
     {
         Executed.Add((sql, parameters));
+        InTransaction.Add(inTransaction);
         return respond(sql) ?? new DataTable();
     }
 
@@ -35,8 +60,21 @@ internal sealed class ScriptedRentalDb(Func<string, DataTable?> respond) : IDbCo
         public override void ChangeDatabase(string databaseName) { }
         public override void Close() { }
         public override void Open() { }
-        protected override DbTransaction BeginDbTransaction(IsolationLevel isolationLevel) => throw new NotSupportedException();
+        protected override DbTransaction BeginDbTransaction(IsolationLevel isolationLevel)
+        {
+            db.TransactionsBegun++;
+            return new Transaction(this, db);
+        }
+
         protected override DbCommand CreateDbCommand() => new Command(this, db);
+    }
+
+    private sealed class Transaction(DbConnection connection, ScriptedRentalDb db) : DbTransaction
+    {
+        public override IsolationLevel IsolationLevel => IsolationLevel.ReadCommitted;
+        protected override DbConnection DbConnection => connection;
+        public override void Commit() => db.Commits++;
+        public override void Rollback() { }
     }
 
     private sealed class Command(DbConnection connection, ScriptedRentalDb db) : DbCommand
@@ -68,7 +106,8 @@ internal sealed class ScriptedRentalDb(Func<string, DataTable?> respond) : IDbCo
 
         private DataTable Run() => db.Answer(
             CommandText,
-            _parameters.Items.ToDictionary(p => p.ParameterName, p => p.Value is DBNull ? null : p.Value));
+            _parameters.Items.ToDictionary(p => p.ParameterName, p => p.Value is DBNull ? null : p.Value),
+            inTransaction: DbTransaction is not null);
     }
 
     private sealed class Parameter : DbParameter

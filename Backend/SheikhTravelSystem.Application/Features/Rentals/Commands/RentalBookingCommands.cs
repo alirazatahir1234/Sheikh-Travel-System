@@ -142,15 +142,19 @@ public class UpdateRentalBookingCommandHandler(IRentalRepository rentalRepositor
         if (existing.Status is not (RentalBookingStatuses.Draft or RentalBookingStatuses.Confirmed))
             return ApiResponse<bool>.FailResponse("Only draft or confirmed rentals can be rescheduled.");
 
-        if (await rentalRepository.HasOverlappingBookingAsync(
-                tenantId, existing.VehicleId, request.Booking.StartAt, request.Booking.EndAt, request.Id, cancellationToken))
-            return ApiResponse<bool>.FailResponse("Vehicle is not available for the selected period.");
-
-        var ok = await rentalRepository.UpdateBookingScheduleAsync(
+        // The availability check and the write are one atomic step in the repository: checking here first
+        // and writing afterwards let two concurrent requests both pass.
+        var outcome = await rentalRepository.UpdateBookingScheduleAsync(
             request.Id, tenantId, request.Booking.StartAt, request.Booking.EndAt,
             request.Booking.PickupLocation, request.Booking.ReturnLocation, request.Booking.Notes,
             cancellationToken);
-        return ApiResponse<bool>.SuccessResponse(ok);
+        return outcome switch
+        {
+            RentalWriteOutcome.Done => ApiResponse<bool>.SuccessResponse(true),
+            RentalWriteOutcome.VehicleUnavailable
+                => ApiResponse<bool>.FailResponse("Vehicle is not available for the selected period."),
+            _ => ApiResponse<bool>.FailResponse("Only draft or confirmed rentals can be rescheduled.")
+        };
     }
 }
 
@@ -174,13 +178,16 @@ public class ConfirmRentalBookingCommandHandler(IRentalRepository rentalReposito
         if (booking.Status != RentalBookingStatuses.Draft)
             return ApiResponse<bool>.FailResponse("Only draft rentals can be confirmed.");
 
-        if (await rentalRepository.HasOverlappingBookingAsync(
-                tenantId, booking.VehicleId, booking.StartAt, booking.EndAt, booking.Id, cancellationToken))
-            return ApiResponse<bool>.FailResponse("Vehicle is no longer available for this period.");
-
-        var ok = await rentalRepository.UpdateBookingStatusAsync(
-            request.Id, tenantId, RentalBookingStatuses.Confirmed, cancellationToken);
-        return ApiResponse<bool>.SuccessResponse(ok, "Rental confirmed.");
+        // The availability check and the status change are one atomic step in the repository: two drafts
+        // for the same vehicle and period, confirmed at the same moment, used to both become Confirmed.
+        var outcome = await rentalRepository.ConfirmBookingAsync(request.Id, tenantId, cancellationToken);
+        return outcome switch
+        {
+            RentalWriteOutcome.Done => ApiResponse<bool>.SuccessResponse(true, "Rental confirmed."),
+            RentalWriteOutcome.VehicleUnavailable
+                => ApiResponse<bool>.FailResponse("Vehicle is no longer available for this period."),
+            _ => ApiResponse<bool>.FailResponse("Only draft rentals can be confirmed.")
+        };
     }
 }
 
@@ -207,9 +214,10 @@ public class CancelRentalBookingCommandHandler(IRentalRepository rentalRepositor
         if (booking.Status == RentalBookingStatuses.PickedUp)
             return ApiResponse<bool>.FailResponse("Complete return before cancelling, or keep the rental active.");
 
-        var ok = await rentalRepository.UpdateBookingStatusAsync(
-            request.Id, tenantId, RentalBookingStatuses.Cancelled, cancellationToken);
-        return ApiResponse<bool>.SuccessResponse(ok, "Rental cancelled.");
+        // False when the booking moved on between the read above and this write (picked up, for example).
+        return await rentalRepository.CancelBookingAsync(request.Id, tenantId, cancellationToken)
+            ? ApiResponse<bool>.SuccessResponse(true, "Rental cancelled.")
+            : ApiResponse<bool>.FailResponse("This rental cannot be cancelled.");
     }
 }
 
