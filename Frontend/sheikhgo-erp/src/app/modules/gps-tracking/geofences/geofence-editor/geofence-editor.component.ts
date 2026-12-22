@@ -33,6 +33,7 @@ import {
   clearDraft,
   defaultEditorModel,
   smsChipHint,
+  whatsAppChipHint,
   draftKey,
   extraAssignments,
   loadDraft,
@@ -997,6 +998,10 @@ export class GeofenceEditorComponent implements OnInit, AfterViewInit, OnDestroy
   /** Why the SMS chip cannot do anything yet (company switch or server gateway off), else null. */
   get smsHint(): string | null {
     return smsChipHint(this.model.notifyChannels, this.smsStatus);
+  }
+
+  get whatsAppHint(): string | null {
+    return whatsAppChipHint(this.model.notifyChannels);
   }
 
   isChannelOn(c: GeofenceNotifyChannel): boolean {

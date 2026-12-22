@@ -10,6 +10,7 @@ import {
   modelFromDetail,
   saveDraft,
   smsChipHint,
+  whatsAppChipHint,
   validateEditor
 } from './geofence-editor.model';
 import { GeofenceDetail, GeofenceShape } from './geofence.models';
@@ -174,5 +175,13 @@ describe('geofence editor SMS chip note', () => {
 
   it('treats a zone with no chip as asking for SMS, because the server adds it', () => {
     expect(smsChipHint([], { gatewayReady: true, companySmsEnabled: false })).not.toBeNull();
+  });
+});
+
+describe('geofence editor WhatsApp chip note', () => {
+  it('explains who gets it only while WhatsApp is picked', () => {
+    expect(whatsAppChipHint(['InApp', 'WhatsApp'])).toContain('Preferences');
+    expect(whatsAppChipHint(['InApp', 'Sms'])).toBeNull();
+    expect(whatsAppChipHint([])).toBeNull();
   });
 });

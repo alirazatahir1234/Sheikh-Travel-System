@@ -293,6 +293,7 @@
         </div>
         <span class="hint" *ngIf="!model.notifyChannels.length">No channel picked: in-app, push and SMS are used.</span>
         <span class="hint hint--sms" *ngIf="smsHint as note" role="status">{{ note }}</span>
+        <span class="hint hint--sms" *ngIf="whatsAppHint as note" role="status">{{ note }}</span>
         <div class="fl">
           <span>Recipients</span>
           <div class="ge-tags">

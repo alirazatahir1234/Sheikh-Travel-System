@@ -72,10 +72,7 @@ public sealed class NotificationRepository(IDbConnectionFactory dbFactory) : INo
         if (failedOnly)
         {
             where += """
-                 AND (
-                        ISNULL(r.DeliveryStatus, n.DeliveryStatus) = 'Failed'
-                     OR (ISNULL(n.IsSent, 0) = 0 AND ISNULL(n.Channel, 'InApp') <> 'InApp')
-                 )
+                 AND ISNULL(r.DeliveryStatus, n.DeliveryStatus) = 'Failed'
                 """;
         }
         if (isSent == true) where += " AND n.IsSent = 1";
@@ -167,6 +164,8 @@ public sealed class NotificationRepository(IDbConnectionFactory dbFactory) : INo
         using var connection = dbFactory.CreateConnection();
         // Unread matches GetUnreadCountAsync and GetPagedAsync(unreadOnly: true) using IsInboxVisible = 1
         // so the dashboard badge, greeting, and notification inbox tabs never disagree.
+        // Failed counts notifications whose delivery gave up, the same rows as GetPagedAsync(failedOnly: true).
+        // Counting delivery-log rows counted every retry of one notification again.
         return await connection.QuerySingleAsync<NotificationStatsDto>(new CommandDefinition("""
             SELECT
                 ISNULL(SUM(CASE WHEN ISNULL(r.IsRead, n.IsRead) = 0
@@ -178,15 +177,7 @@ public sealed class NotificationRepository(IDbConnectionFactory dbFactory) : INo
                 ISNULL(SUM(CASE WHEN n.Channel = 'Push' THEN 1 ELSE 0 END), 0) AS Push,
                 ISNULL(SUM(CASE WHEN n.Channel = 'Browser' THEN 1 ELSE 0 END), 0) AS Browser,
                 ISNULL(SUM(CASE WHEN n.Channel = 'WhatsApp' THEN 1 ELSE 0 END), 0) AS WhatsApp,
-                ISNULL((SELECT COUNT(*) FROM NotificationDeliveryLogs l
-                 INNER JOIN Notifications xn ON xn.Id = l.NotificationId
-                 LEFT JOIN NotificationRecipients xr ON xr.NotificationId = xn.Id AND xr.UserId = @UserId
-                 WHERE xn.TenantId = @TenantId
-                   AND (xr.UserId = @UserId OR xn.UserId = @UserId
-                        OR (xn.UserId IS NULL AND xn.RecipientType = 'SystemAnnouncement'))
-                   AND ISNULL(xr.IsDeleted, xn.IsDeleted) = 0
-                   AND ISNULL(xr.IsArchived, ISNULL(xn.IsArchived,0)) = 0
-                   AND l.Status = 'Failed'), 0) AS Failed
+                ISNULL(SUM(CASE WHEN ISNULL(r.DeliveryStatus, n.DeliveryStatus) = 'Failed' THEN 1 ELSE 0 END), 0) AS Failed
             FROM Notifications n
             LEFT JOIN NotificationRecipients r ON r.NotificationId = n.Id AND r.UserId = @UserId
             WHERE (

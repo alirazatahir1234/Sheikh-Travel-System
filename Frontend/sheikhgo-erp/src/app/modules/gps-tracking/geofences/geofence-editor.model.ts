@@ -378,3 +378,10 @@ export function smsChipHint(
   if (!sms.companySmsEnabled) return 'SMS is switched off for this company. Turn on “SMS Notifications” in Settings → Notifications.';
   return null;
 }
+
+/** WhatsApp is off in every user's preferences until they switch it on, and the server drops it silently otherwise. */
+export function whatsAppChipHint(notifyChannels: readonly string[]): string | null {
+  return notifyChannels.includes('WhatsApp')
+    ? 'WhatsApp reaches only people who turned it on in Notifications → Preferences and have a phone number in their profile.'
+    : null;
+}

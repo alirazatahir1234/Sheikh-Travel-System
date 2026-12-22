@@ -440,6 +440,15 @@ public class NotificationService : INotificationService
             {
                 await MarkDeliveryAsync(notificationId, false, "Unconfigured", result.Response, result.Provider ?? channel, currentRetry, ct);
             }
+            else if (string.Equals(result.Status, "Skipped", StringComparison.OrdinalIgnoreCase))
+            {
+                // Nothing to deliver to (e.g. push for someone without the app): neither sent nor a failure.
+                await MarkDeliveryAsync(notificationId, false, "Skipped", result.Response, result.Provider ?? channel, currentRetry, ct);
+            }
+            else if (result.Permanent)
+            {
+                await MarkDeliveryAsync(notificationId, false, "Failed", result.Response, result.Provider ?? channel, currentRetry, ct, permanentFail: true);
+            }
             else
             {
                 await HandleFailureAsync(notificationId, channel, result.Response, result.Provider ?? channel, currentRetry, ct);
