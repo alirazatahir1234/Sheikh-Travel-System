@@ -1,9 +1,11 @@
 using FluentAssertions;
 using FluentValidation.Results;
+using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using SheikhTravelSystem.Application.Common.Exceptions;
 using SheikhTravelSystem.Application.Common.Interfaces;
 using SheikhTravelSystem.Application.Common.Interfaces.Repositories;
+using SheikhTravelSystem.Application.Features.GpsTracking.SimAlerts;
 using SheikhTravelSystem.Application.Features.GpsTracking.Trackers;
 using SheikhTravelSystem.Application.Features.GpsTracking.Trackers.Commands;
 using SheikhTravelSystem.Application.Features.Vehicles;
@@ -423,7 +425,11 @@ public class UpdateVehicleStoredValueHandlerTests
         vehicles.Setup(v => v.GetByIdAsync(7, 1, It.IsAny<CancellationToken>()))
             .ReturnsAsync(VehicleFieldRulesValidatorTests.RowOf(stored));
         scope.SetupGet(s => s.TenantId).Returns(1);
-        return (new UpdateVehicleCommandHandler(vehicles.Object, new Mock<IUserRepository>().Object, scope.Object), vehicles, scope);
+        var handler = new UpdateVehicleCommandHandler(
+            vehicles.Object, new Mock<IUserRepository>().Object, scope.Object,
+            Mock.Of<IGpsSimAlertService>(), Mock.Of<ICurrentUserService>(), Mock.Of<IAuditService>(),
+            NullLogger<UpdateVehicleCommandHandler>.Instance);
+        return (handler, vehicles, scope);
     }
 
     [Fact]
