@@ -77,13 +77,21 @@ public sealed class DriverSettlementRepository(IDbConnectionFactory dbFactory) :
             new { Id = driverId, TenantId = tenantId }, cancellationToken: cancellationToken)) == 1;
     }
 
+    /// <summary>
+    /// The settlement period as a half-open window: from the start of the first day up to, but not including,
+    /// the start of the day after the last one. A closed "end of day" bound (23:59:59.9999999) is rounded up to
+    /// the next midnight when it is sent as a SQL <c>datetime</c>, so a fuel receipt or pickup stamped exactly
+    /// at that midnight was counted in two consecutive periods.
+    /// </summary>
+    public static (DateTime From, DateTime ToExclusive) PeriodWindow(DateTime periodStart, DateTime periodEnd)
+        => (periodStart.Date, periodEnd.Date.AddDays(1));
+
     public async Task<SettlementTotals> CalculateTotalsAsync(
         int tenantId, int driverId, DateTime periodStart, DateTime periodEnd,
         CancellationToken cancellationToken = default)
     {
         using var connection = dbFactory.CreateConnection();
-        var start = periodStart.Date;
-        var end = periodEnd.Date.AddDays(1).AddTicks(-1);
+        var (from, toExclusive) = PeriodWindow(periodStart, periodEnd);
 
         var gross = await connection.ExecuteScalarAsync<decimal>(new CommandDefinition("""
             SELECT ISNULL(SUM(p.Amount), 0)
@@ -92,13 +100,13 @@ public sealed class DriverSettlementRepository(IDbConnectionFactory dbFactory) :
             WHERE b.DriverId = @DriverId AND b.TenantId = @TenantId AND p.TenantId = @TenantId
               AND b.IsDeleted = 0 AND p.IsDeleted = 0
               AND p.Status IN (@Paid, @Partial)
-              AND b.PickupTime BETWEEN @From AND @To
+              AND b.PickupTime >= @From AND b.PickupTime < @ToExclusive
             """, new
             {
                 DriverId = driverId,
                 TenantId = tenantId,
-                From = start,
-                To = end,
+                From = from,
+                ToExclusive = toExclusive,
                 Paid = (int)PaymentStatus.Paid,
                 Partial = (int)PaymentStatus.PartiallyPaid
             }, cancellationToken: cancellationToken));
@@ -107,8 +115,8 @@ public sealed class DriverSettlementRepository(IDbConnectionFactory dbFactory) :
             SELECT ISNULL(SUM(TotalCost), 0)
             FROM FuelLogs
             WHERE DriverId = @DriverId AND TenantId = @TenantId AND IsDeleted = 0
-              AND COALESCE(FuelDate, CreatedAt) BETWEEN @From AND @To
-            """, new { DriverId = driverId, TenantId = tenantId, From = start, To = end },
+              AND COALESCE(FuelDate, CreatedAt) >= @From AND COALESCE(FuelDate, CreatedAt) < @ToExclusive
+            """, new { DriverId = driverId, TenantId = tenantId, From = from, ToExclusive = toExclusive },
             cancellationToken: cancellationToken));
 
         // Period allowance MVP: FixedAmount once + PerDay × inclusive days (route/vehicle rules stay on Calculate API).
@@ -141,8 +149,7 @@ public sealed class DriverSettlementRepository(IDbConnectionFactory dbFactory) :
         CancellationToken cancellationToken = default)
     {
         using var connection = dbFactory.CreateConnection();
-        var start = periodStart.Date;
-        var end = periodEnd.Date.AddDays(1).AddTicks(-1);
+        var (from, toExclusive) = PeriodWindow(periodStart, periodEnd);
 
         var paymentLines = (await connection.QueryAsync<(int Id, decimal Amount, string? BookingNumber)>(new CommandDefinition("""
             SELECT p.Id, p.Amount, b.BookingNumber
@@ -151,14 +158,14 @@ public sealed class DriverSettlementRepository(IDbConnectionFactory dbFactory) :
             WHERE b.DriverId = @DriverId AND b.TenantId = @TenantId AND p.TenantId = @TenantId
               AND b.IsDeleted = 0 AND p.IsDeleted = 0
               AND p.Status IN (@Paid, @Partial)
-              AND b.PickupTime BETWEEN @From AND @To
+              AND b.PickupTime >= @From AND b.PickupTime < @ToExclusive
             ORDER BY p.Id
             """, new
             {
                 DriverId = driverId,
                 TenantId = tenantId,
-                From = start,
-                To = end,
+                From = from,
+                ToExclusive = toExclusive,
                 Paid = (int)PaymentStatus.Paid,
                 Partial = (int)PaymentStatus.PartiallyPaid
             }, cancellationToken: cancellationToken))).ToList();
@@ -167,9 +174,9 @@ public sealed class DriverSettlementRepository(IDbConnectionFactory dbFactory) :
             SELECT Id, TotalCost, Station
             FROM FuelLogs
             WHERE DriverId = @DriverId AND TenantId = @TenantId AND IsDeleted = 0
-              AND COALESCE(FuelDate, CreatedAt) BETWEEN @From AND @To
+              AND COALESCE(FuelDate, CreatedAt) >= @From AND COALESCE(FuelDate, CreatedAt) < @ToExclusive
             ORDER BY Id
-            """, new { DriverId = driverId, TenantId = tenantId, From = start, To = end },
+            """, new { DriverId = driverId, TenantId = tenantId, From = from, ToExclusive = toExclusive },
             cancellationToken: cancellationToken))).ToList();
 
         var lines = new List<SettlementLineInput>();
