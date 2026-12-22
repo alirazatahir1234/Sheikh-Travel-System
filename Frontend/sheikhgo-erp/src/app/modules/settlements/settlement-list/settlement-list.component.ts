@@ -4,7 +4,7 @@ import { MatTableDataSource } from '@angular/material/table';
 import { Router } from '@angular/router';
 import { SettlementService } from '../../../core/services/settlement.service';
 import { DriverService } from '../../../core/services/driver.service';
-import { Settlement } from '../../../core/models/settlement.model';
+import { Settlement, SettlementFilter } from '../../../core/models/settlement.model';
 import { DriverListItem } from '../../../core/models/driver.model';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
 import { AuthService } from '../../../core/services/auth.service';
@@ -19,6 +19,37 @@ export function settlementPeriodOrder(group: AbstractControl): ValidationErrors 
 
 type DraftField = 'driverId' | 'periodStart' | 'periodEnd';
 
+/**
+ * One CSV cell. Text that a spreadsheet would run as a formula (it starts with = + - @, a tab or a
+ * carriage return) gets a leading apostrophe; quotes, commas and line breaks are quoted. Numbers are
+ * written as they are, so a negative adjustment or payable stays a number.
+ */
+function csvCell(value: string | number | null | undefined): string {
+  if (typeof value === 'number') return Number.isFinite(value) ? String(value) : '';
+  const text = value ?? '';
+  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+}
+
+/** The calendar day of an API timestamp (`yyyy-MM-dd`), or empty. */
+function csvDay(value: string | null | undefined): string {
+  return value ? value.slice(0, 10) : '';
+}
+
+/** The settlements as CSV text: a header line, then one line per settlement. */
+export function settlementsToCsv(rows: readonly Settlement[]): string {
+  const header = [
+    'Settlement', 'Driver', 'Period start', 'Period end', 'Gross collected', 'Fuel deducted',
+    'Allowance', 'Adjustments', 'Payable', 'Status', 'Paid on', 'Reference'
+  ];
+  const lines = rows.map(r => [
+    r.id, r.driverName || `Driver #${r.driverId}`, csvDay(r.periodStart), csvDay(r.periodEnd),
+    r.grossCollected, r.fuelDeducted, r.allowanceAmount, r.adjustments, r.payable,
+    r.status, csvDay(r.paidAt), r.reference
+  ].map(csvCell).join(','));
+  return [header.join(','), ...lines].join('\n');
+}
+
 @Component({
   standalone: false,
   selector: 'app-settlement-list',
@@ -32,6 +63,7 @@ export class SettlementListComponent implements OnInit {
   loading = true;
   error: string | null = null;
   generating = false;
+  exporting = false;
   filterForm: FormGroup;
   draftForm: FormGroup;
 
@@ -103,14 +135,15 @@ export class SettlementListComponent implements OnInit {
     this.load();
   }
 
+  private buildFilter(): SettlementFilter {
+    const v = this.filterForm.value;
+    return { driverId: v.driverId || null, status: v.status || null };
+  }
+
   load(page = 1): void {
     this.loading = true;
     this.error = null;
-    const v = this.filterForm.value;
-    this.settlementService.getAll(page, 20, {
-      driverId: v.driverId || null,
-      status: v.status || null
-    }).subscribe({
+    this.settlementService.getAll(page, 20, this.buildFilter()).subscribe({
       next: r => { this.dataSource.data = r.items; this.loading = false; },
       error: () => { this.loading = false; this.error = 'Failed to load settlements.'; }
     });
@@ -119,6 +152,28 @@ export class SettlementListComponent implements OnInit {
   applyFilter(): void { this.load(1); }
 
   open(id: number): void { void this.router.navigate(['/settlements', id]); }
+
+  /** Downloads every settlement that matches the current filter (not only the page on screen) as CSV. */
+  exportCsv(): void {
+    if (this.exporting) return;
+    this.exporting = true;
+    this.settlementService.exportCsv(this.buildFilter()).subscribe({
+      next: r => {
+        this.exporting = false;
+        if (!r.items.length) {
+          this.toast.info('There are no settlements to export for the current filter.');
+          return;
+        }
+        // The BOM makes Excel read the file as UTF-8.
+        const blob = new Blob(['\uFEFF' + settlementsToCsv(r.items)], { type: 'text/csv;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = `settlements-${new Date().toISOString().slice(0, 10)}.csv`;
+        a.click(); URL.revokeObjectURL(url);
+      },
+      error: () => { this.exporting = false; this.toast.error('Export failed.'); }
+    });
+  }
 
   generate(): void {
     if (this.generating) return;

@@ -12,7 +12,8 @@ import { SettlementService } from '../../../core/services/settlement.service';
 import { Settlement } from '../../../core/models/settlement.model';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
 import { MoneyExactPipe } from '../../../shared/pipes/money.pipes';
-import { SettlementListComponent } from './settlement-list.component';
+import { PagedResult } from '../../../core/models/common.model';
+import { SettlementListComponent, settlementsToCsv } from './settlement-list.component';
 
 function makeSettlement(overrides: Partial<Settlement> = {}): Settlement {
   return {
@@ -40,9 +41,9 @@ describe('SettlementListComponent', () => {
   let router: jasmine.SpyObj<Router>;
 
   function setup(items: Settlement[] = [], canManage = true): void {
-    settlements = jasmine.createSpyObj<SettlementService>('SettlementService', ['getAll', 'generateDraft']);
+    settlements = jasmine.createSpyObj<SettlementService>('SettlementService', ['getAll', 'generateDraft', 'exportCsv']);
     settlements.getAll.and.returnValue(of({ items, totalCount: items.length, page: 1, pageSize: 20, totalPages: 1 }));
-    toast = jasmine.createSpyObj<UiToastService>('UiToastService', ['success', 'error']);
+    toast = jasmine.createSpyObj<UiToastService>('UiToastService', ['success', 'error', 'info']);
     router = jasmine.createSpyObj<Router>('Router', ['navigate']);
     router.navigate.and.returnValue(Promise.resolve(true));
 
@@ -181,5 +182,115 @@ describe('SettlementListComponent', () => {
 
       expect((fixture.nativeElement as HTMLElement).querySelector('.draft-grid')).toBeNull();
     });
+  });
+
+  describe('CSV export', () => {
+    let downloads: { name: string; blob: Blob }[];
+
+    function page(items: Settlement[]): PagedResult<Settlement> {
+      return { items, totalCount: items.length, page: 1, pageSize: 10000, totalPages: 1 };
+    }
+
+    beforeEach(() => {
+      downloads = [];
+      let pending: Blob | null = null;
+      spyOn(URL, 'createObjectURL').and.callFake((blob: Blob | MediaSource) => {
+        pending = blob as Blob;
+        return 'blob:settlements';
+      });
+      spyOn(URL, 'revokeObjectURL');
+      spyOn(HTMLAnchorElement.prototype, 'click').and.callFake(function (this: HTMLAnchorElement) {
+        downloads.push({ name: this.download, blob: pending as Blob });
+      });
+    });
+
+    function exportButton(): HTMLButtonElement {
+      return (fixture.nativeElement as HTMLElement).querySelector('.export-btn') as HTMLButtonElement;
+    }
+
+    it('exports every settlement of the current filter, also for a user who can only view', async () => {
+      setup([makeSettlement()], false);
+      settlements.exportCsv.and.returnValue(of(page([
+        makeSettlement({ id: 7, adjustments: -250, payable: 9249.5, reference: 'TXN, 88' }),
+        makeSettlement({ id: 8, status: 'Paid', paidAt: '2026-12-09T10:00:00Z' })
+      ])));
+      component.filterForm.patchValue({ driverId: 3, status: 'Draft' });
+
+      exportButton().click();
+
+      expect(settlements.exportCsv).toHaveBeenCalledOnceWith({ driverId: 3, status: 'Draft' });
+      expect(downloads.length).toBe(1);
+      expect(downloads[0].name).toMatch(/^settlements-\d{4}-\d{2}-\d{2}\.csv$/);
+      const lines = (await downloads[0].blob.text()).replace(/^\uFEFF/, '').split('\n');
+      expect(lines).toEqual([
+        'Settlement,Driver,Period start,Period end,Gross collected,Fuel deducted,Allowance,Adjustments,Payable,Status,Paid on,Reference',
+        '7,Test Driver,2026-12-01,2026-12-07,12000,2500.5,0,-250,9249.5,Draft,,"TXN, 88"',
+        '8,Test Driver,2026-12-01,2026-12-07,12000,2500.5,0,0,9499.5,Paid,2026-12-09,'
+      ]);
+      expect(component.exporting).toBeFalse();
+    });
+
+    it('ignores a second click while the export is in flight', () => {
+      setup([makeSettlement()]);
+      const pending = new Subject<PagedResult<Settlement>>();
+      settlements.exportCsv.and.returnValue(pending.asObservable());
+
+      exportButton().click();
+      fixture.detectChanges();
+      expect(exportButton().disabled).toBeTrue();
+      component.exportCsv();
+
+      expect(settlements.exportCsv).toHaveBeenCalledTimes(1);
+
+      pending.next(page([makeSettlement()]));
+      fixture.detectChanges();
+      expect(exportButton().disabled).toBeFalse();
+      expect(downloads.length).toBe(1);
+    });
+
+    it('says so instead of downloading an empty file', () => {
+      setup();
+      settlements.exportCsv.and.returnValue(of(page([])));
+
+      component.exportCsv();
+
+      expect(downloads.length).toBe(0);
+      expect(toast.info).toHaveBeenCalledWith('There are no settlements to export for the current filter.');
+    });
+
+    it('reports a failed export and lets the user try again', () => {
+      setup([makeSettlement()]);
+      settlements.exportCsv.and.returnValue(throwError(() => new Error('offline')));
+
+      component.exportCsv();
+
+      expect(toast.error).toHaveBeenCalledWith('Export failed.');
+      expect(component.exporting).toBeFalse();
+      expect(downloads.length).toBe(0);
+    });
+  });
+});
+
+describe('settlementsToCsv', () => {
+  function line(settlement: Settlement): string {
+    return settlementsToCsv([settlement]).split('\n')[1];
+  }
+
+  it('stops a spreadsheet from running a driver name or a reference as a formula', () => {
+    for (const value of ['=HYPERLINK("http://evil","x")', '+1+1', '-2+3', '@SUM(A1)', '\tcmd', '\rcmd']) {
+      const driver = line(makeSettlement({ driverName: value })).split(',')[1];
+      expect(driver.replace(/^"/, '').startsWith("'")).withContext(`driver ${value}`).toBeTrue();
+      const reference = line(makeSettlement({ reference: value })).split(',').slice(11).join(',');
+      expect(reference.replace(/^"/, '').startsWith("'")).withContext(`reference ${value}`).toBeTrue();
+    }
+  });
+
+  it('keeps a negative adjustment and a negative payable as numbers', () => {
+    expect(line(makeSettlement({ grossCollected: 100, fuelDeducted: 400, adjustments: -50, payable: -350 })))
+      .toContain(',100,400,0,-50,-350,');
+  });
+
+  it('names the driver by id when the name is missing', () => {
+    expect(line(makeSettlement({ driverName: null }))).toContain(',Driver #3,');
   });
 });
