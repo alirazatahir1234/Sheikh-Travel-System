@@ -281,4 +281,101 @@ public class CustomerValidationTests
         updateOk.Should().BeFalse();
         messages.Should().Be("Address cannot contain control characters.");
     }
+
+    // ---------------------------------------------------------------- rows saved before these rules
+
+    /// <summary>
+    /// A row another writer saved before these rules: WhatsApp keeps the raw profile name, old
+    /// forms took any phone and any CNIC. Editing an unrelated field must still save.
+    /// </summary>
+    private static CustomerDto LegacyRow(int id = 9) =>
+        new(id, "Ali <3", "N/A", null, "Old\u0001address", "12345", true, DateTime.UtcNow,
+            FatherOrHusbandName: "Khan <Sr>", Nationality: "PK\tPakistan");
+
+    private static async Task<FluentValidation.Results.ValidationResult> ValidateUpdateAgainst(
+        CustomerDto stored, UpdateCustomerDto incoming)
+    {
+        var repo = new Mock<ICustomerRepository>();
+        repo.Setup(r => r.GetByIdAsync(stored.Id, It.IsAny<CancellationToken>())).ReturnsAsync(stored);
+        // The request pipeline (ValidationBehavior) calls ValidateAsync.
+        return await new UpdateCustomerCommandValidator(repo.Object).ValidateAsync(new UpdateCustomerCommand(stored.Id, incoming));
+    }
+
+    private static UpdateCustomerDto SameAs(CustomerDto c, string? address = null) =>
+        new(c.FullName, c.Phone, c.Email, address ?? c.Address, c.CNIC, c.FatherOrHusbandName, c.Gender, c.DateOfBirth, c.Nationality);
+
+    [Fact]
+    public async Task Update_lets_through_stored_values_the_user_did_not_change()
+    {
+        var stored = LegacyRow();
+
+        var result = await ValidateUpdateAgainst(stored, SameAs(stored, address: stored.Address));
+
+        result.IsValid.Should().BeTrue(string.Join("; ", result.Errors.Select(e => e.ErrorMessage)));
+    }
+
+    [Fact]
+    public async Task Update_compares_the_stored_value_trimmed_and_the_cnic_without_separators()
+    {
+        var stored = LegacyRow() with { CNIC = "3520112345671" };
+        var incoming = SameAs(stored) with { FullName = " Ali <3 ", CNIC = "35201-1234567-1" };
+
+        (await ValidateUpdateAgainst(stored, incoming)).IsValid.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Update_still_judges_every_value_the_user_changed()
+    {
+        var stored = LegacyRow();
+        var incoming = new UpdateCustomerDto(
+            "Bob <b>", "call me", null, "New\u0002address", "1234", "Raza <x>", null, null, "<i>PK</i>");
+
+        var result = await ValidateUpdateAgainst(stored, incoming);
+
+        result.Errors.Select(e => e.PropertyName).Should().BeEquivalentTo(new[]
+        {
+            "Customer.FullName", "Customer.Phone", "Customer.Address", "Customer.CNIC",
+            "Customer.FatherOrHusbandName", "Customer.Nationality"
+        });
+    }
+
+    [Fact]
+    public async Task Update_of_an_unknown_id_judges_every_value()
+    {
+        var repo = new Mock<ICustomerRepository>();
+        repo.Setup(r => r.GetByIdAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new SheikhTravelSystem.Application.Common.Exceptions.NotFoundException("Customer", 9));
+        var stored = LegacyRow();
+
+        var result = await new UpdateCustomerCommandValidator(repo.Object)
+            .ValidateAsync(new UpdateCustomerCommand(9, SameAs(stored)));
+
+        result.IsValid.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Create_never_exempts_a_value()
+    {
+        var (createOk, _, _) = Validate(Customer(fullName: "Ali <3", phone: "N/A", cnic: "12345"));
+        createOk.Should().BeFalse();
+    }
+
+    [Theory]
+    // Same CNIC spelled another way: keep the stored text, old exact-match check only.
+    [InlineData("3520112345671", "35201-1234567-1", "3520112345671", true)]
+    [InlineData("35201-1234567-1", "35201-1234567-1", "35201-1234567-1", true)]
+    [InlineData("12345", "12345", "12345", true)]
+    // New or changed number: the separator-blind check, normalised value written.
+    [InlineData(null, "35201-1234567-1", "35201-1234567-1", false)]
+    [InlineData("3520112345671", "35201-7654321-1", "35201-7654321-1", false)]
+    [InlineData("AB1234567", "ab1234567", "ab1234567", false)]
+    [InlineData("3520112345671", null, null, false)]
+    [InlineData("3520112345671", "  ", null, false)]
+    public void Update_keeps_an_unchanged_cnic_as_stored(string? stored, string? incoming, string? expectedValue, bool exactOnly)
+    {
+        var (value, exact) = CustomerRepository.ResolveCnicForUpdate(stored, incoming);
+
+        value.Should().Be(expectedValue);
+        exact.Should().Be(exactOnly);
+    }
 }
