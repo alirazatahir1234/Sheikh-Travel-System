@@ -571,8 +571,15 @@ export class ClientTrackingLinksPageComponent implements OnInit, OnDestroy {
   }
 }
 
-function csvEscape(value: string | null | undefined): string {
-  const s = value ?? '';
-  if (/[",\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+/**
+ * One CSV cell. A value that starts with = + - @ (or a tab / carriage return) is run as a
+ * formula when the file is opened in Excel or Sheets, and the client name comes from customer
+ * data, so such a value gets a leading apostrophe: the spreadsheet then reads it as text.
+ * Exported for the spec.
+ */
+export function csvEscape(value: string | null | undefined): string {
+  let s = value ?? '';
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
   return s;
 }
