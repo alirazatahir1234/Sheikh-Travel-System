@@ -1,12 +1,14 @@
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ReactiveFormsModule } from '@angular/forms';
+import { MatDialog } from '@angular/material/dialog';
 import { MatTableModule } from '@angular/material/table';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { RentalRate } from '../../../core/models/rental.model';
 import { AuthService } from '../../../core/services/auth.service';
 import { RentalService } from '../../../core/services/rental.service';
 import { VehicleService } from '../../../core/services/vehicle.service';
+import { ConfirmDialogComponent, ConfirmDialogData } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
 import { RentalRatesComponent } from './rental-rates.component';
 
@@ -26,12 +28,17 @@ describe('RentalRatesComponent', () => {
   let component: RentalRatesComponent;
   let rentalService: jasmine.SpyObj<RentalService>;
   let toast: jasmine.SpyObj<UiToastService>;
+  let dialog: jasmine.SpyObj<MatDialog>;
+  let dialogClosed: Subject<boolean | undefined>;
 
   function setup(permissions: string[] = ['Rental.View', 'Rental.Rates']): void {
     rentalService = jasmine.createSpyObj<RentalService>('RentalService', ['getRates', 'createRate', 'updateRate', 'deleteRate']);
     rentalService.getRates.and.returnValue(of({ items: [RATE], totalCount: 1, page: 1, pageSize: 50, totalPages: 1 }));
     rentalService.createRate.and.returnValue(of(12));
     toast = jasmine.createSpyObj<UiToastService>('UiToastService', ['success', 'error']);
+    dialogClosed = new Subject<boolean | undefined>();
+    dialog = jasmine.createSpyObj<MatDialog>('MatDialog', ['open']);
+    dialog.open.and.returnValue({ afterClosed: () => dialogClosed.asObservable() } as never);
 
     TestBed.configureTestingModule({
       declarations: [RentalRatesComponent],
@@ -41,6 +48,7 @@ describe('RentalRatesComponent', () => {
         { provide: RentalService, useValue: rentalService },
         { provide: VehicleService, useValue: { getAll: () => of({ items: [] }) } },
         { provide: UiToastService, useValue: toast },
+        { provide: MatDialog, useValue: dialog },
         { provide: AuthService, useValue: { hasPermission: (p: string) => permissions.includes(p) } }
       ]
     });
@@ -70,6 +78,66 @@ describe('RentalRatesComponent', () => {
       expect(component.canManageRates).toBeTrue();
       expect(el().querySelector('#addRateTitle')).not.toBeNull();
       expect(el().querySelector('.rental-row-actions')!.textContent).toContain('Delete');
+    });
+  });
+
+  // QA H-X9: Delete acted on a single click; Deactivate and Delete could be sent twice.
+  describe('row actions', () => {
+    function rowButton(label: string): HTMLButtonElement {
+      const found = Array.from(el().querySelectorAll('.rental-row-actions button'))
+        .find(b => b.textContent?.trim() === label);
+      if (!found) throw new Error(`No "${label}" button in the rates table`);
+      return found as HTMLButtonElement;
+    }
+
+    it('asks before deleting a rate and deletes only after the user confirms', () => {
+      setup();
+      rentalService.deleteRate.and.returnValue(of(true));
+
+      rowButton('Delete').click();
+
+      expect(dialog.open).toHaveBeenCalledTimes(1);
+      const [dialogComponent, config] = dialog.open.calls.mostRecent().args as [unknown, { data: ConfirmDialogData }];
+      expect(dialogComponent).toBe(ConfirmDialogComponent);
+      expect(config.data.message).toContain('Daily rate for the fleet default');
+      expect(rentalService.deleteRate).not.toHaveBeenCalled();
+
+      dialogClosed.next(true);
+
+      expect(rentalService.deleteRate).toHaveBeenCalledOnceWith(11);
+      expect(toast.success).toHaveBeenCalledOnceWith('Rate deleted');
+      expect(component.busyRateId).toBeNull();
+    });
+
+    it('keeps the rate when the user declines', () => {
+      setup();
+
+      component.remove(RATE);
+      dialogClosed.next(false);
+
+      expect(rentalService.deleteRate).not.toHaveBeenCalled();
+    });
+
+    it('sends one request for a double click on Deactivate and disables the row actions meanwhile', () => {
+      setup();
+      const response = new Subject<boolean>();
+      rentalService.updateRate.and.returnValue(response);
+
+      component.deactivate(RATE);
+      component.deactivate(RATE);
+      component.remove(RATE);
+      fixture.detectChanges();
+
+      expect(rentalService.updateRate).toHaveBeenCalledOnceWith(11, jasmine.objectContaining({ isActive: false, amount: 5000 }));
+      expect(dialog.open).not.toHaveBeenCalled();
+      expect(rowButton('Deactivate').disabled).toBeTrue();
+      expect(rowButton('Delete').disabled).toBeTrue();
+
+      response.next(true);
+      response.complete();
+
+      expect(component.busyRateId).toBeNull();
+      expect(toast.success).toHaveBeenCalledOnceWith('Rate deactivated');
     });
   });
 

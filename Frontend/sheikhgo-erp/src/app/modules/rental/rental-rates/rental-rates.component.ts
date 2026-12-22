@@ -1,10 +1,14 @@
 import { Component, OnInit } from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { MatDialog } from '@angular/material/dialog';
 import { MatTableDataSource } from '@angular/material/table';
+import { finalize } from 'rxjs';
 import { RentalService } from '../../../core/services/rental.service';
 import { VehicleService } from '../../../core/services/vehicle.service';
 import { RentalRate } from '../../../core/models/rental.model';
 import { AuthService } from '../../../core/services/auth.service';
+import { apiErrorMessage } from '../../../core/utils/api-error.util';
+import { ConfirmDialogComponent, ConfirmDialogData } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
 
 @Component({
@@ -18,6 +22,8 @@ export class RentalRatesComponent implements OnInit {
   dataSource = new MatTableDataSource<RentalRate>();
   loading = true;
   saving = false;
+  /** The rate whose Deactivate / Delete is waiting for the API; row actions are disabled meanwhile. */
+  busyRateId: number | null = null;
   error: string | null = null;
   form: FormGroup;
   vehicles: Array<{ id: number; name?: string; registrationNumber?: string }> = [];
@@ -28,6 +34,7 @@ export class RentalRatesComponent implements OnInit {
     private rentalService: RentalService,
     private vehicleService: VehicleService,
     private toast: UiToastService,
+    private dialog: MatDialog,
     public auth: AuthService
   ) {
     this.form = this.fb.group({
@@ -121,6 +128,8 @@ export class RentalRatesComponent implements OnInit {
   }
 
   deactivate(row: RentalRate): void {
+    if (this.busyRateId !== null) return;
+    this.busyRateId = row.id;
     this.rentalService.updateRate(row.id, {
       vehicleId: row.vehicleId ?? null,
       rateType: row.rateType,
@@ -129,16 +138,32 @@ export class RentalRatesComponent implements OnInit {
       currency: row.currency,
       isActive: false,
       notes: row.notes
-    }).subscribe({
+    }).pipe(finalize(() => { this.busyRateId = null; })).subscribe({
       next: () => { this.toast.success('Rate deactivated'); this.load(); },
-      error: () => this.toast.error('Update failed')
+      error: e => this.toast.error(apiErrorMessage(e, 'Update failed'))
     });
   }
 
   remove(row: RentalRate): void {
-    this.rentalService.deleteRate(row.id).subscribe({
-      next: () => { this.toast.success('Rate deleted'); this.load(); },
-      error: () => this.toast.error('Delete failed')
-    });
+    if (this.busyRateId !== null) return;
+    this.dialog
+      .open<ConfirmDialogComponent, ConfirmDialogData, boolean>(ConfirmDialogComponent, {
+        width: '440px',
+        data: {
+          title: 'Delete rate',
+          message: `Delete the ${row.rateType} rate for ${row.vehicleName || 'the fleet default'}? New quotes and bookings will no longer use it. Existing bookings keep their price.`,
+          confirmText: 'Delete rate',
+          confirmColor: 'warn'
+        }
+      })
+      .afterClosed()
+      .subscribe(confirmed => {
+        if (!confirmed || this.busyRateId !== null) return;
+        this.busyRateId = row.id;
+        this.rentalService.deleteRate(row.id).pipe(finalize(() => { this.busyRateId = null; })).subscribe({
+          next: () => { this.toast.success('Rate deleted'); this.load(); },
+          error: e => this.toast.error(apiErrorMessage(e, 'Delete failed'))
+        });
+      });
   }
 }
