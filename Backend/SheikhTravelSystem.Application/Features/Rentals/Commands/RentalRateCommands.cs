@@ -93,8 +93,16 @@ public class UpdateRentalRateCommandHandler(IRentalRepository rentalRepository, 
     public async Task<ApiResponse<bool>> Handle(UpdateRentalRateCommand request, CancellationToken cancellationToken)
     {
         var tenantId = tenantContext.GetRequiredTenantId();
-        if (await rentalRepository.GetRateByIdAsync(request.Id, tenantId, cancellationToken) is null)
-            throw new NotFoundException("RentalRate", request.Id);
+        var existing = await rentalRepository.GetRateByIdAsync(request.Id, tenantId, cancellationToken)
+            ?? throw new NotFoundException("RentalRate", request.Id);
+
+        // Same guard as create: a rate may only be pointed at a vehicle of this company. A rate that keeps
+        // the vehicle it already has is not re-checked, so a rate whose vehicle was deleted since can
+        // still be edited or deactivated (the ERP re-sends the whole row).
+        if (request.Rate.VehicleId is int vehicleId
+            && vehicleId != existing.VehicleId
+            && !await rentalRepository.VehicleExistsAsync(vehicleId, tenantId, cancellationToken))
+            throw new NotFoundException("Vehicle", vehicleId);
 
         var ok = await rentalRepository.UpdateRateAsync(request.Id, tenantId, request.Rate, cancellationToken);
         return ApiResponse<bool>.SuccessResponse(ok, ok ? "Rental rate updated." : "No changes.");
