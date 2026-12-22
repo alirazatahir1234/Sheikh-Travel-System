@@ -21,9 +21,24 @@ public class CreateRentalRateCommandValidator : AbstractValidator<CreateRentalRa
     public CreateRentalRateCommandValidator()
     {
         RuleFor(x => x.Rate.RateType).Must(RentalRateTypes.IsValid).WithMessage("Rate type must be Hourly, Daily, Weekly, or Monthly.");
-        RuleFor(x => x.Rate.Amount).GreaterThanOrEqualTo(0);
-        RuleFor(x => x.Rate.DepositAmount).GreaterThanOrEqualTo(0);
+        // A rate of zero prices every booking that uses it at zero.
+        RuleFor(x => x.Rate.Amount).GreaterThan(0).WithMessage(RentalRateRules.AmountMessage);
+        // Zero means "no deposit".
+        RuleFor(x => x.Rate.DepositAmount).GreaterThanOrEqualTo(0).WithMessage(RentalRateRules.DepositMessage);
+        RuleFor(x => x.Rate.Currency).MaximumLength(RentalFieldLimits.Currency)
+            .WithMessage(RentalRateRules.CurrencyMessage);
+        RuleFor(x => x.Rate.Notes).MaximumLength(RentalFieldLimits.RateNotes)
+            .WithMessage(RentalRateRules.NotesMessage);
     }
+}
+
+/// <summary>Messages shared by the rate validators, so create and update answer with the same words.</summary>
+public static class RentalRateRules
+{
+    public const string AmountMessage = "Rate amount must be greater than zero.";
+    public const string DepositMessage = "Deposit cannot be negative. Use 0 for no deposit.";
+    public static readonly string CurrencyMessage = $"Currency must be {RentalFieldLimits.Currency} characters or fewer.";
+    public static readonly string NotesMessage = $"Notes must be {RentalFieldLimits.RateNotes} characters or fewer.";
 }
 
 public class CreateRentalRateCommandHandler(
@@ -58,8 +73,17 @@ public class UpdateRentalRateCommandValidator : AbstractValidator<UpdateRentalRa
     {
         RuleFor(x => x.Id).GreaterThan(0);
         RuleFor(x => x.Rate.RateType).Must(RentalRateTypes.IsValid);
-        RuleFor(x => x.Rate.Amount).GreaterThanOrEqualTo(0);
-        RuleFor(x => x.Rate.DepositAmount).GreaterThanOrEqualTo(0);
+        // An active rate must have a price. A rate saved at zero before this rule existed can still be
+        // switched off: deactivating re-sends the whole row, so zero stays valid while IsActive is false.
+        RuleFor(x => x.Rate.Amount).GreaterThan(0).WithMessage(RentalRateRules.AmountMessage)
+            .When(x => x.Rate.IsActive);
+        RuleFor(x => x.Rate.Amount).GreaterThanOrEqualTo(0).WithMessage("Rate amount cannot be negative.")
+            .When(x => !x.Rate.IsActive);
+        RuleFor(x => x.Rate.DepositAmount).GreaterThanOrEqualTo(0).WithMessage(RentalRateRules.DepositMessage);
+        RuleFor(x => x.Rate.Currency).MaximumLength(RentalFieldLimits.Currency)
+            .WithMessage(RentalRateRules.CurrencyMessage);
+        RuleFor(x => x.Rate.Notes).MaximumLength(RentalFieldLimits.RateNotes)
+            .WithMessage(RentalRateRules.NotesMessage);
     }
 }
 

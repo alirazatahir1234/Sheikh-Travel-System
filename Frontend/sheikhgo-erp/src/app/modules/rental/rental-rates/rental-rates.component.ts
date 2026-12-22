@@ -33,9 +33,11 @@ export class RentalRatesComponent implements OnInit {
     this.form = this.fb.group({
       vehicleId: [null],
       rateType: ['Daily', Validators.required],
-      amount: [0, [Validators.required, Validators.min(0)]],
+      // No default amount: a rate of zero prices every booking at zero, and the API refuses it.
+      amount: [null, [Validators.required, Validators.min(0.01)]],
+      // Zero is a valid deposit: it means the rate takes none.
       depositAmount: [0, Validators.min(0)],
-      currency: ['PKR'],
+      currency: ['PKR', Validators.maxLength(10)],
       notes: ['']
     });
   }
@@ -71,6 +73,18 @@ export class RentalRatesComponent implements OnInit {
     return row.id;
   }
 
+  showAmountError(): boolean {
+    const control = this.form.get('amount');
+    return !!control && control.invalid && (control.touched || control.dirty);
+  }
+
+  amountErrorMessage(): string {
+    const control = this.form.get('amount');
+    if (control?.hasError('required')) return 'Enter the rate amount.';
+    if (control?.hasError('min')) return 'Rate amount must be greater than zero.';
+    return '';
+  }
+
   activeStatusClass(isActive: boolean): string {
     return isActive ? 'ops-status--green' : 'ops-status--cancelled';
   }
@@ -90,7 +104,9 @@ export class RentalRatesComponent implements OnInit {
       next: () => {
         this.saving = false;
         this.toast.success('Rate created');
-        this.form.patchValue({ amount: 0, depositAmount: 0, notes: '' });
+        this.form.patchValue({ depositAmount: 0, notes: '' });
+        // reset() also clears touched, so the empty amount is not flagged until the user leaves it again.
+        this.form.get('amount')?.reset(null);
         this.load();
       },
       error: e => {
