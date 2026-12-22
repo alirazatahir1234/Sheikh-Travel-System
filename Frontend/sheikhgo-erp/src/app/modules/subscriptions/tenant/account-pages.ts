@@ -1,16 +1,10 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, effect, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
-import { map } from 'rxjs/operators';
+import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
-import { BILLING_ROUTE, EntitlementStore } from '../../../core/subscription/entitlement.store';
-import { formatDay, statusToken } from '../../../core/subscription/subscription.util';
-
-/** "CRM", "TRAVEL_AGENCY" → "Crm", "Travel agency": a readable name when only the code is known. */
-function readable(code: string): string {
-  const text = code.replace(/[_-]+/g, ' ').trim().toLowerCase();
-  return text ? text[0].toUpperCase() + text.slice(1) : 'This module';
-}
+import { EntitlementStore, MODULE_LOCKED_ROUTE } from '../../../core/subscription/entitlement.store';
+import { ModuleNotInPlanComponent } from '../../../core/subscription/module-not-in-plan.component';
+import { statusToken } from '../../../core/subscription/subscription.util';
 
 /**
  * Shown to a signed-in user whose company has billing-only access and who cannot settle the
@@ -48,42 +42,48 @@ export class AccountPausedPage {
   }
 }
 
-/** The route guard's and the API's "not in your plan" page. The company's data is not affected. */
+/**
+ * The route guard's "not in your plan" page: `?module=CODE&from=/the/page/asked/for`. The
+ * company's data is not affected. When the selected company does have the module — its plan
+ * changed, or SheikhGo staff switched to another company — the page hands over to where the
+ * user was going instead of claiming a lock that is no longer there.
+ */
 @Component({
   selector: 'app-module-locked-page',
   standalone: true,
-  imports: [RouterLink],
+  imports: [ModuleNotInPlanComponent],
   template: `
-    <div class="sgs sgs-page" style="max-width:560px;margin:48px auto">
-      <div class="sgs-card" style="text-align:center;padding:32px">
-        <div style="font-size:28px" aria-hidden="true">🔒</div>
-        <h1 class="sgs-title" style="margin:8px 0">{{ moduleName() }} isn't included in your {{ planName() }} plan</h1>
-        <p class="sgs-muted">Your data is not affected. The module opens as soon as your plan includes it.</p>
-        @if (store.readOnly() && suspendsOn()) {
-          <p class="sgs-warn-text">Your account is read-only at the moment; service is suspended on {{ suspendsOn() }} unless the open invoice is paid.</p>
-        }
-        <div class="sgs-actions" style="justify-content:center;margin-top:16px">
-          @if (store.isBillingUser()) {
-            <a class="sgs-btn primary" [routerLink]="billingRoute" [queryParams]="{ request: module() }">Request upgrade</a>
-          } @else {
-            <span class="sgs-muted">Ask your administrator to request an upgrade.</span>
-          }
-          <a class="sgs-btn" routerLink="/dashboard">Back to dashboard</a>
-        </div>
+    @if (!store.loaded()) {
+      <!-- A company switch reloads the entitlement: say so instead of showing the previous company's lock. -->
+      <div class="sgs sgs-page" style="max-width:560px;margin:48px auto;text-align:center">
+        <p class="sgs-muted" role="status">Checking the plan…</p>
       </div>
-    </div>
+    } @else if (locked()) {
+      <sgs-module-not-in-plan [module]="module()" />
+    }
   `
 })
 export class ModuleLockedPage {
   readonly store = inject(EntitlementStore);
-  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly params = toSignal(inject(ActivatedRoute).queryParamMap);
 
-  readonly billingRoute = BILLING_ROUTE;
-  readonly module = toSignal(this.route.queryParamMap.pipe(map(p => p.get('module') ?? '')), { initialValue: '' });
-  readonly moduleName = computed(() => readable(this.module()));
-  readonly planName = computed(() => this.store.entitlements()?.planName ?? 'current');
-  readonly suspendsOn = computed(() => {
-    const on = this.store.entitlements()?.suspendsOn;
-    return on ? formatDay(on, true) : '';
-  });
+  readonly module = computed(() => this.params()?.get('module') ?? '');
+
+  /** Until the entitlement is known nothing is decided: the page neither claims a lock nor leaves. */
+  readonly locked = computed(() => !this.store.loaded() || !this.store.companyHasModule(this.module()));
+
+  constructor() {
+    effect(() => {
+      if (this.locked()) return;
+      void this.router.navigateByUrl(returnUrl(this.params()?.get('from')), { replaceUrl: true });
+    });
+  }
+}
+
+/** Only a page of this app, and never this page again. */
+export function returnUrl(from: string | null | undefined): string {
+  const url = (from ?? '').trim();
+  if (!url.startsWith('/') || url.startsWith('//') || url.startsWith(MODULE_LOCKED_ROUTE)) return '/dashboard';
+  return url;
 }

@@ -51,6 +51,19 @@ describe('EntitlementStore', () => {
     expect(store.hasModule('CRM')).toBeFalse();
   });
 
+  it('tells platform staff what the selected company really has, which hasModule hides from them', () => {
+    expect(store.companyHasModule('TRAVEL_AGENCY')).withContext('unknown yet').toBeTrue();
+
+    load(entitlements({ isPlatformStaff: true, modules: ['DASHBOARD', 'GPS', 'BILLING'] }));
+    expect(store.hasModule('TRAVEL_AGENCY')).toBeTrue();
+    expect(store.companyHasModule('TRAVEL_AGENCY')).toBeFalse();
+    expect(store.companyHasModule('gps')).toBeTrue();
+
+    load(entitlements({ isPlatformStaff: false, modules: ['DASHBOARD', 'TRAVEL_AGENCY'] }));
+    expect(store.companyHasModule('TRAVEL_AGENCY')).toBeTrue();
+    expect(store.companyHasModule('CARGO_CLEARANCE')).toBeFalse();
+  });
+
   it('is read-only while restricted and blocked while suspended', () => {
     load(entitlements({ status: 'Restricted', accessLevel: 'ReadOnly', readOnly: true }));
     expect(store.readOnly()).toBeTrue();

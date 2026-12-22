@@ -106,6 +106,18 @@ export class EntitlementStore {
     return value.modules.some(m => m.toUpperCase() === wanted);
   }
 
+  /**
+   * Whether the API serves the module for the selected company. Unlike {@link hasModule} this
+   * answers for platform staff too: their `modules` list is what the company is licensed for, and
+   * the API refuses them a module outside it (402 MODULE_NOT_LICENSED). Unknown yet → true.
+   */
+  companyHasModule(code: string | null | undefined): boolean {
+    const value = this.state();
+    if (!code || !value) return true;
+    const wanted = code.trim().toUpperCase();
+    return value.modules.some(m => m.toUpperCase() === wanted);
+  }
+
   dismissBanner(): void {
     const key = bannerKey(this.state());
     if (!key) return;
