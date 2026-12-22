@@ -3,6 +3,9 @@
   "outputDirectory": "dist/sheikhgo-erp/browser",
   "cleanUrls": true,
   "trailingSlash": false,
+  "redirects": [
+    { "source": "/login", "destination": "/auth/login", "permanent": false }
+  ],
   "functions": {
     "api/website-demo/erp-walkthrough.js": {
       "includeFiles": "public/website/demo/sheikhgo-nexus-erp-walkthrough.mp4"
@@ -19,7 +22,7 @@
     },
     {
       "source": "/((?!robots\\.txt|sitemap\\.xml).*)",
-      "destination": "/index.html"
+      "destination": "/index.csr.html"
     }
   ],
   "headers": [
