@@ -167,9 +167,13 @@ export class AuthInterceptor implements HttpInterceptor {
       this.refreshInFlight$ = this.auth.refreshToken().pipe(
         map(res => res.accessToken),
         catchError(err => {
-          this.notifySessionEndedIfNeeded(originalError, err);
-          // Refresh failed → session is over; clear auth and go to login.
-          this.auth.logout();
+          // Only a refusal ends the session. A refresh that could not be asked at all
+          // (offline, timeout, rate limit, server fault) says nothing about the session:
+          // the user stays signed in and the next request asks again.
+          if (this.isRefreshRefused(err)) {
+            this.notifySessionEndedIfNeeded(originalError, err);
+            this.auth.logout();
+          }
           return throwError(() => err);
         }),
         finalize(() => {
@@ -194,6 +198,18 @@ export class AuthInterceptor implements HttpInterceptor {
         )
       )
     );
+  }
+
+  /**
+   * True when the API answered the refresh and said no (token invalid, expired or revoked,
+   * CSRF refusal, company blocked), or its reply could not be used as a session. False when
+   * the call failed in transit or on the server: status 0 (network / timeout), 408, 429
+   * (the auth rate limit also counts refreshes) and every 5xx.
+   */
+  private isRefreshRefused(err: unknown): boolean {
+    if (!(err instanceof HttpErrorResponse)) return true;
+    const status = err.status;
+    return !(status === 0 || status === 408 || status === 429 || status >= 500);
   }
 
   private notifySessionEndedIfNeeded(
