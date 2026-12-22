@@ -83,8 +83,8 @@
                 <div class="kpi-value">{{ revenueReport.maintenanceCost | money }}</div>
               </div>
             </mat-card>
-            <mat-card class="kpi-card" [class.kpi-success]="revenueReport.netProfit >= 0" [class.kpi-danger]="revenueReport.netProfit < 0">
-              <mat-icon>trending_up</mat-icon>
+            <mat-card class="kpi-card" [class.kpi-success]="revenueReport.netProfit > 0" [class.kpi-danger]="revenueReport.netProfit < 0">
+              <mat-icon>{{ revenueReport.netProfit > 0 ? 'trending_up' : revenueReport.netProfit < 0 ? 'trending_down' : 'trending_flat' }}</mat-icon>
               <div>
                 <div class="kpi-label">Net Profit</div>
                 <div class="kpi-value">{{ revenueReport.netProfit | money }}</div>
@@ -111,14 +111,40 @@
           <mat-card class="chart-card">
             <mat-card-header><mat-card-title>Revenue Breakdown</mat-card-title></mat-card-header>
             <mat-card-content>
-              <div class="chart-wrap"><canvas #revenueChart></canvas></div>
+              <div class="chart-wrap" *ngIf="revenueChartHasData; else revenueChartEmpty">
+                <canvas #revenueChart role="img" aria-label="Revenue breakdown chart"></canvas>
+              </div>
+              <ng-template #revenueChartEmpty>
+                <div class="empty-state empty-state--chart">
+                  <mat-icon>bar_chart</mat-icon>
+                  <p>No revenue or costs recorded for {{ periodLabel || 'the selected period' }}.</p>
+                </div>
+              </ng-template>
             </mat-card-content>
           </mat-card>
 
           <mat-card class="chart-card">
             <mat-card-header><mat-card-title>Bookings by Status</mat-card-title></mat-card-header>
             <mat-card-content>
-              <div class="chart-wrap"><canvas #statusChart></canvas></div>
+              <div class="empty-state empty-state--chart" *ngIf="loadingBookingStatus" aria-busy="true">
+                <mat-spinner diameter="32" aria-label="Loading bookings by status"></mat-spinner>
+              </div>
+              <div class="empty-state empty-state--chart empty-state--error" *ngIf="!loadingBookingStatus && bookingStatusError" role="alert">
+                <mat-icon>error_outline</mat-icon>
+                <p>{{ bookingStatusError }}</p>
+                <button mat-stroked-button type="button" (click)="loadBookingStatus()">Retry</button>
+              </div>
+              <ng-container *ngIf="!loadingBookingStatus && !bookingStatusError">
+                <div class="chart-wrap" *ngIf="statusChartHasData; else statusChartEmpty">
+                  <canvas #statusChart role="img" aria-label="Bookings by status chart"></canvas>
+                </div>
+                <ng-template #statusChartEmpty>
+                  <div class="empty-state empty-state--chart">
+                    <mat-icon>pie_chart</mat-icon>
+                    <p>No bookings for {{ periodLabel || 'the selected period' }}.</p>
+                  </div>
+                </ng-template>
+              </ng-container>
             </mat-card-content>
           </mat-card>
         </div>
@@ -160,7 +186,7 @@
                   <div class="kpi-value">{{ (vehicleTotals.fuel + vehicleTotals.maintenance) | money }}</div>
                 </div>
               </mat-card>
-              <mat-card class="kpi-card" [class.kpi-success]="vehicleTotals.profit >= 0" [class.kpi-danger]="vehicleTotals.profit < 0">
+              <mat-card class="kpi-card" [class.kpi-success]="vehicleTotals.profit > 0" [class.kpi-danger]="vehicleTotals.profit < 0">
                 <mat-icon>account_balance</mat-icon>
                 <div>
                   <div class="kpi-label">Net Profit</div>
@@ -188,7 +214,17 @@
               <mat-card-title>Revenue vs Costs per Vehicle</mat-card-title>
               <mat-card-subtitle *ngIf="vehicleProfitRows.length > 12">Top 12 by profit — full list below</mat-card-subtitle>
             </mat-card-header>
-            <mat-card-content><div class="chart-wrap chart-wrap--wide"><canvas #vehicleProfitChart></canvas></div></mat-card-content>
+            <mat-card-content>
+              <div class="chart-wrap chart-wrap--wide" *ngIf="vehicleChartHasData; else vehicleChartEmpty">
+                <canvas #vehicleProfitChart role="img" aria-label="Revenue versus costs per vehicle chart"></canvas>
+              </div>
+              <ng-template #vehicleChartEmpty>
+                <div class="empty-state empty-state--chart">
+                  <mat-icon>bar_chart</mat-icon>
+                  <p>No revenue or costs recorded for these vehicles in {{ periodLabel || 'the selected period' }}.</p>
+                </div>
+              </ng-template>
+            </mat-card-content>
           </mat-card>
 
           <mat-card class="table-card">
@@ -213,7 +249,7 @@
                 <ng-container matColumnDef="profit">
                   <th mat-header-cell *matHeaderCellDef>Net Profit</th>
                   <td mat-cell *matCellDef="let r">
-                    <span [class.profit-positive]="r.profit >= 0" [class.profit-negative]="r.profit < 0">
+                    <span [class.profit-positive]="r.profit > 0" [class.profit-negative]="r.profit < 0">
                       {{ r.profit | money }}
                     </span>
                   </td>
@@ -290,7 +326,17 @@
               <mat-card-title>Trips per Driver</mat-card-title>
               <mat-card-subtitle *ngIf="driverRows.length > 12">Top 12 drivers — full list below</mat-card-subtitle>
             </mat-card-header>
-            <mat-card-content><div class="chart-wrap chart-wrap--wide"><canvas #driverChart></canvas></div></mat-card-content>
+            <mat-card-content>
+              <div class="chart-wrap chart-wrap--wide" *ngIf="driverChartHasData; else driverChartEmpty">
+                <canvas #driverChart role="img" aria-label="Trips per driver chart"></canvas>
+              </div>
+              <ng-template #driverChartEmpty>
+                <div class="empty-state empty-state--chart">
+                  <mat-icon>bar_chart</mat-icon>
+                  <p>No trips recorded for these drivers in {{ periodLabel || 'the selected period' }}.</p>
+                </div>
+              </ng-template>
+            </mat-card-content>
           </mat-card>
 
           <mat-card class="table-card">
