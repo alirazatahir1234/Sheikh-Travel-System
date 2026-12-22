@@ -1,0 +1,27 @@
+import { NavGroup } from '../navigation/nav-models';
+
+/**
+ * Product modules whose whole API answers 402 MODULE_NOT_LICENSED when the company's plan does
+ * not include them ([RequireModule] on every controller), and whose menu rows carry the module
+ * code. Kept to the codes that are known to match: a menu row's `moduleKey` can also be a legacy
+ * key or a permission prefix, and those must never read as "not in the plan".
+ */
+export const PLAN_GATED_MODULE_CODES: readonly string[] = ['TRAVEL_AGENCY', 'CARGO_CLEARANCE'];
+
+/** What the sidebar says, and reads aloud, on a module group the selected company has no plan for. */
+export const NOT_IN_COMPANY_PLAN_LABEL = "Not in this company's plan";
+
+/**
+ * True when every link of the group belongs to a plan-gated module the company does not have.
+ * `companyHasModule` is EntitlementStore.companyHasModule: unknown yet counts as "has it".
+ */
+export function isNavGroupNotInPlan(
+  group: Pick<NavGroup, 'items'>,
+  companyHasModule: (code: string) => boolean
+): boolean {
+  if (!group.items.length) return false;
+  return group.items.every(item => {
+    const code = (item.moduleKey ?? '').trim().toUpperCase();
+    return PLAN_GATED_MODULE_CODES.includes(code) && !companyHasModule(code);
+  });
+}
