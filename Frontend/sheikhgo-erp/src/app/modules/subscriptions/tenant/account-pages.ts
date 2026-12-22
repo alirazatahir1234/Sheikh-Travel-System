@@ -30,7 +30,7 @@ function readable(code: string): string {
         <p>Please ask your administrator to contact SheikhGo billing.</p>
         <div class="sgs-actions" style="justify-content:center;margin-top:16px">
           <button type="button" class="sgs-btn" (click)="retry()">Check again</button>
-          <button type="button" class="sgs-btn primary" (click)="auth.logout()">Sign out</button>
+          <button type="button" class="sgs-btn primary" (click)="auth.signOut()">Sign out</button>
         </div>
       </div>
     </div>

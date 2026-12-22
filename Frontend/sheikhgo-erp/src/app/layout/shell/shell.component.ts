@@ -566,7 +566,8 @@ export class ShellComponent implements OnInit, OnDestroy {
   trackByGroupId(_i: number, group: NavGroup): string { return group.id; }
   trackByNotifId(_i: number, n: Notification): number { return n.id; }
 
-  logout(): void { this.auth.logout(); }
+  /** The "Logout" menu item: the user's own choice, so the remembered sign-in email goes too. */
+  logout(): void { this.auth.signOut(); }
 
   goToProfile(): void {
     this.router.navigate(['/profile']);
