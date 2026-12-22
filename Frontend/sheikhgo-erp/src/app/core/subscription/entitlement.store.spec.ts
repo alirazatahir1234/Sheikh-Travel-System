@@ -80,6 +80,33 @@ describe('EntitlementStore', () => {
     expect(store.status()).toBe('PastDue');
   });
 
+  it('says when a read failed and nothing is known, so a page waiting for it can stop waiting', () => {
+    const offline = () => api.getMyEntitlements.and.returnValue(throwError(() => new Error('offline')));
+    offline();
+    store.refresh().subscribe();
+    expect(store.loaded()).toBeFalse();
+    expect(store.loadFailed()).toBeTrue();
+
+    // A company switch or sign-out forgets it with the entitlement.
+    store.clear();
+    expect(store.loadFailed()).toBeFalse();
+
+    // Reading again: not failed while the answer is on its way.
+    offline();
+    store.refresh().subscribe();
+    api.getMyEntitlements.and.returnValue(NEVER);
+    store.refresh().subscribe();
+    expect(store.loadFailed()).toBeFalse();
+    store.clear();
+
+    // A failed reload that keeps an earlier value is not "nothing known".
+    load(entitlements());
+    offline();
+    store.refresh().subscribe();
+    expect(store.loaded()).toBeTrue();
+    expect(store.loadFailed()).toBeFalse();
+  });
+
   it('loads once for callers that only need it to be there', () => {
     load(entitlements());
     store.ensureLoaded().subscribe();

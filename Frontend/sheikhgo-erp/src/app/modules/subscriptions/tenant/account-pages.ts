@@ -46,7 +46,8 @@ export class AccountPausedPage {
  * The route guard's "not in your plan" page: `?module=CODE&from=/the/page/asked/for`. The
  * company's data is not affected. When the selected company does have the module — its plan
  * changed, or SheikhGo staff switched to another company — the page hands over to where the
- * user was going instead of claiming a lock that is no longer there.
+ * user was going instead of claiming a lock that is no longer there. So it does when the
+ * entitlement cannot be read, as the route guard does: the API then answers that page's calls.
  */
 @Component({
   selector: 'app-module-locked-page',
@@ -70,12 +71,21 @@ export class ModuleLockedPage {
 
   readonly module = computed(() => this.params()?.get('module') ?? '');
 
-  /** Until the entitlement is known nothing is decided: the page neither claims a lock nor leaves. */
+  /** Until the entitlement is known no lock is claimed for the selected company. */
   readonly locked = computed(() => !this.store.loaded() || !this.store.companyHasModule(this.module()));
 
   constructor() {
+    // One hand-over per page after a failed read: the guard reads again on the way and, if that
+    // fails too, the page opens only once its component has loaded; until then this page waits.
+    let handedOver = false;
     effect(() => {
-      if (this.locked()) return;
+      if (this.store.loadFailed()) {
+        // No answer is coming: no "Checking the plan…" for ever, and no lock for a plan not read.
+        if (handedOver) return;
+        handedOver = true;
+      } else if (this.locked()) {
+        return;
+      }
       void this.router.navigateByUrl(returnUrl(this.params()?.get('from')), { replaceUrl: true });
     });
   }
