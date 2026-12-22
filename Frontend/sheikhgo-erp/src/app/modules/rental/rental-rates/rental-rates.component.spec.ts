@@ -53,6 +53,26 @@ describe('RentalRatesComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  // QA H-X8: the API requires Rental.Rates to write a rate; Rental.Manage alone answered 403.
+  describe('rate controls follow the API permission', () => {
+    it('hides Add, Deactivate and Delete from a user who holds Rental.Manage but not Rental.Rates', () => {
+      setup(['Rental.View', 'Rental.Manage']);
+
+      expect(component.canManageRates).toBeFalse();
+      expect(el().querySelector('#addRateTitle')).toBeNull();
+      expect(el().querySelector('.rental-row-actions')).toBeNull();
+      expect(el().querySelector('table')!.textContent).toContain('Daily');
+    });
+
+    it('shows them to a user who holds Rental.Rates', () => {
+      setup(['Rental.View', 'Rental.Rates']);
+
+      expect(component.canManageRates).toBeTrue();
+      expect(el().querySelector('#addRateTitle')).not.toBeNull();
+      expect(el().querySelector('.rental-row-actions')!.textContent).toContain('Delete');
+    });
+  });
+
   // QA H1 (VR-005): a rate of 0 could be saved because the form started at 0 with Save enabled.
   describe('rate amount', () => {
     it('starts empty, so Save is disabled until an amount is entered', () => {

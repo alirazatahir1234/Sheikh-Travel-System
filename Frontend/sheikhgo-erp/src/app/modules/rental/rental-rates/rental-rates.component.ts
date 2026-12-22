@@ -42,8 +42,12 @@ export class RentalRatesComponent implements OnInit {
     });
   }
 
+  /**
+   * Add / Deactivate / Delete are offered only with Rental.Rates, the permission the API demands for
+   * writing rates. Rental.Manage covers bookings, not tariffs: showing these controls for it led to 403.
+   */
   get canManageRates(): boolean {
-    return this.auth.hasPermission('Rental.Rates') || this.auth.hasPermission('Rental.Manage');
+    return this.auth.hasPermission('Rental.Rates');
   }
 
   ngOnInit(): void {
