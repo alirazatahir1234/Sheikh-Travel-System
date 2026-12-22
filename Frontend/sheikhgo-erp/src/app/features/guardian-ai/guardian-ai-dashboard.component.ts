@@ -838,10 +838,14 @@ export class GuardianAiDashboardComponent implements OnInit, OnDestroy {
   private destroyed = false;
 
   /**
-   * Platform staff with no single company picked ("All companies") see every company here.
+   * True only when the API answers with every company. It does that for a platform operator
+   * (Platform.Tenants.Manage, the API's IsPlatformSuperAdmin) whose requests carry no picked company
+   * (no X-Tenant-Id: "All companies" or none chosen). Other platform staff, such as an auditor with
+   * Tenants.View / DataRead only, get their own company's data then, so the page must not say "all companies".
    * The shell rebuilds the page on a company switch, so this is fixed for the life of the page.
    */
-  readonly allCompaniesView = this.tenantContext.canUseSwitcher && !this.tenantContext.hasConcreteTenant;
+  readonly allCompaniesView =
+    this.auth.hasPermission('Platform.Tenants.Manage') && this.tenantContext.overrideTenantId == null;
   /** The empty state links to the vehicle list only for users who can open it. */
   readonly canOpenVehicles = this.auth.hasPermission('Vehicle.View');
 

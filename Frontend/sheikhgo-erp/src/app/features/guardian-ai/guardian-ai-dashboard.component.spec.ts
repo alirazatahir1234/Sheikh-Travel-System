@@ -78,7 +78,9 @@ describe('GuardianAiDashboardComponent', () => {
   let connection$: Subject<boolean>;
   let events$: Subject<GuardianRealtimeEvent>;
   let realtime: { connectionState: Observable<boolean>; events: Observable<GuardianRealtimeEvent>; connect: jasmine.Spy; disconnect: jasmine.Spy };
-  let tenantContext: { canUseSwitcher: boolean; hasConcreteTenant: boolean };
+  let tenantContext: { canUseSwitcher: boolean; hasConcreteTenant: boolean; readonly overrideTenantId: number | null };
+  /** What the signed-in user holds; a company user who may open the vehicle list unless a test says otherwise. */
+  let permissions: Set<string>;
 
   const el = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (): string => (el().textContent ?? '').replace(/\s+/g, ' ');
@@ -129,7 +131,13 @@ describe('GuardianAiDashboardComponent', () => {
       connect: jasmine.createSpy('connect').and.resolveTo(),
       disconnect: jasmine.createSpy('disconnect').and.resolveTo(),
     };
-    tenantContext = { canUseSwitcher: false, hasConcreteTenant: false };
+    tenantContext = {
+      canUseSwitcher: false,
+      hasConcreteTenant: false,
+      // As in TenantContextService: the picked company goes out as X-Tenant-Id only for users who can switch.
+      get overrideTenantId() { return this.canUseSwitcher && this.hasConcreteTenant ? 7 : null; },
+    };
+    permissions = new Set(['Vehicle.View']);
 
     guardian = jasmine.createSpyObj<GuardianAiService>('GuardianAiService', [
       'getOverview', 'getKpis', 'getEntitlement', 'getSettings', 'getAlerts', 'getIncidents', 'getOperators',
@@ -164,7 +172,7 @@ describe('GuardianAiDashboardComponent', () => {
         { provide: GuardianAiService, useValue: guardian },
         { provide: GuardianRealtimeService, useValue: realtime },
         { provide: TenantContextService, useValue: tenantContext },
-        { provide: AuthService, useValue: { hasPermission: () => true } },
+        { provide: AuthService, useValue: { hasPermission: (p: string) => permissions.has(p) } },
       ],
     });
     // The map, drawers and rule editor are not under test here; leave their tags inert.
@@ -412,7 +420,13 @@ describe('GuardianAiDashboardComponent', () => {
   });
 
   describe('company scope (QA R3-SEC-07)', () => {
-    it('labels the platform view when platform staff have no single company picked', onFakeClock(() => {
+    /** A platform operator: with no company picked, the API answers with every company. */
+    const OPERATOR = ['Platform.Tenants.Manage', 'Platform.Tenants.View', 'Platform.Tenants.DataRead', 'Vehicle.View'];
+    /** The seeded PLATFORM_AUDITOR: may switch company, but is not an operator (no Platform.Tenants.Manage). */
+    const AUDITOR = ['Platform.Tenants.View', 'Platform.Tenants.DataRead', 'Vehicle.View'];
+
+    it('labels the platform view when a platform operator has no single company picked', onFakeClock(() => {
+      permissions = new Set(OPERATOR);
       tenantContext.canUseSwitcher = true;
       tenantContext.hasConcreteTenant = false;
       create();
@@ -430,6 +444,7 @@ describe('GuardianAiDashboardComponent', () => {
     }));
 
     it('shows no platform label once a company is picked, and loads that company\'s settings', onFakeClock(() => {
+      permissions = new Set(OPERATOR);
       tenantContext.canUseSwitcher = true;
       tenantContext.hasConcreteTenant = true;
       create();
@@ -438,6 +453,35 @@ describe('GuardianAiDashboardComponent', () => {
       expect(el().querySelector('.scope-note')).toBeNull();
       expect(guardian.getSettings).toHaveBeenCalledTimes(1);
       expect(el().querySelector('.auto-arm-bar')).not.toBeNull();
+    }));
+
+    it('does not say "all companies" to platform staff the API answers with their own company only', onFakeClock(() => {
+      // An auditor on "All companies" (or none picked) sends no X-Tenant-Id; not being an operator, the API then
+      // reads the auditor's own company, so an empty page must not read as "no company has anything".
+      permissions = new Set(AUDITOR);
+      tenantContext.canUseSwitcher = true;
+      tenantContext.hasConcreteTenant = false;
+      create();
+      answer(0, overviewOf({ totalProtectedVehicles: 0, onlineDevices: 0, vehicles: [] }));
+
+      expect(el().querySelector('.scope-note')).toBeNull();
+      expect(text()).not.toContain('all companies');
+      expect(text()).toContain('No vehicles protected yet');
+      // The settings and plan on the page belong to the same company as the list.
+      expect(guardian.getSettings).toHaveBeenCalledTimes(1);
+      expect(guardian.getEntitlement).toHaveBeenCalledTimes(1);
+    }));
+
+    it('labels the platform view for an operator who cannot pick a company, since none is ever sent', onFakeClock(() => {
+      permissions = new Set(['Platform.Tenants.Manage', 'Vehicle.View']);
+      tenantContext.canUseSwitcher = false;
+      create();
+      answer(0, overviewOf({
+        vehicles: [vehicle({ vehicleId: 1, tenantId: 7, companyName: 'Company A' }), vehicle({ vehicleId: 2, tenantId: 9, companyName: 'Company B' })],
+      }));
+
+      expect(el().querySelector('.scope-note')?.textContent).toContain('Platform view — all companies');
+      expect(guardian.getSettings).not.toHaveBeenCalled();
     }));
 
     it('shows no platform label to a company user', onFakeClock(() => {
