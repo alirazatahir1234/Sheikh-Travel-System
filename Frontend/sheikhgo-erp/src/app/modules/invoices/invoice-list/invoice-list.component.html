@@ -1,7 +1,13 @@
 <div class="invoices-page">
   <div class="page-header">
-    <h2>Invoices</h2>
-    <p class="page-lead">Trip-linked client billing with email delivery and payment tracking.</p>
+    <div class="page-title">
+      <h2>Invoices</h2>
+      <p class="page-lead">Trip-linked client billing with email delivery and payment tracking.</p>
+    </div>
+    <button mat-stroked-button type="button" class="export-btn" [disabled]="exporting" (click)="exportCsv()">
+      <mat-icon>download</mat-icon>
+      <span>{{ exporting ? 'Exporting…' : 'Export CSV' }}</span>
+    </button>
   </div>
 
   <div class="billing-kpis" *ngIf="billing">

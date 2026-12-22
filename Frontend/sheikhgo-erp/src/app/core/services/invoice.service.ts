@@ -21,6 +21,11 @@ export class InvoiceService {
     return this.http.get<PagedResult<Invoice>>(this.base, { params });
   }
 
+  /** Every invoice of the current filter in one page, for the client-side CSV (as PaymentService.exportCsv). */
+  exportCsv(filter?: InvoiceFilter): Observable<PagedResult<Invoice>> {
+    return this.getAll(1, 10000, filter);
+  }
+
   getBillingSummary(): Observable<InvoiceBillingSummary> {
     return this.http.get<InvoiceBillingSummary>(`${this.base}/billing-summary`);
   }
