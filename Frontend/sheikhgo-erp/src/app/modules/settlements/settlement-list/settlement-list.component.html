@@ -69,15 +69,15 @@
         </ng-container>
         <ng-container matColumnDef="grossCollected">
           <th mat-header-cell *matHeaderCellDef>Gross</th>
-          <td mat-cell *matCellDef="let row">{{ row.grossCollected | number:'1.2-2' }}</td>
+          <td mat-cell *matCellDef="let row">{{ row.grossCollected | moneyExact }}</td>
         </ng-container>
         <ng-container matColumnDef="fuelDeducted">
           <th mat-header-cell *matHeaderCellDef>Fuel</th>
-          <td mat-cell *matCellDef="let row">{{ row.fuelDeducted | number:'1.2-2' }}</td>
+          <td mat-cell *matCellDef="let row">{{ row.fuelDeducted | moneyExact }}</td>
         </ng-container>
         <ng-container matColumnDef="payable">
           <th mat-header-cell *matHeaderCellDef>Payable</th>
-          <td mat-cell *matCellDef="let row">{{ row.payable | number:'1.2-2' }}</td>
+          <td mat-cell *matCellDef="let row">{{ row.payable | moneyExact }}</td>
         </ng-container>
         <ng-container matColumnDef="status">
           <th mat-header-cell *matHeaderCellDef>Status</th>
