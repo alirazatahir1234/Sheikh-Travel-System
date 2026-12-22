@@ -1,12 +1,12 @@
 import { TestBed } from '@angular/core/testing';
-import { HttpClient, HttpContext, HTTP_INTERCEPTORS, provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpErrorResponse, HTTP_INTERCEPTORS, provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Injector } from '@angular/core';
 import { AuthInterceptor } from './auth.interceptor';
 import { AuthService } from '../services/auth.service';
 import { COMPANY_INDEPENDENT, TenantContextService } from '../services/tenant-context.service';
 import { environment } from '../../../environments/environment';
-import { Subject, of } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { LoginResponse } from '../models/auth.model';
 import { AppConfigService } from '../services/app-config.service';
 import { UiToastService } from '../../shared/components/ui/toast/ui-toast.service';
@@ -300,5 +300,118 @@ describe('AuthInterceptor switched-off company (M7)', () => {
       .flush({}, { status: 402, statusText: 'Payment Required' });
 
     expect(toast.warning.calls.mostRecent().args[0]).toMatch(/payment/i);
+  });
+});
+
+/**
+ * QA R3-SEC-01: after a hard reload the first API calls answer 401 (the access token ran out)
+ * and the session is renewed by one refresh call. One failed refresh used to sign the user
+ * out whatever the reason, so a network blip or a 503 at that moment ended the session.
+ */
+describe('AuthInterceptor refresh failure', () => {
+  let http: HttpClient;
+  let httpMock: HttpTestingController;
+  let auth: jasmine.SpyObj<AuthService>;
+  const url = `${environment.apiUrl}/vehicles`;
+
+  beforeEach(() => {
+    auth = jasmine.createSpyObj('AuthService', ['getToken', 'logout', 'refreshToken']);
+    auth.getToken.and.returnValue('expired-token');
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptorsFromDi()),
+        provideHttpClientTesting(),
+        { provide: AuthService, useValue: auth },
+        { provide: TenantContextService, useValue: { overrideTenantId: null, companyChanged$: new Subject<string>(), trackRequest: () => () => {} } },
+        { provide: AppConfigService, useValue: { authMode: 'bearer' } },
+        { provide: HTTP_INTERCEPTORS, useClass: AuthInterceptor, multi: true }
+      ]
+    });
+    http = TestBed.inject(HttpClient);
+    httpMock = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => httpMock.verify());
+
+  /** Sends a GET that the API answers 401, and returns the error the caller ends up with. */
+  function callAnswered401(): { error: () => HttpErrorResponse | Error | null } {
+    let received: HttpErrorResponse | Error | null = null;
+    http.get(url).subscribe({ error: e => (received = e) });
+    httpMock.expectOne(url).flush(null, { status: 401, statusText: 'Unauthorized' });
+    return { error: () => received };
+  }
+
+  const transient: Array<[string, number]> = [
+    ['the network is down or the call timed out', 0],
+    ['the request timed out on the server', 408],
+    ['the auth rate limit answered', 429],
+    ['the API had a fault', 500],
+    ['the API was restarting', 503]
+  ];
+  transient.forEach(([when, status]) => {
+    it(`keeps the user signed in when the refresh fails because ${when} (${status})`, () => {
+      auth.refreshToken.and.returnValue(throwError(() => new HttpErrorResponse({ status })));
+
+      const call = callAnswered401();
+
+      expect(auth.logout).not.toHaveBeenCalled();
+      // The caller sees the refresh failure, not a 401: nothing downstream may read it as "signed out".
+      expect((call.error() as HttpErrorResponse).status).toBe(status);
+    });
+  });
+
+  it('asks again on the next request after a refresh that failed in transit', () => {
+    auth.refreshToken.and.returnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+    callAnswered401();
+    auth.refreshToken.and.returnValue(of({ accessToken: 'fresh-token', refreshToken: 'r2' } as LoginResponse));
+
+    let body: unknown = null;
+    http.get(url).subscribe(b => (body = b));
+    httpMock.expectOne(url).flush(null, { status: 401, statusText: 'Unauthorized' });
+    const retried = httpMock.expectOne(url);
+    expect(retried.request.headers.get('Authorization')).toBe('Bearer fresh-token');
+    retried.flush([{ id: 1 }]);
+
+    expect(body).toEqual([{ id: 1 }]);
+    expect(auth.refreshToken).toHaveBeenCalledTimes(2);
+    expect(auth.logout).not.toHaveBeenCalled();
+  });
+
+  it('signs out when the API refuses the refresh with 401', () => {
+    auth.refreshToken.and.returnValue(throwError(() => new HttpErrorResponse({ status: 401 })));
+
+    callAnswered401();
+
+    expect(auth.logout).toHaveBeenCalledTimes(1);
+  });
+
+  it('signs out when the API answers the refresh with success:false (session no longer valid)', () => {
+    // The API replies 200 with success:false; the envelope interceptor turns that into this error.
+    auth.refreshToken.and.returnValue(throwError(() => new HttpErrorResponse({
+      status: 200,
+      error: { success: false, message: 'Session is no longer valid. Please log in again.' }
+    })));
+
+    callAnswered401();
+
+    expect(auth.logout).toHaveBeenCalledTimes(1);
+  });
+
+  it('signs out when the refresh reply cannot be used as a session', () => {
+    auth.refreshToken.and.returnValue(throwError(() => new Error('Authentication failed.')));
+
+    callAnswered401();
+
+    expect(auth.logout).toHaveBeenCalledTimes(1);
+  });
+
+  it('a 5xx on an ordinary call never signs the user out', () => {
+    let received: HttpErrorResponse | null = null;
+    http.get(url).subscribe({ error: e => (received = e) });
+    httpMock.expectOne(url).flush(null, { status: 503, statusText: 'Service Unavailable' });
+
+    expect(auth.refreshToken).not.toHaveBeenCalled();
+    expect(auth.logout).not.toHaveBeenCalled();
+    expect(received!.status).toBe(503);
   });
 });

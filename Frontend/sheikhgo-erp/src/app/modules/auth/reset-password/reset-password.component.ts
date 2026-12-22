@@ -3,6 +3,8 @@ import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
+import { authErrorMessage } from '../auth-error-message';
+import { PASSWORD_MIN_LENGTH_FLOOR, PASSWORD_POLICY_HINTS } from '../../../core/auth/password-policy';
 
 @Component({
   standalone: false,
@@ -16,6 +18,8 @@ export class ResetPasswordComponent implements OnInit {
   hidePassword = true;
   token = '';
   mustChange = false;
+  /** The API's password rule in words, shown before the user submits. */
+  readonly policyHints = PASSWORD_POLICY_HINTS;
   readonly year = new Date().getFullYear();
 
   constructor(
@@ -26,7 +30,7 @@ export class ResetPasswordComponent implements OnInit {
     private toast: UiToastService
   ) {
     this.form = this.fb.group({
-      password: ['', [Validators.required, Validators.minLength(6)]],
+      password: ['', [Validators.required, Validators.minLength(PASSWORD_MIN_LENGTH_FLOOR)]],
       confirm: ['', Validators.required]
     });
     const nav = this.router.getCurrentNavigation();
@@ -57,7 +61,7 @@ export class ResetPasswordComponent implements OnInit {
       return;
     }
     if (this.form.invalid) {
-      this.toast.warning('Enter a valid password (min 6 characters).');
+      this.toast.warning(`Enter a password of at least ${PASSWORD_MIN_LENGTH_FLOOR} characters.`);
       return;
     }
     const password = this.form.value.password as string;
@@ -80,7 +84,7 @@ export class ResetPasswordComponent implements OnInit {
       },
       error: err => {
         this.loading = false;
-        this.toast.error(err?.error?.message || 'Could not reset password.');
+        this.toast.error(authErrorMessage(err, 'Could not reset password.'));
       }
     });
   }

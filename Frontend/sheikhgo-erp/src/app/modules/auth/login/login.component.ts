@@ -7,6 +7,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { PlatformService } from '../../../core/services/platform.service';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
 import { TENANT_SWITCHED_OFF_MESSAGE } from '../../../core/models/platform.model';
+import { authErrorMessage } from '../auth-error-message';
 
 @Component({
   standalone: false,
@@ -18,7 +19,8 @@ export class LoginComponent implements OnInit, OnDestroy {
   form: FormGroup;
   loading = false;
   hidePassword = true;
-  rememberMe = true;
+  /** Off until the user ticks it; on again only for a user who was remembered before. */
+  rememberMe = false;
   serverError: string | null = null;
   readonly year = new Date().getFullYear();
 
@@ -43,7 +45,7 @@ export class LoginComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.meta.updateTag({ name: 'robots', content: 'noindex, nofollow' });
 
-    const savedEmail = localStorage.getItem('stb_last_email');
+    const savedEmail = this.auth.getRememberedEmail();
     if (savedEmail) {
       this.form.patchValue({ email: savedEmail });
       this.rememberMe = true;
@@ -62,10 +64,12 @@ export class LoginComponent implements OnInit, OnDestroy {
       return;
     }
 
-    if (this.rememberMe) {
-      localStorage.setItem('stb_last_email', this.form.get('email')?.value || '');
-    } else {
-      localStorage.removeItem('stb_last_email');
+    // Unticked: forget a previously remembered email now, whatever the outcome. Ticked: the
+    // email is stored only once the sign-in has succeeded (see `next` below).
+    const rememberEmail = this.rememberMe;
+    const email = String(this.form.get('email')?.value || '').trim();
+    if (!rememberEmail) {
+      this.auth.setRememberedEmail(null);
     }
 
     this.loading = true;
@@ -90,17 +94,16 @@ export class LoginComponent implements OnInit, OnDestroy {
       next: () => {
         this.loading = false;
         this.serverError = null;
+        if (rememberEmail) {
+          this.auth.setRememberedEmail(email);
+        }
         this.router.navigate([this.auth.getHomeRoute()]);
       },
       error: err => {
         this.loading = false;
         const code = err?.error?.code || err?.error?.Code || '';
         const data = err?.error?.data;
-        let message =
-          err?.error?.message ||
-          err?.error?.Message ||
-          err?.message ||
-          'Invalid email or password';
+        let message = authErrorMessage(err, 'Invalid email or password');
         if (code === 'password_change_required' && data?.passwordChangeTicket) {
           this.router.navigate(['/auth/reset-password'], {
             state: { ticket: data.passwordChangeTicket, mustChange: true }

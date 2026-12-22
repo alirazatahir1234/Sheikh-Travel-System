@@ -92,7 +92,8 @@
                 <div class="stb-input-wrap stb-input-wrap--suffix">
                   <input id="password-new" class="stb-input"
                          [type]="hideNewPassword ? 'password' : 'text'"
-                         formControlName="newPassword" autocomplete="new-password" />
+                         formControlName="newPassword" autocomplete="new-password"
+                         aria-describedby="password-new-rules" />
                   <button type="button" class="stb-input-suffix-btn"
                           (click)="hideNewPassword = !hideNewPassword"
                           [attr.aria-label]="hideNewPassword ? 'Show password' : 'Hide password'">
@@ -103,6 +104,9 @@
                 <span class="stb-error" *ngIf="passwordForm.get('newPassword')?.hasError('minlength') && passwordForm.get('newPassword')?.touched">
                   Password must be at least 6 characters
                 </span>
+                <ul class="password-rules" id="password-new-rules">
+                  <li *ngFor="let hint of passwordPolicyHints">{{ hint }}</li>
+                </ul>
               </div>
 
               <div class="stb-field full-width">

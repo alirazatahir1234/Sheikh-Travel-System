@@ -193,3 +193,61 @@ describe('AuthService permission checks', () => {
     expect(service.hasPermission('Travel.Visa.View')).toBeFalse();
   });
 });
+
+/** QA R3-SEC-05 / R3-SEC-06: the sign-in email is kept only by the user's own choice. */
+describe('AuthService remembered sign-in email', () => {
+  const KEYS = ['sg_remembered_email', 'stb_last_email', 'access_token', 'refresh_token', 'current_user'];
+  let service: AuthService;
+
+  beforeEach(() => {
+    KEYS.forEach(k => localStorage.removeItem(k));
+    TestBed.configureTestingModule({
+      imports: [HttpClientTestingModule],
+      providers: [
+        { provide: AppConfigService, useValue: { authMode: 'bearer' } },
+        { provide: Router, useValue: { navigateByUrl: () => Promise.resolve(true) } },
+        { provide: TenantContextService, useValue: { clear: () => undefined } }
+      ]
+    });
+    service = TestBed.inject(AuthService);
+  });
+
+  afterEach(() => {
+    TestBed.inject(HttpTestingController).verify();
+    KEYS.forEach(k => localStorage.removeItem(k));
+  });
+
+  it('remembers nothing until asked', () => {
+    expect(service.getRememberedEmail()).toBeNull();
+  });
+
+  it('returns the email the user asked to be remembered, trimmed', () => {
+    service.setRememberedEmail('  user@example.test ');
+
+    expect(service.getRememberedEmail()).toBe('user@example.test');
+  });
+
+  it('drops the email older builds stored while the box was ticked by default', () => {
+    localStorage.setItem('stb_last_email', 'old@example.test');
+
+    expect(service.getRememberedEmail()).toBeNull();
+    expect(localStorage.getItem('stb_last_email')).toBeNull();
+  });
+
+  it('an explicit sign-out forgets the email', () => {
+    service.setRememberedEmail('user@example.test');
+
+    service.signOut();
+
+    expect(service.getRememberedEmail()).toBeNull();
+    expect(localStorage.getItem('sg_remembered_email')).toBeNull();
+  });
+
+  it('a session that merely ran out keeps the email the user asked to be remembered', () => {
+    service.setRememberedEmail('user@example.test');
+
+    service.logout();
+
+    expect(service.getRememberedEmail()).toBe('user@example.test');
+  });
+});

@@ -10,6 +10,8 @@ import { AuthInterceptor } from './core/interceptors/auth.interceptor';
 import { ApiEnvelopeInterceptor } from './core/interceptors/api-envelope.interceptor';
 import { AppSplashComponent } from './shared/components/app-splash/app-splash.component';
 import { AppConfigService } from './core/services/app-config.service';
+import { TitleStrategy } from '@angular/router';
+import { AppTitleStrategy } from './core/navigation/app-title.strategy';
 
 @NgModule({
   declarations: [AppComponent],
@@ -30,7 +32,9 @@ import { AppConfigService } from './core/services/app-config.service';
       useFactory: (config: AppConfigService) => () => config.load()
     },
     { provide: HTTP_INTERCEPTORS, useClass: AuthInterceptor, multi: true },
-    { provide: HTTP_INTERCEPTORS, useClass: ApiEnvelopeInterceptor, multi: true }
+    { provide: HTTP_INTERCEPTORS, useClass: ApiEnvelopeInterceptor, multi: true },
+    // A page without a route title must not keep the previous page's tab title.
+    { provide: TitleStrategy, useClass: AppTitleStrategy }
   ],
   bootstrap: [AppComponent]
 })
