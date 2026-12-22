@@ -4,6 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { PaymentService } from '../../../core/services/payment.service';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
 import { PaymentMethod } from '../../../core/models/payment.model';
+import { apiErrorMessage } from '../../../core/utils/api-error.util';
 
 @Component({
   standalone: false,
@@ -26,8 +27,9 @@ export class PaymentFormComponent implements OnInit {
     private toast: UiToastService
   ) {
     this.form = this.fb.group({
-      bookingId: [null, [Validators.required, Validators.min(1)]],
-      amount: [null, [Validators.required, Validators.min(1)]],
+      bookingId: [null, [Validators.required, Validators.min(1), Validators.pattern(/^\d+$/)]],
+      // The API takes any amount above zero and stores two decimals.
+      amount: [null, [Validators.required, Validators.min(0.01), Validators.pattern(/^\d+(\.\d{1,2})?$/)]],
       paymentMethod: ['Cash', Validators.required],
       transactionReference: ['']
     });
@@ -48,13 +50,35 @@ export class PaymentFormComponent implements OnInit {
     }
     if (amtRaw != null && amtRaw !== '') {
       const a = Number(amtRaw);
-      if (Number.isFinite(a) && a >= 1) patch.amount = Math.floor(a);
+      // Keep the paise: a remaining balance of 999.50 must not be prefilled as 999.
+      if (Number.isFinite(a) && a > 0) patch.amount = Math.round(a * 100) / 100;
     }
     if (Object.keys(patch).length) this.form.patchValue(patch);
   }
 
+  /** The booking ID message to show, once the user has been in the field or tried to save. */
+  get bookingIdError(): string | null {
+    const control = this.form.get('bookingId');
+    if (!control || control.valid || !(control.touched || control.dirty)) return null;
+    return control.hasError('required') ? 'Enter the booking ID.' : 'Enter a valid booking ID.';
+  }
+
+  /** The amount message to show, once the user has been in the field or tried to save. */
+  get amountError(): string | null {
+    const control = this.form.get('amount');
+    if (!control || control.valid || !(control.touched || control.dirty)) return null;
+    if (control.hasError('required')) return 'Enter the amount.';
+    if (Number(control.value) <= 0) return 'Enter an amount greater than zero.';
+    return 'Use at most two decimal places.';
+  }
+
   submit(): void {
-    if (this.form.invalid) return;
+    // A second click or Enter while the request is in flight must not record the payment twice.
+    if (this.loading) return;
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      return;
+    }
     this.loading = true;
     this.paymentService.create(this.form.value).subscribe({
       next: () => {
@@ -65,7 +89,11 @@ export class PaymentFormComponent implements OnInit {
           this.router.navigate(['/payments']);
         }
       },
-      error: () => { this.loading = false; this.toast.error('Failed to record payment.'); }
+      error: (err: unknown) => {
+        this.loading = false;
+        // The API says why, e.g. "Payment amount exceeds remaining balance of 500.00."
+        this.toast.error(apiErrorMessage(err, 'Failed to record payment.'));
+      }
     });
   }
 }
