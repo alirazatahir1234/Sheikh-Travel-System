@@ -11,3 +11,9 @@
     }
   }
 }
+
+// The API's reason when no price can be quoted (shown where the quote line would be).
+.rental-quote-error {
+  margin: 12px 0 0;
+  font-size: 13px;
+}

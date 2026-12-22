@@ -16,4 +16,9 @@
   .rental-form-actions--inline {
     align-self: end;
   }
+
+  .rental-label-hint {
+    font-weight: 400;
+    color: var(--rental-muted);
+  }
 }
