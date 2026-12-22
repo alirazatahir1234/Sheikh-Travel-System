@@ -19,9 +19,28 @@
             subject="notifications"
             notificationsLink="/notifications">
           </stb-greeting-banner>
-          <div class="ops-status" [class.ops-status--warn]="!opsHealthy" aria-live="polite">
-            <span class="ops-status-dot"></span>
-            <span>{{ opsHealthy ? 'System operational' : (summaryFailed ? 'Summary unavailable' : 'Attention needed') }}</span>
+          <div class="dash-status-row">
+            <div class="ops-status" [class.ops-status--warn]="!opsHealthy" aria-live="polite">
+              <span class="ops-status-dot"></span>
+              <span>{{ opsHealthy ? 'System operational' : (summaryFailed ? 'Summary unavailable' : 'Attention needed') }}</span>
+            </div>
+            <div class="dash-refresh">
+              <!-- aria-disabled, not disabled: the button keeps keyboard focus while a load is in flight. -->
+              <button
+                type="button"
+                class="dash-refresh-btn"
+                [class.is-busy]="busy"
+                [attr.aria-disabled]="busy ? 'true' : null"
+                (click)="refreshDashboard()">
+                <mat-icon [class.is-spinning]="busy">refresh</mat-icon>
+                <span>{{ loading ? 'Loading…' : refreshing ? 'Refreshing…' : 'Refresh' }}</span>
+              </button>
+              <span class="dash-updated" *ngIf="lastUpdated as at">
+                Last updated <time [attr.datetime]="at.toISOString()">{{ at | tenantDate:'shortTime' }}</time>
+              </span>
+              <span class="dash-updated" *ngIf="!lastUpdated && !loading">Not updated yet</span>
+              <span class="dash-sr-only" role="status">{{ refreshAnnouncement }}</span>
+            </div>
           </div>
         </div>
         <div class="dash-greeting-art" aria-hidden="true">
@@ -276,11 +295,12 @@
     </div>
   </section>
 
-  <!-- KPI grid -->
-  <section class="dash-section stats-block" aria-label="Key metrics">
-    <div class="stats-row stats-row--primary">
+  <!-- KPI grid: skeletons while loading, an error panel when the summary failed — never zeros. -->
+  <section class="dash-section stats-block" aria-label="Key metrics" [attr.aria-busy]="loading ? 'true' : null">
+    <span class="dash-sr-only" *ngIf="loading">Loading key metrics…</span>
+
+    <ng-template #kpiTile let-s>
       <stb-stat-tile
-        *ngFor="let s of kpiRowPrimary"
         [label]="s.label"
         [value]="s.value"
         [hint]="s.hint"
@@ -291,28 +311,54 @@
         [trendDetail]="s.trendDetail"
         [sparkline]="s.sparkline"
         [variant]="s.variant || 'default'"
-        [loading]="loading"
-        (click)="onStatClick(s.key)"
-        class="clickable-tile">
+        [loading]="loading">
       </stb-stat-tile>
+    </ng-template>
+
+    <!-- A real link (keyboard, new tab) only where the card has a destination the user may open. -->
+    <ng-template #kpiCard let-s>
+      <a
+        *ngIf="s.link as link; else kpiStatic"
+        class="kpi-card kpi-card--link"
+        [routerLink]="link.route"
+        [queryParams]="link.queryParams"
+        [attr.title]="'Open ' + link.name">
+        <ng-container *ngTemplateOutlet="kpiTile; context: { $implicit: s }"></ng-container>
+      </a>
+      <ng-template #kpiStatic>
+        <div class="kpi-card">
+          <ng-container *ngTemplateOutlet="kpiTile; context: { $implicit: s }"></ng-container>
+        </div>
+      </ng-template>
+    </ng-template>
+
+    <div class="stats-row stats-row--primary" *ngIf="kpiRowPrimary.length">
+      <ng-container *ngFor="let s of kpiRowPrimary; trackBy: trackKpi">
+        <ng-container *ngTemplateOutlet="kpiCard; context: { $implicit: s }"></ng-container>
+      </ng-container>
     </div>
     <div class="stats-row stats-row--secondary" *ngIf="kpiRowSecondary.length">
-      <stb-stat-tile
-        *ngFor="let s of kpiRowSecondary"
-        [label]="s.label"
-        [value]="s.value"
-        [hint]="s.hint"
-        [icon]="s.icon"
-        [color]="s.color"
-        [trend]="s.trend"
-        [trendUp]="s.trendUp"
-        [trendDetail]="s.trendDetail"
-        [sparkline]="s.sparkline"
-        [variant]="s.variant || 'default'"
-        [loading]="loading"
-        (click)="onStatClick(s.key)"
-        class="clickable-tile">
-      </stb-stat-tile>
+      <ng-container *ngFor="let s of kpiRowSecondary; trackBy: trackKpi">
+        <ng-container *ngTemplateOutlet="kpiCard; context: { $implicit: s }"></ng-container>
+      </ng-container>
+    </div>
+
+    <div class="kpi-error" *ngIf="!loading && summaryFailed">
+      <mat-icon>cloud_off</mat-icon>
+      <div class="kpi-error-copy">
+        <strong>Key metrics could not be loaded</strong>
+        <span>Trips, bookings, fleet, revenue, fuel and profit are unavailable right now. They are hidden rather than shown as zero.</span>
+      </div>
+      <button type="button" class="dash-retry" (click)="retryDashboard()">Retry</button>
+    </div>
+
+    <div class="kpi-error kpi-error--inline" *ngIf="!loading && billingFailed">
+      <mat-icon>cloud_off</mat-icon>
+      <div class="kpi-error-copy">
+        <strong>Invoice totals could not be loaded</strong>
+        <span>Billed, collected and outstanding amounts are unavailable right now.</span>
+      </div>
+      <button type="button" class="dash-retry" (click)="retryDashboard()">Retry</button>
     </div>
   </section>
 
@@ -334,6 +380,10 @@
       [revenueTotal]="revenueWeekTotal"
       [revenueTrend]="revenueWeekTrend"
       [revenueTrendUp]="revenueWeekTrendUp"
+      [revenueTrendDetail]="revenueWeekTrendDetail"
+      [revenueFailed]="bookingsFailed"
+      [bookingFailed]="bookingStatusFailed"
+      [fleetFailed]="summaryFailed"
       [bookingLabels]="bookingChartLabels"
       [bookingValues]="bookingChartValues"
       [bookingTotal]="bookingChartTotal"
@@ -358,7 +408,7 @@
       icon="task_alt"
       [tasks]="todoTasks"
       (toggle)="onTaskToggle($event)"
-      emptyMessage="No pending actions — you're caught up.">
+      [emptyMessage]="summaryFailed || bookingsFailed ? 'Your to-do list could not be loaded. Use Refresh to try again.' : 'No pending actions — you\'re caught up.'">
     </stb-task-list-card>
 
     <stb-task-list-card
@@ -370,7 +420,7 @@
       [activeFilter]="assignedFilter"
       (filterChange)="onAssignedFilter($event)"
       (toggle)="onTaskToggle($event)"
-      emptyMessage="No trips assigned for this filter.">
+      [emptyMessage]="bookingsFailed ? 'Assignments could not be loaded. Use Refresh to try again.' : 'No trips assigned for this filter.'">
     </stb-task-list-card>
   </section>
 
@@ -389,7 +439,7 @@
       (viewRow)="onViewBooking($event)"
       (editRow)="onEditBooking($event)"
       (assignRow)="onAssignBooking($event)"
-      emptyMessage="No recent bookings yet.">
+      [emptyMessage]="bookingsFailed ? 'Recent bookings could not be loaded. Use Refresh to try again.' : 'No recent bookings yet.'">
     </stb-data-table-card>
   </section>
 

@@ -1,5 +1,5 @@
 import { Component, OnInit, OnDestroy } from '@angular/core';
-import { Router } from '@angular/router';
+import { Params, Router } from '@angular/router';
 import { forkJoin, of, Observable, Subject, interval } from 'rxjs';
 import { catchError, map, takeUntil } from 'rxjs/operators';
 
@@ -23,11 +23,58 @@ import {
   StatTile, TaskItem, DataTableColumn, QuickLaunchApp
 } from '../../../../shared/ui';
 import { BookingReport } from '../../../../core/models/common.model';
-import { DEFAULT_DASHBOARD_FALLBACK } from '../../data/mock-dashboard-data';
 import { InvoiceService } from '../../../../core/services/invoice.service';
 import { InvoiceBillingSummary } from '../../../../core/models/invoice.model';
 
 type AssignedTask = TaskItem & { pickupKey?: string };
+
+/** Where a KPI card leads. Set on a tile only when the user holds a permission the route requires. */
+export interface KpiLink {
+  route: string;
+  queryParams?: Params;
+  /** Destination name for the link's tooltip, e.g. "Invoices". */
+  name: string;
+}
+
+export type KpiTile = StatTile & { link?: KpiLink };
+
+/**
+ * Existing destination per card, with the permissions its route declares in app-routing
+ * (the guard accepts any one of them). No filtered views are invented here.
+ */
+const KPI_DESTINATIONS: Record<string, KpiLink & { permissions: string[] }> = {
+  invoiceBilled: { route: '/invoices', name: 'Invoices', permissions: ['Invoice.View'] },
+  invoiceCollected: { route: '/payments', name: 'Payments', permissions: ['Payment.View'] },
+  invoiceOutstanding: { route: '/invoices', name: 'Invoices', permissions: ['Invoice.View'] },
+  activeTrips: { route: '/trips', name: 'Trips', permissions: ['Trip.View'] },
+  pendingBookings: { route: '/bookings', name: 'Bookings', permissions: ['Booking.View'] },
+  totalVehicles: { route: '/vehicles', name: 'Vehicles', permissions: ['Vehicle.View'] },
+  totalRevenue: { route: '/reports', name: 'Reports', permissions: ['Report.View'] },
+  fuelExpense: { route: '/fuel-logs', name: 'Fuel logs', permissions: ['Fuel.View'] },
+  netProfit: { route: '/reports', name: 'Reports', permissions: ['Report.View'] }
+};
+
+/**
+ * The fleet-status endpoint and the live map both need GPS.View. Without it the strip is not asked
+ * for and not shown — "not permitted" must not look like "failed to load".
+ */
+const FLEET_STATUS_PERMISSION = 'GPS.View';
+
+/** Shapes used only to derive the cards' labels and icons for the first-load skeletons. */
+const KPI_SHAPE_SUMMARY: DashboardSummary = {
+  totalVehicles: 0, activeTrips: 0, totalRevenue: 0, pendingBookings: 0, fuelExpense: 0, netProfit: 0
+};
+const KPI_SHAPE_BILLING: InvoiceBillingSummary = {
+  totalBilled: 0, totalCollected: 0, outstanding: 0, pendingCount: 0, overdueCount: 0, paidCount: 0
+};
+
+/** Week-on-week change in booking revenue, or the reason there is nothing to compare. */
+interface RevenueTrend {
+  /** "+12.5%", "-8%", "0%" or "New"; absent when no comparison is possible. */
+  label?: string;
+  up?: boolean;
+  detail: string;
+}
 
 /** Grouped Smart Ops alerts by stable ruleType (not message text). */
 export interface OpsAlertGroup {
@@ -51,9 +98,22 @@ export interface OpsAlertGroup {
   styleUrls: ['./default-dashboard.component.scss']
 })
 export class DefaultDashboardComponent implements OnInit, OnDestroy {
+  /** First load, or a Retry: the blocks show skeletons. */
   loading = true;
+  /** A refresh (header button or the 60 s poll) is in flight; what is on screen stays visible. */
+  refreshing = false;
+  /** When the figures on screen were last loaded successfully. */
+  lastUpdated: Date | null = null;
+  /** Read out once after a header Refresh (role="status"). */
+  refreshAnnouncement = '';
   error: string | null = null;
   summaryFailed = false;
+  /** The bookings list request failed: revenue trend, charts and lists must not read as "none". */
+  bookingsFailed = false;
+  /** Neither the 30-day status report nor the bookings list could be loaded. */
+  bookingStatusFailed = false;
+  /** The invoice totals request failed (only asked for with Invoice.View). */
+  billingFailed = false;
   opsHealthy = true;
 
   userName = 'there';
@@ -83,12 +143,13 @@ export class DefaultDashboardComponent implements OnInit, OnDestroy {
   private destroy$ = new Subject<void>();
 
   /** Summary KPI rows (mirrors DashboardSummaryDto). */
-  stats: StatTile[] = [];
-  kpiRowPrimary: StatTile[] = [];
-  kpiRowSecondary: StatTile[] = [];
+  stats: KpiTile[] = [];
+  kpiRowPrimary: KpiTile[] = [];
+  kpiRowSecondary: KpiTile[] = [];
 
-  revenueWeekTrend = '—';
+  revenueWeekTrend = '';
   revenueWeekTrendUp: boolean | undefined;
+  revenueWeekTrendDetail = '';
   bookingChartTotal = 0;
 
   gpsLoadFailed = false;
@@ -135,6 +196,7 @@ export class DefaultDashboardComponent implements OnInit, OnDestroy {
   invoiceBilling: InvoiceBillingSummary | null = null;
 
   private loadGeneration = 0;
+  private announceNextLoad = false;
 
   constructor(
     private dashboard: DashboardService,
@@ -451,77 +513,129 @@ export class DefaultDashboardComponent implements OnInit, OnDestroy {
 
   private loadDashboardData(isInitial = false): void {
     const gen = ++this.loadGeneration;
-    if (isInitial) this.loading = true;
+    if (isInitial) {
+      this.loading = true;
+      this.error = null;
+      // Skeleton cards: labels and icons only, so nothing on screen can be read as a figure.
+      this.setStats(this.placeholderStats());
+    } else {
+      this.refreshing = true;
+    }
+
+    const canViewInvoices = this.auth.hasPermission('Invoice.View');
+    const canViewFleetStatus = this.auth.hasPermission(FLEET_STATUS_PERMISSION);
 
     forkJoin({
       summary: this.dashboard.getSummary().pipe(
         map(s => ({ ok: true as const, value: s })),
-        catchError(() => of({ ok: false as const, value: this.fallbackSummary() }))
+        catchError(() => of({ ok: false as const, value: null }))
       ),
       bookings: this.bookings.getAll(1, 50).pipe(
-        map(p => p?.items ?? []),
-        catchError(() => of<Booking[]>([]))
+        map(p => ({ ok: true, items: p?.items ?? [] })),
+        catchError(() => of({ ok: false, items: [] as Booking[] }))
       ),
-      gps: this.gps.getFleetStatusLocal().pipe(
-        catchError(() => of<GpsFleetStatusLocal | null>(null))
-      ),
+      gps: canViewFleetStatus
+        ? this.gps.getFleetStatusLocal().pipe(catchError(() => of<GpsFleetStatusLocal | null>(null)))
+        : of<GpsFleetStatusLocal | null>(null),
       notifStats: this.notificationService.getStats().pipe(
         catchError(() => of<NotificationStats | null>(null))
       ),
-      invoiceBilling: this.auth.hasPermission('Invoice.View')
-        ? this.invoiceService.getBillingSummary().pipe(catchError(() => of<InvoiceBillingSummary | null>(null)))
-        : of<InvoiceBillingSummary | null>(null),
+      invoiceBilling: canViewInvoices
+        ? this.invoiceService.getBillingSummary().pipe(
+            map(b => ({ ok: true, value: b as InvoiceBillingSummary | null })),
+            catchError(() => of({ ok: false, value: null as InvoiceBillingSummary | null }))
+          )
+        : of({ ok: true, value: null as InvoiceBillingSummary | null }),
     }).pipe(takeUntil(this.destroy$)).subscribe({
-      next: ({ summary, bookings, gps, notifStats, invoiceBilling }) => {
+      next: ({ summary, bookings: bookingList, gps, notifStats, invoiceBilling }) => {
         if (gen !== this.loadGeneration) return;
+        const bookings = bookingList.items;
+        const billing = invoiceBilling.value;
         this.summaryFailed = !summary.ok;
+        this.bookingsFailed = !bookingList.ok;
+        this.billingFailed = !invoiceBilling.ok;
+        // A failed load is never shown as zeros: the summary cards are replaced by an error panel.
         this.error = summary.ok
           ? null
-          : 'Unable to load dashboard summary. Showing empty KPIs until the API recovers.';
+          : 'The dashboard summary could not be loaded. Key metrics are unavailable — they are not zero.';
         this.summary = summary.value;
         this.gpsFleet = gps;
         this.notifStats = notifStats;
-        this.invoiceBilling = invoiceBilling;
+        this.invoiceBilling = billing;
         this.opsHealthy = summary.ok && (gps?.sos ?? 0) === 0;
-        this.stats = this.buildStats(summary.value, bookings, invoiceBilling);
-        this.splitKpiRows(this.stats);
+        this.setStats(this.buildStats(summary.value, bookings, billing, bookingList.ok));
         this.recentBookings = bookings.slice(0, 8);
         this.todoTasks = this.mergeTodoTasks(
-          this.buildOperationalTodos(summary.value, invoiceBilling),
+          this.buildOperationalTodos(summary.value, billing),
           this.bookingsToTasks(bookings, 5)
         );
         this.allAssignedTasks = this.bookingsToAssignedTasks(bookings);
         this.applyAssignedFilter();
-        this.fleetUtilizationPct = this.calcFleetUtilization(summary.value);
-        this.gpsLoadFailed = gps == null;
+        this.fleetUtilizationPct = summary.value ? this.calcFleetUtilization(summary.value) : 0;
+        this.gpsLoadFailed = canViewFleetStatus && gps == null;
         this.notifLoadFailed = notifStats == null;
+        // Until the 30-day report answers, a failed bookings list leaves the status card with no source.
+        this.bookingStatusFailed = !bookingList.ok;
         this.applyChartData(bookings, [], summary.value);
-        this.loading = false;
+        this.finishLoad(summary.ok);
 
         this.loadDeferredExtras(gen, bookings, summary.value);
       },
       error: () => {
         if (gen !== this.loadGeneration) return;
         this.summaryFailed = true;
-        this.error = 'Unable to load dashboard data.';
+        this.bookingsFailed = true;
+        this.bookingStatusFailed = true;
+        this.billingFailed = canViewInvoices;
+        this.error = 'The dashboard could not be loaded. Key metrics are unavailable — they are not zero.';
         this.opsHealthy = false;
-        this.summary = this.fallbackSummary();
-        this.stats = this.buildStats(this.summary, [], null);
-        this.splitKpiRows(this.stats);
-        this.gpsLoadFailed = true;
+        this.summary = null;
+        this.setStats([]);
+        this.gpsLoadFailed = canViewFleetStatus;
         this.notifLoadFailed = true;
-        this.applyChartData([], [], this.summary);
-        this.loading = false;
+        this.applyChartData([], [], null);
+        this.finishLoad(false);
       }
     });
   }
 
+  private finishLoad(ok: boolean): void {
+    this.loading = false;
+    this.refreshing = false;
+    if (ok) this.lastUpdated = new Date();
+    if (this.announceNextLoad) {
+      this.announceNextLoad = false;
+      this.refreshAnnouncement = ok
+        ? 'Dashboard updated.'
+        : 'Refresh failed. Key metrics are unavailable.';
+    }
+  }
+
+  /** True while any dashboard load is in flight. */
+  get busy(): boolean {
+    return this.loading || this.refreshing;
+  }
+
+  /**
+   * Header Refresh: re-runs every dashboard load in place, without a page reload and without
+   * skeletons. A click while a load is already in flight is ignored.
+   */
+  refreshDashboard(): void {
+    if (this.busy) return;
+    this.refreshAnnouncement = '';
+    this.announceNextLoad = true;
+    this.loadDashboardData(false);
+    this.smartAlertsApi.refresh();
+  }
+
+  /** Retry after a failure: a full reload with skeletons. */
   retryDashboard(): void {
+    if (this.loading) return;
     this.loadDashboardData(true);
   }
 
   /** Non-blocking: booking status report + notification stats. */
-  private loadDeferredExtras(gen: number, bookings: Booking[], summary: DashboardSummary): void {
+  private loadDeferredExtras(gen: number, bookings: Booking[], summary: DashboardSummary | null): void {
     const to = new Date();
     const from = new Date();
     from.setDate(from.getDate() - 30);
@@ -530,11 +644,13 @@ export class DefaultDashboardComponent implements OnInit, OnDestroy {
       this.localDateKey(from),
       this.localDateKey(to)
     ).pipe(
-      catchError(() => of<BookingReport[]>([])),
+      catchError(() => of<BookingReport[] | null>(null)),
       takeUntil(this.destroy$)
     ).subscribe(bookingReport => {
       if (gen !== this.loadGeneration) return;
-      this.applyChartData(bookings, bookingReport, summary);
+      // Report failed: the card falls back to the bookings list — unless that failed as well.
+      this.bookingStatusFailed = bookingReport === null && this.bookingsFailed;
+      this.applyChartData(bookings, bookingReport ?? [], summary);
     });
 
   }
@@ -551,14 +667,13 @@ export class DefaultDashboardComponent implements OnInit, OnDestroy {
   }
 
   private buildStats(
-    s: DashboardSummary,
+    s: DashboardSummary | null,
     bookings: Booking[],
-    billing: InvoiceBillingSummary | null
-  ): StatTile[] {
-    const profitNegative = (s.netProfit ?? 0) < 0;
-    const weekRev = this.sumWeekRevenue(bookings);
-    const prevWeekRev = this.sumPreviousWeekRevenue(bookings);
-    const revTrend = this.pctChangeLabel(weekRev, prevWeekRev);
+    billing: InvoiceBillingSummary | null,
+    bookingsLoaded = true
+  ): KpiTile[] {
+    // An arrow and a colour mean "up" or "down". A count of zero is neither: `trendUp` stays
+    // undefined, which the tile renders neutral.
     const billingTiles: StatTile[] = billing
       ? [
           {
@@ -569,7 +684,7 @@ export class DefaultDashboardComponent implements OnInit, OnDestroy {
             color: 'blue',
             hint: 'Trip invoices issued',
             trend: `${billing.paidCount} paid`,
-            trendUp: billing.paidCount > 0,
+            trendUp: billing.paidCount > 0 ? true : undefined,
             trendDetail: 'invoices'
           },
           {
@@ -580,7 +695,7 @@ export class DefaultDashboardComponent implements OnInit, OnDestroy {
             color: 'teal',
             hint: 'Payments applied to invoices',
             trend: billing.pendingCount > 0 ? `${billing.pendingCount} pending` : 'Clear',
-            trendUp: billing.pendingCount === 0,
+            trendUp: billing.pendingCount > 0 ? false : undefined,
             trendDetail: 'open'
           },
           {
@@ -592,14 +707,28 @@ export class DefaultDashboardComponent implements OnInit, OnDestroy {
             variant: billing.outstanding > 0 ? 'warning' : 'default',
             hint: 'Unpaid invoice balance',
             trend: billing.overdueCount > 0 ? `${billing.overdueCount} overdue` : 'On track',
-            trendUp: billing.overdueCount === 0,
+            trendUp: billing.overdueCount > 0 ? false : undefined,
             trendDetail: 'follow up'
           }
         ]
       : [];
 
+    // No summary (the request failed): no summary cards at all — never zeros.
+    const summaryTiles: StatTile[] = s ? this.buildSummaryTiles(s, bookings, bookingsLoaded) : [];
+
+    return [...billingTiles, ...summaryTiles].map(tile => ({ ...tile, link: this.kpiLink(tile.key) }));
+  }
+
+  private buildSummaryTiles(s: DashboardSummary, bookings: Booking[], bookingsLoaded: boolean): StatTile[] {
+    const netProfit = s.netProfit ?? 0;
+    const utilization = this.calcFleetUtilization(s);
+    const revTrend = this.revenueTrend(
+      this.sumWeekRevenue(bookings),
+      this.sumPreviousWeekRevenue(bookings),
+      bookingsLoaded
+    );
+
     return [
-      ...billingTiles,
       {
         key: 'activeTrips',
         label: 'Active Trips',
@@ -608,7 +737,7 @@ export class DefaultDashboardComponent implements OnInit, OnDestroy {
         color: 'teal',
         hint: 'Bookings currently in progress',
         trend: s.activeTrips > 0 ? 'Live' : 'Idle',
-        trendUp: s.activeTrips > 0,
+        trendUp: s.activeTrips > 0 ? true : undefined,
         trendDetail: 'right now',
         sparkline: this.sparkFromRevenue(bookings).every(v => v === 0)
           ? undefined
@@ -623,7 +752,7 @@ export class DefaultDashboardComponent implements OnInit, OnDestroy {
         hint: 'Awaiting confirmation',
         variant: s.pendingBookings > 3 ? 'warning' : 'default',
         trend: s.pendingBookings > 0 ? `${s.pendingBookings} open` : 'Clear',
-        trendUp: false,
+        trendUp: s.pendingBookings > 0 ? false : undefined,
         trendDetail: 'needs action'
       },
       {
@@ -633,8 +762,8 @@ export class DefaultDashboardComponent implements OnInit, OnDestroy {
         icon: 'directions_bus',
         color: 'blue',
         hint: 'Active fleet (excludes drafts)',
-        trend: `${this.calcFleetUtilization(s)}% used`,
-        trendUp: this.calcFleetUtilization(s) > 0,
+        trend: `${utilization}% used`,
+        trendUp: utilization > 0 ? true : undefined,
         trendDetail: 'utilization'
       },
       {
@@ -643,9 +772,11 @@ export class DefaultDashboardComponent implements OnInit, OnDestroy {
         value: this.money(s.totalRevenue),
         icon: 'payments',
         color: 'teal',
+        // The figure is lifetime; the trend beside it is weekly — each says its own window.
+        hint: 'All-time payments received',
         trend: revTrend.label,
         trendUp: revTrend.up,
-        trendDetail: 'vs prior week',
+        trendDetail: revTrend.detail,
         sparkline: this.sparkFromRevenue(bookings)
       },
       {
@@ -655,33 +786,59 @@ export class DefaultDashboardComponent implements OnInit, OnDestroy {
         icon: 'local_gas_station',
         color: 'blue',
         hint: 'All-time fuel cost',
-        trend: s.fuelExpense > 0 ? 'Tracked' : '—',
+        trend: s.fuelExpense > 0 ? 'Tracked' : undefined,
         trendDetail: 'lifetime'
       },
       {
         key: 'netProfit',
         label: 'Net Profit',
         value: this.money(s.netProfit),
-        icon: profitNegative ? 'warning' : 'trending_up',
+        // Exactly zero is neither a profit nor a loss: no arrow, no green, neutral wording.
+        icon: netProfit > 0 ? 'trending_up' : netProfit < 0 ? 'warning' : 'trending_flat',
         color: 'teal',
-        variant: profitNegative ? 'danger' : 'success',
-        trend: profitNegative ? 'Loss' : 'Profit',
-        trendUp: !profitNegative,
+        variant: netProfit > 0 ? 'success' : netProfit < 0 ? 'danger' : 'default',
+        hint: 'All time',
+        trend: netProfit > 0 ? 'Profit' : netProfit < 0 ? 'Loss' : 'No profit or loss',
+        trendUp: netProfit > 0 ? true : netProfit < 0 ? false : undefined,
         trendDetail: 'revenue − fuel − maintenance'
       }
     ];
   }
 
-  private splitKpiRows(all: StatTile[]): void {
+  /** A card links to its destination only when the user may open that route. */
+  private kpiLink(key: string): KpiLink | undefined {
+    const destination = KPI_DESTINATIONS[key];
+    if (!destination || !this.auth.hasAnyPermission(destination.permissions)) return undefined;
+    const { route, queryParams, name } = destination;
+    return { route, queryParams, name };
+  }
+
+  /** Skeleton cards: the real cards' labels and icons, with no value, trend, hint or link. */
+  private placeholderStats(): KpiTile[] {
+    const billing = this.auth.hasPermission('Invoice.View') ? KPI_SHAPE_BILLING : null;
+    return this.buildStats(KPI_SHAPE_SUMMARY, [], billing)
+      .map(({ key, label, icon, color }) => ({ key, label, icon, color, value: '' }));
+  }
+
+  private setStats(all: KpiTile[]): void {
+    this.stats = all;
+    this.splitKpiRows(all);
+  }
+
+  trackKpi(_: number, tile: KpiTile): string {
+    return tile.key;
+  }
+
+  private splitKpiRows(all: KpiTile[]): void {
     const secondaryKeys = new Set(['totalRevenue', 'fuelExpense', 'netProfit']);
     this.kpiRowPrimary = all.filter(s => !secondaryKeys.has(s.key));
     this.kpiRowSecondary = all.filter(s => secondaryKeys.has(s.key));
   }
 
   /** Action items derived from summary counts — not fabricated business rows. */
-  private buildOperationalTodos(s: DashboardSummary, billing: InvoiceBillingSummary | null): TaskItem[] {
+  private buildOperationalTodos(s: DashboardSummary | null, billing: InvoiceBillingSummary | null): TaskItem[] {
     const items: TaskItem[] = [];
-    if (s.pendingBookings > 0) {
+    if (s && s.pendingBookings > 0) {
       items.push({
         id: -1,
         title: `Confirm pending bookings (${s.pendingBookings})`,
@@ -701,7 +858,7 @@ export class DefaultDashboardComponent implements OnInit, OnDestroy {
         status: 'AR'
       });
     }
-    if (s.pendingBookings > 0 && s.totalVehicles > 0) {
+    if (s && s.pendingBookings > 0 && s.totalVehicles > 0) {
       items.push({
         id: -3,
         title: 'Assign vehicles to pending trips',
@@ -760,12 +917,18 @@ export class DefaultDashboardComponent implements OnInit, OnDestroy {
     return total;
   }
 
-  private pctChangeLabel(current: number, previous: number): { label: string; up?: boolean } {
-    if (previous <= 0 && current <= 0) return { label: '—' };
-    if (previous <= 0) return { label: 'New', up: true };
+  /**
+   * Booking revenue, last 7 days against the 7 days before. A percentage needs a prior week to
+   * divide by; without one the result says why instead of showing a bare dash (or dividing by zero).
+   */
+  private revenueTrend(current: number, previous: number, bookingsLoaded = true): RevenueTrend {
+    if (!bookingsLoaded) return { detail: 'Weekly comparison unavailable' };
+    if (previous <= 0 && current <= 0) return { detail: 'No booking revenue in the last 14 days to compare' };
+    if (previous <= 0) return { label: 'New', up: true, detail: 'no booking revenue in the prior week' };
     const pct = Math.round(((current - previous) / previous) * 1000) / 10;
-    const sign = pct > 0 ? '+' : '';
-    return { label: `${sign}${pct}%`, up: pct >= 0 };
+    const detail = 'booking revenue vs prior week';
+    if (pct === 0) return { label: '0%', detail };
+    return { label: `${pct > 0 ? '+' : ''}${pct}%`, up: pct > 0, detail };
   }
 
   private localDateKey(d: Date): string {
@@ -808,7 +971,7 @@ export class DefaultDashboardComponent implements OnInit, OnDestroy {
     return Math.min(100, Math.round((s.activeTrips / s.totalVehicles) * 100));
   }
 
-  private applyChartData(bookings: Booking[], bookingReport: BookingReport[], summary: DashboardSummary): void {
+  private applyChartData(bookings: Booking[], bookingReport: BookingReport[], summary: DashboardSummary | null): void {
     const days = this.buildWeekBuckets(bookings);
     this.revenueChartLabels = days.map(d => d.label);
     this.revenueChartValues = days.map(d => d.total);
@@ -836,13 +999,14 @@ export class DefaultDashboardComponent implements OnInit, OnDestroy {
 
     const weekRev = this.revenueWeekTotal;
     const prevWeekRev = this.sumPreviousWeekRevenue(bookings);
-    const revTrend = this.pctChangeLabel(weekRev, prevWeekRev);
-    this.revenueWeekTrend = revTrend.label;
+    const revTrend = this.revenueTrend(weekRev, prevWeekRev, !this.bookingsFailed);
+    this.revenueWeekTrend = revTrend.label ?? '';
     this.revenueWeekTrendUp = revTrend.up;
+    this.revenueWeekTrendDetail = revTrend.detail;
 
-    const inUse = summary.activeTrips || 0;
-    const pending = summary.pendingBookings || 0;
-    const available = Math.max(0, (summary.totalVehicles || 0) - inUse);
+    const inUse = summary?.activeTrips || 0;
+    const pending = summary?.pendingBookings || 0;
+    const available = Math.max(0, (summary?.totalVehicles || 0) - inUse);
     this.fleetChartValues = [inUse, available, pending];
   }
 
@@ -912,10 +1076,6 @@ export class DefaultDashboardComponent implements OnInit, OnDestroy {
     return undefined;
   }
 
-  private fallbackSummary(): DashboardSummary {
-    return { ...DEFAULT_DASHBOARD_FALLBACK };
-  }
-
   private money(v: number): string {
     return formatMoney(v, DEFAULT_CURRENCY);
   }
@@ -950,22 +1110,6 @@ export class DefaultDashboardComponent implements OnInit, OnDestroy {
   onAssignedFilter(f: string): void {
     this.assignedFilter = f;
     this.applyAssignedFilter();
-  }
-
-  onStatClick(key: string): void {
-    const routes: Record<string, string> = {
-      invoiceBilled: '/invoices',
-      invoiceCollected: '/payments',
-      invoiceOutstanding: '/invoices',
-      activeTrips: '/trips',
-      pendingBookings: '/bookings',
-      totalVehicles: '/vehicles',
-      totalRevenue: '/reports',
-      fuelExpense: '/fuel-logs',
-      netProfit: '/reports'
-    };
-    const route = routes[key];
-    if (route) this.router.navigate([route]);
   }
 
   onQuickAction(app: QuickLaunchApp): void {
