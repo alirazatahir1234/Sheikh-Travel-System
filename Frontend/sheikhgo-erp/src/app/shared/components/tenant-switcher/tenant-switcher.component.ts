@@ -65,11 +65,13 @@ export class TenantSwitcherComponent implements OnInit, OnDestroy {
 
   /**
    * The company's page on the Companies screen, where it is switched on again. Only for staff who
-   * may open that page (the same permission its route asks for); null otherwise.
+   * may open that page (the permission its route asks for) and switch the company on there (its
+   * status toggle needs Platform.Tenants.Manage); null otherwise.
    */
   get switchOnLink(): (string | number)[] | null {
     const tenant = this.switchedOffTenant;
-    if (!tenant || !this.auth.hasPermission('Platform.Tenants.View')) return null;
+    if (!tenant || !this.auth.hasPermission('Platform.Tenants.View')
+      || !this.auth.hasPermission('Platform.Tenants.Manage')) return null;
     return ['/platform/tenants', tenant.id];
   }
 

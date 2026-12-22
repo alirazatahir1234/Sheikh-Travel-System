@@ -65,6 +65,8 @@ describe('TenantSwitcherComponent', () => {
   describe('a switched-off company', () => {
     const off = { id: 5, name: 'Dormant Movers', slug: 'dormant', status: 'Deactivated', isActive: false } as SwitchableTenant;
     const list = () => jasmine.createSpy().and.returnValue(of([tenant, off]));
+    /** Opens the company's page (its route) and switches it on there (its status toggle). */
+    const manager = ['Platform.Tenants.View', 'Platform.Tenants.Manage'];
 
     it('explains what "Switched off" means, in the Companies screen\'s words, on the chip', () => {
       const component = create(list(), { currentTenantId: 5 });
@@ -75,27 +77,32 @@ describe('TenantSwitcherComponent', () => {
       expect(component.tooltip).toBe(`Dormant Movers — ${component.statusHint}`);
     });
 
-    it('links staff who may open the Companies screen to the company\'s page, where it is switched on', () => {
-      expect(create(list(), { currentTenantId: 5, permissions: ['Platform.Tenants.View'] }).switchOnLink)
+    it('links staff who may switch it on to the company\'s page, where they can', () => {
+      expect(create(list(), { currentTenantId: 5, permissions: manager }).switchOnLink)
         .toEqual(['/platform/tenants', 5]);
     });
 
-    it('offers no link to staff who only read company data: that page would not open for them', () => {
+    it('offers no "switch it on" link to staff who may only view companies: the toggle there is disabled for them', () => {
+      expect(create(list(), { currentTenantId: 5, permissions: ['Platform.Tenants.View'] }).switchOnLink).toBeNull();
+    });
+
+    it('offers no link to staff who could not open the page: Manage alone, or only reading company data', () => {
+      expect(create(list(), { currentTenantId: 5, permissions: ['Platform.Tenants.Manage'] }).switchOnLink).toBeNull();
       expect(create(list(), { currentTenantId: 5, permissions: ['Platform.Tenants.DataRead'] }).switchOnLink).toBeNull();
     });
 
     it('adds nothing to a company that is on, or billing-suspended, or to "All companies"', () => {
-      const active = create(list(), { currentTenantId: 2, permissions: ['Platform.Tenants.View'] });
+      const active = create(list(), { currentTenantId: 2, permissions: manager });
       expect(active.statusHint).toBe('');
       expect(active.tooltip).toBe('Acme Fleet');
       expect(active.switchOnLink).toBeNull();
 
       const suspended = { ...off, status: 'Suspended', isActive: true } as SwitchableTenant;
-      const billing = create(jasmine.createSpy().and.returnValue(of([suspended])), { currentTenantId: 5, permissions: ['Platform.Tenants.View'] });
+      const billing = create(jasmine.createSpy().and.returnValue(of([suspended])), { currentTenantId: 5, permissions: manager });
       expect(billing.statusHint).toBe('');
       expect(billing.switchOnLink).toBeNull();
 
-      const nothingSelected = create(list(), { permissions: ['Platform.Tenants.View'] });
+      const nothingSelected = create(list(), { permissions: manager });
       expect(nothingSelected.switchedOffTenant).toBeNull();
     });
   });
