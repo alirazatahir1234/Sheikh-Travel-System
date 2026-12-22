@@ -119,6 +119,11 @@ export function isUnassigned(f: GeofenceListItem): boolean {
   return !f.appliesToAll && f.vehiclesCovered === 0 && (f.driversAssigned ?? 0) === 0;
 }
 
+/** Switched on but covering no vehicle or driver: it looks live and never sends an alert. */
+export function watchesNobody(f: GeofenceListItem): boolean {
+  return f.isActive && isUnassigned(f);
+}
+
 export function matchesFilter(f: GeofenceListItem, filter: GeofenceListFilter): boolean {
   switch (filter) {
     case 'inside': return f.insideNow > 0;
@@ -420,6 +425,8 @@ export class GeofenceWorkspaceComponent implements OnInit, AfterViewInit, OnDest
   }
 
   // ---- list -------------------------------------------------------------------------------------------------------
+
+  readonly watchesNobody = watchesNobody;
 
   get visibleFences(): GeofenceListItem[] {
     return this.fences.filter(f => matchesFilter(f, this.filter) && matchesSearch(f, this.search));

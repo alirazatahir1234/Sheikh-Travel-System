@@ -212,12 +212,12 @@ export const NOTIFY_CHANNELS: { value: GeofenceNotifyChannel; label: string; sho
   { value: 'WhatsApp', label: 'WhatsApp', short: 'WhatsApp' },
   { value: 'Email', label: 'Email', short: 'email' },
   { value: 'Sms', label: 'SMS', short: 'SMS' },
+  { value: 'Push', label: 'Push to recipients', short: 'push' },
   { value: 'DriverPush', label: 'Push to driver app', short: 'push to the driver' }
 ];
 
 const CHANNEL_SHORT: Record<string, string> = {
-  ...Object.fromEntries(NOTIFY_CHANNELS.map(c => [c.value, c.short])),
-  Push: 'push'
+  ...Object.fromEntries(NOTIFY_CHANNELS.map(c => [c.value, c.short]))
 };
 
 /**

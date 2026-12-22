@@ -14,12 +14,12 @@ public sealed record NotificationHistoryRow(
     string? EventType,
     string? Title,
     string Channel,
-    /// <summary>Normalised one of: Pending, Processing, Sent, Delivered, Failed, RetryScheduled, Acknowledged, Suppressed.</summary>
+    /// <summary>Normalised one of: Pending, Processing, Sent, Delivered, Failed, RetryScheduled, Acknowledged, Skipped, Unconfigured.</summary>
     string Status,
     string? Recipient,
     int? AttemptCount,
     string? ProviderReference,
-    /// <summary>Gateway response for SMS / provider; the "why it failed" text.</summary>
+    /// <summary>What the last attempt answered, for rows that have not arrived.</summary>
     string? FailureReason,
     DateTime CreatedAt,
     DateTime? LastAttemptAt,
@@ -48,7 +48,9 @@ public sealed record NotificationHistoryQuery(
     string? Status,
     string? Search,
     int Page,
-    int PageSize);
+    int PageSize,
+    /// <summary>A <see cref="DeliveryFailureReasons"/> code: only rows that did not arrive for that cause.</summary>
+    string? Reason = null);
 
 public sealed record NotificationHistoryPage(
     IReadOnlyList<NotificationHistoryRow> Items,
@@ -61,3 +63,19 @@ public sealed record NotificationSuppressionPage(
     int Page,
     int PageSize,
     int Total);
+
+/// <summary>
+/// One channel over the chosen window. A notification counts once however often it was retried.
+/// </summary>
+public sealed record NotificationChannelSummary(string Channel, int Sent, int Failed, int NotSent, int Waiting)
+{
+    /// <summary>Percent of finished attempts that went out; null when nothing finished. NotSent is no attempt.</summary>
+    public double? SuccessRate => Sent + Failed == 0 ? null : Math.Round(100d * Sent / (Sent + Failed), 1);
+}
+
+/// <summary>A cause and how many failed or not-sent notifications it explains.</summary>
+public sealed record NotificationReasonSummary(string Code, string Label, int Failed, int NotSent);
+
+public sealed record NotificationDeliverySummary(
+    IReadOnlyList<NotificationChannelSummary> Channels,
+    IReadOnlyList<NotificationReasonSummary> Reasons);

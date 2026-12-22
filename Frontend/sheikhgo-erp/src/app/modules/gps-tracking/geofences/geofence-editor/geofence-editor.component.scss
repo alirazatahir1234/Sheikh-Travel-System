@@ -101,6 +101,98 @@
 .ge-alert { background: $red-soft; color: $red-ink; }
 .ge-banner { background: $teal-select; border: 1px solid $teal-soft; }
 
+/* ---- wizard (new geofence) ------------------------------------------------------------------------ */
+
+.ge-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  scroll-margin-top: 80px;
+
+  &:focus { outline: none; }
+}
+
+.ge-step {
+  @include reset-button;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid $line;
+  border-radius: 10px;
+  background: $surface;
+  color: $muted;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+
+  &[aria-current='step'] { border-color: $teal; background: $teal-select; color: $text; }
+}
+
+.ge-step__n {
+  width: 26px;
+  height: 26px;
+  border-radius: 13px;
+  background: $track;
+  color: $text-2;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.ge-step[aria-current='step'] .ge-step__n,
+.ge-step--done .ge-step__n { background: $teal; color: #fff; }
+
+.ge-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  .btn--primary { margin-left: auto; }
+}
+
+.ge-own { display: inline-flex; align-items: center; }
+
+.ge-own__del {
+  @include reset-button;
+  min-width: 32px;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: $muted;
+  font-size: 18px;
+
+  &:hover { color: $red-value; }
+}
+
+.ge-advice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  font-size: 13px;
+  background: $teal-select;
+  border: 1px solid $teal-soft;
+  border-radius: 10px;
+}
+
+/* One-line example under a rule: a full row of its own inside the wrapping rule box. */
+.ge-eg {
+  display: block;
+  flex: 1 0 100%;
+  font-size: 12px;
+  font-weight: 400;
+  color: $muted;
+}
+
+.rule > .ge-eg { padding-left: 30px; box-sizing: border-box; margin-top: -4px; }
+.ge-tpl-link { align-self: flex-start; }
+
 /* ---- layout ------------------------------------------------------------------------------------- */
 
 .ge-body {
@@ -597,6 +689,8 @@ label.rule { cursor: pointer; }
 
 @media (max-width: 640px) {
   .ge-head h1 { font-size: 22px; }
+  .ge-steps { gap: 4px; }
+  .ge-step { flex-direction: column; gap: 4px; padding: 8px 4px; font-size: 11px; text-align: center; }
   .ge-head__actions { width: 100%; }
   .ge-head__actions .btn { flex: 1 1 auto; }
   .ge-map { min-height: 440px; }

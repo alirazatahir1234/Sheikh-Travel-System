@@ -121,6 +121,7 @@
               </span>
               <span class="badge tone-teal" *ngIf="f.insideNow">{{ f.insideNow }} inside</span>
               <span class="badge tone-red" *ngIf="f.violationsToday">{{ f.violationsToday }} {{ f.violationsToday === 1 ? 'violation' : 'violations' }}</span>
+              <span class="badge tone-amber" *ngIf="watchesNobody(f)" title="No vehicle or driver is assigned, so this geofence sends no alerts">No vehicles</span>
               <span class="badge tone-neutral" *ngIf="!f.isActive">Off</span>
             </button>
           </div>
@@ -210,6 +211,12 @@
           </div>
         </div>
 
+        <div class="gw-alert gw-alert--warn" *ngIf="d.isActive && d.appliesTo !== 'all' && !d.vehiclesCovered && !d.driverIds.length" role="status">
+          <mat-icon aria-hidden="true">warning_amber</mat-icon>
+          <span>No vehicle is assigned, so this geofence sends no alerts.</span>
+          <button *ngIf="canManage" type="button" class="btn" (click)="openAssign([d.id])" [disabled]="busy">Add vehicles</button>
+        </div>
+
         <div class="gw-tabs" role="tablist" aria-label="Geofence sections">
           <button type="button" role="tab" [attr.aria-selected]="tab === 'overview'" (click)="setTab('overview')">Overview</button>
           <button type="button" role="tab" [attr.aria-selected]="tab === 'rules'" (click)="setTab('rules')">Rules {{ d.ruleCount }}</button>
@@ -292,7 +299,7 @@
               <div class="lbl">Drivers</div>
               <div class="gw-tags"><span class="tag" *ngFor="let n of driverNames(d.driverIds)">{{ n }}</span></div>
             </section>
-            <p class="muted small" *ngIf="!d.vehiclesCovered && !d.driverIds.length">Nobody is assigned yet, so nothing is checked against this geofence.</p>
+            <p class="muted small" *ngIf="!d.isActive && !d.vehiclesCovered && !d.driverIds.length">Nobody is assigned yet, so nothing is checked against this geofence.</p>
           </ng-container>
           <button *ngIf="canManage" type="button" class="btn" (click)="openAssign([d.id])">Add vehicles</button>
         </div>

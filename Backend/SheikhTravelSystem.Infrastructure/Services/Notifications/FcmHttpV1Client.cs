@@ -10,6 +10,9 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace SheikhTravelSystem.Infrastructure.Services.Notifications;
 
+/// <param name="DeadTokens">Tokens Google says no longer exist (app removed or token replaced).</param>
+public sealed record FcmSendOutcome(bool Success, string Detail, IReadOnlyList<string> DeadTokens);
+
 /// <summary>
 /// Minimal FCM HTTP v1 client using a Google service-account JSON file.
 /// </summary>
@@ -24,7 +27,7 @@ public sealed class FcmHttpV1Client(IHttpClientFactory httpClientFactory, ILogge
     private DateTime _tokenExpiresAt = DateTime.MinValue;
     private readonly object _gate = new();
 
-    public async Task<(bool Success, string Detail)> SendAsync(
+    public async Task<FcmSendOutcome> SendAsync(
         string projectId,
         string credentialsPath,
         IReadOnlyList<string> tokens,
@@ -34,15 +37,16 @@ public sealed class FcmHttpV1Client(IHttpClientFactory httpClientFactory, ILogge
         CancellationToken cancellationToken = default)
     {
         if (tokens.Count == 0)
-            return (false, "No device tokens");
+            return new FcmSendOutcome(false, "No device tokens", []);
 
         var accessToken = await GetAccessTokenAsync(credentialsPath, cancellationToken);
         if (string.IsNullOrEmpty(accessToken))
-            return (false, "Failed to obtain FCM access token");
+            return new FcmSendOutcome(false, "Failed to obtain FCM access token", []);
 
         var client = httpClientFactory.CreateClient("FcmHttpV1");
         var sent = 0;
         var errors = new List<string>();
+        var deadTokens = new List<string>();
 
         // FCM data values must be strings; drop any null/empty entries.
         var dataBlock = data?
@@ -86,6 +90,8 @@ public sealed class FcmHttpV1Client(IHttpClientFactory httpClientFactory, ILogge
                 {
                     var err = await res.Content.ReadAsStringAsync(cancellationToken);
                     errors.Add($"{(int)res.StatusCode}: {Truncate(err, 120)}");
+                    if (IsUnregistered(err))
+                        deadTokens.Add(token);
                     logger.LogWarning("FCM send failed for token …{Suffix}: {Status} {Body}",
                         token.Length > 8 ? token[^8..] : token, (int)res.StatusCode, Truncate(err, 200));
                 }
@@ -98,9 +104,41 @@ public sealed class FcmHttpV1Client(IHttpClientFactory httpClientFactory, ILogge
         }
 
         if (sent == 0)
-            return (false, errors.Count > 0 ? string.Join("; ", errors.Take(3)) : "All FCM sends failed");
+            return new FcmSendOutcome(
+                false, errors.Count > 0 ? string.Join("; ", errors.Take(3)) : "All FCM sends failed", deadTokens);
 
-        return (true, $"FCM delivered to {sent}/{tokens.Count} token(s)");
+        return new FcmSendOutcome(true, $"FCM delivered to {sent}/{tokens.Count} token(s)", deadTokens);
+    }
+
+    /// <summary>
+    /// True only for FCM's own UNREGISTERED error code. A bare 404 (wrong project) or a 400 (bad payload)
+    /// says nothing about the token, so those never retire one.
+    /// </summary>
+    internal static bool IsUnregistered(string? errorBody)
+    {
+        if (string.IsNullOrWhiteSpace(errorBody))
+            return false;
+
+        try
+        {
+            using var doc = JsonDocument.Parse(errorBody);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object
+                || !doc.RootElement.TryGetProperty("error", out var error)
+                || error.ValueKind != JsonValueKind.Object
+                || !error.TryGetProperty("details", out var details)
+                || details.ValueKind != JsonValueKind.Array)
+                return false;
+
+            return details.EnumerateArray().Any(d =>
+                d.ValueKind == JsonValueKind.Object
+                && d.TryGetProperty("errorCode", out var code)
+                && code.ValueKind == JsonValueKind.String
+                && code.GetString() == "UNREGISTERED");
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 
     private async Task<string?> GetAccessTokenAsync(string credentialsPath, CancellationToken ct)

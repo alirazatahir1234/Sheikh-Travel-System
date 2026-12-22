@@ -509,18 +509,32 @@ public sealed class PushNotificationSender(
         }
 
         if (tokens.Count == 0)
-            return new ChannelSendResult(false, "Failed", "No active device tokens for user", "Fcm");
+            return NoDevice();
 
         // Deep-link payload so a tap opens the right item, not just the inbox.
         var data = BuildDeepLinkData(request);
 
-        var (ok, detail) = await fcm.SendAsync(
+        var outcome = await fcm.SendAsync(
             projectId!, credentialsPath!, tokens, request.Title, request.Message, data, cancellationToken);
 
-        return ok
-            ? new ChannelSendResult(true, "Sent", detail, "FcmHttpV1")
-            : new ChannelSendResult(false, "Failed", detail, "FcmHttpV1");
+        if (request.UserId is int ownerId && request.TenantId is int tenantId)
+        {
+            foreach (var dead in outcome.DeadTokens)
+                await deviceTokens.DeactivateAsync(tenantId, ownerId, dead, cancellationToken);
+        }
+
+        if (outcome.Success)
+            return new ChannelSendResult(true, "Sent", outcome.Detail, "FcmHttpV1");
+
+        // Every phone this user had is gone: the same situation as never having installed the app.
+        return outcome.DeadTokens.Count == tokens.Distinct().Count()
+            ? NoDevice()
+            : new ChannelSendResult(false, "Failed", outcome.Detail, "FcmHttpV1");
     }
+
+    /// <summary>Not sent and not a failure: a retry cannot reach a phone that is not there.</summary>
+    private static ChannelSendResult NoDevice() =>
+        new(false, "Skipped", "The mobile app is not installed or not signed in for this user", "Fcm");
 }
 
 public sealed class BrowserNotificationSender(
@@ -560,6 +574,7 @@ public sealed class WhatsAppNotificationSender(
     IWhatsAppAccountConfig accountConfig,
     IWhatsAppRoutingService routing,
     IWhatsAppAccountResolver accountResolver,
+    IDbConnectionFactory dbFactory,
     ILogger<WhatsAppNotificationSender> logger) : INotificationChannelSender
 {
     public string Channel => NotificationChannels.WhatsApp;
@@ -576,12 +591,17 @@ public sealed class WhatsAppNotificationSender(
             return new ChannelSendResult(false, "Unconfigured", "WhatsApp not configured — message not sent", "WhatsAppStub");
         }
 
-        var phone = WhatsAppPhone.ToApiDigits(request.Phone);
-        if (string.IsNullOrWhiteSpace(phone))
-            return new ChannelSendResult(false, "Failed", "Recipient phone missing");
+        var rawPhone = await ResolvePhoneAsync(request, cancellationToken);
+        if (string.IsNullOrWhiteSpace(rawPhone))
+            return NotRetryable("No recipient phone (add one in the user's profile)");
+
+        var recipient = ToInternational(rawPhone);
+        if (recipient is null)
+            return NotRetryable($"Phone number is not valid ({PhoneMasker.MaskLastThree(rawPhone)})");
+        var phone = WhatsAppPhone.ToApiDigits(recipient);
 
         var accounts = await inboxRepository.ListActiveAccountRowsAsync(cancellationToken);
-        var code = routing.ResolveAccountCode(request.Phone);
+        var code = routing.ResolveAccountCode(recipient);
         var account = accounts.FirstOrDefault(a =>
             string.Equals(a.Code, code, StringComparison.OrdinalIgnoreCase));
         if (account is null)
@@ -592,27 +612,25 @@ public sealed class WhatsAppNotificationSender(
                 return new ChannelSendResult(false, "Failed", "Tenant required to resolve WhatsApp account");
 
             account = await accountResolver.ResolveAsync(
-                resolveTenantId.Value, null, request.Phone, cancellationToken);
+                resolveTenantId.Value, null, recipient, cancellationToken);
         }
         if (account is null)
-            return new ChannelSendResult(false, "Failed", "No WhatsApp account configured");
+            return NotRetryable("No WhatsApp account configured");
 
         if (accountConfig.ResolveCredentials(account) is null)
-            return new ChannelSendResult(false, "Failed", "WhatsApp credentials missing for account " + account.Code);
+            return NotRetryable("WhatsApp credentials missing for account " + account.Code);
 
         var body = string.IsNullOrWhiteSpace(request.Message)
             ? request.Title
             : $"{request.Title}\n{request.Message}";
 
         var lastIncoming = await inboxRepository.GetLastIncomingMessageAtAsync(
-            account.TenantId, account.Id, request.Phone!, cancellationToken);
+            account.TenantId, account.Id, recipient, cancellationToken);
 
         if (WhatsAppMessagingWindow.IsOpen(lastIncoming))
         {
             var result = await cloudApi.SendTextAsync(account, phone, body ?? "", cancellationToken);
-            return result.Success
-                ? new ChannelSendResult(true, "Sent", result.MetaMessageId)
-                : new ChannelSendResult(false, "Failed", result.ErrorMessage);
+            return ToSendResult(result);
         }
 
         var opts = whatsAppOptions.Value;
@@ -624,7 +642,7 @@ public sealed class WhatsAppNotificationSender(
             logger.LogWarning(
                 "WhatsApp notification {Id} skipped: messaging window closed and no NotificationTemplateName configured",
                 request.NotificationId);
-            return new ChannelSendResult(false, "Failed", "Template required: messaging window closed");
+            return NotRetryable("Template required: messaging window closed");
         }
 
         var language = string.IsNullOrWhiteSpace(opts.NotificationTemplateLanguage)
@@ -638,15 +656,91 @@ public sealed class WhatsAppNotificationSender(
             logger.LogWarning(
                 "WhatsApp notification {Id} failed: window closed and template '{Template}' is missing or not Approved",
                 request.NotificationId, templateName);
-            return new ChannelSendResult(false, "Failed",
+            return NotRetryable(
                 $"Template required: messaging window closed (catalog '{templateName}' not Approved)");
+        }
+
+        var parameters = BuildTemplateParameters(template.BodyPreview, request.Title, request.Message);
+        if (parameters is null)
+        {
+            logger.LogWarning(
+                "WhatsApp notification {Id} not sent: template '{Template}' has no place for the alert text",
+                request.NotificationId, templateName);
+            return NotRetryable(
+                $"Template '{templateName}' cannot carry the alert: its body needs one or two variables ({{{{1}}}}, {{{{2}}}})");
         }
 
         var templateResult = await cloudApi.SendTemplateAsync(
             account, phone, template.Name, language,
-            bodyParameters: null, cancellationToken: cancellationToken);
-        return templateResult.Success
-            ? new ChannelSendResult(true, "Sent", templateResult.MetaMessageId)
-            : new ChannelSendResult(false, "Failed", templateResult.ErrorMessage);
+            bodyParameters: parameters, cancellationToken: cancellationToken);
+        return ToSendResult(templateResult);
     }
+
+    /// <summary>
+    /// The alert text for an approved template: two variables get title and message, one gets both.
+    /// Null when the template has none (the person would get a message that does not say what happened)
+    /// or more than two (Meta rejects a send with a different number of values).
+    /// </summary>
+    internal static IReadOnlyList<string>? BuildTemplateParameters(string? templateBody, string? title, string? message)
+    {
+        var variables = System.Text.RegularExpressions.Regex.Matches(templateBody ?? "", @"\{\{\s*(\d+)\s*\}\}")
+            .Select(m => m.Groups[1].Value)
+            .Distinct()
+            .Count();
+
+        var head = OneLine(title);
+        var text = OneLine(message);
+        if (head.Length == 0) head = text;
+        if (text.Length == 0) text = head;
+
+        return variables switch
+        {
+            1 => [head == text ? head : $"{head}: {text}"],
+            2 => [head, text],
+            _ => null
+        };
+    }
+
+    /// <summary>Meta refuses template values with line breaks, tabs or long runs of spaces.</summary>
+    private static string OneLine(string? value) =>
+        System.Text.RegularExpressions.Regex.Replace(value ?? "", @"\s+", " ").Trim();
+
+    private string? ToInternational(string raw)
+    {
+        var country = configuration.GetValue<string>("Notifications:Sms:DefaultCountryCode")
+            ?? PhoneNumberNormalizer.DefaultCountryCode;
+        if (PhoneNumberNormalizer.ToE164(raw, country) is { } e164)
+            return e164;
+
+        // A foreign number typed with its country code but no plus (971501234567).
+        var digits = WhatsAppPhone.ToApiDigits(raw);
+        return digits.Length is >= 11 and <= 15 && digits[0] != '0' && !digits.StartsWith(country, StringComparison.Ordinal)
+            ? "+" + digits
+            : null;
+    }
+
+    private async Task<string?> ResolvePhoneAsync(ChannelSendRequest request, CancellationToken cancellationToken)
+    {
+        if (!string.IsNullOrWhiteSpace(request.Phone))
+            return request.Phone.Trim();
+
+        if (request.UserId is not int uid || request.TenantId is not int tenantId)
+            return null;
+
+        using var connection = dbFactory.CreateConnection();
+        return await connection.ExecuteScalarAsync<string?>(new CommandDefinition(
+            "SELECT Phone FROM Users WHERE Id = @Id AND IsDeleted = 0 AND TenantId = @TenantId",
+            new { Id = uid, TenantId = tenantId },
+            cancellationToken: cancellationToken));
+    }
+
+    private static ChannelSendResult NotRetryable(string reason) =>
+        new(false, "Failed", reason, Permanent: true);
+
+    private static ChannelSendResult ToSendResult(WhatsAppCloudApiResult result) => result.Success
+        ? new ChannelSendResult(true, "Sent", result.MetaMessageId)
+        : new ChannelSendResult(false, "Failed", result.ErrorMessage, Permanent: result.ErrorKind is
+            WhatsAppCloudErrorKind.InvalidConfiguration or WhatsAppCloudErrorKind.InvalidToken
+            or WhatsAppCloudErrorKind.InvalidPhoneNumberId or WhatsAppCloudErrorKind.InvalidRecipient
+            or WhatsAppCloudErrorKind.TemplateError);
 }

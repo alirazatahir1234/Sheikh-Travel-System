@@ -39,7 +39,9 @@ public record ChannelSendRequest(
     // 4+ = critical. The SMS sender never caps these and asks the gateway to send them first.
     int? Priority = null);
 
-public record ChannelSendResult(bool Success, string Status, string? Response, string? Provider = null);
+/// <param name="Permanent">A failure that sending again cannot fix (wrong number, rejected credentials), so it is not retried.</param>
+public record ChannelSendResult(
+    bool Success, string Status, string? Response, string? Provider = null, bool Permanent = false);
 
 public interface INotificationChannelSender
 {

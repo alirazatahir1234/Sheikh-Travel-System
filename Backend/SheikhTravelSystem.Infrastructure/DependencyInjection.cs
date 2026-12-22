@@ -334,6 +334,8 @@ public static class DependencyInjection
         services.AddHttpClient("FcmHttpV1");
         services.AddHostedService<NotificationDispatchHostedService>();
         services.AddHostedService<NotificationRetentionHostedService>();
+        services.AddScoped<SheikhTravelSystem.Infrastructure.Services.Notifications.NotificationFailureDigestSender>();
+        services.AddHostedService<SheikhTravelSystem.Infrastructure.Services.Notifications.NotificationFailureDigestHostedService>();
 
         // SheikhGo AI Platform
         services.AddScoped<INotificationDecisionEngine, SheikhTravelSystem.Infrastructure.Services.Ai.NotificationDecisionEngine>();

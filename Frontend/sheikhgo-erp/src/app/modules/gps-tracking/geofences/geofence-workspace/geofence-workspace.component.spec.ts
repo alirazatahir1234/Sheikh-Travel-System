@@ -9,7 +9,8 @@ import {
   isUnassigned,
   kpiCards,
   matchesFilter,
-  matchesSearch
+  matchesSearch,
+  watchesNobody
 } from './geofence-workspace.component';
 import { GeofenceWorkspaceService } from '../geofence-workspace.service';
 import { GeofenceGroup, GeofenceListItem, GeofenceSummary } from '../geofence.models';
@@ -79,6 +80,14 @@ describe('geofences main screen helpers', () => {
     expect(isUnassigned(FENCES[4])).toBeFalse(); // drivers count as assigned
     expect(FENCES.filter(f => matchesSearch(f, 'sialkot')).map(f => f.id)).toEqual([1]);
     expect(FENCES.filter(f => matchesSearch(f, 'DEPOTS')).map(f => f.id)).toEqual([1, 2]);
+  });
+
+  it('warns only about geofences that are on and cover nobody', () => {
+    expect(watchesNobody(fence({ vehiclesCovered: 0 }))).toBeTrue();
+    expect(watchesNobody(fence({ vehiclesCovered: 0, isActive: false }))).toBeFalse();
+    expect(watchesNobody(fence({ vehiclesCovered: 0, appliesToAll: true }))).toBeFalse();
+    expect(watchesNobody(fence({ vehiclesCovered: 0, driversAssigned: 2 }))).toBeFalse();
+    expect(watchesNobody(fence({ vehiclesCovered: 3 }))).toBeFalse();
   });
 
   it('groups the list in the groups’ order, with ungrouped geofences last', () => {
