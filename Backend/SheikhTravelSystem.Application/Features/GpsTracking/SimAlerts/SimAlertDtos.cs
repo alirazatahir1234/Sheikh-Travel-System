@@ -210,6 +210,21 @@ public sealed record TrackerProvisionAllResultDto(
     // Trackers not sent to (not linked to Traccar), with the reason.
     IReadOnlyList<string> Skipped);
 
+public sealed record TrackerAuthorizedNumbersClearResultDto(
+    int VehicleId,
+    int DevicesAttempted,
+    int DevicesClearedViaGprs,
+    int ContactsMarkedUnsynced,
+    IReadOnlyList<TrackerAuthorizedNumbersClearOutcomeDto> Devices);
+
+public sealed record TrackerAuthorizedNumbersClearOutcomeDto(
+    int GpsDeviceId,
+    string DeviceName,
+    bool TraccarConnected,
+    bool SosClearSent,
+    bool CenterClearSent,
+    string? Error);
+
 public sealed record TrackerProvisionCommandOutcomeDto(
     string Purpose,
     string EventType,

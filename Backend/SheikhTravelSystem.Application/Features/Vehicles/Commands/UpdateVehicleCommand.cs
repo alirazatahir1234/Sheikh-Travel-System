@@ -1,9 +1,11 @@
 using FluentValidation;
 using MediatR;
+using Microsoft.Extensions.Logging;
 using SheikhTravelSystem.Application.Common;
 using SheikhTravelSystem.Application.Common.Exceptions;
 using SheikhTravelSystem.Application.Common.Interfaces;
 using SheikhTravelSystem.Application.Common.Interfaces.Repositories;
+using SheikhTravelSystem.Application.Features.GpsTracking.SimAlerts;
 using SheikhTravelSystem.Application.Features.Vehicles.DTOs;
 using SheikhTravelSystem.Domain.Enums;
 using static SheikhTravelSystem.Application.Features.Vehicles.VehicleDescriptiveTextRules;
@@ -60,7 +62,11 @@ public class UpdateVehicleCommandValidator : AbstractValidator<UpdateVehicleComm
 public class UpdateVehicleCommandHandler(
     IVehicleRepository vehicleRepository,
     IUserRepository userRepository,
-    IPlatformScope platformScope)
+    IPlatformScope platformScope,
+    IGpsSimAlertService simAlertService,
+    ICurrentUserService currentUser,
+    IAuditService audit,
+    ILogger<UpdateVehicleCommandHandler> logger)
     : IRequestHandler<UpdateVehicleCommand, ApiResponse<bool>>
 {
     public async Task<ApiResponse<bool>> Handle(UpdateVehicleCommand request, CancellationToken cancellationToken)
@@ -83,9 +89,37 @@ public class UpdateVehicleCommandHandler(
         await userRepository.EnsureOrgBelongsToTenantAsync(
             targetTenantId, dto.BranchId, dto.DepartmentId, cancellationToken);
 
+        // Tenant transfer: clear tracker SOS/CENTER slots in the OLD tenant before
+        // the vehicle moves, so the old owner's numbers stop receiving firmware SMS
+        // from this vehicle. Non-blocking — a Traccar outage must not block the move.
+        if (targetTenantId != currentTenantId.Value)
+            await ClearOldTenantTrackersAsync(request.Id, currentTenantId.Value, targetTenantId, cancellationToken);
+
         await vehicleRepository.PersistVehicleAsync(
             request.Id, currentTenantId.Value, targetTenantId, dto, cancellationToken);
         return ApiResponse<bool>.SuccessResponse(true, "Vehicle updated successfully.");
+    }
+
+    private async Task ClearOldTenantTrackersAsync(
+        int vehicleId, int oldTenantId, int newTenantId, CancellationToken ct)
+    {
+        try
+        {
+            var result = await simAlertService.ClearDeviceAuthorizedNumbersAsync(
+                oldTenantId, vehicleId, currentUser.UserId, ct);
+            await audit.LogAsync(
+                $"ClearedTrackerAuthorizedNumbers:old={oldTenantId},new={newTenantId},devices={result.DevicesAttempted},clearedGprs={result.DevicesClearedViaGprs},unsynced={result.ContactsMarkedUnsynced}",
+                "Vehicle",
+                vehicleId,
+                ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(
+                ex,
+                "Clear authorized numbers failed for Vehicle {VehicleId} moving from tenant {OldTenantId} to {NewTenantId}",
+                vehicleId, oldTenantId, newTenantId);
+        }
     }
 
     private int ResolveTargetTenantId(int currentTenantId, int? companyId)

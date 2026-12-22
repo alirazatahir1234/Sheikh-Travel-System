@@ -953,6 +953,94 @@ public sealed class GpsSimAlertService(
             Skipped: skipped);
     }
 
+    public async Task<TrackerAuthorizedNumbersClearResultDto> ClearDeviceAuthorizedNumbersAsync(
+        int oldTenantId, int vehicleId, int? userId, CancellationToken ct = default)
+    {
+        using var conn = dbFactory.CreateConnection();
+
+        // Only devices still in the OLD tenant — the handler calls this BEFORE flipping
+        // the vehicle to the new tenant/company. Devices with no Traccar link are listed
+        // in the result so the caller can write an audit line, but no command is sent.
+        var devices = (await conn.QueryAsync<(int Id, string Name, int? TraccarDeviceId)>(
+            new CommandDefinition("""
+                SELECT d.Id, d.Name, d.TraccarDeviceId
+                FROM dbo.GpsDevices d
+                WHERE d.TenantId = @TenantId AND d.VehicleId = @VehicleId AND d.IsDeleted = 0
+                ORDER BY d.Id;
+                """,
+                new { TenantId = oldTenantId, VehicleId = vehicleId },
+                cancellationToken: ct))).ToList();
+
+        var outcomes = new List<TrackerAuthorizedNumbersClearOutcomeDto>(devices.Count);
+        var clearedCount = 0;
+
+        foreach (var d in devices)
+        {
+            if (d.TraccarDeviceId is not > 0)
+            {
+                outcomes.Add(new TrackerAuthorizedNumbersClearOutcomeDto(
+                    d.Id, d.Name, TraccarConnected: false,
+                    SosClearSent: false, CenterClearSent: false,
+                    Error: "Device not linked to Traccar; clear via direct SMS."));
+                continue;
+            }
+
+            var sosOk = false;
+            var centerOk = false;
+            string? error = null;
+            try
+            {
+                var sos = await transportRouter.SendAsync(new GpsTransportSendRequest(
+                    Transport: "Traccar",
+                    TraccarDeviceId: d.TraccarDeviceId,
+                    TraccarType: "custom",
+                    Payload: "SOS,D,1,2,3#",
+                    Attributes: null,
+                    SmsPhone: null), ct);
+                sosOk = sos.Success;
+                if (!sos.Success) error = sos.Error;
+
+                var ctr = await transportRouter.SendAsync(new GpsTransportSendRequest(
+                    Transport: "Traccar",
+                    TraccarDeviceId: d.TraccarDeviceId,
+                    TraccarType: "custom",
+                    Payload: "CENTER,D#",
+                    Attributes: null,
+                    SmsPhone: null), ct);
+                centerOk = ctr.Success;
+                if (!ctr.Success) error = ctr.Error ?? error;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning(ex, "Clear authorized numbers failed for GpsDevice {GpsDeviceId}", d.Id);
+                error = ex.Message;
+            }
+
+            if (sosOk && centerOk) clearedCount++;
+
+            outcomes.Add(new TrackerAuthorizedNumbersClearOutcomeDto(
+                d.Id, d.Name, TraccarConnected: true,
+                SosClearSent: sosOk, CenterClearSent: centerOk,
+                Error: error));
+        }
+
+        var markedUnsynced = await conn.ExecuteAsync(new CommandDefinition("""
+            UPDATE GpsAlerts.CustomerAlertContacts
+            SET IsSyncedToTracker = 0,
+                LastSyncedAt = NULL
+            WHERE TenantId = @TenantId AND VehicleId = @VehicleId;
+            """,
+            new { TenantId = oldTenantId, VehicleId = vehicleId },
+            cancellationToken: ct));
+
+        return new TrackerAuthorizedNumbersClearResultDto(
+            VehicleId: vehicleId,
+            DevicesAttempted: devices.Count,
+            DevicesClearedViaGprs: clearedCount,
+            ContactsMarkedUnsynced: markedUnsynced,
+            Devices: outcomes);
+    }
+
     public async Task<IReadOnlyList<TrackerCommandReplyDto>> GetTrackerCommandRepliesAsync(
         int tenantId, int gpsDeviceId, DateTime? sinceUtc, CancellationToken ct = default)
     {
