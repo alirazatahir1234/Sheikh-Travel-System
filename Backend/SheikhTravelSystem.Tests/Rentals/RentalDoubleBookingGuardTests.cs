@@ -61,7 +61,7 @@ public class RentalDoubleBookingGuardTests
         statements[2].Should().Contain("b.Id = @Id AND b.TenantId = @TenantId AND b.IsDeleted = 0 AND b.Status = @Draft");
         statements[2].Should().Contain("AND NOT EXISTS ( SELECT 1 FROM RentalBookings o WHERE o.TenantId = b.TenantId AND o.VehicleId = b.VehicleId");
         statements[2].Should().Contain("o.Id <> b.Id");
-        statements[2].Should().Contain("o.StartAt < b.EndAt AND o.EndAt > b.StartAt");
+        statements[2].Should().Contain("o.StartAt < b.EndAt AND CASE WHEN").And.Contain("END > b.StartAt");
         db.Executed[2].Parameters["TenantId"].Should().Be(Tenant);
         db.Executed[2].Parameters["Draft"].Should().Be("Draft");
         db.Executed[2].Parameters["Confirmed"].Should().Be("Confirmed");
@@ -127,7 +127,7 @@ public class RentalDoubleBookingGuardTests
         update.Should().Contain("b.Status IN (N'Draft', N'Confirmed')");
         update.Should().Contain("AND NOT EXISTS ( SELECT 1 FROM RentalBookings o WHERE o.TenantId = b.TenantId AND o.VehicleId = b.VehicleId");
         update.Should().Contain("o.Id <> b.Id");
-        update.Should().Contain("o.StartAt < @EndAt AND o.EndAt > @StartAt");
+        update.Should().Contain("o.StartAt < @EndAt AND CASE WHEN").And.Contain("END > @StartAt");
         db.Commits.Should().Be(1);
     }
 

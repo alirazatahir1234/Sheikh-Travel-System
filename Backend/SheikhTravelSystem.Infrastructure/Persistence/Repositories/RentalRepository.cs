@@ -45,6 +45,22 @@ public sealed class RentalRepository(IDbConnectionFactory dbFactory) : IRentalRe
         LEFT JOIN Vehicles v ON v.Id = b.VehicleId AND v.TenantId = b.TenantId AND v.IsDeleted = 0
         """;
 
+    /// <summary>
+    /// SQL for "booking <paramref name="alias"/> occupies its vehicle at some moment of the period
+    /// [<paramref name="start"/>, <paramref name="end"/>)" — the one definition of a conflict, used by the
+    /// availability check, the draft check, confirm and reschedule. Needs the <c>@Blocking</c> parameter.
+    /// A confirmed or picked-up booking occupies its own period; periods that only touch do not conflict.
+    /// A picked-up booking whose end has passed is still out: it occupies the vehicle up to the present
+    /// moment, until its return is recorded. Later periods stay bookable (the hirer may simply be late);
+    /// the handover of the next rental is what waits for the return (see <see cref="MarkPickedUpAsync"/>).
+    /// </summary>
+    private static string Occupies(string alias, string start, string end) => $"""
+        {alias}.Status IN @Blocking
+        AND {alias}.StartAt < {end}
+        AND CASE WHEN {alias}.Status = N'PickedUp' AND {alias}.EndAt < SYSUTCDATETIME()
+                 THEN SYSUTCDATETIME() ELSE {alias}.EndAt END > {start}
+        """;
+
     public async Task<PagedResult<RentalRateDto>> GetRatesPagedAsync(
         int tenantId, int page, int pageSize, int? vehicleId, string? rateType, bool? isActive,
         CancellationToken cancellationToken = default)
@@ -235,13 +251,12 @@ public sealed class RentalRepository(IDbConnectionFactory dbFactory) : IRentalRe
         CancellationToken cancellationToken = default)
     {
         using var connection = dbFactory.CreateConnection();
-        return await connection.ExecuteScalarAsync<int>(new CommandDefinition("""
+        return await connection.ExecuteScalarAsync<int>(new CommandDefinition($"""
             SELECT CASE WHEN EXISTS (
-                SELECT 1 FROM RentalBookings
-                WHERE TenantId = @TenantId AND VehicleId = @VehicleId AND IsDeleted = 0
-                  AND Status IN @Blocking
-                  AND (@ExcludeId IS NULL OR Id <> @ExcludeId)
-                  AND StartAt < @EndAt AND EndAt > @StartAt
+                SELECT 1 FROM RentalBookings o
+                WHERE o.TenantId = @TenantId AND o.VehicleId = @VehicleId AND o.IsDeleted = 0
+                  AND (@ExcludeId IS NULL OR o.Id <> @ExcludeId)
+                  AND {Occupies("o", "@StartAt", "@EndAt")}
             ) THEN 1 ELSE 0 END
             """,
             new
@@ -344,7 +359,7 @@ public sealed class RentalRepository(IDbConnectionFactory dbFactory) : IRentalRe
 
         // One statement decides and writes: the new period is taken only if no other confirmed or
         // picked-up booking of this vehicle overlaps it (back-to-back periods do not overlap).
-        var rows = await connection.ExecuteAsync(new CommandDefinition("""
+        var rows = await connection.ExecuteAsync(new CommandDefinition($"""
             UPDATE b
             SET b.StartAt = @StartAt, b.EndAt = @EndAt,
                 b.PickupLocation = COALESCE(@PickupLocation, b.PickupLocation),
@@ -356,8 +371,8 @@ public sealed class RentalRepository(IDbConnectionFactory dbFactory) : IRentalRe
               AND NOT EXISTS (
                   SELECT 1 FROM RentalBookings o
                   WHERE o.TenantId = b.TenantId AND o.VehicleId = b.VehicleId AND o.IsDeleted = 0
-                    AND o.Id <> b.Id AND o.Status IN @Blocking
-                    AND o.StartAt < @EndAt AND o.EndAt > @StartAt)
+                    AND o.Id <> b.Id
+                    AND {Occupies("o", "@StartAt", "@EndAt")})
             """,
             new
             {
@@ -393,7 +408,7 @@ public sealed class RentalRepository(IDbConnectionFactory dbFactory) : IRentalRe
 
         // One statement decides and writes: the draft becomes Confirmed only if it is still a draft and no
         // other confirmed or picked-up booking of this vehicle overlaps its period.
-        var rows = await connection.ExecuteAsync(new CommandDefinition("""
+        var rows = await connection.ExecuteAsync(new CommandDefinition($"""
             UPDATE b
             SET b.Status = @Confirmed, b.UpdatedAt = SYSUTCDATETIME()
             FROM RentalBookings b
@@ -402,8 +417,8 @@ public sealed class RentalRepository(IDbConnectionFactory dbFactory) : IRentalRe
               AND NOT EXISTS (
                   SELECT 1 FROM RentalBookings o
                   WHERE o.TenantId = b.TenantId AND o.VehicleId = b.VehicleId AND o.IsDeleted = 0
-                    AND o.Id <> b.Id AND o.Status IN @Blocking
-                    AND o.StartAt < b.EndAt AND o.EndAt > b.StartAt)
+                    AND o.Id <> b.Id
+                    AND {Occupies("o", "b.StartAt", "b.EndAt")})
             """,
             new
             {
@@ -484,12 +499,25 @@ public sealed class RentalRepository(IDbConnectionFactory dbFactory) : IRentalRe
         string depositStatus, decimal depositHeld, CancellationToken cancellationToken = default)
     {
         using var connection = dbFactory.CreateConnection();
+        if (connection.State != ConnectionState.Open) connection.Open();
+        using var transaction = connection.BeginTransaction();
+
+        // Same lock as confirm and reschedule: two handovers of one vehicle cannot both pass the check below.
+        if (!await LockVehicleOfBookingAsync(connection, transaction, id, tenantId, cancellationToken))
+            return false;
+
+        // A vehicle is handed over once: not while another rental of it is still picked up (not returned).
         var rows = await connection.ExecuteAsync(new CommandDefinition("""
-            UPDATE RentalBookings
-            SET Status = @Status, PickedUpAt = @PickedUpAt, PickupOdometer = @Odometer,
-                PickupFuelLevel = @FuelLevel, PickupNotes = @Notes,
-                DepositStatus = @DepositStatus, DepositHeld = @DepositHeld, UpdatedAt = SYSUTCDATETIME()
-            WHERE Id = @Id AND TenantId = @TenantId AND IsDeleted = 0 AND Status = N'Confirmed'
+            UPDATE b
+            SET b.Status = @Status, b.PickedUpAt = @PickedUpAt, b.PickupOdometer = @Odometer,
+                b.PickupFuelLevel = @FuelLevel, b.PickupNotes = @Notes,
+                b.DepositStatus = @DepositStatus, b.DepositHeld = @DepositHeld, b.UpdatedAt = SYSUTCDATETIME()
+            FROM RentalBookings b
+            WHERE b.Id = @Id AND b.TenantId = @TenantId AND b.IsDeleted = 0 AND b.Status = N'Confirmed'
+              AND NOT EXISTS (
+                  SELECT 1 FROM RentalBookings o
+                  WHERE o.TenantId = b.TenantId AND o.VehicleId = b.VehicleId AND o.IsDeleted = 0
+                    AND o.Id <> b.Id AND o.Status = @Status)
             """,
             new
             {
@@ -503,8 +531,24 @@ public sealed class RentalRepository(IDbConnectionFactory dbFactory) : IRentalRe
                 DepositStatus = depositStatus,
                 DepositHeld = depositHeld
             },
-            cancellationToken: cancellationToken));
+            transaction, cancellationToken: cancellationToken));
+        transaction.Commit();
         return rows > 0;
+    }
+
+    public async Task<string?> FindUnreturnedRentalNumberAsync(
+        int tenantId, int vehicleId, int exceptBookingId, CancellationToken cancellationToken = default)
+    {
+        using var connection = dbFactory.CreateConnection();
+        return await connection.QueryFirstOrDefaultAsync<string?>(new CommandDefinition("""
+            SELECT RentalNumber FROM RentalBookings
+            WHERE TenantId = @TenantId AND VehicleId = @VehicleId AND IsDeleted = 0
+              AND Status = @PickedUp AND Id <> @ExceptId
+            ORDER BY StartAt
+            OFFSET 0 ROWS FETCH NEXT 1 ROWS ONLY
+            """,
+            new { TenantId = tenantId, VehicleId = vehicleId, RentalBookingStatuses.PickedUp, ExceptId = exceptBookingId },
+            cancellationToken: cancellationToken));
     }
 
     public async Task<bool> MarkReturnedAsync(
@@ -647,13 +691,12 @@ public sealed class RentalRepository(IDbConnectionFactory dbFactory) : IRentalRe
             WHERE Id = @Id AND TenantId = @TenantId AND IsDeleted = 0
             """, new { Id = vehicleId, TenantId = tenantId }, cancellationToken: cancellationToken));
 
-        var conflicts = (await connection.QueryAsync<RentalAvailabilitySlotDto>(new CommandDefinition("""
+        var conflicts = (await connection.QueryAsync<RentalAvailabilitySlotDto>(new CommandDefinition($"""
             SELECT b.Id AS RentalBookingId, b.RentalNumber, b.Status, b.StartAt, b.EndAt, c.FullName AS CustomerName
             FROM RentalBookings b
             LEFT JOIN Customers c ON c.Id = b.CustomerId AND c.TenantId = b.TenantId AND c.IsDeleted = 0
             WHERE b.TenantId = @TenantId AND b.VehicleId = @VehicleId AND b.IsDeleted = 0
-              AND b.Status IN @Blocking
-              AND b.StartAt < @To AND b.EndAt > @From
+              AND {Occupies("b", "@From", "@To")}
             ORDER BY b.StartAt
             """,
             new { TenantId = tenantId, VehicleId = vehicleId, From = from, To = to, Blocking = RentalBookingStatuses.Blocking },

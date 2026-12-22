@@ -73,9 +73,20 @@ public interface IRentalRepository
     /// </summary>
     Task<bool> CancelBookingAsync(int id, int tenantId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Hands a confirmed booking's vehicle over. False when the booking is not confirmed (any more) or the
+    /// vehicle is still out on another rental of this company; the check and the write are one atomic step.
+    /// </summary>
     Task<bool> MarkPickedUpAsync(
         int id, int tenantId, DateTime pickedUpAt, int? odometer, string? fuelLevel, string? notes,
         string depositStatus, decimal depositHeld, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The number of a rental of this company that still has the vehicle (picked up, return not recorded),
+    /// other than <paramref name="exceptBookingId"/>; null when the vehicle is not out.
+    /// </summary>
+    Task<string?> FindUnreturnedRentalNumberAsync(
+        int tenantId, int vehicleId, int exceptBookingId, CancellationToken cancellationToken = default);
 
     Task<bool> MarkReturnedAsync(
         int id, int tenantId, DateTime returnedAt, int? odometer, string? fuelLevel, string? notes,

@@ -261,9 +261,15 @@ public class PickupRentalCommandHandler(IRentalRepository rentalRepository, ITen
         var ok = await rentalRepository.MarkPickedUpAsync(
             request.Id, tenantId, DateTime.UtcNow, request.Payload.Odometer, request.Payload.FuelLevel,
             request.Payload.Notes, depositStatus, depositHeld, cancellationToken);
-        return ok
-            ? ApiResponse<bool>.SuccessResponse(true, "Vehicle picked up.")
-            : ApiResponse<bool>.FailResponse("Pickup failed.");
+        if (ok)
+            return ApiResponse<bool>.SuccessResponse(true, "Vehicle picked up.");
+
+        // The write refuses a second handover of a vehicle that is still out; say which rental holds it.
+        var stillOut = await rentalRepository.FindUnreturnedRentalNumberAsync(
+            tenantId, booking.VehicleId, booking.Id, cancellationToken);
+        return ApiResponse<bool>.FailResponse(stillOut is null
+            ? "Pickup failed."
+            : $"This vehicle has not been returned from rental {stillOut}. Record that return first.");
     }
 }
 
