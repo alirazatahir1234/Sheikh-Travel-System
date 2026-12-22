@@ -55,54 +55,63 @@ export function isDescriptiveText(value: string): boolean {
 }
 
 /** Free text: a size, and no < > or control characters (the API refuses them; screens still encode on output). */
-function textProblem(label: string, value: string | null | undefined, max: number): string | null {
+function textProblem(label: string, value: string | null | undefined, max: number, checkChars = true): string | null {
   const v = value?.trim() ?? '';
   if (v.length > max) return `${label} must be ${max} characters or fewer.`;
-  if (MARKUP_OR_CONTROL.test(v)) return `${label} cannot contain < or > or control characters.`;
+  if (checkChars && MARKUP_OR_CONTROL.test(v)) return `${label} cannot contain < or > or control characters.`;
   return null;
 }
 
 /** The plate: required, sized as typed, and checked as it is stored (the API turns runs of spaces into one hyphen). */
-function plateProblem(value: string | null | undefined): string | null {
+function plateProblem(value: string | null | undefined, checkChars = true): string | null {
   const v = value?.trim() ?? '';
   if (!v) return 'Registration / plate is required.';
   if (v.length > VEHICLE_LIMITS.plate) return `Registration / plate must be ${VEHICLE_LIMITS.plate} characters or fewer.`;
-  return textProblem('Registration / plate', normalizePlateNumber(v), VEHICLE_LIMITS.plate);
+  return textProblem('Registration / plate', normalizePlateNumber(v), VEHICLE_LIMITS.plate, checkChars);
 }
 
 /** VIN, chassis and engine numbers: no fixed length (older vehicles have no 17-character VIN), a narrow character set. */
-function identityProblem(label: string, value: string | null | undefined, max: number): string | null {
+function identityProblem(label: string, value: string | null | undefined, max: number, checkChars = true): string | null {
   const v = value?.trim() ?? '';
   if (v.length > max) return `${label} must be ${max} characters or fewer.`;
-  if (!IDENTITY_NUMBER.test(v)) return `${label} can only contain letters, digits, spaces and - / .`;
+  if (checkChars && !IDENTITY_NUMBER.test(v)) return `${label} can only contain letters, digits, spaces and - / .`;
   return null;
 }
 
-/** What is wrong with each field; empty when the form can be saved. Mirrors the API's validators. */
-export function vehicleFieldErrors(m: CreateVehicleData, opts: { edit: boolean; maxYear: number }): VehicleFieldErrors {
+/**
+ * What is wrong with each field; empty when the form can be saved. Mirrors the API's validators.
+ * `stored` is the vehicle as the edit form loaded it: like the API, the character rules (and the odometer floor)
+ * only check a value the user changed, so a vehicle saved before those rules (an imported chassis number with '#',
+ * a model with a pasted line break) can still be edited without retyping it. The sizes always apply.
+ */
+export function vehicleFieldErrors(m: CreateVehicleData, opts: { edit: boolean; maxYear: number; stored?: CreateVehicleData | null }): VehicleFieldErrors {
   const e: VehicleFieldErrors = {};
   const put = (field: VehicleField, problem: string | null | false | undefined) => { if (problem && !e[field]) e[field] = problem; };
   const whole = (n: number) => Number.isInteger(Number(n));
+  const s = opts.stored;
+  // The form sends the value trimmed; the API lets the stored value, as it is or trimmed, through.
+  const changed = (value: string | null | undefined, before: string | null | undefined) => !s || (value ?? '').trim() !== (before ?? '').trim();
   // A new tracker is typed only when none is linked and none was picked from GPS → Devices.
   const typesTracker = !m.trackerLinked && !m.existingDeviceId;
   // The API takes a vehicle without a tracker as a draft, and only a draft may leave seats and fuel average empty.
   const complete = opts.edit || !!m.existingDeviceId || (typesTracker && !!m.imei?.trim());
 
-  put('plate', plateProblem(m.registrationNo));
-  put('vname', textProblem('Vehicle name', m.name, VEHICLE_LIMITS.name) ?? (!isDescriptiveText(m.name ?? '') && 'Vehicle name must be words, not numbers only.'));
-  put('code', textProblem('Vehicle code', m.vehicleCode, VEHICLE_LIMITS.code));
-  put('make', textProblem('Make', m.make, VEHICLE_LIMITS.make) ?? (!isDescriptiveText(m.make ?? '') && 'Make must be a manufacturer name.'));
-  put('model', textProblem('Model', m.model, VEHICLE_LIMITS.model) ?? (!isDescriptiveText(m.model ?? '') && 'Model must be a model name.'));
+  put('plate', plateProblem(m.registrationNo, !s || normalizePlateNumber(m.registrationNo) !== normalizePlateNumber(s.registrationNo)));
+  put('vname', textProblem('Vehicle name', m.name, VEHICLE_LIMITS.name, changed(m.name, s?.name)) ?? (!isDescriptiveText(m.name ?? '') && 'Vehicle name must be words, not numbers only.'));
+  put('code', textProblem('Vehicle code', m.vehicleCode, VEHICLE_LIMITS.code, changed(m.vehicleCode, s?.vehicleCode)));
+  put('make', textProblem('Make', m.make, VEHICLE_LIMITS.make, changed(m.make, s?.make)) ?? (!isDescriptiveText(m.make ?? '') && 'Make must be a manufacturer name.'));
+  put('model', textProblem('Model', m.model, VEHICLE_LIMITS.model, changed(m.model, s?.model)) ?? (!isDescriptiveText(m.model ?? '') && 'Model must be a model name.'));
   put('year', m.year != null && (!whole(m.year) || m.year < MIN_VEHICLE_YEAR || m.year > opts.maxYear) && `Year must be between ${MIN_VEHICLE_YEAR} and ${opts.maxYear}.`);
-  put('color', textProblem('Color', m.color, VEHICLE_LIMITS.color) ?? (!isDescriptiveText(m.color ?? '') && 'Color must be a color name.'));
+  put('color', textProblem('Color', m.color, VEHICLE_LIMITS.color, changed(m.color, s?.color)) ?? (!isDescriptiveText(m.color ?? '') && 'Color must be a color name.'));
   if (!opts.edit) put('fuel', !m.fuelType && 'Pick a fuel type.');
   put('seats', m.seats != null
     ? (!whole(m.seats) || m.seats < 1 || m.seats > 100) && 'Seats must be a whole number from 1 to 100.'
     : complete && 'Seats is required (1 to 100).');
-  put('vin', identityProblem('VIN', m.vin, VEHICLE_LIMITS.vin));
-  put('chassis', identityProblem('Chassis no.', m.chassisNo, VEHICLE_LIMITS.chassis));
-  put('engine', identityProblem('Engine no.', m.engineNo, VEHICLE_LIMITS.engine));
-  put('odo', m.currentMileage != null && (m.currentMileage < 0 ? 'Odometer cannot be negative.' : m.currentMileage > MAX_ODOMETER_KM && 'Odometer is too large.'));
+  put('vin', identityProblem('VIN', m.vin, VEHICLE_LIMITS.vin, changed(m.vin, s?.vin)));
+  put('chassis', identityProblem('Chassis no.', m.chassisNo, VEHICLE_LIMITS.chassis, changed(m.chassisNo, s?.chassisNo)));
+  put('engine', identityProblem('Engine no.', m.engineNo, VEHICLE_LIMITS.engine, changed(m.engineNo, s?.engineNo)));
+  const odometerKept = !!s && m.currentMileage === s.currentMileage;
+  put('odo', m.currentMileage != null && (m.currentMileage < 0 ? !odometerKept && 'Odometer cannot be negative.' : m.currentMileage > MAX_ODOMETER_KM && 'Odometer is too large.'));
   put('avg', m.fuelAverage != null
     ? (m.fuelAverage < 0 ? 'Fuel average cannot be negative.' : complete && m.fuelAverage === 0 && 'Fuel average must be more than 0.')
     : complete && 'Fuel average is required (km per litre).');
@@ -286,6 +295,8 @@ export class VehicleFormDrawerComponent implements OnInit {
     registrationNo: '', fuelType: 'Petrol', deviceModel: TRACKER_CATALOG[0].label, serviceIntervalKm: 10000,
     vehicleType: null, branchId: null, fleetGroupId: null, purchaseCurrencyCode: null, existingDeviceId: null,
   };
+  /** The vehicle as it was loaded for editing: a value still equal to it is not re-checked for characters. */
+  private stored: CreateVehicleData | null = null;
 
   ngOnInit(): void {
     this.api.formChoices().subscribe((c) => this.choices.set(c));
@@ -296,6 +307,7 @@ export class VehicleFormDrawerComponent implements OnInit {
       this.loading.set(true);
       this.api.vehicleForm(e.live.id).subscribe({
         next: (f) => {
+          this.stored = { ...f };
           this.m = { ...f, fuelType: VEHICLE_FUELS.includes(f.fuelType ?? '') ? f.fuelType : null, deviceModel: f.deviceModel ?? TRACKER_CATALOG[0].label };
           this.currentStatus.set(f.status ?? null); this.loading.set(false);
           if (!f.trackerLinked) this.loadFreeTrackers();
@@ -317,7 +329,7 @@ export class VehicleFormDrawerComponent implements OnInit {
 
   /** Re-reads the rules after an edit; what the API refused last time no longer applies to a changed form. */
   recheck(): void {
-    this.errors.set(vehicleFieldErrors(this.cleaned(), { edit: !!this.edit(), maxYear: this.maxYear }));
+    this.errors.set(vehicleFieldErrors(this.cleaned(), { edit: !!this.edit(), maxYear: this.maxYear, stored: this.stored }));
     if (Object.keys(this.refused()).length) this.refused.set({});
   }
 
@@ -355,7 +367,7 @@ export class VehicleFormDrawerComponent implements OnInit {
     if (this.saving() || this.loading()) return;
     const e = this.edit();
     const clean = this.cleaned();
-    const errors = vehicleFieldErrors(clean, { edit: !!e, maxYear: this.maxYear });
+    const errors = vehicleFieldErrors(clean, { edit: !!e, maxYear: this.maxYear, stored: this.stored });
     this.tried.set(true);
     this.errors.set(errors);
     this.refused.set({});

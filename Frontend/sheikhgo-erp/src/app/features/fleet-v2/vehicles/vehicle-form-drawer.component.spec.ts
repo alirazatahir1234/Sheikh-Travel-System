@@ -205,6 +205,23 @@ describe('VehicleFormDrawerComponent (the fields the old vehicle form had)', () 
     expect(message(f, 'plate')).withContext('the refusal was about the old value').toBeNull();
   });
 
+  it('saves a vehicle whose stored values predate the character rules, and still refuses a new odd value', async () => {
+    api.vehicleForm.and.returnValue(of({ ...STORED, chassisNo: 'NZE141_123#45' }));
+    api.updateVehicle.and.returnValue(of(undefined));
+    const f = await open({ live: { id: 42, plate: 'LEB-8825' } } as Partial<VehicleDetail>);
+
+    f.componentInstance.m.fuelAverage = 12.5;
+    f.componentInstance.save();
+    expect(api.updateVehicle).toHaveBeenCalledWith(42, jasmine.objectContaining({ chassisNo: 'NZE141_123#45', fuelAverage: 12.5 }));
+
+    api.updateVehicle.calls.reset();
+    await type(f, 'chassis', 'NZE141_123#46');
+    f.componentInstance.save();
+    f.detectChanges();
+    expect(api.updateVehicle).not.toHaveBeenCalled();
+    expect(message(f, 'chassis')).toBe('Chassis no. can only contain letters, digits, spaces and - / .');
+  });
+
   it('reads which field a refused save is about', () => {
     expect(conflictField("Registration 'LEA-9' is already in use.")).toBe('plate');
     expect(conflictField('Vehicle already registered with this engine number.')).toBe('engine');
@@ -217,7 +234,7 @@ describe('VehicleFormDrawerComponent (the fields the old vehicle form had)', () 
   describe('field rules (the same as the API)', () => {
     const opts = { edit: false, maxYear: 2027 };
     const ok: CreateVehicleData = { registrationNo: 'QA-1', fuelType: 'Petrol' };
-    const errors = (patch: Partial<CreateVehicleData>, o = opts) => vehicleFieldErrors({ ...ok, ...patch }, o);
+    const errors = (patch: Partial<CreateVehicleData>, o: Parameters<typeof vehicleFieldErrors>[1] = opts) => vehicleFieldErrors({ ...ok, ...patch }, o);
 
     it('accepts an ordinary vehicle', () => {
       expect(errors({ name: 'Staff van', make: 'Toyota', model: 'Hiace 2.7', color: 'White', year: 2019, seats: 14, vin: 'JTFSX23P000012345',
@@ -282,6 +299,19 @@ describe('VehicleFormDrawerComponent (the fields the old vehicle form had)', () 
       expect(Object.keys(errors({ imei: '356000000000009' }))).toEqual(['seats', 'avg']);
       expect(Object.keys(errors({}, { edit: true, maxYear: 2027 }))).toEqual(['seats', 'avg']);
       expect(errors({ seats: 4, fuelAverage: 0 }, { edit: true, maxYear: 2027 }).avg).toBe('Fuel average must be more than 0.');
+    });
+
+    it('on edit, checks the characters of a changed value only, as the API does', () => {
+      const stored: CreateVehicleData = { ...ok, registrationNo: 'BWY<217>', model: 'Corolla\nAltis', chassisNo: 'NZE141_123#45', currentMileage: -5, seats: 4, fuelAverage: 10 };
+      const edit = { edit: true, maxYear: 2027, stored };
+
+      expect(errors({ ...stored }, edit)).withContext('sent back as loaded').toEqual({});
+      expect(errors({ ...stored, model: ' Corolla\nAltis ' }, edit)).withContext('the form trims it before sending').toEqual({});
+      const changed = errors({ ...stored, registrationNo: 'BWY<218>', model: '<b>Hino</b>', chassisNo: 'CH*1', currentMileage: -6 }, edit);
+      expect(Object.keys(changed)).toEqual(['plate', 'model', 'chassis', 'odo']);
+      // the sizes are the columns: they hold for a stored value too
+      const long = 'A'.repeat(VEHICLE_LIMITS.make + 1);
+      expect(errors({ ...stored, make: long }, { ...edit, stored: { ...stored, make: long } }).make).toBe('Make must be 100 characters or fewer.');
     });
 
     it('wants words in name, make, model and color, as the API does', () => {

@@ -1,5 +1,9 @@
 using FluentAssertions;
 using FluentValidation.Results;
+using Moq;
+using SheikhTravelSystem.Application.Common.Exceptions;
+using SheikhTravelSystem.Application.Common.Interfaces;
+using SheikhTravelSystem.Application.Common.Interfaces.Repositories;
 using SheikhTravelSystem.Application.Features.GpsTracking.Trackers;
 using SheikhTravelSystem.Application.Features.GpsTracking.Trackers.Commands;
 using SheikhTravelSystem.Application.Features.Vehicles;
@@ -75,11 +79,29 @@ public class VehicleFieldRulesValidatorTests
         _ => throw new ArgumentOutOfRangeException(nameof(field), field, null)
     };
 
+    private static readonly UpdateVehicleChangedValueValidator ChangedValueValidator = new();
+
+    /// <summary>The row as the database holds it, with the values of <paramref name="v"/>.</summary>
+    internal static VehicleDto RowOf(UpdateVehicleDto v) => new(
+        Id: 7, Name: v.Name, RegistrationNumber: v.RegistrationNumber, VehicleCode: v.VehicleCode, VIN: v.VIN,
+        Make: v.Make, Model: v.Model, Year: v.Year, Color: v.Color, VehicleType: v.VehicleType,
+        SeatingCapacity: v.SeatingCapacity, FuelAverage: v.FuelAverage, FuelType: v.FuelType,
+        EngineNo: v.EngineNo, ChassisNo: v.ChassisNo, CurrentMileage: v.CurrentMileage,
+        InsuranceExpiryDate: v.InsuranceExpiryDate, GpsDeviceId: null, PurchaseDate: v.PurchaseDate,
+        PurchasePrice: v.PurchasePrice, PurchaseCurrencyCode: v.PurchaseCurrencyCode, BranchId: v.BranchId,
+        DepartmentId: v.DepartmentId, Status: v.Status, IsActive: true, CreatedAt: DateTime.UtcNow, UpdatedAt: null);
+
     private static ValidationResult Create(string field, string? value, bool draft = false)
         => CreateValidator.Validate(new CreateVehicleCommand(WithField(NewVehicle(), field, value), draft));
 
+    /// <summary>An update as the API checks it: the request's own rules, then the rules on what it changes in the row.</summary>
+    private static ValidationResult Update(UpdateVehicleDto vehicle, VehicleDto? stored)
+        => new(UpdateValidator.Validate(new UpdateVehicleCommand(7, vehicle)).Errors
+            .Concat(ChangedValueValidator.Validate(new UpdateVehicleChange(vehicle, stored)).Errors));
+
+    /// <summary>An update that changes one field of the stored vehicle to <paramref name="value"/>.</summary>
     private static ValidationResult Update(string field, string? value)
-        => UpdateValidator.Validate(new UpdateVehicleCommand(7, WithField(StoredVehicle(), field, value)));
+        => Update(WithField(StoredVehicle(), field, value), RowOf(StoredVehicle()));
 
     private static bool Refuses(ValidationResult result, string field)
         => result.Errors.Any(e => e.PropertyName == "Vehicle." + field);
@@ -284,13 +306,145 @@ public class VehicleFieldRulesValidatorTests
     {
         var create = CreateValidator.Validate(new CreateVehicleCommand(NewVehicle() with { CurrentMileage = (decimal)km }));
         var draft = CreateValidator.Validate(new CreateVehicleCommand(NewVehicle() with { CurrentMileage = (decimal)km }, SaveAsDraft: true));
-        var update = UpdateValidator.Validate(new UpdateVehicleCommand(7, StoredVehicle() with { CurrentMileage = (decimal)km }));
+        var update = Update(StoredVehicle() with { CurrentMileage = (decimal)km }, RowOf(StoredVehicle()));
 
         create.IsValid.Should().Be(accepted);
         draft.IsValid.Should().Be(accepted);
         update.IsValid.Should().Be(accepted);
         if (!accepted)
             update.Errors.Should().Contain(e => e.ErrorMessage == "Odometer must be between 0 and 9,999,999,999.99 km.");
+    }
+
+    // Review, pass 2: Move to group (FleetApi.moveToGroup) re-sends every stored field of each vehicle through
+    // this update, one vehicle after another, and the Edit form sends back what it loaded. A value saved before
+    // these rules existed must not stop either of them; the same value typed in as a change is still refused.
+    [Theory]
+    [InlineData("ChassisNo", "NZE141_123#45")]
+    [InlineData("VIN", "JTD#0042")]
+    [InlineData("EngineNo", "1NZ_FE*01")]
+    [InlineData("Model", "Corolla\nAltis")]
+    [InlineData("Make", "Toyota\tMotors")]
+    [InlineData("Name", "Coach <01>")]
+    [InlineData("Color", "White\u0000")]
+    [InlineData("VehicleType", "MOTOR\tCAR")]
+    [InlineData("VehicleCode", "<VC-1>")]
+    [InlineData("RegistrationNumber", "BWY<217>")]
+    public void A_stored_value_sent_back_unchanged_is_not_rechecked(string field, string storedValue)
+    {
+        var vehicle = WithField(StoredVehicle(), field, storedValue);
+
+        Update(vehicle, RowOf(vehicle)).IsValid.Should().BeTrue("the row already holds this value");
+        Refuses(Update(vehicle, RowOf(StoredVehicle())), field).Should().BeTrue("as a new value it is refused");
+    }
+
+    [Fact]
+    public void The_Edit_form_trimming_a_stored_value_does_not_make_it_new()
+    {
+        var stored = StoredVehicle() with { Model = " Corolla\nAltis " };
+        var sent = stored with { Model = "Corolla\nAltis" };
+
+        Update(sent, RowOf(stored)).IsValid.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Nothing_can_be_added_to_a_stored_value_as_if_it_were_unchanged()
+    {
+        var stored = StoredVehicle() with { Model = "Corolla" };
+
+        Refuses(Update(stored with { Model = "Corolla\t" }, RowOf(stored)), "Model").Should().BeTrue();
+        Refuses(Update(stored with { Model = "Corolla <b>" }, RowOf(stored)), "Model").Should().BeTrue();
+    }
+
+    [Fact]
+    public void A_stored_odd_value_does_not_let_a_new_odd_value_through_on_another_field()
+    {
+        var stored = StoredVehicle() with { ChassisNo = "NZE141_123#45" };
+        var result = Update(stored with { Model = "<b>Hino</b>" }, RowOf(stored));
+
+        Refuses(result, "Model").Should().BeTrue();
+        Refuses(result, "ChassisNo").Should().BeFalse("the chassis number is the stored one");
+    }
+
+    [Fact]
+    public void A_stored_negative_odometer_can_be_sent_back_but_not_entered()
+    {
+        var stored = StoredVehicle() with { CurrentMileage = -5m };
+
+        Update(stored, RowOf(stored)).IsValid.Should().BeTrue();
+        Update(stored with { CurrentMileage = -6m }, RowOf(stored)).IsValid.Should().BeFalse();
+        Update(StoredVehicle() with { CurrentMileage = -5m }, RowOf(StoredVehicle())).IsValid.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Without_a_stored_row_every_value_is_checked()
+    {
+        var vehicle = StoredVehicle() with { ChassisNo = "NZE141_123#45", CurrentMileage = -1m };
+        var result = Update(vehicle, stored: null);
+
+        Refuses(result, "ChassisNo").Should().BeTrue();
+        Refuses(result, "CurrentMileage").Should().BeTrue();
+    }
+}
+
+/// <summary>
+/// Review, pass 2: the update handler applies the character rules to what the update changes, reading the stored
+/// row only once tenant access is checked (so a refusal cannot be used to probe another company's vehicle).
+/// </summary>
+public class UpdateVehicleStoredValueHandlerTests
+{
+    private static UpdateVehicleDto Imported() => new(
+        Name: "Coach 01", RegistrationNumber: "ABC-1234", Model: "Hiace\nGrand Cabin", Year: 2018,
+        SeatingCapacity: 14, FuelAverage: 9m, FuelType: FuelType.Diesel, CurrentMileage: 120_000m,
+        InsuranceExpiryDate: null, Status: VehicleStatus.Available, ChassisNo: "NZE141_123#45", DepartmentId: 4);
+
+    private static (UpdateVehicleCommandHandler Handler, Mock<IVehicleRepository> Vehicles, Mock<IPlatformScope> Scope) Arrange(UpdateVehicleDto stored)
+    {
+        var vehicles = new Mock<IVehicleRepository>();
+        var scope = new Mock<IPlatformScope>();
+        vehicles.Setup(v => v.GetTenantIdAsync(7, It.IsAny<CancellationToken>())).ReturnsAsync(1);
+        vehicles.Setup(v => v.GetByIdAsync(7, 1, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(VehicleFieldRulesValidatorTests.RowOf(stored));
+        scope.SetupGet(s => s.TenantId).Returns(1);
+        return (new UpdateVehicleCommandHandler(vehicles.Object, new Mock<IUserRepository>().Object, scope.Object), vehicles, scope);
+    }
+
+    [Fact]
+    public async Task Move_to_group_saves_a_vehicle_whose_stored_values_predate_the_rules()
+    {
+        var stored = Imported();
+        var (handler, vehicles, _) = Arrange(stored);
+        var move = new UpdateVehicleCommand(7, stored with { DepartmentId = 9 });
+
+        new UpdateVehicleCommandValidator().Validate(move).IsValid.Should().BeTrue("the request's own rules come first");
+        var result = await handler.Handle(move, CancellationToken.None);
+
+        result.Success.Should().BeTrue();
+        vehicles.Verify(v => v.PersistVehicleAsync(7, 1, 1, It.Is<UpdateVehicleDto>(d => d.DepartmentId == 9), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task A_new_value_with_markup_is_refused_before_anything_is_saved()
+    {
+        var stored = Imported();
+        var (handler, vehicles, _) = Arrange(stored);
+
+        var act = () => handler.Handle(new UpdateVehicleCommand(7, stored with { Model = "<script>alert(1)</script>" }), CancellationToken.None);
+
+        (await act.Should().ThrowAsync<FluentValidation.ValidationException>())
+            .Which.Errors.Should().ContainSingle(e => e.ErrorMessage == "Model cannot contain < or > or control characters.");
+        vehicles.Verify(v => v.PersistVehicleAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<UpdateVehicleDto>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task The_stored_row_is_not_read_for_a_company_the_user_cannot_reach()
+    {
+        var (handler, vehicles, scope) = Arrange(Imported());
+        scope.Setup(s => s.EnsureTenantAccess(1)).Throws(new ForbiddenException("Cross-tenant access is not allowed."));
+
+        var act = () => handler.Handle(new UpdateVehicleCommand(7, Imported() with { Model = "<b>x</b>" }), CancellationToken.None);
+
+        await act.Should().ThrowAsync<ForbiddenException>();
+        vehicles.Verify(v => v.GetByIdAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }
 

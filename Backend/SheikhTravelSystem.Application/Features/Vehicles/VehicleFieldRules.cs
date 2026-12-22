@@ -47,20 +47,46 @@ internal static class VehicleFieldRules
     internal static bool IsPlainPlate(string? value)
         => IsPlainText(PlateNumberNormalizer.Normalize(value));
 
+    /// <summary>
+    /// An update sends back what is stored (Move to group re-sends every field of each vehicle), so the stored value,
+    /// as it is or trimmed (the ERP form trims), is not a new value. Nothing can be added to it this way. Empty is null.
+    /// </summary>
+    internal static bool IsStored(string? value, string? stored)
+    {
+        var sent = value ?? string.Empty;
+        var kept = stored ?? string.Empty;
+        return string.Equals(sent, kept, StringComparison.Ordinal)
+               || string.Equals(sent, kept.Trim(), StringComparison.Ordinal);
+    }
+
+    /// <summary>The plate as both are kept: the handler stores <see cref="PlateNumberNormalizer.Normalize"/>.</summary>
+    internal static bool IsStoredPlate(string? value, string? stored)
+        => IsStored(PlateNumberNormalizer.Normalize(value), PlateNumberNormalizer.Normalize(stored));
+
     internal static string PlainTextMessage(string label)
         => $"{label} cannot contain < or > or control characters.";
 
+    internal static string LengthMessage(string label, int maxLength)
+        => $"{label} must be {maxLength} characters or fewer.";
+
+    internal static string IdentityNumberMessage(string label)
+        => $"{label} can only contain letters, digits, spaces and - / .";
+
     internal const string MileageMessage = "Odometer must be between 0 and 9,999,999,999.99 km.";
+
+    internal static IRuleBuilderOptions<T, string?> VehicleLength<T>(
+        this IRuleBuilder<T, string?> rule, string label, int maxLength)
+        => rule.MaximumLength(maxLength).WithMessage(LengthMessage(label, maxLength));
 
     internal static IRuleBuilderOptions<T, string?> VehicleText<T>(
         this IRuleBuilder<T, string?> rule, string label, int maxLength)
         => rule
-            .MaximumLength(maxLength).WithMessage($"{label} must be {maxLength} characters or fewer.")
+            .VehicleLength(label, maxLength)
             .Must(IsPlainText).WithMessage(PlainTextMessage(label));
 
     internal static IRuleBuilderOptions<T, string?> VehicleIdentityNumber<T>(
         this IRuleBuilder<T, string?> rule, string label, int maxLength)
         => rule
-            .MaximumLength(maxLength).WithMessage($"{label} must be {maxLength} characters or fewer.")
-            .Must(IsIdentityNumber).WithMessage($"{label} can only contain letters, digits, spaces and - / .");
+            .VehicleLength(label, maxLength)
+            .Must(IsIdentityNumber).WithMessage(IdentityNumberMessage(label));
 }
