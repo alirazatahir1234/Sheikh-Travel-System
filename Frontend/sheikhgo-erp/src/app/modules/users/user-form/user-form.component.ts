@@ -159,8 +159,7 @@ export class UserFormComponent implements OnInit, OnDestroy {
       avatarUrl: [''],
       requirePasswordChange: [true],
       sendWelcomeEmail: [true],
-      notifyManager: [false],
-      enableMfa: [false]
+      notifyManager: [false]
     });
   }
 
