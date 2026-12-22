@@ -21,7 +21,7 @@
       "destination": "/api/website-demo/erp-walkthrough"
     },
     {
-      "source": "/((?!robots\\.txt|sitemap\\.xml).*)",
+      "source": "/:path((?!robots\\.txt|sitemap\\.xml|api/).*)",
       "destination": "/index.csr"
     }
   ],
