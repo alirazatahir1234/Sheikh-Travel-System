@@ -13,11 +13,11 @@
         <div><label>Driver</label><div>{{ settlement.driverName || settlement.driverId }}</div></div>
         <div><label>Period</label><div>{{ settlement.periodStart | date:'mediumDate' }} – {{ settlement.periodEnd | date:'mediumDate' }}</div></div>
         <div><label>Status</label><div>{{ settlement.status }}</div></div>
-        <div><label>Gross collected</label><div>{{ settlement.grossCollected | number:'1.2-2' }}</div></div>
-        <div><label>Fuel deducted</label><div>{{ settlement.fuelDeducted | number:'1.2-2' }}</div></div>
-        <div><label>Allowance</label><div>{{ settlement.allowanceAmount | number:'1.2-2' }}</div></div>
-        <div><label>Adjustments</label><div>{{ settlement.adjustments | number:'1.2-2' }}</div></div>
-        <div><label>Payable</label><div class="payable">{{ settlement.payable | number:'1.2-2' }}</div></div>
+        <div><label>Gross collected</label><div>{{ settlement.grossCollected | moneyExact }}</div></div>
+        <div><label>Fuel deducted</label><div>{{ settlement.fuelDeducted | moneyExact }}</div></div>
+        <div><label>Allowance</label><div>{{ settlement.allowanceAmount | moneyExact }}</div></div>
+        <div><label>Adjustments</label><div>{{ settlement.adjustments | moneyExact }}</div></div>
+        <div><label>Payable</label><div class="payable">{{ settlement.payable | moneyExact }}</div></div>
         <div *ngIf="settlement.reference"><label>Reference</label><div>{{ settlement.reference }}</div></div>
         <div *ngIf="settlement.paidAt"><label>Paid at</label><div>{{ settlement.paidAt | date:'medium' }}</div></div>
       </div>
@@ -50,7 +50,7 @@
           <tr *ngFor="let line of settlement.lines">
             <td>{{ line.lineType }}</td>
             <td>{{ line.description }}</td>
-            <td>{{ line.amount | number:'1.2-2' }}</td>
+            <td>{{ line.amount | moneyExact }}</td>
           </tr>
         </tbody>
       </table>

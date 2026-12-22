@@ -66,7 +66,7 @@ public class TenantScopingBatch3Tests
         AssertContains(root, "TrackingRepository.cs", "WHERE Id = @VehicleId AND TenantId = @TenantId AND IsDeleted = 0");
         AssertContains(root, "CustomerRepository.cs", "INSERT INTO Customers (TenantId,");
         AssertContains(root, "CustomerRepository.cs", "WHERE Id = @Id AND TenantId = @TenantId AND IsDeleted = 0");
-        AssertContains(root, "CustomerRepository.cs", "WHERE CNIC = @CNIC AND TenantId = @TenantId AND IsDeleted = 0");
+        AssertContains(root, "CustomerRepository.cs", "= @CnicKey AND TenantId = @TenantId AND IsDeleted = 0");
         AssertContains(root, "GpsDeviceRepository.cs", "INSERT INTO GpsDevices (TenantId,");
         AssertContains(root, "GpsDeviceRepository.cs", "TrackerTenantSql.DeviceScopeFilter");
         AssertContains(root, "GpsTrackingRepository.cs", "INSERT INTO Geofences (TenantId,");

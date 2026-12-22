@@ -25,7 +25,20 @@ public class CreateRentalBookingCommandValidator : AbstractValidator<CreateRenta
         RuleFor(x => x.Booking.RateType).Must(RentalRateTypes.IsValid);
         RuleFor(x => x.Booking.EndAt).GreaterThan(x => x.Booking.StartAt)
             .WithMessage("End must be after start.");
-        RuleFor(x => x.Booking.DiscountAmount).GreaterThanOrEqualTo(0).When(x => x.Booking.DiscountAmount.HasValue);
+        RuleFor(x => x.Booking.DiscountAmount).GreaterThanOrEqualTo(0).When(x => x.Booking.DiscountAmount.HasValue)
+            .WithMessage("Discount cannot be negative.");
+        // Optional overrides of the calculated price and of the rate's deposit: neither may be negative
+        // (a negative deposit would lower the amount due).
+        RuleFor(x => x.Booking.TotalAmount).GreaterThanOrEqualTo(0).When(x => x.Booking.TotalAmount.HasValue)
+            .WithMessage("Total amount cannot be negative.");
+        RuleFor(x => x.Booking.DepositAmount).GreaterThanOrEqualTo(0).When(x => x.Booking.DepositAmount.HasValue)
+            .WithMessage("Deposit cannot be negative.");
+        RuleFor(x => x.Booking.PickupLocation).MaximumLength(RentalFieldLimits.Location)
+            .WithMessage(RentalFieldLimits.TooLong("Pickup location", RentalFieldLimits.Location));
+        RuleFor(x => x.Booking.ReturnLocation).MaximumLength(RentalFieldLimits.Location)
+            .WithMessage(RentalFieldLimits.TooLong("Return location", RentalFieldLimits.Location));
+        RuleFor(x => x.Booking.Notes).MaximumLength(RentalFieldLimits.BookingNotes)
+            .WithMessage(RentalFieldLimits.TooLong("Notes", RentalFieldLimits.BookingNotes));
     }
 }
 
@@ -73,20 +86,22 @@ public class CreateRentalBookingCommandHandler(
         var baseTotal = dto.TotalAmount
             ?? RentalPricing.CalculateTotal(dto.RateType, rateAmount, dto.StartAt, dto.EndAt);
         var discount = Math.Max(0, dto.DiscountAmount ?? 0);
-        var totalAmount = Math.Max(0, baseTotal - discount);
+        // Refused, not clamped: a discount above the charge used to be stored as sent with the total cut to 0.
+        RentalDiscountRule.Ensure(discount, baseTotal, nameof(dto.DiscountAmount));
+        var totalAmount = baseTotal - discount;
 
         var vehicle = await rentalRepository.GetVehicleSnapshotAsync(dto.VehicleId, tenantId, cancellationToken);
         var customerName = await rentalRepository.GetCustomerNameAsync(dto.CustomerId, tenantId, cancellationToken) ?? "Customer";
         var vehicleLabel = $"{vehicle?.Name ?? "Vehicle"} ({vehicle?.RegistrationNumber ?? "-"})";
-        var rentalNumber = await rentalRepository.NextRentalNumberAsync(tenantId, cancellationToken);
-        var agreement = string.IsNullOrWhiteSpace(dto.AgreementText)
-            ? RentalPricing.DefaultAgreementText(rentalNumber, vehicleLabel, customerName)
-            : dto.AgreementText;
-
         var createDto = dto with { RateId = rateId };
+        // The repository assigns the rental number while it inserts (reading the number here and inserting
+        // later let two simultaneous bookings take the same one); the default agreement quotes that number.
         var id = await rentalRepository.CreateBookingAsync(
-            tenantId, createDto, rentalNumber, totalAmount, depositAmount, rateAmount,
-            vehicle?.Model, agreement, currentUser.UserId, cancellationToken);
+            tenantId, createDto, totalAmount, depositAmount, rateAmount, vehicle?.Model,
+            rentalNumber => string.IsNullOrWhiteSpace(dto.AgreementText)
+                ? RentalPricing.DefaultAgreementText(rentalNumber, vehicleLabel, customerName)
+                : dto.AgreementText,
+            currentUser.UserId, cancellationToken);
 
         return ApiResponse<int>.SuccessResponse(id, "Rental booking created.");
     }
@@ -106,6 +121,12 @@ public class UpdateRentalBookingCommandValidator : AbstractValidator<UpdateRenta
     {
         RuleFor(x => x.Id).GreaterThan(0);
         RuleFor(x => x.Booking.EndAt).GreaterThan(x => x.Booking.StartAt);
+        RuleFor(x => x.Booking.PickupLocation).MaximumLength(RentalFieldLimits.Location)
+            .WithMessage(RentalFieldLimits.TooLong("Pickup location", RentalFieldLimits.Location));
+        RuleFor(x => x.Booking.ReturnLocation).MaximumLength(RentalFieldLimits.Location)
+            .WithMessage(RentalFieldLimits.TooLong("Return location", RentalFieldLimits.Location));
+        RuleFor(x => x.Booking.Notes).MaximumLength(RentalFieldLimits.BookingNotes)
+            .WithMessage(RentalFieldLimits.TooLong("Notes", RentalFieldLimits.BookingNotes));
     }
 }
 
@@ -121,15 +142,19 @@ public class UpdateRentalBookingCommandHandler(IRentalRepository rentalRepositor
         if (existing.Status is not (RentalBookingStatuses.Draft or RentalBookingStatuses.Confirmed))
             return ApiResponse<bool>.FailResponse("Only draft or confirmed rentals can be rescheduled.");
 
-        if (await rentalRepository.HasOverlappingBookingAsync(
-                tenantId, existing.VehicleId, request.Booking.StartAt, request.Booking.EndAt, request.Id, cancellationToken))
-            return ApiResponse<bool>.FailResponse("Vehicle is not available for the selected period.");
-
-        var ok = await rentalRepository.UpdateBookingScheduleAsync(
+        // The availability check and the write are one atomic step in the repository: checking here first
+        // and writing afterwards let two concurrent requests both pass.
+        var outcome = await rentalRepository.UpdateBookingScheduleAsync(
             request.Id, tenantId, request.Booking.StartAt, request.Booking.EndAt,
             request.Booking.PickupLocation, request.Booking.ReturnLocation, request.Booking.Notes,
             cancellationToken);
-        return ApiResponse<bool>.SuccessResponse(ok);
+        return outcome switch
+        {
+            RentalWriteOutcome.Done => ApiResponse<bool>.SuccessResponse(true),
+            RentalWriteOutcome.VehicleUnavailable
+                => ApiResponse<bool>.FailResponse("Vehicle is not available for the selected period."),
+            _ => ApiResponse<bool>.FailResponse("Only draft or confirmed rentals can be rescheduled.")
+        };
     }
 }
 
@@ -153,13 +178,16 @@ public class ConfirmRentalBookingCommandHandler(IRentalRepository rentalReposito
         if (booking.Status != RentalBookingStatuses.Draft)
             return ApiResponse<bool>.FailResponse("Only draft rentals can be confirmed.");
 
-        if (await rentalRepository.HasOverlappingBookingAsync(
-                tenantId, booking.VehicleId, booking.StartAt, booking.EndAt, booking.Id, cancellationToken))
-            return ApiResponse<bool>.FailResponse("Vehicle is no longer available for this period.");
-
-        var ok = await rentalRepository.UpdateBookingStatusAsync(
-            request.Id, tenantId, RentalBookingStatuses.Confirmed, cancellationToken);
-        return ApiResponse<bool>.SuccessResponse(ok, "Rental confirmed.");
+        // The availability check and the status change are one atomic step in the repository: two drafts
+        // for the same vehicle and period, confirmed at the same moment, used to both become Confirmed.
+        var outcome = await rentalRepository.ConfirmBookingAsync(request.Id, tenantId, cancellationToken);
+        return outcome switch
+        {
+            RentalWriteOutcome.Done => ApiResponse<bool>.SuccessResponse(true, "Rental confirmed."),
+            RentalWriteOutcome.VehicleUnavailable
+                => ApiResponse<bool>.FailResponse("Vehicle is no longer available for this period."),
+            _ => ApiResponse<bool>.FailResponse("Only draft rentals can be confirmed.")
+        };
     }
 }
 
@@ -186,9 +214,10 @@ public class CancelRentalBookingCommandHandler(IRentalRepository rentalRepositor
         if (booking.Status == RentalBookingStatuses.PickedUp)
             return ApiResponse<bool>.FailResponse("Complete return before cancelling, or keep the rental active.");
 
-        var ok = await rentalRepository.UpdateBookingStatusAsync(
-            request.Id, tenantId, RentalBookingStatuses.Cancelled, cancellationToken);
-        return ApiResponse<bool>.SuccessResponse(ok, "Rental cancelled.");
+        // False when the booking moved on between the read above and this write (picked up, for example).
+        return await rentalRepository.CancelBookingAsync(request.Id, tenantId, cancellationToken)
+            ? ApiResponse<bool>.SuccessResponse(true, "Rental cancelled.")
+            : ApiResponse<bool>.FailResponse("This rental cannot be cancelled.");
     }
 }
 
@@ -198,6 +227,17 @@ public record PickupRentalCommand(int Id, PickupRentalDto Payload)
     public string AuditAction => "Pickup";
     public string AuditEntityName => "RentalBooking";
     public int? AuditEntityId => Id;
+}
+
+public class PickupRentalCommandValidator : AbstractValidator<PickupRentalCommand>
+{
+    public PickupRentalCommandValidator()
+    {
+        RuleFor(x => x.Payload.FuelLevel).MaximumLength(RentalFieldLimits.FuelLevel)
+            .WithMessage(RentalFieldLimits.TooLong("Fuel level", RentalFieldLimits.FuelLevel));
+        RuleFor(x => x.Payload.Notes).MaximumLength(RentalFieldLimits.BookingNotes)
+            .WithMessage(RentalFieldLimits.TooLong("Notes", RentalFieldLimits.BookingNotes));
+    }
 }
 
 public class PickupRentalCommandHandler(IRentalRepository rentalRepository, ITenantContext tenantContext)
@@ -221,9 +261,15 @@ public class PickupRentalCommandHandler(IRentalRepository rentalRepository, ITen
         var ok = await rentalRepository.MarkPickedUpAsync(
             request.Id, tenantId, DateTime.UtcNow, request.Payload.Odometer, request.Payload.FuelLevel,
             request.Payload.Notes, depositStatus, depositHeld, cancellationToken);
-        return ok
-            ? ApiResponse<bool>.SuccessResponse(true, "Vehicle picked up.")
-            : ApiResponse<bool>.FailResponse("Pickup failed.");
+        if (ok)
+            return ApiResponse<bool>.SuccessResponse(true, "Vehicle picked up.");
+
+        // The write refuses a second handover of a vehicle that is still out; say which rental holds it.
+        var stillOut = await rentalRepository.FindUnreturnedRentalNumberAsync(
+            tenantId, booking.VehicleId, booking.Id, cancellationToken);
+        return ApiResponse<bool>.FailResponse(stillOut is null
+            ? "Pickup failed."
+            : $"This vehicle has not been returned from rental {stillOut}. Record that return first.");
     }
 }
 
@@ -241,6 +287,12 @@ public class ReturnRentalCommandValidator : AbstractValidator<ReturnRentalComman
     {
         RuleFor(x => x.Payload.DamageCharges).GreaterThanOrEqualTo(0);
         RuleFor(x => x.Payload.DepositRefund).GreaterThanOrEqualTo(0).When(x => x.Payload.DepositRefund.HasValue);
+        RuleFor(x => x.Payload.FuelLevel).MaximumLength(RentalFieldLimits.FuelLevel)
+            .WithMessage(RentalFieldLimits.TooLong("Fuel level", RentalFieldLimits.FuelLevel));
+        RuleFor(x => x.Payload.Notes).MaximumLength(RentalFieldLimits.BookingNotes)
+            .WithMessage(RentalFieldLimits.TooLong("Notes", RentalFieldLimits.BookingNotes));
+        RuleFor(x => x.Payload.DamageNotes).MaximumLength(RentalFieldLimits.BookingNotes)
+            .WithMessage(RentalFieldLimits.TooLong("Damage notes", RentalFieldLimits.BookingNotes));
     }
 }
 
@@ -367,6 +419,10 @@ public class RecordRentalPaymentCommandValidator : AbstractValidator<RecordRenta
     {
         RuleFor(x => x.Payload.Amount).GreaterThan(0);
         RuleFor(x => x.Payload.PaymentMethod).NotEmpty().MaximumLength(50);
+        RuleFor(x => x.Payload.TransactionReference).MaximumLength(RentalFieldLimits.PaymentReference)
+            .WithMessage(RentalFieldLimits.TooLong("Reference", RentalFieldLimits.PaymentReference));
+        RuleFor(x => x.Payload.Notes).MaximumLength(RentalFieldLimits.PaymentNotes)
+            .WithMessage(RentalFieldLimits.TooLong("Notes", RentalFieldLimits.PaymentNotes));
     }
 }
 

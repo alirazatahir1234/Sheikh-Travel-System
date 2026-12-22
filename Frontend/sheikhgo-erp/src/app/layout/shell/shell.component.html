@@ -123,9 +123,14 @@
                       class="stb-group-header"
                       [attr.aria-expanded]="isGroupExpanded(group.id)"
                       [attr.aria-label]="group.label"
+                      [attr.aria-describedby]="isGroupNotInPlan(group) ? groupLockId(group) : null"
                       (click)="toggleGroup(group, $event)">
                 <mat-icon class="stb-group-icon" aria-hidden="true">{{ group.icon }}</mat-icon>
                 <span class="stb-group-label" [attr.title]="group.label">{{ group.label }}</span>
+                <ng-container *ngIf="isGroupNotInPlan(group)">
+                  <mat-icon class="stb-group-lock" aria-hidden="true" [matTooltip]="notInPlanLabel" matTooltipPosition="right">lock</mat-icon>
+                  <span class="stb-sr-only" [id]="groupLockId(group)">{{ notInPlanLabel }}</span>
+                </ng-container>
                 <mat-icon class="stb-group-chevron" aria-hidden="true">expand_more</mat-icon>
               </button>
 

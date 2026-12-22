@@ -119,6 +119,13 @@
     color: #b91c1c;
     mat-icon { color: #dc2626; }
   }
+
+  /* Stands in for a chart: same height as .chart-wrap so the card does not jump. */
+  &--chart {
+    min-height: 280px;
+    justify-content: center;
+    padding: 24px;
+  }
 }
 
 .full-width { width: 100%; }

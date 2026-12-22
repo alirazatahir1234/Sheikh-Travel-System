@@ -307,6 +307,28 @@
     text-overflow: ellipsis;
   }
 
+  // Module group the selected company's plan does not include (shown to SheikhGo staff only).
+  .stb-group-lock {
+    font-size: 14px;
+    width: 14px;
+    height: 14px;
+    flex: 0 0 auto;
+    opacity: 0.75;
+  }
+
+  // The lock's text for screen readers (aria-describedby target).
+  .stb-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
   .stb-group-chevron {
     font-size: 18px;
     width: 18px;

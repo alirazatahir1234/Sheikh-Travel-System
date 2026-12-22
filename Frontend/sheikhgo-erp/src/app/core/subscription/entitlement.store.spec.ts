@@ -51,6 +51,19 @@ describe('EntitlementStore', () => {
     expect(store.hasModule('CRM')).toBeFalse();
   });
 
+  it('tells platform staff what the selected company really has, which hasModule hides from them', () => {
+    expect(store.companyHasModule('TRAVEL_AGENCY')).withContext('unknown yet').toBeTrue();
+
+    load(entitlements({ isPlatformStaff: true, modules: ['DASHBOARD', 'GPS', 'BILLING'] }));
+    expect(store.hasModule('TRAVEL_AGENCY')).toBeTrue();
+    expect(store.companyHasModule('TRAVEL_AGENCY')).toBeFalse();
+    expect(store.companyHasModule('gps')).toBeTrue();
+
+    load(entitlements({ isPlatformStaff: false, modules: ['DASHBOARD', 'TRAVEL_AGENCY'] }));
+    expect(store.companyHasModule('TRAVEL_AGENCY')).toBeTrue();
+    expect(store.companyHasModule('CARGO_CLEARANCE')).toBeFalse();
+  });
+
   it('is read-only while restricted and blocked while suspended', () => {
     load(entitlements({ status: 'Restricted', accessLevel: 'ReadOnly', readOnly: true }));
     expect(store.readOnly()).toBeTrue();
@@ -65,6 +78,33 @@ describe('EntitlementStore', () => {
     api.getMyEntitlements.and.returnValue(throwError(() => new Error('offline')));
     store.refresh().subscribe();
     expect(store.status()).toBe('PastDue');
+  });
+
+  it('says when a read failed and nothing is known, so a page waiting for it can stop waiting', () => {
+    const offline = () => api.getMyEntitlements.and.returnValue(throwError(() => new Error('offline')));
+    offline();
+    store.refresh().subscribe();
+    expect(store.loaded()).toBeFalse();
+    expect(store.loadFailed()).toBeTrue();
+
+    // A company switch or sign-out forgets it with the entitlement.
+    store.clear();
+    expect(store.loadFailed()).toBeFalse();
+
+    // Reading again: not failed while the answer is on its way.
+    offline();
+    store.refresh().subscribe();
+    api.getMyEntitlements.and.returnValue(NEVER);
+    store.refresh().subscribe();
+    expect(store.loadFailed()).toBeFalse();
+    store.clear();
+
+    // A failed reload that keeps an earlier value is not "nothing known".
+    load(entitlements());
+    offline();
+    store.refresh().subscribe();
+    expect(store.loaded()).toBeTrue();
+    expect(store.loadFailed()).toBeFalse();
   });
 
   it('loads once for callers that only need it to be there', () => {

@@ -10,6 +10,7 @@ import { AuthService } from '../../../../core/services/auth.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { SmartAlertService } from '../../../../core/services/smart-alert.service';
 import { GpsTrackingService } from '../../../../core/services/gps-tracking.service';
+import { TenantConfigService } from '../../../../core/services/tenant-config.service';
 
 /**
  * Regression: the dashboard sometimes stayed on its loading skeleton after all its data
@@ -35,6 +36,7 @@ describe('DashboardContainerComponent', () => {
         { provide: NotificationService, useValue: { unreadCount: of(0) } },
         { provide: SmartAlertService, useValue: {} },
         { provide: GpsTrackingService, useValue: {} },
+        { provide: TenantConfigService, useValue: {} },
         { provide: Router, useValue: {} }
       ]
     });

@@ -49,6 +49,15 @@ export interface TenantPurgePreview {
 export const TENANT_SWITCHED_OFF_MESSAGE =
   'This company has been switched off by SheikhGo. Contact SheikhGo support to switch it back on.';
 
+/**
+ * What "Switched off" means for a company (Tenants.IsActive = 0, wire status `Deactivated`), in
+ * the words of the Companies screen's switch-off dialog. On the API: its users are refused at
+ * sign-in (SubscriptionLoginGate) and on every request with 403 `tenant_deactivated`
+ * (TenantSubscriptionAccessMiddleware). SheikhGo staff can still open the company.
+ */
+export const TENANT_SWITCHED_OFF_EXPLANATION =
+  "Its users can't sign in, and every request from them is refused, until it is switched on again.";
+
 export interface Tenant {
   id: number;
   name: string;

@@ -1,9 +1,9 @@
 import { AfterViewInit, Component, ElementRef, NgZone, OnDestroy, OnInit, ViewChild } from '@angular/core';
-import { FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { FormBuilder, FormGroup, ValidatorFn, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Observable, Subject, firstValueFrom } from 'rxjs';
-import { takeUntil } from 'rxjs/operators';
+import { Observable, Subject, firstValueFrom, of } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, map, switchMap, takeUntil } from 'rxjs/operators';
 
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
 import { CustomerService } from '../../../core/services/customer.service';
@@ -29,6 +29,20 @@ import {
   CreateCustomerDto,
   UpdateCustomerDto
 } from '../../../core/models/customer.model';
+import {
+  CUSTOMER_LIMITS,
+  addressTextValidator,
+  customerIdentityNumberValidator,
+  customerPhoneValidator,
+  identityNumberKey,
+  isNumericForeignIdentityNumber,
+  isSameEmail,
+  isSamePhone,
+  normalizeCustomerIdentityNumber,
+  phoneLookupTerm,
+  plainTextValidator,
+  unlessStoredValue
+} from './customer-form.validators';
 
 interface CnicBackendOcrMeta {
   ocrEngine: string;
@@ -63,6 +77,16 @@ export class CustomerFormComponent implements OnInit, AfterViewInit, OnDestroy {
 
   /** Cached list for CNIC duplicate hints after OCR. */
   private customers: Customer[] = [];
+
+  /** Field limits shown in the error messages; the same numbers the API enforces. */
+  readonly limits = CUSTOMER_LIMITS;
+
+  /**
+   * Another customer of this company with the same phone / e-mail. A warning only: a family or
+   * a company legitimately shares one number, so saving is never blocked.
+   */
+  phoneDuplicate: Customer | null = null;
+  emailDuplicate: Customer | null = null;
   private readonly maxUploadBytes = 15 * 1024 * 1024;
 
   cnicUploadBusy = false;
@@ -129,16 +153,70 @@ export class CustomerFormComponent implements OnInit, AfterViewInit, OnDestroy {
     private zone: NgZone
   ) {
     this.form = this.fb.group({
-      fullName: ['', [Validators.required, Validators.maxLength(100)]],
-      fatherOrHusbandName: ['', [Validators.maxLength(200)]],
-      phone: ['', [Validators.required, Validators.maxLength(20)]],
-      email: ['', [Validators.email, Validators.maxLength(120)]],
-      cnic: [''],
-      gender: ['', [Validators.maxLength(20)]],
+      fullName: ['', [Validators.required, Validators.maxLength(CUSTOMER_LIMITS.fullName), this.unlessStored('fullName', plainTextValidator())]],
+      fatherOrHusbandName: ['', [Validators.maxLength(CUSTOMER_LIMITS.fatherOrHusbandName), this.unlessStored('fatherOrHusbandName', plainTextValidator())]],
+      phone: ['', [Validators.required, Validators.maxLength(CUSTOMER_LIMITS.phone), this.unlessStored('phone', customerPhoneValidator())]],
+      email: ['', [Validators.email, Validators.maxLength(CUSTOMER_LIMITS.email)]],
+      cnic: ['', [this.unlessStored('cnic', customerIdentityNumberValidator(), identityNumberKey)]],
+      gender: ['', [Validators.maxLength(CUSTOMER_LIMITS.gender)]],
       dateOfBirth: [''],
-      nationality: ['', [Validators.maxLength(120)]],
-      address: ['']
+      nationality: ['', [Validators.maxLength(CUSTOMER_LIMITS.nationality), this.unlessStored('nationality', plainTextValidator())]],
+      address: ['', [Validators.maxLength(CUSTOMER_LIMITS.address), this.unlessStored('address', addressTextValidator())]]
     });
+    this.watchForDuplicates();
+  }
+
+  /** Values of the customer being edited, as loaded; null on a new customer. */
+  private storedValues: Record<string, string> | null = null;
+
+  private unlessStored(field: string, validator: ValidatorFn, key?: (raw: unknown) => string): ValidatorFn {
+    return unlessStoredValue(validator, () => this.storedValues?.[field], key);
+  }
+
+  /** True when the ID is valid but is a number that is not a 13-digit CNIC (see the hint under the field). */
+  get cnicIsNumericForeignId(): boolean {
+    return isNumericForeignIdentityNumber(this.form.get('cnic')?.value);
+  }
+
+  /**
+   * Looks for another customer with the same phone or e-mail while the user types, through the
+   * existing list search (already limited to the caller's company by the API).
+   */
+  private watchForDuplicates(): void {
+    const phone = this.form.get('phone')!;
+    phone.valueChanges
+      .pipe(
+        map((v) => String(v ?? '').trim()),
+        debounceTime(400),
+        distinctUntilChanged(),
+        switchMap((value) =>
+          this.findDuplicate(phone.valid ? phoneLookupTerm(value) : null, (c) => isSamePhone(c.phone, value))
+        ),
+        takeUntil(this.destroy$)
+      )
+      .subscribe((dup) => (this.phoneDuplicate = dup));
+
+    const email = this.form.get('email')!;
+    email.valueChanges
+      .pipe(
+        map((v) => String(v ?? '').trim()),
+        debounceTime(400),
+        distinctUntilChanged(),
+        switchMap((value) =>
+          this.findDuplicate(email.valid && value ? value : null, (c) => isSameEmail(c.email, value))
+        ),
+        takeUntil(this.destroy$)
+      )
+      .subscribe((dup) => (this.emailDuplicate = dup));
+  }
+
+  private findDuplicate(term: string | null, isSame: (c: Customer) => boolean): Observable<Customer | null> {
+    if (!term) return of(null);
+    return this.customerService.getAll(1, 20, { search: term }).pipe(
+      map((r) => (r.items ?? []).find((c) => c.id !== this.customerId && isSame(c)) ?? null),
+      // A failed lookup must never get in the way of saving: no warning is the safe answer.
+      catchError(() => of(null))
+    );
   }
 
   ngOnInit(): void {
@@ -204,6 +282,7 @@ export class CustomerFormComponent implements OnInit, AfterViewInit, OnDestroy {
 
   private resetFormForCreate(): void {
     this.loadingCustomer = false;
+    this.storedValues = null;
     this.form.reset({
       fullName: '',
       fatherOrHusbandName: '',
@@ -573,7 +652,7 @@ export class CustomerFormComponent implements OnInit, AfterViewInit, OnDestroy {
 
   private applyCustomerToForm(c: Customer | Record<string, unknown>): void {
     const r = c as Record<string, unknown>;
-    this.form.patchValue({
+    const values = {
       fullName: this.readStr(r, 'fullName', 'FullName'),
       fatherOrHusbandName: this.readStrOrEmpty(r, 'fatherOrHusbandName', 'FatherOrHusbandName'),
       phone: this.readStr(r, 'phone', 'Phone'),
@@ -583,7 +662,10 @@ export class CustomerFormComponent implements OnInit, AfterViewInit, OnDestroy {
       dateOfBirth: this.readDateInput(r, 'dateOfBirth', 'DateOfBirth'),
       nationality: this.readStrOrEmpty(r, 'nationality', 'Nationality'),
       address: this.readStrOrEmpty(r, 'address', 'Address')
-    });
+    };
+    // Set before patching, so the format rules already see what was stored (unlessStored).
+    this.storedValues = { ...values };
+    this.form.patchValue(values);
   }
 
   private readDateInput(r: Record<string, unknown>, ...keys: string[]): string {
@@ -625,7 +707,7 @@ export class CustomerFormComponent implements OnInit, AfterViewInit, OnDestroy {
       fullName: f.fullName.trim(),
       phone: f.phone.trim(),
       email: f.email?.trim() ? f.email.trim() : null,
-      cnic: f.cnic?.trim() ? f.cnic.trim() : null,
+      cnic: normalizeCustomerIdentityNumber(f.cnic),
       address: f.address?.trim() ? f.address.trim() : null,
       fatherOrHusbandName: f.fatherOrHusbandName?.trim() ? f.fatherOrHusbandName.trim() : null,
       gender: f.gender?.trim() ? f.gender.trim() : null,

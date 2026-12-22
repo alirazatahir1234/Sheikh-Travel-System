@@ -8,6 +8,7 @@ import { NotificationService } from '../../core/services/notification.service';
 import { SmartAlertService } from '../../core/services/smart-alert.service';
 import { GlobalSearchService, SearchResult } from '../../core/services/global-search.service';
 import { EntitlementStore } from '../../core/subscription/entitlement.store';
+import { NOT_IN_COMPANY_PLAN_LABEL, isNavGroupNotInPlan } from '../../core/subscription/plan-gated-nav';
 import {
   Notification,
   NotificationType,
@@ -536,6 +537,23 @@ export class ShellComponent implements OnInit, OnDestroy {
 
   isGroupActive(group: NavGroup): boolean {
     return group.items.some(item => this.isItemActive(item));
+  }
+
+  readonly notInPlanLabel = NOT_IN_COMPANY_PLAN_LABEL;
+
+  /**
+   * SheikhGo staff see every module of every company. A group the selected company's plan does
+   * not include gets a lock, so it no longer looks like the ones that open. Company users never
+   * get here: the menu the API builds for them leaves such a group out.
+   */
+  isGroupNotInPlan(group: NavGroup): boolean {
+    return this.entitlements.isPlatformStaff()
+      && isNavGroupNotInPlan(group, code => this.entitlements.companyHasModule(code));
+  }
+
+  /** Id of the lock's spoken text, referenced by the group button's aria-describedby. */
+  groupLockId(group: NavGroup): string {
+    return `stb-group-lock-${group.id}`;
   }
 
   navigateToResult(result: SearchResult): void {

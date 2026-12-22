@@ -9,6 +9,7 @@ import { RentalAvailability, RentalBookingListItem } from '../../../core/models/
 import { AuthService } from '../../../core/services/auth.service';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
 import { formatMoney } from '../../../core/subscription/subscription.util';
+import { apiErrorMessage } from '../../../core/utils/api-error.util';
 
 @Component({
   standalone: false,
@@ -29,6 +30,8 @@ export class RentalListComponent implements OnInit {
   vehicles: Array<{ id: number; name?: string; registrationNumber?: string }> = [];
   customers: Array<{ id: number; fullName?: string }> = [];
   quoteText: string | null = null;
+  /** Why no price can be shown: the API's own words (no active rate, discount above the charge, …). */
+  quoteError: string | null = null;
   availabilityResult: RentalAvailability | null = null;
 
   statusOptions = [
@@ -64,7 +67,7 @@ export class RentalListComponent implements OnInit {
         endTime: ['', Validators.required],
         pickupLocation: [''],
         returnLocation: [''],
-        discountAmount: [0],
+        discountAmount: [0, Validators.min(0)],
         notes: ['']
       },
       { validators: (group) => this.rentalPeriodValidator(group) }
@@ -132,6 +135,7 @@ export class RentalListComponent implements OnInit {
     const v = this.createForm.value;
     const start = this.combineDateTime(v.startDate, v.startTime);
     const end = this.combineDateTime(v.endDate, v.endTime);
+    this.quoteError = null;
     if (!v.vehicleId || !start || !end || !v.rateType) {
       this.quoteText = null;
       return;
@@ -140,11 +144,21 @@ export class RentalListComponent implements OnInit {
       this.quoteText = null;
       return;
     }
+    // A negative discount is already flagged under its field; do not ask for a price with it.
+    if (this.createForm.get('discountAmount')?.invalid) {
+      this.quoteText = null;
+      return;
+    }
     this.rentalService.quote(+v.vehicleId, v.rateType, start, end, +v.discountAmount || 0).subscribe({
       next: q => {
+        this.quoteError = null;
         this.quoteText = `${q.billableUnits} × ${formatMoney(q.rateAmount, q.currency)} = ${formatMoney(q.baseCharge, q.currency)} − discount ${formatMoney(q.discountAmount, q.currency)} → ${formatMoney(q.estimatedTotal, q.currency)} (deposit ${formatMoney(q.depositAmount, q.currency)})`;
       },
-      error: () => { this.quoteText = 'No rate found for quotation.'; }
+      // Say what the API said (no active rate, discount above the charge) instead of one fixed guess.
+      error: e => {
+        this.quoteText = null;
+        this.quoteError = apiErrorMessage(e, 'Could not calculate the price for this rental.');
+      }
     });
   }
 
@@ -214,7 +228,7 @@ export class RentalListComponent implements OnInit {
       },
       error: err => {
         this.creating = false;
-        this.toast.error(err?.error?.message || 'Could not create rental');
+        this.toast.error(apiErrorMessage(err, 'Could not create rental'));
       }
     });
   }
@@ -234,6 +248,9 @@ export class RentalListComponent implements OnInit {
     if (!control) return '';
     if (control.hasError('required')) {
       return 'This field is required.';
+    }
+    if (field === 'discountAmount' && control.hasError('min')) {
+      return 'Discount cannot be negative.';
     }
     if ((field === 'endDate' || field === 'endTime') && this.createForm.hasError('dateRange')) {
       return 'End must be after start.';

@@ -1,8 +1,8 @@
 import { Routes } from '@angular/router';
 import { permissionGuard } from '../../core/guards/permission.guard';
-import { CARGO_PERMISSIONS } from './models/cargo-clearance.models';
+import { CARGO_MODULE_CODE, CARGO_PERMISSIONS } from './models/cargo-clearance.models';
 
-export const CARGO_CLEARANCE_ROUTES: Routes = [
+const PAGES: Routes = [
   {
     path: '',
     canActivate: [permissionGuard],
@@ -78,3 +78,12 @@ export const CARGO_CLEARANCE_ROUTES: Routes = [
     title: 'CargoClear ERP - Settings',
   },
 ];
+
+/**
+ * Mounted at /cargo-clearance. Every page names the plan module, so subscriptionAccessGuard opens
+ * the "not in your plan" page instead of a screen whose every API call is refused with 402.
+ */
+export const CARGO_CLEARANCE_ROUTES: Routes = PAGES.map(route => ({
+  ...route,
+  data: { ...route.data, subscriptionModule: CARGO_MODULE_CODE },
+}));
