@@ -1,5 +1,6 @@
 import { BehaviorSubject, of, throwError } from 'rxjs';
 import { TenantSwitcherComponent } from './tenant-switcher.component';
+import { AuthService } from '../../../core/services/auth.service';
 import { PlatformService } from '../../../core/services/platform.service';
 import { TenantContextService } from '../../../core/services/tenant-context.service';
 import { SwitchableTenant } from '../../../core/models/platform.model';
@@ -7,18 +8,23 @@ import { SwitchableTenant } from '../../../core/models/platform.model';
 describe('TenantSwitcherComponent', () => {
   const tenant = { id: 2, name: 'Acme Fleet', slug: 'acme', status: 'Active', isActive: true } as SwitchableTenant;
 
-  function create(getSwitchableTenants: jasmine.Spy) {
+  function create(
+    getSwitchableTenants: jasmine.Spy,
+    options: { currentTenantId?: number | null; permissions?: string[] } = {}
+  ) {
     const platform = { getSwitchableTenants } as unknown as PlatformService;
     const context = {
       canUseSwitcher: true,
       isAllCompanies: false,
-      currentTenantId: null,
+      currentTenantId: options.currentTenantId ?? null,
       currentTenant: null,
       tenantId$: new BehaviorSubject<number | null>(null),
       isAllCompanies$: new BehaviorSubject(false),
-      tenant$: new BehaviorSubject(null)
+      tenant$: new BehaviorSubject(null),
+      setTenantDetails: () => undefined
     } as unknown as TenantContextService;
-    const component = new TenantSwitcherComponent(platform, context);
+    const auth = { hasPermission: (p: string) => (options.permissions ?? []).includes(p) } as unknown as AuthService;
+    const component = new TenantSwitcherComponent(platform, context, auth);
     component.ngOnInit();
     return component;
   }
@@ -54,5 +60,43 @@ describe('TenantSwitcherComponent', () => {
     expect(label('Expired')).toBe('Acme Fleet — Expired');
     expect(label('Active')).toBe('Acme Fleet');
     expect(label('SomethingNew')).toBe('Acme Fleet — SomethingNew');
+  });
+
+  describe('a switched-off company', () => {
+    const off = { id: 5, name: 'Dormant Movers', slug: 'dormant', status: 'Deactivated', isActive: false } as SwitchableTenant;
+    const list = () => jasmine.createSpy().and.returnValue(of([tenant, off]));
+
+    it('explains what "Switched off" means, in the Companies screen\'s words, on the chip', () => {
+      const component = create(list(), { currentTenantId: 5 });
+
+      expect(component.switchedOffTenant?.id).toBe(5);
+      expect(component.statusHint)
+        .toBe("Switched off. Its users can't sign in, and every request from them is refused, until it is switched on again.");
+      expect(component.tooltip).toBe(`Dormant Movers — ${component.statusHint}`);
+    });
+
+    it('links staff who may open the Companies screen to the company\'s page, where it is switched on', () => {
+      expect(create(list(), { currentTenantId: 5, permissions: ['Platform.Tenants.View'] }).switchOnLink)
+        .toEqual(['/platform/tenants', 5]);
+    });
+
+    it('offers no link to staff who only read company data: that page would not open for them', () => {
+      expect(create(list(), { currentTenantId: 5, permissions: ['Platform.Tenants.DataRead'] }).switchOnLink).toBeNull();
+    });
+
+    it('adds nothing to a company that is on, or billing-suspended, or to "All companies"', () => {
+      const active = create(list(), { currentTenantId: 2, permissions: ['Platform.Tenants.View'] });
+      expect(active.statusHint).toBe('');
+      expect(active.tooltip).toBe('Acme Fleet');
+      expect(active.switchOnLink).toBeNull();
+
+      const suspended = { ...off, status: 'Suspended', isActive: true } as SwitchableTenant;
+      const billing = create(jasmine.createSpy().and.returnValue(of([suspended])), { currentTenantId: 5, permissions: ['Platform.Tenants.View'] });
+      expect(billing.statusHint).toBe('');
+      expect(billing.switchOnLink).toBeNull();
+
+      const nothingSelected = create(list(), { permissions: ['Platform.Tenants.View'] });
+      expect(nothingSelected.switchedOffTenant).toBeNull();
+    });
   });
 });

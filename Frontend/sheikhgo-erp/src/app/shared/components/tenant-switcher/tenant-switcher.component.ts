@@ -1,8 +1,9 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { Subject, takeUntil } from 'rxjs';
+import { AuthService } from '../../../core/services/auth.service';
 import { PlatformService } from '../../../core/services/platform.service';
 import { TenantContextService } from '../../../core/services/tenant-context.service';
-import { SwitchableTenant } from '../../../core/models/platform.model';
+import { SwitchableTenant, TENANT_SWITCHED_OFF_EXPLANATION } from '../../../core/models/platform.model';
 import { STATUS_TOKENS } from '../../../core/subscription/subscription.util';
 
 const ALL_VALUE = '__all__';
@@ -13,6 +14,9 @@ const STATUS_LABELS: Record<string, string> = {
   Suspended: STATUS_TOKENS.Suspended.label,
   Expired: STATUS_TOKENS.Expired.label
 };
+
+/** The wire status of a company SheikhGo staff switched off. */
+const SWITCHED_OFF_STATUS = 'Deactivated';
 
 @Component({
   standalone: false,
@@ -31,13 +35,43 @@ export class TenantSwitcherComponent implements OnInit, OnDestroy {
   /** Selected mat-option value: tenant id, ALL_VALUE, or null (unset). */
   selectedValue: number | string | null = null;
   label = 'Pick a company';
+  /** Id of the hidden text that explains the selected company's "Switched off" to screen readers. */
+  readonly statusHintId = 'tenant-switcher-status-hint';
 
   private destroy$ = new Subject<void>();
 
   constructor(
     private platform: PlatformService,
-    private tenantContext: TenantContextService
+    private tenantContext: TenantContextService,
+    private auth: AuthService
   ) {}
+
+  /** The selected company when it is switched off, else null. */
+  get switchedOffTenant(): SwitchableTenant | null {
+    if (typeof this.selectedValue !== 'number') return null;
+    const row = this.tenants.find(t => t.id === this.selectedValue);
+    return row && row.status === SWITCHED_OFF_STATUS ? row : null;
+  }
+
+  /** What "Switched off" means, for the chip's tooltip and its screen-reader description. */
+  get statusHint(): string {
+    return this.switchedOffTenant ? `Switched off. ${TENANT_SWITCHED_OFF_EXPLANATION}` : '';
+  }
+
+  /** The chip's tooltip: the company, and why it is marked when it is switched off. */
+  get tooltip(): string {
+    return this.statusHint ? `${this.label} — ${this.statusHint}` : this.label;
+  }
+
+  /**
+   * The company's page on the Companies screen, where it is switched on again. Only for staff who
+   * may open that page (the same permission its route asks for); null otherwise.
+   */
+  get switchOnLink(): (string | number)[] | null {
+    const tenant = this.switchedOffTenant;
+    if (!tenant || !this.auth.hasPermission('Platform.Tenants.View')) return null;
+    return ['/platform/tenants', tenant.id];
+  }
 
   ngOnInit(): void {
     this.visible = this.tenantContext.canUseSwitcher;

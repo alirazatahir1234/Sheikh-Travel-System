@@ -1,4 +1,4 @@
-<div class="tenant-switcher" *ngIf="visible" [matTooltip]="label" matTooltipShowDelay="400">
+<div class="tenant-switcher" *ngIf="visible" [matTooltip]="tooltip" matTooltipShowDelay="400">
   <mat-form-field appearance="outline" class="tenant-switcher__field" subscriptSizing="dynamic">
     <mat-label>{{ loadError ? "Couldn't load companies" : 'Company' }}</mat-label>
     <mat-select
@@ -6,6 +6,7 @@
       [disabled]="loading"
       (selectionChange)="onSelectionChange($event.value)"
       panelClass="tenant-switcher-panel"
+      [aria-describedby]="statusHint ? statusHintId : ''"
       aria-label="Switch company">
       <mat-option [value]="null">Pick a company</mat-option>
       <mat-option [value]="allValue">All companies (read-only)</mat-option>
@@ -14,6 +15,16 @@
       </mat-option>
     </mat-select>
   </mat-form-field>
+  <span class="tenant-switcher__hint" *ngIf="statusHint" [id]="statusHintId">{{ statusHint }}</span>
+  <a
+    mat-icon-button
+    class="tenant-switcher__status-link"
+    *ngIf="switchOnLink as link"
+    [routerLink]="link"
+    matTooltip="Open this company to switch it on"
+    aria-label="Open this company to switch it on">
+    <mat-icon aria-hidden="true">power_settings_new</mat-icon>
+  </a>
   <button
     type="button"
     mat-icon-button
