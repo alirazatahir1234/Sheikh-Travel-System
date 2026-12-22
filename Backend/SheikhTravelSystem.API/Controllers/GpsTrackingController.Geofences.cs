@@ -140,6 +140,24 @@ public partial class GpsTrackingController
         => Ok(await Mediator.Send(new CreateGeofenceTypeCommand(type)));
 
     [RequireFeature(GpsAddOnFeatureCatalog.Geofencing, "Geofencing")]
+    [HttpGet("geofences/templates")]
+    [RequirePermission(GpsPermissions.GeofenceManage)]
+    public async Task<IActionResult> GetGeofenceTemplates()
+        => Ok(await Mediator.Send(new GetGeofenceTemplatesQuery()));
+
+    [RequireFeature(GpsAddOnFeatureCatalog.Geofencing, "Geofencing")]
+    [HttpPost("geofences/templates")]
+    [RequirePermission(GpsPermissions.GeofenceManage)]
+    public async Task<IActionResult> CreateGeofenceTemplate([FromBody] SaveGeofenceTemplateDto template)
+        => Ok(await Mediator.Send(new CreateGeofenceTemplateCommand(template)));
+
+    [RequireFeature(GpsAddOnFeatureCatalog.Geofencing, "Geofencing")]
+    [HttpDelete("geofences/templates/{id:int}")]
+    [RequirePermission(GpsPermissions.GeofenceManage)]
+    public async Task<IActionResult> DeleteGeofenceTemplate(int id)
+        => Ok(await Mediator.Send(new DeleteGeofenceTemplateCommand(id)));
+
+    [RequireFeature(GpsAddOnFeatureCatalog.Geofencing, "Geofencing")]
     [HttpGet("geofences/recipient-options")]
     [RequirePermission(GpsPermissions.GeofenceManage)]
     public async Task<IActionResult> GetGeofenceRecipientOptions()

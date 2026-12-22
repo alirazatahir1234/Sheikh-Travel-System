@@ -12,6 +12,8 @@ import {
   GeofenceListItem,
   GeofenceRecipientOptions,
   GeofenceSummary,
+  GeofenceTemplate,
+  GeofenceTemplateSettings,
   GeofenceTypeOption,
   GeofenceVisitGroupBy,
   GeofenceVisitGroups,
@@ -112,6 +114,18 @@ export class GeofenceWorkspaceService {
 
   createType(name: string, color: string, isRestricted: boolean): Observable<number> {
     return this.http.post<number>(`${this.base}/types`, { name, color, isRestricted });
+  }
+
+  templates(): Observable<GeofenceTemplate[]> {
+    return this.http.get<GeofenceTemplate[]>(`${this.base}/templates`);
+  }
+
+  createTemplate(name: string, settings: GeofenceTemplateSettings): Observable<number> {
+    return this.http.post<number>(`${this.base}/templates`, { name, settings });
+  }
+
+  deleteTemplate(id: number): Observable<boolean> {
+    return this.http.delete<boolean>(`${this.base}/templates/${id}`);
   }
 
   recipientOptions(): Observable<GeofenceRecipientOptions> {

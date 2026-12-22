@@ -21,6 +21,7 @@ import {
   GeofenceNotifyChannel,
   GeofenceRecipientOptions,
   GeofenceShape,
+  GeofenceTemplate,
   GeofenceTypeOption,
   TestGeofenceShapeResult
 } from '../geofence.models';
@@ -28,18 +29,28 @@ import {
   EditorErrors,
   GeofenceDraft,
   GeofenceEditorModel,
+  BUILT_IN_TEMPLATES,
+  LAST_STEP,
   RESTRICTED_RED,
   ShapeHistory,
+  WIZARD_STEPS,
+  applyTemplate,
   buildSavePayload,
   clearDraft,
   defaultEditorModel,
   smsChipHint,
   whatsAppChipHint,
+  describeRules,
   draftKey,
+  errorsUpTo,
   extraAssignments,
+  firstErrorStep,
   loadDraft,
   modelFromDetail,
+  recommendedRules,
+  rulesDiffer,
   saveDraft,
+  templateSettings,
   validateEditor
 } from '../geofence-editor.model';
 import {
@@ -118,6 +129,8 @@ export const SWATCHES: { hex: string; label: string }[] = [
 ];
 
 const DEFAULT_CORRIDOR_WIDTH_M = 200;
+/** An address stands for a whole site, so it gets a wider circle than a hand-drawn one. */
+export const ADDRESS_RADIUS_M = 500;
 const OVERLAP_MIN = 0.01;
 
 /**
@@ -272,6 +285,16 @@ export class GeofenceEditorComponent implements OnInit, AfterViewInit, OnDestroy
   readonly minRadius = MIN_CIRCLE_RADIUS_M;
   readonly maxRadius = MAX_CIRCLE_RADIUS_M;
 
+  readonly steps = WIZARD_STEPS;
+  readonly lastStep = LAST_STEP;
+  readonly builtInTemplates = BUILT_IN_TEMPLATES;
+  /** The wizard step of a new geofence; editing shows every section at once. */
+  step = 1;
+  templates: GeofenceTemplate[] = [];
+  /** The name box of "Save as template"; null when closed. */
+  templateName: string | null = null;
+  savingTemplate = false;
+
   id: number | null = null;
   model: GeofenceEditorModel = defaultEditorModel();
   shape: GeofenceShape | null = null;
@@ -353,6 +376,7 @@ export class GeofenceEditorComponent implements OnInit, AfterViewInit, OnDestroy
     if (this.id != null) {
       this.loadDetail(this.id);
     } else {
+      this.loadTemplates();
       if (this.incomingShape) this.applyIncomingShape(this.incomingShape);
       this.snapshot();
       this.offerDraft();
@@ -377,6 +401,107 @@ export class GeofenceEditorComponent implements OnInit, AfterViewInit, OnDestroy
 
   get isEdit(): boolean {
     return this.id != null;
+  }
+
+  // ---- wizard (new geofence only) ---------------------------------------------------------------------------------
+
+  shows(step: number): boolean {
+    return this.isEdit || this.step === step;
+  }
+
+  /** Forward only past steps without errors; back always. */
+  goToStep(target: number): void {
+    if (target > this.step) {
+      this.flushBurst();
+      this.submitted = true;
+      const errors = errorsUpTo(this.validate(), target - 1);
+      const blocked = firstErrorStep(errors);
+      if (blocked != null) {
+        this.step = blocked;
+        this.errors = errorsUpTo(errors, blocked);
+        this.scrollToError();
+        return;
+      }
+    }
+    this.submitted = false;
+    this.errors = {};
+    this.picker = null;
+    this.step = Math.min(Math.max(target, 1), this.lastStep);
+    setTimeout(() => {
+      const heading = document.querySelector<HTMLElement>('.ge-steps');
+      heading?.focus({ preventScroll: true });
+      heading?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+  }
+
+  private scrollToError(): void {
+    setTimeout(() => document.querySelector('.ge [aria-invalid="true"], .ge .ge-error')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+  }
+
+  // ---- recommended rules and templates ----------------------------------------------------------------------------
+
+  /** Advice for the chosen type, shown only while the form differs from it. */
+  get recommendation(): string | null {
+    const rules = this.isEdit ? null : recommendedRules(this.model.type, this.restrictedType);
+    return rules && rulesDiffer(this.model, rules) ? describeRules(rules) : null;
+  }
+
+  useRecommendation(): void {
+    this.model = { ...this.model, ...recommendedRules(this.model.type, this.restrictedType) };
+    this.markDirty();
+  }
+
+  private loadTemplates(): void {
+    this.subs.add(this.api.templates().pipe(catchError(() => of([] as GeofenceTemplate[]))).subscribe(t => (this.templates = t ?? [])));
+  }
+
+  useTemplate(t: GeofenceTemplate): void {
+    const restrictedType = this.types.some(x => x.isRestricted && x.name.toLowerCase() === (t.settings.type ?? '').toLowerCase());
+    this.model = applyTemplate(this.model, t.settings, { restrictedType });
+    this.typeTouched = true;
+    this.markDirty();
+    this.toast.success(`Template “${t.name}” applied. Check the rules in step 2.`);
+  }
+
+  saveTemplate(): void {
+    const name = (this.templateName ?? '').trim();
+    if (!name || this.savingTemplate) return;
+    const errors = this.validate();
+    // A template has no name, place or vehicles, so only the other fields matter.
+    if (Object.keys(errors).some(f => !['name', 'shape', 'appliesTo'].includes(f))) {
+      this.toast.error('Fix the marked rules before saving a template.');
+      return;
+    }
+    this.savingTemplate = true;
+    this.subs.add(this.api.createTemplate(name, templateSettings(this.model)).subscribe({
+      next: () => {
+        this.savingTemplate = false;
+        this.templateName = null;
+        this.loadTemplates();
+        this.toast.success(`Template “${name}” saved.`);
+      },
+      error: err => {
+        this.savingTemplate = false;
+        this.toast.error(apiErrorMessage(err, 'The template could not be saved.'));
+      }
+    }));
+  }
+
+  deleteTemplate(t: GeofenceTemplate): void {
+    const data: ConfirmDialogData = {
+      title: 'Delete template?',
+      message: `“${t.name}” will be removed for everyone in your company. Geofences made from it stay as they are.`,
+      confirmText: 'Delete',
+      cancelText: 'Keep',
+      confirmColor: 'warn'
+    };
+    this.subs.add(this.dialog.open(ConfirmDialogComponent, { data, width: '420px' }).afterClosed().subscribe(ok => {
+      if (!ok) return;
+      this.subs.add(this.api.deleteTemplate(t.id!).subscribe({
+        next: () => this.loadTemplates(),
+        error: err => this.toast.error(apiErrorMessage(err, 'The template could not be deleted.'))
+      }));
+    }));
   }
 
   // ---- loading ----------------------------------------------------------------------------------------------------
@@ -478,7 +603,7 @@ export class GeofenceEditorComponent implements OnInit, AfterViewInit, OnDestroy
   /** Called on any input, change or click inside the form; saves a draft a moment later when something changed. */
   markDirty(): void {
     this.layer?.setStyle(this.model.color, this.model.bufferMeters);
-    if (this.submitted) this.errors = this.validate();
+    this.refreshErrors();
     if (this.draftTimer) clearTimeout(this.draftTimer);
     this.draftTimer = setTimeout(() => this.flushDraft(), 800);
     this.scheduleTest();
@@ -749,7 +874,7 @@ export class GeofenceEditorComponent implements OnInit, AfterViewInit, OnDestroy
   }
 
   private afterShapeChange(touched: boolean): void {
-    if (this.submitted) this.errors = this.validate();
+    this.refreshErrors();
     this.scheduleOverlap();
     this.scheduleTest();
     if (touched) this.markDirtyLight();
@@ -1033,6 +1158,11 @@ export class GeofenceEditorComponent implements OnInit, AfterViewInit, OnDestroy
     return validateEditor(this.model, this.shape, { restrictedType: this.restrictedType });
   }
 
+  /** After a first try, errors follow every change; the wizard shows those of the steps seen so far. */
+  private refreshErrors(): void {
+    if (this.submitted) this.errors = this.isEdit ? this.validate() : errorsUpTo(this.validate(), this.step);
+  }
+
   get errorCount(): number {
     return Object.keys(this.errors).length;
   }
@@ -1043,7 +1173,8 @@ export class GeofenceEditorComponent implements OnInit, AfterViewInit, OnDestroy
     this.errors = this.validate();
     if (this.errorCount) {
       this.toast.error('Some fields need attention before saving.');
-      setTimeout(() => document.querySelector('.ge [aria-invalid="true"], .ge .ge-error')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+      if (!this.isEdit) this.step = firstErrorStep(this.errors) ?? this.step;
+      this.scrollToError();
       return;
     }
     const payload = buildSavePayload(this.model, this.shape!, this.keepChannels);
@@ -1091,7 +1222,7 @@ export class GeofenceEditorComponent implements OnInit, AfterViewInit, OnDestroy
   private async initMap(): Promise<void> {
     if (!this.mapEl?.nativeElement || this.map) return;
     if (!this.mapsLoader.isConfigured) {
-      this.mapError = 'Google Maps is not set up for this site. Paste coordinates in step 2 to set the shape.';
+      this.mapError = 'Google Maps is not set up for this site. Paste coordinates under Shape to set the shape.';
       return;
     }
     this.subs.add(this.mapsLoader.authFailures$.subscribe(msg => this.zone.run(() => (this.mapError = msg))));
@@ -1194,7 +1325,7 @@ export class GeofenceEditorComponent implements OnInit, AfterViewInit, OnDestroy
     if (!Number.isFinite(place.lat) || !Number.isFinite(place.lng)) return;
     this.model.address = place.label.slice(0, 300);
     if (!this.model.name.trim()) this.model.name = place.label.split(',')[0].trim().slice(0, 100);
-    this.goTo({ lat: place.lat, lng: place.lng }, placeBounds(place));
+    this.goTo({ lat: place.lat, lng: place.lng }, placeBounds(place), ADDRESS_RADIUS_M);
     this.markDirty();
   }
 
@@ -1222,7 +1353,7 @@ export class GeofenceEditorComponent implements OnInit, AfterViewInit, OnDestroy
    * Shows a place. A town or a district (bounds) fills the view; anything else is centred at zoom 16 or closer.
    * With no shape yet it also drops one, and the view then closes in on it unless a whole area is in view.
    */
-  private goTo(point: LatLng, bounds: LatLngBounds | null = null): void {
+  private goTo(point: LatLng, bounds: LatLngBounds | null = null, radius = DEFAULT_DRAWN_RADIUS_M): void {
     if (bounds && this.map) {
       this.map.fitBounds(new google.maps.LatLngBounds({ lat: bounds.minLat, lng: bounds.minLng }, { lat: bounds.maxLat, lng: bounds.maxLng }), 48);
     } else {
@@ -1230,7 +1361,7 @@ export class GeofenceEditorComponent implements OnInit, AfterViewInit, OnDestroy
       this.map?.setZoom(Math.max(this.map.getZoom() ?? 15, 16));
     }
     if (!this.shape) {
-      const dropped = shapeAt(point, this.shapeMode, this.shapeMode === 'circle' ? DEFAULT_DRAWN_RADIUS_M : undefined);
+      const dropped = shapeAt(point, this.shapeMode, this.shapeMode === 'circle' ? radius : undefined);
       if (dropped) {
         this.drawTool?.cancel();
         this.setShape(dropped, true);

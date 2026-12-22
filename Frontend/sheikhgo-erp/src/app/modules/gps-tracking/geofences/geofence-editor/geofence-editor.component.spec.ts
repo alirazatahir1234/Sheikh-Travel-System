@@ -1,8 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { fakeAsync, tick } from '@angular/core/testing';
 import { Observable, Subject, of, throwError } from 'rxjs';
-import { GeofenceEditorComponent, PLACE_SEARCH_DEBOUNCE_MS, PlaceSearchResult, convertShape, placeBounds, placeSearchError, placeSuggestions, shapeAt } from './geofence-editor.component';
+import { ADDRESS_RADIUS_M, GeofenceEditorComponent, PLACE_SEARCH_DEBOUNCE_MS, PlaceSearchResult, convertShape, placeBounds, placeSearchError, placeSuggestions, shapeAt } from './geofence-editor.component';
 import { GeofenceShape } from '../geofence.models';
+import { GeofenceEditorModel, defaultEditorModel, errorsUpTo, validateEditor } from '../geofence-editor.model';
 import { shapeMetrics } from '../geofence-geometry.util';
 import { PlaceSuggestion } from '../../../../core/services/place-search.service';
 
@@ -173,7 +174,7 @@ describe('geofence editor place search', () => {
 
     pick(LAHORE);
     expect(page.model).toEqual({ address: 'Lahore, Punjab, Pakistan', name: 'Lahore' });
-    expect(page.goTo).toHaveBeenCalledOnceWith({ lat: LAHORE.lat, lng: LAHORE.lng }, placeBounds(LAHORE));
+    expect(page.goTo).toHaveBeenCalledOnceWith({ lat: LAHORE.lat, lng: LAHORE.lng }, placeBounds(LAHORE), ADDRESS_RADIUS_M);
     expect(page.markDirty).toHaveBeenCalledTimes(1);
 
     page.model.name = 'North depot';
@@ -188,5 +189,61 @@ describe('geofence editor place search', () => {
     expect(placeBounds({ label: 'Shop', lat: 31.5113, lng: 74.345, bbox: { lon1: 74.34496, lat1: 31.51123, lon2: 74.34506, lat2: 31.51133 } })).toBeNull();
     expect(placeBounds({ label: 'Street', lat: 31.51, lng: 74.3445, bbox: { lon1: 74.3433, lat1: 31.5089, lon2: 74.3458, lat2: 31.5112 } })).toBeNull();
     expect(placeBounds({ label: 'No box', lat: 31.5, lng: 74.3 })).toBeNull();
+  });
+});
+
+describe('geofence editor place drop', () => {
+  it('drops 500 m for an address, 250 m for a map search, and leaves an existing shape alone', () => {
+    const page = { shape: null as GeofenceShape | null, shapeMode: 'circle', setShape: jasmine.createSpy('setShape') };
+    const goTo = (...args: unknown[]) => (GeofenceEditorComponent.prototype as unknown as { goTo: (...a: unknown[]) => void }).goTo.apply(page, args);
+    const at = { lat: 31.5, lng: 74.3 };
+    goTo(at, null, ADDRESS_RADIUS_M);
+    goTo(at);
+    expect(page.setShape.calls.allArgs().map(a => a[0].radiusMeters)).toEqual([500, 250]);
+    page.shape = SQUARE;
+    goTo(at, null, ADDRESS_RADIUS_M);
+    expect(page.setShape).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('new geofence wizard', () => {
+  const proto = GeofenceEditorComponent.prototype;
+
+  function page(model: Partial<GeofenceEditorModel>, shape: GeofenceShape | null) {
+    return {
+      isEdit: false, step: 1, lastStep: 4, submitted: false, errors: {}, picker: null,
+      model: { ...defaultEditorModel(), ...model }, shape,
+      flushBurst: () => undefined, scrollToError: () => undefined,
+      validate() { return validateEditor(this.model, this.shape); }
+    };
+  }
+
+  it('does not leave a step with errors, and reports only what has been shown', () => {
+    const p = page({ name: '', speedOn: true, speedLimitKmh: 0 }, null);
+    proto.goToStep.call(p as never, 2);
+    expect(p.step).toBe(1);
+    expect(Object.keys(p.errors).sort()).toEqual(['name', 'shape']);
+
+    p.model.name = 'Depot';
+    p.shape = SQUARE;
+    proto.goToStep.call(p as never, 2);
+    expect(p.step).toBe(2);
+    expect(p.errors).toEqual({});
+  });
+
+  it('cannot jump over a step with errors, but always goes back', () => {
+    const p = page({ name: 'Depot', speedOn: true, speedLimitKmh: 0 }, SQUARE);
+    proto.goToStep.call(p as never, 4);
+    expect(p.step).toBe(2);
+    expect(Object.keys(p.errors)).toEqual(['speedLimitKmh']);
+    proto.goToStep.call(p as never, 1);
+    expect(p.step).toBe(1);
+  });
+
+  it('shows one step at a time for a new geofence and everything when editing', () => {
+    const p = page({}, null);
+    expect([1, 2, 3, 4].map(s => proto.shows.call(p as never, s))).toEqual([true, false, false, false]);
+    expect([1, 2, 3, 4].every(s => proto.shows.call({ ...p, isEdit: true } as never, s))).toBeTrue();
+    expect(errorsUpTo({ cooldownMinutes: 'x', name: 'y' }, 3)).toEqual({ name: 'y' });
   });
 });

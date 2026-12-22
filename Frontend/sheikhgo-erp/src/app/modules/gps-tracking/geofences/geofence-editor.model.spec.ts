@@ -11,7 +11,8 @@ import {
   saveDraft,
   smsChipHint,
   whatsAppChipHint,
-  validateEditor
+  validateEditor,
+  BUILT_IN_TEMPLATES, applyTemplate, recommendedRules, rulesDiffer, templateSettings
 } from './geofence-editor.model';
 import { GeofenceDetail, GeofenceShape } from './geofence.models';
 
@@ -35,11 +36,11 @@ function detail(overrides: Partial<GeofenceDetail> = {}): GeofenceDetail {
 }
 
 describe('geofence editor model', () => {
-  it('starts a new geofence with entry and exit alerts, all vehicles, in-app notices and SMS', () => {
+  it('starts a new geofence with entry and exit alerts, all vehicles, and in-app, SMS and push notices', () => {
     const m = defaultEditorModel();
     expect(m.alertOnEnter && m.alertOnExit).toBeTrue();
     expect(m.appliesTo).toBe('all');
-    expect(m.notifyChannels).toEqual(['InApp', 'Sms']);
+    expect(m.notifyChannels).toEqual(['InApp', 'Sms', 'Push']);
     expect(m.bufferMeters).toBe(25);
     expect(m.cooldownMinutes).toBe(15);
   });
@@ -80,10 +81,10 @@ describe('geofence editor model', () => {
     expect(extraAssignments({ ...m, appliesTo: 'all' })).toEqual([]);
   });
 
-  it('keeps channels the screen does not show (set through the API)', () => {
+  it('keeps channels the screen does not show (set through the API), and drops shown ones that were switched off', () => {
     const m = modelFromDetail(detail());
-    const p = buildSavePayload({ ...m, notifyChannels: ['WhatsApp'] }, CIRCLE, ['InApp', 'Push']);
-    expect(p.notifyChannels).toEqual(['WhatsApp', 'Push']);
+    const p = buildSavePayload({ ...m, notifyChannels: ['WhatsApp'] }, CIRCLE, ['InApp', 'Push', 'Pager']);
+    expect(p.notifyChannels as string[]).toEqual(['WhatsApp', 'Pager']);
   });
 
   it('loads a saved geofence into the form, keeping default numbers for rules that are off', () => {
@@ -183,5 +184,43 @@ describe('geofence editor WhatsApp chip note', () => {
     expect(whatsAppChipHint(['InApp', 'WhatsApp'])).toContain('Preferences');
     expect(whatsAppChipHint(['InApp', 'Sms'])).toBeNull();
     expect(whatsAppChipHint([])).toBeNull();
+  });
+});
+
+describe('geofence recommended rules and templates', () => {
+  it('recommends per type, never the engine block, and nothing for an unknown type', () => {
+    expect(recommendedRules('Warehouse')).toEqual(jasmine.objectContaining({ speedOn: true, speedLimitKmh: 30, idleOn: true, idleMinutes: 10 }));
+    expect(recommendedRules('Customer')).toEqual(jasmine.objectContaining({ dwellOn: true, dwellMinutes: 60 }));
+    expect(recommendedRules('Parking')).toEqual(jasmine.objectContaining({ alertOnEnter: false, alertOnExit: true }));
+    expect(recommendedRules('My yard', true)).toEqual(jasmine.objectContaining({ alertOnEnter: true, alertOnExit: false }));
+    expect(recommendedRules('My yard')).toBeNull();
+    for (const t of ['Office', 'Depot', 'Warehouse', 'Customer', 'Delivery zone', 'Parking', 'Home', 'Restricted']) {
+      expect(Object.keys(recommendedRules(t)!)).not.toContain('engineBlockOnExit');
+    }
+    expect(rulesDiffer(defaultEditorModel(), recommendedRules('Office')!)).toBeFalse();
+    expect(rulesDiffer(defaultEditorModel(), recommendedRules('Warehouse')!)).toBeTrue();
+  });
+
+  it('gives back the same settings after saving and applying a template', () => {
+    const m = { ...modelFromDetail(detail()), speedOn: true, speedLimitKmh: 42 };
+    const settings = templateSettings(m);
+    const mine = { ...defaultEditorModel(), name: 'Mine', address: 'Here', appliesTo: 'vehicles' as const, vehicleIds: [4], recipientUserIds: [8] };
+    const applied = applyTemplate(mine, settings);
+    expect(templateSettings(applied)).toEqual(settings);
+    expect(applied).toEqual(jasmine.objectContaining({ name: 'Mine', address: 'Here', vehicleIds: [4], recipientUserIds: [8] }));
+    expect(JSON.stringify(settings)).not.toMatch(/Pasrur|vehicleIds|recipient|centerLat|geoJson/);
+  });
+
+  it('does not bring the restricted red to a type that is not restricted', () => {
+    const red = { ...BUILT_IN_TEMPLATES[0].settings, color: '#dc2626' };
+    expect(applyTemplate(defaultEditorModel(), red).color).toBe('#0f766e');
+    expect(applyTemplate(defaultEditorModel(), red, { restrictedType: true }).color).toBe('#dc2626');
+  });
+
+  it('offers four ready-made templates that can be saved as they are', () => {
+    expect(BUILT_IN_TEMPLATES.map(t => t.name)).toEqual(['Office', 'Warehouse', 'Customer site', 'Parking lot']);
+    for (const t of BUILT_IN_TEMPLATES) {
+      expect(validateEditor({ ...applyTemplate(defaultEditorModel(), t.settings), name: 'x' }, CIRCLE)).toEqual({});
+    }
   });
 });

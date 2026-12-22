@@ -7,7 +7,7 @@
     <div class="ge-head__actions">
       <span class="ge-draft" *ngIf="draftSavedAt" role="status">Draft saved {{ draftTime(draftSavedAt) }}</span>
       <button type="button" class="btn" (click)="cancel()" [disabled]="saving">Cancel</button>
-      <button type="button" class="btn btn--primary" (click)="save()" [disabled]="saving || loading || !!loadError">
+      <button type="button" class="btn btn--primary" *ngIf="isEdit" (click)="save()" [disabled]="saving || loading || !!loadError">
         {{ saving ? 'Saving…' : 'Save geofence' }}
       </button>
     </div>
@@ -22,17 +22,37 @@
   </div>
 
   <div class="ge-alert" *ngIf="submitted && errorCount" role="alert">
-    {{ errorCount === 1 ? 'One field needs' : errorCount + ' fields need' }} attention before saving.
+    {{ errorCount === 1 ? 'One field needs' : errorCount + ' fields need' }} attention{{ isEdit ? ' before saving' : '' }}.
   </div>
+
+  <nav class="ge-steps" *ngIf="!isEdit" tabindex="-1" [attr.aria-label]="'Step ' + step + ' of ' + lastStep + ': ' + steps[step - 1]">
+    <button type="button" class="ge-step" *ngFor="let s of steps; let i = index" (click)="goToStep(i + 1)"
+            [class.ge-step--done]="i + 1 < step" [attr.aria-current]="step === i + 1 ? 'step' : null">
+      <span class="ge-step__n" aria-hidden="true">{{ i + 1 < step ? '✓' : i + 1 }}</span>{{ s }}
+    </button>
+  </nav>
 
   <div class="ge-body">
     <!-- form -->
     <div class="ge-form" (input)="markDirty()" (change)="markDirty()">
       <p class="ge-loading" *ngIf="loading">Loading the geofence…</p>
 
+      <!-- templates (new geofence) -->
+      <section class="sec ge-templates" *ngIf="!isEdit && step === 1" aria-labelledby="ge-s0">
+        <h2 class="h" id="ge-s0">Start from a template <span class="hint">optional</span></h2>
+        <div class="segs">
+          <button type="button" class="seg" *ngFor="let t of builtInTemplates" (click)="useTemplate(t)">{{ t.name }}</button>
+          <span class="ge-own" *ngFor="let t of templates">
+            <button type="button" class="seg" (click)="useTemplate(t)">{{ t.name }}</button>
+            <button type="button" class="ge-own__del" [attr.aria-label]="'Delete template ' + t.name" (click)="deleteTemplate(t)">×</button>
+          </span>
+        </div>
+        <span class="hint">Fills the type, colour, rules, schedule and channels. The place, vehicles and recipients stay yours to choose.</span>
+      </section>
+
       <!-- 1 · Details -->
-      <section class="sec" aria-labelledby="ge-s1">
-        <h2 class="h" id="ge-s1"><span class="n" aria-hidden="true">1</span>Details</h2>
+      <section class="sec" *ngIf="shows(1)" aria-labelledby="ge-s1">
+        <h2 class="h" id="ge-s1"><span class="n" *ngIf="isEdit" aria-hidden="true">1</span>Details</h2>
         <label class="fl">
           Name
           <input class="in" maxlength="100" [(ngModel)]="model.name" [attr.aria-invalid]="!!errors.name"
@@ -124,8 +144,8 @@
       </section>
 
       <!-- 2 · Shape -->
-      <section class="sec" aria-labelledby="ge-s2">
-        <h2 class="h" id="ge-s2"><span class="n" aria-hidden="true">2</span>Shape</h2>
+      <section class="sec" *ngIf="shows(1)" aria-labelledby="ge-s2">
+        <h2 class="h" id="ge-s2"><span class="n" *ngIf="isEdit" aria-hidden="true">2</span>Shape</h2>
         <a class="ge-jump" href="#ge-map" (click)="$event.preventDefault(); jumpToMap()">Jump to the map ↓</a>
         <div class="segs" role="group" aria-label="Shape type">
           <button type="button" class="seg" *ngFor="let t of shapeTypes" [attr.aria-pressed]="!pasteOpen && shapeMode === t"
@@ -187,13 +207,17 @@
       </section>
 
       <!-- 3 · Rules -->
-      <section class="sec" aria-labelledby="ge-s3">
-        <h2 class="h" id="ge-s3"><span class="n" aria-hidden="true">3</span>Rules — when should this alert?</h2>
+      <section class="sec" *ngIf="shows(2)" aria-labelledby="ge-s3">
+        <h2 class="h" id="ge-s3"><span class="n" *ngIf="isEdit" aria-hidden="true">3</span>Rules — when should this alert?</h2>
+        <div class="ge-advice" *ngIf="recommendation as r">
+          <span><b>Recommended for {{ model.type }}:</b> {{ r }}.</span>
+          <button type="button" class="btn btn--sm" (click)="useRecommendation()">Use these</button>
+        </div>
         <label class="rule">
-          <input type="checkbox" [(ngModel)]="model.alertOnEnter"><span class="grow">Vehicle enters</span><span class="sev">Info</span>
+          <input type="checkbox" [(ngModel)]="model.alertOnEnter"><span class="grow">Vehicle enters<span class="ge-eg">Know when a vehicle reaches a customer or comes back to the yard.</span></span><span class="sev">Info</span>
         </label>
         <label class="rule">
-          <input type="checkbox" [(ngModel)]="model.alertOnExit"><span class="grow">Vehicle exits</span><span class="sev">Info</span>
+          <input type="checkbox" [(ngModel)]="model.alertOnExit"><span class="grow">Vehicle exits<span class="ge-eg">Know when a vehicle leaves, for example at night.</span></span><span class="sev">Info</span>
         </label>
         <div class="rule">
           <input type="checkbox" aria-label="Dwell rule" [(ngModel)]="model.dwellOn">
@@ -201,6 +225,7 @@
           <input class="sm" type="number" min="1" max="10080" aria-label="Dwell minutes" [(ngModel)]="model.dwellMinutes"
                  [disabled]="!model.dwellOn" [attr.aria-invalid]="!!errors.dwellMinutes">
           <span class="grow">minutes</span><span class="sev sev--warn">Warning</span>
+          <span class="ge-eg">60 minutes at a customer: unloading is taking too long.</span>
         </div>
         <span class="ge-error" *ngIf="errors.dwellMinutes">{{ errors.dwellMinutes }}</span>
         <div class="rule">
@@ -209,6 +234,7 @@
           <input class="sm" type="number" min="1" max="300" aria-label="Speed limit" [(ngModel)]="model.speedLimitKmh"
                  [disabled]="!model.speedOn" [attr.aria-invalid]="!!errors.speedLimitKmh">
           <span class="grow">km/h</span><span class="sev sev--warn">Warning</span>
+          <span class="ge-eg">30 km/h keeps people safe inside a warehouse yard.</span>
         </div>
         <span class="ge-error" *ngIf="errors.speedLimitKmh">{{ errors.speedLimitKmh }}</span>
         <div class="rule">
@@ -217,6 +243,7 @@
           <input class="sm" type="number" min="1" max="1440" aria-label="Idle minutes" [(ngModel)]="model.idleMinutes"
                  [disabled]="!model.idleOn" [attr.aria-invalid]="!!errors.idleMinutes">
           <span class="grow">minutes</span><span class="sev sev--warn">Warning</span>
+          <span class="ge-eg">10 minutes catches engines left running, which wastes fuel.</span>
         </div>
         <span class="ge-error" *ngIf="errors.idleMinutes">{{ errors.idleMinutes }}</span>
         <div class="rule">
@@ -225,6 +252,7 @@
           <input class="sm sm--time" type="time" aria-label="Arrival deadline" [(ngModel)]="model.notArrivedBy"
                  [disabled]="!model.notArrivedOn" [attr.aria-invalid]="!!errors.notArrivedBy">
           <span class="grow"></span><span class="sev sev--crit">Critical</span>
+          <span class="ge-eg">09:00 at the depot: nobody has turned up for the morning shift.</span>
         </div>
         <span class="ge-error" *ngIf="errors.notArrivedBy">{{ errors.notArrivedBy }}</span>
         <label class="rule">
@@ -266,8 +294,8 @@
       </section>
 
       <!-- 4 · Applies to -->
-      <section class="sec" aria-labelledby="ge-s4">
-        <h2 class="h" id="ge-s4"><span class="n" aria-hidden="true">4</span>Applies to</h2>
+      <section class="sec" *ngIf="shows(3)" aria-labelledby="ge-s4">
+        <h2 class="h" id="ge-s4"><span class="n" *ngIf="isEdit" aria-hidden="true">4</span>Applies to</h2>
         <div class="segs" role="group" aria-label="Applies to">
           <button type="button" class="seg" *ngFor="let o of appliesOptions" [attr.aria-pressed]="model.appliesTo === o.value"
                   (click)="setAppliesTo(o.value)">{{ o.label }}</button>
@@ -298,8 +326,8 @@
       </section>
 
       <!-- 5 · Notify -->
-      <section class="sec" aria-labelledby="ge-s5">
-        <h2 class="h" id="ge-s5"><span class="n" aria-hidden="true">5</span>Notify</h2>
+      <section class="sec" *ngIf="shows(4)" aria-labelledby="ge-s5">
+        <h2 class="h" id="ge-s5"><span class="n" *ngIf="isEdit" aria-hidden="true">5</span>Notify</h2>
         <div class="segs" role="group" aria-label="Channels">
           <button type="button" class="seg" *ngFor="let c of channels" [attr.aria-pressed]="isChannelOn(c.value)"
                   (click)="toggleChannel(c.value)">{{ c.label }}</button>
@@ -328,7 +356,27 @@
                  [attr.aria-invalid]="!!errors.cooldownMinutes"> min
         </div>
         <span class="ge-error" *ngIf="errors.cooldownMinutes">{{ errors.cooldownMinutes }}</span>
+        <ng-container *ngIf="!isEdit">
+          <button type="button" class="link ge-tpl-link" *ngIf="templateName === null" (click)="templateName = ''">Save these settings as a template</button>
+          <form class="ge-inline" *ngIf="templateName !== null" (ngSubmit)="saveTemplate()" aria-label="Save as template">
+            <label class="fl">
+              Template name
+              <input class="in" name="templateName" maxlength="100" [(ngModel)]="templateName" required>
+            </label>
+            <span class="hint">Everyone who manages geofences in your company can use it. Place, vehicles and recipients are not kept.</span>
+            <div class="ge-inline__actions">
+              <button type="button" class="btn btn--sm" (click)="templateName = null">Cancel</button>
+              <button type="submit" class="btn btn--sm btn--primary" [disabled]="!templateName.trim() || savingTemplate">Save template</button>
+            </div>
+          </form>
+        </ng-container>
       </section>
+
+      <div class="ge-nav" *ngIf="!isEdit">
+        <button type="button" class="btn" *ngIf="step > 1" (click)="goToStep(step - 1)" [disabled]="saving">Back</button>
+        <button type="button" class="btn btn--primary" *ngIf="step < lastStep" (click)="goToStep(step + 1)">Next: {{ steps[step] }}</button>
+        <button type="button" class="btn btn--primary" *ngIf="step === lastStep" (click)="save()" [disabled]="saving">{{ saving ? 'Saving…' : 'Save geofence' }}</button>
+      </div>
     </div>
 
     <!-- map editor -->

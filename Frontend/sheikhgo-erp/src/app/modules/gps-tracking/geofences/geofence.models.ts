@@ -299,6 +299,19 @@ export interface GeofenceGroup {
   geofenceCount: number;
 }
 
+/** GeofenceTemplateSettingsDto in C#: how a zone behaves, never where it is or who it covers. */
+export type GeofenceTemplateSettings = Pick<SaveGeofencePayload,
+  'type' | 'color' | 'bufferMeters' | 'alertOnEnter' | 'alertOnExit' | 'dwellMinutes' | 'speedLimitKmh' | 'idleMinutes'
+  | 'notArrivedBy' | 'engineBlockOnExit' | 'scheduleDays' | 'scheduleStart' | 'scheduleEnd' | 'afterHoursExitCritical'
+  | 'notifyChannels' | 'cooldownMinutes'>;
+
+/** A company's own template; the ready-made ones have no id. */
+export interface GeofenceTemplate {
+  id?: number;
+  name: string;
+  settings: GeofenceTemplateSettings;
+}
+
 export interface GeofenceTypeOption {
   id?: number | null;
   name: string;

@@ -3,6 +3,8 @@ import {
   GeofenceDetail,
   GeofenceNotifyChannel,
   GeofenceShape,
+  GeofenceTemplate,
+  GeofenceTemplateSettings,
   SaveGeofencePayload
 } from './geofence.models';
 import {
@@ -90,7 +92,7 @@ export function defaultEditorModel(): GeofenceEditorModel {
     branchIds: [],
     departmentIds: [],
     driverIds: [],
-    notifyChannels: ['InApp', 'Sms'],
+    notifyChannels: ['InApp', 'Sms', 'Push'],
     recipientRoleIds: [],
     recipientUserIds: [],
     cooldownMinutes: 15
@@ -205,7 +207,7 @@ export const RESTRICTED_RED = '#dc2626';
 const CHANNELS_ON_SCREEN = new Set<string>(NOTIFY_CHANNELS.map(c => c.value));
 
 /**
- * The API payload. Channels the screen does not show (set through the API, such as plain Push) are kept from
+ * The API payload. Channels the screen does not show (set through the API) are kept from
  * <paramref name="keepChannels"/> so saving never drops them silently.
  */
 export function buildSavePayload(m: GeofenceEditorModel, shape: GeofenceShape, keepChannels: readonly string[] = []): SaveGeofencePayload {
@@ -272,6 +274,125 @@ export function duplicatePayload(d: GeofenceDetail, shape: GeofenceShape): SaveG
   const name = `${d.name.slice(0, 92)} (copy)`;
   return { ...buildSavePayload({ ...modelFromDetail(d), name }, shape, d.notifyChannels ?? []), isActive: d.isActive };
 }
+
+// ---- Steps of the new-geofence wizard -----------------------------------------------------------------------------------
+
+export const WIZARD_STEPS = ['Place and shape', 'Rules', 'Vehicles', 'Notify'] as const;
+export const LAST_STEP = WIZARD_STEPS.length;
+
+const FIELD_STEP: Record<EditorField, number> = {
+  name: 1, color: 1, shape: 1, bufferMeters: 1,
+  dwellMinutes: 2, speedLimitKmh: 2, idleMinutes: 2, notArrivedBy: 2, schedule: 2,
+  appliesTo: 3,
+  cooldownMinutes: 4
+};
+
+/** Errors on the steps up to and including `step`: later steps have not been shown yet. */
+export function errorsUpTo(errors: EditorErrors, step: number): EditorErrors {
+  return Object.fromEntries(Object.entries(errors).filter(([f]) => FIELD_STEP[f as EditorField] <= step)) as EditorErrors;
+}
+
+/** The first step with an error, or null. */
+export function firstErrorStep(errors: EditorErrors): number | null {
+  const steps = (Object.keys(errors) as EditorField[]).map(f => FIELD_STEP[f]);
+  return steps.length ? Math.min(...steps) : null;
+}
+
+// ---- Recommended rules and templates ----------------------------------------------------------------------------------
+
+type RuleModel = Pick<GeofenceEditorModel,
+  'alertOnEnter' | 'alertOnExit' | 'dwellOn' | 'dwellMinutes' | 'speedOn' | 'speedLimitKmh' | 'idleOn' | 'idleMinutes'>;
+
+/** What usually helps for a type; null when there is no clear advice. The engine block is never recommended. */
+export function recommendedRules(type: string | null, restricted = false): Partial<RuleModel> | null {
+  const off = { dwellOn: false, speedOn: false, idleOn: false };
+  if (restricted) return { ...off, alertOnEnter: true, alertOnExit: false };
+  switch ((type ?? '').trim().toLowerCase()) {
+    case 'office':
+    case 'depot':
+      return { ...off, alertOnEnter: true, alertOnExit: true };
+    case 'warehouse':
+      return { alertOnEnter: true, alertOnExit: true, dwellOn: false, speedOn: true, speedLimitKmh: 30, idleOn: true, idleMinutes: 10 };
+    case 'customer':
+    case 'delivery zone':
+      return { ...off, alertOnEnter: true, alertOnExit: true, dwellOn: true, dwellMinutes: 60 };
+    case 'parking':
+    case 'home':
+      return { ...off, alertOnEnter: false, alertOnExit: true };
+    case 'restricted':
+      return { ...off, alertOnEnter: true, alertOnExit: false };
+    default:
+      return null;
+  }
+}
+
+export function rulesDiffer(m: GeofenceEditorModel, rules: Partial<RuleModel>): boolean {
+  return (Object.keys(rules) as (keyof RuleModel)[]).some(k => m[k] !== rules[k]);
+}
+
+/** "vehicle enters, vehicle exits, speed above 30 km/h" */
+export function describeRules(r: Partial<RuleModel>): string {
+  return [
+    r.alertOnEnter && 'vehicle enters',
+    r.alertOnExit && 'vehicle exits',
+    r.dwellOn && `stays over ${r.dwellMinutes} min`,
+    r.speedOn && `speed above ${r.speedLimitKmh} km/h`,
+    r.idleOn && `idles over ${r.idleMinutes} min`
+  ].filter(Boolean).join(', ');
+}
+
+/** The part of the form a template keeps. */
+export function templateSettings(m: GeofenceEditorModel): GeofenceTemplateSettings {
+  const p = buildSavePayload(m, { areaType: 'circle', center: { lat: 0, lng: 0 }, radiusMeters: MIN_CIRCLE_RADIUS_M });
+  return {
+    type: p.type, color: p.color, bufferMeters: p.bufferMeters, alertOnEnter: p.alertOnEnter, alertOnExit: p.alertOnExit,
+    dwellMinutes: p.dwellMinutes, speedLimitKmh: p.speedLimitKmh, idleMinutes: p.idleMinutes, notArrivedBy: p.notArrivedBy,
+    engineBlockOnExit: p.engineBlockOnExit, scheduleDays: p.scheduleDays, scheduleStart: p.scheduleStart,
+    scheduleEnd: p.scheduleEnd, afterHoursExitCritical: p.afterHoursExitCritical, notifyChannels: p.notifyChannels,
+    cooldownMinutes: p.cooldownMinutes
+  };
+}
+
+/** The form with a template's settings; name, place, vehicles and recipients stay as they are. */
+export function applyTemplate(m: GeofenceEditorModel, t: GeofenceTemplateSettings, opts?: { restrictedType?: boolean }): GeofenceEditorModel {
+  const base = defaultEditorModel();
+  const color = t.color?.toLowerCase() || DEFAULT_COLOR;
+  return {
+    ...m,
+    type: t.type ?? null,
+    color: color === RESTRICTED_RED && !opts?.restrictedType ? DEFAULT_COLOR : color,
+    bufferMeters: t.bufferMeters,
+    alertOnEnter: t.alertOnEnter,
+    alertOnExit: t.alertOnExit,
+    dwellOn: t.dwellMinutes != null,
+    dwellMinutes: t.dwellMinutes ?? base.dwellMinutes,
+    speedOn: t.speedLimitKmh != null,
+    speedLimitKmh: t.speedLimitKmh ?? base.speedLimitKmh,
+    idleOn: t.idleMinutes != null,
+    idleMinutes: t.idleMinutes ?? base.idleMinutes,
+    notArrivedOn: !!t.notArrivedBy,
+    notArrivedBy: t.notArrivedBy || base.notArrivedBy,
+    engineBlockOnExit: t.engineBlockOnExit,
+    scheduleMode: t.scheduleDays != null ? 'schedule' : 'always',
+    scheduleDays: t.scheduleDays ?? base.scheduleDays,
+    scheduleStart: t.scheduleStart || base.scheduleStart,
+    scheduleEnd: t.scheduleEnd || base.scheduleEnd,
+    afterHoursExitCritical: t.afterHoursExitCritical,
+    notifyChannels: [...(t.notifyChannels ?? [])],
+    cooldownMinutes: t.cooldownMinutes
+  };
+}
+
+/** Ready-made templates: the defaults plus the recommended rules of a built-in type. */
+export const BUILT_IN_TEMPLATES: readonly GeofenceTemplate[] = ([
+  ['Office', 'Office', '#0f766e'],
+  ['Warehouse', 'Warehouse', '#0f766e'],
+  ['Customer site', 'Customer', '#2563eb'],
+  ['Parking lot', 'Parking', '#475569']
+] as const).map(([name, type, color]) => ({
+  name,
+  settings: templateSettings({ ...defaultEditorModel(), type, color, ...recommendedRules(type) })
+}));
 
 // ---- Drafts ---------------------------------------------------------------------------------------------------------
 

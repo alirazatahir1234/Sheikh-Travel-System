@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using SheikhTravelSystem.Application.Common.Interfaces;
 using SheikhTravelSystem.Application.Common.Interfaces.Repositories;
+using SheikhTravelSystem.Application.Features.GpsTracking.Geofences;
 using SheikhTravelSystem.Application.Features.Notifications;
 using SheikhTravelSystem.Application.Features.Notifications.Commands;
 using SheikhTravelSystem.Application.Features.Notifications.Queries;
@@ -16,7 +17,7 @@ using SheikhTravelSystem.Tests.TravelNexus.LiveSql;
 namespace SheikhTravelSystem.Tests.Notifications;
 
 /// <summary>
-/// Delivery dashboard and daily failure email on a real SQL Server (throwaway database of the
+/// Delivery dashboard, daily failure email and geofence templates on a real SQL Server (throwaway database of the
 /// fixture). Without SHEIKHGO_TRAVELNEXUS_SQL_CONNECTION these are reported as SKIPPED.
 /// </summary>
 [Collection(TravelNexusLiveSqlCollection.Name)]
@@ -198,6 +199,36 @@ public class GeofencePhase2LiveSqlTests(TravelNexusLiveDbFixture fixture)
         mails.Should().HaveCount(3);
 
         await SwitchEmailAsync(company, false);
+    }
+
+    [TravelLiveSqlFact]
+    public async Task Templates_keep_their_settings_and_stay_inside_the_company()
+    {
+        var a = await NewCompanyAsync();
+        var b = await NewCompanyAsync();
+        var settings = new GeofenceTemplateSettingsDto
+        {
+            Type = "Warehouse", Color = "#0f766e", AlertOnExit = true, SpeedLimitKmh = 30.5m, NotifyChannels = ["InApp", "Push"]
+        };
+        using var sessionA = fixture.Open(a);
+        using var sessionB = fixture.Open(b);
+        var repoA = sessionA.Get<IGeofenceWorkspaceRepository>();
+        var repoB = sessionB.Get<IGeofenceWorkspaceRepository>();
+
+        var id = (await repoA.CreateTemplateAsync(new(" Yard ", settings))).Data;
+        (await repoA.CreateTemplateAsync(new("yard", settings))).Success.Should().BeFalse("names are unique in a company");
+
+        var saved = (await repoA.GetTemplatesAsync()).Should().ContainSingle().Subject;
+        saved.Name.Should().Be("Yard");
+        saved.Settings.Should().BeEquivalentTo(settings);
+
+        (await repoB.GetTemplatesAsync()).Should().BeEmpty();
+        (await repoB.DeleteTemplateAsync(id)).Success.Should().BeFalse();
+        (await repoB.CreateTemplateAsync(new("Yard", settings))).Success.Should().BeTrue();
+
+        (await repoA.DeleteTemplateAsync(id)).Success.Should().BeTrue();
+        (await repoA.GetTemplatesAsync()).Should().BeEmpty();
+        (await repoA.CreateTemplateAsync(new("Yard", settings))).Success.Should().BeTrue("a deleted name can be used again");
     }
 
     [TravelLiveSqlFact]

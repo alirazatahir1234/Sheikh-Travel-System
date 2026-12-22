@@ -48,6 +48,12 @@ public interface IGeofenceWorkspaceRepository
 
     Task<ApiResponse<int>> CreateTypeAsync(CreateGeofenceTypeDto type, CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<GeofenceTemplateDto>> GetTemplatesAsync(CancellationToken cancellationToken = default);
+
+    Task<ApiResponse<int>> CreateTemplateAsync(SaveGeofenceTemplateDto template, CancellationToken cancellationToken = default);
+
+    Task<ApiResponse<bool>> DeleteTemplateAsync(int id, CancellationToken cancellationToken = default);
+
     Task<GeofenceRecipientOptionsDto> GetRecipientOptionsAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Creates (id null) or updates a geofence with its assignments, recipients and entry/exit alert rule.</summary>
