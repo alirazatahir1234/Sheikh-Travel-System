@@ -16,7 +16,10 @@ public sealed record SimAlertDeliveryDashboardDto(
     int OfflineDeviceSims,
     int SyncedSimDevices,
     int PendingFirmwareVerificationDevices,
-    IReadOnlyList<DeviceSimStatusItemDto> DeviceSimStatuses);
+    IReadOnlyList<DeviceSimStatusItemDto> DeviceSimStatuses,
+    // GPRS commands Sync via GPRS sent to trackers (SOS,A / ACCALM / …) and the ones Traccar refused.
+    int TrackerCommandsSent,
+    int TrackerCommandsFailed);
 
 public sealed record DeviceSimStatusItemDto(
     int GpsDeviceId,
@@ -36,7 +39,9 @@ public sealed record DeviceSimStatusItemDto(
     bool SupportsDirectTrackerSms,
     bool SupportsDirectTrackerVoiceCall,
     string FirmwareVerificationStatus,
-    int SyncedContactsCount);
+    int SyncedContactsCount,
+    // False when no capability row matches the tracker's model: Sync via GPRS then compiles nothing.
+    bool HasCapabilityProfile);
 
 public sealed record DeviceAlertCapabilityDto(
     int Id,
@@ -85,7 +90,10 @@ public sealed record CustomerAlertContactDto(
     IReadOnlyList<string>? SubscribedEvents,
     bool IsActive,
     bool IsSyncedToTracker,
-    DateTime? LastSyncedAt);
+    DateTime? LastSyncedAt,
+    // Trackers this contact was pushed to (SOS,A sent) out of the trackers its scope covers.
+    int SyncedTrackerCount,
+    int TargetTrackerCount);
 
 public sealed record UpsertCustomerAlertContactRequest(
     int? Id,
@@ -190,7 +198,17 @@ public sealed record TrackerProvisioningResultDto(
     string JimiTechnicalInquiryEmail,
     // UTC instant just before the first command left the server. The ERP asks for
     // device replies received since then (GET devices/{id}/command-replies?sinceUtc=).
-    DateTime DispatchedAtUtc);
+    DateTime DispatchedAtUtc,
+    // Why fewer commands went out than expected, which contacts moved/dropped, call not supported, …
+    IReadOnlyList<string> Warnings);
+
+public sealed record TrackerProvisionAllResultDto(
+    int DevicesAttempted,
+    int DevicesSynced,
+    int CommandsSentViaGprs,
+    IReadOnlyList<TrackerProvisioningResultDto> Results,
+    // Trackers not sent to (not linked to Traccar), with the reason.
+    IReadOnlyList<string> Skipped);
 
 public sealed record TrackerProvisionCommandOutcomeDto(
     string Purpose,
