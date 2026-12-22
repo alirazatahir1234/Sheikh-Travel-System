@@ -82,10 +82,14 @@ export class ModuleNotInPlanComponent {
     const name = moduleDisplayName(this.module());
     const plan = this.store.entitlements()?.planName;
     if (!plan) return `${name} isn't included in the current plan`;
+    // A read-only account has every module but the core ones held back, whatever the plan
+    // includes: say what is certain, the line below it says why and until when.
+    if (this.store.readOnly()) return `${name} isn't available while your account is read-only`;
     return `${name} isn't included in ${this.staff() ? "this company's" : 'your'} ${plan} plan`;
   });
   readonly note = computed(() => {
     if (!this.store.loaded()) return 'No data is affected.';
+    if (this.store.readOnly()) return 'Your data is not affected.';
     return this.staff()
       ? "The company's data is not affected. The module opens as soon as its plan includes it."
       : 'Your data is not affected. The module opens as soon as your plan includes it.';

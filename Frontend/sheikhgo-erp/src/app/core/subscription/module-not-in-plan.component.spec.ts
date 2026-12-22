@@ -70,6 +70,16 @@ describe('ModuleNotInPlanComponent', () => {
     expect(links(el).map(l => l.href)).toEqual(['/dashboard']);
   });
 
+  it('does not blame the plan while the account is read-only: every non-core module is held back then', () => {
+    const el = render(entitlements({
+      status: 'Restricted', accessLevel: 'ReadOnly', readOnly: true, isBillingUser: true, suspendsOn: '2027-02-01'
+    }));
+
+    expect(el.querySelector('h1')?.textContent).toBe("TravelNexus isn't available while your account is read-only");
+    expect(el.textContent).toContain('service is suspended on');
+    expect(el.textContent).not.toContain("isn't included in your");
+  });
+
   it('guesses no next step while it is not known who is looking', () => {
     const api = jasmine.createSpyObj<SubscriptionApiService>('SubscriptionApiService', ['getMyEntitlements']);
     TestBed.configureTestingModule({
