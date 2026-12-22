@@ -9,6 +9,7 @@ import { OcrSettingsService } from '../../../core/services/ocr-settings.service'
 import { OcrMode } from '../../../core/models/ocr.model';
 import { LookupService, TimezoneOption } from '../../../core/services/lookup.service';
 import { LocalTimeContextService } from '../../../core/services/local-time-context.service';
+import { PASSWORD_POLICY_HINTS } from '../../../core/auth/password-policy';
 
 interface ProfileUser {
   fullName: string;
@@ -35,6 +36,8 @@ export class ProfilePageComponent implements OnInit {
   hideCurrentPassword = true;
   hideNewPassword = true;
   hideConfirmPassword = true;
+  /** The API's password rule in words, shown under "New Password" before the user submits. */
+  readonly passwordPolicyHints = PASSWORD_POLICY_HINTS;
 
   currentUser: ProfileUser | null = null;
   timezones: TimezoneOption[] = [];
