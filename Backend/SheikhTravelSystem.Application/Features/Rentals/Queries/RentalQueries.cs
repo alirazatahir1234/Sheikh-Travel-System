@@ -126,7 +126,8 @@ public class QuoteRentalQueryValidator : AbstractValidator<QuoteRentalQuery>
         RuleFor(x => x.VehicleId).GreaterThan(0);
         RuleFor(x => x.RateType).Must(RentalRateTypes.IsValid);
         RuleFor(x => x.EndAt).GreaterThan(x => x.StartAt);
-        RuleFor(x => x.DiscountAmount).GreaterThanOrEqualTo(0).When(x => x.DiscountAmount.HasValue);
+        RuleFor(x => x.DiscountAmount).GreaterThanOrEqualTo(0).When(x => x.DiscountAmount.HasValue)
+            .WithMessage("Discount cannot be negative.");
     }
 }
 
@@ -154,7 +155,9 @@ public class QuoteRentalQueryHandler(IRentalRepository rentalRepository, ITenant
         var units = RentalPricing.BillableUnits(request.RateType, request.StartAt, request.EndAt);
         var baseCharge = RentalPricing.CalculateTotal(request.RateType, rate.Amount, request.StartAt, request.EndAt);
         var discount = Math.Max(0, request.DiscountAmount ?? 0);
-        var estimated = Math.Max(0, baseCharge - discount);
+        // The quote refuses what the booking would refuse, so the user sees it before saving.
+        RentalDiscountRule.Ensure(discount, baseCharge, nameof(request.DiscountAmount));
+        var estimated = baseCharge - discount;
 
         return ApiResponse<RentalQuotationDto>.SuccessResponse(new RentalQuotationDto(
             request.VehicleId,

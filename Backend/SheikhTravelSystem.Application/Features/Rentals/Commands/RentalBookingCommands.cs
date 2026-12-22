@@ -25,7 +25,14 @@ public class CreateRentalBookingCommandValidator : AbstractValidator<CreateRenta
         RuleFor(x => x.Booking.RateType).Must(RentalRateTypes.IsValid);
         RuleFor(x => x.Booking.EndAt).GreaterThan(x => x.Booking.StartAt)
             .WithMessage("End must be after start.");
-        RuleFor(x => x.Booking.DiscountAmount).GreaterThanOrEqualTo(0).When(x => x.Booking.DiscountAmount.HasValue);
+        RuleFor(x => x.Booking.DiscountAmount).GreaterThanOrEqualTo(0).When(x => x.Booking.DiscountAmount.HasValue)
+            .WithMessage("Discount cannot be negative.");
+        // Optional overrides of the calculated price and of the rate's deposit: neither may be negative
+        // (a negative deposit would lower the amount due).
+        RuleFor(x => x.Booking.TotalAmount).GreaterThanOrEqualTo(0).When(x => x.Booking.TotalAmount.HasValue)
+            .WithMessage("Total amount cannot be negative.");
+        RuleFor(x => x.Booking.DepositAmount).GreaterThanOrEqualTo(0).When(x => x.Booking.DepositAmount.HasValue)
+            .WithMessage("Deposit cannot be negative.");
     }
 }
 
@@ -73,7 +80,9 @@ public class CreateRentalBookingCommandHandler(
         var baseTotal = dto.TotalAmount
             ?? RentalPricing.CalculateTotal(dto.RateType, rateAmount, dto.StartAt, dto.EndAt);
         var discount = Math.Max(0, dto.DiscountAmount ?? 0);
-        var totalAmount = Math.Max(0, baseTotal - discount);
+        // Refused, not clamped: a discount above the charge used to be stored as sent with the total cut to 0.
+        RentalDiscountRule.Ensure(discount, baseTotal, nameof(dto.DiscountAmount));
+        var totalAmount = baseTotal - discount;
 
         var vehicle = await rentalRepository.GetVehicleSnapshotAsync(dto.VehicleId, tenantId, cancellationToken);
         var customerName = await rentalRepository.GetCustomerNameAsync(dto.CustomerId, tenantId, cancellationToken) ?? "Customer";
