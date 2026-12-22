@@ -438,6 +438,20 @@ public static class TrackerSimCommandCompiler
         bool supportsVoice)
     {
         var cmds = new List<CompiledTrackerSimCommand>();
+
+        // Teltonika GSM Predefined Numbers (params 7000..7004) persist in the device
+        // flash: a tracker moved between customers keeps the old owner's numbers and
+        // the firmware SMS/call events reach them. Setting each slot to empty
+        // ("setparam 7000:;7001:;...") wipes the list before we write the new one —
+        // same P0 cross-tenant leak the Jimi branch fixed on BWY-217.
+        var clearPairs = Enumerable.Range(7000, 5).Select(id => $"{id}:");
+        cmds.Add(new(
+            "ClearAuthorizedNumbers",
+            "contacts",
+            "custom",
+            $"setparam {string.Join(";", clearPairs)}",
+            "Clears Teltonika GSM Predefined Numbers (7000..7004) so no leftover number from a previous owner keeps receiving SMS or calls."));
+
         if (phones.Count > 0)
         {
             var pairs = phones.Select((p, idx) => $"{7000 + idx}:{p}");
@@ -471,6 +485,21 @@ public static class TrackerSimCommandCompiler
         bool supportsVoice)
     {
         var cmds = new List<CompiledTrackerSimCommand>();
+
+        // Queclink @Track GTDIS phonebook is stored in flash. An actionMask of 0 with
+        // empty phone fields disables every direct SIM channel for the stored list, so
+        // the previous owner's numbers stop receiving SMS / calls when the tracker
+        // moves to another customer — same clear-before-add rule as the Jimi family.
+        if (supportsSms || supportsVoice)
+        {
+            cmds.Add(new(
+                "ClearAuthorizedNumbers",
+                "contacts",
+                "custom",
+                "AT+GTDIS=gv300,0,,,,,,FFFF$",
+                "Clears Queclink @Track phonebook (actionMask=0, empty slots) so no leftover number from a previous owner keeps receiving SMS or calls."));
+        }
+
         if (phones.Count > 0 && (supportsSms || supportsVoice))
         {
             var p1 = phones.ElementAtOrDefault(0) ?? "";
