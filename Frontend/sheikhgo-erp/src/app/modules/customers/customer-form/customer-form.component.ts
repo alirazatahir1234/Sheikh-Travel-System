@@ -1,5 +1,5 @@
 import { AfterViewInit, Component, ElementRef, NgZone, OnDestroy, OnInit, ViewChild } from '@angular/core';
-import { FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { FormBuilder, FormGroup, ValidatorFn, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, Subject, firstValueFrom, of } from 'rxjs';
@@ -34,12 +34,14 @@ import {
   addressTextValidator,
   customerIdentityNumberValidator,
   customerPhoneValidator,
+  identityNumberKey,
   isNumericForeignIdentityNumber,
   isSameEmail,
   isSamePhone,
   normalizeCustomerIdentityNumber,
   phoneLookupTerm,
-  plainTextValidator
+  plainTextValidator,
+  unlessStoredValue
 } from './customer-form.validators';
 
 interface CnicBackendOcrMeta {
@@ -151,17 +153,24 @@ export class CustomerFormComponent implements OnInit, AfterViewInit, OnDestroy {
     private zone: NgZone
   ) {
     this.form = this.fb.group({
-      fullName: ['', [Validators.required, Validators.maxLength(CUSTOMER_LIMITS.fullName), plainTextValidator()]],
-      fatherOrHusbandName: ['', [Validators.maxLength(CUSTOMER_LIMITS.fatherOrHusbandName), plainTextValidator()]],
-      phone: ['', [Validators.required, Validators.maxLength(CUSTOMER_LIMITS.phone), customerPhoneValidator()]],
+      fullName: ['', [Validators.required, Validators.maxLength(CUSTOMER_LIMITS.fullName), this.unlessStored('fullName', plainTextValidator())]],
+      fatherOrHusbandName: ['', [Validators.maxLength(CUSTOMER_LIMITS.fatherOrHusbandName), this.unlessStored('fatherOrHusbandName', plainTextValidator())]],
+      phone: ['', [Validators.required, Validators.maxLength(CUSTOMER_LIMITS.phone), this.unlessStored('phone', customerPhoneValidator())]],
       email: ['', [Validators.email, Validators.maxLength(CUSTOMER_LIMITS.email)]],
-      cnic: ['', [customerIdentityNumberValidator()]],
+      cnic: ['', [this.unlessStored('cnic', customerIdentityNumberValidator(), identityNumberKey)]],
       gender: ['', [Validators.maxLength(CUSTOMER_LIMITS.gender)]],
       dateOfBirth: [''],
-      nationality: ['', [Validators.maxLength(CUSTOMER_LIMITS.nationality), plainTextValidator()]],
-      address: ['', [Validators.maxLength(CUSTOMER_LIMITS.address), addressTextValidator()]]
+      nationality: ['', [Validators.maxLength(CUSTOMER_LIMITS.nationality), this.unlessStored('nationality', plainTextValidator())]],
+      address: ['', [Validators.maxLength(CUSTOMER_LIMITS.address), this.unlessStored('address', addressTextValidator())]]
     });
     this.watchForDuplicates();
+  }
+
+  /** Values of the customer being edited, as loaded; null on a new customer. */
+  private storedValues: Record<string, string> | null = null;
+
+  private unlessStored(field: string, validator: ValidatorFn, key?: (raw: unknown) => string): ValidatorFn {
+    return unlessStoredValue(validator, () => this.storedValues?.[field], key);
   }
 
   /** True when the ID is valid but is a number that is not a 13-digit CNIC (see the hint under the field). */
@@ -273,6 +282,7 @@ export class CustomerFormComponent implements OnInit, AfterViewInit, OnDestroy {
 
   private resetFormForCreate(): void {
     this.loadingCustomer = false;
+    this.storedValues = null;
     this.form.reset({
       fullName: '',
       fatherOrHusbandName: '',
@@ -642,7 +652,7 @@ export class CustomerFormComponent implements OnInit, AfterViewInit, OnDestroy {
 
   private applyCustomerToForm(c: Customer | Record<string, unknown>): void {
     const r = c as Record<string, unknown>;
-    this.form.patchValue({
+    const values = {
       fullName: this.readStr(r, 'fullName', 'FullName'),
       fatherOrHusbandName: this.readStrOrEmpty(r, 'fatherOrHusbandName', 'FatherOrHusbandName'),
       phone: this.readStr(r, 'phone', 'Phone'),
@@ -652,7 +662,10 @@ export class CustomerFormComponent implements OnInit, AfterViewInit, OnDestroy {
       dateOfBirth: this.readDateInput(r, 'dateOfBirth', 'DateOfBirth'),
       nationality: this.readStrOrEmpty(r, 'nationality', 'Nationality'),
       address: this.readStrOrEmpty(r, 'address', 'Address')
-    });
+    };
+    // Set before patching, so the format rules already see what was stored (unlessStored).
+    this.storedValues = { ...values };
+    this.form.patchValue(values);
   }
 
   private readDateInput(r: Record<string, unknown>, ...keys: string[]): string {

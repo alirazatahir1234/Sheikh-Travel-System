@@ -159,6 +159,77 @@ describe('CustomerFormComponent', () => {
     });
   });
 
+  describe('editing a customer saved before these rules', () => {
+    // WhatsApp keeps the raw profile name; old forms took any phone and any CNIC.
+    const legacy = customer(9, {
+      fullName: 'Ali <3',
+      phone: 'N/A',
+      cnic: '12345',
+      fatherOrHusbandName: 'Khan <Sr>',
+      nationality: 'PK<1>',
+      address: 'Old\u0001address'
+    });
+
+    function openForEdit(row: Customer): void {
+      customers.getById.and.returnValue(of(row));
+      component.isEdit = true;
+      component.customerId = row.id;
+      (component as unknown as { loadCustomer(id: number): void }).loadCustomer(row.id);
+    }
+
+    it('saves an unrelated change without retyping the stored values', () => {
+      openForEdit(legacy);
+      component.form.patchValue({ email: 'ali@example.com' });
+
+      expect(component.form.valid).toBeTrue();
+      component.submit();
+
+      expect(customers.update).toHaveBeenCalledTimes(1);
+      const sent = customers.update.calls.mostRecent().args[0];
+      expect(sent.id).toBe(9);
+      expect(sent.customer.fullName).toBe('Ali <3');
+      expect(sent.customer.cnic).toBe('12345');
+    });
+
+    it('treats the stored CNIC typed with dashes as unchanged', () => {
+      openForEdit(customer(9, { cnic: '3520112345671', fullName: 'Ali <3' }));
+      component.form.patchValue({ cnic: '35201-1234567-1' });
+
+      expect(component.form.get('cnic')!.errors).toBeNull();
+      expect(component.form.get('fullName')!.errors).toBeNull();
+    });
+
+    it('still judges a value the user changed', () => {
+      openForEdit(legacy);
+      component.form.patchValue({
+        fullName: 'Bob <b>',
+        phone: 'call me',
+        cnic: '1234',
+        fatherOrHusbandName: 'Raza <x>',
+        nationality: '<i>PK</i>',
+        address: 'New\u0002address'
+      });
+
+      expect(component.form.get('fullName')!.errors).toEqual({ plainText: true });
+      expect(component.form.get('phone')!.errors).toEqual({ phone: true });
+      expect(component.form.get('cnic')!.errors).toEqual({ identityNumber: true });
+      expect(component.form.get('fatherOrHusbandName')!.errors).toEqual({ plainText: true });
+      expect(component.form.get('nationality')!.errors).toEqual({ plainText: true });
+      expect(component.form.get('address')!.errors).toEqual({ controlChars: true });
+    });
+
+    it('does not carry the exemption over to a new customer', () => {
+      openForEdit(legacy);
+      (component as unknown as { resetFormForCreate(): void }).resetFormForCreate();
+
+      component.form.patchValue({ ...valid, fullName: 'Ali <3', phone: 'N/A', cnic: '12345' });
+
+      expect(component.form.get('fullName')!.errors).toEqual({ plainText: true });
+      expect(component.form.get('phone')!.errors).toEqual({ phone: true });
+      expect(component.form.get('cnic')!.errors).toEqual({ identityNumber: true });
+    });
+  });
+
   describe('possible duplicates (QA CUS-002, CUS-003)', () => {
     it('warns when another customer has the same phone written differently, and still saves', fakeAsync(() => {
       const other = customer(7, { fullName: 'Bilal Raza', phone: '+923001234567' });

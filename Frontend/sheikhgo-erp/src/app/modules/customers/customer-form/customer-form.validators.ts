@@ -107,6 +107,35 @@ export function addressTextValidator(): ValidatorFn {
     /[^\P{Cc}\r\n\t]/u.test(String(control.value ?? '')) ? { controlChars: true } : null;
 }
 
+// ---------------------------------------------------------------- values saved before these rules
+
+/** Letters and digits only, the way the API compares two identity numbers. */
+export function identityNumberKey(raw: unknown): string {
+  return String(raw ?? '').replace(/[- ]/g, '');
+}
+
+function trimmedKey(raw: unknown): string {
+  return String(raw ?? '').trim();
+}
+
+/**
+ * Skips a format rule while the field still holds the value stored for the customer being
+ * edited (same as the API's CustomerFieldRules on update). Rows saved before these rules, or by
+ * WhatsApp and old forms, must stay editable without retyping a field nobody touched. `stored`
+ * returns undefined when there is no stored customer (a new one): then the rule always runs.
+ */
+export function unlessStoredValue(
+  validator: ValidatorFn,
+  stored: () => string | null | undefined,
+  key: (raw: unknown) => string = trimmedKey
+): ValidatorFn {
+  return (control: AbstractControl): ValidationErrors | null => {
+    const original = stored();
+    if (original !== undefined && key(control.value) === key(original)) return null;
+    return validator(control);
+  };
+}
+
 // ---------------------------------------------------------------- possible duplicates
 
 /**
