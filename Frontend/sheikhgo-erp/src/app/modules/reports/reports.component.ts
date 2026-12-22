@@ -1,7 +1,7 @@
 import { Component, OnInit, OnDestroy, AfterViewInit, ElementRef, ViewChild, NgZone, inject } from '@angular/core';
 import { MatTabChangeEvent } from '@angular/material/tabs';
 import { Chart, registerables } from 'chart.js';
-import { AppChartInstance, createAppChart } from '../../core/utils/chart.util';
+import { AppChartInstance, WHOLE_NUMBER_TICKS, createAppChart, hasChartData } from '../../core/utils/chart.util';
 import { DashboardService, RevenueReportDto } from '../../core/services/dashboard.service';
 import { ReportService } from '../../core/services/report.service';
 import { ExportService, ExportColumn } from '../../core/services/export.service';
@@ -64,6 +64,8 @@ export class ReportsComponent implements OnInit, AfterViewInit, OnDestroy {
   bookingStatusCounts: { status: string; count: number }[] = [];
   loadingRevenue = false;
   revenueError = '';
+  loadingBookingStatus = false;
+  bookingStatusError = '';
 
   vehicleProfitRows: VehicleProfitDto[] = [];
   vehicleProfitCols = ['vehicleName', 'revenue', 'fuelCost', 'maintenanceCost', 'profit'];
@@ -146,6 +148,29 @@ export class ReportsComponent implements OnInit, AfterViewInit, OnDestroy {
     return `${this.formatDisplayDate(this.fromDate)} – ${this.formatDisplayDate(this.toDate)}`;
   }
 
+  /**
+   * One rule for every chart on this page (and the dashboard): draw it only when something is non-zero.
+   * All-zero figures get the card's empty state, never an invented 0–1 axis.
+   */
+  get revenueChartHasData(): boolean {
+    const r = this.revenueReport;
+    return !!r && hasChartData([r.totalRevenue, r.fuelExpense, r.maintenanceCost, r.netProfit]);
+  }
+
+  get statusChartHasData(): boolean {
+    return hasChartData(this.bookingStatusCounts.map(d => d.count));
+  }
+
+  get vehicleChartHasData(): boolean {
+    return hasChartData(
+      this.vehicleProfitRows.slice(0, 12).flatMap(r => [r.revenue, r.fuelCost, r.maintenanceCost, r.profit])
+    );
+  }
+
+  get driverChartHasData(): boolean {
+    return hasChartData(this.driverRows.slice(0, 12).flatMap(r => [r.totalTrips, r.completedTrips]));
+  }
+
   get vehicleTotals(): { revenue: number; fuel: number; maintenance: number; profit: number } {
     return this.vehicleProfitRows.reduce(
       (acc, r) => ({
@@ -201,12 +226,7 @@ export class ReportsComponent implements OnInit, AfterViewInit, OnDestroy {
             if (this.revenueReport) {
               this.renderRevenueChartFromReport(this.revenueReport);
             }
-            if (this.bookingStatusCounts.length > 0) {
-              this.renderStatusChart(
-                this.bookingStatusCounts.map(d => d.status),
-                this.bookingStatusCounts.map(d => d.count)
-              );
-            }
+            this.renderStatusChartFromCounts();
             break;
           case 1:
             if (this.vehicleProfitRows.length > 0) {
@@ -242,12 +262,14 @@ export class ReportsComponent implements OnInit, AfterViewInit, OnDestroy {
     this.loadingRevenue = true;
     this.revenueError = '';
     this.revenueReport = null;
-    this.bookingStatusCounts = [];
 
     this.dashboardService.getRevenueReport(this.fromDate, this.toDate).subscribe({
       next: (data: RevenueReportDto) => {
         this.revenueReport = data;
         this.renderRevenueChartFromReport(data);
+        // The status canvas lives inside the revenue block: if its (separate) request answered first,
+        // there was no canvas to draw on yet.
+        this.renderStatusChartFromCounts();
         this.loadingRevenue = false;
       },
       error: err => {
@@ -259,19 +281,28 @@ export class ReportsComponent implements OnInit, AfterViewInit, OnDestroy {
       }
     });
 
+    this.loadBookingStatus();
+  }
+
+  /** Bookings-by-status has its own request, so it has its own loading / error / retry. */
+  loadBookingStatus(): void {
+    this.loadingBookingStatus = true;
+    this.bookingStatusError = '';
+    this.bookingStatusCounts = [];
+    this.destroyChart(this.statusChart);
+    this.statusChart = undefined;
+
     this.dashboardService.getBookingStatusReport(this.fromDate, this.toDate).subscribe({
       next: data => {
         this.bookingStatusCounts = data.map(d => ({ status: d.status, count: d.count }));
-        this.renderStatusChart(
-          this.bookingStatusCounts.map(d => d.status),
-          this.bookingStatusCounts.map(d => d.count)
-        );
+        this.loadingBookingStatus = false;
+        this.renderStatusChartFromCounts();
       },
       error: err => {
         this.bookingStatusCounts = [];
-        this.destroyChart(this.statusChart);
-        this.statusChart = undefined;
-        this.toast.error(apiErrorMessage(err, 'Could not load booking status'));
+        this.loadingBookingStatus = false;
+        this.bookingStatusError = apiErrorMessage(err, 'Could not load booking status');
+        this.toast.error(this.bookingStatusError);
       }
     });
   }
@@ -352,7 +383,8 @@ export class ReportsComponent implements OnInit, AfterViewInit, OnDestroy {
 
   private doRenderRevenueChart(labels: string[], data: number[]): void {
     this.destroyChart(this.revenueChart);
-    if (!this.revenueCanvasRef?.nativeElement) return;
+    this.revenueChart = undefined;
+    if (!this.revenueCanvasRef?.nativeElement || !hasChartData(data)) return;
     this.revenueChart = createAppChart(this.revenueCanvasRef.nativeElement, {
       type: 'bar',
       data: {
@@ -372,9 +404,16 @@ export class ReportsComponent implements OnInit, AfterViewInit, OnDestroy {
         responsive: true,
         maintainAspectRatio: false,
         plugins: { legend: { display: false } },
-        scales: { y: { beginAtZero: true } }
+        scales: { y: { beginAtZero: true, ticks: { ...WHOLE_NUMBER_TICKS } } }
       }
     });
+  }
+
+  private renderStatusChartFromCounts(): void {
+    this.renderStatusChart(
+      this.bookingStatusCounts.map(d => d.status),
+      this.bookingStatusCounts.map(d => d.count)
+    );
   }
 
   private renderStatusChart(labels: string[], data: number[]): void {
@@ -383,17 +422,15 @@ export class ReportsComponent implements OnInit, AfterViewInit, OnDestroy {
 
   private doRenderStatusChart(labels: string[], data: number[]): void {
     this.destroyChart(this.statusChart);
-    if (!this.statusCanvasRef?.nativeElement) return;
-    const hasData = data.some(n => n > 0);
+    this.statusChart = undefined;
+    if (!this.statusCanvasRef?.nativeElement || !hasChartData(data)) return;
     this.statusChart = createAppChart(this.statusCanvasRef.nativeElement, {
       type: 'doughnut',
       data: {
         labels,
         datasets: [{
-          data: hasData ? data : [1],
-          backgroundColor: hasData
-            ? ['#2e7d32', '#f57f17', '#1565c0', '#c62828']
-            : ['#e2e8f0'],
+          data,
+          backgroundColor: ['#2e7d32', '#f57f17', '#1565c0', '#c62828'],
           borderWidth: 2
         }]
       },
@@ -401,8 +438,7 @@ export class ReportsComponent implements OnInit, AfterViewInit, OnDestroy {
         responsive: true,
         maintainAspectRatio: false,
         plugins: {
-          legend: { position: 'bottom' },
-          tooltip: { enabled: hasData }
+          legend: { position: 'bottom' }
         }
       }
     });
@@ -414,7 +450,8 @@ export class ReportsComponent implements OnInit, AfterViewInit, OnDestroy {
 
   private doRenderVehicleProfitChart(rows: VehicleProfitDto[]): void {
     this.destroyChart(this.vehicleProfitChart);
-    if (!this.vehicleProfitCanvasRef?.nativeElement || rows.length === 0) return;
+    this.vehicleProfitChart = undefined;
+    if (!this.vehicleProfitCanvasRef?.nativeElement || !this.vehicleChartHasData) return;
     const top = rows.slice(0, 12);
     this.vehicleProfitChart = createAppChart(this.vehicleProfitCanvasRef.nativeElement, {
       type: 'bar',
@@ -430,7 +467,7 @@ export class ReportsComponent implements OnInit, AfterViewInit, OnDestroy {
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        scales: { y: { beginAtZero: true } }
+        scales: { y: { beginAtZero: true, ticks: { ...WHOLE_NUMBER_TICKS } } }
       }
     });
   }
@@ -441,7 +478,8 @@ export class ReportsComponent implements OnInit, AfterViewInit, OnDestroy {
 
   private doRenderDriverChart(rows: DriverPerformanceDto[]): void {
     this.destroyChart(this.driverChart);
-    if (!this.driverCanvasRef?.nativeElement || rows.length === 0) return;
+    this.driverChart = undefined;
+    if (!this.driverCanvasRef?.nativeElement || !this.driverChartHasData) return;
     const top = rows.slice(0, 12);
     this.driverChart = createAppChart(this.driverCanvasRef.nativeElement, {
       type: 'bar',
@@ -455,7 +493,7 @@ export class ReportsComponent implements OnInit, AfterViewInit, OnDestroy {
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        scales: { y: { beginAtZero: true } }
+        scales: { y: { beginAtZero: true, ticks: { ...WHOLE_NUMBER_TICKS } } }
       }
     });
   }

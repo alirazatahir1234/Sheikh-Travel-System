@@ -9,7 +9,7 @@ import {
   ViewChild
 } from '@angular/core';
 import { Chart, registerables } from 'chart.js';
-import { AppChartInstance, createAppChart } from '../../../core/utils/chart.util';
+import { AppChartInstance, WHOLE_NUMBER_TICKS, createAppChart, hasChartData } from '../../../core/utils/chart.util';
 import { currencyLabel } from '../../../core/utils/currency-label';
 import { DEFAULT_CURRENCY } from '../../../core/models/platform.model';
 import { formatMoney } from '../../../core/subscription/subscription.util';
@@ -36,17 +36,29 @@ export class DashboardAnalyticsComponent implements AfterViewInit, OnChanges, On
   @Input() fleetLabels: string[] = ['In use', 'Available', 'Pending trips'];
   @Input() fleetValues: number[] = [0, 0, 0];
   @Input() revenueTotal = 0;
-  @Input() revenueTrend = '—';
+  /** Percentage change ("+12.5%") or a short word ("New"); empty when there is nothing to compare. */
+  @Input() revenueTrend = '';
   @Input() revenueTrendUp?: boolean;
+  /** What the trend is measured against, or why there is no comparison. */
+  @Input() revenueTrendDetail = 'vs prior week';
   @Input() bookingTotal = 0;
   @Input() loading = false;
+  /** The source request failed: say so instead of "no data yet" — a failed load is not an empty one. */
+  @Input() revenueFailed = false;
+  @Input() bookingFailed = false;
+  @Input() fleetFailed = false;
+
+  /** A chart is drawn only with real, non-zero data (see hasChartData); otherwise the empty state shows. */
+  get revenueHasData(): boolean {
+    return !this.revenueFailed && hasChartData(this.revenueValues);
+  }
 
   get bookingHasData(): boolean {
-    return this.bookingValues.some(v => v > 0);
+    return !this.bookingFailed && hasChartData(this.bookingValues);
   }
 
   get fleetHasData(): boolean {
-    return this.fleetValues.some(v => v > 0);
+    return !this.fleetFailed && hasChartData(this.fleetValues);
   }
 
   readonly skeletonBars = [0, 1, 2, 3, 4, 5, 6];
@@ -77,6 +89,9 @@ export class DashboardAnalyticsComponent implements AfterViewInit, OnChanges, On
         changes['bookingValues'] ||
         changes['fleetLabels'] ||
         changes['fleetValues'] ||
+        changes['revenueFailed'] ||
+        changes['bookingFailed'] ||
+        changes['fleetFailed'] ||
         changes['loading'])
     ) {
       this.renderCharts();
@@ -100,13 +115,21 @@ export class DashboardAnalyticsComponent implements AfterViewInit, OnChanges, On
   private renderCharts(): void {
     if (this.loading) return;
     requestAnimationFrame(() => {
-      this.renderRevenue();
+      // No data (or a failed load) means no chart: the template shows the empty / error text instead.
+      if (this.revenueHasData) this.renderRevenue();
+      else this.revenueChart = this.discard(this.revenueChart);
       if (this.bookingHasData) this.renderBookings();
-      else this.bookingsChart?.destroy();
+      else this.bookingsChart = this.discard(this.bookingsChart);
       if (this.fleetHasData) this.renderFleet();
-      else this.fleetChart?.destroy();
+      else this.fleetChart = this.discard(this.fleetChart);
       this.resizeCharts();
     });
+  }
+
+  /** Destroys a chart and drops the reference, so a later resize never touches a destroyed instance. */
+  private discard(chart?: AppChartInstance): undefined {
+    chart?.destroy();
+    return undefined;
   }
 
   private primaryColor(): string {
@@ -177,6 +200,7 @@ export class DashboardAnalyticsComponent implements AfterViewInit, OnChanges, On
             beginAtZero: true,
             grid: { color: 'rgba(148, 163, 184, 0.25)' },
             ticks: {
+              ...WHOLE_NUMBER_TICKS,
               font: { size: 11 },
               color: '#64748B',
               callback: (v: string | number) => (Number(v) >= 1000 ? `${Number(v) / 1000}k` : String(v))
@@ -255,7 +279,7 @@ export class DashboardAnalyticsComponent implements AfterViewInit, OnChanges, On
         maintainAspectRatio: false,
         plugins: { legend: { display: false } },
         scales: {
-          x: { beginAtZero: true, grid: { color: 'rgba(148,163,184,0.15)' } },
+          x: { beginAtZero: true, grid: { color: 'rgba(148,163,184,0.15)' }, ticks: { ...WHOLE_NUMBER_TICKS } },
           y: { grid: { display: false } }
         }
       }
