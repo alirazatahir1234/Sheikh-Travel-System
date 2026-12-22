@@ -71,6 +71,19 @@ public class NotificationsController : BaseApiController
     public async Task<IActionResult> SendTestSms([FromServices] IPlatformScope platformScope)
         => Ok(await Mediator.Send(new SendTestSmsCommand(CurrentTenantId(platformScope), CurrentUserId)));
 
+    /// <summary>Is the company's daily failure email on.</summary>
+    [HttpGet("daily-failure-email")]
+    public async Task<IActionResult> GetFailureDigest([FromServices] IPlatformScope platformScope)
+        => Ok(await Mediator.Send(new GetFailureDigestQuery(CurrentTenantId(platformScope))));
+
+    [RequirePermission(NotificationPermissions.Manage)]
+    [HttpPut("daily-failure-email")]
+    public async Task<IActionResult> SetFailureDigest(
+        [FromServices] IPlatformScope platformScope, [FromBody] SetFailureDigestRequest request)
+        => Ok(await Mediator.Send(new SetFailureDigestCommand(CurrentTenantId(platformScope), request.Enabled)));
+
+    public sealed record SetFailureDigestRequest(bool Enabled);
+
     [HttpGet("retention")]
     public async Task<IActionResult> GetRetention([FromServices] IPlatformScope platformScope)
         => Ok(await Mediator.Send(new GetNotificationRetentionQuery(platformScope.TenantId)));

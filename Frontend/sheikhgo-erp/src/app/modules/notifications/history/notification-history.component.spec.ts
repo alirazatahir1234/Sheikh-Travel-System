@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideHttpClient } from '@angular/common/http';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { AuthService } from '../../../core/services/auth.service';
 import { TenantDatePipe } from '../../../shared/pipes/tenant-date.pipe';
 import { NotificationHistoryComponent } from './notification-history.component';
 import { toParams } from './notification-history.service';
@@ -10,12 +11,13 @@ import { toParams } from './notification-history.service';
 describe('notification delivery history', () => {
   let http: HttpTestingController;
 
-  function create() {
+  function create(canManage = true) {
     TestBed.configureTestingModule({
       declarations: [NotificationHistoryComponent],
       imports: [CommonModule, TenantDatePipe],
       providers: [
-        provideHttpClient(), provideHttpClientTesting()
+        provideHttpClient(), provideHttpClientTesting(),
+        { provide: AuthService, useValue: { hasPermission: () => canManage } }
       ],
       schemas: [NO_ERRORS_SCHEMA]
     });
@@ -27,6 +29,7 @@ describe('notification delivery history', () => {
       reasons: [{ code: 'network', label: 'Provider did not answer', failed: 3, notSent: 0 }]
     });
     http.expectOne(r => r.url.endsWith('/history/deliveries')).flush({ items: [], page: 1, pageSize: 50, total: 0 });
+    http.expectOne(r => r.url.endsWith('/daily-failure-email')).flush(false);
     f.detectChanges();
     return f;
   }
@@ -59,5 +62,18 @@ describe('notification delivery history', () => {
     expect(f.componentInstance.periodDays()).toBe(30);
     f.componentInstance.setFilter('toDate', '2026-12-22T05:00');
     expect(f.componentInstance.periodDays()).toBeNull();
+  });
+
+  it('lets only a manager switch the daily email, and puts the box back when saving fails', () => {
+    const f = create();
+    const box = f.nativeElement.querySelector('.hist-email input') as HTMLInputElement;
+    expect(box.disabled).toBeFalse();
+    box.click();
+    http.expectOne(r => r.method === 'PUT').flush('no', { status: 500, statusText: 'x' });
+    f.detectChanges();
+    expect(box.checked).toBeFalse();
+    expect(f.nativeElement.textContent).toContain('could not be saved');
+    TestBed.resetTestingModule();
+    expect((create(false).nativeElement.querySelector('.hist-email input') as HTMLInputElement).disabled).toBeTrue();
   });
 });

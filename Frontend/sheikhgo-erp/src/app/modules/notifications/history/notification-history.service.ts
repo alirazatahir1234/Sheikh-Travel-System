@@ -101,6 +101,14 @@ export class NotificationHistoryService {
     });
   }
 
+  dailyFailureEmail(): Observable<boolean> {
+    return this.http.get<boolean>(`${environment.apiUrl}/notifications/daily-failure-email`);
+  }
+
+  setDailyFailureEmail(enabled: boolean): Observable<boolean> {
+    return this.http.put<boolean>(`${environment.apiUrl}/notifications/daily-failure-email`, { enabled });
+  }
+
   suppressions(f: HistoryFilters): Observable<NotificationSuppressionPage> {
     return this.http.get<NotificationSuppressionPage>(`${this.base}/suppressions`, { params: toParams(f) });
   }

@@ -1,20 +1,30 @@
 using Dapper;
 using FluentAssertions;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
+using SheikhTravelSystem.Application.Common.Interfaces;
+using SheikhTravelSystem.Application.Common.Interfaces.Repositories;
 using SheikhTravelSystem.Application.Features.Notifications;
+using SheikhTravelSystem.Application.Features.Notifications.Commands;
+using SheikhTravelSystem.Application.Features.Notifications.Queries;
+using SheikhTravelSystem.Infrastructure.Persistence.Migrations;
 using SheikhTravelSystem.Infrastructure.Services.Notifications;
 using SheikhTravelSystem.Tests.TravelNexus.LiveSql;
 
 namespace SheikhTravelSystem.Tests.Notifications;
 
 /// <summary>
-/// Delivery dashboard on a real SQL Server (throwaway database of the
+/// Delivery dashboard and daily failure email on a real SQL Server (throwaway database of the
 /// fixture). Without SHEIKHGO_TRAVELNEXUS_SQL_CONNECTION these are reported as SKIPPED.
 /// </summary>
 [Collection(TravelNexusLiveSqlCollection.Name)]
 public class GeofencePhase2LiveSqlTests(TravelNexusLiveDbFixture fixture)
 {
-    // 21 Dec 2026, 12:00 in Karachi (the fixture's time zone).
+    // 21 Dec 2026, 12:00 in Karachi (the fixture's time zone); its email is due from 03:00 UTC on the 22nd.
     private static readonly DateTime Noon = new(2026, 12, 21, 7, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTime NextMorning = new(2026, 12, 22, 3, 30, 0, DateTimeKind.Utc);
 
     private NotificationHistoryRepository History => new(fixture.Factory);
 
@@ -108,4 +118,89 @@ public class GeofencePhase2LiveSqlTests(TravelNexusLiveDbFixture fixture)
         foreach (var code in summary.Reasons.Select(r => r.Code))
             (await PageAsync(company, reason: code)).Items.Should().OnlyContain(r => DeliveryFailureReasons.Classify(r.FailureReason) == code);
     }
+
+    private (NotificationFailureDigestSender Digest, List<ChannelSendRequest> Mails) NewDigest(Func<ChannelSendResult> answer)
+    {
+        var mails = new List<ChannelSendRequest>();
+        var email = new Mock<INotificationChannelSender>();
+        email.SetupGet(s => s.Channel).Returns(NotificationChannels.Email);
+        email.Setup(s => s.SendAsync(It.IsAny<ChannelSendRequest>(), It.IsAny<CancellationToken>()))
+            .Callback<ChannelSendRequest, CancellationToken>((r, _) => mails.Add(r))
+            .ReturnsAsync(() => answer());
+        var zones = new Mock<ITenantTimeZoneResolver>();
+        zones.Setup(z => z.GetTenantTimeZoneAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(TimeZoneInfo.FindSystemTimeZoneById("Asia/Karachi"));
+        return (new NotificationFailureDigestSender(
+            fixture.Factory, History, zones.Object, [email.Object],
+            new ConfigurationBuilder().Build(), NullLogger<NotificationFailureDigestSender>.Instance), mails);
+    }
+
+    private async Task SwitchEmailAsync(TenantSeed company, bool on)
+    {
+        using var session = fixture.Open(company);
+        var settings = session.Get<ISettingsRepository>();
+        await new SetFailureDigestCommandHandler(settings).Handle(new(company.TenantId, on), default);
+        (await new GetFailureDigestQueryHandler(settings).Handle(new(company.TenantId), default)).Data.Should().Be(on);
+    }
+
+    [TravelLiveSqlFact]
+    public async Task Daily_email_is_opt_in_goes_to_this_companys_admins_and_only_once_a_day()
+    {
+        var on = await NewCompanyAsync();
+        var off = await NewCompanyAsync();
+        var quiet = await NewCompanyAsync();
+        await AddAsync(on, "Push", "Failed", ["timeout"]);
+        await AddAsync(off, "Push", "Failed", ["timeout"]);
+        await AddAsync(quiet, "Push", "Sent", ["ok"]);
+        await SwitchEmailAsync(on, true);
+        await SwitchEmailAsync(quiet, true);
+        string admin;
+        await using (var db = fixture.OpenDb())
+        {
+            admin = (await db.ExecuteScalarAsync<string>("SELECT Email FROM Users WHERE Id = @UserId", new { on.UserId }))!;
+            await db.ExecuteAsync("""
+                INSERT INTO Users (TenantId, FullName, Email, PasswordHash, Phone, Role, IsActive)
+                VALUES (@TenantId, N'Driver', @Email, N'x', N'', 3, 1)
+                """, new { on.TenantId, Email = $"driver-{on.Slug}@example.test" });
+        }
+
+        var (digest, mails) = NewDigest(() => new ChannelSendResult(true, "Sent", null));
+        await digest.RunAsync(NextMorning.AddHours(-1));
+        mails.Should().BeEmpty("07:30 is before 08:00");
+
+        await digest.RunAsync(NextMorning);
+        await digest.RunAsync(NextMorning.AddMinutes(10));
+
+        var mail = mails.Should().ContainSingle().Subject;
+        mail.TenantId.Should().Be(on.TenantId);
+        mail.Email.Should().Be(admin);
+        mail.Title.Should().Contain("1 notification failed on 21 Dec 2026");
+        mail.Message.Should().NotContain("LEB-1");
+
+        await SwitchEmailAsync(on, false);
+        await SwitchEmailAsync(quiet, false);
+    }
+
+    [TravelLiveSqlFact]
+    public async Task Daily_email_that_did_not_go_out_is_tried_three_times_an_hour_apart()
+    {
+        var company = await NewCompanyAsync();
+        await AddAsync(company, "Push", "Failed", ["timeout"]);
+        await SwitchEmailAsync(company, true);
+        var (digest, mails) = NewDigest(() => new ChannelSendResult(false, "Failed", "down"));
+
+        await digest.RunAsync(NextMorning);
+        await digest.RunAsync(NextMorning.AddMinutes(30));
+        mails.Should().HaveCount(1);
+        await digest.RunAsync(NextMorning.AddMinutes(61));
+        await digest.RunAsync(NextMorning.AddMinutes(122));
+        await digest.RunAsync(NextMorning.AddMinutes(183));
+        mails.Should().HaveCount(3);
+
+        await SwitchEmailAsync(company, false);
+    }
+
+    [TravelLiveSqlFact]
+    public async Task Migration_can_run_twice() =>
+        await GeofencePhase2Migration.ApplyAsync(fixture.Factory, NullLogger.Instance);
 }

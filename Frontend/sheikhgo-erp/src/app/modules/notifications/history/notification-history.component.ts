@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { AuthService } from '../../../core/services/auth.service';
 import { toZonedDateTimeLocal } from '../../../core/utils/zoned-time.util';
 import {
   HistoryFilters,
@@ -45,7 +46,15 @@ const PERIODS = [
             <button type="button" class="hist-period" *ngFor="let p of periods"
                     [attr.aria-pressed]="periodDays() === p.days" (click)="setPeriod(p.days)">{{ p.label }}</button>
           </div>
+          <label class="hist-email" *ngIf="dailyEmail() !== null">
+            <input type="checkbox" [checked]="dailyEmail()" [disabled]="!canManage || savingEmail()"
+                   (change)="setDailyEmail($any($event.target))" />
+            <span>Daily failure email to company admins
+              <small>{{ canManage ? 'Sent at 8 AM when something failed the day before.' : 'Only someone who manages notifications can change this.' }}</small>
+            </span>
+          </label>
         </div>
+        <div class="hist-error" *ngIf="emailError() as e" role="alert">{{ e }}</div>
 
         <ng-container *ngIf="summary() as s">
           <div class="hist-cards" *ngIf="s.channels.length">
@@ -218,6 +227,9 @@ const PERIODS = [
     .hist-periods { display: flex; flex-wrap: wrap; gap: 6px; }
     .hist-period { background: #fff; border: 1px solid #cbd5e1; color: #334155; min-height: 36px; padding: 0 12px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
     .hist-period[aria-pressed='true'] { background: #0f766e; border-color: #0f766e; color: #fff; }
+    .hist-email { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; font-weight: 600; color: #0f172a; }
+    .hist-email input { width: 18px; height: 18px; accent-color: #0f766e; }
+    .hist-email small { display: block; font-weight: 400; font-size: 12px; color: #475569; }
     .hist-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin-bottom: 14px; }
     .hist-card { display: flex; flex-direction: column; gap: 4px; text-align: left; background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; cursor: pointer; color: #334155; }
     .hist-card[aria-pressed='true'], .hist-reason[aria-pressed='true'] { border-color: #0f766e; background: #f0fdfa; }
@@ -278,6 +290,11 @@ export class NotificationHistoryComponent implements OnInit {
   readonly periodDays = signal<number | null>(7);
   readonly summary = signal<NotificationDeliverySummary | null>(null);
   readonly summaryError = signal(false);
+  /** null until known (or when it could not be read): the switch is hidden rather than shown wrong. */
+  readonly dailyEmail = signal<boolean | null>(null);
+  readonly savingEmail = signal(false);
+  readonly emailError = signal<string | null>(null);
+  readonly canManage = inject(AuthService).hasPermission('Notification.Manage');
 
   readonly deliveries = signal<NotificationHistoryRow[]>([]);
   readonly deliveriesTotal = signal(0);
@@ -293,6 +310,7 @@ export class NotificationHistoryComponent implements OnInit {
 
   ngOnInit(): void {
     this.reload();
+    this.api.dailyFailureEmail().subscribe({ next: on => this.dailyEmail.set(on === true), error: () => undefined });
   }
 
   setPeriod(days: number): void {
@@ -313,6 +331,20 @@ export class NotificationHistoryComponent implements OnInit {
 
   channelLabel(channel: string): string {
     return channel === 'InApp' ? 'In-app' : channel === 'Sms' ? 'SMS' : channel;
+  }
+
+  setDailyEmail(box: HTMLInputElement): void {
+    const enabled = box.checked;
+    this.savingEmail.set(true);
+    this.emailError.set(null);
+    this.api.setDailyFailureEmail(enabled).subscribe({
+      next: () => { this.dailyEmail.set(enabled); this.savingEmail.set(false); },
+      error: () => {
+        box.checked = !enabled;
+        this.emailError.set('The daily email setting could not be saved.');
+        this.savingEmail.set(false);
+      },
+    });
   }
 
   trackByRowId = (_: number, r: { id: number }) => r.id;
