@@ -39,8 +39,8 @@ public sealed class TripRepository(
         try
         {
             var customerOk = await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
-                "SELECT CASE WHEN EXISTS(SELECT 1 FROM Customers WHERE Id = @Id AND IsDeleted = 0) THEN 1 ELSE 0 END",
-                new { Id = dto.CustomerId }, transaction: tx, cancellationToken: cancellationToken));
+                "SELECT CASE WHEN EXISTS(SELECT 1 FROM Customers WHERE Id = @Id AND TenantId = @TenantId AND IsDeleted = 0) THEN 1 ELSE 0 END",
+                new { Id = dto.CustomerId, TenantId = tenantId }, transaction: tx, cancellationToken: cancellationToken));
             if (!customerOk)
                 throw new NotFoundException("Customer", dto.CustomerId);
 
@@ -188,6 +188,21 @@ public sealed class TripRepository(
                 tx.Rollback();
                 return TripMutationResult.Fail("Cannot edit a trip that is in progress or completed.");
             }
+
+            // The customer must belong to the caller's company. A customer deleted after the trip
+            // was created stays acceptable for that same trip, so old trips remain editable.
+            var customerOk = await connection.ExecuteScalarAsync<bool>(new CommandDefinition("""
+                SELECT CASE WHEN EXISTS(
+                    SELECT 1 FROM Customers c
+                    WHERE c.Id = @CustomerId AND c.TenantId = @TenantId
+                      AND (c.IsDeleted = 0 OR EXISTS(
+                            SELECT 1 FROM Trips t
+                            WHERE t.Id = @Id AND t.TenantId = @TenantId AND t.CustomerId = c.Id)))
+                THEN 1 ELSE 0 END
+                """,
+                new { Id = id, dto.CustomerId, TenantId = tenantId }, transaction: tx, cancellationToken: cancellationToken));
+            if (!customerOk)
+                throw new NotFoundException("Customer", dto.CustomerId);
 
             await connection.ExecuteAsync(new CommandDefinition("""
                 UPDATE Trips SET
