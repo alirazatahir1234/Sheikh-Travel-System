@@ -15,6 +15,16 @@ public record GetRentalRatesQuery(
     string? RateType = null,
     bool? IsActive = null) : IRequest<ApiResponse<PagedResult<RentalRateDto>>>;
 
+public class GetRentalRatesQueryValidator : AbstractValidator<GetRentalRatesQuery>
+{
+    public GetRentalRatesQueryValidator()
+    {
+        // Page and page size go straight into OFFSET / FETCH: zero or a negative number fails in SQL Server.
+        RuleFor(x => x.Page).InclusiveBetween(1, RentalFieldLimits.MaxPage).WithMessage(RentalFieldLimits.PageMessage);
+        RuleFor(x => x.PageSize).InclusiveBetween(1, RentalFieldLimits.MaxPageSize).WithMessage(RentalFieldLimits.PageSizeMessage);
+    }
+}
+
 public class GetRentalRatesQueryHandler(IRentalRepository rentalRepository, ITenantContext tenantContext)
     : IRequestHandler<GetRentalRatesQuery, ApiResponse<PagedResult<RentalRateDto>>>
 {
@@ -35,6 +45,15 @@ public record GetRentalBookingsQuery(
     string? Status = null,
     int? VehicleId = null,
     int? CustomerId = null) : IRequest<ApiResponse<PagedResult<RentalBookingListItemDto>>>;
+
+public class GetRentalBookingsQueryValidator : AbstractValidator<GetRentalBookingsQuery>
+{
+    public GetRentalBookingsQueryValidator()
+    {
+        RuleFor(x => x.Page).InclusiveBetween(1, RentalFieldLimits.MaxPage).WithMessage(RentalFieldLimits.PageMessage);
+        RuleFor(x => x.PageSize).InclusiveBetween(1, RentalFieldLimits.MaxPageSize).WithMessage(RentalFieldLimits.PageSizeMessage);
+    }
+}
 
 public class GetRentalBookingsQueryHandler(IRentalRepository rentalRepository, ITenantContext tenantContext)
     : IRequestHandler<GetRentalBookingsQuery, ApiResponse<PagedResult<RentalBookingListItemDto>>>

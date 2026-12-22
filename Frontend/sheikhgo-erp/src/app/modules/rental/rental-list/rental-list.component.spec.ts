@@ -78,6 +78,12 @@ describe('RentalListComponent', () => {
     });
   }
 
+  // QA H-X6: text longer than its column came back from the API as HTTP 500.
+  it('limits the location inputs to the size of their columns', () => {
+    expect(el().querySelector<HTMLInputElement>('#rentalPickupLocation')!.maxLength).toBe(200);
+    expect(el().querySelector<HTMLInputElement>('#rentalReturnLocation')!.maxLength).toBe(200);
+  });
+
   // QA H2: a discount above the rental charge was accepted and the total silently became 0.
   describe('discount', () => {
     it('shows the API reason when the quote refuses a discount above the rental charge', () => {

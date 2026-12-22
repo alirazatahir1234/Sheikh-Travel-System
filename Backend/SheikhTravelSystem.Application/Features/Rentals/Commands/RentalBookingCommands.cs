@@ -33,6 +33,12 @@ public class CreateRentalBookingCommandValidator : AbstractValidator<CreateRenta
             .WithMessage("Total amount cannot be negative.");
         RuleFor(x => x.Booking.DepositAmount).GreaterThanOrEqualTo(0).When(x => x.Booking.DepositAmount.HasValue)
             .WithMessage("Deposit cannot be negative.");
+        RuleFor(x => x.Booking.PickupLocation).MaximumLength(RentalFieldLimits.Location)
+            .WithMessage(RentalFieldLimits.TooLong("Pickup location", RentalFieldLimits.Location));
+        RuleFor(x => x.Booking.ReturnLocation).MaximumLength(RentalFieldLimits.Location)
+            .WithMessage(RentalFieldLimits.TooLong("Return location", RentalFieldLimits.Location));
+        RuleFor(x => x.Booking.Notes).MaximumLength(RentalFieldLimits.BookingNotes)
+            .WithMessage(RentalFieldLimits.TooLong("Notes", RentalFieldLimits.BookingNotes));
     }
 }
 
@@ -115,6 +121,12 @@ public class UpdateRentalBookingCommandValidator : AbstractValidator<UpdateRenta
     {
         RuleFor(x => x.Id).GreaterThan(0);
         RuleFor(x => x.Booking.EndAt).GreaterThan(x => x.Booking.StartAt);
+        RuleFor(x => x.Booking.PickupLocation).MaximumLength(RentalFieldLimits.Location)
+            .WithMessage(RentalFieldLimits.TooLong("Pickup location", RentalFieldLimits.Location));
+        RuleFor(x => x.Booking.ReturnLocation).MaximumLength(RentalFieldLimits.Location)
+            .WithMessage(RentalFieldLimits.TooLong("Return location", RentalFieldLimits.Location));
+        RuleFor(x => x.Booking.Notes).MaximumLength(RentalFieldLimits.BookingNotes)
+            .WithMessage(RentalFieldLimits.TooLong("Notes", RentalFieldLimits.BookingNotes));
     }
 }
 
@@ -209,6 +221,17 @@ public record PickupRentalCommand(int Id, PickupRentalDto Payload)
     public int? AuditEntityId => Id;
 }
 
+public class PickupRentalCommandValidator : AbstractValidator<PickupRentalCommand>
+{
+    public PickupRentalCommandValidator()
+    {
+        RuleFor(x => x.Payload.FuelLevel).MaximumLength(RentalFieldLimits.FuelLevel)
+            .WithMessage(RentalFieldLimits.TooLong("Fuel level", RentalFieldLimits.FuelLevel));
+        RuleFor(x => x.Payload.Notes).MaximumLength(RentalFieldLimits.BookingNotes)
+            .WithMessage(RentalFieldLimits.TooLong("Notes", RentalFieldLimits.BookingNotes));
+    }
+}
+
 public class PickupRentalCommandHandler(IRentalRepository rentalRepository, ITenantContext tenantContext)
     : IRequestHandler<PickupRentalCommand, ApiResponse<bool>>
 {
@@ -250,6 +273,12 @@ public class ReturnRentalCommandValidator : AbstractValidator<ReturnRentalComman
     {
         RuleFor(x => x.Payload.DamageCharges).GreaterThanOrEqualTo(0);
         RuleFor(x => x.Payload.DepositRefund).GreaterThanOrEqualTo(0).When(x => x.Payload.DepositRefund.HasValue);
+        RuleFor(x => x.Payload.FuelLevel).MaximumLength(RentalFieldLimits.FuelLevel)
+            .WithMessage(RentalFieldLimits.TooLong("Fuel level", RentalFieldLimits.FuelLevel));
+        RuleFor(x => x.Payload.Notes).MaximumLength(RentalFieldLimits.BookingNotes)
+            .WithMessage(RentalFieldLimits.TooLong("Notes", RentalFieldLimits.BookingNotes));
+        RuleFor(x => x.Payload.DamageNotes).MaximumLength(RentalFieldLimits.BookingNotes)
+            .WithMessage(RentalFieldLimits.TooLong("Damage notes", RentalFieldLimits.BookingNotes));
     }
 }
 
@@ -376,6 +405,10 @@ public class RecordRentalPaymentCommandValidator : AbstractValidator<RecordRenta
     {
         RuleFor(x => x.Payload.Amount).GreaterThan(0);
         RuleFor(x => x.Payload.PaymentMethod).NotEmpty().MaximumLength(50);
+        RuleFor(x => x.Payload.TransactionReference).MaximumLength(RentalFieldLimits.PaymentReference)
+            .WithMessage(RentalFieldLimits.TooLong("Reference", RentalFieldLimits.PaymentReference));
+        RuleFor(x => x.Payload.Notes).MaximumLength(RentalFieldLimits.PaymentNotes)
+            .WithMessage(RentalFieldLimits.TooLong("Notes", RentalFieldLimits.PaymentNotes));
     }
 }
 
