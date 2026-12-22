@@ -258,12 +258,12 @@ describe('VehicleFormDrawerComponent (the fields the old vehicle form had)', () 
     it('refuses < and > in free text, and keeps quotes, ampersands and other scripts', () => {
       expect(errors({ make: '<script>alert(1)</script>' }).make).toBe('Make cannot contain < or > or control characters.');
       expect(errors({ deviceName: '<img src=x onerror=alert(1)>' }).devname).toBe('Device name cannot contain < or > or control characters.');
-      expect(errors({ registrationNo: 'BWY<217>' }).plate).toContain('cannot contain');
+      expect(errors({ registrationNo: 'ABC<217>' }).plate).toContain('cannot contain');
       expect(errors({ make: "O'Brien & Sons", model: "' OR 1=1 --", color: 'سفید', name: 'Hiace (Staff) #2' })).toEqual({});
     });
 
     it('takes a plate as it will be stored: spaces become one hyphen', () => {
-      expect(errors({ registrationNo: ' bwy   217 ' })).toEqual({});
+      expect(errors({ registrationNo: ' abc   217 ' })).toEqual({});
     });
 
     it('does not force a 17-character VIN, only a plain set of characters', () => {
@@ -302,12 +302,12 @@ describe('VehicleFormDrawerComponent (the fields the old vehicle form had)', () 
     });
 
     it('on edit, checks the characters of a changed value only, as the API does', () => {
-      const stored: CreateVehicleData = { ...ok, registrationNo: 'BWY<217>', model: 'Corolla\nAltis', chassisNo: 'NZE141_123#45', currentMileage: -5, seats: 4, fuelAverage: 10 };
+      const stored: CreateVehicleData = { ...ok, registrationNo: 'ABC<217>', model: 'Corolla\nAltis', chassisNo: 'NZE141_123#45', currentMileage: -5, seats: 4, fuelAverage: 10 };
       const edit = { edit: true, maxYear: 2027, stored };
 
       expect(errors({ ...stored }, edit)).withContext('sent back as loaded').toEqual({});
       expect(errors({ ...stored, model: ' Corolla\nAltis ' }, edit)).withContext('the form trims it before sending').toEqual({});
-      const changed = errors({ ...stored, registrationNo: 'BWY<218>', model: '<b>Hino</b>', chassisNo: 'CH*1', currentMileage: -6 }, edit);
+      const changed = errors({ ...stored, registrationNo: 'ABC<218>', model: '<b>Hino</b>', chassisNo: 'CH*1', currentMileage: -6 }, edit);
       expect(Object.keys(changed)).toEqual(['plate', 'model', 'chassis', 'odo']);
       // the sizes are the columns: they hold for a stored value too
       const long = 'A'.repeat(VEHICLE_LIMITS.make + 1);

@@ -259,8 +259,8 @@ public class VehicleFieldRulesValidatorTests
     // The handler stores PlateNumberNormalizer.Normalize(plate), which turns pasted spaces, tabs and
     // line breaks into one hyphen — so those are not a reason to refuse the plate.
     [Theory]
-    [InlineData("bwy 217")]
-    [InlineData("BWY\t217")]
+    [InlineData("abc 217")]
+    [InlineData("ABC\t217")]
     [InlineData("  LEB-8825\n")]
     public void A_plate_is_checked_as_it_will_be_stored(string plate)
     {
@@ -269,8 +269,8 @@ public class VehicleFieldRulesValidatorTests
     }
 
     [Theory]
-    [InlineData("BWY<217>")]
-    [InlineData("BWY\0217")]
+    [InlineData("ABC<217>")]
+    [InlineData("ABC\0217")]
     public void A_plate_with_markup_or_a_control_character_is_refused(string plate)
     {
         Refuses(Create("RegistrationNumber", plate), "RegistrationNumber").Should().BeTrue();
@@ -328,7 +328,7 @@ public class VehicleFieldRulesValidatorTests
     [InlineData("Color", "White\u0000")]
     [InlineData("VehicleType", "MOTOR\tCAR")]
     [InlineData("VehicleCode", "<VC-1>")]
-    [InlineData("RegistrationNumber", "BWY<217>")]
+    [InlineData("RegistrationNumber", "ABC<217>")]
     public void A_stored_value_sent_back_unchanged_is_not_rechecked(string field, string storedValue)
     {
         var vehicle = WithField(StoredVehicle(), field, storedValue);
@@ -480,7 +480,7 @@ public class TrackerDeviceNameRuleTests
 
     [Theory]
     [InlineData("<img src=x onerror=alert(1)>")]
-    [InlineData("BWY-217\0")]
+    [InlineData("ABC-217\0")]
     public void A_device_name_with_markup_or_a_control_character_is_refused(string name)
     {
         var register = new RegisterTrackerCommandValidator().Validate(new RegisterTrackerCommand(NewTracker(name)));
@@ -491,7 +491,7 @@ public class TrackerDeviceNameRuleTests
     }
 
     [Theory]
-    [InlineData("BWY-217")]
+    [InlineData("ABC-217")]
     [InlineData("Hiace (Staff) #2 — GT06N")]
     public void An_ordinary_device_name_is_accepted(string name)
     {
