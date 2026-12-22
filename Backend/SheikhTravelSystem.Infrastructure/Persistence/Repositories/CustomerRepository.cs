@@ -3,6 +3,7 @@ using SheikhTravelSystem.Application.Common;
 using SheikhTravelSystem.Application.Common.Exceptions;
 using SheikhTravelSystem.Application.Common.Interfaces;
 using SheikhTravelSystem.Application.Common.Interfaces.Repositories;
+using SheikhTravelSystem.Application.Features.Customers;
 using SheikhTravelSystem.Application.Features.Customers.DTOs;
 
 namespace SheikhTravelSystem.Infrastructure.Persistence.Repositories;
@@ -24,8 +25,8 @@ public sealed class CustomerRepository(
         {
             var dup = await connection.ExecuteScalarAsync<int?>(
                 new CommandDefinition(
-                    "SELECT TOP 1 Id FROM Customers WHERE CNIC = @CNIC AND TenantId = @TenantId AND IsDeleted = 0",
-                    new { dto.CNIC, TenantId = tenantId },
+                    $"SELECT TOP 1 Id FROM Customers WHERE {CustomerQueryFilters.CnicKeySql} = @CnicKey AND TenantId = @TenantId AND IsDeleted = 0",
+                    new { CnicKey = CustomerIdentityNumber.ComparisonKey(dto.CNIC), TenantId = tenantId },
                     cancellationToken: cancellationToken));
             if (dup.HasValue)
                 return CustomerMutationResult<int>.Fail("A customer with this CNIC already exists.");
@@ -76,8 +77,8 @@ public sealed class CustomerRepository(
         {
             var conflict = await connection.ExecuteScalarAsync<int?>(
                 new CommandDefinition(
-                    @"SELECT TOP 1 Id FROM Customers WHERE CNIC = @CNIC AND TenantId = @TenantId AND IsDeleted = 0 AND Id <> @Id",
-                    new { dto.CNIC, TenantId = tenantId, Id = id },
+                    $"SELECT TOP 1 Id FROM Customers WHERE {CustomerQueryFilters.CnicKeySql} = @CnicKey AND TenantId = @TenantId AND IsDeleted = 0 AND Id <> @Id",
+                    new { CnicKey = CustomerIdentityNumber.ComparisonKey(dto.CNIC), TenantId = tenantId, Id = id },
                     cancellationToken: cancellationToken));
             if (conflict.HasValue)
                 return CustomerMutationResult<bool>.Fail("Another customer already uses this CNIC.");
@@ -233,6 +234,12 @@ internal static class CustomerQueryFilters
 {
     public const int NewCustomerDays = 30;
 
+    /// <summary>
+    /// The CNIC column without dashes and spaces. A CNIC is stored as 12345-1234567-1, but older
+    /// rows hold it bare, so the duplicate check and the search compare it without separators.
+    /// </summary>
+    public const string CnicKeySql = "REPLACE(REPLACE(CNIC, N'-', N''), N' ', N'')";
+
     public static (string WhereClause, DynamicParameters Parameters) Build(
         string? search,
         bool? isActive,
@@ -259,11 +266,21 @@ internal static class CustomerQueryFilters
 
         if (!string.IsNullOrWhiteSpace(search))
         {
-            where += @" AND (
+            var cnicClause = "CNIC LIKE @SearchPattern";
+
+            // A search made only of digits and dashes also matches a CNIC written with other separators.
+            var cnicKey = CustomerIdentityNumber.ComparisonKey(search.Trim());
+            if (cnicKey.Length > 0 && cnicKey.All(c => c is >= '0' and <= '9'))
+            {
+                cnicClause += $" OR {CnicKeySql} LIKE @SearchCnicKeyPattern";
+                parameters.Add("SearchCnicKeyPattern", $"%{cnicKey}%");
+            }
+
+            where += $@" AND (
                 FullName LIKE @SearchPattern OR
                 Phone LIKE @SearchPattern OR
                 Email LIKE @SearchPattern OR
-                CNIC LIKE @SearchPattern OR
+                {cnicClause} OR
                 Address LIKE @SearchPattern)";
             parameters.Add("SearchPattern", $"%{search.Trim()}%");
         }
