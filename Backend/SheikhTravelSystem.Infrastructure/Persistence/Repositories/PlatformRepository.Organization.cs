@@ -106,7 +106,14 @@ public sealed partial class PlatformRepository
     public async Task<BranchUsage> GetBranchUsageAsync(int tenantId, int branchId, CancellationToken cancellationToken = default)
     {
         using var connection = dbFactory.CreateConnection();
+        // UserRoles and GeofenceAssignments have no TenantId: they are scoped through the user and the geofence.
+        // The cargo tables belong to an optional module, so a branch delete does not depend on them existing.
         return await connection.QuerySingleAsync<BranchUsage>(new CommandDefinition("""
+            DECLARE @CargoShipments INT = 0;
+            IF OBJECT_ID(N'Cargo.Shipments', N'U') IS NOT NULL
+                SELECT @CargoShipments = COUNT(*) FROM Cargo.Shipments s
+                WHERE s.BranchId = @BranchId AND s.TenantId = @TenantId AND s.IsDeleted = 0;
+
             SELECT
                 (SELECT COUNT(*) FROM Users u
                  WHERE u.BranchId = @BranchId AND u.TenantId = @TenantId AND u.IsDeleted = 0) AS Users,
@@ -115,7 +122,16 @@ public sealed partial class PlatformRepository
                 (SELECT COUNT(*) FROM Drivers d
                  WHERE d.BranchId = @BranchId AND d.TenantId = @TenantId AND d.IsDeleted = 0) AS Drivers,
                 (SELECT COUNT(*) FROM Branches c
-                 WHERE c.ParentBranchId = @BranchId AND c.TenantId = @TenantId) AS ChildBranches
+                 WHERE c.ParentBranchId = @BranchId AND c.TenantId = @TenantId) AS ChildBranches,
+                (SELECT COUNT(*) FROM UserRoles ur
+                 INNER JOIN Users ru ON ru.Id = ur.UserId AND ru.TenantId = @TenantId AND ru.IsDeleted = 0
+                 WHERE ur.BranchId = @BranchId) AS RoleAssignments,
+                (SELECT COUNT(*) FROM GeofenceAssignments ga
+                 INNER JOIN Geofences g ON g.Id = ga.GeofenceId AND g.TenantId = @TenantId AND g.IsDeleted = 0
+                 WHERE ga.BranchId = @BranchId AND ga.IsDeleted = 0) AS GeofenceAssignments,
+                (SELECT COUNT(*) FROM MaintenanceRequests mr
+                 WHERE mr.BranchId = @BranchId AND mr.TenantId = @TenantId AND mr.IsDeleted = 0) AS MaintenanceRequests,
+                @CargoShipments AS CargoShipments
             """, new { BranchId = branchId, TenantId = tenantId }, cancellationToken: cancellationToken));
     }
 
@@ -248,7 +264,15 @@ public sealed partial class PlatformRepository
                 (SELECT COUNT(*) FROM Vehicles v
                  WHERE v.DepartmentId = @DepartmentId AND v.TenantId = @TenantId AND v.IsDeleted = 0) AS Vehicles,
                 (SELECT COUNT(*) FROM Drivers d
-                 WHERE d.DepartmentId = @DepartmentId AND d.TenantId = @TenantId AND d.IsDeleted = 0) AS Drivers
+                 WHERE d.DepartmentId = @DepartmentId AND d.TenantId = @TenantId AND d.IsDeleted = 0) AS Drivers,
+                (SELECT COUNT(*) FROM UserRoles ur
+                 INNER JOIN Users ru ON ru.Id = ur.UserId AND ru.TenantId = @TenantId AND ru.IsDeleted = 0
+                 WHERE ur.DepartmentId = @DepartmentId) AS RoleAssignments,
+                (SELECT COUNT(*) FROM GeofenceAssignments ga
+                 INNER JOIN Geofences g ON g.Id = ga.GeofenceId AND g.TenantId = @TenantId AND g.IsDeleted = 0
+                 WHERE ga.DepartmentId = @DepartmentId AND ga.IsDeleted = 0) AS GeofenceAssignments,
+                (SELECT COUNT(*) FROM MaintenanceRequests mr
+                 WHERE mr.DepartmentId = @DepartmentId AND mr.TenantId = @TenantId AND mr.IsDeleted = 0) AS MaintenanceRequests
             """, new { DepartmentId = departmentId, TenantId = tenantId }, cancellationToken: cancellationToken));
     }
 

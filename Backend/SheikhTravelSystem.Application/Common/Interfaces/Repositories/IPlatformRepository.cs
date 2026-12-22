@@ -15,7 +15,8 @@ public interface IPlatformRepository
     Task<int> UpdateBranchAsync(int tenantId, int id, BranchUpsertPayload payload, CancellationToken cancellationToken = default);
     /// <summary>Unassigns the branch's departments and deletes it, in one transaction. Returns 0 when the tenant has no such branch.</summary>
     Task<int> DeleteBranchAsync(int tenantId, int id, CancellationToken cancellationToken = default);
-    /// <summary>The tenant's users, vehicles, drivers and sub-branches that are still filed under the branch.</summary>
+    /// <summary>Counts what still points at the branch within the tenant: users, vehicles, drivers, sub-branches, role and
+    /// geofence assignments, maintenance requests and cargo shipments (see <see cref="BranchUsage"/>).</summary>
     Task<BranchUsage> GetBranchUsageAsync(int tenantId, int branchId, CancellationToken cancellationToken = default);
     Task UnassignDepartmentsFromBranchAsync(int tenantId, int branchId, CancellationToken cancellationToken = default);
 
@@ -24,7 +25,8 @@ public interface IPlatformRepository
     Task<int> CreateDepartmentAsync(int tenantId, string name, int? departmentHeadUserId, int? branchId = null, CancellationToken cancellationToken = default);
     Task<int> UpdateDepartmentAsync(int tenantId, int id, string name, int? departmentHeadUserId, bool isActive, int? branchId = null, bool includeBranchId = false, CancellationToken cancellationToken = default);
     Task<int> DeleteDepartmentAsync(int tenantId, int id, CancellationToken cancellationToken = default);
-    /// <summary>The tenant's users, vehicles and drivers that are still filed under the department.</summary>
+    /// <summary>Counts what still points at the department within the tenant: users, vehicles, drivers, role and geofence
+    /// assignments and maintenance requests (see <see cref="DepartmentUsage"/>).</summary>
     Task<DepartmentUsage> GetDepartmentUsageAsync(int tenantId, int departmentId, CancellationToken cancellationToken = default);
     Task EnsureDepartmentHeadExistsAsync(int tenantId, int? headUserId, CancellationToken cancellationToken = default);
     Task EnsureBranchExistsAsync(int tenantId, int branchId, CancellationToken cancellationToken = default);
