@@ -33,6 +33,9 @@ public class LoginCommandHandler(
 
         if (user is null)
         {
+            // Do the same work as a real password check, so the time the answer takes does not
+            // reveal whether an account exists for this email or phone.
+            VerifyAgainstNoAccount(request.Password);
             logger.LogWarning("Failed login attempt for email {Email}", request.Email);
             await TryAuditLoginAsync(
                 new AuditEventWrite(
@@ -76,8 +79,7 @@ public class LoginCommandHandler(
                     IpAddress: request.ClientIp,
                     FailPolicy: AuditFailPolicy.FailOpenLoud),
                 cancellationToken);
-            return ApiResponse<LoginResponse>.FailResponse(
-                $"Account locked. Try again after {lockoutEnd:u}.");
+            return ApiResponse<LoginResponse>.FailResponse(LockedOutMessage(lockoutEnd, DateTime.UtcNow));
         }
 
         var clientIp = request.ClientIp;
@@ -228,6 +230,31 @@ public class LoginCommandHandler(
             orderedRoles,
             access.Permissions);
         return ApiResponse<LoginResponse>.SuccessResponse(response, "Login successful.");
+    }
+
+    /// <summary>
+    /// What a locked-out user reads: the minutes left, never a raw UTC timestamp, which a reader
+    /// in another time zone takes for local time and waits hours too long (or not long enough).
+    /// </summary>
+    internal static string LockedOutMessage(DateTime lockoutEndUtc, DateTime nowUtc)
+    {
+        var minutes = Math.Max(1, (int)Math.Ceiling((lockoutEndUtc - nowUtc).TotalMinutes));
+        var wait = minutes == 1 ? "1 minute" : $"{minutes} minutes";
+        return $"Too many failed sign-in attempts. This account is locked for about {wait}. "
+            + "Try again later, or reset your password.";
+    }
+
+    /// <summary>Bcrypt check against a hash nobody knows the password of; the result is always "no match".</summary>
+    private void VerifyAgainstNoAccount(string password)
+    {
+        try
+        {
+            passwordHasher.Verify(password, DriverApp.Commands.DriverLoginCommandHandler.DummyPasswordHash);
+        }
+        catch (Exception)
+        {
+            // The outcome is not used; only the time spent matters.
+        }
     }
 
     /// <summary>
