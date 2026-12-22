@@ -1135,6 +1135,21 @@ public sealed class GuardianSecurityRepository(
         await WriteAuditInternalAsync(connection, tenantId, vehicleId, incidentId, alertId, action, actor, details, ct);
     }
 
+    /// <summary>Escalation deliveries that reached their recipient: they count for the "alert delivery" rate.</summary>
+    internal static readonly IReadOnlyList<string> DeliveredDeliveryStatuses = ["Sent", "Acknowledged"];
+
+    /// <summary>
+    /// Deliveries whose attempt is over, delivered or not: the rate's denominator. Rows still Queued, Dispatching or
+    /// RetryPending (or the column default Pending) have not finished yet, so they count neither for nor against it.
+    /// Unconfigured counts against: nobody got the alert, and setting up the channel is the owner's step.
+    /// </summary>
+    internal static readonly IReadOnlyList<string> FinishedDeliveryStatuses =
+        ["Sent", "Acknowledged", "Failed", "NoAnswer", "Unconfigured"];
+
+    /// <summary>Share of finished deliveries that reached someone; 100 when none has finished, as nothing has failed.</summary>
+    internal static decimal DeliveryRatePercent(int delivered, int finished) =>
+        finished > 0 ? Math.Round((decimal)delivered / finished * 100m, 1) : 100m;
+
     public async Task<GuardianKpisDto> GetKpisAsync(int? tenantId, CancellationToken ct = default)
     {
         using var connection = dbFactory.CreateConnection();
@@ -1144,21 +1159,24 @@ public sealed class GuardianSecurityRepository(
                 (SELECT COUNT(1) FROM dbo.VehicleSecurityProfiles WHERE IsDeleted = 0 AND IsArmed = 1 AND (@TenantId IS NULL OR TenantId = @TenantId)) AS ArmedVehicles,
                 (SELECT COUNT(1) FROM dbo.GpsDevices WHERE IsDeleted = 0 AND (@TenantId IS NULL OR TenantId = @TenantId)) AS TotalDevices,
                 (SELECT COUNT(1) FROM dbo.GpsDevices WHERE IsDeleted = 0 AND LastSeenAt IS NOT NULL AND LastSeenAt > DATEADD(minute, -30, GETUTCDATE()) AND (@TenantId IS NULL OR TenantId = @TenantId)) AS OnlineDevices,
-                (SELECT COUNT(1) FROM dbo.NotificationDeliveries WHERE IsDeleted = 0 AND (@TenantId IS NULL OR TenantId = @TenantId)) AS TotalDeliveries,
-                (SELECT COUNT(1) FROM dbo.NotificationDeliveries WHERE IsDeleted = 0 AND Status IN (N'Sent', N'Acknowledged') AND (@TenantId IS NULL OR TenantId = @TenantId)) AS SentDeliveries,
+                (SELECT COUNT(1) FROM dbo.NotificationDeliveries WHERE IsDeleted = 0 AND Status IN @FinishedStatuses AND (@TenantId IS NULL OR TenantId = @TenantId)) AS FinishedDeliveries,
+                (SELECT COUNT(1) FROM dbo.NotificationDeliveries WHERE IsDeleted = 0 AND Status IN @DeliveredStatuses AND (@TenantId IS NULL OR TenantId = @TenantId)) AS SentDeliveries,
                 (SELECT ISNULL(AVG(CAST(DATEDIFF(MINUTE, CreatedAt, AcknowledgedAt) AS DECIMAL(10,2))), 0)
                  FROM dbo.SecurityAlerts WHERE IsDeleted = 0 AND AcknowledgedAt IS NOT NULL AND (@TenantId IS NULL OR TenantId = @TenantId)) AS AvgAckMinutes,
                 (SELECT COUNT(1) FROM dbo.SecurityAlerts WHERE IsDeleted = 0 AND CreatedAt >= DATEADD(DAY, -30, SYSUTCDATETIME()) AND (@TenantId IS NULL OR TenantId = @TenantId)) AS TotalAlerts30d,
                 (SELECT COUNT(1) FROM dbo.TheftIncidents WHERE IsDeleted = 0 AND ReportedAt >= DATEADD(DAY, -30, SYSUTCDATETIME()) AND (@TenantId IS NULL OR TenantId = @TenantId)) AS TotalIncidents30d,
                 (SELECT COUNT(1) FROM dbo.TheftIncidents WHERE IsDeleted = 0 AND Status = N'Recovered' AND ReportedAt >= DATEADD(DAY, -30, SYSUTCDATETIME()) AND (@TenantId IS NULL OR TenantId = @TenantId)) AS RecoveredIncidents30d
-            """, new { TenantId = tenantId }, cancellationToken: ct));
+            """, new
+            {
+                TenantId = tenantId,
+                FinishedStatuses = FinishedDeliveryStatuses,
+                DeliveredStatuses = DeliveredDeliveryStatuses
+            }, cancellationToken: ct));
 
         var availability = row.TotalDevices > 0
             ? Math.Round((decimal)row.OnlineDevices / row.TotalDevices * 100m, 1)
             : 100m;
-        var deliveryRate = row.TotalDeliveries > 0
-            ? Math.Round((decimal)row.SentDeliveries / row.TotalDeliveries * 100m, 1)
-            : 100m;
+        var deliveryRate = DeliveryRatePercent(row.SentDeliveries, row.FinishedDeliveries);
 
         return new GuardianKpisDto(
             row.TotalVehicles,
@@ -1223,7 +1241,7 @@ public sealed class GuardianSecurityRepository(
 
     private sealed record KpiRow(
         int TotalVehicles, int ArmedVehicles, int TotalDevices, int OnlineDevices,
-        int TotalDeliveries, int SentDeliveries, decimal AvgAckMinutes,
+        int FinishedDeliveries, int SentDeliveries, decimal AvgAckMinutes,
         int TotalAlerts30d, int TotalIncidents30d, int RecoveredIncidents30d);
 
     // ------------------------------------------------------------------
