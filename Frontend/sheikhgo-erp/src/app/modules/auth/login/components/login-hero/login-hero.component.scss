@@ -613,3 +613,40 @@
   35% { opacity: 0.95; }
   100% { transform: translateY(-42px) scale(1.4); opacity: 0; }
 }
+
+.brand-home-link {
+  display: inline-flex;
+  text-decoration: none;
+  border-radius: 10px;
+  outline: none;
+
+  &:focus-visible {
+    box-shadow: 0 0 0 3px rgba(42, 240, 197, 0.55);
+  }
+}
+
+.stats-grid {
+  position: relative;
+}
+
+.stats-demo-tag {
+  position: absolute;
+  top: -10px;
+  right: 8px;
+  padding: 2px 8px;
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(228, 255, 251, 0.85);
+  background: rgba(7, 35, 40, 0.75);
+  border: 1px solid rgba(120, 251, 237, 0.28);
+  border-radius: 999px;
+  pointer-events: none;
+  z-index: 2;
+}
+
+@media (max-width: 1200px) {
+  .live-card { display: none; }
+}
+

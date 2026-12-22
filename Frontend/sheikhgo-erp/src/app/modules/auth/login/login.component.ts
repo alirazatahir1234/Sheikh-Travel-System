@@ -1,5 +1,6 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { Meta } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 import { catchError, of, switchMap } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
@@ -13,7 +14,7 @@ import { TENANT_SWITCHED_OFF_MESSAGE } from '../../../core/models/platform.model
   templateUrl: './login.component.html',
   styleUrls: ['./login.component.scss']
 })
-export class LoginComponent implements OnInit {
+export class LoginComponent implements OnInit, OnDestroy {
   form: FormGroup;
   loading = false;
   hidePassword = true;
@@ -26,7 +27,8 @@ export class LoginComponent implements OnInit {
     private auth: AuthService,
     private platform: PlatformService,
     private router: Router,
-    private toast: UiToastService
+    private toast: UiToastService,
+    private meta: Meta
   ) {
     this.form = this.fb.group({
       email: ['', [Validators.required, Validators.email]],
@@ -39,11 +41,17 @@ export class LoginComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.meta.updateTag({ name: 'robots', content: 'noindex, nofollow' });
+
     const savedEmail = localStorage.getItem('stb_last_email');
     if (savedEmail) {
       this.form.patchValue({ email: savedEmail });
       this.rememberMe = true;
     }
+  }
+
+  ngOnDestroy(): void {
+    this.meta.updateTag({ name: 'robots', content: 'index, follow' });
   }
 
   submit(): void {
