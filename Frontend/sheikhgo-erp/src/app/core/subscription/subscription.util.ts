@@ -213,6 +213,11 @@ export function readSubscriptionProblem(error: unknown): SubscriptionProblem | n
   };
 }
 
+/** True when the API refused the call because the company's plan does not include the module. */
+export function isModuleNotLicensed(error: unknown): boolean {
+  return readSubscriptionProblem(error)?.code === 'MODULE_NOT_LICENSED';
+}
+
 /** The message of a failed call, in the order the API offers it. */
 export function subscriptionErrorMessage(error: unknown, fallback = 'The change could not be saved.'): string {
   if (error instanceof HttpErrorResponse) {

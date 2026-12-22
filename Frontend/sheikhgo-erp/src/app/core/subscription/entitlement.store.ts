@@ -36,6 +36,7 @@ export class EntitlementStore {
 
   private readonly state = signal<MyEntitlements | null>(null);
   private readonly dismissedKey = signal<string | null>(readDismissed());
+  private readonly lastReadFailed = signal(false);
   private inFlight$: Observable<MyEntitlements | null> | null = null;
 
   constructor() {
@@ -51,6 +52,11 @@ export class EntitlementStore {
 
   readonly entitlements = this.state.asReadonly();
   readonly loaded = computed(() => this.state() !== null);
+  /**
+   * The last read failed and nothing is known: no answer is on its way until something reads it
+   * again. A failed reload that has an earlier value keeps that value instead, so this stays false.
+   */
+  readonly loadFailed = computed(() => this.lastReadFailed() && this.state() === null);
   readonly status = computed<SubscriptionStatus | null>(() => this.state()?.status ?? null);
   readonly access = computed<AccessLevel>(() => this.state()?.accessLevel ?? 'Full');
   readonly isPlatformStaff = computed(() => this.state()?.isPlatformStaff ?? false);
@@ -82,10 +88,14 @@ export class EntitlementStore {
   /** Reads the entitlement again. Concurrent callers share one request; a failure keeps the last value. */
   refresh(): Observable<MyEntitlements | null> {
     if (this.inFlight$) return this.inFlight$;
+    this.lastReadFailed.set(false);
     this.inFlight$ = this.api.getMyEntitlements().pipe(
       tap(value => this.state.set(value)),
       map(value => value as MyEntitlements | null),
-      catchError(() => of(this.state())),
+      catchError(() => {
+        this.lastReadFailed.set(true);
+        return of(this.state());
+      }),
       finalize(() => { this.inFlight$ = null; }),
       shareReplay({ bufferSize: 1, refCount: false })
     );
@@ -95,6 +105,7 @@ export class EntitlementStore {
   /** Forgets everything (sign-out, company switch). */
   clear(): void {
     this.state.set(null);
+    this.lastReadFailed.set(false);
     this.inFlight$ = null;
   }
 
@@ -102,6 +113,18 @@ export class EntitlementStore {
   hasModule(code: string | null | undefined): boolean {
     const value = this.state();
     if (!code || !value || value.isPlatformStaff) return true;
+    const wanted = code.trim().toUpperCase();
+    return value.modules.some(m => m.toUpperCase() === wanted);
+  }
+
+  /**
+   * Whether the API serves the module for the selected company. Unlike {@link hasModule} this
+   * answers for platform staff too: their `modules` list is what the company is licensed for, and
+   * the API refuses them a module outside it (402 MODULE_NOT_LICENSED). Unknown yet → true.
+   */
+  companyHasModule(code: string | null | undefined): boolean {
+    const value = this.state();
+    if (!code || !value) return true;
     const wanted = code.trim().toUpperCase();
     return value.modules.some(m => m.toUpperCase() === wanted);
   }

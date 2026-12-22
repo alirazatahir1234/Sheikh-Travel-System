@@ -1,12 +1,12 @@
 import { Routes } from '@angular/router';
 import { permissionGuard } from '../../core/guards/permission.guard';
-import { TRAVEL_PERMISSIONS } from './models/travel.models';
+import { TRAVEL_MODULE_CODE, TRAVEL_PERMISSIONS } from './models/travel.models';
 
 /**
  * TravelNexus routes, mounted at /travel (parent route requires Travel.View + module travel-agency).
  * Later phases add bookings, finance and reports here.
  */
-export const TRAVEL_NEXUS_ROUTES: Routes = [
+const PAGES: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
   {
     path: 'dashboard',
@@ -282,3 +282,12 @@ export const TRAVEL_NEXUS_ROUTES: Routes = [
     title: 'TravelNexus settings'
   }
 ];
+
+/**
+ * Every page names the plan module, so subscriptionAccessGuard opens the "not in your plan" page
+ * instead of a screen whose every API call is refused with 402.
+ */
+export const TRAVEL_NEXUS_ROUTES: Routes = PAGES.map(route => ({
+  ...route,
+  data: { ...route.data, subscriptionModule: TRAVEL_MODULE_CODE }
+}));

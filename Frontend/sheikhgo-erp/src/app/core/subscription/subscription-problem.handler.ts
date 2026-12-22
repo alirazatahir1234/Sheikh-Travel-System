@@ -38,6 +38,12 @@ export class SubscriptionProblemHandler {
 
       case 'MODULE_NOT_LICENSED':
         this.store.refresh().subscribe();
+        if (this.store.isPlatformStaff()) {
+          // The API's wording addresses the company ("Ask SheikhGo to add…"); staff are SheikhGo.
+          this.say(problem, "Not in this company's plan",
+            "This module is not in the selected company's plan. It can be added on the company's Subscriptions page, under Entitlements.");
+          return;
+        }
         this.say(problem, 'Not in your plan', problem.detail || 'This module is not included in your plan.');
         return;
 

@@ -4,13 +4,14 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
-import { catchError, of } from 'rxjs';
 import { ChartData } from 'chart.js';
 import { UiChartComponent, UiEmptyStateComponent, UiPageHeaderComponent } from '../../../../shared/components/ui';
 import { AuthService } from '../../../../core/services/auth.service';
+import { ModuleNotInPlanComponent } from '../../../../core/subscription/module-not-in-plan.component';
+import { isModuleNotLicensed } from '../../../../core/subscription/subscription.util';
 import { apiErrorMessage } from '../../../../core/utils/api-error.util';
 import {
-  REMINDER_ENTITY_ROUTE, TRAVEL_BOOKING_STATUSES, TRAVEL_ENQUIRY_STATUSES, TRAVEL_GROUP_STATUSES, TRAVEL_PERMISSIONS, TRAVEL_VISA_CASE_STATUSES,
+  REMINDER_ENTITY_ROUTE, TRAVEL_BOOKING_STATUSES, TRAVEL_ENQUIRY_STATUSES, TRAVEL_GROUP_STATUSES, TRAVEL_MODULE_CODE, TRAVEL_PERMISSIONS, TRAVEL_VISA_CASE_STATUSES,
   TravelDashboard, TravelDashboardProfit, TravelPipeline, TravelUpcoming, TravelUpcomingItem
 } from '../../models/travel.models';
 import { TravelDashboardService } from '../../services/travel-dashboard.service';
@@ -22,16 +23,20 @@ interface AttentionCard { label: string; window: string; value: number; icon: st
 @Component({
   selector: 'app-travel-dashboard',
   standalone: true,
-  imports: [CurrencyPipe, DatePipe, RouterLink, MatButtonModule, MatIconModule, UiPageHeaderComponent, UiChartComponent, UiEmptyStateComponent],
+  imports: [CurrencyPipe, DatePipe, RouterLink, MatButtonModule, MatIconModule, UiPageHeaderComponent, UiChartComponent, UiEmptyStateComponent, ModuleNotInPlanComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="tn-page">
-      <ui-page-header title="Dashboard" eyebrow="TravelNexus" icon="dashboard"
-        [subtitle]="data() ? 'As of ' + (data()!.asOf | date: 'medium') + ' · every figure names its window' : 'Loading…'"
-        [breadcrumbs]="[{ label: 'TravelNexus' }, { label: 'Dashboard' }]">
-        <button mat-stroked-button (click)="load()"><mat-icon>refresh</mat-icon> Refresh</button>
-      </ui-page-header>
-      @if (error()) { <div class="tn-banner error"><mat-icon>error_outline</mat-icon>{{ error() }}<button mat-stroked-button class="ml-auto" (click)="load()">Retry</button></div> }
+      @if (notInPlan()) {
+        <sgs-module-not-in-plan [module]="moduleCode" />
+      } @else {
+        <ui-page-header title="Dashboard" eyebrow="TravelNexus" icon="dashboard"
+          [subtitle]="data() ? 'As of ' + (data()!.asOf | date: 'medium') + ' · every figure names its window' : (loading() ? 'Loading…' : 'Not loaded')"
+          [breadcrumbs]="[{ label: 'TravelNexus' }, { label: 'Dashboard' }]">
+          <button mat-stroked-button [disabled]="loading()" (click)="load()"><mat-icon>refresh</mat-icon> Refresh</button>
+        </ui-page-header>
+      }
+      @if (error()) { <div class="tn-banner error" role="alert"><mat-icon>error_outline</mat-icon>{{ error() }}<button mat-stroked-button class="ml-auto" (click)="load()">Retry</button></div> }
 
       @if (data(); as d) {
         <section aria-label="Needs attention" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -124,7 +129,11 @@ interface AttentionCard { label: string; window: string; value: number; icon: st
             <div><h3 class="tn-section-title">Upcoming · next {{ upcomingDays }} days</h3><p class="text-xs text-fleet-text-muted">The same deadlines the reminders watch.</p></div>
             <a class="text-sm text-fleet-primary underline" routerLink="/travel/reminders">Reminder rules</a>
           </div>
-          @if (!upcoming()) { <p class="px-5 py-6 text-sm text-fleet-text-muted">Loading…</p> }
+          @if (upcomingError()) {
+            <div class="px-5 py-4"><div class="tn-banner error" role="alert"><mat-icon>error_outline</mat-icon>{{ upcomingError() }}
+              <button mat-stroked-button class="ml-auto" (click)="loadUpcoming()">Retry</button></div></div>
+          }
+          @else if (!upcoming()) { <p class="px-5 py-6 text-sm text-fleet-text-muted">Loading…</p> }
           @else if (!upcoming()!.items.length) { <ui-empty-state icon="event_available" title="Nothing due" [description]="'No deadlines in the next ' + upcomingDays + ' days.'"></ui-empty-state> }
           @else {
             <div class="overflow-x-auto"><table class="w-full min-w-[720px] text-left text-sm">
@@ -142,8 +151,8 @@ interface AttentionCard { label: string; window: string; value: number; icon: st
               </tbody></table></div>
           }
         </section>
-      } @else if (!error()) {
-        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">@for (s of [1,2,3,4]; track s) { <div class="tn-card h-24 animate-pulse"></div> }</div>
+      } @else if (loading()) {
+        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-hidden="true">@for (s of [1,2,3,4]; track s) { <div class="tn-card h-24 animate-pulse"></div> }</div>
       }
     </div>
   `,
@@ -160,6 +169,12 @@ export class TravelDashboardComponent {
   protected readonly profit = signal<TravelDashboardProfit | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly profitError = signal<string | null>(null);
+  protected readonly upcomingError = signal<string | null>(null);
+  /** True from a (re)load until the dashboard call answers, whichever way. */
+  protected readonly loading = signal(false);
+  /** The API answered 402 MODULE_NOT_LICENSED: the company's plan has no TravelNexus. */
+  protected readonly notInPlan = signal(false);
+  protected readonly moduleCode = TRAVEL_MODULE_CODE;
 
   protected readonly cards = computed<AttentionCard[]>(() => {
     const a = this.data()?.attention;
@@ -218,17 +233,37 @@ export class TravelDashboardComponent {
 
   protected load(): void {
     this.error.set(null);
+    this.notInPlan.set(false);
+    this.loading.set(true);
     this.api.getDashboard().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: d => this.data.set(d),
-      error: err => this.error.set(apiErrorMessage(err, 'Could not load the dashboard.'))
+      next: d => { this.data.set(d); this.loading.set(false); },
+      error: err => {
+        this.loading.set(false);
+        // Not in the plan is not a failure to retry: nothing of the module is shown, only why.
+        if (isModuleNotLicensed(err)) { this.data.set(null); this.notInPlan.set(true); return; }
+        this.error.set(apiErrorMessage(err, 'Could not load the dashboard.'));
+      }
     });
-    this.api.getUpcoming(this.upcomingDays).pipe(catchError(() => of({ days: this.upcomingDays, items: [] } as TravelUpcoming)), takeUntilDestroyed(this.destroyRef))
-      .subscribe(u => this.upcoming.set(u));
-    if (this.canProfit)
+    this.loadUpcoming();
+    if (this.canProfit) {
+      this.profitError.set(null);
       this.api.getProfit().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: p => this.profit.set(p),
         error: err => this.profitError.set(apiErrorMessage(err, 'Profitability is not available.'))
       });
+    }
+  }
+
+  /** A failed call says so; it never shows as "Nothing due". */
+  protected loadUpcoming(): void {
+    this.upcomingError.set(null);
+    this.api.getUpcoming(this.upcomingDays).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: u => this.upcoming.set(u),
+      error: err => {
+        this.upcoming.set(null);
+        this.upcomingError.set(apiErrorMessage(err, 'Could not load the upcoming deadlines.'));
+      }
+    });
   }
 
   protected link(u: TravelUpcomingItem): string[] {

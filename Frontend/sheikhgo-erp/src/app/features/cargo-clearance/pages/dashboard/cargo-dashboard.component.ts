@@ -3,9 +3,14 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Observable, catchError, forkJoin, of, throwError } from 'rxjs';
 import { AuthService } from '../../../../core/services/auth.service';
+import { ModuleNotInPlanComponent } from '../../../../core/subscription/module-not-in-plan.component';
+import { isModuleNotLicensed } from '../../../../core/subscription/subscription.util';
+import { apiErrorMessage } from '../../../../core/utils/api-error.util';
 import { CargoClearanceService } from '../../services/cargo-clearance.service';
 import {
+  CARGO_MODULE_CODE,
   CARGO_PERMISSIONS,
   CargoDashboardSummary,
   CargoDemurrageRecord,
@@ -16,9 +21,12 @@ import {
 @Component({
   selector: 'app-cargo-dashboard',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule],
+  imports: [CommonModule, FormsModule, RouterModule, ModuleNotInPlanComponent],
   styleUrl: '../../cargo-clearance.scss',
   template: `
+    @if (state === 'not-in-plan') {
+      <sgs-module-not-in-plan [module]="moduleCode" />
+    } @else {
     <div class="container-fluid py-3">
       <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
         <div>
@@ -29,20 +37,27 @@ import {
           <a routerLink="/cargo-clearance/importers" class="btn btn-outline-secondary btn-sm">Importers</a>
           <a routerLink="/cargo-clearance/follow-ups" class="btn btn-outline-secondary btn-sm">Follow-ups</a>
           <a routerLink="/cargo-clearance/partners" class="btn btn-outline-secondary btn-sm">Partners &amp; Demurrage</a>
-          @if (canManage) {
+          @if (canManage && state === 'ready') {
             <a routerLink="/cargo-clearance/shipments" [queryParams]="{ new: 1 }" class="btn btn-primary btn-sm">+ New Shipment</a>
           }
         </div>
       </div>
 
-      @if (loadError) {
-        <div class="alert alert-warning mb-3 d-flex justify-content-between align-items-center">
+      @if (state === 'loading') {
+        <div class="text-center text-muted py-5" role="status">
+          <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Loading the cargo dashboard…
+        </div>
+      }
+
+      @if (state === 'error') {
+        <div class="alert alert-warning mb-3 d-flex justify-content-between align-items-center gap-2" role="alert">
           <span>{{ loadError }}</span>
           <button type="button" class="btn btn-outline-secondary btn-sm" (click)="loadAll()">Retry</button>
         </div>
       }
 
-      <!-- KPI Summary Cards (always rendered with window labels) -->
+      @if (state === 'ready') {
+      <!-- KPI Summary Cards (window labels come from the summary) -->
       <div class="row g-3 mb-4">
         <div class="col-md-4 col-xl-2">
           <div class="card h-100">
@@ -80,7 +95,8 @@ import {
           <div class="card h-100">
             <div class="card-body">
               <div class="text-muted small">Demurrage Alerts (Active)</div>
-              <div class="fs-3 fw-bold text-danger mt-1">{{ demurrageAlerts.length }}</div>
+              <div class="fs-3 fw-bold text-danger mt-1">{{ demurrageNote ? '—' : demurrageAlerts.length }}</div>
+              @if (demurrageNote) { <div class="small text-muted">{{ demurrageNote }}</div> }
             </div>
           </div>
         </div>
@@ -155,7 +171,7 @@ import {
                   <span class="badge bg-warning-subtle">{{ t.priority }}</span>
                 </div>
               } @empty {
-                <div class="small text-muted py-2">No open follow-up tasks right now.</div>
+                <div class="small text-muted py-2">{{ tasksUnavailable ? 'Follow-up tasks could not be loaded.' : 'No open follow-up tasks right now.' }}</div>
               }
 
               @if (demurrageAlerts.length > 0) {
@@ -245,7 +261,9 @@ import {
           </table>
         </div>
       </div>
+      }
     </div>
+    }
   `,
 })
 export class CargoDashboardComponent implements OnInit {
@@ -254,6 +272,16 @@ export class CargoDashboardComponent implements OnInit {
   private readonly auth = inject(AuthService);
 
   readonly canManage = this.auth.hasPermission(CARGO_PERMISSIONS.manage);
+  /** Demurrage is a finance figure: the API answers 403 without this permission, so it is not asked for. */
+  readonly canFinanceView = this.auth.hasPermission(CARGO_PERMISSIONS.financeView);
+  readonly moduleCode = CARGO_MODULE_CODE;
+
+  /**
+   * One state for the page: figures are shown only when they were loaded ('ready'), never as
+   * zeros while loading or after a failure. 'not-in-plan' = the API answered 402
+   * MODULE_NOT_LICENSED; nothing of the module is offered then, create actions included.
+   */
+  state: 'loading' | 'ready' | 'not-in-plan' | 'error' = 'loading';
 
   summary: CargoDashboardSummary = {
     totalShipments: 0,
@@ -268,6 +296,10 @@ export class CargoDashboardComponent implements OnInit {
   openTasks: CargoFollowUpTask[] = [];
   demurrageAlerts: CargoDemurrageRecord[] = [];
   loadError = '';
+  /** A secondary list that failed says so instead of reading as "none". */
+  tasksUnavailable = false;
+  /** Why the demurrage figure is a dash, or '' when it is a real count. */
+  demurrageNote = '';
 
   search = '';
   modeFilter = '';
@@ -315,39 +347,44 @@ export class CargoDashboardComponent implements OnInit {
   }
 
   loadAll(): void {
+    this.state = 'loading';
     this.loadError = '';
-    this.cargoService
-      .getDashboardSummary()
+    // The summary and the shipments carry the page; follow-ups and demurrage are extras that
+    // may fail on their own.
+    forkJoin({
+      summary: this.cargoService.getDashboardSummary(),
+      shipments: this.cargoService.getShipments(),
+      tasks: this.optional(this.cargoService.getFollowUpTasks(undefined, 'Open')),
+      demurrage: this.canFinanceView
+        ? this.optional(this.cargoService.getDemurrageRecords('Active'))
+        : of<CargoDemurrageRecord[]>([]),
+    })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: res => (this.summary = res),
-        error: () => {
-          this.loadError = 'Unable to load dashboard summary. Please select a company in the top bar and ensure the API is running.';
+        next: res => {
+          this.summary = res.summary;
+          this.allShipments = res.shipments;
+          this.openTasks = res.tasks ?? [];
+          this.tasksUnavailable = res.tasks === null;
+          this.demurrageAlerts = res.demurrage ?? [];
+          this.demurrageNote = !this.canFinanceView
+            ? 'Needs the cargo finance permission'
+            : res.demurrage === null ? 'Could not be loaded' : '';
+          this.state = 'ready';
+        },
+        error: err => {
+          if (isModuleNotLicensed(err)) {
+            this.state = 'not-in-plan';
+            return;
+          }
+          this.loadError = apiErrorMessage(err, 'The cargo dashboard could not be loaded. Please try again.');
+          this.state = 'error';
         },
       });
+  }
 
-    this.cargoService
-      .getShipments()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: list => (this.allShipments = list),
-        error: () => {},
-      });
-
-    this.cargoService
-      .getFollowUpTasks(undefined, 'Open')
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: list => (this.openTasks = list),
-        error: () => {},
-      });
-
-    this.cargoService
-      .getDemurrageRecords('Active')
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: list => (this.demurrageAlerts = list),
-        error: () => {},
-      });
+  /** Null when the list failed. "Not in the plan" is never swallowed: it decides the whole page. */
+  private optional<T>(source: Observable<T[]>): Observable<T[] | null> {
+    return source.pipe(catchError(err => (isModuleNotLicensed(err) ? throwError(() => err) : of(null))));
   }
 }
