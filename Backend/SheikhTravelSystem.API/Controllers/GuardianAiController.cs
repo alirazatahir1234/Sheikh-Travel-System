@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SheikhTravelSystem.API.Authorization;
+using SheikhTravelSystem.API.Middleware;
 using SheikhTravelSystem.Application.Common;
 using SheikhTravelSystem.Application.Common.Interfaces;
 using SheikhTravelSystem.Application.Features.GuardianAi;
@@ -27,8 +28,37 @@ public partial class GuardianAiController(
     ITenantContext tenantContext,
     IAuditEngine auditEngine) : BaseApiController
 {
+    /// <summary>
+    /// Company scope for Guardian lists, summaries and by-id actions. Null means every company, which only
+    /// platform staff can get, and only while they have not picked a company.
+    /// </summary>
     private int? ResolveScopedTenantId(int? requestedTenantId)
-        => currentUser.IsPlatformSuperAdmin ? requestedTenantId : tenantContext.TenantId;
+    {
+        // Company users: always their own company. A request without a company must never widen to "all".
+        if (!currentUser.IsPlatformSuperAdmin)
+            return tenantContext.TenantId
+                ?? throw new UnauthorizedAccessException("Tenant context is required.");
+
+        if (requestedTenantId.HasValue)
+            return requestedTenantId;
+
+        // Platform staff who picked a company in the header see that company only, like every other module.
+        return HasSelectedCompanyHeader() ? tenantContext.TenantId : null;
+    }
+
+    /// <summary>
+    /// True when the request carries the company the caller picked (X-Tenant-Id). The middleware has already
+    /// checked that company and put it in the tenant context, so the header is only read as a yes/no here.
+    /// </summary>
+    private bool HasSelectedCompanyHeader()
+    {
+        var headers = HttpContext?.Request.Headers;
+        return headers is not null
+            && tenantContext.TenantId is int scopedTenantId
+            && headers.TryGetValue(TenantResolutionMiddleware.TenantIdHeader, out var raw)
+            && int.TryParse(raw.FirstOrDefault(), out var selectedTenantId)
+            && selectedTenantId == scopedTenantId;
+    }
 
     private int ResolveRequiredTenantId(int? requestedTenantId)
     {
