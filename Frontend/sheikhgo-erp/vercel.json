@@ -22,7 +22,7 @@
     },
     {
       "source": "/((?!robots\\.txt|sitemap\\.xml).*)",
-      "destination": "/index.csr.html"
+      "destination": "/index.csr"
     }
   ],
   "headers": [
