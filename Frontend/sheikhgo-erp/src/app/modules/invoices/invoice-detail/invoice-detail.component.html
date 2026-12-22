@@ -60,9 +60,9 @@
   <div class="invoice-divider"></div>
 
   <div class="totals">
-    <div class="trip-row"><span>Total</span><span>{{ invoice.totalAmount | number:'1.2-2' }}</span></div>
-    <div class="trip-row"><span>Paid</span><span>{{ invoice.paidAmount | number:'1.2-2' }}</span></div>
-    <div class="trip-row balance"><span>Balance</span><span>{{ invoice.balance | number:'1.2-2' }}</span></div>
+    <div class="trip-row"><span>Total</span><span>{{ invoice.totalAmount | moneyExact }}</span></div>
+    <div class="trip-row"><span>Paid</span><span>{{ invoice.paidAmount | moneyExact }}</span></div>
+    <div class="trip-row balance"><span>Balance</span><span>{{ invoice.balance | moneyExact }}</span></div>
   </div>
 
   <p class="footer-sub" *ngIf="invoice.notes">Notes: {{ invoice.notes }}</p>

@@ -23,12 +23,17 @@ export class SettlementService {
     return this.http.get<PagedResult<Settlement>>(this.base, { params });
   }
 
+  /** Every settlement of the current filter in one page, for the client-side CSV (as PaymentService.exportCsv). */
+  exportCsv(filter?: SettlementFilter): Observable<PagedResult<Settlement>> {
+    return this.getAll(1, 10000, filter);
+  }
+
   getById(id: number): Observable<SettlementDetail> {
     return this.http.get<SettlementDetail>(`${this.base}/${id}`);
   }
 
   generateDraft(request: GenerateDraftSettlementRequest): Observable<number> {
-    return this.http.post<number>(`${this.base}/draft`, request);
+    return this.http.post<number>(`${this.base}/generate`, request);
   }
 
   approve(id: number): Observable<boolean> {
