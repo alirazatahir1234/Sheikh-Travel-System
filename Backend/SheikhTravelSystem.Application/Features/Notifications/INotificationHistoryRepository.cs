@@ -16,4 +16,8 @@ public interface INotificationHistoryRepository
 
     Task<NotificationSuppressionPage> GetSuppressionsAsync(
         NotificationHistoryQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>Per-channel outcomes and the causes behind the ones that did not arrive, from &lt;= CreatedAt &lt; to (UTC).</summary>
+    Task<NotificationDeliverySummary> GetSummaryAsync(
+        int tenantId, DateTime fromUtc, DateTime toUtc, CancellationToken cancellationToken = default);
 }

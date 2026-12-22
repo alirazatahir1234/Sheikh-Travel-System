@@ -1,12 +1,21 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { toZonedDateTimeLocal } from '../../../core/utils/zoned-time.util';
 import {
   HistoryFilters,
+  NotificationDeliverySummary,
   NotificationHistoryRow,
   NotificationHistoryService,
   NotificationSuppressionRow,
 } from './notification-history.service';
 
 type Tab = 'deliveries' | 'suppressions';
+
+/** Quick windows, in days. */
+const PERIODS = [
+  { days: 1, label: 'Last 24 hours' },
+  { days: 7, label: 'Last 7 days' },
+  { days: 30, label: 'Last 30 days' },
+] as const;
 
 @Component({
   standalone: false,
@@ -18,7 +27,7 @@ type Tab = 'deliveries' | 'suppressions';
         <h1>Notification Delivery History</h1>
         <p>
           Every SMS, Push, Web and WhatsApp attempt for this company — the Status column shows what the
-          gateway returned, not just what we queued. Switch to <strong>Suppressions</strong> to see which
+          gateway returned, not just what we queued, and Reason what the last attempt answered. Switch to <strong>Suppressions</strong> to see which
           events the decision engine blocked (cooldown, preference, correlation).
         </p>
       </header>
@@ -29,6 +38,40 @@ type Tab = 'deliveries' | 'suppressions';
         <button type="button" class="hist-tab" role="tab"
                 [class.active]="tab() === 'suppressions'" (click)="select('suppressions')">Suppressions</button>
       </div>
+
+      <ng-container *ngIf="tab() === 'deliveries'">
+        <div class="hist-bar">
+          <div class="hist-periods" role="group" aria-label="Period">
+            <button type="button" class="hist-period" *ngFor="let p of periods"
+                    [attr.aria-pressed]="periodDays() === p.days" (click)="setPeriod(p.days)">{{ p.label }}</button>
+          </div>
+        </div>
+
+        <ng-container *ngIf="summary() as s">
+          <div class="hist-cards" *ngIf="s.channels.length">
+            <button type="button" class="hist-card" *ngFor="let c of s.channels"
+                    [attr.aria-pressed]="filters().channel === c.channel" (click)="toggleChannel(c.channel)">
+              <span class="hist-card__name">{{ channelLabel(c.channel) }}</span>
+              <span class="hist-card__rate" [class.low]="c.successRate !== null && c.successRate < 90">
+                {{ c.successRate === null ? '—' : c.successRate + '%' }} <small>went out</small>
+              </span>
+              <span class="hist-card__counts">
+                {{ c.sent }} sent · <b [class.bad]="c.failed">{{ c.failed }} failed</b> · {{ c.notSent }} not sent
+                <ng-container *ngIf="c.waiting"> · {{ c.waiting }} waiting</ng-container>
+              </span>
+            </button>
+          </div>
+          <div class="hist-reasons" *ngIf="s.reasons.length">
+            <h2>Why notifications did not arrive</h2>
+            <button type="button" class="hist-reason" *ngFor="let r of s.reasons"
+                    [attr.aria-pressed]="filters().reason === r.code" (click)="toggleReason(r.code)">
+              <span>{{ r.label }}</span>
+              <span class="hist-reason__n"><b [class.bad]="r.failed">{{ r.failed }} failed</b> · {{ r.notSent }} not sent</span>
+            </button>
+          </div>
+        </ng-container>
+        <div class="hist-error" *ngIf="summaryError()" role="alert">Could not load the delivery summary.</div>
+      </ng-container>
 
       <form class="hist-filters" (submit)="$event.preventDefault(); reload()">
         <label>From
@@ -42,7 +85,7 @@ type Tab = 'deliveries' | 'suppressions';
 
         <ng-container *ngIf="tab() === 'deliveries'">
           <label>Channel
-            <select [value]="filters().channel ?? ''"
+            <select [value]="filters().channel ?? ''" aria-label="Channel"
                     (change)="setFilter('channel', $any($event.target).value || null)">
               <option value="">Any</option>
               <option value="InApp">InApp</option>
@@ -62,6 +105,9 @@ type Tab = 'deliveries' | 'suppressions';
               <option value="Sent">Sent</option>
               <option value="Delivered">Delivered</option>
               <option value="Failed">Failed</option>
+              <option value="RetryScheduled">Waiting to retry</option>
+              <option value="Skipped">Skipped</option>
+              <option value="Unconfigured">Not set up</option>
               <option value="Acknowledged">Acknowledged</option>
             </select>
           </label>
@@ -95,7 +141,7 @@ type Tab = 'deliveries' | 'suppressions';
       <!-- Deliveries -->
       <ng-container *ngIf="tab() === 'deliveries'">
         <div class="hist-count">Showing {{ deliveries().length }} of {{ deliveriesTotal() }} deliveries</div>
-        <table class="hist-table">
+        <div class="hist-scroll"><table class="hist-table">
           <thead>
             <tr>
               <th>Time</th><th>Pipeline</th><th>Event</th><th>Channel</th><th>Status</th>
@@ -106,7 +152,7 @@ type Tab = 'deliveries' | 'suppressions';
             <tr *ngFor="let r of deliveries(); trackBy: trackByRowId"
                 [class.failed]="r.status === 'Failed'"
                 [class.sent]="r.status === 'Sent' || r.status === 'Delivered'">
-              <td>{{ r.createdAt | date:'yyyy-MM-dd HH:mm:ss' }}</td>
+              <td>{{ r.createdAt | tenantDate:'yyyy-MM-dd HH:mm:ss' }}</td>
               <td><span class="chip" [class.chip-guardian]="r.pipeline === 'Guardian'">{{ r.pipeline }}</span></td>
               <td>
                 <div class="event-title">{{ r.title ?? r.eventType ?? '—' }}</div>
@@ -116,21 +162,21 @@ type Tab = 'deliveries' | 'suppressions';
               <td><span class="status-pill status-{{ r.status.toLowerCase() }}">{{ r.status }}</span></td>
               <td class="muted">{{ r.recipient ?? '—' }}</td>
               <td class="num">{{ r.attemptCount ?? '—' }}</td>
-              <td class="muted">{{ (r.lastAttemptAt | date:'HH:mm:ss') || '—' }}</td>
-              <td class="muted">{{ (r.nextRetryAt | date:'HH:mm:ss') || '—' }}</td>
+              <td class="muted">{{ (r.lastAttemptAt | tenantDate:'HH:mm:ss') || '—' }}</td>
+              <td class="muted">{{ (r.nextRetryAt | tenantDate:'HH:mm:ss') || '—' }}</td>
               <td class="reason">{{ r.failureReason ?? '' }}</td>
             </tr>
             <tr *ngIf="!loading() && deliveries().length === 0">
               <td colspan="10" class="empty">No delivery rows match these filters.</td>
             </tr>
           </tbody>
-        </table>
+        </table></div>
       </ng-container>
 
       <!-- Suppressions -->
       <ng-container *ngIf="tab() === 'suppressions'">
         <div class="hist-count">Showing {{ suppressions().length }} of {{ suppressionsTotal() }} suppressions</div>
-        <table class="hist-table">
+        <div class="hist-scroll"><table class="hist-table">
           <thead>
             <tr>
               <th>Time</th><th>Event</th><th>Decision</th><th>Reason</th>
@@ -139,7 +185,7 @@ type Tab = 'deliveries' | 'suppressions';
           </thead>
           <tbody>
             <tr *ngFor="let r of suppressions(); trackBy: trackByRowId">
-              <td>{{ r.createdAt | date:'yyyy-MM-dd HH:mm:ss' }}</td>
+              <td>{{ r.createdAt | tenantDate:'yyyy-MM-dd HH:mm:ss' }}</td>
               <td>{{ r.eventType }}</td>
               <td><span class="status-pill status-suppress">{{ r.decision }}</span></td>
               <td class="reason">{{ r.reason ?? '' }}</td>
@@ -151,7 +197,7 @@ type Tab = 'deliveries' | 'suppressions';
               <td colspan="7" class="empty">No suppression rows match these filters.</td>
             </tr>
           </tbody>
-        </table>
+        </table></div>
       </ng-container>
 
       <nav class="pager">
@@ -168,6 +214,25 @@ type Tab = 'deliveries' | 'suppressions';
     .hist-tabs { display: flex; gap: 2px; border-bottom: 1px solid #e2e8f0; margin-bottom: 14px; }
     .hist-tab { background: #fff; border: 1px solid #e2e8f0; border-bottom: 0; color: #475569; padding: 8px 16px; font-size: 13px; font-weight: 600; cursor: pointer; border-radius: 6px 6px 0 0; }
     .hist-tab.active { color: #0f172a; border-color: #cbd5e1; border-bottom: 1px solid #fff; margin-bottom: -1px; background: #fff; }
+    .hist-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    .hist-periods { display: flex; flex-wrap: wrap; gap: 6px; }
+    .hist-period { background: #fff; border: 1px solid #cbd5e1; color: #334155; min-height: 36px; padding: 0 12px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .hist-period[aria-pressed='true'] { background: #0f766e; border-color: #0f766e; color: #fff; }
+    .hist-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .hist-card { display: flex; flex-direction: column; gap: 4px; text-align: left; background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; cursor: pointer; color: #334155; }
+    .hist-card[aria-pressed='true'], .hist-reason[aria-pressed='true'] { border-color: #0f766e; background: #f0fdfa; }
+    .hist-card__name { font-size: 13px; font-weight: 600; }
+    .hist-card__rate { font-size: 22px; font-weight: 700; color: #065f46; }
+    .hist-card__rate.low { color: #b91c1c; }
+    .hist-card__rate small { font-size: 12px; font-weight: 500; color: #475569; }
+    .hist-card__counts { font-size: 12px; }
+    .bad { color: #b91c1c; }
+    .hist-reasons { margin-bottom: 16px; max-width: 760px; }
+    .hist-reasons h2 { font-size: 14px; font-weight: 600; margin: 0 0 6px; }
+    .hist-reason { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; width: 100%; text-align: left; background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 9px 12px; margin-bottom: 4px; font-size: 13px; color: #0f172a; cursor: pointer; }
+    .hist-reason__n { font-size: 12px; color: #475569; }
+    .hist-period:focus-visible, .hist-card:focus-visible, .hist-reason:focus-visible { outline: 2px solid #0f766e; outline-offset: 2px; }
+    .hist-scroll { overflow-x: auto; }
     .hist-filters { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; margin-bottom: 10px; }
     .hist-filters label { font-size: 11px; color: #64748b; display: flex; flex-direction: column; gap: 3px; }
     .hist-filters label.grow { flex: 1; min-width: 200px; }
@@ -206,7 +271,13 @@ export class NotificationHistoryComponent implements OnInit {
   readonly tab = signal<Tab>('deliveries');
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
-  readonly filters = signal<HistoryFilters>({ page: 1, pageSize: 50 });
+  readonly filters = signal<HistoryFilters>({ page: 1, pageSize: 50, fromDate: daysAgo(7) });
+
+  readonly periods = PERIODS;
+  /** The quick window in use; null once From or To was typed. */
+  readonly periodDays = signal<number | null>(7);
+  readonly summary = signal<NotificationDeliverySummary | null>(null);
+  readonly summaryError = signal(false);
 
   readonly deliveries = signal<NotificationHistoryRow[]>([]);
   readonly deliveriesTotal = signal(0);
@@ -220,7 +291,29 @@ export class NotificationHistoryComponent implements OnInit {
     return this.page() * this.pageSize() < total;
   });
 
-  ngOnInit(): void { this.reload(); }
+  ngOnInit(): void {
+    this.reload();
+  }
+
+  setPeriod(days: number): void {
+    this.filters.update(f => ({ ...f, fromDate: daysAgo(days), toDate: null, page: 1 }));
+    this.periodDays.set(days);
+    this.reload();
+  }
+
+  toggleChannel(channel: string): void {
+    this.setFilter('channel', this.filters().channel === channel ? null : channel);
+    this.reload();
+  }
+
+  toggleReason(code: string): void {
+    this.setFilter('reason', this.filters().reason === code ? null : code);
+    this.reload();
+  }
+
+  channelLabel(channel: string): string {
+    return channel === 'InApp' ? 'In-app' : channel === 'Sms' ? 'SMS' : channel;
+  }
 
   trackByRowId = (_: number, r: { id: number }) => r.id;
 
@@ -231,6 +324,7 @@ export class NotificationHistoryComponent implements OnInit {
   }
 
   setFilter<K extends keyof HistoryFilters>(key: K, value: HistoryFilters[K]): void {
+    if (key === 'fromDate' || key === 'toDate') this.periodDays.set(null);
     this.filters.update(cur => ({ ...cur, [key]: value, ...(key !== 'page' ? { page: 1 } : {}) }));
   }
 
@@ -244,6 +338,7 @@ export class NotificationHistoryComponent implements OnInit {
     this.error.set(null);
     const f = this.filters();
     if (this.tab() === 'deliveries') {
+      this.loadSummary(f);
       this.api.deliveries(f).subscribe({
         next: (res) => {
           this.deliveries.set(res.items);
@@ -263,4 +358,27 @@ export class NotificationHistoryComponent implements OnInit {
       });
     }
   }
+
+  private summaryKey = '';
+
+  /** The cards follow From and To only, so paging and other filters do not ask again. */
+  private loadSummary(f: HistoryFilters): void {
+    const key = `${f.fromDate ?? ''}|${f.toDate ?? ''}`;
+    if (key === this.summaryKey) return;
+    this.summaryKey = key;
+    this.summaryError.set(false);
+    this.api.summary(f).subscribe({
+      next: s => { if (key === this.summaryKey) this.summary.set(s); },
+      error: () => {
+        if (key !== this.summaryKey) return;
+        this.summaryKey = '';
+        this.summary.set(null);
+        this.summaryError.set(true);
+      },
+    });
+  }
+}
+
+function daysAgo(days: number): string {
+  return toZonedDateTimeLocal(new Date(Date.now() - days * 86_400_000));
 }

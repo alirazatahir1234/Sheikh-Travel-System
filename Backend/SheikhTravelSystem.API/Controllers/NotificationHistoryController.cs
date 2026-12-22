@@ -23,6 +23,8 @@ public class NotificationHistoryController(
     INotificationHistoryRepository history,
     ITenantContext tenantContext) : ControllerBase
 {
+    private const int MaxSummaryDays = 92;
+
     private int ResolveTenantIdOrThrow()
         => tenantContext.TenantId
            ?? throw new UnauthorizedAccessException("Tenant context is required.");
@@ -37,11 +39,27 @@ public class NotificationHistoryController(
         [FromQuery] string? search,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 50,
+        [FromQuery] string? reason = null,
         CancellationToken cancellationToken = default)
     {
         var query = new NotificationHistoryQuery(
-            ResolveTenantIdOrThrow(), fromDate, toDate, channel, status, search, page, pageSize);
+            ResolveTenantIdOrThrow(), fromDate, toDate, channel, status, search, page, pageSize, reason);
         return Ok(await history.GetDeliveriesAsync(query, cancellationToken));
+    }
+
+    /// <summary>Outcomes per channel and the causes behind what did not arrive. Default: the last 7 days; at most 92.</summary>
+    [HttpGet("summary")]
+    [RequirePermission(NotificationPermissions.View)]
+    public async Task<IActionResult> GetSummary(
+        [FromQuery] DateTime? fromDate,
+        [FromQuery] DateTime? toDate,
+        CancellationToken cancellationToken = default)
+    {
+        var to = toDate ?? DateTime.UtcNow;
+        var from = fromDate ?? to.AddDays(-7);
+        if (from < to.AddDays(-MaxSummaryDays))
+            from = to.AddDays(-MaxSummaryDays);
+        return Ok(await history.GetSummaryAsync(ResolveTenantIdOrThrow(), from, to, cancellationToken));
     }
 
     [HttpGet("suppressions")]
