@@ -7,11 +7,12 @@ import { LoginHeroComponent } from './login/components/login-hero/login-hero.com
 import { LoginFormCardComponent } from './login/components/login-form-card/login-form-card.component';
 import { ForgotPasswordComponent } from './forgot-password/forgot-password.component';
 import { ResetPasswordComponent } from './reset-password/reset-password.component';
+import { APP_PRODUCT_NAME } from '../../core/constants/app-brand';
 
-const routes: Routes = [
-  { path: 'login', component: LoginComponent },
-  { path: 'forgot-password', component: ForgotPasswordComponent },
-  { path: 'reset-password', component: ResetPasswordComponent }
+export const routes: Routes = [
+  { path: 'login', component: LoginComponent, title: `Sign in | ${APP_PRODUCT_NAME}` },
+  { path: 'forgot-password', component: ForgotPasswordComponent, title: `Forgot password | ${APP_PRODUCT_NAME}` },
+  { path: 'reset-password', component: ResetPasswordComponent, title: `Reset password | ${APP_PRODUCT_NAME}` }
 ];
 
 @NgModule({
