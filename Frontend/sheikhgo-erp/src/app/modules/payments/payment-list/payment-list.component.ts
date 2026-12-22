@@ -8,6 +8,29 @@ import { Payment, PaymentFilter, PaymentStatus } from '../../../core/models/paym
 import { formatMoney } from '../../../core/subscription/subscription.util';
 import { DEFAULT_CURRENCY } from '../../../core/models/platform.model';
 
+/**
+ * One CSV cell. Text that a spreadsheet would run as a formula (it starts with = + - @, a tab or a
+ * carriage return) gets a leading apostrophe; quotes, commas and line breaks are quoted. Numbers are
+ * written as they are.
+ */
+function csvCell(value: string | number | null | undefined): string {
+  if (typeof value === 'number') return Number.isFinite(value) ? String(value) : '';
+  const text = value ?? '';
+  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+}
+
+/** The payments as CSV text: a header line, then one line per payment. */
+export function paymentsToCsv(rows: readonly Payment[]): string {
+  const headers = ['ID', 'Booking ID', 'Amount', 'Method', 'Status', 'Date', 'Reference', 'Notes'];
+  const lines = rows.map(p => [
+    p.id, p.bookingId, p.amount, p.paymentMethod, p.status,
+    new Date(p.paymentDate).toLocaleDateString(),
+    p.transactionReference ?? '', p.notes ?? ''
+  ].map(csvCell).join(','));
+  return [headers.join(','), ...lines].join('\n');
+}
+
 @Component({
   standalone: false,
   selector: 'app-payment-list',
@@ -96,14 +119,7 @@ export class PaymentListComponent implements OnInit {
   exportCsv(): void {
     this.paymentService.exportCsv(this.buildFilter()).subscribe({
       next: r => {
-        const headers = ['ID', 'Booking ID', 'Amount', 'Method', 'Status', 'Date', 'Reference', 'Notes'];
-        const rows = r.items.map(p => [
-          p.id, p.bookingId, p.amount, p.paymentMethod, p.status,
-          new Date(p.paymentDate).toLocaleDateString(),
-          p.transactionReference ?? '', p.notes ?? ''
-        ]);
-        const csv = [headers, ...rows].map(r => r.join(',')).join('\n');
-        const blob = new Blob([csv], { type: 'text/csv' });
+        const blob = new Blob([paymentsToCsv(r.items)], { type: 'text/csv' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url; a.download = `payments-${new Date().toISOString().slice(0,10)}.csv`;
