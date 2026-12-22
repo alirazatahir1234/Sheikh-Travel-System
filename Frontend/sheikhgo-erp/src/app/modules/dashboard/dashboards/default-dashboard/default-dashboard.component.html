@@ -381,8 +381,11 @@
       [revenueTrend]="revenueWeekTrend"
       [revenueTrendUp]="revenueWeekTrendUp"
       [revenueTrendDetail]="revenueWeekTrendDetail"
-      [revenueFailed]="bookingsFailed"
+      [revenueFailed]="revenueFailed"
+      [revenueUnavailable]="revenueUnavailable"
+      [bookingLoading]="bookingStatusLoading"
       [bookingFailed]="bookingStatusFailed"
+      [bookingUnavailable]="bookingStatusUnavailable"
       [fleetFailed]="summaryFailed"
       [bookingLabels]="bookingChartLabels"
       [bookingValues]="bookingChartValues"
@@ -420,7 +423,7 @@
       [activeFilter]="assignedFilter"
       (filterChange)="onAssignedFilter($event)"
       (toggle)="onTaskToggle($event)"
-      [emptyMessage]="bookingsFailed ? 'Assignments could not be loaded. Use Refresh to try again.' : 'No trips assigned for this filter.'">
+      [emptyMessage]="!canViewBookings ? 'Assignments are not listed: your role cannot view bookings.' : bookingsFailed ? 'Assignments could not be loaded. Use Refresh to try again.' : 'No trips assigned for this filter.'">
     </stb-task-list-card>
   </section>
 
@@ -439,7 +442,7 @@
       (viewRow)="onViewBooking($event)"
       (editRow)="onEditBooking($event)"
       (assignRow)="onAssignBooking($event)"
-      [emptyMessage]="bookingsFailed ? 'Recent bookings could not be loaded. Use Refresh to try again.' : 'No recent bookings yet.'">
+      [emptyMessage]="!canViewBookings ? 'Recent bookings are not listed: your role cannot view bookings.' : bookingsFailed ? 'Recent bookings could not be loaded. Use Refresh to try again.' : 'No recent bookings yet.'">
     </stb-data-table-card>
   </section>
 

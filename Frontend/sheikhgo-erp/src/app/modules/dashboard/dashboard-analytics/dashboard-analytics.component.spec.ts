@@ -83,6 +83,49 @@ describe('DashboardAnalyticsComponent', () => {
     expect(el.textContent).not.toContain('No fleet utilization data yet.');
   }));
 
+  it('shows why there is no weekly figure — no chart, no total, no comparison — when it cannot be totalled', fakeAsync(() => {
+    render({
+      revenueValues: [0, 1, 0, 2, 0, 0, 0],
+      revenueTotal: 3,
+      revenueTrend: '+50%',
+      revenueTrendDetail: 'booking revenue vs prior week',
+      revenueUnavailable: 'Weekly revenue is not shown: there are too many bookings in the last 14 days to total here.'
+    });
+
+    expect(revenueCard().querySelector('canvas')).toBeNull();
+    expect(revenueCard().querySelector('.chart-meta')).toBeNull();
+    expect(revenueCard().textContent).toContain('too many bookings in the last 14 days');
+    expect(revenueCard().textContent).not.toContain('No booking revenue');
+    expect(revenueCard().textContent).not.toContain('+50%');
+  }));
+
+  describe('bookings by status card', () => {
+    function donutCard(): HTMLElement {
+      return el.querySelector('.chart-card--donut') as HTMLElement;
+    }
+
+    it('shows its skeleton, not a ring, while its own report is still on its way', fakeAsync(() => {
+      render({ bookingLabels: ['Completed'], bookingValues: [4], bookingTotal: 4, bookingLoading: true });
+
+      expect(donutCard().querySelector('canvas')).toBeNull();
+      expect(donutCard().querySelector('[aria-busy="true"]')).not.toBeNull();
+      expect(donutCard().textContent).not.toContain('No booking status data');
+
+      render({ bookingLoading: false });
+      expect(donutCard().querySelector('canvas')).not.toBeNull();
+      expect(Chart.getChart(donutCard().querySelector('canvas')!)).toBeDefined();
+    }));
+
+    it('says why it is empty when the role may not read the report', fakeAsync(() => {
+      render({ bookingUnavailable: 'Booking status is not shown: your role cannot view reports.' });
+
+      expect(donutCard().querySelector('canvas')).toBeNull();
+      expect(donutCard().textContent).toContain('your role cannot view reports');
+      expect(donutCard().textContent).not.toContain('No booking status data');
+      expect(donutCard().textContent).not.toContain('could not be loaded');
+    }));
+  });
+
   it('explains a missing comparison instead of showing a bare dash (QA DASH-012)', fakeAsync(() => {
     render({
       revenueValues: [0, 1, 0, 2, 0, 0, 0],

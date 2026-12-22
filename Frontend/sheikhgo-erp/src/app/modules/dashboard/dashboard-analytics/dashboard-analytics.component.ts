@@ -47,14 +47,23 @@ export class DashboardAnalyticsComponent implements AfterViewInit, OnChanges, On
   @Input() revenueFailed = false;
   @Input() bookingFailed = false;
   @Input() fleetFailed = false;
+  /**
+   * Why there is no weekly figure although nothing failed (too many bookings to total, or the role
+   * cannot view bookings). Shown instead of the chart, the total and the comparison; '' otherwise.
+   */
+  @Input() revenueUnavailable = '';
+  /** The status card's own request is still on its way after the rest of the dashboard loaded. */
+  @Input() bookingLoading = false;
+  /** Why the status card has no data although nothing failed (not permitted); '' otherwise. */
+  @Input() bookingUnavailable = '';
 
   /** A chart is drawn only with real, non-zero data (see hasChartData); otherwise the empty state shows. */
   get revenueHasData(): boolean {
-    return !this.revenueFailed && hasChartData(this.revenueValues);
+    return !this.revenueFailed && !this.revenueUnavailable && hasChartData(this.revenueValues);
   }
 
   get bookingHasData(): boolean {
-    return !this.bookingFailed && hasChartData(this.bookingValues);
+    return !this.bookingLoading && !this.bookingFailed && !this.bookingUnavailable && hasChartData(this.bookingValues);
   }
 
   get fleetHasData(): boolean {
@@ -92,6 +101,9 @@ export class DashboardAnalyticsComponent implements AfterViewInit, OnChanges, On
         changes['revenueFailed'] ||
         changes['bookingFailed'] ||
         changes['fleetFailed'] ||
+        changes['revenueUnavailable'] ||
+        changes['bookingLoading'] ||
+        changes['bookingUnavailable'] ||
         changes['loading'])
     ) {
       this.renderCharts();

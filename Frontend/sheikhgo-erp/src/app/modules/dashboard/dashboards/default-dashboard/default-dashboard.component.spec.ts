@@ -1,4 +1,4 @@
-import { ComponentFixture, DeferBlockBehavior, TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { ComponentFixture, DeferBlockBehavior, DeferBlockState, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { NEVER, Observable, Subject, of, throwError } from 'rxjs';
@@ -10,14 +10,42 @@ import { AuthService } from '../../../../core/services/auth.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { SmartAlertService } from '../../../../core/services/smart-alert.service';
 import { GpsTrackingService } from '../../../../core/services/gps-tracking.service';
-import { DashboardSummary } from '../../../../core/models/common.model';
-import { Booking } from '../../../../core/models/booking.model';
+import { TenantBranding, TenantConfigService } from '../../../../core/services/tenant-config.service';
+import { BookingReport, DashboardSummary } from '../../../../core/models/common.model';
+import { Booking, BookingFilter } from '../../../../core/models/booking.model';
 import { InvoiceBillingSummary } from '../../../../core/models/invoice.model';
 import { GpsFleetStatusLocal } from '../../../../core/models/gps-tracking.model';
 
 const ALL_PERMISSIONS = [
   'Invoice.View', 'Payment.View', 'Trip.View', 'Booking.View', 'Vehicle.View', 'Report.View', 'Fuel.View', 'GPS.View'
 ];
+
+/** Standard role templates (TenantRolePermissionTemplates.cs), cut to the permissions the cards read. */
+const GPS_OPERATOR_PERMISSIONS = ['Platform.Dashboard.View', 'Vehicle.View', 'Driver.View', 'GPS.View', 'Report.View', 'Fuel.View', 'Trip.View'];
+const DISPATCHER_PERMISSIONS = ['Platform.Dashboard.View', 'Booking.View', 'Trip.View', 'Route.View', 'Vehicle.View', 'Driver.View', 'GPS.View', 'Customer.View'];
+const DRIVER_MANAGER_PERMISSIONS = ['Platform.Dashboard.View', 'Driver.View', 'Vehicle.View', 'GPS.View', 'Trip.View', 'Report.View'];
+
+/** A company with the usual modules, Bookings & Trips included. */
+const BRANDING: TenantBranding = {
+  id: 1, name: 'Test Fleet', slug: 'test-fleet',
+  enabledModules: ['dashboard', 'bookings', 'trips', 'vehicles', 'fuel-logs', 'payments', 'invoices', 'reports']
+};
+
+/** GET /reports/bookings for a period with no bookings: the four statuses, all zero. */
+const ZERO_REPORT: BookingReport[] = [
+  { status: 'Completed', count: 0, percentage: 0 },
+  { status: 'Pending', count: 0, percentage: 0 },
+  { status: 'Active', count: 0, percentage: 0 },
+  { status: 'Cancelled', count: 0, percentage: 0 }
+];
+
+/** Local YYYY-MM-DD, `daysAgo` days before today. */
+function dateKey(daysAgo: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() - daysAgo);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
 
 const ZERO_SUMMARY: DashboardSummary = {
   totalVehicles: 0, activeTrips: 0, totalRevenue: 0, pendingBookings: 0, fuelExpense: 0, netProfit: 0
@@ -47,23 +75,37 @@ describe('DefaultDashboardComponent', () => {
   let el: HTMLElement;
 
   let permissions: string[];
+  let roles: string[];
+  let branding: TenantBranding | null;
   let summary$: Observable<DashboardSummary>;
+  /** The latest-bookings list: GET /bookings without a date filter. */
   let bookings$: Observable<{ items: Booking[] }>;
+  /** The 14-day revenue window: GET /bookings with dateFrom / dateTo. */
+  let window$: Observable<{ items: Booking[]; totalCount: number }>;
+  let report$: Observable<BookingReport[]>;
   let billing$: Observable<InvoiceBillingSummary>;
   let fleetStatus$: Observable<GpsFleetStatusLocal>;
   let summaryCalls: number;
+  let reportCalls: number;
   let fleetStatusCalls: number;
   let smartAlertRefreshes: number;
+  let bookingRequests: { page: number; pageSize: number; filter?: BookingFilter }[];
 
   beforeEach(() => {
     permissions = [...ALL_PERMISSIONS];
+    roles = [];
+    branding = BRANDING;
     summary$ = of(ZERO_SUMMARY);
     bookings$ = of({ items: [] });
+    window$ = of({ items: [], totalCount: 0 });
+    report$ = of(ZERO_REPORT);
     billing$ = of(ZERO_BILLING);
     fleetStatus$ = of(FLEET_STATUS);
     summaryCalls = 0;
+    reportCalls = 0;
     fleetStatusCalls = 0;
     smartAlertRefreshes = 0;
+    bookingRequests = [];
 
     TestBed.configureTestingModule({
       imports: [DefaultDashboardComponent],
@@ -79,19 +121,31 @@ describe('DefaultDashboardComponent', () => {
               summaryCalls++;
               return summary$;
             },
-            getBookingStatusReport: () => of([])
+            getBookingStatusReport: () => {
+              reportCalls++;
+              return report$;
+            }
           }
         },
-        { provide: BookingService, useValue: { getAll: () => bookings$ } },
+        {
+          provide: BookingService,
+          useValue: {
+            getAll: (page: number, pageSize: number, filter?: BookingFilter) => {
+              bookingRequests.push({ page, pageSize, filter });
+              return filter?.dateFrom ? window$ : bookings$;
+            }
+          }
+        },
         { provide: InvoiceService, useValue: { getBillingSummary: () => billing$ } },
         {
           provide: AuthService,
           useValue: {
-            getCurrentUser: () => ({ fullName: 'Test Operator' }),
+            getCurrentUser: () => ({ fullName: 'Test Operator', roles }),
             hasPermission: (p: string) => permissions.includes(p),
             hasAnyPermission: (ps: string[]) => ps.some(p => permissions.includes(p))
           }
         },
+        { provide: TenantConfigService, useValue: { loadBranding: () => of(branding) } },
         { provide: NotificationService, useValue: { unreadCount: of(0), getStats: () => of(null) } },
         { provide: SmartAlertService, useValue: { summary: NEVER, refresh: () => smartAlertRefreshes++ } },
         {
@@ -193,7 +247,7 @@ describe('DefaultDashboardComponent', () => {
     });
 
     it('does not divide by zero when the prior week is empty and this week is not', () => {
-      bookings$ = of({ items: [booking(1, 1, 4000)] });
+      window$ = of({ items: [booking(1, 1, 4000)], totalCount: 1 });
       create();
 
       const revenue = tile('totalRevenue');
@@ -205,32 +259,112 @@ describe('DefaultDashboardComponent', () => {
     });
 
     it('shows a real percentage when both weeks have revenue', () => {
-      bookings$ = of({ items: [booking(1, 1, 1500), booking(2, 9, 1000)] });
+      window$ = of({ items: [booking(1, 1, 1500), booking(2, 9, 1000)], totalCount: 2 });
       create();
       expect(tile('totalRevenue').trend).toBe('+50%');
       expect(tile('totalRevenue').trendUp).toBeTrue();
       expect(tile('totalRevenue').trendDetail).toBe('booking revenue vs prior week');
       fixture.destroy();
 
-      bookings$ = of({ items: [booking(1, 1, 750), booking(2, 9, 1000)] });
+      window$ = of({ items: [booking(1, 1, 750), booking(2, 9, 1000)], totalCount: 2 });
       create();
       expect(tile('totalRevenue').trend).toBe('-25%');
       expect(tile('totalRevenue').trendUp).toBeFalse();
       fixture.destroy();
 
-      bookings$ = of({ items: [booking(1, 1, 1000), booking(2, 9, 1000)] });
+      window$ = of({ items: [booking(1, 1, 1000), booking(2, 9, 1000)], totalCount: 2 });
       create();
       expect(tile('totalRevenue').trend).toBe('0%');
       expect(tile('totalRevenue').trendUp).toBeUndefined();
     });
 
-    it('says the comparison is unavailable when the bookings request failed', () => {
-      bookings$ = throwError(() => new Error('boom'));
+    it('says the comparison is unavailable when the revenue window request failed', () => {
+      window$ = throwError(() => new Error('boom'));
       create();
 
       expect(tile('totalRevenue').trend).toBeUndefined();
       expect(tile('totalRevenue').trendDetail).toBe('Weekly comparison unavailable');
+      expect(component.revenueFailed).toBeTrue();
+      expect(component.revenueWeekTrendDetail).toBe('Weekly comparison unavailable');
+    });
+
+    // Reviewer: the comparison was computed from GET /bookings?page=1&pageSize=50, which is ordered by
+    // CreatedAt DESC — the latest-created bookings, not the bookings picked up in the 14 days.
+
+    it('asks for the bookings picked up in the last 14 days, today included', () => {
+      create();
+
+      const windowRequest = bookingRequests.find(r => r.filter?.dateFrom);
+      expect(windowRequest).withContext('no 14-day window request').toBeDefined();
+      expect(windowRequest!.page).toBe(1);
+      expect(windowRequest!.pageSize).toBe(200);
+      expect(windowRequest!.filter).toEqual({ dateFrom: dateKey(13), dateTo: dateKey(0) });
+    });
+
+    it('compares the real 14 days even when the latest-created bookings are all for next month', () => {
+      // 30 trips picked up last week; since then 50+ bookings were created for pickups next month.
+      bookings$ = of({ items: Array.from({ length: 50 }, (_, i) => booking(1000 + i, -30, 2000)) });
+      window$ = of({ items: Array.from({ length: 30 }, (_, i) => booking(i + 1, 8, 1000)), totalCount: 30 });
+      create();
+
+      const revenue = tile('totalRevenue');
+      expect(revenue.trend).toBe('-100%');
+      expect(revenue.trendUp).toBeFalse();
+      expect(revenue.trendDetail).toBe('booking revenue vs prior week');
+      expect(revenue.trendDetail).not.toContain('No booking revenue');
+    });
+
+    it('states no figure — neither a percentage nor "no revenue" — when the window is only partly loaded', () => {
+      const page = Array.from({ length: 200 }, (_, i) => booking(i + 1, i % 2 ? 1 : 9, 100));
+      window$ = of({ items: page, totalCount: 350 });
+      create();
+
+      const revenue = tile('totalRevenue');
+      expect(revenue.trend).toBeUndefined();
+      expect(revenue.trendDetail).toBe('Weekly comparison unavailable');
+      expect(revenue.sparkline ?? []).toEqual([]);
+      expect(component.revenueWeekTrend).toBe('');
+      expect(component.revenueWeekTrendDetail).toBe('Weekly comparison unavailable');
+      expect(component.revenueUnavailable).toContain('too many bookings in the last 14 days');
+      expect(component.revenueFailed).toBeFalse();
+      expect(card('Total Revenue').textContent).not.toContain('No booking revenue');
+    });
+
+    it('treats a full page as the whole window when the total says so', () => {
+      const page = Array.from({ length: 200 }, (_, i) => booking(i + 1, i % 2 ? 1 : 9, 100));
+      window$ = of({ items: page, totalCount: 200 });
+      create();
+
+      expect(tile('totalRevenue').trend).toBe('0%');
+      expect(component.revenueUnavailable).toBe('');
+      expect(component.revenueWeekTotal).toBe(100 * 100);
+    });
+
+    it('keeps the comparison when only the latest-bookings list failed', () => {
+      bookings$ = throwError(() => new Error('boom'));
+      window$ = of({ items: [booking(1, 1, 4000)], totalCount: 1 });
+      create();
+
       expect(component.bookingsFailed).toBeTrue();
+      expect(tile('totalRevenue').trend).toBe('New');
+      expect(component.revenueFailed).toBeFalse();
+    });
+
+    it('without Booking.View asks for no bookings and says why, instead of "could not be loaded"', () => {
+      permissions = permissions.filter(p => p !== 'Booking.View');
+      create();
+
+      expect(bookingRequests.length).toBe(0);
+      expect(component.bookingsFailed).toBeFalse();
+      expect(component.revenueFailed).toBeFalse();
+      expect(component.revenueUnavailable).toContain('your role cannot view bookings');
+      const revenue = tile('totalRevenue');
+      expect(revenue.trend).toBeUndefined();
+      expect(revenue.trendDetail).toBeUndefined();
+      expect(card('Total Revenue').querySelector('.st-trend-row')).toBeNull();
+      expect(el.textContent).not.toContain('could not be loaded');
+      expect(el.textContent).toContain('Assignments are not listed: your role cannot view bookings.');
+      expect(el.textContent).toContain('Recent bookings are not listed: your role cannot view bookings.');
     });
   });
 
@@ -445,6 +579,189 @@ describe('DefaultDashboardComponent', () => {
         expect(plain.hasAttribute('href')).withContext(label).toBeFalse();
         expect(tile(Object.keys(LABEL_KEYS).find(k => LABEL_KEYS[k] === label)!).link).withContext(label).toBeUndefined();
       }
+    });
+
+    // Reviewer: permissionGuard also applies the primary role's route allowlist (menu-config.ts) and,
+    // for /bookings and /trips, the company's modules. A link that fails either only bounces back.
+
+    /** Label → 'A' (a link) or 'DIV' (plain) for every summary card. */
+    function cardKinds(): Record<string, string> {
+      const kinds: Record<string, string> = {};
+      for (const label of ['Active Trips', 'Pending Bookings', 'Fleet Vehicles', 'Total Revenue', 'Fuel Spend', 'Net Profit']) {
+        kinds[label] = card(label).tagName;
+      }
+      return kinds;
+    }
+
+    it('links nothing for a GPS operator, whose role may open none of these pages', () => {
+      roles = ['GPS_OPERATOR'];
+      permissions = [...GPS_OPERATOR_PERMISSIONS];
+      create();
+
+      expect(cardKinds()).toEqual({
+        'Active Trips': 'DIV',      // has Trip.View, but the role allows only /dashboard, /tracking, /gps-tracking…
+        'Pending Bookings': 'DIV',
+        'Fleet Vehicles': 'DIV',    // has Vehicle.View
+        'Total Revenue': 'DIV',     // has Report.View
+        'Fuel Spend': 'DIV',        // has Fuel.View
+        'Net Profit': 'DIV'
+      });
+      expect(el.querySelector('.stats-block a.kpi-card--link')).toBeNull();
+    });
+
+    it('links a dispatcher to trips and bookings but not to vehicles, which the role may not open', () => {
+      roles = ['DISPATCHER'];
+      permissions = [...DISPATCHER_PERMISSIONS];
+      create();
+
+      expect(cardKinds()).toEqual({
+        'Active Trips': 'A',
+        'Pending Bookings': 'A',
+        'Fleet Vehicles': 'DIV',    // has Vehicle.View; /vehicles is not in the dispatcher's list
+        'Total Revenue': 'DIV',     // no Report.View
+        'Fuel Spend': 'DIV',        // no Fuel.View
+        'Net Profit': 'DIV'
+      });
+    });
+
+    it('links a driver manager to reports only', () => {
+      roles = ['DRIVER_MANAGER'];
+      permissions = [...DRIVER_MANAGER_PERMISSIONS];
+      create();
+
+      expect(cardKinds()).toEqual({
+        'Active Trips': 'DIV',      // has Trip.View; /trips is not in the driver manager's list
+        'Pending Bookings': 'DIV',
+        'Fleet Vehicles': 'DIV',    // has Vehicle.View; /vehicles is not in the list either
+        'Total Revenue': 'A',
+        'Fuel Spend': 'DIV',
+        'Net Profit': 'A'
+      });
+    });
+
+    it('decides by the highest-privilege role, as the guard does', () => {
+      roles = ['GPS_OPERATOR', 'OWNER'];
+      permissions = [...ALL_PERMISSIONS];
+      create();
+
+      expect(card('Fleet Vehicles').tagName).toBe('A');
+      expect(card('Active Trips').tagName).toBe('A');
+    });
+
+    it('does not link Active Trips or Pending Bookings when the company has no Bookings & Trips module', () => {
+      branding = { ...BRANDING, enabledModules: ['dashboard', 'vehicles', 'fuel-logs', 'payments', 'invoices', 'reports'] };
+      create();
+
+      expect(card('Active Trips').tagName).toBe('DIV');
+      expect(card('Pending Bookings').tagName).toBe('DIV');
+      expect(card('Fleet Vehicles').tagName).toBe('A');
+      expect(card('Total Revenue').tagName).toBe('A');
+    });
+
+    it('follows the guard when the company modules are unknown (branding not loaded): the module check passes', () => {
+      branding = null;
+      create();
+
+      expect(card('Active Trips').tagName).toBe('A');
+      expect(card('Pending Bookings').tagName).toBe('A');
+    });
+  });
+
+  // ---- D1: Bookings by status ("Last 30 days") comes from the 30-day report only -------------------
+
+  describe('bookings by status', () => {
+    /** Bookings picked up two months ago: in the latest-bookings list, outside the 30-day report. */
+    const OLD_BOOKINGS = Array.from({ length: 20 }, (_, i) => booking(i + 1, 60, 1000));
+
+    it('shows the empty state, not older bookings from the list, when the 30-day report is all zeros', async () => {
+      bookings$ = of({ items: OLD_BOOKINGS });
+      report$ = of(ZERO_REPORT);
+      create();
+
+      expect(component.bookingChartLabels).toEqual([]);
+      expect(component.bookingChartValues).toEqual([]);
+      expect(component.bookingChartTotal).toBe(0);
+      expect(component.bookingStatusFailed).toBeFalse();
+      expect(component.bookingStatusLoading).toBeFalse();
+
+      const [charts] = await fixture.getDeferBlocks();
+      await charts.render(DeferBlockState.Complete);
+      fixture.detectChanges();
+      const donut = el.querySelector('.chart-card--donut') as HTMLElement;
+      expect(donut.textContent).toContain('No booking status data for this period.');
+      expect(donut.querySelector('canvas')).toBeNull();
+      expect(donut.textContent).not.toContain('20');
+    });
+
+    it('draws the report, and only the report, when it has bookings', () => {
+      bookings$ = of({ items: OLD_BOOKINGS });
+      report$ = of([
+        { status: 'Completed', count: 3, percentage: 60 },
+        { status: 'Pending', count: 2, percentage: 40 },
+        { status: 'Active', count: 0, percentage: 0 },
+        { status: 'Cancelled', count: 0, percentage: 0 }
+      ]);
+      create();
+
+      expect(component.bookingChartLabels).toEqual(['Completed', 'Pending']);
+      expect(component.bookingChartValues).toEqual([3, 2]);
+      expect(component.bookingChartTotal).toBe(5);
+    });
+
+    it('says the card could not be loaded when the report fails — no ring drawn from the bookings list', () => {
+      bookings$ = of({ items: OLD_BOOKINGS });
+      report$ = throwError(() => new Error('boom'));
+      create();
+
+      expect(component.bookingStatusFailed).toBeTrue();
+      expect(component.bookingChartValues).toEqual([]);
+      expect(component.bookingChartTotal).toBe(0);
+    });
+
+    it('shows the card loading until its report answers, never another source meanwhile', () => {
+      bookings$ = of({ items: OLD_BOOKINGS });
+      const pending = new Subject<BookingReport[]>();
+      report$ = pending;
+      create();
+
+      expect(component.loading).toBeFalse();
+      expect(component.bookingStatusLoading).toBeTrue();
+      expect(component.bookingChartValues).toEqual([]);
+
+      pending.next([{ status: 'Completed', count: 4, percentage: 100 }]);
+      pending.complete();
+
+      expect(component.bookingStatusLoading).toBeFalse();
+      expect(component.bookingChartValues).toEqual([4]);
+    });
+
+    it('keeps the last ring on screen during a refresh until the new report answers', () => {
+      report$ = of([{ status: 'Completed', count: 4, percentage: 100 }]);
+      create();
+      expect(component.bookingChartValues).toEqual([4]);
+
+      const pending = new Subject<BookingReport[]>();
+      report$ = pending;
+      component.refreshDashboard();
+
+      expect(component.bookingStatusLoading).toBeFalse();
+      expect(component.bookingChartValues).toEqual([4]);
+
+      pending.next([{ status: 'Completed', count: 6, percentage: 100 }]);
+      pending.complete();
+      expect(component.bookingChartValues).toEqual([6]);
+    });
+
+    it('without Report.View asks for no report and says why, instead of "could not be loaded"', () => {
+      permissions = permissions.filter(p => p !== 'Report.View');
+      bookings$ = of({ items: OLD_BOOKINGS });
+      create();
+
+      expect(reportCalls).toBe(0);
+      expect(component.bookingStatusFailed).toBeFalse();
+      expect(component.bookingStatusLoading).toBeFalse();
+      expect(component.bookingStatusUnavailable).toContain('your role cannot view reports');
+      expect(component.bookingChartValues).toEqual([]);
     });
   });
 });

@@ -6,7 +6,7 @@
 
   <div class="analytics-grid">
     <stb-info-card title="Weekly revenue" [subtitle]="('{c} from bookings · last 7 days' | currencyText)" icon="show_chart" class="chart-card chart-card--revenue">
-      <div class="chart-meta" *ngIf="!loading && !revenueFailed">
+      <div class="chart-meta" *ngIf="!loading && !revenueFailed && !revenueUnavailable">
         <span class="meta-val">{{ revenueTotal | money }}</span>
         <span class="meta-lbl">{{ '{c} this week' | currencyText }}</span>
         <span class="meta-trend" *ngIf="revenueTrend || revenueTrendDetail"
@@ -24,12 +24,13 @@
         <p class="chart-empty-hint chart-empty-hint--error" *ngIf="revenueFailed" role="status">
           Booking revenue could not be loaded. Use Refresh to try again.
         </p>
-        <p class="chart-empty-hint stb-muted" *ngIf="!revenueFailed && !revenueHasData">No booking revenue in the last 7 days yet.</p>
+        <p class="chart-empty-hint stb-muted" *ngIf="!revenueFailed && revenueUnavailable">{{ revenueUnavailable }}</p>
+        <p class="chart-empty-hint stb-muted" *ngIf="!revenueFailed && !revenueUnavailable && !revenueHasData">No booking revenue in the last 7 days yet.</p>
       </ng-container>
     </stb-info-card>
 
     <stb-info-card title="Bookings by status" subtitle="Last 30 days" icon="pie_chart" class="chart-card chart-card--donut">
-      <div class="chart-donut-wrap" *ngIf="!loading; else donutSkeleton">
+      <div class="chart-donut-wrap" *ngIf="!loading && !bookingLoading; else donutSkeleton">
         <div class="chart-wrap chart-wrap--donut" *ngIf="bookingHasData">
           <canvas #bookingsCanvas aria-label="Bookings by status chart"></canvas>
           <div class="donut-center" *ngIf="bookingTotal > 0">
@@ -40,7 +41,8 @@
         <p class="chart-empty-hint chart-empty-hint--error" *ngIf="bookingFailed" role="status">
           Booking status could not be loaded. Use Refresh to try again.
         </p>
-        <p class="chart-empty-hint stb-muted" *ngIf="!bookingFailed && !bookingHasData">No booking status data for this period.</p>
+        <p class="chart-empty-hint stb-muted" *ngIf="!bookingFailed && bookingUnavailable">{{ bookingUnavailable }}</p>
+        <p class="chart-empty-hint stb-muted" *ngIf="!bookingFailed && !bookingUnavailable && !bookingHasData">No booking status data for this period.</p>
       </div>
     </stb-info-card>
 
