@@ -43,6 +43,13 @@ export interface MaintKpiCard {
     </div>
   `,
   styles: [`
+    :host {
+      display: block;
+      min-width: 0;
+      /* Columns follow the width the grid really has (sidebar open or collapsed, AI panel docked),
+         not the window's: at a 1366px window with the sidebar open, six columns left ~75px per label. */
+      container: maint-kpis / inline-size;
+    }
     .kpi-grid {
       display: grid;
       grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -87,6 +94,12 @@ export interface MaintKpiCard {
       min-width: 0;
       flex: 1 1 auto;
       overflow: hidden;
+      /* Label at the top, figure at the bottom: figures stay on one line across a row
+         even when one label needs two lines. */
+      align-self: stretch;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
     }
     .kpi-label {
       margin: 0;
@@ -96,9 +109,9 @@ export interface MaintKpiCard {
       letter-spacing: .05em;
       color: #64748b;
       line-height: 1.3;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      /* A label that does not fit goes onto a second line; it is never cut off ("TOTAL V..."). */
+      white-space: normal;
+      overflow-wrap: break-word;
     }
     .kpi-value {
       margin: 0.25rem 0 0;
@@ -117,23 +130,27 @@ export interface MaintKpiCard {
       letter-spacing: -0.02em;
     }
     .kpi-card--alert .kpi-value { color: #dc2626; }
-    @media (max-width: 1280px) {
+    /* 6 -> 3 -> 2 -> 1 columns. Each step keeps a card at least ~200px wide: room beside the icon
+       for the longest word of a label ("MAINTENANCE"), so a label wraps between words, in two lines at most. */
+    @container maint-kpis (max-width: 1279px) {
       .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-      .kpi-value--currency { font-size: clamp(1rem, 2vw, 1.35rem); }
     }
-    @media (max-width: 900px) {
+    @container maint-kpis (max-width: 639px) {
       .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
+    @container maint-kpis (max-width: 419px) {
+      .kpi-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 1280px) {
+      .kpi-value--currency { font-size: clamp(1rem, 2vw, 1.35rem); }
+    }
     @media (max-width: 640px) {
-      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.625rem; }
+      .kpi-grid { gap: 0.625rem; }
       .kpi-card { padding: 0.875rem; gap: 0.625rem; }
       .kpi-icon { width: 36px; height: 36px; }
       .kpi-icon mat-icon { font-size: 18px; width: 18px; height: 18px; }
       .kpi-value { font-size: 1.25rem; }
       .kpi-value--currency { font-size: 1.05rem; }
-    }
-    @media (max-width: 400px) {
-      .kpi-grid { grid-template-columns: 1fr; }
     }
   `]
 })
