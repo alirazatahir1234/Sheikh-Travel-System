@@ -274,8 +274,7 @@ public sealed class VehicleRepository(IDbConnectionFactory dbFactory) : IVehicle
                     },
                     cancellationToken: cancellationToken));
         }
-        catch (SqlException ex) when (ex.Number is 2627 or 2601
-            && ex.Message.Contains("UQ_Vehicles_Registration", StringComparison.OrdinalIgnoreCase))
+        catch (SqlException ex) when (IsRegistrationUniqueViolation(ex.Number, ex.Message))
         {
             throw new ConflictException($"Vehicle with registration '{registration}' already exists.");
         }
@@ -378,8 +377,7 @@ public sealed class VehicleRepository(IDbConnectionFactory dbFactory) : IVehicle
                     },
                     cancellationToken: cancellationToken));
         }
-        catch (SqlException ex) when (ex.Number is 2627 or 2601
-            && ex.Message.Contains("UQ_Vehicles_Registration", StringComparison.OrdinalIgnoreCase))
+        catch (SqlException ex) when (IsRegistrationUniqueViolation(ex.Number, ex.Message))
         {
             throw new ConflictException($"Registration '{dto.RegistrationNumber}' is already in use.");
         }
@@ -1150,6 +1148,17 @@ public sealed class VehicleRepository(IDbConnectionFactory dbFactory) : IVehicle
 
     private static string? NormalizeCurrencyCode(string? code) =>
         string.IsNullOrWhiteSpace(code) ? null : code.Trim().ToUpperInvariant();
+
+    /// <summary>
+    /// A duplicate-key error (2627 / 2601) raised by a plate index. Two saves of the same plate can both pass
+    /// the EXISTS check and race to the table; the loser must get the same 409 as the check gives, not a 500.
+    /// The per-company index is UX_Vehicles_Tenant_Registration (FleetSchemaMigration); a database built from
+    /// the original schema script may still carry the older UQ_Vehicles_Registration as well.
+    /// </summary>
+    internal static bool IsRegistrationUniqueViolation(int number, string message)
+        => number is 2627 or 2601
+           && (message.Contains("UX_Vehicles_Tenant_Registration", StringComparison.OrdinalIgnoreCase)
+               || message.Contains("UQ_Vehicles_Registration", StringComparison.OrdinalIgnoreCase));
 
     private static Task<bool> ExistsOn(System.Data.IDbConnection connection, int id, int tenantId, CancellationToken cancellationToken)
         => connection.ExecuteScalarAsync<bool>(
