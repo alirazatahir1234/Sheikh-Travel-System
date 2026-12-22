@@ -27,16 +27,32 @@ public class UpdateVehicleCommandValidator : AbstractValidator<UpdateVehicleComm
             .When(x => x.Vehicle.Year.HasValue)
             .WithMessage(VehicleYearRule.Message);
         RuleFor(x => x.Vehicle.SeatingCapacity).LessThanOrEqualTo(100);
-        RuleFor(x => x.Vehicle.Name).NotEmpty().MaximumLength(100);
+        RuleFor(x => x.Vehicle.Name).NotEmpty().MaximumLength(VehicleFieldLimits.Name);
         RuleFor(x => x.Vehicle.RegistrationNumber)
             .NotEmpty()
-            .MaximumLength(20)
+            .MaximumLength(VehicleFieldLimits.RegistrationNumber)
             .When(x => x.Vehicle.Status != VehicleStatus.Draft);
         RuleFor(x => x.Vehicle.RegistrationNumber)
-            .MaximumLength(20)
+            .MaximumLength(VehicleFieldLimits.RegistrationNumber)
             .When(x => x.Vehicle.Status == VehicleStatus.Draft);
         RuleFor(x => x.Vehicle.FuelAverage).GreaterThan(0);
         RuleFor(x => x.Vehicle.SeatingCapacity).GreaterThan(0);
+        RuleFor(x => x.Vehicle.CurrentMileage)
+            .InclusiveBetween(0m, VehicleFieldLimits.MaxMileage)
+            .WithMessage(VehicleFieldRules.MileageMessage);
+
+        // Same sizes and characters as create (VehicleFieldRules): the columns are the hard limit.
+        RuleFor(x => x.Vehicle.Name).Must(VehicleFieldRules.IsPlainText).WithMessage(VehicleFieldRules.PlainTextMessage("Vehicle name"));
+        RuleFor(x => x.Vehicle.RegistrationNumber).Must(VehicleFieldRules.IsPlainPlate).WithMessage(VehicleFieldRules.PlainTextMessage("Registration number"));
+        RuleFor(x => x.Vehicle.VehicleCode).VehicleText("Vehicle code", VehicleFieldLimits.VehicleCode);
+        RuleFor(x => x.Vehicle.Make).VehicleText("Make", VehicleFieldLimits.Make);
+        RuleFor(x => x.Vehicle.Model).VehicleText("Model", VehicleFieldLimits.Model);
+        RuleFor(x => x.Vehicle.Color).VehicleText("Color", VehicleFieldLimits.Color);
+        RuleFor(x => x.Vehicle.VehicleType).VehicleText("Vehicle type", VehicleFieldLimits.VehicleType);
+        RuleFor(x => x.Vehicle.PurchaseCurrencyCode).VehicleText("Currency", VehicleFieldLimits.PurchaseCurrencyCode);
+        RuleFor(x => x.Vehicle.VIN).VehicleIdentityNumber("VIN", VehicleFieldLimits.Vin);
+        RuleFor(x => x.Vehicle.EngineNo).VehicleIdentityNumber("Engine number", VehicleFieldLimits.EngineNo);
+        RuleFor(x => x.Vehicle.ChassisNo).VehicleIdentityNumber("Chassis number", VehicleFieldLimits.ChassisNo);
 
         RuleFor(x => x.Vehicle.Name)
             .Must(IsValid)
