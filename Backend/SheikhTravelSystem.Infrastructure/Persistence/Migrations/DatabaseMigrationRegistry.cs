@@ -237,6 +237,7 @@ public static class DatabaseMigrationRegistry
             M("SubscriptionAnnualPriceMigration", SubscriptionAnnualPriceMigration.ApplyAsync),
             M("GpsTrackerSimAlertSystemMigration", GpsTrackerSimAlertSystemMigration.ApplyAsync),
             M("GpsSimAlertOptOutMigration", GpsSimAlertOptOutMigration.ApplyAsync),
+            M("GpsSimAlertEv26rCapabilityMigration", GpsSimAlertEv26rCapabilityMigration.ApplyAsync),
             M("CompanyAuditEventDefinitionsMigration", CompanyAuditEventDefinitionsMigration.ApplyAsync),
             M("AuditLevelNoDisabledMigration", AuditLevelNoDisabledMigration.ApplyAsync),
             M("TenantSecurityPolicyLegacyBackfillMigration", TenantSecurityPolicyLegacyBackfillMigration.ApplyAsync),

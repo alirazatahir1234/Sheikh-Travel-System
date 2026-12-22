@@ -263,6 +263,24 @@ public sealed class ProvisionTrackerSimRulesCommandHandler(
     }
 }
 
+public sealed record ProvisionAllTrackerSimRulesCommand : IRequest<TrackerProvisionAllResultDto>;
+
+public sealed class ProvisionAllTrackerSimRulesCommandHandler(
+    IGpsSimAlertService service,
+    ITenantContext tenantContext,
+    ICurrentUserService currentUser,
+    IAuditService audit) : IRequestHandler<ProvisionAllTrackerSimRulesCommand, TrackerProvisionAllResultDto>
+{
+    public async Task<TrackerProvisionAllResultDto> Handle(ProvisionAllTrackerSimRulesCommand cmd, CancellationToken ct)
+    {
+        var tenantId = tenantContext.RequireTenantForWrite("syncing all trackers' SIM alerts");
+        var res = await service.ProvisionAllDevicesAsync(tenantId, currentUser.UserId, ct);
+        foreach (var r in res.Results)
+            await audit.LogAsync($"ProvisionedSimAlerts:{r.CommandsSentViaGprs}", "GpsDevice", r.GpsDeviceId, ct);
+        return res;
+    }
+}
+
 public sealed record RetrySimAlertQueueCommand : IRequest<int>;
 
 public sealed class RetrySimAlertQueueCommandHandler(

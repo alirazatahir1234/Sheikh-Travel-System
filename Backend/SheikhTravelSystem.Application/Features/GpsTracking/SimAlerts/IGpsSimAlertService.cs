@@ -25,6 +25,9 @@ public interface IGpsSimAlertService
     Task<TrackerProvisioningResultDto> ProvisionDeviceSimRulesAsync(
         int tenantId, int? userId, int gpsDeviceId, bool sendViaGprs, CancellationToken ct = default);
 
+    /// <summary>Sync via GPRS for every Traccar-linked tracker of the company.</summary>
+    Task<TrackerProvisionAllResultDto> ProvisionAllDevicesAsync(int tenantId, int? userId, CancellationToken ct = default);
+
     /// <summary>
     /// The tracker's text replies to GPRS commands (newest 50, returned oldest first),
     /// optionally only those received at or after <paramref name="sinceUtc"/>.
