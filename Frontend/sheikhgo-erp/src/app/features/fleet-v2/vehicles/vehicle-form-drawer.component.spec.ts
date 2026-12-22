@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
-import { FleetApi } from '../core/fleet-api.service';
+import { FleetApi, defaultVehicleName } from '../core/fleet-api.service';
 import { CreateVehicleData, VehicleDetail } from '../core/models';
 import { ToastService } from '../core/toast.service';
 import { VEHICLE_LIMITS, VehicleFormDrawerComponent, conflictField, isDescriptiveText, vehicleFieldErrors } from './vehicle-form-drawer.component';
@@ -312,6 +312,17 @@ describe('VehicleFormDrawerComponent (the fields the old vehicle form had)', () 
       // the sizes are the columns: they hold for a stored value too
       const long = 'A'.repeat(VEHICLE_LIMITS.make + 1);
       expect(errors({ ...stored, make: long }, { ...edit, stored: { ...stored, make: long } }).make).toBe('Make must be 100 characters or fewer.');
+    });
+
+    it('checks the name a new vehicle gets from make and model when the name is left empty', () => {
+      const make = 'M'.repeat(60), model = 'N'.repeat(50);
+      expect(errors({ make, model }).vname).toBe('Make and model together are longer than 100 characters: type a shorter vehicle name.');
+      expect(errors({ make, model, name: 'Staff van' })).toEqual({});
+      expect(errors({ make: 'M'.repeat(50), model: 'N'.repeat(49) })).withContext('100 with the space').toEqual({});
+      expect(defaultVehicleName({ registrationNo: 'QA-1', make: ' Toyota ', model: 'Corolla ' })).toBe('Toyota Corolla');
+      expect(defaultVehicleName({ registrationNo: 'QA-1' })).toBe('QA-1');
+      // editing: an empty name keeps the stored one (FleetApi.updateVehicle)
+      expect(errors({ make, model, seats: 4, fuelAverage: 10 }, { edit: true, maxYear: 2027 }).vname).toBeUndefined();
     });
 
     it('wants words in name, make, model and color, as the API does', () => {

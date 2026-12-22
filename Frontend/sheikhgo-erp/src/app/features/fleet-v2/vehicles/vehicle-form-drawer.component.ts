@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Observable } from 'rxjs';
 import { apiErrorMessage } from '../../../core/utils/api-error.util';
 import { normalizePlateNumber } from '../../../core/utils/plate-number.util';
-import { FleetApi } from '../core/fleet-api.service';
+import { FleetApi, defaultVehicleName } from '../core/fleet-api.service';
 import { CreateVehicleData, FormChoices, FreeTracker, VehicleDetail } from '../core/models';
 import { ToastService } from '../core/toast.service';
 import { TRACKER_CATALOG } from '../core/tracker-catalog';
@@ -96,8 +96,12 @@ export function vehicleFieldErrors(m: CreateVehicleData, opts: { edit: boolean; 
   // The API takes a vehicle without a tracker as a draft, and only a draft may leave seats and fuel average empty.
   const complete = opts.edit || !!m.existingDeviceId || (typesTracker && !!m.imei?.trim());
 
+  // A new vehicle left without a name is saved as "Make Model" (FleetApi.createVehicle): that has to fit as well.
+  const builtName = !opts.edit && !m.name?.trim() ? defaultVehicleName(m) ?? '' : '';
+
   put('plate', plateProblem(m.registrationNo, !s || normalizePlateNumber(m.registrationNo) !== normalizePlateNumber(s.registrationNo)));
   put('vname', textProblem('Vehicle name', m.name, VEHICLE_LIMITS.name, changed(m.name, s?.name)) ?? (!isDescriptiveText(m.name ?? '') && 'Vehicle name must be words, not numbers only.'));
+  put('vname', builtName.length > VEHICLE_LIMITS.name && `Make and model together are longer than ${VEHICLE_LIMITS.name} characters: type a shorter vehicle name.`);
   put('code', textProblem('Vehicle code', m.vehicleCode, VEHICLE_LIMITS.code, changed(m.vehicleCode, s?.vehicleCode)));
   put('make', textProblem('Make', m.make, VEHICLE_LIMITS.make, changed(m.make, s?.make)) ?? (!isDescriptiveText(m.make ?? '') && 'Make must be a manufacturer name.'));
   put('model', textProblem('Model', m.model, VEHICLE_LIMITS.model, changed(m.model, s?.model)) ?? (!isDescriptiveText(m.model ?? '') && 'Model must be a model name.'));

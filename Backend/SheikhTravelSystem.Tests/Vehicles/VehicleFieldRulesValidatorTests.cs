@@ -384,6 +384,24 @@ public class VehicleFieldRulesValidatorTests
         Refuses(result, "ChassisNo").Should().BeTrue();
         Refuses(result, "CurrentMileage").Should().BeTrue();
     }
+
+    // Review, pass 2: a draft's name and plate sizes are new on this branch and had FluentValidation's default
+    // text ("The length of 'Vehicle Name' must be 100 characters or fewer. You entered 101 characters.").
+    [Fact]
+    public void A_too_long_name_or_plate_gets_the_same_message_on_a_draft_a_full_vehicle_and_an_update()
+    {
+        var name = new string('A', 101);
+        var plate = new string('A', 21);
+        const string nameMessage = "Vehicle name must be 100 characters or fewer.";
+        const string plateMessage = "Registration number must be 20 characters or fewer.";
+
+        Create("Name", name, draft: true).Errors.Select(e => e.ErrorMessage).Should().Contain(nameMessage);
+        Create("Name", name).Errors.Select(e => e.ErrorMessage).Should().Contain(nameMessage);
+        Update("Name", name).Errors.Select(e => e.ErrorMessage).Should().Contain(nameMessage);
+        Create("RegistrationNumber", plate, draft: true).Errors.Select(e => e.ErrorMessage).Should().Contain(plateMessage);
+        Create("RegistrationNumber", plate).Errors.Select(e => e.ErrorMessage).Should().Contain(plateMessage);
+        Update("RegistrationNumber", plate).Errors.Select(e => e.ErrorMessage).Should().Contain(plateMessage);
+    }
 }
 
 /// <summary>

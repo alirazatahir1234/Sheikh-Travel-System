@@ -19,10 +19,12 @@ public class CreateVehicleCommandValidator : AbstractValidator<CreateVehicleComm
 {
     public CreateVehicleCommandValidator()
     {
+        var nameTooLong = VehicleFieldRules.LengthMessage("Vehicle name", VehicleFieldLimits.Name);
+        var plateTooLong = VehicleFieldRules.LengthMessage("Registration number", VehicleFieldLimits.RegistrationNumber);
         When(x => !x.SaveAsDraft, () =>
         {
-            RuleFor(x => x.Vehicle.Name).NotEmpty().MaximumLength(VehicleFieldLimits.Name);
-            RuleFor(x => x.Vehicle.RegistrationNumber).NotEmpty().MaximumLength(VehicleFieldLimits.RegistrationNumber);
+            RuleFor(x => x.Vehicle.Name).NotEmpty().MaximumLength(VehicleFieldLimits.Name).WithMessage(nameTooLong);
+            RuleFor(x => x.Vehicle.RegistrationNumber).NotEmpty().MaximumLength(VehicleFieldLimits.RegistrationNumber).WithMessage(plateTooLong);
             RuleFor(x => x.Vehicle.FuelAverage).GreaterThan(0);
             RuleFor(x => x.Vehicle.SeatingCapacity).GreaterThan(0);
         });
@@ -30,8 +32,8 @@ public class CreateVehicleCommandValidator : AbstractValidator<CreateVehicleComm
         // SQL Server and come back as a truncation error (HTTP 500).
         When(x => x.SaveAsDraft, () =>
         {
-            RuleFor(x => x.Vehicle.Name).MaximumLength(VehicleFieldLimits.Name);
-            RuleFor(x => x.Vehicle.RegistrationNumber).MaximumLength(VehicleFieldLimits.RegistrationNumber);
+            RuleFor(x => x.Vehicle.Name).MaximumLength(VehicleFieldLimits.Name).WithMessage(nameTooLong);
+            RuleFor(x => x.Vehicle.RegistrationNumber).MaximumLength(VehicleFieldLimits.RegistrationNumber).WithMessage(plateTooLong);
         });
         RuleFor(x => x.Vehicle.Year)
             .Must(VehicleYearRule.IsValid)
