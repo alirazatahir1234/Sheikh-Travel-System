@@ -326,8 +326,15 @@ export class DepartmentListComponent implements OnInit {
     return u.isActive ? u.fullName : `${u.fullName} (inactive)`;
   }
 
+  /**
+   * Two letters, so "Finance" (FI) and "Fleet" (FL) do not share an avatar: the first letters of the
+   * first two words, or the first two letters of a one-word name.
+   */
   initials(name: string): string {
-    return name.split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase() ?? '').join('') || '?';
+    const words = (name ?? '').trim().split(/\s+/).filter(Boolean).map(word => Array.from(word));
+    if (!words.length) return '?';
+    const letters = words.length > 1 ? [words[0][0], words[1][0]] : words[0].slice(0, 2);
+    return letters.join('').toUpperCase();
   }
 
   avatarColor(name: string): string {
