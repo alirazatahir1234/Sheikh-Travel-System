@@ -28,7 +28,7 @@ export class SettlementService {
   }
 
   generateDraft(request: GenerateDraftSettlementRequest): Observable<number> {
-    return this.http.post<number>(`${this.base}/draft`, request);
+    return this.http.post<number>(`${this.base}/generate`, request);
   }
 
   approve(id: number): Observable<boolean> {

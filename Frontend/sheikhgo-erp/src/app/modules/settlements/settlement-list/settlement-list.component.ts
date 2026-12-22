@@ -1,5 +1,5 @@
 import { Component, OnInit } from '@angular/core';
-import { FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, FormGroup, ValidationErrors, Validators } from '@angular/forms';
 import { MatTableDataSource } from '@angular/material/table';
 import { Router } from '@angular/router';
 import { SettlementService } from '../../../core/services/settlement.service';
@@ -8,6 +8,16 @@ import { Settlement } from '../../../core/models/settlement.model';
 import { DriverListItem } from '../../../core/models/driver.model';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { apiErrorMessage } from '../../../core/utils/api-error.util';
+
+/** A settlement period cannot end before it starts. Both values are `yyyy-MM-dd` strings of a date input. */
+export function settlementPeriodOrder(group: AbstractControl): ValidationErrors | null {
+  const start = group.get('periodStart')?.value as string | null;
+  const end = group.get('periodEnd')?.value as string | null;
+  return start && end && end < start ? { periodOrder: true } : null;
+}
+
+type DraftField = 'driverId' | 'periodStart' | 'periodEnd';
 
 @Component({
   standalone: false,
@@ -52,11 +62,37 @@ export class SettlementListComponent implements OnInit {
       periodStart: ['', Validators.required],
       periodEnd: ['', Validators.required],
       adjustments: [0]
-    });
+    }, { validators: settlementPeriodOrder });
   }
 
   get canManage(): boolean {
     return this.auth.hasPermission('Settlement.Manage');
+  }
+
+  /** A required draft field shows its message once the user has been in it (or tried to generate). */
+  showRequired(field: DraftField): boolean {
+    const control = this.draftForm.get(field);
+    return !!control && control.hasError('required') && (control.touched || control.dirty);
+  }
+
+  /** Both dates are set and the end is before the start. */
+  get periodOrderInvalid(): boolean {
+    return this.draftForm.hasError('periodOrder');
+  }
+
+  /** Why Generate is disabled: what is still missing, in the order of the form. Empty when nothing is. */
+  get draftHint(): string {
+    const labels: Record<DraftField, string> = {
+      driverId: 'a driver',
+      periodStart: 'the period start',
+      periodEnd: 'the period end'
+    };
+    const missing = (Object.keys(labels) as DraftField[])
+      .filter(field => this.draftForm.get(field)?.hasError('required'))
+      .map(field => labels[field]);
+    if (!missing.length) return '';
+    const last = missing.pop() as string;
+    return `To generate a draft, select ${missing.length ? `${missing.join(', ')} and ${last}` : last}.`;
   }
 
   ngOnInit(): void {
@@ -85,7 +121,11 @@ export class SettlementListComponent implements OnInit {
   open(id: number): void { void this.router.navigate(['/settlements', id]); }
 
   generate(): void {
-    if (this.draftForm.invalid || this.generating) return;
+    if (this.generating) return;
+    if (this.draftForm.invalid) {
+      this.draftForm.markAllAsTouched();
+      return;
+    }
     this.generating = true;
     const v = this.draftForm.value;
     this.settlementService.generateDraft({
@@ -99,7 +139,10 @@ export class SettlementListComponent implements OnInit {
         this.toast.success('Draft settlement created');
         void this.router.navigate(['/settlements', id]);
       },
-      error: () => { this.generating = false; this.toast.error('Could not generate settlement'); }
+      error: (err: unknown) => {
+        this.generating = false;
+        this.toast.error(apiErrorMessage(err, 'Could not generate settlement'));
+      }
     });
   }
 }

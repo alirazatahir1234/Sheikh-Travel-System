@@ -6,29 +6,53 @@
   <mat-card class="filter-card" *ngIf="canManage">
     <mat-card-header><mat-card-title>Generate draft</mat-card-title></mat-card-header>
     <mat-card-content>
-      <form [formGroup]="draftForm" class="filter-grid" (ngSubmit)="generate()">
+      <p class="stb-hint draft-help" id="settlement-draft-help">
+        Choose a driver and a period. Payments on the driver's bookings picked up in the period and the driver's
+        fuel receipts dated in it (first and last day included) are added up into a draft that you can review and
+        adjust before approving.
+      </p>
+      <form [formGroup]="draftForm" class="filter-grid draft-grid" (ngSubmit)="generate()" novalidate
+            aria-describedby="settlement-draft-help">
         <div class="stb-field">
-          <label>Driver</label>
-          <select class="stb-select" formControlName="driverId">
+          <label for="settlement-draft-driver">Driver</label>
+          <select id="settlement-draft-driver" class="stb-select" formControlName="driverId" aria-required="true"
+                  [attr.aria-invalid]="showRequired('driverId') ? 'true' : null"
+                  [attr.aria-describedby]="showRequired('driverId') ? 'settlement-draft-driver-error' : null">
             <option [ngValue]="null">Select driver</option>
             <option *ngFor="let d of drivers" [ngValue]="d.id">{{ d.fullName }}</option>
           </select>
+          <span class="stb-error" id="settlement-draft-driver-error" *ngIf="showRequired('driverId')">Select a driver.</span>
         </div>
         <div class="stb-field">
-          <label>Period start</label>
-          <input class="stb-input" type="date" formControlName="periodStart" />
+          <label for="settlement-draft-start">Period start</label>
+          <input id="settlement-draft-start" class="stb-input" type="date" formControlName="periodStart" aria-required="true"
+                 [attr.aria-invalid]="showRequired('periodStart') ? 'true' : null"
+                 [attr.aria-describedby]="showRequired('periodStart') ? 'settlement-draft-start-error' : null" />
+          <span class="stb-error" id="settlement-draft-start-error" *ngIf="showRequired('periodStart')">Choose the period start.</span>
         </div>
         <div class="stb-field">
-          <label>Period end</label>
-          <input class="stb-input" type="date" formControlName="periodEnd" />
+          <label for="settlement-draft-end">Period end</label>
+          <input id="settlement-draft-end" class="stb-input" type="date" formControlName="periodEnd" aria-required="true"
+                 [attr.min]="draftForm.get('periodStart')?.value || null"
+                 [attr.aria-invalid]="showRequired('periodEnd') || periodOrderInvalid ? 'true' : null"
+                 [attr.aria-describedby]="showRequired('periodEnd') || periodOrderInvalid ? 'settlement-draft-end-error' : null" />
+          <span class="stb-error" id="settlement-draft-end-error" *ngIf="showRequired('periodEnd') || periodOrderInvalid">
+            {{ periodOrderInvalid ? 'Period end cannot be before period start.' : 'Choose the period end.' }}
+          </span>
         </div>
         <div class="stb-field">
-          <label>Adjustments</label>
-          <input class="stb-input" type="number" formControlName="adjustments" step="0.01" />
+          <label for="settlement-draft-adjustments">Adjustments</label>
+          <input id="settlement-draft-adjustments" class="stb-input" type="number" formControlName="adjustments" step="0.01"
+                 aria-describedby="settlement-draft-adjustments-hint" />
+          <span class="stb-hint" id="settlement-draft-adjustments-hint">Optional. A negative amount is a deduction.</span>
         </div>
-        <button mat-raised-button color="primary" type="submit" [disabled]="draftForm.invalid || generating">
-          {{ generating ? 'Generating…' : 'Generate' }}
-        </button>
+        <div class="stb-field draft-actions">
+          <span class="draft-actions-spacer" aria-hidden="true">&nbsp;</span>
+          <button mat-raised-button color="primary" type="submit" [disabled]="draftForm.invalid || generating">
+            {{ generating ? 'Generating…' : 'Generate' }}
+          </button>
+        </div>
+        <p class="stb-hint draft-status" id="settlement-draft-status" role="status">{{ draftHint }}</p>
       </form>
     </mat-card-content>
   </mat-card>
