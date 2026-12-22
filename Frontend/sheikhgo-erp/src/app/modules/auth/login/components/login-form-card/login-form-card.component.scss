@@ -119,6 +119,17 @@
       border-color: rgba(42, 240, 197, 0.75);
       box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.22);
     }
+
+    &:-webkit-autofill,
+    &:-webkit-autofill:hover,
+    &:-webkit-autofill:focus,
+    &:-webkit-autofill:active {
+      -webkit-text-fill-color: #e9fffc;
+      caret-color: #e9fffc;
+      -webkit-box-shadow: 0 0 0 1000px rgba(7, 35, 40, 0.95) inset;
+      box-shadow: 0 0 0 1000px rgba(7, 35, 40, 0.95) inset;
+      transition: background-color 9999s ease-in-out 0s;
+    }
   }
 
   .auth-suffix-btn {

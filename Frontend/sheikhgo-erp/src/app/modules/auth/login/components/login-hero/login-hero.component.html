@@ -22,7 +22,9 @@
   </div>
 
   <div class="brand-head">
-    <app-sg-logo variant="login-hero" [alt]="productName + ' logo'" />
+    <a routerLink="/" class="brand-home-link" [attr.aria-label]="productName + ' home'">
+      <app-sg-logo variant="login-hero" [alt]="productName + ' logo'" />
+    </a>
     <div class="brand-title-wrap">
       <span class="brand-name">{{ productName }}</span>
       <span class="brand-sub">Smart Travel. Smooth Operations.</span>
@@ -46,7 +48,8 @@
     <div class="live-icon" aria-hidden="true">◉</div>
   </article>
 
-  <div class="stats-grid">
+  <div class="stats-grid" aria-label="Preview stats (demo data)">
+    <span class="stats-demo-tag" aria-hidden="true">Demo data</span>
     <article class="stat-card">
       <div class="stat-title">Active Vehicles</div>
       <div class="stat-value">42</div>
