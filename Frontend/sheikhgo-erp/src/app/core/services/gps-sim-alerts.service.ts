@@ -22,6 +22,8 @@ export interface DeviceSimStatusItem {
   supportsDirectTrackerVoiceCall: boolean;
   firmwareVerificationStatus: 'Verified' | 'PendingConfirmation' | 'ServerFallbackOnly' | string;
   syncedContactsCount: number;
+  /** False when no capability profile matches the tracker's model: Sync via GPRS then sends nothing. */
+  hasCapabilityProfile: boolean;
 }
 
 export interface SimAlertDeliveryDashboard {
@@ -41,6 +43,8 @@ export interface SimAlertDeliveryDashboard {
   syncedSimDevices: number;
   pendingFirmwareVerificationDevices: number;
   deviceSimStatuses: DeviceSimStatusItem[];
+  trackerCommandsSent: number;
+  trackerCommandsFailed: number;
 }
 
 export interface DeviceAlertCapability {
@@ -81,6 +85,9 @@ export interface CustomerAlertContact {
   isActive: boolean;
   isSyncedToTracker: boolean;
   lastSyncedAt?: string | null;
+  /** Trackers holding this number (SOS,A sent) out of the trackers its scope covers. */
+  syncedTrackerCount: number;
+  targetTrackerCount: number;
 }
 
 export interface UpsertCustomerAlertContactPayload {
@@ -175,9 +182,19 @@ export interface TrackerProvisioningResult {
   jimiTechnicalInquiryEmail: string;
   /** UTC instant just before the first command left the server. */
   dispatchedAtUtc: string;
+  /** Absent from APIs older than this release. */
+  warnings?: string[];
 }
 
 /** A tracker's text answer to a GPRS command, e.g. "OK!" or "invalid command!". */
+export interface TrackerProvisionAllResult {
+  devicesAttempted: number;
+  devicesSynced: number;
+  commandsSentViaGprs: number;
+  results: TrackerProvisioningResult[];
+  skipped: string[];
+}
+
 export interface TrackerCommandReply {
   id: number;
   replyText: string;
@@ -314,6 +331,10 @@ export class GpsSimAlertsService {
       {},
       { params: new HttpParams().set('sendViaGprs', String(sendViaGprs)) }
     );
+  }
+
+  provisionAllDevices(): Observable<TrackerProvisionAllResult> {
+    return this.http.post<TrackerProvisionAllResult>(`${this.baseUrl}/devices/provision-all`, {});
   }
 
   getCommandReplies(gpsDeviceId: number, sinceUtc?: string | null): Observable<TrackerCommandReply[]> {

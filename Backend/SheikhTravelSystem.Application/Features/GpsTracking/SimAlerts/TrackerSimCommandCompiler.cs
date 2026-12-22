@@ -15,6 +15,22 @@ public sealed record TrackerGeofenceSpec(
     double CenterLongitude,
     int RadiusMeters);
 
+/// <summary>A contact that wants to be on a tracker's SOS list, with the slot the admin chose.</summary>
+public sealed record SosSlotCandidate(int ContactId, string ContactName, string PhoneNumber, int SlotIndex, bool IsVehicleSpecific);
+
+/// <summary>
+/// Where each contact lands on the tracker. <see cref="Slots"/>[0] is SOS1; a null entry is an empty slot.
+/// <see cref="Moved"/> lists contacts that got another slot than the one they asked for;
+/// <see cref="Dropped"/> lists contacts that did not fit at all.
+/// </summary>
+public sealed record SosSlotAssignment(
+    IReadOnlyList<SosSlotCandidate?> Slots,
+    IReadOnlyList<(SosSlotCandidate Contact, int DeviceSlot)> Moved,
+    IReadOnlyList<SosSlotCandidate> Dropped)
+{
+    public IReadOnlyList<string> SlotPhones => Slots.Select(s => s?.PhoneNumber ?? "").ToList();
+}
+
 /// <summary>
 /// Compiles direct Tracker-SIM provisioning commands (authorized customer numbers + per-event alarm modes +
 /// optional device-side circular geofence + test location SMS) across Jimi/Concox GT06 (JM-VG03, VL103M, VL802, GT06N),
@@ -22,6 +38,56 @@ public sealed record TrackerGeofenceSpec(
 /// </summary>
 public static class TrackerSimCommandCompiler
 {
+    /// <summary>
+    /// Puts contacts on the tracker's SOS slots. Each contact gets the slot it asked for; on a clash a
+    /// vehicle-specific contact wins over a fleet-wide one (then the lower Id wins) and the loser moves to the
+    /// first free slot. Contacts past <paramref name="slotCount"/> are dropped. The same number twice
+    /// keeps only its first placement.
+    /// </summary>
+    public static SosSlotAssignment AssignSosSlots(IEnumerable<SosSlotCandidate> candidates, int slotCount)
+    {
+        var count = Math.Clamp(slotCount, 1, 5);
+        var slots = new SosSlotCandidate?[count];
+        var moved = new List<(SosSlotCandidate, int)>();
+        var dropped = new List<SosSlotCandidate>();
+        var seenPhones = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        var ordered = candidates
+            .Select(c => (Contact: c, Phone: SimAlertEventCatalog.NormalizeCustomerPhone(c.PhoneNumber)))
+            .Where(x => !string.IsNullOrWhiteSpace(x.Phone))
+            .OrderBy(x => x.Contact.IsVehicleSpecific ? 0 : 1)
+            .ThenBy(x => x.Contact.SlotIndex)
+            .ThenBy(x => x.Contact.ContactId)
+            .ToList();
+
+        var unplaced = new List<SosSlotCandidate>();
+        foreach (var (contact, phone) in ordered)
+        {
+            if (!seenPhones.Add(phone!))
+                continue;
+            var normalized = contact with { PhoneNumber = phone! };
+            var wanted = contact.SlotIndex - 1;
+            if (wanted >= 0 && wanted < count && slots[wanted] is null)
+                slots[wanted] = normalized;
+            else
+                unplaced.Add(normalized);
+        }
+
+        foreach (var contact in unplaced)
+        {
+            var free = Array.FindIndex(slots, s => s is null);
+            if (free < 0)
+            {
+                dropped.Add(contact);
+                continue;
+            }
+            slots[free] = contact;
+            moved.Add((contact, free + 1));
+        }
+
+        return new SosSlotAssignment(slots, moved, dropped);
+    }
+
     public static IReadOnlyList<CompiledTrackerSimCommand> CompileProvisioningPlan(
         string? catalogKey,
         string protocolFamily,
@@ -34,13 +100,18 @@ public static class TrackerSimCommandCompiler
         IReadOnlyList<SimNotificationRuleDto> rules,
         IReadOnlyList<TrackerGeofenceSpec>? deviceGeofences = null)
     {
-        var phones = authorizedPhones
+        // authorizedPhones is positional: entry n is SOS slot n+1, and "" is an empty slot
+        // (see AssignSosSlots). A repeated number keeps its first slot only.
+        var maxSlots = Math.Clamp(maxAuthorizedNumbers, 1, 5);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var slotPhones = authorizedPhones
+            .Take(maxSlots)
             .Select(SimAlertEventCatalog.NormalizeCustomerPhone)
-            .Where(p => !string.IsNullOrWhiteSpace(p))
-            .Select(p => p!)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Take(Math.Clamp(maxAuthorizedNumbers, 1, 5))
+            .Select(p => !string.IsNullOrWhiteSpace(p) && seen.Add(p!) ? p! : "")
             .ToList();
+        while (slotPhones.Count > 0 && slotPhones[^1].Length == 0)
+            slotPhones.RemoveAt(slotPhones.Count - 1);
+        var phones = slotPhones.Where(p => p.Length > 0).ToList();
 
         if (!supportsDirectSms && !supportsDirectVoiceCall)
             return [];
@@ -52,7 +123,7 @@ public static class TrackerSimCommandCompiler
             "sinotrackh02" => CompileSinotrackH02(phones),
             _ => CompileJimiGt06(
                 catalogKey,
-                phones,
+                slotPhones,
                 rules,
                 supportsDirectSms,
                 supportsDirectVoiceCall,
@@ -90,7 +161,7 @@ public static class TrackerSimCommandCompiler
 
     private static IReadOnlyList<CompiledTrackerSimCommand> CompileJimiGt06(
         string? catalogKey,
-        IReadOnlyList<string> phones,
+        IReadOnlyList<string> slotPhones,
         IReadOnlyList<SimNotificationRuleDto> rules,
         bool supportsSms,
         bool supportsVoice,
@@ -100,26 +171,34 @@ public static class TrackerSimCommandCompiler
     {
         var cmds = new List<CompiledTrackerSimCommand>();
         var ev26r = UsesEv26rCommandSet(catalogKey);
+        var phones = slotPhones.Where(p => p.Length > 0).ToList();
+
+        // SOS,A writes by position: an empty slot keeps the number already there
+        // (EV26R manual §3 rule 6, same on VG03 / VL103M / VL802 / GT06N). The BWY-217
+        // rehearsal found two leftover numbers in SOS2/SOS3 that no ERP contact had,
+        // and firmware ACCALM sends to all three slots. Clear every slot first, and
+        // the master CENTER slot, so the tracker holds only what ERP currently has —
+        // including the "ERP has nothing" case, where the device must end up empty.
+        cmds.Add(new(
+            "ClearAuthorizedNumbers",
+            "contacts",
+            "custom",
+            "SOS,D,1,2,3#",
+            "Clears tracker SOS slots 1–3 so no leftover number from a previous owner keeps receiving alarms."));
+
+        cmds.Add(new(
+            "ClearCenterNumber",
+            "contacts",
+            "custom",
+            "CENTER,D#",
+            "Clears the master CENTER number so no leftover owner number keeps control of the tracker."));
 
         if (phones.Count > 0)
         {
-            var s1 = phones.ElementAtOrDefault(0) ?? "";
-            var s2 = phones.ElementAtOrDefault(1) ?? "";
-            var s3 = phones.ElementAtOrDefault(2) ?? "";
-
-            if (ev26r)
-            {
-                // SOS,A only writes the slots it is given: an empty slot keeps the number already
-                // there (manual §3 rule 6). The BWY-217 rehearsal found two such leftover numbers
-                // in SOS2/SOS3 that no ERP contact had, and alarms go to them too. Clear all three
-                // slots first (delete by sequence, manual §4.13) so the tracker holds the ERP list.
-                cmds.Add(new(
-                    "ClearAuthorizedNumbers",
-                    "contacts",
-                    "custom",
-                    "SOS,D,1,2,3#",
-                    "Clears tracker SOS slots 1–3, so only the numbers in the next command remain."));
-            }
+            var s1 = slotPhones.ElementAtOrDefault(0) ?? "";
+            var s2 = slotPhones.ElementAtOrDefault(1) ?? "";
+            var s3 = slotPhones.ElementAtOrDefault(2) ?? "";
+            var master = phones[0];
 
             cmds.Add(new(
                 "AuthorizeNumbers",
@@ -146,8 +225,8 @@ public static class TrackerSimCommandCompiler
                 "SetCenterNumber",
                 "contacts",
                 "custom",
-                $"CENTER,A,{s1}#",
-                $"Sets primary vehicle owner number ({s1}) as master CENTER number."));
+                $"CENTER,A,{master}#",
+                $"Sets primary vehicle owner number ({master}) as master CENTER number."));
         }
 
         if (!supportsPerEvent)

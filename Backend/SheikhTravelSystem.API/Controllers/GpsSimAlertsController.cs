@@ -125,6 +125,12 @@ public sealed class GpsSimAlertsController : BaseApiController
         CancellationToken ct = default)
         => Ok(await Mediator.Send(new ProvisionTrackerSimRulesCommand(gpsDeviceId, sendViaGprs), ct));
 
+    // Same as the per-tracker Sync via GPRS, for every Traccar-linked tracker of the company.
+    [RequirePermission(GpsPermissions.CommandSend)]
+    [HttpPost("devices/provision-all")]
+    public async Task<IActionResult> ProvisionAllTrackerSims(CancellationToken ct = default)
+        => Ok(await Mediator.Send(new ProvisionAllTrackerSimRulesCommand(), ct));
+
     // What the tracker answered ("OK!", "invalid command!") — read-only, AlertView.
     [HttpGet("devices/{gpsDeviceId:int}/command-replies")]
     public async Task<IActionResult> GetTrackerCommandReplies(

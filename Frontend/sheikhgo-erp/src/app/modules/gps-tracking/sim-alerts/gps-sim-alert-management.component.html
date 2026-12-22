@@ -4,7 +4,7 @@
     <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
       <div>
         <div class="d-flex align-items-center gap-2 mb-1">
-          <span class="badge bg-success-subtle text-success">Device-SIM SMS + Auto-Call (EV26R / GT06)</span>
+          <span class="badge bg-success-subtle text-success">Device-SIM SMS + Auto-Call (Jimi / GT06 family)</span>
         </div>
         <h4 class="mb-1 fw-bold">Alert &amp; Notification Management (Direct Tracker SIM)</h4>
         <p class="text-muted small mb-0">
@@ -81,10 +81,9 @@
           <div class="card border-0 shadow-sm h-100 kpi-card">
             <div class="card-body">
               <div class="text-muted small" title="Carrier delivery to the customer phone is not visible server-side.">Tracker Commands (30d)</div>
-              <div class="fs-3 fw-bold">{{ dashboard.smsDelivered + dashboard.smsPending + dashboard.smsFailed }} <span class="fs-6 fw-normal text-muted">Sent</span></div>
+              <div class="fs-3 fw-bold">{{ dashboard.trackerCommandsSent }} <span class="fs-6 fw-normal text-muted">Sent</span></div>
               <div class="small">
-                <span class="text-warning fw-semibold">Pending: {{ dashboard.smsPending }}</span> &middot;
-                <span class="text-danger fw-semibold">Rejected: {{ dashboard.smsFailed }}</span>
+                <span class="text-danger fw-semibold">Refused by Traccar: {{ dashboard.trackerCommandsFailed }}</span>
               </div>
               <div class="small text-muted mt-1">Carrier delivery not observed here.</div>
             </div>
@@ -147,7 +146,15 @@
                     <span class="badge bg-light text-dark border">{{ d.brandName }} {{ d.modelName }}</span>
                   </td>
                   <td>
-                    <div class="font-monospace small">{{ d.simNumber || 'No SIM # recorded' }}</div>
+                    @if (d.simNumber) {
+                      <div class="font-monospace small">{{ d.simNumber }}</div>
+                    } @else {
+                      <div class="small text-muted">No SIM # recorded</div>
+                      @if (canManageDevices) {
+                        <a class="small" [routerLink]="['/gps-tracking/devices', d.gpsDeviceId, 'edit']"
+                           title="The SIM # is for your records; GPRS commands do not need it.">Add SIM #</a>
+                      }
+                    }
                     @if (d.simOperator) {
                       <span class="badge bg-info-subtle text-dark">{{ d.simOperator }}</span>
                     }
@@ -162,6 +169,12 @@
                     <span>Call: <strong>{{ d.supportsDirectTrackerVoiceCall ? 'Yes' : 'No' }}</strong></span>
                   </td>
                   <td>
+                    @if (!d.hasCapabilityProfile) {
+                      <span class="badge bg-danger-subtle text-danger"
+                            title="No capability profile matches this tracker's model, so Sync via GPRS has nothing to send.">
+                        No profile for {{ d.catalogKey }}
+                      </span>
+                    } @else {
                     <span
                       class="badge"
                       [class.bg-success-subtle]="d.firmwareVerificationStatus === 'Verified'"
@@ -171,6 +184,7 @@
                       [class.bg-secondary-subtle]="d.firmwareVerificationStatus === 'ServerFallbackOnly'">
                       {{ d.firmwareVerificationStatus }}
                     </span>
+                    }
                   </td>
                   <td>{{ d.syncedContactsCount }} slot(s)</td>
                   <td class="text-end">
@@ -221,6 +235,15 @@
           </div>
           <button type="button" class="btn-close" (click)="closeProvisionResult()"></button>
         </div>
+        @if (provisionResult.warnings?.length) {
+          <div class="alert alert-warning rounded-0 mb-0 py-2 small">
+            <ul class="mb-0 ps-3">
+              @for (w of provisionResult.warnings ?? []; track $index) {
+                <li>{{ w }}</li>
+              }
+            </ul>
+          </div>
+        }
         <div class="card-body p-0">
           <div class="table-responsive">
             <table class="table table-sm mb-0">
@@ -449,14 +472,62 @@
         </div>
         @if (canManageDevices) {
           <div class="d-flex flex-wrap gap-2">
-            <button type="button" class="btn btn-outline-secondary btn-sm" (click)="toggleAllTrackerSms(true)">Enable All SIM SMS</button>
-            <button type="button" class="btn btn-outline-secondary btn-sm" (click)="toggleAllAutoCalls(true)">Enable Critical Auto-Calls</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" (click)="toggleAllTrackerSms(true)" [disabled]="savingRules"
+                    title="Turns Tracker SIM SMS on for every event and saves.">Enable All SIM SMS</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" (click)="toggleAllAutoCalls(true)" [disabled]="savingRules || !ruleScopeCanCall"
+                    [title]="ruleScopeCanCall ? 'Turns Auto-Call on for the Critical events that can place a call, and saves.' : 'No tracker in this scope can place calls from its SIM.'">
+              Enable Critical Auto-Calls
+            </button>
             <button type="button" class="btn btn-primary btn-sm" (click)="saveRules()" [disabled]="savingRules">
               {{ savingRules ? 'Saving...' : 'Save Rules' }}
             </button>
           </div>
         }
       </div>
+      @if (ruleScopeNoCallDevices.length > 0 && ruleScopeCanCall) {
+        <div class="alert alert-info rounded-0 mb-0 py-2 small">
+          These trackers cannot place calls from their SIM, so they get the SMS only:
+          {{ ruleScopeNoCallLabel }}.
+        </div>
+      }
+      @if (rulesNeedTrackerSync) {
+        <div class="alert alert-warning rounded-0 mb-0 py-2 d-flex flex-wrap align-items-center justify-content-between gap-2">
+          <span class="small">Rules saved. The trackers still have their old alarm settings until they are synced.</span>
+          @if (canSendCommands) {
+            @if (showSyncAllConfirm) {
+              <span class="d-inline-flex align-items-center gap-2 small">
+                Send the alarm and SOS commands to {{ syncableDeviceCount }} tracker(s) over GPRS now?
+                <button type="button" class="btn btn-warning btn-sm" (click)="syncAllTrackers()">Yes, sync</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" (click)="showSyncAllConfirm = false">Cancel</button>
+              </span>
+            } @else {
+              <button type="button" class="btn btn-warning btn-sm" (click)="showSyncAllConfirm = true" [disabled]="syncingAll || syncableDeviceCount === 0">
+                {{ syncingAll ? 'Syncing...' : 'Sync all trackers' }}
+              </button>
+            }
+          }
+        </div>
+      }
+      @if (syncAllResult) {
+        <div class="alert alert-light border rounded-0 mb-0 py-2 small">
+          <div class="d-flex justify-content-between">
+            <strong>Sync all: {{ syncAllResult.commandsSentViaGprs }} command(s) sent to {{ syncAllResult.devicesSynced }}/{{ syncAllResult.devicesAttempted }} tracker(s)</strong>
+            <button type="button" class="btn-close" (click)="syncAllResult = null"></button>
+          </div>
+          <ul class="mb-0 ps-3">
+            @for (r of syncAllResult.results; track r.gpsDeviceId) {
+              <li>
+                {{ r.deviceName }}: {{ r.commandsSentViaGprs }}/{{ r.commandsCompiled }} sent
+                @for (w of r.warnings ?? []; track $index) { <div class="text-warning-emphasis">{{ w }}</div> }
+              </li>
+            }
+            @for (sk of syncAllResult.skipped; track $index) {
+              <li class="text-muted">Skipped — {{ sk }}</li>
+            }
+          </ul>
+          <div class="text-muted mt-1">Open Device Replies on the Dashboard tab to see what each tracker answered.</div>
+        </div>
+      }
       <div class="table-responsive">
         <table class="table table-sm align-middle mb-0">
           <thead class="table-light">
@@ -497,7 +568,9 @@
                   <span class="small ms-1">Device SIM</span>
                 </td>
                 <td>
-                  @if (r.supportsAutoCall) {
+                  @if (r.supportsAutoCall && !ruleScopeCanCall) {
+                    <span class="text-muted small" title="No tracker in this scope can place calls from its SIM (Tracker Firmware Capabilities).">Not supported on this tracker</span>
+                  } @else if (r.supportsAutoCall) {
                     <select class="form-select form-select-sm" [(ngModel)]="r.autoCallMode" [disabled]="!canManageDevices">
                       <option value="Off">Off</option>
                       <option value="TrackerSim">Tracker SIM Auto-Call</option>
@@ -566,7 +639,7 @@
           <div class="row g-3">
             <div class="col-md-3">
               <label class="form-label small">Vehicle Scope</label>
-              <select class="form-select form-select-sm" [(ngModel)]="contactForm.vehicleId">
+              <select class="form-select form-select-sm" [(ngModel)]="contactForm.vehicleId" (ngModelChange)="onContactScopeChange()">
                 <option [ngValue]="null">All Fleet Vehicles (Global Owner)</option>
                 @for (v of vehicleChoices; track v.vehicleId) {
                   <option [ngValue]="v.vehicleId">{{ v.label }}</option>
@@ -611,6 +684,13 @@
                 Filter Specific Events Only (e.g. Collision &amp; Geofence only)
               </label>
             </div>
+            @if (contactAutoCallUnsupported) {
+              <div class="col-md-12">
+                <div class="alert alert-info py-1 px-2 mb-0 small">
+                  No tracker this contact sits on can place calls from its SIM: the contact gets the SMS only.
+                </div>
+              </div>
+            }
 
             @if (useCustomContactEvents) {
               <div class="col-md-12">
@@ -674,9 +754,20 @@
                   }
                 </td>
                 <td>
-                  <span class="badge" [class.bg-success]="c.isSyncedToTracker" [class.bg-warning-subtle]="!c.isSyncedToTracker" [class.text-dark]="!c.isSyncedToTracker">
-                    {{ c.isSyncedToTracker ? 'Synced to SIM' : 'Pending GPRS Sync' }}
-                  </span>
+                  @if (!c.isActive) {
+                    <span class="badge bg-secondary-subtle text-dark">Inactive</span>
+                  } @else if (c.syncedTrackerCount > 0) {
+                    <span class="badge"
+                          [class.bg-success]="c.syncedTrackerCount >= c.targetTrackerCount"
+                          [class.bg-warning-subtle]="c.syncedTrackerCount < c.targetTrackerCount"
+                          [class.text-dark]="c.syncedTrackerCount < c.targetTrackerCount"
+                          title="Trackers whose last Sync via GPRS sent this number">
+                      Synced {{ c.syncedTrackerCount }}/{{ c.targetTrackerCount }} tracker{{ c.targetTrackerCount === 1 ? '' : 's' }}
+                    </span>
+                  } @else {
+                    <span class="badge bg-warning-subtle text-dark"
+                          title="Press Sync via GPRS on the tracker (Dashboard tab) to push this number to it.">Pending GPRS Sync</span>
+                  }
                 </td>
                 <td class="text-end">
                   @if (canManageDevices) {
