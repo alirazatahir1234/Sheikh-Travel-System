@@ -183,8 +183,11 @@ public class GpsTrackerSimAlertSystemTests
     }
 
     [Fact]
-    public void CommandCompiler_Ev26r_WithoutContacts_DoesNotWipeTheTrackersSosNumbers()
+    public void CommandCompiler_WithoutContacts_StillWipesTheTrackersSosNumbers()
     {
+        // fix/sim-alerts-sos-stale-slots: when ERP contacts drop to 0 the device's
+        // SOS/CENTER slots are no longer trusted (previous owner / test setup).
+        // Clear them so firmware ACC SMS stops reaching stale numbers.
         var commands = TrackerSimCommandCompiler.CompileProvisioningPlan(
             catalogKey: "jimi_vg03",
             protocolFamily: "JimiGt06",
@@ -196,20 +199,28 @@ public class GpsTrackerSimAlertSystemTests
             authorizedPhones: [],
             rules: Rules(r => r));
 
-        commands.Should().NotContain(c => c.Payload.StartsWith("SOS", StringComparison.Ordinal));
-        commands.Should().NotContain(c => c.Payload.StartsWith("CENTER", StringComparison.Ordinal));
+        var payloads = commands.Select(c => c.Payload).ToList();
+        payloads.Should().Contain("SOS,D,1,2,3#");
+        payloads.Should().Contain("CENTER,D#");
+        payloads.Should().NotContain(p => p.StartsWith("SOS,A,"));
+        payloads.Should().NotContain(p => p.StartsWith("CENTER,A,"));
     }
 
     [Fact]
-    public void CommandCompiler_OtherGt06Models_KeepTheirUntestedCommandSet()
+    public void CommandCompiler_OtherGt06Models_AlsoClearStaleSlotsBeforeProgramming()
     {
+        // fix/sim-alerts-sos-stale-slots: non-EV26R Jimi variants (VG03, VL103M, VL802,
+        // GT06N) had no clear step, so a tracker moved between customers kept its old
+        // owner's numbers and SMSed them on every ignition change. Clear SOS + CENTER
+        // before programming for every Jimi family member, not just EV26R.
         var payloads = Payloads("jimi_vl103m", supportsVoice: false, Rules(r => r));
 
         payloads.Should().Contain("DISALM,ON,1#");
         payloads.Should().Contain("HARSHALM,ON,1#");
         payloads.Should().Contain("SENALM,ON,1#");
-        payloads.Should().NotContain("SOS,D,1,2,3#");
-        payloads.Should().NotContain("SOSPERMIT,0,1#");
+        payloads.Should().Contain("SOS,D,1,2,3#");
+        payloads.Should().Contain("CENTER,D#");
+        payloads.Should().NotContain("SOSPERMIT,0,1#"); // EV26R-only.
         TrackerSimCommandCompiler.UsesEv26rCommandSet("jimi_vl103m").Should().BeFalse();
         TrackerSimCommandCompiler.UsesEv26rCommandSet("JIMI_EV26R").Should().BeTrue();
     }

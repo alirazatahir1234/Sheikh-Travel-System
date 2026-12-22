@@ -173,27 +173,32 @@ public static class TrackerSimCommandCompiler
         var ev26r = UsesEv26rCommandSet(catalogKey);
         var phones = slotPhones.Where(p => p.Length > 0).ToList();
 
+        // SOS,A writes by position: an empty slot keeps the number already there
+        // (EV26R manual §3 rule 6, same on VG03 / VL103M / VL802 / GT06N). The BWY-217
+        // rehearsal found two leftover numbers in SOS2/SOS3 that no ERP contact had,
+        // and firmware ACCALM sends to all three slots. Clear every slot first, and
+        // the master CENTER slot, so the tracker holds only what ERP currently has —
+        // including the "ERP has nothing" case, where the device must end up empty.
+        cmds.Add(new(
+            "ClearAuthorizedNumbers",
+            "contacts",
+            "custom",
+            "SOS,D,1,2,3#",
+            "Clears tracker SOS slots 1–3 so no leftover number from a previous owner keeps receiving alarms."));
+
+        cmds.Add(new(
+            "ClearCenterNumber",
+            "contacts",
+            "custom",
+            "CENTER,D#",
+            "Clears the master CENTER number so no leftover owner number keeps control of the tracker."));
+
         if (phones.Count > 0)
         {
-            // SOS,A writes by position, so an empty slot stays empty (SOS,D cleared it just before).
             var s1 = slotPhones.ElementAtOrDefault(0) ?? "";
             var s2 = slotPhones.ElementAtOrDefault(1) ?? "";
             var s3 = slotPhones.ElementAtOrDefault(2) ?? "";
             var master = phones[0];
-
-            if (ev26r)
-            {
-                // SOS,A only writes the slots it is given: an empty slot keeps the number already
-                // there (manual §3 rule 6). The BWY-217 rehearsal found two such leftover numbers
-                // in SOS2/SOS3 that no ERP contact had, and alarms go to them too. Clear all three
-                // slots first (delete by sequence, manual §4.13) so the tracker holds the ERP list.
-                cmds.Add(new(
-                    "ClearAuthorizedNumbers",
-                    "contacts",
-                    "custom",
-                    "SOS,D,1,2,3#",
-                    "Clears tracker SOS slots 1–3, so only the numbers in the next command remain."));
-            }
 
             cmds.Add(new(
                 "AuthorizeNumbers",
