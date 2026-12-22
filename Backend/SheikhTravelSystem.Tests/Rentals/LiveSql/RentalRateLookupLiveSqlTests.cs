@@ -49,6 +49,31 @@ public class RentalRateLookupLiveSqlTests(TravelNexusLiveDbFixture fixture)
     }
 
     [TravelLiveSqlFact]
+    public async Task A_zero_rate_never_prices_a_booking_and_the_priced_fleet_default_does()
+    {
+        // Rates saved before amounts had to be above zero can be 0 and still active.
+        var repository = new RentalRepository(fixture.Factory);
+        var tenant = fixture.A.TenantId;
+        const int vehicleWithZeroRate = 910_004;
+        const int vehicleWithOnlyZeroRates = 910_005;
+
+        // The vehicle's own rate is newer and ranked first, but it has no price: the fleet default wins.
+        var fleet = await AddRateAsync(tenant, null, RentalRateTypes.Daily, 5_000m);
+        await AddRateAsync(tenant, vehicleWithZeroRate, RentalRateTypes.Daily, 0m);
+
+        var chosen = await repository.FindBestRateAsync(tenant, vehicleWithZeroRate, RentalRateTypes.Daily);
+        chosen.Should().NotBeNull();
+        chosen!.Id.Should().Be(fleet);
+        chosen.Amount.Should().Be(5_000m);
+
+        // Only zero rates (vehicle and fleet): no rate, so quote and booking say so instead of pricing at 0.
+        await AddRateAsync(tenant, null, RentalRateTypes.Monthly, 0m);
+        await AddRateAsync(tenant, vehicleWithOnlyZeroRates, RentalRateTypes.Monthly, 0m);
+
+        (await repository.FindBestRateAsync(tenant, vehicleWithOnlyZeroRates, RentalRateTypes.Monthly)).Should().BeNull();
+    }
+
+    [TravelLiveSqlFact]
     public async Task Another_companys_rate_is_never_returned()
     {
         var repository = new RentalRepository(fixture.Factory);

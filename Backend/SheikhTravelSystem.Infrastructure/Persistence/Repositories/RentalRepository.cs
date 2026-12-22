@@ -169,10 +169,12 @@ public sealed class RentalRepository(IDbConnectionFactory dbFactory) : IRentalRe
         // newer rate added beside an older one. Exactly one prices the booking: the vehicle's own rate before the
         // fleet default, then the newest (highest Id). The row limit keeps that a single row — reading every match
         // with a single-row reader threw as soon as two rates matched.
+        // Only a priced rate can price a booking: an active rate of 0 (the old form started at 0 and the API
+        // accepted it) is passed over, so the fleet default applies, or the booking is refused for want of a rate.
         using var connection = dbFactory.CreateConnection();
         return await connection.QueryFirstOrDefaultAsync<RentalRateDto>(new CommandDefinition($"""
             {RateSelect}
-            WHERE r.TenantId = @TenantId AND r.IsDeleted = 0 AND r.IsActive = 1
+            WHERE r.TenantId = @TenantId AND r.IsDeleted = 0 AND r.IsActive = 1 AND r.Amount > 0
               AND r.RateType = @RateType
               AND (r.VehicleId = @VehicleId OR r.VehicleId IS NULL)
             ORDER BY CASE WHEN r.VehicleId = @VehicleId THEN 0 ELSE 1 END, r.Id DESC

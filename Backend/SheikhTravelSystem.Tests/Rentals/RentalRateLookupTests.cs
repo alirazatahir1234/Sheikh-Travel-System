@@ -70,6 +70,22 @@ public class RentalRateLookupTests
     }
 
     [Fact]
+    public async Task A_rate_of_zero_is_never_chosen_so_a_zero_vehicle_rate_cannot_beat_a_priced_fleet_default()
+    {
+        // Rates saved before amounts had to be above zero can be 0 and still active. The vehicle's own rate is
+        // ranked first, so without this filter in the lookup a zero vehicle rate beside a fleet default of 5000
+        // priced the booking at 0 (the live-SQL test proves the fleet default is chosen instead).
+        var db = new ScriptedRentalDb(_ => null);
+        var repository = new RentalRepository(db);
+
+        await repository.FindBestRateAsync(Tenant, Vehicle, RentalRateTypes.Daily);
+
+        var (sql, _) = db.Executed.Should().ContainSingle().Subject;
+        var flat = string.Join(' ', sql.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        flat.Should().Contain("WHERE r.TenantId = @TenantId AND r.IsDeleted = 0 AND r.IsActive = 1 AND r.Amount > 0 AND");
+    }
+
+    [Fact]
     public async Task No_matching_rate_is_null()
     {
         var repository = new RentalRepository(new ScriptedRentalDb(_ => null));

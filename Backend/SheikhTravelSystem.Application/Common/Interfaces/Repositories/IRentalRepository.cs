@@ -21,7 +21,8 @@ public interface IRentalRepository
     /// <summary>
     /// The one active rate that prices this vehicle and rate type, or null when the company has none.
     /// Precedence when several match: a rate for this vehicle beats the fleet default (no vehicle); among
-    /// equals the newest rate wins. Never throws for duplicates.
+    /// equals the newest rate wins. Never throws for duplicates. A rate with no price (amount 0, saved before
+    /// rates had to be above zero) is never chosen, so it cannot price a booking at 0.
     /// </summary>
     Task<RentalRateDto?> FindBestRateAsync(
         int tenantId, int vehicleId, string rateType, CancellationToken cancellationToken = default);
