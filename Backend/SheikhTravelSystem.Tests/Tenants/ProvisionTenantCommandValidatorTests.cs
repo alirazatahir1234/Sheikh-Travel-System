@@ -112,4 +112,21 @@ public class ProvisionTenantCommandValidatorTests
         var cmd = ValidCommand() with { SubscriptionStartDate = start, SubscriptionEndDate = start.AddYears(1) };
         _validator.Validate(cmd).IsValid.Should().BeTrue();
     }
+
+    [Fact]
+    public void Validate_MfaRequired_ShouldFail_BecauseMultiFactorSignInIsNotBuilt()
+    {
+        // A direct API call must not mark a company "MFA required" when nothing would enforce it.
+        var result = _validator.Validate(ValidCommand() with { IsMfaRequired = true });
+
+        result.IsValid.Should().BeFalse();
+        result.Errors.Should().ContainSingle(e => e.PropertyName == nameof(ProvisionTenantCommand.IsMfaRequired))
+            .Which.ErrorMessage.Should().Contain("not available yet");
+    }
+
+    [Fact]
+    public void Validate_MfaNotRequired_ShouldPass()
+    {
+        _validator.Validate(ValidCommand() with { IsMfaRequired = false }).IsValid.Should().BeTrue();
+    }
 }

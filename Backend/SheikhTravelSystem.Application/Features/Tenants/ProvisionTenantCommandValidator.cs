@@ -47,6 +47,12 @@ public class ProvisionTenantCommandValidator : AbstractValidator<ProvisionTenant
 
         RuleFor(x => x.AdminMobile).MaximumLength(50).When(x => !string.IsNullOrWhiteSpace(x.AdminMobile));
 
+        // Multi-factor sign-in is not built: storing "required" would tell the company MFA is on
+        // while nothing asks for a second factor. The Add Company form sends false.
+        RuleFor(x => x.IsMfaRequired)
+            .Equal(false)
+            .WithMessage("Multi-factor sign-in is not available yet, so a company cannot be set to require it.");
+
         RuleFor(x => x.MaxUsers).GreaterThanOrEqualTo(0).When(x => x.MaxUsers.HasValue);
         RuleFor(x => x.MaxVehicles).GreaterThanOrEqualTo(0).When(x => x.MaxVehicles.HasValue);
         RuleFor(x => x.MaxDrivers).GreaterThanOrEqualTo(0).When(x => x.MaxDrivers.HasValue);
