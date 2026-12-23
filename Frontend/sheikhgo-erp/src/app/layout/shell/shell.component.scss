@@ -1089,10 +1089,19 @@
 
   .stb-content {
     padding: 10px 12px 20px;
+    /* PWA on iOS/Android: pad past the bottom gesture area so page content
+       doesn't sit under the home-indicator bar. */
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
   }
 
   .stb-shell.is-nav-open .stb-main {
     overflow: hidden;
+  }
+
+  /* The topbar actions row still carries the AI chip + tenant switcher + bell + user chip
+     on 375 — keep them tight so long company names don't push the AI chip off screen. */
+  .stb-topbar-actions {
+    gap: 4px;
   }
 }
 
@@ -1118,12 +1127,19 @@
   }
   .stb-content {
     padding: 8px 10px 18px;
+    padding-bottom: calc(18px + env(safe-area-inset-bottom));
   }
 }
 
 @media (max-width: 400px) {
   .stb-search {
     margin-top: 6px;
+  }
+
+  /* Drop the AI chip under 400 — the FAB on this width already covers the shortcut and
+     the chip would eat half the actions row. */
+  .stb-ai-chip {
+    display: none;
   }
 }
 
@@ -1445,6 +1461,8 @@ $sg-ai-dock-width: 440px;
 @media (max-width: 599.98px) {
   .stb-ai-dock {
     width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
     border-left: 0;
     padding-bottom: env(safe-area-inset-bottom);
   }

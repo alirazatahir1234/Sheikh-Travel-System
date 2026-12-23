@@ -764,6 +764,23 @@ export function describeGuardianLoadFailure(err: unknown): GuardianLoadFailure {
     .spinner { width: 28px; height: 28px; border-radius: 50%; border: 3px solid #e2e8f0; border-top-color: #0f766e; animation: guardian-spin 0.8s linear infinite; }
     @keyframes guardian-spin { to { transform: rotate(360deg); } }
     @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+    /* Phone: 24px page padding ate too much of a 375 viewport; tap targets up to 42px; data tables
+       keep their horizontal scroll (the .card already has overflow-x:auto). */
+    @media (max-width: 640px) {
+      .guardian-page { padding: 12px; }
+      h1 { font-size: 20px; }
+      .subtitle { font-size: 12.5px; }
+      .btn-refresh { padding: 11px 14px; min-height: 42px; }
+      .kpi-grid, .pkg-grid { grid-template-columns: 1fr; gap: 10px; }
+      .kpi-card { padding: 12px; }
+      .kpi-value { font-size: 24px; }
+      .tab-bar { gap: 6px; }
+      .tab-bar button { padding: 10px 12px; min-height: 42px; }
+      .scope-note, .error-banner, .notice-banner { padding: 10px 12px; font-size: 13px; }
+      .contacts-panel { padding: 12px; }
+      .contact-form input { min-height: 40px; }
+      .data-table th, .data-table td { padding: 10px 12px; }
+    }
     .tier-badge { background: #f0fdfa; color: #0f766e; border: 1px solid #99f6e4; padding: 1px 6px; border-radius: 6px; }
     h1 { font-size: 24px; font-weight: 700; margin: 0; color: #0f172a; }
     .subtitle { margin: 4px 0 0; color: #64748b; font-size: 13px; }

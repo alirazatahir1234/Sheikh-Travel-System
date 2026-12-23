@@ -193,6 +193,23 @@ type GroupBy = 'status' | 'branch' | 'group';
     .open { display: flex; align-items: center; justify-content: center; height: 44px; background: var(--sg-primary); color: #fff; text-decoration: none; font-size: 13px; font-weight: 700; }
     .open:hover { background: var(--sg-primary-dark); color: #fff; }
     @media (max-width: 900px) { .list { max-width: none; height: auto; max-height: 50vh; } .mapbox { height: 70vh; } }
+    /* Phone: move the vehicle card to the bottom as a sheet, and the floating controls
+       to the top so the selection card doesn't cover the Map/Satellite + Geofences toolbar. */
+    @media (max-width: 640px) {
+      .wrap { min-height: calc(100dvh - var(--fx-top, 56px) - 56px); }
+      .mapbox { height: 60vh; min-height: 420px; }
+      .tl { left: 8px; top: 8px; gap: 6px; max-width: calc(100% - 16px); }
+      .seg button { height: 36px; padding: 0 10px; font-size: 12px; }
+      .zoom { right: 8px; bottom: 8px; }
+      .zoom button { width: 44px; height: 44px; }
+      .sel { position: fixed; left: 0; right: 0; bottom: 0; top: auto; width: 100%; max-width: 100%;
+             border-radius: 14px 14px 0 0; max-height: 70dvh; overflow-y: auto;
+             padding-bottom: env(safe-area-inset-bottom); z-index: 650; }
+      .acts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0 12px 12px; }
+      .acts > * { min-height: 48px; }
+      .trio > div { padding: 8px 10px; }
+      .dl { grid-template-columns: 80px 1fr; row-gap: 6px; padding: 10px 14px; font-size: 12.5px; }
+    }
   `],
 })
 export class LiveMapPage implements AfterViewInit, OnDestroy {

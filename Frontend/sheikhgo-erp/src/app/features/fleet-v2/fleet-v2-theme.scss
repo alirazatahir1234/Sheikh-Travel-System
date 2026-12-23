@@ -225,6 +225,31 @@ dl.kv { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px
   .page-head { padding: 12px 14px 0; }
   .page-body { padding: 14px; }
 }
+
+/* Phone: grow tap targets, stack filters to one column so searches aren't cramped,
+   let action rows wrap from the right instead of the left so the primary button stays
+   near the thumb, and let the KPI grid single-column on an iPhone-SE-width phone. */
+@media (max-width: 640px) {
+  .page-head { padding: 10px 12px 0; }
+  .page-body { padding: 12px; gap: 12px; }
+  .page-head .row { align-items: flex-start; }
+  .page-head h1 { font-size: 20px; }
+  .page-head .actions { gap: 6px; width: 100%; }
+  .page-head .actions > .btn { min-height: 40px; }
+  .btn { height: 40px; padding: 0 14px; font-size: 13px; }
+  .btn.sm { height: 34px; }
+  .btn.md { height: 38px; }
+  .btn.icon { width: 40px; height: 40px; }
+  .btn.icon-sm { width: 36px; height: 36px; }
+  .field input, .field select, .field textarea { height: 44px; font-size: 15px; } /* 15px avoids iOS auto-zoom */
+  .search { height: 42px; }
+  .search input { font-size: 15px; }
+  .select, select.select { height: 40px; font-size: 14px; }
+  .kpis { grid-template-columns: 1fr; gap: 10px; }
+  .tbl-wrap { -webkit-overflow-scrolling: touch; }
+  .tabs { gap: 14px; padding-right: 12px; }
+}
+
 .fence-label { background: rgba(255,255,255,0.9); border: 0; box-shadow: none; color: #0E3D3A; font-size: 11px; font-weight: 600; border-radius: 6px; padding: 2px 7px; }
 .fence-label::before { display: none; }
 

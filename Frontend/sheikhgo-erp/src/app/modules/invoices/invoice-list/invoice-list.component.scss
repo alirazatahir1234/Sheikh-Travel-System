@@ -52,3 +52,34 @@
 .error-message { color: #c62828; padding: 12px; }
 
 .full-width { width: 100%; }
+
+/* Without a horizontal-scroll wrapper mat-table would push the mobile viewport wider than 100%
+   and trap the user in an off-screen horizontal scroll with no way back to the filters. */
+.table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
+
+  table {
+    width: 100%;
+    min-width: 760px; // Each column has real content; this keeps columns from being crushed on tablets.
+  }
+}
+
+/* Phone: single-column KPIs, filter fields full width with 44px tap targets, action row stacks
+   so the primary Filter button sits where the thumb can reach it. */
+@media (max-width: 640px) {
+  .page-header { margin-bottom: 12px; }
+  .page-header .export-btn { width: 100%; }
+  .billing-kpis { grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  .filter-card { margin-bottom: 12px; }
+  .filter-grid { gap: 10px; }
+  .filter-grid .stb-field--filter { flex: 1 1 100%; }
+  .filter-grid .stb-input, .filter-grid .stb-select { min-height: 44px; font-size: 15px; }
+  .filter-actions { width: 100%; gap: 8px; }
+  .filter-actions > button { flex: 1 1 auto; min-height: 42px; }
+}
+
+@media (max-width: 400px) {
+  .billing-kpis { grid-template-columns: 1fr; }
+}

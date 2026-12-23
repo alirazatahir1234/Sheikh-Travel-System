@@ -391,6 +391,29 @@ const HEADING = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
     .docs li { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     .feed { list-style: none; margin: 0; padding: 0 16px 8px; }
     .feed li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--sg-line-3); font-size: 13px; }
+    /* Phone: hero + cards shrink to 12px gutters, h1 to 20px, mini-map 240px, action buttons grow
+       to 42px (44pt tap targets), telemetry tiles stay auto-fit but drop to one row of 2 at 375. */
+    @media (max-width: 640px) {
+      .hero { padding: 12px 12px 0; }
+      .h-row { gap: 12px; margin-top: 10px; }
+      .photo { width: 100%; max-width: none; height: 160px; flex: 1 1 100%; }
+      .h-mid { flex: 1 1 100%; }
+      h1 { font-size: 20px; }
+      .h-sub { font-size: 13px; }
+      .h-acts { gap: 6px; width: 100%; }
+      .h-acts .btn { min-height: 42px; flex: 1 1 auto; }
+      .h-acts .btn.lg { height: 42px; }
+      .grid { padding: 12px; gap: 12px; }
+      .col-main, .col-side { flex: 1 1 100%; }
+      .mini { height: 240px; }
+      .tele { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .tele > div { padding: 10px 12px; }
+      .tele .v { font-size: 17px; }
+      .three .btn { height: 42px; font-size: 12.5px; }
+      .pad { padding: 12px; }
+      .loc { gap: 10px; padding: 12px; }
+      .pop { left: 8px; right: 8px; min-width: 0; }
+    }
   `],
 })
 export class VehicleDetailPage implements OnDestroy {
