@@ -334,8 +334,16 @@ builder.Services.AddCors(options =>
 // Controllers & Swagger
 builder.Services.AddControllers()
     .AddJsonOptions(opts =>
+    {
         opts.JsonSerializerOptions.Converters.Add(
-            new System.Text.Json.Serialization.JsonStringEnumConverter(null, allowIntegerValues: true)));
+            new System.Text.Json.Serialization.JsonStringEnumConverter(null, allowIntegerValues: true));
+        // Force every DateTime over the wire to ISO 8601 UTC with a trailing Z.
+        // Without this, SQL Server's datetime2 columns (Kind=Unspecified) serialize
+        // without Z and Dart parses them as local time — alert/SOS/geofence times
+        // showed with a local-offset skew in the mobile app.
+        opts.JsonSerializerOptions.Converters.Add(new SheikhTravelSystem.API.Serialization.UtcDateTimeConverter());
+        opts.JsonSerializerOptions.Converters.Add(new SheikhTravelSystem.API.Serialization.UtcNullableDateTimeConverter());
+    });
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
 {
