@@ -154,7 +154,10 @@ class _SosScreenState extends ConsumerState<SosScreen> {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
       appBar: AppBar(title: Text(l10n.sosTitle)),
-      body: Padding(
+      // SingleChildScrollView: the error-state column plus Call/SMS and the
+      // "help is on the way" card together overflow small phones (320–360dp)
+      // in portrait, especially with larger system font sizes.
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -197,43 +200,48 @@ class _SosScreenState extends ConsumerState<SosScreen> {
               const SizedBox(height: 24),
               Text(_error!,
                   style: TextStyle(color: Theme.of(context).colorScheme.error)),
-              const SizedBox(height: 16),
-              if (AppConfig.hasSupportPhone) ...[
-                FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Colors.red.shade700,
-                    minimumSize: const Size.fromHeight(48),
-                  ),
-                  onPressed: () => _launch(
-                      Uri(scheme: 'tel', path: AppConfig.supportPhone.trim())),
-                  icon: const Icon(Icons.call),
-                  label: Text(l10n.sosCallDispatch),
+            ],
+            // Call / SMS fallbacks are always on screen, not only after
+            // SOS failed. The Alerts & SOS video promises "one button";
+            // when the network is weak, the one tap may spin for up to
+            // 35 s before failing, and in a real emergency the driver
+            // must not have to wait that long for an alternative.
+            const SizedBox(height: 16),
+            if (AppConfig.hasSupportPhone) ...[
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.red.shade700,
+                  minimumSize: const Size.fromHeight(48),
                 ),
-                const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(48),
-                  ),
-                  // Encode by hand: Uri(queryParameters:) turns spaces into
-                  // '+', which several SMS apps show literally.
-                  onPressed: () => _launch(Uri.parse(
-                    'sms:${AppConfig.supportPhone.trim()}'
-                    '?body=${Uri.encodeComponent(_smsBody)}',
-                  )),
-                  icon: const Icon(Icons.sms_outlined),
-                  label: Text(l10n.sosTextDispatch),
-                ),
-                const SizedBox(height: 8),
-              ],
+                onPressed: () => _launch(
+                    Uri(scheme: 'tel', path: AppConfig.supportPhone.trim())),
+                icon: const Icon(Icons.call),
+                label: Text(l10n.sosCallDispatch),
+              ),
+              const SizedBox(height: 8),
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size.fromHeight(48),
                 ),
-                onPressed: () => _launch(Uri(scheme: 'tel', path: '112')),
-                icon: const Icon(Icons.local_hospital_outlined),
-                label: Text(l10n.sosCallEmergency),
+                // Encode by hand: Uri(queryParameters:) turns spaces into
+                // '+', which several SMS apps show literally.
+                onPressed: () => _launch(Uri.parse(
+                  'sms:${AppConfig.supportPhone.trim()}'
+                  '?body=${Uri.encodeComponent(_smsBody)}',
+                )),
+                icon: const Icon(Icons.sms_outlined),
+                label: Text(l10n.sosTextDispatch),
               ),
+              const SizedBox(height: 8),
             ],
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+              ),
+              onPressed: () => _launch(Uri(scheme: 'tel', path: '112')),
+              icon: const Icon(Icons.local_hospital_outlined),
+              label: Text(l10n.sosCallEmergency),
+            ),
             if (_last != null) ...[
               const SizedBox(height: 32),
               Card(
