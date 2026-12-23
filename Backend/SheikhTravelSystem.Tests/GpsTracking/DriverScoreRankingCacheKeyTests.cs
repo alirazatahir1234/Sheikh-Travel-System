@@ -1,4 +1,5 @@
 using FluentAssertions;
+using MediatR;
 using Moq;
 using SheikhTravelSystem.Application.Common;
 using SheikhTravelSystem.Application.Common.Interfaces;
@@ -51,8 +52,73 @@ public class DriverScoreRankingCacheKeyTests
         cache.Keys[0].Should().NotBe(cache.Keys[1]);
     }
 
-    private static (GetDriverScoreRankingQueryHandler Handler, KeyCache Cache) Build()
+    /// <summary>
+    /// The trips are clamped to the caller's scope, so a branch manager must never be handed the
+    /// company-wide ranking an admin cached moments earlier (or the other way round).
+    /// </summary>
+    [Fact]
+    public async Task Branch_manager_and_company_admin_never_share_a_cache_key()
     {
+        var (admin, adminCache) = Build(Scope(DataScopeMode.Company, companyWide: true));
+        var (branch, branchCache) = Build(Scope(DataScopeMode.Branch, companyWide: false, branches: [4]));
+        var (other, otherCache) = Build(Scope(DataScopeMode.Branch, companyWide: false, branches: [5]));
+        var to = new DateTime(2026, 12, 24, 10, 15, 0, DateTimeKind.Utc);
+        var query = new GetDriverScoreRankingQuery(to.AddDays(-7), to);
+
+        await admin.Handle(query, CancellationToken.None);
+        await branch.Handle(query, CancellationToken.None);
+        await other.Handle(query, CancellationToken.None);
+
+        new[] { adminCache.Keys.Single(), branchCache.Keys.Single(), otherCache.Keys.Single() }
+            .Should().OnlyHaveUniqueItems();
+    }
+
+    [Fact]
+    public async Task Company_wide_ranking_of_a_scoped_driver_shares_the_admin_key()
+    {
+        var (admin, adminCache) = Build(Scope(DataScopeMode.Company, companyWide: true));
+        var (driver, driverCache) = Build(Scope(DataScopeMode.Branch, companyWide: false, branches: [4]));
+        var to = new DateTime(2026, 12, 24, 10, 15, 0, DateTimeKind.Utc);
+
+        await admin.Handle(new GetDriverScoreRankingQuery(to.AddDays(-7), to), CancellationToken.None);
+        await driver.Handle(new GetDriverScoreRankingQuery(to.AddDays(-7), to, CompanyWide: true), CancellationToken.None);
+
+        driverCache.Keys.Single().Should().Be(adminCache.Keys.Single());
+    }
+
+    [Fact]
+    public async Task Own_score_is_ranked_company_wide_and_returns_only_the_driver_s_row()
+    {
+        GetDriverScoreRankingQuery? sent = null;
+        var mediator = new Mock<IMediator>();
+        mediator.Setup(m => m.Send(It.IsAny<GetDriverScoreRankingQuery>(), It.IsAny<CancellationToken>()))
+            .Callback<IRequest<ApiResponse<List<DriverScoreDto>>>, CancellationToken>((q, _) => sent = (GetDriverScoreRankingQuery)q)
+            .ReturnsAsync(ApiResponse<List<DriverScoreDto>>.SuccessResponse([Row(1, 1), Row(7, 2), Row(3, 3)]));
+        var user = new Mock<ICurrentUserService>();
+        user.Setup(u => u.DriverId).Returns(7);
+
+        var result = await new GetMyDriverPerformanceQueryHandler(mediator.Object, user.Object)
+            .Handle(new GetMyDriverPerformanceQuery(null, null), CancellationToken.None);
+
+        sent!.CompanyWide.Should().BeTrue();
+        result.Data!.DriverId.Should().Be(7);
+        result.Data.Rank.Should().Be(2);
+    }
+
+    private static DriverScoreDto Row(int driverId, int rank) => new(
+        driverId, $"Driver {driverId}", 80, "Good", new DriverScoreFactorsDto(1, 1, 0, 0, 0, 0, null),
+        IsPartial: false, Rank: rank, TotalDrivers: 3);
+
+    private static DataScopeResult Scope(DataScopeMode mode, bool companyWide, int[]? branches = null) =>
+        new(UserId: 1, TenantId: 9, mode, companyWide, branches ?? [], [], null, null, "test");
+
+    private static (GetDriverScoreRankingQueryHandler Handler, KeyCache Cache) Build(DataScopeResult? scope = null)
+    {
+        var user = new Mock<ICurrentUserService>();
+        user.Setup(u => u.UserId).Returns(1);
+        var engine = new Mock<IDataScopeEngine>();
+        engine.Setup(e => e.ResolveAsync(1, 9, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(scope ?? Scope(DataScopeMode.Company, companyWide: true));
         var repo = new Mock<IGpsTrackingRepository>();
         repo.Setup(r => r.GetDriverScoreRankingAsync(It.IsAny<GetDriverScoreRankingQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(ApiResponse<List<DriverScoreDto>>.SuccessResponse([]));
@@ -62,7 +128,7 @@ public class DriverScoreRankingCacheKeyTests
         var tenant = new Mock<ITenantContext>();
         tenant.Setup(t => t.GetRequiredTenantId()).Returns(9);
         var cache = new KeyCache();
-        return (new GetDriverScoreRankingQueryHandler(repo.Object, scoring.Object, tenant.Object, cache), cache);
+        return (new GetDriverScoreRankingQueryHandler(repo.Object, scoring.Object, tenant.Object, user.Object, engine.Object, cache), cache);
     }
 
     private sealed class KeyCache : IAppCache

@@ -16,7 +16,12 @@ public record GetDriverScoreRankingQuery(
     /// When true, fan out to live Traccar stops/events for idle minutes and harsh fallback.
     /// Default false — Overall / Safety / Fuel / On-time KPIs use SQL (GpsAlertEvents + trips + fuel).
     /// </summary>
-    bool IncludeTraccarEnrichment = false)
+    bool IncludeTraccarEnrichment = false,
+    /// <summary>
+    /// Rank against the whole company, ignoring the caller's branch/department scope. Server-side use only:
+    /// the caller must return nothing but its own row (see <see cref="GetMyDriverPerformanceQueryHandler"/>).
+    /// </summary>
+    bool CompanyWide = false)
     : IRequest<ApiResponse<List<DriverScoreDto>>>;
 
 /// <summary>
@@ -24,12 +29,14 @@ public record GetDriverScoreRankingQuery(
 /// DriverId column). Overspeed and harsh brake/accel come from GpsAlertEvents.DriverId (harsh
 /// persisted by Traccar event sync). Live Traccar idle/events are opt-in via
 /// <see cref="GetDriverScoreRankingQuery.IncludeTraccarEnrichment"/> — skipped on the KPI/list path.
-/// Results are cached briefly per tenant + period + scope + weights.
+/// Results are cached briefly per tenant + period + filters + weights + the caller's data scope.
 /// </summary>
 public class GetDriverScoreRankingQueryHandler(
     IGpsTrackingRepository gpsTrackingRepository,
     IDriverPerformanceScoringRepository scoringRepository,
     ITenantContext tenantContext,
+    ICurrentUserService currentUser,
+    IDataScopeEngine dataScopeEngine,
     IAppCache cache)
     : IRequestHandler<GetDriverScoreRankingQuery, ApiResponse<List<DriverScoreDto>>>
 {
@@ -55,13 +62,29 @@ public class GetDriverScoreRankingQueryHandler(
             $":b{request.BranchId?.ToString() ?? "all"}" +
             $":d{request.DepartmentId?.ToString() ?? "all"}" +
             $":v{request.VehicleId?.ToString() ?? "all"}" +
-            $":w{weightKey}:{traccarKey}";
+            $":w{weightKey}:{traccarKey}" +
+            $":s{await ScopeKeyAsync(request, tenantId, cancellationToken)}";
 
         return await cache.GetOrCreateAsync(
             cacheKey,
             AppCacheTtl.DriverScoreRanking,
             ct => gpsTrackingRepository.GetDriverScoreRankingAsync(request, ct),
             cancellationToken);
+    }
+
+    // The trips behind the ranking are clamped to the caller's branches/departments, so the clamp is part
+    // of the key: without it a branch manager could be served the company-wide list an admin just cached.
+    // Keyed by scope, not by user, so people with the same scope still share one expensive result.
+    private async Task<string> ScopeKeyAsync(
+        GetDriverScoreRankingQuery request, int tenantId, CancellationToken cancellationToken)
+    {
+        if (request.CompanyWide || currentUser.UserId is not int userId)
+            return "all";
+
+        var scope = await dataScopeEngine.ResolveAsync(userId, tenantId, cancellationToken);
+        return scope.IsCompanyWide
+            ? "all"
+            : $"{scope.Mode}-b{string.Join(',', scope.BranchIds.Order())}-d{string.Join(',', scope.DepartmentIds.Order())}";
     }
 
     private static DateTime ToCacheMinute(DateTime d) =>

@@ -81,7 +81,12 @@ public record GetGpsTripsQuery(
     /// and no endpoint/address enrichment. For aggregates that need only vehicle, start, distance and
     /// duration — the driver ranking waited ~50 s on the Traccar fan-out.
     /// </summary>
-    bool PersistedOnly = false)
+    bool PersistedOnly = false,
+    /// <summary>
+    /// Skip the caller's branch/department clamp (never the tenant filter). Set only by server code that
+    /// does not hand the trips back, i.e. a driver's own rank. Must never be bound from a request.
+    /// </summary>
+    bool IgnoreDataScope = false)
     : IRequest<ApiResponse<PagedResult<GpsTripDto>>>;
 
 public class GetGpsTripsQueryHandler(IGpsTrackingRepository gpsTrackingRepository)

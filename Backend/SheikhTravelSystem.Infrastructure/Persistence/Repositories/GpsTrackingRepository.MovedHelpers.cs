@@ -494,7 +494,7 @@ public sealed partial class GpsTrackingRepository
         var parameters = new DynamicParameters();
         parameters.Add("TenantId", tenantId);
 
-        if (currentUser.UserId is int userId)
+        if (!request.IgnoreDataScope && currentUser.UserId is int userId)
         {
             var scope = await dataScopeEngine.ResolveAsync(userId, tenantId, cancellationToken);
             if (!DataScopeSql.TryIntersectOptional(scope, request.BranchId, request.DepartmentId, out _, out _, out var scopeError))

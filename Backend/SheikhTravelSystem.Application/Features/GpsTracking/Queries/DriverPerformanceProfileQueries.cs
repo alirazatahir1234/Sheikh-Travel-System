@@ -20,8 +20,10 @@ public class GetMyDriverPerformanceQueryHandler(
         if (!driverId.HasValue)
             return ApiResponse<DriverScoreDto>.FailResponse("Driver identity required.");
 
+        // Company-wide so "7 of 40" means the same to the driver as to the dispatcher; only the driver's
+        // own row leaves this handler.
         var ranking = await mediator.Send(
-            new GetDriverScoreRankingQuery(request.FromDate, request.ToDate, null, null),
+            new GetDriverScoreRankingQuery(request.FromDate, request.ToDate, CompanyWide: true),
             cancellationToken);
 
         if (!ranking.Success || ranking.Data is null)

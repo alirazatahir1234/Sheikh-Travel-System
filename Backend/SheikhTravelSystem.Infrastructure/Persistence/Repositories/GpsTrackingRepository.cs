@@ -2903,7 +2903,7 @@ public sealed partial class GpsTrackingRepository(
 
         var tripsResponse = await mediator.Send(
             new GetGpsTripsQuery(request.VehicleId, fromDate, toDate, request.BranchId, request.DepartmentId, null, Unpaged: true,
-                PersistedOnly: true),
+                PersistedOnly: true, IgnoreDataScope: request.CompanyWide),
             cancellationToken);
 
         if (!tripsResponse.Success || tripsResponse.Data is null)

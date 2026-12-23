@@ -21,7 +21,7 @@ public class FleetV2QaGapsTests
     public void Driver_ranking_asks_for_saved_trips_only()
     {
         var body = Squash(Method(ReadRepo("GpsTrackingRepository.cs"), "GetDriverScoreRankingAsync"));
-        Assert.Contains("Unpaged: true, PersistedOnly: true)", body);
+        Assert.Contains("Unpaged: true, PersistedOnly: true, IgnoreDataScope: request.CompanyWide)", body);
     }
 
     [Fact]
