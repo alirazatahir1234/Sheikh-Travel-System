@@ -166,9 +166,11 @@ class NotificationDeepLink {
     if (route.startsWith('/alerts')) return '/notifications';
     if (route.startsWith('/fleet')) return '/live';
     if (route.startsWith('/more/drivers')) return '/profile';
-    if (route.startsWith('/more/maintenance') ||
-        route.startsWith('/more/reports') ||
-        route.startsWith('/gps/')) {
+    if (route.startsWith('/more/maintenance')) {
+      // Drivers have a read-only upcoming list; any schedule link lands there.
+      return '/more/maintenance/upcoming';
+    }
+    if (route.startsWith('/more/reports') || route.startsWith('/gps/')) {
       return '/notifications';
     }
     return route;

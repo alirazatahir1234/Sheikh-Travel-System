@@ -64,6 +64,7 @@ import '../../features/bookings/presentation/booking_detail_screen.dart';
 import '../../features/alerts/presentation/alerts_screen.dart';
 import '../../features/maintenance/presentation/maintenance_hub_screen.dart';
 import '../../features/maintenance/presentation/maintenance_detail_screens.dart';
+import '../../features/maintenance/presentation/driver_maintenance_screen.dart';
 import '../../features/staff_fuel/presentation/fuel_entry_screen.dart';
 import '../../features/staff_fuel/presentation/staff_fuel_list_screen.dart';
 import '../../features/compliance/presentation/documents_entry_screen.dart';
@@ -208,16 +209,21 @@ final routerProvider = Provider<GoRouter>((ref) {
                 !session.hasPermission(FleetPermissions.driverView))) {
           return '/more';
         }
+        // Drivers see only their own read-only upcoming list under /more.
+        final isDriverMaintenanceUpcoming =
+            loc == '/more/maintenance/upcoming' && session.isDriverSession;
         if ((loc.startsWith('/fleet/maintenance') ||
                 loc.startsWith('/more/maintenance')) &&
+            !isDriverMaintenanceUpcoming &&
             (session.isDriverOnly ||
                 session.isGpsOperator ||
                 !session.hasPermission(FleetPermissions.maintenanceView))) {
           return '/more';
         }
-        // Legacy More path → Fleet maintenance hub.
-        if (loc == '/more/maintenance' ||
-            loc.startsWith('/more/maintenance/')) {
+        // Legacy More path → Fleet maintenance hub (drivers keep /more/maintenance/upcoming).
+        if (!isDriverMaintenanceUpcoming &&
+            (loc == '/more/maintenance' ||
+                loc.startsWith('/more/maintenance/'))) {
           return loc.replaceFirst('/more/maintenance', '/fleet/maintenance');
         }
         if (loc.startsWith('/more/reports') &&
@@ -543,6 +549,11 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/more',
             builder: (_, __) => const MoreScreen(),
             routes: [
+              // Driver-only read-only upcoming maintenance screen.
+              GoRoute(
+                path: 'maintenance/upcoming',
+                builder: (_, __) => const DriverMaintenanceScreen(),
+              ),
               // Legacy: redirect handled in top-level redirect above.
               GoRoute(
                 path: 'maintenance',

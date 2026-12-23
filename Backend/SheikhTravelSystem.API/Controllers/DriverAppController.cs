@@ -579,6 +579,13 @@ public class DriverAppController : BaseApiController
     public async Task<IActionResult> GetVehicleDocumentExpiries()
         => Ok(await Mediator.Send(new GetDriverVehicleDocumentExpiriesQuery()));
 
+    // ── Maintenance (read-only, driver's primary vehicle) ─────────────────────
+
+    [Authorize(Roles = "Driver")]
+    [HttpGet("maintenance/upcoming")]
+    public async Task<IActionResult> GetUpcomingMaintenance()
+        => Ok(await Mediator.Send(new GetDriverUpcomingMaintenanceQuery()));
+
     // ── App Version ───────────────────────────────────────────────────────────
 
     [AllowAnonymous]

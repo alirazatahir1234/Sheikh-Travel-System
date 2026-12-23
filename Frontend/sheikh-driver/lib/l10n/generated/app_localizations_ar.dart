@@ -942,6 +942,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get due => 'Due';
 
   @override
+  String get lastService => 'Last service';
+
+  @override
+  String get noUpcomingMaintenance =>
+      'No upcoming maintenance for your vehicle.';
+
+  @override
   String get inShop => 'In shop';
 
   @override

@@ -941,6 +941,13 @@ class AppLocalizationsUr extends AppLocalizations {
   String get due => 'واجب';
 
   @override
+  String get lastService => 'آخری سروس';
+
+  @override
+  String get noUpcomingMaintenance =>
+      'آپ کی گاڑی کے لیے کوئی آنے والی مینٹیننس نہیں ہے۔';
+
+  @override
   String get inShop => 'ورکشاپ میں';
 
   @override
