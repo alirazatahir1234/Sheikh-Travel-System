@@ -250,8 +250,10 @@ class FleetHubNotifier extends AutoDisposeAsyncNotifier<FleetHubState> {
           }
         } catch (fleetErr) {
           try {
-            final vehicles = await api.getVehicles();
-            final live = await api.getLivePositions(pageSize: 500);
+            // Fetch every page — a 300-vehicle fleet would otherwise drop
+            // the tail of both lists on every fallback refetch.
+            final vehicles = await api.getAllVehicles();
+            final live = await api.getAllLivePositions();
             locations = mergeVehiclesWithLive(vehicles: vehicles, live: live);
             liveFeedWarning =
                 'Using legacy fleet join (live/fleet unavailable: ${ErrorHandler.message(fleetErr)})';
