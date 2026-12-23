@@ -63,6 +63,19 @@
         var(--hero-image, none) center / cover no-repeat,
         linear-gradient(155deg, var(--sg-deep-teal), var(--sg-navy-deep));
     }
+
+    // On narrow viewports the hero text runs full-width over the whole
+    // backdrop, so the right-side 35% gradient stop lets the mockup
+    // image bleed through headings. Darken the tint so the image reads
+    // as texture only and the copy stays legible.
+    @media (max-width: 768px) {
+      &::before {
+        background:
+          linear-gradient(180deg, rgba(6, 47, 50, 0.985) 0%, rgba(6, 47, 50, 0.97) 100%),
+          var(--hero-image, none) center / cover no-repeat,
+          linear-gradient(155deg, var(--sg-deep-teal), var(--sg-navy-deep));
+      }
+    }
   }
 
   .hero-actions {

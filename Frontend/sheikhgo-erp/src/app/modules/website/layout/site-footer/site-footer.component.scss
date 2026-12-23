@@ -182,4 +182,17 @@
       gap: 1.75rem;
     }
   }
+
+  // Mobile tap targets — iOS HIG 44 px minimum for footer links and the
+  // Cookie Settings button. Padding bumps alone, so the single-column
+  // vertical rhythm of the footer is preserved.
+  @media (max-width: 768px) {
+    a,
+    .footer-text-btn {
+      min-height: 44px;
+      padding: 0.7rem 0;
+      display: flex;
+      align-items: center;
+    }
+  }
 }

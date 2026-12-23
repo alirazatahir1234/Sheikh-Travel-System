@@ -77,6 +77,13 @@
 
 @media (max-width: 900px) {
   .delete-layout {
-    grid-template-columns: 1fr;
+    // `minmax(0, 1fr)` lets the column shrink below its children's
+    // min-content so form rows and CMS text wrap instead of clipping.
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .delete-layout > * {
+    min-width: 0;
+    max-width: 100%;
   }
 }
