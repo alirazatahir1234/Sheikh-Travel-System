@@ -58,12 +58,12 @@ Shared chrome: `SiteHeaderComponent`, `SiteFooterComponent`, `CookieConsentCompo
 
 | ID | Severity | Page / Scope | Finding | Fixed |
 |---|---|---|---|---|
-| W-01 | P0 | Site header (every page) | Currency pills (USD / AED / PKR) overflow and overlap the logo at < 900 px; language-code chip + burger crowd the same row. Logo is partially hidden behind the active pill at 375 px. | d8d30c90 |
-| W-02 | P1 | Site header (every page) | Mobile drawer background was `rgba(255, 255, 255, 0.98)` even in the opened `.light` variant — dark hero text behind the drawer bled through perceptibly at 375 px. | d8d30c90 |
-| W-03 | P1 | Site header (every page) | Mobile drawer offered no currency or language controls, so visitors on phones couldn't switch market or language once the inline chrome was hidden. | d8d30c90 |
-| W-04 | P1 | Site header (drawer links) | Nav-link tap targets in the drawer were 34 px tall (from the 0.55rem padding) — below the 44 × 44 target. | d8d30c90 |
-| W-05 | P1 | Site header (drawer controls) | Market chips in the drawer were 29 px tall and the language trigger 38 px — below the 44 × 44 target. | d8d30c90 |
-| W-06 | P2 | Site header, ≤ 480 px | Burger was fixed at 44 × 44 even on 320-375 px, pushing the logo lockup off centre; brand had no shrink rule to fit the remaining space. | d8d30c90 |
+| W-01 | P0 | Site header (every page) | Currency pills (USD / AED / PKR) overflow and overlap the logo at < 900 px; language-code chip + burger crowd the same row. Logo is partially hidden behind the active pill at 375 px. | 195fa326 |
+| W-02 | P1 | Site header (every page) | Mobile drawer background was `rgba(255, 255, 255, 0.98)` even in the opened `.light` variant — dark hero text behind the drawer bled through perceptibly at 375 px. | 195fa326 |
+| W-03 | P1 | Site header (every page) | Mobile drawer offered no currency or language controls, so visitors on phones couldn't switch market or language once the inline chrome was hidden. | 195fa326 |
+| W-04 | P1 | Site header (drawer links) | Nav-link tap targets in the drawer were 34 px tall (from the 0.55rem padding) — below the 44 × 44 target. | 195fa326 |
+| W-05 | P1 | Site header (drawer controls) | Market chips in the drawer were 29 px tall and the language trigger 38 px — below the 44 × 44 target. | 195fa326 |
+| W-06 | P2 | Site header, ≤ 480 px | Burger was fixed at 44 × 44 even on 320-375 px, pushing the logo lockup off centre; brand had no shrink rule to fit the remaining space. | 195fa326 |
 
 ### Pages with no mobile findings at 375 px
 
@@ -73,7 +73,7 @@ A hero-decoration div (`.hero-panel-glow`) on `/live-tracking` extends ~12 px pa
 
 ## Fix — summary
 
-All six findings in the header share one root cause: the top-bar action row was packed with three groups (market chips, language chip, CTA) that only collapse at very large breakpoints. The fix (commit `d8d30c90`) is scoped to `layout/site-header/`:
+All six findings in the header share one root cause: the top-bar action row was packed with three groups (market chips, language chip, CTA) that only collapse at very large breakpoints. The fix (commit `195fa326`) is scoped to `layout/site-header/`:
 
 - `.actions .market-switch` and `.actions .lang-switch-desktop` now `display: none` at ≤ 900 px. Only the logo + burger (and the CTA where it still fits) stay in the bar.
 - New `mobile-utilities` block inside the drawer surfaces the three market chips (full-width, 44 px tall, equal flex) and the language switcher (centred, 44 px trigger). Both reuse the existing `WebsiteMarketService` / `WebsiteLanguageSwitcherComponent` — no new logic, just a second placement.
