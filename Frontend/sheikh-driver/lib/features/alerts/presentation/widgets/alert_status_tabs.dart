@@ -13,6 +13,8 @@ class AlertStatusTabs extends StatelessWidget {
     required this.resolvedCount,
     required this.onChanged,
     this.scopeLabel,
+    this.datePreset,
+    this.onDatePresetChanged,
   });
 
   final FleetAlertStatusTab selected;
@@ -26,6 +28,11 @@ class AlertStatusTabs extends StatelessWidget {
   /// What window the counts cover, e.g. "Today" — without it a small number
   /// reads as the fleet's whole history.
   final String? scopeLabel;
+
+  /// Current preset key (today / yesterday / last7 / last30 / all). When set
+  /// along with [onDatePresetChanged], the scope label becomes a dropdown.
+  final String? datePreset;
+  final ValueChanged<String>? onDatePresetChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -65,14 +72,60 @@ class AlertStatusTabs extends StatelessWidget {
           ),
           if ((scopeLabel ?? '').isNotEmpty) ...[
             const SizedBox(height: 6),
-            Text(
-              scopeLabel!,
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF64748B),
+            if (onDatePresetChanged != null)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: PopupMenuButton<String>(
+                  tooltip: scopeLabel,
+                  initialValue: datePreset,
+                  onSelected: onDatePresetChanged,
+                  itemBuilder: (_) => [
+                    PopupMenuItem(
+                        value: 'today',
+                        child: Text(context.l10n.todayLabel)),
+                    PopupMenuItem(
+                        value: 'yesterday',
+                        child: Text(context.l10n.yesterday)),
+                    PopupMenuItem(
+                        value: 'last7',
+                        child: Text(context.l10n.last7Days)),
+                    PopupMenuItem(
+                        value: 'last30',
+                        child: Text(context.l10n.last30Days)),
+                    PopupMenuItem(
+                        value: 'all',
+                        child: Text(context.l10n.allTime)),
+                  ],
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        scopeLabel!,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF64748B),
+                        ),
+                      ),
+                      const SizedBox(width: 2),
+                      const Icon(
+                        Icons.arrow_drop_down,
+                        size: 16,
+                        color: Color(0xFF64748B),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            else
+              Text(
+                scopeLabel!,
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF64748B),
+                ),
               ),
-            ),
           ],
         ],
       ),

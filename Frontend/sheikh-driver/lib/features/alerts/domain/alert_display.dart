@@ -150,7 +150,9 @@ AlertTypeMeta alertTypeMeta(String eventType) {
         severity: AlertDisplaySeverity.warning,
       ),
     _ => AlertTypeMeta(
-        title: _titleCase(key.replaceAll('_', ' ')),
+        // Empty / junk eventType still gets a readable label instead of a
+        // blank title or the raw snake_case key.
+        title: key.isEmpty ? 'Alert' : _titleCase(key.replaceAll('_', ' ')),
         description: '',
         severity: _severityFromApiBucket(null),
       ),
@@ -279,7 +281,9 @@ class AlertIncident {
   }
 
   bool get recovered =>
-      endedAt != null ||
+      // `endedAt` by itself is not enough: for a cluster of harsh-braking or
+      // speed events it reflects the cluster window, not a recovery. Only
+      // promote to Resolved when a real end signal is present.
       recovery != null ||
       primary.resolvedAt != null ||
       (isOfflineIncident && primary.isResolved);

@@ -129,6 +129,8 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
                   onOpen: _openAlert,
                   onLoadMore: () =>
                       ref.read(alertsProvider.notifier).loadMore(),
+                  onDatePreset: (preset) =>
+                      ref.read(alertsProvider.notifier).setDatePreset(preset),
                 ),
               ),
             ),
@@ -149,6 +151,7 @@ class _AlertsBody extends StatelessWidget {
     required this.onClearFilters,
     required this.onOpen,
     required this.onLoadMore,
+    required this.onDatePreset,
   });
 
   final AlertsState state;
@@ -159,6 +162,7 @@ class _AlertsBody extends StatelessWidget {
   final VoidCallback onClearFilters;
   final ValueChanged<int> onOpen;
   final VoidCallback onLoadMore;
+  final ValueChanged<String> onDatePreset;
 
   @override
   Widget build(BuildContext context) {
@@ -200,6 +204,8 @@ class _AlertsBody extends StatelessWidget {
           activeCount: activeCount,
           resolvedCount: resolvedCount,
           scopeLabel: alertDateScopeLabel(state.datePreset),
+          datePreset: state.datePreset,
+          onDatePresetChanged: onDatePreset,
           onChanged: onStatusTab,
         ),
         AlertSeverityFilters(
