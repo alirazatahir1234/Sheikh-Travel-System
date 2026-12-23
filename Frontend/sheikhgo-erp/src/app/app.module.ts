@@ -1,4 +1,4 @@
-import { APP_INITIALIZER, NgModule } from '@angular/core';
+import { APP_INITIALIZER, ErrorHandler, NgModule } from '@angular/core';
 import { BrowserModule } from '@angular/platform-browser';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
 import { HttpClientModule, HTTP_INTERCEPTORS } from '@angular/common/http';
@@ -12,6 +12,7 @@ import { AppSplashComponent } from './shared/components/app-splash/app-splash.co
 import { AppConfigService } from './core/services/app-config.service';
 import { TitleStrategy } from '@angular/router';
 import { AppTitleStrategy } from './core/navigation/app-title.strategy';
+import { ChunkLoadErrorHandler } from './core/error-handlers/chunk-load-error.handler';
 
 @NgModule({
   declarations: [AppComponent],
@@ -34,7 +35,9 @@ import { AppTitleStrategy } from './core/navigation/app-title.strategy';
     { provide: HTTP_INTERCEPTORS, useClass: AuthInterceptor, multi: true },
     { provide: HTTP_INTERCEPTORS, useClass: ApiEnvelopeInterceptor, multi: true },
     // A page without a route title must not keep the previous page's tab title.
-    { provide: TitleStrategy, useClass: AppTitleStrategy }
+    { provide: TitleStrategy, useClass: AppTitleStrategy },
+    // NEW-001: reload once when a lazy chunk from a previous deploy is missing.
+    { provide: ErrorHandler, useClass: ChunkLoadErrorHandler }
   ],
   bootstrap: [AppComponent]
 })

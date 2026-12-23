@@ -252,7 +252,7 @@ describe('VehicleFormDrawerComponent (the fields the old vehicle form had)', () 
       expect(e.color).toBe('Color must be 40 characters or fewer.');
       expect(e.engine).toBe('Engine no. must be 80 characters or fewer.');
       // the numbers the API's VehicleFieldLimits and tracker validators use
-      expect(VEHICLE_LIMITS).toEqual({ plate: 20, name: 100, code: 40, make: 100, model: 100, color: 40, vin: 64, chassis: 80, engine: 80, deviceName: 100, imei: 15, sim: 21 });
+      expect(VEHICLE_LIMITS).toEqual({ plate: 20, name: 100, code: 40, make: 100, model: 100, color: 40, vin: 17, chassis: 80, engine: 80, deviceName: 100, imei: 15, sim: 21 });
     });
 
     it('refuses < and > in free text, and keeps quotes, ampersands and other scripts', () => {
@@ -266,9 +266,15 @@ describe('VehicleFormDrawerComponent (the fields the old vehicle form had)', () 
       expect(errors({ registrationNo: ' abc   217 ' })).toEqual({});
     });
 
-    it('does not force a 17-character VIN, only a plain set of characters', () => {
-      expect(errors({ vin: 'NZE170-4012345', chassisNo: 'CD70 A/123456', engineNo: '2NZ.F123456' })).toEqual({});
+    // VEH-05: forces a 17-character ISO 3779 VIN on typed values; older or local numbers go in Chassis no.
+    it('forces a 17-character VIN in the ISO alphabet, and keeps Chassis / Engine no. tolerant', () => {
+      // A 17-char VIN in the right alphabet passes:
+      expect(errors({ vin: 'JTFSX23P000012345', chassisNo: 'CD70 A/123456', engineNo: '2NZ.F123456' })).toEqual({});
+      // A shorter legacy number is refused with the "must be 17" message:
+      expect(errors({ vin: 'NZE170-4012345' }).vin).toContain('VIN must be exactly 17 characters');
+      // Bad character comes back with the identity-chars message, not the 17-char one:
       expect(errors({ vin: 'MR053;DROP' }).vin).toBe('VIN can only contain letters, digits, spaces and - / .');
+      // Chassis and engine fields stay free-form:
       expect(errors({ chassisNo: 'CH*1' }).chassis).toContain('Chassis no. can only contain');
     });
 
@@ -335,7 +341,7 @@ describe('VehicleFormDrawerComponent (the fields the old vehicle form had)', () 
       const f = await open(null);
       const max = (name: string) => Number(field(f, name).getAttribute('maxlength'));
       expect([max('plate'), max('vname'), max('code'), max('make'), max('model'), max('color'), max('vin'), max('chassis'), max('engine'), max('devname'), max('imei')])
-        .toEqual([20, 100, 40, 100, 100, 40, 64, 80, 80, 100, 15]);
+        .toEqual([20, 100, 40, 100, 100, 40, 17, 80, 80, 100, 15]);
       expect(field(f, 'imei').getAttribute('inputmode')).toBe('numeric');
       expect(field(f, 'year').getAttribute('min')).toBe('1950');
       expect(field(f, 'svc').getAttribute('max')).toBe('100000');

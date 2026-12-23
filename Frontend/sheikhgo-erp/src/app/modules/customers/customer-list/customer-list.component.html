@@ -90,7 +90,12 @@
       <span *ngIf="activeFilterCount > 0"> · {{ activeFilterCount }} filter{{ activeFilterCount > 1 ? 's' : '' }} applied</span>
     </div>
 
-    <div class="empty-state" *ngIf="!loading && !error && dataSource.data.length === 0">
+    <div class="empty-state" *ngIf="!loading && !error && noCompanySelected">
+      <mat-icon>apartment</mat-icon>
+      <p>Pick a company from the header to view customers.</p>
+    </div>
+
+    <div class="empty-state" *ngIf="!loading && !error && !noCompanySelected && dataSource.data.length === 0">
       <mat-icon>person_search</mat-icon>
       <p>No customers match the current filters.</p>
       <button mat-stroked-button color="primary" (click)="resetFilters()" *ngIf="activeFilterCount > 0">

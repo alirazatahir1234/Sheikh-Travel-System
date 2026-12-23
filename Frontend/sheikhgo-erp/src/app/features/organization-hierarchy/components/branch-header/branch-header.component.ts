@@ -4,6 +4,8 @@ import {
   input,
   output,
   computed,
+  signal,
+  HostListener,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Branch, TabItem } from '../../models/organization.models';
@@ -147,16 +149,36 @@ export interface BranchManagerInfo {
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
                 </svg>
               </button>
-              <button
-                type="button"
-                (click)="delete.emit()"
-                class="w-9 h-9 rounded-lg border border-border bg-white flex items-center justify-center text-text-muted hover:text-red-500 hover:border-red-200 transition-colors"
-                title="Delete Branch"
-              >
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                </svg>
-              </button>
+              <!-- UX-03: destructive action moved behind a More menu so it is not one wrong click away. -->
+              <div class="relative" (click)="$event.stopPropagation()">
+                <button
+                  type="button"
+                  (click)="moreOpen.set(!moreOpen())"
+                  [attr.aria-expanded]="moreOpen()"
+                  aria-haspopup="menu"
+                  class="w-9 h-9 rounded-lg border border-border bg-white flex items-center justify-center text-text-muted hover:text-text hover:border-border-strong transition-colors"
+                  title="More"
+                >
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01" />
+                  </svg>
+                </button>
+                @if (moreOpen()) {
+                  <div class="absolute right-0 mt-1 w-44 rounded-md border border-border bg-white shadow-lg z-20" role="menu">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      (click)="moreOpen.set(false); delete.emit()"
+                      class="w-full text-left px-3 py-2 text-sm text-red-600 hover:bg-red-50 flex items-center gap-2"
+                    >
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                      </svg>
+                      Delete branch…
+                    </button>
+                  </div>
+                }
+              </div>
             </div>
           }
         </div>
@@ -183,6 +205,15 @@ export class BranchHeaderComponent {
   readonly duplicate = output<void>();
   readonly delete = output<void>();
   readonly tabChange = output<string>();
+
+  // UX-03: open/close for the More menu that holds the destructive Delete action.
+  readonly moreOpen = signal(false);
+
+  @HostListener('document:click')
+  onDocumentClick(): void { this.moreOpen.set(false); }
+
+  @HostListener('document:keydown.escape')
+  onEscape(): void { this.moreOpen.set(false); }
 
   readonly branchDisplayId = computed(() => {
     const branch = this.branch();

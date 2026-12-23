@@ -58,6 +58,20 @@ import { WebsiteTranslatePipe } from '../../shared/website-translate.pipe';
       justify-content: center;
       flex-wrap: wrap;
     }
+    /* NEW-005: the global ghost button becomes white-on-white on this page's light background;
+       scope a WCAG-AA outline style here so See features / Contact us stay readable. */
+    .nf-actions .btn-ghost {
+      background: #ffffff;
+      color: var(--sg-teal, #0f766e);
+      border: 1px solid var(--sg-teal, #0f766e);
+    }
+    .nf-actions .btn-ghost:hover {
+      background: rgba(15, 118, 110, 0.08);
+    }
+    .nf-actions .btn-ghost:focus-visible {
+      outline: 2px solid var(--sg-teal, #0f766e);
+      outline-offset: 2px;
+    }
   `
 })
 export class NotFoundPage implements OnInit {

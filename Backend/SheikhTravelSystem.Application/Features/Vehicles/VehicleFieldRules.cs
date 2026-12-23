@@ -13,7 +13,10 @@ public static class VehicleFieldLimits
     public const int Name = 100;
     public const int RegistrationNumber = 20;
     public const int VehicleCode = 40;
-    public const int Vin = 64;
+    // VEH-05: a modern VIN is 17 characters (ISO 3779). The ERP form enforces the full
+    // alphabet rule on typed values; the backend keeps the column-mirror length check here.
+    // The IsStored check in the validators lets a legacy >17-char VIN come back unchanged on edit.
+    public const int Vin = 17;
     public const int Make = 100;
     public const int Model = 100;
     public const int Color = 40;

@@ -168,8 +168,9 @@ export class TenantProvisionComponent implements OnInit {
         code: [''],
         legalName: ['', Validators.maxLength(COMPANY_LEGAL_NAME_MAX)],
         tradeLicenseNumber: ['', Validators.maxLength(COMPANY_TRADE_LICENSE_MAX)],
-        tenantType: ['Travel Agency'],
-        industryType: ['Logistics & Transport'],
+        // INT-04: Company Type has to be set so the list never shows a blank "Type" column.
+        tenantType: ['Travel Agency', [Validators.required]],
+        industryType: ['Logistics & Transport', [Validators.required]],
         slug: ['', [
           Validators.required,
           Validators.pattern(SLUG_PATTERN),

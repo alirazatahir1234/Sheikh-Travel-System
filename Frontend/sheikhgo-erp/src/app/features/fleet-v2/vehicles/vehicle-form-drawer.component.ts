@@ -28,9 +28,14 @@ export const SETTABLE_VEHICLE_STATUSES: { value: number; label: string }[] = [
  * The form shows the problem on the field; the API is still what decides.
  */
 export const VEHICLE_LIMITS = {
-  plate: 20, name: 100, code: 40, make: 100, model: 100, color: 40, vin: 64, chassis: 80, engine: 80,
+  // VEH-05: a modern VIN is exactly 17 characters. Non-standard / local chassis numbers belong
+  // in the separate "Chassis no." field, which keeps its wider 80-character limit.
+  plate: 20, name: 100, code: 40, make: 100, model: 100, color: 40, vin: 17, chassis: 80, engine: 80,
   deviceName: 100, imei: 15, sim: 21,
 } as const;
+
+/** The 17-character VIN alphabet: A–Z and 0–9 minus I, O and Q (ISO 3779). */
+const VIN_ALPHABET = /^[A-HJ-NPR-Z0-9]{17}$/i;
 /** The odometer column is DECIMAL(12,2). */
 export const MAX_ODOMETER_KM = 9_999_999_999.99;
 export const MAX_SERVICE_INTERVAL_KM = 100_000;
@@ -111,7 +116,16 @@ export function vehicleFieldErrors(m: CreateVehicleData, opts: { edit: boolean; 
   put('seats', m.seats != null
     ? (!whole(m.seats) || m.seats < 1 || m.seats > 100) && 'Seats must be a whole number from 1 to 100.'
     : complete && 'Seats is required (1 to 100).');
-  put('vin', identityProblem('VIN', m.vin, VEHICLE_LIMITS.vin, changed(m.vin, s?.vin)));
+  // VEH-05: a typed VIN must be 17 characters in the ISO 3779 alphabet. Only checks a value
+  // the user changed, so a pre-existing older vehicle stays editable without retyping its VIN.
+  {
+    const vinChanged = changed(m.vin, s?.vin);
+    put('vin', identityProblem('VIN', m.vin, VEHICLE_LIMITS.vin, vinChanged));
+    const vinValue = m.vin?.trim() ?? '';
+    if (vinChanged && vinValue && !VIN_ALPHABET.test(vinValue)) {
+      put('vin', 'VIN must be exactly 17 characters (A–Z and 0–9, no I, O or Q). Put non-standard or local chassis numbers in Chassis no. instead.');
+    }
+  }
   put('chassis', identityProblem('Chassis no.', m.chassisNo, VEHICLE_LIMITS.chassis, changed(m.chassisNo, s?.chassisNo)));
   put('engine', identityProblem('Engine no.', m.engineNo, VEHICLE_LIMITS.engine, changed(m.engineNo, s?.engineNo)));
   const odometerKept = !!s && m.currentMileage === s.currentMileage;

@@ -837,6 +837,18 @@ form.dimmed {
 
   .span-2 { grid-column: span 2; }
 
+  // NEW-004: give each field its own grid row so a longer error message under one field
+  // never overlaps the label of the field in the next row (previously "Required" under Phone
+  // could clip into the CNIC label). Error text also stays at full opacity.
+  mat-form-field {
+    align-self: start;
+    width: 100%;
+  }
+  ::ng-deep mat-error {
+    opacity: 1;
+    line-height: 1.3;
+  }
+
   @media (max-width: 640px) {
     grid-template-columns: 1fr;
     .span-2 { grid-column: span 1; }
