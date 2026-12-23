@@ -63,7 +63,10 @@ dependencies:
   package_info_plus: ^10.2.1
   speech_to_text: ^7.0.0
   camera: ^0.11.0+2
-  google_mlkit_face_detection: ^0.12.0
+  # 0.14.0+ ships an arm64 iOS-simulator slice (Apple Silicon). The
+  # 0.12.0 pod forced EXCLUDED_ARCHS[sdk=iphonesimulator*] = arm64, which
+  # broke `flutter run -d <iPhone-sim>` on this Mac. API surface unchanged.
+  google_mlkit_face_detection: ^0.14.0
   timezone: ^0.11.2
 
 dev_dependencies:
