@@ -16,7 +16,9 @@ class PlaybackController {
   late final Ticker _ticker;
   List<HistoryReplayPoint> _points = const [];
   bool _playing = false;
-  double _speed = 1;
+  // Default to 60× so a full trip replays in a usable time; 1× is still
+  // reachable from the speed cycle for frame-by-frame review.
+  double _speed = 60;
   int _index = 0;
 
   /// When set, playback stops at this index (inclusive) instead of trip end.

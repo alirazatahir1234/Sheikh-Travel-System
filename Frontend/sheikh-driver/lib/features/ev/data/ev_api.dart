@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/api_endpoints.dart';
 import '../../../core/api/api_response.dart';
 import '../../../core/api/dio_client.dart';
+import '../../../core/errors/app_exception.dart';
 import '../domain/ev_models.dart';
 
 final evApiProvider = Provider<EvApi>((ref) => EvApi(ref.read(dioProvider)));
@@ -22,6 +23,10 @@ class EvApi {
     } on DioException catch (e) {
       if (e.response?.statusCode == 400) return null;
       rethrow;
+    } on ValidationException {
+      // "No EV assigned" comes back as success:false; the screen shows the
+      // friendly card for null and does not need an error banner.
+      return null;
     }
   }
 

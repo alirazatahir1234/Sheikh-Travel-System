@@ -96,7 +96,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen>
   DateTime? _virtualTime;
   List<HistoryReplayPoint> _playbackPoints = const [];
   bool _playing = false;
-  double _speed = 1;
+  double _speed = 60;
   bool _follow = false;
   MapType _mapType = MapType.normal;
   TripEventFilter _eventFilter = TripEventFilter.all;

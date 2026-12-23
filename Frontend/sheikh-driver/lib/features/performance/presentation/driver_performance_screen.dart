@@ -20,41 +20,83 @@ class DriverPerformanceScreen extends ConsumerWidget {
           message: formatDioError(e),
           onRetry: () => ref.invalidate(myDriverGpsScoreProvider),
         ),
-        data: (s) => ListView(
-          padding: AppSpacing.screen,
-          children: [
-            _ScoreHero(score: s),
-            const SizedBox(height: AppSpacing.lg),
-            _MetricRow(
-                label: context.l10n.fleetRank,
-                value: s.rank > 0
-                    ? context.l10n.ofLabel(s.rank, s.totalDrivers)
-                    : '—'),
-            _MetricRow(label: context.l10n.safety, value: '${s.safetyScore}'),
-            _MetricRow(
-                label: context.l10n.fuelEfficiency,
-                value: '${s.fuelEfficiencyScore}'),
-            _MetricRow(
-                label: context.l10n.onTimeDelivery, value: '${s.onTimeScore}'),
-            _MetricRow(
-                label: context.l10n.tripsInPeriod, value: '${s.tripCount}'),
-            if (s.rewardEligible)
-              _NoteCard(
-                color: AppColors.success,
-                text: context.l10n.topPerformerYouQualifyForFleet,
-              ),
-            if (s.needsTraining)
-              _NoteCard(
-                color: AppColors.warning,
-                text: context.l10n.coachingRecommendedReviewSafetyAndOn,
-              ),
-            if (s.isPartial)
-              _NoteCard(
-                color: AppColors.info,
-                text: context.l10n.someTelematicsInputsWereUnavailableScore,
-              ),
-          ],
+        data: (s) => RefreshIndicator(
+          onRefresh: () async => ref.invalidate(myDriverGpsScoreProvider),
+          child: ListView(
+            padding: AppSpacing.screen,
+            physics: const AlwaysScrollableScrollPhysics(),
+            children: [
+              // No scored trips yet → don't show a bare "0" that looks like a
+              // bad score. The backend returns tripCount=0 before any scored
+              // period; show an empty state instead.
+              if (s.tripCount == 0)
+                const _NoScoreCard()
+              else ...[
+                _ScoreHero(score: s),
+                const SizedBox(height: AppSpacing.lg),
+                _MetricRow(
+                    label: context.l10n.fleetRank,
+                    value: s.rank > 0
+                        ? context.l10n.ofLabel(s.rank, s.totalDrivers)
+                        : '—'),
+                _MetricRow(label: context.l10n.safety, value: '${s.safetyScore}'),
+                _MetricRow(
+                    label: context.l10n.fuelEfficiency,
+                    value: '${s.fuelEfficiencyScore}'),
+                _MetricRow(
+                    label: context.l10n.onTimeDelivery, value: '${s.onTimeScore}'),
+                _MetricRow(
+                    label: context.l10n.tripsInPeriod, value: '${s.tripCount}'),
+                if (s.rewardEligible)
+                  _NoteCard(
+                    color: AppColors.success,
+                    text: context.l10n.topPerformerYouQualifyForFleet,
+                  ),
+                if (s.needsTraining)
+                  _NoteCard(
+                    color: AppColors.warning,
+                    text: context.l10n.coachingRecommendedReviewSafetyAndOn,
+                  ),
+                if (s.isPartial)
+                  _NoteCard(
+                    color: AppColors.info,
+                    text: context.l10n.someTelematicsInputsWereUnavailableScore,
+                  ),
+              ],
+            ],
+          ),
         ),
+      ),
+    );
+  }
+}
+
+class _NoScoreCard extends StatelessWidget {
+  const _NoScoreCard();
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppRadii.lg),
+        color: AppColors.primary.withValues(alpha: 0.06),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.insights_outlined, color: AppColors.primary),
+          const SizedBox(height: AppSpacing.sm),
+          Text(context.l10n.overallScore,
+              style: Theme.of(context).textTheme.labelLarge),
+          const SizedBox(height: 4),
+          Text('—',
+              style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.primary,
+                  )),
+          Text(context.l10n.someTelematicsInputsWereUnavailableScore,
+              style: Theme.of(context).textTheme.bodyMedium),
+        ],
       ),
     );
   }

@@ -1,3 +1,5 @@
+import '../../../core/time/api_date_parser.dart';
+
 class DriverDocument {
   const DriverDocument({
     this.id,
@@ -38,9 +40,10 @@ class DriverDocument {
         documentType: json['documentType'] as String? ?? '',
         title: json['title'] as String? ?? '',
         previewUrl: json['previewUrl'] as String?,
-        expiryDate: json['expiryDate'] != null
-            ? DateTime.tryParse(json['expiryDate'].toString())
-            : null,
+        // DateTime2 columns come back without Z and plain DateTime.tryParse
+        // reads them as local time, so the expiry chip jumps by the client's
+        // offset. parseApiUtcDate pins Kind=Utc.
+        expiryDate: parseApiUtcDate(json['expiryDate']),
         status: json['status'] as String? ?? 'Missing',
         isExpired: json['isExpired'] as bool? ?? false,
         isExpiringSoon: json['isExpiringSoon'] as bool? ?? false,
@@ -75,9 +78,7 @@ class DocumentsBundle {
           .cast<Map<String, dynamic>>()
           .map(DriverDocument.fromJson)
           .toList(),
-      licenseExpiryDate: json['licenseExpiryDate'] != null
-          ? DateTime.tryParse(json['licenseExpiryDate'].toString())
-          : null,
+      licenseExpiryDate: parseApiUtcDate(json['licenseExpiryDate']),
       cnicNumber: json['cnicNumber'] as String?,
       expiringCount: json['expiringCount'] as int? ?? 0,
       expiredCount: json['expiredCount'] as int? ?? 0,

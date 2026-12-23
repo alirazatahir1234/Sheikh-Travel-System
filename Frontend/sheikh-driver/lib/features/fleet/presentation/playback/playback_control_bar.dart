@@ -31,7 +31,10 @@ class PlaybackControlBar extends StatelessWidget {
   final VoidCallback onNextEvent;
   final VoidCallback onEvents;
 
-  static const speeds = <double>[0.5, 1, 2, 4, 8, 16];
+  // History playback for a full trip is hours long at real speed; the fleet
+  // review flow needs a fast scrub too. Cover 1× for frame-by-frame review
+  // up to 300× for skimming a day of GPS at once.
+  static const speeds = <double>[1, 2, 4, 8, 16, 30, 60, 120, 300];
 
   String get _speedLabel =>
       speed == speed.roundToDouble() ? '${speed.toInt()}×' : '$speed×';
