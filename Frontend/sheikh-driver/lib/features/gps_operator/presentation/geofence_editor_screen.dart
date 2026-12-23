@@ -448,17 +448,10 @@ class _GeofenceEditorScreenState extends ConsumerState<GeofenceEditorScreen> {
                       style: TextStyle(color: p.textSecondary),
                     ),
                     Slider(
-                      // 50 km upper cap: large depots and intercity sites did
-                      // not fit under the old 5 km limit.
-                      value: _radius.clamp(
-                        geofenceMinRadiusMeters,
-                        50000,
-                      ),
-                      min: geofenceMinRadiusMeters,
-                      max: 50000,
-                      divisions: 199,
-                      label: '${_radius.toStringAsFixed(0)} m',
-                      onChanged: (v) => setState(() => _radius = v),
+                      // Log scale, 50 m – 50 km: see geofenceRadiusToSlider.
+                      value: geofenceRadiusToSlider(_radius),
+                      onChanged: (v) =>
+                          setState(() => _radius = geofenceSliderToRadius(v)),
                     ),
                   ] else
                     Wrap(

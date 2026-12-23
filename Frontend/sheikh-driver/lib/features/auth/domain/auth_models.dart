@@ -72,6 +72,7 @@ abstract final class FleetRole {
 /// Permission codes aligned with backend RBAC templates.
 abstract final class FleetPermissions {
   static const tripView = 'Trip.View';
+  static const tripAssign = 'Trip.Assign';
   static const gpsView = 'GPS.View';
   static const vehicleView = 'Vehicle.View';
   static const vehicleUpdate = 'Vehicle.Update';

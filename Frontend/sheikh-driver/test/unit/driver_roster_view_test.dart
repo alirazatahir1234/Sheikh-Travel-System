@@ -13,7 +13,7 @@ void main() {
   group('Drivers screen helpers', () {
     test('ranking is keyed by driver id; unranked drivers have no entry', () {
       final byId = rankByDriverId([
-        _rank(7, 67, 'Fair · Safety 78 · Compliance 51'),
+        _rank(7, 67, 'Fair'),
         _rank(0, 90, 'Good'), // invalid id is skipped
       ]);
       expect(byId.keys, [7]);
@@ -29,15 +29,10 @@ void main() {
       );
     });
 
-    test('tier word is the first part of the rating', () {
-      expect(
-          scoreTier(_rank(1, 67, 'Fair · Safety 78 · Compliance 51')), 'Fair');
-      expect(scoreTier(_rank(1, 90, 'Good')), 'Good');
-    });
-
-    test('score bands: 80+ good, 60–79 fair, below 60 poor', () {
+    test('score bands match the server rating words: 75+, 60–74, below 60', () {
       expect(scoreBand(88), DriverScoreBand.good);
-      expect(scoreBand(80), DriverScoreBand.good);
+      expect(scoreBand(75), DriverScoreBand.good);
+      expect(scoreBand(74), DriverScoreBand.fair);
       expect(scoreBand(67), DriverScoreBand.fair);
       expect(scoreBand(59), DriverScoreBand.poor);
     });

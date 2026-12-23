@@ -5091,4 +5091,142 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get alAcknowledged => 'تم الإقرار';
+
+  @override
+  String get ratingExcellent => 'Excellent';
+
+  @override
+  String get ratingFair => 'Fair';
+
+  @override
+  String get ratingPoor => 'Poor';
+
+  @override
+  String get drivingAnomalies => 'Driving anomalies';
+
+  @override
+  String get anomalySpeedDrop => 'Sudden speed drop';
+
+  @override
+  String get anomalyOffRoute => 'Off route';
+
+  @override
+  String get anomalyNightArea => 'Night driving in a new area';
+
+  @override
+  String get anomalyOther => 'Unusual driving';
+
+  @override
+  String get anomaliesToReview => 'To review';
+
+  @override
+  String get markReviewed => 'Mark as reviewed';
+
+  @override
+  String get reviewed => 'Reviewed';
+
+  @override
+  String get noAnomalies => 'No driving anomalies';
+
+  @override
+  String get noAnomaliesHint =>
+      'Sudden speed drops, off-route driving and unusual night trips show up here.';
+
+  @override
+  String get sosAlertsTitle => 'SOS alerts';
+
+  @override
+  String get sosNeedsHelp => 'Needs help';
+
+  @override
+  String get noOpenSos => 'No open SOS';
+
+  @override
+  String get noOpenSosHint => 'When a driver presses SOS, it shows here.';
+
+  @override
+  String get noResolvedSos => 'No resolved SOS yet';
+
+  @override
+  String get sosFromTrackers => 'SOS button on trackers';
+
+  @override
+  String sosResponder(Object p0) {
+    return 'Responder: $p0';
+  }
+
+  @override
+  String get sosNoLocation => 'No location was sent';
+
+  @override
+  String get sosResolveConfirm =>
+      'Resolve this SOS only when the driver is safe.';
+
+  @override
+  String get sosMarkedResolved => 'SOS resolved';
+
+  @override
+  String get clientLinkTitle => 'Customer tracking link';
+
+  @override
+  String get clientLinkHint =>
+      'The customer can follow this trip live without signing in.';
+
+  @override
+  String get clientLinkValidFor => 'Valid for';
+
+  @override
+  String clientLinkHours(Object p0) {
+    return '$p0 hours';
+  }
+
+  @override
+  String get clientLinkCreate => 'Create link';
+
+  @override
+  String get clientLinkCreateNew => 'Create a new link';
+
+  @override
+  String get clientLinkReplaces => 'A new link stops the old one.';
+
+  @override
+  String get clientLinkCopy => 'Copy';
+
+  @override
+  String get clientLinkShare => 'Share';
+
+  @override
+  String get clientLinkCopied => 'Link copied';
+
+  @override
+  String get clientLinkStop => 'Stop link';
+
+  @override
+  String get clientLinkStopConfirm =>
+      'The customer will no longer be able to open this link.';
+
+  @override
+  String get clientLinkStopped => 'Link stopped';
+
+  @override
+  String get clientLinkCannotShow =>
+      'This link can\'t be shown again. Create a new one.';
+
+  @override
+  String clientLinkShareText(Object p0) {
+    return 'Track your trip live: $p0';
+  }
+
+  @override
+  String get mediaAccessOff =>
+      'Camera or photo access is off for this app. Turn it on in Settings.';
+
+  @override
+  String get receiptPhoto => 'Receipt photo';
+
+  @override
+  String get cannotLoadImage => 'Couldn\'t load the image';
+
+  @override
+  String get couldNotOpenMaps => 'Couldn\'t open the map';
 }

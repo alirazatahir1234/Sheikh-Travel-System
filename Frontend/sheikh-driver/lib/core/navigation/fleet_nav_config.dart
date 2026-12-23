@@ -417,6 +417,18 @@ abstract final class FleetNavConfig {
       isVisible: _alertsMenu,
     ),
     MoreMenuEntry(
+      label: 'SOS alerts',
+      icon: Icons.sos_outlined,
+      route: '/alerts/sos',
+      isVisible: _sosAlertsMenu,
+    ),
+    MoreMenuEntry(
+      label: 'Driving anomalies',
+      icon: Icons.alt_route_outlined,
+      route: '/alerts/anomalies',
+      isVisible: _anomaliesMenu,
+    ),
+    MoreMenuEntry(
       label: 'GPS trips',
       icon: Icons.route_outlined,
       route: '/gps/trips',
@@ -825,6 +837,10 @@ abstract final class FleetNavConfig {
       !s.isGpsOperator && s.canSeeDriversTab;
   static bool _alertsMenu(FleetSession s) =>
       !s.isDriverOnly && s.hasPermission(FleetPermissions.gpsView);
+  static bool _sosAlertsMenu(FleetSession s) =>
+      _alertsMenu(s) && s.hasPermission(FleetPermissions.gpsAlertView);
+  static bool _anomaliesMenu(FleetSession s) =>
+      _alertsMenu(s) && s.hasPermission(FleetPermissions.vehicleView);
   static bool _maintenanceMenu(FleetSession s) =>
       !s.isDriverOnly &&
       !s.isGpsOperator &&

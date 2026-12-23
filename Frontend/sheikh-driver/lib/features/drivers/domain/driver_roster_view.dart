@@ -4,7 +4,7 @@ import 'driver_models.dart';
 /// "Needs attention"). Kept free of Flutter so they are unit-testable.
 
 /// Ranking rows keyed by driver id, so each roster row can show its score.
-/// The ranking is the top-N list, so drivers outside it have no entry.
+/// Drivers without trips in the period are not ranked and have no entry.
 Map<int, DriverRankItem> rankByDriverId(List<DriverRankItem> ranking) => {
       for (final r in ranking)
         if (r.driverId > 0) r.driverId: r,
@@ -17,17 +17,12 @@ int? averageDriverScore(List<DriverRankItem> ranking) {
   return (sum / ranking.length).round();
 }
 
-/// The tier word of a ranking ("Fair" from "Fair · Safety 78 · Compliance 51").
-String scoreTier(DriverRankItem item) {
-  final first = item.rating.split('·').first.trim();
-  return first;
-}
-
-/// Score band used for the ring colour.
+/// Score band used for the ring colour; same cut-offs as the server's rating
+/// words (Good from 75, Fair from 60).
 enum DriverScoreBand { good, fair, poor }
 
 DriverScoreBand scoreBand(int score) {
-  if (score >= 80) return DriverScoreBand.good;
+  if (score >= 75) return DriverScoreBand.good;
   if (score >= 60) return DriverScoreBand.fair;
   return DriverScoreBand.poor;
 }

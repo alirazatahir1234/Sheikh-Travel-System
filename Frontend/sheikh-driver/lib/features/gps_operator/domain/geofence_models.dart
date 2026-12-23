@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import '../../../core/format/format.dart';
 
 DateTime? _date(dynamic v) => v is String
@@ -159,6 +160,35 @@ class GeofenceDraft {
 /// Client-side mirror of the server geometry rules (GpsGeoHelper).
 const geofenceMinRadiusMeters = 50.0;
 const geofenceMaxRadiusMeters = 50000.0;
+
+/// The radius slider runs 0..1 on a log scale. On a linear 50 m – 50 km scale
+/// one step is ~250 m, so a 100 m yard could not be drawn at all.
+double geofenceRadiusToSlider(double radiusMeters) {
+  final r = radiusMeters.clamp(
+    geofenceMinRadiusMeters,
+    geofenceMaxRadiusMeters,
+  );
+  return math.log(r / geofenceMinRadiusMeters) /
+      math.log(geofenceMaxRadiusMeters / geofenceMinRadiusMeters);
+}
+
+/// Radius for a slider position, rounded to a step that suits its size:
+/// 10 m below 1 km, 100 m below 10 km, 500 m above.
+double geofenceSliderToRadius(double t) {
+  final raw = geofenceMinRadiusMeters *
+      math.pow(
+        geofenceMaxRadiusMeters / geofenceMinRadiusMeters,
+        t.clamp(0.0, 1.0),
+      );
+  final step = raw < 1000
+      ? 10
+      : raw < 10000
+          ? 100
+          : 500;
+  return ((raw / step).round() * step)
+      .toDouble()
+      .clamp(geofenceMinRadiusMeters, geofenceMaxRadiusMeters);
+}
 
 String? validateGeofenceGeometry({
   required bool circle,

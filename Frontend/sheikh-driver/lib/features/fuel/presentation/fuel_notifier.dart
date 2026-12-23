@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/errors/error_handler.dart';
 import '../../../core/offline/offline_models.dart';
 import '../data/fuel_api.dart';
 import '../domain/fuel_model.dart';
@@ -16,6 +17,9 @@ class FuelSubmitState {
   final bool loading;
   final bool scanning;
   final String? error;
+
+  /// A full receipt was sent (or queued). Never set by a pump order: the screen
+  /// clears the receipt form and its photo on this.
   final bool success;
   final bool queuedOffline;
 
@@ -74,7 +78,7 @@ class FuelNotifier extends AutoDisposeNotifier<FuelSubmitState> {
       state =
           state.copyWith(loading: false, success: true, queuedOffline: true);
     } catch (e) {
-      state = state.copyWith(loading: false, error: e.toString());
+      state = state.copyWith(loading: false, error: ErrorHandler.message(e));
     }
   }
 
@@ -90,10 +94,10 @@ class FuelNotifier extends AutoDisposeNotifier<FuelSubmitState> {
             orderedLiters: orderedLiters,
             stationName: stationName,
           );
-      state = state.copyWith(loading: false, success: true);
+      state = state.copyWith(loading: false);
       return msg;
     } catch (e) {
-      state = state.copyWith(loading: false, error: e.toString());
+      state = state.copyWith(loading: false, error: ErrorHandler.message(e));
       return null;
     }
   }
@@ -105,7 +109,7 @@ class FuelNotifier extends AutoDisposeNotifier<FuelSubmitState> {
       state = state.copyWith(scanning: false);
       return suggestion;
     } catch (e) {
-      state = state.copyWith(scanning: false, error: e.toString());
+      state = state.copyWith(scanning: false, error: ErrorHandler.message(e));
       return null;
     }
   }

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
+import '../../../shared/widgets/image_pick.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../inspection/data/inspection_api.dart';
 import '../../inspection/domain/inspection_models.dart';
@@ -62,13 +63,15 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
   }
 
   Future<void> _pickImage(ImageSource source) async {
-    final picked = await _picker.pickImage(
+    final picked = await pickImageOrExplain(
+      context,
+      picker: _picker,
       source: source,
       imageQuality: 55,
       maxWidth: 1600,
       maxHeight: 1600,
     );
-    if (picked == null) return;
+    if (picked == null || !mounted) return;
     setState(() => _receiptImage = File(picked.path));
   }
 
@@ -272,10 +275,8 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
     final fuel = ref.watch(fuelNotifierProvider);
 
     ref.listen<FuelSubmitState>(fuelNotifierProvider, (prev, next) {
-      // Fire ONLY on the false→true edge: the pump-order path also flips
-      // `success` to true (same provider), which used to re-show "Fuel
-      // receipt uploaded" and wipe the receipt form (including the photo
-      // the driver had just taken for a different receipt).
+      // Receipts only: a pump order never sets `success`, so it cannot wipe
+      // the receipt form and the photo already taken for it.
       final becameSuccess = (prev?.success ?? false) == false && next.success;
       if (becameSuccess && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -324,7 +325,8 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
             vehiclesAsync.when(
               loading: () => const LinearProgressIndicator(),
               error: (e, _) =>
-                  Text('$e', style: const TextStyle(color: AppColors.error)),
+                  Text(ErrorHandler.message(e),
+                      style: const TextStyle(color: AppColors.error)),
               data: (vehicles) {
                 if (vehicles.isEmpty) {
                   return Text(
@@ -686,7 +688,7 @@ class _HistoryTile extends StatelessWidget {
           [
             if (log.station != null && (log.station as String).isNotEmpty)
               log.station,
-            dateFmt.format(log.fuelDate as DateTime),
+            dateFmt.format((log.fuelDate as DateTime).toLocal()),
           ].join(' · '),
           style: TextStyle(fontSize: 12, color: p.textMuted),
         ),

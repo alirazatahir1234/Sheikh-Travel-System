@@ -1,3 +1,5 @@
+import '../../../core/time/api_date_parser.dart';
+
 /// Live fuel status for a vehicle.
 class VehicleFuelStatus {
   const VehicleFuelStatus({
@@ -45,7 +47,7 @@ class VehicleFuelStatus {
             (json['tankCapacityLiters'] as num?)?.toDouble() ?? 0,
         estimatedRangeKm: (json['estimatedRangeKm'] as num?)?.toDouble(),
         lastFuelUpdate:
-            DateTime.tryParse(json['lastFuelUpdate']?.toString() ?? ''),
+            parseApiUtcDate(json['lastFuelUpdate']),
         latitude: (json['latitude'] as num?)?.toDouble(),
         longitude: (json['longitude'] as num?)?.toDouble(),
         ignitionStatus: json['ignitionStatus'] as bool?,
@@ -90,7 +92,7 @@ class FuelReading {
         ignitionStatus: json['ignitionStatus'] as bool?,
         readingSource: json['readingSource'] as String? ?? 'Unknown',
         deviceTimestamp:
-            DateTime.tryParse(json['deviceTimestamp']?.toString() ?? '') ??
+            parseApiUtcDate(json['deviceTimestamp']) ??
                 DateTime.now(),
       );
 }
@@ -133,7 +135,7 @@ class FuelRefillEvent {
         locationAddress: json['locationAddress'] as String?,
         detectionMethod: json['detectionMethod'] as String? ?? '',
         verificationStatus: json['verificationStatus'] as String? ?? '',
-        eventTime: DateTime.tryParse(json['eventTime']?.toString() ?? '') ??
+        eventTime: parseApiUtcDate(json['eventTime']) ??
             DateTime.now(),
       );
 }

@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants/app_theme.dart';
 import '../data/documents_api.dart';
 import '../domain/document_models.dart';
+import '../../../shared/widgets/image_pick.dart';
 import '../../../shared/widgets/sg_brand_loader.dart';
 import '../../../core/errors/error_handler.dart';
 import '../../../core/l10n/l10n.dart';
@@ -40,7 +41,7 @@ class DocumentsScreen extends ConsumerWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('$e', textAlign: TextAlign.center),
+              Text(ErrorHandler.message(e), textAlign: TextAlign.center),
               const SizedBox(height: 12),
               FilledButton(
                 onPressed: () => ref.invalidate(documentsProvider),
@@ -282,8 +283,9 @@ class _DocumentCard extends ConsumerWidget {
     );
     if (source == null) return;
 
-    final picker = ImagePicker();
-    final x = await picker.pickImage(
+    if (!context.mounted) return;
+    final x = await pickImageOrExplain(
+      context,
       source: source,
       imageQuality: 75,
       maxWidth: 2000,

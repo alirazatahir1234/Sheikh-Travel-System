@@ -5,6 +5,7 @@ import '../../../core/constants/app_theme.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import 'driver_score_notifier.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/l10n/ui_text.dart';
 
 class DriverPerformanceScreen extends ConsumerWidget {
   const DriverPerformanceScreen({super.key});
@@ -33,7 +34,18 @@ class DriverPerformanceScreen extends ConsumerWidget {
                 const _NoScoreCard()
               else ...[
                 _ScoreHero(score: s),
-                const SizedBox(height: AppSpacing.lg),
+                const SizedBox(height: AppSpacing.sm),
+                // Make the ranking window plain — a driver otherwise can't tell
+                // whether a "Rank 7 of 40" is today, this week, or this month.
+                Text(
+                  context.l10n.last7Days,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textMuted,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
                 _MetricRow(
                     label: context.l10n.fleetRank,
                     value: s.rank > 0
@@ -132,7 +144,7 @@ class _ScoreHero extends StatelessWidget {
                 ),
           ),
           Text(
-            '${score.rating}',
+            trUi(context.l10n, '${score.rating}'),
             style: Theme.of(context).textTheme.titleMedium,
           ),
         ],

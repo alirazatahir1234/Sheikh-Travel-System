@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/image_pick.dart';
 import '../../../core/errors/error_handler.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import 'package:flutter/rendering.dart';
@@ -116,13 +117,13 @@ class _NewInspectionTabState extends ConsumerState<_NewInspectionTab> {
   }
 
   Future<void> _pickPhoto(ImageSource source) async {
-    final picker = ImagePicker();
-    final x = await picker.pickImage(
+    final x = await pickImageOrExplain(
+      context,
       source: source,
       imageQuality: 70,
       maxWidth: 1600,
     );
-    if (x == null) return;
+    if (x == null || !mounted) return;
     setState(() => _photos.add(File(x.path)));
   }
 

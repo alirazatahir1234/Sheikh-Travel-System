@@ -126,6 +126,14 @@ abstract class ApiEndpoints {
 
   /// POST — signed, expiring read-only link to one trip's playback.
   static const gpsTripShare = '/gps/trip-share';
+  static const clientTrackingLinks = '/gps/client-tracking-links';
+  static String clientTrackingLinkRevoke(int id) =>
+      '/gps/client-tracking-links/$id/revoke';
+  static const fleetAnomalies = '/fleet/anomalies';
+  static String fleetAnomalyReview(int id) => '/fleet/anomalies/$id/review';
+  static const sosDispatchEvents = '/sos-dispatch/events';
+  static String sosDispatchResolve(int id) =>
+      '/sos-dispatch/events/$id/resolve';
   static const gpsTrips = '/gps/trips';
   static String gpsTripByKey(String tripKey) =>
       '/gps/trips/${Uri.encodeComponent(tripKey)}';

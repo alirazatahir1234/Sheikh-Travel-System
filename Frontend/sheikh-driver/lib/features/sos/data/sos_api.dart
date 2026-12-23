@@ -5,6 +5,7 @@ import '../../../core/api/api_response.dart';
 import '../../../core/api/dio_client.dart';
 import '../../../core/offline/offline_models.dart';
 import '../../../core/offline/offline_sync_service.dart';
+import '../../../core/time/api_date_parser.dart';
 
 final sosApiProvider = Provider<SosApi>((ref) {
   return SosApi(ref.read(dioProvider), ref);
@@ -83,7 +84,7 @@ class SosApi {
     final d = ApiResponseParser.requireDataMap(response.data);
     return SosSubmitResult(
       id: (d['id'] as num).toInt(),
-      createdAt: DateTime.parse(d['createdAt'].toString()),
+      createdAt: parseApiUtcDate(d['createdAt']) ?? DateTime.now().toUtc(),
       confirmationMessage: d['confirmationMessage']?.toString(),
       dispatchMode: d['dispatchMode']?.toString(),
       assignedTeamName: d['assignedTeamName']?.toString(),

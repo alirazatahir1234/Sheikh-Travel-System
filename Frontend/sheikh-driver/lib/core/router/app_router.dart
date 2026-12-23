@@ -41,7 +41,9 @@ import '../../features/offline/presentation/offline_queue_screen.dart';
 import '../../features/voice/presentation/voice_command_screen.dart';
 import '../../features/fatigue/presentation/fatigue_monitor_screen.dart';
 import '../../features/fatigue/presentation/fatigue_response_screen.dart';
+import '../../features/safety/presentation/safety_dashboard_screen.dart';
 import '../../features/sos/presentation/sos_screen.dart';
+import '../../features/sos_dispatch/presentation/sos_dispatch_screen.dart';
 import '../../features/security/presentation/security_status_screen.dart';
 import '../../features/legal/presentation/legal_document_screen.dart';
 import '../../features/payments/presentation/collect_payment_screen.dart';
@@ -62,6 +64,9 @@ import '../../features/ops_trips/presentation/trip_detail_entry_screen.dart';
 import '../../features/bookings/presentation/bookings_queue_screen.dart';
 import '../../features/bookings/presentation/booking_detail_screen.dart';
 import '../../features/alerts/presentation/alerts_screen.dart';
+import '../../features/anomalies/presentation/anomalies_screen.dart';
+import '../../features/fuel_management/presentation/fuel_history_screen.dart';
+import '../../features/fuel_management/presentation/fuel_level_screen.dart';
 import '../../features/maintenance/presentation/maintenance_hub_screen.dart';
 import '../../features/maintenance/presentation/maintenance_detail_screens.dart';
 import '../../features/maintenance/presentation/driver_maintenance_screen.dart';
@@ -203,6 +208,12 @@ final routerProvider = Provider<GoRouter>((ref) {
                 !session.hasPermission(FleetPermissions.gpsView))) {
           return '/notifications';
         }
+        if ((loc == '/alerts/sos' &&
+                !session.hasPermission(FleetPermissions.gpsAlertView)) ||
+            (loc == '/alerts/anomalies' &&
+                !session.hasPermission(FleetPermissions.vehicleView))) {
+          return '/alerts';
+        }
         if (loc.startsWith('/more/drivers') &&
             (session.isDriverOnly ||
                 session.isGpsOperator ||
@@ -265,6 +276,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                 loc == '/sos' ||
                 loc == '/voice' ||
                 loc == '/performance' ||
+                loc == '/safety' ||
                 loc.startsWith('/fatigue/')) &&
             !session.isDriverSession) {
           return '/dashboard';
@@ -509,6 +521,15 @@ final routerProvider = Provider<GoRouter>((ref) {
               return AlertsScreen(vehicleId: vehicleId);
             },
             routes: [
+              // Before ':id', or they are read as an alert id.
+              GoRoute(
+                path: 'sos',
+                builder: (_, __) => const SosDispatchScreen(),
+              ),
+              GoRoute(
+                path: 'anomalies',
+                builder: (_, __) => const AnomaliesScreen(),
+              ),
               GoRoute(
                 path: ':id',
                 builder: (_, state) => AlertDetailScreen(
@@ -592,6 +613,10 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (_, __) => const DriverPerformanceScreen(),
           ),
           GoRoute(
+            path: '/safety',
+            builder: (_, __) => const SafetyDashboardScreen(),
+          ),
+          GoRoute(
             path: '/attendance',
             builder: (_, __) => const AttendanceScreen(),
           ),
@@ -606,6 +631,15 @@ final routerProvider = Provider<GoRouter>((ref) {
                 ),
               ),
             ],
+          ),
+          GoRoute(
+            path: '/fuel-level/:id',
+            builder: (_, state) => FuelLevelScreen(vehicleId: _idParam(state)),
+          ),
+          GoRoute(
+            path: '/fuel-history/:id',
+            builder: (_, state) =>
+                FuelHistoryScreen(vehicleId: _idParam(state)),
           ),
           GoRoute(
             path: '/inspection',

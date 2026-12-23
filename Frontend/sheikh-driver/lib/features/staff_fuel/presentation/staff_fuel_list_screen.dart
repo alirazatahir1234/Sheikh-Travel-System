@@ -1,9 +1,11 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../../core/errors/error_handler.dart';
+import '../../../core/l10n/l10n.dart';
 import '../../../shared/widgets/sg_keyboard_fields.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import '../data/staff_fuel_api.dart';
@@ -315,6 +317,23 @@ class StaffFuelDetailScreen extends ConsumerWidget {
                 ],
               ),
             ),
+            if ((l.receiptUrl ?? '').isNotEmpty) ...[
+              const SizedBox(height: 16),
+              SgSectionTitle(context.l10n.receiptPhoto),
+              const SizedBox(height: 8),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadii.md),
+                child: CachedNetworkImage(
+                  imageUrl: l.receiptUrl!,
+                  fit: BoxFit.contain,
+                  placeholder: (_, __) => const SgSkeleton(height: 220),
+                  errorWidget: (_, __, ___) => SgInlineEmpty(
+                    message: context.l10n.cannotLoadImage,
+                    icon: Icons.broken_image_outlined,
+                  ),
+                ),
+              ),
+            ],
             if (l.vehicleId > 0) ...[
               const SizedBox(height: 12),
               TextButton(

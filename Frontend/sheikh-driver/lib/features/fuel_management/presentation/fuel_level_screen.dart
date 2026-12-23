@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../data/fuel_management_api.dart';
 import '../domain/fuel_management_models.dart';
+import '../../../core/errors/error_handler.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../shared/widgets/sg_ui.dart';
 
 class FuelLevelScreen extends ConsumerStatefulWidget {
   const FuelLevelScreen({super.key, required this.vehicleId});
@@ -18,6 +20,7 @@ class FuelLevelScreen extends ConsumerStatefulWidget {
 class _FuelLevelScreenState extends ConsumerState<FuelLevelScreen> {
   VehicleFuelStatus? _status;
   bool _loading = true;
+  String? _error;
   Timer? _refreshTimer;
 
   @override
@@ -44,9 +47,15 @@ class _FuelLevelScreenState extends ConsumerState<FuelLevelScreen> {
         setState(() {
           _status = status;
           _loading = false;
+          _error = null;
         });
-    } catch (_) {
-      if (mounted) setState(() => _loading = false);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = ErrorHandler.message(e);
+        });
+      }
     }
   }
 
@@ -58,7 +67,9 @@ class _FuelLevelScreenState extends ConsumerState<FuelLevelScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _status == null
-              ? Center(child: Text(context.l10n.fuelNoData))
+              ? _error != null
+                  ? SgErrorView(message: _error!, onRetry: _load)
+                  : Center(child: Text(context.l10n.fuelNoData))
               : RefreshIndicator(
                   onRefresh: _load,
                   child: ListView(
@@ -99,7 +110,7 @@ class _FuelLevelScreenState extends ConsumerState<FuelLevelScreen> {
                                   'Last Update',
                                   _status!.lastFuelUpdate != null
                                       ? DateFormat('dd MMM yyyy, HH:mm')
-                                          .format(_status!.lastFuelUpdate!)
+                                          .format(_status!.lastFuelUpdate!.toLocal())
                                       : '—'),
                               _infoRow('Status', _status!.status),
                             ],

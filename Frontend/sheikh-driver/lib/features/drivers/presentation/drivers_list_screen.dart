@@ -12,6 +12,7 @@ import '../domain/driver_models.dart';
 import '../domain/driver_roster_view.dart';
 import 'drivers_notifier.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/l10n/ui_text.dart';
 
 /// Drivers — fleet roster in the style of modern US telematics apps:
 /// a health summary, what needs attention, duty-status filters with counts,
@@ -1010,7 +1011,9 @@ class _DriverRow extends StatelessWidget {
                 _ScoreRing(score: r?.score, size: 42, stroke: 3.5),
                 const SizedBox(height: 3),
                 Text(
-                  r == null ? context.l10n.drvNoScore : scoreTier(r),
+                  r == null
+                      ? context.l10n.drvNoScore
+                      : trUi(context.l10n, r.rating),
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w600,

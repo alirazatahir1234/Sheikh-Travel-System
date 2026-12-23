@@ -15,8 +15,39 @@ void main() {
       );
     });
 
-    test('maps sos to alerts for staff', () {
-      expect(NotificationDeepLink.resolve(type: 'Sos'), '/alerts');
+    test('sos opens the SOS screen; its id is not a GPS alert id', () {
+      expect(
+        NotificationDeepLink.resolve(
+            type: 'Sos', module: 'Fleet', referenceId: 9),
+        '/alerts/sos',
+      );
+    });
+
+    test('anomaly, maintenance and accident risk open screens that exist', () {
+      expect(
+        NotificationDeepLink.resolve(type: 'DrivingAnomaly', referenceId: 4),
+        '/alerts/anomalies',
+      );
+      expect(
+        NotificationDeepLink.resolve(
+            type: 'MaintenanceScheduled', referenceId: 4),
+        '/fleet/maintenance',
+      );
+      expect(
+        NotificationDeepLink.resolve(
+            type: 'MaintenanceDue', referenceId: 4, forDriver: true),
+        '/more/maintenance/upcoming',
+      );
+      // A SmartAlerts id: /alerts/4 would show another vehicle's alert.
+      expect(
+        NotificationDeepLink.resolve(
+            type: 'AccidentRisk', module: 'Fleet', referenceId: 4),
+        '/notifications',
+      );
+      expect(
+        NotificationDeepLink.resolve(type: 'PowerCut', referenceId: 4),
+        '/alerts/4',
+      );
     });
 
     test('maps sos to notifications for drivers', () {

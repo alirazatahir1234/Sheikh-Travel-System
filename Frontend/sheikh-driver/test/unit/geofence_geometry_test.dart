@@ -125,4 +125,20 @@ void main() {
     );
     expect(formatFreshness(null), 'no position');
   });
+
+  group('radius slider', () {
+    test('covers 50 m to 50 km and round-trips common sizes', () {
+      expect(geofenceSliderToRadius(0), 50);
+      expect(geofenceSliderToRadius(1), 50000);
+      for (final r in [50.0, 100.0, 300.0, 1000.0, 5000.0, 20000.0, 50000.0]) {
+        expect(geofenceSliderToRadius(geofenceRadiusToSlider(r)), r);
+      }
+    });
+
+    test('small zones can be picked: 100 m is not one jump from 50 m', () {
+      // A 1% drag near the start moves a few metres, not 250.
+      final t = geofenceRadiusToSlider(100);
+      expect(geofenceSliderToRadius(t + 0.01), lessThanOrEqualTo(110));
+    });
+  });
 }

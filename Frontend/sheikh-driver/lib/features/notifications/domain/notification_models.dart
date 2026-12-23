@@ -180,6 +180,17 @@ class AppNotification {
         11 => 'TripUpdated',
         12 => 'TripDriverArriving',
         13 => 'TripCreated',
+        14 => 'DriverFatigue',
+        15 => 'TravelReminder',
+        16 => 'CargoNotification',
+        17 => 'DrivingAnomaly',
+        18 => 'MaintenanceScheduled',
+        19 => 'MaintenanceDue',
+        20 => 'VehicleDocumentExpiring',
+        21 => 'DriverLicenceExpiring',
+        22 => 'AccidentRisk',
+        23 => 'PowerCut',
+        24 => 'LowBattery',
         _ => 'System',
       };
 }

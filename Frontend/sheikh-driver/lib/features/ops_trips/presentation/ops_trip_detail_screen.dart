@@ -7,7 +7,10 @@ import '../../../core/constants/app_theme.dart';
 import '../../../features/bookings/presentation/dispatch_pickers.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import '../data/ops_trips_api.dart';
+import '../../auth/data/auth_repository.dart';
+import '../../auth/domain/auth_models.dart';
 import 'ops_trips_notifier.dart';
+import 'widgets/client_link_sheet.dart';
 import '../../../core/errors/error_handler.dart';
 import '../../../core/l10n/l10n.dart';
 
@@ -67,6 +70,10 @@ class OpsTripDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(opsTripDetailProvider(tripId));
     final df = DateFormat('dd MMM yyyy, HH:mm');
+    final canShareWithCustomer = ref
+            .watch(fleetSessionProvider)
+            ?.hasPermission(FleetPermissions.tripAssign) ??
+        false;
 
     return Scaffold(
       backgroundColor: context.sg.surface,
@@ -191,6 +198,14 @@ class OpsTripDetailScreen extends ConsumerWidget {
                 ),
               ],
             ),
+            if (canShareWithCustomer) ...[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () => showClientLinkSheet(context, tripId),
+                icon: const Icon(Icons.share_location_outlined),
+                label: Text(context.l10n.clientLinkTitle),
+              ),
+            ],
             if (t.timeline.isNotEmpty) ...[
               const SizedBox(height: 12),
               SgSectionTitle(context.l10n.timeline),

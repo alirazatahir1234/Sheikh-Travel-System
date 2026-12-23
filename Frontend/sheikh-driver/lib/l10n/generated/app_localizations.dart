@@ -9172,6 +9172,258 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Acknowledged'**
   String get alAcknowledged;
+
+  /// No description provided for @ratingExcellent.
+  ///
+  /// In en, this message translates to:
+  /// **'Excellent'**
+  String get ratingExcellent;
+
+  /// No description provided for @ratingFair.
+  ///
+  /// In en, this message translates to:
+  /// **'Fair'**
+  String get ratingFair;
+
+  /// No description provided for @ratingPoor.
+  ///
+  /// In en, this message translates to:
+  /// **'Poor'**
+  String get ratingPoor;
+
+  /// No description provided for @drivingAnomalies.
+  ///
+  /// In en, this message translates to:
+  /// **'Driving anomalies'**
+  String get drivingAnomalies;
+
+  /// No description provided for @anomalySpeedDrop.
+  ///
+  /// In en, this message translates to:
+  /// **'Sudden speed drop'**
+  String get anomalySpeedDrop;
+
+  /// No description provided for @anomalyOffRoute.
+  ///
+  /// In en, this message translates to:
+  /// **'Off route'**
+  String get anomalyOffRoute;
+
+  /// No description provided for @anomalyNightArea.
+  ///
+  /// In en, this message translates to:
+  /// **'Night driving in a new area'**
+  String get anomalyNightArea;
+
+  /// No description provided for @anomalyOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Unusual driving'**
+  String get anomalyOther;
+
+  /// No description provided for @anomaliesToReview.
+  ///
+  /// In en, this message translates to:
+  /// **'To review'**
+  String get anomaliesToReview;
+
+  /// No description provided for @markReviewed.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as reviewed'**
+  String get markReviewed;
+
+  /// No description provided for @reviewed.
+  ///
+  /// In en, this message translates to:
+  /// **'Reviewed'**
+  String get reviewed;
+
+  /// No description provided for @noAnomalies.
+  ///
+  /// In en, this message translates to:
+  /// **'No driving anomalies'**
+  String get noAnomalies;
+
+  /// No description provided for @noAnomaliesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Sudden speed drops, off-route driving and unusual night trips show up here.'**
+  String get noAnomaliesHint;
+
+  /// No description provided for @sosAlertsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'SOS alerts'**
+  String get sosAlertsTitle;
+
+  /// No description provided for @sosNeedsHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs help'**
+  String get sosNeedsHelp;
+
+  /// No description provided for @noOpenSos.
+  ///
+  /// In en, this message translates to:
+  /// **'No open SOS'**
+  String get noOpenSos;
+
+  /// No description provided for @noOpenSosHint.
+  ///
+  /// In en, this message translates to:
+  /// **'When a driver presses SOS, it shows here.'**
+  String get noOpenSosHint;
+
+  /// No description provided for @noResolvedSos.
+  ///
+  /// In en, this message translates to:
+  /// **'No resolved SOS yet'**
+  String get noResolvedSos;
+
+  /// No description provided for @sosFromTrackers.
+  ///
+  /// In en, this message translates to:
+  /// **'SOS button on trackers'**
+  String get sosFromTrackers;
+
+  /// No description provided for @sosResponder.
+  ///
+  /// In en, this message translates to:
+  /// **'Responder: {p0}'**
+  String sosResponder(Object p0);
+
+  /// No description provided for @sosNoLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'No location was sent'**
+  String get sosNoLocation;
+
+  /// No description provided for @sosResolveConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Resolve this SOS only when the driver is safe.'**
+  String get sosResolveConfirm;
+
+  /// No description provided for @sosMarkedResolved.
+  ///
+  /// In en, this message translates to:
+  /// **'SOS resolved'**
+  String get sosMarkedResolved;
+
+  /// No description provided for @clientLinkTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Customer tracking link'**
+  String get clientLinkTitle;
+
+  /// No description provided for @clientLinkHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The customer can follow this trip live without signing in.'**
+  String get clientLinkHint;
+
+  /// No description provided for @clientLinkValidFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Valid for'**
+  String get clientLinkValidFor;
+
+  /// No description provided for @clientLinkHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{p0} hours'**
+  String clientLinkHours(Object p0);
+
+  /// No description provided for @clientLinkCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create link'**
+  String get clientLinkCreate;
+
+  /// No description provided for @clientLinkCreateNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a new link'**
+  String get clientLinkCreateNew;
+
+  /// No description provided for @clientLinkReplaces.
+  ///
+  /// In en, this message translates to:
+  /// **'A new link stops the old one.'**
+  String get clientLinkReplaces;
+
+  /// No description provided for @clientLinkCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get clientLinkCopy;
+
+  /// No description provided for @clientLinkShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get clientLinkShare;
+
+  /// No description provided for @clientLinkCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Link copied'**
+  String get clientLinkCopied;
+
+  /// No description provided for @clientLinkStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop link'**
+  String get clientLinkStop;
+
+  /// No description provided for @clientLinkStopConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'The customer will no longer be able to open this link.'**
+  String get clientLinkStopConfirm;
+
+  /// No description provided for @clientLinkStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Link stopped'**
+  String get clientLinkStopped;
+
+  /// No description provided for @clientLinkCannotShow.
+  ///
+  /// In en, this message translates to:
+  /// **'This link can\'t be shown again. Create a new one.'**
+  String get clientLinkCannotShow;
+
+  /// No description provided for @clientLinkShareText.
+  ///
+  /// In en, this message translates to:
+  /// **'Track your trip live: {p0}'**
+  String clientLinkShareText(Object p0);
+
+  /// No description provided for @mediaAccessOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera or photo access is off for this app. Turn it on in Settings.'**
+  String get mediaAccessOff;
+
+  /// No description provided for @receiptPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Receipt photo'**
+  String get receiptPhoto;
+
+  /// No description provided for @cannotLoadImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the image'**
+  String get cannotLoadImage;
+
+  /// No description provided for @couldNotOpenMaps.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open the map'**
+  String get couldNotOpenMaps;
 }
 
 class _AppLocalizationsDelegate

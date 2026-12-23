@@ -115,13 +115,8 @@ class DriversHubNotifier extends AutoDisposeAsyncNotifier<DriversHubState> {
 
     DriverStats stats = DriverStats.empty;
     List<DriverListItem> drivers = const [];
-    List<DriverListItem> rankPool = const [];
-    List<DriverRankItem> gpsRanking = const [];
-    var rankingUnavailable = false;
+    List<DriverRankItem> ranking = const [];
     String? loadError;
-    // When the list is unfiltered it is the same as the ranking pool, so fetch
-    // it once instead of hitting the endpoint twice.
-    final noFilter = effectiveStatus == null && licenseQuery == null;
 
     final futures = <Future<void>>[
       () async {
@@ -130,57 +125,33 @@ class DriversHubNotifier extends AutoDisposeAsyncNotifier<DriversHubState> {
         } catch (_) {}
       }(),
       () async {
-        // GPS Analytics safety ranking — blended 60/40 with compliance.
+        // Server scores, best first. A driver with no trips has no score.
         try {
-          gpsRanking = await api.ranking(limit: 100);
+          ranking = await api.ranking();
         } catch (_) {
-          // Compliance-only fallback when GPS ranking is unavailable.
+          // Rows then show "no score"; the list itself still works.
         }
       }(),
-    ];
-
-    if (noFilter) {
-      futures.add(() async {
-        try {
-          drivers = await api.list(pageSize: 100);
-          rankPool = drivers;
-        } catch (e) {
-          loadError = ErrorHandler.message(e);
-          rankingUnavailable = true;
-        }
-      }());
-    } else {
-      futures.add(() async {
+      () async {
         try {
           drivers = await api.list(
             status: effectiveStatus,
             licenseExpiry: licenseQuery,
+            pageSize: 100,
           );
         } catch (e) {
           loadError = ErrorHandler.message(e);
         }
-      }());
-      futures.add(() async {
-        try {
-          rankPool = await api.list(pageSize: 100);
-        } catch (_) {
-          rankingUnavailable = true;
-        }
-      }());
-    }
+      }(),
+    ];
 
     await Future.wait(futures);
-
-    final gpsById = {for (final r in gpsRanking) r.driverId: r};
-    final ranking = rankingUnavailable
-        ? const <DriverRankItem>[]
-        : buildTopDriversFromList(rankPool, gpsByDriverId: gpsById);
 
     return DriversHubState(
       stats: stats,
       drivers: drivers,
       ranking: ranking,
-      rankingUnavailable: rankingUnavailable || ranking.isEmpty,
+      rankingUnavailable: ranking.isEmpty,
       search: search ?? prev?.search ?? '',
       statusFilter: effectiveStatus,
       licenseAlert: effectiveLicense,
