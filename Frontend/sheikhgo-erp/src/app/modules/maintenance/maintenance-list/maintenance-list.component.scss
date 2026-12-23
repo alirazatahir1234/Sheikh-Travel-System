@@ -421,4 +421,15 @@
   .maint-stats { grid-template-columns: 1fr; }
   .toolbar { flex-direction: column; align-items: stretch; }
   .toolbar-actions { margin-left: 0; width: 100%; justify-content: flex-end; }
+
+  // The 920px table scrolls horizontally in .table-wrap; tighten padding so the service name
+  // column has more of the viewport, and let the sticky header text wrap so the row isn't tall.
+  .table-wrap { -webkit-overflow-scrolling: touch; }
+  .maint-table {
+    min-width: 760px;
+    td, th { padding: 10px 12px !important; }
+    th { white-space: normal; line-height: 1.2; }
+  }
+  .status-badge { padding: 3px 8px; font-size: 0.65rem; }
+  .toolbar-actions > button { min-height: 42px; }
 }

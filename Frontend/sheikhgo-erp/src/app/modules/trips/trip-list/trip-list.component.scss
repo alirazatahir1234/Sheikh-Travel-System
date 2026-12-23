@@ -195,15 +195,33 @@
     flex-direction: column;
     align-items: stretch;
 
+    h2 { font-size: 1.125rem; }
+
     .ops-btn {
       width: 100%;
+      min-height: 42px;
       justify-content: center;
     }
   }
 
+  // Trips keeps horizontal scroll (1100px of columns + 5 sticky columns cannot fold to a card),
+  // but shrink the gutter and the sticky left columns so the scrollable area has more room.
+  .trip-table {
+    .col-index { min-width: 36px; width: 36px; }
+    .col-trip { left: 36px; min-width: 100px; }
+  }
+
+  .ops-filter-chips { gap: 4px; }
+  .ops-chip { padding: 5px 10px; font-size: 0.72rem; }
+
   .trip-pagination {
     flex-direction: column;
     align-items: stretch;
+    padding: 8px;
+    gap: 6px;
+
+    .trip-list-toolbar { justify-content: flex-start; }
+    .trip-badges { max-width: none; }
 
     ::ng-deep .mat-mdc-paginator-container {
       justify-content: center;
