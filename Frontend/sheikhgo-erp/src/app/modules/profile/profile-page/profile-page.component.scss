@@ -127,11 +127,20 @@
 @media (max-width: 600px) {
   .profile-header {
     flex-direction: column;
-    text-align: center;
+    align-items: flex-start;
+    text-align: left;
+    padding: 16px;
+    gap: 12px;
+  }
+
+  .avatar-large {
+    width: 64px;
+    height: 64px;
+    font-size: 1.4rem;
   }
 
   .header-info h2 {
-    font-size: 1.25rem;
+    font-size: 1.2rem;
   }
 
   .ocr-toggle-grid {

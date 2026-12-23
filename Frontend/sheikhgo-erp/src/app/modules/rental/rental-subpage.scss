@@ -662,4 +662,17 @@
   .rental-page-heading h1 {
     font-size: 1.45rem;
   }
+
+  // Keep tap targets at 44pt on the filter rail + action buttons; scroll any table
+  // horizontally inside its wrapper so it never pushes the viewport wide.
+  .ops-filters input,
+  .ops-filters select,
+  .ops-filters button {
+    min-height: 44px;
+    font-size: 15px;
+  }
+  .ops-table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
 }
