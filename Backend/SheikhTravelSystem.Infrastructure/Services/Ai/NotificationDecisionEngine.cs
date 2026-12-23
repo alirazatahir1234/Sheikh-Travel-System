@@ -493,6 +493,7 @@ public sealed class NotificationDecisionEngine(
             or "trip_delayed" or "trip_cancelled" or "trip_updated" or "trip_driver_arriving" => "Trip",
         "payment_received" => "Finance",
         "compliance_reminder" => "Compliance",
+        "maintenance_scheduled" or "predictive_maintenance" => "Maintenance",
         _ => "Fleet"
     };
 

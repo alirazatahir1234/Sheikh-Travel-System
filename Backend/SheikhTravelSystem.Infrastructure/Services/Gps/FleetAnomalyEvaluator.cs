@@ -191,7 +191,7 @@ public sealed class FleetAnomalyEvaluator(
                 "fleet_anomaly",
                 $"Fleet anomaly: {type.Replace('_', ' ')}",
                 NotificationMessage(vehicleLabel, details),
-                NotificationType.Sos,
+                NotificationType.DrivingAnomaly,
                 ReferenceId: dto.VehicleId,
                 TenantId: tenantId,
                 SuggestedPriority: 4,

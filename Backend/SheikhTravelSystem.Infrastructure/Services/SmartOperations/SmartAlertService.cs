@@ -1,5 +1,6 @@
 using SheikhTravelSystem.Application.Common.Interfaces;
 using SheikhTravelSystem.Application.Common.Interfaces.Repositories;
+using SheikhTravelSystem.Application.Features.Notifications;
 using SheikhTravelSystem.Application.Features.SmartOps;
 using SheikhTravelSystem.Domain.Enums;
 
@@ -7,7 +8,8 @@ namespace SheikhTravelSystem.Infrastructure.Services.SmartOperations;
 
 public class SmartAlertService(
     ISmartAlertRepository repository,
-    INotificationRealtimePublisher realtime) : ISmartAlertService
+    INotificationRealtimePublisher realtime,
+    INotificationDecisionEngine decisionEngine) : ISmartAlertService
 {
     public async Task<SmartAlertSummaryDto> GetActiveAlertsAsync(
         int tenantId,
@@ -68,6 +70,27 @@ public class SmartAlertService(
                 createdAt = result.Alert.CreatedAt,
                 title = $"Ops: {result.Alert.RuleType}"
             }, cancellationToken);
+
+            // Owners on mobile don't see the dispatcher-group realtime payload;
+            // route accident-risk alerts through the decision engine so a
+            // Notifications row + Push lands on their phone.
+            if (string.Equals(result.Alert.RuleType, "AccidentRisk", StringComparison.OrdinalIgnoreCase))
+            {
+                await decisionEngine.DispatchIfAllowedAsync(new NotificationDecisionRequest(
+                    "accident_risk",
+                    $"Accident risk: {result.Alert.Severity}",
+                    result.Alert.Message,
+                    NotificationType.AccidentRisk,
+                    ReferenceId: (int)result.Alert.Id,
+                    TenantId: result.Alert.TenantId,
+                    SuggestedPriority: 4,
+                    RequestedChannels:
+                    [
+                        NotificationChannels.InApp,
+                        NotificationChannels.Browser,
+                        NotificationChannels.Push
+                    ]), cancellationToken);
+            }
         }
 
         return result;

@@ -23,6 +23,14 @@ public static class GpsAlertNotifyDispatch
 
     public static bool Handles(string? eventType) => VehicleAlertCatalog.TryGet(eventType, out _);
 
+    /// <summary>The inbox type; alerts without a type of their own keep the one they always had.</summary>
+    public static NotificationType TypeFor(string eventType) => eventType.Trim().ToLowerInvariant() switch
+    {
+        "power_cut" => NotificationType.PowerCut,
+        "low_battery" => NotificationType.LowBattery,
+        _ => NotificationType.TripDelayed
+    };
+
     public static bool IsFreshEnough(string eventType, DateTime eventTimeUtc, DateTime nowUtc) =>
         VehicleAlertCatalog.TryGet(eventType, out var profile)
         && (profile.Priority >= 4 || nowUtc - eventTimeUtc <= MaxNotifyAge);
@@ -75,7 +83,7 @@ public static class GpsAlertNotifyDispatch
             eventType.Trim().ToLowerInvariant(),
             profile.Title,
             $"Vehicle {label}: {text}.",
-            NotificationType.TripDelayed,
+            TypeFor(eventType),
             ReferenceId: vehicleId,
             AlertEventId: alertId,
             TenantId: vehicleTenantId,

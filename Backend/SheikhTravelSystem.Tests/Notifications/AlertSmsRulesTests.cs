@@ -1,6 +1,7 @@
 using FluentAssertions;
 using SheikhTravelSystem.Application.Features.GpsTracking.Services;
 using SheikhTravelSystem.Application.Features.Notifications;
+using SheikhTravelSystem.Domain.Enums;
 using SheikhTravelSystem.Infrastructure.Services.Ai;
 using SheikhTravelSystem.Infrastructure.Services.Gps;
 
@@ -160,4 +161,11 @@ public class AlertSmsRulesTests
     [InlineData("geofence_exit", "geofence_exit")]
     public void TheEnginesAlertName_IsLookedUpUnderThePrefsDrawersName(string engineName, string settingsName)
         => AlertNotificationAudit.SettingsNameFor(engineName).Should().Be(settingsName);
+
+    [Theory]
+    [InlineData("power_cut", NotificationType.PowerCut)]
+    [InlineData("LOW_BATTERY", NotificationType.LowBattery)]
+    [InlineData("tow", NotificationType.TripDelayed)]
+    public void Tracker_alerts_carry_their_own_inbox_type(string eventType, NotificationType expected)
+        => GpsAlertNotifyDispatch.TypeFor(eventType).Should().Be(expected);
 }

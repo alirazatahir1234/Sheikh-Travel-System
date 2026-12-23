@@ -94,7 +94,15 @@ public enum NotificationType
     TripCreated = 13,
     DriverFatigue = 14,
     TravelReminder = 15,
-    CargoNotification = 16
+    CargoNotification = 16,
+    DrivingAnomaly = 17,
+    MaintenanceScheduled = 18,
+    MaintenanceDue = 19,
+    VehicleDocumentExpiring = 20,
+    DriverLicenceExpiring = 21,
+    AccidentRisk = 22,
+    PowerCut = 23,
+    LowBattery = 24
 }
 
 public enum MaintenanceStatus

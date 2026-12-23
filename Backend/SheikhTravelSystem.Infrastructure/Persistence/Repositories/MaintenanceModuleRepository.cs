@@ -18,6 +18,7 @@ public sealed class MaintenanceModuleRepository(
     ITenantContext tenantContext,
     ICurrentUserService currentUser,
     IFileStorageService fileStorage,
+    INotificationDecisionEngine decisionEngine,
     ILogger<MaintenanceModuleRepository> logger) : IMaintenanceModuleRepository
 {
 
@@ -614,9 +615,54 @@ public sealed class MaintenanceModuleRepository(
             body.Priority
         }, cancellationToken: cancellationToken));
 
+        await NotifyAssignedDriverAsync(connection, tenantId, id, body, nextDate, cancellationToken);
+
         return ApiResponse<int>.SuccessResponse(id);
     
     }
+
+    /// <summary>
+    /// Tells the vehicle's current driver the same day, not only when the daily sweep finds the schedule.
+    /// The schedule is already saved, so a failed notification must not fail the request.
+    /// </summary>
+    private async Task NotifyAssignedDriverAsync(
+        System.Data.IDbConnection connection, int tenantId, int scheduleId, CreateMaintenanceScheduleDto body, DateTime? nextDate,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var driverUserId = await connection.ExecuteScalarAsync<int?>(new CommandDefinition(AssignedDriverUserSql,
+                new { body.VehicleId, TenantId = tenantId }, cancellationToken: cancellationToken));
+            if (driverUserId is not > 0)
+                return;
+
+            await decisionEngine.DispatchIfAllowedAsync(new NotificationDecisionRequest(
+                "maintenance_scheduled",
+                "Maintenance scheduled",
+                nextDate is DateTime due
+                    ? $"{body.ServiceTypeName} scheduled for {due:yyyy-MM-dd}."
+                    : $"{body.ServiceTypeName} scheduled.",
+                NotificationType.MaintenanceScheduled,
+                ReferenceId: scheduleId,
+                TenantId: tenantId,
+                TargetUserId: driverUserId.Value,
+                SuggestedPriority: 3,
+                RequestedChannels: [NotificationChannels.InApp, NotificationChannels.Push]), cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Maintenance schedule {ScheduleId} saved, but its driver was not notified", scheduleId);
+        }
+    }
+
+    internal const string AssignedDriverUserSql = """
+        SELECT TOP 1 d.UserId
+        FROM AssignmentHistory ah
+        INNER JOIN Drivers d ON d.Id = ah.DriverId AND d.TenantId = ah.TenantId AND d.IsDeleted = 0 AND d.UserId IS NOT NULL
+        WHERE ah.VehicleId = @VehicleId AND ah.Status = N'Active' AND ah.IsDeleted = 0
+          AND ah.TenantId = @TenantId
+        ORDER BY ah.StartAt DESC
+        """;
 
     public async Task<ApiResponse<IReadOnlyList<WorkshopDto>>> ListWorkshopsAsync(ListWorkshopsQuery request, CancellationToken cancellationToken = default)
     {

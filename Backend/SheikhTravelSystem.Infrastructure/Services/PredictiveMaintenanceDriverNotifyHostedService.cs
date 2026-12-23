@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using SheikhTravelSystem.Application.Common.Interfaces;
 using SheikhTravelSystem.Application.Common.Interfaces.Repositories;
 using SheikhTravelSystem.Application.Features.MaintenanceModule;
+using SheikhTravelSystem.Application.Features.Notifications;
 using SheikhTravelSystem.Domain.Enums;
 
 namespace SheikhTravelSystem.Infrastructure.Services;
@@ -16,6 +17,13 @@ public class PredictiveMaintenanceDriverNotifyHostedService(
     IServiceProvider serviceProvider,
     ILogger<PredictiveMaintenanceDriverNotifyHostedService> logger) : BackgroundService
 {
+    internal const string AlreadyNotifiedSql = """
+        SELECT COUNT(*) FROM Notifications
+        WHERE TenantId = @TenantId AND UserId = @UserId AND Type = @Type
+          AND ReferenceId = @VehicleId AND Title = @Title AND IsDeleted = 0
+          AND CreatedAt > DATEADD(DAY, -3, SYSUTCDATETIME())
+        """;
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         try
@@ -53,7 +61,7 @@ public class PredictiveMaintenanceDriverNotifyHostedService(
         using var scope = serviceProvider.CreateScope();
         var dbFactory = scope.ServiceProvider.GetRequiredService<IDbConnectionFactory>();
         var maintenanceRepo = scope.ServiceProvider.GetRequiredService<IMaintenanceModuleRepository>();
-        var notifications = scope.ServiceProvider.GetRequiredService<INotificationService>();
+        var decisionEngine = scope.ServiceProvider.GetRequiredService<INotificationDecisionEngine>();
         var tenantContext = scope.ServiceProvider.GetRequiredService<ITenantContext>();
 
         using var connection = dbFactory.CreateConnection();
@@ -85,29 +93,38 @@ public class PredictiveMaintenanceDriverNotifyHostedService(
                 if (!driverUserId.HasValue)
                     continue;
 
-                var dedupeKey = $"pred-maint-{alert.VehicleId}-{alert.Category}-{alert.Status}";
-                var exists = await connection.ExecuteScalarAsync<int>(new CommandDefinition("""
-                    SELECT COUNT(*) FROM Notifications
-                    WHERE TenantId = @TenantId AND UserId = @UserId AND Module = N'maintenance'
-                      AND TemplateKey = @Key AND IsDeleted = 0
-                      AND CreatedAt > DATEADD(DAY, -3, SYSUTCDATETIME())
-                    """, new { TenantId = tenantId, UserId = driverUserId.Value, Key = dedupeKey },
+                // The title carries category and status, so a change (due soon to overdue) is announced again.
+                var exists = await connection.ExecuteScalarAsync<int>(new CommandDefinition(AlreadyNotifiedSql,
+                    new
+                    {
+                        TenantId = tenantId,
+                        UserId = driverUserId.Value,
+                        Type = (int)NotificationType.MaintenanceDue,
+                        alert.VehicleId,
+                        Title = NotificationChannels.CollapseDuplicateTitlePrefix(alert.Title)
+                    },
                     cancellationToken: cancellationToken));
                 if (exists > 0)
                     continue;
 
-                await notifications.CreateAndDispatchAsync(new NotificationCreateOptions(
-                    UserId: driverUserId.Value,
-                    TenantId: tenantId,
-                    Title: alert.Title,
-                    Message: alert.Message,
-                    Type: NotificationType.TripUpdated,
+                // Route through the decision engine so per-channel Push + InApp
+                // fan-out goes the same way as every other reminder.
+                await decisionEngine.DispatchIfAllowedAsync(new NotificationDecisionRequest(
+                    "predictive_maintenance",
+                    alert.Title,
+                    alert.Message,
+                    NotificationType.MaintenanceDue,
                     ReferenceId: alert.VehicleId,
-                    Priority: alert.Severity == "Critical" ? 1 : 2,
-                    Module: "maintenance",
-                    TemplateKey: dedupeKey,
-                    SendNow: true,
-                    Channels: ["InApp", "Push"]), cancellationToken);
+                    TenantId: tenantId,
+                    TargetUserId: driverUserId.Value,
+                    SuggestedPriority: alert.Severity == "Critical" ? 4 : 3,
+                    RequestedChannels:
+                    [
+                        NotificationChannels.InApp,
+                        NotificationChannels.Push
+                    ],
+                    // Two problems on one vehicle are two notifications; the check above stops repeats.
+                    CooldownScope: $"{alert.Category}:{alert.Status}"), cancellationToken);
             }
         }
     }
