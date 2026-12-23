@@ -299,11 +299,13 @@ class _GeofenceEditorScreenState extends ConsumerState<GeofenceEditorScreen> {
           if (_isEdit)
             IconButton(
               tooltip: context.l10n.deleteZone2,
-              onPressed: _saving ? null : _delete,
+              onPressed: _saving || _loadingAssignments ? null : _delete,
               icon: const Icon(Icons.delete_outline_rounded),
             ),
           TextButton(
-            onPressed: _saving ? null : _save,
+            // Saving while the assignment GET is still in flight would race
+            // with the picker and could persist the wrong set.
+            onPressed: _saving || _loadingAssignments ? null : _save,
             child: _saving
                 ? const SizedBox(
                     width: 18,
@@ -446,13 +448,15 @@ class _GeofenceEditorScreenState extends ConsumerState<GeofenceEditorScreen> {
                       style: TextStyle(color: p.textSecondary),
                     ),
                     Slider(
+                      // 50 km upper cap: large depots and intercity sites did
+                      // not fit under the old 5 km limit.
                       value: _radius.clamp(
                         geofenceMinRadiusMeters,
-                        5000,
+                        50000,
                       ),
                       min: geofenceMinRadiusMeters,
-                      max: 5000,
-                      divisions: 99,
+                      max: 50000,
+                      divisions: 199,
                       label: '${_radius.toStringAsFixed(0)} m',
                       onChanged: (v) => setState(() => _radius = v),
                     ),
