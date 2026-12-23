@@ -188,6 +188,11 @@ class _SheikhGoFleetAppState extends ConsumerState<SheikhGoFleetApp> {
       ref.invalidate(unreadNotificationsCountProvider);
       ref.invalidate(dashboardProvider);
     });
+    // Start the SignalR notifications hub for the current session so new
+    // rows show up in the inbox without waiting for FCM to round-trip
+    // through Google. The provider itself watches sessionScopeKey and
+    // disconnects on sign-out.
+    ref.read(notificationsRealtimeProvider);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       PushRegistrationService.instance
