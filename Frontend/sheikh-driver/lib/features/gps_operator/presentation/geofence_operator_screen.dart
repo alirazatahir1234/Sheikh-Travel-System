@@ -149,15 +149,21 @@ class _GeofenceOperatorScreenState
       }
     }
     if (minLat == null) return;
-    unawaited(map.animateCamera(
-      CameraUpdate.newLatLngBounds(
-        LatLngBounds(
-          southwest: LatLng(minLat!, minLng!),
-          northeast: LatLng(maxLat! + 1e-5, maxLng! + 1e-5),
+    try {
+      unawaited(map.animateCamera(
+        CameraUpdate.newLatLngBounds(
+          LatLngBounds(
+            southwest: LatLng(minLat!, minLng!),
+            northeast: LatLng(maxLat! + 1e-5, maxLng! + 1e-5),
+          ),
+          48,
         ),
-        48,
-      ),
-    ));
+      ));
+    } catch (_) {
+      // The controller can be stale across view toggles / disposal; swallow,
+      // the next build or load will re-fit. A thrown animateCamera used to
+      // bubble up as "Something went wrong" over the whole screen.
+    }
   }
 
   @override
@@ -178,8 +184,16 @@ class _GeofenceOperatorScreenState
               tooltip: _view == _ZoneView.list
                   ? context.l10n.mapView
                   : context.l10n.listView,
-              onPressed: () => setState(() => _view =
-                  _view == _ZoneView.list ? _ZoneView.map : _ZoneView.list),
+              onPressed: () => setState(() {
+                // Toggling off the map view unmounts the GoogleMap, which
+                // invalidates any controller it handed us. Drop it so the next
+                // map view starts with a fresh one from onMapCreated.
+                if (_view == _ZoneView.map) {
+                  _map?.dispose();
+                  _map = null;
+                }
+                _view = _view == _ZoneView.list ? _ZoneView.map : _ZoneView.list;
+              }),
               icon: Icon(
                 _view == _ZoneView.list
                     ? Icons.map_outlined

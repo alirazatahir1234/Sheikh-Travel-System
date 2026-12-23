@@ -104,6 +104,9 @@ class FuelApi {
         if (longitude != null) 'longitude': longitude,
       },
     );
+    // 200 with `success: false` happens on validation / auth-scope rejects;
+    // throw instead of silently returning a stale fallback message.
+    ApiResponseParser.ensureSuccess(res.data);
     final data = res.data?['data'] as Map<String, dynamic>? ?? {};
     return data['message'] as String? ?? 'Pump order logged';
   }

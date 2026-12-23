@@ -5,6 +5,7 @@ import '../../../core/constants/app_theme.dart';
 import '../../../core/errors/error_handler.dart';
 import '../../../features/auth/data/auth_repository.dart';
 import '../../../shared/widgets/sg_ui.dart';
+import '../../fleet/domain/fleet_status.dart';
 import '../../fleet/presentation/vehicle_commands_sheet.dart';
 import '../../fleet/presentation/vehicle_detail_screen.dart';
 import '../../../core/time/tenant_time.dart';
@@ -42,6 +43,16 @@ class DeviceHealthScreen extends ConsumerWidget {
         ),
         data: (info) {
           final seen = info.lastSeenAt ?? info.lastUpdate;
+          // SG-04: once the tracker is offline/stale, do not present cached
+          // speed and ignition as current. The raw values are the last ones
+          // Traccar saw and could be days old.
+          final ageMs = seen == null
+              ? double.nan
+              : DateTime.now().difference(seen).inMilliseconds.toDouble();
+          final isStale = !info.gpsOnline ||
+              seen == null ||
+              ageMs.isNaN ||
+              ageMs > offlineStaleMs;
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
@@ -79,12 +90,14 @@ class DeviceHealthScreen extends ConsumerWidget {
                     _row(
                       context,
                       context.l10n.speed,
-                      '${info.speed?.toStringAsFixed(0) ?? '—'} km/h',
+                      isStale
+                          ? '—'
+                          : '${info.speed?.toStringAsFixed(0) ?? '—'} km/h',
                     ),
                     _row(
                       context,
                       context.l10n.ignition,
-                      info.lastIgnition == null
+                      isStale || info.lastIgnition == null
                           ? '—'
                           : (info.lastIgnition!
                               ? context.l10n.onLabel

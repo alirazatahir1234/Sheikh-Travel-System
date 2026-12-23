@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
@@ -185,9 +187,9 @@ class _PulsePainter extends CustomPainter {
 
 /// Resolves map LatLng → overlay Offset inside a [Stack] that wraps [GoogleMap].
 ///
-/// [GoogleMapController.getScreenCoordinate] returns **physical** pixels on
-/// Android/iOS. Flutter layout uses **logical** pixels, so we divide by
-/// [devicePixelRatio] (fallback: view DPR from [stackKey] context).
+/// Only Android's [GoogleMapController.getScreenCoordinate] returns **physical**
+/// pixels; iOS and Web return logical pixels already. Dividing by DPR on iOS
+/// drew the pulse at half scale and off the vehicle marker.
 Future<Offset?> mapLatLngToOverlayOffset({
   required GoogleMapController? map,
   required LatLng? target,
@@ -195,14 +197,18 @@ Future<Offset?> mapLatLngToOverlayOffset({
   double? devicePixelRatio,
 }) async {
   if (map == null || target == null) return null;
+  // Resolve DPR before the await so no BuildContext is held across the gap.
+  final preCtx = stackKey.currentContext;
+  final preDpr = devicePixelRatio ??
+      (preCtx != null ? MediaQuery.maybeDevicePixelRatioOf(preCtx) : null) ??
+      1.0;
+  final safeDpr = preDpr <= 0 ? 1.0 : preDpr;
+  final needsDprDivide = !kIsWeb && Platform.isAndroid;
   try {
-    final ctx = stackKey.currentContext;
-    final dpr = devicePixelRatio ??
-        (ctx != null ? MediaQuery.maybeDevicePixelRatioOf(ctx) : null) ??
-        1.0;
-    final safeDpr = dpr <= 0 ? 1.0 : dpr;
     final coord = await map.getScreenCoordinate(target);
-    // Physical → logical for Stack positioning.
+    if (!needsDprDivide) {
+      return Offset(coord.x.toDouble(), coord.y.toDouble());
+    }
     return Offset(coord.x.toDouble() / safeDpr, coord.y.toDouble() / safeDpr);
   } catch (_) {
     return null;

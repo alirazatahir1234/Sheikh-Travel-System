@@ -146,12 +146,10 @@ class AlertsState {
 
   String? get apiStatus => switch (statusTab) {
         FleetAlertStatusTab.resolved => 'resolved',
-        // Filter on the server. A null status returned resolved and archived
-        // rows too, so with paging a page could be all-resolved and the Active
-        // tab showed "All clear" while open alerts sat on the next page.
-        // 'active' covers open alerts (acknowledgement is tracked separately,
-        // so an acknowledged-but-open alert keeps Status='active').
-        FleetAlertStatusTab.active => 'active',
+        // Server-side status=open resolves to Status IN ('active','acknowledged'),
+        // so acknowledged alerts stay on the Active tab until someone resolves
+        // them. The acknowledgement badge still comes from the row's AcknowledgedAt.
+        FleetAlertStatusTab.active => 'open',
       };
 
   AlertsState copyWith({
