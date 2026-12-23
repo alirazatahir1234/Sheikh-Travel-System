@@ -43,11 +43,12 @@ internal static class GpsAlertAccess
             ["FLEET_MANAGER"] =
             [
                 "speed_exceeded", "overspeed", "road_speed_exceeded", "harsh_braking", "harsh_acceleration",
-                "engine_fault", "fuel_theft", "low_battery",
+                "engine_fault", "fuel_theft", "low_battery", "power_cut",
                 "offline", "gps_offline", "vehicle_offline", "device_offline",
                 "online", "gps_online", "device_online",
                 "maintenance_due", "geofence_enter", "geofence_exit", "idle_vehicle",
-                "ignition_on", "ignition_off", "driver_assigned", "inspection_failed"
+                "ignition_on", "ignition_off", "driver_assigned", "inspection_failed",
+                "sos"
             ],
             ["DRIVER_MANAGER"] =
             [

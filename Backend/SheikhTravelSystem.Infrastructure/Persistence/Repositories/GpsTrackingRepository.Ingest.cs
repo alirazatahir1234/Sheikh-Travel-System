@@ -583,8 +583,21 @@ public sealed partial class GpsTrackingRepository
             return;
         }
 
-        await InsertAlertAsync(connection, null, dto, null, "low_battery",
+        var lowBatteryAlertId = await InsertAlertAsync(connection, null, dto, null, "low_battery",
             $"Low device battery — {dto.BatteryLevel.Value:F0}%", timestamp, cancellationToken);
+
+        await decisionEngine.DispatchIfAllowedAsync(new NotificationDecisionRequest(
+            "low_battery",
+            "Low device battery",
+            $"Vehicle #{dto.VehicleId}: device battery at {dto.BatteryLevel.Value:F0}%.",
+            NotificationType.LowBattery,
+            ReferenceId: lowBatteryAlertId,
+            TenantId: tenantId,
+            SuggestedPriority: 3,
+            RequestedChannels:
+            [
+                NotificationChannels.InApp, NotificationChannels.Browser, NotificationChannels.Push
+            ]), cancellationToken);
     }
 
     private static readonly string[] PowerCutAlarmValues = ["powercut", "poweroff", "powerdisconnect"];
@@ -618,8 +631,21 @@ public sealed partial class GpsTrackingRepository
             return;
         }
 
-        await InsertAlertAsync(connection, null, dto, null, "power_cut",
+        var powerCutAlertId = await InsertAlertAsync(connection, null, dto, null, "power_cut",
             "External power disconnected", timestamp, cancellationToken);
+
+        await decisionEngine.DispatchIfAllowedAsync(new NotificationDecisionRequest(
+            "power_cut",
+            "Power disconnected",
+            $"Vehicle #{dto.VehicleId}: external power disconnected.",
+            NotificationType.PowerCut,
+            ReferenceId: powerCutAlertId,
+            TenantId: tenantId,
+            SuggestedPriority: 4,
+            RequestedChannels:
+            [
+                NotificationChannels.InApp, NotificationChannels.Browser, NotificationChannels.Push
+            ]), cancellationToken);
     }
 
     private static readonly string[] GpsLostAlarmValues = ["gpsantennacut", "gpslost", "nofix", "gpsjamming"];

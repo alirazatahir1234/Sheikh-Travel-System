@@ -176,7 +176,7 @@ public sealed class FleetAnomalyEvaluator(
             if (recent.Any(a => a.AnomalyType == type && (DateTime.UtcNow - a.CreatedAtUtc).TotalMinutes < 15))
                 return;
 
-            await anomalyRepository.InsertAnomalyAsync(new FleetAnomalyInsert(
+            var anomalyEventId = await anomalyRepository.InsertAnomalyAsync(new FleetAnomalyInsert(
                 tenantId,
                 dto.VehicleId,
                 driverId ?? dto.DriverId,
@@ -191,8 +191,10 @@ public sealed class FleetAnomalyEvaluator(
                 "fleet_anomaly",
                 $"Fleet anomaly: {type.Replace('_', ' ')}",
                 NotificationMessage(vehicleLabel, details),
-                NotificationType.Sos,
-                ReferenceId: dto.VehicleId,
+                NotificationType.DrivingAnomaly,
+                // ReferenceId points at the FleetAnomalyEvents row so a mobile
+                // tap deep-links to that anomaly, not the vehicle.
+                ReferenceId: (int)anomalyEventId,
                 TenantId: tenantId,
                 SuggestedPriority: 4,
                 RequestedChannels:

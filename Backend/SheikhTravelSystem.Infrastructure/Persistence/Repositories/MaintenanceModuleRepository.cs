@@ -18,6 +18,7 @@ public sealed class MaintenanceModuleRepository(
     ITenantContext tenantContext,
     ICurrentUserService currentUser,
     IFileStorageService fileStorage,
+    INotificationDecisionEngine decisionEngine,
     ILogger<MaintenanceModuleRepository> logger) : IMaintenanceModuleRepository
 {
 
@@ -614,8 +615,41 @@ public sealed class MaintenanceModuleRepository(
             body.Priority
         }, cancellationToken: cancellationToken));
 
+        // Push notification to the vehicle's currently assigned driver so the
+        // phone shows the schedule the same day it is created, not only when
+        // the hosted service's daily sweep catches it.
+        var assignedUserId = await connection.ExecuteScalarAsync<int?>(new CommandDefinition(
+            """
+            SELECT TOP 1 d.UserId
+            FROM AssignmentHistory ah
+            INNER JOIN Drivers d ON d.Id = ah.DriverId AND d.IsDeleted = 0 AND d.UserId IS NOT NULL
+            WHERE ah.VehicleId = @VehicleId AND ah.Status = N'Active' AND ah.IsDeleted = 0
+              AND ah.TenantId = @TenantId
+            ORDER BY ah.StartDate DESC
+            """,
+            new { body.VehicleId, TenantId = tenantId },
+            cancellationToken: cancellationToken));
+
+        if (assignedUserId is > 0)
+        {
+            await decisionEngine.DispatchIfAllowedAsync(new NotificationDecisionRequest(
+                "maintenance_scheduled",
+                "Maintenance scheduled",
+                $"{body.ServiceTypeName} scheduled for {nextDate:yyyy-MM-dd}.",
+                NotificationType.MaintenanceScheduled,
+                ReferenceId: id,
+                TenantId: tenantId,
+                TargetUserId: assignedUserId.Value,
+                SuggestedPriority: 3,
+                RequestedChannels:
+                [
+                    NotificationChannels.InApp,
+                    NotificationChannels.Push
+                ]), cancellationToken);
+        }
+
         return ApiResponse<int>.SuccessResponse(id);
-    
+
     }
 
     public async Task<ApiResponse<IReadOnlyList<WorkshopDto>>> ListWorkshopsAsync(ListWorkshopsQuery request, CancellationToken cancellationToken = default)

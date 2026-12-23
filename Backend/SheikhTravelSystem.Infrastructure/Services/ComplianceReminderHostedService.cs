@@ -70,7 +70,7 @@ public class ComplianceReminderHostedService(
                 "compliance_reminder",
                 "Driver license expiring",
                 $"{d.Name} license expires on {d.Expiry:yyyy-MM-dd}.",
-                NotificationType.TripDelayed,
+                NotificationType.DriverLicenceExpiring,
                 ReferenceId: d.Id,
                 TenantId: d.TenantId,
                 SuggestedPriority: 3,
@@ -91,7 +91,7 @@ public class ComplianceReminderHostedService(
                 "compliance_reminder",
                 "Vehicle insurance expiring",
                 $"{v.Name} insurance expires on {v.Expiry:yyyy-MM-dd}.",
-                NotificationType.VehicleOffline,
+                NotificationType.VehicleDocumentExpiring,
                 ReferenceId: v.Id,
                 TenantId: v.TenantId,
                 SuggestedPriority: 3,
@@ -114,16 +114,16 @@ public class ComplianceReminderHostedService(
                 "compliance_reminder",
                 "Maintenance due",
                 $"Vehicle #{m.VehicleId} maintenance due on {m.Due:yyyy-MM-dd}.",
-                NotificationType.VehicleOffline,
-                ReferenceId: m.VehicleId,
+                NotificationType.MaintenanceDue,
+                ReferenceId: m.Id,
                 TenantId: m.TenantId,
                 SuggestedPriority: 3,
                 RequestedChannels: [NotificationChannels.InApp, NotificationChannels.Email]), cancellationToken);
         }
 
-        var docExpiring = await connection.QueryAsync<(int VehicleId, string Type, DateTime Expiry, int TenantId)>(
+        var docExpiring = await connection.QueryAsync<(int Id, int VehicleId, string Type, DateTime Expiry, int TenantId)>(
             new CommandDefinition(
-                @"SELECT d.VehicleId, d.DocumentType, d.ExpiryDate, v.TenantId
+                @"SELECT d.Id, d.VehicleId, d.DocumentType, d.ExpiryDate, v.TenantId
                   FROM VehicleDocuments d
                   INNER JOIN Vehicles v ON v.Id = d.VehicleId
                   WHERE d.IsDeleted = 0 AND d.ExpiryDate IS NOT NULL AND d.ExpiryDate <= @Threshold
@@ -137,8 +137,8 @@ public class ComplianceReminderHostedService(
                 "compliance_reminder",
                 "Vehicle document expiring",
                 $"{doc.Type} for vehicle #{doc.VehicleId} expires on {doc.Expiry:yyyy-MM-dd}.",
-                NotificationType.VehicleOffline,
-                ReferenceId: doc.VehicleId,
+                NotificationType.VehicleDocumentExpiring,
+                ReferenceId: doc.Id,
                 TenantId: doc.TenantId,
                 SuggestedPriority: 3,
                 RequestedChannels: [NotificationChannels.InApp, NotificationChannels.Email]), cancellationToken);
@@ -178,7 +178,7 @@ public class ComplianceReminderHostedService(
                 "vehicle_document_expiry",
                 $"{item.DocType} expiring",
                 $"{item.VehicleName}: {item.DocType} expires on {item.Expiry:yyyy-MM-dd}.",
-                NotificationType.VehicleOffline,
+                NotificationType.VehicleDocumentExpiring,
                 ReferenceId: item.UserId,
                 TenantId: item.TenantId,
                 TargetUserId: item.UserId,

@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using SheikhTravelSystem.Application.Common.Interfaces;
 using SheikhTravelSystem.Application.Common.Interfaces.Repositories;
 using SheikhTravelSystem.Application.Features.MaintenanceModule;
+using SheikhTravelSystem.Application.Features.Notifications;
 using SheikhTravelSystem.Domain.Enums;
 
 namespace SheikhTravelSystem.Infrastructure.Services;
@@ -53,7 +54,7 @@ public class PredictiveMaintenanceDriverNotifyHostedService(
         using var scope = serviceProvider.CreateScope();
         var dbFactory = scope.ServiceProvider.GetRequiredService<IDbConnectionFactory>();
         var maintenanceRepo = scope.ServiceProvider.GetRequiredService<IMaintenanceModuleRepository>();
-        var notifications = scope.ServiceProvider.GetRequiredService<INotificationService>();
+        var decisionEngine = scope.ServiceProvider.GetRequiredService<INotificationDecisionEngine>();
         var tenantContext = scope.ServiceProvider.GetRequiredService<ITenantContext>();
 
         using var connection = dbFactory.CreateConnection();
@@ -96,18 +97,22 @@ public class PredictiveMaintenanceDriverNotifyHostedService(
                 if (exists > 0)
                     continue;
 
-                await notifications.CreateAndDispatchAsync(new NotificationCreateOptions(
-                    UserId: driverUserId.Value,
-                    TenantId: tenantId,
-                    Title: alert.Title,
-                    Message: alert.Message,
-                    Type: NotificationType.TripUpdated,
+                // Route through the decision engine so per-channel Push + InApp
+                // fan-out goes the same way as every other reminder.
+                await decisionEngine.DispatchIfAllowedAsync(new NotificationDecisionRequest(
+                    "predictive_maintenance",
+                    alert.Title,
+                    alert.Message,
+                    NotificationType.MaintenanceDue,
                     ReferenceId: alert.VehicleId,
-                    Priority: alert.Severity == "Critical" ? 1 : 2,
-                    Module: "maintenance",
-                    TemplateKey: dedupeKey,
-                    SendNow: true,
-                    Channels: ["InApp", "Push"]), cancellationToken);
+                    TenantId: tenantId,
+                    TargetUserId: driverUserId.Value,
+                    SuggestedPriority: alert.Severity == "Critical" ? 4 : 3,
+                    RequestedChannels:
+                    [
+                        NotificationChannels.InApp,
+                        NotificationChannels.Push
+                    ]), cancellationToken);
             }
         }
     }
