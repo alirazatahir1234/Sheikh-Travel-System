@@ -40,6 +40,35 @@ class FleetApi {
         .toList();
   }
 
+  /// Paginates /gps/live so a fleet over `pageSize` isn't silently truncated
+  /// to the first page (a 600-vehicle company would otherwise lose 100 rows
+  /// on every refetch). Bounded by `maxPages` so a runaway server does not
+  /// stall the live map.
+  Future<List<GpsPosition>> getAllLivePositions({int pageSize = 500}) async {
+    final all = <GpsPosition>[];
+    var page = 1;
+    const maxPages = 10;
+    while (page <= maxPages) {
+      final res = await _dio.get<Map<String, dynamic>>(
+        ApiEndpoints.gpsLive,
+        queryParameters: {'page': page, 'pageSize': pageSize},
+      );
+      final batch = ApiResponseParser.pagedItems(res.data)
+          .map(GpsPosition.fromJson)
+          .toList();
+      all.addAll(batch);
+      final total = ApiResponseParser.pagedTotalCount(
+        res.data,
+        fallback: all.length,
+      );
+      if (batch.isEmpty || all.length >= total || batch.length < pageSize) {
+        break;
+      }
+      page++;
+    }
+    return all;
+  }
+
   /// Prefer this for owner/staff live map — GPS.View only, data-scoped, no Vehicle.View.
   Future<List<FleetVehicleLocation>> getLiveFleet() async {
     final res = await _dio.get<Map<String, dynamic>>(ApiEndpoints.gpsLiveFleet);
