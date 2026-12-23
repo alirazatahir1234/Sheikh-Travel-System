@@ -509,6 +509,16 @@ abstract final class FleetNavConfig {
       isVisible: _driverWorkflow,
     ),
     MoreMenuEntry(
+      // EV & charging: the Electric Fleet video shows the driver seeing
+      // charging stations in the app. With the dashboard Quick Actions
+      // layout off (the default for staff/driver), the screen had no
+      // menu entry anywhere — the video promise was unreachable.
+      label: 'EV & charging',
+      icon: Icons.ev_station_outlined,
+      route: '/ev-charging',
+      isVisible: _driverWorkflow,
+    ),
+    MoreMenuEntry(
       label: 'AI Assistant',
       icon: Icons.auto_awesome_outlined,
       route: '/ai',

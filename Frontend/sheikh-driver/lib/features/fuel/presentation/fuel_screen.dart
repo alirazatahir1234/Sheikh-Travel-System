@@ -271,8 +271,13 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
     final historyAsync = ref.watch(fuelHistoryProvider);
     final fuel = ref.watch(fuelNotifierProvider);
 
-    ref.listen<FuelSubmitState>(fuelNotifierProvider, (_, next) {
-      if (next.success && mounted) {
+    ref.listen<FuelSubmitState>(fuelNotifierProvider, (prev, next) {
+      // Fire ONLY on the false→true edge: the pump-order path also flips
+      // `success` to true (same provider), which used to re-show "Fuel
+      // receipt uploaded" and wipe the receipt form (including the photo
+      // the driver had just taken for a different receipt).
+      final becameSuccess = (prev?.success ?? false) == false && next.success;
+      if (becameSuccess && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(next.queuedOffline
@@ -284,7 +289,9 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
         );
         _resetForm();
       }
-      if (next.error != null && mounted) {
+      final becameError =
+          (prev?.error) != next.error && next.error != null;
+      if (becameError && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
               content: Text(next.error!), backgroundColor: AppColors.error),
