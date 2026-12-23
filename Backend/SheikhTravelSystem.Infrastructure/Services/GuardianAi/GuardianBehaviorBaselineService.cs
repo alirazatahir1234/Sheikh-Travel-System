@@ -57,10 +57,10 @@ public sealed class GuardianBehaviorBaselineService(
         var sinceUtc = DateTime.UtcNow.AddDays(-Math.Clamp(lookbackDays, 7, 90));
         var rawPoints = (await conn.QueryAsync<(double Latitude, double Longitude, decimal Speed, DateTime Timestamp)>(
             new CommandDefinition("""
-                SELECT TOP 5000 Latitude, Longitude, Speed, Timestamp
+                SELECT TOP 5000 Latitude, Longitude, Speed, RecordedAt AS Timestamp
                 FROM dbo.GpsPositions
-                WHERE VehicleId = @VehicleId AND Timestamp >= @SinceUtc
-                ORDER BY Timestamp ASC;
+                WHERE VehicleId = @VehicleId AND RecordedAt >= @SinceUtc
+                ORDER BY RecordedAt ASC;
                 """, new { VehicleId = vehicleId, SinceUtc = sinceUtc }, cancellationToken: ct))).ToList();
 
         var zone = await timeZones.GetTenantTimeZoneAsync(tenantId, ct);

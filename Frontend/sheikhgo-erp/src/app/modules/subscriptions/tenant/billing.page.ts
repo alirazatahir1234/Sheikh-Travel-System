@@ -156,7 +156,7 @@ export class BillingSubscriptionPage implements OnInit {
         this.askBusy.set(false);
         this.ask.set(null);
         this.toast.success(message);
-        this.store.refresh().subscribe();
+        this.store.notifyChanged();
         this.load();
       },
       error: err => { this.askBusy.set(false); this.askError.set(subscriptionErrorMessage(err, 'The request could not be sent.')); }
@@ -169,7 +169,7 @@ export class BillingSubscriptionPage implements OnInit {
       next: () => {
         this.working.set(false);
         this.toast.success('Your subscription continues.');
-        this.store.refresh().subscribe();
+        this.store.notifyChanged();
         this.load();
       },
       error: err => { this.working.set(false); this.toast.error(subscriptionErrorMessage(err, 'The cancellation could not be undone.')); }

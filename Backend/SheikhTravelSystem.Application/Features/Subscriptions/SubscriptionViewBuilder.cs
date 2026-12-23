@@ -93,9 +93,26 @@ public static class SubscriptionViewBuilder
             .OrderByDescending(a => a.Amount)
             .ToList();
 
-    public static SubscriptionKpisDto Kpis(
-        IReadOnlyList<SubscriptionState> states, DateTimeOffset utcNow, LifecycleRunInfo? lastRun)
+    /// <summary>Per-currency totals of reporting figures, rounded once on the total (MRR, ARR).</summary>
+    private static IReadOnlyList<CurrencyAmountDto> ReportingByCurrency(IEnumerable<(string Currency, decimal Amount)> amounts)
+        => ByCurrency(amounts)
+            .Select(a => a with { Amount = SubscriptionPricing.ReportingTotal(a.Amount) })
+            .ToList();
+
+    /// <summary>The first day of this month in Pakistan time, and that moment in UTC: the "this month" of revenue cards.</summary>
+    public static (DateOnly MonthStart, DateTime MonthStartUtc) RevenueMonth(DateTimeOffset utcNow)
     {
+        var today = SubscriptionClock.Today(utcNow, SubscriptionClock.DefaultTimeZoneId);
+        var monthStart = new DateOnly(today.Year, today.Month, 1);
+        var local = monthStart.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified);
+        return (monthStart, TimeZoneInfo.ConvertTimeToUtc(local, SubscriptionClock.Zone(SubscriptionClock.DefaultTimeZoneId)));
+    }
+
+    public static SubscriptionKpisDto Kpis(
+        IReadOnlyList<SubscriptionState> states, DateTimeOffset utcNow, LifecycleRunInfo? lastRun,
+        IReadOnlyList<CollectedTotal>? collected = null)
+    {
+        var recurring = states.Where(s => s.Status.CountsTowardsMrr()).ToList();
         int Count(SubscriptionStatus status) => states.Count(s => s.Status == status);
 
         var expiredRetention = states
@@ -126,7 +143,8 @@ public static class SubscriptionViewBuilder
             ExpiredRetentionDaysLeft: expiredRetention < 0 ? null : expiredRetention,
             PastDueOutstanding: ByCurrency(states.Where(s => s.Status == PastDue).Select(s => (s.CurrencyCode, s.Outstanding))),
             RestrictedOutstanding: ByCurrency(states.Where(s => s.Status == Restricted).Select(s => (s.CurrencyCode, s.Outstanding))),
-            Mrr: ByCurrency(states.Where(s => s.Status.CountsTowardsMrr()).Select(s => (s.CurrencyCode, s.MonthlyRecurring))),
+            // Added unrounded and rounded once: ten companies at 17,000 a year = 14,166.67, not 14,166.70.
+            Mrr: ReportingByCurrency(recurring.Select(s => (s.CurrencyCode, SubscriptionPricing.MonthlyShare(s.RecurringAmount, s.Cycle)))),
             Outstanding: ByCurrency(states.Select(s => (s.CurrencyCode, s.Outstanding))),
             TenantsWithOutstanding: states.Count(s => s.Outstanding > 0),
             SuspendingWithin7Days: states.Count(s =>
@@ -134,7 +152,12 @@ public static class SubscriptionViewBuilder
                 && s.Timeline(s.Today(utcNow)).SuspendsOn is { } on && on.DayNumber - s.Today(utcNow).DayNumber <= 7),
             OverLimit: states.Count(s => s.UnitsInUse > s.LicensedUnits),
             LastLifecycleRunUtc: lastRunAt,
-            LifecycleRunOverdue: lastRunAt is null || utcNow.UtcDateTime - lastRunAt.Value > LifecycleRunOverdueAfter);
+            LifecycleRunOverdue: lastRunAt is null || utcNow.UtcDateTime - lastRunAt.Value > LifecycleRunOverdueAfter)
+        {
+            Arr = ReportingByCurrency(recurring.Select(s => (s.CurrencyCode, SubscriptionPricing.YearlyShare(s.RecurringAmount, s.Cycle)))),
+            CollectedThisMonth = ByCurrency((collected ?? []).Select(c => (c.CurrencyCode, c.ThisMonth))),
+            CollectedAllTime = ByCurrency((collected ?? []).Select(c => (c.CurrencyCode, c.AllTime)))
+        };
     }
 
     public static IReadOnlyList<NeedsActionItemDto> NeedsAction(
@@ -337,6 +360,29 @@ public static class SubscriptionViewBuilder
                 l.Used is { } u && EntitlementResolver.IsOverLimit(u, l.Limit));
         }).ToList();
 
+    /// <summary>
+    /// Paid / nothing due when nothing is owed; otherwise Overdue once the oldest unpaid due date has passed,
+    /// PartiallyPaid when the oldest open invoice has had a payment, else Due.
+    /// </summary>
+    public static string PaymentStatus(
+        SubscriptionState s, DateOnly today, int? oldestOpenInvoiceId, IReadOnlyList<SubscriptionPaymentDto> payments)
+    {
+        var completed = payments.Where(p => p.Status == "Completed").ToList();
+        if (s.Outstanding <= 0)
+            return completed.Count > 0 ? SubscriptionPaymentStatus.Paid : SubscriptionPaymentStatus.NothingDue;
+        if (s.OldestUnpaidDueOn is { } due && due < today)
+            return SubscriptionPaymentStatus.Overdue;
+        return oldestOpenInvoiceId is { } open && completed.Any(p => p.InvoiceId == open)
+            ? SubscriptionPaymentStatus.PartiallyPaid
+            : SubscriptionPaymentStatus.Due;
+    }
+
+    /// <summary>Completed payments in the subscription's currency, all time.</summary>
+    public static decimal PaidToDate(SubscriptionState s, IReadOnlyList<SubscriptionPaymentDto> payments)
+        => payments
+            .Where(p => p.Status == "Completed" && string.Equals(p.CurrencyCode, s.CurrencyCode, StringComparison.OrdinalIgnoreCase))
+            .Sum(p => p.Amount);
+
     public static SubscriptionDatesDto Dates(SubscriptionState s, DateOnly today)
     {
         var timeline = s.Timeline(today);
@@ -346,7 +392,11 @@ public static class SubscriptionViewBuilder
             s.OldestUnpaidDueOn, timeline.GraceEndsOn, timeline.ReadOnlyFrom, timeline.SuspendsOn,
             timeline.IngestStopsOn, timeline.TerminationEligibleOn, timeline.NextInvoiceOn,
             nextStart, nextStart is { } start ? BillingCycleText.PeriodEnd(start, s.PendingCycle ?? s.Cycle) : null,
-            s.GraceExtendedUntil, s.StatusChangedOn);
+            s.GraceExtendedUntil, s.StatusChangedOn)
+        {
+            ExpiresOn = s.Status == Trial ? s.TrialEndsOn : s.CurrentPeriodEnd,
+            RenewsOn = SubscriptionDecisions.Renews(s) ? s.CurrentPeriodEnd.AddDays(1) : null
+        };
     }
 
     public static PlanSummaryDto Plan(SubscriptionState s) => new(
@@ -614,7 +664,10 @@ public static class SubscriptionViewBuilder
 
         if (draft.CurrencyCode != published.CurrencyCode)
             changes.Add($"Currency {published.CurrencyCode} → {draft.CurrencyCode}");
-        Number("Price", published.UnitPriceMonthly, draft.UnitPriceMonthly, " / vehicle");
+        var per = draft.PricingModel == SubscriptionPlanVersionSeed.PricingFlat ? " / company" : " / vehicle";
+        Number("Price", published.UnitPriceMonthly, draft.UnitPriceMonthly, per + " / month");
+        if (draft.OfferYearly || published.OfferYearly)
+            Number("Yearly price", published.YearlyUnitPrice, draft.YearlyUnitPrice, per + " / year");
         Number("Minimum vehicles", published.MinUnits, draft.MinUnits);
         Number("Quarterly discount %", published.QuarterlyDiscountPct, draft.QuarterlyDiscountPct);
         Number("Yearly discount %", published.YearlyDiscountPct, draft.YearlyDiscountPct);

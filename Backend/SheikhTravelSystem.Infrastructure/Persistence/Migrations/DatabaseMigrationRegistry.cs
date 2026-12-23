@@ -236,6 +236,11 @@ public static class DatabaseMigrationRegistry
             M("AuthSessionRefreshGraceMigration", AuthSessionRefreshGraceMigration.ApplyAsync),
             // Same idempotent body, run again so databases that already applied the first version get the grace-window column.
             M("AuthSessionRefreshGraceWindowMigration", AuthSessionRefreshGraceMigration.ApplyAsync),
+            M("TenantCompanyRecordMigration", TenantCompanyRecordMigration.ApplyAsync),
+            M("SubscriptionAnnualPriceMigration", SubscriptionAnnualPriceMigration.ApplyAsync),
+            M("VehicleOdometerTrackingMigration", VehicleOdometerTrackingMigration.ApplyAsync),
+            M("GpsTrackerSimAlertSystemMigration", GpsTrackerSimAlertSystemMigration.ApplyAsync),
+            M("TrackerBatteryReportIntervalMigration", TrackerBatteryReportIntervalMigration.ApplyAsync),
             // After every schema migration: closes assignments left open twice / on deleted vehicles (fleet-v2 QA).
             M("FleetAssignmentRepairMigration", FleetAssignmentRepairMigration.ApplyAsync),
         ];

@@ -437,28 +437,21 @@ public class GetTenantByIdQueryHandler(
                 await platformRepository.GetLegacyModuleKeysAsync(request.Id, cancellationToken)).ToList();
 
         var adminInfo = await platformRepository.GetTenantAdminInfoAsync(request.Id, cancellationToken);
-        var detail = row with { ModuleCodes = moduleCodes, AdminInfo = adminInfo };
+        // The record holds the notes of platform staff. The endpoint is platform-only already; this
+        // keeps them out even if the query is ever sent from somewhere a company can reach.
+        var record = platformScope.HasPermission(PlatformPermissions.TenantsView)
+            ? await platformRepository.GetTenantCompanyRecordAsync(request.Id, cancellationToken)
+            : new SheikhTravelSystem.Application.Features.Tenants.TenantCompanyRecord();
+        var detail = row with
+        {
+            ModuleCodes = moduleCodes,
+            AdminInfo = adminInfo,
+            LegalName = record.LegalName,
+            TradeLicenseNumber = record.TradeLicenseNumber,
+            CompanyPhone = record.CompanyPhone,
+            InternalNotes = record.InternalNotes
+        };
         return ApiResponse<TenantDetailDto>.SuccessResponse(detail);
-    }
-}
-
-public class ResetTenantAdminPasswordCommandHandler(
-    IPlatformRepository platformRepository,
-    IPlatformScope platformScope,
-    IPasswordHasher passwordHasher) : IRequestHandler<ResetTenantAdminPasswordCommand, ApiResponse<bool>>
-{
-    public async Task<ApiResponse<bool>> Handle(ResetTenantAdminPasswordCommand request, CancellationToken cancellationToken)
-    {
-        platformScope.EnsureTenantAccess(request.TenantId);
-
-        if (string.IsNullOrWhiteSpace(request.NewPassword) || request.NewPassword.Length < 8)
-            return ApiResponse<bool>.FailResponse("Password must be at least 8 characters.");
-
-        var hash = passwordHasher.Hash(request.NewPassword);
-        var rows = await platformRepository.ResetTenantAdminPasswordAsync(request.TenantId, hash, cancellationToken);
-        return rows > 0
-            ? ApiResponse<bool>.SuccessResponse(true)
-            : ApiResponse<bool>.FailResponse("Admin user not found for this tenant.");
     }
 }
 
@@ -503,12 +496,12 @@ public class UpdateTenantCommandHandler(
 
         // The plan, the licensed units and the limits belong to the subscription (plan version
         // + overrides) and are changed on Subscriptions, with a reason. This screen keeps the
-        // company's name and whether it is switched on; a module list is turned into overrides.
+        // company's name; a module list is turned into overrides. Switching the company off or on
+        // is SetTenantActiveCommand (reason required, audited in the same transaction).
         await platformRepository.UpdateTenantAsync(
             request.Id,
             request.Name.Trim(),
             request.SubscriptionPlan,
-            request.IsActive,
             null, null, null, null, null,
             null,
             cancellationToken);
@@ -895,15 +888,9 @@ public class UpdateTenantSecuritySettingsCommandHandler(
         platformScope.EnsureTenantAccess(request.TenantId);
         var p = request.Payload;
 
-        var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-        {
-            [SecurityPolicyKeys.ComplianceMfaRequired] = p.IsMfaRequired ? "true" : "false",
-            [SecurityPolicyKeys.PasswordMaxAgeDays] = (p.PasswordExpiryDays ?? 0).ToString(),
-            [SecurityPolicyKeys.SessionIdleTimeoutMinutes] = (p.SessionTimeoutMinutes ?? 30).ToString(),
-            [SecurityPolicyKeys.ComplianceGdprLogging] = p.IsGdprEnabled ? "true" : "false",
-            [SecurityPolicyKeys.AuditLevel] = p.IsAuditLoggingEnabled ? "Always" : "Disabled",
-            [SecurityPolicyKeys.ComplianceVatEnabled] = p.IsVatEnabled ? "true" : "false"
-        };
+        var values = TenantSecurityPolicyValues.From(
+            p.IsMfaRequired, p.PasswordExpiryDays, p.SessionTimeoutMinutes,
+            p.IsGdprEnabled, p.IsAuditLoggingEnabled, p.IsVatEnabled);
 
         try
         {

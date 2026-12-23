@@ -1,0 +1,131 @@
+@0 str | top title  (title=کلائنٹ خود دیکھے، گاڑی کہاں ہے | Shareable Client Tracking Links — SheikhGo Nexus (Urdu))
+کلائنٹ خود دیکھے، گاڑی کہاں ہے | Shareable Client Tracking Links — SheikhGo Nexus (Urdu)
+@1 tpl | top desc  (title=کلائنٹ خود دیکھے، گاڑی کہاں ہے | Shareable Client Tracking Links — SheikhGo Nexus (Urdu))
+سامان راستے میں ہے اور کلائنٹ بار بار فون کر رہا ہے — گاڑی کہاں پہنچی؟ کب تک آئے گی؟
+
+اس ویڈیو میں دیکھیے کہ SheikhGo Nexus کے کلائنٹ ٹریکنگ لنک کیسے کام کرتے ہیں:
+• ERP سے ہر ٹرپ کا ٹریکنگ لنک بنائیے اور کلائنٹ کو بھیج دیجیے
+• کلائنٹ کو نہ ایپ انسٹال کرنی ہے، نہ لاگ ان کرنا ہے
+• موبائل کے لیے بنا صفحہ — گاڑی کی آخری معلوم لوکیشن، ڈرائیور اور پہنچنے کا متوقع وقت
+• محفوظ ٹوکن اور مقررہ وقت پر خود ختم ہونے والے لنک
+• جب چاہیں لنک منسوخ کیجیے یا نیا بنائیے
+
+SheikhGo Nexus is a fleet management and GPS tracking platform. This Urdu walkthrough covers shareable client tracking links: tokenized public tracking pages generated in the ERP, no login or app install for the customer, a mobile-friendly page with ETA, driver and last known position, link expiry, and revoke / regenerate.
+@2 str | hook chapter  (title=THE HOOK)
+گاڑی کہاں پہنچی؟
+@3 str | hook line0
+آپ کا سامان، راستے میں ہے۔
+@4 str | hook line1
+اور کلائنٹ، بار بار فون کر رہا ہے۔
+@5 str | hook line2
+گاڑی کہاں پہنچی؟ کب تک آئے گی؟
+@6 str | hook line3
+ہر بار یہی سوال۔ اور ہر بار، وہی جواب۔
+@7 str | hook html
+<div class="ur x2 sh">سامان <span class="g">راستے میں</span> ہے</div>
+@8 str | hook html
+<div class="ur x2 sh">کلائنٹ<br><span class="amb">بار بار فون</span> کر رہا ہے</div>
+@9 str | hook html
+<div class="ur x2 sh">گاڑی کہاں پہنچی؟<br><span class="amb">کب تک آئے گی؟</span></div>
+@10 str | hook html
+<div class="ur x2 sh">ہر بار یہی سوال<br><span class="g">ہر بار وہی جواب</span></div>
+@11 str | intro line0
+پیش ہے، شیخ گو نیکسس۔
+@12 str | intro line1
+فلیٹ مینجمنٹ اور جی پی ایس ٹریکنگ کا ایک مکمل پلیٹ فارم۔
+@13 str | intro line2
+جس میں کلائنٹ، اپنی ڈیلیوری خود دیکھ سکتا ہے۔
+@14 str | intro ur  (topicEn=Client Tracking Links)
+فلیٹ مینجمنٹ اور جی پی ایس ٹریکنگ کا مکمل پلیٹ فارم
+@15 str | intro topicUr  (topicEn=Client Tracking Links)
+کلائنٹ کے لیے لائیو ٹریکنگ لنک
+@16 str | share chapter  (title=GENERATE & SHARE THE LINK)
+Share a link — لنک بنائیے، بھیج دیجیے
+@17 str | share line0
+ہر ٹرپ کے لیے، ایک ٹریکنگ لنک بنایا جا سکتا ہے۔
+@18 str | share line1
+آپ ای آر پی سے لنک بنائیے، اور کلائنٹ کو بھیج دیجیے۔
+@19 str | share line2
+کلائنٹ کو، نہ ایپ انسٹال کرنی ہے، نہ لاگ ان کرنا ہے۔
+@20 str | share ur  (kicker=Share a link)
+لنک بنائیے، بھیج دیجیے
+@21 str | share ur  (icon=route)
+ہر ٹرپ کا اپنا لنک
+@22 str | share ur  (icon=msg)
+کلائنٹ کو بھیجیے
+@23 str | share ur  (icon=phone)
+ایپ کی ضرورت نہیں
+@24 str | share ur  (icon=lock)
+لاگ ان کی ضرورت نہیں
+@25 str | page chapter  (title=WHAT THE CLIENT SEES)
+Tracking page — کلائنٹ کیا دیکھتا ہے
+@26 str | page line0
+لنک کھولتے ہی، کلائنٹ کو گاڑی نقشے پر نظر آتی ہے۔
+@27 str | page line1
+ساتھ ہی، ڈرائیور کا نام، اور پہنچنے کا متوقع وقت۔
+@28 str | page line2
+یہ صفحہ موبائل کے لیے بنا ہے۔ کسی بھی فون پر کھل جاتا ہے۔
+@29 seg | page overlay html: >
+کلائنٹ خود دیکھے
+@30 str | control chapter  (title=EXPIRY & REVOKE)
+Expiry & revoke — کنٹرول آپ کے پاس
+@31 str | control line0
+ہر لنک، محفوظ ٹوکن سے بنتا ہے۔
+@32 str | control line1
+اور مقررہ وقت پر، خود ختم ہو جاتا ہے۔
+@33 str | control line2
+ٹرپ بدل جائے، تو آپ لنک منسوخ کر کے، نیا بنا سکتے ہیں۔
+@34 str | control line3
+یعنی کنٹرول، ہمیشہ آپ کے پاس۔
+@35 str | control ur  (kicker=You stay in control)
+کنٹرول، آپ کے پاس
+@36 str | control ur  (icon=lock)
+محفوظ ٹوکن
+@37 str | control ur  (icon=clock)
+مقررہ وقت پر ختم
+@38 str | control ur  (icon=x)
+جب چاہیں منسوخ
+@39 str | control ur  (icon=check)
+نیا لنک بنائیے
+@40 str | value chapter  (title=FINAL VALUE PROPOSITION)
+Why SheikhGo Nexus — خلاصہ
+@41 str | value line0
+ایک لنک۔ نہ ایپ، نہ لاگ ان۔
+@42 str | value line1
+گاڑی کی لوکیشن، ڈرائیور، اور پہنچنے کا وقت، کلائنٹ کے سامنے۔
+@43 str | value line2
+فون کالز کم۔ اور کلائنٹ کا اعتماد زیادہ۔
+@44 str | value line3
+کیونکہ باخبر کلائنٹ ہی، مطمئن کلائنٹ ہے۔
+@45 str | value ur  (icon=msg, en=One Link)
+ایک لنک
+@46 str | value ur  (icon=phone, en=No App, No Login)
+نہ ایپ، نہ لاگ ان
+@47 str | value ur  (icon=pin, en=Last Known Position)
+گاڑی کی لوکیشن
+@48 str | value ur  (icon=clock, en=ETA & Driver)
+ڈرائیور اور وقت
+@49 str | value ur  (icon=lock, en=Expiry & Revoke)
+کنٹرول آپ کے پاس
+@50 str | value ur  (icon=phone, en=Fewer calls)
+فون کالز کم
+@51 str | value ur  (icon=star, en=More trust)
+اعتماد زیادہ
+@52 str | value closeUr  (kicker=Why SheikhGo Nexus, title=Customers follow shipments live)
+باخبر کلائنٹ ہی، <span class="g">مطمئن کلائنٹ</span> ہے
+@53 str | outro chapter  (title=CINEMATIC CLOSING)
+Book a demo — ڈیمو بک کیجیے
+@54 str | outro line0
+ایک لنک۔ لائیو ٹریکنگ۔ مطمئن کلائنٹ۔
+@55 str | outro line1
+آج ہی اپنا ڈیمو بک کیجیے۔
+@56 str | outro line2
+شیخ گو ڈاٹ کام۔
+@57 str | outro line3
+شیخ گو ٹیکنالوجیز۔ اسمارٹر فلیٹ، اسٹرونگر بزنس۔
+@58 str | outro ur
+ایک لنک
+@59 str | outro ur
+لائیو ٹریکنگ
+@60 str | outro ur
+مطمئن کلائنٹ

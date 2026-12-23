@@ -7,6 +7,9 @@ export const TRACKER_CATALOG: readonly { key: string; label: string; vendor: str
   { key: 'teltonika_fmb140', label: 'Teltonika FMB140', vendor: 'Teltonika' },
   { key: 'teltonika_fmb001', label: 'Teltonika FMB001', vendor: 'Teltonika' },
   { key: 'teltonika_fmc001', label: 'Teltonika FMC001', vendor: 'Teltonika' },
+  { key: 'jimi_vg03', label: 'Jimi VG03', vendor: 'Jimi IoT' },
+  { key: 'jimi_ev26r', label: 'Jimi EV26R', vendor: 'Jimi IoT' },
+  { key: 'jimi_gt06', label: 'Jimi GT06', vendor: 'Jimi IoT' },
   { key: 'concox_gt06n', label: 'Concox GT06N', vendor: 'Concox' },
   { key: 'queclink_gv75', label: 'Queclink GV75', vendor: 'Queclink' },
 ];

@@ -1,0 +1,125 @@
+@0
+Off Route? Know Right Away | Route Deviation & Driving Anomaly Detection — SheikhGo Nexus
+@1
+Your vehicle has left on its trip. The route is set, the destination is set — but is the vehicle really on that route?
+
+In this video, see how SheikhGo Nexus spots unusual driving from live GPS:
+• Off-route — a vehicle on an active trip strays far from the pickup-to-destination route
+• Sudden speed drop — a sharp fall from highway speed, a possible sign of an accident
+• Night and unfamiliar area — driving at night in a place where the vehicle has not stopped recently
+• Instant notifications
+• A review list for admins — look at each event and mark it as reviewed
+
+SheikhGo Nexus is a fleet management and GPS tracking platform. This English walkthrough covers driving anomaly detection: rule-based checks on each GPS position that flag off-route trips, sudden speed drops and night driving in unfamiliar areas, with instant notifications and an admin review queue.
+@2
+Is the vehicle still on its route?
+@3
+Your vehicle has left on its trip.
+@4
+The route is set. The destination is set too.
+@5
+But is the vehicle really on that route?
+@6
+And if it is not, who is going to tell you?
+@7
+<div class="ur x2 sh">Your vehicle is <span class="g">on a trip</span></div>
+@8
+<div class="ur x2 sh">The route is set<br><span class="g">so is the destination</span></div>
+@9
+<div class="ur x2 sh">Is the vehicle really<br><span class="amb">on that route?</span></div>
+@10
+<div class="ur x2 sh">And if not,<br><span class="amb">who will tell you?</span></div>
+@11
+Introducing SheikhGo Nexus.
+@12
+A complete platform for fleet management and GPS tracking.
+@13
+One that spots unusual driving on its own, from live GPS.
+@14
+The complete fleet management and GPS tracking platform
+@15
+Unusual driving, flagged instantly
+@16
+Off-route
+@17
+Every trip has a route. From pickup to destination.
+@18
+But what if the vehicle strays far from that route?
+@19
+The system recognises it and raises an off-route alert.
+@20
+And you are notified right away.
+@21
+Off the route? You'll know
+@22
+Speed drop & night driving
+@23
+If a vehicle moving at highway speed suddenly slows right down,
+@24
+it could be a sign of an accident.
+@25
+And if a vehicle is driving at night in an area
+@26
+where it has not stopped recently, that is flagged too.
+@27
+An eye on unusual movement
+@28
+Review queue
+@29
+All events are in front of you, in a single list.
+@30
+With the type, the vehicle, the driver and the time.
+@31
+The admin looks at each event and marks it as reviewed.
+@32
+So nothing unusual slips past you.
+@33
+Every event, in one list
+@34
+Event type
+@35
+Vehicle and driver
+@36
+Time
+@37
+Marked as reviewed
+@38
+Why SheikhGo Nexus
+@39
+Leaving the route, a sudden drop in speed, or an unfamiliar area at night:
+@40
+SheikhGo Nexus checks these rules on every GPS position.
+@41
+It notifies you instantly, and keeps every event for review.
+@42
+Because what you can see, you can control.
+@43
+Leaving the route
+@44
+A sharp fall in speed
+@45
+Driving at night, somewhere new
+@46
+Notified right away
+@47
+A list to review
+@48
+@49
+@50
+What you can see, <span class="g">you can control</span>
+@51
+Book a demo
+@52
+Every move in view. Safer trips. Full control.
+@53
+Book your demo today.
+@54
+Visit sheikhgo.com.
+@55
+SheikhGo Technologies. Smarter fleet, stronger business.
+@56
+Every move in view
+@57
+Safer trips
+@58
+Full control

@@ -1,0 +1,127 @@
+@0 str | top title  (title=گاڑی راستے سے ہٹی؟ فوراً پتا چلے | Route Deviation & Driving Anomaly Detection — SheikhGo Nexus (Urdu))
+گاڑی راستے سے ہٹی؟ فوراً پتا چلے | Route Deviation & Driving Anomaly Detection — SheikhGo Nexus (Urdu)
+@1 tpl | top desc  (title=گاڑی راستے سے ہٹی؟ فوراً پتا چلے | Route Deviation & Driving Anomaly Detection — SheikhGo Nexus (Urdu))
+آپ کی گاڑی ٹرپ پر نکل چکی ہے۔ راستہ طے ہے، منزل طے ہے — لیکن کیا گاڑی واقعی اسی راستے پر ہے؟
+
+اس ویڈیو میں دیکھیے کہ SheikhGo Nexus لائیو GPS سے غیر معمولی ڈرائیونگ کیسے پہچانتا ہے:
+• آف روٹ — ایکٹو ٹرپ پر گاڑی، پک اپ سے منزل کے راستے سے بہت دور نکل جائے
+• اچانک رفتار گرنا — ہائی وے کی رفتار سے تیز کمی، ممکنہ حادثے کا اشارہ
+• رات اور انجان علاقہ — رات کے وقت ایسی جگہ سفر جہاں گاڑی حال میں نہیں رکی
+• فوری اطلاع
+• ایڈمن کے لیے ریویو کی فہرست — ہر واقعہ دیکھ کر ریویو شدہ نشان زد کیجیے
+
+SheikhGo Nexus is a fleet management and GPS tracking platform. This Urdu walkthrough covers driving anomaly detection: rule-based checks on each GPS position that flag off-route trips, sudden speed drops and night driving in unfamiliar areas, with instant notifications and an admin review queue.
+@2 str | hook chapter  (title=THE HOOK)
+کیا گاڑی اسی راستے پر ہے؟
+@3 str | hook line0
+آپ کی گاڑی، ٹرپ پر نکل چکی ہے۔
+@4 str | hook line1
+راستہ طے ہے۔ منزل بھی طے ہے۔
+@5 str | hook line2
+لیکن کیا گاڑی واقعی، اسی راستے پر ہے؟
+@6 str | hook line3
+اور اگر نہیں، تو آپ کو کون بتائے گا؟
+@7 str | hook html
+<div class="ur x2 sh">گاڑی <span class="g">ٹرپ پر</span> نکل چکی ہے</div>
+@8 str | hook html
+<div class="ur x2 sh">راستہ طے ہے<br><span class="g">منزل بھی طے ہے</span></div>
+@9 str | hook html
+<div class="ur x2 sh">کیا گاڑی واقعی<br><span class="amb">اسی راستے پر ہے؟</span></div>
+@10 str | hook html
+<div class="ur x2 sh">اگر نہیں، تو<br><span class="amb">آپ کو کون بتائے گا؟</span></div>
+@11 str | intro line0
+پیش ہے، شیخ گو نیکسس۔
+@12 str | intro line1
+فلیٹ مینجمنٹ اور جی پی ایس ٹریکنگ کا ایک مکمل پلیٹ فارم۔
+@13 str | intro line2
+جو لائیو جی پی ایس سے، غیر معمولی ڈرائیونگ خود پہچانتا ہے۔
+@14 str | intro ur  (topicEn=Driving Anomaly Detection)
+فلیٹ مینجمنٹ اور جی پی ایس ٹریکنگ کا مکمل پلیٹ فارم
+@15 str | intro topicUr  (topicEn=Driving Anomaly Detection)
+غیر معمولی ڈرائیونگ کی فوری نشاندہی
+@16 str | offroute chapter  (title=OFF-ROUTE ON AN ACTIVE TRIP)
+Off-route — راستے سے ہٹنا
+@17 str | offroute line0
+ہر ٹرپ کا ایک راستہ ہوتا ہے۔ پک اپ سے منزل تک۔
+@18 str | offroute line1
+لیکن اگر گاڑی، اس راستے سے بہت دور نکل جائے؟
+@19 str | offroute line2
+سسٹم اسے پہچان کر، آف روٹ الرٹ بنا دیتا ہے۔
+@20 str | offroute line3
+اور آپ کو، فوراً اطلاع مل جاتی ہے۔
+@21 seg | offroute overlay html: >
+راستے سے ہٹے، تو خبر
+@22 str | patterns chapter  (title=SPEED DROP & NIGHT DRIVING)
+Speed drop & night — رفتار اور رات
+@23 str | patterns line0
+ہائی وے کی رفتار سے چلتی گاڑی، اچانک بہت آہستہ ہو جائے،
+@24 str | patterns line1
+تو یہ کسی حادثے کا اشارہ ہو سکتا ہے۔
+@25 str | patterns line2
+اور اگر گاڑی رات کے وقت، ایسے علاقے میں چل رہی ہو،
+@26 str | patterns line3
+جہاں وہ حال میں کبھی نہیں رکی، تو یہ بھی سامنے آ جاتا ہے۔
+@27 seg | patterns overlay html: >
+غیر معمولی حرکت پر نظر
+@28 str | review chapter  (title=ADMIN REVIEW QUEUE)
+Review queue — ہر واقعہ ایک فہرست میں
+@29 str | review line0
+تمام واقعات، ایک ہی فہرست میں آپ کے سامنے۔
+@30 str | review line1
+قسم، گاڑی، ڈرائیور، اور وقت کے ساتھ۔
+@31 str | review line2
+ایڈمن ہر واقعہ دیکھ کر، اسے ریویو شدہ نشان زد کر دیتا ہے۔
+@32 str | review line3
+یوں کوئی غیر معمولی بات، نظر سے نہیں بچتی۔
+@33 str | review ur  (kicker=Review queue)
+ہر واقعہ، ایک فہرست میں
+@34 str | review ur  (icon=route)
+واقعے کی قسم
+@35 str | review ur  (icon=truck)
+گاڑی اور ڈرائیور
+@36 str | review ur  (icon=clock)
+وقت
+@37 str | review ur  (icon=check)
+ریویو شدہ
+@38 str | value chapter  (title=FINAL VALUE PROPOSITION)
+Why SheikhGo Nexus — خلاصہ
+@39 str | value line0
+راستے سے ہٹنا، اچانک رفتار گرنا، یا رات کو انجان علاقہ،
+@40 str | value line1
+شیخ گو نیکسس، ہر جی پی ایس پوزیشن پر یہ اصول چیک کرتا ہے۔
+@41 str | value line2
+فوری اطلاع دیتا ہے، اور ہر واقعہ ریویو کے لیے محفوظ رکھتا ہے۔
+@42 str | value line3
+کیونکہ جو نظر میں ہے، وہی قابو میں ہے۔
+@43 str | value ur  (icon=route, en=Off-route)
+راستے سے ہٹنا
+@44 str | value ur  (icon=brake, en=Sudden Speed Drop)
+اچانک رفتار گرنا
+@45 str | value ur  (icon=clock, en=Night & Unknown Area)
+رات اور انجان علاقہ
+@46 str | value ur  (icon=bell, en=Instant Notifications)
+فوری اطلاع
+@47 str | value ur  (icon=eye, en=Admin Review Queue)
+ریویو کی فہرست
+@48 str | value ur  (icon=gear, en=Rule-based)
+واضح اصول
+@49 str | value ur  (icon=signal, en=Live GPS)
+لائیو جی پی ایس
+@50 str | value closeUr  (kicker=Why SheikhGo Nexus, title=Unusual driving, surfaced from live GPS)
+جو نظر میں ہے، <span class="g">وہی قابو میں</span> ہے
+@51 str | outro chapter  (title=CINEMATIC CLOSING)
+Book a demo — ڈیمو بک کیجیے
+@52 str | outro line0
+ہر حرکت پر نظر۔ محفوظ سفر۔ مکمل کنٹرول۔
+@53 str | outro line1
+آج ہی اپنا ڈیمو بک کیجیے۔
+@54 str | outro line2
+شیخ گو ڈاٹ کام۔
+@55 str | outro line3
+شیخ گو ٹیکنالوجیز۔ اسمارٹر فلیٹ، اسٹرونگر بزنس۔
+@56 str | outro ur
+ہر حرکت پر نظر
+@57 str | outro ur
+محفوظ سفر
+@58 str | outro ur
+مکمل کنٹرول

@@ -51,6 +51,32 @@ public class ProvisionTenantCommandValidatorTests
         result.IsValid.Should().BeFalse();
     }
 
+    [Fact]
+    public void Validate_NoPassword_ShouldFail_WhenTheAdministratorIsNotInvited()
+    {
+        var result = _validator.Validate(ValidCommand() with { AdminPassword = "" });
+
+        result.IsValid.Should().BeFalse();
+        result.Errors.Should().Contain(e => e.PropertyName == nameof(ProvisionTenantCommand.AdminPassword));
+    }
+
+    [Fact]
+    public void Validate_NoPassword_ShouldPass_WhenTheAdministratorIsInvited()
+    {
+        var result = _validator.Validate(ValidCommand() with { AdminPassword = "", SendAdminInvitation = true });
+
+        result.IsValid.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Validate_PasswordTogetherWithInvitation_ShouldFail()
+    {
+        var result = _validator.Validate(ValidCommand() with { SendAdminInvitation = true });
+
+        result.IsValid.Should().BeFalse();
+        result.Errors.Should().Contain(e => e.PropertyName == nameof(ProvisionTenantCommand.AdminPassword));
+    }
+
     [Theory]
     [InlineData("Yearly")]
     [InlineData("monthly")]

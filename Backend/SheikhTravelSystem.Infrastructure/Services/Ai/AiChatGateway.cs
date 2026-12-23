@@ -99,6 +99,7 @@ public sealed class AiChatGateway(
         string? model = config.ModelName;
         AiPendingActionDto? pendingAction = null;
         IReadOnlyList<string> turnSuggestions = DefaultSuggestions;
+        AiTokenUsageDto? tokenUsage = null;
 
         if (isConfirm)
         {
@@ -212,6 +213,7 @@ public sealed class AiChatGateway(
                         mode = mcpTurn.Mode;
                         usedLlm = true;
                         model = mcpTurn.Model;
+                        tokenUsage = new AiTokenUsageDto(mcpTurn.PromptTokens, mcpTurn.CompletionTokens, mcpTurn.Tokens);
                         if (mcpTurn.SuggestedPrompts is { Count: > 0 })
                             turnSuggestions = mcpTurn.SuggestedPrompts;
                         await aiManagement.RecordUsageAsync(
@@ -228,6 +230,7 @@ public sealed class AiChatGateway(
                         mode = plain.Mode;
                         usedLlm = plain.UsedLlm;
                         model = plain.Model ?? model;
+                        tokenUsage = plain.TokenUsage;
                     }
                 }
                 else
@@ -239,6 +242,7 @@ public sealed class AiChatGateway(
                     mode = plain.Mode;
                     usedLlm = plain.UsedLlm;
                     model = plain.Model ?? model;
+                    tokenUsage = plain.TokenUsage;
                 }
             }
             else if (provider is not null && pendingPreviews.Count > 0)
@@ -309,7 +313,8 @@ public sealed class AiChatGateway(
             turnSuggestions,
             tools,
             pendingAction,
-            CorrelationId: executionAmbient.CorrelationId);
+            CorrelationId: executionAmbient.CorrelationId,
+            TokenUsage: tokenUsage ?? new AiTokenUsageDto(0, 0, 0));
     }
 
     public async Task<AiPendingActionDto?> GetPendingActionAsync(
@@ -581,7 +586,7 @@ public sealed class AiChatGateway(
         return sb.ToString();
     }
 
-    private async Task<(string Answer, string Mode, bool UsedLlm, string? Model)> CallPlainLlmAsync(
+    private async Task<(string Answer, string Mode, bool UsedLlm, string? Model, AiTokenUsageDto? TokenUsage)> CallPlainLlmAsync(
         IAiProvider provider,
         int tenantId,
         int userId,
@@ -600,12 +605,13 @@ public sealed class AiChatGateway(
         if (result.Success)
         {
             tools.Add("llm_chat");
+            var totalTokens = result.PromptTokens + result.CompletionTokens;
             await aiManagement.RecordUsageAsync(
                 tenantId, "chat", result.Provider,
-                result.PromptTokens + result.CompletionTokens,
+                totalTokens,
                 costUsd: 0,
                 cancellationToken);
-            return (result.Content, "llm", true, result.Model);
+            return (result.Content, "llm", true, result.Model, new AiTokenUsageDto(result.PromptTokens, result.CompletionTokens, totalTokens));
         }
 
         logger.LogInformation("LLM unavailable ({Error}); falling back to tool summaries", result.Error);
@@ -617,13 +623,14 @@ public sealed class AiChatGateway(
                 + $"\n\n_(LLM offline: {result.Error})_",
                 "tools_only",
                 false,
+                null,
                 null);
         }
 
         var fallback = await ruleCopilot.AskAsync(tenantId, userId, llmMessages.LastOrDefault(m => m.Role == "user")?.Content ?? "", cancellationToken);
         tools.AddRange(fallback.ToolsUsed);
         tools.Add("llm_fallback");
-        return ($"{fallback.Answer}\n\n_(LLM note: {result.Error})_", "rules_fallback", false, null);
+        return ($"{fallback.Answer}\n\n_(LLM note: {result.Error})_", "rules_fallback", false, null, null);
     }
 
     private static string ResolveProviderBase(string? provider, string? endpoint)

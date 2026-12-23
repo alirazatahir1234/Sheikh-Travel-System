@@ -1,0 +1,378 @@
+using System.Globalization;
+
+namespace SheikhTravelSystem.Application.Features.GpsTracking.SimAlerts;
+
+public sealed record CompiledTrackerSimCommand(
+    string Purpose,
+    string EventType,
+    string TraccarCommandType,
+    string Payload,
+    string Description);
+
+public sealed record TrackerGeofenceSpec(
+    string Name,
+    double CenterLatitude,
+    double CenterLongitude,
+    int RadiusMeters);
+
+/// <summary>
+/// Compiles direct Tracker-SIM provisioning commands (authorized customer numbers + battery-saving upload intervals +
+/// per-event alarm modes + optional device-side circular geofence + test location SMS) across Jimi/Concox GT06
+/// (JM-VG03, VL103M, VL802, GT06N), Teltonika FMB/FMC, Queclink @Track, and Sinotrack H02 protocols.
+/// </summary>
+public static class TrackerSimCommandCompiler
+{
+    public const int DefaultIgnitionOnIntervalSeconds = 10;
+    public const int DefaultIgnitionOffIntervalSeconds = 1800;
+    public const int DefaultSleepDelayMinutes = 5;
+
+    public static IReadOnlyList<CompiledTrackerSimCommand> CompileProvisioningPlan(
+        string? catalogKey,
+        string protocolFamily,
+        bool supportsDirectSms,
+        bool supportsDirectVoiceCall,
+        bool supportsPerEventToggle,
+        bool supportsDeviceGeofence,
+        int maxAuthorizedNumbers,
+        IReadOnlyList<string> authorizedPhones,
+        IReadOnlyList<SimNotificationRuleDto> rules,
+        IReadOnlyList<TrackerGeofenceSpec>? deviceGeofences = null,
+        int ignitionOnIntervalSeconds = DefaultIgnitionOnIntervalSeconds,
+        int ignitionOffIntervalSeconds = DefaultIgnitionOffIntervalSeconds)
+    {
+        var accOnSec = Math.Clamp(ignitionOnIntervalSeconds, 5, 3600);
+        var accOffSec = Math.Clamp(ignitionOffIntervalSeconds, 60, 86400);
+
+        var phones = authorizedPhones
+            .Select(SimAlertEventCatalog.NormalizeCustomerPhone)
+            .Where(p => !string.IsNullOrWhiteSpace(p))
+            .Select(p => p!)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(Math.Clamp(maxAuthorizedNumbers, 1, 5))
+            .ToList();
+
+        if (!supportsDirectSms && !supportsDirectVoiceCall)
+            return [];
+
+        return protocolFamily.Trim().ToLowerInvariant() switch
+        {
+            "teltonika" => CompileTeltonika(phones, rules, supportsDirectSms, supportsDirectVoiceCall, accOnSec, accOffSec),
+            "queclink" => CompileQueclink(phones, rules, supportsDirectSms, supportsDirectVoiceCall, accOnSec, accOffSec),
+            "sinotrackh02" => CompileSinotrackH02(phones, accOnSec, accOffSec),
+            _ => CompileJimiGt06(
+                catalogKey,
+                phones,
+                rules,
+                supportsDirectSms,
+                supportsDirectVoiceCall,
+                supportsPerEventToggle,
+                supportsDeviceGeofence,
+                deviceGeofences,
+                accOnSec,
+                accOffSec)
+        };
+    }
+
+    public static CompiledTrackerSimCommand CompileTestSmsTrigger(string? catalogKey, string protocolFamily)
+    {
+        var family = (protocolFamily ?? "JimiGt06").Trim().ToLowerInvariant();
+        if (family == "teltonika")
+            return new("TestSimSms", "test_sms", "custom", "getgps", "Triggers Teltonika unit to reply with live GPS coordinates from its SIM.");
+        if (family == "queclink")
+            return new("TestSimSms", "test_sms", "custom", "AT+GTRTO=gl300,1,,,,,,FFFF$", "Requests immediate position SMS/report from Queclink SIM.");
+
+        var isVg03 = string.Equals(catalogKey, "jimi_vg03", StringComparison.OrdinalIgnoreCase);
+        var payload = isVg03 ? "URL#" : "WHERE#";
+        return new("TestSimSms", "test_sms", "custom", payload, $"Commands Jimi/GT06 tracker ({payload}) to reply with a Google Maps location SMS from its installed SIM.");
+    }
+
+    private static IReadOnlyList<CompiledTrackerSimCommand> CompileJimiGt06(
+        string? catalogKey,
+        IReadOnlyList<string> phones,
+        IReadOnlyList<SimNotificationRuleDto> rules,
+        bool supportsSms,
+        bool supportsVoice,
+        bool supportsPerEvent,
+        bool supportsDeviceGeofence,
+        IReadOnlyList<TrackerGeofenceSpec>? geofences,
+        int accOnSec,
+        int accOffSec)
+    {
+        var cmds = new List<CompiledTrackerSimCommand>();
+
+        if (phones.Count > 0)
+        {
+            var s1 = phones.ElementAtOrDefault(0) ?? "";
+            var s2 = phones.ElementAtOrDefault(1) ?? "";
+            var s3 = phones.ElementAtOrDefault(2) ?? "";
+            cmds.Add(new(
+                "AuthorizeNumbers",
+                "contacts",
+                "custom",
+                $"SOS,A,{s1},{s2},{s3}#",
+                $"Programs up to 3 authorized customer SIM numbers ({string.Join(", ", phones)}) into tracker SOS slots 1–3."));
+
+            cmds.Add(new(
+                "SetCenterNumber",
+                "contacts",
+                "custom",
+                $"CENTER,A,{s1}#",
+                $"Sets primary vehicle owner number ({s1}) as master CENTER number."));
+        }
+
+        // Battery-saving reporting intervals & GPS sleep mode when Ignition is OFF.
+        cmds.Add(new(
+            "ConfigureReportInterval",
+            "power_saving",
+            "custom",
+            $"TIMER,{accOnSec},{accOffSec}#",
+            $"Sets GPS upload interval to {accOnSec}s when Ignition ON and {accOffSec}s ({accOffSec / 60} min) when Ignition OFF to save battery."));
+
+        cmds.Add(new(
+            "ConfigureSleepMode",
+            "power_saving",
+            "custom",
+            $"SENDS,{DefaultSleepDelayMinutes}#",
+            $"Enables GPS sleep mode {DefaultSleepDelayMinutes} minutes after Ignition OFF to prevent battery drain."));
+
+        if (!supportsPerEvent)
+            return cmds;
+
+        int ModeFor(SimNotificationRuleDto? r)
+        {
+            if (r is null || !r.IsEnabled)
+                return -1;
+
+            var wantSms = supportsSms && r.TrackerSimSmsEnabled;
+            var wantCall = supportsVoice && r.AutoCallMode is "TrackerSim" or "TrackerThenServerFallback";
+
+            if (wantSms && wantCall) return 2; // 2 = GPRS + SMS + Call
+            if (wantSms) return 1;             // 1 = GPRS + SMS
+            if (wantCall) return 3;            // 3 = GPRS + Call
+            return 0;                          // 0 = GPRS only
+        }
+
+        var ruleMap = rules.ToDictionary(r => r.EventType, StringComparer.OrdinalIgnoreCase);
+
+        // 1. Ignition ON / OFF (ACCALM)
+        var ignOn = ruleMap.GetValueOrDefault("ignition_on");
+        var ignOff = ruleMap.GetValueOrDefault("ignition_off");
+        var ignMode = Math.Max(ModeFor(ignOn), ModeFor(ignOff));
+        cmds.Add(ignMode > 0
+            ? new("ConfigureAlarm", "ignition_on", "custom", $"ACCALM,ON,{ignMode}#", $"Enables direct tracker SIM alert on Ignition ON/OFF (mode {ignMode}).")
+            : new("ConfigureAlarm", "ignition_on", "custom", "ACCALM,OFF#", "Keeps Ignition reporting on GPRS without direct tracker SIM SMS."));
+
+        // 2. Collision / Severe Impact (SENALM)
+        var colMode = ModeFor(ruleMap.GetValueOrDefault("collision"));
+        cmds.Add(colMode > 0
+            ? new("ConfigureAlarm", "collision", "custom", $"SENALM,ON,{colMode}#", $"Enables G-sensor collision/impact SIM alert (mode {colMode}).")
+            : new("ConfigureAlarm", "collision", "custom", "SENALM,OFF#", "Disables direct SIM SMS on G-sensor vibration/impact."));
+
+        // 3. Overspeed (SPEED,ON,10,{kmh},{mode}#)
+        var speedRule = ruleMap.GetValueOrDefault("speed_exceeded");
+        var speedMode = ModeFor(speedRule);
+        var limitKmh = Math.Clamp(speedRule?.SpeedThresholdKmh ?? 100, 30, 220);
+        cmds.Add(speedMode > 0
+            ? new("ConfigureAlarm", "speed_exceeded", "custom", $"SPEED,ON,10,{limitKmh},{speedMode}#", $"Enables Overspeed > {limitKmh} km/h (10s sustain) direct SIM alert (mode {speedMode}).")
+            : new("ConfigureAlarm", "speed_exceeded", "custom", "SPEED,OFF#", "Disables device-side overspeed SIM SMS (server-side overspeed stays active)."));
+
+        // 4. Power Disconnect (POWERALM)
+        var pwrMode = ModeFor(ruleMap.GetValueOrDefault("power_cut"));
+        cmds.Add(pwrMode > 0
+            ? new("ConfigureAlarm", "power_cut", "custom", $"POWERALM,ON,{pwrMode}#", $"Enables external power-cut direct SIM SMS/Call (mode {pwrMode}).")
+            : new("ConfigureAlarm", "power_cut", "custom", "POWERALM,OFF#", "Disables direct SIM SMS on external power cut."));
+
+        // 5. Device Tamper (DISALM)
+        var tamperMode = ModeFor(ruleMap.GetValueOrDefault("device_tamper"));
+        cmds.Add(tamperMode > 0
+            ? new("ConfigureAlarm", "device_tamper", "custom", $"DISALM,ON,{tamperMode}#", $"Enables light/removal tamper direct SIM alert (mode {tamperMode}).")
+            : new("ConfigureAlarm", "device_tamper", "custom", "DISALM,OFF#", "Disables direct SIM SMS on tamper sensor."));
+
+        // 6. Low Battery (BATALM)
+        var batMode = ModeFor(ruleMap.GetValueOrDefault("low_battery"));
+        cmds.Add(batMode > 0
+            ? new("ConfigureAlarm", "low_battery", "custom", $"BATALM,ON,{batMode}#", $"Enables backup battery low direct SIM SMS (mode {batMode}).")
+            : new("ConfigureAlarm", "low_battery", "custom", "BATALM,OFF#", "Disables direct SIM SMS on low backup battery."));
+
+        // 7. Unexpected Vehicle Movement / Towing (MOVING,ON,200,{mode}#)
+        var movMode = ModeFor(ruleMap.GetValueOrDefault("vehicle_movement"));
+        cmds.Add(movMode > 0
+            ? new("ConfigureAlarm", "vehicle_movement", "custom", $"MOVING,ON,200,{movMode}#", $"Enables parked movement/towing (>200m) direct SIM alert (mode {movMode}).")
+            : new("ConfigureAlarm", "vehicle_movement", "custom", "MOVING,OFF#", "Disables device-side parked movement SIM SMS."));
+
+        // 8. Harsh Driving (Jimi VG03 / VL103M / VL802 extended harsh driving alarm)
+        var isJimi4G = string.Equals(catalogKey, "jimi_vg03", StringComparison.OrdinalIgnoreCase)
+                       || string.Equals(catalogKey, "jimi_vl103m", StringComparison.OrdinalIgnoreCase)
+                       || string.Equals(catalogKey, "jimi_vl802", StringComparison.OrdinalIgnoreCase);
+        if (isJimi4G)
+        {
+            var harshMode = new[]
+            {
+                ModeFor(ruleMap.GetValueOrDefault("harsh_cornering")),
+                ModeFor(ruleMap.GetValueOrDefault("harsh_braking")),
+                ModeFor(ruleMap.GetValueOrDefault("harsh_acceleration"))
+            }.Max();
+
+            if (harshMode > 0)
+            {
+                cmds.Add(new("ConfigureAlarm", "harsh_cornering", "custom", $"HARSHALM,ON,{harshMode}#",
+                    $"Enables Jimi harsh cornering/braking/acceleration direct SIM alert (mode {harshMode})."));
+            }
+        }
+
+        // 9. Optional Device-Side Geofence (Option B / Hybrid)
+        var geoEnter = ruleMap.GetValueOrDefault("geofence_enter");
+        var geoExit = ruleMap.GetValueOrDefault("geofence_exit");
+        var usesDeviceGeo = supportsDeviceGeofence && (
+            geoEnter?.GeofenceEvaluationMode is "DeviceSide" or "HybridBoth"
+            || geoExit?.GeofenceEvaluationMode is "DeviceSide" or "HybridBoth");
+
+        if (usesDeviceGeo && geofences is { Count: > 0 })
+        {
+            var g = geofences[0];
+            var geoMode = Math.Max(Math.Max(ModeFor(geoEnter), ModeFor(geoExit)), 1);
+            var direction = (geoEnter?.IsEnabled == true && geoExit?.IsEnabled == true)
+                ? "INOUT"
+                : geoExit?.IsEnabled == true ? "OUT" : "IN";
+            var radiusHundredMeters = Math.Clamp((int)Math.Round(g.RadiusMeters / 100.0), 1, 99);
+            var lat = g.CenterLatitude.ToString("0.000000", CultureInfo.InvariantCulture);
+            var lng = g.CenterLongitude.ToString("0.000000", CultureInfo.InvariantCulture);
+
+            cmds.Add(new(
+                "ConfigureDeviceGeofence",
+                "geofence_exit",
+                "custom",
+                $"FENCE,ON,0,{lat},{lng},{radiusHundredMeters},{direction},{geoMode}#",
+                $"Programs circular geofence '{g.Name}' ({radiusHundredMeters * 100}m, {direction}) directly into tracker firmware."));
+        }
+
+        return cmds;
+    }
+
+    private static IReadOnlyList<CompiledTrackerSimCommand> CompileTeltonika(
+        IReadOnlyList<string> phones,
+        IReadOnlyList<SimNotificationRuleDto> rules,
+        bool supportsSms,
+        bool supportsVoice,
+        int accOnSec,
+        int accOffSec)
+    {
+        var cmds = new List<CompiledTrackerSimCommand>();
+        if (phones.Count > 0)
+        {
+            var pairs = phones.Select((p, idx) => $"{7000 + idx}:{p}");
+            cmds.Add(new(
+                "AuthorizeNumbers",
+                "contacts",
+                "custom",
+                $"setparam {string.Join(";", pairs)}",
+                "Programs Teltonika GSM Predefined Numbers list (params 7000..7004) for direct SIM SMS & Call events."));
+        }
+
+        cmds.Add(new(
+            "ConfigureReportInterval",
+            "power_saving",
+            "custom",
+            $"setparam 10000:{accOnSec};10004:{accOnSec};10050:{accOffSec};10054:{accOffSec};102:2",
+            $"Configures Teltonika Ignition ON ({accOnSec}s), Ignition OFF ({accOffSec}s / {accOffSec / 60} min), and Deep Sleep (102:2) to save battery."));
+
+        if (supportsSms || supportsVoice)
+        {
+            var overspeed = rules.FirstOrDefault(r => string.Equals(r.EventType, "speed_exceeded", StringComparison.OrdinalIgnoreCase));
+            var speedLimit = Math.Clamp(overspeed?.SpeedThresholdKmh ?? 100, 30, 220);
+            cmds.Add(new(
+                "ConfigureAlarm",
+                "all",
+                "custom",
+                $"setparam 11100:2;11104:{speedLimit};11400:2;11300:2",
+                $"Configures Teltonika Crash (11400), Overspeed {speedLimit} km/h (11100), and Towing/Unplug SIM SMS triggers."));
+        }
+
+        return cmds;
+    }
+
+    private static IReadOnlyList<CompiledTrackerSimCommand> CompileQueclink(
+        IReadOnlyList<string> phones,
+        IReadOnlyList<SimNotificationRuleDto> rules,
+        bool supportsSms,
+        bool supportsVoice,
+        int accOnSec,
+        int accOffSec)
+    {
+        var cmds = new List<CompiledTrackerSimCommand>();
+        if (phones.Count > 0 && (supportsSms || supportsVoice))
+        {
+            var p1 = phones.ElementAtOrDefault(0) ?? "";
+            var p2 = phones.ElementAtOrDefault(1) ?? "";
+            var p3 = phones.ElementAtOrDefault(2) ?? "";
+            var actionMask = supportsSms && supportsVoice ? 3 : (supportsSms ? 1 : 2);
+            cmds.Add(new(
+                "AuthorizeNumbers",
+                "contacts",
+                "custom",
+                $"AT+GTDIS=gv300,{actionMask},{p1},{p2},{p3},,,FFFF$",
+                "Configures Queclink @Track direct SIM SMS / Voice Call phonebook."));
+
+            var speedRule = rules.FirstOrDefault(r => string.Equals(r.EventType, "speed_exceeded", StringComparison.OrdinalIgnoreCase));
+            if (speedRule is { IsEnabled: true, TrackerSimSmsEnabled: true })
+            {
+                var speed = Math.Clamp(speedRule.SpeedThresholdKmh ?? 100, 30, 220);
+                cmds.Add(new(
+                    "ConfigureAlarm",
+                    "speed_exceeded",
+                    "custom",
+                    $"AT+GTSPD=gv300,1,0,{speed},10,300,0,0,0,0,,,,,,,,,,,,FFFF$",
+                    $"Configures Queclink device-side overspeed threshold at {speed} km/h."));
+            }
+        }
+
+        cmds.Add(new(
+            "ConfigureReportInterval",
+            "power_saving",
+            "custom",
+            $"AT+GTFRI=gv300,1,1,,,0000,0000,{accOnSec},{accOnSec},{accOffSec},{accOffSec},1F,1000,1000,0,5,50,1,100,,,,FFFF$",
+            $"Configures Queclink active ({accOnSec}s) and idle/parked ({accOffSec}s / {accOffSec / 60} min) reporting intervals."));
+
+        return cmds;
+    }
+
+    private static IReadOnlyList<CompiledTrackerSimCommand> CompileSinotrackH02(
+        IReadOnlyList<string> phones,
+        int accOnSec,
+        int accOffSec)
+    {
+        var cmds = new List<CompiledTrackerSimCommand>();
+        for (var i = 0; i < Math.Min(phones.Count, 3); i++)
+        {
+            cmds.Add(new(
+                "AuthorizeNumbers",
+                "contacts",
+                "custom",
+                $"{phones[i].TrimStart('+')}0000 {i + 1}",
+                $"Authorizes VIP phone #{i + 1} ({phones[i]}) on Sinotrack H02 SIM."));
+        }
+
+        cmds.Add(new(
+            "ConfigureReportInterval",
+            "power_saving",
+            "custom",
+            $"8050000 {accOnSec}",
+            $"Sets Sinotrack H02 Ignition ON / moving upload interval to {accOnSec}s."));
+
+        cmds.Add(new(
+            "ConfigureReportInterval",
+            "power_saving",
+            "custom",
+            $"8090000 {accOffSec}",
+            $"Sets Sinotrack H02 Ignition OFF / parked upload interval to {accOffSec}s ({accOffSec / 60} min)."));
+
+        cmds.Add(new(
+            "ConfigureSleepMode",
+            "power_saving",
+            "custom",
+            $"SLEEP0000 {DefaultSleepDelayMinutes}",
+            $"Enables Sinotrack H02 sleep mode after {DefaultSleepDelayMinutes} minutes stationary."));
+
+        return cmds;
+    }
+}

@@ -5,6 +5,7 @@ import {
   ElementRef,
   EventEmitter,
   Input,
+  NgZone,
   OnChanges,
   OnInit,
   Output,
@@ -29,6 +30,7 @@ import {
   AiGuidedTask,
   AiPendingAction,
   AiPlatformService,
+  AiTokenUsage,
   AiTurnOptions
 } from '../../../core/services/ai-platform.service';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
@@ -80,6 +82,8 @@ export interface AiDockBubble {
   /** The question a failed answer was for, so Retry can ask it again. */
   question?: string;
   reported?: boolean;
+  /** LLM token consumption for this request (prompt, completion, total). */
+  tokenUsage?: AiTokenUsage | null;
 }
 
 /** Permission that shows the technical trace ("Checked live positions · 1.2 s") and the answer mode. */
@@ -96,9 +100,10 @@ interface SpeechRecognitionLike {
   continuous: boolean;
   onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
   onend: (() => void) | null;
-  onerror: (() => void) | null;
+  onerror: ((e: { error?: string; message?: string }) => void) | null;
   start(): void;
   stop(): void;
+  abort?(): void;
 }
 
 /**
@@ -119,6 +124,7 @@ export class AiDockComponent implements OnInit, OnChanges {
   private readonly router = inject(Router);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly ngZone = inject(NgZone);
   private readonly auth = inject(AuthService);
   private readonly tenantContext = inject(TenantContextService);
 
@@ -152,10 +158,17 @@ export class AiDockComponent implements OnInit, OnChanges {
   language: AiAnswerLanguage = 'en';
   accessDenied: string | null = null;
   listening = false;
+  private startingMic = false;
   readonly speechSupported = typeof window !== 'undefined'
     && !!((window as unknown as Record<string, unknown>)['SpeechRecognition']
       || (window as unknown as Record<string, unknown>)['webkitSpeechRecognition']);
   private recognition: SpeechRecognitionLike | null = null;
+  /** Token consumption for the most recent request and cumulative totals for this chat session. */
+  lastRequestTokens: AiTokenUsage | null = null;
+  sessionTotalTokens = 0;
+  sessionPromptTokens = 0;
+  sessionCompletionTokens = 0;
+  sessionRequestCount = 0;
   /** Page the user was on when the dock opened (the workspace itself is not a useful context). */
   private lastErpPage = 'Dashboard';
   /** Vehicle selected on that page (`?vehicleId=`), so "gaari kahan hai" means that vehicle. */
@@ -186,6 +199,7 @@ export class AiDockComponent implements OnInit, OnChanges {
       this.newChat();
       this.toast.info('Company changed — started a new SheikhGo AI chat.');
     });
+    this.destroyRef.onDestroy(() => this.stopRecognition(true));
     if (this.sessionId) this.loadSession(this.sessionId);
     // Don't summon the mobile keyboard as soon as the dock opens; it can cover the
     // composer and conflict with the browser's speech-recognition screen.
@@ -395,7 +409,8 @@ export class AiDockComponent implements OnInit, OnChanges {
           toolsUsed: res.toolsUsed,
           elapsedMs: performance.now() - started,
           mode: res.mode,
-          outcome: ok ? 'done' : 'failed'
+          outcome: ok ? 'done' : 'failed',
+          tokenUsage: res.tokenUsage
         });
         if (ok) this.toast.success('Done. The change is in the audit trail.');
       },
@@ -459,40 +474,114 @@ export class AiDockComponent implements OnInit, OnChanges {
     this.pendingFiles = this.pendingFiles.filter((_, idx) => idx !== i);
   }
 
-  toggleMic(): void {
-    if (!this.speechSupported) return;
+  async toggleMic(): Promise<void> {
+    if (!this.speechSupported || this.startingMic) return;
     if (this.listening) {
-      this.recognition?.stop();
+      this.stopRecognition(false);
       return;
     }
+
+    if (typeof window !== 'undefined' && !window.isSecureContext) {
+      this.toast.error('Voice input requires HTTPS (or localhost). Open SheikhGo over HTTPS to use the microphone.');
+      return;
+    }
+
+    this.startingMic = true;
+    try {
+      const micOk = await this.ensureMicrophonePermission();
+      if (!micOk) return;
+      const preferredLang = this.language === 'en' ? 'en-US' : 'ur-PK';
+      this.startSpeechRecognition(preferredLang, true);
+    } finally {
+      this.startingMic = false;
+    }
+  }
+
+  private async ensureMicrophonePermission(): Promise<boolean> {
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      return true;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      // Permission is now granted and mic hardware is available; release the stream before SpeechRecognition starts.
+      stream.getTracks().forEach(t => t.stop());
+      return true;
+    } catch (err: unknown) {
+      const name = (err as { name?: string })?.name ?? '';
+      if (name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'SecurityError') {
+        this.toast.error('Microphone permission is blocked. Click the lock icon in your browser address bar, allow Microphone, and try again.');
+      } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+        this.toast.error('No microphone was found on this device.');
+      } else if (name === 'NotReadableError' || name === 'TrackStartError') {
+        this.toast.error('Microphone is currently in use by another app. Close it and try again.');
+      } else {
+        this.toast.error('Could not access the microphone. Check your browser audio settings and try again.');
+      }
+      return false;
+    }
+  }
+
+  private startSpeechRecognition(lang: string, allowEnglishFallback: boolean): void {
     const w = window as unknown as Record<string, new () => SpeechRecognitionLike>;
     const Ctor = w['SpeechRecognition'] ?? w['webkitSpeechRecognition'];
+    if (!Ctor) return;
+
     const rec = new Ctor();
-    rec.lang = this.language === 'en' ? 'en-US' : 'ur-PK';
+    rec.lang = lang;
     rec.interimResults = false;
     rec.continuous = false;
     let recognizedText = '';
     let recognitionFailed = false;
+    let retriedFallback = false;
+
     rec.onresult = e => {
-      recognizedText = Array.from(e.results).map(r => r[0]?.transcript ?? '').join(' ').trim();
-      if (recognizedText) this.draft = this.draft ? `${this.draft} ${recognizedText}` : recognizedText;
-      this.cdr.markForCheck();
+      this.ngZone.run(() => {
+        recognizedText = Array.from(e.results).map(r => r[0]?.transcript ?? '').join(' ').trim();
+        if (recognizedText) this.draft = this.draft ? `${this.draft} ${recognizedText}` : recognizedText;
+        this.cdr.markForCheck();
+      });
     };
     rec.onend = () => {
-      this.listening = false;
-      this.recognition = null;
-      this.cdr.markForCheck();
-      // Voice questions should behave like a conversation: once recording ends, send the
-      // recognized words so the user gets an answer without needing to find the send button.
-      if (recognizedText && !recognitionFailed) this.send();
+      this.ngZone.run(() => {
+        if (retriedFallback) return;
+        this.listening = false;
+        this.recognition = null;
+        this.cdr.markForCheck();
+        // Voice questions should behave like a conversation: once recording ends, send the
+        // recognized words so the user gets an answer without needing to find the send button.
+        if (recognizedText && !recognitionFailed) this.send();
+      });
     };
-    rec.onerror = () => {
-      recognitionFailed = true;
-      this.listening = false;
-      this.recognition = null;
-      this.cdr.markForCheck();
-      this.toast.error('Could not hear you. Check microphone permission.');
+    rec.onerror = e => {
+      this.ngZone.run(() => {
+        const code = e?.error ?? '';
+        if (code === 'language-not-supported' && allowEnglishFallback && lang !== 'en-US') {
+          retriedFallback = true;
+          this.recognition = null;
+          this.startSpeechRecognition('en-US', false);
+          return;
+        }
+        recognitionFailed = true;
+        this.listening = false;
+        this.recognition = null;
+        this.cdr.markForCheck();
+        if (code === 'aborted') return;
+        if (code === 'no-speech') {
+          this.toast.info('No speech detected. Tap the microphone and speak clearly.');
+        } else if (code === 'audio-capture') {
+          this.toast.error('No working microphone detected. Check your audio input device.');
+        } else if (code === 'network') {
+          this.toast.error('Voice recognition network error. Check your internet connection and try again.');
+        } else if (code === 'not-allowed' || code === 'service-not-allowed') {
+          this.toast.error('Microphone permission is blocked. Allow Microphone in your browser site settings and try again.');
+        } else if (code === 'language-not-supported') {
+          this.toast.error('Selected speech language is not supported by this browser. Try switching to English.');
+        } else {
+          this.toast.error('Voice input stopped unexpectedly. Please try again.');
+        }
+      });
     };
+
     this.recognition = rec;
     this.listening = true;
     this.cdr.markForCheck();
@@ -502,8 +591,43 @@ export class AiDockComponent implements OnInit, OnChanges {
       this.listening = false;
       this.recognition = null;
       this.cdr.markForCheck();
-      this.toast.error('Voice input could not start. Check microphone permission and try again.');
+      this.toast.error('Voice input could not start. Please try again.');
     }
+  }
+
+  private stopRecognition(abort: boolean): void {
+    const rec = this.recognition;
+    if (!rec) return;
+    try {
+      if (abort && rec.abort) rec.abort();
+      else rec.stop();
+    } catch {
+      // ignore if already stopped
+    }
+    if (abort) {
+      this.recognition = null;
+      this.listening = false;
+    }
+  }
+
+  formatTokenCount(count: number | null | undefined): string {
+    const n = Math.max(0, Math.round(count ?? 0));
+    if (n >= 1000) return `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k`;
+    return n.toLocaleString();
+  }
+
+  get tokenUsageTooltip(): string {
+    if (!this.lastRequestTokens) {
+      return 'Tokens consumed per AI request will appear here';
+    }
+    const last = this.lastRequestTokens;
+    const lastLine = `Last request: ${last.totalTokens.toLocaleString()} tokens (${last.promptTokens.toLocaleString()} in · ${last.completionTokens.toLocaleString()} out)`;
+    const sessionLine = `Session total: ${this.sessionTotalTokens.toLocaleString()} tokens across ${this.sessionRequestCount} ${this.sessionRequestCount === 1 ? 'request' : 'requests'}`;
+    return `${lastLine} | ${sessionLine}`;
+  }
+
+  messageTokenTooltip(u: AiTokenUsage): string {
+    return `Input: ${u.promptTokens.toLocaleString()} · Output: ${u.completionTokens.toLocaleString()} · Total: ${u.totalTokens.toLocaleString()} tokens`;
   }
 
   isUrdu(m: AiDockBubble): boolean {
@@ -528,7 +652,8 @@ export class AiDockComponent implements OnInit, OnChanges {
       choices: res?.choices,
       guidedTask: res?.guidedTask,
       correlationId: res?.correlationId,
-      outcome: isFailedMode(res?.mode) ? 'failed' : undefined
+      outcome: isFailedMode(res?.mode) ? 'failed' : undefined,
+      tokenUsage: res?.tokenUsage
     });
   }
 
@@ -545,7 +670,8 @@ export class AiDockComponent implements OnInit, OnChanges {
       choices: this.pendingAction ? null : res.choices,
       guidedTask: res.guidedTask,
       correlationId: res.correlationId,
-      outcome: isFailedMode(res.mode) ? 'failed' : undefined
+      outcome: isFailedMode(res.mode) ? 'failed' : undefined,
+      tokenUsage: res.tokenUsage
     });
   }
 
@@ -562,8 +688,16 @@ export class AiDockComponent implements OnInit, OnChanges {
     correlationId?: string | null;
     choices?: AiChoice[] | null;
     guidedTask?: AiGuidedTask | null;
+    tokenUsage?: AiTokenUsage | null;
   }): void {
     this.sending = false;
+    if (p.tokenUsage) {
+      this.lastRequestTokens = p.tokenUsage;
+      this.sessionPromptTokens += p.tokenUsage.promptTokens ?? 0;
+      this.sessionCompletionTokens += p.tokenUsage.completionTokens ?? 0;
+      this.sessionTotalTokens += p.tokenUsage.totalTokens ?? 0;
+      this.sessionRequestCount += 1;
+    }
     const bubble: AiDockBubble = {
       role: 'assistant',
       content: polishAssistantEmojis(p.content ?? ''),
@@ -580,7 +714,8 @@ export class AiDockComponent implements OnInit, OnChanges {
       choices: p.outcome === 'failed' ? undefined : (p.choices ?? undefined),
       guidedTask: p.guidedTask ?? null,
       correlationId: p.correlationId ?? null,
-      question: p.outcome === 'failed' ? this.lastQuestion : undefined
+      question: p.outcome === 'failed' ? this.lastQuestion : undefined,
+      tokenUsage: p.tokenUsage ?? null
     };
     this.messages.push(bubble);
     this.answer.emit(bubble);
@@ -680,6 +815,11 @@ export class AiDockComponent implements OnInit, OnChanges {
     this.pendingAction = null;
     this.pendingFiles = [];
     this.draft = '';
+    this.lastRequestTokens = null;
+    this.sessionTotalTokens = 0;
+    this.sessionPromptTokens = 0;
+    this.sessionCompletionTokens = 0;
+    this.sessionRequestCount = 0;
   }
 
   private updateLookingAt(url: string): void {

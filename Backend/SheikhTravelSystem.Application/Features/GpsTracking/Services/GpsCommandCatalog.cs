@@ -39,7 +39,7 @@ public static class GpsCommandCatalog
         new("gprsset",        "GPRSSET",          "custom",         GpsPermissions.CommandSend,             null,                    false, false),
         new("apn",            "Query APN",        "custom",         GpsPermissions.CommandSend,             null,                    false, false),
         new("server",         "Network Settings", "custom",         GpsPermissions.CommandSend,             null,                    false, false),
-        new("heartbeat",      "Heartbeat Interval", null,           GpsPermissions.CommandSend,             null,                    false, false),
+        new("heartbeat",      "Report Interval",  "custom",         GpsPermissions.CommandSend,             null,                    false, false),
         new("timezone",       "Timezone",         null,             GpsPermissions.CommandSend,             null,                    false, false),
     ];
 

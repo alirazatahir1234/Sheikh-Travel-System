@@ -223,6 +223,12 @@ $violet-line: #d9cff5;
   color: $muted;
   flex-wrap: wrap;
 }
+.meta__tokens {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: $violet;
+  cursor: default;
+}
 .grow { flex: 1; }
 
 .plan {
@@ -743,21 +749,66 @@ $violet-line: #d9cff5;
   border-radius: ai.$radius-control;
   background: ai.$surface;
 }
+.composer__row {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
 .lang-wrap {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-}
-.lang-label {
-  font-size: 11px;
-  font-weight: 600;
-  color: ai.$muted;
-  white-space: nowrap;
-}
-.lang {
-  border-color: transparent;
+  gap: 4px;
+  height: 36px;
+  padding: 0 8px;
   border-radius: ai.$radius-control;
+  border: 1px solid #d5dcd9;
   background: ai.$surface;
+  &:focus-within {
+    border-color: ai.$violet;
+    outline: 2px solid rgba(91, 61, 181, 0.16);
+  }
+}
+.lang-icon {
+  font-size: 16px;
+  width: 16px;
+  height: 16px;
+  color: ai.$muted;
+  flex: none;
+}
+.lang-select {
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: ai.$text;
+  font: 600 12px/1.2 ai.$font-body;
+  cursor: pointer;
+  padding: 4px 2px;
+  min-width: 82px;
+}
+.token-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 9px;
+  border-radius: ai.$radius-control;
+  border: 1px solid $violet-line;
+  background: $violet-soft;
+  color: $violet;
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: default;
+}
+.token-pill__icon {
+  font-size: 15px;
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.token-pill__session {
+  font-weight: 600;
+  opacity: 0.8;
 }
 .send {
   width: 46px;

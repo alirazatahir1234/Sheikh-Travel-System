@@ -562,6 +562,8 @@
 
 .stb-topbar {
   min-height: var(--stb-topbar-h);
+  /* Never let the page content squeeze the bar: on phones the wrapped search row hung out of a 56px bar and covered the page. */
+  flex-shrink: 0;
   background: var(--stb-surface);
   border-bottom: 1px solid var(--stb-border);
   padding: 8px 14px 8px 16px;
@@ -575,6 +577,39 @@
   box-sizing: border-box;
   /* Must stay visible: overflow-x:hidden forces overflow-y to auto and clips .search-dropdown */
   overflow: visible;
+  /*
+   * The top bar adapts to the width it really has, not the window's: the sidebar and the docked
+   * SheikhGo AI panel (440px) both narrow the page. Nothing inside the bar is position:fixed
+   * (menus, tooltips and the notification drawer render elsewhere), so containment is safe.
+   */
+  container: stbtop / inline-size;
+}
+
+@container stbtop (max-width: 1059px) {
+  .stb-user-chip .user-meta {
+    display: none;
+  }
+
+  .stb-local-time .stb-local-time-sub {
+    max-width: 120px;
+  }
+}
+
+@container stbtop (max-width: 899px) {
+  .stb-local-time,
+  .stb-topbar-help {
+    display: none;
+  }
+
+  .stb-search {
+    min-width: 140px;
+  }
+
+  app-tenant-switcher {
+    display: block;
+    min-width: 0;
+    max-width: 190px;
+  }
 }
 
 /* The History page has a full-height map and dock: keep the global search in normal flow there. */

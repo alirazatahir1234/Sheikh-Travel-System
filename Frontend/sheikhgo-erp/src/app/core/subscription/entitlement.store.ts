@@ -1,5 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, of } from 'rxjs';
+import { Observable, Subject, of } from 'rxjs';
 import { catchError, finalize, map, shareReplay, tap } from 'rxjs/operators';
 import { AccessLevel, MyBanner, MyEntitlements, SubscriptionStatus } from './subscription.models';
 import { SubscriptionApiService } from './subscription-api.service';
@@ -34,7 +34,11 @@ export class EntitlementStore {
 
   private readonly state = signal<MyEntitlements | null>(null);
   private readonly dismissedKey = signal<string | null>(readDismissed());
+  private readonly changedSubject = new Subject<void>();
   private inFlight$: Observable<MyEntitlements | null> | null = null;
+
+  /** Fires whenever a subscription, plan, or module mutation requires refreshing shell state. */
+  readonly changed$ = this.changedSubject.asObservable();
 
   readonly entitlements = this.state.asReadonly();
   readonly loaded = computed(() => this.state() !== null);
@@ -83,6 +87,11 @@ export class EntitlementStore {
   clear(): void {
     this.state.set(null);
     this.inFlight$ = null;
+  }
+
+  /** Notifies the shell to refresh entitlements, branding modules, and sidebar menus immediately. */
+  notifyChanged(): void {
+    this.changedSubject.next();
   }
 
   /** Unknown yet → shown; the API still refuses what is not licensed. Platform staff see everything. */

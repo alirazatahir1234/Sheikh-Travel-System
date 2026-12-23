@@ -43,4 +43,6 @@ public record AiMcpToolLoopResult(
     bool HadToolFailures = false,
     int SuccessfulToolCount = 0,
     object? StructuredData = null,
-    IReadOnlyList<string>? SuggestedPrompts = null);
+    IReadOnlyList<string>? SuggestedPrompts = null,
+    int PromptTokens = 0,
+    int CompletionTokens = 0);

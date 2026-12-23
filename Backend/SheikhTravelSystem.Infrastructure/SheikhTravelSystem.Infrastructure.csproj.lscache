@@ -1,4 +1,4 @@
-version=2.3
+version=2.4
 
 # This file caches language service data to improve the performance of C# Dev Kit.
 # It is not intended for manual editing. It can safely be deleted and will be
@@ -101,6 +101,11 @@ Persistence/
   BookingNumberMigration.cs
   BookingsTripsModuleSplitMigration.cs
   BranchesViewPermissionMigration.cs
+  CargoClearanceCustomsMigration.cs
+  CargoClearanceFinanceMigration.cs
+  CargoClearanceFoundationMigration.cs
+  CargoClearanceOperationsMigration.cs
+  CargoClearancePlanGrantMigration.cs
   ChandTravelsDemoTenantMigration.cs
   ClientTripBillingMigration.cs
   CompanyFeatureRegistryMigration.cs
@@ -138,8 +143,11 @@ Persistence/
   FleetListCompanyScopeMigration.cs
   FleetSchemaMigration.cs
   FleetTrackingRenameMigration.cs
+  FuelEventDetectionMigration.cs
   FuelFraudDetectionMigration.cs
+  FuelManagementFoundationMigration.cs
   FuelObdTelemetryMigration.cs
+  FuelReadingPipelineMigration.cs
   FuelStationAlertModuleMigration.cs
   GeofenceManageGpsOperatorMigration.cs
   GeofenceManagePermissionMigration.cs
@@ -161,6 +169,7 @@ Persistence/
   GpsCoreAndAddOnFeaturesMigration.cs
   GpsDeviceAssignmentMigration.cs
   GpsDeviceCommandsMigration.cs
+  GpsDeviceImeiTenantScopeMigration.cs
   GpsDeviceInstallationMigration.cs
   GpsDevicesTenantMigration.cs
   GpsDeviceTelemetryMigration.cs
@@ -178,6 +187,14 @@ Persistence/
   Gt06Ev26rCommandTemplatesMigration.cs
   Gt06Ev26rDiagnosticCommandsMigration.cs
   Gt06ModelSpecificCommandPanelMigration.cs
+  GuardianAiAlertingMigration.cs
+  GuardianAiHardeningMigration.cs
+  GuardianAiInfrastructureMigration.cs
+  GuardianAiOperationsMigration.cs
+  GuardianAiPhase1Migration.cs
+  GuardianAiPhase2Migration.cs
+  GuardianAiPhase3Migration.cs
+  GuardianAutoArmingMigration.cs
   HarshBrakingSmsAlertsMigration.cs
   IDatabaseMigration.cs
   IgnitionSmsAlertsMigration.cs
@@ -199,7 +216,9 @@ Persistence/
   ModuleRoadSpeedAlertsPremiumAddOnMigration.cs
   NotificationCenterMigration.cs
   NotificationCenterV2Migration.cs
+  NotificationDuplicateCleanupMigration.cs
   NotificationEmailTemplatesMigration.cs
+  NotificationInboxVisibilityMigration.cs
   NotificationLifecycleMigration.cs
   NotificationMessageSizeMigration.cs
   NotificationTemplatesTenantEnforceMigration.cs
@@ -218,11 +237,13 @@ Persistence/
   PlatformSettingsMigration.cs
   PortalSchemaMigration.cs
   PredictiveMaintenanceMigration.cs
+  RemoveAlertsSidebarMenuMigration.cs
   RoadSpeedLimitCacheMigration.cs
   RoleManagementFoundationMigration.cs
   RouteWaypointsMigration.cs
   SecurityCenterFoundationMigration.cs
   Sg07AuditTrailTargetTenantAndAppendOnlyMigration.cs
+  SheikhTravelOwnerMaintenancePermissionsMigration.cs
   SinotrackSt901H02ProtocolMigration.cs
   SmartOperationsAutomationMigration.cs
   SosAutoDispatchMigration.cs
@@ -232,6 +253,7 @@ Persistence/
   SubscriptionLicenseMigration.cs
   SubscriptionManagementMigration.cs
   SubscriptionManagementMigration.Schema.cs
+  SyncGpsDeviceManageAndMenuMigration.cs
   SystemRolePermissionSyncMigration.cs
   TenantNormalizationMigration.cs
   TenantSchemaMigration.cs
@@ -279,6 +301,13 @@ Persistence/
   WhatsAppTemplatesMigration.cs
   WorkspaceBuilderFoundationMigration.cs
  Repositories/
+  CargoClearance/
+   CargoCustomsRepository.cs
+   CargoFinanceRepository.cs
+   CargoNumberAllocator.cs
+   CargoOperationsRepository.cs
+   CargoShipmentRepository.cs
+   CargoSql.cs
   Sql/
    AssignmentChangelogWriter.cs
    AssignmentSql.cs
@@ -426,7 +455,10 @@ Services/
    AiConversationMemoryService.cs
    DeferredAiRagRetriever.cs
   Mcp/
+   AiToolTimestampLocalizer.cs
+   AiToolVehicleArguments.cs
    AiUntrustedContentSanitizer.cs
+   AiVehicleResolver.cs
    FleetStatusAnalyticsEnricher.cs
    McpAllowlist.cs
    McpDatabaseRecordRouter.cs
@@ -438,11 +470,21 @@ Services/
    DeepInfraAiProvider.cs
    OllamaAiProvider.cs
   Tools/
+   AiAnswerCardBuilder.cs
+   AiCallableToolRouter.cs
    AiEntityResolver.cs
+   AiGpsToolSupport.cs
+   AiPlaceSearch.cs
    AiToolEngine.cs
+   AiTurnGuidedFlow.cs
+   AssignVehicleToDriverTool.cs
    AssistantPlatformTools.cs
    AssistantPredictiveTools.cs
    AssistantReportingTools.cs
+   CargoClearanceAssistantTools.cs
+   GpsAssistantTools.cs
+   GuardianAiTools.cs
+   TrackerOnboardingTools.cs
   AiAssistantGateway.cs
   AiChatAttachmentHelper.cs
   AiChatGateway.cs
@@ -461,6 +503,15 @@ Services/
  Fatigue/
   FatigueAlertOrchestrator.cs
   FatigueEscalationHostedService.cs
+ Fuel/
+  FuelCalibrationService.cs
+  FuelConsumptionRollupHostedService.cs
+  FuelConsumptionRollupService.cs
+  FuelEventDetectionHostedService.cs
+  FuelEventDetectionService.cs
+  FuelReadingProcessor.cs
+  FuelReadingProcessorHostedService.cs
+  FuelReadingPurgeHostedService.cs
  Google/
   GoogleMapsApiHelper.cs
   GooglePlacesNearbyService.cs
@@ -485,18 +536,44 @@ Services/
   GpsFleetHealthCalculator.cs
   GpsFleetStatusCalculator.cs
   GpsHarshBrakingAlertDispatch.cs
+  GpsIgnitionAlertDispatch.cs
   GpsIngestScope.cs
   GpsPositionIngestionHelper.cs
   GpsTraccarFleetFetcher.cs
   GpsTripPersistenceService.cs
   RoadSpeedAlertEvaluator.cs
   RoadSpeedLimitLookupService.cs
+  TripShareService.cs
   TripVehicleQueryHelper.cs
  GpsControl/
   GpsCommandResultParsers.cs
   GpsCommandTranslator.cs
   GpsControlCenterService.cs
   GpsTransportProviders.cs
+ GuardianAi/
+  GuardianAlertingPolicy.cs
+  GuardianAlertNotifier.cs
+  GuardianAnomalyDetector.cs
+  GuardianAutoArmingHostedService.cs
+  GuardianBehaviorBaselineEngine.cs
+  GuardianBehaviorBaselineService.cs
+  GuardianDeliveryDispatcher.cs
+  GuardianDualTrackerEvaluator.cs
+  GuardianDualTrackerService.cs
+  GuardianEntitlementService.cs
+  GuardianEscalationPlanner.cs
+  GuardianEventBridge.cs
+  GuardianEventBus.cs
+  GuardianEventBusWorkerHostedService.cs
+  GuardianIncidentReportFormatter.cs
+  GuardianInlineIngestService.cs
+  GuardianPhase2Repository.cs
+  GuardianPhase3Repository.cs
+  GuardianRiskScorer.cs
+  GuardianSecurityMonitorHostedService.cs
+  GuardianSecurityRepository.cs
+  GuardianVoiceCallProvider.cs
+  PhoneMasker.cs
  Notifications/
   ChannelSenders.cs
   EmailRecipientMailabilityGuard.cs
@@ -555,6 +632,7 @@ Services/
   WhatsAppRetentionHostedService.cs
   WhatsAppWebhookSignature.cs
   WhatsAppWebhookVerifier.cs
+ AssignmentActivationHostedService.cs
  ComplianceReminderHostedService.cs
  ConsoleSmsOtpService.cs
  DriverVerificationExpiryHostedService.cs
@@ -576,6 +654,7 @@ Services/
  StripePaymentGatewayService.cs
  TenantTimeZoneResolver.cs
 SignalR/
+ GuardianHub.cs
  NotificationHub.cs
  TrackingHub.cs
  TrackingHubMetrics.cs
@@ -594,6 +673,23 @@ DependencyInjection.cs
 [frameworkPacks]
 Microsoft.AspNetCore.App.Ref
 Microsoft.NETCore.App.Ref
+
+[frameworkAnalyzerReferences]
+interceptorsNamespaces=Microsoft.Extensions.Validation.Generated
+frameworkPacks=Microsoft.AspNetCore.App.Ref;Microsoft.NETCore.App.Ref
+Microsoft.AspNetCore.App.Ref/Microsoft.AspNetCore.App.Analyzers.dll
+Microsoft.AspNetCore.App.Ref/Microsoft.AspNetCore.App.CodeFixes.dll
+Microsoft.AspNetCore.App.Ref/Microsoft.AspNetCore.App.SourceGenerators.dll
+Microsoft.AspNetCore.App.Ref/Microsoft.AspNetCore.Components.Analyzers.dll
+Microsoft.AspNetCore.App.Ref/Microsoft.Extensions.Logging.Generators.dll
+Microsoft.AspNetCore.App.Ref/Microsoft.Extensions.Options.SourceGeneration.dll
+Microsoft.AspNetCore.App.Ref/Microsoft.Extensions.Validation.ValidationsGenerator.dll
+Microsoft.NETCore.App.Ref/Microsoft.Interop.ComInterfaceGenerator.dll
+Microsoft.NETCore.App.Ref/Microsoft.Interop.JavaScript.JSImportGenerator.dll
+Microsoft.NETCore.App.Ref/Microsoft.Interop.LibraryImportGenerator.dll
+Microsoft.NETCore.App.Ref/Microsoft.Interop.SourceGeneration.dll
+Microsoft.NETCore.App.Ref/System.Text.Json.SourceGeneration.dll
+Microsoft.NETCore.App.Ref/System.Text.RegularExpressions.Generator.dll
 
 [metadataReferences]
 ../

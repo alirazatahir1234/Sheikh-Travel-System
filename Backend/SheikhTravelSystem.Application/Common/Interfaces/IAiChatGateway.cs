@@ -90,6 +90,11 @@ public record AiChatTurnRequest(
     string? Title = null,
     bool ConfirmWrite = false);
 
+public record AiTokenUsageDto(
+    int PromptTokens,
+    int CompletionTokens,
+    int TotalTokens);
+
 public record AiChatTurnResponse(
     Guid SessionId,
     string Answer,
@@ -107,7 +112,9 @@ public record AiChatTurnResponse(
     /// <summary>Tappable options for a guided step (pick a company, a vehicle, a model); null when none.</summary>
     IReadOnlyList<AiChoiceDto>? Choices = null,
     /// <summary>Progress of the guided task this turn belongs to; null when the turn is a plain answer.</summary>
-    AiTaskDto? GuidedTask = null);
+    AiTaskDto? GuidedTask = null,
+    /// <summary>LLM token consumption for this request (prompt, completion, total).</summary>
+    AiTokenUsageDto? TokenUsage = null);
 
 /// <summary>
 /// One tappable option. <c>Value</c> is the message the client sends back when it is picked.

@@ -19,6 +19,7 @@ public static class AuthSessionLimits
     public const string RevokeReasonLogout = "logout";
     public const string RevokeReasonSuperseded = "superseded";
     public const string RevokeReasonRotated = "rotated";
+    public const string RevokeReasonPasswordReset = "password_reset";
 
     public const string ClientKindWeb = "web";
     public const string ClientKindDriver = "driver";

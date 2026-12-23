@@ -43,6 +43,12 @@ public class TenantsController : BaseApiController
     public async Task<IActionResult> Update(int id, [FromBody] UpdateTenantCommand command)
         => Ok(await Mediator.Send(command with { Id = id }));
 
+    /// <summary>Switch a company off or on, with a reason. Audited in the same transaction.</summary>
+    [RequirePermission(PlatformPermissions.TenantsManage)]
+    [HttpPost("{id:int}/status")]
+    public async Task<IActionResult> SetStatus(int id, [FromBody] SetTenantStatusRequest request)
+        => Ok(await Mediator.Send(new SetTenantActiveCommand(id, request.IsActive, request.Reason ?? string.Empty)));
+
     [RequirePermission(PlatformPermissions.TenantsManage)]
     [HttpPut("{id:int}/branding")]
     public async Task<IActionResult> UpdateBranding(int id, [FromBody] UpdateTenantBrandingRequest request)
@@ -55,12 +61,40 @@ public class TenantsController : BaseApiController
             request.TimeZone)));
 
     [RequirePermission(PlatformPermissions.TenantsManage)]
+    [HttpPut("{id:int}/company-record")]
+    public async Task<IActionResult> UpdateCompanyRecord(int id, [FromBody] UpdateTenantCompanyRecordRequest request)
+        => Ok(await Mediator.Send(new UpdateTenantCompanyRecordCommand(
+            id,
+            request.LegalName,
+            request.TradeLicenseNumber,
+            request.CompanyPhone,
+            request.InternalNotes)));
+
+    [RequirePermission(PlatformPermissions.TenantsManage)]
+    [HttpGet("slug-availability")]
+    public async Task<IActionResult> GetSlugAvailability([FromQuery] string? slug)
+        => Ok(await Mediator.Send(new GetTenantSlugAvailabilityQuery(slug)));
+
+    [RequirePermission(PlatformPermissions.TenantsManage)]
     [HttpPost("{id:int}/reset-admin-password")]
     public async Task<IActionResult> ResetAdminPassword(int id, [FromBody] ResetAdminPasswordRequest request)
-        => Ok(await Mediator.Send(new ResetTenantAdminPasswordCommand(id, request.NewPassword)));
+        => Ok(await Mediator.Send(new ResetTenantAdminPasswordCommand(
+            id,
+            request.Mode ?? TenantAdminPasswordResetMode.Link,
+            request.NewPassword)));
 }
 
-public record ResetAdminPasswordRequest(string NewPassword);
+public record SetTenantStatusRequest(bool IsActive, string? Reason);
+
+/// <param name="Mode">Link (default), TemporaryPassword, or CustomPassword.</param>
+/// <param name="NewPassword">Required when <paramref name="Mode"/> is CustomPassword.</param>
+public record ResetAdminPasswordRequest(string? Mode, string? NewPassword = null);
+
+public record UpdateTenantCompanyRecordRequest(
+    string? LegalName,
+    string? TradeLicenseNumber,
+    string? CompanyPhone,
+    string? InternalNotes);
 
 public record UpdateTenantBrandingRequest(
     string? Website,

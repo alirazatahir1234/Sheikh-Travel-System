@@ -1,0 +1,156 @@
+@0
+Where Is Your Fuel Really Going? | Fuel Management for Fleets — SheikhGo Nexus
+@1
+Your company spends a large amount on fuel every month — but where is that fuel really going?
+
+In this video, see how SheikhGo Nexus keeps your full fuel record in one place:
+• Fuel logs and driver receipts (from the mobile app)
+• Kilometres-per-litre (km/L) reports — by vehicle, driver and route
+• Fuel-station stop alerts (GPS)
+• OBD fuel-level comparison — for vehicles whose tracker reports it
+• Idle-time analytics
+
+SheikhGo Nexus is a fleet management and GPS tracking platform. This English walkthrough covers fuel logs and driver receipts, km/L reports by vehicle, driver and route, fuel-station stop alerts, the OBD fuel-level comparison (where the tracker reports it) and idle-time analytics.
+@2
+Fuel spend — the question
+@3
+Think about it.
+@4
+Your company spends a huge amount on fuel every month.
+@5
+But do you know where that fuel is really being used?
+@6
+How much fuel does each vehicle use, and how many kilometres does it cover?
+@7
+If your records run on paper slips and guesswork, the losses stay invisible.
+@8
+<div class="ur x1 sh">Think about it…</div>
+@9
+<div class="ur x2 sh">Every month,<br>a <span class="g">huge fuel bill</span></div>
+@10
+<div class="ur x2 sh">Where is that fuel<br><span class="amb">really</span> going?</div>
+@11
+<div class="ur x2 sh">Which vehicle? How much fuel?<br>How many kilometres?</div>
+@12
+<div class="ur x2 sh">Records on guesswork…<br><span class="rd">losses you never see</span></div>
+@13
+Introducing SheikhGo Nexus.
+@14
+A complete platform for fleet management and GPS tracking.
+@15
+One that keeps your entire fuel record in a single place.
+@16
+The complete fleet management and GPS tracking platform
+@17
+Your full fuel record, in one place
+@18
+Fuel logs & driver receipts
+@19
+First, fuel logs.
+@20
+Every time a driver fills up, the receipt is submitted from the mobile app.
+@21
+Litres, amount and odometer reading — everything is recorded.
+@22
+And in the office, your team can review and match every entry in the Fuel module.
+@23
+No paper slips. No searching through registers.
+@24
+Every receipt, straight into the system
+@25
+Paper slips
+@26
+Searching registers
+@27
+Km/L reports
+@28
+Now, let's talk about fuel efficiency.
+@29
+SheikhGo Nexus calculates kilometres per litre from your fuel logs and the distance travelled.
+@30
+By vehicle, by driver, and by route.
+@31
+So you can see at a glance which vehicle is running efficiently, and which one needs attention.
+@32
+Fuel efficiency, at a glance
+@33
+By vehicle
+@34
+By driver
+@35
+By route
+@36
+Fuel station alerts & OBD
+@37
+And with GPS, it goes even further.
+@38
+When a vehicle stops at a fuel station, the system recognises the stop and raises an alert.
+@39
+So every fuel entry can be matched with a place and a time.
+@40
+And for vehicles whose tracker reports the fuel level over OBD,
+@41
+the system compares the litres logged with the actual rise in the tank.
+@42
+If there is a gap, the fleet manager is notified right away.
+@43
+Pump stops, auto-detected
+@44
+Idle analytics
+@45
+There is one more silent cost: idling.
+@46
+The vehicle is parked, but the engine is running — and fuel is burning.
+@47
+Idle analytics in SheikhGo Nexus show the total time spent idling,
+@48
+and which vehicles stood the longest with their engines running.
+@49
+Parked, with the engine on
+@50
+Parked, but burning fuel
+@51
+Total idle time
+@52
+Top idling vehicles
+@53
+Why SheikhGo Nexus
+@54
+From fuel logs to efficiency reports and pump alerts,
+@55
+SheikhGo Nexus moves your fuel spend from guesswork to data.
+@56
+Whether you run a transport company, a logistics operation, or a rent-a-car business,
+@57
+wherever there are vehicles, fuel needs to be accounted for.
+@58
+Every entry on record
+@59
+Efficiency at a glance
+@60
+Place and time verified
+@61
+Instant notice of any gap
+@62
+Idling under watch
+@63
+@64
+@65
+@66
+Wherever there are vehicles, <span class="g">fuel accountability</span> matters
+@67
+Book a demo
+@68
+One platform. Complete records. Better decisions.
+@69
+Book your demo today.
+@70
+Visit sheikhgo.com.
+@71
+SheikhGo Technologies. Smarter fleet, stronger business.
+@72
+One platform
+@73
+Complete records
+@74
+Better decisions

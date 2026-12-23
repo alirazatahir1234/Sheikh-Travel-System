@@ -178,6 +178,9 @@ public sealed class GpsPositionIngestionHelper : IGpsPositionIngestionHelper
             },
             cancellationToken: cancellationToken));
 
+        if (tenantId is int odometerTenantId && dto.TotalDistanceKm is decimal trackerKm && trackerKm >= 0)
+            await AdvanceOdometerAsync(connection, odometerTenantId, dto.VehicleId, dto.GpsDeviceId, trackerKm, recordedAt, cancellationToken);
+
         await connection.ExecuteAsync(new CommandDefinition(
             @"INSERT INTO VehicleTracking
               (VehicleId, DriverId, BookingId, GpsDeviceId, Latitude, Longitude, Speed, Heading, Altitude, Ignition, Timestamp, CreatedAt, IsDeleted)
@@ -198,4 +201,60 @@ public sealed class GpsPositionIngestionHelper : IGpsPositionIngestionHelper
             },
             cancellationToken: cancellationToken));
     }
+
+    /// <summary>A jump larger than this between two counted fixes is treated as a bad reading, not as distance driven.</summary>
+    public const decimal MaxOdometerStepKm = 2000m;
+
+    /// <summary>
+    /// Moves the vehicle's odometer (<c>Vehicles.CurrentMileage</c>, the number a user enters) forward
+    /// by how far the tracker's own distance counter grew since the last counted fix.
+    /// <list type="bullet">
+    ///   <item>A fix older than the last counted one changes nothing (a later fix already includes its distance).</item>
+    ///   <item>The first fix, a different tracker, a counter that went down (reset) or a jump above
+    ///   <see cref="MaxOdometerStepKm"/> only remember the new reading; nothing is added.</item>
+    ///   <item>On the very first fix of a vehicle whose odometer was never entered (0), the odometer
+    ///   takes the tracker's reading, which is what the screens showed before.</item>
+    /// </list>
+    /// One statement, so concurrent fixes for the same vehicle cannot add the same distance twice.
+    /// </summary>
+    internal static Task<int> AdvanceOdometerAsync(
+        IDbConnection connection,
+        int tenantId,
+        int vehicleId,
+        int? gpsDeviceId,
+        decimal trackerKm,
+        DateTime recordedAt,
+        CancellationToken cancellationToken)
+        => connection.ExecuteAsync(new CommandDefinition(
+            """
+            UPDATE Vehicles SET
+                CurrentMileage = CASE
+                    WHEN OdometerTrackerKm IS NOT NULL
+                         AND ISNULL(OdometerTrackerDeviceId, 0) = ISNULL(@GpsDeviceId, 0)
+                         AND @TrackerKm > OdometerTrackerKm
+                         AND @TrackerKm - OdometerTrackerKm <= @MaxStepKm
+                        THEN CurrentMileage + (@TrackerKm - OdometerTrackerKm)
+                    WHEN OdometerTrackerKm IS NULL AND ISNULL(CurrentMileage, 0) = 0
+                        THEN @TrackerKm
+                    ELSE CurrentMileage
+                END,
+                OdometerTrackerKm = @TrackerKm,
+                OdometerTrackerDeviceId = @GpsDeviceId,
+                OdometerTrackerAt = @RecordedAt
+            WHERE Id = @VehicleId AND TenantId = @TenantId AND IsDeleted = 0
+              -- Only forward in time; a row stamped in the future (bad tracker clock) may heal.
+              AND (OdometerTrackerAt IS NULL
+                   OR OdometerTrackerAt <= @RecordedAt
+                   OR OdometerTrackerAt > DATEADD(MINUTE, 5, SYSUTCDATETIME()))
+            """,
+            new
+            {
+                VehicleId = vehicleId,
+                TenantId = tenantId,
+                GpsDeviceId = gpsDeviceId,
+                TrackerKm = trackerKm,
+                RecordedAt = recordedAt,
+                MaxStepKm = MaxOdometerStepKm
+            },
+            cancellationToken: cancellationToken));
 }

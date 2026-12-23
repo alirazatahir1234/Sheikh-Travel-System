@@ -83,14 +83,18 @@ public class UsersController : BaseApiController
 
     [RequirePermission(PlatformPermissions.UsersEdit)]
     [HttpPost("{id}/reset-password")]
-    public async Task<IActionResult> ResetPassword(int id)
-        => Ok(await Mediator.Send(new ResetUserPasswordCommand(id)));
+    public async Task<IActionResult> ResetPassword(
+        int id,
+        [FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)] ResetUserPasswordRequest? request = null)
+        => Ok(await Mediator.Send(new ResetUserPasswordCommand(id, request?.NewPassword)));
 
     [RequirePermission(PlatformPermissions.UsersEdit)]
     [HttpDelete("{id}")]
     public async Task<IActionResult> Delete(int id)
         => Ok(await Mediator.Send(new DeleteUserCommand(id)));
 }
+
+public record ResetUserPasswordRequest(string? NewPassword = null);
 
 [Authorize]
 [ApiController]

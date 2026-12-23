@@ -103,6 +103,9 @@ public sealed record OutboxMessage(long Id, string Type, int TenantId, string Pa
 
 public sealed record LifecycleRunStats(int Evaluated, int Changed, int InvoicesIssued, int NoticesSent);
 
+/// <summary>Completed payments in one currency.</summary>
+public sealed record CollectedTotal(string CurrencyCode, decimal ThisMonth, decimal AllTime);
+
 public sealed record LifecycleRunInfo(DateTime StartedAtUtc, DateTime? FinishedAtUtc, int Evaluated, int Changed, string? Error);
 
 public sealed record PlanVersionDraft(
@@ -130,7 +133,11 @@ public sealed record PlanVersionDraft(
     string? ChangeNotes,
     IReadOnlyList<string> Modules,
     IReadOnlyList<string> AddOnModules,
-    IReadOnlyList<PlanLimitDto> Limits);
+    IReadOnlyList<PlanLimitDto> Limits)
+{
+    /// <summary>Exact price of a whole year per unit (per company for a flat plan). Null or 0 = derived from the monthly price.</summary>
+    public decimal? PriceYearly { get; init; }
+}
 
 public sealed record ChangeRequestRecord(
     int Id,
@@ -269,6 +276,13 @@ public interface ISubscriptionRepository
     /// </summary>
     Task<LifecycleRunStats?> RunExclusiveAsync(Func<CancellationToken, Task<LifecycleRunStats>> body, DateTimeOffset utcNow, CancellationToken ct = default);
     Task<LifecycleRunInfo?> GetLastLifecycleRunAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Money actually received from companies (SG-47): completed payments per currency, all time and
+    /// since <paramref name="monthStart"/> (the payment's received-on date; its UTC time when none was
+    /// entered, compared with <paramref name="monthStartUtc"/>). Platform scope.
+    /// </summary>
+    Task<IReadOnlyList<CollectedTotal>> GetCollectedAsync(DateOnly monthStart, DateTime monthStartUtc, CancellationToken ct = default);
 
     /// <summary>Limit check inside the caller's insert transaction; holds a lock so two creates cannot both pass.</summary>
     /// <summary>Writes the effective limits to the columns the older readers use.</summary>

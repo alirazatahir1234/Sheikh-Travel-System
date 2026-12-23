@@ -83,3 +83,4 @@ SheikhTravelSystem.API/uploads/
 **/uploads/
 # TravelNexus private documents (passport scans) — never commit
 **/private-storage/
+secrets/

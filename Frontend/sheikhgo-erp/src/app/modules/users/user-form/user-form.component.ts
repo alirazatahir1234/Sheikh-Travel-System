@@ -6,7 +6,12 @@ import { forkJoin, of, Subject, switchMap, takeUntil } from 'rxjs';
 import { catchError, debounceTime, distinctUntilChanged, filter, map } from 'rxjs/operators';
 import { StepperSelectionEvent } from '@angular/cdk/stepper';
 import { MatStepper } from '@angular/material/stepper';
+import { MatDialog } from '@angular/material/dialog';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
+import {
+  ResetUserPasswordDialogComponent,
+  ResetUserPasswordDialogData
+} from '../reset-user-password-dialog/reset-user-password-dialog.component';
 import { UserService } from '../../../core/services/user.service';
 import { PlatformService } from '../../../core/services/platform.service';
 import { AuthService } from '../../../core/services/auth.service';
@@ -121,7 +126,8 @@ export class UserFormComponent implements OnInit, OnDestroy {
     private tenantConfig: TenantConfigService,
     private route: ActivatedRoute,
     private router: Router,
-    private toast: UiToastService
+    private toast: UiToastService,
+    private dialog: MatDialog
   ) {
     this.form = this.fb.group({
       fullName: ['', [Validators.required, Validators.maxLength(100)]],
@@ -594,6 +600,22 @@ export class UserFormComponent implements OnInit, OnDestroy {
     const pwd = this.buildGeneratedPassword();
     this.form.patchValue({ password: pwd });
     this.hidePassword = false;
+  }
+
+  openResetPasswordDialog(): void {
+    if (!this.isEdit || !this.userId) return;
+    const data: ResetUserPasswordDialogData = {
+      userId: this.userId,
+      fullName: (this.form.get('fullName')?.value as string) || this.loadedUser?.fullName || 'User',
+      email: (this.form.get('email')?.value as string) || this.loadedUser?.email || '',
+      companyName: this.companyName || this.loadedUser?.companyName || null
+    };
+    this.dialog.open(ResetUserPasswordDialogComponent, {
+      width: '520px',
+      maxWidth: '95vw',
+      panelClass: 'stb-dialog',
+      data
+    });
   }
 
   async copyPassword(): Promise<void> {

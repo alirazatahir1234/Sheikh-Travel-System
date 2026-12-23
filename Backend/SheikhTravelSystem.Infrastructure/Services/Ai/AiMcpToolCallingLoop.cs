@@ -194,6 +194,8 @@ public sealed class AiMcpToolCallingLoop(
         messages.AddRange(BoundHistory(seedMessages, _mcpOptions.MaxHistoryMessages));
 
         var totalTokens = 0;
+        var promptTokens = 0;
+        var completionTokens = 0;
         string? lastModel = modelName;
         var maxRounds = Math.Clamp(_mcpOptions.MaxToolRounds <= 0 ? 3 : _mcpOptions.MaxToolRounds, 1, 8);
         var executedCallIds = new HashSet<string>(StringComparer.Ordinal);
@@ -225,6 +227,8 @@ public sealed class AiMcpToolCallingLoop(
             modelSw.Stop();
             executionAmbient.ModelLatencyMs += modelSw.ElapsedMilliseconds;
 
+            promptTokens += result.PromptTokens;
+            completionTokens += result.CompletionTokens;
             totalTokens += result.PromptTokens + result.CompletionTokens;
             lastModel = result.Model;
 
@@ -232,7 +236,7 @@ public sealed class AiMcpToolCallingLoop(
             {
                 logger.LogInformation("MCP LLM round failed: {Error}", SanitizeForLog(result.Error));
                 // Do not fall through to a path that may invent business numbers.
-                return BuildSafeFailure(lastModel, totalTokens, hadToolFailures, successfulToolCount, toolsUsed);
+                return BuildSafeFailure(lastModel, totalTokens, hadToolFailures, successfulToolCount, toolsUsed, promptTokens, completionTokens);
             }
 
             toolsUsed.Add("llm_chat");
@@ -243,7 +247,7 @@ public sealed class AiMcpToolCallingLoop(
                 if (string.IsNullOrWhiteSpace(result.Content))
                 {
                     if (anyToolAttempt && successfulToolCount == 0)
-                        return BuildSafeFailure(lastModel, totalTokens, hadToolFailures, successfulToolCount, toolsUsed);
+                        return BuildSafeFailure(lastModel, totalTokens, hadToolFailures, successfulToolCount, toolsUsed, promptTokens, completionTokens);
 
                     if (anyToolAttempt && successfulToolCount > 0 && !hadToolFailures)
                     {
@@ -251,22 +255,24 @@ public sealed class AiMcpToolCallingLoop(
                         return new AiMcpToolLoopResult(
                             SafeEmptyAfterToolsMessage, "mcp+llm", lastModel, totalTokens,
                             HadToolFailures: false, SuccessfulToolCount: successfulToolCount,
-                            StructuredData: lastStructuredData);
+                            StructuredData: lastStructuredData,
+                            PromptTokens: promptTokens, CompletionTokens: completionTokens);
                     }
 
-                    return BuildSafeFailure(lastModel, totalTokens, hadToolFailures, successfulToolCount, toolsUsed);
+                    return BuildSafeFailure(lastModel, totalTokens, hadToolFailures, successfulToolCount, toolsUsed, promptTokens, completionTokens);
                 }
 
                 // Tools all failed → never trust model prose (may fabricate counts).
                 if (anyToolAttempt && successfulToolCount == 0)
-                    return BuildSafeFailure(lastModel, totalTokens, hadToolFailures: true, successfulToolCount, toolsUsed);
+                    return BuildSafeFailure(lastModel, totalTokens, hadToolFailures: true, successfulToolCount, toolsUsed, promptTokens, completionTokens);
 
                 toolsUsed.Add("mcp_tool_loop");
                 return new AiMcpToolLoopResult(
                     result.Content.Trim(), "mcp+llm", lastModel, totalTokens,
                     HadToolFailures: hadToolFailures, SuccessfulToolCount: successfulToolCount,
                     StructuredData: lastStructuredData,
-                    SuggestedPrompts: suggestedPrompts?.Prompts.Count > 0 ? suggestedPrompts.Prompts.ToList() : null);
+                    SuggestedPrompts: suggestedPrompts?.Prompts.Count > 0 ? suggestedPrompts.Prompts.ToList() : null,
+                    PromptTokens: promptTokens, CompletionTokens: completionTokens);
             }
 
             var normalizedCalls = NormalizeToolCalls(result.ToolCalls);
@@ -361,6 +367,8 @@ public sealed class AiMcpToolCallingLoop(
             provider,
             new AiProviderChatRequest(modelName, messages, baseUrl, Temperature: 0.2, MaxTokens: 768),
             cancellationToken);
+        promptTokens += final.PromptTokens;
+        completionTokens += final.CompletionTokens;
         totalTokens += final.PromptTokens + final.CompletionTokens;
 
         if (!final.Success
@@ -368,14 +376,15 @@ public sealed class AiMcpToolCallingLoop(
             || (anyToolAttempt && successfulToolCount == 0))
         {
             return BuildSafeFailure(
-                final.Model ?? lastModel, totalTokens, hadToolFailures || !final.Success, successfulToolCount, toolsUsed);
+                final.Model ?? lastModel, totalTokens, hadToolFailures || !final.Success, successfulToolCount, toolsUsed, promptTokens, completionTokens);
         }
 
         toolsUsed.Add("mcp_tool_loop");
         return new AiMcpToolLoopResult(
             final.Content.Trim(), "mcp+llm", final.Model, totalTokens,
             HadToolFailures: hadToolFailures, SuccessfulToolCount: successfulToolCount,
-            StructuredData: lastStructuredData);
+            StructuredData: lastStructuredData,
+            PromptTokens: promptTokens, CompletionTokens: completionTokens);
     }
 
     /// <summary>
@@ -490,7 +499,9 @@ public sealed class AiMcpToolCallingLoop(
         int tokens,
         bool hadToolFailures,
         int successfulToolCount,
-        IList<string> toolsUsed)
+        IList<string> toolsUsed,
+        int promptTokens = 0,
+        int completionTokens = 0)
     {
         toolsUsed.Add("mcp_tool_loop_safe");
         return new AiMcpToolLoopResult(
@@ -499,7 +510,9 @@ public sealed class AiMcpToolCallingLoop(
             model,
             tokens,
             HadToolFailures: hadToolFailures,
-            SuccessfulToolCount: successfulToolCount);
+            SuccessfulToolCount: successfulToolCount,
+            PromptTokens: promptTokens,
+            CompletionTokens: completionTokens);
     }
 
     internal static bool IsTransientProviderError(string? error)

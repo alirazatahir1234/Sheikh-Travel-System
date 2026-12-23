@@ -90,6 +90,12 @@
         </div>
         <div class="meta">
           <span>Live data · as of {{ m.at | date: 'shortTime' }}</span>
+          <span
+            class="meta__tokens"
+            *ngIf="m.tokenUsage"
+            [matTooltip]="messageTokenTooltip(m.tokenUsage)">
+            · {{ m.tokenUsage.totalTokens | number }} tok
+          </span>
           <span class="grow"></span>
           <button type="button" class="ib ib--sm" [class.on]="m.rated === 'up'" (click)="rate(m, true)" [disabled]="!!m.rated" aria-label="Helpful" matTooltip="Helpful">
             <mat-icon>thumb_up_off_alt</mat-icon>
@@ -186,12 +192,26 @@
           <mat-icon>{{ listening ? 'stop_circle' : 'mic_none' }}</mat-icon>
         </button>
         <div class="lang-wrap" matTooltip="Sets the language for AI replies (interface stays in English)">
-          <span class="lang-label" id="sg-ai-lang-lbl">Reply:</span>
-          <div class="lang" role="group" aria-labelledby="sg-ai-lang-lbl">
-            <button type="button" [class.on]="language === 'en'" [attr.aria-pressed]="language === 'en'" (click)="setLanguage('en')">EN</button>
-            <button type="button" [class.on]="language === 'ur'" [attr.aria-pressed]="language === 'ur'" (click)="setLanguage('ur')" lang="ur">اردو</button>
-            <button type="button" [class.on]="language === 'roman-ur'" [attr.aria-pressed]="language === 'roman-ur'" (click)="setLanguage('roman-ur')" matTooltip="Roman Urdu replies">Roman</button>
-          </div>
+          <mat-icon class="lang-icon" aria-hidden="true">translate</mat-icon>
+          <select
+            id="sg-ai-lang"
+            class="lang-select"
+            aria-label="AI reply language"
+            [ngModel]="language"
+            (ngModelChange)="setLanguage($event)">
+            <option value="en">English</option>
+            <option value="ur">اردو (Urdu)</option>
+            <option value="roman-ur">Roman Urdu</option>
+          </select>
+        </div>
+        <div
+          class="token-pill"
+          role="status"
+          aria-live="polite"
+          [matTooltip]="tokenUsageTooltip">
+          <mat-icon class="token-pill__icon" aria-hidden="true">toll</mat-icon>
+          <span class="token-pill__value">{{ formatTokenCount(lastRequestTokens?.totalTokens ?? 0) }} tok/req</span>
+          <span class="token-pill__session" *ngIf="sessionRequestCount > 1">· {{ formatTokenCount(sessionTotalTokens) }}</span>
         </div>
         <span class="grow"></span>
         <button type="button" class="send" (click)="send()" [disabled]="sending || approving || (!draft.trim() && !pendingFiles.length)" aria-label="Send">

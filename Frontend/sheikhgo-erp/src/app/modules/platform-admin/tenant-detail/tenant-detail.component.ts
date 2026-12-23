@@ -1,17 +1,22 @@
 import { Component, OnInit } from '@angular/core';
-import { FormBuilder, FormControl, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, FormControl, ValidationErrors, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { AuthService } from '../../../core/services/auth.service';
 import { PlatformService } from '../../../core/services/platform.service';
+import { EntitlementStore } from '../../../core/subscription/entitlement.store';
 import { SubscriptionApiService } from '../../../core/subscription/subscription-api.service';
 import { TenantContextService } from '../../../core/services/tenant-context.service';
 import { LookupService } from '../../../core/services/lookup.service';
 import { UserService } from '../../../core/services/user.service';
 import { apiErrorMessage } from '../../../core/utils/api-error.util';
 import {
+  COMPANY_INTERNAL_NOTES_MAX,
+  COMPANY_LEGAL_NAME_MAX,
+  COMPANY_TRADE_LICENSE_MAX,
+  DEFAULT_COUNTRY,
   DEFAULT_CURRENCY,
   ALWAYS_ON_MODULE_CODES,
   DEFAULT_TENANT_MODULE_CODES,
@@ -22,19 +27,26 @@ import {
   TenantAdminInfo,
   TenantDetail,
   TenantModuleDefinition,
+  UpdateTenantCompanyRecordPayload,
   CompanyFeature,
   CompanyLicense,
   RoleSummary,
   MenuCatalog,
   applyPlanDefaults,
+  isValidCompanyPhone,
   formatCurrency,
   planYearlyAmount,
   tenantDisplayCode,
   tenantPlanMeta,
-  AuditEventListItem
+  AuditEventListItem,
+  PLATFORM_TENANT_ID,
+  TenantAdminPasswordResetMode,
+  TenantAdminPasswordResetResult
 } from '../../../core/models/platform.model';
 import { CompanyUserSummary } from '../../../core/models/user.model';
 import { DEFAULT_TIME_ZONE } from '../../../core/constants/time-zone.constants';
+import { MatSlideToggleChange } from '@angular/material/slide-toggle';
+import { ReasonDialogConfig, ReasonDialogResult } from '../../subscriptions/dialogs/reason-dialog.component';
 
 const OPTIONAL_HTTP_URL = /^(https?:\/\/)?([\w-]+\.)+[\w-]{2,}(\/\S*)?$/i;
 
@@ -90,6 +102,8 @@ export class TenantDetailComponent implements OnInit {
   countries: string[] = [];
   currencies: string[] = [];
   timezones: string[] = [];
+  private countryCurrencies = new Map<string, string>();
+  private countryTimeZones = new Map<string, string>();
   countrySearch = '';
   currencySearch = '';
   readonly tenantDisplayCode = tenantDisplayCode;
@@ -107,25 +121,62 @@ export class TenantDetailComponent implements OnInit {
     private toast: UiToastService,
     private auth: AuthService,
     private tenantContext: TenantContextService,
-    private subscriptions: SubscriptionApiService
+    private subscriptions: SubscriptionApiService,
+    private entitlements: EntitlementStore
   ) {
     this.form = this.fb.group({
       name: ['', [Validators.required, Validators.maxLength(200)]],
       subscriptionPlan: ['Enterprise', Validators.required],
-      isActive: [true],
       moduleCodes: new FormControl<string[]>([...DEFAULT_TENANT_MODULE_CODES], atLeastOneModuleValidator()),
-      maxUsers: [null as number | null, Validators.min(0)],
-      maxVehicles: [null as number | null, Validators.min(0)],
-      maxDrivers: [null as number | null, Validators.min(0)],
-      maxBranches: [null as number | null, Validators.min(0)],
-      // Licensed devices: drives the yearly price (per device) and caps tracker registration.
-      maxGpsDevices: [1 as number | null, Validators.min(1)],
+      // Limits are shown read-only: they belong to the subscription and are changed on Subscriptions.
+      maxUsers: [null as number | null],
+      maxVehicles: [null as number | null],
+      maxDrivers: [null as number | null],
+      maxBranches: [null as number | null],
+      maxGpsDevices: [1 as number | null],
       website: ['', optionalHttpUrlValidator()],
       supportEmail: ['', Validators.email],
-      country: ['United Arab Emirates'],
+      country: [DEFAULT_COUNTRY],
       currencyCode: [DEFAULT_CURRENCY],
-      timeZone: [DEFAULT_TIME_ZONE]
+      timeZone: [DEFAULT_TIME_ZONE],
+      // The company record. Only platform staff are sent these values.
+      legalName: ['', Validators.maxLength(COMPANY_LEGAL_NAME_MAX)],
+      tradeLicenseNumber: ['', Validators.maxLength(COMPANY_TRADE_LICENSE_MAX)],
+      companyPhone: ['', (control: AbstractControl): ValidationErrors | null => this.companyPhoneError(control.value)],
+      internalNotes: ['', Validators.maxLength(COMPANY_INTERNAL_NOTES_MAX)]
     });
+  }
+
+  readonly internalNotesMax = COMPANY_INTERNAL_NOTES_MAX;
+
+  /**
+   * Digits only, as the company's own Settings page requires. A number that was already saved in
+   * another shape is left alone until someone changes it, so it never blocks saving other fields.
+   */
+  private companyPhoneError(value: unknown): ValidationErrors | null {
+    if (isValidCompanyPhone(value)) return null;
+    return String(value ?? '').trim() === (this.tenant?.companyPhone ?? '').trim() ? null : { pattern: true };
+  }
+
+  private companyRecord(source: {
+    legalName?: string | null;
+    tradeLicenseNumber?: string | null;
+    companyPhone?: string | null;
+    internalNotes?: string | null;
+  }): UpdateTenantCompanyRecordPayload {
+    const clean = (value: string | null | undefined) => value?.trim() || null;
+    return {
+      legalName: clean(source.legalName),
+      tradeLicenseNumber: clean(source.tradeLicenseNumber),
+      companyPhone: clean(source.companyPhone),
+      internalNotes: clean(source.internalNotes)
+    };
+  }
+
+  private companyRecordChanged(record: UpdateTenantCompanyRecordPayload): boolean {
+    const saved = this.companyRecord(this.tenant ?? {});
+    return (Object.keys(record) as (keyof UpdateTenantCompanyRecordPayload)[])
+      .some(key => record[key] !== saved[key]);
   }
 
   /** Route opens with View; mutations require Manage. */
@@ -306,11 +357,15 @@ export class TenantDetailComponent implements OnInit {
         catchError(() => of(null))
       ),
       countries: this.lookup.getCountryNames(),
+      countryCurrencies: this.lookup.getCountryCurrencies(),
+      countryTimeZones: this.lookup.getCountryTimeZones(),
       currencies: this.lookup.getCurrencyCodes(),
       timezones: this.lookup.getTimezoneIds()
     }).subscribe({
-      next: ({ tenant, modules, features, license, userSummary, roles, permissions, menuCatalog, recentActivity, subscription, countries, currencies, timezones }) => {
+      next: ({ tenant, modules, features, license, userSummary, roles, permissions, menuCatalog, recentActivity, subscription, countries, countryCurrencies, countryTimeZones, currencies, timezones }) => {
         this.countries = countries;
+        this.countryCurrencies = countryCurrencies;
+        this.countryTimeZones = countryTimeZones;
         this.currencies = currencies;
         this.timezones = timezones;
         this.features = features ?? [];
@@ -346,10 +401,11 @@ export class TenantDetailComponent implements OnInit {
     this.tenant = tenant;
     this.modules = modules;
     this.adminInfo = tenant.adminInfo;
+    // A company saved without a country or currency opens on a matching pair, never a mixed one.
+    const country = tenant.country ?? DEFAULT_COUNTRY;
     this.form.patchValue({
       name: tenant.name,
       subscriptionPlan: tenant.subscriptionPlan ?? 'Enterprise',
-      isActive: tenant.isActive,
       moduleCodes: (() => {
         const codes = tenant.moduleCodes?.length ? [...tenant.moduleCodes] : [...DEFAULT_TENANT_MODULE_CODES];
         return this.withAlwaysOn(codes);
@@ -361,9 +417,13 @@ export class TenantDetailComponent implements OnInit {
       maxGpsDevices: tenant.maxGpsDevices ?? null,
       website: tenant.website ?? '',
       supportEmail: tenant.supportEmail ?? '',
-      country: tenant.country ?? 'United Arab Emirates',
-      currencyCode: tenant.currencyCode ?? DEFAULT_CURRENCY,
-      timeZone: tenant.timeZone ?? DEFAULT_TIME_ZONE
+      country,
+      currencyCode: tenant.currencyCode ?? this.countryCurrencies.get(country) ?? DEFAULT_CURRENCY,
+      timeZone: tenant.timeZone ?? DEFAULT_TIME_ZONE,
+      legalName: tenant.legalName ?? '',
+      tradeLicenseNumber: tenant.tradeLicenseNumber ?? '',
+      companyPhone: tenant.companyPhone ?? '',
+      internalNotes: tenant.internalNotes ?? ''
     });
     if (this.canManage) {
       this.form.enable({ emitEvent: false });
@@ -494,13 +554,18 @@ export class TenantDetailComponent implements OnInit {
     if (this.saving) return;
 
     const v = this.form.getRawValue();
+    const record = this.companyRecord(v);
     this.saving = true;
 
     forkJoin({
+      // Sent only when it was changed, so saving another field never writes over the phone
+      // number the company may have changed itself in the meantime.
+      record: this.companyRecordChanged(record)
+        ? this.platform.updateTenantCompanyRecord(this.tenantId, record)
+        : of(true),
       tenant: this.platform.updateTenant(this.tenantId, {
         name: v.name!.trim(),
         subscriptionPlan: v.subscriptionPlan,
-        isActive: !!v.isActive,
         moduleCodes: v.moduleCodes ?? [],
         maxUsers: v.maxUsers,
         maxVehicles: v.maxVehicles,
@@ -519,6 +584,7 @@ export class TenantDetailComponent implements OnInit {
       next: () => {
         this.saving = false;
         this.toast.success('Company updated.');
+        this.entitlements.notifyChanged();
         this.reset();
       },
       error: (err: unknown) => {
@@ -552,10 +618,24 @@ export class TenantDetailComponent implements OnInit {
     this.currencySearch = '';
   }
 
-  selectPlan(planName: string): void {
-    if (!this.canManage) return;
-    this.form.controls.subscriptionPlan.setValue(planName);
-    this.form.markAsDirty();
+  /** The user picked another country: bring in its default currency and time zone (both can still be changed afterwards). */
+  onCountryChange(): void {
+    const country = this.form.controls.country.value;
+    const code = country ? this.countryCurrencies.get(country) : undefined;
+    if (code) {
+      if (!this.currencies.includes(code)) this.currencies = [...this.currencies, code];
+      // A leftover currency filter would hide the newly selected option.
+      this.currencySearch = '';
+      this.form.controls.currencyCode.setValue(code);
+      this.form.controls.currencyCode.markAsDirty();
+    }
+
+    const timeZone = country ? this.countryTimeZones.get(country) : undefined;
+    if (timeZone) {
+      if (!this.timezones.includes(timeZone)) this.timezones = [...this.timezones, timeZone];
+      this.form.controls.timeZone.setValue(timeZone);
+      this.form.controls.timeZone.markAsDirty();
+    }
   }
 
   /** Live monthly price for the plan + licensed vehicles currently in the form. */
@@ -577,44 +657,178 @@ export class TenantDetailComponent implements OnInit {
     const def = applyPlanDefaults(planName);
     const premiumOptIns = (this.form.controls.moduleCodes.value ?? []).filter(c => this.isPremiumModule(c));
     this.form.patchValue({
-      maxUsers: def.quotas.maxUsers,
-      maxVehicles: def.quotas.maxVehicles,
-      maxDrivers: def.quotas.maxDrivers,
-      maxBranches: def.quotas.maxBranches,
-      // Keep licensed devices — they are what the company pays for; the plan only changes the per-device price.
-      maxGpsDevices: this.form.controls.maxGpsDevices.value ?? def.quotas.maxGpsDevices,
       moduleCodes: this.withAlwaysOn([...new Set([...def.moduleCodes, ...premiumOptIns])])
     });
     this.form.markAsDirty();
-    this.toast.success(`${planName} plan defaults applied.`);
+    this.toast.success(`${planName} plan module defaults applied.`);
   }
+
+  // ── Switch the company off / on ─────────────────────────────────────────────────────────
+
+  /** Open dialog: true = switch on, false = switch off. Null when closed. */
+  statusAsk: boolean | null = null;
+  statusBusy = false;
+  statusError: string | null = null;
+
+  get isPlatformCompany(): boolean {
+    return this.tenantId === PLATFORM_TENANT_ID;
+  }
+
+  /** The toggle never changes anything by itself: it opens the dialog and waits for a reason. */
+  askStatus(event: MatSlideToggleChange): void {
+    event.source.checked = !!this.tenant?.isActive;
+    if (!this.canManage || !this.tenant) return;
+    if (this.tenant.isActive && this.isPlatformCompany) return;
+    this.statusError = null;
+    this.statusAsk = !this.tenant.isActive;
+  }
+
+  get statusDialogConfig(): ReasonDialogConfig {
+    const activate = !!this.statusAsk;
+    return {
+      title: activate ? `Switch on ${this.tenant?.name ?? 'company'}` : `Switch off ${this.tenant?.name ?? 'company'}`,
+      context: this.tenant ? tenantDisplayCode(this.tenant) : null,
+      confirmLabel: activate ? 'Switch on' : 'Switch off',
+      danger: !activate,
+      reasonPlaceholder: 'Why? Stored with your name in Audit Center',
+      consequences: activate
+        ? ['Its users can sign in again. Billing and the subscription are not changed.']
+        : [
+            'Its users can\'t sign in, and every request from them is refused, until it is switched on again.',
+            'Billing and the subscription are not changed; GPS data keeps arriving.'
+          ]
+    };
+  }
+
+  closeStatusDialog(): void {
+    if (!this.statusBusy) this.statusAsk = null;
+  }
+
+  confirmStatus(result: ReasonDialogResult): void {
+    if (this.statusAsk === null || !this.tenantId || this.statusBusy) return;
+    const activate = this.statusAsk;
+    this.statusBusy = true;
+    this.statusError = null;
+    this.platform.setTenantStatus(this.tenantId, activate, result.reason).subscribe({
+      next: () => {
+        this.statusBusy = false;
+        this.statusAsk = null;
+        if (this.tenant) this.tenant = { ...this.tenant, isActive: activate };
+        this.toast.success(activate ? 'Company switched on.' : 'Company switched off.');
+      },
+      error: (err: unknown) => {
+        this.statusBusy = false;
+        this.statusError = apiErrorMessage(err, 'The company could not be updated.');
+      }
+    });
+  }
+
+  // ── Reset the administrator's password ──────────────────────────────────────────────────
+
+  resetAsk = false;
+  resetError: string | null = null;
+  /** The temporary password, shown once on this page until closed. Never stored anywhere else. */
+  resetResult: TenantAdminPasswordResetResult | null = null;
 
   resetAdminPassword(): void {
     if (!this.canManage) {
       this.toast.error('You do not have permission to reset admin passwords.');
       return;
     }
-    const password = prompt(
-      `Enter new password for ${this.adminInfo?.email ?? 'admin'} (min 8 characters):`
-    );
-    if (!password) return;
-    if (password.length < 8) {
-      this.toast.error('Password must be at least 8 characters.');
-      return;
-    }
-    if (!this.tenantId) return;
+    this.resetResult = null;
+    this.resetError = null;
+    this.resetAsk = true;
+  }
+
+  get resetDialogConfig(): ReasonDialogConfig {
+    return {
+      title: 'Reset administrator password',
+      context: this.adminInfo ? `${this.adminInfo.fullName} · ${this.adminInfo.email}` : null,
+      confirmLabel: 'Reset password',
+      danger: true,
+      hideReason: true,
+      fields: [
+        {
+          key: 'mode',
+          label: 'How',
+          type: 'radio',
+          required: true,
+          value: 'Link',
+          options: [
+            { value: 'Link', label: 'Email a link to set a new password (72 hours)' },
+            { value: 'TemporaryPassword', label: 'Create a temporary password and show it to me once' },
+            { value: 'CustomPassword', label: 'Set a custom password myself' }
+          ]
+        },
+        {
+          key: 'newPassword',
+          label: 'New password',
+          type: 'password',
+          required: true,
+          minLength: 6,
+          placeholder: 'Enter at least 6 characters',
+          help: 'Minimum 6 characters. Share it securely with the administrator.',
+          showWhen: { key: 'mode', value: 'CustomPassword' }
+        }
+      ],
+      consequences: [
+        'Only this administrator is affected. Their current password stops working and they are signed out everywhere.',
+        'The reset is recorded in Audit Center. No password is ever stored or logged.'
+      ]
+    };
+  }
+
+  closeResetDialog(): void {
+    if (!this.resettingPassword) this.resetAsk = false;
+  }
+
+  confirmReset(result: ReasonDialogResult): void {
+    if (!this.tenantId || this.resettingPassword) return;
+    const rawMode = result.values['mode'];
+    const mode: TenantAdminPasswordResetMode =
+      rawMode === 'TemporaryPassword'
+        ? 'TemporaryPassword'
+        : rawMode === 'CustomPassword'
+          ? 'CustomPassword'
+          : 'Link';
+    const customPassword = mode === 'CustomPassword' ? String(result.values['newPassword'] ?? '') : undefined;
 
     this.resettingPassword = true;
-    this.platform.resetTenantAdminPassword(this.tenantId, password).subscribe({
-      next: () => {
+    this.resetError = null;
+    const call$ = mode === 'CustomPassword'
+      ? this.platform.resetTenantAdminPassword(this.tenantId, mode, customPassword)
+      : this.platform.resetTenantAdminPassword(this.tenantId, mode);
+
+    call$.subscribe({
+      next: reset => {
         this.resettingPassword = false;
-        this.toast.success('Admin password reset successfully.');
+        this.resetAsk = false;
+        if (reset.temporaryPassword) {
+          this.resetResult = reset;
+        } else if (mode === 'CustomPassword') {
+          this.toast.success(`Custom password set for ${reset.adminEmail}.`);
+        } else {
+          this.toast.success(`A link to set a new password was emailed to ${reset.adminEmail}.`);
+        }
       },
       error: (err: unknown) => {
         this.resettingPassword = false;
-        this.toast.error(apiErrorMessage(err, 'Password reset failed.'));
+        this.resetError = apiErrorMessage(err, 'Password reset failed.');
       }
     });
+  }
+
+  copyTemporaryPassword(): void {
+    const password = this.resetResult?.temporaryPassword;
+    if (!password) return;
+    void navigator.clipboard.writeText(password).then(
+      () => this.toast.success('Temporary password copied.'),
+      () => this.toast.error('Could not copy. Select it and copy by hand.')
+    );
+  }
+
+  closeTemporaryPassword(): void {
+    this.resetResult = null;
   }
 
   cancel(): void {

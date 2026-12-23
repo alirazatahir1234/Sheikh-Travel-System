@@ -1,7 +1,7 @@
 import { Component, OnInit, OnDestroy, ViewChild, ElementRef, HostListener, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { NavigationEnd, Router } from '@angular/router';
-import { Subject, BehaviorSubject, debounceTime, distinctUntilChanged, switchMap, of, Observable, Subscription, map, filter, combineLatest, startWith, tap, finalize, shareReplay, catchError, take } from 'rxjs';
+import { Subject, BehaviorSubject, merge, debounceTime, distinctUntilChanged, switchMap, of, Observable, Subscription, map, filter, combineLatest, startWith, tap, finalize, shareReplay, catchError, take } from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
 import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
@@ -18,7 +18,7 @@ import {
 import { HelpDialogComponent } from '../../shared/components/help-dialog/help-dialog.component';
 import { LocalTimeContextService, LocalTimeDisplay } from '../../core/services/local-time-context.service';
 import { TenantTimeService } from '../../core/services/tenant-time.service';
-import { TenantConfigService } from '../../core/services/tenant-config.service';
+import { TenantBranding, TenantConfigService } from '../../core/services/tenant-config.service';
 import { TenantContextService } from '../../core/services/tenant-context.service';
 import { MenuService } from '../../core/services/menu.service';
 import { LoginResponse } from '../../core/models/auth.model';
@@ -55,6 +55,7 @@ export class ShellComponent implements OnInit, OnDestroy {
   readonly aiUi = AI_ASSISTANT_UI;
   private readonly sidebarPinnedStorageKey = 'stb_sidebar_pinned';
   private readonly enabledModules$ = new BehaviorSubject<string[]>([]);
+  private readonly menuRefresh$ = new BehaviorSubject<number>(0);
   private latestMenu?: ResolvedMenu;
   private readonly tenantContext = inject(TenantContextService);
 
@@ -103,6 +104,8 @@ export class ShellComponent implements OnInit, OnDestroy {
   private routerSub?: Subscription;
   private menuSub?: Subscription;
   private entitlementSub?: Subscription;
+  private companySub?: Subscription;
+  private brandingSub?: Subscription;
 
   /** Secondary items that share a route with a primary nav entry. */
   private readonly aliasItemIds = new Set([
@@ -138,12 +141,14 @@ export class ShellComponent implements OnInit, OnDestroy {
     ]).pipe(map(([a, b]) => (a || 0) + (b || 0)));
     this.timeDisplay$ = this.localTime.clockDisplay$();
 
-    // /platform/menus/me is fetched once per signed-in user. Branding's enabledModules arriving
-    // later, or a token refresh with the same roles, re-resolves the modules already loaded —
-    // each of those used to send the request again.
-    const menuSource$ = this.currentUser$.pipe(
-      map(user => ({ user, request: this.menuRequestKey(user) })),
-      distinctUntilChanged((a, b) => a.request.key === b.request.key),
+    // /platform/menus/me is fetched once per signed-in user, and re-fetched when the active
+    // company or subscription changes (menuRefresh$). Token refreshes with the same roles still
+    // deduplicate without re-requesting.
+    const menuSource$ = combineLatest([this.currentUser$, this.menuRefresh$]).pipe(
+      map(([user, refreshToken]) => ({ user, request: this.menuRequestKey(user), refreshToken })),
+      distinctUntilChanged(
+        (a, b) => a.request.key === b.request.key && a.refreshToken === b.refreshToken
+      ),
       tap(() => { this.menuLoading = true; }),
       switchMap(({ user, request }) =>
         (request.fetch ? this.menuService.loadMenuModules() : of(null)).pipe(
@@ -196,20 +201,24 @@ export class ShellComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.isSidebarPinned = this.readSidebarPinnedPreference();
 
-    this.tenantConfig.loadBranding().subscribe(b => {
-      if (b?.enabledModules?.length) {
-        this.enabledModules$.next(b.enabledModules);
-      }
-      this.refreshAiAssistantGate(b?.enabledModules ?? []);
-      // Company timezone wins over user preference for display clocks.
-      this.localTime.setCompanyTimeZone(b?.timeZone);
-      // Shared date pipe / GPS screens: company zone, or the platform default when none is set.
-      this.tenantTime.setCompanyTimeZone(b?.effectiveTimeZone ?? b?.timeZone);
+    this.brandingSub = this.tenantConfig.loadBranding().subscribe(b => this.applyBranding(b));
+
+    // Refresh entitlements, branding modules, AI gate, and sidebar menus immediately when a
+    // subscription or plan changes (either via SignalR or from a local admin/billing action).
+    this.entitlementSub = merge(
+      this.notificationService.entitlementsChanged,
+      this.entitlements.changed$
+    ).subscribe(() => {
+      this.refreshShellTenantState(false);
     });
 
-    // The server says when a company's subscription changed; the banner and locks follow at once.
-    this.entitlementSub = this.notificationService.entitlementsChanged.subscribe(() => {
-      this.entitlements.refresh().subscribe();
+    // Keep shell-level state (entitlements, branding/modules, sidebar menu, smart alerts) in sync
+    // whenever the user switches companies from the top bar.
+    this.companySub = this.tenantContext.companyChanged$.subscribe(() => {
+      this.refreshShellTenantState(true);
+      if (this.auth.isLoggedIn()) {
+        this.smartAlertService.refresh();
+      }
     });
 
     this.sessionSub = this.auth.currentUser$.subscribe(user => {
@@ -274,7 +283,31 @@ export class ShellComponent implements OnInit, OnDestroy {
     this.routerSub?.unsubscribe();
     this.menuSub?.unsubscribe();
     this.entitlementSub?.unsubscribe();
+    this.companySub?.unsubscribe();
+    this.brandingSub?.unsubscribe();
     this.notificationService.reset();
+  }
+
+  private applyBranding(b: TenantBranding | null): void {
+    if (b) {
+      this.enabledModules$.next(b.enabledModules ?? []);
+    }
+    this.refreshAiAssistantGate(b?.enabledModules ?? this.enabledModules$.value);
+    // Company timezone wins over user preference for display clocks.
+    this.localTime.setCompanyTimeZone(b?.timeZone);
+    // Shared date pipe / GPS screens: company zone, or the platform default when none is set.
+    this.tenantTime.setCompanyTimeZone(b?.effectiveTimeZone ?? b?.timeZone);
+  }
+
+  private refreshShellTenantState(clearEntitlements: boolean): void {
+    if (clearEntitlements) {
+      this.entitlements.clear();
+    }
+    if (!this.auth.isLoggedIn()) return;
+    this.entitlements.refresh().subscribe();
+    this.brandingSub?.unsubscribe();
+    this.brandingSub = this.tenantConfig.refreshBranding().subscribe(b => this.applyBranding(b));
+    this.menuRefresh$.next(this.menuRefresh$.value + 1);
   }
 
   private ensureActiveGroupExpanded(menu: ResolvedMenu): void {

@@ -66,6 +66,11 @@ export class TenantConfigService {
     return this.branding$;
   }
 
+  refreshBranding(): Observable<TenantBranding | null> {
+    this.branding$ = undefined;
+    return this.loadBranding();
+  }
+
   isRouteEnabled(route: string, modules: string[]): boolean {
     if (!modules?.length) return true;
     const key = Object.entries(MODULE_ROUTE_MAP).find(([, path]) => path === route)?.[0];

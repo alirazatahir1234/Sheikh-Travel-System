@@ -5,6 +5,7 @@ import { Router, RouterLink } from '@angular/router';
 import { Subject, forkJoin, of } from 'rxjs';
 import { catchError, debounceTime, map, switchMap, tap } from 'rxjs/operators';
 import { AuthService } from '../../../core/services/auth.service';
+import { EntitlementStore } from '../../../core/subscription/entitlement.store';
 import {
   NeedsActionItem, SUBSCRIPTION_PERMISSIONS, SUBSCRIPTION_STATUSES, SubscriptionActionResult,
   SubscriptionListRow, SubscriptionStatus, SubscriptionsPage, TenantSubscription
@@ -48,6 +49,7 @@ interface KpiTile {
 export class SubscriptionsOverviewPage implements OnInit {
   private readonly api = inject(SubscriptionApiService);
   private readonly auth = inject(AuthService);
+  private readonly entitlements = inject(EntitlementStore);
   private readonly toast = inject(UiToastService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -277,6 +279,7 @@ export class SubscriptionsOverviewPage implements OnInit {
   onDone(result: SubscriptionActionResult): void {
     this.closeDialogs();
     this.toast.success(result.message || 'Saved.');
+    this.entitlements.notifyChanged();
     this.reload();
   }
 

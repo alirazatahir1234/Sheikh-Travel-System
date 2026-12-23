@@ -2,6 +2,7 @@ import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angula
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AuthService } from '../../../../core/services/auth.service';
+import { EntitlementStore } from '../../../../core/subscription/entitlement.store';
 import { SubscriptionActionResult, TenantSubscription } from '../../../../core/subscription/subscription.models';
 import { SubscriptionApiService } from '../../../../core/subscription/subscription-api.service';
 import { STATUS_TOKENS, subscriptionErrorMessage } from '../../../../core/subscription/subscription.util';
@@ -39,6 +40,7 @@ const TABS: readonly Tab[] = ['overview', 'entitlements', 'devices', 'billing', 
 export class TenantSubscriptionPage implements OnInit {
   private readonly api = inject(SubscriptionApiService);
   private readonly auth = inject(AuthService);
+  private readonly entitlements = inject(EntitlementStore);
   private readonly toast = inject(UiToastService);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
@@ -102,9 +104,10 @@ export class TenantSubscriptionPage implements OnInit {
     });
   }
 
-  /** Something changed (here or in a tab): reload the header and tell the open tab. */
+  /** Something changed (here or in a tab): reload the header, open tab, and global shell state. */
   changed(message?: string): void {
     if (message) this.toast.success(message);
+    this.entitlements.notifyChanged();
     this.refresh.update(v => v + 1);
     this.load();
   }

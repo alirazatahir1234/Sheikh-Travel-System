@@ -1,24 +1,32 @@
 <form [formGroup]="form" (ngSubmit)="save()" id="appSettingsForm" class="settings-form">
-  <section class="settings-section" *ngFor="let section of sections">
+  <section class="settings-section" *ngFor="let section of sections; trackBy: trackBySection">
     <header class="settings-section__head">
       <h3 class="settings-section__title">{{ section.title }}</h3>
+      <span class="settings-section__count">
+        {{ section.fields.length }} {{ section.fields.length === 1 ? 'setting' : 'settings' }}
+      </span>
     </header>
 
     <div class="settings-section__grid">
       <div class="stb-field"
-           *ngFor="let field of section.fields"
+           *ngFor="let field of section.fields; trackBy: trackByField"
            [class.stb-field--toggle]="field.type === 'toggle'"
-           [class.stb-field--full]="field.type === 'textarea' || field.type === 'toggle'"
+           [class.stb-field--full]="isFullWidthField(field, section)"
            [class.stb-field--invalid]="showFieldError(field)">
         <ng-container [ngSwitch]="field.type">
 
           <ng-container *ngSwitchCase="'toggle'">
-            <div class="settings-toggle">
+            <div class="settings-toggle" [class.is-checked]="isToggleEnabled(field.key)">
               <div class="settings-toggle__text">
-                <label [attr.for]="field.key">{{ field.label }}</label>
+                <div class="settings-toggle__label-row">
+                  <label [attr.for]="field.key">{{ field.label }}</label>
+                  <span class="settings-toggle__pill" [class.is-on]="isToggleEnabled(field.key)">
+                    {{ isToggleEnabled(field.key) ? 'Enabled' : 'Off' }}
+                  </span>
+                </div>
                 <span class="stb-hint" *ngIf="field.hint">{{ field.hint }}</span>
               </div>
-              <mat-slide-toggle color="primary" [formControlName]="field.key" [attr.aria-label]="field.label"></mat-slide-toggle>
+              <mat-slide-toggle color="primary" [id]="field.key" [formControlName]="field.key" [attr.aria-label]="field.label"></mat-slide-toggle>
             </div>
           </ng-container>
 
@@ -77,14 +85,27 @@
           </ng-container>
 
           <ng-container *ngSwitchCase="'password'">
-            <label [attr.for]="field.key">{{ field.label }}</label>
-            <input
-              type="password"
-              class="stb-input"
-              autocomplete="new-password"
-              [id]="field.key"
-              [formControlName]="field.key"
-              [placeholder]="field.placeholder ?? ''" />
+            <div class="settings-field-label-row">
+              <label [attr.for]="field.key">{{ field.label }}</label>
+              <span class="settings-secret-badge" *ngIf="hasNonEmptyValue(field.key)">Configured</span>
+            </div>
+            <div class="settings-password-wrap">
+              <input
+                [type]="isPasswordVisible(field.key) ? 'text' : 'password'"
+                class="stb-input settings-password-input"
+                autocomplete="new-password"
+                [id]="field.key"
+                [formControlName]="field.key"
+                [placeholder]="field.placeholder ?? 'Enter secret or API key…'" />
+              <button
+                type="button"
+                class="settings-password-toggle"
+                (click)="togglePasswordVisibility(field.key)"
+                [attr.aria-label]="(isPasswordVisible(field.key) ? 'Hide ' : 'Show ') + field.label"
+                [title]="isPasswordVisible(field.key) ? 'Hide' : 'Reveal'">
+                <mat-icon>{{ isPasswordVisible(field.key) ? 'visibility_off' : 'visibility' }}</mat-icon>
+              </button>
+            </div>
             <span class="stb-hint" *ngIf="field.hint">{{ field.hint }}</span>
             <span class="stb-error" *ngIf="showFieldError(field)">{{ getFieldError(field) }}</span>
           </ng-container>
@@ -103,7 +124,7 @@
 
           <ng-container *ngSwitchCase="'readonly'">
             <label [attr.for]="field.key">{{ field.label }}</label>
-            <input type="text" class="stb-input" [id]="field.key" [formControlName]="field.key" readonly />
+            <input type="text" class="stb-input settings-readonly-input" [id]="field.key" [formControlName]="field.key" readonly />
             <span class="stb-hint" *ngIf="field.hint">{{ field.hint }}</span>
           </ng-container>
 
@@ -124,23 +145,44 @@
     </div>
   </section>
 
+  <!-- Live Sequence Preview for Numbering settings -->
+  <section class="settings-section settings-preview-card" *ngIf="category === 'Numbering' && numberingPreviews.length">
+    <header class="settings-section__head">
+      <h3 class="settings-section__title">Live ID Format Preview</h3>
+      <span class="settings-section__count">Auto-updates</span>
+    </header>
+    <div class="settings-preview-grid">
+      <div class="settings-preview-chip" *ngFor="let item of numberingPreviews">
+        <span class="settings-preview-chip__label">{{ item.label }}</span>
+        <code class="settings-preview-chip__value">{{ item.sample }}</code>
+      </div>
+    </div>
+  </section>
+
   <footer class="settings-actions">
-    <ui-button
-      variant="outline"
-      type="button"
-      icon="undo"
-      (clicked)="discard()"
-      [disabled]="saving || form.pristine">
-      Discard
-    </ui-button>
-    <ui-button
-      variant="primary"
-      type="submit"
-      icon="save"
-      class="settings-save-footer"
-      [loading]="saving"
-      [disabled]="saving || form.pristine || form.invalid">
-      Save Changes
-    </ui-button>
+    <div class="settings-actions__status" [class.is-dirty]="!form.pristine">
+      <span class="settings-actions__dot" aria-hidden="true"></span>
+      <span>{{ form.pristine ? 'All changes saved' : 'You have unsaved changes' }}</span>
+    </div>
+
+    <div class="settings-actions__buttons">
+      <ui-button
+        variant="outline"
+        type="button"
+        icon="undo"
+        (clicked)="discard()"
+        [disabled]="saving || form.pristine">
+        Discard
+      </ui-button>
+      <ui-button
+        variant="primary"
+        type="submit"
+        icon="save"
+        class="settings-save-footer"
+        [loading]="saving"
+        [disabled]="saving || form.pristine || form.invalid">
+        Save Changes
+      </ui-button>
+    </div>
   </footer>
 </form>

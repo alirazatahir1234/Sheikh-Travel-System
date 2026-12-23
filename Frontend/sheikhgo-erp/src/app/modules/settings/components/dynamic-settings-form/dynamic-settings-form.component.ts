@@ -12,6 +12,11 @@ interface SettingsSection {
   fields: SettingFieldSchema[];
 }
 
+export interface NumberingPreviewItem {
+  label: string;
+  sample: string;
+}
+
 export interface SettingsFormStatus {
   invalid: boolean;
   pristine: boolean;
@@ -37,14 +42,23 @@ export class DynamicSettingsFormComponent implements OnChanges, OnDestroy {
 
   form: FormGroup = this.fb.group({});
   sections: SettingsSection[] = [];
+  numberingPreviews: NumberingPreviewItem[] = [];
   saving = false;
+  visiblePasswords = new Set<string>();
+
+  trackBySection = (_: number, section: SettingsSection): string => section.title;
+  trackByField = (_: number, field: SettingFieldSchema): string => field.key;
+  trackByPreview = (_: number, item: NumberingPreviewItem): string => item.label;
 
   ngOnChanges(): void {
     this.destroy$.next();
+    this.visiblePasswords.clear();
     this.sections = this.buildSections();
     this.form = this.fb.group(this.buildControls());
+    this.rebuildNumberingPreviews();
     this.watchFormStatus();
-    this.emitFormStatus();
+    // Defer initial status emission to avoid NG0100 during parent check
+    Promise.resolve().then(() => this.emitFormStatus());
   }
 
   ngOnDestroy(): void {
@@ -54,6 +68,36 @@ export class DynamicSettingsFormComponent implements OnChanges, OnDestroy {
 
   control(field: SettingFieldSchema) {
     return this.form.get(field.key);
+  }
+
+  isPasswordVisible(key: string): boolean {
+    return this.visiblePasswords.has(key);
+  }
+
+  togglePasswordVisibility(key: string): void {
+    if (this.visiblePasswords.has(key)) {
+      this.visiblePasswords.delete(key);
+    } else {
+      this.visiblePasswords.add(key);
+    }
+  }
+
+  isToggleEnabled(key: string): boolean {
+    return this.form.get(key)?.value === true;
+  }
+
+  hasNonEmptyValue(key: string): boolean {
+    const v = this.form.get(key)?.value;
+    return typeof v === 'string' ? v.trim().length > 0 : v !== null && v !== undefined && v !== '';
+  }
+
+  isFullWidthField(field: SettingFieldSchema, section: SettingsSection): boolean {
+    if (field.type === 'textarea') return true;
+    if (field.type === 'toggle') {
+      const toggleCount = section.fields.filter(f => f.type === 'toggle').length;
+      return toggleCount === 1 && section.fields.length === 1;
+    }
+    return false;
   }
 
   showFieldError(field: SettingFieldSchema): boolean {
@@ -129,12 +173,40 @@ export class DynamicSettingsFormComponent implements OnChanges, OnDestroy {
     }
     this.form.reset(resetValue);
     this.form.markAsPristine();
+    this.rebuildNumberingPreviews();
     this.emitFormStatus();
   }
 
   private watchFormStatus(): void {
     this.form.statusChanges.pipe(takeUntil(this.destroy$)).subscribe(() => this.emitFormStatus());
-    this.form.valueChanges.pipe(takeUntil(this.destroy$)).subscribe(() => this.emitFormStatus());
+    this.form.valueChanges.pipe(takeUntil(this.destroy$)).subscribe(() => {
+      this.rebuildNumberingPreviews();
+      this.emitFormStatus();
+    });
+  }
+
+  private rebuildNumberingPreviews(): void {
+    if (this.category !== 'Numbering') {
+      this.numberingPreviews = [];
+      return;
+    }
+    const rawPadding = Number(this.form.get('SequencePadding')?.value);
+    const padding = Number.isFinite(rawPadding) && rawPadding >= 1 ? Math.min(Math.max(Math.round(rawPadding), 2), 10) : 5;
+    const includeYear = this.form.get('IncludeYearInSequence')?.value === true;
+    const yearSegment = includeYear ? `${new Date().getFullYear()}-` : '';
+    const seq = '1'.padStart(padding, '0');
+
+    const format = (key: string, fallback: string) => {
+      const prefix = String(this.form.get(key)?.value ?? '').trim() || fallback;
+      return `${prefix}-${yearSegment}${seq}`;
+    };
+
+    this.numberingPreviews = [
+      { label: 'Vehicle', sample: format('VehiclePrefix', 'VEH') },
+      { label: 'Booking', sample: format('BookingPrefix', 'BKG') },
+      { label: 'Invoice', sample: format('InvoicePrefix', 'INV') },
+      { label: 'Employee', sample: format('EmployeePrefix', 'EMP') }
+    ];
   }
 
   private emitFormStatus(): void {

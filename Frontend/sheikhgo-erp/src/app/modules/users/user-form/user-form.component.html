@@ -3,10 +3,15 @@
     [title]="isEdit ? 'Edit User' : 'Add New User'"
     [subtitle]="isEdit ? 'Update profile, organization, and access.' : 'Guided setup — 5 steps to create a company user.'"
     [breadcrumbs]="[{ label: 'Users', route: '/users' }, { label: isEdit ? 'Edit' : 'New' }]">
-    <a routerLink="/users" class="users-header-link users-header-link--ghost">
-      <mat-icon>arrow_back</mat-icon>
-      <span>Back</span>
-    </a>
+    <div class="header-actions" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <ui-button *ngIf="isEdit && userId" variant="outline" icon="lock_reset" (clicked)="openResetPasswordDialog()">
+        Reset Password
+      </ui-button>
+      <a routerLink="/users" class="users-header-link users-header-link--ghost">
+        <mat-icon>arrow_back</mat-icon>
+        <span>Back</span>
+      </a>
+    </div>
   </ui-page-header>
 
   <div *ngIf="loading" class="form-loading" aria-busy="true">
@@ -136,6 +141,17 @@
                     <mat-checkbox formControlName="requirePasswordChange">Require password change at first login</mat-checkbox>
                     <mat-checkbox formControlName="sendWelcomeEmail">Send welcome email with credentials</mat-checkbox>
                   </div>
+                </div>
+
+                <div class="stb-field span-2" *ngIf="isEdit && userId">
+                  <label>Password</label>
+                  <div class="password-row">
+                    <input class="stb-input flex-1" type="password" value="••••••••••••" readonly tabindex="-1" aria-label="Current password hidden" />
+                    <button mat-stroked-button type="button" (click)="openResetPasswordDialog()">
+                      <mat-icon>lock_reset</mat-icon> Reset Password
+                    </button>
+                  </div>
+                  <p class="hint">Generate a random temporary password or enter a custom password for this user.</p>
                 </div>
 
                 <div class="stb-field">

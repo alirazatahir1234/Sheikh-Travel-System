@@ -43,7 +43,7 @@ public static class GpsGt06CommandMap
 
     /// <summary>
     /// JM-VG03 documented Commands-panel set (user manual common SMS):
-    /// RESET, STATUS, VERSION, GPRSSET (+ Network settings query), RELAY stop/resume, URL# position.
+    /// RESET, STATUS, VERSION, GPRSSET (+ Network settings query), RELAY stop/resume, URL# position, TIMER interval.
     /// Excludes CHECK / ICCID / IMSI / APN query / PARAM.
     /// </summary>
     public static readonly string[] Vg03PanelCommandKeys =
@@ -56,11 +56,12 @@ public static class GpsGt06CommandMap
         "version",
         "gprsset",
         "server",
+        "heartbeat",
     ];
 
-    /// <summary>Full EV26R Commands-panel set (ops + full diagnostics).</summary>
+    /// <summary>Full EV26R Commands-panel set (ops + full diagnostics + report interval).</summary>
     public static readonly string[] Ev26rPanelCommandKeys =
-        PrimaryOpsCommandKeys.Concat(DiagnosticCommandKeys).ToArray();
+        PrimaryOpsCommandKeys.Concat(DiagnosticCommandKeys).Append("heartbeat").ToArray();
 
     /// <summary>Default panel = EV26R full set (used when model is unspecified GT06-family).</summary>
     public static readonly string[] PanelCommandKeys = Ev26rPanelCommandKeys;
@@ -110,6 +111,8 @@ public static class GpsGt06CommandMap
             // SERVER is set-only; GPRSSET# returns Server/APN snapshot.
             "server" => new("server", "Auto", "GPRSSET#", "custom"),
             "signal" => new("signal", "Auto", "GPRSSET#", "custom"),
+            // Battery-saving upload interval: 10s Ignition ON, 1800s (30 min) Ignition OFF.
+            "heartbeat" => new("heartbeat", "Auto", "TIMER,10,1800#", "custom"),
             _ => null
         };
     }

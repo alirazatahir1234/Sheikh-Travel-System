@@ -30,6 +30,7 @@ import { UiDataTableComponent } from '../../shared/components/ui/data-table/ui-d
 import { UiTableCellDirective } from '../../shared/components/ui/data-table/ui-table-cell.directive';
 import { UiSelectComponent } from '../../shared/components/ui/select/ui-select.component';
 import { StatusChipComponent } from '../subscriptions/shared/status-chip.component';
+import { ReasonDialogComponent } from '../subscriptions/dialogs/reason-dialog.component';
 
 const routes: Routes = [
   {
@@ -282,6 +283,7 @@ const routes: Routes = [
     UiTableCellDirective,
     UiSelectComponent,
     StatusChipComponent,
+    ReasonDialogComponent,
     FatiguePlatformPageComponent,
     FuelFraudPlatformPageComponent
   ]

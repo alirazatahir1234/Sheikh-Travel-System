@@ -1,0 +1,129 @@
+@0
+Let Your Client See Where the Vehicle Is | Shareable Client Tracking Links — SheikhGo Nexus
+@1
+The goods are on the way and the client keeps calling — where is the vehicle now? When will it arrive?
+
+In this video, see how client tracking links work in SheikhGo Nexus:
+• Create a tracking link for any trip in the ERP and send it to the client
+• The client installs no app and needs no login
+• A page built for mobile — the vehicle's last known position, the driver and the expected arrival time
+• Secure tokens, and links that expire on their own at the set time
+• Revoke a link or create a new one whenever you want
+
+SheikhGo Nexus is a fleet management and GPS tracking platform. This English walkthrough covers shareable client tracking links: tokenized public tracking pages generated in the ERP, no login or app install for the customer, a mobile-friendly page with ETA, driver and last known position, link expiry, and revoke / regenerate.
+@2
+Where is the vehicle now?
+@3
+Your goods are on the way.
+@4
+And the client keeps calling.
+@5
+Where is the vehicle now? When will it arrive?
+@6
+The same question every time. And the same answer every time.
+@7
+<div class="ur x2 sh">The goods are <span class="g">on the way</span></div>
+@8
+<div class="ur x2 sh">The client<br><span class="amb">keeps calling</span></div>
+@9
+<div class="ur x2 sh">Where is the vehicle?<br><span class="amb">When will it arrive?</span></div>
+@10
+<div class="ur x2 sh">The same question<br><span class="g">the same answer</span></div>
+@11
+Introducing SheikhGo Nexus.
+@12
+A complete platform for fleet management and GPS tracking.
+@13
+One where the client can follow the delivery themselves.
+@14
+The complete fleet management and GPS tracking platform
+@15
+A live tracking link for your client
+@16
+Share a link
+@17
+A tracking link can be created for every trip.
+@18
+You create the link in the ERP, and send it to the client.
+@19
+The client does not install an app, and does not log in.
+@20
+Create the link, send it
+@21
+A link for every trip
+@22
+Send it to the client
+@23
+No app needed
+@24
+No login needed
+@25
+Tracking page — what the client sees
+@26
+As soon as the link opens, the client sees the vehicle on the map.
+@27
+Along with the driver's name and the expected arrival time.
+@28
+The page is built for mobile. It opens on any phone.
+@29
+Clients see for themselves
+@30
+Expiry & revoke
+@31
+Every link is built on a secure token.
+@32
+And it expires on its own at the set time.
+@33
+If the trip changes, you can revoke the link and create a new one.
+@34
+So control always stays with you.
+@35
+Secure, and yours to manage
+@36
+Secure token
+@37
+Expires at the set time
+@38
+Revoke any time
+@39
+Create a new link
+@40
+Why SheikhGo Nexus
+@41
+One link. No app, no login.
+@42
+The vehicle's location, the driver and the arrival time, in front of the client.
+@43
+Fewer phone calls. And more client trust.
+@44
+Because an informed client is a satisfied client.
+@45
+Created for each trip
+@46
+Nothing to install
+@47
+The vehicle on the map
+@48
+Driver and arrival time
+@49
+Control stays with you
+@50
+@51
+@52
+An informed client is <span class="g">a satisfied client</span>
+@53
+Book a demo
+@54
+One link. Live tracking. Satisfied clients.
+@55
+Book your demo today.
+@56
+Visit sheikhgo.com.
+@57
+SheikhGo Technologies. Smarter fleet, stronger business.
+@58
+One link
+@59
+Live tracking
+@60
+Satisfied clients

@@ -1,4 +1,4 @@
-version=2.3
+version=2.4
 
 # This file caches language service data to improve the performance of C# Dev Kit.
 # It is not intended for manual editing. It can safely be deleted and will be
@@ -154,6 +154,7 @@ Common/
   IAiProviderResolver.cs
   IAiToolEngine.cs
   IAiTurnPreferences.cs
+  IAiVehicleResolver.cs
   IAlertModuleGate.cs
   IAppCache.cs
   IAuditableCommand.cs
@@ -213,6 +214,7 @@ Common/
   IWhatsAppWorkQueue.cs
  IO/MaxLengthReadStream.cs
  Multitenancy/
+  AllCompaniesWritePolicy.cs
   SwitchableTenantStatus.cs
   TenantResolutionPolicy.cs
  AiConversationContextOptions.cs
@@ -229,6 +231,7 @@ Common/
  AuditFailPolicy.cs
  AuditWriteMetrics.cs
  AuthSessionLimits.cs
+ CargoClearancePermissions.cs
  ConcurrentLoginLimits.cs
  DashboardRegistrySeed.cs
  DataScopeResolver.cs
@@ -242,6 +245,7 @@ Common/
  GeoDistance.cs
  GpsAddOnFeatureCatalog.cs
  GpsPermissions.cs
+ GuardianPermissions.cs
  LocalizationOptions.cs
  MaintenancePermissions.cs
  MapTrafficRegions.cs
@@ -333,6 +337,27 @@ Features/
    UpdateBookingStatusCommand.cs
   DTOs/BookingDtos.cs
   Queries/GetBookingsQuery.cs
+ CargoClearance/
+  Commands/
+   CargoCustomsCommands.cs
+   CargoFinanceCommands.cs
+   CargoImporterCommands.cs
+   CargoOperationsCommands.cs
+   CargoShipmentCommands.cs
+  DTOs/
+   CargoCustomsDtos.cs
+   CargoFinanceDtos.cs
+   CargoOperationsDtos.cs
+   CargoShipmentDtos.cs
+  Queries/
+   CargoCustomsQueries.cs
+   CargoFinanceQueries.cs
+   CargoOperationsQueries.cs
+   CargoShipmentQueries.cs
+  ICargoCustomsRepository.cs
+  ICargoFinanceRepository.cs
+  ICargoOperationsRepository.cs
+  ICargoShipmentRepository.cs
  Company/CompanyContextQueries.cs
  CustomerPortal/
   Commands/
@@ -464,6 +489,32 @@ Features/
    FuelModuleQueries.cs
    GetFuelLogByIdQuery.cs
    GetFuelLogsQuery.cs
+ FuelManagement/
+  Commands/
+   RegisterFuelSensorCommand.cs
+   ResolveFuelTheftAlertCommand.cs
+   UpdateFuelConfigCommand.cs
+   UpdateFuelSensorCommand.cs
+  DTOs/
+   FuelConfigDtos.cs
+   FuelEventDtos.cs
+   FuelReadingDtos.cs
+   FuelSensorDtos.cs
+  Queries/
+   GetFleetFuelStatusQuery.cs
+   GetFuelConfigQuery.cs
+   GetFuelConsumptionReportQuery.cs
+   GetFuelDashboardQuery.cs
+   GetFuelRefillEventsQuery.cs
+   GetFuelSensorsQuery.cs
+   GetFuelTheftAlertsQuery.cs
+   GetVehicleFuelCurrentQuery.cs
+   GetVehicleFuelHistoryQuery.cs
+  Services/
+   IFuelCalibrationService.cs
+   IFuelConsumptionRollup.cs
+   IFuelEventDetector.cs
+   IFuelReadingProcessor.cs
  GpsTracking/
   CommandCenter/GpsCommandCenter.cs
   Commands/
@@ -555,6 +606,7 @@ Features/
    GpsTripDetector.cs
    GpsTripLocationHelper.cs
    GpsUtcDateTime.cs
+   HarshDrivingDetector.cs
    HistoryReplayAssembler.cs
    HistoryReplayMapper.cs
    HistoryTimelineBuilder.cs
@@ -616,6 +668,7 @@ Features/
    TrackerCatalogDtos.cs
    TrackerDtos.cs
    TrackerTenantSql.cs
+  TripShare/TripShareDtos.cs
   FleetTripCreationMode.cs
   GeocodingOptions.cs
   GoogleMapsOptions.cs
@@ -623,6 +676,19 @@ Features/
   GpsSettings.cs
   IReverseGeocodingService.cs
   RoadSpeedAlertOptions.cs
+ GuardianAi/
+  DTOs/
+   GuardianAiDtos.cs
+   GuardianAiInfrastructureDtos.cs
+   GuardianAiOpsDtos.cs
+   GuardianAiPhase2Dtos.cs
+   GuardianAiPhase3Dtos.cs
+  Services/
+   IGuardianInfrastructureService.cs
+   IGuardianPhase2Service.cs
+   IGuardianPhase3Service.cs
+   IGuardianSecurityService.cs
+  GuardianPackageCatalog.cs
  Invoices/
   Commands/
    IssueFromBookingCommand.cs
@@ -680,7 +746,9 @@ Features/
   WorkshopCommands.cs
   WorkshopQueries.cs
  Notifications/
-  Commands/MarkNotificationsReadCommand.cs
+  Commands/
+   MarkNotificationsReadCommand.cs
+   UnregisterDeviceTokenCommand.cs
   DTOs/NotificationDtos.cs
   Queries/
    GetNotificationRecipientsQuery.cs
@@ -1148,6 +1216,16 @@ DependencyInjection.cs
 
 [frameworkPacks]
 Microsoft.NETCore.App.Ref
+
+[frameworkAnalyzerReferences]
+interceptorsNamespaces=Microsoft.Extensions.Validation.Generated
+frameworkPacks=Microsoft.NETCore.App.Ref
+Microsoft.NETCore.App.Ref/Microsoft.Interop.ComInterfaceGenerator.dll
+Microsoft.NETCore.App.Ref/Microsoft.Interop.JavaScript.JSImportGenerator.dll
+Microsoft.NETCore.App.Ref/Microsoft.Interop.LibraryImportGenerator.dll
+Microsoft.NETCore.App.Ref/Microsoft.Interop.SourceGeneration.dll
+Microsoft.NETCore.App.Ref/System.Text.Json.SourceGeneration.dll
+Microsoft.NETCore.App.Ref/System.Text.RegularExpressions.Generator.dll
 
 [metadataReferences]
 ../SheikhTravelSystem.Domain/obj/Debug/net10.0/ref/SheikhTravelSystem.Domain.dll

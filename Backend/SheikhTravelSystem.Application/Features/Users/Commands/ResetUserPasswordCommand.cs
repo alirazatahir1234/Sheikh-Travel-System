@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using FluentValidation;
 using MediatR;
 using SheikhTravelSystem.Application.Common;
@@ -9,9 +8,10 @@ using SheikhTravelSystem.Application.Common.Interfaces.Repositories;
 namespace SheikhTravelSystem.Application.Features.Users.Commands;
 
 /// <summary>
-/// Resets a user's password and returns a temporary password.
+/// Resets a user's password either to a caller-supplied password or to a generated temporary password.
 /// </summary>
-public record ResetUserPasswordCommand(int Id) : IRequest<ApiResponse<ResetUserPasswordResponse>>, IAuditableCommand
+public record ResetUserPasswordCommand(int Id, string? NewPassword = null)
+    : IRequest<ApiResponse<ResetUserPasswordResponse>>, IAuditableCommand
 {
     public string AuditAction => "ResetPassword";
     public string AuditEntityName => "User";
@@ -21,7 +21,7 @@ public record ResetUserPasswordCommand(int Id) : IRequest<ApiResponse<ResetUserP
 /// <summary>
 /// Response payload for password reset operation.
 /// </summary>
-public record ResetUserPasswordResponse(string TemporaryPassword);
+public record ResetUserPasswordResponse(string TemporaryPassword, bool Generated = true);
 
 /// <summary>
 /// Validates reset password request.
@@ -31,6 +31,16 @@ public class ResetUserPasswordCommandValidator : AbstractValidator<ResetUserPass
     public ResetUserPasswordCommandValidator()
     {
         RuleFor(x => x.Id).GreaterThan(0);
+        When(x => x.NewPassword is not null, () =>
+        {
+            RuleFor(x => x.NewPassword!)
+                .Must(p => !string.IsNullOrWhiteSpace(p))
+                .WithMessage("Password cannot be blank.")
+                .MinimumLength(6)
+                .WithMessage("Password must be at least 6 characters.")
+                .MaximumLength(128)
+                .WithMessage("Password must be at most 128 characters.");
+        });
     }
 }
 
@@ -40,7 +50,8 @@ public class ResetUserPasswordCommandValidator : AbstractValidator<ResetUserPass
 public class ResetUserPasswordCommandHandler(
     IUserRepository userRepository,
     IPasswordHasher passwordHasher,
-    IPlatformScope platformScope) : IRequestHandler<ResetUserPasswordCommand, ApiResponse<ResetUserPasswordResponse>>
+    IPlatformScope platformScope,
+    IAuthSessionService? authSessions = null) : IRequestHandler<ResetUserPasswordCommand, ApiResponse<ResetUserPasswordResponse>>
 {
     public async Task<ApiResponse<ResetUserPasswordResponse>> Handle(ResetUserPasswordCommand request, CancellationToken cancellationToken)
     {
@@ -50,39 +61,17 @@ public class ResetUserPasswordCommandHandler(
 
         platformScope.EnsureTenantAccess(tenantId.Value);
 
-        var temporaryPassword = GenerateTemporaryPassword();
-        var passwordHash = passwordHasher.Hash(temporaryPassword);
+        var isCustom = !string.IsNullOrEmpty(request.NewPassword);
+        var effectivePassword = isCustom ? request.NewPassword! : TemporaryPasswordGenerator.Generate();
+        var passwordHash = passwordHasher.Hash(effectivePassword);
 
         await userRepository.AdminResetPasswordAsync(request.Id, tenantId.Value, passwordHash, cancellationToken);
-
-        var response = new ResetUserPasswordResponse(temporaryPassword);
-        return ApiResponse<ResetUserPasswordResponse>.SuccessResponse(response, "Password reset successfully.");
-    }
-
-    private static string GenerateTemporaryPassword()
-    {
-        const string uppercase = "ABCDEFGHJKLMNPQRSTUVWXYZ";
-        const string lowercase = "abcdefghijkmnopqrstuvwxyz";
-        const string digits = "23456789";
-        const string symbols = "!@#$%";
-        const string all = uppercase + lowercase + digits + symbols;
-        const int length = 12;
-
-        var chars = new char[length];
-        chars[0] = uppercase[RandomNumberGenerator.GetInt32(uppercase.Length)];
-        chars[1] = lowercase[RandomNumberGenerator.GetInt32(lowercase.Length)];
-        chars[2] = digits[RandomNumberGenerator.GetInt32(digits.Length)];
-        chars[3] = symbols[RandomNumberGenerator.GetInt32(symbols.Length)];
-
-        for (var i = 4; i < length; i++)
-            chars[i] = all[RandomNumberGenerator.GetInt32(all.Length)];
-
-        for (var i = chars.Length - 1; i > 0; i--)
+        if (authSessions is not null)
         {
-            var j = RandomNumberGenerator.GetInt32(i + 1);
-            (chars[i], chars[j]) = (chars[j], chars[i]);
+            await authSessions.RevokeAllForUserAsync(request.Id, AuthSessionLimits.RevokeReasonPasswordReset, cancellationToken);
         }
 
-        return new string(chars);
+        var response = new ResetUserPasswordResponse(effectivePassword, Generated: !isCustom);
+        return ApiResponse<ResetUserPasswordResponse>.SuccessResponse(response, "Password reset successfully.");
     }
 }

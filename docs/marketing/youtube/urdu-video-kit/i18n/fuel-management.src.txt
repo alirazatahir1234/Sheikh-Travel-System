@@ -1,0 +1,159 @@
+@0 str | top title  (title=فیول کا پورا حساب | Fuel Management for Fleets — SheikhGo Nexus (Urdu))
+فیول کا پورا حساب | Fuel Management for Fleets — SheikhGo Nexus (Urdu)
+@1 tpl | top desc  (title=فیول کا پورا حساب | Fuel Management for Fleets — SheikhGo Nexus (Urdu))
+آپ کی کمپنی ہر مہینے فیول پر لاکھوں روپے خرچ کرتی ہے — لیکن یہ فیول واقعی کہاں جا رہا ہے؟
+
+اس ویڈیو میں دیکھیے کہ SheikhGo Nexus فیول کا پورا حساب ایک جگہ کیسے رکھتا ہے:
+• فیول لاگز اور ڈرائیور کی رسیدیں (موبائل ایپ سے)
+• فی لیٹر کلومیٹر (km/L) رپورٹس — گاڑی، ڈرائیور اور روٹ کے حساب سے
+• پیٹرول پمپ پر اسٹاپ کے الرٹس (GPS)
+• OBD فیول لیول کا موازنہ — جن گاڑیوں کا ٹریکر یہ ڈیٹا بھیجتا ہے
+• آئیڈل ٹائم اینالیٹکس
+
+SheikhGo Nexus is a fleet management and GPS tracking platform. This Urdu walkthrough covers fuel logs and driver receipts, km/L reports by vehicle, driver and route, fuel-station stop alerts, the OBD fuel-level comparison (where the tracker reports it) and idle-time analytics.
+@2 str | hook chapter  (title=THE HOOK)
+فیول کا خرچ — سوال
+@3 str | hook line0
+ذرا سوچیے۔
+@4 str | hook line1
+آپ کی کمپنی ہر مہینے فیول پر لاکھوں روپے خرچ کرتی ہے۔
+@5 str | hook line2
+لیکن کیا آپ کو معلوم ہے کہ یہ فیول واقعی کہاں استعمال ہو رہا ہے؟
+@6 str | hook line3
+کون سی گاڑی کتنا فیول لے رہی ہے، اور کتنے کلومیٹر چل رہی ہے؟
+@7 str | hook line4
+اگر حساب صرف پرچیوں اور اندازوں پر چل رہا ہو، تو نقصان نظر ہی نہیں آتا۔
+@8 str | hook html
+<div class="ur x1 sh">ذرا سوچیے…</div>
+@9 str | hook html
+<div class="ur x2 sh">ہر مہینے فیول پر<br><span class="g">لاکھوں روپے</span> کا خرچ</div>
+@10 str | hook html
+<div class="ur x2 sh">یہ فیول واقعی<br><span class="amb">کہاں</span> جا رہا ہے؟</div>
+@11 str | hook html
+<div class="ur x2 sh">کون سی گاڑی، کتنا فیول،<br>کتنے کلومیٹر؟</div>
+@12 str | hook html
+<div class="ur x2 sh">حساب اندازوں پر…<br><span class="rd">نقصان نظر ہی نہیں آتا</span></div>
+@13 str | intro line0
+پیش ہے، شیخ گو نیکسس۔
+@14 str | intro line1
+فلیٹ مینجمنٹ اور جی پی ایس ٹریکنگ کا ایک مکمل پلیٹ فارم۔
+@15 str | intro line2
+جو آپ کے فیول کا پورا حساب، ایک ہی جگہ پر رکھتا ہے۔
+@16 str | intro ur  (topicEn=Fuel Management)
+فلیٹ مینجمنٹ اور جی پی ایس ٹریکنگ کا مکمل پلیٹ فارم
+@17 str | intro topicUr  (topicEn=Fuel Management)
+فیول کا پورا حساب، ایک ہی جگہ
+@18 str | logs chapter  (title=FUEL LOGS & DRIVER RECEIPTS)
+Fuel logs & driver receipts — فیول لاگز اور رسیدیں
+@19 str | logs line0
+سب سے پہلے، فیول لاگز۔
+@20 str | logs line1
+ڈرائیور جب بھی فیول ڈلواتا ہے، موبائل ایپ سے اس کی رسید جمع کرا دیتا ہے۔
+@21 str | logs line2
+لیٹر، رقم اور میٹر ریڈنگ، سب کچھ ریکارڈ ہو جاتا ہے۔
+@22 str | logs line3
+اور دفتر میں آپ کی ٹیم، ہر انٹری کو فیول ماڈیول میں دیکھ کر، ملا سکتی ہے۔
+@23 str | logs line4
+نہ کاغذ کی پرچیاں، نہ رجسٹر کی تلاش۔
+@24 str | logs ur  (kicker=Fuel logs &amp; receipts)
+ہر رسید، سیدھی سسٹم میں
+@25 seg | logs html html: s="ur" style="font-size:25px;line-height:1.7">
+کاغذ کی پرچیاں
+@26 seg | logs html html: s="ur" style="font-size:25px;line-height:1.7">
+رجسٹر کی تلاش
+@27 str | kml chapter  (title=KM/L EFFICIENCY REPORTS)
+Km/L reports — ایوریج رپورٹس
+@28 str | kml line0
+اب بات کرتے ہیں ایوریج کی۔
+@29 str | kml line1
+شیخ گو نیکسس، فیول لاگز اور طے شدہ فاصلے سے، فی لیٹر کلومیٹر کا حساب نکالتا ہے۔
+@30 str | kml line2
+گاڑی کے حساب سے، ڈرائیور کے حساب سے، اور روٹ کے حساب سے۔
+@31 str | kml line3
+یوں آپ ایک نظر میں دیکھ سکتے ہیں کہ کون سی گاڑی اچھی ایوریج دے رہی ہے، اور کس پر توجہ کی ضرورت ہے۔
+@32 str | kml ur  (kicker=Km/L efficiency reports)
+ایوریج، ایک نظر میں
+@33 str | kml ur  (icon=truck)
+گاڑی کے حساب سے
+@34 str | kml ur  (icon=user)
+ڈرائیور کے حساب سے
+@35 str | kml ur  (icon=route)
+روٹ کے حساب سے
+@36 str | gps chapter  (title=FUEL STATION ALERTS & OBD COMPARISON)
+Fuel station alerts & OBD — پمپ الرٹس
+@37 str | gps line0
+اور جی پی ایس کے ساتھ، بات اس سے بھی آگے جاتی ہے۔
+@38 str | gps line1
+گاڑی جب کسی پیٹرول پمپ پر رکتی ہے، تو سسٹم اس اسٹاپ کو پہچان کر الرٹ بنا دیتا ہے۔
+@39 str | gps line2
+تاکہ ہر فیول انٹری کو، جگہ اور وقت کے ساتھ ملایا جا سکے۔
+@40 str | gps line3
+اور جن گاڑیوں کا ٹریکر، او بی ڈی سے فیول لیول بھیجتا ہے،
+@41 str | gps line4
+وہاں سسٹم، لکھے گئے لیٹر کا موازنہ، ٹینک میں آنے والے اصل اضافے سے کرتا ہے۔
+@42 str | gps line5
+فرق نکلے، تو فلیٹ منیجر کو فوراً اطلاع مل جاتی ہے۔
+@43 seg | gps overlay html: >
+پمپ پر اسٹاپ، خود پہچان
+@44 str | idle chapter  (title=IDLE TIME ANALYTICS)
+Idle analytics — آئیڈلنگ
+@45 str | idle line0
+ایک اور خاموش خرچ ہے، آئیڈلنگ۔
+@46 str | idle line1
+یعنی گاڑی کھڑی ہے، لیکن انجن چل رہا ہے، اور فیول جل رہا ہے۔
+@47 str | idle line2
+شیخ گو نیکسس کی آئیڈل اینالیٹکس دکھاتی ہے کہ کل کتنا وقت آئیڈلنگ میں گیا،
+@48 str | idle line3
+اور کون سی گاڑیاں سب سے زیادہ دیر، انجن چلا کر کھڑی رہیں۔
+@49 str | idle ur  (kicker=Idle analytics)
+گاڑی کھڑی، انجن چالو
+@50 str | idle ur  (icon=pause)
+گاڑی کھڑی، فیول جل رہا ہے
+@51 str | idle ur  (icon=clock)
+کل آئیڈل وقت
+@52 str | idle ur  (icon=truck)
+سب سے زیادہ آئیڈل گاڑیاں
+@53 str | value chapter  (title=FINAL VALUE PROPOSITION)
+Why SheikhGo Nexus — خلاصہ
+@54 str | value line0
+فیول لاگز سے لے کر ایوریج رپورٹس، اور پمپ الرٹس تک،
+@55 str | value line1
+شیخ گو نیکسس، آپ کے فیول کے خرچ کو اندازوں سے نکال کر، ڈیٹا پر لے آتا ہے۔
+@56 str | value line2
+ٹرانسپورٹ کمپنی ہو، لاجسٹکس ہو، یا رینٹ اے کار،
+@57 str | value line3
+جہاں گاڑیاں ہیں، وہاں فیول کا حساب ضروری ہے۔
+@58 str | value ur  (icon=receipt, en=Fuel Logs)
+ہر انٹری ریکارڈ پر
+@59 str | value ur  (icon=bars, en=Km/L Reports)
+ایوریج ایک نظر میں
+@60 str | value ur  (icon=pin, en=Pump Alerts)
+جگہ اور وقت کی تصدیق
+@61 str | value ur  (icon=shield, en=Mismatch Alerts)
+فرق پر فوری اطلاع
+@62 str | value ur  (icon=pause, en=Idle Analytics)
+آئیڈلنگ پر نظر
+@63 str | value ur  (icon=truck, en=Transport)
+ٹرانسپورٹ
+@64 str | value ur  (icon=box, en=Logistics)
+لاجسٹکس
+@65 str | value ur  (icon=key, en=Rent-a-Car)
+رینٹ اے کار
+@66 str | value closeUr  (kicker=Why SheikhGo Nexus, title=Fuel control, backed by data)
+جہاں گاڑیاں ہیں، وہاں <span class="g">فیول کا حساب</span> ضروری ہے
+@67 str | outro chapter  (title=CINEMATIC CLOSING)
+Book a demo — ڈیمو بک کیجیے
+@68 str | outro line0
+ایک پلیٹ فارم۔ مکمل حساب۔ بہتر فیصلے۔
+@69 str | outro line1
+آج ہی اپنا ڈیمو بک کیجیے۔
+@70 str | outro line2
+شیخ گو ڈاٹ کام۔
+@71 str | outro line3
+شیخ گو ٹیکنالوجیز۔ اسمارٹر فلیٹ، اسٹرونگر بزنس۔
+@72 str | outro ur
+ایک پلیٹ فارم
+@73 str | outro ur
+مکمل حساب
+@74 str | outro ur
+بہتر فیصلے

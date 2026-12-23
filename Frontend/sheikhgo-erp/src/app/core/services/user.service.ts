@@ -123,8 +123,9 @@ export class UserService {
     });
   }
 
-  resetPassword(id: number): Observable<ResetPasswordResponse> {
-    return this.http.post<ResetPasswordResponse>(`${this.base}/${id}/reset-password`, {});
+  resetPassword(id: number, newPassword?: string | null): Observable<ResetPasswordResponse> {
+    const body = newPassword ? { newPassword } : {};
+    return this.http.post<ResetPasswordResponse>(`${this.base}/${id}/reset-password`, body);
   }
 
   delete(id: number): Observable<boolean> {

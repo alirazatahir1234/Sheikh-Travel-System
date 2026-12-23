@@ -1,0 +1,127 @@
+@0 str | top title  (title=الیکٹرک گاڑیاں، ایک ہی ڈیش بورڈ پر | EV Fleet: Battery, Range & Charging — SheikhGo Nexus (Urdu))
+الیکٹرک گاڑیاں، ایک ہی ڈیش بورڈ پر | EV Fleet: Battery, Range & Charging — SheikhGo Nexus (Urdu)
+@1 tpl | top desc  (title=الیکٹرک گاڑیاں، ایک ہی ڈیش بورڈ پر | EV Fleet: Battery, Range & Charging — SheikhGo Nexus (Urdu))
+الیکٹرک گاڑیاں فلیٹ میں شامل ہو رہی ہیں — ایندھن کا خرچ کم، لیکن ایک نئی فکر: بیٹری کتنی باقی ہے، چارجنگ کہاں ہوگی، اور کیا یہ گاڑی ٹرپ پورا کر پائے گی؟
+
+اس ویڈیو میں دیکھیے کہ SheikhGo Nexus الیکٹرک فلیٹ کیسے سنبھالتا ہے:
+• گاڑی کو Electric نشان زد کیجیے — وہ EV بورڈ پر آ جاتی ہے
+• ہر گاڑی کی بیٹری فیصد اور اندازاً رینج
+• رینج کم ہونے پر پیشگی اطلاع
+• چارجنگ اسٹیشن EV بورڈ پر، اور ڈرائیور کی موبائل ایپ میں
+• رینج دیکھ کر ٹرپ اسائنمنٹ — جو گاڑی ٹرپ پورا نہیں کر سکتی، وہ تجویز نہیں ہوتی
+
+SheikhGo Nexus is a fleet management and GPS tracking platform. This Urdu walkthrough covers the electric vehicle fleet module: the battery dashboard with estimated range per EV, range alerts, charging locations for managers and drivers, and range-aware trip assignment.
+@2 str | hook chapter  (title=THE HOOK)
+بیٹری کتنی باقی ہے؟
+@3 str | hook line0
+الیکٹرک گاڑیاں، فلیٹ میں شامل ہو رہی ہیں۔
+@4 str | hook line1
+ایندھن کا خرچ کم۔ لیکن ایک نئی فکر۔
+@5 str | hook line2
+بیٹری کتنی باقی ہے؟ چارجنگ کہاں ہوگی؟
+@6 str | hook line3
+اور کیا یہ گاڑی، ٹرپ پورا کر پائے گی؟
+@7 str | hook html
+<div class="ur x2 sh"><span class="g">الیکٹرک گاڑیاں</span><br>فلیٹ میں شامل</div>
+@8 str | hook html
+<div class="ur x2 sh">خرچ کم<br><span class="amb">لیکن ایک نئی فکر</span></div>
+@9 str | hook html
+<div class="ur x2 sh">بیٹری کتنی باقی ہے؟<br><span class="amb">چارجنگ کہاں ہوگی؟</span></div>
+@10 str | hook html
+<div class="ur x2 sh">کیا یہ گاڑی<br><span class="amb">ٹرپ پورا کر پائے گی؟</span></div>
+@11 str | intro line0
+پیش ہے، شیخ گو نیکسس۔
+@12 str | intro line1
+فلیٹ مینجمنٹ اور جی پی ایس ٹریکنگ کا ایک مکمل پلیٹ فارم۔
+@13 str | intro line2
+جو الیکٹرک فلیٹ کو بھی، اتنی ہی آسانی سے سنبھالتا ہے۔
+@14 str | intro ur  (topicEn=Electric Vehicle Fleet)
+فلیٹ مینجمنٹ اور جی پی ایس ٹریکنگ کا مکمل پلیٹ فارم
+@15 str | intro topicUr  (topicEn=Electric Vehicle Fleet)
+بیٹری، رینج اور چارجنگ ایک جگہ
+@16 str | battery chapter  (title=BATTERY DASHBOARD)
+Battery & range — بیٹری اور رینج
+@17 str | battery line0
+گاڑی کو الیکٹرک نشان زد کیجیے، اور وہ ای وی بورڈ پر آ جاتی ہے۔
+@18 str | battery line1
+ہر گاڑی کی بیٹری فیصد، اور اندازاً رینج، ایک نظر میں۔
+@19 str | battery line2
+رینج کم ہو، تو سسٹم پہلے ہی خبردار کر دیتا ہے۔
+@20 str | battery ur  (kicker=Battery dashboard)
+بیٹری اور رینج، ایک نظر میں
+@21 str | battery ur  (icon=truck)
+گاڑی: الیکٹرک
+@22 str | battery ur  (icon=battery)
+بیٹری فیصد
+@23 str | battery ur  (icon=gauge)
+اندازاً رینج
+@24 str | battery ur  (icon=bell)
+کم رینج پر اطلاع
+@25 str | charging chapter  (title=CHARGING LOCATIONS)
+Charging — چارجنگ اسٹیشن
+@26 str | charging line0
+آپ کے چارجنگ اسٹیشن، نقشے پر موجود ہیں۔
+@27 str | charging line1
+فلیٹ مینیجر انہیں، ای وی بورڈ پر دیکھتا ہے۔
+@28 str | charging line2
+اور ڈرائیور، اپنی موبائل ایپ میں۔
+@29 seg | charging overlay html: >
+چارجنگ، نقشے پر
+@30 str | dispatch chapter  (title=RANGE-AWARE DISPATCH)
+Range-aware dispatch — رینج دیکھ کر ٹرپ
+@31 str | dispatch line0
+ٹرپ دیتے وقت، اسمارٹ اسائنمنٹ، بیٹری اور رینج دیکھتی ہے۔
+@32 str | dispatch line1
+جو گاڑی ٹرپ پورا نہیں کر سکتی، وہ تجویز ہی نہیں ہوتی۔
+@33 str | dispatch line2
+یوں کوئی گاڑی، راستے میں بیٹری ختم ہونے سے نہیں رکتی۔
+@34 str | dispatch ur  (kicker=Range-aware dispatch)
+رینج دیکھ کر ٹرپ
+@35 str | dispatch ur  (icon=battery)
+بیٹری اور رینج
+@36 str | dispatch ur  (icon=check)
+موزوں گاڑی تجویز
+@37 str | dispatch ur  (icon=x)
+ناکافی رینج: شامل نہیں
+@38 str | value chapter  (title=FINAL VALUE PROPOSITION)
+Why SheikhGo Nexus — خلاصہ
+@39 str | value line0
+بیٹری، رینج، اور چارجنگ اسٹیشن، سب ایک ہی بورڈ پر۔
+@40 str | value line1
+کم رینج کی پیشگی اطلاع، اور رینج دیکھ کر ٹرپ کی تقسیم۔
+@41 str | value line2
+پیٹرول ہو، ڈیزل ہو، یا بجلی، پورا فلیٹ ایک ہی پلیٹ فارم پر۔
+@42 str | value line3
+کیونکہ فلیٹ بدل رہا ہے۔ اور سسٹم کو بھی، اس کے ساتھ چلنا ہے۔
+@43 str | value ur  (icon=battery, en=Battery Dashboard)
+بیٹری فیصد
+@44 str | value ur  (icon=gauge, en=Estimated Range)
+اندازاً رینج
+@45 str | value ur  (icon=pin, en=Charging Locations)
+چارجنگ اسٹیشن
+@46 str | value ur  (icon=bell, en=Range Alerts)
+کم رینج پر اطلاع
+@47 str | value ur  (icon=route, en=Range-aware Dispatch)
+رینج دیکھ کر ٹرپ
+@48 str | value ur  (icon=fuel, en=Petrol · Diesel)
+پیٹرول، ڈیزل
+@49 str | value ur  (icon=battery, en=Electric)
+بجلی
+@50 str | value closeUr  (kicker=Why SheikhGo Nexus, title=Battery, charging, range alerts and smarter dispatch)
+فلیٹ بدل رہا ہے، <span class="g">سسٹم بھی ساتھ چلے</span>
+@51 str | outro chapter  (title=CINEMATIC CLOSING)
+Book a demo — ڈیمو بک کیجیے
+@52 str | outro line0
+بیٹری پر نظر۔ رینج کا حساب۔ بے فکر سفر۔
+@53 str | outro line1
+آج ہی اپنا ڈیمو بک کیجیے۔
+@54 str | outro line2
+شیخ گو ڈاٹ کام۔
+@55 str | outro line3
+شیخ گو ٹیکنالوجیز۔ اسمارٹر فلیٹ، اسٹرونگر بزنس۔
+@56 str | outro ur
+بیٹری پر نظر
+@57 str | outro ur
+رینج کا حساب
+@58 str | outro ur
+بے فکر سفر

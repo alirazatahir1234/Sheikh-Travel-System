@@ -26,6 +26,10 @@ import {
   BulkUserImportDialogResult
 } from '../bulk-user-import-dialog/bulk-user-import-dialog.component';
 import {
+  ResetUserPasswordDialogComponent,
+  ResetUserPasswordDialogData
+} from '../reset-user-password-dialog/reset-user-password-dialog.component';
+import {
   USER_IMPORT_SAMPLE,
   getUserImportExportColumns,
   userToImportRow
@@ -375,13 +379,17 @@ export class UserListComponent implements OnInit, AfterViewInit {
   }
 
   resetPassword(user: User): void {
-    if (!confirm(`Reset password for "${user.fullName}"? They will need to use the new temporary password.`)) return;
-
-    this.userService.resetPassword(user.id).subscribe({
-      next: result => {
-        this.toast.success(`Password reset. Temporary: ${result.temporaryPassword}`);
-      },
-      error: () => this.toast.error('Password reset failed.')
+    const data: ResetUserPasswordDialogData = {
+      userId: user.id,
+      fullName: user.fullName,
+      email: user.email,
+      companyName: user.companyName ?? null
+    };
+    this.dialog.open(ResetUserPasswordDialogComponent, {
+      width: '520px',
+      maxWidth: '95vw',
+      panelClass: 'stb-dialog',
+      data
     });
   }
 

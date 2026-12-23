@@ -1,12 +1,30 @@
 import { Pipe, PipeTransform } from '@angular/core';
 import { CurrencyAmount } from '../../../core/subscription/subscription.models';
-import { formatAmounts, formatDay, formatMoney, formatNumber } from '../../../core/subscription/subscription.util';
+import {
+  formatAmounts, formatDay, formatMoney, formatNumber, formatReportingAmounts, formatReportingMoney
+} from '../../../core/subscription/subscription.util';
 
-/** `{{ 165000 | sgsMoney:'PKR' }}` → "PKR 165,000". The currency always comes from the data. */
+/** `{{ 165000 | sgsMoney:'PKR' }}` → "Rs. 165,000". The currency always comes from the data. */
 @Pipe({ name: 'sgsMoney', standalone: true })
 export class SgsMoneyPipe implements PipeTransform {
   transform(amount: number | null | undefined, currencyCode: string | null | undefined): string {
     return formatMoney(amount, currencyCode);
+  }
+}
+
+/** A reporting figure (MRR) with its paise: `{{ 1416.67 | sgsReportingMoney:'PKR' }}` → "Rs. 1,416.67". */
+@Pipe({ name: 'sgsReportingMoney', standalone: true })
+export class SgsReportingMoneyPipe implements PipeTransform {
+  transform(amount: number | null | undefined, currencyCode: string | null | undefined): string {
+    return formatReportingMoney(amount, currencyCode);
+  }
+}
+
+/** Per-currency reporting totals (MRR, ARR) on one line, with paise. */
+@Pipe({ name: 'sgsReportingAmounts', standalone: true })
+export class SgsReportingAmountsPipe implements PipeTransform {
+  transform(amounts: readonly CurrencyAmount[] | null | undefined): string {
+    return formatReportingAmounts(amounts);
   }
 }
 

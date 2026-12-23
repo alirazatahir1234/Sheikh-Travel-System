@@ -15,7 +15,7 @@
           class="cc-badge"
           [class.cc-badge--ok]="tenant.isActive"
           [class.cc-badge--off]="!tenant.isActive">
-          {{ tenant.isActive ? 'Active' : 'Inactive' }}
+          {{ tenant.isActive ? 'Active' : 'Switched off' }}
         </span>
       </div>
       <p class="cc-subtitle">Company details and configuration</p>
@@ -202,6 +202,17 @@
               <input id="tenant-org-name" class="cc-input" type="text" formControlName="name" />
               <span class="cc-error" *ngIf="form.get('name')?.hasError('required') && form.get('name')?.touched">Name is required</span>
             </div>
+            <div class="cc-grid cc-grid--2">
+              <div class="cc-field">
+                <label for="tenant-legal-name">Legal Name</label>
+                <input id="tenant-legal-name" class="cc-input" type="text" formControlName="legalName" maxlength="200"
+                  placeholder="The registered name, if it differs" />
+              </div>
+              <div class="cc-field">
+                <label for="tenant-trade-license">Trade Licence No.</label>
+                <input id="tenant-trade-license" class="cc-input" type="text" formControlName="tradeLicenseNumber" maxlength="100" />
+              </div>
+            </div>
             <div class="cc-grid cc-grid--4">
               <div class="cc-field">
                 <label>Company Code</label>
@@ -233,9 +244,21 @@
               <div class="cc-toggle">
                 <div>
                   <strong>Active Status</strong>
-                  <p>Inactive companies cannot sign in or access the platform.</p>
+                  <p *ngIf="!isPlatformCompany">A switched-off company's users can't sign in or use the platform. Asks for a reason; recorded in Audit Center.</p>
+                  <p *ngIf="isPlatformCompany">SheikhGo's own company is always on.</p>
                 </div>
-                <mat-slide-toggle formControlName="isActive" color="primary"></mat-slide-toggle>
+                <mat-slide-toggle color="primary" [checked]="tenant.isActive"
+                  [disabled]="!canManage || (tenant.isActive && isPlatformCompany)"
+                  [attr.aria-label]="tenant.isActive ? 'Switch the company off' : 'Switch the company on'"
+                  (change)="askStatus($event)"></mat-slide-toggle>
+              </div>
+            </div>
+            <div class="cc-grid">
+              <div class="cc-field">
+                <label for="tenant-internal-notes">Internal Notes (platform staff only)</label>
+                <textarea id="tenant-internal-notes" class="cc-input cc-textarea" rows="3" formControlName="internalNotes"
+                  [attr.maxlength]="internalNotesMax"></textarea>
+                <p class="cc-hint">The company never sees these notes.</p>
               </div>
             </div>
           </section>
@@ -245,7 +268,7 @@
               <span class="cc-section-icon"><mat-icon>layers</mat-icon></span>
               <div>
                 <h3>Subscription &amp; Modules</h3>
-                <p>Choose a plan and enable TenantModules for this company. GPS is a core always-on module.</p>
+                <p>Enable TenantModules for this company. The plan is changed on Subscriptions. GPS is a core always-on module.</p>
               </div>
               <button *ngIf="canManage" type="button" class="cc-btn cc-btn--ghost cc-btn--sm"
                 (click)="applyPlan(form.controls.subscriptionPlan.value ?? 'Enterprise')">
@@ -253,20 +276,25 @@
                 Apply Plan Defaults
               </button>
             </div>
+            <div class="cc-module-head">
+              <h4>Subscription Plan</h4>
+              <a class="cc-link" [routerLink]="['/platform/subscriptions', tenantId]">
+                Change plan on Subscriptions <mat-icon>chevron_right</mat-icon>
+              </a>
+            </div>
             <div class="cc-plans">
-              <button type="button" class="cc-plan" *ngFor="let p of planTiers"
+              <div class="cc-plan cc-plan--static" *ngFor="let p of planTiers"
                 [class.cc-plan--active]="form.controls.subscriptionPlan.value === p"
-                [disabled]="!canManage"
-                (click)="selectPlan(p)">
+                [attr.aria-current]="form.controls.subscriptionPlan.value === p ? 'true' : null">
                 <span class="cc-plan__check" *ngIf="form.controls.subscriptionPlan.value === p">
                   <mat-icon>check</mat-icon>
                 </span>
                 <strong>{{ planUiLabel(p) }}</strong>
                 <span>{{ planDef(p).bestFor }}</span>
-              </button>
+              </div>
             </div>
             <div class="cc-module-head">
-              <h4>Module Access ({{ kpiModules ?? 0 }})</h4>
+              <h4>Module Access ({{ kpiModules ?? 0 }}) <span class="req" aria-hidden="true">*</span></h4>
               <span class="cc-error" *ngIf="form.get('moduleCodes')?.invalid && form.get('moduleCodes')?.touched">
                 Select at least one module
               </span>
@@ -319,10 +347,24 @@
                 </div>
               </div>
               <div class="cc-admin-actions" *ngIf="canManage">
-                <button type="button" class="cc-btn cc-btn--ghost" (click)="resetAdminPassword()" [disabled]="resettingPassword">
+                <button type="button" class="cc-btn cc-btn--ghost" (click)="resetAdminPassword()" [disabled]="resettingPassword || !adminInfo.isActive"
+                  [attr.title]="adminInfo.isActive ? null : 'The administrator account is disabled'">
                   <mat-icon>lock_reset</mat-icon>
                   Reset Password
                 </button>
+              </div>
+              <div class="cc-temp-password" *ngIf="resetResult?.temporaryPassword as password" role="status">
+                <div>
+                  <strong>Temporary password for {{ resetResult!.adminEmail }}</strong>
+                  <p>Shown once. Give it to the administrator over a trusted channel; it is not stored anywhere you can see it again.</p>
+                  <code class="cc-temp-password__value">{{ password }}</code>
+                </div>
+                <div class="cc-temp-password__actions">
+                  <button type="button" class="cc-btn cc-btn--primary cc-btn--sm" (click)="copyTemporaryPassword()">
+                    <mat-icon>content_copy</mat-icon> Copy
+                  </button>
+                  <button type="button" class="cc-btn cc-btn--ghost cc-btn--sm" (click)="closeTemporaryPassword()">Done</button>
+                </div>
               </div>
             </ng-container>
             <ng-template #noAdmin>
@@ -341,7 +383,7 @@
                 <p>Company website, support email and regional defaults</p>
               </div>
             </div>
-            <div class="cc-grid cc-grid--2">
+            <div class="cc-grid cc-grid--3">
               <div class="cc-field">
                 <label for="tenant-website">Website</label>
                 <input id="tenant-website" class="cc-input" type="url" formControlName="website" placeholder="https://www.example.com" />
@@ -350,13 +392,22 @@
                 <label for="tenant-support-email">Support Email</label>
                 <input id="tenant-support-email" class="cc-input" type="email" formControlName="supportEmail" />
               </div>
+              <div class="cc-field">
+                <label for="tenant-company-phone">Company Phone</label>
+                <input id="tenant-company-phone" class="cc-input" type="tel" inputmode="numeric" formControlName="companyPhone"
+                  maxlength="20" placeholder="923001234567" />
+                <span class="cc-error" id="company-phone-error" *ngIf="form.get('companyPhone')?.hasError('pattern')">
+                  7 to 20 digits, without spaces or symbols
+                </span>
+                <p class="cc-hint">The company sees and can change this under Settings → General.</p>
+              </div>
             </div>
             <div class="cc-grid cc-grid--4">
               <div class="cc-field">
                 <label for="tenant-country">Country</label>
                 <input class="cc-input cc-input--filter" type="search" placeholder="Search country"
                   [(ngModel)]="countrySearch" [ngModelOptions]="{ standalone: true }" />
-                <select id="tenant-country" class="cc-select" formControlName="country">
+                <select id="tenant-country" class="cc-select" formControlName="country" (change)="onCountryChange()">
                   <option *ngFor="let c of filteredCountries" [ngValue]="c">{{ c }}</option>
                 </select>
               </div>
@@ -456,28 +507,31 @@
             <div class="cc-grid cc-grid--3">
               <div class="cc-field">
                 <label for="limit-users">Max Users</label>
-                <input id="limit-users" class="cc-input" type="number" formControlName="maxUsers" min="0" placeholder="Unlimited" />
+                <input id="limit-users" class="cc-input cc-input--ro" type="number" formControlName="maxUsers" readonly tabindex="-1" placeholder="Unlimited" />
               </div>
               <div class="cc-field">
                 <label for="limit-vehicles">Max Vehicles</label>
-                <input id="limit-vehicles" class="cc-input" type="number" formControlName="maxVehicles" min="0" placeholder="Unlimited" />
+                <input id="limit-vehicles" class="cc-input cc-input--ro" type="number" formControlName="maxVehicles" readonly tabindex="-1" placeholder="Unlimited" />
               </div>
               <div class="cc-field">
                 <label for="limit-drivers">Max Drivers</label>
-                <input id="limit-drivers" class="cc-input" type="number" formControlName="maxDrivers" min="0" placeholder="Unlimited" />
+                <input id="limit-drivers" class="cc-input cc-input--ro" type="number" formControlName="maxDrivers" readonly tabindex="-1" placeholder="Unlimited" />
               </div>
               <div class="cc-field">
                 <label for="limit-branches">Max Branches</label>
-                <input id="limit-branches" class="cc-input" type="number" formControlName="maxBranches" min="0" placeholder="Unlimited" />
+                <input id="limit-branches" class="cc-input cc-input--ro" type="number" formControlName="maxBranches" readonly tabindex="-1" placeholder="Unlimited" />
               </div>
               <div class="cc-field">
                 <label for="limit-gps">Licensed GPS Devices</label>
-                <input id="limit-gps" class="cc-input" type="number" formControlName="maxGpsDevices" min="1" placeholder="Not set (billed as 1)" />
+                <input id="limit-gps" class="cc-input cc-input--ro" type="number" formControlName="maxGpsDevices" readonly tabindex="-1" placeholder="Not set (billed as 1)" />
               </div>
             </div>
             <p class="cc-muted">
-              Yearly price: {{ yearlyPriceLabel }}. Raising licensed devices reprices the next yearly invoice and lets the
-              company register more trackers.
+              Yearly price: {{ yearlyPriceLabel }}. Limits and licensed devices are part of the subscription and cannot
+              be changed here.
+              <a class="cc-link" [routerLink]="['/platform/subscriptions', tenantId]">
+                Change them on Subscriptions <mat-icon>chevron_right</mat-icon>
+              </a>
             </p>
             <div *ngIf="license" class="cc-usage">
               <p>Current usage from license</p>
@@ -565,3 +619,8 @@
     </aside>
   </div>
 </div>
+
+<sgs-reason-dialog *ngIf="statusAsk !== null" [config]="statusDialogConfig" [busy]="statusBusy" [error]="statusError"
+                   (closed)="closeStatusDialog()" (confirmed)="confirmStatus($event)"></sgs-reason-dialog>
+<sgs-reason-dialog *ngIf="resetAsk" [config]="resetDialogConfig" [busy]="resettingPassword" [error]="resetError"
+                   (closed)="closeResetDialog()" (confirmed)="confirmReset($event)"></sgs-reason-dialog>

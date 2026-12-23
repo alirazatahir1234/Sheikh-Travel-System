@@ -1,0 +1,40 @@
+namespace SheikhTravelSystem.Application.Features.GpsTracking.SimAlerts;
+
+public interface IGpsSimAlertService
+{
+    Task<SimAlertDeliveryDashboardDto> GetDashboardAsync(int tenantId, DateTime? fromUtc, DateTime? toUtc, CancellationToken ct = default);
+
+    Task<IReadOnlyList<DeviceAlertCapabilityDto>> GetCapabilitiesAsync(int tenantId, CancellationToken ct = default);
+    Task<DeviceAlertCapabilityDto> UpsertCapabilityAsync(int tenantId, int? userId, UpdateDeviceAlertCapabilityRequest request, CancellationToken ct = default);
+
+    Task<IReadOnlyList<CustomerAlertContactDto>> GetContactsAsync(int tenantId, int? vehicleId, CancellationToken ct = default);
+    Task<int> UpsertContactAsync(int tenantId, UpsertCustomerAlertContactRequest request, CancellationToken ct = default);
+    Task<bool> DeleteContactAsync(int tenantId, int contactId, CancellationToken ct = default);
+
+    Task<IReadOnlyList<SimNotificationRuleDto>> GetRulesAsync(int tenantId, int? vehicleId, CancellationToken ct = default);
+    Task SaveRulesAsync(int tenantId, int? userId, SaveSimNotificationRulesRequest request, CancellationToken ct = default);
+
+    Task<IReadOnlyList<SimNotificationTemplateDto>> GetTemplatesAsync(int tenantId, string? language, CancellationToken ct = default);
+    Task<int> UpsertTemplateAsync(int tenantId, UpsertSimNotificationTemplateRequest request, CancellationToken ct = default);
+
+    Task<IReadOnlyList<SimNotificationLogItemDto>> GetLogsAsync(
+        int tenantId, int? vehicleId, string? channel, string? status, int limit = 100, CancellationToken ct = default);
+
+    Task<int> RetryFailedQueueItemsAsync(int tenantId, CancellationToken ct = default);
+
+    Task<TrackerProvisioningResultDto> ProvisionDeviceSimRulesAsync(
+        int tenantId, int? userId, int gpsDeviceId, bool sendViaGprs, CancellationToken ct = default);
+
+    Task<TestSimAlertResultDto> SendTestSmsAsync(int tenantId, int? userId, TestSimAlertRequest request, CancellationToken ct = default);
+    Task<TestSimAlertResultDto> SendTestCallAsync(int tenantId, int? userId, TestSimAlertRequest request, CancellationToken ct = default);
+
+    /// <summary>
+    /// Evaluates an inbound GPS event (from <c>GpsAlertWriter</c> or Traccar webhook),
+    /// logs to <c>GpsAlerts.DeviceEventLogs</c>, applies per-customer rules &amp; deduplication,
+    /// records direct Tracker-SIM autonomous dispatches, and enqueues server SMS / Auto-Call / Push deliveries.
+    /// </summary>
+    Task<int> ProcessInboundEventAsync(InboundGpsAlertTrigger trigger, CancellationToken ct = default);
+
+    /// <summary>Processes due items in <c>GpsAlerts.NotificationQueue</c> with exponential backoff retry.</summary>
+    Task<int> ProcessPendingQueueBatchAsync(int batchSize = 25, CancellationToken ct = default);
+}

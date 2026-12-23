@@ -57,3 +57,4 @@ android/maps.properties
 
 # Screenshots from manual verification runs (can show tenant data)
 .verify/
+**/GoogleService-Info.plist

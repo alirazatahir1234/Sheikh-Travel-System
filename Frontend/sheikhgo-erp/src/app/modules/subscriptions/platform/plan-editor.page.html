@@ -41,7 +41,9 @@
         }
       </nav>
 
-      <fieldset class="form" [disabled]="!editable()" style="border:0;padding:0;margin:0;min-width:0">
+      <div class="form">
+        <!-- The module card sits outside the disabled fieldsets so its search and filter still work on a read-only version. -->
+        <fieldset [disabled]="!editable()" style="border:0;padding:0;margin:0;min-width:0">
         <section class="sgs-card" id="sgs-plan-general">
           <div class="sgs-card-head"><h2 class="sgs-section-title">General</h2></div>
           <dl class="sgs-kv">
@@ -71,6 +73,21 @@
             <label for="sgs-plan-price">{{ form.pricingModel === 'PerUnit' ? 'Price per vehicle per month' : 'Price per month' }}</label>
             <input id="sgs-plan-price" class="sgs-input" type="number" min="0" step="any" [(ngModel)]="form.unitPriceMonthly" (ngModelChange)="touch()" />
           </div>
+          @if (form.offerYearly) {
+            <div class="sgs-field" style="max-width:420px;margin-bottom:12px">
+              <label for="sgs-plan-price-yearly">{{ form.pricingModel === 'PerUnit' ? 'Price per vehicle per year' : 'Price per company per year' }} ({{ form.currencyCode }})</label>
+              <input id="sgs-plan-price-yearly" class="sgs-input" style="max-width:260px" type="number" min="0" step="any"
+                     [(ngModel)]="form.priceYearly" (ngModelChange)="touch()" />
+              <span class="help">
+                @if (hasYearlyPrice) {
+                  Invoiced once a year at exactly {{ money(form.priceYearly!) }}; the yearly discount does not apply.
+                  Reports count {{ effectiveMonthly(cycles[2]) }} a month.
+                } @else {
+                  Empty: a year costs the monthly price × 12 less the yearly discount.
+                }
+              </span>
+            </div>
+          }
           <div class="sgs-table-wrap">
             <table class="sgs-table">
               <thead>
@@ -87,7 +104,7 @@
                     <td><input type="checkbox" [attr.aria-label]="'Offer ' + row.label" [checked]="offered(row)" (change)="setOffered(row, $any($event.target).checked)" /></td>
                     <td class="sgs-right sgs-num">{{ cyclePrice(row) }}</td>
                     <td class="sgs-right">
-                      @if (row.key === 'Monthly') { 0% } @else {
+                      @if (row.key === 'Monthly') { 0% } @else if (row.key === 'Yearly' && hasYearlyPrice) { <span class="sgs-muted" title="A yearly price is charged as it is">—</span> } @else {
                         <input class="sgs-input" style="width:64px;text-align:right" type="number" min="0" max="90" step="any"
                                [attr.aria-label]="row.label + ' discount percent'" [ngModel]="discount(row)" (ngModelChange)="setDiscount(row, $event)"
                                [ngModelOptions]="{ standalone: true }" /> %
@@ -111,29 +128,85 @@
           </div>
         </section>
 
-        <section class="sgs-card" id="sgs-plan-modules">
-          <div class="sgs-card-head">
-            <h2 class="sgs-section-title">Modules &amp; features</h2>
-            <span class="sgs-caption">Core modules are part of every plan</span>
+        </fieldset>
+
+        <section class="sgs-card" id="sgs-plan-modules" style="margin-bottom:12px;scroll-margin-top:12px">
+          @let counts = moduleCounts();
+          <div class="mod-head">
+            <div>
+              <h2 class="sgs-section-title" style="font-size:16px;line-height:24px">Modules &amp; features</h2>
+              <p class="mod-sub">Choose what a company on this plan can use. Core modules are part of every plan.</p>
+            </div>
+            <div class="mod-stats" aria-live="polite">
+              <span><strong style="color:#0f766e">{{ counts.Included }}</strong>included</span>
+              <span><strong style="color:#b45309">{{ counts.AddOn }}</strong>add-on</span>
+              <span><strong style="color:#475569">{{ counts.None }}</strong>off</span>
+            </div>
           </div>
-          @for (group of moduleGroups(); track group.group) {
-            <div class="sgs-caption" style="text-transform:uppercase;font-weight:600;margin:8px 0 4px">{{ group.group }}</div>
-            <div class="modgrid">
-              @for (option of group.options; track option.code) {
-                <div class="modrow">
-                  <span [title]="option.code">{{ option.name }}</span>
-                  <select class="sgs-select" style="height:26px;width:120px" [attr.aria-label]="option.name"
-                          [(ngModel)]="moduleState[option.code]" (ngModelChange)="touch()" [ngModelOptions]="{ standalone: true }">
-                    <option value="Included">✓ Included</option>
-                    <option value="AddOn">+ Add-on</option>
-                    <option value="None">— Not available</option>
-                  </select>
-                </div>
+
+          <div class="mod-bar" aria-hidden="true">
+            <div [style.flex-grow]="counts.Included" style="background:#0f766e"></div>
+            <div [style.flex-grow]="counts.AddOn" style="background:#d97706"></div>
+            <div [style.flex-grow]="counts.None" style="background:#cbd5e1"></div>
+          </div>
+
+          <div class="mod-tools">
+            <input type="search" class="mod-search" placeholder="Search modules…" aria-label="Search modules"
+                   [value]="moduleQuery()" (input)="moduleQuery.set($any($event.target).value)" />
+            <div class="mod-chips" role="group" aria-label="Show modules">
+              @for (f of moduleFilters; track f.key) {
+                <button type="button" class="mod-chip" [class.on]="moduleFilter() === f.key" [attr.aria-pressed]="moduleFilter() === f.key"
+                        (click)="moduleFilter.set(f.key)">{{ f.label }}</button>
               }
             </div>
+          </div>
+          <div class="mod-legend"><b>Included</b> comes with the plan · <b>Add-on</b> can be added for a company on top · <b>Off</b> is not offered on this plan</div>
+
+          @for (group of moduleView(); track group.group) {
+            <div class="mod-group">
+              <div class="mod-group-head">
+                <h3>{{ group.group }}</h3>
+                <span class="mod-group-count">{{ group.included }} of {{ group.total }} included</span>
+                @if (group.locked) {
+                  <span class="mod-locked-note">Part of every plan</span>
+                } @else if (editable()) {
+                  <div class="mod-group-actions">
+                    <button type="button" (click)="setGroup(group.group, 'Included')" [attr.aria-label]="'Include all ' + group.group + ' modules'">Include all</button>
+                    <button type="button" class="off" (click)="setGroup(group.group, 'None')" [attr.aria-label]="'Turn all ' + group.group + ' modules off'">Turn all off</button>
+                  </div>
+                }
+              </div>
+              <div class="modgrid">
+                @for (row of group.rows; track row.code) {
+                  <div class="modrow">
+                    <span class="mod-dot" [class]="'mod-dot ' + row.state" aria-hidden="true"></span>
+                    <div class="mod-text">
+                      <div class="mod-name" [class.None]="row.state === 'None'" [title]="row.code">{{ row.name }}</div>
+                      @if (row.description) { <div class="mod-desc">{{ row.description }}</div> }
+                    </div>
+                    @if (group.locked) {
+                      <span class="mod-lock">
+                        <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>
+                        Always included
+                      </span>
+                    } @else {
+                      <div class="seg" role="group" [attr.aria-label]="row.name">
+                        @for (state of moduleStates; track state) {
+                          <button type="button" [class]="state" [class.on]="row.state === state" [attr.aria-pressed]="row.state === state"
+                                  [disabled]="!editable()" (click)="setModule(row.code, group.group, state)">{{ moduleStateLabel[state] }}</button>
+                        }
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+            </div>
+          } @empty {
+            <div class="mod-empty">No modules match this search.</div>
           }
         </section>
 
+        <fieldset [disabled]="!editable()" style="border:0;padding:0;margin:0;min-width:0">
         <section class="sgs-card" id="sgs-plan-limits">
           <div class="sgs-card-head">
             <h2 class="sgs-section-title">Limits</h2>
@@ -220,7 +293,8 @@
           </div>
           <p class="sgs-caption" style="margin:8px 0 0">Older versions are listed under “Compare versions” in the catalog.</p>
         </section>
-      </fieldset>
+        </fieldset>
+      </div>
 
       <aside class="side">
         <div class="sgs-card" style="margin-bottom:12px">
@@ -241,8 +315,22 @@
             @if (dirty()) {
               <div class="sgs-muted">Save the draft to see the changes.</div>
             } @else {
-              @for (change of data.publish.changes; track $index) { <div>• {{ change }}</div> }
-              @empty { <div class="sgs-muted">{{ data.publish.publishedVersion ? 'No differences.' : 'Nothing is published for this plan yet.' }}</div> }
+              @for (change of otherChanges(); track $index) { <div>• {{ change }}</div> }
+              @empty { <div class="sgs-muted">{{ data.publish.publishedVersion ? (publishedModules() ? 'No other differences.' : 'No differences.') : 'Nothing is published for this plan yet.' }}</div> }
+            }
+
+            @if (publishedModules(); as published) {
+              <div class="sgs-caption" style="text-transform:uppercase;font-weight:600;margin-top:12px">Module changes vs v{{ published.version }}</div>
+              <div class="mod-changes" aria-live="polite">
+                @for (change of moduleChanges(); track change.name) {
+                  <div>
+                    <div class="sgs-strong">{{ change.name }}</div>
+                    <div><span class="from">{{ change.from }}</span> → <span class="to">{{ change.to }}</span></div>
+                  </div>
+                } @empty {
+                  <div class="sgs-muted">No module changes yet. Switch a module to see it listed here.</div>
+                }
+              </div>
             }
 
             @if (data.publish.tenantsOnPublished > 0) {

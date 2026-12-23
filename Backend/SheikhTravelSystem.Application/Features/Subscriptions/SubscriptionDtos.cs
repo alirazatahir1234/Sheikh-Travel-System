@@ -63,7 +63,17 @@ public sealed record SubscriptionKpisDto(
     int OverLimit,
     DateTime? LastLifecycleRunUtc,
     /// <summary>No engine run in three hours: the statuses on screen may be stale.</summary>
-    bool LifecycleRunOverdue);
+    bool LifecycleRunOverdue)
+{
+    /// <summary>Annual recurring revenue: the yearly value of the subscriptions counted in <see cref="Mrr"/>.</summary>
+    public IReadOnlyList<CurrencyAmountDto> Arr { get; init; } = [];
+
+    /// <summary>Completed payments received this calendar month (Pakistan time).</summary>
+    public IReadOnlyList<CurrencyAmountDto> CollectedThisMonth { get; init; } = [];
+
+    /// <summary>Completed payments received, all time.</summary>
+    public IReadOnlyList<CurrencyAmountDto> CollectedAllTime { get; init; } = [];
+}
 
 public sealed record NeedsActionItemDto(
     /// <summary>Restricted, PastDue, TrialEnding, OverrideApproval, TerminationApproval, ChangeRequest, OverLimit, LifecycleRun.</summary>
@@ -115,7 +125,24 @@ public sealed record SubscriptionDatesDto(
     DateOnly? NextInvoicePeriodStart,
     DateOnly? NextInvoicePeriodEnd,
     DateOnly? GraceExtendedUntil,
-    DateOnly StatusSince);
+    DateOnly StatusSince)
+{
+    /// <summary>When the service paid for ends: the trial end in a trial, otherwise the end of the current period.</summary>
+    public DateOnly? ExpiresOn { get; init; }
+
+    /// <summary>The first day of the next period when the subscription renews by itself; null when it will not.</summary>
+    public DateOnly? RenewsOn { get; init; }
+}
+
+/// <summary>Where a company stands with its invoices (SG-47).</summary>
+public static class SubscriptionPaymentStatus
+{
+    public const string Paid = "Paid";
+    public const string NothingDue = "NothingDue";
+    public const string Due = "Due";
+    public const string PartiallyPaid = "PartiallyPaid";
+    public const string Overdue = "Overdue";
+}
 
 public sealed record SubscriptionBalanceDto(
     decimal Outstanding,
@@ -128,7 +155,14 @@ public sealed record SubscriptionBalanceDto(
     string? LastPaymentMethod,
     string? LastPaymentReference,
     int RemindersSent,
-    DateTime? LastReminderAtUtc);
+    DateTime? LastReminderAtUtc)
+{
+    /// <summary><see cref="SubscriptionPaymentStatus"/>: Paid, NothingDue, Due, PartiallyPaid or Overdue.</summary>
+    public string PaymentStatus { get; init; } = SubscriptionPaymentStatus.NothingDue;
+
+    /// <summary>Completed payments received from this company, all time, in its billing currency.</summary>
+    public decimal PaidToDate { get; init; }
+}
 
 /// <summary>"What the tenant experiences now": one line per row of the card.</summary>
 public sealed record TenantExperienceDto(
@@ -380,7 +414,16 @@ public sealed record PlanVersionDto(
     int TenantCount,
     DateTime? PublishedAtUtc,
     DateTime? UpdatedAtUtc,
-    string? UpdatedByName);
+    string? UpdatedByName)
+{
+    /// <summary>Exact yearly price per unit (per company for a flat plan); null = monthly × 12 less the yearly discount.</summary>
+    public decimal? PriceYearly { get; init; }
+
+    /// <summary>What one year costs per unit on this version, whichever way it is priced.</summary>
+    public decimal YearlyUnitPrice => PriceYearly is > 0m
+        ? PriceYearly.Value
+        : SubscriptionPricing.UnitPriceForCycle(UnitPriceMonthly, BillingCycle.Yearly, YearlyDiscountPct, CurrencyCode);
+}
 
 public sealed record PlanCardDto(
     string PlanCode,

@@ -38,7 +38,7 @@ describe('AiDockComponent (cards, errors, technical tags)', () => {
       'assistantQuery', 'assistantQueryWithFiles', 'chat', 'reportFailedAnswer', 'recordFeedback',
       'getChatMessages', 'getPendingAction', 'cancelPendingAction'
     ]);
-    toast = jasmine.createSpyObj<UiToastService>('UiToastService', ['success', 'error']);
+    toast = jasmine.createSpyObj<UiToastService>('UiToastService', ['success', 'error', 'info']);
     TestBed.configureTestingModule({
       imports: [AiDockComponent],
       providers: [
@@ -181,6 +181,24 @@ describe('AiDockComponent (cards, errors, technical tags)', () => {
 
   it('shows the chatbot mark in the header', () => {
     create(false);
-    expect(fixture.nativeElement.querySelector('.dock__head app-sg-ai-mark')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.dock__head app-sg-ai-robot')).not.toBeNull();
+  });
+
+  it('renders a language dropdown and updates token consumption per request beside it', () => {
+    create(false);
+    const el: HTMLElement = fixture.nativeElement;
+    const select = el.querySelector<HTMLSelectElement>('select.lang-select');
+    expect(select).not.toBeNull();
+    expect(Array.from(select!.options).map(o => o.value)).toEqual(['en', 'ur', 'roman-ur']);
+
+    ai.assistantQuery.and.returnValue(of(answer({
+      tokenUsage: { promptTokens: 900, completionTokens: 340, totalTokens: 1240 }
+    })));
+    ask('BWY 217 kahan hai');
+
+    const pill = el.querySelector<HTMLElement>('.token-pill');
+    expect(pill).not.toBeNull();
+    expect(pill!.textContent).toContain('1.2k tok/req');
+    expect(el.querySelector('.meta__tokens')?.textContent).toContain('1,240 tok');
   });
 });

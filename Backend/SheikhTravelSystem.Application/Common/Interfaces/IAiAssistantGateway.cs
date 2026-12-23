@@ -41,4 +41,6 @@ public record AiAssistantQueryResponse(
     /// <summary>Tappable options for a guided step; null when none. Same shape as on <see cref="AiChatTurnResponse"/>.</summary>
     IReadOnlyList<AiChoiceDto>? Choices = null,
     /// <summary>Progress of the guided task this turn belongs to; null when the turn is a plain answer.</summary>
-    AiTaskDto? GuidedTask = null);
+    AiTaskDto? GuidedTask = null,
+    /// <summary>LLM token consumption for this request (prompt, completion, total).</summary>
+    AiTokenUsageDto? TokenUsage = null);

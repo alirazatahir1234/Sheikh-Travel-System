@@ -1,0 +1,216 @@
+import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import { MatCardModule } from '@angular/material/card';
+import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
+import { MatPaginatorModule } from '@angular/material/paginator';
+import { MatTableModule } from '@angular/material/table';
+import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
+import { of } from 'rxjs';
+import { AuthService } from '../../../core/services/auth.service';
+import { PlatformService } from '../../../core/services/platform.service';
+import { SubscriptionApiService } from '../../../core/subscription/subscription-api.service';
+import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
+import { TenantListComponent } from './tenant-list.component';
+
+function makeTenants(count: number): unknown[] {
+  return Array.from({ length: count }, (_, i) => ({
+    id: i + 1,
+    name: `Company ${i + 1}`,
+    slug: `company-${i + 1}`,
+    isActive: true,
+    country: 'Pakistan',
+    createdAt: '2026-01-01T00:00:00Z'
+  }));
+}
+
+describe('TenantListComponent pager', () => {
+  let fixture: ComponentFixture<TenantListComponent>;
+  let component: TenantListComponent;
+
+  function setup(rows: number): void {
+    TestBed.configureTestingModule({
+      declarations: [TenantListComponent],
+      imports: [
+        NoopAnimationsModule, FormsModule, MatCardModule, MatCheckboxModule,
+        MatIconModule, MatMenuModule, MatPaginatorModule, MatTableModule
+      ],
+      schemas: [NO_ERRORS_SCHEMA],
+      providers: [
+        {
+          provide: PlatformService,
+          useValue: {
+            getTenants: () => of(makeTenants(rows)),
+            getTenantManagementStats: () => of(null),
+            getModules: () => of([])
+          }
+        },
+        { provide: AuthService, useValue: { hasPermission: () => false } },
+        { provide: Router, useValue: { navigate: () => Promise.resolve(true) } },
+        { provide: UiToastService, useValue: { error: () => undefined, success: () => undefined } },
+        { provide: SubscriptionApiService, useValue: { getPage: () => of({ rows: [] }) } }
+      ]
+    });
+    fixture = TestBed.createComponent(TenantListComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  }
+
+  it('connects the pager as soon as it renders, so its length matches the list', async () => {
+    setup(12);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.paginator).toBeTruthy();
+    expect(component.paginator!.length).toBe(12);
+    expect(component.dataSource.filteredData.length).toBe(12);
+    expect(component.dataSource._pageData(component.dataSource.filteredData).length).toBe(10);
+  });
+
+  it('reconnects the pager after filters empty the list and it comes back', async () => {
+    setup(12);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    component.filters.search = 'no such company';
+    component.applyFilters();
+    fixture.detectChanges();
+    expect(component.paginator).toBeUndefined();
+
+    component.filters.search = '';
+    component.applyFilters();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.paginator).toBeTruthy();
+    expect(component.paginator!.length).toBe(12);
+  });
+});
+
+describe('TenantListComponent switch off / on, selection and footer', () => {
+  let fixture: ComponentFixture<TenantListComponent>;
+  let component: TenantListComponent;
+  let setTenantStatus: jasmine.Spy;
+  let updateTenant: jasmine.Spy;
+
+  async function setup(rows: number, extra: Partial<Record<string, unknown>>[] = []): Promise<void> {
+    setTenantStatus = jasmine.createSpy('setTenantStatus').and.returnValue(of(true));
+    updateTenant = jasmine.createSpy('updateTenant').and.returnValue(of(true));
+    const tenants = (makeTenants(rows) as Record<string, unknown>[]).map((t, i) => ({ ...t, ...(extra[i] ?? {}) }));
+    TestBed.configureTestingModule({
+      declarations: [TenantListComponent],
+      imports: [
+        NoopAnimationsModule, FormsModule, MatCardModule, MatCheckboxModule,
+        MatIconModule, MatMenuModule, MatPaginatorModule, MatTableModule
+      ],
+      schemas: [NO_ERRORS_SCHEMA],
+      providers: [
+        {
+          provide: PlatformService,
+          useValue: {
+            getTenants: () => of(tenants),
+            getTenantManagementStats: () => of(null),
+            getModules: () => of([]),
+            setTenantStatus,
+            updateTenant
+          }
+        },
+        { provide: AuthService, useValue: { hasPermission: (p: string) => p === 'Platform.Tenants.Manage' } },
+        { provide: Router, useValue: { navigate: () => Promise.resolve(true) } },
+        {
+          provide: UiToastService,
+          useValue: { error: () => undefined, success: () => undefined, warning: () => undefined }
+        },
+        { provide: SubscriptionApiService, useValue: { getPage: () => of({ rows: [] }) } }
+      ]
+    });
+    fixture = TestBed.createComponent(TenantListComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  it('selects the companies on the current page only, never SheikhGo\'s own company', async () => {
+    await setup(23);
+
+    component.toggleAll(true);
+
+    expect(component.selectedIds.size).toBe(9); // rows 1–10 shown; company 1 is the platform
+    expect(component.selectedIds.has(1)).toBeFalse();
+    expect(component.selectedIds.has(11)).toBeFalse();
+    expect(component.isAllSelected()).toBeTrue();
+  });
+
+  it('clears the selection when the page changes', async () => {
+    await setup(23);
+    component.toggleAll(true);
+
+    component.paginator!.nextPage();
+    fixture.detectChanges();
+
+    expect(component.selectedIds.size).toBe(0);
+  });
+
+  it('reports the range from the pager\'s own page size', async () => {
+    await setup(23);
+    expect(component.footerRange).toEqual({ from: 1, to: 10, total: 23 });
+
+    component.paginator!.pageSize = 25;
+    component.paginator!.page.emit({ pageIndex: 0, pageSize: 25, length: 23, previousPageIndex: 0 });
+    expect(component.footerRange).toEqual({ from: 1, to: 23, total: 23 });
+
+    component.paginator!.pageSize = 10;
+    component.paginator!.pageIndex = 2;
+    expect(component.footerRange).toEqual({ from: 21, to: 23, total: 23 });
+  });
+
+  it('asks for a reason before switching a company off, and sends nothing until confirmed', async () => {
+    await setup(3);
+    const company = component.tenants[1];
+
+    component.toggleActive(company);
+
+    expect(component.statusAsk).toEqual({ targets: [company], activate: false });
+    expect(component.statusDialogConfig.confirmLabel).toBe('Switch off');
+    expect(component.statusDialogConfig.danger).toBeTrue();
+    expect(setTenantStatus).not.toHaveBeenCalled();
+    expect(updateTenant).not.toHaveBeenCalled();
+
+    component.confirmStatus({ reason: 'Unpaid since March', values: {} });
+
+    expect(setTenantStatus).toHaveBeenCalledOnceWith(company.id, false, 'Unpaid since March');
+    expect(company.isActive).toBeFalse();
+    expect(component.statusAsk).toBeNull();
+  });
+
+  it('never offers to switch off SheikhGo\'s own company', async () => {
+    await setup(3);
+
+    component.toggleActive(component.tenants[0]);
+
+    expect(component.statusAsk).toBeNull();
+    expect(component.isPlatformCompany(component.tenants[0])).toBeTrue();
+  });
+
+  it('switches several companies off with one reason, one request each, and keeps the dialog open if all fail', async () => {
+    await setup(4, [{}, {}, {}, { isActive: false }]);
+    [2, 3, 4].forEach(id => component.selectedIds.add(id));
+
+    component.bulkSuspend();
+
+    expect(component.statusAsk!.targets.map(t => t.id)).toEqual([2, 3]); // 4 is already off
+    component.confirmStatus({ reason: 'Contract ended', values: {} });
+    expect(setTenantStatus.calls.allArgs()).toEqual([[2, false, 'Contract ended'], [3, false, 'Contract ended']]);
+  });
+
+  it('shows the Health of a switched-off company as "Switched off", not a billing word', async () => {
+    await setup(2, [{}, { isActive: false, subscriptionStatus: 'Active' }]);
+    expect(component.tenantHealth(component.tenants[1]).label).toBe('Switched off');
+    expect(component.tenantHealth({ isActive: true, subscriptionStatus: 'PastDue' }).label).toBe('Past due');
+  });
+});

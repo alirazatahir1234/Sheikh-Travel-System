@@ -1,4 +1,4 @@
-version=2.3
+version=2.4
 
 # This file caches language service data to improve the performance of C# Dev Kit.
 # It is not intended for manual editing. It can safely be deleted and will be
@@ -68,6 +68,11 @@ Authorization/
  RequireModuleAttribute.cs
  RequirePermissionAttribute.cs
 Controllers/
+ CargoClearance/
+  CargoCustomsController.cs
+  CargoFinanceController.cs
+  CargoOperationsController.cs
+  CargoShipmentsController.cs
  TravelNexus/
   TravelBookingsController.cs
   TravelChecklistsController.cs
@@ -114,6 +119,7 @@ Controllers/
  FleetReportsController.cs
  FuelFraudController.cs
  FuelLogsController.cs
+ FuelManagementController.cs
  GoogleMapsController.cs
  GpsFleetHealthController.cs
  GpsTrackingController.Analytics.cs
@@ -121,6 +127,10 @@ Controllers/
  GpsTrackingController.CommandCenter.cs
  GpsTrackingController.cs
  GpsTrackingController.Geofences.cs
+ GuardianAiController.cs
+ GuardianAiController.Incidents.cs
+ GuardianAiController.Protection.cs
+ GuardianAiController.Settings.cs
  InvoicesController.cs
  LookupController.cs
  MaintenanceController.cs
@@ -150,6 +160,7 @@ Controllers/
  TrackerCatalogController.cs
  TripFeedbackController.cs
  TripsController.cs
+ TripShareController.cs
  UsersController.cs
  VehiclesController.cs
  VendorsController.cs
@@ -180,6 +191,23 @@ Program.cs
 [frameworkPacks]
 Microsoft.AspNetCore.App.Ref
 Microsoft.NETCore.App.Ref
+
+[frameworkAnalyzerReferences]
+interceptorsNamespaces=Microsoft.Extensions.Validation.Generated
+frameworkPacks=Microsoft.AspNetCore.App.Ref;Microsoft.NETCore.App.Ref
+Microsoft.AspNetCore.App.Ref/Microsoft.AspNetCore.App.Analyzers.dll
+Microsoft.AspNetCore.App.Ref/Microsoft.AspNetCore.App.CodeFixes.dll
+Microsoft.AspNetCore.App.Ref/Microsoft.AspNetCore.App.SourceGenerators.dll
+Microsoft.AspNetCore.App.Ref/Microsoft.AspNetCore.Components.Analyzers.dll
+Microsoft.AspNetCore.App.Ref/Microsoft.Extensions.Logging.Generators.dll
+Microsoft.AspNetCore.App.Ref/Microsoft.Extensions.Options.SourceGeneration.dll
+Microsoft.AspNetCore.App.Ref/Microsoft.Extensions.Validation.ValidationsGenerator.dll
+Microsoft.NETCore.App.Ref/Microsoft.Interop.ComInterfaceGenerator.dll
+Microsoft.NETCore.App.Ref/Microsoft.Interop.JavaScript.JSImportGenerator.dll
+Microsoft.NETCore.App.Ref/Microsoft.Interop.LibraryImportGenerator.dll
+Microsoft.NETCore.App.Ref/Microsoft.Interop.SourceGeneration.dll
+Microsoft.NETCore.App.Ref/System.Text.Json.SourceGeneration.dll
+Microsoft.NETCore.App.Ref/System.Text.RegularExpressions.Generator.dll
 
 [metadataReferences]
 ../

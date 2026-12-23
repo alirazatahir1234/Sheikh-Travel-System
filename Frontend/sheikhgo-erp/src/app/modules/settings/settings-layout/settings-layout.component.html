@@ -1,25 +1,64 @@
-<div class="settings-shell stb-page">
+<div class="settings-shell">
   <aside class="settings-sidebar" aria-label="Settings categories">
     <div class="settings-sidebar__head">
-      <mat-icon aria-hidden="true">settings</mat-icon>
+      <div class="settings-sidebar__icon-badge" aria-hidden="true">
+        <mat-icon>tune</mat-icon>
+      </div>
       <div class="settings-sidebar__head-text">
-        <h2>Platform Settings</h2>
+        <div class="settings-sidebar__title-row">
+          <h2>Platform Settings</h2>
+          <span class="settings-sidebar__count" [attr.aria-label]="filteredCount + ' settings sections'">
+            {{ filteredCount }}
+          </span>
+        </div>
         <p>Configure your organization defaults</p>
       </div>
     </div>
 
+    <div class="settings-sidebar__search">
+      <mat-icon aria-hidden="true">search</mat-icon>
+      <input
+        type="text"
+        placeholder="Search settings…"
+        [value]="searchQuery"
+        (input)="onSearchInput($event)"
+        aria-label="Filter settings categories" />
+      <button
+        *ngIf="searchQuery"
+        type="button"
+        class="settings-sidebar__search-clear"
+        aria-label="Clear filter"
+        (click)="clearSearch()">
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+
     <nav class="settings-nav" aria-label="Settings navigation">
-      <a
-        *ngFor="let category of categories"
-        class="settings-nav__item"
-        [routerLink]="['/settings', category.id]"
-        routerLinkActive="is-active"
-        [matTooltip]="category.isImplemented ? '' : 'Coming soon'"
-        matTooltipPosition="right">
-        <mat-icon aria-hidden="true">{{ category.icon }}</mat-icon>
-        <span class="settings-nav__label">{{ category.label }}</span>
-        <span class="settings-nav__badge" *ngIf="!category.isImplemented">Soon</span>
-      </a>
+      <ng-container *ngFor="let group of groupedCategories; trackBy: trackByGroup">
+        <div class="settings-nav__group">
+          <div class="settings-nav__group-label">{{ group.label }}</div>
+          <div class="settings-nav__group-list">
+            <a
+              *ngFor="let category of group.items; trackBy: trackByCategory"
+              class="settings-nav__item"
+              [routerLink]="['/settings', category.id]"
+              routerLinkActive="is-active"
+              [matTooltip]="category.isImplemented ? '' : 'Coming soon'"
+              matTooltipPosition="right">
+              <span class="settings-nav__icon" aria-hidden="true">
+                <mat-icon>{{ category.icon }}</mat-icon>
+              </span>
+              <span class="settings-nav__label">{{ category.label }}</span>
+              <span class="settings-nav__badge" *ngIf="!category.isImplemented">Soon</span>
+            </a>
+          </div>
+        </div>
+      </ng-container>
+
+      <div class="settings-nav__empty" *ngIf="filteredCount === 0">
+        <mat-icon aria-hidden="true">search_off</mat-icon>
+        <span>No settings match "{{ searchQuery }}"</span>
+      </div>
     </nav>
   </aside>
 

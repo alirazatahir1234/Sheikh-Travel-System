@@ -1,8 +1,11 @@
 import '../../../core/time/api_date_parser.dart';
 import '../domain/fleet_models.dart';
 
-/// Matches backend GpsSettings.OfflineStaleMinutes (default 10).
-const offlineStaleMs = 10 * 60 * 1000;
+/// Matches backend `GpsSettings.OfflineStaleMinutes` (default 30) and the
+/// ERP `GPS_STATUS.OFFLINE_MINUTES` (30). A looser threshold used to show
+/// trackers as Offline in the mobile app while the ERP kept them Online,
+/// so KPI counts disagreed across surfaces.
+const offlineStaleMs = 30 * 60 * 1000;
 
 /// Matches TraccarOptions.MovingSpeedKmh / ERP MOVING_THRESHOLD_KMH.
 const movingThresholdKmh = 10.0;

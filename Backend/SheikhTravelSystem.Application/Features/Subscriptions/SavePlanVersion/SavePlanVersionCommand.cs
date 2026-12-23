@@ -38,6 +38,8 @@ public sealed class SavePlanVersionCommandValidator : AbstractValidator<SavePlan
             RuleFor(x => x.Draft!.PricingModel).Must(m => PricingModels.Contains(m)).WithMessage("Pricing is per vehicle or a flat fee.");
             RuleFor(x => x.Draft!.CurrencyCode).NotEmpty().Length(3);
             RuleFor(x => x.Draft!.UnitPriceMonthly).GreaterThanOrEqualTo(0);
+            RuleFor(x => x.Draft!.PriceYearly).GreaterThanOrEqualTo(0).LessThan(1_000_000_000m)
+                .When(x => x.Draft!.PriceYearly is not null);
             RuleFor(x => x.Draft!.QuarterlyDiscountPct).InclusiveBetween(0, 90);
             RuleFor(x => x.Draft!.YearlyDiscountPct).InclusiveBetween(0, 90);
             RuleFor(x => x.Draft!.MinUnits).InclusiveBetween(1, 100_000);

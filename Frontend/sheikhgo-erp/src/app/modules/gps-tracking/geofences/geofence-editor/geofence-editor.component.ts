@@ -3,13 +3,14 @@ import {
   AfterViewInit, Component, ElementRef, HostListener, NgZone, OnDestroy, OnInit, ViewChild, inject
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatDialog } from '@angular/material/dialog';
-import { Observable, Subject, Subscription, of } from 'rxjs';
-import { catchError, debounceTime, distinctUntilChanged, switchMap } from 'rxjs/operators';
+import { Observable, Subject, Subscription, of, timer } from 'rxjs';
+import { catchError, distinctUntilChanged, map, startWith, switchMap } from 'rxjs/operators';
 import { GeofenceWorkspaceService } from '../geofence-workspace.service';
 import {
   GeofenceAppliesTo,
@@ -89,11 +90,6 @@ import { PlaceSearchService, PlaceSuggestion } from '../../../../core/services/p
 import { UiToastService } from '../../../../shared/components/ui/toast/ui-toast.service';
 import { ConfirmDialogComponent, ConfirmDialogData } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { triggerGmapResize } from '../../../../core/google-maps/gmap-theme';
-import {
-  SheikhGoPlaceSelection,
-  SheikhGoPlacesAutocompleteHandle,
-  attachSheikhGoPlacesAutocomplete
-} from '../../../../core/google-maps/place-autocomplete.new';
 import { apiErrorMessage } from '../../../../core/utils/api-error.util';
 import { VehicleListItem } from '../../../../core/models/vehicle.model';
 import { Branch, Department } from '../../../../core/models/platform.model';
@@ -164,22 +160,43 @@ export const PLACE_SEARCH_DEBOUNCE_MS = 350;
 /** A place smaller than this across is shown like a point at zoom 16, which already shows it whole. */
 export const PLACE_FIT_MIN_METERS = 1000;
 
+/** What a place search box lists: the places found, or why the place search failed (null: it did not fail). */
+export interface PlaceSearchResult {
+  places: PlaceSuggestion[];
+  error: string | null;
+}
+
+/** Why a place search failed, in words. Geoapify answers 401 both for a bad key and for a web address it does not allow. */
+export function placeSearchError(err: unknown): string {
+  const status = err instanceof HttpErrorResponse ? err.status : 0;
+  if (status === 401 || status === 403) {
+    return 'Place search was refused: the Geoapify key is invalid or does not allow this web address. Contact your administrator.';
+  }
+  if (status === 429) return 'Place search has reached its usage limit. Try again later.';
+  return 'Place search is not responding. Check your connection and try again.';
+}
+
 /**
- * Suggestions for the map search box as the user types. null: nothing was searched (under three characters, or a
- * pasted "lat, lng", which Enter handles). []: nothing was found, or the search failed.
+ * Suggestions for the map search box and the address field as the user types. null: nothing to list — under three characters, a pasted
+ * "lat, lng" (Enter handles it), or a search still waiting for its debounce or for Geoapify. The list empties as soon
+ * as the text changes, so Enter or a click can never pick a place from an earlier search.
  */
 export function placeSuggestions(
   query$: Observable<string>,
   search: (text: string) => Observable<PlaceSuggestion[]>
-): Observable<PlaceSuggestion[] | null> {
+): Observable<PlaceSearchResult | null> {
   return query$.pipe(
-    debounceTime(PLACE_SEARCH_DEBOUNCE_MS),
-    distinctUntilChanged((a, b) => a.trim() === b.trim()),
-    switchMap(raw => {
-      const text = raw.trim();
-      return text.length < PLACE_SEARCH_MIN_CHARS || parseLatLng(text)
-        ? of(null)
-        : search(text).pipe(catchError(() => of<PlaceSuggestion[]>([])));
+    map(raw => raw.trim()),
+    distinctUntilChanged(),
+    switchMap(text => {
+      if (text.length < PLACE_SEARCH_MIN_CHARS || parseLatLng(text)) return of(null);
+      return timer(PLACE_SEARCH_DEBOUNCE_MS).pipe(
+        switchMap(() => search(text).pipe(
+          map((places): PlaceSearchResult => ({ places: places ?? [], error: null })),
+          catchError(err => of<PlaceSearchResult>({ places: [], error: placeSearchError(err) }))
+        )),
+        startWith(null)
+      );
     })
   );
 }
@@ -210,7 +227,6 @@ export function placeBounds(place: PlaceSuggestion): LatLngBounds | null {
 })
 export class GeofenceEditorComponent implements OnInit, AfterViewInit, OnDestroy {
   @ViewChild('mapEl') mapEl?: ElementRef<HTMLDivElement>;
-  @ViewChild('addressInput') addressInput?: ElementRef<HTMLInputElement>;
 
   private readonly api = inject(GeofenceWorkspaceService);
   private readonly vehiclesApi = inject(VehicleService);
@@ -228,9 +244,15 @@ export class GeofenceEditorComponent implements OnInit, AfterViewInit, OnDestroy
 
   /** What is typed in the map search box. */
   readonly placeQuery$ = new Subject<string>();
-  /** Geoapify places for the map search box, nearest to the map's centre first (null: nothing searched). */
+  /** The text in the map search box as last typed or pasted. */
+  private placeQueryText = '';
+  /** Geoapify places for the map search box, nearest to the map's centre first (null: nothing to list). */
   readonly placeResults$ = placeSuggestions(this.placeQuery$, text => this.placeSearch.search(text, this.mapCenter()));
-  /** No Geoapify key: the map search box only takes a pasted "lat, lng". */
+  /** What is typed in the address field. */
+  readonly addressQuery$ = new Subject<string>();
+  /** Geoapify places for the address field, nearest to the map's centre first (null: nothing to list). */
+  readonly addressResults$ = placeSuggestions(this.addressQuery$, text => this.placeSearch.search(text, this.mapCenter()));
+  /** No Geoapify key: the map search box only takes a pasted "lat, lng", the address field only a typed address. */
   readonly placeSearchUnavailable = !this.placeSearch.available;
   readonly placeLabel = (place: PlaceSuggestion | null): string => place?.label ?? '';
 
@@ -301,7 +323,6 @@ export class GeofenceEditorComponent implements OnInit, AfterViewInit, OnDestroy
   private references: RenderedFence[] = [];
   private referencesFitted = false;
   private measureLabel: GmapHtmlLabel | null = null;
-  private placeHandles: SheikhGoPlacesAutocompleteHandle[] = [];
   private resizeObserver: ResizeObserver | null = null;
   private readonly subs = new Subscription();
 
@@ -337,7 +358,6 @@ export class GeofenceEditorComponent implements OnInit, AfterViewInit, OnDestroy
     this.subs.unsubscribe();
     for (const t of [this.burstTimer, this.draftTimer, this.overlapTimer, this.testTimer, this.measureTimer]) if (t) clearTimeout(t);
     this.flushDraft();
-    this.placeHandles.forEach(h => h.destroy());
     this.resizeObserver?.disconnect();
     this.layer?.destroy();
     this.drawTool?.destroy();
@@ -1103,7 +1123,6 @@ export class GeofenceEditorComponent implements OnInit, AfterViewInit, OnDestroy
       if (this.shape) this.layer!.fit();
       else if (!this.loading) this.startDrawing();
     });
-    void this.initPlaces();
   }
 
   private renderReferences(): void {
@@ -1141,38 +1160,28 @@ export class GeofenceEditorComponent implements OnInit, AfterViewInit, OnDestroy
     }, 2500);
   }
 
-  /** Google Places on the address field. The map search box uses Geoapify (placeResults$). */
-  private async initPlaces(): Promise<void> {
-    try {
-      const ok = await this.mapsLoader.load();
-      if (!ok) throw new Error('maps');
-      await this.mapsLoader.importLibrary('places');
-      const input = this.addressInput?.nativeElement;
-      if (!input) return;
-      this.placeHandles.push(await attachSheikhGoPlacesAutocomplete({
-        input,
-        ngZone: this.zone,
-        mapsLoader: this.mapsLoader,
-        onSelect: place => this.zone.run(() => this.onPlace(place, true))
-      }));
-    } catch {
-      // Without Google Places the address field still takes a typed address.
-    }
-  }
-
-  /** Picking a place pans there; with no shape yet it also drops one. The address field also fills the address. */
-  onPlace(place: SheikhGoPlaceSelection, fromAddress: boolean): void {
+  /**
+   * A Geoapify place picked in the address field: fills the address (and an empty name) and shows the place on the
+   * map; with no shape yet it also drops one.
+   */
+  onAddressSuggestion(place: PlaceSuggestion): void {
+    this.addressQuery$.next('');
     if (!Number.isFinite(place.lat) || !Number.isFinite(place.lng)) return;
-    if (fromAddress) {
-      this.model.address = (place.address || place.name || '').slice(0, 300);
-      if (!this.model.name.trim() && place.name) this.model.name = place.name.slice(0, 100);
-    }
-    this.goTo({ lat: place.lat, lng: place.lng });
+    this.model.address = place.label.slice(0, 300);
+    if (!this.model.name.trim()) this.model.name = place.label.split(',')[0].trim().slice(0, 100);
+    this.goTo({ lat: place.lat, lng: place.lng }, placeBounds(place));
     this.markDirty();
   }
 
-  /** A Geoapify place picked in the map search box. */
+  /** Typing or pasting in the map search box. */
+  onPlaceInput(text: string): void {
+    this.placeQueryText = text ?? '';
+    this.placeQuery$.next(this.placeQueryText);
+  }
+
+  /** A Geoapify place picked in the map search box. A pasted "lat, lng" wins over any suggestion still listed. */
   onPlaceSuggestion(place: PlaceSuggestion): void {
+    if (parseLatLng(this.placeQueryText)) return;
     if (!Number.isFinite(place.lat) || !Number.isFinite(place.lng)) return;
     this.goTo({ lat: place.lat, lng: place.lng }, placeBounds(place));
     this.markDirty();

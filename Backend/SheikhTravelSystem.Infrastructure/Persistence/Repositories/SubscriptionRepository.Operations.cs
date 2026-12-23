@@ -768,6 +768,36 @@ public sealed partial class SubscriptionRepository
         }
     }
 
+    private sealed class CollectedRow
+    {
+        public string CurrencyCode { get; set; } = string.Empty;
+        public decimal ThisMonth { get; set; }
+        public decimal AllTime { get; set; }
+    }
+
+    public async Task<IReadOnlyList<CollectedTotal>> GetCollectedAsync(
+        DateOnly monthStart, DateTime monthStartUtc, CancellationToken ct = default)
+    {
+        using var connection = Open();
+        // Platform scope: SheikhGo's own revenue across every company (Subscriptions.View, audited by the caller).
+        var rows = await connection.QueryAsync<CollectedRow>(new CommandDefinition("""
+            SELECT UPPER(LTRIM(RTRIM(h.CurrencyCode))) AS CurrencyCode,
+                   SUM(CASE WHEN (h.ReceivedOn IS NOT NULL AND h.ReceivedOn >= @MonthStart)
+                              OR (h.ReceivedOn IS NULL AND h.PaidAt >= @MonthStartUtc)
+                            THEN h.Amount ELSE 0 END) AS ThisMonth,
+                   SUM(h.Amount) AS AllTime
+            FROM TenantBillingHistory h
+            WHERE h.Kind = N'Payment' AND h.Status = N'Completed'
+            GROUP BY UPPER(LTRIM(RTRIM(h.CurrencyCode)))
+            """, new { MonthStart = monthStart.ToDateTime(TimeOnly.MinValue), MonthStartUtc = monthStartUtc },
+            cancellationToken: ct));
+        return rows
+            .Where(r => r.AllTime != 0)
+            .Select(r => new CollectedTotal(r.CurrencyCode, r.ThisMonth, r.AllTime))
+            .OrderByDescending(r => r.AllTime)
+            .ToList();
+    }
+
     public async Task<LifecycleRunInfo?> GetLastLifecycleRunAsync(CancellationToken ct = default)
     {
         using var connection = Open();

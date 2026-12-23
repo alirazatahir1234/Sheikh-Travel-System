@@ -54,6 +54,15 @@ public interface IAuthSessionService
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Ends every active session of one user (password reset by staff): their refresh tokens stop
+    /// working at once, and so does the legacy <c>Users.RefreshToken</c>.
+    /// </summary>
+    Task RevokeAllForUserAsync(
+        int userId,
+        string reason,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Returns whether the session is still active (not revoked, refresh not expired).
     /// </summary>
     Task<AuthSessionStatus> GetStatusAsync(Guid sessionId, CancellationToken cancellationToken = default);

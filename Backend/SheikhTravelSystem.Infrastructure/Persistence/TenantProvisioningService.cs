@@ -69,14 +69,23 @@ public class TenantProvisioningService(
         var legacyJson = TenantModuleCatalog.SerializeLegacyKeys(
             TenantModuleCatalog.LegacyKeysFromCodes(moduleCodes));
 
+        var companyRecord = new TenantCompanyRecord
+        {
+            LegalName = request.LegalName,
+            TradeLicenseNumber = request.TradeLicenseNumber,
+            CompanyPhone = request.CompanyPhone,
+            InternalNotes = request.InternalNotes
+        }.Normalized();
+
         var tenantId = await connection.ExecuteScalarAsync<int>(new CommandDefinition("""
             INSERT INTO Tenants (Name, Slug, Code, IsActive, TenantType, IndustryType, StorageModel, Status, DataRegion,
-                CreatedByUserId, EnabledModulesJson, SubscriptionPlan, CreatedAt)
+                CreatedByUserId, EnabledModulesJson, SubscriptionPlan, InternalNotes, CreatedAt)
             VALUES (@Name, @Slug, @Code, 1, @TenantType, @IndustryType, @StorageModel, @Status, @DataRegion,
-                @CreatedBy, @ModulesJson, @PlanName, GETUTCDATE());
+                @CreatedBy, @ModulesJson, @PlanName, @InternalNotes, GETUTCDATE());
             SELECT CAST(SCOPE_IDENTITY() AS INT);
             """, new
         {
+            companyRecord.InternalNotes,
             Name = request.Name.Trim(),
             Slug = slug,
             Code = request.Code?.Trim(),
@@ -176,22 +185,31 @@ public class TenantProvisioningService(
             request.IsVatEnabled
         }, transaction: transaction, cancellationToken: cancellationToken));
 
-        await SeedDefaultGeneralSettingsAsync(connection, transaction, tenantId, request, cancellationToken);
+        await SeedDefaultGeneralSettingsAsync(
+            connection, transaction, tenantId, request, companyRecord.CompanyPhone, cancellationToken);
 
+        // A billing address on its own used to be dropped: the row was written only for a contact, an email or a tax number.
         if (!string.IsNullOrWhiteSpace(request.BillingContactName)
             || !string.IsNullOrWhiteSpace(request.BillingEmail)
-            || !string.IsNullOrWhiteSpace(request.CompanyTRN))
+            || !string.IsNullOrWhiteSpace(request.BillingAddress)
+            || !string.IsNullOrWhiteSpace(request.CompanyTRN)
+            || companyRecord.LegalName is not null
+            || companyRecord.TradeLicenseNumber is not null)
         {
             await connection.ExecuteAsync(new CommandDefinition("""
-                INSERT INTO TenantBilling (TenantId, BillingContactName, BillingEmail, BillingAddress, CompanyTRN)
-                VALUES (@TenantId, @BillingContactName, @BillingEmail, @BillingAddress, @CompanyTRN);
+                INSERT INTO TenantBilling (TenantId, BillingContactName, BillingEmail, BillingAddress, CompanyTRN,
+                    LegalName, TradeLicenseNumber)
+                VALUES (@TenantId, @BillingContactName, @BillingEmail, @BillingAddress, @CompanyTRN,
+                    @LegalName, @TradeLicenseNumber);
                 """, new
             {
                 TenantId = tenantId,
                 request.BillingContactName,
                 request.BillingEmail,
                 request.BillingAddress,
-                request.CompanyTRN
+                request.CompanyTRN,
+                companyRecord.LegalName,
+                companyRecord.TradeLicenseNumber
             }, transaction: transaction, cancellationToken: cancellationToken));
         }
 
@@ -241,15 +259,19 @@ public class TenantProvisioningService(
         IDbTransaction transaction,
         int tenantId,
         ProvisionTenantCommand request,
+        string? companyPhone,
         CancellationToken ct)
     {
-        var defaults = new (string Key, string? Value)[]
+        var defaults = new List<(string Key, string? Value)>
         {
             ("CompanyName", request.Name.Trim()),
             ("DefaultCurrency", request.CurrencyCode ?? AppConstants.DefaultCurrency),
             ("Timezone", request.TimeZone),
             ("Language", "en-PK"),
         };
+        // The company's own phone number: its administrators see and change it under Settings → General.
+        if (companyPhone is not null)
+            defaults.Add((TenantCompanyRecord.PhoneSettingKey, companyPhone));
 
         foreach (var (key, value) in defaults)
         {

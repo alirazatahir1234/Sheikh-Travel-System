@@ -43,7 +43,11 @@ public sealed partial class SubscriptionRepository
                       ?? await LoadPublishedVersionAsync(connection, tx, planCode, null, ct)
                       ?? throw new SubscriptionRuleException($"No published plan version exists for {planCode}.");
 
-        var cycle = version.Offers(setup.Cycle) ? setup.Cycle : BillingCycle.Monthly;
+        // The cycle asked for, else the first the plan offers (Yearly first: SG-47 default). Said in the event below.
+        var cycle = version.Offers(setup.Cycle)
+            ? setup.Cycle
+            : new[] { BillingCycle.Yearly, BillingCycle.Monthly, BillingCycle.Quarterly }.FirstOrDefault(version.Offers, BillingCycle.Monthly);
+        var cycleNote = cycle == setup.Cycle ? string.Empty : $"; {setup.Cycle} is not offered by this plan, so {cycle}";
         var timeZoneId = SubscriptionClock.Normalize(tenant.TimeZone);
         var today = SubscriptionClock.Today(utcNow, timeZoneId);
         var usage = await LoadUsageAsync(connection, tx, tenantId, ct);
@@ -78,6 +82,7 @@ public sealed partial class SubscriptionRepository
             PeriodEnd = Db(periodEnd),
             PlanVersionId = version.Id,
             UnitPrice = version.UnitPriceMonthly,
+            UnitPriceYearly = version.PriceYearly,
             version.MinUnits,
             Units = units,
             TrialEndsOn = Db(trialEndsOn),
@@ -90,12 +95,12 @@ public sealed partial class SubscriptionRepository
             await connection.ExecuteAsync(new CommandDefinition("""
                 INSERT INTO TenantSubscriptions (
                     TenantId, PlanName, SubscriptionCode, Status, BillingCycle, CurrencyCode, MonthlyAmount, AutoRenew,
-                    SubscriptionStartDate, SubscriptionEndDate, PlanVersionId, UnitPrice, MinUnits, LicensedUnits,
+                    SubscriptionStartDate, SubscriptionEndDate, PlanVersionId, UnitPrice, UnitPriceYearly, MinUnits, LicensedUnits,
                     MaxGpsDevices, MaxVehicles, CurrentPeriodStart, CurrentPeriodEnd, TrialEndsOn, TrialEndDate,
                     TimeZoneId, StatusChangedAtUtc)
                 VALUES (
                     @TenantId, @PlanName, @PlanCode, @Status, @BillingCycle, @CurrencyCode, @MonthlyAmount, 1,
-                    @PeriodStart, @PeriodEnd, @PlanVersionId, @UnitPrice, @MinUnits, @Units,
+                    @PeriodStart, @PeriodEnd, @PlanVersionId, @UnitPrice, @UnitPriceYearly, @MinUnits, @Units,
                     @Units, @Units, @PeriodStart, @PeriodEnd, @TrialEndsOn, @TrialEndsOn,
                     @TimeZoneId, @Now);
                 """, values, transaction: tx, cancellationToken: ct));
@@ -107,7 +112,7 @@ public sealed partial class SubscriptionRepository
                 SET PlanName = @PlanName, SubscriptionCode = @PlanCode, Status = @Status, BillingCycle = @BillingCycle,
                     CurrencyCode = @CurrencyCode, MonthlyAmount = @MonthlyAmount, AutoRenew = 1,
                     SubscriptionStartDate = @PeriodStart, SubscriptionEndDate = @PeriodEnd,
-                    PlanVersionId = @PlanVersionId, UnitPrice = @UnitPrice, MinUnits = @MinUnits, LicensedUnits = @Units,
+                    PlanVersionId = @PlanVersionId, UnitPrice = @UnitPrice, UnitPriceYearly = @UnitPriceYearly, MinUnits = @MinUnits, LicensedUnits = @Units,
                     MaxGpsDevices = @Units, MaxVehicles = @Units,
                     CurrentPeriodStart = @PeriodStart, CurrentPeriodEnd = @PeriodEnd,
                     TrialEndsOn = @TrialEndsOn, TrialEndDate = @TrialEndsOn, PaidThrough = NULL,
@@ -122,7 +127,7 @@ public sealed partial class SubscriptionRepository
                     ?? throw new NotFoundException("Subscription", tenantId);
 
         var created = new SubscriptionEventDraft("Created", SubscriptionEventDraft.CategoryStatus,
-            $"Subscription created on {version.PlanName} v{version.Version} ({units} units, {cycle}) as {status.Display()}",
+            $"Subscription created on {version.PlanName} v{version.Version} ({units} units, {cycle}{cycleNote}) as {status.Display()}",
             setup.Mode == SubscriptionSetupMode.Lazy ? "Company had no managed subscription" : "Company provisioned",
             To: status,
             Data: new { plan = version.PlanCode, planVersion = version.Version, units, cycle = cycle.ToString(), recurring, version.CurrencyCode });

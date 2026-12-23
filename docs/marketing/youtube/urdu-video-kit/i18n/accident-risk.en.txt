@@ -1,0 +1,122 @@
+@0
+Spot the Risk Before the Accident | Accident Risk Scores for Drivers & Routes — SheikhGo Nexus
+@1
+An accident happens in a moment, but the warning signs are often there beforehand — repeated speeding, fatigue, a difficult route.
+
+In this video, see how SheikhGo Nexus builds risk scores for drivers and routes:
+• Accident records
+• GPS overspeed alerts
+• Fatigue events — when camera integration is enabled
+• Route difficulty — a long route, past incidents and speeding on that route
+• The reasons behind every score — no black box
+• A Smart Alert to the fleet admin when the risk is high
+
+SheikhGo Nexus is a fleet management and GPS tracking platform. This English walkthrough covers predictive accident risk scores: transparent rule-based scores for drivers and routes built from logged accidents, GPS overspeed alerts, fatigue events (when camera integration is enabled) and route difficulty, with Smart Alerts for high-risk rows.
+@2
+The warning signs come first
+@3
+An accident happens in a moment.
+@4
+But the warning signs are often there beforehand.
+@5
+Repeated speeding. Fatigue. A difficult route.
+@6
+The question is: do you see them in time?
+@7
+<div class="ur x2 sh">An accident happens<br><span class="amb">in a moment</span></div>
+@8
+<div class="ur x2 sh">But the signs are<br><span class="g">already there</span></div>
+@9
+<div class="ur x2 sh">Speeding, fatigue,<br><span class="amb">a difficult route</span></div>
+@10
+<div class="ur x2 sh">Do you see them<br><span class="g">in time?</span></div>
+@11
+Introducing SheikhGo Nexus.
+@12
+A complete platform for fleet management and GPS tracking.
+@13
+One that points out the risk before the accident.
+@14
+The complete fleet management and GPS tracking platform
+@15
+Risk flagged before the accident
+@16
+Driver risk
+@17
+Every driver gets a risk score.
+@18
+The score is built from accident records and speeding alerts.
+@19
+When camera integration is enabled, fatigue events are included too.
+@20
+And every score comes with its reasons, clearly written out.
+@21
+A risk score for every driver
+@22
+Accident records
+@23
+Speeding alerts
+@24
+Fatigue events
+@25
+Clear reasons
+@26
+Route risk
+@27
+Routes get a score as well.
+@28
+A long route, past incidents, and speeding on that route all count.
+@29
+So before dispatch, you know which route calls for extra care.
+@30
+And when the risk is high, the admin gets a Smart Alert.
+@31
+A score for every route
+@32
+Route length
+@33
+Past incidents
+@34
+Speeding on the route
+@35
+Smart Alert
+@36
+Why SheikhGo Nexus
+@37
+This is not a black box. It is a score built on clear rules.
+@38
+Accidents, speeding, fatigue and route difficulty, all in one place.
+@39
+So you act before the accident, not after it.
+@40
+Because prevention is better than cure.
+@41
+Logged accidents
+@42
+GPS overspeed alerts
+@43
+With camera integration
+@44
+Length and past incidents
+@45
+Timely notice for admins
+@46
+@47
+@48
+Prevention is <span class="g">better than cure</span>
+@49
+Book a demo
+@50
+Safer drivers. Safer routes. A safer fleet.
+@51
+Book your demo today.
+@52
+Visit sheikhgo.com.
+@53
+SheikhGo Technologies. Smarter fleet, stronger business.
+@54
+Safer drivers
+@55
+Safer routes
+@56
+A safer fleet

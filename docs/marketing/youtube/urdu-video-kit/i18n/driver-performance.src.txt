@@ -1,0 +1,151 @@
+@0 str | top title  (title=ڈرائیور کی کارکردگی، ڈیٹا کے ساتھ | Driver Performance & Safety Score — SheikhGo Nexus (Urdu))
+ڈرائیور کی کارکردگی، ڈیٹا کے ساتھ | Driver Performance & Safety Score — SheikhGo Nexus (Urdu)
+@1 tpl | top desc  (title=ڈرائیور کی کارکردگی، ڈیٹا کے ساتھ | Driver Performance & Safety Score — SheikhGo Nexus (Urdu))
+آپ کی گاڑی سڑک پر ہے اور اسٹیئرنگ آپ کے ڈرائیور کے ہاتھ میں — وہ کتنی رفتار سے چلاتا ہے، کتنی بار اچانک بریک لگاتا ہے، اور ڈیلیوری وقت پر پہنچاتا ہے یا نہیں؟
+
+اس ویڈیو میں دیکھیے کہ SheikhGo Nexus ہر ڈرائیور کی کارکردگی اصل ڈیٹا سے کیسے ناپتا ہے:
+• سیفٹی اسکور — اوور اسپیڈ اور سخت ڈرائیونگ کے GPS الرٹس سے
+• فیول ایفیشنسی — طے شدہ فاصلے اور فیول لاگز سے
+• وقت کی پابندی — مکمل ٹرپس بمقابلہ طے شدہ وقت
+• اسکور کے وزن آپ کی مرضی سے
+• ڈرائیور رینکنگ — انعام کے حق دار اور ٹریننگ کی نشاندہی
+• ڈرائیور ایپ میں My Performance
+• کلائنٹ کی 1 سے 5 اسٹار ریٹنگ
+
+SheikhGo Nexus is a fleet management and GPS tracking platform. This Urdu walkthrough covers the driver safety score from GPS overspeed and harsh-event alerts, fuel efficiency, on-time delivery, adjustable score weights, driver rankings with reward and training flags, the driver app's My Performance screen, and post-trip client ratings.
+@2 str | hook chapter  (title=THE HOOK)
+ڈرائیور سڑک پر کیسے چلاتا ہے؟
+@3 str | hook line0
+آپ کی گاڑی، اس وقت سڑک پر ہے۔
+@4 str | hook line1
+اور اسٹیئرنگ، آپ کے ڈرائیور کے ہاتھ میں ہے۔
+@5 str | hook line2
+وہ کتنی رفتار سے چلا رہا ہے؟ کتنی بار اچانک بریک لگاتا ہے؟
+@6 str | hook line3
+اور ڈیلیوری، وقت پر پہنچاتا ہے یا نہیں؟
+@7 str | hook line4
+زیادہ تر مالکان کو یہ سب، تب پتا چلتا ہے، جب شکایت آتی ہے۔
+@8 str | hook html
+<div class="ur x2 sh">گاڑی سڑک پر ہے…</div>
+@9 str | hook html
+<div class="ur x2 sh">اسٹیئرنگ<br><span class="g">ڈرائیور</span> کے ہاتھ میں</div>
+@10 str | hook html
+<div class="ur x2 sh">کتنی رفتار؟<br><span class="amb">کتنی بریکیں؟</span></div>
+@11 str | hook html
+<div class="ur x2 sh">ڈیلیوری<br>وقت پر، یا <span class="amb">لیٹ؟</span></div>
+@12 str | hook html
+<div class="ur x2 sh">پتا تب چلتا ہے…<br><span class="rd">جب شکایت آتی ہے</span></div>
+@13 str | intro line0
+پیش ہے، شیخ گو نیکسس۔
+@14 str | intro line1
+فلیٹ مینجمنٹ اور جی پی ایس ٹریکنگ کا ایک مکمل پلیٹ فارم۔
+@15 str | intro line2
+جو ہر ڈرائیور کی کارکردگی کو، اصل ڈیٹا سے ناپتا ہے۔
+@16 str | intro ur  (topicEn=Driver Performance)
+فلیٹ مینجمنٹ اور جی پی ایس ٹریکنگ کا مکمل پلیٹ فارم
+@17 str | intro topicUr  (topicEn=Driver Performance)
+ہر ڈرائیور کی کارکردگی، ایک نظر میں
+@18 str | safety chapter  (title=SAFETY SCORE FROM GPS ALERTS)
+Safety score — سیفٹی اسکور
+@19 str | safety line0
+اسکور کا پہلا حصہ ہے، سیفٹی۔
+@20 str | safety line1
+جی پی ایس ٹریکر، گاڑی کی رفتار پر مسلسل نظر رکھتا ہے۔
+@21 str | safety line2
+رفتار حد سے بڑھے، یا ڈرائیونگ سخت ہو، تو الرٹ بن جاتا ہے۔
+@22 str | safety line3
+اور یہی الرٹس، ڈرائیور کے سیفٹی اسکور کو کم کر دیتے ہیں۔
+@23 seg | safety overlay html: >
+رفتار پر مسلسل نظر
+@24 str | scores chapter  (title=FUEL EFFICIENCY, ON-TIME & WEIGHTS)
+Fuel efficiency & on-time — فیول اور وقت کی پابندی
+@25 str | scores line0
+دوسرا حصہ ہے، فیول ایفیشنسی۔
+@26 str | scores line1
+طے شدہ فاصلے، اور فیول لاگز سے، ہر ڈرائیور کی ایوریج نکلتی ہے۔
+@27 str | scores line2
+تیسرا حصہ ہے، وقت کی پابندی۔
+@28 str | scores line3
+مکمل ہونے والے ٹرپس کا موازنہ، طے شدہ وقت سے کیا جاتا ہے۔
+@29 str | scores line4
+اور آپ خود طے کرتے ہیں، کہ مجموعی اسکور میں، کس حصے کا وزن کتنا ہو۔
+@30 str | scores ur  (kicker=Score breakdown)
+اسکور کے تین حصے
+@31 str | scores ur  (icon=shield)
+سیفٹی
+@32 str | scores ur  (icon=fuel)
+فیول ایفیشنسی
+@33 str | scores ur  (icon=clock)
+وقت کی پابندی
+@34 str | scores ur  (icon=gear)
+وزن، آپ کی مرضی سے
+@35 str | ranking chapter  (title=DRIVER RANKINGS & DRIVER APP)
+Driver rankings — رینکنگ، انعام اور ٹریننگ
+@36 str | ranking line0
+نتیجہ؟ ڈرائیورز کی ایک صاف رینکنگ۔
+@37 str | ranking line1
+سب سے اوپر والے ڈرائیور، انعام کے حق دار۔
+@38 str | ranking line2
+اور جہاں اسکور کم ہو، وہاں ٹریننگ کی نشاندہی۔
+@39 str | ranking line3
+ڈرائیور خود بھی، اپنی موبائل ایپ میں، اپنا اسکور دیکھ سکتا ہے۔
+@40 str | ranking ur  (kicker=Driver rankings)
+ڈرائیورز کی رینکنگ
+@41 str | ranking ur  (icon=trophy)
+انعام کے حق دار
+@42 str | ranking ur  (icon=alert)
+ٹریننگ کی نشاندہی
+@43 str | ratings chapter  (title=CLIENT RATINGS)
+Client ratings — کلائنٹ کی ریٹنگ
+@44 str | ratings line0
+اور ایک رائے، آپ کے کلائنٹ کی بھی ہے۔
+@45 str | ratings line1
+ٹرپ مکمل ہونے کے بعد، کلائنٹ، ڈرائیور کو ریٹنگ دے سکتا ہے۔
+@46 str | ratings line2
+اخلاق، وقت کی پابندی، اور گاڑی کی حالت۔ ایک سے پانچ ستاروں تک۔
+@47 str | ratings line3
+اور اوسط ریٹنگ، ڈرائیور کے پروفائل پر نظر آتی ہے۔
+@48 str | ratings ur  (kicker=Client ratings)
+کلائنٹ کی رائے
+@49 str | value chapter  (title=FINAL VALUE PROPOSITION)
+Why SheikhGo Nexus — خلاصہ
+@50 str | value line0
+سیفٹی، فیول، اور وقت کی پابندی سے لے کر، کلائنٹ کی ریٹنگ تک،
+@51 str | value line1
+شیخ گو نیکسس، ہر ڈرائیور کی کارکردگی کو، اندازوں سے نکال کر، ڈیٹا پر لے آتا ہے۔
+@52 str | value line2
+اچھے ڈرائیور کی حوصلہ افزائی، اور کمزور حصوں پر بروقت توجہ۔
+@53 str | value line3
+کیونکہ آپ کا ڈرائیور ہی، سڑک پر آپ کی کمپنی کا چہرہ ہے۔
+@54 str | value ur  (icon=shield, en=Safety Score)
+رفتار اور ڈرائیونگ
+@55 str | value ur  (icon=fuel, en=Fuel Efficiency)
+فی لیٹر کلومیٹر
+@56 str | value ur  (icon=clock, en=On-time Delivery)
+وقت کی پابندی
+@57 str | value ur  (icon=trophy, en=Driver Rankings)
+انعام اور ٹریننگ
+@58 str | value ur  (icon=star, en=Client Ratings)
+کلائنٹ کی رائے
+@59 str | value ur  (icon=trophy, en=Reward)
+حوصلہ افزائی
+@60 str | value ur  (icon=up, en=Coach)
+بروقت توجہ
+@61 str | value closeUr  (kicker=Why SheikhGo Nexus, title=Every driver, measured by real data)
+آپ کا ڈرائیور، سڑک پر <span class="g">آپ کی کمپنی کا چہرہ</span>
+@62 str | outro chapter  (title=CINEMATIC CLOSING)
+Book a demo — ڈیمو بک کیجیے
+@63 str | outro line0
+محفوظ ڈرائیونگ۔ بہتر ایوریج۔ وقت کی پابندی۔
+@64 str | outro line1
+آج ہی اپنا ڈیمو بک کیجیے۔
+@65 str | outro line2
+شیخ گو ڈاٹ کام۔
+@66 str | outro line3
+شیخ گو ٹیکنالوجیز۔ اسمارٹر فلیٹ، اسٹرونگر بزنس۔
+@67 str | outro ur
+محفوظ ڈرائیونگ
+@68 str | outro ur
+بہتر ایوریج
+@69 str | outro ur
+وقت کی پابندی

@@ -93,7 +93,6 @@ public record TenantManagementStatsDto(
     int ActiveUsers,
     int ActiveVehicles,
     int ExpiringPlans,
-    decimal MonthlyRevenue,
     int TenantsAddedThisMonth);
 
 public record GetTenantManagementStatsQuery : IRequest<ApiResponse<TenantManagementStatsDto>>;
@@ -309,9 +308,6 @@ public record TenantAdminInfoDto(
     bool IsActive,
     string Status);
 
-public record ResetTenantAdminPasswordCommand(int TenantId, string NewPassword)
-    : IRequest<ApiResponse<bool>>;
-
 public record TenantDetailDto(
     int Id,
     string Name,
@@ -347,6 +343,13 @@ public record TenantDetailDto(
     public IReadOnlyList<string> ModuleCodes { get; init; } = [];
     public TenantAdminInfoDto? AdminInfo { get; init; }
 
+    // What the platform records about the company. This DTO is served to platform staff only.
+    public string? LegalName { get; init; }
+    public string? TradeLicenseNumber { get; init; }
+    public string? CompanyPhone { get; init; }
+    /// <summary>Notes of platform staff. Must never be copied into a company-facing DTO.</summary>
+    public string? InternalNotes { get; init; }
+
     /// <summary>Company alias for product language (persistence remains Tenant).</summary>
     public int CompanyId => Id;
     public string CompanyName => Name;
@@ -358,7 +361,6 @@ public record UpdateTenantCommand(
     int Id,
     string Name,
     string? SubscriptionPlan,
-    bool IsActive,
     IReadOnlyList<string>? EnabledModules,
     IReadOnlyList<string>? ModuleCodes,
     int? MaxUsers,
@@ -616,12 +618,15 @@ public record SubscriptionRevenueDashboardDto(
     int OverdueAccounts,
     decimal MonthlyRecurringRevenue,
     decimal OutstandingAmount,
-    decimal CollectedLast30Days,
+    /// <summary>Completed payments this calendar month (Pakistan time), in the dashboard's currency.</summary>
+    decimal CollectedThisMonth,
     IReadOnlyList<SubscriptionRenewalRowDto> UpcomingRenewals,
     IReadOnlyList<SubscriptionOverdueAccountDto> OverdueAccountRows,
     decimal AnnualRecurringRevenue = 0,
     int ExpiredSubscriptions = 0,
-    int DeactivatedTenants = 0);
+    int DeactivatedTenants = 0,
+    /// <summary>Completed payments, all time, in the dashboard's currency.</summary>
+    decimal CollectedAllTime = 0);
 
 public record GetSubscriptionRevenueDashboardQuery : IRequest<ApiResponse<SubscriptionRevenueDashboardDto>>;
 

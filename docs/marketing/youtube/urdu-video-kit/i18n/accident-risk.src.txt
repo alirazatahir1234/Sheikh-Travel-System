@@ -1,0 +1,124 @@
+@0 str | top title  (title=حادثے سے پہلے خطرہ پہچانیے | Accident Risk Scores for Drivers & Routes — SheikhGo Nexus (Urdu))
+حادثے سے پہلے خطرہ پہچانیے | Accident Risk Scores for Drivers & Routes — SheikhGo Nexus (Urdu)
+@1 tpl | top desc  (title=حادثے سے پہلے خطرہ پہچانیے | Accident Risk Scores for Drivers & Routes — SheikhGo Nexus (Urdu))
+حادثہ ایک لمحے میں ہوتا ہے، لیکن اس کے اشارے اکثر پہلے سے موجود ہوتے ہیں — بار بار تیز رفتاری، تھکاوٹ، مشکل راستہ۔
+
+اس ویڈیو میں دیکھیے کہ SheikhGo Nexus ڈرائیوروں اور راستوں کا رسک اسکور کیسے بناتا ہے:
+• حادثات کا ریکارڈ
+• GPS اوور اسپیڈ الرٹس
+• تھکاوٹ کے واقعات — جب کیمرہ انٹیگریشن فعال ہو
+• راستے کی مشکل — لمبا راستہ، پرانے واقعات اور اس راستے پر تیز رفتاری
+• ہر اسکور کے ساتھ اس کی وجوہات — کوئی بلیک باکس نہیں
+• زیادہ خطرے پر فلیٹ ایڈمن کو Smart Alert
+
+SheikhGo Nexus is a fleet management and GPS tracking platform. This Urdu walkthrough covers predictive accident risk scores: transparent rule-based scores for drivers and routes built from logged accidents, GPS overspeed alerts, fatigue events (when camera integration is enabled) and route difficulty, with Smart Alerts for high-risk rows.
+@2 str | hook chapter  (title=THE HOOK)
+حادثے کے اشارے پہلے سے ہوتے ہیں
+@3 str | hook line0
+حادثہ، ایک لمحے میں ہوتا ہے۔
+@4 str | hook line1
+لیکن اس کے اشارے، اکثر پہلے سے موجود ہوتے ہیں۔
+@5 str | hook line2
+بار بار تیز رفتاری۔ تھکاوٹ۔ مشکل راستہ۔
+@6 str | hook line3
+سوال یہ ہے، کیا آپ انہیں وقت پر دیکھ پاتے ہیں؟
+@7 str | hook html
+<div class="ur x2 sh">حادثہ<br><span class="amb">ایک لمحے میں</span> ہوتا ہے</div>
+@8 str | hook html
+<div class="ur x2 sh">لیکن اشارے<br><span class="g">پہلے سے موجود</span> ہوتے ہیں</div>
+@9 str | hook html
+<div class="ur x2 sh">تیز رفتاری، تھکاوٹ<br><span class="amb">مشکل راستہ</span></div>
+@10 str | hook html
+<div class="ur x2 sh">کیا آپ انہیں<br><span class="g">وقت پر دیکھ پاتے ہیں؟</span></div>
+@11 str | intro line0
+پیش ہے، شیخ گو نیکسس۔
+@12 str | intro line1
+فلیٹ مینجمنٹ اور جی پی ایس ٹریکنگ کا ایک مکمل پلیٹ فارم۔
+@13 str | intro line2
+جو حادثے سے پہلے، خطرے کی نشاندہی کرتا ہے۔
+@14 str | intro ur  (topicEn=Accident Risk Scores)
+فلیٹ مینجمنٹ اور جی پی ایس ٹریکنگ کا مکمل پلیٹ فارم
+@15 str | intro topicUr  (topicEn=Accident Risk Scores)
+حادثے سے پہلے خطرے کی نشاندہی
+@16 str | drivers chapter  (title=DRIVER RISK SCORES)
+Driver risk — ڈرائیور کا رسک اسکور
+@17 str | drivers line0
+ہر ڈرائیور کا، ایک رسک اسکور بنتا ہے۔
+@18 str | drivers line1
+یہ اسکور، حادثات کے ریکارڈ، اور تیز رفتاری کے الرٹس سے بنتا ہے۔
+@19 str | drivers line2
+کیمرہ انٹیگریشن فعال ہو، تو تھکاوٹ کے واقعات بھی شامل ہوتے ہیں۔
+@20 str | drivers line3
+اور ہر اسکور کے ساتھ، اس کی وجوہات صاف لکھی ہوتی ہیں۔
+@21 str | drivers ur  (kicker=Driver risk)
+ڈرائیور کا رسک اسکور
+@22 str | drivers ur  (icon=alert)
+حادثات کا ریکارڈ
+@23 str | drivers ur  (icon=speed)
+تیز رفتاری کے الرٹس
+@24 str | drivers ur  (icon=eye)
+تھکاوٹ کے واقعات
+@25 str | drivers ur  (icon=doc)
+وجوہات واضح
+@26 str | routes chapter  (title=ROUTE RISK & SMART ALERTS)
+Route risk — راستے کا اسکور
+@27 str | routes line0
+راستوں کا بھی، اسکور بنتا ہے۔
+@28 str | routes line1
+لمبا راستہ، پرانے واقعات، اور اس راستے پر تیز رفتاری، سب شمار ہوتے ہیں۔
+@29 str | routes line2
+یوں ڈسپیچ سے پہلے، آپ جان لیتے ہیں کہ کون سا راستہ زیادہ احتیاط مانگتا ہے۔
+@30 str | routes line3
+اور جب خطرہ زیادہ ہو، تو ایڈمن کو اسمارٹ الرٹ مل جاتا ہے۔
+@31 str | routes ur  (kicker=Route risk)
+راستے کا اسکور
+@32 str | routes ur  (icon=route)
+راستے کی لمبائی
+@33 str | routes ur  (icon=alert)
+پرانے واقعات
+@34 str | routes ur  (icon=speed)
+راستے پر تیز رفتاری
+@35 str | routes ur  (icon=bell)
+اسمارٹ الرٹ
+@36 str | value chapter  (title=FINAL VALUE PROPOSITION)
+Why SheikhGo Nexus — خلاصہ
+@37 str | value line0
+یہ کوئی بلیک باکس نہیں۔ واضح اصولوں پر بنا اسکور ہے۔
+@38 str | value line1
+حادثات، تیز رفتاری، تھکاوٹ، اور راستے کی مشکل، سب ایک جگہ۔
+@39 str | value line2
+تاکہ آپ، حادثے کے بعد نہیں، حادثے سے پہلے قدم اٹھائیں۔
+@40 str | value line3
+کیونکہ احتیاط، علاج سے بہتر ہے۔
+@41 str | value ur  (icon=alert, en=Accident History)
+حادثات کا ریکارڈ
+@42 str | value ur  (icon=speed, en=Speed Violations)
+تیز رفتاری
+@43 str | value ur  (icon=eye, en=Fatigue Signals)
+تھکاوٹ
+@44 str | value ur  (icon=route, en=Route Difficulty)
+راستے کی مشکل
+@45 str | value ur  (icon=bell, en=Smart Alerts)
+بروقت اطلاع
+@46 str | value ur  (icon=gear, en=Rule-based)
+واضح اصول
+@47 str | value ur  (icon=doc, en=Clear factors)
+وجوہات واضح
+@48 str | value closeUr  (kicker=Why SheikhGo Nexus, title=See who needs attention before an incident)
+احتیاط، <span class="g">علاج سے بہتر</span> ہے
+@49 str | outro chapter  (title=CINEMATIC CLOSING)
+Book a demo — ڈیمو بک کیجیے
+@50 str | outro line0
+محفوظ ڈرائیور۔ محفوظ راستے۔ محفوظ فلیٹ۔
+@51 str | outro line1
+آج ہی اپنا ڈیمو بک کیجیے۔
+@52 str | outro line2
+شیخ گو ڈاٹ کام۔
+@53 str | outro line3
+شیخ گو ٹیکنالوجیز۔ اسمارٹر فلیٹ، اسٹرونگر بزنس۔
+@54 str | outro ur
+محفوظ ڈرائیور
+@55 str | outro ur
+محفوظ راستے
+@56 str | outro ur
+محفوظ فلیٹ

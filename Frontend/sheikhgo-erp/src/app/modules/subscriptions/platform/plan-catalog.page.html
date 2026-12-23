@@ -78,6 +78,11 @@
           }
           <div class="sgs-muted">Not assignable. Kept so history stays readable.</div>
           <div class="sgs-caption" style="margin-top:12px">{{ card.tenantCount }} tenant{{ card.tenantCount === 1 ? '' : 's' }}</div>
+          @if (canManage) {
+            <div style="margin-top:12px">
+              <button type="button" class="sgs-btn small" (click)="restore(card)" [disabled]="working()">Restore</button>
+            </div>
+          }
         </div>
       }
     </div>

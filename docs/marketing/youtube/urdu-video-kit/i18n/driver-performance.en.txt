@@ -1,0 +1,149 @@
+@0
+How Does Your Driver Really Drive? | Driver Performance & Safety Score — SheikhGo Nexus
+@1
+Your vehicle is on the road and the steering wheel is in your driver's hands — how fast do they drive, how often do they brake hard, and do deliveries arrive on time?
+
+In this video, see how SheikhGo Nexus measures every driver's performance from real data:
+• Safety score — from GPS overspeed and harsh-driving alerts
+• Fuel efficiency — from distance travelled and fuel logs
+• On-time delivery — completed trips against the planned time
+• Score weights you set yourself
+• Driver rankings — who deserves a reward and who needs training
+• My Performance in the driver app
+• Client ratings from 1 to 5 stars
+
+SheikhGo Nexus is a fleet management and GPS tracking platform. This English walkthrough covers the driver safety score from GPS overspeed and harsh-event alerts, fuel efficiency, on-time delivery, adjustable score weights, driver rankings with reward and training flags, the driver app's My Performance screen, and post-trip client ratings.
+@2
+How does your driver drive on the road?
+@3
+Right now, your vehicle is on the road.
+@4
+And the steering wheel is in your driver's hands.
+@5
+How fast are they driving? How often do they brake suddenly?
+@6
+And do they deliver on time, or not?
+@7
+Most owners find all this out only when a complaint comes in.
+@8
+<div class="ur x2 sh">Your vehicle is on the road…</div>
+@9
+<div class="ur x2 sh">The wheel is in your<br><span class="g">driver's</span> hands</div>
+@10
+<div class="ur x2 sh">How fast?<br><span class="amb">How many hard brakes?</span></div>
+@11
+<div class="ur x2 sh">Deliveries:<br>on time, or <span class="amb">late?</span></div>
+@12
+<div class="ur x2 sh">You only find out…<br><span class="rd">when a complaint comes in</span></div>
+@13
+Introducing SheikhGo Nexus.
+@14
+A complete platform for fleet management and GPS tracking.
+@15
+One that measures every driver's performance from real data.
+@16
+The complete fleet management and GPS tracking platform
+@17
+Every driver's performance, at a glance
+@18
+Safety score
+@19
+The first part of the score is safety.
+@20
+The GPS tracker keeps a constant watch on the vehicle's speed.
+@21
+If the speed goes over the limit, or the driving turns harsh, an alert is raised.
+@22
+And those same alerts bring the driver's safety score down.
+@23
+A constant watch on speed
+@24
+Fuel efficiency & on-time delivery
+@25
+The second part is fuel efficiency.
+@26
+Each driver's average kilometres per litre is worked out from the distance travelled and the fuel logs.
+@27
+The third part is on-time delivery.
+@28
+Completed trips are compared against the planned time.
+@29
+And you decide yourself how much weight each part carries in the overall score.
+@30
+Three parts of the score
+@31
+Safety
+@32
+Fuel efficiency
+@33
+On-time delivery
+@34
+Weights you choose
+@35
+Driver rankings
+@36
+The result? A clear ranking of your drivers.
+@37
+The drivers at the top deserve a reward.
+@38
+And where the score is low, the driver is flagged for training.
+@39
+Drivers can also see their own score in their mobile app.
+@40
+Who leads, who needs help
+@41
+Deserves a reward
+@42
+Flagged for training
+@43
+Client ratings
+@44
+And there is one more opinion: your client's.
+@45
+After a trip is completed, the client can rate the driver.
+@46
+Politeness, on-time delivery, and vehicle condition. From one to five stars.
+@47
+And the average rating shows on the driver's profile.
+@48
+Your client's voice
+@49
+Why SheikhGo Nexus
+@50
+From safety, fuel and on-time delivery to client ratings,
+@51
+SheikhGo Nexus moves every driver's performance from guesswork to data.
+@52
+Encouragement for good drivers, and timely attention to the weak spots.
+@53
+Because your driver is the face of your company on the road.
+@54
+Speed and driving style
+@55
+Kilometres per litre
+@56
+Trips against planned time
+@57
+Rewards and training
+@58
+Your client's opinion
+@59
+@60
+@61
+Your driver is <span class="g">the face of your company</span> on the road
+@62
+Book a demo
+@63
+Safer driving. Better mileage. On-time delivery.
+@64
+Book your demo today.
+@65
+Visit sheikhgo.com.
+@66
+SheikhGo Technologies. Smarter fleet, stronger business.
+@67
+Safer driving
+@68
+Better mileage
+@69
+On-time delivery

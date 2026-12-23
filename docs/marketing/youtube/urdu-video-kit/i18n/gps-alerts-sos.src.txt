@@ -1,0 +1,151 @@
+@0 str | top title  (title=گاڑی کو کچھ ہو، تو فوراً پتا چلے | GPS Alerts & Driver SOS — SheikhGo Nexus (Urdu))
+گاڑی کو کچھ ہو، تو فوراً پتا چلے | GPS Alerts & Driver SOS — SheikhGo Nexus (Urdu)
+@1 tpl | top desc  (title=گاڑی کو کچھ ہو، تو فوراً پتا چلے | GPS Alerts & Driver SOS — SheikhGo Nexus (Urdu))
+رات کے دو بجے ہیں، آپ سو رہے ہیں، اور آپ کی گاڑی شہر سے باہر سڑک پر ہے۔ اگر اس وقت کچھ ہو جائے، تو آپ کو کب پتا چلے گا — صبح، یا اسی لمحے؟
+
+اس ویڈیو میں دیکھیے کہ SheikhGo Nexus کے GPS الرٹس اور ڈرائیور SOS کیسے کام کرتے ہیں:
+• رفتار حد سے بڑھنے پر الرٹ
+• گاڑی کے زون (جیو فینس) سے نکلنے یا داخل ہونے پر الرٹ
+• ٹریکر کی بجلی کٹنے، ڈیوائس آف لائن، اگنیشن، بیٹری اور فیول اسٹیشن پر رکنے کے الرٹس
+• الرٹس موبائل ایپ، ڈیش بورڈ، ای میل یا SMS پر
+• الرٹ کے اصول اور اطلاع کا ذریعہ آپ کی مرضی سے
+• ڈرائیور ایپ میں ایک بٹن — SOS: ایڈمن اور فلیٹ مینیجرز کو فوری اطلاع، لائیو لوکیشن، رفتار اور حالیہ راستے کے ساتھ
+• قریب ترین تصدیق شدہ ٹیم خودکار طور پر مقرر، ساتھ ٹوئنگ، ٹائر اور میڈیکل پارٹنرز
+
+SheikhGo Nexus is a fleet management and GPS tracking platform. This Urdu walkthrough covers real-time GPS alerts (speeding, geofence exit, tracker power cut, device offline, ignition, low battery, fuel station stop), the alert centre, alert rules and notification preferences, and one-tap driver SOS with auto-dispatch to the nearest verified team.
+@2 str | hook chapter  (title=THE HOOK)
+کچھ ہو جائے تو کب پتا چلے گا؟
+@3 str | hook line0
+رات کے دو بجے ہیں۔ آپ سو رہے ہیں۔
+@4 str | hook line1
+اور آپ کی گاڑی، شہر سے باہر، سنسان سڑک پر ہے۔
+@5 str | hook line2
+اگر اس وقت کچھ ہو جائے، تو آپ کو کب پتا چلے گا؟
+@6 str | hook line3
+صبح؟ یا اسی لمحے؟
+@7 str | hook html
+<div class="ur x2 sh">رات کے <span class="g">دو بجے</span>…</div>
+@8 str | hook html
+<div class="ur x2 sh">گاڑی، شہر سے باہر<br><span class="amb">سنسان سڑک پر</span></div>
+@9 str | hook html
+<div class="ur x2 sh">کچھ ہو جائے تو<br><span class="amb">کب پتا چلے گا؟</span></div>
+@10 str | hook html
+<div class="ur x2 sh">صبح؟<br>یا <span class="g">اسی لمحے؟</span></div>
+@11 str | intro line0
+پیش ہے، شیخ گو نیکسس۔
+@12 str | intro line1
+فلیٹ مینجمنٹ اور جی پی ایس ٹریکنگ کا ایک مکمل پلیٹ فارم۔
+@13 str | intro line2
+جو چوبیس گھنٹے، آپ کی گاڑیوں پر نظر رکھتا ہے۔
+@14 str | intro ur  (topicEn=GPS Alerts & SOS)
+فلیٹ مینجمنٹ اور جی پی ایس ٹریکنگ کا مکمل پلیٹ فارم
+@15 str | intro topicUr  (topicEn=GPS Alerts & SOS)
+ہر اہم واقعے کی فوری اطلاع
+@16 str | alerts chapter  (title=REAL-TIME GPS ALERTS)
+GPS alerts — رفتار، زون اور ڈیوائس
+@17 str | alerts line0
+رفتار حد سے بڑھے، تو الرٹ۔
+@18 str | alerts line1
+گاڑی اپنے زون سے باہر نکلے، تو الرٹ۔
+@19 str | alerts line2
+ٹریکر کی بجلی کٹے، یا ڈیوائس آف لائن ہو، تو بھی الرٹ۔
+@20 str | alerts line3
+اگنیشن، بیٹری، اور فیول اسٹیشن پر رکنے تک، ہر اہم واقعہ آپ کے سامنے۔
+@21 seg | alerts overlay html: >
+ہر واقعے کی فوری اطلاع
+@22 str | centre chapter  (title=ALERT CENTRE & CHANNELS)
+Alert centre — ایپ، ڈیش بورڈ، ای میل، ایس ایم ایس
+@23 str | centre line0
+ہر الرٹ، فوراً آپ تک پہنچتا ہے۔
+@24 str | centre line1
+موبائل ایپ، ڈیش بورڈ، ای میل، یا ایس ایم ایس پر۔
+@25 str | centre line2
+ہر الرٹ کے ساتھ، گاڑی، ڈرائیور، اور وقت درج ہوتا ہے۔
+@26 str | centre line3
+آپ الرٹ کو دیکھ کر، اس کی تصدیق کریں، اور مسئلہ حل ہونے پر، اسے بند کر دیں۔
+@27 str | centre ur  (kicker=Alert centre)
+ہر الرٹ، فوراً آپ تک
+@28 str | centre ur  (icon=phone)
+موبائل ایپ
+@29 str | centre ur  (icon=grid)
+ڈیش بورڈ
+@30 str | centre ur  (icon=mail)
+ای میل
+@31 str | centre ur  (icon=msg)
+ایس ایم ایس
+@32 str | rules chapter  (title=ALERT RULES & PREFERENCES)
+Alert rules — اصول آپ کی مرضی سے
+@33 str | rules line0
+الرٹ کے اصول، آپ خود طے کرتے ہیں۔
+@34 str | rules line1
+کس گاڑی کے لیے، رفتار کی حد کتنی ہو۔
+@35 str | rules line2
+کس زون میں داخل ہونے، یا نکلنے پر، اطلاع ملے۔
+@36 str | rules line3
+اور کون سا الرٹ، کس ذریعے سے آئے۔ یہ بھی آپ کی مرضی۔
+@37 str | rules ur  (kicker=Alert rules)
+اصول، آپ کی مرضی سے
+@38 str | rules ur  (icon=speed)
+رفتار کی حد
+@39 str | rules ur  (icon=pin)
+زون میں آمد و رفت
+@40 str | rules ur  (icon=bell)
+اطلاع کا ذریعہ
+@41 str | sos chapter  (title=DRIVER SOS & AUTO-DISPATCH)
+Driver SOS — ایک بٹن، فوری مدد
+@42 str | sos line0
+اور اگر ڈرائیور خود مشکل میں ہو؟
+@43 str | sos line1
+ڈرائیور ایپ میں، ایک بٹن ہے۔ ایس او ایس۔
+@44 str | sos line2
+بٹن دباتے ہی، ایڈمن اور فلیٹ مینیجرز کو فوری اطلاع ملتی ہے۔
+@45 str | sos line3
+ساتھ ہی، گاڑی کی لائیو لوکیشن، رفتار، اور حالیہ راستہ بھی۔
+@46 str | sos line4
+سسٹم، قریب ترین تصدیق شدہ ٹیم کو خود مقرر کر دیتا ہے، یا تیز ترین مددگار تجویز کرتا ہے۔
+@47 str | sos line5
+ٹوئنگ، ٹائر، اور میڈیکل پارٹنرز بھی، علاقے کے حساب سے شامل کیے جا سکتے ہیں۔
+@48 seg | sos overlay html: >
+ایک بٹن، فوری مدد
+@49 str | value chapter  (title=FINAL VALUE PROPOSITION)
+Why SheikhGo Nexus — خلاصہ
+@50 str | value line0
+رفتار، زون، بجلی، اور بیٹری کے الرٹس سے لے کر، ایس او ایس تک،
+@51 str | value line1
+شیخ گو نیکسس، چوبیس گھنٹے آپ کی گاڑیوں پر نظر رکھتا ہے۔
+@52 str | value line2
+تاکہ چھوٹا مسئلہ، بڑا نقصان بننے سے پہلے، آپ کے علم میں ہو۔
+@53 str | value line3
+کیونکہ بروقت اطلاع ہی، بروقت فیصلہ ہے۔
+@54 str | value ur  (icon=speed, en=Speed Alerts)
+رفتار کی حد
+@55 str | value ur  (icon=pin, en=Geofence Alerts)
+زون میں آمد و رفت
+@56 str | value ur  (icon=battery, en=Device Alerts)
+بجلی اور بیٹری
+@57 str | value ur  (icon=bell, en=Your Rules)
+اصول، آپ کی مرضی
+@58 str | value ur  (icon=sos, en=Driver SOS)
+ایک بٹن، فوری مدد
+@59 str | value ur  (icon=clock, en=24/7)
+چوبیس گھنٹے نگرانی
+@60 str | value ur  (icon=bell, en=Real-time)
+فوری اطلاع
+@61 str | value closeUr  (kicker=Why SheikhGo Nexus, title=Know the moment something needs attention)
+بروقت اطلاع ہی، <span class="g">بروقت فیصلہ</span> ہے
+@62 str | outro chapter  (title=CINEMATIC CLOSING)
+Book a demo — ڈیمو بک کیجیے
+@63 str | outro line0
+فوری الرٹ۔ محفوظ سفر۔ مکمل کنٹرول۔
+@64 str | outro line1
+آج ہی اپنا ڈیمو بک کیجیے۔
+@65 str | outro line2
+شیخ گو ڈاٹ کام۔
+@66 str | outro line3
+شیخ گو ٹیکنالوجیز۔ اسمارٹر فلیٹ، اسٹرونگر بزنس۔
+@67 str | outro ur
+فوری الرٹ
+@68 str | outro ur
+محفوظ سفر
+@69 str | outro ur
+مکمل کنٹرول

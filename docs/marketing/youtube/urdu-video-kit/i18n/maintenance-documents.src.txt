@@ -1,0 +1,157 @@
+@0 str | top title  (title=گاڑی کی سروس وقت پر، کاغذات مکمل | Maintenance & Document Tracker — SheikhGo Nexus (Urdu))
+گاڑی کی سروس وقت پر، کاغذات مکمل | Maintenance & Document Tracker — SheikhGo Nexus (Urdu)
+@1 tpl | top desc  (title=گاڑی کی سروس وقت پر، کاغذات مکمل | Maintenance & Document Tracker — SheikhGo Nexus (Urdu))
+گاڑی راستے میں بند ہو جائے تو ڈیلیوری لیٹ، کلائنٹ ناراض اور مرمت کا خرچ الگ — حالانکہ وجہ اکثر وقت پر سروس نہ ہونا ہوتی ہے۔
+
+اس ویڈیو میں دیکھیے کہ SheikhGo Nexus گاڑیوں کی دیکھ بھال کو یادداشت سے نکال کر سسٹم پر کیسے لاتا ہے:
+• پریڈکٹیو مینٹیننس — میٹر ریڈنگ اور سروس ریکارڈ سے آئل، ٹائر اور انجن سروس کی پیشگی خبر
+• اسی بورڈ سے سروس شیڈول — گاڑی پہلے سے منتخب
+• ڈرائیور کو موبائل ایپ پر یاد دہانی
+• سروس ریکارڈ — کام، تاریخ، ورکشاپ اور خرچ
+• انشورنس، رجسٹریشن اور فٹنس سرٹیفکیٹ کی ایکسپائری سے پہلے اطلاع
+
+SheikhGo Nexus is a fleet management and GPS tracking platform. This Urdu walkthrough covers predictive maintenance from odometer and service history, scheduling a service straight from the predictive board, driver reminders on mobile, service records with cost, and the insurance / registration / fitness document expiry tracker.
+@2 str | hook chapter  (title=THE HOOK)
+گاڑی راستے میں بند — کیوں؟
+@3 str | hook line0
+رات کا وقت ہے۔
+@4 str | hook line1
+آپ کی گاڑی، مال لے کر، ہائی وے پر رواں دواں ہے۔
+@5 str | hook line2
+اور اچانک، راستے میں بند ہو جاتی ہے۔
+@6 str | hook line3
+ڈیلیوری لیٹ، کلائنٹ ناراض، اور مرمت کا خرچ الگ۔
+@7 str | hook line4
+حالانکہ وجہ اکثر چھوٹی سی ہوتی ہے۔ وقت پر آئل نہ بدلنا، یا سروس کا رہ جانا۔
+@8 str | hook html
+<div class="ur x1 sh">رات کا وقت…</div>
+@9 str | hook html
+<div class="ur x2 sh">گاڑی مال لے کر<br><span class="g">ہائی وے</span> پر ہے</div>
+@10 str | hook html
+<div class="ur x2 sh">اور اچانک…<br><span class="rd">گاڑی بند</span></div>
+@11 str | hook html
+<div class="ur x2 sh">ڈیلیوری لیٹ، کلائنٹ ناراض<br><span class="amb">مرمت کا خرچ الگ</span></div>
+@12 str | hook html
+<div class="ur x2 sh">وجہ اکثر چھوٹی سی…<br><span class="rd">وقت پر سروس نہ ہونا</span></div>
+@13 str | intro line0
+پیش ہے، شیخ گو نیکسس۔
+@14 str | intro line1
+فلیٹ مینجمنٹ اور جی پی ایس ٹریکنگ کا ایک مکمل پلیٹ فارم۔
+@15 str | intro line2
+جو آپ کی ہر گاڑی کی سروس، اور کاغذات پر، وقت سے پہلے نظر رکھتا ہے۔
+@16 str | intro ur  (topicEn=Maintenance &amp; Documents)
+فلیٹ مینجمنٹ اور جی پی ایس ٹریکنگ کا مکمل پلیٹ فارم
+@17 str | intro topicUr  (topicEn=Maintenance &amp; Documents)
+سروس وقت پر، کاغذات مکمل
+@18 str | predict chapter  (title=PREDICTIVE MAINTENANCE)
+Predictive maintenance — خرابی سے پہلے خبر
+@19 str | predict line0
+سب سے پہلے، پریڈکٹیو مینٹیننس۔ یعنی خرابی سے پہلے خبر۔
+@20 str | predict line1
+سسٹم، ہر گاڑی کی میٹر ریڈنگ، اور پچھلی سروس کا ریکارڈ دیکھتا ہے۔
+@21 str | predict line2
+اور بتاتا ہے کہ آئل، ٹائر، اور انجن کی سروس، کب آنے والی ہے۔
+@22 str | predict line3
+جس گاڑی کی سروس قریب ہو، یا وقت گزر چکا ہو، وہ بورڈ پر صاف نظر آتی ہے۔
+@23 str | predict ur  (kicker=Predictive maintenance)
+خرابی سے پہلے خبر
+@24 str | predict ur  (icon=gauge)
+میٹر ریڈنگ اور سروس ریکارڈ
+@25 str | predict ur  (icon=oil)
+آئل، ٹائر اور انجن
+@26 str | predict ur  (icon=alert)
+جو قریب ہے، وہ سامنے
+@27 str | schedule chapter  (title=SCHEDULE SERVICE & DRIVER REMINDERS)
+Schedule service & driver reminder — سروس شیڈول
+@28 str | schedule line0
+اب ایڈمن، اسی بورڈ سے، سروس شیڈول کر سکتا ہے۔
+@29 str | schedule line1
+گاڑی پہلے سے منتخب ہوتی ہے۔ بس تاریخ، اندازاً خرچ، اور ورکشاپ درج کیجیے۔
+@30 str | schedule line2
+اور جس ڈرائیور کے پاس وہ گاڑی ہے، اسے موبائل ایپ پر یاد دہانی مل جاتی ہے۔
+@31 str | schedule line3
+یوں سروس، کسی کی یادداشت پر نہیں چھوڑی جاتی۔
+@32 str | schedule ur  (kicker=Driver reminder)
+ڈرائیور کو بھی خبر
+@33 str | records chapter  (title=SERVICE RECORDS & COST)
+Service records — کام اور خرچ کا ریکارڈ
+@34 str | records line0
+سروس مکمل ہوئی، تو اس کا ریکارڈ، سسٹم میں محفوظ ہو جاتا ہے۔
+@35 str | records line1
+کیا کام ہوا، کب ہوا، کس ورکشاپ سے ہوا، اور کتنا خرچ آیا۔
+@36 str | records line2
+اور اگلی سروس کی تاریخ بھی، ساتھ ہی درج ہو جاتی ہے۔
+@37 str | records ur  (kicker=Service records)
+ہر سروس کا ریکارڈ
+@38 str | records ur  (icon=wrench)
+کیا کام ہوا
+@39 str | records ur  (icon=cal)
+کب ہوا
+@40 str | records ur  (icon=pin)
+کس ورکشاپ سے
+@41 str | records ur  (icon=cash)
+کتنا خرچ آیا
+@42 str | docs chapter  (title=INSURANCE & DOCUMENT TRACKER)
+Document tracker — انشورنس، رجسٹریشن، فٹنس
+@43 str | docs line0
+اب بات کرتے ہیں کاغذات کی۔
+@44 str | docs line1
+انشورنس، رجسٹریشن، اور فٹنس سرٹیفکیٹ۔ ہر گاڑی کے کاغذات، ایک ہی جگہ پر۔
+@45 str | docs line2
+سسٹم روزانہ ان کی تاریخیں چیک کرتا ہے۔
+@46 str | docs line3
+اور ایکسپائری سے پہلے، فلیٹ ایڈمن اور ڈرائیور، دونوں کو اطلاع بھیج دیتا ہے۔
+@47 str | docs line4
+نہ آخری دن کی بھاگ دوڑ، نہ ایکسپائر کاغذات کے ساتھ سڑک پر گاڑی۔
+@48 str | docs ur  (kicker=Document tracker)
+کاغذات، وقت سے پہلے
+@49 str | docs ur  (icon=doc)
+انشورنس، رجسٹریشن، فٹنس
+@50 str | docs ur  (icon=clock)
+روزانہ خودکار چیک
+@51 str | docs ur  (icon=bell)
+ایڈمن اور ڈرائیور کو اطلاع
+@52 str | value chapter  (title=FINAL VALUE PROPOSITION)
+Why SheikhGo Nexus — خلاصہ
+@53 str | value line0
+پیشگی اطلاع سے لے کر، سروس شیڈول، اور کاغذات کی یاد دہانی تک،
+@54 str | value line1
+شیخ گو نیکسس، آپ کی گاڑیوں کی دیکھ بھال کو، یادداشت سے نکال کر، سسٹم پر لے آتا ہے۔
+@55 str | value line2
+اسکول ٹرانسپورٹ ہو، لاجسٹکس ہو، یا رینٹ اے کار،
+@56 str | value line3
+گاڑی سڑک پر رہے گی، تو ہی کاروبار چلے گا۔
+@57 str | value ur  (icon=gauge, en=Predictive Board)
+سروس کی پیشگی خبر
+@58 str | value ur  (icon=cal, en=Service Scheduler)
+اسی بورڈ سے شیڈول
+@59 str | value ur  (icon=bell, en=Driver Reminders)
+ڈرائیور کو یاد دہانی
+@60 str | value ur  (icon=wrench, en=Service Records)
+کام اور خرچ کا ریکارڈ
+@61 str | value ur  (icon=doc, en=Document Tracker)
+ایکسپائری سے پہلے اطلاع
+@62 str | value ur  (icon=bus, en=School Transport)
+اسکول ٹرانسپورٹ
+@63 str | value ur  (icon=box, en=Logistics)
+لاجسٹکس
+@64 str | value ur  (icon=key, en=Rent-a-Car)
+رینٹ اے کار
+@65 str | value closeUr  (kicker=Why SheikhGo Nexus, title=Service on time. Documents in order.)
+گاڑی سڑک پر رہے گی، تو ہی <span class="g">کاروبار چلے گا</span>
+@66 str | outro chapter  (title=CINEMATIC CLOSING)
+Book a demo — ڈیمو بک کیجیے
+@67 str | outro line0
+وقت پر سروس۔ مکمل کاغذات۔ بے فکر سفر۔
+@68 str | outro line1
+آج ہی اپنا ڈیمو بک کیجیے۔
+@69 str | outro line2
+شیخ گو ڈاٹ کام۔
+@70 str | outro line3
+شیخ گو ٹیکنالوجیز۔ اسمارٹر فلیٹ، اسٹرونگر بزنس۔
+@71 str | outro ur
+وقت پر سروس
+@72 str | outro ur
+مکمل کاغذات
+@73 str | outro ur
+بے فکر سفر

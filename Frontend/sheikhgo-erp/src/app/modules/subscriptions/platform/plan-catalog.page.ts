@@ -73,16 +73,22 @@ export class PlanCatalogPage implements OnInit {
     });
   }
 
+  /** "Rs. 17,000 / year" for a plan with its own yearly price (SG-47), else the monthly price. */
   price(v: PlanVersion): string {
-    const unit = v.pricingModel === 'PerUnit' ? ' / vehicle / month' : ' / month';
-    return `${formatMoney(v.unitPriceMonthly, v.currencyCode)}${unit}`;
+    const per = v.pricingModel === 'PerUnit' ? ' / vehicle' : '';
+    if (v.offerYearly && (v.priceYearly ?? 0) > 0) return `${formatMoney(v.priceYearly, v.currencyCode)}${per} / year`;
+    return `${formatMoney(v.unitPriceMonthly, v.currencyCode)}${per} / month`;
   }
 
   priceNote(v: PlanVersion): string {
     const parts = [`min. ${v.minUnits} vehicle${v.minUnits === 1 ? '' : 's'}`];
-    if (v.offerYearly) {
+    const exactYearly = v.offerYearly && (v.priceYearly ?? 0) > 0;
+    if (v.offerYearly && !exactYearly) {
       const yearly = v.unitPriceMonthly * 12 * (1 - v.yearlyDiscountPct / 100);
       parts.push(`yearly ${formatMoney(yearly, v.currencyCode)}${v.pricingModel === 'PerUnit' ? ' / vehicle' : ''}`);
+    }
+    if (exactYearly && v.offerMonthly) {
+      parts.push(`monthly ${formatMoney(v.unitPriceMonthly, v.currencyCode)}${v.pricingModel === 'PerUnit' ? ' / vehicle' : ''}`);
     }
     return parts.join(' · ');
   }
@@ -136,6 +142,15 @@ export class PlanCatalogPage implements OnInit {
     this.api.archivePlan(card.planCode).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => { this.working.set(false); this.toast.success(`${card.planName} archived.`); this.load(); },
       error: err => { this.working.set(false); this.toast.error(subscriptionErrorMessage(err, 'The plan could not be archived.')); }
+    });
+  }
+
+  /** Brings an archived plan back; its last published version becomes assignable again. */
+  restore(card: PlanCard): void {
+    this.working.set(true);
+    this.api.restorePlan(card.planCode).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => { this.working.set(false); this.toast.success(`${card.planName} restored. It can be assigned again.`); this.load(); },
+      error: err => { this.working.set(false); this.toast.error(subscriptionErrorMessage(err, 'The plan could not be restored.')); }
     });
   }
 

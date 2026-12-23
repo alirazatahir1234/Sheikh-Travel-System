@@ -1,0 +1,125 @@
+@0
+Your Electric Vehicles on One Dashboard | EV Fleet: Battery, Range & Charging — SheikhGo Nexus
+@1
+Electric vehicles are joining the fleet — lower fuel costs, but a new worry: how much battery is left, where will it charge, and can this vehicle complete the trip?
+
+In this video, see how SheikhGo Nexus handles an electric fleet:
+• Mark a vehicle as Electric — it appears on the EV board
+• Battery percentage and estimated range for every vehicle
+• Advance notice when the range runs low
+• Charging stations on the EV board, and in the driver's mobile app
+• Range-aware trip assignment — a vehicle that cannot complete the trip is not suggested
+
+SheikhGo Nexus is a fleet management and GPS tracking platform. This English walkthrough covers the electric vehicle fleet module: the battery dashboard with estimated range per EV, range alerts, charging locations for managers and drivers, and range-aware trip assignment.
+@2
+How much battery is left?
+@3
+Electric vehicles are joining the fleet.
+@4
+Lower fuel costs. But a new worry.
+@5
+How much battery is left? Where will it charge?
+@6
+And can this vehicle complete the trip?
+@7
+<div class="ur x2 sh"><span class="g">Electric vehicles</span><br>join the fleet</div>
+@8
+<div class="ur x2 sh">Lower costs<br><span class="amb">but a new worry</span></div>
+@9
+<div class="ur x2 sh">How much battery is left?<br><span class="amb">Where will it charge?</span></div>
+@10
+<div class="ur x2 sh">Can this vehicle<br><span class="amb">complete the trip?</span></div>
+@11
+Introducing SheikhGo Nexus.
+@12
+A complete platform for fleet management and GPS tracking.
+@13
+One that handles an electric fleet just as easily.
+@14
+The complete fleet management and GPS tracking platform
+@15
+Battery, range and charging in one place
+@16
+Battery & range
+@17
+Mark a vehicle as electric, and it appears on the EV board.
+@18
+Battery percentage and estimated range for every vehicle, at a glance.
+@19
+If the range runs low, the system warns you in advance.
+@20
+Battery and range, at a glance
+@21
+Vehicle: Electric
+@22
+Battery percentage
+@23
+Estimated range
+@24
+Low-range alert
+@25
+Charging stations
+@26
+Your charging stations are on the map.
+@27
+The fleet manager sees them on the EV board.
+@28
+And the driver sees them in the mobile app.
+@29
+Charging, on the map
+@30
+Range-aware dispatch
+@31
+When a trip is assigned, smart assignment looks at battery and range.
+@32
+A vehicle that cannot complete the trip is not suggested at all.
+@33
+So no vehicle stops mid-route with an empty battery.
+@34
+Trips matched to range
+@35
+Battery and range
+@36
+A suitable vehicle is suggested
+@37
+Not enough range: left out
+@38
+Why SheikhGo Nexus
+@39
+Battery, range and charging stations, all on a single board.
+@40
+Advance notice of low range, and trips assigned with range in mind.
+@41
+Petrol, diesel or electric — the whole fleet on one platform.
+@42
+Because the fleet is changing. And the system has to keep up with it.
+@43
+Battery percentage
+@44
+Range for every vehicle
+@45
+For managers and drivers
+@46
+Notice when range is low
+@47
+Trips matched to range
+@48
+@49
+@50
+The fleet is changing — <span class="g">your system should keep up</span>
+@51
+Book a demo
+@52
+Battery in view. Range accounted for. Worry-free trips.
+@53
+Book your demo today.
+@54
+Visit sheikhgo.com.
+@55
+SheikhGo Technologies. Smarter fleet, stronger business.
+@56
+Battery in view
+@57
+Range accounted for
+@58
+Worry-free trips

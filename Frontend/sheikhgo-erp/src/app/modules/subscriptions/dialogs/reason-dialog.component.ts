@@ -6,14 +6,16 @@ import { ActionDialogComponent } from '../shared/action-dialog.component';
 export interface ReasonDialogField {
   key: string;
   label: string;
-  type: 'text' | 'number' | 'date' | 'select' | 'checkbox' | 'radio';
+  type: 'text' | 'password' | 'number' | 'date' | 'select' | 'checkbox' | 'radio';
   required?: boolean;
   value?: string | number | boolean | null;
   options?: { value: string; label: string }[];
   min?: string | number;
   max?: string | number;
+  minLength?: number;
   help?: string;
   placeholder?: string;
+  showWhen?: { key: string; value: string | number | boolean };
 }
 
 export interface ReasonDialogConfig {
@@ -25,6 +27,8 @@ export interface ReasonDialogConfig {
   reasonLabel?: string;
   reasonRequired?: boolean;
   reasonPlaceholder?: string;
+  /** No reason box at all (implies not required), for an action whose record needs no free text. */
+  hideReason?: boolean;
   fields?: ReasonDialogField[];
   /** Fixed "What happens" lines for actions the API has no preview route for. */
   consequences?: string[];
@@ -60,50 +64,55 @@ export interface ReasonDialogResult {
       (confirmed)="confirm()">
 
       @for (field of fields(); track field.key) {
-        @switch (field.type) {
-          @case ('checkbox') {
-            <label class="sgs-check">
-              <input type="checkbox" [(ngModel)]="values[field.key]" (ngModelChange)="touch()" /> {{ field.label }}
-            </label>
-          }
-          @case ('radio') {
-            <div class="sgs-field">
-              <span class="label">{{ field.label }}</span>
-              @for (option of field.options ?? []; track option.value) {
-                <label class="sgs-check">
-                  <input type="radio" [name]="'sgs-r-' + field.key" [value]="option.value" [(ngModel)]="values[field.key]" (ngModelChange)="touch()" />
-                  {{ option.label }}
-                </label>
-              }
-            </div>
-          }
-          @case ('select') {
-            <div class="sgs-field">
-              <label [for]="'sgs-f-' + field.key">{{ field.label }}{{ field.required ? ' *' : '' }}</label>
-              <select [id]="'sgs-f-' + field.key" class="sgs-select" [(ngModel)]="values[field.key]" (ngModelChange)="touch()">
-                @if (field.placeholder) { <option value="" disabled>{{ field.placeholder }}</option> }
-                @for (option of field.options ?? []; track option.value) { <option [value]="option.value">{{ option.label }}</option> }
-              </select>
-              @if (field.help) { <span class="help">{{ field.help }}</span> }
-            </div>
-          }
-          @default {
-            <div class="sgs-field">
-              <label [for]="'sgs-f-' + field.key">{{ field.label }}{{ field.required ? ' *' : '' }}</label>
-              <input [id]="'sgs-f-' + field.key" class="sgs-input" [type]="field.type" [min]="field.min ?? null" [max]="field.max ?? null"
-                     [attr.step]="field.type === 'number' ? 'any' : null" [placeholder]="field.placeholder ?? ''" autocomplete="off"
-                     [(ngModel)]="values[field.key]" (ngModelChange)="touch()" />
-              @if (field.help) { <span class="help">{{ field.help }}</span> }
-            </div>
+        @if (isFieldVisible(field)) {
+          @switch (field.type) {
+            @case ('checkbox') {
+              <label class="sgs-check">
+                <input type="checkbox" [(ngModel)]="values[field.key]" (ngModelChange)="touch()" /> {{ field.label }}
+              </label>
+            }
+            @case ('radio') {
+              <div class="sgs-field">
+                <span class="label">{{ field.label }}</span>
+                @for (option of field.options ?? []; track option.value) {
+                  <label class="sgs-check">
+                    <input type="radio" [name]="'sgs-r-' + field.key" [value]="option.value" [(ngModel)]="values[field.key]" (ngModelChange)="touch()" />
+                    {{ option.label }}
+                  </label>
+                }
+              </div>
+            }
+            @case ('select') {
+              <div class="sgs-field">
+                <label [for]="'sgs-f-' + field.key">{{ field.label }}{{ field.required ? ' *' : '' }}</label>
+                <select [id]="'sgs-f-' + field.key" class="sgs-select" [(ngModel)]="values[field.key]" (ngModelChange)="touch()">
+                  @if (field.placeholder) { <option value="" disabled>{{ field.placeholder }}</option> }
+                  @for (option of field.options ?? []; track option.value) { <option [value]="option.value">{{ option.label }}</option> }
+                </select>
+                @if (field.help) { <span class="help">{{ field.help }}</span> }
+              </div>
+            }
+            @default {
+              <div class="sgs-field">
+                <label [for]="'sgs-f-' + field.key">{{ field.label }}{{ field.required ? ' *' : '' }}</label>
+                <input [id]="'sgs-f-' + field.key" class="sgs-input" [type]="field.type" [min]="field.min ?? null" [max]="field.max ?? null"
+                       [attr.step]="field.type === 'number' ? 'any' : null" [placeholder]="field.placeholder ?? ''"
+                       [attr.autocomplete]="field.type === 'password' ? 'new-password' : 'off'"
+                       [(ngModel)]="values[field.key]" (ngModelChange)="touch()" />
+                @if (field.help) { <span class="help">{{ field.help }}</span> }
+              </div>
+            }
           }
         }
       }
 
-      <div class="sgs-field">
-        <label for="sgs-reason-text">{{ config().reasonLabel ?? 'Reason' }}{{ reasonRequired() ? ' *' : '' }}</label>
-        <textarea id="sgs-reason-text" class="sgs-textarea" rows="2" maxlength="480" [(ngModel)]="reason" (ngModelChange)="touch()"
-                  [placeholder]="config().reasonPlaceholder ?? 'Stored with your name on the Activity tab and in Audit Center'"></textarea>
-      </div>
+      @if (!config().hideReason) {
+        <div class="sgs-field">
+          <label for="sgs-reason-text">{{ config().reasonLabel ?? 'Reason' }}{{ reasonRequired() ? ' *' : '' }}</label>
+          <textarea id="sgs-reason-text" class="sgs-textarea" rows="2" maxlength="480" [(ngModel)]="reason" (ngModelChange)="touch()"
+                    [placeholder]="config().reasonPlaceholder ?? 'Stored with your name on the Activity tab and in Audit Center'"></textarea>
+        </div>
+      }
     </sgs-action-dialog>
   `
 })
@@ -122,7 +131,7 @@ export class ReasonDialogComponent implements OnInit {
   private readonly revision = signal(0);
 
   readonly fields = computed(() => this.config().fields ?? []);
-  readonly reasonRequired = computed(() => this.config().reasonRequired ?? true);
+  readonly reasonRequired = computed(() => !this.config().hideReason && (this.config().reasonRequired ?? true));
   readonly invalid = computed(() => {
     this.revision();
     return this.problem() !== null;
@@ -155,12 +164,24 @@ export class ReasonDialogComponent implements OnInit {
     this.confirmed.emit({ reason: this.reason.trim(), values: { ...this.values } });
   }
 
+  isFieldVisible(field: ReasonDialogField): boolean {
+    if (!field.showWhen) return true;
+    return this.values[field.showWhen.key] === field.showWhen.value;
+  }
+
   private problem(): string | null {
     for (const field of this.fields()) {
-      if (!field.required) continue;
+      if (!this.isFieldVisible(field)) continue;
       const value = this.values[field.key];
-      if (value === null || value === undefined || value === '') return `${field.label} is required.`;
-      if (field.type === 'number' && !(Number(value) > 0)) return `${field.label} must be more than zero.`;
+      if (field.required) {
+        if (value === null || value === undefined || value === '' || (typeof value === 'string' && !value.trim())) {
+          return `${field.label} is required.`;
+        }
+        if (field.type === 'number' && !(Number(value) > 0)) return `${field.label} must be more than zero.`;
+      }
+      if (field.minLength && typeof value === 'string' && value.length > 0 && value.length < field.minLength) {
+        return `${field.label} must be at least ${field.minLength} characters.`;
+      }
     }
     if (this.reasonRequired() && !this.reason.trim()) return 'A reason is required.';
     return null;

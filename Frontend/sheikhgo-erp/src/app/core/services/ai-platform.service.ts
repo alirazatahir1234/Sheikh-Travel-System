@@ -63,6 +63,12 @@ export interface AiAssistantPeriod {
   end: string;
 }
 
+export interface AiTokenUsage {
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+}
+
 export interface AiAssistantQueryResponse {
   answer: string;
   period: AiAssistantPeriod;
@@ -81,6 +87,8 @@ export interface AiAssistantQueryResponse {
   choices?: AiChoice[] | null;
   /** Progress of the guided task this turn belongs to; absent on a plain answer. */
   guidedTask?: AiGuidedTask | null;
+  /** LLM token consumption for this request (prompt, completion, total). */
+  tokenUsage?: AiTokenUsage | null;
 }
 
 /** Mirrors the API's card status strings (AiAnswerCardDto.Status). */
@@ -147,6 +155,8 @@ export interface AiChatTurnResponse {
   choices?: AiChoice[] | null;
   /** Progress of the guided task this turn belongs to; absent on a plain answer. */
   guidedTask?: AiGuidedTask | null;
+  /** LLM token consumption for this request (prompt, completion, total). */
+  tokenUsage?: AiTokenUsage | null;
 }
 
 /** Mirrors AiChoiceKinds on the API. */

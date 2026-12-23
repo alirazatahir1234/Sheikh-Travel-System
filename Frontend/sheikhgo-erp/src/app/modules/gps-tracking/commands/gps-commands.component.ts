@@ -31,6 +31,7 @@ interface AttributeField {
   key: string;
   label: string;
   placeholder: string;
+  defaultValue?: string;
 }
 
 type Tab = 'console' | 'activity' | 'approvals' | 'bulk' | 'settings';
@@ -60,8 +61,11 @@ const COMMANDS: CommandOption[] = [
   { type: 'engineResume', label: 'Restore engine', hint: 'Let the vehicle start again', icon: 'power', risk: 'Caution', permission: 'Gps.CommandEngineCutoff', needs: 'cutoff' },
   { type: 'restart', label: 'Restart tracker', hint: 'Reboot the device (goes offline briefly)', icon: 'restart_alt', risk: 'Caution', permission: 'Gps.CommandRestart' },
   { type: 'server', label: 'Server settings', hint: 'Read where the tracker reports to', icon: 'dns', risk: 'Caution', permission: 'Gps.CommandSend' },
-  { type: 'heartbeat', label: 'Report interval', hint: 'How often the tracker checks in', icon: 'timer', risk: 'Caution', permission: 'Gps.CommandSend',
-    fields: [{ key: 'interval', label: 'Interval (seconds)', placeholder: '60' }] },
+  { type: 'heartbeat', label: 'Report interval', hint: 'Ignition ON (10s) / Ignition OFF (30 min) battery saver', icon: 'timer', risk: 'Caution', permission: 'Gps.CommandSend',
+    fields: [
+      { key: 'ignitionOnSeconds', label: 'Ignition ON (seconds)', placeholder: '10', defaultValue: '10' },
+      { key: 'ignitionOffSeconds', label: 'Ignition OFF (seconds)', placeholder: '1800', defaultValue: '1800' }
+    ] },
   { type: 'timezone', label: 'Time zone', hint: 'Device clock offset', icon: 'schedule', risk: 'Caution', permission: 'Gps.CommandSend',
     fields: [{ key: 'timezone', label: 'Time zone', placeholder: '+5' }] },
   { type: 'custom', label: 'Custom command', hint: 'Raw command text — advanced', icon: 'terminal', risk: 'Caution', permission: 'Gps.CommandSend',
@@ -385,7 +389,9 @@ export class GpsCommandsComponent implements OnInit, OnDestroy {
     this.dialogReason = c.risk === 'Safe' ? 'Device troubleshooting' : '';
     this.dialogNote = '';
     this.dialogConfirmText = '';
-    this.dialogAttrs = {};
+    this.dialogAttrs = Object.fromEntries(
+      (c.fields ?? []).filter(f => f.defaultValue != null).map(f => [f.key, f.defaultValue!])
+    );
   }
 
   closeDialog(): void {
@@ -673,7 +679,9 @@ export class GpsCommandsComponent implements OnInit, OnDestroy {
   }
 
   onBulkCommandChange(): void {
-    this.bulkAttrs = {};
+    this.bulkAttrs = Object.fromEntries(
+      (this.bulkCommand?.fields ?? []).filter(f => f.defaultValue != null).map(f => [f.key, f.defaultValue!])
+    );
     this.bulkConfirm = false;
     this.bulkResult = null;
   }

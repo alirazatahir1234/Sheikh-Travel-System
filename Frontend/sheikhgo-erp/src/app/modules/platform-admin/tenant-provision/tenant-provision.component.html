@@ -73,6 +73,32 @@
             <span class="profile-hint">Auto-generated if empty</span>
           </div>
 
+          <div class="profile-field">
+            <label class="profile-label" for="tenant-legal-name">Legal Name</label>
+            <input
+              id="tenant-legal-name"
+              class="stb-input"
+              type="text"
+              formControlName="legalName"
+              maxlength="200"
+              placeholder="e.g. Sheikh Travel (Pvt) Ltd"
+              autocomplete="off" />
+            <span class="profile-hint">The registered name, if it differs from the company name</span>
+          </div>
+
+          <div class="profile-field">
+            <label class="profile-label" for="tenant-trade-license">Trade Licence No.</label>
+            <input
+              id="tenant-trade-license"
+              class="stb-input"
+              type="text"
+              formControlName="tradeLicenseNumber"
+              maxlength="100"
+              placeholder="Licence or registration number"
+              autocomplete="off" />
+            <span class="profile-hint profile-hint--spacer" aria-hidden="true">&nbsp;</span>
+          </div>
+
           <ui-select
             class="profile-select"
             label="Tenant Type"
@@ -103,6 +129,18 @@
             </div>
             <span class="stb-error" *ngIf="profileGroup.get('slug')?.hasError('required') && profileGroup.get('slug')?.touched">Required</span>
             <span class="stb-error" *ngIf="profileGroup.get('slug')?.hasError('pattern') && profileGroup.get('slug')?.touched">Lowercase letters, numbers, and hyphens only</span>
+            <span class="stb-error" id="slug-taken" role="alert" *ngIf="profileGroup.get('slug')?.hasError('taken')">
+              Already taken by another company. Choose a different slug.
+            </span>
+            <span class="profile-hint slug-status" id="slug-status" aria-live="polite" [ngSwitch]="slugState">
+              <ng-container *ngSwitchCase="'checking'">Checking availability…</ng-container>
+              <span *ngSwitchCase="'available'" class="slug-status__ok">
+                <mat-icon aria-hidden="true">check_circle</mat-icon> Available
+              </span>
+              <ng-container *ngSwitchCase="'unknown'">
+                Availability could not be checked. It is checked again when you create the company.
+              </ng-container>
+            </span>
           </div>
 
           <ui-select
@@ -111,6 +149,20 @@
             formControlName="storageModel"
             [options]="storageModelOptions"
             placeholder="Select storage model" />
+
+          <div class="profile-field profile-field--full">
+            <label class="profile-label" for="tenant-internal-notes">
+              Internal Notes <span class="field-optional">(platform staff only)</span>
+            </label>
+            <textarea
+              id="tenant-internal-notes"
+              class="stb-textarea"
+              rows="3"
+              formControlName="internalNotes"
+              [attr.maxlength]="internalNotesMax"
+              placeholder="e.g. referred by, agreed terms, who to call"></textarea>
+            <span class="profile-hint">The company never sees these notes.</span>
+          </div>
         </div>
       </mat-card>
 
@@ -136,18 +188,21 @@
             {{ formatQuota(planDef.quotas.maxVehicles) }} vehicles,
             {{ formatQuota(planDef.quotas.maxDrivers) }} drivers,
             {{ formatQuota(planDef.quotas.maxBranches) }} branches
-            · {{ formatUsdWithPkr(planDef.monthlyPricePerVehicleUsd) }} per vehicle / month
-            <span *ngIf="planDef.platformFeeMonthlyUsd">
-              · + {{ formatUsdWithPkr(planDef.platformFeeMonthlyUsd) }} platform fee (waived on annual)
+            <span class="plan-price-hint" *ngIf="quote as q">
+              · <ng-container *ngIf="q.yearlyExact; else monthlyHint">{{ money(q.yearly / (q.flat ? 1 : q.billedUnits), q.currencyCode) }} {{ q.flat ? 'flat' : 'per vehicle' }} / year</ng-container>
+              <ng-template #monthlyHint>{{ money(q.unitPriceMonthly, q.currencyCode) }} {{ q.flat ? 'flat' : 'per vehicle' }} / month</ng-template>
+              <ng-container *ngIf="!q.flat && q.minUnits > 1">· minimum {{ q.minUnits }} vehicles</ng-container>
+              · {{ q.trialDays > 0 ? q.trialDays + '-day trial' : 'no trial' }}
             </span>
           </p>
         </div>
         <p class="section-label">Subscription Period</p>
         <div class="subscription-period-row">
           <div class="stb-field">
-            <label for="billing-cycle">Billing Cycle</label>
-            <input id="billing-cycle" class="stb-input stb-input--readonly" type="text" readonly tabindex="-1"
-              value="Monthly · USD per vehicle (15% off annual)" />
+            <label for="billing-cycle">Billing Cycle <span class="req" aria-hidden="true">*</span></label>
+            <select id="billing-cycle" class="stb-select" formControlName="billingCycle">
+              <option *ngFor="let c of billingCycleOptions" [value]="c">{{ c === 'Yearly' ? 'Yearly (one payment a year)' : 'Monthly' }}</option>
+            </select>
           </div>
           <div class="stb-field">
             <label for="subscription-start">Start Date <span class="req" aria-hidden="true">*</span></label>
@@ -160,17 +215,49 @@
           </div>
         </div>
         <span id="subscription-end-hint" class="stb-hint period-hint">
-          End date follows the billing cycle (1 month by default). The first invoice is raised on the
-          start date; annual prepaid is 15% off vehicle seats (Pro platform fee waived).
+          End date follows the billing cycle ({{ isYearly ? '12 months' : '1 month' }}).
+          <ng-container *ngIf="quote as q">
+            <ng-container *ngIf="q.trialDays > 0">
+              This plan starts the company on a {{ q.trialDays }}-day trial, so no invoice is raised when it is created.
+            </ng-container>
+            <ng-container *ngIf="q.trialDays === 0">
+              This plan has no trial: the invoice for the first period is raised when the company is created.
+            </ng-container>
+          </ng-container>
         </span>
-        <div class="price-summary" aria-live="polite">
-          <span class="price-summary__calc">
-            {{ formatUsdWithPkr(pricePerVehicleMonthlyUsd) }} × {{ licensedDevices }} vehicle{{ licensedDevices === 1 ? '' : 's' }} / mo
+        <div class="price-summary" aria-live="polite" *ngIf="quote as q; else priceUnavailable">
+          <span class="price-summary__calc" *ngIf="!q.flat">
+            {{ money(q.unitPriceMonthly, q.currencyCode) }} × {{ q.billedUnits }} vehicle{{ q.billedUnits === 1 ? '' : 's' }} / mo
+            <ng-container *ngIf="q.billedUnits > licensedDevices">
+              (plan minimum; {{ licensedDevices }} licensed)
+            </ng-container>
           </span>
-          <strong class="price-summary__total">{{ formatUsdWithPkr(monthlyTotalUsd) }} / month</strong>
-          <span class="price-summary__calc">Annual prepaid: {{ formatUsdWithPkr(yearlyTotal) }}</span>
+          <span class="price-summary__calc" *ngIf="q.flat">Flat price, whatever the number of vehicles</span>
+          <ng-container *ngIf="isYearly; else monthlyTotal">
+            <strong class="price-summary__total">{{ money(q.yearly, q.currencyCode) }} / year</strong>
+            <span class="price-summary__calc">
+              Paid once for 12 months<ng-container *ngIf="q.yearlyDiscountPct > 0"> ({{ q.yearlyDiscountPct }}% off the monthly price)</ng-container>.
+              Monthly equivalent for reports: {{ reportingMoney(q.yearly / 12, q.currencyCode) }}
+            </span>
+          </ng-container>
+          <ng-template #monthlyTotal>
+            <strong class="price-summary__total">{{ money(q.monthly, q.currencyCode) }} / month</strong>
+            <span class="price-summary__calc" *ngIf="q.offerYearly">
+              Yearly instead<ng-container *ngIf="q.yearlyDiscountPct > 0"> ({{ q.yearlyDiscountPct }}% off)</ng-container>:
+              {{ money(q.yearly, q.currencyCode) }} / year
+            </span>
+          </ng-template>
+          <span class="price-summary__calc price-summary__currency">Invoice currency: <strong>{{ q.currencyCode }}</strong></span>
         </div>
-        <p class="section-label">Select Modules</p>
+        <ng-template #priceUnavailable>
+          <div class="price-summary price-summary--unavailable" aria-live="polite">
+            <span class="price-summary__calc">
+              The price comes from the published plan, which could not be loaded here. It is shown on the
+              company's subscription once the company is created.
+            </span>
+          </div>
+        </ng-template>
+        <p class="section-label">Select Modules <span class="req" aria-hidden="true">*</span></p>
         <p class="stb-hint">
           <strong>Bookings &amp; Trips</strong> and <strong>SheikhGo AI Assistant (AI)</strong> are opt-in — leave them unchecked unless this company should receive those resources.
           <strong>Routes</strong> covers roads/route catalog only. SheikhGo AI Assistant is never included in plan defaults.
@@ -182,7 +269,7 @@
           <span>Module catalog could not be loaded. You can still continue and adjust modules later.</span>
         </div>
         <div class="module-cards" *ngIf="!loadingModules && modules.length">
-          <button type="button" class="module-card" *ngFor="let mod of modules"
+          <button type="button" class="module-card" *ngFor="let mod of generalModules"
             [class.selected]="isModuleSelected(mod.code)"
             [class.premium]="mod.code === 'AI'"
             [class.opt-in]="mod.code === 'BOOKINGS' || mod.code === 'AI'"
@@ -197,9 +284,43 @@
             <mat-icon class="check-icon" *ngIf="isModuleSelected(mod.code)">check_circle</mat-icon>
           </button>
         </div>
+        <div class="alert-group" *ngIf="!loadingModules && hasAlertModules">
+          <div class="alert-group__head">
+            <button type="button" class="module-card alert-group__parent"
+              [class.selected]="alertsEnabled"
+              [attr.aria-pressed]="alertsEnabled"
+              (click)="toggleModule('ALERTS')">
+              <mat-icon>{{ moduleIcon('ALERTS') }}</mat-icon>
+              <span>{{ alertsModuleName }}</span>
+              <mat-icon class="check-icon" *ngIf="alertsEnabled">check_circle</mat-icon>
+            </button>
+            <span class="alert-group__count" *ngIf="alertTypeModules.length">
+              {{ alertsEnabled ? selectedAlertTypeCount + ' of ' + alertTypeModules.length + ' alert types on' : 'All alert types off' }}
+            </span>
+            <button type="button" class="alert-group__customize stb-touch" *ngIf="alertTypeModules.length"
+              [attr.aria-expanded]="alertTypesOpen" aria-controls="alert-types"
+              (click)="alertTypesOpen = !alertTypesOpen">
+              {{ alertTypesOpen ? 'Hide alert types' : 'Customize' }}
+            </button>
+          </div>
+          <div id="alert-types" class="module-cards alert-group__types" *ngIf="alertTypesOpen">
+            <button type="button" class="module-card" *ngFor="let mod of alertTypeModules"
+              [class.selected]="isModuleSelected(mod.code)"
+              [class.premium]="isPremiumAlert(mod.code)"
+              [disabled]="isModuleLocked(mod.code)"
+              [attr.title]="isModuleLocked(mod.code) ? 'Enable Fleet Alerts first' : null"
+              (click)="toggleModule(mod.code)">
+              <mat-icon>{{ moduleIcon(mod.code) }}</mat-icon>
+              <span>{{ mod.displayName || mod.name }}</span>
+              <span class="premium-chip" *ngIf="isPremiumAlert(mod.code)">Premium</span>
+              <mat-icon class="check-icon" *ngIf="isModuleSelected(mod.code)">check_circle</mat-icon>
+            </button>
+          </div>
+        </div>
         <p class="section-label">License Limits</p>
         <p class="stb-hint limits-hint">
-          Leave blank for unlimited. Licensed GPS Devices is required — it sets the yearly price and caps how many trackers the company can register.
+          Leave blank for unlimited. Licensed GPS Devices is required: each licensed device is one billed vehicle
+          (the plan's minimum applies). It sets the price above and caps how many trackers the company can register.
         </p>
         <div class="limits-row">
           <div class="stb-field">
@@ -232,22 +353,39 @@
         </div>
         <div class="field-row">
           <div class="stb-field">
-            <label for="admin-name">Full Name</label>
+            <label for="admin-name">Full Name <span class="req" aria-hidden="true">*</span></label>
             <input id="admin-name" class="stb-input" type="text" formControlName="adminFullName" />
           </div>
           <div class="stb-field">
-            <label for="admin-email">Email Address</label>
+            <label for="admin-email">Email Address <span class="req" aria-hidden="true">*</span></label>
             <input id="admin-email" class="stb-input" type="email" formControlName="adminEmail" />
           </div>
         </div>
+        <fieldset class="admin-access">
+          <legend class="section-label">How does the administrator get access?</legend>
+          <label class="admin-access__option" [class.selected]="adminAccess === 'invitation'">
+            <input type="radio" formControlName="adminAccess" value="invitation" />
+            <span>
+              <strong>Send an invitation email</strong>
+              <small>They get a link to set their own password. The link is valid for 72 hours.</small>
+            </span>
+          </label>
+          <label class="admin-access__option" [class.selected]="adminAccess === 'password'">
+            <input type="radio" formControlName="adminAccess" value="password" />
+            <span>
+              <strong>Set a temporary password</strong>
+              <small>You type or generate a password and pass it on yourself.</small>
+            </span>
+          </label>
+        </fieldset>
         <div class="field-row">
           <div class="stb-field">
             <label for="admin-mobile">Mobile Number</label>
             <input id="admin-mobile" class="stb-input" type="tel" formControlName="adminMobile" placeholder="923001234567" autocomplete="tel" />
           </div>
-          <div class="field-cell">
+          <div class="field-cell" *ngIf="adminAccess === 'password'">
             <div class="stb-field">
-              <label for="admin-password">Temporary Password</label>
+              <label for="admin-password">Temporary Password <span class="req" aria-hidden="true">*</span></label>
               <div class="stb-input-wrap stb-input-wrap--suffix">
                 <input id="admin-password" class="stb-input" formControlName="adminPassword"
                   [type]="hideAdminPassword ? 'password' : 'text'" autocomplete="new-password" />
@@ -296,7 +434,7 @@
             placeholder="Select timezone" />
         </div>
 
-        <div class="field-row branding-text-fields">
+        <div class="field-row field-row--3 branding-text-fields">
           <div class="stb-field">
             <label for="tenant-website">Company Website</label>
             <input
@@ -324,6 +462,24 @@
               Enter a valid email address
             </span>
           </div>
+          <div class="stb-field">
+            <label for="tenant-company-phone">Company Phone</label>
+            <input
+              id="tenant-company-phone"
+              class="stb-input"
+              type="tel"
+              inputmode="numeric"
+              formControlName="companyPhone"
+              maxlength="20"
+              placeholder="923001234567"
+              autocomplete="off" />
+            <span
+              class="stb-error"
+              id="company-phone-error"
+              *ngIf="brandingGroup.get('companyPhone')?.hasError('pattern') && brandingGroup.get('companyPhone')?.touched">
+              7 to 20 digits, without spaces or symbols
+            </span>
+          </div>
         </div>
       </mat-card>
 
@@ -334,8 +490,11 @@
         </div>
         <div class="toggle-grid">
           <div class="toggle-row">
-            <div><strong>MFA Required for All Users</strong><p>Require multi-factor authentication</p></div>
-            <mat-slide-toggle formControlName="isMfaRequired"></mat-slide-toggle>
+            <div>
+              <strong>MFA Required for All Users</strong>
+              <p id="mfa-unavailable">Not available yet: multi-factor sign-in is not built, so nothing would be enforced.</p>
+            </div>
+            <mat-slide-toggle formControlName="isMfaRequired" aria-describedby="mfa-unavailable"></mat-slide-toggle>
           </div>
           <div class="toggle-row toggle-row--inline">
             <div><strong>Enforce Password Expiry</strong><p>Rotate credentials periodically</p></div>
@@ -361,7 +520,10 @@
         <p class="section-label">Compliance Protocols</p>
         <div class="toggle-grid">
           <div class="toggle-row"><div><strong>GDPR Compliance Enabled</strong></div><mat-slide-toggle formControlName="isGdprEnabled"></mat-slide-toggle></div>
-          <div class="toggle-row"><div><strong>Audit Logging (7 Years)</strong></div><mat-slide-toggle formControlName="isAuditLoggingEnabled"></mat-slide-toggle></div>
+          <div class="toggle-row toggle-row--fixed" id="audit-always-on">
+            <div><strong>Audit Logging (7 Years)</strong><p>Every change is recorded. This cannot be switched off.</p></div>
+            <span class="always-on"><mat-icon>lock</mat-icon> Always on</span>
+          </div>
           <div class="toggle-row"><div><strong>VAT/Tax Calculation Enabled</strong></div><mat-slide-toggle formControlName="isVatEnabled"></mat-slide-toggle></div>
         </div>
       </mat-card>
@@ -417,7 +579,7 @@
           </div>
 
           <div class="profile-field">
-            <label class="profile-label" for="billing-trn">Company TRN</label>
+            <label class="profile-label" for="billing-trn">Tax Registration No. (NTN / TRN / VAT)</label>
             <input
               id="billing-trn"
               class="stb-input"
@@ -476,10 +638,19 @@
         </div>
         <dl class="summary-stats">
           <div><dt>Active Modules</dt><dd>{{ activeModuleCount }}</dd></div>
+          <div *ngIf="alertTypeModules.length"><dt>Alert Types</dt><dd>{{ selectedAlertTypeCount }} of {{ alertTypeModules.length }}</dd></div>
           <div><dt>User Quota</dt><dd>{{ summaryUserQuota }}</dd></div>
-          <div><dt>GPS Devices</dt><dd>{{ licensedDevices }}</dd></div>
-          <div><dt>Monthly Price</dt><dd>{{ formatUsdWithPkr(monthlyTotalUsd) }}</dd></div>
-          <div><dt>Annual (15% off)</dt><dd>{{ formatUsdWithPkr(yearlyTotal) }}</dd></div>
+          <div><dt>Licensed GPS Devices</dt><dd>{{ licensedDevices }}</dd></div>
+          <ng-container *ngIf="quote as q; else summaryPriceUnavailable">
+            <div *ngIf="!q.flat"><dt>Billed Vehicles</dt><dd>{{ q.billedUnits }}</dd></div>
+            <div><dt>Billing</dt><dd>{{ billingCycle }}</dd></div>
+            <div *ngIf="isYearly"><dt>Price per year</dt><dd>{{ money(q.yearly, q.currencyCode) }}</dd></div>
+            <div *ngIf="!isYearly"><dt>Price per month</dt><dd>{{ money(q.monthly, q.currencyCode) }}</dd></div>
+            <div><dt>Trial</dt><dd>{{ q.trialDays > 0 ? q.trialDays + ' days' : 'None' }}</dd></div>
+          </ng-container>
+          <ng-template #summaryPriceUnavailable>
+            <div><dt>Price</dt><dd>—</dd></div>
+          </ng-template>
           <div><dt>Starts</dt><dd>{{ (planGroup.get('subscriptionStartDate')?.value | date:'mediumDate') || '—' }}</dd></div>
           <div><dt>Ends</dt><dd>{{ (subscriptionEndDate | date:'mediumDate') || '—' }}</dd></div>
         </dl>

@@ -137,6 +137,9 @@ public static class DependencyInjection
         services.AddHostedService<SheikhTravelSystem.Infrastructure.Services.GuardianAi.GuardianSecurityMonitorHostedService>();
         services.AddHostedService<SheikhTravelSystem.Infrastructure.Services.GuardianAi.GuardianAutoArmingHostedService>();
         services.AddScoped<IGeofenceWorkspaceRepository, GeofenceWorkspaceRepository>();
+        services.AddScoped<SheikhTravelSystem.Application.Features.GpsTracking.SimAlerts.IGpsSimAlertService,
+            SheikhTravelSystem.Infrastructure.Services.Gps.GpsSimAlertService>();
+        services.AddHostedService<SheikhTravelSystem.Infrastructure.Services.Gps.GpsSimAlertQueueWorkerHostedService>();
         services.AddScoped<SheikhTravelSystem.Application.Features.GpsTracking.Services.IGeofenceAlertNotifier,
             SheikhTravelSystem.Infrastructure.Services.Gps.GeofenceAlertNotifier>();
         services.AddScoped<SheikhTravelSystem.Application.Features.Drivers.Services.IDriverTelematicsEnforcementService,

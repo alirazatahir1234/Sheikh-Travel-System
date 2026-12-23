@@ -1,9 +1,29 @@
 <div class="settings-page">
-  <ui-page-header
-    *ngIf="category"
-    [title]="category.label"
-    [subtitle]="category.description"
-    [breadcrumbs]="[{ label: 'Settings', route: '/settings/General' }, { label: category.label }]">
+  <header class="settings-hero" *ngIf="category">
+    <div class="settings-hero__left">
+      <div class="settings-hero__icon" aria-hidden="true">
+        <mat-icon>{{ category.icon }}</mat-icon>
+      </div>
+      <div class="settings-hero__copy">
+        <nav class="settings-hero__breadcrumb" aria-label="Breadcrumb">
+          <a routerLink="/settings/General">Settings</a>
+          <mat-icon aria-hidden="true">chevron_right</mat-icon>
+          <span>{{ category.label }}</span>
+        </nav>
+        <div class="settings-hero__title-row">
+          <h1>{{ category.label }}</h1>
+          <span
+            *ngIf="!loading && category.isImplemented && schema.length"
+            class="settings-hero__status"
+            [class.is-dirty]="!formStatus.pristine">
+            <span class="settings-hero__status-dot" aria-hidden="true"></span>
+            {{ formStatus.pristine ? 'Synced' : 'Unsaved changes' }}
+          </span>
+        </div>
+        <p *ngIf="category.description">{{ category.description }}</p>
+      </div>
+    </div>
+
     <div class="settings-header-actions" *ngIf="!loading && category.isImplemented && schema.length">
       <ui-button
         variant="primary"
@@ -15,34 +35,50 @@
         Save Changes
       </ui-button>
     </div>
-  </ui-page-header>
+  </header>
 
   <div *ngIf="loading" class="settings-page__loading" aria-busy="true" aria-label="Loading settings">
     <span class="stb-shimmer-block settings-page-skeleton__section" *ngFor="let i of [1, 2, 3]"></span>
   </div>
 
   <div class="settings-page__banner settings-page__banner--info" *ngIf="!loading && category?.id === 'Security'" role="status">
-    <mat-icon aria-hidden="true">security</mat-icon>
-    <span>
+    <span class="settings-page__banner-icon" aria-hidden="true">
+      <mat-icon>security</mat-icon>
+    </span>
+    <span class="settings-page__banner-text">
       Password, session, lockout, IP, and compliance policies live in
       <a routerLink="/platform/security-center">Security Center</a>.
-      This page only covers API token lifetimes.
+      This page covers API token lifetimes.
     </span>
   </div>
 
   <div class="settings-page__banner settings-page__banner--info" *ngIf="!loading && category?.id === 'Audit'" role="status">
-    <mat-icon aria-hidden="true">history</mat-icon>
-    <span>
+    <span class="settings-page__banner-icon" aria-hidden="true">
+      <mat-icon>history</mat-icon>
+    </span>
+    <span class="settings-page__banner-text">
       Audit write level and retention are managed in
       <a routerLink="/platform/security-center">Security Center</a>.
-      Browse events in
+      Browse live audit events in
       <a routerLink="/platform/audit-center">Audit Center</a>.
     </span>
   </div>
 
+  <div class="settings-page__banner settings-page__banner--info" *ngIf="!loading && category?.id === 'Notifications'" role="status">
+    <span class="settings-page__banner-icon" aria-hidden="true">
+      <mat-icon>sms</mat-icon>
+    </span>
+    <span class="settings-page__banner-text">
+      Looking for GPS Tracker SIM SMS alerts, auto-call escalation rules, or live test messaging? Open
+      <a routerLink="/settings/AlertManagement">Alert &amp; Notification Management</a>.
+    </span>
+  </div>
+
   <div class="settings-page__banner settings-page__banner--error" *ngIf="!loading && loadError" role="alert">
-    <mat-icon aria-hidden="true">error_outline</mat-icon>
-    <span>{{ loadError }}</span>
+    <span class="settings-page__banner-icon" aria-hidden="true">
+      <mat-icon>error_outline</mat-icon>
+    </span>
+    <span class="settings-page__banner-text">{{ loadError }}</span>
   </div>
 
   <ng-container *ngIf="!loading && category">
@@ -56,13 +92,17 @@
 
     <ng-template #noForm>
       <div class="settings-page__placeholder" *ngIf="!category.isImplemented; else emptySchema">
-        <mat-icon>{{ category.icon }}</mat-icon>
+        <div class="settings-page__placeholder-icon">
+          <mat-icon>{{ category.icon }}</mat-icon>
+        </div>
         <h3>{{ category.label }} settings are coming soon</h3>
         <p>This section is part of the roadmap and will be configurable here shortly.</p>
       </div>
       <ng-template #emptySchema>
         <div class="settings-page__placeholder">
-          <mat-icon>tune</mat-icon>
+          <div class="settings-page__placeholder-icon">
+            <mat-icon>tune</mat-icon>
+          </div>
           <h3>No fields configured for {{ category.label }}</h3>
           <p>The category is available, but no editable settings were found for this page.</p>
         </div>
@@ -71,7 +111,9 @@
   </ng-container>
 
   <div class="settings-page__placeholder" *ngIf="!loading && !category">
-    <mat-icon>search_off</mat-icon>
+    <div class="settings-page__placeholder-icon">
+      <mat-icon>search_off</mat-icon>
+    </div>
     <h3>Settings category not found</h3>
     <p>Pick a category from the left navigation to continue.</p>
   </div>

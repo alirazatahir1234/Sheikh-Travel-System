@@ -264,6 +264,7 @@ public sealed class AiAssistantGateway(
         var grounded = result.Summary;
         var usedLlm = false;
         var mode = "tools";
+        AiTokenUsageDto? tokenUsage = null;
 
         // Re-assemble with live tool data separated from conversation memory.
         var assembled = await contextBuilder.BuildAsync(
@@ -324,6 +325,20 @@ public sealed class AiAssistantGateway(
                     grounded = llm.Content.Trim();
                     usedLlm = true;
                     mode = "tools+llm";
+                    var totalTokens = llm.PromptTokens + llm.CompletionTokens;
+                    tokenUsage = new AiTokenUsageDto(llm.PromptTokens, llm.CompletionTokens, totalTokens);
+                    if (totalTokens > 0)
+                    {
+                        try
+                        {
+                            await aiManagement.RecordUsageAsync(
+                                tenantId, "assistant", llm.Provider, totalTokens, costUsd: 0, cancellationToken);
+                        }
+                        catch
+                        {
+                            // non-blocking
+                        }
+                    }
                 }
             }
             catch (Exception ex)
@@ -356,7 +371,8 @@ public sealed class AiAssistantGateway(
                 Array.Empty<string>(),
                 usedLlm,
                 mode,
-                SessionId: sessionId),
+                SessionId: sessionId,
+                TokenUsage: tokenUsage ?? new AiTokenUsageDto(0, 0, 0)),
             cancellationToken,
             ensured.Notice);
     }
@@ -498,7 +514,8 @@ public sealed class AiAssistantGateway(
                 Warnings: Array.Empty<string>(),
                 UsedLlm: true,
                 Mode: loopResult.Mode,
-                SessionId: sessionId);
+                SessionId: sessionId,
+                TokenUsage: new AiTokenUsageDto(loopResult.PromptTokens, loopResult.CompletionTokens, loopResult.Tokens));
         }
         catch (Exception ex)
         {

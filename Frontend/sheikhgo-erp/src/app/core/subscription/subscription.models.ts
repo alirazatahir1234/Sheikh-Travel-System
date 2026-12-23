@@ -99,6 +99,12 @@ export interface SubscriptionKpis {
   overLimit: number;
   lastLifecycleRunUtc?: string | null;
   lifecycleRunOverdue: boolean;
+  /** Annual recurring revenue: the yearly value of the subscriptions counted in MRR (SG-47). */
+  arr?: CurrencyAmount[];
+  /** Completed payments received this calendar month, Pakistan time. */
+  collectedThisMonth?: CurrencyAmount[];
+  /** Completed payments received, all time. */
+  collectedAllTime?: CurrencyAmount[];
 }
 
 export interface NeedsActionItem {
@@ -154,7 +160,14 @@ export interface SubscriptionDates {
   nextInvoicePeriodEnd?: string | null;
   graceExtendedUntil?: string | null;
   statusSince: string;
+  /** When the service paid for ends: the trial end in a trial, otherwise the end of the current period. */
+  expiresOn?: string | null;
+  /** First day of the next period when the subscription renews by itself; null when it will not. */
+  renewsOn?: string | null;
 }
+
+/** Where a company stands with its invoices (SG-47). */
+export type SubscriptionPaymentStatus = 'Paid' | 'NothingDue' | 'Due' | 'PartiallyPaid' | 'Overdue';
 
 export interface SubscriptionBalance {
   outstanding: number;
@@ -168,6 +181,9 @@ export interface SubscriptionBalance {
   lastPaymentReference?: string | null;
   remindersSent: number;
   lastReminderAtUtc?: string | null;
+  paymentStatus?: SubscriptionPaymentStatus;
+  /** Completed payments received from this company, all time, in its billing currency. */
+  paidToDate?: number;
 }
 
 export interface TenantExperience {
@@ -422,6 +438,10 @@ export interface PlanVersion {
   pricingModel: PricingModel;
   currencyCode: string;
   unitPriceMonthly: number;
+  /** Exact price of a whole year per vehicle, or per company on a flat plan (SG-47). Null = monthly × 12 less the yearly discount. */
+  priceYearly?: number | null;
+  /** What one year costs per unit, whichever way it is priced (sent by the API). */
+  yearlyUnitPrice?: number;
   quarterlyDiscountPct: number;
   yearlyDiscountPct: number;
   offerMonthly: boolean;
@@ -452,7 +472,7 @@ export interface PlanVersion {
 
 /** What `PUT /platform/plans/versions/{id}` accepts: the editable part of a draft. */
 export type PlanVersionDraft = Pick<PlanVersion,
-  'pricingModel' | 'currencyCode' | 'unitPriceMonthly' | 'quarterlyDiscountPct' | 'yearlyDiscountPct'
+  'pricingModel' | 'currencyCode' | 'unitPriceMonthly' | 'priceYearly' | 'quarterlyDiscountPct' | 'yearlyDiscountPct'
   | 'offerMonthly' | 'offerQuarterly' | 'offerYearly' | 'minUnits' | 'setupFee' | 'trialDays'
   | 'invoiceLeadDays' | 'paymentTermsDays' | 'graceDays' | 'restrictDays' | 'suspendedIngestDays'
   | 'retentionDays' | 'reminderDays' | 'planGroup' | 'allowSelfUpgrade' | 'allowSelfDowngrade'

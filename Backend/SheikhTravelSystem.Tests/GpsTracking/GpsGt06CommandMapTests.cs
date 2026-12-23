@@ -20,6 +20,7 @@ public class GpsGt06CommandMapTests
     [InlineData("apn", "APN#", "custom", null)]
     [InlineData("gprsset", "GPRSSET#", "custom", null)]
     [InlineData("server", "GPRSSET#", "custom", null)]
+    [InlineData("heartbeat", "TIMER,10,1800#", "custom", null)]
     public void TryMap_ReturnsModelAwarePayloads(string key, string payload, string traccarType, string? catalog)
     {
         var mapped = GpsGt06CommandMap.TryMap(key, catalog);

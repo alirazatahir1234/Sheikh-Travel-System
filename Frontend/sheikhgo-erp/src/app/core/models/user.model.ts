@@ -206,8 +206,13 @@ export interface UpdateUserStatusRequest {
   status?: string | null;
 }
 
+export interface ResetPasswordRequest {
+  newPassword?: string | null;
+}
+
 export interface ResetPasswordResponse {
   temporaryPassword: string;
+  generated?: boolean;
 }
 
 export interface CompanyUserSummary {

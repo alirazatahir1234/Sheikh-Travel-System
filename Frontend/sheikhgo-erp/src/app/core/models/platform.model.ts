@@ -1,3 +1,6 @@
+import { STATUS_TOKENS, StatusToken, isSubscriptionStatus } from '../subscription/subscription.util';
+import { currencyLabel } from '../utils/currency-label';
+
 export type SwitchableTenantStatus = 'Active' | 'Suspended' | 'Expired' | 'Deactivated';
 
 export interface Tenant {
@@ -37,7 +40,26 @@ export interface SwitchableTenant {
   subscriptionStatus?: string | null;
 }
 
-export type TenantHealthStatus = 'Healthy' | 'Trial Ending' | 'Expired' | 'Suspended';
+/** SheikhGo's own company (the platform operator). It can never be switched off. */
+export const PLATFORM_TENANT_ID = 1;
+
+/**
+ * What the Health column shows: "Switched off" when SheikhGo staff switched the company off,
+ * otherwise the subscription status in the same words and colours as the Subscriptions pages
+ * ("Healthy" for Active). Never derived from the legacy subscription end date.
+ */
+export type TenantHealth = StatusToken;
+
+/** How SheikhGo staff reset a company administrator's password. */
+export type TenantAdminPasswordResetMode = 'Link' | 'TemporaryPassword' | 'CustomPassword';
+
+export interface TenantAdminPasswordResetResult {
+  mode: TenantAdminPasswordResetMode;
+  adminEmail: string;
+  emailSent: boolean;
+  /** Only for TemporaryPassword; shown once and never stored. */
+  temporaryPassword?: string | null;
+}
 
 export interface TenantAdminInfo {
   id: number;
@@ -67,6 +89,13 @@ export interface TenantDetail extends Omit<Tenant, 'moduleCodes'> {
   currencyCode?: string | null;
   timeZone?: string | null;
   adminInfo?: TenantAdminInfo | null;
+  /** The company record: only platform staff receive these. */
+  legalName?: string | null;
+  tradeLicenseNumber?: string | null;
+  /** The company's own "Phone" setting (Settings → General), which its administrators can also change. */
+  companyPhone?: string | null;
+  /** Notes of platform staff. Never shown to the company. */
+  internalNotes?: string | null;
   /** Company aliases (optional; API may omit — id/name remain canonical). */
   companyId?: number;
   companyName?: string;
@@ -105,10 +134,37 @@ export interface CompanyHierarchyCounts {
   featureCount: number;
 }
 
+/** The company record (PUT /tenants/{id}/company-record). An empty value clears the field. */
+export interface UpdateTenantCompanyRecordPayload {
+  legalName: string | null;
+  tradeLicenseNumber: string | null;
+  companyPhone: string | null;
+  internalNotes: string | null;
+}
+
+export interface TenantSlugAvailability {
+  slug: string;
+  available: boolean;
+}
+
+/**
+ * The rule of the company's own Settings → General "Phone" field. A number saved in another shape
+ * would make that page refuse to save, so the platform forms hold to the same rule.
+ */
+export const COMPANY_PHONE_PATTERN = /^\d{7,20}$/;
+
+/** Empty is allowed; spaces around the number are ignored, as they are trimmed before saving. */
+export function isValidCompanyPhone(value: unknown): boolean {
+  const phone = String(value ?? '').trim();
+  return !phone || COMPANY_PHONE_PATTERN.test(phone);
+}
+export const COMPANY_LEGAL_NAME_MAX = 200;
+export const COMPANY_TRADE_LICENSE_MAX = 100;
+export const COMPANY_INTERNAL_NOTES_MAX = 2000;
+
 export interface UpdateTenantPayload {
   name: string;
   subscriptionPlan?: string | null;
-  isActive: boolean;
   moduleCodes?: string[];
   maxUsers?: number | null;
   maxVehicles?: number | null;
@@ -130,7 +186,6 @@ export interface TenantManagementStats {
   activeUsers: number;
   activeVehicles: number;
   expiringPlans: number;
-  monthlyRevenue: number;
   tenantsAddedThisMonth: number;
 }
 
@@ -195,6 +250,14 @@ export const DEFAULT_ALERT_MODULE_CODES = [
 /** Premium opt-in alert modules — never in plan defaults. */
 export const PREMIUM_ALERT_MODULE_CODES = ['ALERT_GPS_LOST', 'ALERT_LOW_FUEL'] as const;
 
+/** The module that switches fleet alerts on; every alert type (ALERT_*) depends on it. */
+export const ALERTS_MODULE_CODE = 'ALERTS';
+
+/** An alert type under the Fleet Alerts module, e.g. ALERT_SOS. */
+export function isAlertTypeModule(code: string | null | undefined): boolean {
+  return (code || '').toUpperCase().startsWith('ALERT_');
+}
+
 /** Modules always included (GPS is core; FLEET + DASHBOARD are its dependencies). */
 export const ALWAYS_ON_MODULE_CODES = ['GPS', 'FLEET', 'DASHBOARD'] as const;
 
@@ -203,7 +266,8 @@ export const TENANT_PLAN_TIERS = ['Enterprise', 'Pro', 'Starter'] as const;
 export type BillingCycle = 'Monthly' | 'Yearly';
 /** Platform admins may set Monthly or Yearly; default for new provisions is Monthly. */
 export const BILLING_CYCLES: readonly BillingCycle[] = ['Monthly', 'Yearly'];
-export const DEFAULT_BILLING_CYCLE: BillingCycle = 'Monthly';
+/** New companies are billed once a year (SG-47); Monthly when the plan offers no yearly cycle. */
+export const DEFAULT_BILLING_CYCLE: BillingCycle = 'Yearly';
 
 export function billingCycleMonths(cycle: string | null | undefined): number {
   return (cycle ?? '').trim().toLowerCase() === 'yearly' ? 12 : 1;
@@ -225,6 +289,8 @@ export function subscriptionPeriodEnd(startIso: string | null | undefined, cycle
   const target = new Date(y, m + billingCycleMonths(cycle), 1);
   const lastDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
   target.setDate(Math.min(d, lastDay));
+  // The last day of the period, both ends included, as the API counts it: 12 Nov yearly ends 11 Nov.
+  target.setDate(target.getDate() - 1);
   return toIsoDate(target);
 }
 
@@ -339,7 +405,7 @@ export const STORAGE_MODELS = [
   { value: 'DedicatedDatabase', label: 'Dedicated Database' }
 ] as const;
 
-export const GPS_PROVIDERS = ['Teltonika', 'Queclink', 'Concox', 'Ruptela', 'Other'] as const;
+export const GPS_PROVIDERS = ['Teltonika', 'Queclink', 'Concox', 'Jimi IoT', 'Ruptela', 'Other'] as const;
 
 export const MODULE_ICONS: Record<string, string> = {
   DASHBOARD: 'dashboard',
@@ -372,13 +438,28 @@ export const MODULE_ICONS: Record<string, string> = {
   ALERT_FUEL_FRAUD: 'gpp_bad'
 };
 
+/** `POST /tenants/provision`: the new company and what happened to the administrator's invitation. */
+export interface ProvisionTenantResult {
+  tenantId: number;
+  /** Failed: the company exists, but the email did not go out and the administrator has no way in yet. */
+  adminInvitation: 'Sent' | 'Failed' | 'NotRequested';
+}
+
 export interface ProvisionTenantRequest {
   name: string;
   slug: string;
   adminEmail: string;
-  adminPassword: string;
+  /** Typed by the operator. Left out when the administrator is invited by email. */
+  adminPassword?: string;
+  /** Email the administrator a link to set their own password instead. */
+  sendAdminInvitation?: boolean;
   adminFullName: string;
   code?: string;
+  legalName?: string;
+  tradeLicenseNumber?: string;
+  companyPhone?: string;
+  /** Notes of platform staff. Never shown to the company. */
+  internalNotes?: string;
   tenantType?: string;
   industryType?: string;
   storageModel?: string;
@@ -462,19 +543,21 @@ export function tenantUsagePercent(tenant: Tenant): number {
   return Math.min(100, Math.round(((tenant.activeUserCount ?? 0) / max) * 100));
 }
 
-export function tenantHealthStatus(tenant: Tenant): TenantHealthStatus {
-  if (!tenant.isActive) return 'Suspended';
-  if (tenant.subscriptionEndDate) {
-    const end = new Date(tenant.subscriptionEndDate);
-    const now = new Date();
-    if (end < now) return 'Expired';
-    const days = (end.getTime() - now.getTime()) / (1000 * 60 * 60 * 24);
-    if (days <= 30) return 'Trial Ending';
-  }
-  const status = (tenant.subscriptionStatus ?? '').toLowerCase();
-  if (status.includes('expired')) return 'Expired';
-  if (status.includes('trial')) return 'Trial Ending';
-  return 'Healthy';
+const SWITCHED_OFF: TenantHealth = { label: 'Switched off', text: '#991B1B', background: '#FEE2E2', dot: '#B91C1C' };
+const NO_SUBSCRIPTION: TenantHealth = { label: 'No subscription', text: '#475569', background: '#F8FAFC', dot: '#94A3B8' };
+
+export function tenantHealth(tenant: Pick<Tenant, 'isActive' | 'subscriptionStatus'>): TenantHealth {
+  if (!tenant.isActive) return SWITCHED_OFF;
+  const status = tenant.subscriptionStatus?.trim();
+  if (!status) return NO_SUBSCRIPTION;
+  if (!isSubscriptionStatus(status)) return { ...NO_SUBSCRIPTION, label: status };
+  const token = STATUS_TOKENS[status];
+  return status === 'Active' ? { ...token, label: 'Healthy' } : token;
+}
+
+/** The Health label alone (CSV export, search). */
+export function tenantHealthStatus(tenant: Pick<Tenant, 'isActive' | 'subscriptionStatus'>): string {
+  return tenantHealth(tenant).label;
 }
 
 export function formatModuleBadge(code: string): string {
@@ -867,15 +950,18 @@ export const BRANCH_TIMEZONES = [
 ] as const;
 
 export const DEFAULT_CURRENCY = 'PKR';
+/** Default country of a new company; keep it the country whose currency is DEFAULT_CURRENCY. */
+export const DEFAULT_COUNTRY = 'Pakistan';
 
 export const BRANCH_CURRENCIES = ['PKR', 'AED', 'SAR', 'QAR', 'OMR', 'BHD', 'KWD', 'USD'] as const;
 
 export function formatCurrency(amount?: number | null, currency = DEFAULT_CURRENCY): string {
   const value = Number(amount ?? 0);
-  if (!Number.isFinite(value)) return `${currency} 0`;
-  if (value >= 1_000_000) return `${currency} ${(value / 1_000_000).toFixed(1)}M`;
-  if (value >= 1000) return `${currency} ${Math.round(value / 1000)}k`;
-  return `${currency} ${value.toLocaleString('en-PK')}`;
+  const label = currencyLabel(currency);
+  if (!Number.isFinite(value)) return `${label} 0`;
+  if (value >= 1_000_000) return `${label} ${(value / 1_000_000).toFixed(1)}M`;
+  if (value >= 1000) return `${label} ${Math.round(value / 1000)}k`;
+  return `${label} ${value.toLocaleString('en-PK')}`;
 }
 
 /** Normalizes API stats from current or legacy management-stats payloads. */
@@ -891,7 +977,6 @@ export function normalizeTenantManagementStats(raw: Record<string, unknown> | nu
       activeUsers: n('activeUsers'),
       activeVehicles: n('activeVehicles'),
       expiringPlans: n('expiringPlans'),
-      monthlyRevenue: n('monthlyRevenue'),
       tenantsAddedThisMonth: n('tenantsAddedThisMonth')
     };
   }
@@ -901,7 +986,6 @@ export function normalizeTenantManagementStats(raw: Record<string, unknown> | nu
     activeUsers: 0,
     activeVehicles: 0,
     expiringPlans: 0,
-    monthlyRevenue: 0,
     tenantsAddedThisMonth: n('tenantsAddedThisMonth')
   };
 }

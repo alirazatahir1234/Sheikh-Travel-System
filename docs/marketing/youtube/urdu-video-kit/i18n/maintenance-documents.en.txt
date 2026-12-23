@@ -1,0 +1,154 @@
+@0
+Service on Time, Documents in Order | Maintenance & Document Tracker — SheikhGo Nexus
+@1
+When a vehicle breaks down on the road, the delivery is late, the client is upset and the repair bill comes on top — and the cause is often a service that was not done on time.
+
+In this video, see how SheikhGo Nexus moves vehicle care from memory to a system:
+• Predictive maintenance — advance notice of oil, tyre and engine service from odometer readings and service history
+• Schedule the service from the same board — the vehicle is already selected
+• A reminder for the driver in the mobile app
+• Service records — work done, date, workshop and cost
+• Notice before insurance, registration and fitness certificates expire
+
+SheikhGo Nexus is a fleet management and GPS tracking platform. This English walkthrough covers predictive maintenance from odometer and service history, scheduling a service straight from the predictive board, driver reminders on mobile, service records with cost, and the insurance / registration / fitness document expiry tracker.
+@2
+Broken down on the road — why?
+@3
+It is night.
+@4
+Your vehicle is on the highway, loaded with goods.
+@5
+And suddenly, it breaks down on the road.
+@6
+The delivery is late, the client is upset, and the repair bill comes on top.
+@7
+Yet the cause is often something small. An oil change that was missed, or a service that was skipped.
+@8
+<div class="ur x1 sh">Late at night…</div>
+@9
+<div class="ur x2 sh">Loaded with goods,<br>on the <span class="g">highway</span></div>
+@10
+<div class="ur x2 sh">And suddenly…<br><span class="rd">a breakdown</span></div>
+@11
+<div class="ur x2 sh">Late delivery, unhappy client<br><span class="amb">and a repair bill</span></div>
+@12
+<div class="ur x2 sh">The cause is often small…<br><span class="rd">a missed service</span></div>
+@13
+Introducing SheikhGo Nexus.
+@14
+A complete platform for fleet management and GPS tracking.
+@15
+One that keeps track of every vehicle's service and documents, well before anything is due.
+@16
+The complete fleet management and GPS tracking platform
+@17
+Service on time, documents in order
+@18
+Predictive maintenance
+@19
+First, predictive maintenance. That means knowing before something fails.
+@20
+The system looks at each vehicle's odometer reading and its past service records.
+@21
+And it tells you when the oil, tyre and engine services are coming up.
+@22
+Any vehicle whose service is due soon, or already overdue, stands out clearly on the board.
+@23
+Know before it breaks
+@24
+Odometer and service history
+@25
+Oil, tyres and engine
+@26
+What is due shows up first
+@27
+Schedule service & driver reminder
+@28
+Now the admin can schedule the service from the same board.
+@29
+The vehicle is already selected. Just enter the date, the estimated cost and the workshop.
+@30
+And the driver who has that vehicle gets a reminder in the mobile app.
+@31
+So a service is never left to someone's memory.
+@32
+The driver knows too
+@33
+Service records
+@34
+Once the service is complete, its record is saved in the system.
+@35
+What work was done, when, at which workshop, and how much it cost.
+@36
+And the next service date is recorded along with it.
+@37
+A record of every service
+@38
+What was done
+@39
+When it was done
+@40
+Which workshop
+@41
+What it cost
+@42
+Document tracker
+@43
+Now, let's talk about documents.
+@44
+Insurance, registration and the fitness certificate. Every vehicle's documents, in one place.
+@45
+The system checks their dates every day.
+@46
+And before expiry, it notifies both the fleet admin and the driver.
+@47
+No last-minute rush. No vehicle on the road with expired documents.
+@48
+Documents, ahead of time
+@49
+Insurance, registration, fitness
+@50
+Automatic daily check
+@51
+Admin and driver notified
+@52
+Why SheikhGo Nexus
+@53
+From advance notice to service scheduling and document reminders,
+@54
+SheikhGo Nexus moves your vehicle care from memory to a system.
+@55
+Whether it is school transport, logistics, or rent-a-car,
+@56
+your business only runs when your vehicles stay on the road.
+@57
+Advance notice of service
+@58
+Schedule from the same board
+@59
+Reminders for the driver
+@60
+Work and cost on record
+@61
+Notice before expiry
+@62
+@63
+@64
+@65
+When vehicles stay on the road, <span class="g">business keeps moving</span>
+@66
+Book a demo
+@67
+Service on time. Documents in order. Worry-free trips.
+@68
+Book your demo today.
+@69
+Visit sheikhgo.com.
+@70
+SheikhGo Technologies. Smarter fleet, stronger business.
+@71
+Service on time
+@72
+Documents in order
+@73
+Worry-free trips

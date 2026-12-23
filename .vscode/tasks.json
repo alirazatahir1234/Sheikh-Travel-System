@@ -23,6 +23,7 @@
         "type": "process",
         "args": [
             "build",
+            "${workspaceFolder}/Backend/SheikhTravelSystem.Tests/SheikhTravelSystem.Tests.csproj",
             "/property:GenerateFullPaths=true",
             "/consoleloggerparameters:NoSummary;ForceNoAlign"
         ],
@@ -34,6 +35,7 @@
         "type": "process",
         "args": [
             "publish",
+            "${workspaceFolder}/Backend/SheikhTravelSystem.Tests/SheikhTravelSystem.Tests.csproj",
             "/property:GenerateFullPaths=true",
             "/consoleloggerparameters:NoSummary;ForceNoAlign"
         ],
@@ -45,7 +47,9 @@
         "type": "process",
         "args": [
             "watch",
-            "run"
+            "run",
+            "--project",
+            "${workspaceFolder}/Backend/SheikhTravelSystem.Tests/SheikhTravelSystem.Tests.csproj"
         ],
         "problemMatcher": "$msCompile"
     },

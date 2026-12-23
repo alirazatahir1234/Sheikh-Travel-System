@@ -1,0 +1,149 @@
+@0
+Know the Moment Something Happens | GPS Alerts & Driver SOS — SheikhGo Nexus
+@1
+It is two in the morning, you are asleep, and your vehicle is on a road outside the city. If something happens right now, when will you find out — in the morning, or that very moment?
+
+In this video, see how GPS alerts and driver SOS work in SheikhGo Nexus:
+• An alert when a vehicle goes over the speed limit
+• An alert when a vehicle leaves or enters a zone (geofence)
+• Alerts for tracker power cut, device offline, ignition, battery and fuel-station stops
+• Alerts on the mobile app, dashboard, email or SMS
+• Alert rules and notification channels set the way you want
+• One button in the driver app — SOS: admins and fleet managers are notified instantly, with live location, speed and the recent route
+• The nearest verified team is assigned automatically, with towing, tyre and medical partners alongside
+
+SheikhGo Nexus is a fleet management and GPS tracking platform. This English walkthrough covers real-time GPS alerts (speeding, geofence exit, tracker power cut, device offline, ignition, low battery, fuel station stop), the alert centre, alert rules and notification preferences, and one-tap driver SOS with auto-dispatch to the nearest verified team.
+@2
+If something happens, when will you know?
+@3
+It is two in the morning. You are asleep.
+@4
+And your vehicle is outside the city, on a deserted road.
+@5
+If something happens right now, when will you find out?
+@6
+In the morning? Or that very moment?
+@7
+<div class="ur x2 sh"><span class="g">Two</span> in the morning…</div>
+@8
+<div class="ur x2 sh">Your vehicle, outside the city<br><span class="amb">on a deserted road</span></div>
+@9
+<div class="ur x2 sh">If something happens,<br><span class="amb">when will you know?</span></div>
+@10
+<div class="ur x2 sh">In the morning?<br>Or <span class="g">that very moment?</span></div>
+@11
+Introducing SheikhGo Nexus.
+@12
+A complete platform for fleet management and GPS tracking.
+@13
+One that watches over your vehicles around the clock.
+@14
+The complete fleet management and GPS tracking platform
+@15
+Instant notice of every important event
+@16
+GPS alerts — speed, zones and device
+@17
+If a vehicle exceeds the speed limit: an alert.
+@18
+If a vehicle leaves its zone: an alert.
+@19
+If the tracker's power is cut, or the device goes offline: an alert as well.
+@20
+From ignition and battery to stops at a fuel station, every important event is in front of you.
+@21
+Instant notice of every event
+@22
+Alert centre — app, dashboard, email, SMS
+@23
+Every alert reaches you right away.
+@24
+On the mobile app, the dashboard, email, or SMS.
+@25
+Each alert shows the vehicle, the driver and the time.
+@26
+You review the alert, acknowledge it, and close it once the issue is resolved.
+@27
+Every alert, straight to you
+@28
+Mobile app
+@29
+Dashboard
+@30
+Email
+@31
+SMS
+@32
+Alert rules — set your way
+@33
+You set the alert rules yourself.
+@34
+What the speed limit should be, for which vehicle.
+@35
+Which zone should notify you on entry or exit.
+@36
+And which alert arrives through which channel. That is your choice too.
+@37
+Rules, set your way
+@38
+Speed limit
+@39
+Zone entry and exit
+@40
+Notification channel
+@41
+Driver SOS — one button, instant help
+@42
+And what if the driver is the one in trouble?
+@43
+In the driver app, there is one button. SOS.
+@44
+The moment it is pressed, admins and fleet managers are notified instantly.
+@45
+Along with the vehicle's live location, speed and recent route.
+@46
+The system assigns the nearest verified team automatically, or suggests the fastest responder.
+@47
+Towing, tyre and medical partners can also be added, area by area.
+@48
+One button, instant help
+@49
+Why SheikhGo Nexus
+@50
+From speed, zone, power and battery alerts all the way to SOS,
+@51
+SheikhGo Nexus watches over your vehicles around the clock.
+@52
+So a small problem comes to your attention before it turns into a big loss.
+@53
+Because timely information means timely decisions.
+@54
+Speed limits
+@55
+Zone entry and exit
+@56
+Power and battery
+@57
+Rules, set your way
+@58
+One button, instant help
+@59
+@60
+@61
+Timely information means <span class="g">timely decisions</span>
+@62
+Book a demo
+@63
+Instant alerts. Safer trips. Full control.
+@64
+Book your demo today.
+@65
+Visit sheikhgo.com.
+@66
+SheikhGo Technologies. Smarter fleet, stronger business.
+@67
+Instant alerts
+@68
+Safer trips
+@69
+Full control

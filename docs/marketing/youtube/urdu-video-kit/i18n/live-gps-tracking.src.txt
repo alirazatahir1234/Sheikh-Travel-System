@@ -1,0 +1,165 @@
+@0 str | top title  (title=اس وقت آپ کی ہر گاڑی کہاں ہے؟ | Live GPS Tracking, Geofencing & Trip History — SheikhGo Nexus (Urdu))
+اس وقت آپ کی ہر گاڑی کہاں ہے؟ | Live GPS Tracking, Geofencing & Trip History — SheikhGo Nexus (Urdu)
+@1 tpl | top desc  (title=اس وقت آپ کی ہر گاڑی کہاں ہے؟ | Live GPS Tracking, Geofencing & Trip History — SheikhGo Nexus (Urdu))
+آپ کی کمپنی کے پاس کئی گاڑیاں ہیں — مختلف مقامات، مختلف ڈرائیور، کئی راستے۔ کیا آپ کو معلوم ہے کہ اس وقت آپ کی ہر گاڑی کہاں ہے؟
+
+اس ویڈیو میں SheikhGo Nexus کی GPS ٹریکنگ خصوصیات دیکھیے:
+• لائیو GPS ٹریکنگ — گاڑی منتخب کیجیے اور اس کی تازہ ترین رپورٹ شدہ لوکیشن، ڈیوائس اسٹیٹس اور ٹریکنگ تفصیلات دیکھیے
+• پورا فلیٹ ایک ہی ڈیش بورڈ پر
+• جیو فینسنگ — نقشے پر حدود بنائیے اور گاڑی کے داخل ہونے اور نکلنے کے واقعات دیکھیے
+• ٹرپ ہسٹری اور روٹ پلے بیک — ہر سفر دوبارہ دیکھیے
+• ٹرانسپورٹ، لاجسٹکس، رینٹل اور کئی گاڑیاں سنبھالنے والے اداروں کے لیے
+
+SheikhGo Nexus is a fleet management and GPS tracking platform. This Urdu product demonstration covers live GPS tracking on one centralized dashboard, geofencing with entry and exit events, and trip history with route playback.
+@2 str | hook chapter  (title=THE HOOK)
+اس وقت آپ کی ہر گاڑی کہاں ہے؟
+@3 str | hook line0
+ذرا تصور کیجیے۔
+@4 str | hook line1
+آپ کی کمپنی کے پاس، کئی گاڑیاں ہیں۔
+@5 str | hook line2
+مختلف مقامات، مختلف ڈرائیور، اور کئی راستے۔
+@6 str | hook line3
+لیکن کیا آپ کو معلوم ہے، کہ اس وقت، آپ کی ہر گاڑی کہاں ہے؟
+@7 str | hook line4
+کیا آپ ان کی نقل و حرکت، راستوں، اور سرگرمیوں پر نظر رکھ سکتے ہیں؟
+@8 str | hook overlay
+ذرا تصور کیجیے…
+@9 str | hook overlay
+آپ کی کمپنی،<br><span class="g">کئی گاڑیاں</span>
+@10 str | hook overlay
+مختلف مقامات<br><span class="g">کئی راستے</span>
+@11 str | hook overlay
+اس وقت، ہر گاڑی<br><span class="amb">کہاں ہے؟</span>
+@12 str | hook overlay
+نقل و حرکت پر<br><span class="amb">نظر ہے؟</span>
+@13 str | reveal line0
+پیش ہے، شیخ گو نیکسس۔
+@14 str | reveal line1
+آپ کا ذہین فلیٹ مینجمنٹ، اور جی پی ایس ٹریکنگ پلیٹ فارم۔
+@15 str | reveal line2
+اسمارٹر فلیٹ۔ اسٹرونگر بزنس۔
+@16 str | reveal ur  (topicEn=Live GPS Tracking)
+ذہین فلیٹ مینجمنٹ اور جی پی ایس ٹریکنگ پلیٹ فارم
+@17 str | reveal topicUr  (topicEn=Live GPS Tracking)
+اسمارٹر فلیٹ · اسٹرونگر بزنس
+@18 str | platform chapter  (title=INTRODUCING THE PLATFORM)
+One platform — ایک ہی پلیٹ فارم
+@19 str | platform line0
+شیخ گو نیکسس، ایک مرکزی فلیٹ مینجمنٹ سلوشن ہے،
+@20 str | platform line1
+جو آپ کے فلیٹ آپریشنز کو، ایک ہی پلیٹ فارم پر جوڑ دیتا ہے۔
+@21 str | platform line2
+گاڑیوں کے انتظام سے لے کر، ڈرائیور آپریشنز تک،
+@22 str | platform line3
+اور جی پی ایس ٹریکنگ سے لے کر، فلیٹ اینالیٹکس تک۔
+@23 str | platform line4
+سب کچھ اس لیے بنایا گیا ہے، کہ آپ کے کاروبار کو، بہتر نگرانی اور کنٹرول ملے۔
+@24 str | platform line5
+آئیے، اس کی جی پی ایس ٹریکنگ کی خصوصیات دیکھتے ہیں۔
+@25 str | platform ur  (kicker=One platform)
+پورا فلیٹ، ایک جگہ
+@26 str | platform ur  (icon=truck)
+گاڑیوں کا انتظام
+@27 str | platform ur  (icon=user)
+ڈرائیور آپریشنز
+@28 str | platform ur  (icon=pin)
+جی پی ایس ٹریکنگ
+@29 str | platform ur  (icon=bars)
+فلیٹ اینالیٹکس
+@30 str | live chapter  (title=LIVE GPS TRACKING)
+Live GPS tracking — لائیو ٹریکنگ
+@31 str | live line0
+سب سے پہلے، لائیو جی پی ایس ٹریکنگ کو دیکھتے ہیں۔
+@32 str | live line1
+یہاں فلیٹ مینیجرز، اپنی رجسٹرڈ گاڑیوں کی لوکیشن دیکھ سکتے ہیں۔
+@33 str | live line2
+بس اپنی گاڑی منتخب کیجیے۔
+@34 str | live line3
+اور سسٹم، دستیاب ٹریکنگ معلومات، آپ کے سامنے رکھ دیتا ہے۔
+@35 str | live line4
+آپ گاڑی کی تازہ ترین رپورٹ شدہ لوکیشن، ڈیوائس کا اسٹیٹس، اور دستیاب ٹریکنگ تفصیلات دیکھ سکتے ہیں۔
+@36 str | live line5
+آپ کی گاڑیاں شہر کے اندر چل رہی ہوں، یا مختلف راستوں پر سفر میں ہوں،
+@37 str | live line6
+شیخ گو نیکسس، پورے فلیٹ کی نگرانی، ایک ہی مرکزی ڈیش بورڈ پر لے آتا ہے۔
+@38 str | live line7
+الگ الگ ٹریکنگ ایپس کے درمیان، بار بار جانے کی ضرورت نہیں۔
+@39 seg | live overlay html: >
+ہر گاڑی، نقشے پر
+@40 str | geofence chapter  (title=SMART GEOFENCING)
+Geofencing — جیو فینسنگ
+@41 str | geofence line0
+اب بات کرتے ہیں، جیو فینسنگ کی۔
+@42 str | geofence line1
+جیو فینسنگ کے ذریعے، آپ نقشے پر، ورچوئل جغرافیائی حدود بنا سکتے ہیں۔
+@43 str | geofence line2
+مثال کے طور پر، کوئی ویئر ہاؤس، دفتر، کسٹمر کی لوکیشن، یا کوئی ممنوعہ علاقہ۔
+@44 str | geofence line3
+آپ جیو فینس کی حدود طے کر کے، گاڑی کے داخل ہونے، اور باہر نکلنے کے واقعات دیکھ سکتے ہیں۔
+@45 str | geofence line4
+اس سے فلیٹ مینیجرز کو، گاڑیوں کی نقل و حرکت اور آپریشنل سرگرمیوں پر، بہتر کنٹرول ملتا ہے۔
+@46 str | geofence line5
+بات صرف یہ جاننے کی نہیں، کہ آپ کی گاڑیاں کہاں ہیں۔
+@47 str | geofence line6
+بات یہ سمجھنے کی ہے، کہ انہیں کہاں چلنے کی اجازت ہے۔
+@48 seg | geofence overlay html: >
+نقشے پر اپنی حدود
+@49 str | history chapter  (title=TRIP HISTORY & ANALYTICS)
+Trip history & playback — ٹرپ ہسٹری
+@50 str | history line0
+ایک اور اہم خصوصیت ہے، ٹرپ ہسٹری اور اینالیٹکس۔
+@51 str | history line1
+فلیٹ مینیجرز، ریکارڈ شدہ ٹرپس دیکھ سکتے ہیں، راستوں کا جائزہ لے سکتے ہیں،
+@52 str | history line2
+اور دستیاب ٹرپ معلومات کا تجزیہ کر سکتے ہیں۔
+@53 str | history line3
+روٹ پلے بیک کے ذریعے، آپ گاڑی کے پورے سفر کو، وقت کے ساتھ ساتھ، دوبارہ دیکھ سکتے ہیں۔
+@54 str | history line4
+اس سے کاروبار کو، گاڑیوں کے استعمال کو سمجھنے، سرگرمیوں کا جائزہ لینے، اور بہتر فیصلے کرنے میں مدد ملتی ہے۔
+@55 str | history line5
+ہر سفر، کاروبار کے لیے، قیمتی معلومات دے سکتا ہے۔
+@56 seg | history overlay html: >
+ہر سفر کا ریکارڈ
+@57 str | value chapter  (title=FINAL VALUE PROPOSITION)
+Why SheikhGo Nexus — خلاصہ
+@58 str | value line0
+مرکزی فلیٹ نگرانی سے لے کر، جغرافیائی مانیٹرنگ، اور ٹرپ اینالیٹکس تک،
+@59 str | value line1
+شیخ گو نیکسس، کاروبار کے فلیٹ آپریشنز کو، ایک ذہین نظام کے تحت لے آتا ہے۔
+@60 str | value line2
+یہ ٹرانسپورٹ کمپنیوں، لاجسٹکس کے کاروبار، رینٹل سروسز، اور ہر اس ادارے کے لیے ہے، جو کئی گاڑیاں سنبھالتا ہے۔
+@61 str | value line3
+ایک پلیٹ فارم۔ بہتر نگرانی۔ زیادہ اسمارٹ فلیٹ آپریشنز۔
+@62 str | value ur  (icon=pin, en=Live GPS Tracking)
+ہر گاڑی، نقشے پر
+@63 str | value ur  (icon=shield, en=Geofencing)
+حدود اور واقعات
+@64 str | value ur  (icon=route, en=Trip History)
+ہر سفر کا ریکارڈ
+@65 str | value ur  (icon=bars, en=Fleet Analytics)
+بہتر فیصلے
+@66 str | value ur  (icon=truck, en=Transport)
+ٹرانسپورٹ
+@67 str | value ur  (icon=box, en=Logistics)
+لاجسٹکس
+@68 str | value ur  (icon=key, en=Rental)
+رینٹل سروسز
+@69 str | value ur  (icon=grid, en=Fleets)
+کئی گاڑیوں والے ادارے
+@70 str | value closeUr  (kicker=Why SheikhGo Nexus, title=One platform. Better visibility.)
+ایک پلیٹ فارم · <span class="g">بہتر نگرانی</span> · اسمارٹ فلیٹ آپریشنز
+@71 str | outro line0
+فلیٹ مینجمنٹ کا مستقبل، مربوط، ذہین، اور ڈیٹا پر مبنی ہے۔
+@72 str | outro line1
+شیخ گو نیکسس کے ساتھ، فلیٹ مینجمنٹ کی نئی نسل کا تجربہ کیجیے۔
+@73 str | outro line2
+آج ہی وزٹ کیجیے، شیخ گو ڈاٹ کام۔
+@74 str | outro line3
+شیخ گو ٹیکنالوجیز۔ اسمارٹر فلیٹ، اسٹرونگر بزنس۔
+@75 str | outro ur
+مربوط
+@76 str | outro ur
+ذہین
+@77 str | outro ur
+ڈیٹا پر مبنی

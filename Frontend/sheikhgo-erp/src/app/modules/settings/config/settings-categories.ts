@@ -7,6 +7,7 @@ export const SETTINGS_CATEGORIES_FALLBACK: SettingsCategory[] = [
   { id: 'Localization', label: 'Localization', icon: 'language', description: 'Language, direction, region and number formats.', isImplemented: true },
   { id: 'Security', label: 'Security', icon: 'security', description: 'API token lifetimes. Company password, session, lockout, and IP policies are managed in Security Center.', isImplemented: true },
   { id: 'Notifications', label: 'Notifications', icon: 'notifications', description: 'Email, SMS, WhatsApp, push and alert preferences.', isImplemented: true },
+  { id: 'AlertManagement', label: 'Alert & Notification Management', icon: 'sms', description: 'Tracker SIM → Customer SIM SMS alerts, automatic voice calling, customer numbers & delivery dashboard.', isImplemented: true },
   { id: 'NotificationRetention', label: 'Notification Retention', icon: 'policy', description: 'Inbox archive and permanent-delete retention policy.', isImplemented: true },
   { id: 'Documents', label: 'Documents', icon: 'description', description: 'Upload limits, extensions and document lifecycle.', isImplemented: true },
   { id: 'Workflows', label: 'Workflows', icon: 'account_tree', description: 'Approval levels, auto-approval and escalation.', isImplemented: true },

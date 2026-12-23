@@ -18,13 +18,18 @@ import {
   TenantModuleOverview,
   TenantSecuritySettings,
   ProvisionTenantRequest,
+  ProvisionTenantResult,
   Tenant,
   SwitchableTenant,
   TenantDetail,
   TenantManagementStats,
   TenantModuleDefinition,
   UpdateTenantBrandingPayload,
+  UpdateTenantCompanyRecordPayload,
+  TenantSlugAvailability,
   UpdateTenantPayload,
+  TenantAdminPasswordResetMode,
+  TenantAdminPasswordResetResult,
   CompanyFeature,
   ModuleRegistryEntry,
   CompanyLicense,
@@ -124,8 +129,8 @@ export class PlatformService {
     return this.http.get<TenantModuleDefinition[]>(`${this.base}/modules`);
   }
 
-  provisionTenant(payload: ProvisionTenantRequest): Observable<number> {
-    return this.http.post<number>(`${environment.apiUrl}/tenants/provision`, payload);
+  provisionTenant(payload: ProvisionTenantRequest): Observable<ProvisionTenantResult> {
+    return this.http.post<ProvisionTenantResult>(`${environment.apiUrl}/tenants/provision`, payload);
   }
 
   updateTenant(id: number, payload: UpdateTenantPayload): Observable<boolean> {
@@ -136,11 +141,34 @@ export class PlatformService {
     return this.http.put<boolean>(`${environment.apiUrl}/tenants/${id}/branding`, payload);
   }
 
-  resetTenantAdminPassword(tenantId: number, newPassword: string): Observable<boolean> {
-    return this.http.post<boolean>(
+  /** Legal name, trade licence, company phone and the staff-only internal notes. */
+  updateTenantCompanyRecord(id: number, payload: UpdateTenantCompanyRecordPayload): Observable<boolean> {
+    return this.http.put<boolean>(`${environment.apiUrl}/tenants/${id}/company-record`, payload);
+  }
+
+  /** Whether a slug is still free. Creating the company checks again, so this only saves a failed submit. */
+  checkTenantSlugAvailability(slug: string): Observable<TenantSlugAvailability> {
+    return this.http.get<TenantSlugAvailability>(`${environment.apiUrl}/tenants/slug-availability`, {
+      params: new HttpParams().set('slug', slug)
+    });
+  }
+
+  /** Resets the password of the administrator shown on the company page only. Link = email a set-password link. */
+  resetTenantAdminPassword(
+    tenantId: number,
+    mode: TenantAdminPasswordResetMode,
+    newPassword?: string | null
+  ): Observable<TenantAdminPasswordResetResult> {
+    const body = newPassword ? { mode, newPassword } : { mode };
+    return this.http.post<TenantAdminPasswordResetResult>(
       `${environment.apiUrl}/tenants/${tenantId}/reset-admin-password`,
-      { newPassword }
+      body
     );
+  }
+
+  /** Switches a company off (its users can't sign in) or back on. A reason is required; it is audited. */
+  setTenantStatus(tenantId: number, isActive: boolean, reason: string): Observable<boolean> {
+    return this.http.post<boolean>(`${environment.apiUrl}/tenants/${tenantId}/status`, { isActive, reason });
   }
 
   getBranches(): Observable<Branch[]> {

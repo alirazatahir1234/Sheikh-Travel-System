@@ -8,7 +8,7 @@ import { COMPANY_INDEPENDENT } from './tenant-context.service';
 /** Reference lists are the same for every company — never cancelled on a company switch. */
 const SHARED = { context: new HttpContext().set(COMPANY_INDEPENDENT, true) };
 
-export interface CountryOption { name: string; code: string; }
+export interface CountryOption { name: string; code: string; currencyCode?: string; timeZone?: string; }
 export interface CurrencyOption { code: string; name: string; }
 export interface TimezoneOption { id: string; displayName: string; offset: number; }
 
@@ -39,6 +39,24 @@ export class LookupService {
 
   getCountryNames(): Observable<string[]> {
     return this.getCountries().pipe(map(c => c.map(x => x.name)));
+  }
+
+  /** Country name → that country's default currency code. */
+  getCountryCurrencies(): Observable<Map<string, string>> {
+    return this.getCountries().pipe(
+      map(list => new Map(
+        list.filter(c => !!c.currencyCode).map(c => [c.name, c.currencyCode as string] as [string, string])
+      ))
+    );
+  }
+
+  /** Country name → that country's default time zone (IANA id). */
+  getCountryTimeZones(): Observable<Map<string, string>> {
+    return this.getCountries().pipe(
+      map(list => new Map(
+        list.filter(c => !!c.timeZone).map(c => [c.name, c.timeZone as string] as [string, string])
+      ))
+    );
   }
 
   getCurrencyCodes(): Observable<string[]> {
