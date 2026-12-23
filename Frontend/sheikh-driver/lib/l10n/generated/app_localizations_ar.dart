@@ -2474,7 +2474,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get noRankingAvailableYetTopDrivers =>
-      'No ranking available yet. Top Drivers blend GPS safety (60%) with compliance (40%), same as ERP.';
+      'No ranking available yet. Scores appear after drivers complete trips.';
 
   @override
   String get ownerEarnings => 'Owner earnings';
@@ -4686,4 +4686,142 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get noGpsStill =>
       'لا يوجد تتبع GPS حتى الآن. لإضافته، اطلب ذلك من المسؤول.';
+
+  @override
+  String get ratingExcellent => 'ممتاز';
+
+  @override
+  String get ratingFair => 'مقبول';
+
+  @override
+  String get ratingPoor => 'ضعيف';
+
+  @override
+  String get drivingAnomalies => 'قيادة غير معتادة';
+
+  @override
+  String get anomalySpeedDrop => 'انخفاض مفاجئ في السرعة';
+
+  @override
+  String get anomalyOffRoute => 'خارج المسار';
+
+  @override
+  String get anomalyNightArea => 'قيادة ليلية في منطقة جديدة';
+
+  @override
+  String get anomalyOther => 'قيادة غير معتادة';
+
+  @override
+  String get anomaliesToReview => 'للمراجعة';
+
+  @override
+  String get markReviewed => 'تمت المراجعة';
+
+  @override
+  String get reviewed => 'تمت مراجعته';
+
+  @override
+  String get noAnomalies => 'لا توجد قيادة غير معتادة';
+
+  @override
+  String get noAnomaliesHint =>
+      'يظهر هنا الانخفاض المفاجئ في السرعة والقيادة خارج المسار والرحلات الليلية غير المعتادة.';
+
+  @override
+  String get sosAlertsTitle => 'تنبيهات SOS';
+
+  @override
+  String get sosNeedsHelp => 'بحاجة إلى مساعدة';
+
+  @override
+  String get noOpenSos => 'لا توجد نداءات SOS مفتوحة';
+
+  @override
+  String get noOpenSosHint => 'عندما يضغط السائق على SOS يظهر النداء هنا.';
+
+  @override
+  String get noResolvedSos => 'لا توجد نداءات SOS محلولة بعد';
+
+  @override
+  String get sosFromTrackers => 'زر SOS في أجهزة التتبع';
+
+  @override
+  String sosResponder(Object p0) {
+    return 'المستجيب: $p0';
+  }
+
+  @override
+  String get sosNoLocation => 'لم يتم إرسال الموقع';
+
+  @override
+  String get sosResolveConfirm =>
+      'أغلق نداء SOS هذا فقط عندما يكون السائق بأمان.';
+
+  @override
+  String get sosMarkedResolved => 'تم حل نداء SOS';
+
+  @override
+  String get clientLinkTitle => 'رابط تتبع العميل';
+
+  @override
+  String get clientLinkHint =>
+      'يمكن للعميل متابعة هذه الرحلة مباشرة دون تسجيل الدخول.';
+
+  @override
+  String get clientLinkValidFor => 'صالح لمدة';
+
+  @override
+  String clientLinkHours(Object p0) {
+    return '$p0 ساعة';
+  }
+
+  @override
+  String get clientLinkCreate => 'إنشاء رابط';
+
+  @override
+  String get clientLinkCreateNew => 'إنشاء رابط جديد';
+
+  @override
+  String get clientLinkReplaces => 'الرابط الجديد يوقف الرابط القديم.';
+
+  @override
+  String get clientLinkCopy => 'نسخ';
+
+  @override
+  String get clientLinkShare => 'مشاركة';
+
+  @override
+  String get clientLinkCopied => 'تم نسخ الرابط';
+
+  @override
+  String get clientLinkStop => 'إيقاف الرابط';
+
+  @override
+  String get clientLinkStopConfirm =>
+      'لن يتمكن العميل من فتح هذا الرابط بعد الآن.';
+
+  @override
+  String get clientLinkStopped => 'تم إيقاف الرابط';
+
+  @override
+  String get clientLinkCannotShow =>
+      'لا يمكن عرض هذا الرابط مرة أخرى. أنشئ رابطًا جديدًا.';
+
+  @override
+  String clientLinkShareText(Object p0) {
+    return 'تابع رحلتك مباشرة: $p0';
+  }
+
+  @override
+  String get mediaAccessOff =>
+      'إذن الكاميرا أو الصور متوقف لهذا التطبيق. فعّله من الإعدادات.';
+
+  @override
+  String get receiptPhoto => 'صورة الإيصال';
+
+  @override
+  String get cannotLoadImage => 'تعذر تحميل الصورة';
+
+  @override
+  String get couldNotOpenMaps => 'تعذر فتح الخريطة';
 }

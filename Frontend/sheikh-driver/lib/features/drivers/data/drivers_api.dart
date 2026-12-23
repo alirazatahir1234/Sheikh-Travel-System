@@ -156,14 +156,12 @@ class DriversApi {
         .toList();
   }
 
-  Future<List<DriverRankItem>> ranking({int limit = 5}) async {
+  Future<List<DriverRankItem>> ranking() async {
     final res = await _dio.get<Map<String, dynamic>>(
       ApiEndpoints.driverRanking,
     );
-    final list = ApiResponseParser.dataList(res.data)
+    return ApiResponseParser.dataList(res.data)
         .map(DriverRankItem.fromJson)
         .toList();
-    if (list.length <= limit) return list;
-    return list.take(limit).toList();
   }
 }

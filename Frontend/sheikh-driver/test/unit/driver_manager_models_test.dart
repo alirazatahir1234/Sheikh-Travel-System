@@ -87,74 +87,17 @@ void main() {
     });
   });
 
-  group('computeDriverScore', () {
-    test('uses rating when present', () {
-      const d = DriverListItem(
-        id: 1,
-        fullName: 'A',
-        phone: '1',
-        licenseNumber: 'L1',
-        status: 'Available',
-        isActive: true,
-        rating: 4.0,
-      );
-      expect(computeDriverScore(d), 80);
+  test('ranking row keeps the overall and the safety score apart', () {
+    final r = DriverRankItem.fromJson(const {
+      'driverId': 3,
+      'driverName': 'Ali',
+      'score': 82,
+      'safetyScore': 64,
+      'rating': 'Good',
     });
-
-    test('builds top drivers from list', () {
-      final top = buildTopDriversFromList([
-        const DriverListItem(
-          id: 1,
-          fullName: 'Low',
-          phone: '1',
-          licenseNumber: 'L1',
-          status: 'Suspended',
-          isActive: true,
-          licenseExpired: true,
-        ),
-        const DriverListItem(
-          id: 2,
-          fullName: 'High',
-          phone: '2',
-          licenseNumber: 'L2',
-          status: 'Available',
-          isActive: true,
-          verificationStatus: 'Verified',
-          assignedVehicleId: 9,
-          rating: 5.0,
-        ),
-      ]);
-      expect(top.first.driverId, 2);
-      expect(top.first.score, 100);
-    });
-
-    test('blends GPS safety 60% with compliance 40%', () {
-      expect(blendDriverTopScore(100, 50), 70);
-      final top = buildTopDriversFromList(
-        [
-          const DriverListItem(
-            id: 1,
-            fullName: 'Mixed',
-            phone: '1',
-            licenseNumber: 'L1',
-            status: 'Available',
-            isActive: true,
-            rating: 5.0,
-          ),
-        ],
-        gpsByDriverId: {
-          1: const DriverRankItem(
-            driverId: 1,
-            driverName: 'Mixed',
-            score: 50,
-            rating: 'Fair',
-          ),
-        },
-      );
-      expect(top.first.score, 70);
-      expect(top.first.safetyScore, 50);
-      expect(top.first.complianceScore, 100);
-    });
+    expect(r.score, 82);
+    expect(r.safetyScore, 64);
+    expect(r.rating, 'Good');
   });
 
   group('licenseExpiryQuery', () {

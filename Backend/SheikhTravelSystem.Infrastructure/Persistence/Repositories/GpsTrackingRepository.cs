@@ -1635,6 +1635,9 @@ public sealed partial class GpsTrackingRepository(
                 case "read":
                     clauses.Add("e.Status = 'active' AND e.ReadAt IS NOT NULL");
                     break;
+                case "open":
+                    clauses.Add("e.Status IN ('active', 'acknowledged')");
+                    break;
                 default:
                     clauses.Add("e.Status = @Status");
                     parameters.Add("Status", normalizedStatus);
@@ -1886,6 +1889,9 @@ public sealed partial class GpsTrackingRepository(
                     break;
                 case "read":
                     clauses.Add("e.Status = 'active' AND e.ReadAt IS NOT NULL");
+                    break;
+                case "open":
+                    clauses.Add("e.Status IN ('active', 'acknowledged')");
                     break;
                 default:
                     clauses.Add("e.Status = @Status");

@@ -69,13 +69,10 @@ class AlertsState {
 
   /// Open alerts (the Active tab's count), independent of the current status
   /// tab and of severity/search filters. One honest "needs attention" number
-  /// for the badges and the notifications banner. Prefers the server stats
-  /// endpoint so the badge is fleet-wide, not the current page under the
-  /// current date preset — which would read "5" when the fleet has 23 open.
-  int get openAlertsCount {
-    if (stats.active > 0) return stats.active;
-    return incidents.where((i) => !alertIncidentIsResolved(i)).length;
-  }
+  /// for the badges and the notifications banner. Not `stats.active`: that one
+  /// is all-time, so the badge would disagree with the list under it.
+  int get openAlertsCount =>
+      incidents.where((i) => !alertIncidentIsResolved(i)).length;
 
   /// Incidents for the Active / Resolved tab (before severity filter).
   List<AlertIncident> get statusScopedIncidents {

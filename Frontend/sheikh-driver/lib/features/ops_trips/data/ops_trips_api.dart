@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/api_endpoints.dart';
 import '../../../core/api/api_response.dart';
 import '../../../core/api/dio_client.dart';
+import '../domain/client_link.dart';
 import '../domain/ops_trip_models.dart';
 
 final opsTripsApiProvider =
@@ -83,6 +84,32 @@ class OpsTripsApi {
     final res = await _dio.put<Map<String, dynamic>>(
       ApiEndpoints.opsTripAssignVehicle(id),
       data: {'vehicleId': vehicleId},
+    );
+    ApiResponseParser.ensureSuccess(res.data);
+  }
+
+  /// The customer link that works right now for this trip, if there is one.
+  Future<ClientLink?> activeClientLink(int tripId) async {
+    final res = await _dio.get<Map<String, dynamic>>(
+      ApiEndpoints.clientTrackingLinks,
+      queryParameters: {'tripId': tripId, 'activeOnly': true, 'take': 1},
+    );
+    final rows = ApiResponseParser.dataList(res.data);
+    return rows.isEmpty ? null : ClientLink.fromListJson(rows.first);
+  }
+
+  /// Creates a link; the server stops the trip's earlier links.
+  Future<ClientLink> createClientLink(int tripId, int hoursValid) async {
+    final res = await _dio.post<Map<String, dynamic>>(
+      ApiEndpoints.clientTrackingLinks,
+      data: {'tripId': tripId, 'hoursValid': hoursValid},
+    );
+    return ClientLink.fromCreatedJson(ApiResponseParser.dataMap(res.data));
+  }
+
+  Future<void> revokeClientLink(int linkId) async {
+    final res = await _dio.post<Map<String, dynamic>>(
+      ApiEndpoints.clientTrackingLinkRevoke(linkId),
     );
     ApiResponseParser.ensureSuccess(res.data);
   }

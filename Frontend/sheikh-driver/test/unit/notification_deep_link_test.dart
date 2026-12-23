@@ -15,8 +15,24 @@ void main() {
       );
     });
 
-    test('maps sos to alerts for staff', () {
-      expect(NotificationDeepLink.resolve(type: 'Sos'), '/alerts');
+    test('sos opens the SOS screen; its id is not a GPS alert id', () {
+      expect(
+        NotificationDeepLink.resolve(
+            type: 'Sos', module: 'Fleet', referenceId: 9),
+        '/alerts/sos',
+      );
+    });
+
+    test('anomaly opens the driving anomalies screen for staff only', () {
+      expect(
+        NotificationDeepLink.resolve(
+            type: 'DrivingAnomaly', module: 'Fleet', referenceId: 4),
+        '/alerts/anomalies',
+      );
+      expect(
+        NotificationDeepLink.resolve(type: 'DrivingAnomaly', forDriver: true),
+        '/notifications',
+      );
     });
 
     test('maps sos to notifications for drivers', () {

@@ -122,6 +122,14 @@ abstract class ApiEndpoints {
   static const gpsHistoryReplayInsights = '/gps/history/replay/insights';
   static String gpsHistory(int vehicleId) => '/gps/history/$vehicleId';
   static const gpsHistoryReplay = '/gps/history/replay';
+  static const clientTrackingLinks = '/gps/client-tracking-links';
+  static String clientTrackingLinkRevoke(int id) =>
+      '/gps/client-tracking-links/$id/revoke';
+  static const fleetAnomalies = '/fleet/anomalies';
+  static String fleetAnomalyReview(int id) => '/fleet/anomalies/$id/review';
+  static const sosDispatchEvents = '/sos-dispatch/events';
+  static String sosDispatchResolve(int id) =>
+      '/sos-dispatch/events/$id/resolve';
   static const gpsTrips = '/gps/trips';
   static String gpsTripByKey(String tripKey) =>
       '/gps/trips/${Uri.encodeComponent(tripKey)}';

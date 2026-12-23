@@ -5,6 +5,7 @@ import '../../../core/constants/app_theme.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import 'driver_score_notifier.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/l10n/ui_text.dart';
 
 class DriverPerformanceScreen extends ConsumerWidget {
   const DriverPerformanceScreen({super.key});
@@ -24,7 +25,16 @@ class DriverPerformanceScreen extends ConsumerWidget {
           padding: AppSpacing.screen,
           children: [
             _ScoreHero(score: s),
-            const SizedBox(height: AppSpacing.lg),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              context.l10n.last7Days,
+              style: TextStyle(
+                fontSize: 12,
+                color: context.sg.textMuted,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
             _MetricRow(
                 label: context.l10n.fleetRank,
                 value: s.rank > 0 ? context.l10n.ofLabel(s.rank, s.totalDrivers) : '—'),
@@ -87,7 +97,7 @@ class _ScoreHero extends StatelessWidget {
                 ),
           ),
           Text(
-            '${score.rating}',
+            trUi(context.l10n, '${score.rating}'),
             style: Theme.of(context).textTheme.titleMedium,
           ),
         ],

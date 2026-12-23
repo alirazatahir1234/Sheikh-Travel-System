@@ -9,6 +9,7 @@ import '../../../shared/widgets/sg_keyboard_fields.dart';
 import '../domain/driver_models.dart';
 import 'drivers_notifier.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/l10n/ui_text.dart';
 
 class DriversListScreen extends ConsumerStatefulWidget {
   const DriversListScreen({super.key});
@@ -170,7 +171,7 @@ class _DriversListBody extends ConsumerWidget {
             ),
           SliverToBoxAdapter(
             child: _RankingStrip(
-              items: hub.ranking,
+              items: hub.ranking.take(5).toList(),
               unavailable: hub.rankingUnavailable,
             ),
           ),
@@ -582,7 +583,7 @@ class _RankingStrip extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      context.l10n.byRatingComplianceScore,
+                      context.l10n.last7Days,
                       style: TextStyle(
                         fontSize: 12,
                         color: p.textSecondary,
@@ -673,8 +674,8 @@ class _RankingRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.sg;
-    final subtitle =
-        item.isPartial ? '${item.rating} · partial score' : item.rating;
+    final rating = trUi(context.l10n, item.rating);
+    final subtitle = item.isPartial ? '$rating · partial score' : rating;
 
     return Material(
       color: highlight ? accent.withValues(alpha: 0.06) : Colors.transparent,

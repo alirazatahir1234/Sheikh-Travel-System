@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../data/fuel_management_api.dart';
 import '../domain/fuel_management_models.dart';
+import '../../../core/errors/error_handler.dart';
+import '../../../shared/widgets/sg_ui.dart';
 
 class FuelHistoryScreen extends ConsumerStatefulWidget {
   const FuelHistoryScreen({super.key, required this.vehicleId});
@@ -19,6 +21,8 @@ class _FuelHistoryScreenState extends ConsumerState<FuelHistoryScreen>
   List<FuelRefillEvent> _refills = [];
   bool _loadingReadings = true;
   bool _loadingRefills = true;
+  String? _readingsError;
+  String? _refillsError;
 
   @override
   void initState() {
@@ -38,9 +42,20 @@ class _FuelHistoryScreenState extends ConsumerState<FuelHistoryScreen>
     try {
       final api = ref.read(fuelManagementApiProvider);
       final readings = await api.getVehicleFuelHistory(widget.vehicleId);
-      if (mounted) setState(() { _readings = readings; _loadingReadings = false; });
-    } catch (_) {
-      if (mounted) setState(() => _loadingReadings = false);
+      if (mounted) {
+        setState(() {
+          _readings = readings;
+          _readingsError = null;
+          _loadingReadings = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _readingsError = ErrorHandler.message(e);
+          _loadingReadings = false;
+        });
+      }
     }
   }
 
@@ -48,9 +63,20 @@ class _FuelHistoryScreenState extends ConsumerState<FuelHistoryScreen>
     try {
       final api = ref.read(fuelManagementApiProvider);
       final refills = await api.getRefillEvents(vehicleId: widget.vehicleId);
-      if (mounted) setState(() { _refills = refills; _loadingRefills = false; });
-    } catch (_) {
-      if (mounted) setState(() => _loadingRefills = false);
+      if (mounted) {
+        setState(() {
+          _refills = refills;
+          _refillsError = null;
+          _loadingRefills = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _refillsError = ErrorHandler.message(e);
+          _loadingRefills = false;
+        });
+      }
     }
   }
 
@@ -78,7 +104,12 @@ class _FuelHistoryScreenState extends ConsumerState<FuelHistoryScreen>
   }
 
   Widget _buildReadingsTab() {
-    if (_loadingReadings) return const Center(child: CircularProgressIndicator());
+    if (_loadingReadings) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_readings.isEmpty && _readingsError != null) {
+      return SgErrorView(message: _readingsError!, onRetry: _loadReadings);
+    }
     if (_readings.isEmpty) {
       return const Center(child: Text('No fuel readings yet.'));
     }
@@ -102,7 +133,8 @@ class _FuelHistoryScreenState extends ConsumerState<FuelHistoryScreen>
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               subtitle: Text(
-                DateFormat('dd MMM yyyy, HH:mm:ss').format(r.deviceTimestamp),
+                DateFormat('dd MMM yyyy, HH:mm:ss')
+                    .format(r.deviceTimestamp.toLocal()),
               ),
               trailing: Text(r.readingSource, style: const TextStyle(fontSize: 11, color: Colors.grey)),
             ),
@@ -113,7 +145,12 @@ class _FuelHistoryScreenState extends ConsumerState<FuelHistoryScreen>
   }
 
   Widget _buildRefillsTab() {
-    if (_loadingRefills) return const Center(child: CircularProgressIndicator());
+    if (_loadingRefills) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_refills.isEmpty && _refillsError != null) {
+      return SgErrorView(message: _refillsError!, onRetry: _loadRefills);
+    }
     if (_refills.isEmpty) {
       return const Center(child: Text('No refueling events detected.'));
     }
@@ -137,8 +174,10 @@ class _FuelHistoryScreenState extends ConsumerState<FuelHistoryScreen>
               subtitle: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('${e.previousLevelLiters.toStringAsFixed(0)} → ${e.newLevelLiters.toStringAsFixed(0)} L'),
-                  Text(DateFormat('dd MMM yyyy, HH:mm').format(e.eventTime)),
+                  Text(
+                      '${e.previousLevelLiters.toStringAsFixed(0)} → ${e.newLevelLiters.toStringAsFixed(0)} L'),
+                  Text(DateFormat('dd MMM yyyy, HH:mm')
+                      .format(e.eventTime.toLocal())),
                   if (e.locationAddress != null)
                     Text(e.locationAddress!, style: const TextStyle(fontSize: 12)),
                 ],

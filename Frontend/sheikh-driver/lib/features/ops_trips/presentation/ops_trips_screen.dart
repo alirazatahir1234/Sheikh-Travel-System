@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import '../../../core/errors/error_handler.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../../shared/widgets/sg_keyboard_fields.dart';
 import '../../../shared/widgets/sg_ui.dart';
@@ -45,7 +46,7 @@ class _OpsTripsScreenState extends ConsumerState<OpsTripsScreen> {
       body: async.when(
         loading: () => const Center(child: SgBrandLoader()),
         error: (e, _) => SgErrorView(
-          message: '$e',
+          message: ErrorHandler.message(e),
           onRetry: () => ref.read(opsTripsProvider.notifier).refresh(),
         ),
         data: (state) {

@@ -1,3 +1,5 @@
+import '../../../core/time/api_date_parser.dart';
+
 class DriverEvStatus {
   const DriverEvStatus({
     required this.vehicleId,
@@ -77,10 +79,9 @@ class VehicleDocExpiry {
   final String status;
 
   factory VehicleDocExpiry.fromJson(Map<String, dynamic> json) {
-    final raw = json['expiryDate'] as String?;
     return VehicleDocExpiry(
       documentType: json['documentType'] as String? ?? '',
-      expiryDate: raw != null ? DateTime.tryParse(raw) : null,
+      expiryDate: parseApiUtcDate(json['expiryDate']),
       daysRemaining: json['daysRemaining'] as int? ?? 0,
       status: json['status'] as String? ?? '',
     );

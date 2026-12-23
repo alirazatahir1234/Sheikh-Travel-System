@@ -1,3 +1,5 @@
+import '../../../core/time/api_date_parser.dart';
+
 class FuelLog {
   const FuelLog({
     required this.id,
@@ -33,7 +35,7 @@ class FuelLog {
         liters: (json['liters'] as num?)?.toDouble() ?? 0,
         pricePerLiter: (json['pricePerLiter'] as num?)?.toDouble() ?? 0,
         totalCost: (json['totalCost'] as num?)?.toDouble() ?? 0,
-        fuelDate: DateTime.tryParse(json['fuelDate']?.toString() ?? '') ??
+        fuelDate: parseApiUtcDate(json['fuelDate']) ??
             DateTime.now(),
         odometerReading: (json['odometerReading'] as num?)?.toDouble(),
         station: json['station'] as String?,

@@ -258,75 +258,6 @@ class DriverStats {
   );
 }
 
-/// Client-side compliance score aligned with ERP `computeDriverScore`.
-int computeDriverScore(DriverListItem row) {
-  if (row.rating != null) {
-    return (row.rating! * 20).round().clamp(0, 100);
-  }
-  var score = 88;
-  if (row.licenseExpired) {
-    score -= 35;
-  } else if (row.licenseExpiringSoon) {
-    score -= 12;
-  }
-  final status = row.status.toLowerCase();
-  if (status == 'suspended') {
-    score -= 45;
-  } else if (status == 'onleave') {
-    score -= 8;
-  }
-  if ((row.verificationStatus ?? '').toLowerCase() == 'verified') {
-    score += 5;
-  }
-  if (row.assignedVehicleId != null) {
-    score += 3;
-  }
-  return score.clamp(0, 100);
-}
-
-/// ERP-aligned Top Drivers blend: 60% GPS safety + 40% compliance.
-const double kGpsScoreWeight = 0.6;
-const double kComplianceScoreWeight = 0.4;
-
-int blendDriverTopScore(int complianceScore, int? gpsScore) {
-  if (gpsScore == null) return complianceScore.clamp(0, 100);
-  return (kGpsScoreWeight * gpsScore + kComplianceScoreWeight * complianceScore)
-      .round()
-      .clamp(0, 100);
-}
-
-List<DriverRankItem> buildTopDriversFromList(
-  List<DriverListItem> drivers, {
-  int limit = 5,
-  Map<int, DriverRankItem> gpsByDriverId = const {},
-}) {
-  final scored = drivers.map((d) {
-    final compliance = computeDriverScore(d);
-    final gps = gpsByDriverId[d.id];
-    final blended = blendDriverTopScore(compliance, gps?.score);
-    final label = blended >= 80
-        ? 'Good'
-        : blended >= 60
-            ? 'Fair'
-            : 'Needs attention';
-    final breakdown = gps == null
-        ? 'Compliance $compliance (no GPS)'
-        : 'Safety ${gps.score}${gps.isPartial ? '*' : ''} · Compliance $compliance';
-    return DriverRankItem(
-      driverId: d.id,
-      driverName: d.fullName.trim().isEmpty ? 'Driver' : d.fullName.trim(),
-      score: blended,
-      rating: '$label · $breakdown',
-      isPartial: gps?.isPartial ?? false,
-      safetyScore: gps?.score,
-      complianceScore: compliance,
-    );
-  }).toList()
-    ..sort((a, b) => b.score.compareTo(a.score));
-  if (scored.length <= limit) return scored;
-  return scored.take(limit).toList();
-}
-
 /// Prefer `fullName`; fall back to first/last when demo tenants omit names.
 String resolveDriverDisplayName(Map<String, dynamic> json) {
   final full = (json['fullName'])?.toString().trim();
@@ -493,16 +424,17 @@ class DriverRankItem {
     required this.rating,
     this.isPartial = false,
     this.safetyScore,
-    this.complianceScore,
   });
 
   final int driverId;
   final String driverName;
+
+  /// Overall score from the server (safety, fuel and on-time, weighted per
+  /// company) — the same number the driver sees on "My performance".
   final int score;
   final String rating;
   final bool isPartial;
   final int? safetyScore;
-  final int? complianceScore;
 
   factory DriverRankItem.fromJson(Map<String, dynamic> json) {
     return DriverRankItem(
@@ -511,7 +443,7 @@ class DriverRankItem {
       score: json['score'] as int? ?? 0,
       rating: (json['rating'] ?? '').toString(),
       isPartial: json['isPartial'] as bool? ?? false,
-      safetyScore: json['score'] as int?,
+      safetyScore: (json['safetyScore'] as num?)?.toInt(),
     );
   }
 }
