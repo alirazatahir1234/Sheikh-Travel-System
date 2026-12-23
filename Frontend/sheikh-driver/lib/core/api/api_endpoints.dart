@@ -168,6 +168,8 @@ abstract class ApiEndpoints {
   static const driverEvStatus = '/driver-app/ev/status';
   static const driverVehicleDocExpiries =
       '/driver-app/vehicle/documents/expiring';
+  static const driverUpcomingMaintenance =
+      '/driver-app/maintenance/upcoming';
   static String driverViolations(int id) => '/drivers/$id/violations';
   static String driverAttendance(int id) => '/drivers/$id/attendance';
   static String driverDocuments(int id) => '/drivers/$id/documents';

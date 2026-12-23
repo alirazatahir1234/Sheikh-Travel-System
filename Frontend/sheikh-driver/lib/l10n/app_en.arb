@@ -309,6 +309,8 @@
   "describeIssueMin10Chars": "Describe the issue (min 10 chars)",
   "eGOilChange": "e.g. Oil Change",
   "due": "Due",
+  "lastService": "Last service",
+  "noUpcomingMaintenance": "No upcoming maintenance for your vehicle.",
   "inShop": "In shop",
   "overdue": "Overdue",
   "activeWo": "Active WO",
