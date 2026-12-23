@@ -120,7 +120,7 @@ class GeofenceDraft {
     this.isActive = true,
     this.alertOnEnter = true,
     this.alertOnExit = true,
-    this.vehicleIds = const [],
+    this.vehicleIds,
   });
 
   final String name;
@@ -135,7 +135,9 @@ class GeofenceDraft {
   final bool isActive;
   final bool alertOnEnter;
   final bool alertOnExit;
-  final List<int> vehicleIds;
+  /// null = leave memberships alone (editing an unknown or not-yet-loaded
+  /// assignments list); [] = clear them; [a, b] = set to {a, b}.
+  final List<int>? vehicleIds;
 
   Map<String, dynamic> toJson() => {
         'name': name,
@@ -150,7 +152,7 @@ class GeofenceDraft {
         'isActive': isActive,
         'alertOnEnter': alertOnEnter,
         'alertOnExit': alertOnExit,
-        'vehicleIds': vehicleIds,
+        if (vehicleIds != null) 'vehicleIds': vehicleIds,
       };
 }
 

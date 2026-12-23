@@ -1,8 +1,7 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_theme.dart';
+import '../../../core/router/app_router.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../auth/domain/auth_models.dart';
 import '../presentation/notifications_notifier.dart';
@@ -39,7 +38,12 @@ class ForegroundNotificationBanner extends ConsumerWidget {
                       forDriver: forDriver,
                     ) ??
                     '/notifications';
-                unawaited(context.push(route));
+                // The banner sits in the MaterialApp.router's `builder`,
+                // ABOVE the GoRouter navigator. `context.push` finds no
+                // router here and throws, so the tap did nothing. Use the
+                // router provider directly so every banner tap navigates.
+                // ignore: discarded_futures - we don't await the pushed route
+                ref.read(routerProvider).push<Object?>(route);
               },
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),

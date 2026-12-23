@@ -3,7 +3,7 @@ import 'package:sheikh_go_driver/features/fleet/domain/fleet_models.dart';
 import 'package:sheikh_go_driver/features/fleet/domain/gps_freshness_state.dart';
 
 /// Low #27 (rest): one Live / Stale / Offline value for all three position
-/// models, with the ERP thresholds (2 min live, 10 min offline).
+/// models, with the ERP thresholds (2 min live, 30 min offline).
 void main() {
   final now = DateTime.utc(2026, 12, 1, 9);
   GpsFreshness at(Duration ago) => gpsFreshnessOf(now.subtract(ago), now: now);
@@ -12,8 +12,8 @@ void main() {
     expect(at(Duration.zero), GpsFreshness.live);
     expect(at(const Duration(seconds: 120)), GpsFreshness.live);
     expect(at(const Duration(seconds: 121)), GpsFreshness.stale);
-    expect(at(const Duration(minutes: 10)), GpsFreshness.stale);
-    expect(at(const Duration(minutes: 10, seconds: 1)), GpsFreshness.offline);
+    expect(at(const Duration(minutes: 30)), GpsFreshness.stale);
+    expect(at(const Duration(minutes: 30, seconds: 1)), GpsFreshness.offline);
     expect(gpsFreshnessOf(null, now: now), GpsFreshness.offline);
   });
 
@@ -23,7 +23,7 @@ void main() {
 
   test('every position model exposes the same value', () {
     final recent = DateTime.now().subtract(const Duration(seconds: 30));
-    final old = DateTime.now().subtract(const Duration(hours: 3));
+    final old = DateTime.now().subtract(const Duration(hours: 3)); // > 30 min
 
     final position = GpsPosition.fromJson({
       'vehicleId': 1,

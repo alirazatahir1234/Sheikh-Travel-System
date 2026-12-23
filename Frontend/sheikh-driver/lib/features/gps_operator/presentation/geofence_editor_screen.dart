@@ -49,6 +49,11 @@ class _GeofenceEditorScreenState extends ConsumerState<GeofenceEditorScreen> {
   LatLng? _rectStart;
   Set<int> _vehicleIds = {};
   bool _loadingAssignments = false;
+  // When the initial assignments fetch failed, keep the field "unknown" so
+  // Save sends `null` instead of `[]`. Otherwise editing a zone before its
+  // members loaded, or after a network hiccup, silently removed every
+  // vehicle from it (backend treats `[]` as "clear all").
+  bool _assignmentsKnown = false;
   bool _saving = false;
 
   bool get _isEdit => widget.existing != null;
@@ -84,12 +89,15 @@ class _GeofenceEditorScreenState extends ConsumerState<GeofenceEditorScreen> {
     try {
       final rows = await ref.read(geofenceApiProvider).assignments(id);
       if (!mounted) return;
-      setState(() => _vehicleIds = {
-            for (final a in rows)
-              if (a.vehicleId != null) a.vehicleId!,
-          });
+      setState(() {
+        _vehicleIds = {
+          for (final a in rows)
+            if (a.vehicleId != null) a.vehicleId!,
+        };
+        _assignmentsKnown = true;
+      });
     } catch (_) {
-      // Leave selection empty; saving then sends the user's explicit choice.
+      // Keep _assignmentsKnown = false so Save does not wipe memberships.
     } finally {
       if (mounted) setState(() => _loadingAssignments = false);
     }
@@ -205,7 +213,11 @@ class _GeofenceEditorScreenState extends ConsumerState<GeofenceEditorScreen> {
       isActive: _isActive,
       alertOnEnter: _alertOnEnter,
       alertOnExit: _alertOnExit,
-      vehicleIds: _vehicleIds.toList(),
+      // null = "don't touch memberships"; [] = "clear every one". Only send
+      // a list when we successfully loaded or the user opened the picker.
+      vehicleIds: (_isEdit && !_assignmentsKnown)
+          ? null
+          : _vehicleIds.toList(),
     );
 
     setState(() => _saving = true);

@@ -28,8 +28,8 @@ void main() {
       final rows = [row(lastUpdated: loadedAt)];
       expect(rows.single.status, FleetTrackStatus.idle); // online at load
 
-      // 11 minutes later, no SignalR message arrived for this vehicle.
-      final later = loadedAt.add(const Duration(minutes: 11));
+      // 31 minutes later, no SignalR message arrived for this vehicle.
+      final later = loadedAt.add(const Duration(minutes: 31));
       final next = rederiveStatuses(rows, now: later);
       expect(identical(next, rows), isFalse);
       expect(next.single.status, FleetTrackStatus.offline);
