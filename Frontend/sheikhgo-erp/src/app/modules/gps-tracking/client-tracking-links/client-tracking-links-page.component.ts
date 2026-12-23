@@ -6,6 +6,8 @@ import { TripService } from '../../../core/services/trip.service';
 import { ClientTrackingLink, ClientTrackingLinkCreated } from '../../../core/models/gps-tracking.model';
 import { TripListItem } from '../../../core/models/trip.model';
 import { apiErrorMessage } from '../../../core/utils/api-error.util';
+import { publicTrackingUrl } from '../../../core/utils/public-tracking-url.util';
+import { environment } from '../../../../environments/environment';
 import { UiSelectOption } from '../../../shared/components/ui/types/ui.types';
 import { GpsScopeFilterService } from '../gps-scope-filter.service';
 
@@ -545,10 +547,8 @@ export class ClientTrackingLinksPageComponent implements OnInit, OnDestroy {
   }
 
   private absoluteUrl(publicPath: string): string {
-    if (/^https?:\/\//i.test(publicPath)) return publicPath;
     if (typeof window === 'undefined') return publicPath;
-    const path = publicPath.startsWith('/') ? publicPath : `/${publicPath}`;
-    return `${window.location.origin}${path}`;
+    return publicTrackingUrl(publicPath, environment.apiUrl, window.location.origin);
   }
 
   private flashCopy(msg: string): void {

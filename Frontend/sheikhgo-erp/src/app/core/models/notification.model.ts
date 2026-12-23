@@ -12,7 +12,17 @@ export enum NotificationType {
   TripUpdated = 11,
   TripDriverArriving = 12,
   TripCreated = 13,
-  DriverFatigue = 14
+  DriverFatigue = 14,
+  TravelReminder = 15,
+  CargoNotification = 16,
+  DrivingAnomaly = 17,
+  MaintenanceScheduled = 18,
+  MaintenanceDue = 19,
+  VehicleDocumentExpiring = 20,
+  DriverLicenceExpiring = 21,
+  AccidentRisk = 22,
+  PowerCut = 23,
+  LowBattery = 24
 }
 
 export type NotificationChannel = 'InApp' | 'Email' | 'Sms' | 'Push' | 'Browser' | 'WhatsApp';
@@ -31,7 +41,17 @@ export const NotificationTypeLabels: Record<number, string> = {
   [NotificationType.TripUpdated]: 'Trip Updated',
   [NotificationType.TripDriverArriving]: 'Driver Arriving',
   [NotificationType.TripCreated]: 'New Trip',
-  [NotificationType.DriverFatigue]: 'Driver Fatigue'
+  [NotificationType.DriverFatigue]: 'Driver Fatigue',
+  [NotificationType.TravelReminder]: 'Travel Reminder',
+  [NotificationType.CargoNotification]: 'Cargo Update',
+  [NotificationType.DrivingAnomaly]: 'Driving Anomaly',
+  [NotificationType.MaintenanceScheduled]: 'Maintenance Scheduled',
+  [NotificationType.MaintenanceDue]: 'Maintenance Due',
+  [NotificationType.VehicleDocumentExpiring]: 'Vehicle Document Expiring',
+  [NotificationType.DriverLicenceExpiring]: 'Driver Licence Expiring',
+  [NotificationType.AccidentRisk]: 'Accident Risk',
+  [NotificationType.PowerCut]: 'Tracker Power Cut',
+  [NotificationType.LowBattery]: 'Tracker Low Battery'
 };
 
 export const NotificationTypeIcons: Record<number, string> = {
@@ -48,7 +68,17 @@ export const NotificationTypeIcons: Record<number, string> = {
   [NotificationType.TripUpdated]: 'edit_road',
   [NotificationType.TripDriverArriving]: 'near_me',
   [NotificationType.TripCreated]: 'add_road',
-  [NotificationType.DriverFatigue]: 'bedtime'
+  [NotificationType.DriverFatigue]: 'bedtime',
+  [NotificationType.TravelReminder]: 'event',
+  [NotificationType.CargoNotification]: 'inventory_2',
+  [NotificationType.DrivingAnomaly]: 'alt_route',
+  [NotificationType.MaintenanceScheduled]: 'build',
+  [NotificationType.MaintenanceDue]: 'build_circle',
+  [NotificationType.VehicleDocumentExpiring]: 'description',
+  [NotificationType.DriverLicenceExpiring]: 'badge',
+  [NotificationType.AccidentRisk]: 'car_crash',
+  [NotificationType.PowerCut]: 'power_off',
+  [NotificationType.LowBattery]: 'battery_alert'
 };
 
 export const NotificationTypeColors: Record<number, string> = {
@@ -65,7 +95,17 @@ export const NotificationTypeColors: Record<number, string> = {
   [NotificationType.TripUpdated]: '#6366F1',
   [NotificationType.TripDriverArriving]: '#EA580C',
   [NotificationType.TripCreated]: '#0F766E',
-  [NotificationType.DriverFatigue]: '#7C3AED'
+  [NotificationType.DriverFatigue]: '#7C3AED',
+  [NotificationType.TravelReminder]: '#2563EB',
+  [NotificationType.CargoNotification]: '#0F766E',
+  [NotificationType.DrivingAnomaly]: '#F59E0B',
+  [NotificationType.MaintenanceScheduled]: '#2563EB',
+  [NotificationType.MaintenanceDue]: '#F59E0B',
+  [NotificationType.VehicleDocumentExpiring]: '#F59E0B',
+  [NotificationType.DriverLicenceExpiring]: '#F59E0B',
+  [NotificationType.AccidentRisk]: '#DC2626',
+  [NotificationType.PowerCut]: '#DC2626',
+  [NotificationType.LowBattery]: '#F59E0B'
 };
 
 export const NotificationPriorityLabels: Record<number, string> = {
