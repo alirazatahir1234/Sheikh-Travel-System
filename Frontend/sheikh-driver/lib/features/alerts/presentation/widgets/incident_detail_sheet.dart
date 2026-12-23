@@ -67,11 +67,22 @@ class IncidentDetailSheet extends ConsumerStatefulWidget {
 
 class _IncidentDetailSheetState extends ConsumerState<IncidentDetailSheet> {
   final _notes = TextEditingController();
+  bool _busy = false;
 
   @override
   void dispose() {
     _notes.dispose();
     super.dispose();
+  }
+
+  Future<void> _withBusy(Future<void> Function() op) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await op();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Color _sevColor(AlertDisplaySeverity s) => switch (s) {
@@ -358,17 +369,24 @@ class _IncidentDetailSheetState extends ConsumerState<IncidentDetailSheet> {
               children: [
                 if ((a.canAcknowledge || isDemo) && !a.isAcknowledged)
                   FilledButton(
-                    onPressed: () async {
-                      try {
-                        await ref
-                            .read(alertsProvider.notifier)
-                            .acknowledge(a.id);
-                        if (context.mounted) Navigator.pop(context);
-                      } catch (e) {
-                        if (context.mounted) _showActionError(context, e);
-                      }
-                    },
-                    child: Text(context.l10n.acknowledge),
+                    onPressed: _busy
+                        ? null
+                        : () => _withBusy(() async {
+                              try {
+                                await ref
+                                    .read(alertsProvider.notifier)
+                                    .acknowledge(a.id);
+                                if (context.mounted) Navigator.pop(context);
+                              } catch (e) {
+                                if (context.mounted) _showActionError(context, e);
+                              }
+                            }),
+                    child: _busy
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2))
+                        : Text(context.l10n.acknowledge),
                   ),
                 if ((a.canAssign || isDemo) && a.isOpen)
                   OutlinedButton.icon(
@@ -426,20 +444,27 @@ class _IncidentDetailSheetState extends ConsumerState<IncidentDetailSheet> {
                   ),
                 if (a.canResolve || isDemo)
                   FilledButton.tonal(
-                    onPressed: () async {
-                      try {
-                        await ref.read(alertsProvider.notifier).resolve(
-                              a.id,
-                              notes: _notes.text.trim().isEmpty
-                                  ? null
-                                  : _notes.text.trim(),
-                            );
-                        if (context.mounted) Navigator.pop(context);
-                      } catch (e) {
-                        if (context.mounted) _showActionError(context, e);
-                      }
-                    },
-                    child: Text(context.l10n.resolve),
+                    onPressed: _busy
+                        ? null
+                        : () => _withBusy(() async {
+                              try {
+                                await ref.read(alertsProvider.notifier).resolve(
+                                      a.id,
+                                      notes: _notes.text.trim().isEmpty
+                                          ? null
+                                          : _notes.text.trim(),
+                                    );
+                                if (context.mounted) Navigator.pop(context);
+                              } catch (e) {
+                                if (context.mounted) _showActionError(context, e);
+                              }
+                            }),
+                    child: _busy
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2))
+                        : Text(context.l10n.resolve),
                   ),
                 if (a.canArchive || isDemo)
                   OutlinedButton(
