@@ -29,6 +29,8 @@ public sealed class CustomerInvoiceRepository(IDbConnectionFactory dbFactory) : 
         int? bookingId,
         int? tripId,
         int? customerId,
+        DateTime? issuedFromUtc,
+        DateTime? issuedToUtc,
         DataScopeResult? scope,
         CancellationToken cancellationToken = default)
     {
@@ -41,6 +43,8 @@ public sealed class CustomerInvoiceRepository(IDbConnectionFactory dbFactory) : 
         if (bookingId.HasValue) clauses.Add("i.BookingId = @BookingId");
         if (tripId.HasValue) clauses.Add("i.TripId = @TripId");
         if (customerId.HasValue) clauses.Add("i.CustomerId = @CustomerId");
+        if (issuedFromUtc.HasValue) clauses.Add("COALESCE(i.IssuedAt, i.CreatedAt) >= @IssuedFromUtc");
+        if (issuedToUtc.HasValue) clauses.Add("COALESCE(i.IssuedAt, i.CreatedAt) < @IssuedToUtc");
 
         var parameters = new DynamicParameters(new
         {
@@ -49,6 +53,9 @@ public sealed class CustomerInvoiceRepository(IDbConnectionFactory dbFactory) : 
             BookingId = bookingId,
             TripId = tripId,
             CustomerId = customerId,
+            IssuedFromUtc = issuedFromUtc,
+            // End date is treated as inclusive: client picks "2026-12-20" → we match through end-of-day.
+            IssuedToUtc = issuedToUtc?.Date.AddDays(1),
             Offset = offset,
             PageSize = pageSize,
             AsOfUtc = DateTime.UtcNow,

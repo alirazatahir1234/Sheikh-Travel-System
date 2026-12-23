@@ -18,6 +18,8 @@ export class InvoiceService {
     if (filter?.bookingId) params = params.set('bookingId', filter.bookingId);
     if (filter?.tripId) params = params.set('tripId', filter.tripId);
     if (filter?.customerId) params = params.set('customerId', filter.customerId);
+    if (filter?.issuedFrom) params = params.set('issuedFrom', filter.issuedFrom);
+    if (filter?.issuedTo) params = params.set('issuedTo', filter.issuedTo);
     return this.http.get<PagedResult<Invoice>>(this.base, { params });
   }
 
