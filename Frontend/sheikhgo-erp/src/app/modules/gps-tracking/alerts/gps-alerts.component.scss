@@ -850,7 +850,25 @@ tr.sev-low { border-left: 3px solid #9ca3af; }
 }
 
 @media (max-width: 640px) {
-  .kpi-strip { grid-template-columns: 1fr; }
+  .kpi-strip { grid-template-columns: 1fr; gap: 10px; }
+  .kpi-card { min-height: 78px; padding: 12px 14px; }
+  .kpi-card__value { font-size: 20px; }
+
+  /* The old 200px / 220px min-widths were set for a 1024px filter rail — they overflow an
+     iPhone-SE-width phone. Stretch them to the full row instead. */
+  .filter-card { padding: 12px; gap: 10px; }
+  .filter-card__head { flex-wrap: wrap; gap: 8px; }
+  .filter-card__actions { flex-wrap: wrap; gap: 6px; }
+  .filter-card__actions > * { flex: 1 1 140px; min-height: 42px; }
+  .filter-chip-row { gap: 6px; }
+  .filter-chip-row > * { min-height: 36px; }
+  .results-search { min-width: 0; width: 100%; }
+  .results-search input { width: 100%; }
+  .alert-cell { min-width: 0; }
+
+  /* Alert mobile cards (desktop table hidden at 900 already). Give the card header + actions
+     room to breathe at 375. */
+  .mobile-cards { padding: 0 12px 16px; }
 }
 
 @media print {
