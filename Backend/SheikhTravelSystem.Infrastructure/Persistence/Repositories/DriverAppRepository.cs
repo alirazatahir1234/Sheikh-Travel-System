@@ -230,7 +230,9 @@ public sealed class DriverAppRepository(IDbConnectionFactory dbFactory) : IDrive
     public async Task<(int VehicleId, int? BookingId)?> GetActiveTripVehicleAsync(int driverId, int tenantId, CancellationToken ct = default)
     {
         using var connection = dbFactory.CreateConnection();
-        return await connection.QuerySingleOrDefaultAsync<(int VehicleId, int? BookingId)?>(new CommandDefinition(
+        // Dapper 2.0.35 returns null for nullable-tuple result types `(…)?` even when the row exists;
+        // use a plain row class and project back into the tuple at the boundary.
+        var row = await connection.QueryFirstOrDefaultAsync<VehicleBookingRow>(new CommandDefinition(
             @"SELECT TOP 1 VehicleId, BookingId FROM Trips
               WHERE DriverId = @DriverId AND TenantId = @TenantId AND IsDeleted = 0
                 AND Status IN (@Started, @AtPickup, @Enroute, @Delayed)
@@ -246,12 +248,13 @@ public sealed class DriverAppRepository(IDbConnectionFactory dbFactory) : IDrive
                 Delayed = (int)TripStatus.Delayed
             },
             cancellationToken: ct));
+        return row is null ? null : (row.VehicleId, row.BookingId);
     }
 
     public async Task<(int VehicleId, int? BookingId)?> GetTripVehicleAtAsync(int driverId, int tenantId, DateTime atUtc, CancellationToken ct = default)
     {
         using var connection = dbFactory.CreateConnection();
-        return await connection.QuerySingleOrDefaultAsync<(int VehicleId, int? BookingId)?>(new CommandDefinition(
+        var row = await connection.QueryFirstOrDefaultAsync<VehicleBookingRow>(new CommandDefinition(
             @"SELECT TOP 1 VehicleId, BookingId FROM Trips
               WHERE DriverId = @DriverId AND TenantId = @TenantId AND IsDeleted = 0
                 AND VehicleId IS NOT NULL
@@ -260,17 +263,19 @@ public sealed class DriverAppRepository(IDbConnectionFactory dbFactory) : IDrive
               ORDER BY ActualStart DESC",
             new { DriverId = driverId, TenantId = tenantId, At = atUtc },
             cancellationToken: ct));
+        return row is null ? null : (row.VehicleId, row.BookingId);
     }
 
     public async Task<(int VehicleId, int? BookingId)?> GetActiveBookingVehicleAsync(int driverId, int tenantId, CancellationToken ct = default)
     {
         using var connection = dbFactory.CreateConnection();
-        return await connection.QuerySingleOrDefaultAsync<(int VehicleId, int? BookingId)?>(new CommandDefinition(
-            @"SELECT TOP 1 VehicleId, Id FROM Bookings
+        var row = await connection.QueryFirstOrDefaultAsync<VehicleBookingRow>(new CommandDefinition(
+            @"SELECT TOP 1 VehicleId, Id AS BookingId FROM Bookings
               WHERE DriverId = @DriverId AND TenantId = @TenantId AND Status = @Started AND VehicleId IS NOT NULL AND IsDeleted = 0
               ORDER BY PickupTime DESC",
             new { DriverId = driverId, TenantId = tenantId, Started = (int)BookingStatus.Started },
             cancellationToken: ct));
+        return row is null ? null : (row.VehicleId, row.BookingId);
     }
 
     public async Task<(bool HasOpenCheckIn, bool HasAnyCheckIn)> GetTodayAttendanceStateAsync(
@@ -398,11 +403,12 @@ public sealed class DriverAppRepository(IDbConnectionFactory dbFactory) : IDrive
     public async Task<(string FullName, string Phone)?> GetDriverNamePhoneAsync(int driverId, int tenantId, CancellationToken ct = default)
     {
         using var connection = dbFactory.CreateConnection();
-        var driver = await connection.QuerySingleOrDefaultAsync<(string FullName, string Phone)?>(new CommandDefinition(
+        // See note in GetActiveTripVehicleAsync — Dapper nullable-tuple bug.
+        var row = await connection.QueryFirstOrDefaultAsync<DriverNamePhoneRow>(new CommandDefinition(
             "SELECT FullName, Phone FROM Drivers WHERE Id = @Id AND TenantId = @TenantId AND IsDeleted = 0",
             new { Id = driverId, TenantId = tenantId },
             cancellationToken: ct));
-        return driver;
+        return row is null ? null : (row.FullName, row.Phone);
     }
 
     public async Task<(int? VehicleId, int? BookingId)> GetStartedBookingForSosAsync(int driverId, int tenantId, CancellationToken ct = default)
@@ -783,7 +789,7 @@ public sealed class DriverAppRepository(IDbConnectionFactory dbFactory) : IDrive
     public async Task<(int Id, string Name, string? Description, string ChecklistJson)?> GetInspectionTemplateAsync(int tenantId, CancellationToken ct = default)
     {
         using var connection = dbFactory.CreateConnection();
-        var row = await connection.QuerySingleOrDefaultAsync<(int Id, string Name, string? Description, string ChecklistJson)?>(
+        var row = await connection.QueryFirstOrDefaultAsync<InspectionTemplateRow>(
             new CommandDefinition(
                 @"SELECT TOP 1 Id, Name, Description, ChecklistJson
                   FROM InspectionTemplates
@@ -792,19 +798,20 @@ public sealed class DriverAppRepository(IDbConnectionFactory dbFactory) : IDrive
                   ORDER BY CASE WHEN Name LIKE N'%Standard%' THEN 0 ELSE 1 END, Id",
                 new { TenantId = tenantId },
                 cancellationToken: ct));
-        return row;
+        return row is null ? null : (row.Id, row.Name, row.Description, row.ChecklistJson);
     }
 
     public async Task<(int Id, string ChecklistJson)?> GetDefaultInspectionTemplateAsync(int tenantId, CancellationToken ct = default)
     {
         using var connection = dbFactory.CreateConnection();
-        return await connection.QuerySingleOrDefaultAsync<(int Id, string ChecklistJson)?>(new CommandDefinition(
-            @"SELECT TOP 1 Id, ChecklistJson FROM InspectionTemplates
+        var row = await connection.QueryFirstOrDefaultAsync<InspectionTemplateRow>(new CommandDefinition(
+            @"SELECT TOP 1 Id, Name, Description, ChecklistJson FROM InspectionTemplates
               WHERE IsDeleted = 0 AND IsActive = 1
                 AND (TenantId IS NULL OR TenantId = @TenantId)
               ORDER BY CASE WHEN Name LIKE N'%Standard%' THEN 0 ELSE 1 END, Id",
             new { TenantId = tenantId },
             cancellationToken: ct));
+        return row is null ? null : (row.Id, row.ChecklistJson);
     }
 
     public async Task<string?> GetInspectionChecklistJsonAsync(int templateId, CancellationToken ct = default)
@@ -969,11 +976,12 @@ public sealed class DriverAppRepository(IDbConnectionFactory dbFactory) : IDrive
         int driverId, int tenantId, CancellationToken ct = default)
     {
         using var connection = dbFactory.CreateConnection();
-        return await connection.QuerySingleOrDefaultAsync<(string? Cnic, DateTime? LicenseExpiry)?>(
+        var row = await connection.QueryFirstOrDefaultAsync<DriverComplianceProfileRow>(
             new CommandDefinition(
-                "SELECT CNIC, LicenseExpiryDate FROM Drivers WHERE Id = @Id AND TenantId = @TenantId AND IsDeleted = 0",
+                "SELECT CNIC AS Cnic, LicenseExpiryDate AS LicenseExpiry FROM Drivers WHERE Id = @Id AND TenantId = @TenantId AND IsDeleted = 0",
                 new { Id = driverId, TenantId = tenantId },
                 cancellationToken: ct));
+        return row is null ? null : (row.Cnic, row.LicenseExpiry);
     }
 
     public async Task<IReadOnlyList<DriverComplianceDocRow>> GetDriverComplianceDocsAsync(
@@ -994,7 +1002,7 @@ public sealed class DriverAppRepository(IDbConnectionFactory dbFactory) : IDrive
     public async Task<(int Id, string Name)?> GetPrimaryAssignedVehicleAsync(int driverId, int tenantId, CancellationToken ct = default)
     {
         using var connection = dbFactory.CreateConnection();
-        return await connection.QuerySingleOrDefaultAsync<(int Id, string Name)?>(new CommandDefinition(
+        var row = await connection.QueryFirstOrDefaultAsync<VehicleIdNameRow>(new CommandDefinition(
             $@"SELECT TOP 1 v.Id, v.Name FROM (
                 {DriverAppSql.AssignedVehicleIdsUnion}
               ) x
@@ -1006,6 +1014,7 @@ public sealed class DriverAppRepository(IDbConnectionFactory dbFactory) : IDrive
               ) THEN 0 ELSE 1 END",
             new { DriverId = driverId, TenantId = tenantId },
             cancellationToken: ct));
+        return row is null ? null : (row.Id, row.Name);
     }
 
     public async Task<IReadOnlyList<VehicleComplianceDocRow>> GetVehicleComplianceDocsAsync(
@@ -1133,4 +1142,11 @@ public sealed class DriverAppRepository(IDbConnectionFactory dbFactory) : IDrive
             cancellationToken: ct));
     }
 
+    // Row types for Dapper reads. Replace nullable value-tuple result types `(…)?`,
+    // which Dapper 2.0.35 returns as null even when the row exists.
+    private sealed class VehicleBookingRow { public int VehicleId { get; set; } public int? BookingId { get; set; } }
+    private sealed class DriverNamePhoneRow { public string FullName { get; set; } = string.Empty; public string Phone { get; set; } = string.Empty; }
+    private sealed class InspectionTemplateRow { public int Id { get; set; } public string Name { get; set; } = string.Empty; public string? Description { get; set; } public string ChecklistJson { get; set; } = string.Empty; }
+    private sealed class DriverComplianceProfileRow { public string? Cnic { get; set; } public DateTime? LicenseExpiry { get; set; } }
+    private sealed class VehicleIdNameRow { public int Id { get; set; } public string Name { get; set; } = string.Empty; }
 }
