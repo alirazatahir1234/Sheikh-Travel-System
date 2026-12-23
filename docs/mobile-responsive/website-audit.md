@@ -187,25 +187,25 @@ Listed in route-declaration order. "Findings" counts only what remains at base b
 
 ### `/privacy-policy` — PrivacyPage (CMS)
 
-- **P1 → fixed `c3ec76a1`**: legal grid `.legal-cols { grid-template-columns: 1fr }` wasn't shrinking below content min-content — body text container measured 603 × 561 inside a 343 px viewport parent, so CMS prose clipped off-screen on the right (text like "Information we collect" visible but following paragraph cut). Fix swaps to `minmax(0, 1fr)` and adds `min-width: 0; max-width: 100%` on children.
+- **P1 → fixed `8fc23442`**: legal grid `.legal-cols { grid-template-columns: 1fr }` wasn't shrinking below content min-content — body text container measured 603 × 561 inside a 343 px viewport parent, so CMS prose clipped off-screen on the right (text like "Information we collect" visible but following paragraph cut). Fix swaps to `minmax(0, 1fr)` and adds `min-width: 0; max-width: 100%` on children.
 - The hero shows a remote marketing banner image (`sheikhgo-media.sheikhgo.workers.dev/.../privacy-hero.png`) that fails to load in this environment; alt text renders — a 404 on the asset, not a responsive bug.
 - CMS body jams `<strong>Information we collect</strong>` against the next paragraph with no spacing — CMS content issue per `project_website_arabic`; out of scope.
 - Proof: `website/per-page-375/privacy-policy.jpg`
 
 ### `/terms-and-conditions` — TermsPage (CMS)
 
-- **P1 → fixed `c3ec76a1`**: same `.legal-cols` grid overflow as privacy-policy — fix applies through the same change.
+- **P1 → fixed `8fc23442`**: same `.legal-cols` grid overflow as privacy-policy — fix applies through the same change.
 - Proof: `website/per-page-375/terms-and-conditions.jpg`
 
 ### `/cookie-policy` — CookiePage
 
-- **P0 → fixed `c3ec76a1`**: `.cookie-layout` grid single-column mode let children size to their min-content (`.cookie-nav nav` with `white-space: nowrap`), which computed the column at 603 px against a 343 px container. All three panels (nav / main / help) overflowed — nav tabs row ran "Privacy Policy · Cookie Policy · Terms & C…" clipped, body copy was cut mid-sentence on the right. Fix swaps to `minmax(0, 1fr)` and adds `min-width: 0; max-width: 100%` on `.cookie-nav`, `.cookie-main`, `.cookie-help`, `.cookie-help-card`.
+- **P0 → fixed `8fc23442`**: `.cookie-layout` grid single-column mode let children size to their min-content (`.cookie-nav nav` with `white-space: nowrap`), which computed the column at 603 px against a 343 px container. All three panels (nav / main / help) overflowed — nav tabs row ran "Privacy Policy · Cookie Policy · Terms & C…" clipped, body copy was cut mid-sentence on the right. Fix swaps to `minmax(0, 1fr)` and adds `min-width: 0; max-width: 100%` on `.cookie-nav`, `.cookie-main`, `.cookie-help`, `.cookie-help-card`.
 - After the fix the nav tabs become a horizontal-scroll chip row (expected — `.cookie-nav nav` has `overflow-x: auto` in the mobile media), body copy wraps cleanly, and Contact Us card renders in full.
 - Proof: `website/per-page-375/cookie-policy.jpg`
 
 ### `/delete-account` — DeleteAccountPage
 
-- **P1 → fixed `c3ec76a1`**: `.delete-layout` had the same `grid-template-columns: 1fr` pattern as the other legal pages. Even though no overflow was reaching the document width (clipped by shell `overflow: hidden`), form rows and CMS text were subject to the same min-content-trap risk. Preventative fix applies `minmax(0, 1fr)` + `min-width: 0; max-width: 100%` on children.
+- **P1 → fixed `8fc23442`**: `.delete-layout` had the same `grid-template-columns: 1fr` pattern as the other legal pages. Even though no overflow was reaching the document width (clipped by shell `overflow: hidden`), form rows and CMS text were subject to the same min-content-trap risk. Preventative fix applies `minmax(0, 1fr)` + `min-width: 0; max-width: 100%` on children.
 - Proof: `website/per-page-375/delete-account.jpg`
 
 ## Shared chrome — fixes applied globally
@@ -232,7 +232,7 @@ Four fixes land in shared components and benefit every page.
 - On desktop the gradient fades 92 % → 35 % left-to-right so the mockup image shows only beside the hero copy; on mobile the copy spans the full width so the 35 % right-stop let the mockup bleed through headings (counters / numbers / UI chrome readable through "Live Tracking" / "Driver performance" etc.).
 - Fix overrides the `::before` background at ≤ 768 px to use a solid-looking vertical tint (0.985 → 0.97) so the mockup renders as a faint texture only. Desktop (≥ 769 px) retains the original cinematic look.
 
-### Shared legal grids (`.cookie-layout`, `.legal-cols`, `.delete-layout`) — fixed `c3ec76a1`
+### Shared legal grids (`.cookie-layout`, `.legal-cols`, `.delete-layout`) — fixed `8fc23442`
 
 - **P0** (`/cookie-policy`) + **P1** (`/privacy-policy`, `/terms-and-conditions`, `/delete-account`): all three legal pages used `grid-template-columns: 1fr` at their mobile breakpoint, which lets the implicit `min-width: auto` on grid items stretch the column to the largest child's intrinsic width — in this case the `white-space: nowrap` nav chips. Result: columns measured 600+ px against a 343 px container and cut the body text off-screen on the right.
 - Fix swaps to `minmax(0, 1fr)` on the layout and adds `min-width: 0; max-width: 100%` on the grid children so they can shrink below content min-content.
@@ -244,7 +244,7 @@ Four fixes land in shared components and benefit every page.
 | `195fa326` | Site header + drawer (W-01..W-06) | `site-header.component.{html,scss}` + `.claude/launch.json` dev-server entry |
 | `ed0c6582` | Audit doc commit-hash cross-link | `website-audit.md` |
 | `5b465fb7` | Pricing switcher tap targets, live-tracking CTAs, cinematic hero bleed, footer tap targets | `pricing.page.scss`, `mobile-app-promo.component.scss`, `site-footer.component.scss`, `website-premium.scss` |
-| `c3ec76a1` | Legal pages — grid-shrink fix + per-page audit doc rewrite | `cookie.page.scss`, `privacy.page.scss`, `delete-account.page.scss`, `website-audit.md`, per-page screenshots |
+| `8fc23442` | Legal pages — grid-shrink fix + per-page audit doc rewrite | `cookie.page.scss`, `privacy.page.scss`, `delete-account.page.scss`, `website-audit.md`, per-page screenshots |
 
 ## Internationalisation sanity (Arabic / RTL)
 
