@@ -92,6 +92,32 @@ void main() {
     });
   });
 
+  group('newer notification types', () {
+    String? open(int type, {bool forDriver = false}) =>
+        NotificationDeepLink.fromNotification(
+          AppNotification.fromJson({'type': type, 'referenceId': 4}),
+          forDriver: forDriver,
+        );
+
+    test('open screens that exist, for staff', () {
+      expect(open(18), '/fleet/maintenance');
+      expect(open(19), '/fleet/maintenance');
+      expect(open(20), '/documents');
+      expect(open(21), '/documents');
+      // A SmartAlerts id: /alerts/4 would show another vehicle's alert.
+      expect(open(22), '/notifications');
+      // The reference of a tracker alert is the vehicle.
+      expect(open(23), '/fleet/vehicles/4');
+      expect(open(24), '/fleet/vehicles/4');
+    });
+
+    test('open driver screens for drivers', () {
+      expect(open(18, forDriver: true), '/more/maintenance/upcoming');
+      expect(open(20, forDriver: true), '/documents');
+      expect(open(23, forDriver: true), '/live');
+    });
+  });
+
   group('AppNotification.fromJson', () {
     test('maps numeric type enum', () {
       final n = AppNotification.fromJson({

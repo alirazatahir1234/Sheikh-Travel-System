@@ -211,6 +211,23 @@ class AppConfig {
     return '$trimmed/hubs/tracking';
   }
 
+  /// Full notifications hub URL. Follows the same resolution as [hubBaseUrl]
+  /// but ends in `/hubs/notifications`.
+  static String get notificationsHubUrl {
+    final defined = _hubUrlDefine.trim();
+    if (defined.isEmpty) return '$apiOrigin/hubs/notifications';
+    final trimmed = defined.endsWith('/')
+        ? defined.substring(0, defined.length - 1)
+        : defined;
+    final lower = trimmed.toLowerCase();
+    if (lower.endsWith('/hubs/notifications')) return trimmed;
+    if (lower.endsWith('/hubs/tracking')) {
+      return '${trimmed.substring(0, trimmed.length - '/tracking'.length)}/notifications';
+    }
+    if (lower.endsWith('/hubs')) return '$trimmed/notifications';
+    return '$trimmed/hubs/notifications';
+  }
+
   /// Optional white-label slug via `--dart-define=TENANT_SLUG=...`.
   /// Empty by default so the multi-tenant app does not advertise Sheikh's
   /// legacy `default` slug on every request (JWT tenant_id is authoritative).

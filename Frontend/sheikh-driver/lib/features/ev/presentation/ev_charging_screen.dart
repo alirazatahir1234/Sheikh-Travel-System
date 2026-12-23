@@ -64,9 +64,15 @@ class EvChargingScreen extends ConsumerWidget {
                               Icon(Icons.battery_alert,
                                   color: Colors.orange.shade800, size: 20),
                               const SizedBox(width: 6),
-                              Text(context.l10n.rangeAlertPlanCharging,
-                                  style:
-                                      TextStyle(color: Colors.orange.shade900)),
+                              // Flexible lets a long Urdu/Arabic warning wrap
+                              // instead of overflowing the row.
+                              Flexible(
+                                child: Text(
+                                  context.l10n.rangeAlertPlanCharging,
+                                  style: TextStyle(
+                                      color: Colors.orange.shade900),
+                                ),
+                              ),
                             ],
                           ),
                         ),

@@ -246,6 +246,8 @@ class _SheikhGoFleetAppState extends ConsumerState<SheikhGoFleetApp> {
 
   @override
   Widget build(BuildContext context) {
+    // Watched, not read once: it must start again after every sign-in.
+    ref.watch(notificationsRealtimeProvider);
     final integrity = ref.watch(deviceIntegrityProvider);
     final router = ref.watch(routerProvider);
     final isDark = ref.watch(darkModeProvider);

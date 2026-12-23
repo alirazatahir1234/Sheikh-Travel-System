@@ -78,31 +78,22 @@ class NotificationDeepLink {
       return '/documents';
     }
 
-    // Maintenance reminders (scheduled on create, due from the hosted service).
+    // The reference is a schedule id; the hub lists schedules but has no
+    // per-schedule page.
     if (t.contains('maintenance')) {
-      if (forDriver) return '/more/maintenance/upcoming';
-      if (referenceId != null && referenceId > 0) {
-        return '/more/maintenance/$referenceId';
-      }
-      return '/more/maintenance/upcoming';
+      return forDriver ? '/more/maintenance/upcoming' : '/fleet/maintenance';
     }
 
-    // Driving anomaly events.
-    if (t.contains('anomaly')) {
-      if (forDriver) return '/notifications';
-      if (referenceId != null && referenceId > 0) {
-        return '/gps/anomalies/$referenceId';
-      }
-      return '/gps/anomalies';
-    }
+    // The reference is a SmartAlerts id, not a GPS alert id: /alerts/<id> would
+    // open some other vehicle's alert. The inbox row carries the full text.
+    if (t.contains('accidentrisk')) return '/notifications';
 
-    // Device-condition alerts land on the alert record.
-    if (t.contains('powercut') ||
-        t.contains('lowbattery') ||
-        t.contains('accidentrisk')) {
-      if (forDriver) return '/notifications';
-      if (referenceId != null && referenceId > 0) return '/alerts/$referenceId';
-      return '/alerts';
+    // The reference is the vehicle id.
+    if (t.contains('powercut') || t.contains('lowbattery')) {
+      if (forDriver) return '/live';
+      return referenceId != null && referenceId > 0
+          ? '/fleet/vehicles/$referenceId'
+          : '/alerts';
     }
 
     if (t.contains('sos') || m.contains('sos') || m.contains('alert')) {

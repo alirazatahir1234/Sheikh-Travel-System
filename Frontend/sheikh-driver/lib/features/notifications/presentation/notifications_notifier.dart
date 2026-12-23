@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../dashboard/presentation/dashboard_notifier.dart';
 import '../data/notifications_api.dart';
 import '../domain/notification_models.dart';
+import '../services/notifications_realtime_service.dart';
 import '../../auth/data/auth_repository.dart';
 
 enum NotificationMailbox { inbox, archived }
@@ -82,6 +83,26 @@ final unreadNotificationsCountProvider =
     FutureProvider.autoDispose<int>((ref) async {
   // Keep badge alive with the shell; refresh via invalidate() after mark-read / FCM.
   return ref.read(notificationsApiProvider).unreadCount();
+});
+
+/// Starts [NotificationsRealtimeService] for the signed-in session and
+/// invalidates the notifications list + unread badge on every `ReceiveNotification`
+/// push. Watch this once from the app shell so a new row shows up without
+/// waiting for FCM round-trip (push stays, as a backup / background delivery).
+final notificationsRealtimeProvider = Provider<void>((ref) {
+  final scope = ref.watch(sessionScopeKeyProvider);
+  final service = NotificationsRealtimeService.instance;
+  if (scope == null) {
+    unawaited(service.disconnect());
+    return;
+  }
+  unawaited(service.connect(identity: scope));
+  final sub = service.updates.listen((_) {
+    ref.invalidate(notificationsListProvider);
+    ref.invalidate(unreadNotificationsCountProvider);
+    ref.invalidate(dashboardProvider);
+  });
+  ref.onDispose(sub.cancel);
 });
 
 final foregroundBannerProvider =

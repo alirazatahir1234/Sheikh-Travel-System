@@ -19,6 +19,7 @@ import 'crash_identity.dart';
 import '../../notifications/services/fcm_service.dart';
 import '../../notifications/services/push_registration_service.dart';
 import '../../fleet/services/fleet_realtime_service.dart';
+import '../../notifications/services/notifications_realtime_service.dart';
 import '../../gps/services/background_gps_tracker.dart';
 import '../../gps/services/gps_background_service.dart';
 import '../../gps/services/gps_session_store.dart';
@@ -221,6 +222,7 @@ class AuthRepository extends ChangeNotifier {
     await _quietly(GpsBackgroundService.cancelDrainTask);
     await _quietly(() => SignalRService.instance.disconnect());
     await _quietly(() => FleetRealtimeService.instance.disconnect());
+    await _quietly(() => NotificationsRealtimeService.instance.disconnect());
     await _quietly(GpsSessionStore.clear);
     // Only a signed-in cross-tenant account may send X-Tenant-Id; static
     // caches that Riverpod cannot reach go with the session.
