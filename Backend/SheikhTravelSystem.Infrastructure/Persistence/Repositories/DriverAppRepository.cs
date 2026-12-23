@@ -1041,7 +1041,7 @@ public sealed class DriverAppRepository(IDbConnectionFactory dbFactory) : IDrive
                       ROW_NUMBER() OVER (PARTITION BY DocumentType ORDER BY CreatedAt DESC) AS rn
                     FROM VehicleDocuments
                     WHERE VehicleId = @VehicleId AND TenantId = @TenantId AND IsDeleted = 0
-                      AND DocumentType IN (N'Registration', N'Insurance', N'Permit')
+                      AND DocumentType IN (N'Registration', N'Insurance', N'Fitness', N'Permit')
                   ) r WHERE rn = 1",
                 new { VehicleId = vehicleId, TenantId = tenantId },
                 cancellationToken: ct));
