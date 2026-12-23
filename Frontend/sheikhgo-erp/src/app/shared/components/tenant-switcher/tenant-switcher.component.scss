@@ -53,3 +53,22 @@
     display: none;
   }
 }
+
+// On an iPhone-SE-width phone the AI chip, bell and user chip sit beside the switcher — shrink the
+// field so the AI chip doesn't get pushed off screen. The company name still ellipses cleanly, and
+// the tooltip covers the full name on tap-and-hold.
+@media (max-width: 480px) {
+  .tenant-switcher {
+    max-width: 112px;
+  }
+
+  .tenant-switcher__field {
+    font-size: 12px;
+
+    ::ng-deep .mat-mdc-form-field-infix {
+      min-height: 36px;
+      padding-top: 6px;
+      padding-bottom: 6px;
+    }
+  }
+}
