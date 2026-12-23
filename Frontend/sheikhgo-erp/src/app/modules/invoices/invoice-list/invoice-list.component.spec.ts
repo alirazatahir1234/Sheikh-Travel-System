@@ -117,7 +117,9 @@ describe('InvoiceListComponent', () => {
 
       exportButton().click();
 
-      expect(invoices.exportCsv).toHaveBeenCalledOnceWith({ tripId: 12, paymentStatus: 'Overdue' });
+      expect(invoices.exportCsv).toHaveBeenCalledOnceWith({
+        tripId: 12, paymentStatus: 'Overdue', issuedFrom: null, issuedTo: null
+      });
       expect(downloads.length).toBe(1);
       expect(downloads[0].name).toMatch(/^invoices-\d{4}-\d{2}-\d{2}\.csv$/);
       const csv = await downloads[0].blob.text();

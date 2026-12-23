@@ -15,6 +15,8 @@ public interface ICustomerInvoiceRepository
         int? bookingId,
         int? tripId,
         int? customerId,
+        DateTime? issuedFromUtc,
+        DateTime? issuedToUtc,
         DataScopeResult? scope,
         CancellationToken cancellationToken = default);
 

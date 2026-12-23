@@ -42,6 +42,14 @@
             <option *ngFor="let s of paymentStatusOptions" [ngValue]="s.value">{{ s.label }}</option>
           </select>
         </div>
+        <div class="stb-field stb-field--filter">
+          <label for="inv-issued-from">Issued from</label>
+          <input id="inv-issued-from" class="stb-input" type="date" formControlName="issuedFrom" />
+        </div>
+        <div class="stb-field stb-field--filter">
+          <label for="inv-issued-to">Issued to</label>
+          <input id="inv-issued-to" class="stb-input" type="date" formControlName="issuedTo" />
+        </div>
         <div class="filter-actions">
           <button mat-raised-button color="primary" type="submit">Filter</button>
           <button mat-button type="button" (click)="clearFilter()">Clear</button>

@@ -78,6 +78,8 @@ export class InvoiceListComponent implements OnInit {
     this.filterForm = this.fb.group({
       tripId: [null],
       paymentStatus: [''],
+      issuedFrom: [''],
+      issuedTo: [''],
     });
   }
 
@@ -95,7 +97,9 @@ export class InvoiceListComponent implements OnInit {
     const v = this.filterForm.value;
     return {
       tripId: v.tripId || null,
-      paymentStatus: v.paymentStatus || null
+      paymentStatus: v.paymentStatus || null,
+      issuedFrom: v.issuedFrom || null,
+      issuedTo: v.issuedTo || null
     };
   }
 
@@ -116,7 +120,7 @@ export class InvoiceListComponent implements OnInit {
 
   applyFilter(): void { this.load(1); }
   clearFilter(): void {
-    this.filterForm.reset({ tripId: null, paymentStatus: '' });
+    this.filterForm.reset({ tripId: null, paymentStatus: '', issuedFrom: '', issuedTo: '' });
     this.load(1);
   }
 
