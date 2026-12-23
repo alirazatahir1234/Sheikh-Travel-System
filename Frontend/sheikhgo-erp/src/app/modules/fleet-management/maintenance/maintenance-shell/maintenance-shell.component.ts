@@ -10,6 +10,9 @@ import { MaintenanceService } from '../../../../core/services/maintenance.servic
 import { MAINTENANCE_SUB_NAV } from '../maintenance-nav.config';
 import { MaintenanceSearchResult } from '../../../../core/models/maintenance.model';
 import { COMPANY_NAME } from '../../../../core/constants/app-brand';
+import { TenantContextService } from '../../../../core/services/tenant-context.service';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { map } from 'rxjs';
 
 @Component({
   selector: 'app-maintenance-shell',
@@ -21,7 +24,12 @@ import { COMPANY_NAME } from '../../../../core/constants/app-brand';
   providers: [MaintenanceContextService]
 })
 export class MaintenanceShellComponent {
-  readonly companyName = COMPANY_NAME;
+  private readonly tenantCtx = inject(TenantContextService);
+  // NEW-002: subtitle must reflect the header's selected tenant, not the build-time brand name.
+  readonly companyName = toSignal(
+    this.tenantCtx.tenant$.pipe(map(t => (t?.name && t.name.trim().length > 0 ? t.name : COMPANY_NAME))),
+    { initialValue: COMPANY_NAME }
+  );
   private readonly ctx = inject(MaintenanceContextService);
   private readonly maintenanceService = inject(MaintenanceService);
   private readonly router = inject(Router);

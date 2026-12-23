@@ -15,13 +15,20 @@ export const NOT_IN_COMPANY_PLAN_LABEL = "Not in this company's plan";
  * True when every link of the group belongs to a plan-gated module the company does not have.
  * `companyHasModule` is EntitlementStore.companyHasModule: unknown yet counts as "has it".
  */
+/** `travel-agency`, `TRAVEL_AGENCY`, `travel_agency` all normalize to `TRAVEL_AGENCY`. */
+function normalizeModuleCode(value: string | null | undefined): string {
+  return (value ?? '').trim().replace(/-/g, '_').toUpperCase();
+}
+
 export function isNavGroupNotInPlan(
   group: Pick<NavGroup, 'items'>,
   companyHasModule: (code: string) => boolean
 ): boolean {
   if (!group.items.length) return false;
+  // INT-02: menu items carry the legacy hyphen key (`travel-agency`); PLAN_GATED_MODULE_CODES
+  // uses the canonical `TRAVEL_AGENCY`. Normalize both sides so the lock actually triggers.
   return group.items.every(item => {
-    const code = (item.moduleKey ?? '').trim().toUpperCase();
+    const code = normalizeModuleCode(item.moduleKey);
     return PLAN_GATED_MODULE_CODES.includes(code) && !companyHasModule(code);
   });
 }

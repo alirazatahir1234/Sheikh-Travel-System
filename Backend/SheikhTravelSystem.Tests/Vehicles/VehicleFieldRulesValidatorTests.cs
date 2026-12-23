@@ -115,7 +115,7 @@ public class VehicleFieldRulesValidatorTests
         { "Name", 100 },
         { "RegistrationNumber", 20 },
         { "VehicleCode", 40 },
-        { "VIN", 64 },
+        { "VIN", 17 },
         { "Make", 100 },
         { "Model", 100 },
         { "Color", 40 },
@@ -153,7 +153,7 @@ public class VehicleFieldRulesValidatorTests
         VehicleFieldLimits.Name.Should().BeLessThanOrEqualTo(200);
         VehicleFieldLimits.RegistrationNumber.Should().BeLessThanOrEqualTo(50);
         VehicleFieldLimits.VehicleCode.Should().Be(40);
-        VehicleFieldLimits.Vin.Should().Be(64);
+        VehicleFieldLimits.Vin.Should().Be(17);
         VehicleFieldLimits.Make.Should().Be(100);
         VehicleFieldLimits.Model.Should().Be(100);
         VehicleFieldLimits.Color.Should().Be(40);

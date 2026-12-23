@@ -11,6 +11,7 @@ import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.ser
 import { CustomerService } from '../../../core/services/customer.service';
 import { ExportService, ExportColumn } from '../../../core/services/export.service';
 import { Customer, CustomerFilter, CustomerListStats } from '../../../core/models/customer.model';
+import { TenantContextService } from '../../../core/services/tenant-context.service';
 
 type ActiveFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
 type RecencyFilter = 'ALL' | 'NEW' | 'RETURNING';
@@ -64,13 +65,19 @@ export class CustomerListComponent implements OnInit, OnDestroy {
 
   private readonly searchSubject = new Subject<string>();
   private searchSub?: Subscription;
+  private tenantSub?: Subscription;
+
+  // NEW-003: when no tenant is selected in the header ("Pick a company" state),
+  // show the empty state the rest of the ERP shows and do not call the API.
+  noCompanySelected = false;
 
   constructor(
     private customerService: CustomerService,
     private router: Router,
     private toast: UiToastService,
     private exportService: ExportService,
-    private datePipe: DatePipe
+    private datePipe: DatePipe,
+    private tenantContext: TenantContextService
   ) {}
 
   ngOnInit(): void {
@@ -81,17 +88,34 @@ export class CustomerListComponent implements OnInit, OnDestroy {
       this.filters.search = term;
       this.load(true);
     });
-    this.load();
+    // Re-evaluate the "Pick a company" guard whenever the header switcher moves.
+    this.tenantSub = this.tenantContext.tenantId$
+      .pipe(distinctUntilChanged())
+      .subscribe(() => this.load(true));
   }
 
   ngOnDestroy(): void {
     this.searchSub?.unsubscribe();
+    this.tenantSub?.unsubscribe();
   }
 
   load(resetPage = false): void {
     if (resetPage) {
       this.pageIndex = 0;
       this.selection.clear();
+    }
+
+    // NEW-003: hold the fetch when the header has no tenant picked. The screen already
+    // renders a "Pick a company" state in that case.
+    const tenantPicked = this.tenantContext.currentTenantId !== null;
+    this.noCompanySelected = !tenantPicked;
+    if (!tenantPicked) {
+      this.dataSource.data = [];
+      this.totalCount = 0;
+      this.recencyStats = { total: 0, newCount: 0, returning: 0 };
+      this.loading = false;
+      this.error = null;
+      return;
     }
 
     this.loading = true;
