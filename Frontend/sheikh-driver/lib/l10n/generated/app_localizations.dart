@@ -4666,6 +4666,24 @@ abstract class AppLocalizations {
   /// **'Last 7 days'**
   String get last7Days;
 
+  /// No description provided for @last30Days.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 30 days'**
+  String get last30Days;
+
+  /// No description provided for @allTime.
+  ///
+  /// In en, this message translates to:
+  /// **'All time'**
+  String get allTime;
+
+  /// No description provided for @todayLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get todayLabel;
+
   /// No description provided for @pkrThisWeek.
   ///
   /// In en, this message translates to:

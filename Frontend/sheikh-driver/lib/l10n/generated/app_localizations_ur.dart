@@ -2529,6 +2529,15 @@ class AppLocalizationsUr extends AppLocalizations {
   String get last7Days => 'پچھلے 7 دن';
 
   @override
+  String get last30Days => 'پچھلے 30 دن';
+
+  @override
+  String get allTime => 'تمام وقت';
+
+  @override
+  String get todayLabel => 'آج';
+
+  @override
   String pkrThisWeek(Object p0) {
     return 'اس ہفتے PKR $p0';
   }
