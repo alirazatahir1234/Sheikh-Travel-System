@@ -72,6 +72,39 @@ class NotificationDeepLink {
     final t = (type ?? '').toLowerCase();
     final m = (module ?? '').toLowerCase();
 
+    // Document / licence expiry — check before the generic driver match,
+    // since "driverlicenceexpiring" also contains "driver".
+    if (t.contains('documentexpiring') || t.contains('licenceexpiring')) {
+      return '/documents';
+    }
+
+    // Maintenance reminders (scheduled on create, due from the hosted service).
+    if (t.contains('maintenance')) {
+      if (forDriver) return '/more/maintenance/upcoming';
+      if (referenceId != null && referenceId > 0) {
+        return '/more/maintenance/$referenceId';
+      }
+      return '/more/maintenance/upcoming';
+    }
+
+    // Driving anomaly events.
+    if (t.contains('anomaly')) {
+      if (forDriver) return '/notifications';
+      if (referenceId != null && referenceId > 0) {
+        return '/gps/anomalies/$referenceId';
+      }
+      return '/gps/anomalies';
+    }
+
+    // Device-condition alerts land on the alert record.
+    if (t.contains('powercut') ||
+        t.contains('lowbattery') ||
+        t.contains('accidentrisk')) {
+      if (forDriver) return '/notifications';
+      if (referenceId != null && referenceId > 0) return '/alerts/$referenceId';
+      return '/alerts';
+    }
+
     if (t.contains('sos') || m.contains('sos') || m.contains('alert')) {
       if (forDriver) return '/notifications';
       if (referenceId != null && referenceId > 0) return '/alerts/$referenceId';
