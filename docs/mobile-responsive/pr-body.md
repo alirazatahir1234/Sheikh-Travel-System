@@ -64,7 +64,15 @@ Severity breakdown: **5 P0 fixed, 7 P1 fixed, 7 P2 fixed, 5 deferred** (listed i
 
 ## Visual verification
 
-An `ng serve` attempt from this worktree hit a pre-existing TS2307 error for `@angular/platform-server` + `@angular/ssr` (missing from the shared `node_modules`; the main-folder dev server on port 4200 is running from an older in-memory build that predates `app.server.module.ts`). Fixing SSR config is out of scope for a responsive pass, so the 375 / 414px screenshots could not be captured from this branch's build. Every edit is `@media`-only; please spot-check against a working dev server.
+The first SSR hiccup (TS2307 for `@angular/platform-server` + `@angular/ssr`) was fixed by installing those into the worktree's own `node_modules` with `npm install @angular/platform-server@^20.3.26 @angular/ssr@^20.3.26 --no-save --legacy-peer-deps` — `package.json` and `package-lock.json` are unchanged. `.claude/launch.json` now runs the ERP dev server on port 4201 so it does not race the main checkout's server.
+
+Every workspace listed above plus the `/fleet/*` Fleet Management module (dashboard, compliance, documents, ev, anomalies, inspections, maintenance tree: requests / work-orders / workshops / predictive / schedules / history / parts / reports) was walked at **375 × 812** and **414 × 896** against a real logged-in session. Zero horizontal page overflow on any page.
+
+One regression found and fixed on this branch: **P2-10 Customer list** — the earlier `.page-actions { width: 100 % }` under 640 px pushed the title off because the parent `.page-header` was still `flex-direction: row + justify-content: space-between`. Fix adds `.page-header { flex-direction: column; align-items: stretch; gap: 10 px; }` to the same 640 px block.
+
+One finding flagged **Deferred — needs-logic**: P1-6 Audit Center buttons (Back / Refresh / Export CSV) render as ~24 px plain text at every width — pre-existing `[appUiButton]` directive issue, not a mobile regression. CSS-only fix not possible.
+
+Screenshots were captured at both widths but are kept locally only — they show real tenant data (admin email, driver + customer names, phone numbers). `docs/mobile-responsive/.gitignore` added so a later commit does not accidentally push them.
 
 ## Scope compliance
 
