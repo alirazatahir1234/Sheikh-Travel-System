@@ -49,6 +49,7 @@
     button {
       width: 100%;
       justify-content: center;
+      min-height: 44px;
     }
   }
 
@@ -60,8 +61,16 @@
       width: 100%;
       flex-direction: column;
 
-      button { width: 100%; }
+      button { width: 100%; min-height: 44px; }
     }
+  }
+
+  .filter-toolbar .stb-input,
+  .filter-toolbar .stb-select,
+  .ops-filters input,
+  .ops-filters select {
+    min-height: 44px;
+    font-size: 16px;
   }
 }
 

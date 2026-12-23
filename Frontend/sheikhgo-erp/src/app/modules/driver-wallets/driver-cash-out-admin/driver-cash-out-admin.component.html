@@ -34,23 +34,26 @@
   <mat-card *ngIf="wallets.length">
     <mat-card-header><mat-card-title>Wallet balances</mat-card-title></mat-card-header>
     <mat-card-content>
-      <table class="simple-table">
-        <thead><tr><th>Driver</th><th>Balance</th><th>Cadence</th></tr></thead>
-        <tbody>
-          <tr *ngFor="let w of wallets">
-            <td>{{ w.driverName || w.driverId }}</td>
-            <td>{{ formatMoney(w.balance) }}</td>
-            <td>{{ w.cashOutCadence }}</td>
-          </tr>
-        </tbody>
-      </table>
+      <div class="table-wrap">
+        <table class="simple-table">
+          <thead><tr><th>Driver</th><th>Balance</th><th>Cadence</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let w of wallets">
+              <td>{{ w.driverName || w.driverId }}</td>
+              <td>{{ formatMoney(w.balance) }}</td>
+              <td>{{ w.cashOutCadence }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </mat-card-content>
   </mat-card>
 
   <mat-card>
     <mat-card-content>
       <app-brand-loader *ngIf="loading" />
-      <table class="simple-table" *ngIf="!loading && requests.length">
+      <div class="table-wrap" *ngIf="!loading && requests.length">
+      <table class="simple-table">
         <thead>
           <tr>
             <th *ngIf="canManage"><mat-checkbox (change)="$event ? masterToggle() : null" [checked]="isAllPendingSelected()"></mat-checkbox></th>
@@ -83,6 +86,7 @@
           </tr>
         </tbody>
       </table>
+      </div>
       <p *ngIf="!loading && !requests.length" class="muted">No cash-out requests.</p>
     </mat-card-content>
   </mat-card>

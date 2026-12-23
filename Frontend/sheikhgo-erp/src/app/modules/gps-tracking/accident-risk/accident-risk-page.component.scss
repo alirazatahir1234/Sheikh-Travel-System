@@ -881,4 +881,9 @@
   .ar-factors-body {
     flex-direction: column;
   }
+
+  // The donut hard-codes 200/160 — on a 375 column that pushes its label and legend wrapper.
+  .ar-donut-wrap { width: 160px; }
+  .ar-donut-placeholder { width: 140px; height: 140px; border-width: 14px; }
+  .ar-factors-body { min-height: 0; }
 }

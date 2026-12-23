@@ -214,3 +214,13 @@
   border-radius: 8px;
   margin-bottom: 16px;
 }
+
+@media (max-width: 640px) {
+  .page-header .page-actions { width: 100%; }
+  .page-header .page-actions > button { flex: 1 1 auto; min-height: 42px; }
+  .filter-toolbar { gap: 10px; }
+  .filter-toolbar .stb-input,
+  .filter-toolbar .stb-select { min-height: 44px; font-size: 15px; }
+  .status-strip { overflow-x: auto; flex-wrap: nowrap; -webkit-overflow-scrolling: touch; }
+  .status-strip > * { flex: 0 0 auto; }
+}

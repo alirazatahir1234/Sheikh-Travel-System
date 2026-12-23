@@ -31,3 +31,29 @@
 .full-width { width: 100%; }
 .empty { padding: 24px; text-align: center; color: #666; }
 .error-message { color: #c62828; padding: 12px; }
+
+/* The settlement mat-table has nine business columns; letting it widen the page makes the
+   filter bar unreachable on phones. Scroll horizontally inside a wrapper instead. */
+.table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
+
+  table.full-width {
+    min-width: 760px;
+  }
+}
+
+@media (max-width: 640px) {
+  .page-header { gap: 10px; margin-bottom: 12px; }
+  .page-header .export-btn { width: 100%; }
+  .filter-card { margin-bottom: 12px; }
+  .filter-grid { gap: 10px; }
+  .filter-grid > .stb-field,
+  .filter-grid > label { flex: 1 1 100%; }
+  .filter-grid .stb-input,
+  .filter-grid .stb-select { min-height: 44px; font-size: 15px; }
+  .draft-grid { gap: 10px; }
+  .draft-actions { flex: 1 1 100%; }
+  .draft-actions button { width: 100%; }
+}

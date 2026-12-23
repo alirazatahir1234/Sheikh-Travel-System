@@ -125,6 +125,18 @@ import { TenantService } from '../core/tenant.service';
     .dbar { display: flex; height: 12px; border-radius: 6px; overflow: hidden; margin-top: 12px; background: var(--sg-line); }
     .dleg { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; font-size: 13px; }
     .dleg > span { display: flex; justify-content: space-between; }
+    /* Phone: the split collapses so the side rail sits below the table card; grow the search field,
+       let filters wrap tidy, and align the row action buttons to the left so the thumb reaches them. */
+    @media (max-width: 640px) {
+      .split { gap: 12px; }
+      .tblcard, .side { flex: 1 1 100%; }
+      .filters { padding: 10px 12px; gap: 6px; }
+      .s220 { width: 100%; height: 42px; font-size: 15px; }
+      .chip.big { height: 36px; }
+      .util { width: 86px; }
+      .acts { justify-content: flex-start; flex-wrap: wrap; }
+      .att li { padding: 12px; }
+    }
   `],
 })
 export class RosterPage {
