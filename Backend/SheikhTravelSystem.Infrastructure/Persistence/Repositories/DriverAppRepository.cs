@@ -411,6 +411,19 @@ public sealed class DriverAppRepository(IDbConnectionFactory dbFactory) : IDrive
         return row is null ? null : (row.FullName, row.Phone);
     }
 
+    public async Task<(double? Latitude, double? Longitude)> GetVehicleLastLocationAsync(int vehicleId, int tenantId, CancellationToken ct = default)
+    {
+        using var connection = dbFactory.CreateConnection();
+        var row = await connection.QueryFirstOrDefaultAsync<VehicleLastLocationRow>(new CommandDefinition(
+            @"SELECT TOP 1 vcl.Latitude, vcl.Longitude
+              FROM VehicleCurrentLocation vcl
+              INNER JOIN Vehicles v ON v.Id = vcl.VehicleId AND v.TenantId = @TenantId AND v.IsDeleted = 0
+              WHERE vcl.VehicleId = @VehicleId",
+            new { VehicleId = vehicleId, TenantId = tenantId },
+            cancellationToken: ct));
+        return row is null ? (null, null) : (row.Latitude, row.Longitude);
+    }
+
     public async Task<(int? VehicleId, int? BookingId)> GetStartedBookingForSosAsync(int driverId, int tenantId, CancellationToken ct = default)
     {
         using var connection = dbFactory.CreateConnection();
@@ -1149,4 +1162,5 @@ public sealed class DriverAppRepository(IDbConnectionFactory dbFactory) : IDrive
     private sealed class InspectionTemplateRow { public int Id { get; set; } public string Name { get; set; } = string.Empty; public string? Description { get; set; } public string ChecklistJson { get; set; } = string.Empty; }
     private sealed class DriverComplianceProfileRow { public string? Cnic { get; set; } public DateTime? LicenseExpiry { get; set; } }
     private sealed class VehicleIdNameRow { public int Id { get; set; } public string Name { get; set; } = string.Empty; }
+    private sealed class VehicleLastLocationRow { public double? Latitude { get; set; } public double? Longitude { get; set; } }
 }

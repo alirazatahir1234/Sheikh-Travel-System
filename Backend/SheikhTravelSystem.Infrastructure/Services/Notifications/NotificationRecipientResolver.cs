@@ -78,7 +78,7 @@ public sealed class NotificationRecipientResolver(IDbConnectionFactory dbFactory
 
     private static IReadOnlyList<string> PlatformCodesFor(UserRole role) => role switch
     {
-        UserRole.Admin => ["SUPER_ADMIN", "TENANT_ADMIN", "FLEET_MANAGER", "DRIVER_MANAGER"],
+        UserRole.Admin => ["SUPER_ADMIN", "TENANT_ADMIN", "OWNER", "FLEET_MANAGER", "DRIVER_MANAGER"],
         UserRole.Dispatcher => ["DISPATCHER", "GPS_OPERATOR"],
         UserRole.Driver => ["DRIVER"],
         UserRole.Accountant => ["ACCOUNTANT"],

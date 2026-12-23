@@ -63,6 +63,8 @@ public interface IDriverAppRepository
     Task<(string FullName, string Phone)?> GetDriverNamePhoneAsync(int driverId, int tenantId, CancellationToken ct = default);
     Task<(int? VehicleId, int? BookingId)> GetStartedBookingForSosAsync(int driverId, int tenantId, CancellationToken ct = default);
     Task<int> InsertSosAlertAsync(int tenantId, int driverId, int? vehicleId, int? bookingId, double? lat, double? lng, string? message, DateTime createdAt, CancellationToken ct = default);
+    /// Fallback last-known fix from VehicleCurrentLocation when the phone sent no GPS on SOS.
+    Task<(double? Latitude, double? Longitude)> GetVehicleLastLocationAsync(int vehicleId, int tenantId, CancellationToken ct = default);
 
     // Trips list
     Task<IReadOnlyList<DriverOpTripRow>> GetOperationalTripsAsync(int driverId, int tenantId, CancellationToken ct = default);

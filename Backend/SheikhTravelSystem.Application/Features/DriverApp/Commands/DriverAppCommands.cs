@@ -700,22 +700,33 @@ public class DriverSosCommandHandler(
         var createdAt = DateTime.UtcNow;
         var message = string.IsNullOrWhiteSpace(request.Message) ? null : request.Message.Trim();
 
+        // Fall back to the vehicle's last known position when the phone sent no GPS fix,
+        // so dispatch still has a place to send help.
+        double? sosLat = request.Latitude;
+        double? sosLng = request.Longitude;
+        if ((!sosLat.HasValue || !sosLng.HasValue) && vehicleId.HasValue)
+        {
+            var last = await repository.GetVehicleLastLocationAsync(vehicleId.Value, tenantId, cancellationToken);
+            sosLat ??= last.Latitude;
+            sosLng ??= last.Longitude;
+        }
+
         var plan = await sosAutoDispatch.BuildPlanAsync(
-            tenantId, driverId.Value, vehicleId, request.Latitude, request.Longitude,
+            tenantId, driverId.Value, vehicleId, sosLat, sosLng,
             driver.Value.FullName, cancellationToken);
 
         var id = await sosRepository.InsertSosAlertWithDispatchAsync(
             tenantId, driverId.Value, vehicleId, bookingId,
-            request.Latitude, request.Longitude, message, plan, createdAt, cancellationToken);
+            sosLat, sosLng, message, plan, createdAt, cancellationToken);
 
-        if (vehicleId.HasValue && request.Latitude.HasValue && request.Longitude.HasValue)
+        if (vehicleId.HasValue && sosLat.HasValue && sosLng.HasValue)
         {
             await broadcaster.BroadcastSosAlertAsync(
-                vehicleId.Value, request.Latitude.Value, request.Longitude.Value, createdAt, cancellationToken);
+                vehicleId.Value, sosLat.Value, sosLng.Value, createdAt, cancellationToken);
         }
 
-        var loc = request.Latitude.HasValue && request.Longitude.HasValue
-            ? $" at {request.Latitude:F5},{request.Longitude:F5}" : "";
+        var loc = sosLat.HasValue && sosLng.HasValue
+            ? $" at {sosLat:F5},{sosLng:F5}" : "";
         var speedPart = plan.SpeedKmh is decimal sp ? $" Speed {sp:F0} km/h." : "";
         var routePart = plan.LastRouteSummary is not null ? $" {plan.LastRouteSummary}." : "";
         var title = $"SOS — {driver.Value.FullName}";
