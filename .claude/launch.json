@@ -6,6 +6,13 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["start", "--prefix", "Frontend/sheikhgo-erp"],
       "port": 4200
+    },
+    {
+      "name": "SheikhGo Website Mobile",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": ["-c", "cd Frontend/sheikhgo-erp && npx ng serve --port 4295 --host 127.0.0.1"],
+      "port": 4295,
+      "url": "http://[::1]:4295"
     }
   ]
 }
