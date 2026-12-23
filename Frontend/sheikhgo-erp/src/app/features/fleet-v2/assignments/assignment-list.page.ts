@@ -50,7 +50,7 @@ const COPY: Record<string, { title: string; empty: string }> = {
       </section>
     </main>
     <router-outlet />`,
-  styles: ['.clip{overflow:hidden}.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--sg-line)}.s260{width:260px;height:36px}.strong{font-weight:700;text-decoration:none}.plain{color:var(--sg-ink);text-decoration:none;font-weight:600}'],
+  styles: ['.clip{overflow:hidden}.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--sg-line)}.s260{width:260px;height:36px}.strong{font-weight:700;text-decoration:none}.plain{color:var(--sg-ink);text-decoration:none;font-weight:600}@media (max-width:640px){.bar{padding:10px 12px;gap:8px}.s260{width:100%;height:42px;font-size:15px}.bar>.select{flex:1 1 140px;height:42px}}'],
 })
 export class AssignmentListPage {
   private api = inject(FleetApi);
