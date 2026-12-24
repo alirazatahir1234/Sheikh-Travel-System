@@ -130,7 +130,9 @@ public static class PermissionRegistrySeed
             return ("Operations", "TRAVEL", null);
         if (code.StartsWith("Route.", StringComparison.OrdinalIgnoreCase))
             return ("Operations", "TRAVEL", null);
-        if (code.StartsWith("Fuel.", StringComparison.OrdinalIgnoreCase))
+        if (code.StartsWith("Fuel.", StringComparison.OrdinalIgnoreCase)
+            || code.StartsWith("FuelSensor.", StringComparison.OrdinalIgnoreCase)
+            || code.StartsWith("FuelConfig.", StringComparison.OrdinalIgnoreCase))
             return ("Finance", "FLEET", null);
         if (code.StartsWith("Rental.", StringComparison.OrdinalIgnoreCase))
             return ("Fleet", "RENTAL", null);

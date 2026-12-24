@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Configuration;
+using SheikhTravelSystem.API.Authorization;
 using SheikhTravelSystem.Application.Common;
 using SheikhTravelSystem.Domain.Entities;
 using SheikhTravelSystem.Domain.Enums;
@@ -82,6 +83,52 @@ public class AccessManagementPermissionCatalogTests
         {
             options.GetPolicy(code).Should().NotBeNull($"policy missing for {code}");
         }
+    }
+
+    /// <summary>
+    /// A RequirePermission name without a policy makes ASP.NET throw, so the endpoint answers 500 to everybody.
+    /// Reads the names from the controllers themselves, so a new endpoint is covered without touching this test.
+    /// </summary>
+    [Fact]
+    public void Every_permission_named_on_a_controller_has_a_registered_policy()
+    {
+        var options = new AuthorizationOptions();
+        PermissionPolicyRegistration.AddPermissionPolicies(options);
+
+        var named = typeof(RequirePermissionAttribute).Assembly.GetTypes()
+            .SelectMany(type => type.GetCustomAttributes(typeof(RequirePermissionAttribute), true)
+                .Concat(type.GetMethods().SelectMany(m => m.GetCustomAttributes(typeof(RequirePermissionAttribute), true))))
+            .Select(attribute => ((RequirePermissionAttribute)attribute).Policy!)
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        named.Should().Contain(FinancePermissions.FuelView, "the scan must really find the attributes");
+        named.Where(code => options.GetPolicy(code) is null).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Fuel_sensor_permissions_go_to_the_agreed_roles_only()
+    {
+        RolesHolding("FuelSensor.View").Should().BeEquivalentTo(["TENANT_ADMIN", "OWNER", "FLEET_MANAGER", "GPS_OPERATOR"]);
+        RolesHolding("FuelSensor.Manage").Should().BeEquivalentTo(["TENANT_ADMIN", "GPS_OPERATOR"]);
+        RolesHolding("FuelConfig.Manage").Should().BeEquivalentTo(["TENANT_ADMIN"]);
+
+        static IEnumerable<string> RolesHolding(string code) => TenantRolePermissionTemplates.StandardRoles
+            .Where(role => role.Permissions.Contains(code)).Select(role => role.RoleCode);
+    }
+
+    [Theory]
+    [InlineData("FuelSensor.View")]
+    [InlineData("FuelSensor.Manage")]
+    [InlineData("FuelConfig.Manage")]
+    public void Fuel_sensor_permissions_are_in_the_catalog_next_to_the_other_fuel_permissions(string code)
+    {
+        var fuelView = PermissionRegistrySeed.Find(FinancePermissions.FuelView)!;
+        var entry = PermissionRegistrySeed.Find(code);
+
+        entry.Should().NotBeNull();
+        entry!.Category.Should().Be(fuelView.Category);
+        entry.ModuleKey.Should().Be(fuelView.ModuleKey);
     }
 
     [Fact]
