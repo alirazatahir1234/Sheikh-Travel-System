@@ -4,6 +4,7 @@ using SheikhTravelSystem.Application.Common.Interfaces.Repositories;
 using SheikhTravelSystem.Application.Features.CustomerPortal;
 using SheikhTravelSystem.Application.Features.CustomerPortal.DTOs;
 using SheikhTravelSystem.Application.Features.CustomerPortal.Queries;
+using SheikhTravelSystem.Application.Features.GpsTracking.Services;
 using SheikhTravelSystem.Domain.Enums;
 
 namespace SheikhTravelSystem.Infrastructure.Persistence.Repositories;
@@ -510,18 +511,38 @@ public sealed class CustomerPortalRepository(IDbConnectionFactory dbFactory) : I
         return head;
     }
 
-    public async Task<(decimal? Speed, DateTime? UpdatedAt)?> GetVehicleLiveLocationAsync(
+    /// <summary>
+    /// <c>VehicleCurrentLocation</c> has no TenantId of its own, so the company is checked through
+    /// <c>Vehicles</c>. Its <c>LastUpdate</c> is the last contact, which keep-alives move forward while the
+    /// position stays old, so the time comes from the company's newest recorded fix. A fix refused as an
+    /// impossible jump never moved the vehicle and does not count.
+    /// </summary>
+    public async Task<PortalVehicleLiveLocation?> GetVehicleLiveLocationAsync(
         int tenantId, int vehicleId, CancellationToken cancellationToken = default)
     {
         using var connection = dbFactory.CreateConnection();
-        return await connection.QueryFirstOrDefaultAsync<(decimal? Speed, DateTime? UpdatedAt)?>(
+        var live = await connection.QueryFirstOrDefaultAsync<PortalVehicleLiveLocation>(
             new CommandDefinition(
-                @"SELECT loc.Speed, loc.Timestamp
+                @"SELECT loc.Speed, fix.RecordedAt AS UpdatedAt
                   FROM VehicleCurrentLocation loc
                   INNER JOIN Vehicles v ON v.Id = loc.VehicleId AND v.TenantId = @TenantId AND v.IsDeleted = 0
+                  CROSS APPLY (
+                      SELECT TOP 1 gp.RecordedAt
+                      FROM GpsPositions gp
+                      WHERE gp.VehicleId = loc.VehicleId AND gp.TenantId = @TenantId
+                        AND gp.RecordedAt <= loc.LastUpdate
+                        AND ISNULL(gp.GpsQualityCode, N'') <> @RefusedJump
+                      ORDER BY gp.RecordedAt DESC
+                  ) fix
                   WHERE loc.VehicleId = @VehicleId",
-                new { VehicleId = vehicleId, TenantId = tenantId },
+                new
+                {
+                    VehicleId = vehicleId,
+                    TenantId = tenantId,
+                    RefusedJump = GpsPositionQualityEvaluator.QualityImpossibleTeleport
+                },
                 cancellationToken: cancellationToken));
+        return live is null ? null : live with { UpdatedAt = GpsUtcDateTime.AsUtc(live.UpdatedAt) };
     }
 
     public async Task<string?> GetStartedBookingDriverPhoneAsync(
