@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { IconComponent } from '../../fleet-v2/shared/icon.component';
+import { cargoProducts } from '../core/cargo-products';
 import { BILTY_STATUS, BiltyStatus } from '../core/cargo.models';
 
-/** Title, a short line under it, the page's buttons and the Bilties | Live map tabs. */
+/** Title, a short line under it, the page's buttons and the tabs. The live map needs GPS; the company's own vehicles are for one without Fleet. */
 @Component({
   selector: 'cg-header',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -20,11 +21,13 @@ import { BILTY_STATUS, BiltyStatus } from '../core/cargo.models';
       </div>
       <nav class="tabs" aria-label="Cargo sections">
         <a routerLink="/cargo" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page">Bilties</a>
-        <a routerLink="/cargo/live" routerLinkActive="active" ariaCurrentWhenActive="page">Live map</a>
+        @if (products.ownVehicles()) { <a routerLink="/cargo/vehicles" routerLinkActive="active" ariaCurrentWhenActive="page">Vehicles</a> }
+        @if (products.tracked()) { <a routerLink="/cargo/live" routerLinkActive="active" ariaCurrentWhenActive="page">Live map</a> }
       </nav>
     </div>`,
 })
 export class CargoHeaderComponent {
+  readonly products = cargoProducts();
   title = input.required<string>();
   sub = input('');
 }

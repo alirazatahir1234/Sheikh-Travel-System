@@ -7,6 +7,7 @@ import { apiErrorMessage } from '../../../core/utils/api-error.util';
 import { IconComponent } from '../../fleet-v2/shared/icon.component';
 import { CargoApi } from '../core/cargo-api.service';
 import { dayMonth, kg, money, packs, whenWords } from '../core/cargo-format';
+import { cargoProducts } from '../core/cargo-products';
 import { BiltyListItem, BiltyPage, BiltyStatus, BiltySummary, CARGO_PERMISSIONS, TERMS } from '../core/cargo.models';
 import { BiltyStatusComponent, CargoHeaderComponent } from '../shared/cargo-ui';
 
@@ -123,6 +124,7 @@ export class BiltyListPage {
   private readonly route = inject(ActivatedRoute);
   private readonly destroy = inject(DestroyRef);
   private readonly auth = inject(AuthService);
+  private readonly tracked = cargoProducts().tracked;
   readonly canMake = this.auth.hasPermission(CARGO_PERMISSIONS.manage);
   readonly canLoad = this.auth.hasPermission(CARGO_PERMISSIONS.loads);
 
@@ -186,7 +188,7 @@ export class BiltyListPage {
   whereTo(b: BiltyListItem): string {
     switch (b.status) {
       case 'Waiting': return `Waiting at ${b.currentPlace}`;
-      case 'OnTheWay': return b.expectedAt ? `Expected ${whenWords(b.expectedAt)}` : b.hasLeft ? 'No arrival time yet' : 'Loaded, not left yet';
+      case 'OnTheWay': return !this.tracked() ? `Loaded on ${b.vehiclePlate ?? 'a vehicle'}` : b.expectedAt ? `Expected ${whenWords(b.expectedAt)}` : b.hasLeft ? 'No arrival time yet' : 'Loaded, not left yet';
       case 'Delivered': return b.deliveredAt ? `Delivered ${whenWords(b.deliveredAt)}` : 'Delivered';
       default: return 'Cancelled';
     }

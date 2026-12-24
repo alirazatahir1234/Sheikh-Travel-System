@@ -683,22 +683,28 @@ export function tenantModuleList(tenant: Pick<Tenant, 'moduleCodes'>): string[] 
     .filter(Boolean);
 }
 
+/** A company without Fleet pays a flat price: vehicles it wrote down for its cargo are not counted against its units. */
+function countsVehicles(tenant: Pick<Tenant, 'moduleCodes'>): boolean {
+  const modules = tenantModuleList(tenant);
+  return !modules.length || modules.includes('FLEET');
+}
+
 export function tenantUsageLabel(tenant: Tenant): string {
   const used = tenant.unitsInUse ?? tenant.activeVehicleCount ?? 0;
   const max = tenant.licensedUnits;
-  return max && max > 0 ? `${used} / ${max} units` : `${used} units`;
+  return max && max > 0 && countsVehicles(tenant) ? `${used} / ${max} units` : `${used} units`;
 }
 
 export function tenantUsagePercent(tenant: Tenant): number {
   const max = tenant.licensedUnits;
-  if (!max || max <= 0) return 0;
+  if (!max || max <= 0 || !countsVehicles(tenant)) return 0;
   const used = tenant.unitsInUse ?? tenant.activeVehicleCount ?? 0;
   return Math.min(100, Math.round((used / max) * 100));
 }
 
 export function tenantOverLimit(tenant: Tenant): boolean {
   const max = tenant.licensedUnits;
-  if (!max || max <= 0) return false;
+  if (!max || max <= 0 || !countsVehicles(tenant)) return false;
   const used = tenant.unitsInUse ?? tenant.activeVehicleCount ?? 0;
   return used > max;
 }

@@ -39,6 +39,7 @@ const PATHS: Record<string, string> = {
   plus: '<path d="M12 5v14M5 12h14" stroke-linecap="round"/>',
   menu: '<path d="M4 6h16M4 12h16M4 18h16" stroke-linecap="round"/>',
   box: '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z" stroke-linejoin="round"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9" stroke-linejoin="round"/>',
+  edit: '<path d="m4 20 1-4L16 5l3 3L8 19z" stroke-linejoin="round"/>',
   print: '<path d="M7 9V3h10v6M7 17H4V9h16v8h-3" stroke-linejoin="round"/><path d="M7 14h10v7H7z" stroke-linejoin="round"/>',
 };
 

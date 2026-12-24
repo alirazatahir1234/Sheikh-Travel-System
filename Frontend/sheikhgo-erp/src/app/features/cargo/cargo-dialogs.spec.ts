@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
+import { EntitlementStore } from '../../core/subscription/entitlement.store';
 import { PlaceSearchService } from '../../core/services/place-search.service';
 import { CancelDialog } from './bilties/cancel.dialog';
 import { DeliverDialog } from './bilties/deliver.dialog';
@@ -42,7 +43,8 @@ describe('cargo forms', () => {
     api.load.and.returnValue(of(load([onLoad(7), onLoad(8), onLoad(9, { onBoard: false })])));
     search = { available: false, search: jasmine.createSpy('search').and.returnValue(of([])) };
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: CargoApi, useValue: api }, { provide: PlaceSearchService, useValue: search }, { provide: AuthService, useValue: { hasPermission: () => true } }],
+      providers: [provideRouter([]), { provide: CargoApi, useValue: api }, { provide: PlaceSearchService, useValue: search }, { provide: AuthService, useValue: { hasPermission: () => true } },
+        { provide: EntitlementStore, useValue: { loaded: () => true, companyHasModule: () => true } }],
     });
   });
 

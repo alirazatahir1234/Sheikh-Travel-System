@@ -4,6 +4,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/route
 import { BehaviorSubject, EMPTY, Subject, of, throwError } from 'rxjs';
 import { isRouteAllowedForPrimaryRole } from '../../core/navigation/menu-config';
 import { AuthService } from '../../core/services/auth.service';
+import { EntitlementStore } from '../../core/subscription/entitlement.store';
 import { sanitizeCreateVehicleDto } from '../../core/models/vehicle.model';
 import { BiltyListPage } from './bilties/bilty-list.page';
 import { headline } from './bilties/bilty-detail.page';
@@ -21,8 +22,8 @@ const item = (id: number, over: Partial<BiltyListItem> = {}): BiltyListItem => (
   deliveredAt: null, loadId: null, vehiclePlate: null, hasLeft: false, expectedAt: null, ...over,
 });
 const vehicle = (vehicleId: number, over: Partial<CargoVehicle> = {}): CargoVehicle => ({
-  vehicleId, plate: `TST-${vehicleId}`, name: null, vehicleType: 'Truck', payloadKg: 1500, driverName: null, position: null, busyLoadId: null, busyTo: null,
-  busyExpectedAt: null, inMaintenance: false, ...over,
+  vehicleId, plate: `TST-${vehicleId}`, name: null, vehicleType: 'Truck', payloadKg: 1500, driverName: null, driverPhone: null, position: null, busyLoadId: null, busyTo: null,
+  busyExpectedAt: null, busySince: null, busyBilties: 0, lastTo: null, lastAt: null, inMaintenance: false, ...over,
 });
 
 describe('cargo pages', () => {
@@ -40,6 +41,7 @@ describe('cargo pages', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]), { provide: CargoApi, useValue: api }, { provide: AuthService, useValue: { hasPermission: () => allowed } },
+        { provide: EntitlementStore, useValue: { loaded: () => true, companyHasModule: () => true } },
         { provide: ActivatedRoute, useValue: { queryParamMap: query, snapshot: { queryParamMap: query.value, paramMap: convertToParamMap({}) } } },
       ],
     });
@@ -151,7 +153,7 @@ describe('cargo pages', () => {
     expect(api.createLoad).not.toHaveBeenCalled();
     page.toggle(item(2));
     page.save();
-    expect(api.createLoad.calls.mostRecent().args.slice(1)).toEqual([1, [1], null]);
+    expect(api.createLoad.calls.mostRecent().args.slice(1)).toEqual([1, [1], null, null]);
   });
 
   it('asks the weight limit once, checks the goods against it, lets it be corrected, and sends it with the load', () => {
@@ -171,7 +173,7 @@ describe('cargo pages', () => {
     expect((f.nativeElement.querySelector('dialog input') as HTMLInputElement).value).toBe('800');
     page.setLimit(v, 8000);
     page.save();
-    expect(api.createLoad.calls.mostRecent().args.slice(1)).toEqual([2, [1], 8000]);
+    expect(api.createLoad.calls.mostRecent().args.slice(1)).toEqual([2, [1], 8000, null]);
   });
 
   it('shows what is free now after somebody else was faster', () => {
@@ -185,6 +187,20 @@ describe('cargo pages', () => {
     expect(page.error()).toBe('BL-1001 is already on a vehicle.');
     expect(page.chosen().size).toBe(0);
     expect(api.vehicles).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks for another vehicle when this one was loaded by somebody else, and says why', () => {
+    setup({ bilty: '1' });
+    api.createLoad.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { code: 'vehicle_busy', message: 'TST-1 is already carrying goods.' } })));
+    const f = TestBed.createComponent(LoadVehiclePage), page = f.componentInstance;
+    page.pickVehicle(page.free()[0]);
+    page.toGoods();
+    f.detectChanges();
+    api.vehicles.and.returnValue(of([vehicle(1, { busyLoadId: 9 }), vehicle(2)]));
+    page.save();
+    f.detectChanges();
+    expect([page.step(), page.vehicle()]).toEqual([1, null]);
+    expect(f.nativeElement.querySelector('[role=alert]').textContent).toContain('TST-1 is already carrying goods.');
   });
 
   it('gives the reason when there is no arrival time', () => {

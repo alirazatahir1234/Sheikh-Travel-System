@@ -76,9 +76,18 @@ export interface BiltyInput {
 export interface SavedBilty { id: number; biltyNo: string; isNew: boolean; }
 
 export interface CargoVehicle {
-  vehicleId: number; plate: string; name: string | null; vehicleType: string | null; payloadKg: number | null; driverName: string | null;
-  position: CargoPosition | null; busyLoadId: number | null; busyTo: string | null; busyExpectedAt: string | null; inMaintenance: boolean;
+  vehicleId: number; plate: string; name: string | null; vehicleType: string | null; payloadKg: number | null;
+  /** Who usually drives it. */
+  driverName: string | null; driverPhone: string | null;
+  position: CargoPosition | null; busyLoadId: number | null; busyTo: string | null; busyExpectedAt: string | null; busySince: string | null; busyBilties: number;
+  /** Where its last finished trip ended, and when. */
+  lastTo: string | null; lastAt: string | null; inMaintenance: boolean;
 }
+
+export interface CargoDriver { name: string; phone: string | null; }
+
+/** A vehicle of a company without GPS & Fleet. The API refuses it for the others: they have their own Vehicles page. */
+export interface CargoVehicleInput { plate: string; vehicleType: string; payloadKg: number; driver: CargoDriver | null; }
 
 export interface LoadBilty {
   id: number; biltyNo: string; packing: string; packageCount: number; weightKg: number;
@@ -109,6 +118,7 @@ export const CARGO_PERMISSIONS = {
 } as const;
 
 export const PACKINGS = ['cartons', 'bags', 'boxes', 'rolls', 'drums', 'crates', 'pallets'] as const;
+export const OWN_VEHICLE_TYPES = ['Pickup', 'Shehzore', 'Mazda', 'Van', 'Truck', 'Trailer', 'Container truck', 'Other'] as const;
 export const SEND_REASONS = ['Sale', 'Stock transfer', 'Return', 'Other'] as const;
 /** The API's limit for one bilty (BiltyInputValidator.MaxPackages). */
 export const MAX_PACKAGES = 5000;

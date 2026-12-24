@@ -3,7 +3,7 @@ import { formatMoney } from '../../../core/subscription/subscription.util';
 import { resolveFleetStatus } from '../../../core/utils/gps-status.util';
 import { toDate, zonedParts } from '../../../core/utils/zoned-time.util';
 import { Freshness, freshness } from '../../../modules/ai/shared/ai-vehicle-card/ai-vehicle-card.util';
-import { BiltyDetail, CargoLoad, CargoPosition, LoadBilty } from './cargo.models';
+import { BiltyDetail, CargoLoad, CargoPosition, CargoVehicle, LoadBilty, TERMS } from './cargo.models';
 
 /* Words and small rules shared by the cargo pages. Pure functions: `now` and the zone come in, so they can be tested. */
 
@@ -130,6 +130,25 @@ export function mergePosition(prev: CargoPosition | null, p: PositionDto): Cargo
   };
 }
 
+/* ---------- the list of vehicles ---------- */
+
+/** Finds a vehicle by its number, name, type or driver. */
+export function vehicleMatches(v: CargoVehicle, text: string): boolean {
+  const t = text.trim().toLowerCase();
+  return !t || [v.plate, v.name, v.vehicleType, v.driverName].some((x) => x?.toLowerCase().includes(t));
+}
+
+/** "Last trip to Faisalabad, 23 Dec", for a vehicle nobody can see on a map. */
+export function lastTrip(v: CargoVehicle, now = new Date()): string {
+  return v.lastTo ? `Last trip to ${[v.lastTo, dayMonth(v.lastAt, now)].filter(Boolean).join(', ')}` : 'Not used yet';
+}
+
+/** "To Karachi with 2 bilties, since 23 Dec". */
+export function busyTrip(v: CargoVehicle, now = new Date()): string {
+  const since = dayMonth(v.busySince, now);
+  return `To ${v.busyTo ?? 'its last stop'}${v.busyBilties ? ` with ${bilties(v.busyBilties)}` : ''}${since ? `, since ${since}` : ''}`;
+}
+
 /* ---------- a loaded vehicle ---------- */
 
 /** The bilties still on it, the nearest drop first. */
@@ -155,8 +174,8 @@ export function arrivalWords(b: { expectedAt: string | null; kmLeft: number | nu
 
 export interface JourneyStep { key: string; title: string; sub: string; when: string; state: 'done' | 'now' | 'old' | 'next' | 'stopped'; }
 
-/** What has happened, what is happening now and what comes next, in order. */
-export function journeySteps(b: BiltyDetail, now = new Date()): JourneyStep[] {
+/** What has happened, what is happening now and what comes next, in order. Without GPS, being loaded is the last thing known. */
+export function journeySteps(b: BiltyDetail, now = new Date(), tracked = true): JourneyStep[] {
   const all = (n: number | null) => (n == null ? '' : `${n} of ${packs(b.packageCount, b.packing)}`);
   const steps: JourneyStep[] = b.events.map((e) => {
     const step = { key: `e${e.id}`, sub: '', when: capital(whenWords(e.occurredAt, now)), state: 'done' as JourneyStep['state'] };
@@ -175,6 +194,10 @@ export function journeySteps(b: BiltyDetail, now = new Date()): JourneyStep[] {
 
   const v = b.vehicle;
   if (!v) steps.push({ key: 'now', title: `Waiting at ${b.currentPlace}`, sub: '', when: '', state: 'now' });
+  else if (!tracked) {
+    const loaded = b.events.filter((e) => e.eventType === 'Loaded').at(-1), step = steps.find((s) => s.key === `e${loaded?.id}`);
+    if (step) step.state = 'now';
+  }
   else if (v.hasLeft) {
     const s = vehicleState(v.position, true, now), near = shortAddress(v.position?.address);
     if (s.tone === 'old') steps.push({
@@ -188,8 +211,8 @@ export function journeySteps(b: BiltyDetail, now = new Date()): JourneyStep[] {
   }
   steps.push({
     key: 'next', title: b.destinationCity, state: 'next',
-    when: v?.hasLeft && v.expectedAt ? `Expected ${whenShort(v.expectedAt, now)}` : '',
-    sub: b.paymentTerm === 'ToPay' && b.freight > 0 ? `Collect ${money(b.freight, b.currencyCode)} from the receiver` : '',
+    when: tracked && v?.hasLeft && v.expectedAt ? `Expected ${whenShort(v.expectedAt, now)}` : '',
+    sub: b.paymentTerm === 'ToPay' && b.freight > 0 ? `Collect ${money(b.freight, b.currencyCode)} from the receiver` : tracked ? '' : `${TERMS[b.paymentTerm].label}, nothing to collect`,
   });
   return steps;
 }

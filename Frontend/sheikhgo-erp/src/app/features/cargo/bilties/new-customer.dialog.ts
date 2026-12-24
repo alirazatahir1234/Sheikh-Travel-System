@@ -6,6 +6,7 @@ import { apiErrorMessage } from '../../../core/utils/api-error.util';
 import { IconComponent } from '../../fleet-v2/shared/icon.component';
 import { CargoApi } from '../core/cargo-api.service';
 import { isPhone } from '../core/cargo-format';
+import { cargoProducts } from '../core/cargo-products';
 import { CargoParty } from '../core/cargo.models';
 import { CargoDialogComponent } from '../shared/cargo-dialog.component';
 
@@ -43,7 +44,7 @@ export function placeText(label: string, field: PlaceField, city: string): strin
         </div>
       }
       @if (place(); as p) { <p class="on-map"><sg-icon name="check" [size]="16" [stroke]="2.5" /><span>On the map: {{ p.label }}</span><button type="button" (click)="place.set(null)">Remove</button></p> }
-      @else if (canSearch) { <p class="tip">Pick the city or address from the list to see km left and arrival time.</p> }
+      @else if (canSearch && tracked()) { <p class="tip">Pick the city or address from the list to see km left and arrival time.</p> }
       <label class="field"><span>NTN <i>(optional)</i></span><input maxlength="30" autocomplete="off" placeholder="Only if they want it on the bilty" [value]="ntn()" (input)="ntn.set($any($event.target).value)" /></label>
     </cg-dialog>`,
   styleUrl: '../shared/cargo-steps.scss',
@@ -72,6 +73,7 @@ export class NewCustomerDialog implements OnInit {
   readonly error = signal<string | null>(null);
   readonly phoneProblem = signal(false);
   readonly canSearch = this.search.available;
+  readonly tracked = cargoProducts().tracked;
   private field: PlaceField = 'city';
   private readonly typed$ = new Subject<string>();
 

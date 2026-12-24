@@ -6,9 +6,12 @@ import { Subject, catchError, debounceTime, map, of, startWith, switchMap } from
 import { apiErrorMessage } from '../../../core/utils/api-error.util';
 import { IconComponent } from '../../fleet-v2/shared/icon.component';
 import { CargoApi } from '../core/cargo-api.service';
-import { bilties, kg, packs, vehicleState, whenWords } from '../core/cargo-format';
-import { BiltyListItem, CargoVehicle } from '../core/cargo.models';
+import { bilties, busyTrip, kg, lastTrip, packs, vehicleMatches, vehicleState, whenWords } from '../core/cargo-format';
+import { cargoProducts } from '../core/cargo-products';
+import { BiltyListItem, CargoDriver, CargoVehicle } from '../core/cargo.models';
 import { CargoTaskBarComponent } from '../shared/cargo-ui';
+import { VehicleDialog } from '../vehicles/vehicle.dialog';
+import { DriverDialog } from './driver.dialog';
 import { PayloadDialog } from './payload.dialog';
 
 export interface LoadSums { weight: number; packages: number; over: number; percent: number; }
@@ -26,21 +29,22 @@ export function loadSums(chosen: Pick<BiltyListItem, 'weightKg' | 'packageCount'
 @Component({
   selector: 'cg-load-vehicle',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, IconComponent, CargoTaskBarComponent, PayloadDialog],
+  imports: [RouterLink, IconComponent, CargoTaskBarComponent, PayloadDialog, DriverDialog, VehicleDialog],
   template: `
     <cg-task-bar title="Load a vehicle" />
     <main class="steps-page">
       @if (done(); as x) {
         <section class="panel done">
           <span class="done-mark"><sg-icon name="check" [size]="28" [stroke]="2.5" /></span>
-          <div><h2 class="q">{{ x.plate }} is loaded</h2><p class="q-sub">{{ x.text }} Each package now follows this vehicle.</p></div>
-          <div class="stack"><a class="btn primary" routerLink="/cargo/live" [queryParams]="{ load: x.loadId }"><sg-icon name="map" />See it on the live map</a>
-            <a class="btn" [routerLink]="['/cargo/print/load', x.loadId]" target="_blank"><sg-icon name="print" />Print load sheet for the driver</a></div>
+          <div><h2 class="q">{{ x.plate }} is loaded</h2><p class="q-sub">{{ x.text }}</p></div>
+          <div class="stack">@if (tracked()) { <a class="btn primary" routerLink="/cargo/live" [queryParams]="{ load: x.loadId }"><sg-icon name="map" />See it on the live map</a> }
+            <a class="btn" [class.primary]="!tracked()" [routerLink]="['/cargo/print/load', x.loadId]" target="_blank"><sg-icon name="print" />Print load sheet for the driver</a></div>
           <a class="textlink" routerLink="/cargo">Back to all bilties</a>
         </section>
       } @else if (step() === 1) {
         <section class="panel">
           <h2 class="q">Which vehicle is going?</h2>
+          @if (error(); as e) { <p class="err-line" role="alert">{{ e }}</p> }
           @if (vehicleError(); as e) { <p class="err-line" role="alert">{{ e }}</p><button type="button" class="btn" (click)="loadVehicles()">Try again</button> }
           @else if (!vehicles()) { <p class="quiet">Loading vehicles…</p> }
           @else {
@@ -53,9 +57,10 @@ export function loadSums(chosen: Pick<BiltyListItem, 'weightKg' | 'packageCount'
                 <label class="opt veh" [class.on]="vehicle()?.vehicleId === v.vehicleId">
                   <input type="radio" name="vehicle" [checked]="vehicle()?.vehicleId === v.vehicleId" (change)="pickVehicle(v)" />
                   <span class="main"><span class="t">{{ v.plate }}</span><span class="s">{{ kind(v) }}, {{ limit(v) ? 'carries ' + kg(limit(v)) : 'weight limit not set' }}</span></span>
-                  <span class="main"><span class="t2">{{ v.driverName || 'No driver' }}</span><span class="s">{{ place(v) }}</span></span>
+                  <span class="main"><span class="t2">{{ v.driverName || noDriver() }}</span><span class="s">{{ tracked() ? place(v) : lastTrip(v) }}</span></span>
                 </label>
-              } @empty { <p class="quiet">{{ vehicleText() ? 'No free vehicle matches this.' : 'No vehicle is free now.' }}</p> }
+              } @empty { <p class="quiet">{{ vehicleText() ? 'No free vehicle matches this.' : vehicles()!.length ? 'No vehicle is free now.' : 'No vehicles yet.' }}</p> }
+              @if (ownVehicles()) { <button type="button" class="btn dashed" (click)="adding.set(true)"><sg-icon name="plus" [size]="17" />{{ vehicles()!.length ? 'Add another vehicle' : 'Add a vehicle' }}</button> }
             </div>
             @if (busy().length) {
               <div class="stack">
@@ -101,7 +106,7 @@ export function loadSums(chosen: Pick<BiltyListItem, 'weightKg' | 'packageCount'
             <div class="gauge" role="img" [attr.aria-label]="kg(sums().weight) + ' of ' + kg(limit(vehicle()!))"><div [class.over]="sums().over > 0" [style.width.%]="sums().percent"></div></div>
             @if (sums().over > 0) { <p class="err-line" role="alert">{{ kg(sums().over) }} too heavy. Remove a bilty or choose a bigger vehicle.</p> }
             <dl>
-              <div><dt>Driver</dt><dd>{{ vehicle()!.driverName || 'No driver' }}</dd></div>
+              <div><dt>Driver</dt><dd>{{ driver()?.name || vehicle()!.driverName || noDriver() }}@if (ownVehicles()) { <button type="button" class="change" [disabled]="saving()" (click)="choosing.set(true)">{{ driver() || vehicle()!.driverName ? 'Change' : 'Choose' }}</button> }</dd></div>
               <div><dt>Packages</dt><dd class="num">{{ sums().packages }}</dd></div>
               <div><dt>Stops</dt><dd>{{ stops() || 'None yet' }}</dd></div>
             </dl>
@@ -111,7 +116,9 @@ export function loadSums(chosen: Pick<BiltyListItem, 'weightKg' | 'packageCount'
         </div>
       }
     </main>
-    @if (asking(); as v) { <cg-payload [plate]="v.plate" [start]="limit(v)" (saved)="setLimit(v, $event)" (closed)="asking.set(null)" /> }`,
+    @if (asking(); as v) { <cg-payload [plate]="v.plate" [start]="limit(v)" (saved)="setLimit(v, $event)" (closed)="asking.set(null)" /> }
+    @if (choosing()) { <cg-driver [vehicle]="vehicle()!" [free]="allFree()" [current]="driver()" (chosen)="driver.set($event); choosing.set(false)" (closed)="choosing.set(false)" /> }
+    @if (adding()) { <cg-vehicle (saved)="added($event)" (closed)="adding.set(false)" /> }`,
   styleUrl: '../shared/cargo-steps.scss',
   styles: [`
     .veh .t { font-size: 17px; } .veh .s { font-size: 14px; }
@@ -126,6 +133,7 @@ export function loadSums(chosen: Pick<BiltyListItem, 'weightKg' | 'packageCount'
     .gauge div { height: 100%; background: var(--sg-primary); } .gauge div.over { background: #B42318; }
     .side dl { margin: 6px 0; display: flex; flex-direction: column; gap: 12px; }
     .side dl div { display: flex; justify-content: space-between; gap: 12px; } .side dt { color: var(--sg-muted); } .side dd { margin: 0; font-weight: 600; text-align: right; }
+    .change { min-height: 32px; margin-left: 10px; padding: 0; border: 0; background: transparent; color: var(--sg-primary); font: inherit; text-decoration: underline; cursor: pointer; }
     .go { min-height: 52px; font-size: 15px; margin-top: 6px; }
     .go:disabled { background: var(--sg-line-2); border-color: var(--sg-line-2); color: var(--sg-ink-2); opacity: 1; }
   `],
@@ -133,13 +141,20 @@ export function loadSums(chosen: Pick<BiltyListItem, 'weightKg' | 'packageCount'
 export class LoadVehiclePage {
   private readonly api = inject(CargoApi);
   private readonly destroy = inject(DestroyRef);
-  readonly kg = kg; readonly packs = packs;
+  private readonly products = cargoProducts();
+  readonly tracked = this.products.tracked; readonly ownVehicles = this.products.ownVehicles;
+  readonly kg = kg; readonly packs = packs; readonly lastTrip = lastTrip;
+  readonly noDriver = computed(() => (this.ownVehicles() ? 'No driver yet' : 'No driver'));
 
   readonly step = signal<1 | 2>(1);
   readonly vehicles = signal<CargoVehicle[] | null>(null);
   readonly vehicleError = signal<string | null>(null);
   readonly vehicleText = signal('');
   readonly vehicle = signal<CargoVehicle | null>(null);
+  /** Who drives this trip, when it is not the usual driver. */
+  readonly driver = signal<CargoDriver | null>(null);
+  readonly choosing = signal(false);
+  readonly adding = signal(false);
   /** The vehicle whose weight limit is being asked. */
   readonly asking = signal<CargoVehicle | null>(null);
   /** Limits typed here by vehicle id. The API stores one with the load, so until then it can still be corrected. */
@@ -155,13 +170,12 @@ export class LoadVehiclePage {
   readonly done = signal<{ loadId: number; plate: string; text: string } | null>(null);
   private readonly goods$ = new Subject<string>();
   private readonly requestId = crypto.randomUUID();
+  private readonly opened = inject(ActivatedRoute).snapshot.queryParamMap;
   /** The bilty this page was opened for (?bilty=). */
-  private wanted = Number(inject(ActivatedRoute).snapshot.queryParamMap.get('bilty')) || null;
+  private wanted = Number(this.opened.get('bilty')) || null;
 
-  private readonly matching = computed(() => {
-    const t = this.vehicleText().trim().toLowerCase();
-    return (this.vehicles() ?? []).filter((v) => !t || [v.plate, v.name, v.driverName].some((x) => x?.toLowerCase().includes(t)));
-  });
+  private readonly matching = computed(() => (this.vehicles() ?? []).filter((v) => vehicleMatches(v, this.vehicleText())));
+  readonly allFree = computed(() => (this.vehicles() ?? []).filter((v) => !v.busyLoadId && !v.inMaintenance));
   readonly free = computed(() => this.matching().filter((v) => !v.busyLoadId && !v.inMaintenance));
   readonly busy = computed(() => this.matching().filter((v) => v.busyLoadId || v.inMaintenance));
 
@@ -177,7 +191,9 @@ export class LoadVehiclePage {
   readonly biltyCount = computed(() => bilties(this.chosen().size));
 
   constructor() {
-    this.loadVehicles();
+    // Opened from one vehicle (?vehicle=).
+    const vehicle = Number(this.opened.get('vehicle')) || undefined;
+    this.loadVehicles(vehicle, !!vehicle);
     this.goods$.pipe(
       debounceTime(250), startWith(''),
       switchMap((search) => this.api.bilties({ status: 'Waiting', search: search.trim(), page: 1, pageSize: 100 }).pipe(
@@ -196,10 +212,17 @@ export class LoadVehiclePage {
     });
   }
 
-  loadVehicles(): void {
+  /** Reads the list again and keeps `select` chosen while it is free. `go`: which vehicle is going is already answered. */
+  loadVehicles(select = this.vehicle()?.vehicleId, go = false): void {
     this.vehicleError.set(null);
     this.api.vehicles().pipe(takeUntilDestroyed(this.destroy)).subscribe({
-      next: (list) => { this.vehicles.set(list); this.vehicle.update((v) => list.find((x) => x.vehicleId === v?.vehicleId && !x.busyLoadId && !x.inMaintenance) ?? null); },
+      next: (list) => {
+        this.vehicles.set(list);
+        const v = this.allFree().find((x) => x.vehicleId === select) ?? null;
+        if (v?.vehicleId !== this.vehicle()?.vehicleId) this.driver.set(null);
+        this.vehicle.set(v);
+        if (!v) { this.choosing.set(false); this.step.set(1); } else if (go) this.toGoods();
+      },
       error: (e) => this.vehicleError.set(apiErrorMessage(e, 'The vehicles could not be loaded.')),
     });
   }
@@ -212,11 +235,14 @@ export class LoadVehiclePage {
   }
   busyWith(v: CargoVehicle): string {
     if (!v.busyLoadId) return 'In maintenance';
+    if (!this.tracked()) return busyTrip(v);
     return `On the way to ${v.busyTo ?? 'its last stop'}${v.busyExpectedAt ? `, ${whenWords(v.busyExpectedAt)}` : ''}`;
   }
 
   limit(v: CargoVehicle): number | null { return v.payloadKg ?? this.typedLimits().get(v.vehicleId) ?? null; }
-  pickVehicle(v: CargoVehicle): void { this.vehicle.set(v); }
+  pickVehicle(v: CargoVehicle): void { if (v.vehicleId !== this.vehicle()?.vehicleId) this.driver.set(null); this.error.set(null); this.vehicle.set(v); }
+  /** A vehicle written down here is the one that is going. */
+  added(id: number | null): void { this.adding.set(false); this.vehicleText.set(''); this.loadVehicles(id ?? undefined); }
   toGoods(): void {
     const v = this.vehicle();
     if (!v) return;
@@ -240,11 +266,12 @@ export class LoadVehiclePage {
     if (!v || !ids.length || this.saving() || this.sums().over > 0) return;
     this.saving.set(true);
     this.error.set(null);
-    this.api.createLoad(this.requestId, v.vehicleId, ids, v.payloadKg ? null : this.limit(v)).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+    this.api.createLoad(this.requestId, v.vehicleId, ids, v.payloadKg ? null : this.limit(v), this.driver()).pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: (r) => {
-        const s = this.sums();
+        const s = this.sums(), driver = this.driver()?.name ?? v.driverName;
+        const then = this.tracked() ? ' Each package now follows this vehicle.' : driver ? ` The driver is ${driver}.` : '';
         this.saving.set(false);
-        this.done.set({ loadId: r.id, plate: v.plate, text: `${bilties(ids.length)}, ${s.packages === 1 ? '1 package' : `${s.packages} packages`}, ${kg(s.weight)}.` });
+        this.done.set({ loadId: r.id, plate: v.plate, text: `${bilties(ids.length)}, ${s.packages === 1 ? '1 package' : `${s.packages} packages`}, ${kg(s.weight)}.${then}` });
       },
       error: (e) => {
         this.saving.set(false);

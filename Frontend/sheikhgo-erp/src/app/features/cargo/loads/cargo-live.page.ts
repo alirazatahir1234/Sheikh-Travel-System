@@ -9,6 +9,7 @@ import { FreshnessBadgeComponent } from '../../../shared/components/freshness-ba
 import { IconComponent } from '../../fleet-v2/shared/icon.component';
 import { CargoApi } from '../core/cargo-api.service';
 import { arrivalWords, kg, loadRoute, mergePosition, onBoard, packs, vehicleState, whereWords } from '../core/cargo-format';
+import { cargoProducts, onlyWhen } from '../core/cargo-products';
 import { CARGO_PERMISSIONS, CargoLoad, CargoTrack } from '../core/cargo.models';
 import { CargoMapComponent, CargoMapStop, CargoMapVehicle } from '../shared/cargo-map.component';
 import { CargoHeaderComponent } from '../shared/cargo-ui';
@@ -123,6 +124,7 @@ export class CargoLivePage {
   readonly fitKey = computed(() => `${this.selectedId() ?? 'all'}:${this.trackOf() === this.selectedId()}`);
 
   constructor() {
+    onlyWhen(cargoProducts().tracked);
     const destroy = inject(DestroyRef);
     interval(10_000).pipe(takeUntilDestroyed()).subscribe(() => this.now.set(new Date()));
 

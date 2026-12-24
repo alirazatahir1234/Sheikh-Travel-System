@@ -18,6 +18,7 @@ export const CARGO_ROUTES: Routes = [
         path: 'load', title: 'Cargo · Load a vehicle', canActivate: [permissionGuard], data: { permissions: [CARGO_PERMISSIONS.loads] },
         loadComponent: () => import('./loads/load-vehicle.page').then((m) => m.LoadVehiclePage),
       },
+      { path: 'vehicles', title: 'Cargo · Vehicles', loadComponent: () => import('./vehicles/vehicle-list.page').then((m) => m.VehicleListPage) },
       { path: 'live', title: 'Cargo · Live map', loadComponent: () => import('./loads/cargo-live.page').then((m) => m.CargoLivePage) },
       { path: ':id', title: 'Cargo · Bilty', loadComponent: () => import('./bilties/bilty-detail.page').then((m) => m.BiltyDetailPage) },
     ],

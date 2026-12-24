@@ -45,12 +45,15 @@ export class CargoApi {
   deliver(id: number, d: M.DeliverInput): Observable<void> { return this.http.post<void>(`${this.base}/bilties/${id}/deliver`, d); }
 
   vehicles(): Observable<M.CargoVehicle[]> { return this.http.get<M.CargoVehicle[]>(`${this.base}/loads/vehicles`); }
+  createVehicle(v: M.CargoVehicleInput): Observable<{ id: number }> { return this.http.post<{ id: number }>(`${this.base}/vehicles`, v); }
+  updateVehicle(id: number, v: M.CargoVehicleInput): Observable<void> { return this.http.put<void>(`${this.base}/vehicles/${id}`, v); }
+  stopVehicle(id: number): Observable<void> { return this.http.post<void>(`${this.base}/vehicles/${id}/stop`, {}); }
   liveLoads(): Observable<M.CargoLoad[]> { return this.http.get<M.CargoLoad[]>(`${this.base}/loads/live`); }
   load(loadId: number): Observable<M.CargoLoad> { return this.http.get<M.CargoLoad>(`${this.base}/loads/${loadId}`); }
   loadTrack(loadId: number): Observable<M.CargoTrack> { return this.http.get<M.CargoTrack>(`${this.base}/loads/${loadId}/track`); }
-  /** `payloadKg` is kept for a vehicle that has none yet; for the others the API uses the stored one. */
-  createLoad(clientRequestId: string, vehicleId: number, biltyIds: number[], payloadKg: number | null): Observable<M.SavedLoad> {
-    return this.http.post<M.SavedLoad>(`${this.base}/loads`, { clientRequestId, vehicleId, biltyIds, payloadKg });
+  /** `payloadKg` is kept for a vehicle that has none yet; for the others the API uses the stored one. Without a `driver` it is the usual one. */
+  createLoad(clientRequestId: string, vehicleId: number, biltyIds: number[], payloadKg: number | null, driver: M.CargoDriver | null): Observable<M.SavedLoad> {
+    return this.http.post<M.SavedLoad>(`${this.base}/loads`, { clientRequestId, vehicleId, biltyIds, payloadKg, driver });
   }
   unload(loadId: number, u: M.UnloadInput): Observable<void> { return this.http.post<void>(`${this.base}/loads/${loadId}/unload`, u); }
 }
