@@ -3,6 +3,9 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using SheikhTravelSystem.Application.Common;
 using SheikhTravelSystem.Application.Common.Interfaces;
+using SheikhTravelSystem.Application.Common.Interfaces.Repositories;
+using SheikhTravelSystem.Application.Features.CustomerPortal;
+using SheikhTravelSystem.Domain.Enums;
 
 namespace SheikhTravelSystem.Infrastructure.SignalR;
 
@@ -11,9 +14,10 @@ namespace SheikhTravelSystem.Infrastructure.SignalR;
 /// so dispatchers never receive another tenant's positions. Authorized platform operators
 /// (<see cref="PlatformPermissionClaims.CanSwitchTenant"/>) also join the platform dispatchers
 /// group so cross-company live maps receive real-time movement updates.
+/// A portal customer may join only the group of their own booking, inside <see cref="PortalTrackingWindow"/>.
 /// </summary>
 [Authorize]
-public class TrackingHub(IDbConnectionFactory dbFactory) : Hub
+public class TrackingHub(IDbConnectionFactory dbFactory, ICustomerPortalRepository portalRepository) : Hub
 {
     public const string PlatformDispatchersGroup = "platform:dispatchers";
     public static string DispatcherGroup(int tenantId) => $"tenant_{tenantId}:dispatchers";
@@ -43,6 +47,8 @@ public class TrackingHub(IDbConnectionFactory dbFactory) : Hub
     {
         if (!TryGetTenantId(out var tenantId))
             throw new HubException("Tenant required to join dispatcher group.");
+        if (PortalUserContext.IsPortalCustomer(Context.User))
+            throw new HubException("Not authorized to join the dispatcher group.");
 
         await Groups.AddToGroupAsync(Context.ConnectionId, DispatcherGroup(tenantId));
 
@@ -82,6 +88,8 @@ public class TrackingHub(IDbConnectionFactory dbFactory) : Hub
     {
         if (!TryGetTenantId(out var tenantId))
             throw new HubException("Tenant required to join vehicle group.");
+        if (PortalUserContext.IsPortalCustomer(Context.User))
+            throw new HubException("Not authorized to join this vehicle group.");
 
         var vehicleTenantId = tenantId;
         if (PlatformPermissionClaims.CanSwitchTenant(Context.User))
@@ -122,7 +130,10 @@ public class TrackingHub(IDbConnectionFactory dbFactory) : Hub
         if (!TryGetTenantId(out var tenantId))
             throw new HubException("Tenant required to join booking group.");
 
-        if (!await BookingBelongsToTenantAsync(bookingId, tenantId))
+        var allowed = PortalUserContext.IsPortalCustomer(Context.User)
+            ? await PortalCustomerMayTrackAsync(bookingId, tenantId)
+            : await BookingBelongsToTenantAsync(bookingId, tenantId);
+        if (!allowed)
             throw new HubException("Not authorized to join this booking group.");
 
         await Groups.AddToGroupAsync(Context.ConnectionId, BookingGroup(tenantId, bookingId));
@@ -142,6 +153,20 @@ public class TrackingHub(IDbConnectionFactory dbFactory) : Hub
         var claim = Context.User?.FindFirst("tenantId")?.Value
                     ?? Context.User?.FindFirst("tenant_id")?.Value;
         return int.TryParse(claim, out tenantId) && tenantId > 0;
+    }
+
+    /// <summary>The same rule as the portal's tracking page: the customer's own booking, around its pickup.</summary>
+    private async Task<bool> PortalCustomerMayTrackAsync(int bookingId, int tenantId)
+    {
+        var phone = PortalUserContext.GetPhone(Context.User);
+        if (string.IsNullOrWhiteSpace(phone)
+            || !await portalRepository.CustomerOwnsBookingAsync(
+                tenantId, bookingId, phone, PortalUserContext.GetCustomerId(Context.User), Context.ConnectionAborted))
+            return false;
+
+        var booking = await portalRepository.GetBookingStatusVehicleAsync(tenantId, bookingId, Context.ConnectionAborted);
+        return booking is { } b
+            && PortalTrackingWindow.IsOpen((BookingStatus)b.Status, b.PickupTime, DateTime.UtcNow);
     }
 
     private async Task<int?> ResolveVehicleTenantIdAsync(int vehicleId)

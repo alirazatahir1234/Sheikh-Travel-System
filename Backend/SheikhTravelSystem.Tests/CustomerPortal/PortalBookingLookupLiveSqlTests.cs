@@ -1,7 +1,9 @@
 using System.Data;
+using System.Security.Claims;
 using Dapper;
 using FluentAssertions;
 using MediatR;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.Data.SqlClient;
 using Moq;
 using SheikhTravelSystem.Application.Common;
@@ -11,6 +13,7 @@ using SheikhTravelSystem.Application.Features.GpsTracking.DTOs;
 using SheikhTravelSystem.Application.Features.GpsTracking.Queries;
 using SheikhTravelSystem.Domain.Enums;
 using SheikhTravelSystem.Infrastructure.Persistence.Repositories;
+using SheikhTravelSystem.Infrastructure.SignalR;
 using SheikhTravelSystem.Tests.TravelNexus.LiveSql;
 
 namespace SheikhTravelSystem.Tests.CustomerPortal;
@@ -183,5 +186,40 @@ public sealed class PortalBookingLookupLiveSqlTests : IAsyncLifetime
         (await StatusAsync(5)).Should().Be(BookingStatus.Started);
         (await StatusAsync(6)).Should().Be(BookingStatus.Confirmed);
         (await StatusAsync(8)).Should().Be(BookingStatus.Confirmed);
+    }
+
+    [TravelLiveSqlFact]
+    public async Task Live_updates_reach_staff_for_their_company_and_a_customer_for_their_own_booking()
+    {
+        await BookingAsync(5, MyTenant, BookingStatus.Started, vehicleId: 10);
+        await ExecuteAsync("""
+            INSERT INTO Customers (Id, TenantId, Phone) VALUES (3, 1, N'03000000003');
+            INSERT INTO Bookings (Id, TenantId, CustomerId, VehicleId, PickupTime, Status) VALUES (6, 1, 3, 10, SYSUTCDATETIME(), 3);
+            """);
+        var joined = new List<string>();
+        var staff = Hub(joined, new Claim(ClaimTypes.Role, "Driver"));
+        var customer = Hub(joined, new Claim(ClaimTypes.Role, "PortalCustomer"), new Claim("portal_phone", MyPhone));
+
+        await staff.JoinVehicleGroup(10);
+        await staff.JoinBookingGroup(6);
+        await customer.JoinBookingGroup(5);
+        await staff.Invoking(h => h.JoinVehicleGroup(20)).Should().ThrowAsync<HubException>("it is another company's vehicle");
+        await customer.Invoking(h => h.JoinBookingGroup(6)).Should().ThrowAsync<HubException>("it is another customer's booking");
+        await customer.Invoking(h => h.JoinVehicleGroup(10)).Should().ThrowAsync<HubException>();
+
+        joined.Should().Equal(
+            TrackingHub.VehicleGroup(MyTenant, 10), TrackingHub.BookingGroup(MyTenant, 6), TrackingHub.BookingGroup(MyTenant, 5));
+    }
+
+    private TrackingHub Hub(List<string> joined, params Claim[] claims)
+    {
+        var context = new Mock<HubCallerContext>();
+        context.SetupGet(c => c.User).Returns(new ClaimsPrincipal(
+            new ClaimsIdentity([new Claim("tenant_id", MyTenant.ToString()), .. claims], "test")));
+        context.SetupGet(c => c.ConnectionId).Returns("c1");
+        var groups = new Mock<IGroupManager>();
+        groups.Setup(g => g.AddToGroupAsync("c1", It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Callback((string _, string group, CancellationToken _) => joined.Add(group)).Returns(Task.CompletedTask);
+        return new TrackingHub(new Factory(ConnectionString), _repository) { Context = context.Object, Groups = groups.Object };
     }
 }
