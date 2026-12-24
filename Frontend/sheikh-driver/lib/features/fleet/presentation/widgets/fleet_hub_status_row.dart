@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/constants/app_theme.dart';
 import '../../../../core/l10n/l10n.dart';
+import '../../../../shared/widgets/sg_fit_text.dart';
 import '../../domain/fleet_models.dart';
 import '../fleet_vehicle_filters.dart';
 import 'fleet_kpi_strip.dart';
@@ -59,18 +60,15 @@ class FleetHubStatusRow extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          SgEqualHeightGrid(
+            columns: 4,
             children: [
-              for (var i = 0; i < primary.length; i++) ...[
-                if (i > 0) const SizedBox(width: 8),
-                Expanded(
-                  child: _StatCard(
-                    data: primary[i],
-                    active: primary[i].filter == selected,
-                    onTap: () => onSelect(primary[i].filter),
-                  ),
+              for (final d in primary)
+                _StatCard(
+                  data: d,
+                  active: d.filter == selected,
+                  onTap: () => onSelect(d.filter),
                 ),
-              ],
             ],
           ),
           if (secondary.isNotEmpty) ...[
@@ -142,7 +140,7 @@ class _StatCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppRadii.md),
           child: Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AppRadii.md),
               border: Border.all(
@@ -168,14 +166,17 @@ class _StatCard extends StatelessWidget {
                     _Dot(data.color),
                     const SizedBox(width: 5),
                     Expanded(
-                      child: Text(
-                        data.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w600,
-                          color: sg.textSecondary,
+                      child: SgFitText(
+                        child: Text(
+                          data.label,
+                          // "Idle" is four words in Urdu.
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                            color: sg.textSecondary,
+                          ),
                         ),
                       ),
                     ),

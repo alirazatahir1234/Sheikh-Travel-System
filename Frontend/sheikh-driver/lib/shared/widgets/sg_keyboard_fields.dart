@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../core/constants/app_theme.dart';
 import '../../core/l10n/l10n.dart';
+import 'sg_fit_text.dart';
 
 /// Shared keyboard-safe input patterns for sheikh-driver.
 ///
@@ -248,7 +249,7 @@ class _SgTextEntrySheetState extends State<_SgTextEntrySheet> {
           ),
           const SizedBox(height: 16),
           SizedBox(
-            height: 48,
+            width: double.infinity,
             child: FilledButton(
               onPressed: () => Navigator.pop(context, _ctrl.text.trim()),
               child: Text(
@@ -328,7 +329,7 @@ class SgSheetTextFormField extends StatelessWidget {
               child: InputDecorator(
                 isEmpty: value.trim().isEmpty,
                 decoration: InputDecoration(
-                  labelText: label,
+                  label: SgFitText(child: Text(label, maxLines: 1)),
                   hintText: hint ?? helperExample,
                   errorText: state.errorText,
                   prefixIcon: prefixIcon != null ? Icon(prefixIcon) : null,
@@ -417,7 +418,7 @@ class SgSheetAmountFormField extends StatelessWidget {
               child: InputDecorator(
                 isEmpty: value.isEmpty,
                 decoration: InputDecoration(
-                  labelText: label,
+                  label: SgFitText(child: Text(label, maxLines: 1)),
                   hintText: helperExample,
                   errorText: state.errorText,
                   suffixIcon: Padding(
@@ -631,7 +632,6 @@ class _SgAmountPadSheetState extends State<_SgAmountPadSheet> {
           const SizedBox(height: 14),
           SizedBox(
             width: double.infinity,
-            height: 48,
             child: FilledButton(
               onPressed: () => Navigator.pop(context, _value),
               child: Text(
@@ -705,10 +705,17 @@ class _SgSearchFieldState extends State<SgSearchField> {
           textInputAction: TextInputAction.search,
           onChanged: widget.onChanged,
           decoration: InputDecoration(
-            hintText: widget.hintText ?? context.l10n.search,
-            hintStyle: TextStyle(
-              color: p.textMuted,
-              fontWeight: FontWeight.w500,
+            hint: SgFitText(
+              minScale: 0.6,
+              child: Text(
+                widget.hintText ?? context.l10n.search,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                      color: p.textMuted,
+                      fontWeight: FontWeight.w500,
+                    ),
+              ),
             ),
             prefixIcon: Icon(
               Icons.search_rounded,

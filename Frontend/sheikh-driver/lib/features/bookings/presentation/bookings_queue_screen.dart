@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../../core/constants/app_theme.dart';
+import '../../../shared/widgets/sg_fit_text.dart';
 import '../../../shared/widgets/sg_keyboard_fields.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import 'bookings_notifier.dart';
@@ -207,9 +208,15 @@ class _Mini extends StatelessWidget {
               color: AppColors.primary,
             ),
           ),
-          Text(
-            label,
-            style: TextStyle(fontSize: 11, color: context.sg.textMuted),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: SgFitText(
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 11, color: context.sg.textMuted),
+              ),
+            ),
           ),
         ],
       ),

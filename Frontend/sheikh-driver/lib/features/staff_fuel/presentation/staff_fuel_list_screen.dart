@@ -207,7 +207,7 @@ class _StaffFuelListScreenState extends ConsumerState<StaffFuelListScreen> {
                                   children: [
                                     Text(
                                       l.vehicleLabel,
-                                      maxLines: 1,
+                                      maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
                                         fontWeight: FontWeight.w800,
@@ -231,7 +231,7 @@ class _StaffFuelListScreenState extends ConsumerState<StaffFuelListScreen> {
                                         df.format(l.fuelDate.toLocal()),
                                         if (l.station != null) l.station!,
                                       ].join(' · '),
-                                      maxLines: 1,
+                                      maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
                                         fontSize: 12,

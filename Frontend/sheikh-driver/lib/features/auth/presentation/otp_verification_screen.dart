@@ -357,7 +357,6 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
               // Verify button
               SizedBox(
                 width: double.infinity,
-                height: 52,
                 child: FilledButton(
                   onPressed: _isComplete && !_loading ? _verify : null,
                   style: FilledButton.styleFrom(

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_theme.dart';
 import '../../../../core/l10n/l10n.dart';
+import '../../../../shared/widgets/sg_fit_text.dart';
 import '../../../notifications/presentation/notifications_notifier.dart';
 import '../../domain/ai_assistant_theme.dart';
 import 'sg_ai_robot.dart';
@@ -97,16 +98,19 @@ class AiAssistantAppBar extends ConsumerWidget implements PreferredSizeWidget {
                       ),
                       const SizedBox(width: 6),
                       Flexible(
-                        child: Text(
-                          online
-                              ? context.l10n.onlinePoweredBySheikhgoAi
-                              : context.l10n.toolsModeSheikhgoAi,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            color: ui.muted,
+                        child: SgFitText(
+                          minScale: 0.85,
+                          child: Text(
+                            online
+                                ? context.l10n.onlinePoweredBySheikhgoAi
+                                : context.l10n.toolsModeSheikhgoAi,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              color: ui.muted,
+                            ),
                           ),
                         ),
                       ),

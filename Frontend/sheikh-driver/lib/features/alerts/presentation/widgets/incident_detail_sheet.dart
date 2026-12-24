@@ -6,6 +6,7 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/constants/app_theme.dart';
 import '../../../../core/errors/error_handler.dart';
+import '../../../../shared/widgets/sg_fit_text.dart';
 import '../../../../shared/widgets/sg_ui.dart';
 import '../../../../shared/widgets/sg_keyboard_fields.dart';
 import '../../domain/alert_display.dart';
@@ -221,13 +222,8 @@ class _IncidentDetailSheetState extends ConsumerState<IncidentDetailSheet> {
               style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
             ),
             const SizedBox(height: 8),
-            GridView.count(
-              crossAxisCount: 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 8,
-              crossAxisSpacing: 8,
-              childAspectRatio: 2.2,
+            SgEqualHeightGrid(
+              columns: 2,
               children: [
                 _MetricTile(
                   label: context.l10n.speedRecorded,
@@ -378,7 +374,9 @@ class _IncidentDetailSheetState extends ConsumerState<IncidentDetailSheet> {
                                     .acknowledge(a.id);
                                 if (context.mounted) Navigator.pop(context);
                               } catch (e) {
-                                if (context.mounted) _showActionError(context, e);
+                                if (context.mounted) {
+                                  _showActionError(context, e);
+                                }
                               }
                             }),
                     child: _busy
@@ -456,7 +454,9 @@ class _IncidentDetailSheetState extends ConsumerState<IncidentDetailSheet> {
                                     );
                                 if (context.mounted) Navigator.pop(context);
                               } catch (e) {
-                                if (context.mounted) _showActionError(context, e);
+                                if (context.mounted) {
+                                  _showActionError(context, e);
+                                }
                               }
                             }),
                     child: _busy
@@ -525,6 +525,8 @@ class _MetricTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
+      // Same height as the old fixed 2.2 ratio at normal text; grows with it.
+      constraints: const BoxConstraints(minHeight: 72),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: context.sg.card,

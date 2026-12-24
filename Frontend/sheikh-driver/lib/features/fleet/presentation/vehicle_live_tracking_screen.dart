@@ -8,6 +8,7 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 import '../../../core/constants/app_theme.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../shared/widgets/sg_fit_text.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../auth/domain/auth_models.dart';
@@ -536,7 +537,7 @@ class _LiveSheet extends ConsumerWidget {
                         name.isEmpty ? 'Vehicle #$vehicleId' : name,
                         if (company.isNotEmpty) company,
                       ].join(' · '),
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 17,
@@ -559,7 +560,7 @@ class _LiveSheet extends ConsumerWidget {
                         Expanded(
                           child: Text(
                             statusLine,
-                            maxLines: 1,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 12,
@@ -689,27 +690,20 @@ class _LiveSheet extends ConsumerWidget {
           // ── Today's trip summary ──
           if (canHistory) ...[
             const SizedBox(height: 14),
-            Row(
+            SgEqualHeightGrid(
+              columns: 3,
               children: [
-                Expanded(
-                  child: _SummaryTile(
-                    label: l10n.flTodayDistance,
-                    value: sv((s) => formatTripKm(s.distanceKm)),
-                  ),
+                _SummaryTile(
+                  label: l10n.flTodayDistance,
+                  value: sv((s) => formatTripKm(s.distanceKm)),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _SummaryTile(
-                    label: l10n.flStops,
-                    value: sv((s) => '${s.stopCount}'),
-                  ),
+                _SummaryTile(
+                  label: l10n.flStops,
+                  value: sv((s) => '${s.stopCount}'),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _SummaryTile(
-                    label: l10n.flDriveTime,
-                    value: sv((s) => formatDriveMinutes(s.drivingMinutes)),
-                  ),
+                _SummaryTile(
+                  label: l10n.flDriveTime,
+                  value: sv((s) => formatDriveMinutes(s.drivingMinutes)),
                 ),
               ],
             ),
@@ -725,15 +719,19 @@ class _LiveSheet extends ConsumerWidget {
                       ? null
                       : () => unawaited(launchPhoneCall(phone)),
                   icon: const Icon(Icons.call_outlined, size: 17),
-                  label: Text(
-                    phone == null ? l10n.flNoDriverPhone : l10n.callDriver,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  label: SgFitText(
+                    minScale: 0.6,
+                    child: Text(
+                      phone == null ? l10n.flNoDriverPhone : l10n.callDriver,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: sg.textPrimary,
                     side: BorderSide(color: sg.border),
-                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 13),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(AppRadii.md),
                     ),
@@ -752,14 +750,17 @@ class _LiveSheet extends ConsumerWidget {
                     canHistory ? Icons.route_rounded : Icons.info_outline,
                     size: 17,
                   ),
-                  label: Text(
-                    canHistory ? l10n.flRouteHistory : l10n.flVehicleDetails,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  label: SgFitText(
+                    child: Text(
+                      canHistory ? l10n.flRouteHistory : l10n.flVehicleDetails,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.primary,
-                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 13),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(AppRadii.md),
                     ),
@@ -807,27 +808,32 @@ class _SummaryTile extends StatelessWidget {
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            label.toUpperCase(),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 9,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.5,
-              color: sg.textMuted,
+          SgFitText(
+            child: Text(
+              label.toUpperCase(),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 9,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.5,
+                color: sg.textMuted,
+              ),
             ),
           ),
           const SizedBox(height: 2),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: sg.textPrimary,
+          SgFitText(
+            child: Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: sg.textPrimary,
+              ),
             ),
           ),
         ],

@@ -7,6 +7,7 @@ import '../../../core/api/api_response.dart';
 import '../../../core/api/dio_client.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../../core/errors/error_handler.dart';
+import '../../../shared/widgets/sg_fit_text.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import '../../../core/time/tenant_time.dart';
 import '../../../core/l10n/l10n.dart';
@@ -84,9 +85,9 @@ class _GpsFuelDashboardScreenState
                     children: [
                       SgSectionTitle(context.l10n.today2),
                       const SizedBox(height: 8),
-                      Wrap(
+                      SgEqualHeightGrid(
+                        columns: 2,
                         spacing: 10,
-                        runSpacing: 10,
                         children: [
                           _kpi(
                             context.l10n.consumed,
@@ -126,21 +127,19 @@ class _GpsFuelDashboardScreenState
   }
 
   Widget _kpi(String label, String value) {
-    return SizedBox(
-      width: 160,
-      child: SgCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label,
-                style:
-                    TextStyle(fontSize: 12, color: context.sg.textSecondary)),
-            const SizedBox(height: 6),
-            Text(value,
+    return SgCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label,
+              style: TextStyle(fontSize: 12, color: context.sg.textSecondary)),
+          const SizedBox(height: 6),
+          SgFitText(
+            child: Text(value,
                 style:
                     const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

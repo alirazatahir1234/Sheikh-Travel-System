@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../../core/navigation/fleet_nav_config.dart';
+import '../../../shared/widgets/sg_fit_text.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../../core/l10n/l10n.dart';
@@ -145,7 +146,7 @@ class _MoreTile extends StatelessWidget {
             border: Border.all(color: p.border.withValues(alpha: 0.7)),
           ),
           child: Padding(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -159,15 +160,17 @@ class _MoreTile extends StatelessWidget {
                   child: Icon(entry.icon, color: AppColors.primary, size: 24),
                 ),
                 const SizedBox(height: 8),
-                Text(
-                  trUi(context.l10n, entry.label),
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: p.textPrimary,
+                SgFitText(
+                  child: Text(
+                    trUi(context.l10n, entry.label),
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: p.textPrimary,
+                    ),
                   ),
                 ),
               ],

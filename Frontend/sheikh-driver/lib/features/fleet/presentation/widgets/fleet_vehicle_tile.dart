@@ -88,7 +88,7 @@ class FleetVehicleTile extends ConsumerWidget {
                           children: [
                             Text(
                               v.vehicleName,
-                              maxLines: 1,
+                              maxLines: 3,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 15.5,
@@ -100,7 +100,9 @@ class FleetVehicleTile extends ConsumerWidget {
                               const SizedBox(height: 3),
                               Text(
                                 subtitle,
-                                maxLines: 1,
+                                // The plate comes last: a third line keeps it
+                                // whole beside a long status chip.
+                                maxLines: 3,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: 12,
@@ -113,7 +115,7 @@ class FleetVehicleTile extends ConsumerWidget {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Flexible(child: FleetStatusChip(snapshot: snap)),
+                      FleetStatusChip(snapshot: snap),
                     ],
                   ),
                   const SizedBox(height: 12),
@@ -154,7 +156,7 @@ class FleetVehicleTile extends ConsumerWidget {
                         child: Text(
                           l10n.driver2(
                               driver.isEmpty ? l10n.notAssigned : driver),
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 12,
@@ -163,6 +165,7 @@ class FleetVehicleTile extends ConsumerWidget {
                           ),
                         ),
                       ),
+                      const SizedBox(width: 8),
                       _RoundIconButton(
                         icon: Icons.call_outlined,
                         tooltip: phone.isNotEmpty
@@ -174,20 +177,16 @@ class FleetVehicleTile extends ConsumerWidget {
                       ),
                       const SizedBox(width: 8),
                       if (snap.isLive && v.hasMapCoords)
-                        Flexible(
-                          child: _PillButton(
-                            label: l10n.flTrackLive,
-                            icon: Icons.near_me_rounded,
-                            filled: true,
-                            onTap: openLive,
-                          ),
+                        _PillButton(
+                          label: l10n.flTrackLive,
+                          icon: Icons.near_me_rounded,
+                          filled: true,
+                          onTap: openLive,
                         )
                       else
-                        Flexible(
-                          child: _PillButton(
-                            label: l10n.flDetails,
-                            onTap: openDetail,
-                          ),
+                        _PillButton(
+                          label: l10n.flDetails,
+                          onTap: openDetail,
                         ),
                     ],
                   ),
