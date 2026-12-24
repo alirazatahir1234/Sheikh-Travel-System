@@ -95,7 +95,7 @@
 
       <ng-container matColumnDef="installedAt">
         <th mat-header-cell *matHeaderCellDef>Installed</th>
-        <td mat-cell *matCellDef="let s">{{ s.installedAt | date:'mediumDate' }}</td>
+        <td mat-cell *matCellDef="let s">{{ s.installedAt | tenantDate:'mediumDate' }}</td>
       </ng-container>
 
       <ng-container matColumnDef="status">
