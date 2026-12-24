@@ -341,6 +341,10 @@ public sealed class VehicleRepository(IDbConnectionFactory dbFactory) : IVehicle
         }
 
         var companyChanged = currentTenantId != targetTenantId;
+
+        // The vehicle and everything that follows it change company together or not at all.
+        DriverAssignmentOps.OpenConnection(connection);
+        using var transaction = connection.BeginTransaction();
         int rows;
         try
         {
@@ -375,6 +379,7 @@ public sealed class VehicleRepository(IDbConnectionFactory dbFactory) : IVehicle
                         CurrentTenantId = currentTenantId,
                         TargetTenantId = targetTenantId
                     },
+                    transaction: transaction,
                     cancellationToken: cancellationToken));
         }
         catch (SqlException ex) when (IsRegistrationUniqueViolation(ex.Number, ex.Message))
@@ -386,7 +391,10 @@ public sealed class VehicleRepository(IDbConnectionFactory dbFactory) : IVehicle
             throw new NotFoundException("Vehicle", id);
 
         if (!companyChanged)
+        {
+            transaction.Commit();
             return;
+        }
 
         // End cross-company driver assignments — drivers stay with the previous tenant.
         await connection.ExecuteAsync(new CommandDefinition(
@@ -395,6 +403,7 @@ public sealed class VehicleRepository(IDbConnectionFactory dbFactory) : IVehicle
               WHERE VehicleId = @Id AND TenantId = @CurrentTenantId
                 AND IsDeleted = 0 AND Status IN (N'Active', N'Scheduled')",
             new { Id = id, CurrentTenantId = currentTenantId, Now = DateTime.UtcNow },
+            transaction: transaction,
             cancellationToken: cancellationToken));
 
         // Keep vehicle-scoped rows readable under the new company.
@@ -402,25 +411,48 @@ public sealed class VehicleRepository(IDbConnectionFactory dbFactory) : IVehicle
             @"UPDATE VehicleDocuments SET TenantId = @TargetTenantId, UpdatedAt = @Now
               WHERE VehicleId = @Id AND TenantId = @CurrentTenantId",
             new { Id = id, CurrentTenantId = currentTenantId, TargetTenantId = targetTenantId, Now = DateTime.UtcNow },
+            transaction: transaction,
             cancellationToken: cancellationToken));
 
         await connection.ExecuteAsync(new CommandDefinition(
             @"UPDATE FuelLogs SET TenantId = @TargetTenantId, UpdatedAt = @Now
               WHERE VehicleId = @Id AND TenantId = @CurrentTenantId",
             new { Id = id, CurrentTenantId = currentTenantId, TargetTenantId = targetTenantId, Now = DateTime.UtcNow },
+            transaction: transaction,
             cancellationToken: cancellationToken));
 
         await connection.ExecuteAsync(new CommandDefinition(
             @"UPDATE Maintenance SET TenantId = @TargetTenantId, UpdatedAt = @Now
               WHERE VehicleId = @Id AND TenantId = @CurrentTenantId",
             new { Id = id, CurrentTenantId = currentTenantId, TargetTenantId = targetTenantId, Now = DateTime.UtcNow },
+            transaction: transaction,
             cancellationToken: cancellationToken));
 
         await connection.ExecuteAsync(new CommandDefinition(
             @"UPDATE GpsDevices SET TenantId = @TargetTenantId, UpdatedAt = @Now
               WHERE VehicleId = @Id AND (TenantId = @CurrentTenantId OR TenantId IS NULL) AND IsDeleted = 0",
             new { Id = id, CurrentTenantId = currentTenantId, TargetTenantId = targetTenantId, Now = DateTime.UtcNow },
+            transaction: transaction,
             cancellationToken: cancellationToken));
+
+        // The fuel sensor and its history follow the vehicle too. A sensor left behind keeps the vehicle's only active
+        // slot (IX_FuelSensors_Vehicle_Active), so the new company could not register its own.
+        await connection.ExecuteAsync(new CommandDefinition(
+            @"UPDATE FuelSensors SET TenantId = @TargetTenantId, UpdatedAt = @Now
+              WHERE VehicleId = @Id AND TenantId = @CurrentTenantId;
+              UPDATE FuelReadings SET TenantId = @TargetTenantId
+              WHERE VehicleId = @Id AND TenantId = @CurrentTenantId;
+              UPDATE FuelRefillEvents SET TenantId = @TargetTenantId
+              WHERE VehicleId = @Id AND TenantId = @CurrentTenantId;
+              UPDATE FuelTheftAlerts SET TenantId = @TargetTenantId
+              WHERE VehicleId = @Id AND TenantId = @CurrentTenantId;
+              UPDATE FuelConsumptionRecords SET TenantId = @TargetTenantId
+              WHERE VehicleId = @Id AND TenantId = @CurrentTenantId;",
+            new { Id = id, CurrentTenantId = currentTenantId, TargetTenantId = targetTenantId, Now = DateTime.UtcNow },
+            transaction: transaction,
+            cancellationToken: cancellationToken));
+
+        transaction.Commit();
     }
 
     public async Task<IReadOnlyList<string>> SoftDeleteAsync(

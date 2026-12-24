@@ -128,6 +128,8 @@ public class UpdateVehicleCompanyChangeTests
         source.Should().Contain("TenantId = @TargetTenantId");
         source.Should().Contain("UPDATE VehicleDocuments SET TenantId = @TargetTenantId");
         source.Should().Contain("UPDATE GpsDevices SET TenantId = @TargetTenantId");
+        foreach (var table in new[] { "FuelSensors", "FuelReadings", "FuelRefillEvents", "FuelTheftAlerts", "FuelConsumptionRecords" })
+            source.Should().Contain($"UPDATE {table} SET TenantId = @TargetTenantId");
         source.Should().Contain("Status = N'Completed'");
     }
 }
