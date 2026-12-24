@@ -9,6 +9,7 @@ import { CargoApi } from '../core/cargo-api.service';
 import { bilties, kg, packs, vehicleState, whenWords } from '../core/cargo-format';
 import { BiltyListItem, CargoVehicle } from '../core/cargo.models';
 import { CargoTaskBarComponent } from '../shared/cargo-ui';
+import { PayloadDialog } from './payload.dialog';
 
 export interface LoadSums { weight: number; packages: number; over: number; percent: number; }
 
@@ -25,7 +26,7 @@ export function loadSums(chosen: Pick<BiltyListItem, 'weightKg' | 'packageCount'
 @Component({
   selector: 'cg-load-vehicle',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, IconComponent, CargoTaskBarComponent],
+  imports: [RouterLink, IconComponent, CargoTaskBarComponent, PayloadDialog],
   template: `
     <cg-task-bar title="Load a vehicle" />
     <main class="steps-page">
@@ -33,7 +34,8 @@ export function loadSums(chosen: Pick<BiltyListItem, 'weightKg' | 'packageCount'
         <section class="panel done">
           <span class="done-mark"><sg-icon name="check" [size]="28" [stroke]="2.5" /></span>
           <div><h2 class="q">{{ x.plate }} is loaded</h2><p class="q-sub">{{ x.text }} Each package now follows this vehicle.</p></div>
-          <div class="stack"><a class="btn primary" routerLink="/cargo/live" [queryParams]="{ load: x.loadId }"><sg-icon name="map" />See it on the live map</a></div>
+          <div class="stack"><a class="btn primary" routerLink="/cargo/live" [queryParams]="{ load: x.loadId }"><sg-icon name="map" />See it on the live map</a>
+            <a class="btn" [routerLink]="['/cargo/print/load', x.loadId]" target="_blank"><sg-icon name="print" />Print load sheet for the driver</a></div>
           <a class="textlink" routerLink="/cargo">Back to all bilties</a>
         </section>
       } @else if (step() === 1) {
@@ -50,7 +52,7 @@ export function loadSums(chosen: Pick<BiltyListItem, 'weightKg' | 'packageCount'
               @for (v of free(); track v.vehicleId) {
                 <label class="opt veh" [class.on]="vehicle()?.vehicleId === v.vehicleId">
                   <input type="radio" name="vehicle" [checked]="vehicle()?.vehicleId === v.vehicleId" (change)="pickVehicle(v)" />
-                  <span class="main"><span class="t">{{ v.plate }}</span><span class="s">{{ kind(v) }}, {{ v.payloadKg ? 'carries ' + kg(v.payloadKg) : 'weight limit not set' }}</span></span>
+                  <span class="main"><span class="t">{{ v.plate }}</span><span class="s">{{ kind(v) }}, {{ limit(v) ? 'carries ' + kg(limit(v)) : 'weight limit not set' }}</span></span>
                   <span class="main"><span class="t2">{{ v.driverName || 'No driver' }}</span><span class="s">{{ place(v) }}</span></span>
                 </label>
               } @empty { <p class="quiet">{{ vehicleText() ? 'No free vehicle matches this.' : 'No vehicle is free now.' }}</p> }
@@ -62,10 +64,6 @@ export function loadSums(chosen: Pick<BiltyListItem, 'weightKg' | 'packageCount'
                   @for (v of busy(); track v.vehicleId) { <li><span><b>{{ v.plate }}</b> {{ kind(v) }}{{ v.payloadKg ? ', ' + kg(v.payloadKg) : '' }}</span><span>{{ busyWith(v) }}</span></li> }
                 </ul>
               </div>
-            }
-            @if (noLimit()) {
-              <p class="err-line" role="alert">{{ vehicle()!.plate }} has no weight limit yet. Enter its payload on the
-                <a [routerLink]="['/vehicles', vehicle()!.vehicleId]" [queryParams]="{ edit: 1 }">vehicle page</a>, then load it.</p>
             }
             <div class="feet"><span class="spacer"></span><button type="button" class="btn primary big" [disabled]="!vehicle()" (click)="toGoods()">Next</button></div>
           }
@@ -99,8 +97,8 @@ export function loadSums(chosen: Pick<BiltyListItem, 'weightKg' | 'packageCount'
           <aside class="side" aria-label="This load">
             <div class="muted">Weight on {{ vehicle()!.plate }}</div>
             <div class="weight num" [class.over]="sums().over > 0">{{ kg(sums().weight) }}</div>
-            <div class="muted">of {{ kg(vehicle()!.payloadKg) }}</div>
-            <div class="gauge" role="img" [attr.aria-label]="kg(sums().weight) + ' of ' + kg(vehicle()!.payloadKg)"><div [class.over]="sums().over > 0" [style.width.%]="sums().percent"></div></div>
+            <div class="muted">of {{ kg(limit(vehicle()!)) }}</div>
+            <div class="gauge" role="img" [attr.aria-label]="kg(sums().weight) + ' of ' + kg(limit(vehicle()!))"><div [class.over]="sums().over > 0" [style.width.%]="sums().percent"></div></div>
             @if (sums().over > 0) { <p class="err-line" role="alert">{{ kg(sums().over) }} too heavy. Remove a bilty or choose a bigger vehicle.</p> }
             <dl>
               <div><dt>Driver</dt><dd>{{ vehicle()!.driverName || 'No driver' }}</dd></div>
@@ -112,7 +110,8 @@ export function loadSums(chosen: Pick<BiltyListItem, 'weightKg' | 'packageCount'
           </aside>
         </div>
       }
-    </main>`,
+    </main>
+    @if (asking(); as v) { <cg-payload [plate]="v.plate" [start]="limit(v)" (saved)="setLimit(v, $event)" (closed)="asking.set(null)" /> }`,
   styleUrl: '../shared/cargo-steps.scss',
   styles: [`
     .veh .t { font-size: 17px; } .veh .s { font-size: 14px; }
@@ -141,8 +140,10 @@ export class LoadVehiclePage {
   readonly vehicleError = signal<string | null>(null);
   readonly vehicleText = signal('');
   readonly vehicle = signal<CargoVehicle | null>(null);
-  /** Shown once Next was pressed on a vehicle without a weight limit. */
-  readonly noLimit = signal(false);
+  /** The vehicle whose weight limit is being asked. */
+  readonly asking = signal<CargoVehicle | null>(null);
+  /** Limits typed here by vehicle id. The API stores one with the load, so until then it can still be corrected. */
+  private readonly typedLimits = signal<ReadonlyMap<number, number>>(new Map());
   readonly waiting = signal<BiltyListItem[] | null>(null);
   readonly waitingTotal = signal(0);
   readonly goodsError = signal<string | null>(null);
@@ -171,7 +172,7 @@ export class LoadVehiclePage {
     return [...by].map(([place, items]) => ({ place, items }));
   });
   readonly onePlace = computed(() => (this.groups().length === 1 ? this.groups()[0].place : null));
-  readonly sums = computed(() => loadSums([...this.chosen().values()], this.vehicle()?.payloadKg ?? null));
+  readonly sums = computed(() => loadSums([...this.chosen().values()], this.vehicle() ? this.limit(this.vehicle()!) : null));
   readonly stops = computed(() => [...new Set([...this.chosen().values()].map((b) => b.destinationCity))].join(', '));
   readonly biltyCount = computed(() => bilties(this.chosen().size));
 
@@ -214,12 +215,20 @@ export class LoadVehiclePage {
     return `On the way to ${v.busyTo ?? 'its last stop'}${v.busyExpectedAt ? `, ${whenWords(v.busyExpectedAt)}` : ''}`;
   }
 
-  pickVehicle(v: CargoVehicle): void { this.vehicle.set(v); this.noLimit.set(false); }
+  limit(v: CargoVehicle): number | null { return v.payloadKg ?? this.typedLimits().get(v.vehicleId) ?? null; }
+  pickVehicle(v: CargoVehicle): void { this.vehicle.set(v); }
   toGoods(): void {
-    if (!this.vehicle()) return;
-    this.noLimit.set(!this.vehicle()!.payloadKg);
-    if (!this.noLimit()) { this.error.set(null); this.step.set(2); }
+    const v = this.vehicle();
+    if (!v) return;
+    if (!v.payloadKg) { this.asking.set(v); return; }
+    this.openGoods();
   }
+  setLimit(v: CargoVehicle, kgs: number): void {
+    this.typedLimits.update((m) => new Map(m).set(v.vehicleId, kgs));
+    this.asking.set(null);
+    this.openGoods();
+  }
+  private openGoods(): void { this.error.set(null); this.step.set(2); }
   findGoods(text: string): void { this.goodsText.set(text); this.goods$.next(text); }
   toggle(b: BiltyListItem): void {
     this.error.set(null);
@@ -231,7 +240,7 @@ export class LoadVehiclePage {
     if (!v || !ids.length || this.saving() || this.sums().over > 0) return;
     this.saving.set(true);
     this.error.set(null);
-    this.api.createLoad(this.requestId, v.vehicleId, ids).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+    this.api.createLoad(this.requestId, v.vehicleId, ids, v.payloadKg ? null : this.limit(v)).pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: (r) => {
         const s = this.sums();
         this.saving.set(false);

@@ -70,6 +70,9 @@ export function parseAmount(text: string | number | null | undefined): number | 
   return t === '' ? null : /^\d+(\.\d+)?$/.test(t) ? Number(t) : NaN;
 }
 
+/** The same rule as the API: digits, spaces, +, - and brackets. */
+export function isPhone(text: string): boolean { return /^[0-9+()\-\s]*$/.test(text); }
+
 /** The city of a place written "Shah Alam Market, Lahore"; a name without a comma stays as it is. */
 export function cityOf(place: string): string { return place.split(',').pop()!.trim() || place; }
 
@@ -164,7 +167,7 @@ export function journeySteps(b: BiltyDetail, now = new Date()): JourneyStep[] {
       case 'Left': return { ...step, title: `Left ${cityOf(e.place ?? b.originCity)}` };
       case 'Reached': return { ...step, title: `Reached ${cityOf(e.place ?? b.destinationCity)}` };
       case 'Unloaded': return { ...step, title: `Taken off at ${e.place ?? 'a stop'}`, sub: `${all(e.packageCount)} taken off` };
-      case 'Delivered': return { ...step, title: 'Delivered', sub: b.receivedBy ? `Received by ${b.receivedBy}` : '' };
+      case 'Delivered': return { ...step, title: 'Delivered', sub: [b.receivedBy ? `Received by ${b.receivedBy}` : '', b.deliveryNote ? `Note: ${b.deliveryNote}` : ''].filter(Boolean).join('. ') };
       default: return { ...step, title: 'Cancelled', sub: b.cancelReason ?? '', state: 'stopped' };
     }
   });

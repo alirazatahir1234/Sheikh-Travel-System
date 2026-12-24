@@ -15,6 +15,9 @@ import { agoWords, capital, journeySteps, kg, mergePosition, money, packs, vehic
 import { BiltyDetail, BiltyMovement, CARGO_PERMISSIONS, CargoTrack, TERMS } from '../core/cargo.models';
 import { CargoMapComponent, CargoMapStop, CargoMapVehicle } from '../shared/cargo-map.component';
 import { BiltyStatusComponent } from '../shared/cargo-ui';
+import { CancelDialog } from './cancel.dialog';
+import { DeliverDialog } from './deliver.dialog';
+import { UnloadDialog } from './unload.dialog';
 
 const POLL_MS = 30_000, TRACK_MS = 120_000;
 
@@ -22,7 +25,7 @@ const POLL_MS = 30_000, TRACK_MS = 120_000;
 @Component({
   selector: 'cg-bilty-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, IconComponent, BiltyStatusComponent, FreshnessBadgeComponent, CargoMapComponent],
+  imports: [RouterLink, IconComponent, BiltyStatusComponent, FreshnessBadgeComponent, CargoMapComponent, UnloadDialog, DeliverDialog, CancelDialog],
   template: `
     @if (bilty(); as b) {
       <div class="page-head">
@@ -56,7 +59,12 @@ const POLL_MS = 30_000, TRACK_MS = 120_000;
                   <span class="text"><span><span class="t">{{ s.title }}</span>@if (s.sub) { <span class="s">{{ s.sub }}</span> }</span><span class="w">{{ s.when }}</span></span></li>
               }
             </ol>
-            @if (b.status === 'Waiting' && canLoad) { <a class="btn primary wide" [routerLink]="['/cargo/load']" [queryParams]="{ bilty: b.id }"><sg-icon name="truck" />Load it on a vehicle</a> }
+            <div class="todo">
+              @if (b.status === 'Waiting' && canLoad) { <a class="btn primary" [routerLink]="['/cargo/load']" [queryParams]="{ bilty: b.id }"><sg-icon name="truck" />Load it on a vehicle</a> }
+              @if (b.vehicle && canLoad) { <button type="button" class="btn" (click)="ask('unload', b)">Take off the vehicle</button> }
+              @if (canDeliver(b)) { <button type="button" class="btn" (click)="ask('deliver', b)"><sg-icon name="check" />Mark as delivered</button> }
+              @if (b.status === 'Waiting' && canMake) { <button type="button" class="btn" (click)="ask('cancel', b)">Cancel bilty</button> }
+            </div>
           </section>
         </div>
         <section class="card extra" aria-label="Package record">
@@ -83,6 +91,13 @@ const POLL_MS = 30_000, TRACK_MS = 120_000;
         @if (b.vehicle?.driverPhone; as phone) { <a class="btn primary" [href]="'tel:' + phone"><sg-icon name="phone" />Call driver</a> }
         <button type="button" class="btn" [attr.aria-expanded]="more()" (click)="more.set(!more())">{{ more() ? 'Less' : 'Details' }}</button>
       </div>
+      @if (asked(); as a) {
+        @switch (a.what) {
+          @case ('unload') { <cg-unload [bilty]="a.bilty" [now]="now()" (saved)="changed()" (closed)="asked.set(null)" /> }
+          @case ('deliver') { <cg-deliver [bilty]="a.bilty" (saved)="changed()" (closed)="asked.set(null)" /> }
+          @case ('cancel') { <cg-cancel [bilty]="a.bilty" (saved)="changed()" (closed)="asked.set(null)" /> }
+        }
+      }
     } @else {
       <main class="page-body"><div class="card empty">
         @if (missing()) { <p>This bilty was not found in the selected company.</p><a class="btn" routerLink="/cargo">All bilties</a> }
@@ -107,7 +122,7 @@ const POLL_MS = 30_000, TRACK_MS = 120_000;
     .rail { flex: 1; width: 2px; margin: 4px 0; background: #CBD6D4; } .done .rail { background: var(--sg-primary); } li:last-child .rail { display: none; }
     .text { flex: 1; min-width: 0; padding-bottom: 16px; display: flex; justify-content: space-between; gap: 12px; }
     .t { font-weight: 600; } .now .t, .old .t { font-weight: 700; } .s { display: block; margin-top: 2px; } .s, .w { font-size: 13px; color: var(--sg-muted); } .w { text-align: right; white-space: nowrap; }
-    .wide { min-height: 48px; margin-top: auto; }
+    .todo { margin-top: auto; display: flex; flex-wrap: wrap; gap: 10px; } .todo:empty { display: none; } .todo .btn { flex: 1 1 180px; height: 48px; }
     .extra h2 { margin: 0; padding: 18px 20px 14px; font-size: 17px; } .extra > p { margin: 0; padding: 0 20px 20px; }
     .moves { min-width: 860px; } .moves th, .moves td { padding-left: 20px; padding-right: 20px; } .now-on { color: var(--ok-fg); }
     .facts { padding: 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px 28px; }
@@ -129,7 +144,9 @@ const POLL_MS = 30_000, TRACK_MS = 120_000;
 export class BiltyDetailPage implements OnDestroy {
   private readonly api = inject(CargoApi);
   private readonly hub = inject(GpsRealtimeService);
-  readonly canLoad = inject(AuthService).hasPermission(CARGO_PERMISSIONS.loads);
+  private readonly auth = inject(AuthService);
+  readonly canLoad = this.auth.hasPermission(CARGO_PERMISSIONS.loads);
+  readonly canMake = this.auth.hasPermission(CARGO_PERMISSIONS.manage);
   readonly terms = TERMS; readonly packs = packs; readonly kg = kg; readonly money = money;
 
   private readonly id = routeParam('id');
@@ -141,6 +158,8 @@ export class BiltyDetailPage implements OnDestroy {
   readonly now = signal(new Date());
   /** Phone: the record and the parties open under "Details". */
   readonly more = signal(false);
+  /** The open form, with the bilty as it was when the form opened, so a refresh behind it cannot change what is being answered. */
+  readonly asked = signal<{ what: 'unload' | 'deliver' | 'cancel'; bilty: BiltyDetail } | null>(null);
 
   readonly steps = computed(() => (this.bilty() ? journeySteps(this.bilty()!, this.now()) : []));
   readonly head = computed(() => headline(this.bilty()!, this.now()));
@@ -202,6 +221,11 @@ export class BiltyDetailPage implements OnDestroy {
   }
 
   ngOnDestroy(): void { void this.hub.releaseDispatcher(); }
+
+  ask(what: 'unload' | 'deliver' | 'cancel', bilty: BiltyDetail): void { this.asked.set({ what, bilty }); }
+  changed(): void { this.asked.set(null); this.retry.next(); }
+  /** On a vehicle, or waiting somewhere after a ride, where the receiver can fetch the goods as well. */
+  canDeliver(b: BiltyDetail): boolean { return this.canLoad && (b.status === 'OnTheWay' || (b.status === 'Waiting' && b.movements.length > 0)); }
 
   ago(iso: string): string { return agoWords(iso, this.now()); }
   when(iso: string): string { return capital(whenWords(iso, this.now())); }

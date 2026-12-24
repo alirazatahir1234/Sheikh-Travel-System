@@ -18,6 +18,10 @@ export class CargoApi {
     return this.http.get<M.CargoParty[]>(`${this.base}/parties`, { params: search ? new HttpParams().set('search', search) : undefined });
   }
 
+  createParty(party: M.CargoPartyInput): Observable<M.CargoParty> { return this.http.post<M.CargoParty>(`${this.base}/parties`, party); }
+  /** Places where this company took goods off before, the latest first. */
+  places(): Observable<M.CargoPlace[]> { return this.http.get<M.CargoPlace[]>(`${this.base}/places`); }
+
   bilties(q: { status?: M.BiltyStatus | null; search?: string; page: number; pageSize: number }): Observable<M.BiltyPage> {
     let params = new HttpParams().set('page', q.page).set('pageSize', q.pageSize);
     if (q.status) params = params.set('status', q.status);
@@ -37,10 +41,16 @@ export class CargoApi {
     return this.http.post<M.SavedBilty>(`${this.base}/bilties`, { clientRequestId, bilty });
   }
 
+  cancelBilty(id: number, reason: string): Observable<void> { return this.http.post<void>(`${this.base}/bilties/${id}/cancel`, { reason }); }
+  deliver(id: number, d: M.DeliverInput): Observable<void> { return this.http.post<void>(`${this.base}/bilties/${id}/deliver`, d); }
+
   vehicles(): Observable<M.CargoVehicle[]> { return this.http.get<M.CargoVehicle[]>(`${this.base}/loads/vehicles`); }
   liveLoads(): Observable<M.CargoLoad[]> { return this.http.get<M.CargoLoad[]>(`${this.base}/loads/live`); }
+  load(loadId: number): Observable<M.CargoLoad> { return this.http.get<M.CargoLoad>(`${this.base}/loads/${loadId}`); }
   loadTrack(loadId: number): Observable<M.CargoTrack> { return this.http.get<M.CargoTrack>(`${this.base}/loads/${loadId}/track`); }
-  createLoad(clientRequestId: string, vehicleId: number, biltyIds: number[]): Observable<M.SavedLoad> {
-    return this.http.post<M.SavedLoad>(`${this.base}/loads`, { clientRequestId, vehicleId, biltyIds });
+  /** `payloadKg` is kept for a vehicle that has none yet; for the others the API uses the stored one. */
+  createLoad(clientRequestId: string, vehicleId: number, biltyIds: number[], payloadKg: number | null): Observable<M.SavedLoad> {
+    return this.http.post<M.SavedLoad>(`${this.base}/loads`, { clientRequestId, vehicleId, biltyIds, payloadKg });
   }
+  unload(loadId: number, u: M.UnloadInput): Observable<void> { return this.http.post<void>(`${this.base}/loads/${loadId}/unload`, u); }
 }

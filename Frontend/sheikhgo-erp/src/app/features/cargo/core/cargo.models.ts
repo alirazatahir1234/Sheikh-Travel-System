@@ -12,6 +12,11 @@ export interface CargoParty {
   latitude: number | null; longitude: number | null;
 }
 
+export type CargoPartyInput = Omit<CargoParty, 'id'>;
+
+/** A place where this company took goods off a vehicle before. */
+export interface CargoPlace { place: string; latitude: number | null; longitude: number | null; }
+
 export interface CargoPosition {
   latitude: number; longitude: number; speedKmh: number; heading: number | null; ignition: boolean | null;
   address: string | null;
@@ -90,6 +95,10 @@ export interface CargoLoad {
 
 export interface SavedLoad { id: number; isNew: boolean; }
 
+/** `atVehicle`: the goods wait where the vehicle is; the API then takes the vehicle's own position. */
+export interface UnloadInput { biltyIds: number[]; place: string; atVehicle: boolean; latitude: number | null; longitude: number | null; }
+export interface DeliverInput { receivedBy: string; phone: string | null; note: string | null; }
+
 export interface CargoTrackPoint { latitude: number; longitude: number; at: string; }
 export interface CargoTrack { travelled: CargoTrackPoint[]; aheadPolyline: string | null; }
 
@@ -103,6 +112,9 @@ export const PACKINGS = ['cartons', 'bags', 'boxes', 'rolls', 'drums', 'crates',
 export const SEND_REASONS = ['Sale', 'Stock transfer', 'Return', 'Other'] as const;
 /** The API's limit for one bilty (BiltyInputValidator.MaxPackages). */
 export const MAX_PACKAGES = 5000;
+/** The API's limit for what a vehicle carries (VehicleFieldRules.IsPayload). */
+export const MAX_PAYLOAD = 200_000;
+export const CANCEL_REASONS = ['The customer cancelled', 'The details are wrong', 'The goods are not ready'] as const;
 
 export const TERMS: Record<FreightTerm, { label: string; hint: string }> = {
   ToPay: { label: 'To pay', hint: 'Receiver pays when the goods arrive' },

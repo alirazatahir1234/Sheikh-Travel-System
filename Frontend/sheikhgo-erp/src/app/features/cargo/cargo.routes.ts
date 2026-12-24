@@ -26,5 +26,6 @@ export const CARGO_ROUTES: Routes = [
 
 export const CARGO_PRINT_ROUTES: Routes = [
   { path: 'bilty/:id', loadComponent: () => import('./print/print-bilty.page').then((m) => m.PrintBiltyPage) },
+  { path: 'load/:id', loadComponent: () => import('./print/print-load.page').then((m) => m.PrintLoadPage) },
   { path: 'labels/:id', loadComponent: () => import('./print/print-labels.page').then((m) => m.PrintLabelsPage) },
 ];

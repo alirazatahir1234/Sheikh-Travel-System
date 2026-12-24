@@ -48,6 +48,7 @@ const POLL_MS = 30_000, TRACK_MS = 120_000;
                         <span class="to"><b>{{ b.destinationCity }}</b><small>{{ b.eta }}</small></span></a></li>
                     }
                   </ul>
+                  <a class="sheet" [routerLink]="['/cargo/print/load', c.load.loadId]" target="_blank"><sg-icon name="print" [size]="16" />Print load sheet</a>
                 </div>
               }
             </article>
@@ -72,7 +73,7 @@ const POLL_MS = 30_000, TRACK_MS = 120_000;
     .pill.moving { background: var(--ok-bg); color: var(--ok-fg); } .pill.stopped { background: var(--warn-bg); color: var(--warn-fg); } .pill.loaded { background: #DBEAFE; color: #1E40AF; }
     .goods { padding: 0 16px 14px; }
     .sum { padding: 10px 0 4px; border-top: 1px solid var(--sg-line-2); font-size: 13px; font-weight: 700; }
-    ul { list-style: none; margin: 0; padding: 0; }
+    ul { list-style: none; margin: 0; padding: 0; } .sheet { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
     li a { min-height: 48px; padding: 6px 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-decoration: none; color: var(--sg-ink); }
     li b { display: block; font-size: 14px; } li span:first-child b { color: var(--sg-primary); } li small { font-size: 13px; color: var(--sg-muted); } .to { text-align: right; } .to b { font-size: 13px; font-weight: 600; }
     @media (max-width: 860px) { .wrap { flex-direction: column-reverse; min-height: 0; } .list { max-width: none; border-right: 0; } .mapbox { flex: none; height: 46vh; min-height: 300px; } }

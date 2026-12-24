@@ -139,7 +139,8 @@ describe('cargo pages', () => {
     expect(page.busy().map((v) => page.busyWith(v))).toEqual(['On the way to Karachi', 'In maintenance']);
     page.pickVehicle(page.free()[1]);
     page.toGoods();
-    expect([page.step(), page.noLimit()]).toEqual([1, true]);
+    expect([page.step(), page.asking()?.vehicleId]).toEqual([1, 2]);
+    page.asking.set(null);
     page.pickVehicle(page.free()[0]);
     page.toGoods();
     expect([...page.chosen().keys()]).toEqual([1]);
@@ -150,7 +151,27 @@ describe('cargo pages', () => {
     expect(api.createLoad).not.toHaveBeenCalled();
     page.toggle(item(2));
     page.save();
-    expect(api.createLoad.calls.mostRecent().args.slice(1)).toEqual([1, [1]]);
+    expect(api.createLoad.calls.mostRecent().args.slice(1)).toEqual([1, [1], null]);
+  });
+
+  it('asks the weight limit once, checks the goods against it, lets it be corrected, and sends it with the load', () => {
+    setup({ bilty: '1' });
+    api.createLoad.and.returnValue(EMPTY);
+    const f = TestBed.createComponent(LoadVehiclePage), page = f.componentInstance;
+    const v = page.free()[1];
+    page.pickVehicle(v);
+    page.toGoods();
+    page.setLimit(v, 800);
+    expect([page.step(), page.asking(), page.sums().over]).toEqual([2, null, 200]);
+    page.save();
+    expect(api.createLoad).not.toHaveBeenCalled();
+    page.step.set(1);
+    page.toGoods();
+    f.detectChanges();
+    expect((f.nativeElement.querySelector('dialog input') as HTMLInputElement).value).toBe('800');
+    page.setLimit(v, 8000);
+    page.save();
+    expect(api.createLoad.calls.mostRecent().args.slice(1)).toEqual([2, [1], 8000]);
   });
 
   it('shows what is free now after somebody else was faster', () => {

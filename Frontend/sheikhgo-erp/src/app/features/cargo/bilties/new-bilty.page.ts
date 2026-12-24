@@ -11,6 +11,7 @@ import { CargoApi } from '../core/cargo-api.service';
 import { kg, money, packs, parseAmount } from '../core/cargo-format';
 import { CARGO_PERMISSIONS, CargoParty, FreightTerm, MAX_PACKAGES, PACKINGS, SEND_REASONS, SavedBilty, TERMS, TERM_ORDER } from '../core/cargo.models';
 import { CargoTaskBarComponent } from '../shared/cargo-ui';
+import { NewCustomerDialog } from './new-customer.dialog';
 
 export interface BiltyDraft {
   sender: CargoParty | null; receiver: CargoParty | null;
@@ -38,7 +39,7 @@ const STEP_FIELDS: DraftField[][] = [['sender'], ['receiver'], ['goods', 'count'
 @Component({
   selector: 'cg-new-bilty',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink, IconComponent, CargoTaskBarComponent],
+  imports: [FormsModule, RouterLink, IconComponent, CargoTaskBarComponent, NewCustomerDialog],
   template: `
     <cg-task-bar title="New bilty" />
     <main class="steps-page">
@@ -84,6 +85,7 @@ const STEP_FIELDS: DraftField[][] = [['sender'], ['receiver'], ['goods', 'count'
               } @else if (parties()) {
                 <p class="quiet">{{ search() ? 'No saved customer matches this name.' : 'No saved customers yet.' }}</p>
               }
+              <button type="button" class="btn dashed" (click)="adding.set(true)"><sg-icon name="plus" />{{ step() === 1 ? 'Add a new sender' : 'Add a new receiver' }}</button>
             }
 
             @if (step() === 3) {
@@ -138,7 +140,8 @@ const STEP_FIELDS: DraftField[][] = [['sender'], ['receiver'], ['goods', 'count'
           </aside>
         </div>
       }
-    </main>`,
+    </main>
+    @if (adding()) { <cg-new-customer [startName]="shownParties().length ? '' : search()" (saved)="added($event)" (closed)="adding.set(false)" /> }`,
   styleUrl: '../shared/cargo-steps.scss',
   styles: [`
     .bar { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
@@ -179,6 +182,7 @@ export class NewBiltyPage {
   readonly search = signal('');
   readonly parties = signal<CargoParty[] | null>(null);
   readonly partyError = signal<string | null>(null);
+  readonly adding = signal(false);
   private readonly search$ = new Subject<string>();
   /** One per form, so pressing Save twice, or again after a lost answer, still makes one bilty. */
   private readonly requestId = crypto.randomUUID();
@@ -226,6 +230,9 @@ export class NewBiltyPage {
   set(change: Partial<BiltyDraft>): void { this.d.update((d) => ({ ...d, ...change })); }
   find(text: string): void { this.search.set(text); this.search$.next(text); }
   choose(p: CargoParty): void { this.set(this.step() === 1 ? { sender: p } : { receiver: p }); }
+
+  /** The new customer is the answer to this question, and is found in the list from now on. */
+  added(p: CargoParty): void { this.adding.set(false); this.choose(p); this.find(''); }
 
   back(): void { this.move(this.step() - 1); }
   next(): void {

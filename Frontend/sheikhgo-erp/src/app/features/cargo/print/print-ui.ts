@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, Signal, ViewEncapsulation, computed
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Title } from '@angular/platform-browser';
-import { catchError, filter, map, of, switchMap } from 'rxjs';
+import { Observable, catchError, filter, map, of, switchMap } from 'rxjs';
 import { apiErrorMessage } from '../../../core/utils/api-error.util';
 import { routeParam } from '../../fleet-v2/core/route-signals';
 import { CargoApi } from '../core/cargo-api.service';
@@ -62,17 +62,22 @@ export interface PrintBilty { bilty: Signal<BiltyDetail | null>; error: Signal<s
 
 /** The bilty of the address (:id), for a print page. Call it in a field initializer. */
 export function biltyForPrint(fileName: (b: BiltyDetail) => string): PrintBilty {
-  const api = inject(CargoApi), title = inject(Title);
-  const bilty = signal<BiltyDetail | null>(null), error = signal<string | null>(null);
+  const api = inject(CargoApi), src = recordForPrint((id) => api.bilty(id), fileName, 'bilty');
+  return { bilty: src.record, error: src.error };
+}
+
+/** What a print page shows: the record of the address (:id), and why it could not be read. Call it in a field initializer. */
+export function recordForPrint<T>(read: (id: number) => Observable<T>, fileName: (r: T) => string, what: string): { record: Signal<T | null>; error: Signal<string | null> } {
+  const title = inject(Title), record = signal<T | null>(null), error = signal<string | null>(null);
   toObservable(routeParam('id')).pipe(
     map(Number), filter((id) => id > 0),
-    switchMap((id) => api.bilty(id).pipe(catchError((e: unknown) => {
-      error.set(e instanceof HttpErrorResponse && e.status === 404 ? 'This bilty was not found in the selected company.' : apiErrorMessage(e, 'The bilty could not be loaded.'));
+    switchMap((id) => read(id).pipe(catchError((e: unknown) => {
+      error.set(e instanceof HttpErrorResponse && e.status === 404 ? `This ${what} was not found in the selected company.` : apiErrorMessage(e, `The ${what} could not be loaded.`));
       return of(null);
     }))),
     takeUntilDestroyed(),
-  ).subscribe((b) => { bilty.set(b); if (b) title.setTitle(fileName(b)); });
-  return { bilty, error };
+  ).subscribe((r) => { record.set(r); if (r) title.setTitle(fileName(r)); });
+  return { record, error };
 }
 
 /** Prints once the Urdu font is there; otherwise the first copy would come out in a fallback font. */
