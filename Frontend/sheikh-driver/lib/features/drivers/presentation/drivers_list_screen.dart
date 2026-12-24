@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../../features/auth/data/auth_repository.dart';
 import '../../../features/auth/domain/auth_models.dart';
+import '../../../shared/widgets/sg_fit_text.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import '../../../shared/widgets/sg_keyboard_fields.dart';
 import '../domain/driver_models.dart';
@@ -512,11 +513,13 @@ class _Metric extends StatelessWidget {
             ],
           ),
         ),
-        Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 11, color: context.sg.textSecondary),
+        SgFitText(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 11, color: context.sg.textSecondary),
+          ),
         ),
       ],
     );
@@ -919,7 +922,7 @@ class _DriverRow extends StatelessWidget {
                       Flexible(
                         child: Text(
                           name,
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 15,
@@ -981,7 +984,7 @@ class _DriverRow extends StatelessWidget {
                               ),
                             ],
                           ),
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontSize: 12),
                         ),

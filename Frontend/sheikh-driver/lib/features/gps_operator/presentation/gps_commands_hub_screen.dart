@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/app_theme.dart';
+import '../../../shared/widgets/sg_fit_text.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../fleet/domain/fleet_models.dart';
 import '../../fleet/presentation/fleet_hub_notifier.dart';
@@ -154,13 +155,15 @@ class _VehiclePickCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      plate,
-                      softWrap: true,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 15,
-                        color: Color(0xFF172033),
+                    SgFitText(
+                      child: Text(
+                        plate,
+                        softWrap: true,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15,
+                          color: Color(0xFF172033),
+                        ),
                       ),
                     ),
                     if (sub.isNotEmpty) ...[
@@ -177,6 +180,7 @@ class _VehiclePickCard extends StatelessWidget {
                   ],
                 ),
               ),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(

@@ -7,6 +7,7 @@ import 'package:sheikh_go_driver/l10n/generated/app_localizations.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../core/offline/offline_models.dart';
+import '../../../shared/widgets/sg_fit_text.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../auth/domain/auth_models.dart';
 import '../domain/attendance_model.dart';
@@ -251,15 +252,19 @@ class _DriverAttendanceViewState extends ConsumerState<_DriverAttendanceView> {
                           const Icon(Icons.today_outlined,
                               color: _teal, size: 20),
                           const SizedBox(width: 8),
-                          Text(
-                            l10n.attendanceToday,
-                            style: TextStyle(
-                              color: context.sg.textPrimary,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 16,
+                          Expanded(
+                            child: SgFitText(
+                              child: Text(
+                                l10n.attendanceToday,
+                                style: TextStyle(
+                                  color: context.sg.textPrimary,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 16,
+                                ),
+                              ),
                             ),
                           ),
-                          const Spacer(),
+                          const SizedBox(width: 8),
                           _StatusChip(
                             label: clockedIn
                                 ? 'Clocked in'
@@ -311,7 +316,6 @@ class _DriverAttendanceViewState extends ConsumerState<_DriverAttendanceView> {
                       const SizedBox(height: 18),
                       SizedBox(
                         width: double.infinity,
-                        height: 52,
                         child: FilledButton.icon(
                           onPressed: _actionLoading
                               ? null

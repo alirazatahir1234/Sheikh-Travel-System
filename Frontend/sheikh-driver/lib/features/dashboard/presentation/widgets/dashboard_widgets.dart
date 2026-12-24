@@ -7,6 +7,7 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import '../../../../core/format/format.dart';
 import '../../../../core/constants/app_brand.dart';
 import '../../../../core/constants/app_theme.dart';
+import '../../../../shared/widgets/sg_fit_text.dart';
 import '../../../../shared/widgets/sg_ui.dart';
 import '../../../alerts/domain/gps_alert_models.dart';
 import '../../../auth/data/auth_repository.dart';
@@ -798,7 +799,7 @@ class FleetActivityDistributionCard extends StatelessWidget {
                             Expanded(
                               child: Text(
                                 it.label,
-                                maxLines: 1,
+                                maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: 12,
@@ -2050,7 +2051,9 @@ class RecentActivitiesCard extends StatelessWidget {
                                     if (grouped[i].item.subtitle.isNotEmpty)
                                       Text(
                                         grouped[i].item.subtitle,
-                                        maxLines: 1,
+                                        // Two lines: the end carries the news
+                                        // ("… turned OFF").
+                                        maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
                                           fontSize: 11,
@@ -2227,12 +2230,18 @@ class KpiStrip extends StatelessWidget {
                               ],
                             ),
                             const SizedBox(height: 3),
-                            Text(
-                              items[i].$1,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: context.sg.textSecondary,
+                            Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 2),
+                              child: SgFitText(
+                                child: Text(
+                                  items[i].$1,
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: context.sg.textSecondary,
+                                  ),
+                                ),
                               ),
                             ),
                           ],

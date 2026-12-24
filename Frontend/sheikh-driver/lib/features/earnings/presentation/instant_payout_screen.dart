@@ -521,7 +521,6 @@ class _InstantPayoutScreenState extends ConsumerState<InstantPayoutScreen> {
           // Payout button
           SizedBox(
             width: double.infinity,
-            height: 52,
             child: FilledButton.icon(
               onPressed: _amount > 0 && !_loading ? _confirmPayout : null,
               icon: _loading

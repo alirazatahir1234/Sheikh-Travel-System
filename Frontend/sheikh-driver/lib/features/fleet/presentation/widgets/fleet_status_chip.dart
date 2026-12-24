@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/constants/app_theme.dart';
 import '../../../../core/l10n/l10n.dart';
+import '../../../../shared/widgets/sg_fit_text.dart';
 import '../../domain/fleet_models.dart';
 import '../../domain/gps_freshness.dart';
 import '../../domain/gps_freshness_state.dart';
@@ -154,6 +155,11 @@ class FleetStatusChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = snapshot.color;
     return Container(
+      // As wide as its text, but the vehicle name beside it always keeps the
+      // larger share of a narrow card.
+      constraints: BoxConstraints(
+        maxWidth: MediaQuery.sizeOf(context).width * 0.38,
+      ),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
@@ -168,13 +174,18 @@ class FleetStatusChip extends StatelessWidget {
             decoration: BoxDecoration(color: color, shape: BoxShape.circle),
           ),
           const SizedBox(width: 6),
-          Text(
-            snapshot.chipLabel(context.l10n),
-            maxLines: 1,
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w700,
-              color: snapshot.textColor,
+          Flexible(
+            child: SgFitText(
+              child: Text(
+                snapshot.chipLabel(context.l10n),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: snapshot.textColor,
+                ),
+              ),
             ),
           ),
         ],
@@ -205,26 +216,30 @@ class FleetMetricTile extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          label.toUpperCase(),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 9.5,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.6,
-            color: p.textMuted,
+        SgFitText(
+          child: Text(
+            label.toUpperCase(),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 9.5,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.6,
+              color: p.textMuted,
+            ),
           ),
         ),
         const SizedBox(height: 2),
-        Text(
-          value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-            color: valueColor ?? p.textPrimary,
+        SgFitText(
+          child: Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: valueColor ?? p.textPrimary,
+            ),
           ),
         ),
       ],

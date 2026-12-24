@@ -557,7 +557,7 @@ class _LiveTrackingPill extends ConsumerWidget {
                     const SizedBox(height: 2),
                     Text(
                       parts.join(' · '),
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 11,

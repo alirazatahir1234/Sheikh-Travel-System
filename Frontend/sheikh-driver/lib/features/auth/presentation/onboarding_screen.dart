@@ -204,7 +204,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   // Allow permission button
                   SizedBox(
                     width: double.infinity,
-                    height: 52,
                     child: FilledButton(
                       onPressed: _requestPermissionAndNext,
                       style: FilledButton.styleFrom(

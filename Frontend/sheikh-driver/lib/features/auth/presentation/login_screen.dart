@@ -13,6 +13,7 @@ import '../../../core/constants/app_theme.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../core/providers/locale_provider.dart';
 import '../../../core/providers/theme_provider.dart';
+import '../../../shared/widgets/sg_fit_text.dart';
 import '../../../shared/widgets/sg_keyboard_fields.dart';
 import '../data/auth_repository.dart';
 import '../domain/auth_models.dart';
@@ -563,13 +564,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                                       MaterialTapTargetSize
                                                           .shrinkWrap,
                                                 ),
-                                                child: Text(
-                                                  'Forgot password?',
-                                                  textAlign: TextAlign.end,
-                                                  style: TextStyle(
-                                                    fontSize: 13,
-                                                    fontWeight: FontWeight.w600,
-                                                    color: accentLinkColor,
+                                                child: SgFitText(
+                                                  child: Text(
+                                                    'Forgot password?',
+                                                    textAlign: TextAlign.end,
+                                                    style: TextStyle(
+                                                      fontSize: 13,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      color: accentLinkColor,
+                                                    ),
                                                   ),
                                                 ),
                                               ),

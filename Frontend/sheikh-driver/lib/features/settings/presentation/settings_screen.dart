@@ -19,6 +19,7 @@ import '../../../features/auth/data/auth_repository.dart';
 import '../../../features/auth/domain/auth_models.dart';
 import '../../../features/dashboard/domain/dashboard_role.dart';
 import '../../../features/notifications/presentation/notifications_notifier.dart';
+import '../../../shared/widgets/sg_fit_text.dart';
 import '../../../shared/widgets/sg_keyboard_fields.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import '../../gps/services/background_gps_tracker.dart';
@@ -813,15 +814,17 @@ class _QuickChip extends StatelessWidget {
                 children: [
                   Icon(icon, color: AppColors.primary, size: 22),
                   const SizedBox(height: 6),
-                  Text(
-                    label,
-                    textAlign: TextAlign.center,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: context.sg.textPrimary,
+                  SgFitText(
+                    child: Text(
+                      label,
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: context.sg.textPrimary,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -1311,6 +1314,7 @@ class _SupportInfoCard extends StatelessWidget {
                 subtitle: null,
                 trailing: Text(
                   context.l10n.sheikhgoNexus(version),
+                  textAlign: TextAlign.end,
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -1447,7 +1451,15 @@ class _NavRow extends StatelessWidget {
               ),
             ),
             if (trailing != null) ...[
-              trailing!,
+              const SizedBox(width: 8),
+              // Capped: a long value used to squeeze the title into a column
+              // of single letters.
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: MediaQuery.sizeOf(context).width * 0.34,
+                ),
+                child: trailing,
+              ),
               const SizedBox(width: 4),
             ],
             Icon(Icons.chevron_right_rounded, color: p.textMuted, size: 22),
@@ -1585,7 +1597,6 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
             const SizedBox(height: 20),
             SizedBox(
               width: double.infinity,
-              height: 48,
               child: FilledButton(
                 onPressed: _loading ? null : _submit,
                 child: _loading

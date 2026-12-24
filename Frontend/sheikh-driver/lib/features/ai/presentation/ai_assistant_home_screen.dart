@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../shared/widgets/sg_fit_text.dart';
 import '../domain/ai_assistant_catalog.dart';
 import '../domain/ai_assistant_theme.dart';
 import 'widgets/ai_assistant_app_bar.dart';
@@ -64,13 +65,9 @@ class _AiAssistantHomeScreenState extends State<AiAssistantHomeScreen> {
                   style: TextStyle(fontSize: 14, height: 1.5, color: ui.muted),
                 ),
                 const SizedBox(height: 16),
-                GridView.count(
-                  crossAxisCount: 2,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 10,
-                  crossAxisSpacing: 10,
-                  childAspectRatio: 1.22,
+                SgEqualHeightGrid(
+                  columns: 2,
+                  spacing: 10,
                   children: [
                     for (final f in AiAssistantCatalog.features)
                       _FeatureCard(
@@ -146,21 +143,23 @@ class _FeatureCard extends StatelessWidget {
                 ),
                 child: Icon(feature.icon, size: 19, color: ui.violetText),
               ),
-              const Spacer(),
-              Text(
-                feature.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w700,
-                  color: ui.ink,
+              const SizedBox(height: 14),
+              SgFitText(
+                child: Text(
+                  feature.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    color: ui.ink,
+                  ),
                 ),
               ),
               const SizedBox(height: 3),
               Text(
                 feature.subtitle,
-                maxLines: 2,
+                maxLines: 3,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 12.5, height: 1.35, color: ui.muted),
               ),

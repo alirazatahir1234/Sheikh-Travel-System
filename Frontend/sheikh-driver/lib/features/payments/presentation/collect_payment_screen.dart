@@ -168,7 +168,7 @@ class _CollectPaymentScreenState extends ConsumerState<CollectPaymentScreen> {
               ),
               const SizedBox(height: 20),
               SizedBox(
-                height: 48,
+                width: double.infinity,
                 child: FilledButton(
                   onPressed: _busy ? null : () => _collect(s),
                   child: _busy
@@ -188,7 +188,7 @@ class _CollectPaymentScreenState extends ConsumerState<CollectPaymentScreen> {
               ),
               const SizedBox(height: 10),
               SizedBox(
-                height: 48,
+                width: double.infinity,
                 child: OutlinedButton(
                   onPressed: _busy ? null : () => Navigator.pop(context, false),
                   child: const Text(

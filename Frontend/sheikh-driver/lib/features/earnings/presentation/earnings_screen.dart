@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../../core/constants/app_theme.dart';
+import '../../../shared/widgets/sg_fit_text.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../settlements/presentation/settlements_screen.dart';
@@ -184,13 +185,9 @@ class _OwnerPeriodGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GridView.count(
-      crossAxisCount: 3,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      crossAxisSpacing: 10,
-      mainAxisSpacing: 10,
-      childAspectRatio: 0.95,
+    return SgEqualHeightGrid(
+      columns: 3,
+      spacing: 10,
       children: [
         _MoneyTile(
           label: context.l10n.today2,
@@ -386,13 +383,9 @@ class _PeriodGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GridView.count(
-      crossAxisCount: 3,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      crossAxisSpacing: 10,
-      mainAxisSpacing: 10,
-      childAspectRatio: 0.95,
+    return SgEqualHeightGrid(
+      columns: 3,
+      spacing: 10,
       children: [
         _MoneyTile(
           label: context.l10n.today2,
@@ -433,36 +426,50 @@ class _MoneyTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      child: Padding(
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 106),
         padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                color: context.sg.textSecondary,
+            SgFitText(
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: context.sg.textSecondary,
+                ),
               ),
             ),
-            const Spacer(),
-            Text(
-              'PKR',
-              style: TextStyle(
-                fontSize: 11,
-                color: color.withValues(alpha: 0.8),
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            Text(
-              fmt.format(amount),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: color,
-              ),
+            const SizedBox(height: 8),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'PKR',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: color.withValues(alpha: 0.8),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                // Money: shrink a long amount rather than cut digits off it.
+                SgFitText(
+                  minScale: 0.5,
+                  child: Text(
+                    fmt.format(amount),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: color,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -532,19 +539,24 @@ class _StatusAmountCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: context.sg.textSecondary,
+                  SgFitText(
+                    child: Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: context.sg.textSecondary,
+                      ),
                     ),
                   ),
-                  Text(
-                    'PKR ${fmt.format(amount)}',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: color,
+                  SgFitText(
+                    minScale: 0.5,
+                    child: Text(
+                      'PKR ${fmt.format(amount)}',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: color,
+                      ),
                     ),
                   ),
                 ],

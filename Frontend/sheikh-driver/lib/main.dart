@@ -35,6 +35,7 @@ import 'core/security/security_block_screen.dart';
 import 'core/analytics/analytics_service.dart';
 import 'shared/widgets/sg_brand_loader.dart';
 import 'core/l10n/l10n.dart';
+import 'shared/widgets/sg_fit_text.dart';
 
 /// Store open failures seen during startup, reported once Crashlytics is up.
 final List<(Object, StackTrace)> _startupStoreErrors = [];
@@ -323,13 +324,15 @@ class _SheikhGoFleetAppState extends ConsumerState<SheikhGoFleetApp> {
         themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
         routerConfig: router,
         debugShowCheckedModeBanner: false,
-        builder: (context, child) => Stack(
-          children: [
-            child ?? const SizedBox.shrink(),
-            const ForegroundNotificationBanner(),
-            const _PushRegistrationHintHost(),
-            if (locked) const AppLockScreen(),
-          ],
+        builder: (context, child) => SgTextScaleLimit(
+          child: Stack(
+            children: [
+              child ?? const SizedBox.shrink(),
+              const ForegroundNotificationBanner(),
+              const _PushRegistrationHintHost(),
+              if (locked) const AppLockScreen(),
+            ],
+          ),
         ),
       ),
     );

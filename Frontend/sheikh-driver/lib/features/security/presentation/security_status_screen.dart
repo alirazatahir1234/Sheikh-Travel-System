@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/errors/error_handler.dart';
+import '../../../shared/widgets/sg_fit_text.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/app_theme.dart';
@@ -138,9 +139,11 @@ class _Info extends StatelessWidget {
         children: [
           SizedBox(
             width: 100,
-            child: Text(label,
-                style:
-                    TextStyle(color: context.sg.textSecondary, fontSize: 13)),
+            child: SgFitText(
+              child: Text(label,
+                  style:
+                      TextStyle(color: context.sg.textSecondary, fontSize: 13)),
+            ),
           ),
           Expanded(
             child: Text(value,

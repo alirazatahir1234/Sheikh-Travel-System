@@ -8,6 +8,7 @@ import '../../../features/auth/domain/auth_models.dart';
 import '../../../features/bookings/presentation/dispatch_pickers.dart';
 import '../../../features/drivers/data/drivers_api.dart';
 import '../../../features/drivers/presentation/drivers_notifier.dart';
+import '../../../shared/widgets/sg_fit_text.dart';
 import '../../../shared/widgets/sg_keyboard_fields.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import '../data/fleet_api.dart';
@@ -32,6 +33,14 @@ class FleetAssignmentsScreen extends ConsumerStatefulWidget {
 
 class _FleetAssignmentsScreenState
     extends ConsumerState<FleetAssignmentsScreen> {
+  /// Reassign / Unassign share one row; the default side padding leaves too
+  /// little of a 360 dp card for their labels.
+  static const _pairedButton = ButtonStyle(
+    padding: WidgetStatePropertyAll(
+      EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+    ),
+  );
+
   String _query = '';
   _AssignBoardFilter _filter = _AssignBoardFilter.all;
   final Set<int> _busyVehicleIds = {};
@@ -374,6 +383,7 @@ class _FleetAssignmentsScreenState
                                   children: [
                                     Expanded(
                                       child: FilledButton.icon(
+                                        style: _pairedButton,
                                         onPressed: busy || !assignable
                                             ? null
                                             : () => _assignToVehicle(v),
@@ -390,10 +400,13 @@ class _FleetAssignmentsScreenState
                                                 Icons.person_add_alt_1_outlined,
                                                 size: 18,
                                               ),
-                                        label: Text(
-                                          v.hasAssignee
-                                              ? context.l10n.reassign
-                                              : context.l10n.assign,
+                                        label: SgFitText(
+                                          child: Text(
+                                            v.hasAssignee
+                                                ? context.l10n.reassign
+                                                : context.l10n.assign,
+                                            maxLines: 1,
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -402,6 +415,7 @@ class _FleetAssignmentsScreenState
                                       const SizedBox(width: 8),
                                       Expanded(
                                         child: OutlinedButton.icon(
+                                          style: _pairedButton,
                                           onPressed: busy
                                               ? null
                                               : () => _unassignVehicle(v),
@@ -409,7 +423,12 @@ class _FleetAssignmentsScreenState
                                             Icons.link_off_outlined,
                                             size: 18,
                                           ),
-                                          label: Text(context.l10n.unassign),
+                                          label: SgFitText(
+                                            child: Text(
+                                              context.l10n.unassign,
+                                              maxLines: 1,
+                                            ),
+                                          ),
                                         ),
                                       ),
                                     ],

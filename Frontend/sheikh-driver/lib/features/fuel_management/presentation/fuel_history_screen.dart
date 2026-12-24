@@ -86,6 +86,8 @@ class _FuelHistoryScreenState extends ConsumerState<FuelHistoryScreen>
         title: Text(context.l10n.fuelHistory),
         bottom: TabBar(
           controller: _tabCtrl,
+          // Two tabs share a 360 dp row: room for the label, not for padding.
+          labelPadding: const EdgeInsets.symmetric(horizontal: 4),
           tabs: const [
             Tab(text: 'Readings'),
             Tab(text: 'Refueling Events'),

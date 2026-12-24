@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_theme.dart';
+import '../../../../shared/widgets/sg_fit_text.dart';
 import '../../../../shared/widgets/sg_ui.dart';
 import '../../../../shared/widgets/sg_keyboard_fields.dart';
 import '../../data/dashboard_api.dart';
@@ -343,14 +344,16 @@ class UniversalSearchBarCard extends StatelessWidget {
                       Icon(Icons.search_rounded, color: p.textMuted, size: 18),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: Text(
-                          context.l10n.searchVehiclesDriversTripsBookings,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: p.textMuted,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
+                        child: SgFitText(
+                          child: Text(
+                            context.l10n.searchVehiclesDriversTripsBookings,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: p.textMuted,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
                         ),
                       ),

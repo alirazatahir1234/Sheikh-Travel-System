@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../../core/errors/error_handler.dart';
 import '../../../features/auth/data/auth_repository.dart';
+import '../../../shared/widgets/sg_fit_text.dart';
 import '../../ai/presentation/widgets/ai_assistant_fab.dart';
 import '../../gps_operator/data/geofence_api.dart';
 import '../domain/fleet_models.dart';
@@ -509,55 +510,75 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
       appBar: AppBar(
         title: Row(
           children: [
-            Text(context.l10n.liveMap2),
+            // At a large font the title gives way first: the chip says how
+            // fresh the positions are.
+            Flexible(
+              flex: 2,
+              child: SgFitText(
+                minScale: 0.6,
+                child: Text(context.l10n.liveMap2, maxLines: 1),
+              ),
+            ),
             const SizedBox(width: 8),
-            Tooltip(
-              message: () {
-                final hub = async.valueOrNull;
-                final status = hub?.realtimeStatus ?? context.l10n.disconnected;
-                final sync = _lastSyncAt;
-                final age = sync == null
-                    ? context.l10n.noSyncYet
-                    : context.l10n
-                        .sAgo(DateTime.now().difference(sync).inSeconds);
-                return context.l10n.realtimeLastUpdate(status, age);
-              }(),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                decoration: BoxDecoration(
-                  color: _connectionColor().withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(
-                    color: _connectionColor().withValues(alpha: 0.4),
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.circle, size: 8, color: _connectionColor()),
-                    const SizedBox(width: 5),
-                    Text(
-                      () {
-                        final label =
-                            switch (async.valueOrNull?.realtimeStatus) {
-                          'connected' => 'Live',
-                          'reconnecting' => 'Reconnecting',
-                          _ => 'Offline',
-                        };
-                        // Age of the freshest fix, so "Live" never hides
-                        // that trackers report every few minutes when parked.
-                        final sync = _lastSyncAt;
-                        return sync == null
-                            ? label
-                            : '$label · ${formatRelativeAge(sync)}';
-                      }(),
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: _connectionColor(),
-                      ),
+            Flexible(
+              flex: 3,
+              child: Tooltip(
+                message: () {
+                  final hub = async.valueOrNull;
+                  final status =
+                      hub?.realtimeStatus ?? context.l10n.disconnected;
+                  final sync = _lastSyncAt;
+                  final age = sync == null
+                      ? context.l10n.noSyncYet
+                      : context.l10n
+                          .sAgo(DateTime.now().difference(sync).inSeconds);
+                  return context.l10n.realtimeLastUpdate(status, age);
+                }(),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: _connectionColor().withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: _connectionColor().withValues(alpha: 0.4),
                     ),
-                  ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.circle, size: 8, color: _connectionColor()),
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: SgFitText(
+                          minScale: 0.6,
+                          child: Text(
+                            () {
+                              final label =
+                                  switch (async.valueOrNull?.realtimeStatus) {
+                                'connected' => 'Live',
+                                'reconnecting' => 'Reconnecting',
+                                _ => 'Offline',
+                              };
+                              // Age of the freshest fix, so "Live" never hides
+                              // that trackers report every few minutes when parked.
+                              final sync = _lastSyncAt;
+                              return sync == null
+                                  ? label
+                                  : '$label · ${formatRelativeAge(sync)}';
+                            }(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: _connectionColor(),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

@@ -19,14 +19,18 @@ final aiFabSuppressedProvider = StateProvider<bool>((ref) => false);
 /// Round brand bubble: SheikhGo robot on a white disc with a teal ring and a
 /// green "online" dot. Scales away while [aiFabSuppressedProvider] is set.
 class AiAssistantFab extends ConsumerWidget {
-  const AiAssistantFab({super.key, this.padded = true});
+  const AiAssistantFab({super.key, this.padded = true, this.size = 58});
 
   /// Extra bottom/end inset for the Scaffold FAB slot. The draggable bubble
   /// positions itself and passes false.
   final bool padded;
 
+  /// Bubble diameter; the robot and the dot scale with it.
+  final double size;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final k = size / 58;
     final hidden = ref.watch(aiFabSuppressedProvider);
     return Padding(
       // Clear section CTAs (Open Map / View All) while scrolling.
@@ -61,15 +65,15 @@ class AiAssistantFab extends ConsumerWidget {
                     unawaited(context.push('/ai'));
                   },
                   child: SizedBox(
-                    width: 58,
-                    height: 58,
+                    width: size,
+                    height: size,
                     child: Stack(
                       alignment: Alignment.center,
                       children: [
-                        const SgAiRobot(size: 34),
+                        SgAiRobot(size: 34 * k),
                         Positioned(
-                          top: 9,
-                          right: 9,
+                          top: 9 * k,
+                          right: 9 * k,
                           child: Container(
                             width: 11,
                             height: 11,
@@ -129,8 +133,9 @@ class AiBubblePosition {
 class DraggableAiAssistantBubble extends ConsumerStatefulWidget {
   const DraggableAiAssistantBubble({super.key});
 
-  /// Bubble diameter (matches [AiAssistantFab]).
-  static const size = 58.0;
+  /// Bubble diameter: smaller on narrow phones (360 dp), where the full-size
+  /// one covers a good part of a card.
+  static double sizeFor(double width) => width < 380 ? 48 : 58;
 
   @override
   ConsumerState<DraggableAiAssistantBubble> createState() =>
@@ -140,7 +145,10 @@ class DraggableAiAssistantBubble extends ConsumerStatefulWidget {
 class _DraggableAiAssistantBubbleState
     extends ConsumerState<DraggableAiAssistantBubble> {
   static const _sideMargin = 12.0;
-  static const _bottomMargin = 16.0;
+
+  /// Lowest resting spot: above a page's own floating button (56 high, 16 from
+  /// the edge), so "New zone" and the like stay free.
+  static const _bottomMargin = 16.0 + 56 + 12;
 
   /// Keeps the bubble clear of each page's app bar.
   static const _topClearance = kToolbarHeight + 12;
@@ -170,10 +178,10 @@ class _DraggableAiAssistantBubbleState
 
   @override
   Widget build(BuildContext context) {
-    const size = DraggableAiAssistantBubble.size;
     final insets = MediaQuery.paddingOf(context);
     return LayoutBuilder(
       builder: (context, c) {
+        final size = DraggableAiAssistantBubble.sizeFor(c.maxWidth);
         final minX = _sideMargin + insets.left;
         final maxX = math.max(
           minX,
@@ -218,7 +226,7 @@ class _DraggableAiAssistantBubbleState
                 onPanCancel: () => _drop(c.maxWidth, minY, maxY),
                 child: Semantics(
                   hint: 'Drag to move',
-                  child: const AiAssistantFab(padded: false),
+                  child: AiAssistantFab(padded: false, size: size),
                 ),
               ),
             ),
@@ -232,7 +240,7 @@ class _DraggableAiAssistantBubbleState
     final p = _drag;
     if (p == null) return;
     final next = AiBubblePosition(
-      left: p.dx + DraggableAiAssistantBubble.size / 2 < width / 2,
+      left: p.dx + DraggableAiAssistantBubble.sizeFor(width) / 2 < width / 2,
       y: maxY > minY ? ((p.dy - minY) / (maxY - minY)).clamp(0.0, 1.0) : 1.0,
     );
     setState(() {

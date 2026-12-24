@@ -290,8 +290,7 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
         );
         _resetForm();
       }
-      final becameError =
-          (prev?.error) != next.error && next.error != null;
+      final becameError = (prev?.error) != next.error && next.error != null;
       if (becameError && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -324,9 +323,8 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
           children: [
             vehiclesAsync.when(
               loading: () => const LinearProgressIndicator(),
-              error: (e, _) =>
-                  Text(ErrorHandler.message(e),
-                      style: const TextStyle(color: AppColors.error)),
+              error: (e, _) => Text(ErrorHandler.message(e),
+                  style: const TextStyle(color: AppColors.error)),
               data: (vehicles) {
                 if (vehicles.isEmpty) {
                   return Text(
@@ -557,7 +555,6 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
                   const SizedBox(height: 24),
                   SizedBox(
                     width: double.infinity,
-                    height: 50,
                     child: FilledButton(
                       onPressed: fuel.loading ? null : _submit,
                       child: fuel.loading
