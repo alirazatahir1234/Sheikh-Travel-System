@@ -20,7 +20,7 @@ export class PortalTrackingService implements OnDestroy {
 
   constructor(private readonly session: CustomerSessionService) {}
 
-  async connectAndSubscribeBooking(bookingId: number, vehicleId: number | null): Promise<void> {
+  async connectAndSubscribeBooking(bookingId: number): Promise<void> {
     const token = this.session.accessToken();
     if (!token) return;
 
@@ -39,10 +39,8 @@ export class PortalTrackingService implements OnDestroy {
       await this.hub.start();
     }
 
+    // The booking group carries the vehicle's updates for this trip; the server refuses the vehicle group.
     await this.hub.invoke('JoinBookingGroup', bookingId);
-    if (vehicleId) {
-      await this.hub.invoke('JoinVehicleGroup', vehicleId);
-    }
   }
 
   async disconnect(): Promise<void> {
