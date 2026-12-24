@@ -132,7 +132,10 @@ public class PublicTrackingPageController : ControllerBase
               env(safe-area-inset-bottom) env(safe-area-inset-left)}
             .card{padding:1rem 1.1rem;max-width:520px;margin:0 auto}
             #map{min-height:48vh;height:52dvh;background:#1e293b;border-radius:14px;padding:1rem;
-              display:flex;align-items:center;justify-content:center;text-align:center;font-size:.95rem}
+              display:flex;align-items:center;justify-content:center;text-align:center;font-size:.95rem;
+              position:relative;overflow:hidden}
+            #mapframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+            [hidden]{display:none!important}
             .eta{font-size:clamp(1.15rem,4vw,1.45rem);font-weight:700;margin:.65rem 0}
             .meta{opacity:.88;font-size:.92rem;line-height:1.55}
             .err{padding:2rem 1rem;text-align:center}
@@ -146,6 +149,21 @@ public class PublicTrackingPageController : ControllerBase
           <script>
             const token = __TOKEN__;
             const api = '/api/public/tracking/' + encodeURIComponent(token);
+            const app = document.getElementById('app');
+            let shown = null, shownAt = 0;
+            // The frame reloads when it is moved, so move it only after ~30 m and at most every 15 s.
+            function showOnMap(pos){
+              const frame = document.getElementById('mapframe');
+              const note = document.getElementById('mapnote');
+              frame.hidden = !pos; note.hidden = !!pos;
+              if(!pos){ note.textContent = 'Position available once driver is en route'; shown = null; return; }
+              const moved = !shown || Math.abs(shown.lat-pos.lat)>0.0003 || Math.abs(shown.lng-pos.lng)>0.0003;
+              if(frame.src && (!moved || Date.now()-shownAt<15000)) return;
+              shown = pos; shownAt = Date.now();
+              const box = [pos.lng-0.01, pos.lat-0.008, pos.lng+0.01, pos.lat+0.008].map(n=>n.toFixed(5)).join(',');
+              frame.src = 'https://www.openstreetmap.org/export/embed.html?layer=mapnik&bbox='+encodeURIComponent(box)
+                +'&marker='+encodeURIComponent(pos.lat.toFixed(5)+','+pos.lng.toFixed(5));
+            }
             async function refresh(){
               try{
                 const r = await fetch(api,{cache:'no-store'});
@@ -161,21 +179,26 @@ public class PublicTrackingPageController : ControllerBase
                 const trafficNote = d.trafficLevel && d.etaSource==='GoogleRoutes'
                   ? (' · '+d.trafficLevel+' traffic'+(d.trafficDelayMinutes>0?(' (+'+d.trafficDelayMinutes+' min)'):''))
                   : (d.etaSource==='HaversineEstimate'?' · estimated':'');
-                document.getElementById('app').innerHTML = `
-                  <h1 style="font-size:1.1rem;margin:0 0 .5rem">SheikhGo · ${d.state||''}</h1>
-                  <div class="eta">${d.etaMinutes!=null?('ETA ~ '+d.etaMinutes+' min'+trafficNote): (d.state==='Arrived'?'Your driver is here':'')}</div>
-                  <div id="map"></div>
+                if(!document.getElementById('map')) app.innerHTML = `
+                  <h1 id="title" style="font-size:1.1rem;margin:0 0 .5rem"></h1>
+                  <div class="eta" id="eta"></div>
+                  <div id="map"><span id="mapnote"></span><iframe id="mapframe" title="Vehicle location" hidden></iframe></div>
                   <div class="meta">
-                    <div><strong>${d.driverFirstName||'Driver'}</strong> · ${d.vehicle?.description||''} (${d.vehicle?.plate||''})</div>
-                    <div>Pickup: ${d.pickup?.address||'—'}</div>
-                    <div>${ago!=null?('Last updated '+ago+'s ago'):''}</div>
+                    <div><strong id="driver"></strong> <span id="vehicle"></span></div>
+                    <div id="pickup"></div>
+                    <div id="updated"></div>
                   </div>
-                  <a class="btn" href="tel:${(d.brand&&d.brand.supportPhone)||'+92420000000'}">Call SheikhGo support</a>`;
-                if(pos){
-                  document.getElementById('map').textContent = pos.lat.toFixed(5)+', '+pos.lng.toFixed(5)+' · '+(pos.speedKmh||0).toFixed(0)+' km/h';
-                } else {
-                  document.getElementById('map').textContent = 'Position available once driver is en route';
-                }
+                  <a class="btn" id="support">Call SheikhGo support</a>`;
+                // textContent only: names and addresses are typed by people.
+                const set = (id, text) => { document.getElementById(id).textContent = text; };
+                set('title', 'SheikhGo · ' + (d.state||''));
+                set('eta', d.etaMinutes!=null ? ('ETA ~ '+d.etaMinutes+' min'+trafficNote) : (d.state==='Arrived'?'Your driver is here':''));
+                set('driver', d.driverFirstName||'Driver');
+                set('vehicle', '· '+(d.vehicle?.description||'')+' ('+(d.vehicle?.plate||'')+')');
+                set('pickup', 'Pickup: '+(d.pickup?.address||'—'));
+                set('updated', ago!=null ? ((pos.speedKmh||0).toFixed(0)+' km/h · Last updated '+ago+'s ago') : '');
+                document.getElementById('support').href = 'tel:'+((d.brand&&d.brand.supportPhone)||'+92420000000');
+                showOnMap(pos);
               }catch(e){
                 document.getElementById('app').innerHTML='<div class="err"><h2>This link is no longer active</h2></div>';
               }
