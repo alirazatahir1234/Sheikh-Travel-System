@@ -8,6 +8,7 @@ using SheikhTravelSystem.Application.Features.Invoices.Queries;
 namespace SheikhTravelSystem.API.Controllers;
 
 [Authorize]
+[RequireProduct("FINANCE", LogFirst = true)]
 [RequirePermission(FinancePermissions.InvoiceView)]
 public class InvoicesController : BaseApiController
 {

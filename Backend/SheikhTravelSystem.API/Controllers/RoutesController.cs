@@ -8,6 +8,7 @@ using SheikhTravelSystem.Application.Features.Routes.Queries;
 namespace SheikhTravelSystem.API.Controllers;
 
 [Authorize]
+[RequireProduct(TenantModuleCatalog.TravelRoutesModuleCode, LogFirst = true)]
 [RequirePermission(OperationsPermissions.RouteView)]
 /// <summary>
 /// Manages route operations.

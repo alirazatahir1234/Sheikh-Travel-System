@@ -64,7 +64,7 @@ public static class SubscriptionPlanCatalog
             IsDefault: false,
             Visible: true,
             DocumentationUrl: null,
-            DefaultModuleCodes: ["DASHBOARD", "FLEET", "GPS", ..AlertModuleCatalog.DefaultModuleCodes, "RENTAL", "CARGO_CLEARANCE", "CRM", "FINANCE", "ANALYTICS", "ACCESS"],
+            DefaultModuleCodes: ["DASHBOARD", "FLEET", "GPS", ..AlertModuleCatalog.DefaultModuleCodes, "RENTAL", "CRM", "FINANCE", "ANALYTICS", "ACCESS"],
             MaxUsers: 10,
             MaxVehicles: 50,
             MaxDrivers: 50,
@@ -87,7 +87,7 @@ public static class SubscriptionPlanCatalog
             DefaultModuleCodes:
             [
                 "DASHBOARD", "FLEET", "GPS", ..AlertModuleCatalog.DefaultModuleCodes,
-                "RENTAL", "TRAVEL", "CARGO_CLEARANCE", "CRM", "FINANCE", "ANALYTICS", "ACCESS"
+                "RENTAL", "TRAVEL", "CRM", "FINANCE", "ANALYTICS", "ACCESS"
             ],
             MaxUsers: null,
             MaxVehicles: null,
@@ -115,6 +115,19 @@ public static class SubscriptionPlanCatalog
 
     public static string ToSubscriptionCode(string? planNameOrCode)
         => Resolve(planNameOrCode).SubscriptionCode;
+
+    /// <summary>
+    /// The code to look a chosen plan up by: a catalog plan by its code or name, anything else as given.
+    /// Unlike <see cref="Resolve"/>, a plan made in the plan editor (or TravelNexus / Cargo) does not turn into the default plan.
+    /// </summary>
+    public static string CodeOrAsGiven(string planNameOrCode)
+    {
+        var key = planNameOrCode.Trim();
+        return All.FirstOrDefault(e =>
+                   string.Equals(e.SubscriptionCode, key, StringComparison.OrdinalIgnoreCase)
+                   || string.Equals(e.DisplayName, key, StringComparison.OrdinalIgnoreCase))?.SubscriptionCode
+               ?? key.ToUpperInvariant();
+    }
 
     public static IReadOnlyList<string> LicensedModuleCodes(string? planNameOrCode)
         => Resolve(planNameOrCode).DefaultModuleCodes;

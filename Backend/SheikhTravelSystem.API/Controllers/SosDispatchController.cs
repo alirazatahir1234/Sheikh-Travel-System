@@ -8,6 +8,7 @@ using SheikhTravelSystem.Application.Features.SosDispatch;
 namespace SheikhTravelSystem.API.Controllers;
 
 [Authorize]
+[RequireProduct(TenantModuleCatalog.GpsModuleCode)]
 [Route("api/sos-dispatch")]
 public class SosDispatchController : BaseApiController
 {

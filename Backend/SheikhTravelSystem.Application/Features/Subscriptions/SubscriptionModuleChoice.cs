@@ -34,16 +34,29 @@ public sealed class SubscriptionModuleChoice(ISubscriptionRepository repository,
                         && o.Kind is OverrideRecord.KindAddModule or OverrideRecord.KindRemoveModule)
             .ToList();
 
-        // Always-on modules (GPS + its dependencies FLEET, DASHBOARD) are never counted as outside
-        // the plan, because SubscriptionModuleSync keeps them on through the GPS dependency anyway.
+        // Modules that are on whatever is chosen are never counted as outside the plan: the foundation
+        // (dashboard, access), and Fleet while the company keeps GPS or Rental, which bring it along.
         // Without this, a plan made in the plan editor that lacks FLEET or DASHBOARD would cause
         // every Edit save to fail.
-        var alwaysOn = ModuleRegistrySeed.ExpandToggleableWithDependencies(TenantModuleCatalog.CoreModuleCodes)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var alwaysOn = TenantModuleCatalog.WithProductRules(
+            requested.Where(c => string.Equals(c, TenantModuleCatalog.GpsModuleCode, StringComparison.OrdinalIgnoreCase)
+                                 || string.Equals(c, TenantModuleCatalog.RentalModuleCode, StringComparison.OrdinalIgnoreCase)));
+        alwaysOn.Remove(TenantModuleCatalog.GpsModuleCode);
+        alwaysOn.Remove(TenantModuleCatalog.RentalModuleCode);
+
+        // A paid add-on has a price and an invoice behind it: it starts and ends on the subscription, not here.
+        var paidAddOns = data.State.AddOns.Select(a => a.ModuleCode).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var toSwitchOn = requested.Where(c => !licensed.Contains(c)).OrderBy(c => c).ToList();
         var toSwitchOff = licensed.Where(c => assignable.Contains(c) && !requested.Contains(c) && !TenantModuleCatalog.IsCore(c))
             .OrderBy(c => c).ToList();
+
+        var paidSwitchedOff = toSwitchOff.Where(paidAddOns.Contains).ToList();
+        if (paidSwitchedOff.Count > 0)
+        {
+            var names = string.Join(", ", paidSwitchedOff.Select(SubscriptionLabels.Module));
+            return $"{names} {(paidSwitchedOff.Count == 1 ? "is a paid add-on" : "are paid add-ons")}. End it on Subscriptions > Entitlements.";
+        }
 
         if (planModulesOnly)
         {

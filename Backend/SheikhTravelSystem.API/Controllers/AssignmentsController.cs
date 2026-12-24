@@ -9,6 +9,7 @@ using SheikhTravelSystem.Application.Features.Assignments.GetAssignmentById;
 namespace SheikhTravelSystem.API.Controllers;
 
 [Authorize]
+[RequireProduct(TenantModuleCatalog.FleetModuleCode)]
 public class AssignmentsController : BaseApiController
 {
     [RequirePermission(DriverPermissions.DriverView)]

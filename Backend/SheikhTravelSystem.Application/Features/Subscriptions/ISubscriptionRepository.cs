@@ -35,7 +35,13 @@ public sealed record OverrideRecord(
         => Status == StatusActive && StartsOn <= today && (ExpiresOn is null || today <= ExpiresOn);
 }
 
-public sealed record PlanModuleRecord(string ModuleCode, bool IsAddOn);
+public sealed record PlanModuleRecord(string ModuleCode, bool IsAddOn)
+{
+    /// <summary>Price of an add-on per company, in the plan version's currency; null = not sold on its own.</summary>
+    public decimal? PriceMonthly { get; init; }
+    public decimal? PriceYearly { get; init; }
+    public bool PriceIsPlaceholder { get; init; }
+}
 
 public sealed record PlanLimitRecord(string LimitKey, int? LimitValue, bool IsHard, string? Note);
 
@@ -139,6 +145,12 @@ public sealed record PlanVersionDraft(
 {
     /// <summary>Exact price of a whole year per unit (per company for a flat plan). Null or 0 = derived from the monthly price.</summary>
     public decimal? PriceYearly { get; init; }
+
+    /// <summary>Prices of the add-on modules. Null = keep the prices the draft has (a client that does not know them).</summary>
+    public IReadOnlyList<AddOnPriceDto>? AddOnPrices { get; init; }
+
+    /// <summary>The price is a dummy one. Null = leave as it is.</summary>
+    public bool? PriceIsPlaceholder { get; init; }
 }
 
 public sealed record ChangeRequestRecord(

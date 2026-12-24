@@ -51,7 +51,8 @@ public sealed class SubscriptionModuleSync(
     ISubscriptionRepository repository,
     IPlatformRepository platformRepository,
     ITenantModuleService tenantModuleService,
-    ITenantRoleSeedService tenantRoleSeedService) : ISubscriptionModuleSync
+    ITenantRoleSeedService tenantRoleSeedService,
+    IAuditService auditService) : ISubscriptionModuleSync
 {
     public async Task SyncAsync(int tenantId, CancellationToken ct = default)
     {
@@ -82,9 +83,18 @@ public sealed class SubscriptionModuleSync(
         await tenantModuleService.SyncLegacyJsonAsync(tenantId, codes, ct);
 
         // Opt-in modules are not in the role templates: their permissions go to the company's
-        // administrator roles when the module is switched on. Switching off never revokes.
+        // administrator roles when the module is switched on, and are taken back from every role
+        // of the company when it is switched off.
         var newlyEnabled = ModulePermissionGrants.NewlyEnabled(before, codes);
         if (newlyEnabled.Count > 0)
             await tenantRoleSeedService.GrantModulePermissionsAsync(tenantId, newlyEnabled, ct);
+
+        var revoke = ModulePermissionGrants.CodesToRevoke(ModulePermissionGrants.NewlyDisabled(before, codes), codes);
+        if (revoke.Count > 0)
+        {
+            var removed = await tenantRoleSeedService.RevokePermissionsAsync(tenantId, revoke, ct);
+            if (removed > 0)
+                await auditService.LogAsync("ModulePermissionsRevoked", "Tenant", tenantId, ct);
+        }
     }
 }

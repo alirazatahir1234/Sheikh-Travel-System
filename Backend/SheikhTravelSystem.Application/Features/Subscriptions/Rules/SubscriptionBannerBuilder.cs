@@ -39,7 +39,8 @@ public static class SubscriptionBannerBuilder
         DateOnly? trialEndsOn,
         BannerInvoice? oldestOpenInvoice,
         decimal outstanding,
-        string currencyCode)
+        string currencyCode,
+        bool hasGps = true)
     {
         const string askAdmin = " Contact your administrator.";
 
@@ -47,7 +48,7 @@ public static class SubscriptionBannerBuilder
         {
             case Trial when trialEndsOn is { } trialEnd:
             {
-                var text = $"Your trial ends on {Day(trialEnd, today)}. Choose a plan to keep tracking without interruption.";
+                var text = $"Your trial ends on {Day(trialEnd, today)}. Choose a plan to keep {(hasGps ? "tracking" : "working")} without interruption.";
                 return new("info", "TRIAL", text, text, "Compare plans", BillingRoute, true, null);
             }
 
@@ -80,7 +81,7 @@ public static class SubscriptionBannerBuilder
                         "Contact billing", BillingRoute, false, suspendsOn);
                 }
 
-                var text = $"Read-only: live map and vehicle records still work. Service will be suspended on {Day(suspendsOn, today)}.";
+                var text = $"Read-only: {(hasGps ? "live map and vehicle records still work" : "you can still open your records")}. Service will be suspended on {Day(suspendsOn, today)}.";
                 return new("warning", "RESTRICTED", text, text + askAdmin, "View invoice", BillingRoute, false, suspendsOn);
             }
 

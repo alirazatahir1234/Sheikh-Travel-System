@@ -148,6 +148,5 @@ public class AlertModuleCatalogTests
         TenantModuleCatalog.DefaultModuleCodes.Should().NotContain("ALERT_LOW_FUEL");
         TenantModuleCatalog.All.Should().Contain(m => m.Code == AlertModuleCatalog.AlertsModuleCode);
         TenantModuleCatalog.All.Should().NotContain(m => m.Code == "ROAD_SPEED_ALERTS");
-        TenantModuleCatalog.IsCore("GPS").Should().BeTrue();
     }
 }

@@ -7,6 +7,7 @@ using SheikhTravelSystem.Application.Features.AccidentRisk.Queries;
 namespace SheikhTravelSystem.API.Controllers;
 
 [Authorize]
+[RequireProduct(TenantModuleCatalog.GpsModuleCode)]
 [RequirePermission(GpsPermissions.AlertView)]
 [Route("api/gps/accident-risk")]
 public class AccidentRiskController : BaseApiController

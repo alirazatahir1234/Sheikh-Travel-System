@@ -26,8 +26,9 @@ public class TenantModuleService(
             "SELECT EnabledModulesJson FROM Tenants WHERE Id = @TenantId",
             new { TenantId = tenantId }, cancellationToken: cancellationToken));
 
+        // Nothing recorded = the foundation only. No product is assumed.
         if (string.IsNullOrWhiteSpace(json))
-            return TenantModuleCatalog.LegacyKeysFromCodes(TenantModuleCatalog.DefaultModuleCodes);
+            return TenantModuleCatalog.LegacyKeysFromCodes(TenantModuleCatalog.CoreModuleCodes);
 
         try
         {
@@ -35,7 +36,7 @@ public class TenantModuleService(
         }
         catch
         {
-            return TenantModuleCatalog.LegacyKeysFromCodes(TenantModuleCatalog.DefaultModuleCodes);
+            return TenantModuleCatalog.LegacyKeysFromCodes(TenantModuleCatalog.CoreModuleCodes);
         }
     }
 

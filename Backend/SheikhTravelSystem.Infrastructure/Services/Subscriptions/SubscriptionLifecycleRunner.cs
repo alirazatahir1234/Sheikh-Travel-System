@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using SheikhTravelSystem.Application.Common;
 using SheikhTravelSystem.Application.Common.Interfaces;
 using SheikhTravelSystem.Application.Features.Notifications;
 using SheikhTravelSystem.Application.Features.Subscriptions;
@@ -25,7 +26,8 @@ public sealed class SubscriptionNotifier(
         if (data is null) return 0;
 
         var due = SubscriptionDecisions.NoticesDue(
-            data.State, today, data.OldestOpenInvoiceNumber, data.OldestOpenInvoiceBalance, data.OldestOpenInvoiceDueOn);
+            data.State, today, data.OldestOpenInvoiceNumber, data.OldestOpenInvoiceBalance, data.OldestOpenInvoiceDueOn,
+            hasGps: EntitlementBuilder.LicensedModules(data, today).Contains(TenantModuleCatalog.GpsModuleCode));
         if (due.Count == 0) return 0;
 
         var sent = 0;
