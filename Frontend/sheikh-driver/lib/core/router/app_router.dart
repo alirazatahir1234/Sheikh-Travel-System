@@ -70,7 +70,9 @@ import '../../features/ev/presentation/ev_charging_screen.dart';
 import '../../features/reports/presentation/reports_hub_screen.dart';
 import '../../core/navigation/fleet_nav_config.dart';
 import '../../core/subscription/company_account_pause.dart';
+import '../../core/subscription/company_products.dart';
 import '../../features/subscription/presentation/account_paused_screen.dart';
+import '../../features/subscription/presentation/no_gps_screen.dart';
 import '../../shared/widgets/app_shell.dart';
 
 /// Numeric `:id` path parameter. Non-numeric ids are bounced to the
@@ -147,6 +149,15 @@ final routerProvider = Provider<GoRouter>((ref) {
       );
       if (pausedTarget != null) return pausedTarget;
       if (loc == accountPausedRoute) return null;
+
+      // TravelNexus or Cargo without GPS & Fleet: this app has nothing to open.
+      final noGpsTarget = noGpsRedirect(
+        isWithoutFleet: session?.companyContext?.isWithoutFleet ?? false,
+        isLoggedIn: isLoggedIn,
+        location: loc,
+      );
+      if (noGpsTarget != null) return noGpsTarget;
+      if (loc == noGpsRoute) return null;
 
       if (session != null &&
           (loc.startsWith('/trips/') &&
@@ -323,6 +334,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: accountPausedRoute,
         builder: (_, __) => const AccountPausedScreen(),
+      ),
+      GoRoute(
+        path: noGpsRoute,
+        builder: (_, __) => const NoGpsScreen(),
       ),
       GoRoute(
         path: '/trips/:id/navigate',

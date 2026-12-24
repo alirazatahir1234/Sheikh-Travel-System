@@ -4647,4 +4647,27 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get smsAlertsCouldNotSave => 'تعذّر الحفظ. حاول مرة أخرى.';
+
+  @override
+  String get setNewPasswordToSignIn =>
+      'عيّن كلمة مرور جديدة لإكمال تسجيل الدخول';
+
+  @override
+  String get passwordChangeRequired => 'يجب تغيير كلمة المرور';
+
+  @override
+  String get newPasswordMustBeDifferent =>
+      'يجب أن تكون كلمة المرور الجديدة مختلفة عن الحالية';
+
+  @override
+  String get noGpsTitle => 'شركتك ليس لديها تتبع GPS';
+
+  @override
+  String noGpsBody(String products) {
+    return 'هذا التطبيق مخصص لتتبع GPS والأسطول. لدى شركتك $products: افتحه في متصفح الويب.';
+  }
+
+  @override
+  String get noGpsStill =>
+      'لا يوجد تتبع GPS حتى الآن. لإضافته، اطلب ذلك من المسؤول.';
 }
