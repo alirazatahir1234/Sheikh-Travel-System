@@ -503,12 +503,13 @@ public sealed class CustomerPortalRepository(IDbConnectionFactory dbFactory) : I
         int tenantId, int bookingId, CancellationToken cancellationToken = default)
     {
         using var connection = dbFactory.CreateConnection();
-        var head = await connection.QuerySingleOrDefaultAsync<(int Status, int? VehicleId)?>(
+        // Dapper maps a nullable tuple to null even when the row exists, so the Id says whether there is one.
+        var head = await connection.QuerySingleOrDefaultAsync<(int Id, int Status, int? VehicleId)>(
             new CommandDefinition(
-                "SELECT Status, VehicleId FROM Bookings WHERE Id = @Id AND IsDeleted = 0 AND TenantId = @TenantId",
+                "SELECT Id, Status, VehicleId FROM Bookings WHERE Id = @Id AND IsDeleted = 0 AND TenantId = @TenantId",
                 new { Id = bookingId, TenantId = tenantId },
                 cancellationToken: cancellationToken));
-        return head;
+        return head.Id == 0 ? null : (head.Status, head.VehicleId);
     }
 
     /// <summary>
@@ -595,11 +596,13 @@ public sealed class CustomerPortalRepository(IDbConnectionFactory dbFactory) : I
         int tenantId, int bookingId, CancellationToken cancellationToken = default)
     {
         using var connection = dbFactory.CreateConnection();
-        return await connection.QuerySingleOrDefaultAsync<(int Status, DateTime PickupTime)?>(
+        // Dapper maps a nullable tuple to null even when the row exists, so the Id says whether there is one.
+        var row = await connection.QuerySingleOrDefaultAsync<(int Id, int Status, DateTime PickupTime)>(
             new CommandDefinition(
-                "SELECT Status, PickupTime FROM Bookings WHERE Id = @Id AND IsDeleted = 0 AND TenantId = @TenantId",
+                "SELECT Id, Status, PickupTime FROM Bookings WHERE Id = @Id AND IsDeleted = 0 AND TenantId = @TenantId",
                 new { Id = bookingId, TenantId = tenantId },
                 cancellationToken: cancellationToken));
+        return row.Id == 0 ? null : (row.Status, row.PickupTime);
     }
 
     public async Task CancelBookingAsync(int tenantId, int bookingId, CancellationToken cancellationToken = default)
