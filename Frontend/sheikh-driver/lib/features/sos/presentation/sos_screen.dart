@@ -11,6 +11,7 @@ import '../../../core/offline/offline_models.dart';
 import '../data/sos_api.dart';
 import '../../../core/l10n/l10n.dart';
 import '../domain/sos_position.dart';
+import '../../../core/constants/app_theme.dart';
 
 class SosScreen extends ConsumerStatefulWidget {
   const SosScreen({super.key});
@@ -80,7 +81,8 @@ class _SosScreenState extends ConsumerState<SosScreen> {
               onPressed: () => Navigator.pop(ctx, false),
               child: Text(l10n.cancel)),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            style: FilledButton.styleFrom(
+                backgroundColor: Colors.red, foregroundColor: Colors.white),
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(l10n.sosSend),
           ),
@@ -211,6 +213,7 @@ class _SosScreenState extends ConsumerState<SosScreen> {
               FilledButton.icon(
                 style: FilledButton.styleFrom(
                   backgroundColor: Colors.red.shade700,
+                  foregroundColor: Colors.white,
                   minimumSize: const Size.fromHeight(48),
                 ),
                 onPressed: () => _launch(
@@ -245,7 +248,8 @@ class _SosScreenState extends ConsumerState<SosScreen> {
             if (_last != null) ...[
               const SizedBox(height: 32),
               Card(
-                color: Colors.green.shade50,
+                color: context.sg.on(Colors.green.shade50,
+                    context.sg.success.withValues(alpha: 0.14)),
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(

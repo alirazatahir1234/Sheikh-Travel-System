@@ -74,7 +74,7 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
 
     // No nested Scaffold — AppShell already provides bottom navigation.
     return ColoredBox(
-      color: FleetAlertsColors.bg,
+      color: FleetAlertsColors.of(context).bg,
       child: SafeArea(
         bottom: false,
         child: Column(
@@ -218,7 +218,7 @@ class _AlertsBody extends StatelessWidget {
         const SizedBox(height: 10),
         Expanded(
           child: RefreshIndicator(
-            color: FleetAlertsColors.teal,
+            color: FleetAlertsColors.of(context).teal,
             onRefresh: onRefresh,
             child: refreshing && visible.isEmpty
                 ? const AlertLoadingState(showChrome: false)
@@ -311,11 +311,11 @@ class _SectionHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(2, 8, 2, 8),
       child: Text(
         label.toUpperCase(),
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w700,
           letterSpacing: 0.9,
-          color: FleetAlertsColors.secondary,
+          color: FleetAlertsColors.of(context).secondary,
         ),
       ),
     );
@@ -329,13 +329,17 @@ class _SoftTruckBackdrop extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return CustomPaint(
-      painter: _SoftTruckPainter(),
+      painter: _SoftTruckPainter(FleetAlertsColors.of(context)),
       child: const SizedBox.expand(),
     );
   }
 }
 
 class _SoftTruckPainter extends CustomPainter {
+  _SoftTruckPainter(this.colors);
+
+  final FleetAlertsColors colors;
+
   @override
   void paint(Canvas canvas, Size size) {
     final wash = Paint()
@@ -343,13 +347,13 @@ class _SoftTruckPainter extends CustomPainter {
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: [
-          FleetAlertsColors.bg.withValues(alpha: 0),
-          FleetAlertsColors.bg.withValues(alpha: 0.92),
+          colors.bg.withValues(alpha: 0),
+          colors.bg.withValues(alpha: 0.92),
         ],
       ).createShader(Offset.zero & size);
     canvas.drawRect(Offset.zero & size, wash);
 
-    final ground = Paint()..color = const Color(0xFFE8EEF2);
+    final ground = Paint()..color = colors.mutedFill;
     final path = Path()
       ..moveTo(0, size.height * 0.55)
       ..quadraticBezierTo(
@@ -363,7 +367,7 @@ class _SoftTruckPainter extends CustomPainter {
       ..close();
     canvas.drawPath(path, ground);
 
-    final accent = FleetAlertsColors.teal.withValues(alpha: 0.55);
+    final accent = colors.teal.withValues(alpha: 0.55);
     final tree = Paint()..color = accent;
     void drawTree(double x, double h) {
       final top = size.height - h - 18;
@@ -405,5 +409,6 @@ class _SoftTruckPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _SoftTruckPainter oldDelegate) =>
+      oldDelegate.colors != colors;
 }

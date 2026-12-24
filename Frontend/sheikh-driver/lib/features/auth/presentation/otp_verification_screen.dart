@@ -261,7 +261,7 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                           fillColor: _verified
                               ? AppColors.success.withValues(alpha: 0.08)
                               : hasValue
-                                  ? AppColors.primary.withValues(alpha: 0.06)
+                                  ? context.sg.brand.withValues(alpha: 0.06)
                                   : p.card,
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(AppRadii.md),
@@ -269,7 +269,7 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                               color: _verified
                                   ? AppColors.success
                                   : isFocused
-                                      ? AppColors.primary
+                                      ? context.sg.brand
                                       : p.border,
                               width: isFocused || _verified ? 2 : 1,
                             ),
@@ -280,14 +280,14 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                               color: _verified
                                   ? AppColors.success
                                   : hasValue
-                                      ? AppColors.primary.withValues(alpha: 0.4)
+                                      ? context.sg.brand.withValues(alpha: 0.4)
                                       : p.border,
                             ),
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(AppRadii.md),
                             borderSide: BorderSide(
-                              color: AppColors.primary,
+                              color: context.sg.brand,
                               width: 2,
                             ),
                           ),
@@ -309,21 +309,21 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                     vertical: 10,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.error.withValues(alpha: 0.08),
+                    color: context.sg.danger.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(AppRadii.sm),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(Icons.error_outline,
-                          size: 16, color: AppColors.error),
+                          size: 16, color: context.sg.danger),
                       const SizedBox(width: 6),
                       Text(
                         _error!,
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.error,
+                          color: context.sg.danger,
                         ),
                       ),
                     ],
@@ -362,7 +362,7 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     disabledBackgroundColor:
-                        AppColors.primary.withValues(alpha: 0.3),
+                        context.sg.brand.withValues(alpha: 0.3),
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(AppRadii.lg),
@@ -418,7 +418,7 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.primary,
+                          color: context.sg.brand,
                         ),
                       ),
                     ),
@@ -439,7 +439,7 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                     Icon(
                       Icons.lock_outline_rounded,
                       size: 16,
-                      color: AppColors.primary,
+                      color: context.sg.brand,
                     ),
                     const SizedBox(width: 8),
                     Expanded(

@@ -387,7 +387,7 @@ class _FeedBody extends StatelessWidget {
     }
 
     return RefreshIndicator(
-      color: AppColors.primary,
+      color: context.sg.brand,
       onRefresh: onRefresh,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -510,7 +510,8 @@ class _AlertsBanner extends StatelessWidget {
               color: _red.withValues(alpha: 0.14),
               borderRadius: BorderRadius.circular(10),
             ),
-            child: const Icon(Icons.sos_rounded, color: _red, size: 20),
+            child:
+                Icon(Icons.sos_rounded, color: context.sg.ink(_red), size: 20),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -541,6 +542,7 @@ class _AlertsBanner extends StatelessWidget {
             onPressed: onView,
             style: FilledButton.styleFrom(
               backgroundColor: _red,
+              foregroundColor: Colors.white,
               minimumSize: const Size(44, 40),
               padding: const EdgeInsets.symmetric(horizontal: 12),
               textStyle: const TextStyle(
@@ -714,6 +716,7 @@ class _FeedRow extends ConsumerWidget {
     final n = item.lead;
     final unread = !item.isRead && !archived;
     final style = _styleFor(item);
+    final tone = context.sg.ink(style.color);
     final subtitle = _subtitle(context);
 
     Future<void> open() async {
@@ -746,10 +749,10 @@ class _FeedRow extends ConsumerWidget {
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: style.color.withValues(alpha: 0.12),
+                  color: tone.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(style.icon, color: style.color, size: 18),
+                child: Icon(style.icon, color: tone, size: 18),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -811,7 +814,9 @@ class _FeedRow extends ConsumerWidget {
                   height: 8,
                   margin: const EdgeInsetsDirectional.only(start: 8, top: 6),
                   decoration: BoxDecoration(
-                    color: n.isAlertType ? _critical : AppColors.primary,
+                    color: n.isAlertType
+                        ? context.sg.ink(_critical)
+                        : context.sg.brand,
                     shape: BoxShape.circle,
                   ),
                 ),
@@ -831,7 +836,7 @@ class _SeverityPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final critical = severity == NotificationSeverity.critical;
-    final color = critical ? _critical : _warning;
+    final color = context.sg.ink(critical ? _critical : _warning);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(

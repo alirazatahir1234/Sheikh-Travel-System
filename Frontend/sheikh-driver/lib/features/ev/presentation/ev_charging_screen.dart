@@ -4,6 +4,7 @@ import '../data/ev_api.dart';
 import '../domain/ev_models.dart';
 import '../../../core/errors/error_handler.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/constants/app_theme.dart';
 
 final _evStatusProvider = FutureProvider.autoDispose<DriverEvStatus?>((ref) {
   return ref.watch(evApiProvider).fetchStatus();
@@ -72,7 +73,9 @@ class EvChargingScreen extends ConsumerWidget {
                             child: Row(
                               children: [
                                 Icon(Icons.battery_alert,
-                                    color: Colors.orange.shade800, size: 20),
+                                    color:
+                                        context.sg.ink(Colors.orange.shade800),
+                                    size: 20),
                                 const SizedBox(width: 6),
                                 // Flexible lets a long Urdu/Arabic warning wrap
                                 // instead of overflowing the row.
@@ -80,7 +83,8 @@ class EvChargingScreen extends ConsumerWidget {
                                   child: Text(
                                     context.l10n.rangeAlertPlanCharging,
                                     style: TextStyle(
-                                        color: Colors.orange.shade900),
+                                        color: context.sg
+                                            .ink(Colors.orange.shade900)),
                                   ),
                                 ),
                               ],

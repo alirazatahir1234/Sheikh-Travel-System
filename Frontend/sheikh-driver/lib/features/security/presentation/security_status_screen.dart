@@ -92,7 +92,7 @@ class _StatusCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = ok ? AppColors.success : AppColors.error;
+    final color = ok ? AppColors.success : context.sg.danger;
     return Card(
       color: color.withValues(alpha: 0.08),
       child: ListTile(
@@ -119,7 +119,7 @@ class _FlagTile extends StatelessWidget {
       title: Text(label),
       trailing: Icon(
         bad ? Icons.cancel : Icons.check_circle,
-        color: bad ? AppColors.error : AppColors.success,
+        color: bad ? context.sg.danger : AppColors.success,
       ),
     );
   }

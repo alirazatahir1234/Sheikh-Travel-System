@@ -103,7 +103,7 @@ class MoreScreen extends ConsumerWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(entry.icon, size: 40, color: AppColors.primary),
+            Icon(entry.icon, size: 40, color: context.sg.brand),
             const SizedBox(height: 12),
             Text(
               trUi(context.l10n, entry.label),
@@ -154,10 +154,10 @@ class _MoreTile extends StatelessWidget {
                   width: 44,
                   height: 44,
                   decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.10),
+                    color: context.sg.brand.withValues(alpha: 0.10),
                     borderRadius: BorderRadius.circular(AppRadii.md),
                   ),
-                  child: Icon(entry.icon, color: AppColors.primary, size: 24),
+                  child: Icon(entry.icon, color: context.sg.brand, size: 24),
                 ),
                 const SizedBox(height: 8),
                 SgFitText(
@@ -206,7 +206,7 @@ class ComingSoonScreen extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: 48, color: AppColors.primary),
+                Icon(icon, size: 48, color: context.sg.brand),
                 const SizedBox(height: 12),
                 Text(
                   title,

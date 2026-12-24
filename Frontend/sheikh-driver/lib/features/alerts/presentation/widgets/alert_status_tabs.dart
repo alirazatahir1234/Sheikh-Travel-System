@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../alerts_notifier.dart';
 import 'fleet_alerts_colors.dart';
 import '../../../../core/l10n/l10n.dart';
+import '../../../../core/constants/app_theme.dart';
 
 /// Active / Resolved segmented control (Fleet Alerts mockup).
 class AlertStatusTabs extends StatelessWidget {
@@ -44,7 +45,7 @@ class AlertStatusTabs extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
-              color: FleetAlertsColors.mutedFill,
+              color: FleetAlertsColors.of(context).mutedFill,
               borderRadius: BorderRadius.circular(14),
             ),
             child: Row(
@@ -101,17 +102,19 @@ class AlertStatusTabs extends StatelessWidget {
                     children: [
                       Text(
                         scopeLabel!,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
-                          color: Color(0xFF64748B),
+                          color: context.sg.on(const Color(0xFF64748B),
+                              context.sg.textSecondary),
                         ),
                       ),
                       const SizedBox(width: 2),
-                      const Icon(
+                      Icon(
                         Icons.arrow_drop_down,
                         size: 16,
-                        color: Color(0xFF64748B),
+                        color: context.sg.on(
+                            const Color(0xFF64748B), context.sg.textSecondary),
                       ),
                     ],
                   ),
@@ -120,10 +123,11 @@ class AlertStatusTabs extends StatelessWidget {
             else
               Text(
                 scopeLabel!,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF64748B),
+                  color: context.sg
+                      .on(const Color(0xFF64748B), context.sg.textSecondary),
                 ),
               ),
           ],
@@ -150,10 +154,10 @@ class _TabButton extends StatelessWidget {
       duration: const Duration(milliseconds: 180),
       curve: Curves.easeOut,
       child: Material(
-        color: selected ? FleetAlertsColors.teal : Colors.transparent,
+        color: selected ? FleetAlertsColors.tealFill : Colors.transparent,
         borderRadius: BorderRadius.circular(11),
         elevation: selected ? 1 : 0,
-        shadowColor: FleetAlertsColors.teal.withValues(alpha: 0.35),
+        shadowColor: FleetAlertsColors.tealFill.withValues(alpha: 0.35),
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(11),
@@ -165,7 +169,9 @@ class _TabButton extends StatelessWidget {
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
-                color: selected ? Colors.white : FleetAlertsColors.navy,
+                color: selected
+                    ? Colors.white
+                    : FleetAlertsColors.of(context).navy,
               ),
             ),
           ),

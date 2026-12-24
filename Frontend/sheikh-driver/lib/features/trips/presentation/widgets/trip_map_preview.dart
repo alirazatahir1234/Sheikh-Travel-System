@@ -230,7 +230,7 @@ class _TripMapPreviewCardState extends State<TripMapPreviewCard> {
       decoration: BoxDecoration(
         color: context.sg.card,
         borderRadius: BorderRadius.circular(AppRadii.lg),
-        border: Border.all(color: AppColors.primary.withValues(alpha: 0.45)),
+        border: Border.all(color: context.sg.brand.withValues(alpha: 0.45)),
         boxShadow: AppShadows.card,
       ),
       child: Column(
@@ -285,7 +285,8 @@ class _MapCanvas extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        const ColoredBox(color: Color(0xFFE7F3EF)),
+        ColoredBox(
+            color: context.sg.on(const Color(0xFFE7F3EF), context.sg.chipBg)),
         GoogleMap(
           initialCameraPosition: tripMapPreviewCamera(trip),
           markers: markers,
@@ -328,11 +329,11 @@ class _RouteCaption extends StatelessWidget {
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Container(
-        color: const Color(0xFFE7F3EF),
+        color: context.sg.on(const Color(0xFFE7F3EF), context.sg.chipBg),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         child: Row(
           children: [
-            const Icon(Icons.route_rounded, size: 16, color: AppColors.primary),
+            Icon(Icons.route_rounded, size: 16, color: context.sg.brand),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -350,8 +351,8 @@ class _RouteCaption extends StatelessWidget {
               const SizedBox(width: 8),
               Text(
                 eta!,
-                style: const TextStyle(
-                  color: AppColors.primaryDark,
+                style: TextStyle(
+                  color: context.sg.ink(AppColors.primaryDark),
                   fontWeight: FontWeight.w700,
                   fontSize: 12,
                 ),
@@ -382,23 +383,23 @@ class _MapUnavailablePlaceholder extends StatelessWidget {
       onTap: onTap,
       child: ColoredBox(
         key: const Key('trip-map-placeholder'),
-        color: const Color(0xFFE7F3EF),
+        color: context.sg.on(const Color(0xFFE7F3EF), context.sg.chipBg),
         child: Center(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
+                Icon(
                   Icons.map_outlined,
                   size: 40,
-                  color: AppColors.primary,
+                  color: context.sg.brand,
                 ),
                 const SizedBox(height: 8),
                 Text(
                   context.l10n.mapNeedsLocation,
-                  style: const TextStyle(
-                    color: AppColors.primaryDark,
+                  style: TextStyle(
+                    color: context.sg.ink(AppColors.primaryDark),
                     fontWeight: FontWeight.w800,
                     fontSize: 16,
                   ),
@@ -407,8 +408,8 @@ class _MapUnavailablePlaceholder extends StatelessWidget {
                 Text(
                   subtitle,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Color(0xFF3D5C54),
+                  style: TextStyle(
+                    color: context.sg.ink(const Color(0xFF3D5C54)),
                     fontSize: 13,
                     height: 1.3,
                   ),

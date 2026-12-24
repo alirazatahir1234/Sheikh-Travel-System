@@ -34,7 +34,7 @@ class FleetAlertsHeader extends StatelessWidget {
                   tooltip: context.l10n.back,
                   onPressed: () => context.pop(),
                   icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
-                  color: FleetAlertsColors.navy,
+                  color: FleetAlertsColors.of(context).navy,
                 )
               else
                 const SizedBox(width: 12),
@@ -52,10 +52,10 @@ class FleetAlertsHeader extends StatelessWidget {
                         context.l10n.fleetAlerts,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 26,
                           fontWeight: FontWeight.w800,
-                          color: FleetAlertsColors.navy,
+                          color: FleetAlertsColors.of(context).navy,
                           height: 1.1,
                           letterSpacing: -0.4,
                         ),
@@ -65,9 +65,9 @@ class FleetAlertsHeader extends StatelessWidget {
                         context.l10n.vehicles3(companyName, vehicleCount),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
-                          color: FleetAlertsColors.secondary,
+                          color: FleetAlertsColors.of(context).secondary,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
@@ -87,9 +87,9 @@ class FleetAlertsHeader extends StatelessWidget {
                     clipBehavior: Clip.none,
                     alignment: Alignment.center,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.notifications_none_rounded,
-                        color: FleetAlertsColors.navy,
+                        color: FleetAlertsColors.of(context).navy,
                       ),
                       Positioned(
                         right: 0,
@@ -100,8 +100,8 @@ class FleetAlertsHeader extends StatelessWidget {
                             child: Container(
                               width: 8,
                               height: 8,
-                              decoration: const BoxDecoration(
-                                color: FleetAlertsColors.critical,
+                              decoration: BoxDecoration(
+                                color: FleetAlertsColors.of(context).critical,
                                 shape: BoxShape.circle,
                               ),
                             ),

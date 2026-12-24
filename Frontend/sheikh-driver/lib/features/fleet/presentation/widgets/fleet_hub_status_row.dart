@@ -127,13 +127,14 @@ class _StatCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sg = context.sg;
+    final tone = sg.ink(data.color);
     return Semantics(
       button: true,
       selected: active,
       label: '${data.value} ${data.label}',
       excludeSemantics: true,
       child: Material(
-        color: active ? data.color.withValues(alpha: 0.12) : sg.card,
+        color: active ? tone.withValues(alpha: 0.12) : sg.card,
         borderRadius: BorderRadius.circular(AppRadii.md),
         child: InkWell(
           onTap: onTap,
@@ -144,7 +145,7 @@ class _StatCard extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AppRadii.md),
               border: Border.all(
-                color: active ? data.color.withValues(alpha: 0.55) : sg.border,
+                color: active ? tone.withValues(alpha: 0.55) : sg.border,
                 width: active ? 1.4 : 1,
               ),
             ),
@@ -157,13 +158,13 @@ class _StatCard extends StatelessWidget {
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
                     height: 1.15,
-                    color: data.color,
+                    color: tone,
                   ),
                 ),
                 const SizedBox(height: 3),
                 Row(
                   children: [
-                    _Dot(data.color),
+                    _Dot(tone),
                     const SizedBox(width: 5),
                     Expanded(
                       child: SgFitText(
@@ -205,8 +206,9 @@ class _StatPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sg = context.sg;
+    final tone = sg.ink(data.color);
     return Material(
-      color: active ? data.color.withValues(alpha: 0.12) : sg.card,
+      color: active ? tone.withValues(alpha: 0.12) : sg.card,
       borderRadius: BorderRadius.circular(AppRadii.pill),
       child: InkWell(
         onTap: onTap,
@@ -216,13 +218,13 @@ class _StatPill extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppRadii.pill),
             border: Border.all(
-              color: active ? data.color.withValues(alpha: 0.55) : sg.border,
+              color: active ? tone.withValues(alpha: 0.55) : sg.border,
             ),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              _Dot(data.color),
+              _Dot(tone),
               const SizedBox(width: 6),
               Text(
                 '${data.label} ${data.value}',

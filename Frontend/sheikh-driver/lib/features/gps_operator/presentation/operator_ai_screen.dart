@@ -77,7 +77,7 @@ class _OperatorAiScreenState extends ConsumerState<OperatorAiScreen> {
           ],
           if (_error != null) ...[
             const SizedBox(height: 16),
-            Text(_error!, style: const TextStyle(color: AppColors.error)),
+            Text(_error!, style: TextStyle(color: context.sg.danger)),
           ],
           if (_result != null) ...[
             const SizedBox(height: 20),

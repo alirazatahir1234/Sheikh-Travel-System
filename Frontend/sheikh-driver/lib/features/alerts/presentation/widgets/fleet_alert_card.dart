@@ -21,12 +21,15 @@ class FleetAlertCard extends StatelessWidget {
     final primary = incident.primary;
     final bucket = alertSeverityBucket(primary);
     final stripeColor = showAsResolved
-        ? FleetAlertsColors.success
+        ? FleetAlertsColors.of(context).success
         : switch (bucket) {
-            AlertDisplaySeverity.critical => FleetAlertsColors.critical,
-            AlertDisplaySeverity.warning => FleetAlertsColors.warning,
-            AlertDisplaySeverity.info => FleetAlertsColors.info,
-            AlertDisplaySeverity.resolved => FleetAlertsColors.success,
+            AlertDisplaySeverity.critical =>
+              FleetAlertsColors.of(context).critical,
+            AlertDisplaySeverity.warning =>
+              FleetAlertsColors.of(context).warning,
+            AlertDisplaySeverity.info => FleetAlertsColors.of(context).info,
+            AlertDisplaySeverity.resolved =>
+              FleetAlertsColors.of(context).success,
           };
 
     final icon = showAsResolved
@@ -66,7 +69,7 @@ class FleetAlertCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(18),
           child: Ink(
             decoration: BoxDecoration(
-              color: FleetAlertsColors.card,
+              color: FleetAlertsColors.of(context).card,
               borderRadius: BorderRadius.circular(18),
               boxShadow: [
                 BoxShadow(
@@ -103,7 +106,9 @@ class FleetAlertCard extends StatelessWidget {
                               color: stripeColor,
                               shape: BoxShape.circle,
                             ),
-                            child: Icon(icon, color: Colors.white, size: 20),
+                            child: Icon(icon,
+                                color: FleetAlertsColors.of(context).onStripe,
+                                size: 20),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -116,10 +121,11 @@ class FleetAlertCard extends StatelessWidget {
                                     Expanded(
                                       child: Text(
                                         title,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 15.5,
                                           fontWeight: FontWeight.w800,
-                                          color: FleetAlertsColors.navy,
+                                          color: FleetAlertsColors.of(context)
+                                              .navy,
                                           height: 1.2,
                                           letterSpacing: -0.2,
                                         ),
@@ -128,10 +134,11 @@ class FleetAlertCard extends StatelessWidget {
                                     const SizedBox(width: 8),
                                     Text(
                                       time,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 11,
                                         fontWeight: FontWeight.w500,
-                                        color: FleetAlertsColors.secondary,
+                                        color: FleetAlertsColors.of(context)
+                                            .secondary,
                                       ),
                                     ),
                                   ],
@@ -141,10 +148,11 @@ class FleetAlertCard extends StatelessWidget {
                                   description,
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 13,
                                     height: 1.35,
-                                    color: FleetAlertsColors.secondary,
+                                    color:
+                                        FleetAlertsColors.of(context).secondary,
                                   ),
                                 ),
                                 const SizedBox(height: 11),
@@ -165,12 +173,12 @@ class FleetAlertCard extends StatelessWidget {
                               ],
                             ),
                           ),
-                          const Padding(
+                          Padding(
                             padding:
                                 EdgeInsetsDirectional.only(start: 2, top: 6),
                             child: Icon(
                               Icons.chevron_right_rounded,
-                              color: Color(0xFFB8C4CE),
+                              color: FleetAlertsColors.of(context).chevron,
                               size: 22,
                             ),
                           ),
@@ -199,13 +207,13 @@ class _MetaPill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: FleetAlertsColors.pillFill,
+        color: FleetAlertsColors.of(context).pillFill,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 13, color: FleetAlertsColors.secondary),
+          Icon(icon, size: 13, color: FleetAlertsColors.of(context).secondary),
           const SizedBox(width: 5),
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 140),
@@ -213,10 +221,10 @@ class _MetaPill extends StatelessWidget {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w600,
-                color: FleetAlertsColors.secondary,
+                color: FleetAlertsColors.of(context).secondary,
               ),
             ),
           ),

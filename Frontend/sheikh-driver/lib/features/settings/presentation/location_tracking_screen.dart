@@ -73,7 +73,7 @@ class _LocationTrackingScreenState
   Color _statusColor(PermissionStatus? s) {
     if (s == null) return context.sg.textMuted;
     if (s.isGranted) return AppColors.success;
-    if (s.isPermanentlyDenied || s.isDenied) return AppColors.error;
+    if (s.isPermanentlyDenied || s.isDenied) return context.sg.danger;
     return AppColors.warning;
   }
 
@@ -132,7 +132,7 @@ class _LocationTrackingScreenState
                   label: l10n.locationServices,
                   value: _serviceEnabled ? l10n.onLabel : l10n.offLabel,
                   valueColor:
-                      _serviceEnabled ? AppColors.success : AppColors.error,
+                      _serviceEnabled ? AppColors.success : context.sg.danger,
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
@@ -179,9 +179,9 @@ class _LocationTrackingScreenState
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                   child: Text(
                     tracker.lastError!,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      color: AppColors.error,
+                      color: context.sg.danger,
                     ),
                   ),
                 ),
@@ -249,14 +249,13 @@ class _LocationTrackingScreenState
                   }
                 }
               },
-              icon: const Icon(Icons.stop_circle_outlined,
-                  color: AppColors.error),
+              icon: Icon(Icons.stop_circle_outlined, color: context.sg.danger),
               label: Text(
                 l10n.stopTracking,
-                style: const TextStyle(color: AppColors.error),
+                style: TextStyle(color: context.sg.danger),
               ),
               style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: AppColors.error),
+                side: BorderSide(color: context.sg.danger),
               ),
             ),
           ],

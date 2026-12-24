@@ -122,7 +122,7 @@ class FleetHubScreen extends ConsumerWidget {
           final narrowed =
               !hub.filters.isDefault || hub.search.trim().isNotEmpty;
           return RefreshIndicator(
-            color: AppColors.primary,
+            color: context.sg.brand,
             onRefresh: () => ref.read(fleetHubProvider.notifier).refresh(),
             child: CustomScrollView(
               slivers: [
@@ -190,7 +190,7 @@ class FleetHubScreen extends ConsumerWidget {
                   SliverToBoxAdapter(
                     child: _InlineNotice(
                       icon: Icons.warning_amber_rounded,
-                      color: const Color(0xFFB45309),
+                      color: context.sg.ink(const Color(0xFFB45309)),
                       tint: const Color(0xFFF59E0B),
                       text: hub.liveFeedWarning!,
                     ),
@@ -204,8 +204,8 @@ class FleetHubScreen extends ConsumerWidget {
                         ApiErrorKind.forbidden => Icons.lock_outline_rounded,
                         _ => Icons.cloud_off_outlined,
                       },
-                      color: AppColors.error,
-                      tint: AppColors.error,
+                      color: context.sg.danger,
+                      tint: context.sg.danger,
                       text: hub.loadError!,
                       actionLabel: l10n.retry,
                       onAction: () =>
@@ -237,7 +237,7 @@ class FleetHubScreen extends ConsumerWidget {
                                 .read(fleetHubProvider.notifier)
                                 .clearFilters(),
                             style: TextButton.styleFrom(
-                              foregroundColor: AppColors.error,
+                              foregroundColor: context.sg.danger,
                               visualDensity: VisualDensity.compact,
                             ),
                             child: Text(
@@ -267,7 +267,7 @@ class FleetHubScreen extends ConsumerWidget {
                             ),
                           ),
                           style: TextButton.styleFrom(
-                            foregroundColor: AppColors.primary,
+                            foregroundColor: context.sg.brand,
                             visualDensity: VisualDensity.compact,
                           ),
                         ),
@@ -344,7 +344,7 @@ Future<FleetSortOption?> _showSortSheet(
                 o == current
                     ? Icons.radio_button_checked_rounded
                     : Icons.radio_button_off_rounded,
-                color: AppColors.primary,
+                color: context.sg.brand,
               ),
               title: Text(_sortName(ctx.l10n, o)),
               onTap: () => Navigator.pop(ctx, o),
@@ -519,9 +519,11 @@ class _LiveTrackingPill extends ConsumerWidget {
     ];
 
     final badgeColor =
-        connected ? const Color(0xFF0E9F5B) : const Color(0xFFB45309);
-    final badgeBg =
-        connected ? const Color(0xFFE7F7EE) : const Color(0xFFFEF4E6);
+        sg.ink(connected ? const Color(0xFF0E9F5B) : const Color(0xFFB45309));
+    final badgeBg = sg.on(
+      connected ? const Color(0xFFE7F7EE) : const Color(0xFFFEF4E6),
+      badgeColor.withValues(alpha: 0.14),
+    );
 
     return Material(
       color: sg.card,
@@ -570,12 +572,12 @@ class _LiveTrackingPill extends ConsumerWidget {
               ),
               const SizedBox(width: 8),
               if (hub.isRefreshing)
-                const SizedBox(
+                SizedBox(
                   width: 16,
                   height: 16,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: AppColors.primary,
+                    color: context.sg.brand,
                   ),
                 )
               else
@@ -612,9 +614,9 @@ class _CriticalAlertsBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const fg = Color(0xFFB42318);
+    final fg = context.sg.ink(const Color(0xFFB42318));
     return Material(
-      color: AppColors.error.withValues(alpha: 0.09),
+      color: context.sg.danger.withValues(alpha: 0.09),
       borderRadius: BorderRadius.circular(AppRadii.md),
       child: InkWell(
         onTap: onTap,
@@ -623,13 +625,13 @@ class _CriticalAlertsBanner extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           child: Row(
             children: [
-              const Icon(Icons.warning_amber_rounded,
-                  size: 18, color: AppColors.error),
+              Icon(Icons.warning_amber_rounded,
+                  size: 18, color: context.sg.danger),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   context.l10n.flCriticalAlertsNeedAttention(count),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
                     color: fg,
@@ -638,10 +640,10 @@ class _CriticalAlertsBanner extends StatelessWidget {
               ),
               Text(
                 context.l10n.flView,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w800,
-                  color: AppColors.error,
+                  color: context.sg.danger,
                 ),
               ),
             ],
@@ -665,7 +667,7 @@ class _FilterButton extends StatelessWidget {
     return Tooltip(
       message: active ? context.l10n.filter3(count) : context.l10n.filter,
       child: Material(
-        color: active ? AppColors.primary.withValues(alpha: 0.08) : sg.card,
+        color: active ? context.sg.brand.withValues(alpha: 0.08) : sg.card,
         borderRadius: BorderRadius.circular(AppRadii.md),
         child: InkWell(
           onTap: onTap,
@@ -676,7 +678,7 @@ class _FilterButton extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AppRadii.md),
               border: Border.all(
-                color: active ? AppColors.primary : sg.border,
+                color: active ? context.sg.brand : sg.border,
               ),
             ),
             child: Stack(
@@ -686,7 +688,7 @@ class _FilterButton extends StatelessWidget {
                 Icon(
                   Icons.tune_rounded,
                   size: 20,
-                  color: active ? AppColors.primary : sg.textPrimary,
+                  color: active ? context.sg.brand : sg.textPrimary,
                 ),
                 if (active)
                   Positioned(
@@ -896,7 +898,7 @@ Future<void> showCompanyFilterSheet(BuildContext context, WidgetRef ref) {
                       selected == null
                           ? Icons.check_circle_rounded
                           : Icons.circle_outlined,
-                      color: AppColors.primary,
+                      color: context.sg.brand,
                     ),
                     title: Text(context.l10n.allCompanies),
                     onTap: () async {
@@ -934,7 +936,7 @@ Future<void> showCompanyFilterSheet(BuildContext context, WidgetRef ref) {
                                 active
                                     ? Icons.check_circle_rounded
                                     : Icons.circle_outlined,
-                                color: AppColors.primary,
+                                color: context.sg.brand,
                               ),
                               title: Text(c.name),
                               subtitle: Text(

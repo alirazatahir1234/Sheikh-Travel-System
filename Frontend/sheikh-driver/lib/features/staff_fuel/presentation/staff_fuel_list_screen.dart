@@ -107,7 +107,7 @@ class _StaffFuelListScreenState extends ConsumerState<StaffFuelListScreen> {
               visible.fold<double>(0, (sum, l) => sum + l.liters);
 
           return RefreshIndicator(
-            color: AppColors.primary,
+            color: context.sg.brand,
             onRefresh: () => ref.read(staffFuelListProvider.notifier).refresh(),
             child: CustomScrollView(
               slivers: [
@@ -131,7 +131,7 @@ class _StaffFuelListScreenState extends ConsumerState<StaffFuelListScreen> {
                           Icon(
                             Icons.local_gas_station_rounded,
                             size: 18,
-                            color: AppColors.primary.withValues(alpha: 0.9),
+                            color: context.sg.brand.withValues(alpha: 0.9),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
@@ -190,14 +190,14 @@ class _StaffFuelListScreenState extends ConsumerState<StaffFuelListScreen> {
                                 height: 40,
                                 decoration: BoxDecoration(
                                   color:
-                                      AppColors.primary.withValues(alpha: 0.10),
+                                      context.sg.brand.withValues(alpha: 0.10),
                                   borderRadius:
                                       BorderRadius.circular(AppRadii.sm),
                                 ),
-                                child: const Icon(
+                                child: Icon(
                                   Icons.local_gas_station_rounded,
                                   size: 20,
-                                  color: AppColors.primary,
+                                  color: context.sg.brand,
                                 ),
                               ),
                               const SizedBox(width: 12),
@@ -249,20 +249,21 @@ class _StaffFuelListScreenState extends ConsumerState<StaffFuelListScreen> {
                                 ),
                                 decoration: BoxDecoration(
                                   color:
-                                      AppColors.primary.withValues(alpha: 0.10),
+                                      context.sg.brand.withValues(alpha: 0.10),
                                   borderRadius:
                                       BorderRadius.circular(AppRadii.pill),
                                   border: Border.all(
-                                    color: AppColors.primary
+                                    color: context.sg.brand
                                         .withValues(alpha: 0.22),
                                   ),
                                 ),
                                 child: Text(
                                   currency.format(l.totalCost),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontWeight: FontWeight.w800,
                                     fontSize: 13,
-                                    color: AppColors.primaryDark,
+                                    color:
+                                        context.sg.ink(AppColors.primaryDark),
                                   ),
                                 ),
                               ),
@@ -383,7 +384,9 @@ class _Row extends StatelessWidget {
                 fontWeight: emphasize ? FontWeight.w800 : FontWeight.w700,
                 fontSize: emphasize ? 14 : 13.5,
                 letterSpacing: -0.15,
-                color: emphasize ? AppColors.primaryDark : p.textPrimary,
+                color: emphasize
+                    ? context.sg.ink(AppColors.primaryDark)
+                    : p.textPrimary,
               ),
             ),
           ),

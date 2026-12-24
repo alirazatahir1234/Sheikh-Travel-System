@@ -387,7 +387,7 @@ class _HelpCardTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(icon, color: AppColors.primary, size: 20),
+        Icon(icon, color: context.sg.brand, size: 20),
         const SizedBox(width: 8),
         Text(
           title,
@@ -431,15 +431,15 @@ class _ActionRow extends StatelessWidget {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.10),
+                color: context.sg.brand.withValues(alpha: 0.10),
                 borderRadius: BorderRadius.circular(11),
                 border: Border.all(
-                  color: AppColors.primary.withValues(alpha: 0.22),
+                  color: context.sg.brand.withValues(alpha: 0.22),
                 ),
               ),
               child: Icon(
                 icon,
-                color: enabled ? AppColors.primary : context.sg.textMuted,
+                color: enabled ? context.sg.brand : context.sg.textMuted,
                 size: 20,
               ),
             ),

@@ -153,7 +153,7 @@ class FleetStatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = snapshot.color;
+    final color = context.sg.ink(snapshot.color);
     return Container(
       // As wide as its text, but the vehicle name beside it always keeps the
       // larger share of a narrow card.
@@ -183,7 +183,7 @@ class FleetStatusChip extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w700,
-                  color: snapshot.textColor,
+                  color: context.sg.on(snapshot.textColor, color),
                 ),
               ),
             ),
@@ -238,7 +238,7 @@ class FleetMetricTile extends StatelessWidget {
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w700,
-              color: valueColor ?? p.textPrimary,
+              color: p.ink(valueColor ?? p.textPrimary),
             ),
           ),
         ),
@@ -255,7 +255,7 @@ class FleetMetricTile extends StatelessWidget {
           ? text
           : Row(
               children: [
-                Icon(icon, size: 18, color: AppColors.primary),
+                Icon(icon, size: 18, color: context.sg.brand),
                 const SizedBox(width: 10),
                 Expanded(child: text),
               ],

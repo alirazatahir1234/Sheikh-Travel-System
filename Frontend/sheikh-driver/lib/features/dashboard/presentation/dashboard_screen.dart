@@ -92,7 +92,7 @@ class DashboardScreen extends ConsumerWidget {
               );
             }
             return RefreshIndicator(
-              color: AppColors.primary,
+              color: context.sg.brand,
               onRefresh: () async {
                 final error =
                     await ref.read(dashboardProvider.notifier).pullToRefresh();
@@ -305,11 +305,11 @@ class DashboardScreen extends ConsumerWidget {
             (
               context.l10n.tripsToday,
               '${d.assignedTripsToday}',
-              AppColors.primary
+              context.sg.brand
             ),
             (context.l10n.completed, '${d.completedToday}', AppColors.success),
             (context.l10n.remaining, '$remaining', AppColors.warning),
-            (context.l10n.inbox, '${d.unreadNotifications}', AppColors.error),
+            (context.l10n.inbox, '${d.unreadNotifications}', context.sg.danger),
           ],
           itemRoutes: const [null, null, null, '/notifications'],
           // Assigned already contains completed + remaining, and inbox is an
@@ -361,9 +361,9 @@ class DashboardScreen extends ConsumerWidget {
           title: 'Drivers',
           showDistribution: false,
           items: [
-            ('Total', '${s?.totalDrivers ?? 0}', AppColors.primary),
+            ('Total', '${s?.totalDrivers ?? 0}', context.sg.brand),
             ('On trip', '${s?.onTrip ?? 0}', AppColors.success),
-            ('Available', '${s?.available ?? 0}', AppColors.info),
+            ('Available', '${s?.available ?? 0}', context.sg.info),
             ('Off duty', '${s?.offDuty ?? 0}', AppColors.warning),
           ],
         );
@@ -373,9 +373,9 @@ class DashboardScreen extends ConsumerWidget {
           title: 'GPS exceptions',
           showDistribution: false,
           items: [
-            ('Offline', '${g?.offline ?? 0}', AppColors.error),
+            ('Offline', '${g?.offline ?? 0}', context.sg.danger),
             ('Idle', '${g?.idle ?? 0}', AppColors.warning),
-            ('SOS', '${g?.sos ?? 0}', AppColors.error),
+            ('SOS', '${g?.sos ?? 0}', context.sg.danger),
             ('Never seen', '${g?.neverSeen ?? 0}', AppColors.textMuted),
           ],
         );
@@ -386,8 +386,8 @@ class DashboardScreen extends ConsumerWidget {
           showDistribution: false,
           items: [
             ('Online', '${g?.online ?? 0}', AppColors.success),
-            ('Offline', '${g?.offline ?? 0}', AppColors.error),
-            ('Moving', '${g?.moving ?? 0}', AppColors.info),
+            ('Offline', '${g?.offline ?? 0}', context.sg.danger),
+            ('Moving', '${g?.moving ?? 0}', context.sg.info),
           ],
         );
 

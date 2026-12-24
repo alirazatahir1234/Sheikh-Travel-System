@@ -113,7 +113,7 @@ class OfflineQueueScreen extends ConsumerWidget {
           if (exhausted.isNotEmpty) ...[
             const SizedBox(height: 12),
             Card(
-              color: AppColors.error.withValues(alpha: 0.08),
+              color: context.sg.danger.withValues(alpha: 0.08),
               child: Padding(
                 padding: const EdgeInsets.all(14),
                 child: Column(
@@ -176,8 +176,9 @@ class OfflineQueueScreen extends ConsumerWidget {
               (op) {
                 final stopped = isOfflineRetryExhausted(op);
                 return Card(
-                  color:
-                      stopped ? AppColors.error.withValues(alpha: 0.05) : null,
+                  color: stopped
+                      ? context.sg.danger.withValues(alpha: 0.05)
+                      : null,
                   child: ListTile(
                     title: Text(op.label),
                     subtitle: Text(
@@ -237,7 +238,7 @@ class OfflineQueueScreen extends ConsumerWidget {
             const SizedBox(height: 8),
             ...conflicts.map(
               (op) => Card(
-                color: AppColors.error.withValues(alpha: 0.05),
+                color: context.sg.danger.withValues(alpha: 0.05),
                 child: ListTile(
                   title: Text(op.label),
                   subtitle: Text(op.lastError ?? 'Conflict'),

@@ -149,7 +149,7 @@ class _AnomalyCard extends StatelessWidget {
     final l10n = context.l10n;
     final p = context.sg;
     final color = switch (item.severity.toLowerCase()) {
-      'critical' || 'high' => AppColors.error,
+      'critical' || 'high' => context.sg.danger,
       _ => AppColors.warning,
     };
     final who = [

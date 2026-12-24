@@ -241,14 +241,14 @@ class _VehicleAvatar extends StatelessWidget {
             width: 48,
             height: 48,
             decoration: BoxDecoration(
-              color: (live ? AppColors.primary : context.sg.textMuted)
+              color: (live ? context.sg.brand : context.sg.textMuted)
                   .withValues(alpha: 0.09),
               borderRadius: BorderRadius.circular(AppRadii.md),
             ),
             child: Icon(
               fleetVehicleIcon(vehicleType),
               size: 24,
-              color: live ? AppColors.primary : context.sg.textMuted,
+              color: live ? context.sg.brand : context.sg.textMuted,
             ),
           ),
           Positioned(
@@ -333,10 +333,11 @@ class _WarningRow extends StatelessWidget {
             .replaceAll(' ago', ''),
       );
     }
-    final fg = noGps ? const Color(0xFF475569) : const Color(0xFFB42318);
+    final fg = context.sg
+        .ink(noGps ? const Color(0xFF475569) : const Color(0xFFB42318));
     final bg = noGps
         ? const Color(0xFF94A3B8).withValues(alpha: 0.14)
-        : AppColors.error.withValues(alpha: 0.09);
+        : context.sg.danger.withValues(alpha: 0.09);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -404,7 +405,7 @@ class _RoundIconButton extends StatelessWidget {
                 icon,
                 size: 17,
                 color: enabled
-                    ? AppColors.primary
+                    ? context.sg.brand
                     : context.sg.textMuted.withValues(alpha: 0.45),
               ),
             ),

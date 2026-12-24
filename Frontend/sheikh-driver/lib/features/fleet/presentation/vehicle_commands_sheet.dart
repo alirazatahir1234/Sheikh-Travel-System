@@ -22,13 +22,7 @@ Future<void> showVehicleCommandsSheet(
 ) {
   return Navigator.of(context).push(
     MaterialPageRoute<void>(
-      // This screen is designed with fixed light-surface colours. Pin the
-      // light theme so default text, dialogs and inputs stay readable on it
-      // when the app is in dark mode (previously light-on-light).
-      builder: (_) => Theme(
-        data: AppTheme.light,
-        child: VehicleCommandsScreen(vehicleId: vehicleId),
-      ),
+      builder: (_) => VehicleCommandsScreen(vehicleId: vehicleId),
     ),
   );
 }
@@ -334,7 +328,9 @@ class _VehicleCommandsScreenState extends ConsumerState<VehicleCommandsScreen> {
               child: const Text('Cancel'),
             ),
             FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+              style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.error,
+                  foregroundColor: Colors.white),
               onPressed: () => Navigator.pop(ctx, true),
               child: const Text('Send'),
             ),
@@ -600,7 +596,8 @@ class _VehicleCommandsScreenState extends ConsumerState<VehicleCommandsScreen> {
 
     if (!isSuperAdmin) {
       return Scaffold(
-        backgroundColor: const Color(0xFFF2F7F6),
+        backgroundColor:
+            context.sg.on(const Color(0xFFF2F7F6), context.sg.surface),
         appBar: AppBar(
           title: const Text('GPS Commands'),
           backgroundColor: AppColors.primary,
@@ -628,7 +625,8 @@ class _VehicleCommandsScreenState extends ConsumerState<VehicleCommandsScreen> {
     final columns = width >= 720 ? 3 : (width >= 380 ? 2 : 1);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF2F7F6),
+      backgroundColor:
+          context.sg.on(const Color(0xFFF2F7F6), context.sg.surface),
       body: Column(
         children: [
           _PremiumHeader(
@@ -646,14 +644,14 @@ class _VehicleCommandsScreenState extends ConsumerState<VehicleCommandsScreen> {
                         ),
                       )
                     : RefreshIndicator(
-                        color: AppColors.primary,
+                        color: context.sg.brand,
                         onRefresh: _load,
                         child: ListView(
                           padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
                           children: [
                             if (_sending) ...[
-                              const LinearProgressIndicator(
-                                color: AppColors.primary,
+                              LinearProgressIndicator(
+                                color: context.sg.brand,
                                 minHeight: 2,
                               ),
                               const SizedBox(height: 8),
@@ -697,13 +695,15 @@ class _VehicleCommandsScreenState extends ConsumerState<VehicleCommandsScreen> {
                             if (_recent.isNotEmpty) ...[
                               Row(
                                 children: [
-                                  const Expanded(
+                                  Expanded(
                                     child: Text(
                                       'Recent Commands',
                                       style: TextStyle(
                                         fontSize: 16,
                                         fontWeight: FontWeight.w800,
-                                        color: Color(0xFF172033),
+                                        color: context.sg.on(
+                                            const Color(0xFF172033),
+                                            context.sg.textPrimary),
                                       ),
                                     ),
                                   ),
@@ -716,8 +716,8 @@ class _VehicleCommandsScreenState extends ConsumerState<VehicleCommandsScreen> {
                                         _showAllRecent
                                             ? 'Show Less'
                                             : 'View All',
-                                        style: const TextStyle(
-                                          color: AppColors.primary,
+                                        style: TextStyle(
+                                          color: context.sg.brand,
                                           fontWeight: FontWeight.w700,
                                         ),
                                       ),
@@ -856,7 +856,7 @@ class _VehicleInfoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
+      color: context.sg.on(Colors.white, context.sg.card),
       elevation: 1.5,
       shadowColor: Colors.black26,
       borderRadius: BorderRadius.circular(18),
@@ -868,12 +868,13 @@ class _VehicleInfoCard extends StatelessWidget {
               width: 52,
               height: 52,
               decoration: BoxDecoration(
-                color: const Color(0xFFCCFBF1),
+                color: context.sg.on(const Color(0xFFCCFBF1),
+                    context.sg.brand.withValues(alpha: 0.14)),
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.local_shipping_outlined,
-                color: AppColors.primaryDark,
+                color: context.sg.ink(AppColors.primaryDark),
               ),
             ),
             const SizedBox(width: 12),
@@ -884,19 +885,21 @@ class _VehicleInfoCard extends StatelessWidget {
                   Text(
                     plate,
                     softWrap: true,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
-                      color: Color(0xFF172033),
+                      color: context.sg
+                          .on(const Color(0xFF172033), context.sg.textPrimary),
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
                     softWrap: true,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12.5,
-                      color: Color(0xFF64748B),
+                      color: context.sg.on(
+                          const Color(0xFF64748B), context.sg.textSecondary),
                     ),
                   ),
                 ],
@@ -910,8 +913,10 @@ class _VehicleInfoCard extends StatelessWidget {
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
                     color: online
-                        ? const Color(0xFFDCFCE7)
-                        : const Color(0xFFF1F5F9),
+                        ? context.sg.on(const Color(0xFFDCFCE7),
+                            context.sg.success.withValues(alpha: 0.14))
+                        : context.sg
+                            .on(const Color(0xFFF1F5F9), context.sg.chipBg),
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Row(
@@ -921,8 +926,10 @@ class _VehicleInfoCard extends StatelessWidget {
                         Icons.circle,
                         size: 8,
                         color: online
-                            ? const Color(0xFF16A34A)
-                            : const Color(0xFF94A3B8),
+                            ? context.sg
+                                .on(const Color(0xFF16A34A), context.sg.success)
+                            : context.sg.on(
+                                const Color(0xFF94A3B8), context.sg.textMuted),
                       ),
                       const SizedBox(width: 4),
                       Text(
@@ -931,8 +938,10 @@ class _VehicleInfoCard extends StatelessWidget {
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
                           color: online
-                              ? const Color(0xFF16A34A)
-                              : const Color(0xFF64748B),
+                              ? context.sg.on(
+                                  const Color(0xFF16A34A), context.sg.success)
+                              : context.sg.on(const Color(0xFF64748B),
+                                  context.sg.textSecondary),
                         ),
                       ),
                     ],
@@ -944,8 +953,10 @@ class _VehicleInfoCard extends StatelessWidget {
                     Icons.signal_cellular_alt,
                     size: 18,
                     color: online
-                        ? const Color(0xFF16A34A)
-                        : const Color(0xFF94A3B8),
+                        ? context.sg
+                            .on(const Color(0xFF16A34A), context.sg.success)
+                        : context.sg
+                            .on(const Color(0xFF94A3B8), context.sg.textMuted),
                   ),
                 ],
               ],
@@ -983,7 +994,9 @@ class _CategoryChips extends StatelessWidget {
           final (cat, label, icon) = items[i];
           final active = selected == cat;
           return Material(
-            color: active ? AppColors.primary : Colors.white,
+            color: active
+                ? AppColors.primary
+                : context.sg.on(Colors.white, context.sg.card),
             borderRadius: BorderRadius.circular(999),
             child: InkWell(
               onTap: () => onSelect(cat),
@@ -994,7 +1007,10 @@ class _CategoryChips extends StatelessWidget {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(999),
                   border: Border.all(
-                    color: active ? AppColors.primary : const Color(0xFFE2E8F0),
+                    color: active
+                        ? AppColors.primary
+                        : context.sg
+                            .on(const Color(0xFFE2E8F0), context.sg.border),
                   ),
                 ),
                 child: Row(
@@ -1002,7 +1018,7 @@ class _CategoryChips extends StatelessWidget {
                     Icon(
                       icon,
                       size: 16,
-                      color: active ? Colors.white : AppColors.primary,
+                      color: active ? Colors.white : context.sg.brand,
                     ),
                     const SizedBox(width: 6),
                     Text(
@@ -1010,7 +1026,10 @@ class _CategoryChips extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
-                        color: active ? Colors.white : const Color(0xFF334155),
+                        color: active
+                            ? Colors.white
+                            : context.sg.on(const Color(0xFF334155),
+                                context.sg.textPrimary),
                       ),
                     ),
                   ],
@@ -1036,17 +1055,17 @@ class _SectionLabel extends StatelessWidget {
           width: 3,
           height: 16,
           decoration: BoxDecoration(
-            color: AppColors.primary,
+            color: context.sg.brand,
             borderRadius: BorderRadius.circular(2),
           ),
         ),
         const SizedBox(width: 8),
         Text(
           title,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w800,
-            color: AppColors.primaryDark,
+            color: context.sg.ink(AppColors.primaryDark),
           ),
         ),
       ],
@@ -1111,9 +1130,10 @@ class _CommandCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.sg.on(Colors.white, context.sg.card),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: context.sg.on(const Color(0xFFE2E8F0), context.sg.border)),
         boxShadow: const [
           BoxShadow(
             color: Color(0x0F0F172A),
@@ -1131,10 +1151,12 @@ class _CommandCard extends StatelessWidget {
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: meta.iconBg,
+                  color: context.sg.on(meta.iconBg,
+                      context.sg.ink(meta.iconColor).withValues(alpha: 0.14)),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(meta.icon, size: 20, color: meta.iconColor),
+                child: Icon(meta.icon,
+                    size: 20, color: context.sg.ink(meta.iconColor)),
               ),
               const Spacer(),
             ],
@@ -1143,10 +1165,11 @@ class _CommandCard extends StatelessWidget {
           Text(
             meta.title,
             softWrap: true,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w800,
-              color: Color(0xFF172033),
+              color: context.sg
+                  .on(const Color(0xFF172033), context.sg.textPrimary),
             ),
           ),
           const SizedBox(height: 4),
@@ -1155,15 +1178,17 @@ class _CommandCard extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
               decoration: BoxDecoration(
-                color: const Color(0xFFF1F5F9),
+                color:
+                    context.sg.on(const Color(0xFFF1F5F9), context.sg.chipBg),
                 borderRadius: BorderRadius.circular(6),
               ),
               child: Text(
                 meta.type,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF64748B),
+                  color: context.sg
+                      .on(const Color(0xFF64748B), context.sg.textSecondary),
                   fontFamily: 'monospace',
                 ),
               ),
@@ -1175,10 +1200,11 @@ class _CommandCard extends StatelessWidget {
             softWrap: true,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11.5,
               height: 1.35,
-              color: Color(0xFF64748B),
+              color: context.sg
+                  .on(const Color(0xFF64748B), context.sg.textSecondary),
             ),
           ),
           const SizedBox(height: 12),
@@ -1189,7 +1215,8 @@ class _CommandCard extends StatelessWidget {
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
-                disabledBackgroundColor: const Color(0xFFCBD5E1),
+                disabledBackgroundColor:
+                    context.sg.on(const Color(0xFFCBD5E1), context.sg.border),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
                 ),
@@ -1305,9 +1332,10 @@ class _RecentCommandTile extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.sg.on(Colors.white, context.sg.card),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: context.sg.on(const Color(0xFFE2E8F0), context.sg.border)),
       ),
       child: Column(
         children: [
@@ -1322,13 +1350,14 @@ class _RecentCommandTile extends StatelessWidget {
                     width: 36,
                     height: 36,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFCCFBF1),
+                      color: context.sg.on(const Color(0xFFCCFBF1),
+                          context.sg.brand.withValues(alpha: 0.14)),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Icon(
                       _cmdIcon(item.commandType),
                       size: 18,
-                      color: AppColors.primaryDark,
+                      color: context.sg.ink(AppColors.primaryDark),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -1339,18 +1368,20 @@ class _RecentCommandTile extends StatelessWidget {
                         Text(
                           item.commandType,
                           softWrap: true,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w800,
-                            color: Color(0xFF172033),
+                            color: context.sg.on(const Color(0xFF172033),
+                                context.sg.textPrimary),
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           _formatWhen(item.requestedAt),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11.5,
-                            color: Color(0xFF64748B),
+                            color: context.sg.on(const Color(0xFF64748B),
+                                context.sg.textSecondary),
                           ),
                         ),
                       ],
@@ -1360,13 +1391,15 @@ class _RecentCommandTile extends StatelessWidget {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
-                      color: _badgeBg,
+                      color: context.sg.on(_badgeBg,
+                          context.sg.ink(_badgeFg).withValues(alpha: 0.14)),
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(_badgeIcon, size: 12, color: _badgeFg),
+                        Icon(_badgeIcon,
+                            size: 12, color: context.sg.ink(_badgeFg)),
                         const SizedBox(width: 4),
                         ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 110),
@@ -1377,7 +1410,7 @@ class _RecentCommandTile extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
-                              color: _badgeFg,
+                              color: context.sg.ink(_badgeFg),
                             ),
                           ),
                         ),
@@ -1386,7 +1419,7 @@ class _RecentCommandTile extends StatelessWidget {
                   ),
                   Icon(
                     expanded ? Icons.expand_less : Icons.expand_more,
-                    color: Colors.black45,
+                    color: context.sg.on(Colors.black45, context.sg.textMuted),
                   ),
                 ],
               ),
@@ -1439,9 +1472,9 @@ class _CommandResponsePanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (loading) {
-      return const Padding(
+      return Padding(
         padding: EdgeInsets.symmetric(vertical: 8),
-        child: LinearProgressIndicator(color: AppColors.primary),
+        child: LinearProgressIndicator(color: context.sg.brand),
       );
     }
     if (error != null) {
@@ -1452,9 +1485,11 @@ class _CommandResponsePanel extends StatelessWidget {
     }
     final d = detail;
     if (d == null) {
-      return const Text(
+      return Text(
         'No detail available.',
-        style: TextStyle(color: Color(0xFF64748B)),
+        style: TextStyle(
+            color: context.sg
+                .on(const Color(0xFF64748B), context.sg.textSecondary)),
       );
     }
 

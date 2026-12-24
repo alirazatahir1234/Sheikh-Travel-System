@@ -18,7 +18,8 @@ class GpsCommandsHubScreen extends ConsumerWidget {
     final session = ref.watch(fleetSessionProvider);
     if (session == null || !session.canUseGpsCommands) {
       return Scaffold(
-        backgroundColor: const Color(0xFFF2F7F6),
+        backgroundColor:
+            context.sg.on(const Color(0xFFF2F7F6), context.sg.surface),
         appBar: AppBar(
           title: Text(context.l10n.gpsCommands2),
           backgroundColor: AppColors.primary,
@@ -40,7 +41,8 @@ class GpsCommandsHubScreen extends ConsumerWidget {
     final top = MediaQuery.paddingOf(context).top;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF2F7F6),
+      backgroundColor:
+          context.sg.on(const Color(0xFFF2F7F6), context.sg.surface),
       body: Column(
         children: [
           Container(
@@ -127,7 +129,7 @@ class _VehiclePickCard extends StatelessWidget {
     ].join(' • ');
 
     return Material(
-      color: Colors.white,
+      color: context.sg.on(Colors.white, context.sg.card),
       borderRadius: BorderRadius.circular(16),
       elevation: 1,
       shadowColor: Colors.black12,
@@ -142,12 +144,13 @@ class _VehiclePickCard extends StatelessWidget {
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFCCFBF1),
+                  color: context.sg.on(const Color(0xFFCCFBF1),
+                      context.sg.brand.withValues(alpha: 0.14)),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.local_shipping_outlined,
-                  color: AppColors.primaryDark,
+                  color: context.sg.ink(AppColors.primaryDark),
                 ),
               ),
               const SizedBox(width: 12),
@@ -159,10 +162,11 @@ class _VehiclePickCard extends StatelessWidget {
                       child: Text(
                         plate,
                         softWrap: true,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontWeight: FontWeight.w800,
                           fontSize: 15,
-                          color: Color(0xFF172033),
+                          color: context.sg.on(
+                              const Color(0xFF172033), context.sg.textPrimary),
                         ),
                       ),
                     ),
@@ -171,9 +175,10 @@ class _VehiclePickCard extends StatelessWidget {
                       Text(
                         sub,
                         softWrap: true,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: Color(0xFF64748B),
+                          color: context.sg.on(const Color(0xFF64748B),
+                              context.sg.textSecondary),
                         ),
                       ),
                     ],
@@ -185,8 +190,10 @@ class _VehiclePickCard extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
                   color: online
-                      ? const Color(0xFFDCFCE7)
-                      : const Color(0xFFF1F5F9),
+                      ? context.sg.on(const Color(0xFFDCFCE7),
+                          context.sg.success.withValues(alpha: 0.14))
+                      : context.sg
+                          .on(const Color(0xFFF1F5F9), context.sg.chipBg),
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
@@ -195,13 +202,17 @@ class _VehiclePickCard extends StatelessWidget {
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                     color: online
-                        ? const Color(0xFF16A34A)
-                        : const Color(0xFF64748B),
+                        ? context.sg
+                            .on(const Color(0xFF16A34A), context.sg.success)
+                        : context.sg.on(
+                            const Color(0xFF64748B), context.sg.textSecondary),
                   ),
                 ),
               ),
               const SizedBox(width: 4),
-              const Icon(Icons.chevron_right, color: Color(0xFF94A3B8)),
+              Icon(Icons.chevron_right,
+                  color: context.sg
+                      .on(const Color(0xFF94A3B8), context.sg.textMuted)),
             ],
           ),
         ),

@@ -136,7 +136,7 @@ class _ClientLinkSheetState extends ConsumerState<ClientLinkSheet> {
             Text(l10n.clientLinkHint, style: TextStyle(color: p.textSecondary)),
             const SizedBox(height: 16),
             if (_error != null) ...[
-              Text(_error!, style: const TextStyle(color: AppColors.error)),
+              Text(_error!, style: TextStyle(color: context.sg.danger)),
               const SizedBox(height: 8),
               if (link == null)
                 TextButton(
@@ -199,7 +199,7 @@ class _ClientLinkSheetState extends ConsumerState<ClientLinkSheet> {
                     TextButton(
                       onPressed: _busy ? null : () => _stop(link),
                       style: TextButton.styleFrom(
-                          foregroundColor: AppColors.error),
+                          foregroundColor: context.sg.danger),
                       child: Text(l10n.clientLinkStop),
                     ),
                   ],

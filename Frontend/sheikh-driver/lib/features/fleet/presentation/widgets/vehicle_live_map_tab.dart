@@ -1306,7 +1306,7 @@ class _LiveMapFullscreenPageState
                         _follow
                             ? Icons.location_disabled
                             : Icons.directions_run,
-                        color: _follow ? AppColors.primary : null,
+                        color: _follow ? context.sg.brand : null,
                       ),
                     ),
                     IconButton(

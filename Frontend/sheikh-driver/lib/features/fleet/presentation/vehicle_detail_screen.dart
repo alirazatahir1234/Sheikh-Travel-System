@@ -565,20 +565,19 @@ class _DriverCard extends StatelessWidget {
             height: 46,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.10),
+              color: context.sg.brand.withValues(alpha: 0.10),
               shape: BoxShape.circle,
             ),
             child: hasDriver
                 ? Text(
                     name.substring(0, 1).toUpperCase(),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.primary,
+                      color: context.sg.brand,
                     ),
                   )
-                : const Icon(Icons.person_outline_rounded,
-                    color: AppColors.primary),
+                : Icon(Icons.person_outline_rounded, color: context.sg.brand),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -640,7 +639,7 @@ class _CommsIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = enabled ? AppColors.primary : context.sg.textMuted;
+    final color = enabled ? context.sg.brand : context.sg.textMuted;
     return Semantics(
       button: true,
       enabled: enabled,
@@ -746,11 +745,11 @@ class _LocationCard extends StatelessWidget {
             height: 40,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.10),
+              color: context.sg.brand.withValues(alpha: 0.10),
               borderRadius: BorderRadius.circular(11),
             ),
-            child: const Icon(Icons.location_on_rounded,
-                size: 20, color: AppColors.primary),
+            child: Icon(Icons.location_on_rounded,
+                size: 20, color: context.sg.brand),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -1085,10 +1084,10 @@ class _Kpi extends StatelessWidget {
       children: [
         Text(
           value,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w800,
-            color: AppColors.primary,
+            color: context.sg.brand,
           ),
         ),
         Text(

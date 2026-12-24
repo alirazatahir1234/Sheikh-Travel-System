@@ -458,7 +458,7 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
                             final active = s.id == _sessionId;
                             return Material(
                               color: active
-                                  ? AppColors.primary.withValues(alpha: 0.08)
+                                  ? context.sg.brand.withValues(alpha: 0.08)
                                   : ctx.sg.card,
                               borderRadius: BorderRadius.circular(AppRadii.md),
                               child: ListTile(

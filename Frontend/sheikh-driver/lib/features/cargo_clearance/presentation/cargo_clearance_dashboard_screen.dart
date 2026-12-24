@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../data/cargo_clearance_repository.dart';
 import '../models/cargo_clearance_models.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/constants/app_theme.dart';
 
 class CargoClearanceDashboardScreen extends ConsumerStatefulWidget {
   const CargoClearanceDashboardScreen({super.key});
@@ -135,7 +136,8 @@ class _CargoClearanceDashboardScreenState
           children: [
             if (pendingOffline > 0)
               Card(
-                color: Colors.amber.shade50,
+                color: context.sg.on(Colors.amber.shade50,
+                    context.sg.warning.withValues(alpha: 0.14)),
                 child: ListTile(
                   leading: const Icon(Icons.cloud_off, color: Colors.orange),
                   title: Text(context.l10n.cargoPendingOffline(pendingOffline)),
@@ -148,7 +150,8 @@ class _CargoClearanceDashboardScreenState
               ),
             if (needsAttention > 0)
               Card(
-                color: Colors.red.shade50,
+                color: context.sg.on(Colors.red.shade50,
+                    context.sg.danger.withValues(alpha: 0.14)),
                 child: ListTile(
                   leading: const Icon(Icons.sync_problem, color: Colors.red),
                   title: Text(context.l10n.cargoNeedsAttention(needsAttention)),
@@ -160,7 +163,8 @@ class _CargoClearanceDashboardScreenState
               ),
             if (queueSummary.hasError || queueError != null)
               Card(
-                color: Colors.red.shade50,
+                color: context.sg.on(Colors.red.shade50,
+                    context.sg.danger.withValues(alpha: 0.14)),
                 child: ListTile(
                   leading: const Icon(Icons.error_outline, color: Colors.red),
                   title: Text(context.l10n.cargoQueueFailed),

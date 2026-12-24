@@ -250,7 +250,7 @@ class _VehicleLiveMapSheetState extends ConsumerState<VehicleLiveMapSheet> {
                                 width: 40,
                                 height: 4,
                                 decoration: BoxDecoration(
-                                  color: AppColors.primary.withValues(
+                                  color: context.sg.brand.withValues(
                                     alpha: 0.35,
                                   ),
                                   borderRadius: BorderRadius.circular(4),
@@ -618,7 +618,7 @@ class _VehicleLiveMapSheetState extends ConsumerState<VehicleLiveMapSheet> {
                                       style: TextButton.styleFrom(
                                         padding: EdgeInsets.zero,
                                         visualDensity: VisualDensity.compact,
-                                        foregroundColor: AppColors.primary,
+                                        foregroundColor: context.sg.brand,
                                       ),
                                     ),
                                   ],

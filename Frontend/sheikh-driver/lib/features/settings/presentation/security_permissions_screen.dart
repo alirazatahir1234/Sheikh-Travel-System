@@ -129,7 +129,8 @@ class SecurityPermissionsScreen extends ConsumerWidget {
                 side: BorderSide(color: p.border),
               ),
               tileColor: p.card,
-              leading: const Icon(Icons.security, color: AppColors.navy),
+              leading:
+                  Icon(Icons.security, color: context.sg.ink(AppColors.navy)),
               title: Text(l10n.securityDiagnostics),
               subtitle: Text(l10n.securityDiagnosticsSubtitle),
               trailing: const Icon(Icons.chevron_right),

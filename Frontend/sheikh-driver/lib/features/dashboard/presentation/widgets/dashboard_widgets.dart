@@ -122,7 +122,7 @@ class OpsHeaderCard extends ConsumerWidget {
             child: CustomPaint(
               size: const Size(180, 120),
               painter: _HeaderWavePainter(
-                color: AppColors.primary.withValues(alpha: 0.14),
+                color: context.sg.brand.withValues(alpha: 0.14),
                 accent: AppColors.cyan.withValues(alpha: 0.18),
               ),
             ),
@@ -190,17 +190,18 @@ class OpsHeaderCard extends ConsumerWidget {
                                     vertical: 2,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: AppColors.primary
+                                    color: context.sg.brand
                                         .withValues(alpha: 0.10),
                                     borderRadius: BorderRadius.circular(6),
                                   ),
-                                  child: const Text(
+                                  child: Text(
                                     'FLEET',
                                     style: TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w700,
                                       letterSpacing: 0.4,
-                                      color: AppColors.primaryDark,
+                                      color:
+                                          context.sg.ink(AppColors.primaryDark),
                                     ),
                                   ),
                                 ),
@@ -250,10 +251,10 @@ class OpsHeaderCard extends ConsumerWidget {
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      const Icon(
+                                      Icon(
                                         Icons.apartment_rounded,
                                         size: 14,
-                                        color: AppColors.primary,
+                                        color: context.sg.brand,
                                       ),
                                       const SizedBox(width: 4),
                                       Flexible(
@@ -364,10 +365,10 @@ class OpsHeaderCard extends ConsumerWidget {
                       const SizedBox(width: 4),
                       Text(
                         syncLabel,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.primaryDark,
+                          color: context.sg.ink(AppColors.primaryDark),
                         ),
                       ),
                     ],
@@ -493,8 +494,7 @@ class PlatformBannerCard extends StatelessWidget {
     return SgCard(
       child: Row(
         children: [
-          const Icon(Icons.admin_panel_settings_outlined,
-              color: AppColors.primary),
+          Icon(Icons.admin_panel_settings_outlined, color: context.sg.brand),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -546,7 +546,7 @@ class _PrimaryKpiTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.sg;
-    final color = _colorKey(cell.colorKey);
+    final color = context.sg.ink(_colorKey(cell.colorKey));
     // One spoken node ("Online, 12") that keeps the tap action.
     return MergeSemantics(
       child: SgCard(
@@ -642,7 +642,7 @@ class FleetActivityDistributionCard extends StatelessWidget {
       _DistItem(
         context.l10n.moving,
         safeMoving,
-        AppColors.primary,
+        context.sg.brand,
         '/fleet?status=moving',
       ),
       _DistItem(
@@ -654,7 +654,7 @@ class FleetActivityDistributionCard extends StatelessWidget {
       _DistItem(
         context.l10n.offline,
         safeOffline,
-        AppColors.error,
+        context.sg.danger,
         '/fleet?status=offline',
       ),
       _DistItem(
@@ -691,15 +691,15 @@ class FleetActivityDistributionCard extends StatelessWidget {
                 children: [
                   Text(
                     context.l10n.viewReport,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.primary,
+                      color: context.sg.brand,
                     ),
                   ),
                   const SizedBox(width: 2),
-                  const Icon(Icons.chevron_right_rounded,
-                      size: 16, color: AppColors.primary),
+                  Icon(Icons.chevron_right_rounded,
+                      size: 16, color: context.sg.brand),
                 ],
               ),
             ),
@@ -733,7 +733,7 @@ class FleetActivityDistributionCard extends StatelessWidget {
                       ),
                       decoration: BoxDecoration(
                         color:
-                            (activeCount > 0 ? AppColors.primary : p.textMuted)
+                            (activeCount > 0 ? context.sg.brand : p.textMuted)
                                 .withValues(alpha: 0.10),
                         borderRadius: BorderRadius.circular(999),
                       ),
@@ -743,7 +743,7 @@ class FleetActivityDistributionCard extends StatelessWidget {
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
                           color: activeCount > 0
-                              ? AppColors.primary
+                              ? context.sg.brand
                               : p.textSecondary,
                         ),
                       ),
@@ -892,7 +892,7 @@ class FleetHealthCard extends StatelessWidget {
                                       ? AppColors.success
                                       : pct >= 50
                                           ? AppColors.warning
-                                          : AppColors.error,
+                                          : context.sg.danger,
                                 ),
                               ),
                               Column(
@@ -915,7 +915,7 @@ class FleetHealthCard extends StatelessWidget {
                                           ? AppColors.success
                                           : pct >= 50
                                               ? AppColors.warning
-                                              : AppColors.error,
+                                              : context.sg.danger,
                                     ),
                                   ),
                                 ],
@@ -929,7 +929,7 @@ class FleetHealthCard extends StatelessWidget {
                             children: [
                               _HealthStatRow(
                                 icon: Icons.local_shipping_outlined,
-                                color: AppColors.primary,
+                                color: context.sg.brand,
                                 label: context.l10n.totalVehicles,
                                 value: '$total',
                               ),
@@ -941,7 +941,7 @@ class FleetHealthCard extends StatelessWidget {
                               ),
                               _HealthStatRow(
                                 icon: Icons.signal_wifi_off_outlined,
-                                color: AppColors.error,
+                                color: context.sg.danger,
                                 label: context.l10n.offline,
                                 value: '$offline',
                               ),
@@ -963,7 +963,7 @@ class FleetHealthCard extends StatelessWidget {
                         width: double.infinity,
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: AppColors.primary.withValues(alpha: 0.06),
+                          color: context.sg.brand.withValues(alpha: 0.06),
                           borderRadius: BorderRadius.circular(AppRadii.md),
                         ),
                         child: Text(
@@ -1252,15 +1252,15 @@ class _LiveMapPreviewCardState extends State<LiveMapPreviewCard> {
                 children: [
                   Text(
                     context.l10n.openMap,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.primary,
+                      color: context.sg.brand,
                     ),
                   ),
                   const SizedBox(width: 2),
-                  const Icon(Icons.chevron_right_rounded,
-                      size: 16, color: AppColors.primary),
+                  Icon(Icons.chevron_right_rounded,
+                      size: 16, color: context.sg.brand),
                 ],
               ),
             ),
@@ -1312,7 +1312,9 @@ class _LiveMapPreviewCardState extends State<LiveMapPreviewCard> {
                         vertical: 6,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.95),
+                        color: context.sg
+                            .on(Colors.white, context.sg.card)
+                            .withValues(alpha: 0.95),
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(
                           color: p.border.withValues(alpha: 0.85),
@@ -1333,7 +1335,7 @@ class _LiveMapPreviewCardState extends State<LiveMapPreviewCard> {
                             height: 7,
                             decoration: BoxDecoration(
                               color: moving > 0
-                                  ? AppColors.primary
+                                  ? context.sg.brand
                                   : AppColors.warning,
                               shape: BoxShape.circle,
                             ),
@@ -1402,11 +1404,11 @@ class AiCopilotSummaryCard extends StatelessWidget {
             width: 38,
             height: 38,
             decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.10),
+              color: context.sg.brand.withValues(alpha: 0.10),
               borderRadius: BorderRadius.circular(10),
             ),
-            child: const Icon(Icons.auto_awesome_rounded,
-                size: 20, color: AppColors.primary),
+            child: Icon(Icons.auto_awesome_rounded,
+                size: 20, color: context.sg.brand),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -1442,7 +1444,7 @@ class AiCopilotSummaryCard extends StatelessWidget {
                 }
               },
               style: TextButton.styleFrom(
-                foregroundColor: AppColors.primary,
+                foregroundColor: context.sg.brand,
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               ),
@@ -1508,15 +1510,15 @@ class CriticalAlertsCard extends StatelessWidget {
                     badge > 0
                         ? context.l10n.viewAll2(badge)
                         : context.l10n.viewAll3,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.primary,
+                      color: context.sg.brand,
                     ),
                   ),
                   const SizedBox(width: 2),
-                  const Icon(Icons.chevron_right_rounded,
-                      size: 16, color: AppColors.primary),
+                  Icon(Icons.chevron_right_rounded,
+                      size: 16, color: context.sg.brand),
                 ],
               ),
             ),
@@ -1602,7 +1604,7 @@ class _AlertRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.sg;
     final event = alert.event;
-    final color = _severityColor(event.severity);
+    final color = context.sg.ink(_severityColor(event.severity));
     final vehicleName = (event.vehicleName?.isNotEmpty == true)
         ? event.vehicleName!
         : 'VH-${event.vehicleId}';
@@ -1956,15 +1958,15 @@ class RecentActivitiesCard extends StatelessWidget {
                     badge > 0
                         ? context.l10n.viewAll2(badge)
                         : context.l10n.viewAll3,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.primary,
+                      color: context.sg.brand,
                     ),
                   ),
                   const SizedBox(width: 2),
-                  const Icon(Icons.chevron_right_rounded,
-                      size: 16, color: AppColors.primary),
+                  Icon(Icons.chevron_right_rounded,
+                      size: 16, color: context.sg.brand),
                 ],
               ),
             ),
@@ -1994,14 +1996,16 @@ class RecentActivitiesCard extends StatelessWidget {
                                 width: 36,
                                 height: 36,
                                 decoration: BoxDecoration(
-                                  color: _color(grouped[i].item.kind)
+                                  color: context.sg
+                                      .ink(_color(grouped[i].item.kind))
                                       .withValues(alpha: 0.12),
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                                 child: Icon(
                                   _icon(grouped[i].item.kind),
                                   size: 18,
-                                  color: _color(grouped[i].item.kind),
+                                  color: context.sg
+                                      .ink(_color(grouped[i].item.kind)),
                                 ),
                               ),
                               const SizedBox(width: 10),
@@ -2172,15 +2176,15 @@ class KpiStrip extends StatelessWidget {
                     children: [
                       Text(
                         viewAllLabel!,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.primary,
+                          color: context.sg.brand,
                         ),
                       ),
                       const SizedBox(width: 2),
-                      const Icon(Icons.chevron_right_rounded,
-                          size: 16, color: AppColors.primary),
+                      Icon(Icons.chevron_right_rounded,
+                          size: 16, color: context.sg.brand),
                     ],
                   ),
                 ),
@@ -2213,7 +2217,9 @@ class KpiStrip extends StatelessWidget {
                                   width: 8,
                                   height: 8,
                                   decoration: BoxDecoration(
-                                    color: items[i].$3.withValues(alpha: 0.85),
+                                    color: context.sg
+                                        .ink(items[i].$3)
+                                        .withValues(alpha: 0.85),
                                     shape: BoxShape.circle,
                                   ),
                                 ),
@@ -2224,7 +2230,7 @@ class KpiStrip extends StatelessWidget {
                                     fontSize: 22,
                                     fontWeight: FontWeight.w800,
                                     letterSpacing: -0.3,
-                                    color: items[i].$3,
+                                    color: context.sg.ink(items[i].$3),
                                   ),
                                 ),
                               ],
@@ -2275,7 +2281,8 @@ class KpiStrip extends StatelessWidget {
                             flex: n,
                             child: Container(
                               height: 4,
-                              color: it.$3.withValues(alpha: 0.7),
+                              color:
+                                  context.sg.ink(it.$3).withValues(alpha: 0.7),
                             ),
                           );
                         }),
@@ -2297,7 +2304,9 @@ class KpiStrip extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
-                              color: items[i].$3.withValues(alpha: 0.8),
+                              color: context.sg
+                                  .ink(items[i].$3)
+                                  .withValues(alpha: 0.8),
                             ),
                           );
                         }),
@@ -2470,13 +2479,17 @@ class MaintenanceKpisCard extends StatelessWidget {
             '${m?.dueForService ?? 0}',
             AppColors.warning
           ),
-          (context.l10n.overdue, '${m?.overdueServices ?? 0}', AppColors.error),
+          (
+            context.l10n.overdue,
+            '${m?.overdueServices ?? 0}',
+            context.sg.danger
+          ),
           (
             context.l10n.inProgress,
             '${m?.underMaintenance ?? 0}',
-            AppColors.info
+            context.sg.info
           ),
-          (context.l10n.wos, '${m?.activeWorkOrders ?? 0}', AppColors.primary),
+          (context.l10n.wos, '${m?.activeWorkOrders ?? 0}', context.sg.brand),
         ]),
       ],
     );
@@ -2505,7 +2518,7 @@ class MoneySummaryCard extends StatelessWidget {
       onTap: () => context.push(route),
       child: Row(
         children: [
-          Icon(icon, color: AppColors.primary),
+          Icon(icon, color: context.sg.brand),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -2674,10 +2687,10 @@ class LiveTripsPreviewCard extends StatelessWidget {
                       t.routeName == null
                           ? t.status
                           : '${t.status} · ${t.routeName}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.primary,
+                        color: context.sg.brand,
                       ),
                     ),
                   ],
@@ -2760,7 +2773,7 @@ class ComplianceDocsCard extends StatelessWidget {
         SgSectionTitle(context.l10n.documentsLicenses),
         const SizedBox(height: 8),
         KpiStrip(items: [
-          (context.l10n.expiredDocs, '${c?.expired ?? 0}', AppColors.error),
+          (context.l10n.expiredDocs, '${c?.expired ?? 0}', context.sg.danger),
           (context.l10n.due7d, '${c?.expiring7Days ?? 0}', AppColors.warning),
           (
             context.l10n.licSoon,
@@ -2770,7 +2783,7 @@ class ComplianceDocsCard extends StatelessWidget {
           (
             context.l10n.licExpired,
             '${s?.licensesExpired ?? 0}',
-            AppColors.error
+            context.sg.danger
           ),
         ]),
       ],
@@ -2813,7 +2826,7 @@ class QuickActionsGrid extends StatelessWidget {
               TextButton(
                 onPressed: () => context.push(viewAllRoute!),
                 style: TextButton.styleFrom(
-                  foregroundColor: AppColors.primary,
+                  foregroundColor: context.sg.brand,
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
                 ),
@@ -2839,7 +2852,7 @@ class QuickActionsGrid extends StatelessWidget {
             separatorBuilder: (_, __) => const SizedBox(width: 12),
             itemBuilder: (context, i) {
               final a = actions[i];
-              final color = _colorKey(a.colorKey);
+              final color = context.sg.ink(_colorKey(a.colorKey));
               final sub = _subtitle(a.iconName);
               return InkWell(
                 onTap: () => context.push(a.route),

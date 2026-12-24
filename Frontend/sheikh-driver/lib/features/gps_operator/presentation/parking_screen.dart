@@ -99,7 +99,7 @@ class _ParkingScreenState extends ConsumerState<ParkingScreen> {
                   Icon(
                     Icons.info_outline_rounded,
                     size: 20,
-                    color: AppColors.primary.withValues(alpha: 0.9),
+                    color: context.sg.brand.withValues(alpha: 0.9),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -196,7 +196,7 @@ class _SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(icon, size: 20, color: AppColors.primary),
+        Icon(icon, size: 20, color: context.sg.brand),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
@@ -211,7 +211,7 @@ class _SectionHeader extends StatelessWidget {
         if (count != null)
           StatusBadge(
             '$count',
-            color: AppColors.primary,
+            color: context.sg.brand,
             radius: AppRadii.md,
           ),
       ],
@@ -231,7 +231,8 @@ class _ParkingZoneCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = _parseColor(zone.color) ?? const Color(0xFF0E4B52);
+    final accent =
+        context.sg.ink(_parseColor(zone.color) ?? const Color(0xFF0E4B52));
     final inside = _vehiclesInsideZone(zone, vehicles);
     final shape = zone.isCircle
         ? 'Circle · ${zone.radiusMeters.toStringAsFixed(0)} m'
@@ -381,7 +382,8 @@ class _ParkedVehicleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final badgeColor = fleetStatusColor(FleetTrackStatus.parked);
+    final badgeColor =
+        context.sg.ink(fleetStatusColor(FleetTrackStatus.parked));
     final charge = vehicle.batteryLevel == null
         ? 'Not available'
         : '${vehicle.batteryLevel!.toStringAsFixed(0)}%';
@@ -491,14 +493,14 @@ class _ParkedVehicleCard extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 8),
-          const Align(
+          Align(
             alignment: AlignmentDirectional.centerEnd,
             child: Text(
               'View →',
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: AppColors.primary,
+                color: context.sg.brand,
               ),
             ),
           ),

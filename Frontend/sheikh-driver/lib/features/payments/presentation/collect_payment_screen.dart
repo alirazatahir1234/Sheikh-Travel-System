@@ -229,7 +229,9 @@ class _CollectPaymentScreenState extends ConsumerState<CollectPaymentScreen> {
             fontWeight: FontWeight.w800,
             fontSize: emphasize ? 16 : 14,
             letterSpacing: -0.2,
-            color: emphasize ? AppColors.primaryDark : p.textPrimary,
+            color: emphasize
+                ? context.sg.ink(AppColors.primaryDark)
+                : p.textPrimary,
           ),
         ),
       ],

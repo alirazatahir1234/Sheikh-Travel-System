@@ -554,7 +554,7 @@ class _GuardianAiScreenState extends ConsumerState<GuardianAiScreen> {
                       child: Text(
                         _error!,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(color: AppColors.error),
+                        style: TextStyle(color: context.sg.danger),
                       ),
                     )
                   else ...[
@@ -632,11 +632,11 @@ class _SummaryRow extends StatelessWidget {
   Widget build(BuildContext context) {
     String n(String key) => '${(overview?[key] as num?)?.toInt() ?? 0}';
     final tiles = [
-      ('Armed', n('armedVehicles'), AppColors.primary),
+      ('Armed', n('armedVehicles'), context.sg.brand),
       (
         'Alerts',
         '$activeAlerts',
-        activeAlerts > 0 ? AppColors.error : AppColors.success
+        activeAlerts > 0 ? context.sg.danger : AppColors.success
       ),
       ('Offline', n('offlineDevices'), AppColors.warning),
     ];
@@ -690,10 +690,10 @@ class _AlertCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final level = (alert['riskLevel'] ?? '').toString();
     final color = level == 'Critical'
-        ? AppColors.error
+        ? context.sg.danger
         : level == 'High'
             ? AppColors.warning
-            : AppColors.info;
+            : context.sg.info;
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       shape: highlighted
@@ -769,7 +769,7 @@ class _VehicleCard extends StatelessWidget {
     final (label, color) = !isOnline
         ? ('Offline — not monitored', context.sg.textMuted)
         : status == 'Critical'
-            ? ('Critical', AppColors.error)
+            ? ('Critical', context.sg.danger)
             : status == 'Warning'
                 ? ('Warning', AppColors.warning)
                 : ('Protected', AppColors.success);

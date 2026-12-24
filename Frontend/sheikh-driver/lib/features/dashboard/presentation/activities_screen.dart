@@ -46,8 +46,7 @@ class ActivitiesScreen extends ConsumerWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.error_outline,
-                    size: 40, color: AppColors.error),
+                Icon(Icons.error_outline, size: 40, color: context.sg.danger),
                 const SizedBox(height: 12),
                 Text('$e', textAlign: TextAlign.center),
                 const SizedBox(height: 16),
@@ -76,7 +75,7 @@ class ActivitiesScreen extends ConsumerWidget {
             );
           }
           return RefreshIndicator(
-            color: AppColors.primary,
+            color: context.sg.brand,
             onRefresh: () async {
               ref.invalidate(activitiesListProvider);
               await ref.read(activitiesListProvider.future);
@@ -132,10 +131,10 @@ class _ActivityTile extends StatelessWidget {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: _color.withValues(alpha: 0.12),
+                color: p.ink(_color).withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Icon(_icon, size: 20, color: _color),
+              child: Icon(_icon, size: 20, color: p.ink(_color)),
             ),
             const SizedBox(width: 12),
             Expanded(

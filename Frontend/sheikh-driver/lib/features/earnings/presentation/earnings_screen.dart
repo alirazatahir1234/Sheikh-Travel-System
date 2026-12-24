@@ -73,7 +73,7 @@ class _OwnerEarningsBody extends ConsumerWidget {
           onRetry: () => ref.invalidate(ownerEarningsProvider),
         ),
         data: (summary) => RefreshIndicator(
-          color: AppColors.primary,
+          color: context.sg.brand,
           onRefresh: () async => ref.invalidate(ownerEarningsProvider),
           child: ListView(
             padding: const EdgeInsets.all(16),
@@ -105,7 +105,7 @@ class _OwnerShareHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.sg;
     return Card(
-      color: AppColors.primary.withValues(alpha: 0.08),
+      color: context.sg.brand.withValues(alpha: 0.08),
       child: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -122,10 +122,10 @@ class _OwnerShareHero extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               'PKR ${fmt.format(summary.ownerRemaining)}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 28,
                 fontWeight: FontWeight.w800,
-                color: AppColors.primary,
+                color: context.sg.brand,
               ),
             ),
             const SizedBox(height: 8),
@@ -192,7 +192,7 @@ class _OwnerPeriodGrid extends StatelessWidget {
         _MoneyTile(
           label: context.l10n.today2,
           amount: summary.todayOwnerRemaining,
-          color: AppColors.primary,
+          color: context.sg.brand,
           fmt: fmt,
         ),
         _MoneyTile(
@@ -307,7 +307,7 @@ class _DriverEarningsBody extends ConsumerWidget {
           onRetry: () => ref.invalidate(earningsProvider),
         ),
         data: (summary) => RefreshIndicator(
-          color: AppColors.primary,
+          color: context.sg.brand,
           onRefresh: () async => ref.invalidate(earningsProvider),
           child: ListView(
             padding: const EdgeInsets.all(16),
@@ -390,7 +390,7 @@ class _PeriodGrid extends StatelessWidget {
         _MoneyTile(
           label: context.l10n.today2,
           amount: summary.today,
-          color: AppColors.primary,
+          color: context.sg.brand,
           fmt: fmt,
         ),
         _MoneyTile(

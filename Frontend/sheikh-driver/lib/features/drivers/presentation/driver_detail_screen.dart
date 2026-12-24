@@ -269,12 +269,12 @@ class _DriverDetailScreenState extends ConsumerState<DriverDetailScreen> {
             requireVerified: true,
           );
           final licenseColor = d.licenseExpired
-              ? AppColors.error
+              ? context.sg.danger
               : d.licenseExpiringSoon
                   ? AppColors.warning
                   : null;
           return RefreshIndicator(
-            color: AppColors.primary,
+            color: context.sg.brand,
             onRefresh: () async {
               _invalidate(vehicleId: d.assignedVehicleId);
               await ref.read(driverDetailProvider(driverId).future);
@@ -637,7 +637,7 @@ class _AssignmentsHistoryCard extends ConsumerWidget {
                         icon: Icons.swap_horiz_outlined,
                         color: visible[i].status.toLowerCase() == 'active'
                             ? AppColors.success
-                            : AppColors.primary,
+                            : context.sg.brand,
                         size: 34,
                       ),
                       const SizedBox(width: 10),
@@ -808,9 +808,9 @@ class _ViolationsCard extends ConsumerWidget {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const SgIconWell(
+                      SgIconWell(
                         icon: Icons.report_outlined,
-                        color: AppColors.error,
+                        color: context.sg.danger,
                         size: 34,
                       ),
                       const SizedBox(width: 10),
@@ -966,10 +966,10 @@ class _DocumentsCard extends ConsumerWidget {
                       SgIconWell(
                         icon: Icons.description_outlined,
                         color: items[i].isExpired
-                            ? AppColors.error
+                            ? context.sg.danger
                             : items[i].isExpiringSoon
                                 ? AppColors.warning
-                                : AppColors.primary,
+                                : context.sg.brand,
                         size: 34,
                       ),
                       const SizedBox(width: 10),
@@ -998,7 +998,7 @@ class _DocumentsCard extends ConsumerWidget {
                               style: TextStyle(
                                 fontSize: 12,
                                 color: items[i].isExpired
-                                    ? AppColors.error
+                                    ? context.sg.danger
                                     : items[i].isExpiringSoon
                                         ? AppColors.warning
                                         : palette.textSecondary,

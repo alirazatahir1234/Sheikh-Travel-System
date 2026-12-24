@@ -277,7 +277,7 @@ class _Row extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: onTap != null ? AppColors.primary : null,
+                  color: onTap != null ? context.sg.brand : null,
                 ),
               ),
             ),

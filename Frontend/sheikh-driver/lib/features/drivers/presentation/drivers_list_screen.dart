@@ -90,6 +90,7 @@ class _DriversListScreenState extends ConsumerState<DriversListScreen> {
                 onPressed: () => unawaited(context.push('/more/drivers/new')),
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.primary,
+                  foregroundColor: Colors.white,
                   minimumSize: const Size(44, 40),
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   shape: RoundedRectangleBorder(
@@ -201,26 +202,41 @@ class _DriversListBody extends ConsumerWidget {
     final s = hub.stats;
 
     final statusFilters = <(String?, String, int, Color)>[
-      (null, context.l10n.all, s.totalDrivers, AppColors.primary),
-      ('OnTrip', context.l10n.onTrip, s.onTrip, _statusColor('OnTrip')),
+      (null, context.l10n.all, s.totalDrivers, context.sg.brand),
+      (
+        'OnTrip',
+        context.l10n.onTrip,
+        s.onTrip,
+        context.sg.ink(_statusColor('OnTrip'))
+      ),
       (
         'Available',
         context.l10n.available,
         s.available,
-        _statusColor('Available'),
+        context.sg.ink(_statusColor('Available')),
       ),
-      ('OffDuty', context.l10n.offDuty, s.offDuty, _statusColor('OffDuty')),
-      ('OnLeave', context.l10n.onLeave, s.onLeave, _statusColor('OnLeave')),
+      (
+        'OffDuty',
+        context.l10n.offDuty,
+        s.offDuty,
+        context.sg.ink(_statusColor('OffDuty'))
+      ),
+      (
+        'OnLeave',
+        context.l10n.onLeave,
+        s.onLeave,
+        context.sg.ink(_statusColor('OnLeave'))
+      ),
       (
         'Suspended',
         context.l10n.suspended,
         s.suspended,
-        _statusColor('Suspended'),
+        context.sg.ink(_statusColor('Suspended')),
       ),
     ];
 
     return RefreshIndicator(
-      color: AppColors.primary,
+      color: context.sg.brand,
       onRefresh: notifier.refresh,
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -293,10 +309,10 @@ class _DriversListBody extends ConsumerWidget {
                   ),
                   Text(
                     softLoading ? '…' : '${visible.length}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.primary,
+                      color: context.sg.brand,
                     ),
                   ),
                 ],
@@ -411,7 +427,7 @@ class _HealthCard extends StatelessWidget {
                             value: '${stats.openViolations}',
                             label: context.l10n.drvViolations,
                             color: stats.openViolations > 0
-                                ? AppColors.error
+                                ? context.sg.danger
                                 : null,
                           ),
                         ),
@@ -455,7 +471,7 @@ class _HealthCard extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w800,
-                        color: _bandColor(scoreBand(top.score)),
+                        color: context.sg.ink(_bandColor(scoreBand(top.score))),
                       ),
                     ),
                     Icon(
@@ -543,7 +559,9 @@ class _ScoreRing extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sc = score;
-    final color = sc == null ? context.sg.textMuted : _bandColor(scoreBand(sc));
+    final color = sc == null
+        ? context.sg.textMuted
+        : context.sg.ink(_bandColor(scoreBand(sc)));
     return Semantics(
       label: sc == null ? context.l10n.drvNoScore : '$sc / 100',
       child: SizedBox(
@@ -613,7 +631,7 @@ class _NeedsAttentionCard extends StatelessWidget {
       for (final d in suspended)
         _AttentionRow(
           icon: Icons.block_rounded,
-          color: AppColors.error,
+          color: context.sg.danger,
           title: context.l10n.drvSuspendedAssigned(
             d.fullName.trim().isEmpty ? context.l10n.driver : d.fullName.trim(),
             assignedVehicleLabel(d) ?? '—',
@@ -624,7 +642,7 @@ class _NeedsAttentionCard extends StatelessWidget {
       if (s.licensesExpired > 0)
         _AttentionRow(
           icon: Icons.badge_outlined,
-          color: AppColors.error,
+          color: context.sg.danger,
           title: context.l10n.drvLicencesExpired(s.licensesExpired),
           selected: hub.licenseAlert == DriverLicenseAlertFilter.expired,
           onTap: () => onLicense(DriverLicenseAlertFilter.expired),
@@ -640,7 +658,7 @@ class _NeedsAttentionCard extends StatelessWidget {
       if (s.pendingVerification > 0)
         _AttentionRow(
           icon: Icons.verified_user_outlined,
-          color: AppColors.info,
+          color: context.sg.info,
           title: context.l10n.drvPendingVerification(s.pendingVerification),
         ),
     ];
@@ -677,15 +695,15 @@ class _NeedsAttentionCard extends StatelessWidget {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                     decoration: BoxDecoration(
-                      color: AppColors.error.withValues(alpha: 0.10),
+                      color: context.sg.danger.withValues(alpha: 0.10),
                       borderRadius: BorderRadius.circular(AppRadii.pill),
                     ),
                     child: Text(
                       '${rows.length}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.error,
+                        color: context.sg.danger,
                       ),
                     ),
                   ),
@@ -868,7 +886,7 @@ class _DriverRow extends StatelessWidget {
         ? context.l10n.driver
         : driver.fullName.trim();
     final vehicle = assignedVehicleLabel(driver);
-    final statusColor = _statusColor(driver.status);
+    final statusColor = context.sg.ink(_statusColor(driver.status));
     final phone = driver.phone.trim();
     final r = rank;
     final gpsText =
@@ -878,7 +896,7 @@ class _DriverRow extends StatelessWidget {
     Color? licenceColor;
     if (driver.licenseExpired) {
       licenceLine = context.l10n.licenseExpired;
-      licenceColor = AppColors.error;
+      licenceColor = context.sg.danger;
     } else if (driver.licenseExpiringSoon) {
       licenceLine = context.l10n.licenseExpiring;
       licenceColor = AppColors.warning;
@@ -1022,7 +1040,7 @@ class _DriverRow extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                     color: r == null
                         ? p.textMuted
-                        : _bandColor(scoreBand(r.score)),
+                        : context.sg.ink(_bandColor(scoreBand(r.score))),
                   ),
                 ),
               ],

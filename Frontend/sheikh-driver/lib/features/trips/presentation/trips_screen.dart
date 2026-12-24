@@ -112,7 +112,7 @@ class _TripsScreenState extends ConsumerState<TripsScreen> {
                   );
                 }
                 return RefreshIndicator(
-                  color: AppColors.primary,
+                  color: context.sg.brand,
                   onRefresh: () => ref.read(tripsProvider.notifier).refresh(),
                   child: ListView.separated(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
@@ -211,7 +211,8 @@ class _TripCard extends StatelessWidget {
               color: context.sg.divider,
             ),
           ),
-          _LocRow(icon: Icons.location_on, text: drop, color: AppColors.error),
+          _LocRow(
+              icon: Icons.location_on, text: drop, color: context.sg.danger),
         ],
       ),
     );

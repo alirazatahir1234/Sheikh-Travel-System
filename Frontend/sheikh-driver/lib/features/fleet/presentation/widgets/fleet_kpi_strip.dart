@@ -125,6 +125,7 @@ class _KpiChip extends StatelessWidget {
     final sg = context.sg;
     final bg = active ? sg.textPrimary : sg.card;
     final fg = active ? sg.card : sg.textSecondary;
+    final tone = active ? data.color : sg.ink(data.color);
     return Material(
       color: bg,
       shape: StadiumBorder(
@@ -148,7 +149,7 @@ class _KpiChip extends StatelessWidget {
                   width: 8,
                   height: 8,
                   decoration: BoxDecoration(
-                    color: data.color,
+                    color: tone,
                     shape: BoxShape.circle,
                   ),
                 ),
@@ -170,7 +171,7 @@ class _KpiChip extends StatelessWidget {
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
                     height: 1.15,
-                    color: active ? sg.card : data.color,
+                    color: active ? sg.card : tone,
                     fontFamily: 'PlusJakartaSans',
                   ),
                 ),
@@ -236,7 +237,7 @@ class _MiniStat extends StatelessWidget {
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w800,
-              color: warn ? AppColors.error : context.sg.textPrimary,
+              color: warn ? context.sg.danger : context.sg.textPrimary,
             ),
           ),
           Text(

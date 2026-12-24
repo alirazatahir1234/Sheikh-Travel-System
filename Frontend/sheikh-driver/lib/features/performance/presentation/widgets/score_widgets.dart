@@ -129,7 +129,7 @@ class ScoreMetricBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = scoreBandColor(value);
+    final color = context.sg.ink(scoreBandColor(value));
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: SgCard(

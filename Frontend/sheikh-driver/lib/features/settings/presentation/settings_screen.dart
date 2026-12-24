@@ -273,7 +273,7 @@ class SettingsScreen extends ConsumerWidget {
             child: SwitchListTile(
               secondary: Icon(
                 isDark ? Icons.dark_mode_outlined : Icons.light_mode_outlined,
-                color: AppColors.primary,
+                color: context.sg.brand,
               ),
               title: Text(l10n.darkMode),
               subtitle: Text(l10n.darkModeSubtitle),
@@ -315,7 +315,7 @@ class SettingsScreen extends ConsumerWidget {
                   current == 'en'
                       ? Icons.radio_button_checked
                       : Icons.radio_button_off,
-                  color: AppColors.primary,
+                  color: context.sg.brand,
                 ),
                 title: Text(l10n.languageEnglish),
                 onTap: () {
@@ -328,7 +328,7 @@ class SettingsScreen extends ConsumerWidget {
                   current == 'ur'
                       ? Icons.radio_button_checked
                       : Icons.radio_button_off,
-                  color: AppColors.primary,
+                  color: context.sg.brand,
                 ),
                 // Language names are shown in their own script.
                 title: const Text('اردو'),
@@ -343,7 +343,7 @@ class SettingsScreen extends ConsumerWidget {
                     current == 'ar'
                         ? Icons.radio_button_checked
                         : Icons.radio_button_off,
-                    color: AppColors.primary,
+                    color: context.sg.brand,
                   ),
                   title: Text(l10n.languageArabic),
                   onTap: () {
@@ -425,7 +425,9 @@ class SettingsScreen extends ConsumerWidget {
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+            style: FilledButton.styleFrom(
+                backgroundColor: AppColors.error,
+                foregroundColor: Colors.white),
             child: Text(l10n.signOut),
           ),
         ],
@@ -692,7 +694,7 @@ class _CardHeader extends StatelessWidget {
     return Row(
       children: [
         if (icon != null) ...[
-          Icon(icon, size: 18, color: AppColors.primary),
+          Icon(icon, size: 18, color: context.sg.brand),
           const SizedBox(width: 8),
         ],
         Expanded(
@@ -801,7 +803,7 @@ class _QuickChip extends StatelessWidget {
         child: Ink(
           decoration: BoxDecoration(
             color: isDark
-                ? AppColors.primary.withValues(alpha: 0.14)
+                ? context.sg.brand.withValues(alpha: 0.14)
                 : const Color(0xFFE6F7F4),
             borderRadius: BorderRadius.circular(14),
           ),
@@ -812,7 +814,7 @@ class _QuickChip extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(icon, color: AppColors.primary, size: 22),
+                  Icon(icon, color: context.sg.brand, size: 22),
                   const SizedBox(height: 6),
                   SgFitText(
                     child: Text(
@@ -833,10 +835,10 @@ class _QuickChip extends StatelessWidget {
                     textAlign: TextAlign.center,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.primary,
+                      color: context.sg.brand,
                     ),
                   ),
                 ],
@@ -899,15 +901,15 @@ class _AccountSecurityCard extends StatelessWidget {
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.10),
+                    color: context.sg.brand.withValues(alpha: 0.10),
                     borderRadius: BorderRadius.circular(11),
                     border: Border.all(
-                      color: AppColors.primary.withValues(alpha: 0.22),
+                      color: context.sg.brand.withValues(alpha: 0.22),
                     ),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.fingerprint_rounded,
-                    color: AppColors.primary,
+                    color: context.sg.brand,
                     size: 20,
                   ),
                 ),
@@ -1100,7 +1102,7 @@ class _TrackingSyncCard extends StatelessWidget {
                           Expanded(
                             child: _SyncMetric(
                               icon: Icons.sync_rounded,
-                              iconColor: AppColors.primary,
+                              iconColor: context.sg.brand,
                               value: '$pending',
                               label: context.l10n.pending,
                             ),
@@ -1116,7 +1118,7 @@ class _TrackingSyncCard extends StatelessWidget {
                           Expanded(
                             child: _SyncMetric(
                               icon: Icons.error_outline_rounded,
-                              iconColor: AppColors.error,
+                              iconColor: context.sg.danger,
                               value: '$failed',
                               label: context.l10n.failed,
                             ),
@@ -1158,8 +1160,8 @@ class _TrackingSyncCard extends StatelessWidget {
                             minHeight: 8,
                             backgroundColor: isDark
                                 ? Colors.white.withValues(alpha: 0.08)
-                                : AppColors.primary.withValues(alpha: 0.15),
-                            color: AppColors.primary,
+                                : context.sg.brand.withValues(alpha: 0.15),
+                            color: context.sg.brand,
                           ),
                         ),
                         const SizedBox(height: 6),
@@ -1172,7 +1174,7 @@ class _TrackingSyncCard extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w500,
-                              color: AppColors.primary.withValues(alpha: 0.85),
+                              color: context.sg.brand.withValues(alpha: 0.85),
                             ),
                           ),
                         ),
@@ -1362,19 +1364,18 @@ class _SignOutButton extends StatelessWidget {
       height: 52,
       child: OutlinedButton.icon(
         onPressed: onPressed,
-        icon:
-            const Icon(Icons.logout_rounded, color: AppColors.error, size: 20),
+        icon: Icon(Icons.logout_rounded, color: context.sg.danger, size: 20),
         label: Text(
           label,
-          style: const TextStyle(
-            color: AppColors.error,
+          style: TextStyle(
+            color: context.sg.danger,
             fontWeight: FontWeight.w700,
             fontSize: 15,
           ),
         ),
         style: OutlinedButton.styleFrom(
           backgroundColor: context.sg.card,
-          side: const BorderSide(color: AppColors.error, width: 1.2),
+          side: BorderSide(color: context.sg.danger, width: 1.2),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadii.md),
           ),
@@ -1415,13 +1416,13 @@ class _NavRow extends StatelessWidget {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.10),
+                color: context.sg.brand.withValues(alpha: 0.10),
                 borderRadius: BorderRadius.circular(11),
                 border: Border.all(
-                  color: AppColors.primary.withValues(alpha: 0.22),
+                  color: context.sg.brand.withValues(alpha: 0.22),
                 ),
               ),
-              child: Icon(icon, color: AppColors.primary, size: 20),
+              child: Icon(icon, color: context.sg.brand, size: 20),
             ),
             const SizedBox(width: 12),
             Expanded(

@@ -95,7 +95,7 @@ class _SgProgressLoaderState extends State<SgProgressLoader>
                     errorBuilder: (_, __, ___) => Icon(
                       Icons.radar_rounded,
                       size: size * 0.38,
-                      color: AppColors.primary,
+                      color: context.sg.brand,
                     ),
                   ),
                 ),

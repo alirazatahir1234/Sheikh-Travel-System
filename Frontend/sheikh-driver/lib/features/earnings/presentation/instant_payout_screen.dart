@@ -134,10 +134,10 @@ class _InstantPayoutScreenState extends ConsumerState<InstantPayoutScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.08),
+              color: context.sg.brand.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(AppRadii.sm),
               border: Border.all(
-                color: AppColors.primary.withValues(alpha: 0.2),
+                color: context.sg.brand.withValues(alpha: 0.2),
               ),
             ),
             child: Row(
@@ -157,7 +157,7 @@ class _InstantPayoutScreenState extends ConsumerState<InstantPayoutScreen> {
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.5,
-                    color: AppColors.primary,
+                    color: context.sg.brand,
                   ),
                 ),
                 const Spacer(),
@@ -287,7 +287,7 @@ class _InstantPayoutScreenState extends ConsumerState<InstantPayoutScreen> {
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.primary,
+                            color: context.sg.brand,
                           ),
                         ),
                       ),
@@ -387,11 +387,11 @@ class _InstantPayoutScreenState extends ConsumerState<InstantPayoutScreen> {
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
                         color: selected
-                            ? AppColors.primary.withValues(alpha: 0.06)
+                            ? context.sg.brand.withValues(alpha: 0.06)
                             : Colors.transparent,
                         borderRadius: BorderRadius.circular(AppRadii.md),
                         border: Border.all(
-                          color: selected ? AppColors.primary : p.border,
+                          color: selected ? context.sg.brand : p.border,
                           width: selected ? 1.5 : 1,
                         ),
                       ),
@@ -400,7 +400,7 @@ class _InstantPayoutScreenState extends ConsumerState<InstantPayoutScreen> {
                           Icon(
                             bank.icon,
                             color:
-                                selected ? AppColors.primary : p.textSecondary,
+                                selected ? context.sg.brand : p.textSecondary,
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -457,7 +457,7 @@ class _InstantPayoutScreenState extends ConsumerState<InstantPayoutScreen> {
                           if (selected)
                             Icon(
                               Icons.check_circle,
-                              color: AppColors.primary,
+                              color: context.sg.brand,
                               size: 22,
                             ),
                         ],
@@ -507,7 +507,7 @@ class _InstantPayoutScreenState extends ConsumerState<InstantPayoutScreen> {
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.primary,
+                        color: context.sg.brand,
                       ),
                     ),
                   ],
@@ -554,7 +554,7 @@ class _InstantPayoutScreenState extends ConsumerState<InstantPayoutScreen> {
             ),
             child: Row(
               children: [
-                Icon(Icons.shield_outlined, size: 16, color: AppColors.primary),
+                Icon(Icons.shield_outlined, size: 16, color: context.sg.brand),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(

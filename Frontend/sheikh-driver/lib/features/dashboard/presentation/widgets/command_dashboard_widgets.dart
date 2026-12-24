@@ -132,7 +132,7 @@ class OpsKpiGridCard extends StatelessWidget {
             title: context.l10n.liveTrips,
             value: '${data.trips?.inProgress ?? data.liveTrips.length}',
             detail: '${data.pendingTrips.length} pending assign',
-            color: AppColors.info,
+            color: context.sg.info,
             route: '/trips',
           ),
           _gridTile(
@@ -148,7 +148,7 @@ class OpsKpiGridCard extends StatelessWidget {
             title: context.l10n.alerts,
             value: '${data.alerts?.active ?? data.alertEvents.length}',
             detail: context.l10n.viewAll4,
-            color: AppColors.error,
+            color: context.sg.danger,
             route: '/alerts',
           ),
           _gridTile(
@@ -171,7 +171,7 @@ class OpsKpiGridCard extends StatelessWidget {
             detail: data.attendanceTotal > 0
                 ? '${((onDuty / data.attendanceTotal) * 100).round()}%'
                 : context.l10n.activeNow,
-            color: AppColors.info,
+            color: context.sg.info,
             route: '/more/drivers',
           ),
           _gridTile(
@@ -179,7 +179,7 @@ class OpsKpiGridCard extends StatelessWidget {
             title: context.l10n.tripsToday,
             value: '${data.trips?.total ?? 0} Total',
             detail: '${data.trips?.completed ?? 0} done',
-            color: AppColors.primary,
+            color: context.sg.brand,
             route: '/trips',
           ),
           _gridTile(
@@ -187,7 +187,7 @@ class OpsKpiGridCard extends StatelessWidget {
             title: context.l10n.alerts,
             value: '${data.alerts?.active ?? data.alertEvents.length} Active',
             detail: context.l10n.viewAll4,
-            color: AppColors.error,
+            color: context.sg.danger,
             route: '/alerts',
           ),
           _gridTile(
@@ -233,7 +233,7 @@ class OpsKpiGridCard extends StatelessWidget {
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w800,
-              color: color,
+              color: context.sg.ink(color),
             ),
           ),
           const SizedBox(height: 4),
@@ -270,10 +270,10 @@ class MapSummaryCard extends StatelessWidget {
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.12),
+                  color: context.sg.brand.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(AppRadii.md),
                 ),
-                child: const Icon(Icons.map_rounded, color: AppColors.primary),
+                child: Icon(Icons.map_rounded, color: context.sg.brand),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -513,7 +513,7 @@ class _UniversalSearchSheetState extends ConsumerState<_UniversalSearchSheet> {
                       message: context.l10n.filter,
                       child: Material(
                         color: (_showFilters || _selectedKind != null)
-                            ? AppColors.primary.withValues(alpha: 0.12)
+                            ? context.sg.brand.withValues(alpha: 0.12)
                             : p.chipBg,
                         borderRadius: BorderRadius.circular(12),
                         child: InkWell(
@@ -526,7 +526,7 @@ class _UniversalSearchSheetState extends ConsumerState<_UniversalSearchSheet> {
                               Icons.tune_rounded,
                               size: 18,
                               color: (_showFilters || _selectedKind != null)
-                                  ? AppColors.primary
+                                  ? context.sg.brand
                                   : p.textSecondary,
                             ),
                           ),
@@ -553,7 +553,7 @@ class _UniversalSearchSheetState extends ConsumerState<_UniversalSearchSheet> {
                               icon,
                               size: 15,
                               color: _selectedKind == kind
-                                  ? AppColors.primary
+                                  ? context.sg.brand
                                   : p.textSecondary,
                             ),
                             label: Text(label),
@@ -561,15 +561,15 @@ class _UniversalSearchSheetState extends ConsumerState<_UniversalSearchSheet> {
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
                               color: _selectedKind == kind
-                                  ? AppColors.primary
+                                  ? context.sg.brand
                                   : p.textPrimary,
                             ),
                             selectedColor:
-                                AppColors.primary.withValues(alpha: 0.12),
+                                context.sg.brand.withValues(alpha: 0.12),
                             backgroundColor: p.card,
                             side: BorderSide(
                               color: _selectedKind == kind
-                                  ? AppColors.primary
+                                  ? context.sg.brand
                                   : p.border,
                             ),
                             visualDensity: VisualDensity.compact,
@@ -609,7 +609,7 @@ class _UniversalSearchSheetState extends ConsumerState<_UniversalSearchSheet> {
                                 width: 8,
                                 height: 8,
                                 decoration: BoxDecoration(
-                                  color: color,
+                                  color: p.ink(color),
                                   shape: BoxShape.circle,
                                 ),
                               ),
@@ -689,7 +689,7 @@ class AttentionVehiclesCard extends StatelessWidget {
             TextButton(
               onPressed: () => context.push('/fleet'),
               style: TextButton.styleFrom(
-                foregroundColor: AppColors.primary,
+                foregroundColor: context.sg.brand,
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
               ),
               child: Row(

@@ -136,14 +136,12 @@ class _ReportsHubScreenState extends ConsumerState<ReportsHubScreen> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.error_outline,
-                      color: AppColors.error, size: 20),
+                  Icon(Icons.error_outline, color: context.sg.danger, size: 20),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       _error!,
-                      style:
-                          const TextStyle(color: AppColors.error, height: 1.35),
+                      style: TextStyle(color: context.sg.danger, height: 1.35),
                     ),
                   ),
                 ],
@@ -204,10 +202,10 @@ class _ReportsHubScreenState extends ConsumerState<ReportsHubScreen> {
                               if (row.totalValue > 0)
                                 currency.format(row.totalValue),
                             ].join(' · '),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: AppColors.primary,
+                              color: context.sg.brand,
                             ),
                           ),
                         ),

@@ -64,7 +64,7 @@ class StatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Colour comes from the English API value; the text is translated.
-    final c = color ?? AppColors.statusColor(label);
+    final c = context.sg.ink(color ?? AppColors.statusColor(label));
     final shown = trUi(context.l10n, label);
     // The bright status colour on the 12% tint failed WCAG in light mode
     // (cyan 1.7:1, amber 2.0:1, green 2.3:1). Darken the text on the light
@@ -126,7 +126,7 @@ class SgAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = color ?? AppColors.primary;
+    final c = context.sg.ink(color ?? context.sg.brand);
     final trimmed = label.trim();
     final initial = trimmed.isEmpty
         ? '?'
@@ -226,7 +226,7 @@ class SgMetricPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.sg;
-    final c = accent ?? AppColors.primary;
+    final c = p.ink(accent ?? p.brand);
     return Container(
       constraints: const BoxConstraints(minWidth: 72),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -361,9 +361,9 @@ class SgDangerOutlineButton extends StatelessWidget {
     return OutlinedButton(
       onPressed: onPressed,
       style: OutlinedButton.styleFrom(
-        foregroundColor: AppColors.error,
+        foregroundColor: context.sg.danger,
         side: BorderSide(
-            color: AppColors.error.withValues(alpha: 0.55), width: 1.4),
+            color: context.sg.danger.withValues(alpha: 0.55), width: 1.4),
       ),
       child: Text(label),
     );
@@ -461,10 +461,10 @@ class SgEmptyState extends StatelessWidget {
               width: 72,
               height: 72,
               decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.10),
+                color: context.sg.brand.withValues(alpha: 0.10),
                 borderRadius: BorderRadius.circular(AppRadii.xl),
               ),
-              child: Icon(icon, size: 32, color: AppColors.primary),
+              child: Icon(icon, size: 32, color: context.sg.brand),
             ),
             const SizedBox(height: AppSpacing.lg),
             Text(
@@ -654,7 +654,7 @@ class SgIconWell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = color ?? AppColors.primary;
+    final c = context.sg.ink(color ?? context.sg.brand);
     return Container(
       width: size,
       height: size,

@@ -154,7 +154,7 @@ class _TimelineTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final key = event.eventType.toLowerCase().replaceAll(' ', '');
-    final color = _colorMap[key] ?? AppColors.accent;
+    final color = context.sg.ink(_colorMap[key] ?? AppColors.accent);
     final icon = _iconMap[key] ?? Icons.circle_outlined;
     final timeFmt = DateFormat('HH:mm');
 

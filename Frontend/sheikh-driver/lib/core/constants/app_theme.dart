@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 /// Brand + semantic colors (mode-independent).
@@ -69,6 +71,11 @@ class SgPalette extends ThemeExtension<SgPalette> {
     required this.chipBg,
     required this.navBar,
     required this.heroWash,
+    required this.brand,
+    required this.danger,
+    required this.info,
+    required this.success,
+    required this.warning,
   });
 
   final Color surface;
@@ -82,6 +89,18 @@ class SgPalette extends ThemeExtension<SgPalette> {
   final Color navBar;
   final Color heroWash;
 
+  /// Brand colour for text, icons, borders and soft tints. Use
+  /// [AppColors.primary] only as a fill behind white text: as a foreground it
+  /// disappears on dark surfaces (1.5:1).
+  final Color brand;
+
+  /// Status colours for text and icons; readable on [card], [surface] and on
+  /// their own soft tint in dark mode.
+  final Color danger;
+  final Color info;
+  final Color success;
+  final Color warning;
+
   static const light = SgPalette(
     surface: Color(0xFFF0F7F6), // Soft warm teal surface (was 0xF3F7F9)
     card: Color(0xFFFFFFFF),
@@ -93,6 +112,11 @@ class SgPalette extends ThemeExtension<SgPalette> {
     chipBg: Color(0xFFE0F7F3), // Soft Mint Tint (was 0xEEF3F6)
     navBar: Color(0xFFFFFFFF),
     heroWash: Color(0xFF0E4B52), // Primary Dark Teal (was 0x0D9488)
+    brand: AppColors.primary,
+    danger: AppColors.error,
+    info: AppColors.info,
+    success: AppColors.success,
+    warning: AppColors.warning,
   );
 
   static const dark = SgPalette(
@@ -100,13 +124,49 @@ class SgPalette extends ThemeExtension<SgPalette> {
     card: Color(0xFF0C2A2F), // Teal-tinted dark card (was 0x171E27)
     textPrimary: Color(0xFFF0F7F6), // Soft mint on dark (was 0xF2F5F8)
     textSecondary: Color(0xFF8DB5B8), // Muted teal secondary (was 0xA8B3C0)
-    textMuted: Color(0xFF6A9598), // Muted teal (was 0x7A8796)
+    textMuted: Color(0xFF7FAAAD), // Muted teal — AA on card, surface, chip
     border: Color(0xFF1A3D42), // Teal-tinted border (was 0x2A3441)
     divider: Color(0xFF153538), // Teal-tinted divider (was 0x243040)
     chipBg: Color(0xFF133035), // Teal-tinted chip (was 0x1F2833)
     navBar: Color(0xFF0A1E22), // Deep teal nav (was 0x121820)
     heroWash: Color(0xFF26C6B2), // Bright Mint accent (was 0x2A9B82)
+    brand: AppColors.primaryLight,
+    danger: Color(0xFFF87171),
+    info: Color(0xFF60A5FA),
+    success: AppColors.success,
+    warning: AppColors.warning,
   );
+
+  bool get isDark => surface.computeLuminance() < 0.2;
+
+  /// [light] in light mode, [dark] in dark mode.
+  Color on(Color light, Color dark) => isDark ? dark : light;
+
+  /// [c] as a text, icon or tint colour on this palette. Light mode returns it
+  /// untouched. Dark mode swaps the brand and status colours for their dark
+  /// tones and lifts any other dark shade until it reads on its own soft tint.
+  Color ink(Color c) {
+    if (!isDark) return c;
+    if (c == AppColors.primary ||
+        c == AppColors.primaryDark ||
+        c == AppColors.navy) {
+      return brand;
+    }
+    if (c == AppColors.error) return danger;
+    if (c == AppColors.info) return info;
+    if (c == AppColors.textMuted) return textSecondary;
+    bool reads(Color x) {
+      final tint = Color.alphaBlend(x.withValues(alpha: 0.14), card);
+      final back = math.max(tint.computeLuminance(), chipBg.computeLuminance());
+      return (x.computeLuminance() + 0.05) / (back + 0.05) >= 4.5;
+    }
+
+    var hsl = HSLColor.fromColor(c);
+    while (hsl.lightness < 0.95 && !reads(hsl.toColor())) {
+      hsl = hsl.withLightness((hsl.lightness + 0.03).clamp(0.0, 1.0));
+    }
+    return hsl.toColor();
+  }
 
   static SgPalette of(BuildContext context) =>
       Theme.of(context).extension<SgPalette>() ?? light;
@@ -123,6 +183,11 @@ class SgPalette extends ThemeExtension<SgPalette> {
     Color? chipBg,
     Color? navBar,
     Color? heroWash,
+    Color? brand,
+    Color? danger,
+    Color? info,
+    Color? success,
+    Color? warning,
   }) {
     return SgPalette(
       surface: surface ?? this.surface,
@@ -135,6 +200,11 @@ class SgPalette extends ThemeExtension<SgPalette> {
       chipBg: chipBg ?? this.chipBg,
       navBar: navBar ?? this.navBar,
       heroWash: heroWash ?? this.heroWash,
+      brand: brand ?? this.brand,
+      danger: danger ?? this.danger,
+      info: info ?? this.info,
+      success: success ?? this.success,
+      warning: warning ?? this.warning,
     );
   }
 
@@ -152,6 +222,11 @@ class SgPalette extends ThemeExtension<SgPalette> {
       chipBg: Color.lerp(chipBg, other.chipBg, t)!,
       navBar: Color.lerp(navBar, other.navBar, t)!,
       heroWash: Color.lerp(heroWash, other.heroWash, t)!,
+      brand: Color.lerp(brand, other.brand, t)!,
+      danger: Color.lerp(danger, other.danger, t)!,
+      info: Color.lerp(info, other.info, t)!,
+      success: Color.lerp(success, other.success, t)!,
+      warning: Color.lerp(warning, other.warning, t)!,
     );
   }
 }
@@ -317,7 +392,9 @@ abstract class AppTheme {
           // the deeper shade #0A3A40 is 10.1:1.
           backgroundColor:
               brightness == Brightness.light ? AppColors.primaryDark : primary,
-          foregroundColor: Colors.white,
+          // White on the dark theme's mint is only 2.1:1; Deep Ink is 6.7:1.
+          foregroundColor:
+              brightness == Brightness.light ? Colors.white : AppColors.navy,
           elevation: 0,
           minimumSize: const Size.fromHeight(52),
           shape: RoundedRectangleBorder(

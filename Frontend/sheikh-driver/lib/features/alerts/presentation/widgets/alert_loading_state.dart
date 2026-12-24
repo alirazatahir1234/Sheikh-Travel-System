@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 
+import 'fleet_alerts_colors.dart';
+
 /// Skeleton placeholders matching Fleet Alert chips + cards (Image A).
 class AlertLoadingState extends StatelessWidget {
   const AlertLoadingState({
@@ -75,13 +77,13 @@ class _SkeletonCardState extends State<_SkeletonCard>
         final t = 0.45 + (_controller.value * 0.35);
         return Opacity(opacity: t, child: child);
       },
-      child: const Padding(
+      child: Padding(
         padding: EdgeInsets.only(bottom: 12),
         child: SizedBox(
           height: 112,
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: FleetAlertsColors.of(context).card,
               borderRadius: BorderRadius.all(Radius.circular(18)),
               boxShadow: [
                 BoxShadow(
@@ -97,7 +99,7 @@ class _SkeletonCardState extends State<_SkeletonCard>
                   width: 6,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: Color(0xFFE2E8F0),
+                      color: FleetAlertsColors.of(context).bone,
                       borderRadius: BorderRadius.only(
                         topLeft: Radius.circular(18),
                         bottomLeft: Radius.circular(18),
@@ -176,7 +178,7 @@ class _Bone extends StatelessWidget {
       constraints:
           width == double.infinity ? const BoxConstraints(minWidth: 40) : null,
       decoration: BoxDecoration(
-        color: const Color(0xFFE2E8F0),
+        color: FleetAlertsColors.of(context).bone,
         borderRadius: BorderRadius.circular(radius),
       ),
     );

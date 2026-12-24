@@ -45,20 +45,20 @@ class AlertErrorState extends StatelessWidget {
             Text(
               title,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w800,
-                color: FleetAlertsColors.navy,
+                color: FleetAlertsColors.of(context).navy,
               ),
             ),
             const SizedBox(height: 8),
             Text(
               subtitle,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 height: 1.45,
-                color: FleetAlertsColors.secondary,
+                color: FleetAlertsColors.of(context).secondary,
               ),
             ),
             const SizedBox(height: 24),
@@ -79,10 +79,10 @@ class AlertErrorState extends StatelessWidget {
                 label:
                     Text(retrying ? context.l10n.retrying : context.l10n.retry),
                 style: FilledButton.styleFrom(
-                  backgroundColor: FleetAlertsColors.teal,
+                  backgroundColor: FleetAlertsColors.tealFill,
                   foregroundColor: Colors.white,
                   disabledBackgroundColor:
-                      FleetAlertsColors.teal.withValues(alpha: 0.7),
+                      FleetAlertsColors.tealFill.withValues(alpha: 0.7),
                   padding: const EdgeInsets.symmetric(vertical: 15),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
@@ -119,17 +119,17 @@ class _ErrorCloud extends StatelessWidget {
               width: 124,
               height: 76,
               decoration: BoxDecoration(
-                color: const Color(0xFFE8EEF2),
+                color: FleetAlertsColors.of(context).mutedFill,
                 borderRadius: BorderRadius.circular(42),
               ),
             ),
           ),
-          const Positioned(
+          Positioned(
             top: 28,
             child: Icon(
               Icons.wifi_off_rounded,
               size: 42,
-              color: FleetAlertsColors.critical,
+              color: FleetAlertsColors.of(context).critical,
             ),
           ),
           Positioned(
@@ -139,9 +139,10 @@ class _ErrorCloud extends StatelessWidget {
               width: 14,
               height: 14,
               decoration: BoxDecoration(
-                color: FleetAlertsColors.critical,
+                color: FleetAlertsColors.of(context).critical,
                 shape: BoxShape.circle,
-                border: Border.all(color: Colors.white, width: 2),
+                border: Border.all(
+                    color: FleetAlertsColors.of(context).card, width: 2),
               ),
             ),
           ),

@@ -32,20 +32,20 @@ class AlertEmptyState extends StatelessWidget {
             Text(
               copy.title,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w800,
-                color: FleetAlertsColors.navy,
+                color: FleetAlertsColors.of(context).navy,
               ),
             ),
             const SizedBox(height: 8),
             Text(
               copy.body,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 height: 1.45,
-                color: FleetAlertsColors.secondary,
+                color: FleetAlertsColors.of(context).secondary,
               ),
             ),
             if (kind == AlertEmptyKind.filtered && onClearFilters != null) ...[
@@ -53,8 +53,8 @@ class AlertEmptyState extends StatelessWidget {
               OutlinedButton(
                 onPressed: onClearFilters,
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: FleetAlertsColors.teal,
-                  side: const BorderSide(color: FleetAlertsColors.teal),
+                  foregroundColor: FleetAlertsColors.of(context).teal,
+                  side: BorderSide(color: FleetAlertsColors.of(context).teal),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
@@ -145,7 +145,7 @@ class _SearchCloud extends StatelessWidget {
               width: 118,
               height: 72,
               decoration: BoxDecoration(
-                color: const Color(0xFFE8EEF2),
+                color: FleetAlertsColors.of(context).mutedFill,
                 borderRadius: BorderRadius.circular(40),
               ),
             ),
@@ -157,10 +157,12 @@ class _SearchCloud extends StatelessWidget {
               width: 48,
               height: 48,
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: FleetAlertsColors.of(context).card,
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: FleetAlertsColors.secondary.withValues(alpha: 0.45),
+                  color: FleetAlertsColors.of(context)
+                      .secondary
+                      .withValues(alpha: 0.45),
                   width: 3,
                 ),
               ),
@@ -175,7 +177,9 @@ class _SearchCloud extends StatelessWidget {
                 width: 6,
                 height: 28,
                 decoration: BoxDecoration(
-                  color: FleetAlertsColors.secondary.withValues(alpha: 0.55),
+                  color: FleetAlertsColors.of(context)
+                      .secondary
+                      .withValues(alpha: 0.55),
                   borderRadius: BorderRadius.circular(4),
                 ),
               ),
@@ -195,7 +199,9 @@ class _ShieldClear extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = resolved ? FleetAlertsColors.info : FleetAlertsColors.teal;
+    final accent = resolved
+        ? FleetAlertsColors.of(context).info
+        : FleetAlertsColors.of(context).teal;
     return SizedBox(
       width: 168,
       height: 150,
@@ -208,7 +214,7 @@ class _ShieldClear extends StatelessWidget {
               width: 130,
               height: 78,
               decoration: BoxDecoration(
-                color: const Color(0xFFE8EEF2),
+                color: FleetAlertsColors.of(context).mutedFill,
                 borderRadius: BorderRadius.circular(44),
               ),
             ),
@@ -234,9 +240,9 @@ class _ShieldClear extends StatelessWidget {
                   ),
                 ],
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.check_rounded,
-                color: Colors.white,
+                color: FleetAlertsColors.of(context).onStripe,
                 size: 34,
               ),
             ),
@@ -250,6 +256,7 @@ class _ShieldClear extends StatelessWidget {
               child: CustomPaint(
                 painter: _SoftLandscapePainter(
                   accent: accent.withValues(alpha: 0.75),
+                  ground: FleetAlertsColors.of(context).mutedFill,
                 ),
               ),
             ),
@@ -261,13 +268,14 @@ class _ShieldClear extends StatelessWidget {
 }
 
 class _SoftLandscapePainter extends CustomPainter {
-  _SoftLandscapePainter({required this.accent});
+  _SoftLandscapePainter({required this.accent, required this.ground});
 
   final Color accent;
+  final Color ground;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final ground = Paint()..color = const Color(0xFFE8EEF2);
+    final groundPaint = Paint()..color = ground;
     final path = Path()
       ..moveTo(0, size.height * 0.55)
       ..quadraticBezierTo(
@@ -279,7 +287,7 @@ class _SoftLandscapePainter extends CustomPainter {
       ..lineTo(size.width, size.height)
       ..lineTo(0, size.height)
       ..close();
-    canvas.drawPath(path, ground);
+    canvas.drawPath(path, groundPaint);
 
     final tree = Paint()..color = accent;
     void drawTree(double x, double h) {
@@ -324,5 +332,5 @@ class _SoftLandscapePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _SoftLandscapePainter oldDelegate) =>
-      oldDelegate.accent != accent;
+      oldDelegate.accent != accent || oldDelegate.ground != ground;
 }

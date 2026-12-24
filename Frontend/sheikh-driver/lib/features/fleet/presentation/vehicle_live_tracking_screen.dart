@@ -388,7 +388,7 @@ class _VehicleLiveTrackingScreenState
                     ? Icons.navigation_rounded
                     : Icons.my_location_rounded,
                 tooltip: l10n.flRecenter,
-                iconColor: AppColors.primary,
+                iconColor: context.sg.brand,
                 size: 46,
                 onTap: () {
                   setState(() => _follow = true);
@@ -595,21 +595,21 @@ class _LiveSheet extends ConsumerWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               decoration: BoxDecoration(
-                color: AppColors.error.withValues(alpha: 0.09),
+                color: context.sg.danger.withValues(alpha: 0.09),
                 borderRadius: BorderRadius.circular(AppRadii.sm),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.warning_amber_rounded,
-                      size: 16, color: Color(0xFFB42318)),
+                  Icon(Icons.warning_amber_rounded,
+                      size: 16, color: context.sg.ink(const Color(0xFFB42318))),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       l10n.flOfflineHint,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFFB42318),
+                        color: context.sg.ink(const Color(0xFFB42318)),
                       ),
                     ),
                   ),
@@ -759,6 +759,7 @@ class _LiveSheet extends ConsumerWidget {
                   ),
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 13),
                     shape: RoundedRectangleBorder(

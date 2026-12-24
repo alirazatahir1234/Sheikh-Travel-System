@@ -228,7 +228,7 @@ class _DriverAttendanceViewState extends ConsumerState<_DriverAttendanceView> {
           final timeFmt = DateFormat('HH:mm');
 
           return RefreshIndicator(
-            color: _teal,
+            color: context.sg.ink(_teal),
             onRefresh: () =>
                 ref.read(attendanceHistoryProvider.notifier).refresh(),
             child: ListView(
@@ -249,8 +249,8 @@ class _DriverAttendanceViewState extends ConsumerState<_DriverAttendanceView> {
                     children: [
                       Row(
                         children: [
-                          const Icon(Icons.today_outlined,
-                              color: _teal, size: 20),
+                          Icon(Icons.today_outlined,
+                              color: context.sg.ink(_teal), size: 20),
                           const SizedBox(width: 8),
                           Expanded(
                             child: SgFitText(
@@ -272,7 +272,7 @@ class _DriverAttendanceViewState extends ConsumerState<_DriverAttendanceView> {
                                     ? 'Completed'
                                     : 'Not checked in'),
                             color: clockedIn
-                                ? _emerald
+                                ? context.sg.ink(_emerald)
                                 : (today?.isPresent == true
                                     ? AppColors.success
                                     : AppColors.warning),
@@ -321,20 +321,23 @@ class _DriverAttendanceViewState extends ConsumerState<_DriverAttendanceView> {
                               ? null
                               : () => _handleAction(clockedIn),
                           style: FilledButton.styleFrom(
-                            backgroundColor:
-                                clockedIn ? AppColors.warning : _teal,
-                            foregroundColor: Colors.white,
+                            backgroundColor: clockedIn
+                                ? AppColors.warning
+                                : context.sg.on(_teal, context.sg.brand),
+                            foregroundColor:
+                                context.sg.on(Colors.white, AppColors.navy),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
                             ),
                           ),
                           icon: _actionLoading
-                              ? const SizedBox(
+                              ? SizedBox(
                                   width: 18,
                                   height: 18,
                                   child: CircularProgressIndicator(
                                     strokeWidth: 2,
-                                    color: Colors.white,
+                                    color: context.sg
+                                        .on(Colors.white, AppColors.navy),
                                   ),
                                 )
                               : Icon(
@@ -391,14 +394,14 @@ class _DriverAttendanceViewState extends ConsumerState<_DriverAttendanceView> {
                             child: _OverviewStat(
                               label: 'Present',
                               value: '${overview.presentDays}',
-                              color: _emerald,
+                              color: context.sg.ink(_emerald),
                             ),
                           ),
                           Expanded(
                             child: _OverviewStat(
                               label: 'Absent',
                               value: '${overview.absentDays}',
-                              color: AppColors.error,
+                              color: context.sg.danger,
                             ),
                           ),
                           Expanded(
@@ -412,7 +415,7 @@ class _DriverAttendanceViewState extends ConsumerState<_DriverAttendanceView> {
                             child: _OverviewStat(
                               label: 'Hours',
                               value: overview.totalHours.toStringAsFixed(1),
-                              color: _teal,
+                              color: context.sg.ink(_teal),
                             ),
                           ),
                         ],
@@ -646,7 +649,7 @@ class _TeamAttendanceViewState extends ConsumerState<_TeamAttendanceView> {
           final overview = state.overview;
           final rows = state.filtered;
           return RefreshIndicator(
-            color: _teal,
+            color: context.sg.ink(_teal),
             onRefresh: () =>
                 ref.read(teamAttendanceProvider.notifier).refresh(),
             child: ListView(
@@ -675,14 +678,14 @@ class _TeamAttendanceViewState extends ConsumerState<_TeamAttendanceView> {
                         child: _OverviewStat(
                           label: 'Present',
                           value: '${overview.present}',
-                          color: _emerald,
+                          color: context.sg.ink(_emerald),
                         ),
                       ),
                       Expanded(
                         child: _OverviewStat(
                           label: 'Absent',
                           value: '${overview.absent}',
-                          color: AppColors.error,
+                          color: context.sg.danger,
                         ),
                       ),
                       Expanded(
@@ -730,7 +733,9 @@ class _TeamAttendanceViewState extends ConsumerState<_TeamAttendanceView> {
                   ...rows.map((r) {
                     final color = r.isLate
                         ? AppColors.warning
-                        : (r.isPresent ? _emerald : AppColors.error);
+                        : (r.isPresent
+                            ? context.sg.ink(_emerald)
+                            : context.sg.danger);
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 10),
                       child: _Card(
@@ -862,7 +867,7 @@ class _MetricTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Icon(icon, color: _teal, size: 18),
+        Icon(icon, color: context.sg.ink(_teal), size: 18),
         const SizedBox(height: 6),
         Text(
           value,
@@ -921,7 +926,7 @@ class _HistoryTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final timeFmt = DateFormat('HH:mm');
     final dateFmt = DateFormat('EEE, d MMM');
-    final color = day.isPresent ? _emerald : AppColors.error;
+    final color = day.isPresent ? context.sg.ink(_emerald) : context.sg.danger;
     return ListTile(
       contentPadding: EdgeInsets.zero,
       leading: Container(
@@ -1042,11 +1047,11 @@ class _MonthCalendar extends StatelessWidget {
             Color fg = context.sg.textPrimary;
             if (summary != null) {
               if (summary.isPresent) {
-                bg = _emerald.withValues(alpha: 0.18);
-                fg = _emerald;
+                bg = context.sg.ink(_emerald).withValues(alpha: 0.18);
+                fg = context.sg.ink(_emerald);
               } else {
-                bg = AppColors.error.withValues(alpha: 0.12);
-                fg = AppColors.error;
+                bg = context.sg.danger.withValues(alpha: 0.12);
+                fg = context.sg.danger;
               }
             }
             return Container(
@@ -1102,7 +1107,8 @@ class _AttendanceErrorBody extends StatelessWidget {
               const SizedBox(height: 16),
               FilledButton(
                 onPressed: onRetry,
-                style: FilledButton.styleFrom(backgroundColor: _teal),
+                style: FilledButton.styleFrom(
+                    backgroundColor: _teal, foregroundColor: Colors.white),
                 child: Text(retryLabel),
               ),
             ],

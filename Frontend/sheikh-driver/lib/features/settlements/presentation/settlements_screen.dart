@@ -56,7 +56,7 @@ class SettlementsScreen extends ConsumerWidget {
           onRetry: () => ref.invalidate(settlementsProvider),
         ),
         data: (items) => RefreshIndicator(
-          color: AppColors.primary,
+          color: context.sg.brand,
           onRefresh: () async => ref.invalidate(settlementsProvider),
           child: items.isEmpty
               ? ListView(

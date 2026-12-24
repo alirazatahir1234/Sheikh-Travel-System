@@ -155,7 +155,7 @@ class ComplianceListScreen extends ConsumerWidget {
         data: (state) {
           final visible = state.visible;
           return RefreshIndicator(
-            color: AppColors.primary,
+            color: context.sg.brand,
             onRefresh: () => ref.read(complianceHubProvider.notifier).refresh(),
             child: CustomScrollView(
               slivers: [
@@ -261,7 +261,7 @@ class ComplianceListScreen extends ConsumerWidget {
                               StatusBadge(
                                 d.status,
                                 color: d.isExpired
-                                    ? AppColors.error
+                                    ? context.sg.danger
                                     : d.isExpiring
                                         ? AppColors.warning
                                         : AppColors.success,
@@ -308,7 +308,7 @@ class _Stat extends StatelessWidget {
             style: TextStyle(
               fontWeight: FontWeight.w800,
               fontSize: 16,
-              color: warn ? AppColors.error : context.sg.textPrimary,
+              color: warn ? context.sg.danger : context.sg.textPrimary,
             ),
           ),
           Text(

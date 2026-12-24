@@ -102,7 +102,7 @@ class VehicleCommsButtons extends StatelessWidget {
             _CommsIconButton(
               tooltip: context.l10n.callDriver,
               icon: Icons.call_outlined,
-              color: AppColors.primary,
+              color: context.sg.brand,
               onPressed: () => launchPhoneCall(driverPhone),
             ),
           if (canWhatsApp)
@@ -116,7 +116,7 @@ class VehicleCommsButtons extends StatelessWidget {
             _CommsIconButton(
               tooltip: context.l10n.emergencyContact,
               icon: Icons.emergency_outlined,
-              color: AppColors.error,
+              color: context.sg.danger,
               onPressed: () => launchPhoneCall(emergency),
             ),
         ],

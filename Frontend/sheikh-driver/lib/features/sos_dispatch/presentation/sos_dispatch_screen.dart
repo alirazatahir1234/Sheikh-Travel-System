@@ -186,7 +186,7 @@ class _SosDispatchScreenState extends ConsumerState<SosDispatchScreen> {
                           onTap: () => context.push('/alerts/${a.id}'),
                           child: Row(
                             children: [
-                              const Icon(Icons.sos, color: AppColors.error),
+                              Icon(Icons.sos, color: context.sg.danger),
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Text(
@@ -236,7 +236,7 @@ class _SosCard extends StatelessWidget {
           Row(
             children: [
               Icon(Icons.sos,
-                  color: e.isOpen ? AppColors.error : AppColors.success),
+                  color: e.isOpen ? context.sg.danger : AppColors.success),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(

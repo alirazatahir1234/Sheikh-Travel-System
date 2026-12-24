@@ -100,8 +100,7 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
             ),
             if (_receiptImage != null)
               ListTile(
-                leading:
-                    const Icon(Icons.delete_outline, color: AppColors.error),
+                leading: Icon(Icons.delete_outline, color: context.sg.danger),
                 title: Text(context.l10n.removePhoto),
                 onTap: () {
                   Navigator.pop(context);
@@ -324,7 +323,7 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
             vehiclesAsync.when(
               loading: () => const LinearProgressIndicator(),
               error: (e, _) => Text(ErrorHandler.message(e),
-                  style: const TextStyle(color: AppColors.error)),
+                  style: TextStyle(color: context.sg.danger)),
               data: (vehicles) {
                 if (vehicles.isEmpty) {
                   return Text(
@@ -354,7 +353,7 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
             const SizedBox(height: 16),
             Card(
               elevation: 0,
-              color: AppColors.primary.withValues(alpha: 0.06),
+              color: context.sg.brand.withValues(alpha: 0.06),
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(
@@ -462,9 +461,8 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
                         label: Text(trUi(context.l10n, type)),
                         selected: selected,
                         onSelected: (_) => setState(() => _fuelType = type),
-                        selectedColor:
-                            AppColors.primary.withValues(alpha: 0.15),
-                        checkmarkColor: AppColors.primary,
+                        selectedColor: context.sg.brand.withValues(alpha: 0.15),
+                        checkmarkColor: context.sg.brand,
                       );
                     }).toList(),
                   ),
@@ -503,10 +501,10 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
                           vertical: 14,
                         ),
                         decoration: BoxDecoration(
-                          color: AppColors.primary.withValues(alpha: 0.08),
+                          color: context.sg.brand.withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(AppRadii.md),
                           border: Border.all(
-                            color: AppColors.primary.withValues(alpha: 0.28),
+                            color: context.sg.brand.withValues(alpha: 0.28),
                           ),
                         ),
                         child: Row(
@@ -522,11 +520,11 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
                             const Spacer(),
                             Text(
                               'PKR ${_money.format(_total)}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontWeight: FontWeight.w800,
                                 fontSize: 18,
                                 letterSpacing: -0.3,
-                                color: AppColors.primaryDark,
+                                color: context.sg.ink(AppColors.primaryDark),
                               ),
                             ),
                           ],
@@ -691,9 +689,9 @@ class _HistoryTile extends StatelessWidget {
         ),
         trailing: Text(
           'PKR ${money.format(log.totalCost)}',
-          style: const TextStyle(
+          style: TextStyle(
             fontWeight: FontWeight.w800,
-            color: AppColors.primaryDark,
+            color: context.sg.ink(AppColors.primaryDark),
           ),
         ),
         onTap: log.receiptUrl != null && (log.receiptUrl as String).isNotEmpty
@@ -780,17 +778,17 @@ class _ReceiptPhotoWidget extends StatelessWidget {
         height: 140,
         width: double.infinity,
         decoration: BoxDecoration(
-          color: AppColors.primary.withValues(alpha: 0.04),
+          color: context.sg.brand.withValues(alpha: 0.04),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: AppColors.primary.withValues(alpha: 0.25),
+            color: context.sg.brand.withValues(alpha: 0.25),
           ),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(Icons.camera_alt_outlined,
-                size: 36, color: AppColors.primary.withValues(alpha: 0.6)),
+                size: 36, color: context.sg.brand.withValues(alpha: 0.6)),
             const SizedBox(height: 8),
             Text(
               context.l10n.addReceiptPhotoRequired,

@@ -70,12 +70,12 @@ class LegalDocumentScreen extends StatelessWidget {
                             width: 48,
                             height: 48,
                             decoration: BoxDecoration(
-                              color: AppColors.primary.withValues(alpha: 0.12),
+                              color: context.sg.brand.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(14),
                             ),
                             child: Icon(
                               headerIcon,
-                              color: AppColors.primary,
+                              color: context.sg.brand,
                               size: 26,
                             ),
                           ),
@@ -245,12 +245,12 @@ class _SectionBlock extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(top: 2),
                     child: Icon(
                       Icons.check_circle_rounded,
                       size: 18,
-                      color: AppColors.primary,
+                      color: context.sg.brand,
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -274,18 +274,18 @@ class _SectionBlock extends StatelessWidget {
             width: double.infinity,
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.08),
+              color: context.sg.brand.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: AppColors.primary.withValues(alpha: 0.18),
+                color: context.sg.brand.withValues(alpha: 0.18),
               ),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(
+                Icon(
                   Icons.info_outline_rounded,
-                  color: AppColors.primary,
+                  color: context.sg.brand,
                   size: 22,
                 ),
                 const SizedBox(width: 10),

@@ -87,10 +87,10 @@ class _IncidentDetailSheetState extends ConsumerState<IncidentDetailSheet> {
   }
 
   Color _sevColor(AlertDisplaySeverity s) => switch (s) {
-        AlertDisplaySeverity.critical => AppColors.error,
+        AlertDisplaySeverity.critical => context.sg.danger,
         AlertDisplaySeverity.warning => AppColors.warning,
         AlertDisplaySeverity.resolved => AppColors.success,
-        AlertDisplaySeverity.info => AppColors.info,
+        AlertDisplaySeverity.info => context.sg.info,
       };
 
   @override
@@ -139,7 +139,7 @@ class _IncidentDetailSheetState extends ConsumerState<IncidentDetailSheet> {
                     ),
                   ),
                 ),
-                if (isDemo) const StatusBadge('DEMO', color: AppColors.primary),
+                if (isDemo) StatusBadge('DEMO', color: context.sg.brand),
               ],
             ),
             const SizedBox(height: 6),
@@ -507,7 +507,7 @@ class _CallDriverButton extends ConsumerWidget {
         onPressed: () => unawaited(launchPhoneCall(phone)),
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(44, 44),
-          foregroundColor: AppColors.primary,
+          foregroundColor: context.sg.brand,
         ),
         icon: const Icon(Icons.call_rounded, size: 18),
         label: Text(context.l10n.callDriver),

@@ -52,7 +52,7 @@ class _OpsTripsScreenState extends ConsumerState<OpsTripsScreen> {
         data: (state) {
           final visible = state.visible;
           return RefreshIndicator(
-            color: AppColors.primary,
+            color: context.sg.brand,
             onRefresh: () => ref.read(opsTripsProvider.notifier).refresh(),
             child: CustomScrollView(
               slivers: [

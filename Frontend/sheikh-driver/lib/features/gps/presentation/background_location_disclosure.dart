@@ -23,7 +23,9 @@ Future<bool> showBackgroundLocationDisclosure(BuildContext context) async {
         ),
         FilledButton(
           onPressed: () => Navigator.pop(ctx, true),
-          style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
+          style: FilledButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white),
           child: Text(context.l10n.continueLabel),
         ),
       ],

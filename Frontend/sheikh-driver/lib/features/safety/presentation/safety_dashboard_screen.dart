@@ -56,7 +56,7 @@ class SafetyDashboardScreen extends ConsumerWidget {
       backgroundColor: context.sg.surface,
       appBar: AppBar(title: Text(context.l10n.safetyTitle)),
       body: RefreshIndicator(
-        color: AppColors.primary,
+        color: context.sg.brand,
         onRefresh: () async {
           ref.invalidate(myDriverGpsScoreProvider);
           ref.invalidate(fatigueActivePromptProvider);
@@ -245,7 +245,7 @@ class _ShiftFatigueCard extends StatelessWidget {
 
     final (color, status, advice) = h >= kShiftRestHours
         ? (
-            AppColors.error,
+            context.sg.danger,
             'Rest advised',
             'You have been on duty over ${kShiftRestHours.toInt()} hours. Tell dispatch before taking another trip.'
           )
@@ -324,9 +324,9 @@ class _FatigueMonitorCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       child: Row(
         children: [
-          const SgIconWell(
+          SgIconWell(
             icon: Icons.visibility_outlined,
-            color: AppColors.primary,
+            color: context.sg.brand,
           ),
           const SizedBox(width: 12),
           Expanded(

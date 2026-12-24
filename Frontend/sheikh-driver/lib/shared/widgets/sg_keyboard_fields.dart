@@ -563,10 +563,10 @@ class _SgAmountPadSheetState extends State<_SgAmountPadSheet> {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
             decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.08),
+              color: context.sg.brand.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(AppRadii.md),
               border: Border.all(
-                color: AppColors.primary.withValues(alpha: 0.28),
+                color: context.sg.brand.withValues(alpha: 0.28),
               ),
             ),
             child: Row(
@@ -584,10 +584,10 @@ class _SgAmountPadSheetState extends State<_SgAmountPadSheet> {
                 ),
                 Text(
                   widget.unit,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.primaryDark,
+                    color: context.sg.ink(AppColors.primaryDark),
                   ),
                 ),
               ],
@@ -744,8 +744,8 @@ class _SgSearchFieldState extends State<SgSearchField> {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(AppRadii.md),
-              borderSide: const BorderSide(
-                color: AppColors.primary,
+              borderSide: BorderSide(
+                color: context.sg.brand,
                 width: 1.4,
               ),
             ),

@@ -41,7 +41,7 @@ class DriverPerformanceScreen extends ConsumerWidget {
                   context.l10n.last7Days,
                   style: TextStyle(
                     fontSize: 12,
-                    color: AppColors.textMuted,
+                    color: context.sg.ink(AppColors.textMuted),
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -71,7 +71,7 @@ class DriverPerformanceScreen extends ConsumerWidget {
                   ),
                 if (s.isPartial)
                   _NoteCard(
-                    color: AppColors.info,
+                    color: context.sg.info,
                     text: context.l10n.someTelematicsInputsWereUnavailableScore,
                   ),
               ],
@@ -91,12 +91,12 @@ class _NoScoreCard extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppRadii.lg),
-        color: AppColors.primary.withValues(alpha: 0.06),
+        color: context.sg.brand.withValues(alpha: 0.06),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.insights_outlined, color: AppColors.primary),
+          Icon(Icons.insights_outlined, color: context.sg.brand),
           const SizedBox(height: AppSpacing.sm),
           Text(context.l10n.overallScore,
               style: Theme.of(context).textTheme.labelLarge),
@@ -104,7 +104,7 @@ class _NoScoreCard extends StatelessWidget {
           Text('—',
               style: Theme.of(context).textTheme.displaySmall?.copyWith(
                     fontWeight: FontWeight.w800,
-                    color: AppColors.primary,
+                    color: context.sg.brand,
                   )),
           Text(context.l10n.someTelematicsInputsWereUnavailableScore,
               style: Theme.of(context).textTheme.bodyMedium),
@@ -126,7 +126,7 @@ class _ScoreHero extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadii.lg),
         gradient: LinearGradient(
           colors: [
-            AppColors.primary.withValues(alpha: 0.12),
+            context.sg.brand.withValues(alpha: 0.12),
             AppColors.accent.withValues(alpha: 0.08),
           ],
         ),
@@ -140,7 +140,7 @@ class _ScoreHero extends StatelessWidget {
             '${score.score}',
             style: Theme.of(context).textTheme.displaySmall?.copyWith(
                   fontWeight: FontWeight.w800,
-                  color: AppColors.primary,
+                  color: context.sg.brand,
                 ),
           ),
           Text(

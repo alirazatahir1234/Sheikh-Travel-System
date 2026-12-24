@@ -44,7 +44,8 @@ Future<bool> confirmSignOutIfUnsynced(BuildContext context) async {
         FilledButton(
           key: const Key('sign-out-warning-confirm'),
           onPressed: () => Navigator.of(dialogContext).pop(true),
-          style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+          style: FilledButton.styleFrom(
+              backgroundColor: AppColors.error, foregroundColor: Colors.white),
           child: Text(l10n.signOut),
         ),
       ],

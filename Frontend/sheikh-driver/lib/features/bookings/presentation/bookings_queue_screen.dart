@@ -38,7 +38,7 @@ class BookingsQueueScreen extends ConsumerWidget {
         data: (state) {
           final visible = state.visible;
           return RefreshIndicator(
-            color: AppColors.primary,
+            color: context.sg.brand,
             onRefresh: () => ref.read(bookingsProvider.notifier).refresh(),
             child: CustomScrollView(
               slivers: [
@@ -168,7 +168,7 @@ class BookingsQueueScreen extends ConsumerWidget {
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: b.isUnassigned
-                                      ? AppColors.error
+                                      ? context.sg.danger
                                       : context.sg.textMuted,
                                   fontWeight: b.isUnassigned
                                       ? FontWeight.w600
@@ -202,10 +202,10 @@ class _Mini extends StatelessWidget {
         children: [
           Text(
             value,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w800,
-              color: AppColors.primary,
+              color: context.sg.brand,
             ),
           ),
           Padding(

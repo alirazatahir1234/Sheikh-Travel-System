@@ -108,7 +108,7 @@ class _SummaryBar extends StatelessWidget {
         _Chip(
             label: context.l10n.expired,
             value: bundle.expiredCount,
-            color: AppColors.error),
+            color: context.sg.danger),
       ],
     );
   }
@@ -183,12 +183,12 @@ class _DocumentCard extends ConsumerWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: _statusColor.withValues(alpha: 0.12),
+                    color: context.sg.ink(_statusColor).withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(doc.status,
                       style: TextStyle(
-                          color: _statusColor,
+                          color: context.sg.ink(_statusColor),
                           fontSize: 11,
                           fontWeight: FontWeight.w700)),
                 ),
@@ -210,7 +210,7 @@ class _DocumentCard extends ConsumerWidget {
                 style: TextStyle(
                   fontSize: 12,
                   color: doc.needsAttention
-                      ? AppColors.error
+                      ? context.sg.danger
                       : context.sg.textSecondary,
                 ),
               ),

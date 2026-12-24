@@ -57,9 +57,9 @@ class _InspectionScreenState extends ConsumerState<InspectionScreen>
         title: Text(context.l10n.vehicleInspection),
         bottom: TabBar(
           controller: _tabs,
-          labelColor: AppColors.primary,
+          labelColor: context.sg.brand,
           unselectedLabelColor: context.sg.textSecondary,
-          indicatorColor: AppColors.primary,
+          indicatorColor: context.sg.brand,
           tabs: [
             Tab(text: context.l10n.newCheck),
             Tab(text: context.l10n.attendanceHistory),
@@ -235,7 +235,7 @@ class _NewInspectionTabState extends ConsumerState<_NewInspectionTab> {
                 if (vehicles.isEmpty) {
                   return Text(
                     context.l10n.noVehiclesAvailableAssignVehicleTo,
-                    style: const TextStyle(color: AppColors.error),
+                    style: TextStyle(color: context.sg.danger),
                   );
                 }
                 _vehicleId ??= vehicles.first.id;
@@ -420,7 +420,7 @@ class _HistoryTab extends ConsumerWidget {
             itemBuilder: (_, i) {
               final item = items[i];
               final color = switch (item.result) {
-                'Fail' => AppColors.error,
+                'Fail' => context.sg.danger,
                 'Warning' => AppColors.warning,
                 _ => AppColors.success,
               };

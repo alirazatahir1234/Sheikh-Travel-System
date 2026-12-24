@@ -142,16 +142,16 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: AppColors.error.withValues(alpha: 0.08),
+                      color: context.sg.danger.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(AppRadii.sm),
                       border: Border.all(
-                        color: AppColors.error.withValues(alpha: 0.22),
+                        color: context.sg.danger.withValues(alpha: 0.22),
                       ),
                     ),
                     child: Text(
                       _error!,
-                      style: const TextStyle(
-                        color: AppColors.error,
+                      style: TextStyle(
+                        color: context.sg.danger,
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                         height: 1.3,

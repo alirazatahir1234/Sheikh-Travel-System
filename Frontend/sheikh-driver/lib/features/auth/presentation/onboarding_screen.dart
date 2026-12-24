@@ -192,8 +192,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         height: 8,
                         decoration: BoxDecoration(
                           color: i == _currentPage
-                              ? AppColors.primary
-                              : AppColors.primary.withValues(alpha: 0.2),
+                              ? context.sg.brand
+                              : context.sg.brand.withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(4),
                         ),
                       ),

@@ -231,7 +231,7 @@ class _FleetAssignmentsScreenState
           final unassignedCount = vehicles.length - assignedCount;
 
           return RefreshIndicator(
-            color: AppColors.primary,
+            color: context.sg.brand,
             onRefresh: () async {
               ref.invalidate(fleetAssignmentsProvider);
               await ref.read(fleetAssignmentsProvider.future);
@@ -371,9 +371,9 @@ class _FleetAssignmentsScreenState
                                 const SizedBox(height: 4),
                                 Text(
                                   v.assignBlockReason!,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
-                                    color: AppColors.error,
+                                    color: context.sg.danger,
                                   ),
                                 ),
                               ],

@@ -366,8 +366,7 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> {
                     const SizedBox(height: 8),
                     Text(
                       gps.lastError!,
-                      style:
-                          const TextStyle(color: AppColors.error, fontSize: 12),
+                      style: TextStyle(color: context.sg.danger, fontSize: 12),
                     ),
                   ],
                 ],

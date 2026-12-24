@@ -259,8 +259,8 @@ class _VoiceCommandScreenState extends ConsumerState<VoiceCommandScreen> {
                     children: [
                       Material(
                         color: _listening
-                            ? AppColors.error.withValues(alpha: 0.15)
-                            : AppColors.primary.withValues(alpha: 0.12),
+                            ? context.sg.danger.withValues(alpha: 0.15)
+                            : context.sg.brand.withValues(alpha: 0.12),
                         shape: const CircleBorder(),
                         child: InkWell(
                           customBorder: const CircleBorder(),
@@ -272,8 +272,8 @@ class _VoiceCommandScreenState extends ConsumerState<VoiceCommandScreen> {
                               _listening ? Icons.mic : Icons.mic_none_rounded,
                               size: 44,
                               color: _listening
-                                  ? AppColors.error
-                                  : AppColors.primary,
+                                  ? context.sg.danger
+                                  : context.sg.brand,
                             ),
                           ),
                         ),

@@ -130,8 +130,8 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
             circleId: CircleId('gf${g.id}'),
             center: LatLng(g.centerLat, g.centerLng),
             radius: g.radiusMeters,
-            fillColor: AppColors.primary.withValues(alpha: 0.12),
-            strokeColor: AppColors.primary.withValues(alpha: 0.55),
+            fillColor: context.sg.brand.withValues(alpha: 0.12),
+            strokeColor: context.sg.brand.withValues(alpha: 0.55),
             strokeWidth: 2,
           ),
         )
@@ -147,8 +147,8 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
         Polygon(
           polygonId: PolygonId('gfp${g.id}'),
           points: points,
-          fillColor: AppColors.primary.withValues(alpha: 0.12),
-          strokeColor: AppColors.primary.withValues(alpha: 0.55),
+          fillColor: context.sg.brand.withValues(alpha: 0.12),
+          strokeColor: context.sg.brand.withValues(alpha: 0.55),
           strokeWidth: 2,
         ),
       );
@@ -337,7 +337,7 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
     if (status == 'connected') return AppColors.success;
     if (status == 'reconnecting') return AppColors.warning;
     if (status == 'no_token') return context.sg.textMuted;
-    return AppColors.error;
+    return context.sg.danger;
   }
 
   /// Prefer SignalR last event, then freshest GPS / fleet refresh from hub.
@@ -599,7 +599,7 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
             // Crosshair = camera follows the selected vehicle; struck = off.
             icon: Icon(
               _follow ? Icons.gps_fixed_rounded : Icons.gps_not_fixed_rounded,
-              color: _follow ? AppColors.primary : null,
+              color: _follow ? context.sg.brand : null,
             ),
             onPressed: _selectedId == null
                 ? null
@@ -773,7 +773,7 @@ class _FleetLiveMapScreenState extends ConsumerState<FleetLiveMapScreen> {
                                       Icons.lock_outline_rounded,
                                     _ => Icons.cloud_off_outlined,
                                   },
-                                  color: AppColors.error,
+                                  color: context.sg.danger,
                                   size: 28,
                                 ),
                                 const SizedBox(height: 8),

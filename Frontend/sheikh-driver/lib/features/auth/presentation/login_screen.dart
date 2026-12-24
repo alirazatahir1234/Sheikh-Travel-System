@@ -181,8 +181,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       border: border(outlineColor),
       enabledBorder: border(outlineColor),
       focusedBorder: border(focusColor, width: 1.5),
-      errorBorder: border(AppColors.error, width: 1.2),
-      focusedErrorBorder: border(AppColors.error, width: 1.5),
+      errorBorder: border(context.sg.danger, width: 1.2),
+      focusedErrorBorder: border(context.sg.danger, width: 1.5),
     );
   }
 
@@ -586,28 +586,28 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                         Container(
                                           padding: const EdgeInsets.all(12),
                                           decoration: BoxDecoration(
-                                            color: AppColors.error
+                                            color: context.sg.danger
                                                 .withValues(alpha: 0.08),
                                             borderRadius:
                                                 BorderRadius.circular(14),
                                             border: Border.all(
-                                              color: AppColors.error
+                                              color: context.sg.danger
                                                   .withValues(alpha: 0.24),
                                             ),
                                           ),
                                           child: Row(
                                             children: [
-                                              const Icon(
+                                              Icon(
                                                 Icons.error_outline_rounded,
-                                                color: AppColors.error,
+                                                color: context.sg.danger,
                                                 size: 18,
                                               ),
                                               const SizedBox(width: 8),
                                               Expanded(
                                                 child: Text(
                                                   _error!,
-                                                  style: const TextStyle(
-                                                    color: AppColors.error,
+                                                  style: TextStyle(
+                                                    color: context.sg.danger,
                                                     fontSize: 13,
                                                     fontWeight: FontWeight.w600,
                                                     height: 1.35,

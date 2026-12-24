@@ -78,7 +78,7 @@ class ProfileScreen extends ConsumerWidget {
           ],
         ),
         data: (profile) => RefreshIndicator(
-          color: AppColors.primary,
+          color: context.sg.brand,
           onRefresh: () => ref.read(profileProvider.notifier).refresh(),
           child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
@@ -205,7 +205,9 @@ class ProfileScreen extends ConsumerWidget {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+            style: FilledButton.styleFrom(
+                backgroundColor: AppColors.error,
+                foregroundColor: Colors.white),
             child: Text(context.l10n.signOutConfirmTitle),
           ),
         ],
@@ -316,7 +318,7 @@ class ProfileScreen extends ConsumerWidget {
                     isDark
                         ? Icons.dark_mode_outlined
                         : Icons.light_mode_outlined,
-                    color: AppColors.primary,
+                    color: context.sg.brand,
                   ),
                   title: Text(context.l10n.darkMode2),
                   subtitle: Text(context.l10n.appearance),
@@ -334,7 +336,7 @@ class ProfileScreen extends ConsumerWidget {
                     localeCode == 'en'
                         ? Icons.radio_button_checked
                         : Icons.radio_button_off,
-                    color: AppColors.primary,
+                    color: context.sg.brand,
                   ),
                   title: Text(context.l10n.languageEnglish),
                   onTap: () {
@@ -348,7 +350,7 @@ class ProfileScreen extends ConsumerWidget {
                     localeCode == 'ur'
                         ? Icons.radio_button_checked
                         : Icons.radio_button_off,
-                    color: AppColors.primary,
+                    color: context.sg.brand,
                   ),
                   title: const Text('اردو'),
                   onTap: () {
@@ -362,7 +364,7 @@ class ProfileScreen extends ConsumerWidget {
                       localeCode == 'ar'
                           ? Icons.radio_button_checked
                           : Icons.radio_button_off,
-                      color: AppColors.primary,
+                      color: context.sg.brand,
                     ),
                     title: const Text('العربية'),
                     onTap: () {
@@ -371,9 +373,9 @@ class ProfileScreen extends ConsumerWidget {
                     },
                   ),
                 ListTile(
-                  leading: const Icon(
+                  leading: Icon(
                     Icons.settings_outlined,
-                    color: AppColors.primary,
+                    color: context.sg.brand,
                   ),
                   title: Text(context.l10n.openAppSettings),
                   trailing: const Icon(Icons.chevron_right_rounded),
@@ -476,16 +478,16 @@ class _ProfileHeaderCard extends StatelessWidget {
                       : context.l10n.avatarInitials(_initials(displayName)),
                   child: CircleAvatar(
                     radius: 32,
-                    backgroundColor: AppColors.primary.withValues(alpha: 0.14),
+                    backgroundColor: context.sg.brand.withValues(alpha: 0.14),
                     backgroundImage:
                         hasPhoto ? NetworkImage(photo.trim()) : null,
                     child: !hasPhoto
                         ? Text(
                             _initials(displayName),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 20,
                               fontWeight: FontWeight.w700,
-                              color: AppColors.primary,
+                              color: context.sg.brand,
                             ),
                           )
                         : null,
@@ -554,9 +556,9 @@ class _ProfileHeaderCard extends StatelessWidget {
                 icon: const Icon(Icons.badge_outlined, size: 18),
                 label: Text(context.l10n.viewDetails),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.primary,
+                  foregroundColor: context.sg.brand,
                   side: BorderSide(
-                    color: AppColors.primary.withValues(alpha: 0.45),
+                    color: context.sg.brand.withValues(alpha: 0.45),
                   ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(AppRadii.md),
@@ -630,8 +632,8 @@ class _MetaRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: isDark
-            ? AppColors.primary.withValues(alpha: 0.10)
-            : AppColors.primary.withValues(alpha: 0.06),
+            ? context.sg.brand.withValues(alpha: 0.10)
+            : context.sg.brand.withValues(alpha: 0.06),
         borderRadius: BorderRadius.circular(12),
       ),
       child: RichText(
@@ -687,13 +689,13 @@ class _ActiveOrganizationCard extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: 26,
-                backgroundColor: AppColors.primary.withValues(alpha: 0.12),
+                backgroundColor: context.sg.brand.withValues(alpha: 0.12),
                 backgroundImage:
                     logo != null && logo.isNotEmpty ? NetworkImage(logo) : null,
                 child: logo == null || logo.isEmpty
-                    ? const Icon(
+                    ? Icon(
                         Icons.business_outlined,
-                        color: AppColors.primary,
+                        color: context.sg.brand,
                       )
                     : null,
               ),
@@ -727,7 +729,7 @@ class _ActiveOrganizationCard extends StatelessWidget {
                       const SizedBox(height: 8),
                       StatusBadge(
                         companyStatus,
-                        color: AppColors.primary,
+                        color: context.sg.brand,
                       ),
                     ],
                   ],
@@ -852,7 +854,7 @@ class _OverviewRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Row(
         children: [
-          Icon(data.icon, size: 20, color: AppColors.primary),
+          Icon(data.icon, size: 20, color: context.sg.brand),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
@@ -906,15 +908,15 @@ class _AssignedVehicleCard extends StatelessWidget {
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.10),
+              color: context.sg.brand.withValues(alpha: 0.10),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: AppColors.primary.withValues(alpha: 0.22),
+                color: context.sg.brand.withValues(alpha: 0.22),
               ),
             ),
-            child: const Icon(
+            child: Icon(
               Icons.directions_bus_outlined,
-              color: AppColors.primary,
+              color: context.sg.brand,
             ),
           ),
           const SizedBox(width: 12),
@@ -1227,7 +1229,7 @@ class _CardHeader extends StatelessWidget {
     return Row(
       children: [
         if (icon != null) ...[
-          Icon(icon, size: 18, color: AppColors.primary),
+          Icon(icon, size: 18, color: context.sg.brand),
           const SizedBox(width: 8),
         ],
         Expanded(
@@ -1276,13 +1278,13 @@ class _NavRow extends StatelessWidget {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.10),
+                color: context.sg.brand.withValues(alpha: 0.10),
                 borderRadius: BorderRadius.circular(11),
                 border: Border.all(
-                  color: AppColors.primary.withValues(alpha: 0.22),
+                  color: context.sg.brand.withValues(alpha: 0.22),
                 ),
               ),
-              child: Icon(icon, color: AppColors.primary, size: 20),
+              child: Icon(icon, color: context.sg.brand, size: 20),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -1334,19 +1336,18 @@ class _SignOutButton extends StatelessWidget {
       height: 52,
       child: OutlinedButton.icon(
         onPressed: onPressed,
-        icon:
-            const Icon(Icons.logout_rounded, color: AppColors.error, size: 20),
+        icon: Icon(Icons.logout_rounded, color: context.sg.danger, size: 20),
         label: Text(
           context.l10n.signOut,
-          style: const TextStyle(
-            color: AppColors.error,
+          style: TextStyle(
+            color: context.sg.danger,
             fontWeight: FontWeight.w700,
             fontSize: 15,
           ),
         ),
         style: OutlinedButton.styleFrom(
           backgroundColor: context.sg.card,
-          side: const BorderSide(color: AppColors.error, width: 1.2),
+          side: BorderSide(color: context.sg.danger, width: 1.2),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadii.md),
           ),

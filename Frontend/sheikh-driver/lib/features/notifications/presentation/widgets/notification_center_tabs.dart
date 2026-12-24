@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../shared/widgets/sg_fit_text.dart';
 import '../../../auth/domain/auth_models.dart';
+import '../../../../core/constants/app_theme.dart';
 
 /// True when [session] has the Alerts screen (same rule as the router's
 /// `/alerts` redirect). Only then are alerts split out of the notifications.
@@ -47,8 +48,9 @@ class NotificationCenterTabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final track =
-        onDark ? Colors.white.withValues(alpha: 0.14) : const Color(0xFFE8EEF2);
+    final track = onDark || context.sg.isDark
+        ? Colors.white.withValues(alpha: 0.14)
+        : const Color(0xFFE8EEF2);
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
@@ -106,6 +108,7 @@ class _Segment extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final onDark = this.onDark || context.sg.isDark;
     final Color fg;
     if (selected) {
       fg = NotificationCenterTabs._teal;

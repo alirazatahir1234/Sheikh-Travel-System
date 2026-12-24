@@ -636,7 +636,7 @@ class _TripNavigationScreenState extends ConsumerState<TripNavigationScreen> {
             onPressed: () => setState(() => _traffic = !_traffic),
             icon: Icon(
               _traffic ? Icons.traffic : Icons.traffic_outlined,
-              color: _traffic ? AppColors.primary : null,
+              color: _traffic ? context.sg.brand : null,
             ),
           ),
           IconButton(
@@ -874,10 +874,10 @@ class _BottomPanel extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 routeSummary!,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: AppColors.primary,
+                  color: context.sg.brand,
                 ),
               ),
             ],
@@ -927,6 +927,7 @@ class _BottomPanel extends StatelessWidget {
               label: const Text('OPEN GOOGLE MAPS'),
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
                 minimumSize: const Size.fromHeight(48),
               ),
             ),
@@ -943,8 +944,8 @@ class _BottomPanel extends StatelessWidget {
                     : const Icon(Icons.play_arrow_rounded),
                 label: Text(stepLabel),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.primary,
-                  side: const BorderSide(color: AppColors.primary, width: 1.5),
+                  foregroundColor: context.sg.brand,
+                  side: BorderSide(color: context.sg.brand, width: 1.5),
                   minimumSize: const Size.fromHeight(48),
                 ),
               ),
@@ -996,7 +997,7 @@ class _StatChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: AppColors.primary),
+          Icon(icon, size: 14, color: context.sg.brand),
           const SizedBox(width: 4),
           Text(label,
               style:

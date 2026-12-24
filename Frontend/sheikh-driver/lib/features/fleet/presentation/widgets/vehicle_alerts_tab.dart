@@ -195,7 +195,7 @@ class _VehicleAlertsTabState extends ConsumerState<VehicleAlertsTab> {
                           style: TextButton.styleFrom(
                             padding: EdgeInsets.zero,
                             visualDensity: VisualDensity.compact,
-                            foregroundColor: AppColors.primary,
+                            foregroundColor: context.sg.brand,
                           ),
                           onPressed: () => context.push(
                             '/alerts?vehicleId=${widget.vehicleId}',
@@ -277,7 +277,7 @@ class _VehicleAlertsTabState extends ConsumerState<VehicleAlertsTab> {
                       Icon(
                         Icons.notifications_none_rounded,
                         size: 48,
-                        color: AppColors.primary.withValues(alpha: 0.5),
+                        color: context.sg.brand.withValues(alpha: 0.5),
                       ),
                       const SizedBox(height: 12),
                       Text(
@@ -385,7 +385,7 @@ class _VehicleAlertsTabState extends ConsumerState<VehicleAlertsTab> {
               ListTile(
                 title: Text(_datePresetLabel(p)),
                 trailing: _datePreset == p
-                    ? const Icon(Icons.check, color: AppColors.primary)
+                    ? Icon(Icons.check, color: context.sg.brand)
                     : null,
                 onTap: () => Navigator.pop(ctx, p),
               ),
@@ -411,7 +411,7 @@ class _VehicleAlertsTabState extends ConsumerState<VehicleAlertsTab> {
               ListTile(
                 title: Text(_typeLabel(t)),
                 trailing: _type == t
-                    ? const Icon(Icons.check, color: AppColors.primary)
+                    ? Icon(Icons.check, color: context.sg.brand)
                     : null,
                 onTap: () => Navigator.pop(ctx, t),
               ),
@@ -437,7 +437,7 @@ class _VehicleAlertsTabState extends ConsumerState<VehicleAlertsTab> {
               ListTile(
                 title: Text(_statusLabel(s)),
                 trailing: _status == s
-                    ? const Icon(Icons.check, color: AppColors.primary)
+                    ? Icon(Icons.check, color: context.sg.brand)
                     : null,
                 onTap: () => Navigator.pop(ctx, s),
               ),
@@ -524,7 +524,7 @@ class _AlertIncidentCard extends StatelessWidget {
       a,
       recovered: incident.recovered && incident.isOfflineIncident,
     );
-    final sevColor = _sevColor(sev);
+    final sevColor = context.sg.ink(_sevColor(sev));
     final title = meta.title;
     final body = meta.description.isNotEmpty
         ? meta.description

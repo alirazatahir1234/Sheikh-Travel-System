@@ -89,9 +89,9 @@ class _MaintenanceHubScreenState extends ConsumerState<MaintenanceHubScreen>
         bottom: TabBar(
           controller: _tabs,
           isScrollable: true,
-          labelColor: AppColors.primary,
+          labelColor: context.sg.brand,
           unselectedLabelColor: context.sg.textSecondary,
-          indicatorColor: AppColors.primary,
+          indicatorColor: context.sg.brand,
           tabs: [
             Tab(text: context.l10n.dashboard),
             Tab(text: context.l10n.serviceRequest),
@@ -152,7 +152,7 @@ class _DashboardTab extends ConsumerWidget {
     final dash = state.dashboard;
 
     return RefreshIndicator(
-      color: AppColors.primary,
+      color: context.sg.brand,
       onRefresh: () => ref.read(maintenanceHubProvider.notifier).refresh(),
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -493,7 +493,7 @@ class _RequestsTab extends ConsumerWidget {
           }).toList();
 
     return RefreshIndicator(
-      color: AppColors.primary,
+      color: context.sg.brand,
       onRefresh: () => ref.read(maintenanceHubProvider.notifier).refresh(),
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -664,7 +664,7 @@ class _WorkOrdersTab extends ConsumerWidget {
           }).toList();
 
     return RefreshIndicator(
-      color: AppColors.primary,
+      color: context.sg.brand,
       onRefresh: () => ref.read(maintenanceHubProvider.notifier).refresh(),
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -835,7 +835,7 @@ class _SchedulesTab extends ConsumerWidget {
           }).toList();
 
     return RefreshIndicator(
-      color: AppColors.primary,
+      color: context.sg.brand,
       onRefresh: () => ref.read(maintenanceHubProvider.notifier).refresh(),
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -1009,12 +1009,12 @@ class _PredictiveCategoryChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = switch (label) {
+    final color = context.sg.ink(switch (label) {
       'Oil' => const Color(0xFFB45309),
       'Tires' => const Color(0xFF1D4ED8),
       'Engine' => const Color(0xFF9F1239),
       _ => context.sg.textMuted,
-    };
+    });
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(

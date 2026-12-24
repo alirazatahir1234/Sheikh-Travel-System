@@ -321,7 +321,7 @@ class _TripDetailContentState extends ConsumerState<_TripDetailContent> {
         actions: [
           IconButton(
             tooltip: 'Emergency SOS',
-            icon: const Icon(Icons.sos, color: AppColors.error),
+            icon: Icon(Icons.sos, color: context.sg.danger),
             onPressed: () => context.push('/sos'),
           ),
         ],
@@ -390,7 +390,7 @@ class _TripDetailContentState extends ConsumerState<_TripDetailContent> {
                   title: 'Drop-off',
                   subtitle: drop,
                   time: latest.dropoffDateTimeLabel,
-                  color: AppColors.error,
+                  color: context.sg.danger,
                   isLast: true,
                 ),
               ],
