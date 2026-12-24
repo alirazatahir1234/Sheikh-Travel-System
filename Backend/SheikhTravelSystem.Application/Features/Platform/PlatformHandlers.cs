@@ -1112,7 +1112,7 @@ public class SetTenantModulesCommandHandler(
                 $"Cannot enable module(s): {string.Join(", ", rejected)}. Only Active catalog modules can be toggled.");
         }
 
-        // Core modules (GPS) are always-on — merge + expand dependencies (FLEET → DASHBOARD).
+        // The foundation (dashboard, access) is always on — merge + expand dependencies (GPS → FLEET).
         var moduleCodes = ModuleRegistrySeed.ExpandToggleableWithDependencies(
             requested.Concat(TenantModuleCatalog.CoreModuleCodes));
 

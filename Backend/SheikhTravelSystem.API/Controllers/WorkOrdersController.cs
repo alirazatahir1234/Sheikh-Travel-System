@@ -7,6 +7,7 @@ using SheikhTravelSystem.Application.Features.MaintenanceModule;
 namespace SheikhTravelSystem.API.Controllers;
 
 [Authorize]
+[RequireProduct(TenantModuleCatalog.FleetModuleCode)]
 public class WorkOrdersController : BaseApiController
 {
     [RequirePermission(MaintenancePermissions.View)]

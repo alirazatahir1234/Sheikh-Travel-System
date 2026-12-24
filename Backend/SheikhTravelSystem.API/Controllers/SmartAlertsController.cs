@@ -11,6 +11,7 @@ using SheikhTravelSystem.Domain.Enums;
 namespace SheikhTravelSystem.API.Controllers;
 
 [Authorize]
+[RequireProduct(TenantModuleCatalog.FleetModuleCode)]
 [Route("api/smart-alerts")]
 public class SmartAlertsController : BaseApiController
 {

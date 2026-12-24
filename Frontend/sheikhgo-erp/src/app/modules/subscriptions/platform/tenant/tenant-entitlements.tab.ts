@@ -3,14 +3,15 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../../../core/services/auth.service';
 import {
-  EntitlementModule, EntitlementsPage, OverrideKind, SUBSCRIPTION_PERMISSIONS, SubscriptionOverride, TenantSubscription
+  ConsequencePreview, EntitlementModule, EntitlementsPage, OverrideKind, PaidModule, PaidModuleOffer, SUBSCRIPTION_PERMISSIONS,
+  SubscriptionBillingCycle, SubscriptionOverride, TenantSubscription
 } from '../../../../core/subscription/subscription.models';
 import { SubscriptionApiService } from '../../../../core/subscription/subscription-api.service';
 import { addDays, subscriptionErrorMessage } from '../../../../core/subscription/subscription.util';
 import { TenantDatePipe } from '../../../../shared/pipes/tenant-date.pipe';
 import { ReasonDialogComponent, ReasonDialogConfig, ReasonDialogResult } from '../../dialogs/reason-dialog.component';
 import { ActionDialogComponent } from '../../shared/action-dialog.component';
-import { SgsDayPipe, SgsLimitPipe, SgsNumberPipe } from '../../shared/sgs.pipes';
+import { SgsDayPipe, SgsLimitPipe, SgsMoneyPipe, SgsNumberPipe } from '../../shared/sgs.pipes';
 
 type OverrideUpdate = 'approve' | 'reject' | 'remove' | 'expiry';
 
@@ -25,9 +26,11 @@ const RULES: { key: string; label: string }[] = [
 ];
 
 const SOURCE_LABEL: Record<string, string> = {
-  Plan: 'Plan', PlanCore: 'Plan · core', Always: 'Always', Override: 'Override', AddOn: 'Add-on',
+  Plan: 'Plan', PlanCore: 'Plan · core', Always: 'Always', Override: 'Override', AddOn: 'Add-on', PaidAddOn: 'Paid module',
   NotInPlan: 'Not in plan', ComingSoon: 'Coming soon'
 };
+
+const PER_CYCLE: Record<SubscriptionBillingCycle, string> = { Monthly: 'a month', Quarterly: 'a quarter', Yearly: 'a year' };
 
 const NOW_LABEL: Record<string, { text: string; tone: string }> = {
   Available: { text: 'Available', tone: 'good' },
@@ -46,7 +49,7 @@ const NOW_LABEL: Record<string, { text: string; tone: string }> = {
 @Component({
   selector: 'sgs-tenant-entitlements-tab',
   standalone: true,
-  imports: [FormsModule, TenantDatePipe, SgsDayPipe, SgsLimitPipe, SgsNumberPipe, ActionDialogComponent, ReasonDialogComponent],
+  imports: [FormsModule, TenantDatePipe, SgsDayPipe, SgsLimitPipe, SgsMoneyPipe, SgsNumberPipe, ActionDialogComponent, ReasonDialogComponent],
   templateUrl: './tenant-entitlements.tab.html'
 })
 export class TenantEntitlementsTab {
@@ -65,6 +68,8 @@ export class TenantEntitlementsTab {
   readonly expanded = signal<ReadonlySet<string>>(new Set());
 
   readonly canOverride = this.auth.hasPermission(SUBSCRIPTION_PERMISSIONS.override);
+  /** Paid modules change what the company is billed, as a plan change does. */
+  readonly canChangePlan = this.auth.hasPermission(SUBSCRIPTION_PERMISSIONS.changePlan);
   private readonly myUserId = this.auth.getCurrentUser()?.userId ?? null;
 
   // Add override.
@@ -82,6 +87,15 @@ export class TenantEntitlementsTab {
   readonly update = signal<{ item: SubscriptionOverride; kind: OverrideUpdate } | null>(null);
   readonly updateBusy = signal(false);
   readonly updateError = signal<string | null>(null);
+
+  // Add or end a paid module.
+  readonly paid = signal<{ action: 'add' | 'end'; item: PaidModule | PaidModuleOffer } | null>(null);
+  readonly paidPreview = signal<ConsequencePreview | null>(null);
+  readonly paidPreviewLoading = signal(false);
+  readonly paidPreviewError = signal<string | null>(null);
+  readonly paidBusy = signal(false);
+  readonly paidError = signal<string | null>(null);
+  paidReason = '';
 
   readonly groups = computed(() => {
     const modules = this.page()?.modules ?? [];
@@ -173,6 +187,54 @@ export class TenantEntitlementsTab {
     const next = new Set(this.expanded());
     if (next.has(code)) next.delete(code); else next.add(code);
     this.expanded.set(next);
+  }
+
+  // ── Paid modules ────────────────────────────────────────────────────────────────────────
+
+  perCycle(cycle: SubscriptionBillingCycle): string {
+    return PER_CYCLE[cycle] ?? '';
+  }
+
+  openPaid(action: 'add' | 'end', item: PaidModule | PaidModuleOffer): void {
+    this.paidReason = '';
+    this.paidError.set(null);
+    this.paidPreview.set(null);
+    this.paidPreviewError.set(null);
+    this.paidPreviewLoading.set(true);
+    this.paid.set({ action, item });
+    this.api.preview(this.tenant().tenantId, `paid-modules/${action}`, { moduleCode: item.moduleCode })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: result => {
+          if (this.paid()?.item !== item) return;
+          this.paidPreviewLoading.set(false);
+          this.paidPreview.set(result.preview ?? null);
+        },
+        error: err => {
+          if (this.paid()?.item !== item) return;
+          this.paidPreviewLoading.set(false);
+          this.paidPreviewError.set(subscriptionErrorMessage(err, 'The preview could not be worked out.'));
+        }
+      });
+  }
+
+  confirmPaid(): void {
+    const current = this.paid();
+    const reason = this.paidReason.trim();
+    if (!current) return;
+    if (!reason) { this.paidError.set('A reason is required.'); return; }
+    this.paidBusy.set(true);
+    this.paidError.set(null);
+    this.api.act(this.tenant().tenantId, `paid-modules/${current.action}`, {
+      moduleCode: current.item.moduleCode, reason, rowVersion: this.page()?.rowVersion ?? this.tenant().rowVersion
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: result => {
+        this.paidBusy.set(false);
+        this.paid.set(null);
+        this.changed.emit(result.message || 'Paid modules updated.');
+      },
+      error: err => { this.paidBusy.set(false); this.paidError.set(subscriptionErrorMessage(err)); }
+    });
   }
 
   // ── Add ─────────────────────────────────────────────────────────────────────────────────

@@ -8,6 +8,7 @@ using SheikhTravelSystem.Application.Features.Maintenance.Queries;
 namespace SheikhTravelSystem.API.Controllers;
 
 [Authorize]
+[RequireProduct(TenantModuleCatalog.FleetModuleCode)]
 [RequirePermission(MaintenancePermissions.View)]
 /// <summary>
 /// Manages vehicle maintenance operations.

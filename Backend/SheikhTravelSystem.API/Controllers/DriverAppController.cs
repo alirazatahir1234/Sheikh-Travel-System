@@ -1,3 +1,4 @@
+using SheikhTravelSystem.API.Authorization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
@@ -20,6 +21,7 @@ using SheikhTravelSystem.Application.Features.FuelFraud;
 namespace SheikhTravelSystem.API.Controllers;
 
 [Authorize]
+[RequireProduct(TenantModuleCatalog.FleetModuleCode)]
 [ApiController]
 [Route("api/driver-app")]
 public class DriverAppController : BaseApiController

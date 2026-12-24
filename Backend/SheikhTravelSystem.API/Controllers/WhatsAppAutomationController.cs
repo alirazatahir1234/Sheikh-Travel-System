@@ -62,6 +62,7 @@ public class WhatsAppAutomationController : BaseApiController
 }
 
 [Authorize]
+[RequireProduct(TenantModuleCatalog.BookingsModuleCode, LogFirst = true)]
 [Route("api/bookings")]
 public class BookingWhatsAppTimelineController : BaseApiController
 {

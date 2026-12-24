@@ -199,5 +199,8 @@
   "inactive2": " · تم إيقافها",
   "setNewPasswordToSignIn": "عيّن كلمة مرور جديدة لإكمال تسجيل الدخول",
   "passwordChangeRequired": "يجب تغيير كلمة المرور",
-  "newPasswordMustBeDifferent": "يجب أن تكون كلمة المرور الجديدة مختلفة عن الحالية"
+  "newPasswordMustBeDifferent": "يجب أن تكون كلمة المرور الجديدة مختلفة عن الحالية",
+  "noGpsTitle": "شركتك ليس لديها تتبع GPS",
+  "noGpsBody": "هذا التطبيق مخصص لتتبع GPS والأسطول. لدى شركتك {products}: افتحه في متصفح الويب.",
+  "noGpsStill": "لا يوجد تتبع GPS حتى الآن. لإضافته، اطلب ذلك من المسؤول."
 }

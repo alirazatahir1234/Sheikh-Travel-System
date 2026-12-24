@@ -163,7 +163,7 @@ public static class ModuleRegistrySeed
         {
             if (!byCode.TryGetValue(code, out var entry))
                 return;
-            // Core always-on modules (GPS) are included even though they are not toggleable.
+            // Core always-on modules (dashboard, access) are included even though they are not toggleable.
             var include = IsToggleable(entry) || TenantModuleCatalog.IsCore(entry.Code);
             if (!include || !result.Add(entry.Code))
                 return;

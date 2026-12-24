@@ -18,7 +18,11 @@ public enum SubscriptionActionKind
     UndoCancel,
     SetAutoRenew,
     Terminate,
-    RejectTermination
+    RejectTermination,
+    /// <summary>Add a module the plan sells for its own price.</summary>
+    AddPaidModule,
+    /// <summary>End a paid module with the period that is paid for.</summary>
+    EndPaidModule
 }
 
 /// <summary>
@@ -41,7 +45,8 @@ public sealed record SubscriptionActionCommand(
     BillingCycle? BillingCycle = null,
     int? Units = null,
     bool Immediately = true,
-    bool? AutoRenew = null) : IRequest<ApiResponse<SubscriptionActionResultDto>>;
+    bool? AutoRenew = null,
+    string? ModuleCode = null) : IRequest<ApiResponse<SubscriptionActionResultDto>>;
 
 public sealed class SubscriptionActionCommandValidator : AbstractValidator<SubscriptionActionCommand>
 {
@@ -74,6 +79,11 @@ public sealed class SubscriptionActionCommandValidator : AbstractValidator<Subsc
             RuleFor(x => x.BillingCycle).NotNull().IsInEnum();
             RuleFor(x => x.Units).NotNull().GreaterThan(0);
         });
+
+        When(x => x.Action is SubscriptionActionKind.AddPaidModule or SubscriptionActionKind.EndPaidModule, () =>
+            RuleFor(x => x.ModuleCode).NotEmpty()
+                .Must(code => SubscriptionLabels.AssignableModules.Contains(code!.Trim(), StringComparer.OrdinalIgnoreCase))
+                .WithMessage("This module cannot be sold to a company."));
 
         When(x => x.Action == SubscriptionActionKind.SetAutoRenew, () =>
             RuleFor(x => x.AutoRenew).NotNull());
@@ -111,6 +121,21 @@ public sealed class SubscriptionActionCommandHandler(
             target = await repository.GetPlanVersionAsync(request.PlanVersionId!.Value, ct)
                      ?? throw new NotFoundException("Plan version", request.PlanVersionId.Value);
         }
+        else if (request.Action == SubscriptionActionKind.AddPaidModule)
+        {
+            // Priced by the version the company is on.
+            target = await repository.GetPlanVersionAsync(current.PlanVersionId ?? 0, ct)
+                     ?? throw new NotFoundException("Plan version", current.PlanVersionId ?? 0);
+
+            var data = await repository.GetEntitlementDataAsync(request.TenantId, utcNow, ct);
+            var code = request.ModuleCode!.Trim();
+            var free = data?.Overrides.FirstOrDefault(o =>
+                o.Kind == OverrideRecord.KindAddModule && string.Equals(o.Key, code, StringComparison.OrdinalIgnoreCase)
+                && o.Status is OverrideRecord.StatusActive or OverrideRecord.StatusPending);
+            if (free is not null)
+                throw new SubscriptionRuleException(
+                    $"{SubscriptionLabels.Module(code)} is already given to this company free of charge by an override. Remove the override first.");
+        }
 
         // Destructive actions need the company code typed, so the wrong company is not suspended.
         if (request.Action == SubscriptionActionKind.Suspend && !request.Preview)
@@ -140,6 +165,8 @@ public sealed class SubscriptionActionCommandHandler(
             SubscriptionActionKind.Terminate => SubscriptionDecisions.Terminate(
                 s, today, utcNow.UtcDateTime, actorUserId, request.ConfirmCode ?? string.Empty, reason),
             SubscriptionActionKind.RejectTermination => SubscriptionDecisions.CancelTerminationRequest(s, reason),
+            SubscriptionActionKind.AddPaidModule => SubscriptionDecisions.AddPaidModule(s, today, target!, request.ModuleCode!, reason),
+            SubscriptionActionKind.EndPaidModule => SubscriptionDecisions.EndPaidModule(s, today, request.ModuleCode!, reason),
             _ => throw new SubscriptionRuleException($"Unknown action {request.Action}.")
         };
 
@@ -176,6 +203,8 @@ public sealed class SubscriptionActionCommandHandler(
         {
             SubscriptionActionKind.Terminate when result.State.Status != SubscriptionStatus.Terminated =>
                 "Termination requested. A second approver must confirm it.",
+            SubscriptionActionKind.AddPaidModule => $"{SubscriptionLabels.Module(request.ModuleCode!)} added.",
+            SubscriptionActionKind.EndPaidModule => $"{SubscriptionLabels.Module(request.ModuleCode!)} will end.",
             SubscriptionActionKind.ChangePlan when result.State.PendingPlanVersionId is not null =>
                 "Plan change scheduled for the next renewal.",
             _ => $"Done. The subscription is {result.State.Status.Display()}."

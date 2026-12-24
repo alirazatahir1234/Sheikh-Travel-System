@@ -38,7 +38,7 @@ public static class TenantPurgePlanner
     {
         "Tenants",
         "AuditEvents", "SecurityAuditLogs",
-        "TenantSubscriptions", "SubscriptionEvents", "SubscriptionOverrides", "SubscriptionChangeRequests",
+        "TenantSubscriptions", "SubscriptionEvents", "SubscriptionOverrides", "TenantSubscriptionAddOns", "SubscriptionChangeRequests",
         "SubscriptionOutbox", "SubscriptionLifecycleRuns", "SubscriptionMigrationReview",
         "TenantInvoices", "TenantBilling", "TenantBillingHistory", "DeviceLicences",
         "__MigrationHistory", "SchemaMigrations"

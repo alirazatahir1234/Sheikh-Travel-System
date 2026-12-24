@@ -8,6 +8,7 @@ using SheikhTravelSystem.Application.Features.Customers.Queries;
 namespace SheikhTravelSystem.API.Controllers;
 
 [Authorize]
+[RequireProduct("CRM", LogFirst = true)]
 [RequirePermission(AnalyticsPermissions.CustomerView)]
 /// <summary>
 /// Manages customer operations.

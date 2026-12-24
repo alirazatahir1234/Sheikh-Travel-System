@@ -1,4 +1,5 @@
 using MediatR;
+using SheikhTravelSystem.Application.Common;
 using SheikhTravelSystem.Application.Features.Subscriptions.Rules;
 
 namespace SheikhTravelSystem.Application.Features.Subscriptions;
@@ -37,7 +38,9 @@ public sealed class SubscriptionEntitlementBehavior<TRequest, TResponse>(
                 "Your subscription is read-only",
                 entitlement.Status,
                 entitlement.SuspendsOn,
-                "Read-only until the invoice is paid. Live map and vehicle records still work.");
+                entitlement.IsLicensed(TenantModuleCatalog.GpsModuleCode)
+                    ? "Read-only until the invoice is paid. Live map and vehicle records still work."
+                    : "Read-only until the invoice is paid. You can still open your records.");
         }
 
         return await next();

@@ -106,7 +106,7 @@ public class PlatformSubscriptionManagementController : BaseApiController
             tenantId, action, body.Reason ?? string.Empty, body.RowVersion, preview,
             body.TrialDays, body.EffectiveOn, body.KeepIngestDays, body.ConfirmCode,
             body.ExtensionType, body.Until, body.PlanVersionId, body.BillingCycle, body.Units,
-            body.Immediately ?? true, body.AutoRenew)));
+            body.Immediately ?? true, body.AutoRenew, body.ModuleCode)));
     }
 
     [RequirePermission(SubscriptionPermissions.Suspend)]
@@ -163,6 +163,28 @@ public class PlatformSubscriptionManagementController : BaseApiController
     [HttpPost("{tenantId:int}/change-plan/preview")]
     public Task<IActionResult> ChangePlanPreview(int tenantId, [FromBody] SubscriptionActionBody? body)
         => Act(tenantId, SubscriptionActionKind.ChangePlan, body, true);
+
+    /// <summary>Adds a module the company's plan sells for its own price.</summary>
+    [RequirePermission(SubscriptionPermissions.ChangePlan)]
+    [HttpPost("{tenantId:int}/paid-modules/add")]
+    public Task<IActionResult> AddPaidModule(int tenantId, [FromBody] SubscriptionActionBody? body)
+        => Act(tenantId, SubscriptionActionKind.AddPaidModule, body, false);
+
+    [RequirePermission(SubscriptionPermissions.ChangePlan)]
+    [HttpPost("{tenantId:int}/paid-modules/add/preview")]
+    public Task<IActionResult> AddPaidModulePreview(int tenantId, [FromBody] SubscriptionActionBody? body)
+        => Act(tenantId, SubscriptionActionKind.AddPaidModule, body, true);
+
+    /// <summary>Ends a paid module with the period that is paid for.</summary>
+    [RequirePermission(SubscriptionPermissions.ChangePlan)]
+    [HttpPost("{tenantId:int}/paid-modules/end")]
+    public Task<IActionResult> EndPaidModule(int tenantId, [FromBody] SubscriptionActionBody? body)
+        => Act(tenantId, SubscriptionActionKind.EndPaidModule, body, false);
+
+    [RequirePermission(SubscriptionPermissions.ChangePlan)]
+    [HttpPost("{tenantId:int}/paid-modules/end/preview")]
+    public Task<IActionResult> EndPaidModulePreview(int tenantId, [FromBody] SubscriptionActionBody? body)
+        => Act(tenantId, SubscriptionActionKind.EndPaidModule, body, true);
 
     [RequirePermission(SubscriptionPermissions.ChangePlan)]
     [HttpPost("{tenantId:int}/cancel")]
@@ -426,7 +448,8 @@ public sealed record SubscriptionActionBody(
     BillingCycle? BillingCycle = null,
     int? Units = null,
     bool? Immediately = null,
-    bool? AutoRenew = null);
+    bool? AutoRenew = null,
+    string? ModuleCode = null);
 
 public sealed record ReasonBody(string? Reason);
 public sealed record AddOverrideBody(string? Kind, string? Key, int? Value, DateOnly? ExpiresOn, string? Reason);

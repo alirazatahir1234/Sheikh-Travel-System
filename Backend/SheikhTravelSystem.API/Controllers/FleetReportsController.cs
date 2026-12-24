@@ -12,6 +12,7 @@ namespace SheikhTravelSystem.API.Controllers;
 /// Excludes Driver — fleet-wide reports aren't appropriate for that role.
 /// </summary>
 [Authorize]
+[RequireProduct("ANALYTICS", LogFirst = true)]
 [RequirePermission(AnalyticsPermissions.ReportView)]
 [Route("api/fleet-reports")]
 public class FleetReportsController : BaseApiController

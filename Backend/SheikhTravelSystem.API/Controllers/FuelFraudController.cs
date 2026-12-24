@@ -8,6 +8,7 @@ using FinancePermissions = SheikhTravelSystem.Application.Common.FinancePermissi
 namespace SheikhTravelSystem.API.Controllers;
 
 [Authorize]
+[RequireProduct(TenantModuleCatalog.FleetModuleCode)]
 [Route("api/fuel-fraud")]
 public class FuelFraudController : BaseApiController
 {

@@ -301,7 +301,7 @@
                 [class.cc-module--core]="isCoreModule(m.code)"
                 [disabled]="!canManage || isModuleLocked(m.code)"
                 (click)="toggleModule(m.code)"
-                [attr.title]="isCoreModule(m.code) ? 'Core module — always on' : (isModulePlanLocked(m.code) ? (modulePlanBadge(m.code) + ' — manage on Subscriptions > Entitlements') : (isModuleLocked(m.code) ? (m.code.toUpperCase() === 'ALERTS' && isAlertsLockedByAddOn() ? 'An alert add-on is on. End it on Subscriptions first.' : 'Enable Fleet Alerts first') : null))">
+                [attr.title]="moduleLockReason(m.code)">
                 <mat-icon>{{ moduleIcon(m) }}</mat-icon>
                 <span>{{ m.displayName || m.name }}</span>
                 <small *ngIf="isCoreModule(m.code)">Core</small>
@@ -481,7 +481,7 @@
                 <h3>Add-ons</h3>
                 <p>
                   Opt-in TenantFeatures (GPS geofencing, speed alerts, route playback, and other add-ons).
-                  Core modules above are separate — GPS itself is always-on.
+                  The modules above are separate.
                 </p>
               </div>
               <a class="cc-link" [href]="shortcutHref(['/platform/feature-management'])" (click)="navigateShortcut($event, ['/platform/feature-management'])">
