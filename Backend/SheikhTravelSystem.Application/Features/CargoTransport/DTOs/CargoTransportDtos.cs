@@ -201,16 +201,24 @@ public sealed record BiltyVehicleDto
 /// <summary>A vehicle someone may load, or why not.</summary>
 public sealed record CargoVehicleDto
 {
+    private readonly DateTime? _lastAt;
     public int VehicleId { get; init; }
     public string Plate { get; init; } = "";
     public string? Name { get; init; }
     public string? VehicleType { get; init; }
     public decimal? PayloadKg { get; init; }
+    /// <summary>Who usually drives it.</summary>
     public string? DriverName { get; init; }
+    public string? DriverPhone { get; init; }
     public CargoPositionDto? Position { get; init; }
     public int? BusyLoadId { get; init; }
     public string? BusyTo { get; init; }
     public DateTime? BusyExpectedAt { get; init; }
+    public DateTime? BusySince { get; init; }
+    public int BusyBilties { get; init; }
+    /// <summary>Where its last finished trip ended, and when.</summary>
+    public string? LastTo { get; init; }
+    public DateTime? LastAt { get => _lastAt; init => _lastAt = GpsUtcDateTime.AsUtc(value); }
     /// <summary>In the workshop: shown, but not offered.</summary>
     public bool InMaintenance { get; init; }
 }

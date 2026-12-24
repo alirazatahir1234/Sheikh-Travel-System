@@ -101,12 +101,13 @@ public static class EntitlementBuilder
         var planLimits = data.PlanLimits.ToDictionary(l => l.LimitKey, StringComparer.OrdinalIgnoreCase);
         // Vehicles and GPS devices are counted only for a company that has the module they belong to.
         var licensed = LicensedModules(data, today);
-        var vehicles = licensed.Contains(TenantModuleCatalog.FleetModuleCode) ? data.State.LicensedUnits : 0;
+        var hasFleet = licensed.Contains(TenantModuleCatalog.FleetModuleCode);
+        var vehicles = hasFleet ? data.State.LicensedUnits : 0;
         var devices = licensed.Contains(TenantModuleCatalog.GpsModuleCode) ? data.State.LicensedUnits : 0;
 
         var limits = new Dictionary<string, LimitUsage>(StringComparer.OrdinalIgnoreCase)
         {
-            [EntitlementResolver.LimitVehicles] = new(data.Usage.Vehicles, vehicles, vehicles, "SubscriptionUnits", true),
+            [EntitlementResolver.LimitVehicles] = new(hasFleet ? data.Usage.Vehicles : 0, vehicles, vehicles, "SubscriptionUnits", true),
             [EntitlementResolver.LimitGpsDevices] = new(data.Usage.GpsDevices, devices, devices, "SubscriptionUnits", true)
         };
 

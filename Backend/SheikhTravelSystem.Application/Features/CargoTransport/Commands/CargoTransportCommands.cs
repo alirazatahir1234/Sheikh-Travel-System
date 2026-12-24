@@ -19,7 +19,7 @@ public sealed class CreateCargoPartyCommandValidator : AbstractValidator<CreateC
     {
         RuleFor(x => x.Name).NotEmpty().WithMessage("Enter the name.").MaximumLength(200);
         RuleFor(x => x.City).NotEmpty().WithMessage("Enter the city.").MaximumLength(100);
-        RuleFor(x => x.Phone).MaximumLength(30).Matches(@"^[0-9+()\-\s]*$").WithMessage("Enter the phone number with digits only.");
+        RuleFor(x => x.Phone).PhoneRule();
         RuleFor(x => x.Address).MaximumLength(300);
         RuleFor(x => x.Ntn).MaximumLength(30);
         this.CoordinatesRule(x => x.Latitude, x => x.Longitude);
@@ -159,7 +159,9 @@ public sealed class CancelBiltyCommandHandler(
 
 // ── Loads ───────────────────────────────────────────────────────────────────
 
-public sealed record CreateCargoLoadCommand(Guid ClientRequestId, int VehicleId, IReadOnlyList<int> BiltyIds, decimal? PayloadKg = null) : IRequest<SavedLoad>;
+/// <param name="Driver">Who drives this trip; without it, the vehicle's usual driver.</param>
+public sealed record CreateCargoLoadCommand(
+    Guid ClientRequestId, int VehicleId, IReadOnlyList<int> BiltyIds, decimal? PayloadKg = null, CargoDriver? Driver = null) : IRequest<SavedLoad>;
 
 public sealed class CreateCargoLoadCommandValidator : AbstractValidator<CreateCargoLoadCommand>
 {
@@ -170,6 +172,7 @@ public sealed class CreateCargoLoadCommandValidator : AbstractValidator<CreateCa
         RuleFor(x => x.BiltyIds).NotEmpty().WithMessage("Choose at least one bilty.")
             .Must(ids => ids is null || ids.Count <= 200).WithMessage("Load at most 200 bilties at once.");
         RuleFor(x => x.PayloadKg).Must(VehicleFieldRules.IsPayload).WithMessage(VehicleFieldRules.PayloadMessage);
+        RuleFor(x => x.Driver!).SetValidator(new CargoDriverValidator()).When(x => x.Driver is not null);
     }
 }
 
@@ -182,7 +185,7 @@ public sealed class CreateCargoLoadCommandHandler(
         var tenantId = tenantContext.GetRequiredTenantId();
         var saved = await repository.CreateLoadAsync(
             tenantId, currentUser.UserId, await dataScope.ForCargoAsync(currentUser, tenantId, ct),
-            new CreateLoadRequest(r.ClientRequestId, r.VehicleId, r.BiltyIds.Distinct().ToList(), r.PayloadKg), ct);
+            new CreateLoadRequest(r.ClientRequestId, r.VehicleId, r.BiltyIds.Distinct().ToList(), r.PayloadKg, CargoVehicleInputValidator.Clean(r.Driver)), ct);
         if (saved.IsNew) await auditService.LogAsync("Loaded", "CargoLoad", saved.Id, ct);
         return saved;
     }
@@ -225,7 +228,7 @@ public sealed class DeliverBiltyCommandValidator : AbstractValidator<DeliverBilt
     {
         RuleFor(x => x.Id).GreaterThan(0);
         RuleFor(x => x.ReceivedBy).NotEmpty().WithMessage("Enter the name of the person who received the goods.").MaximumLength(150);
-        RuleFor(x => x.Phone).MaximumLength(30).Matches(@"^[0-9+()\-\s]*$").WithMessage("Enter the phone number with digits only.");
+        RuleFor(x => x.Phone).PhoneRule();
         RuleFor(x => x.Note).MaximumLength(500);
     }
 }

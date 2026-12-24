@@ -81,6 +81,22 @@ public sealed class CargoTransportController : BaseApiController
     public async Task<IActionResult> DeliverBilty(int id, [FromBody] DeliverBiltyCommand command, CancellationToken ct)
         => await Mediator.Send(command with { Id = id }, ct) ? NoContent() : NotFound();
 
+    // The company's own vehicles, when it has no GPS & Fleet (409 when it has)
+    [RequirePermission(CargoTransportPermissions.LoadsManage)]
+    [HttpPost("vehicles")]
+    public async Task<IActionResult> CreateVehicle([FromBody] CargoVehicleInput vehicle, CancellationToken ct)
+        => StatusCode(StatusCodes.Status201Created, new { id = await Mediator.Send(new CreateCargoVehicleCommand(vehicle), ct) });
+
+    [RequirePermission(CargoTransportPermissions.LoadsManage)]
+    [HttpPut("vehicles/{id:int}")]
+    public async Task<IActionResult> UpdateVehicle(int id, [FromBody] CargoVehicleInput vehicle, CancellationToken ct)
+        => await Mediator.Send(new UpdateCargoVehicleCommand(id, vehicle), ct) ? NoContent() : NotFound();
+
+    [RequirePermission(CargoTransportPermissions.LoadsManage)]
+    [HttpPost("vehicles/{id:int}/stop")]
+    public async Task<IActionResult> StopVehicle(int id, CancellationToken ct)
+        => await Mediator.Send(new StopCargoVehicleCommand(id), ct) ? NoContent() : NotFound();
+
     // Loads
     [HttpGet("loads/vehicles")]
     public async Task<IActionResult> GetVehicles(CancellationToken ct)

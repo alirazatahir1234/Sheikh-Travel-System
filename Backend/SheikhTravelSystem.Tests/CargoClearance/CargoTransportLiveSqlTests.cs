@@ -477,6 +477,7 @@ public sealed class CargoTransportLiveSqlTests(TravelNexusLiveDbFixture fixture)
         var company = await fixture.CreateTenantAsync($"cargo-purge-{Guid.NewGuid():N}"[..30], enableTravel: false);
         var (moving, delivered) = (await BiltyAsync(company), await BiltyAsync(company));
         await LoadAsync(company, await VehicleAsync(company), moving.Id, delivered.Id);
+        await Repository.CreateVehicleAsync(company.TenantId, null, null, new SaveCargoVehicleRequest("PURGE-1", "Truck", 5_000m, new CargoDriver("Sample Driver", null)));
         await SendAsync(company, new DeliverBiltyCommand(delivered.Id, "Sample Receiver", null, null));
         await using var db = fixture.OpenDb();
         await db.ExecuteAsync("""
@@ -487,7 +488,7 @@ public sealed class CargoTransportLiveSqlTests(TravelNexusLiveDbFixture fixture)
         using (var session = fixture.Open(company))
             await ((TenantPurgeService)session.Get<ITenantPurgeService>()).PurgeAsync(company.TenantId, default);
 
-        foreach (var table in new[] { "Parties", "Consignments", "ConsignmentPackages", "Loads", "LoadPackages", "ConsignmentEvents", "NumberSequences" })
+        foreach (var table in new[] { "Parties", "Consignments", "ConsignmentPackages", "Loads", "LoadPackages", "ConsignmentEvents", "VehicleDrivers", "NumberSequences" })
             (await CountAsync($"SELECT COUNT(1) FROM Cargo.{table} WHERE TenantId = @TenantId", new { company.TenantId })).Should().Be(0, table);
     }
 }

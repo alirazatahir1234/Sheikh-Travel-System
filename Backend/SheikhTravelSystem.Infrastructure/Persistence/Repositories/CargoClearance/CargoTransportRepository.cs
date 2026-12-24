@@ -50,10 +50,13 @@ public sealed partial class CargoTransportRepository(IDbConnectionFactory dbFact
         ) moved
         """;
 
-    /// <summary>The driver the ERP shows on the vehicle: the active assignment, else the next one, else the tracker's.</summary>
+    /// <summary>
+    /// The driver the ERP shows on the vehicle: the active assignment, else the next one, else the tracker's. A driver
+    /// written on the cargo pages counts until one is assigned after it. Read it with <see cref="DriverColumns"/>.
+    /// </summary>
     private const string DriverSql = """
         OUTER APPLY (
-            SELECT TOP 1 a.DriverId
+            SELECT TOP 1 a.DriverId, a.StartAt
             FROM AssignmentHistory a
             WHERE a.VehicleId = v.Id AND a.TenantId = @TenantId AND a.IsDeleted = 0
               AND a.Status IN (N'Active', N'Scheduled') AND a.DriverId IS NOT NULL
@@ -61,6 +64,13 @@ public sealed partial class CargoTransportRepository(IDbConnectionFactory dbFact
         ) assigned
         OUTER APPLY (SELECT TOP 1 x.DriverId FROM VehicleCurrentLocation x WHERE x.VehicleId = v.Id) tracker
         LEFT JOIN Drivers dr ON dr.Id = COALESCE(assigned.DriverId, tracker.DriverId) AND dr.TenantId = @TenantId AND dr.IsDeleted = 0
+        LEFT JOIN Cargo.VehicleDrivers own ON own.VehicleId = v.Id AND own.TenantId = @TenantId
+            AND (dr.Id IS NULL OR assigned.StartAt IS NULL OR own.UpdatedAt > assigned.StartAt)
+        """;
+
+    private const string DriverColumns = """
+        CASE WHEN own.VehicleId IS NULL THEN dr.FullName ELSE own.Name END AS DriverName,
+        CASE WHEN own.VehicleId IS NULL THEN dr.Phone ELSE own.Phone END AS DriverPhone
         """;
 
     /// <summary>One window for the list and its counters, so they always agree.</summary>

@@ -83,6 +83,7 @@ public sealed partial class SubscriptionRepository(IDbConnectionFactory dbFactor
         public decimal Outstanding { get; set; }
         public int OpenInvoiceCount { get; set; }
         public int VehiclesInUse { get; set; }
+        public bool CountsVehicles { get; set; }
         public int ActiveLicences { get; set; }
         public bool NextPeriodInvoiced { get; set; }
         public byte[] RowVersion { get; set; } = [];
@@ -141,6 +142,9 @@ public sealed partial class SubscriptionRepository(IDbConnectionFactory dbFactor
             COALESCE(inv.Outstanding, 0) AS Outstanding,
             COALESCE(inv.OpenInvoiceCount, 0) AS OpenInvoiceCount,
             (SELECT COUNT(*) FROM Vehicles x WHERE x.TenantId = s.TenantId AND x.IsDeleted = 0) AS VehiclesInUse,
+            CAST(CASE WHEN v.PricingModel = N'Flat' AND NOT EXISTS (
+                SELECT 1 FROM TenantModules tm INNER JOIN Modules m ON m.Id = tm.ModuleId
+                WHERE tm.TenantId = s.TenantId AND m.ModuleCode = N'FLEET') THEN 0 ELSE 1 END AS BIT) AS CountsVehicles,
             (SELECT COUNT(*) FROM DeviceLicences l WHERE l.TenantId = s.TenantId AND l.Status = N'Active') AS ActiveLicences,
             CAST(CASE WHEN EXISTS (
                 SELECT 1 FROM TenantInvoices n
@@ -213,7 +217,8 @@ public sealed partial class SubscriptionRepository(IDbConnectionFactory dbFactor
         {
             UnitPriceYearly = row.UnitPriceYearly is > 0m ? row.UnitPriceYearly : null,
             AddOns = addOns.OrderBy(a => a.ModuleCode, StringComparer.OrdinalIgnoreCase).Select(ToAddOn).ToList(),
-            NextPeriodInvoiced = row.NextPeriodInvoiced
+            NextPeriodInvoiced = row.NextPeriodInvoiced,
+            CountsVehicles = row.CountsVehicles
         };
     }
 

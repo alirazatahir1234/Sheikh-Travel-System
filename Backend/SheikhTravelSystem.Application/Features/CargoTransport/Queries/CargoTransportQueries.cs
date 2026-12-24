@@ -135,7 +135,9 @@ public sealed class GetCargoVehiclesQueryHandler(
         {
             if (v.BusyLoadId is not int id || !loads.TryGetValue(id, out var load)) return v;
             var last = load.Bilties.OrderByDescending(b => b.KmLeft ?? 0).FirstOrDefault();
-            return v with { BusyTo = last?.DestinationCity, BusyExpectedAt = last?.ExpectedAt };
+            // Without a position nobody knows which stop is the last one, so all of them are named.
+            var to = last?.KmLeft is null ? string.Join(", ", load.Bilties.Select(b => b.DestinationCity).Distinct()) : last.DestinationCity;
+            return v with { BusyTo = to.Length == 0 ? null : to, BusyExpectedAt = last?.ExpectedAt, BusySince = load.LoadedAt, BusyBilties = load.Bilties.Count };
         }).ToList();
     }
 }

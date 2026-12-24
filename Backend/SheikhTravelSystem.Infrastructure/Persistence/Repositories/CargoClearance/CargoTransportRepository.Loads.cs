@@ -15,18 +15,29 @@ public sealed partial class CargoTransportRepository
     /// <summary>Enough for a smooth line on a map; a two-day trip has thousands of fixes.</summary>
     private const int MaxTrackPoints = 1000;
 
+    /// <summary>Not in use: neither shown nor loaded.</summary>
+    private static readonly int[] HiddenStatuses = [(int)VehicleStatus.Retired, (int)VehicleStatus.Draft];
+
     public async Task<IReadOnlyList<CargoVehicleDto>> GetVehiclesAsync(int tenantId, DataScopeResult? scope, CancellationToken ct = default)
     {
         using var conn = dbFactory.CreateConnection();
-        var parameters = Parameters(tenantId, new { Hidden = new[] { (int)VehicleStatus.Retired, (int)VehicleStatus.Draft }, Maintenance = (int)VehicleStatus.Maintenance });
+        var parameters = Parameters(tenantId, new { Hidden = HiddenStatuses, Maintenance = (int)VehicleStatus.Maintenance });
         return (await conn.QueryAsync<CargoVehicleDto, CargoPositionDto, CargoVehicleDto>(new CommandDefinition($"""
-            SELECT v.Id AS VehicleId, v.RegistrationNumber AS Plate, v.Name, v.VehicleType, v.PayloadKg, dr.FullName AS DriverName,
-                   busy.Id AS BusyLoadId, CAST(CASE WHEN v.Status = @Maintenance THEN 1 ELSE 0 END AS BIT) AS InMaintenance,
+            SELECT v.Id AS VehicleId, v.RegistrationNumber AS Plate, v.Name, v.VehicleType, v.PayloadKg, {DriverColumns},
+                   trip.LastTo, trip.LastAt, busy.Id AS BusyLoadId, CAST(CASE WHEN v.Status = @Maintenance THEN 1 ELSE 0 END AS BIT) AS InMaintenance,
                    pos.Latitude, pos.Longitude, pos.SpeedKmh, pos.Heading, pos.Ignition, pos.Address, pos.FixAt
             FROM Vehicles v
             {DriverSql}
             {PositionSql}
             LEFT JOIN Cargo.Loads busy ON busy.VehicleId = v.Id AND busy.TenantId = v.TenantId AND busy.Status = N'Open'
+            OUTER APPLY (
+                SELECT TOP 1 CASE WHEN lp.IsDelivery = 1 THEN c.DestinationCity ELSE lp.ToPlace END AS LastTo, lp.UnloadedAt AS LastAt
+                FROM Cargo.LoadPackages lp
+                INNER JOIN Cargo.Consignments c ON c.Id = lp.ConsignmentId AND c.TenantId = lp.TenantId
+                WHERE lp.TenantId = @TenantId AND lp.LoadId = (
+                    SELECT MAX(l.Id) FROM Cargo.Loads l WHERE l.VehicleId = v.Id AND l.TenantId = @TenantId AND l.Status = N'Closed')
+                ORDER BY lp.UnloadedAt DESC, lp.Id DESC
+            ) trip
             WHERE v.TenantId = @TenantId AND v.IsDeleted = 0 AND v.Status NOT IN @Hidden AND {ScopeSql(parameters, scope)}
             ORDER BY CASE WHEN busy.Id IS NULL THEN 0 ELSE 1 END, v.RegistrationNumber;
             """, parameters, cancellationToken: ct),
@@ -85,24 +96,28 @@ public sealed partial class CargoTransportRepository
                 new { Payload = payload, vehicle.Id, TenantId = tenantId }, tx, cancellationToken: ct));
 
         var now = DateTime.UtcNow;
-        var driver = await conn.QuerySingleOrDefaultAsync<LoadingDriver>(new CommandDefinition($"""
-            SELECT dr.Id, dr.FullName AS Name FROM Vehicles v {DriverSql}
-            WHERE v.Id = @VehicleId AND v.TenantId = @TenantId AND dr.Id IS NOT NULL;
-            """, parameters, tx, cancellationToken: ct));
+        var driver = request.Driver is { } chosen
+            ? new LoadingDriver { DriverName = chosen.Name, DriverPhone = chosen.Phone }
+            : await conn.QuerySingleAsync<LoadingDriver>(new CommandDefinition($"""
+                SELECT CASE WHEN own.VehicleId IS NULL THEN dr.Id END AS DriverId, {DriverColumns} FROM Vehicles v {DriverSql}
+                WHERE v.Id = @VehicleId AND v.TenantId = @TenantId;
+                """, parameters, tx, cancellationToken: ct));
         // An old fix may be from another city; then the first new one tells where loading happened.
         var position = await PositionAsync(conn, tx, tenantId, vehicle.Id, ct);
         if (position is not null && now - position.FixAt > CargoArrival.MaxFixAge) position = null;
 
         var loadId = await conn.ExecuteScalarAsync<int>(new CommandDefinition("""
-            INSERT INTO Cargo.Loads (TenantId, ClientRequestId, VehicleId, VehiclePlate, VehicleType, DriverId, DriverName,
+            INSERT INTO Cargo.Loads (TenantId, ClientRequestId, VehicleId, VehiclePlate, VehicleType, DriverId, DriverName, DriverPhone,
                                      FromPlace, FromLatitude, FromLongitude, LoadedAt, LoadedBy)
             OUTPUT INSERTED.Id
-            VALUES (@TenantId, @ClientRequestId, @VehicleId, @Plate, @VehicleType, @DriverId, @DriverName,
+            VALUES (@TenantId, @ClientRequestId, @VehicleId, @Plate, @VehicleType, @DriverId, @DriverName, @DriverPhone,
                     @FromPlace, @FromLatitude, @FromLongitude, @Now, @UserId);
             """, new
         {
             TenantId = tenantId, request.ClientRequestId, VehicleId = vehicle.Id, vehicle.Plate, vehicle.VehicleType,
-            DriverId = driver?.Id, DriverName = driver?.Name, FromPlace = bilties[0].CurrentPlace,
+            driver.DriverId, driver.DriverName,
+            // A driver of the fleet keeps the phone on their own record; only a written-down one needs it here.
+            DriverPhone = driver.DriverId is null ? driver.DriverPhone : null, FromPlace = bilties[0].CurrentPlace,
             FromLatitude = position?.Latitude, FromLongitude = position?.Longitude, Now = now, UserId = userId
         }, tx, cancellationToken: ct));
 
@@ -239,7 +254,8 @@ public sealed partial class CargoTransportRepository
         using var conn = dbFactory.CreateConnection();
         var parameters = Parameters(tenantId, new { LoadIds = loadIds?.ToArray() ?? [] });
         var loads = (await conn.QueryAsync<LoadRow, CargoPositionDto, CargoLoadDto>(new CommandDefinition($"""
-            SELECT l.Id, l.VehicleId, l.VehiclePlate, l.VehicleType, l.DriverName, dr.Phone AS DriverPhone, l.Status, l.FromPlace,
+            SELECT l.Id, l.VehicleId, l.VehiclePlate, l.VehicleType, l.DriverName,
+                   CASE WHEN l.DriverId IS NULL THEN l.DriverPhone ELSE dr.Phone END AS DriverPhone, l.Status, l.FromPlace,
                    l.LoadedAt, l.LeftAt, l.ClosedAt, l.RouteCheckedAt, l.RouteKm, l.RouteMinutes, l.RouteStraightKm,
                    pos.Latitude, pos.Longitude, pos.SpeedKmh, pos.Heading, pos.Ignition, pos.Address, pos.FixAt, moved.StoppedSince
             FROM Cargo.Loads l
@@ -483,8 +499,9 @@ public sealed partial class CargoTransportRepository
 
     private sealed class LoadingDriver
     {
-        public int Id { get; init; }
-        public string? Name { get; init; }
+        public int? DriverId { get; init; }
+        public string? DriverName { get; init; }
+        public string? DriverPhone { get; init; }
     }
 
     private sealed class LoadLock

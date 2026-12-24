@@ -22,8 +22,15 @@ public interface ICargoTransportRepository
     Task<bool> UpdateBiltyAsync(int tenantId, int? userId, int id, SaveBiltyRequest request, CancellationToken ct = default);
     Task<bool> CancelBiltyAsync(int tenantId, int? userId, int id, string reason, CancellationToken ct = default);
 
-    // Loads
+    // Vehicles. A company without GPS & Fleet writes down its own: they are ordinary vehicles, so a tracker can be added later.
     Task<IReadOnlyList<CargoVehicleDto>> GetVehiclesAsync(int tenantId, DataScopeResult? scope, CancellationToken ct = default);
+    /// <summary>Adds the vehicle. A number that was stopped before comes back with what is given now.</summary>
+    Task<int> CreateVehicleAsync(int tenantId, int? userId, DataScopeResult? scope, SaveCargoVehicleRequest request, CancellationToken ct = default);
+    Task<bool> UpdateVehicleAsync(int tenantId, int? userId, DataScopeResult? scope, int vehicleId, SaveCargoVehicleRequest request, CancellationToken ct = default);
+    /// <summary>Takes the vehicle off the list; its trips stay in the record.</summary>
+    Task<bool> StopVehicleAsync(int tenantId, DataScopeResult? scope, int vehicleId, CancellationToken ct = default);
+
+    // Loads
     Task<SavedLoad> CreateLoadAsync(int tenantId, int? userId, DataScopeResult? scope, CreateLoadRequest request, CancellationToken ct = default);
     Task<bool> UnloadAsync(int tenantId, int? userId, DataScopeResult? scope, int loadId, UnloadRequest request, CancellationToken ct = default);
     Task<bool> DeliverAsync(int tenantId, int? userId, DataScopeResult? scope, int biltyId, DeliverRequest request, CancellationToken ct = default);
@@ -60,7 +67,12 @@ public sealed record SaveBiltyRequest(
 public sealed record SavedBilty(int Id, string BiltyNo, bool IsNew);
 
 /// <param name="PayloadKg">Used, and remembered on the vehicle, only when the vehicle has none yet.</param>
-public sealed record CreateLoadRequest(Guid ClientRequestId, int VehicleId, IReadOnlyList<int> BiltyIds, decimal? PayloadKg);
+/// <param name="Driver">Who drives this one trip, when it is not the usual driver.</param>
+public sealed record CreateLoadRequest(Guid ClientRequestId, int VehicleId, IReadOnlyList<int> BiltyIds, decimal? PayloadKg, CargoDriver? Driver = null);
+
+public sealed record CargoDriver(string Name, string? Phone);
+
+public sealed record SaveCargoVehicleRequest(string Plate, string VehicleType, decimal PayloadKg, CargoDriver? Driver);
 
 public sealed record SavedLoad(int Id, bool IsNew);
 

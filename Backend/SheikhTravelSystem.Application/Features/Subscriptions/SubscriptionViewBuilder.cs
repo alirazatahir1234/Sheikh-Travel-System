@@ -69,14 +69,14 @@ public static class SubscriptionViewBuilder
                 break;
         }
 
-        var overLimit = s.UnitsInUse > s.LicensedUnits;
+        var overLimit = s.CountedUnits > s.LicensedUnits;
         var needsAction = s.Status is Restricted or PastDue
                           || (s.Status == Trial && s.TrialEndsOn is { } trialEnd && trialEnd.DayNumber - today.DayNumber <= 7)
                           || overLimit;
 
         return new SubscriptionListRowDto(
             s.TenantId, s.TenantName, s.TenantCode, s.PlanCode, s.PlanName, s.PlanVersion, s.Cycle, s.AutoRenew,
-            s.Status, s.IsManualHold, s.ManualHoldReason, s.UnitsInUse, s.LicensedUnits,
+            s.Status, s.IsManualHold, s.ManualHoldReason, s.CountedUnits, s.LicensedUnits,
             label, date, hint, urgent, s.Outstanding,
             s.Status.CountsTowardsMrr() ? s.MonthlyRecurring : 0m, s.CurrencyCode,
             timeline.SuspendsOn, overLimit, needsAction, action);
@@ -150,7 +150,7 @@ public static class SubscriptionViewBuilder
             SuspendingWithin7Days: states.Count(s =>
                 s.Status is PastDue or Restricted
                 && s.Timeline(s.Today(utcNow)).SuspendsOn is { } on && on.DayNumber - s.Today(utcNow).DayNumber <= 7),
-            OverLimit: states.Count(s => s.UnitsInUse > s.LicensedUnits),
+            OverLimit: states.Count(s => s.CountedUnits > s.LicensedUnits),
             LastLifecycleRunUtc: lastRunAt,
             LifecycleRunOverdue: lastRunAt is null || utcNow.UtcDateTime - lastRunAt.Value > LifecycleRunOverdueAfter)
         {
@@ -216,10 +216,10 @@ public static class SubscriptionViewBuilder
             items.Add(new("ChangeRequest", r.TenantId, r.TenantName, null, what, ["Review"], r.Id));
         }
 
-        foreach (var s in states.Where(s => s.UnitsInUse > s.LicensedUnits && s.Status != Terminated))
+        foreach (var s in states.Where(s => s.CountedUnits > s.LicensedUnits && s.Status != Terminated))
         {
             items.Add(new("OverLimit", s.TenantId, s.TenantName, s.Status,
-                $"{s.UnitsInUse} vehicles in use, {s.LicensedUnits} licensed", ["ChangePlan"]));
+                $"{s.CountedUnits} vehicles in use, {s.LicensedUnits} licensed", ["ChangePlan"]));
         }
 
         if (kpis.LifecycleRunOverdue)

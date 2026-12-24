@@ -232,6 +232,29 @@ public static class CargoTransportMigration
             END
             """);
 
+        // A company without GPS & Fleet writes down its own vehicles, their usual drivers and who drove one trip.
+        await Run("""
+            IF COL_LENGTH(N'Cargo.Loads', N'DriverPhone') IS NULL
+                ALTER TABLE Cargo.Loads ADD DriverPhone NVARCHAR(30) NULL;
+
+            IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_Cargo_Loads_Vehicle' AND object_id = OBJECT_ID(N'Cargo.Loads'))
+                CREATE INDEX IX_Cargo_Loads_Vehicle ON Cargo.Loads (VehicleId, Id DESC) INCLUDE (TenantId, Status);
+
+            IF OBJECT_ID(N'Cargo.VehicleDrivers', N'U') IS NULL
+                -- A name and a phone, not a row in Drivers: no login, no licence, and not counted in the plan.
+                -- No foreign key to Vehicles: a vehicle moved to another company must not take this row along or be held by it.
+                CREATE TABLE Cargo.VehicleDrivers (
+                    TenantId INT NOT NULL,
+                    VehicleId INT NOT NULL,
+                    Name NVARCHAR(150) NULL,
+                    Phone NVARCHAR(30) NULL,
+                    UpdatedAt DATETIME2 NOT NULL CONSTRAINT DF_Cargo_VehicleDrivers_UpdatedAt DEFAULT SYSUTCDATETIME(),
+                    UpdatedBy INT NULL,
+                    CONSTRAINT PK_Cargo_VehicleDrivers PRIMARY KEY (TenantId, VehicleId),
+                    CONSTRAINT FK_Cargo_VehicleDrivers_Tenants FOREIGN KEY (TenantId) REFERENCES dbo.Tenants(Id)
+                );
+            """);
+
         foreach (var (code, desc) in Permissions)
         {
             await Run("""

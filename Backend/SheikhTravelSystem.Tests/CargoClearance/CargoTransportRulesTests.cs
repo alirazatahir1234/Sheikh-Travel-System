@@ -69,6 +69,23 @@ public sealed class CargoTransportRulesTests
     }
 
     [Fact]
+    public void A_vehicle_needs_a_number_a_type_and_a_weight_and_a_driver_needs_a_name()
+    {
+        var good = new CargoVehicleInput("own 7733", "Truck", 5_000m, new CargoDriver("Sample Driver", "0300 0000001"));
+        var rules = new CreateCargoVehicleCommandValidator();
+        rules.Validate(new CreateCargoVehicleCommand(good)).IsValid.Should().BeTrue();
+        rules.Validate(new CreateCargoVehicleCommand(good with { Driver = null })).IsValid.Should().BeTrue();
+        foreach (var bad in new[]
+                 {
+                     good with { Plate = "" }, good with { Plate = " - " }, good with { Plate = null! }, good with { Plate = new string('9', 21) }, good with { Plate = "<b>" },
+                     good with { VehicleType = " " }, good with { PayloadKg = 0 }, good with { PayloadKg = 200_001 },
+                     good with { Driver = new CargoDriver(" ", "0300 0000001") }, good with { Driver = new CargoDriver("Sample Driver", "call me") }
+                 })
+            rules.Validate(new CreateCargoVehicleCommand(bad)).IsValid.Should().BeFalse(bad.ToString());
+        new CreateCargoLoadCommandValidator().Validate(new CreateCargoLoadCommand(Guid.NewGuid(), 1, [1], null, new CargoDriver("", null))).IsValid.Should().BeFalse();
+    }
+
+    [Fact]
     public void A_dispatcher_gets_bilties_and_loading_but_no_customs_and_no_finance()
     {
         var grants = ModulePermissionGrants.GrantsFor([TenantModuleCatalog.CargoClearanceModuleCode]).ToDictionary(g => g.Role, g => g.Codes);
