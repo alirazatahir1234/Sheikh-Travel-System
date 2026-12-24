@@ -670,6 +670,136 @@ class AppLocalizationsAr extends AppLocalizations {
   String get owVehicleName => 'مركبة';
 
   @override
+  String get owFollowNeedsTracker =>
+      'للمتابعة المباشرة تحتاج هذه المركبة إلى جهاز تتبع';
+
+  @override
+  String get owFollowNeedsSignal =>
+      'يمكنك متابعتها مباشرة عندما يرسل جهاز التتبع إشارة';
+
+  @override
+  String get owNotAllChecked => 'تعذر التحقق من كل شيء';
+
+  @override
+  String get owPickCompany => 'اختر الشركة';
+
+  @override
+  String get owAllCompanies => 'كل الشركات';
+
+  @override
+  String get owVehiclesNotLoaded => 'تعذر تحميل المركبات';
+
+  @override
+  String get owNoVehiclesYet => 'لا توجد مركبات بعد';
+
+  @override
+  String get owMapOfVehicles => 'خريطة مركباتك';
+
+  @override
+  String get owSearchAll => 'ابحث عن مركبة أو سائق أو رحلة';
+
+  @override
+  String get owBookings => 'الحجوزات';
+
+  @override
+  String get owZones => 'المناطق';
+
+  @override
+  String get owParking => 'المواقف';
+
+  @override
+  String get owTheftProtection => 'الحماية من السرقة';
+
+  @override
+  String get owAlertsByKind => 'التنبيهات حسب النوع';
+
+  @override
+  String get owEarnings => 'الأرباح';
+
+  @override
+  String get owDriverPay => 'أجور السائقين';
+
+  @override
+  String get owAllReports => 'كل التقارير';
+
+  @override
+  String get owKmDriven => 'الكيلومترات المقطوعة';
+
+  @override
+  String get owProfile => 'الملف الشخصي';
+
+  @override
+  String get owSettings => 'الإعدادات';
+
+  @override
+  String get owSettingsSub => 'اللغة، الوضع الداكن، تسجيل الخروج';
+
+  @override
+  String get owAlerts => 'التنبيهات';
+
+  @override
+  String get owMoreAlerts => 'توجد تنبيهات أخرى غير هذه';
+
+  @override
+  String get owChoose => 'اختر';
+
+  @override
+  String get owShowingSome => 'عرض بعض التنبيهات فقط';
+
+  @override
+  String get owTypeTow => 'سحب المركبة';
+
+  @override
+  String get owTypePowerCut => 'انقطاع الطاقة';
+
+  @override
+  String get owTypeLowBattery => 'البطارية المنخفضة';
+
+  @override
+  String get owAlsoToday => 'حدث اليوم أيضًا';
+
+  @override
+  String get owLicenceEndedOrSoon => 'رخصة منتهية أو تنتهي قريبًا';
+
+  @override
+  String get owChooseCompanyDrivers => 'اختر شركة لترى سائقيها';
+
+  @override
+  String get owChooseCompanyButton => 'اختر الشركة';
+
+  @override
+  String get owVehicles => 'المركبات';
+
+  @override
+  String get owTrackerSignal => 'إشارة جهاز التتبع';
+
+  @override
+  String get owGood => 'جيدة';
+
+  @override
+  String get owWeak => 'ضعيفة';
+
+  @override
+  String get owHasDriver => 'لها سائق';
+
+  @override
+  String get owHasAlert => 'عليها تنبيه';
+
+  @override
+  String get owNoAlert => 'بلا تنبيه';
+
+  @override
+  String get owNotOnMap => 'ليست على الخريطة، موقعها غير معروف';
+
+  @override
+  String owMoreTypePlate(int count) {
+    return '$count أخرى. اكتب اللوحة أو اسم السائق.';
+  }
+
+  @override
+  String get owSearch => 'بحث';
+
+  @override
   String get statusStarted => 'Started';
 
   @override

@@ -1096,6 +1096,258 @@ abstract class AppLocalizations {
   /// **'Vehicle'**
   String get owVehicleName;
 
+  /// No description provided for @owFollowNeedsTracker.
+  ///
+  /// In en, this message translates to:
+  /// **'To follow it live, this vehicle needs a tracker'**
+  String get owFollowNeedsTracker;
+
+  /// No description provided for @owFollowNeedsSignal.
+  ///
+  /// In en, this message translates to:
+  /// **'You can follow it live once the tracker sends a signal'**
+  String get owFollowNeedsSignal;
+
+  /// No description provided for @owNotAllChecked.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not check everything'**
+  String get owNotAllChecked;
+
+  /// No description provided for @owPickCompany.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose company'**
+  String get owPickCompany;
+
+  /// No description provided for @owAllCompanies.
+  ///
+  /// In en, this message translates to:
+  /// **'All companies'**
+  String get owAllCompanies;
+
+  /// No description provided for @owVehiclesNotLoaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the vehicles'**
+  String get owVehiclesNotLoaded;
+
+  /// No description provided for @owNoVehiclesYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No vehicles yet'**
+  String get owNoVehiclesYet;
+
+  /// No description provided for @owMapOfVehicles.
+  ///
+  /// In en, this message translates to:
+  /// **'Map with your vehicles'**
+  String get owMapOfVehicles;
+
+  /// No description provided for @owSearchAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Find a vehicle, driver or trip'**
+  String get owSearchAll;
+
+  /// No description provided for @owBookings.
+  ///
+  /// In en, this message translates to:
+  /// **'Bookings'**
+  String get owBookings;
+
+  /// No description provided for @owZones.
+  ///
+  /// In en, this message translates to:
+  /// **'Zones'**
+  String get owZones;
+
+  /// No description provided for @owParking.
+  ///
+  /// In en, this message translates to:
+  /// **'Parking'**
+  String get owParking;
+
+  /// No description provided for @owTheftProtection.
+  ///
+  /// In en, this message translates to:
+  /// **'Theft protection'**
+  String get owTheftProtection;
+
+  /// No description provided for @owAlertsByKind.
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts by kind'**
+  String get owAlertsByKind;
+
+  /// No description provided for @owEarnings.
+  ///
+  /// In en, this message translates to:
+  /// **'Earnings'**
+  String get owEarnings;
+
+  /// No description provided for @owDriverPay.
+  ///
+  /// In en, this message translates to:
+  /// **'Driver pay'**
+  String get owDriverPay;
+
+  /// No description provided for @owAllReports.
+  ///
+  /// In en, this message translates to:
+  /// **'All reports'**
+  String get owAllReports;
+
+  /// No description provided for @owKmDriven.
+  ///
+  /// In en, this message translates to:
+  /// **'Kilometres driven'**
+  String get owKmDriven;
+
+  /// No description provided for @owProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile'**
+  String get owProfile;
+
+  /// No description provided for @owSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get owSettings;
+
+  /// No description provided for @owSettingsSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Language, dark mode, sign out'**
+  String get owSettingsSub;
+
+  /// No description provided for @owAlerts.
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts'**
+  String get owAlerts;
+
+  /// No description provided for @owMoreAlerts.
+  ///
+  /// In en, this message translates to:
+  /// **'There are more alerts than these'**
+  String get owMoreAlerts;
+
+  /// No description provided for @owChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose'**
+  String get owChoose;
+
+  /// No description provided for @owShowingSome.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing only some alerts'**
+  String get owShowingSome;
+
+  /// No description provided for @owTypeTow.
+  ///
+  /// In en, this message translates to:
+  /// **'Towing'**
+  String get owTypeTow;
+
+  /// No description provided for @owTypePowerCut.
+  ///
+  /// In en, this message translates to:
+  /// **'Power cut'**
+  String get owTypePowerCut;
+
+  /// No description provided for @owTypeLowBattery.
+  ///
+  /// In en, this message translates to:
+  /// **'Low battery'**
+  String get owTypeLowBattery;
+
+  /// No description provided for @owAlsoToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Also today'**
+  String get owAlsoToday;
+
+  /// No description provided for @owLicenceEndedOrSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Licence ended or ends soon'**
+  String get owLicenceEndedOrSoon;
+
+  /// No description provided for @owChooseCompanyDrivers.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a company to see its drivers'**
+  String get owChooseCompanyDrivers;
+
+  /// No description provided for @owChooseCompanyButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose company'**
+  String get owChooseCompanyButton;
+
+  /// No description provided for @owVehicles.
+  ///
+  /// In en, this message translates to:
+  /// **'Vehicles'**
+  String get owVehicles;
+
+  /// No description provided for @owTrackerSignal.
+  ///
+  /// In en, this message translates to:
+  /// **'Tracker signal'**
+  String get owTrackerSignal;
+
+  /// No description provided for @owGood.
+  ///
+  /// In en, this message translates to:
+  /// **'Good'**
+  String get owGood;
+
+  /// No description provided for @owWeak.
+  ///
+  /// In en, this message translates to:
+  /// **'Weak'**
+  String get owWeak;
+
+  /// No description provided for @owHasDriver.
+  ///
+  /// In en, this message translates to:
+  /// **'Has a driver'**
+  String get owHasDriver;
+
+  /// No description provided for @owHasAlert.
+  ///
+  /// In en, this message translates to:
+  /// **'Has an alert'**
+  String get owHasAlert;
+
+  /// No description provided for @owNoAlert.
+  ///
+  /// In en, this message translates to:
+  /// **'No alert'**
+  String get owNoAlert;
+
+  /// No description provided for @owNotOnMap.
+  ///
+  /// In en, this message translates to:
+  /// **'Not on the map, its place is not known'**
+  String get owNotOnMap;
+
+  /// No description provided for @owMoreTypePlate.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} more. Type a plate or driver.'**
+  String owMoreTypePlate(int count);
+
+  /// No description provided for @owSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get owSearch;
+
   /// No description provided for @statusStarted.
   ///
   /// In en, this message translates to:

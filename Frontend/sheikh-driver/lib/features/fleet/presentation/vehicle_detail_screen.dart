@@ -122,7 +122,8 @@ class VehicleDetailScreen extends ConsumerWidget {
               IconButton(
                 tooltip: 'Show on map',
                 icon: const Icon(Icons.map_outlined),
-                onPressed: () => context.push('/fleet/map'),
+                onPressed: () =>
+                    context.push('/fleet/map?vehicleId=$vehicleId'),
               ),
             if (canCommands)
               IconButton(

@@ -670,6 +670,136 @@ class AppLocalizationsUr extends AppLocalizations {
   String get owVehicleName => 'گاڑی';
 
   @override
+  String get owFollowNeedsTracker =>
+      'لائیو دیکھنے کے لیے اس گاڑی میں ٹریکر ہونا ضروری ہے';
+
+  @override
+  String get owFollowNeedsSignal =>
+      'ٹریکر کا سگنل آتے ہی آپ اسے لائیو دیکھ سکیں گے';
+
+  @override
+  String get owNotAllChecked => 'سب کچھ چیک نہیں ہو سکا';
+
+  @override
+  String get owPickCompany => 'کمپنی چنیں';
+
+  @override
+  String get owAllCompanies => 'تمام کمپنیاں';
+
+  @override
+  String get owVehiclesNotLoaded => 'گاڑیاں لوڈ نہیں ہو سکیں';
+
+  @override
+  String get owNoVehiclesYet => 'ابھی کوئی گاڑی نہیں';
+
+  @override
+  String get owMapOfVehicles => 'آپ کی گاڑیوں کا نقشہ';
+
+  @override
+  String get owSearchAll => 'گاڑی، ڈرائیور یا سفر تلاش کریں';
+
+  @override
+  String get owBookings => 'بکنگ';
+
+  @override
+  String get owZones => 'زون';
+
+  @override
+  String get owParking => 'پارکنگ';
+
+  @override
+  String get owTheftProtection => 'چوری سے حفاظت';
+
+  @override
+  String get owAlertsByKind => 'قسم کے حساب سے الرٹس';
+
+  @override
+  String get owEarnings => 'کمائی';
+
+  @override
+  String get owDriverPay => 'ڈرائیور کی ادائیگی';
+
+  @override
+  String get owAllReports => 'تمام رپورٹس';
+
+  @override
+  String get owKmDriven => 'کتنے کلومیٹر چلی';
+
+  @override
+  String get owProfile => 'پروفائل';
+
+  @override
+  String get owSettings => 'سیٹنگز';
+
+  @override
+  String get owSettingsSub => 'زبان، ڈارک موڈ، سائن آؤٹ';
+
+  @override
+  String get owAlerts => 'الرٹس';
+
+  @override
+  String get owMoreAlerts => 'ان کے علاوہ بھی الرٹس ہیں';
+
+  @override
+  String get owChoose => 'چنیں';
+
+  @override
+  String get owShowingSome => 'صرف کچھ الرٹس نظر آ رہے ہیں';
+
+  @override
+  String get owTypeTow => 'گاڑی کھینچنے کے الرٹس';
+
+  @override
+  String get owTypePowerCut => 'بجلی کٹنے کے الرٹس';
+
+  @override
+  String get owTypeLowBattery => 'کم بیٹری کے الرٹس';
+
+  @override
+  String get owAlsoToday => 'آج یہ بھی ہوا';
+
+  @override
+  String get owLicenceEndedOrSoon => 'لائسنس ختم یا جلد ختم ہونے والا';
+
+  @override
+  String get owChooseCompanyDrivers => 'ڈرائیورز دیکھنے کے لیے کمپنی چنیں';
+
+  @override
+  String get owChooseCompanyButton => 'کمپنی چنیں';
+
+  @override
+  String get owVehicles => 'گاڑیاں';
+
+  @override
+  String get owTrackerSignal => 'ٹریکر کا سگنل';
+
+  @override
+  String get owGood => 'اچھا';
+
+  @override
+  String get owWeak => 'کمزور';
+
+  @override
+  String get owHasDriver => 'ڈرائیور ہے';
+
+  @override
+  String get owHasAlert => 'الرٹ ہے';
+
+  @override
+  String get owNoAlert => 'الرٹ نہیں';
+
+  @override
+  String get owNotOnMap => 'نقشے پر نہیں، جگہ معلوم نہیں';
+
+  @override
+  String owMoreTypePlate(int count) {
+    return '$count اور ہیں۔ پلیٹ یا ڈرائیور لکھیں۔';
+  }
+
+  @override
+  String get owSearch => 'تلاش';
+
+  @override
   String get statusStarted => 'شروع ہو گیا';
 
   @override

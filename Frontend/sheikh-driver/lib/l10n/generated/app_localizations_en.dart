@@ -672,6 +672,136 @@ class AppLocalizationsEn extends AppLocalizations {
   String get owVehicleName => 'Vehicle';
 
   @override
+  String get owFollowNeedsTracker =>
+      'To follow it live, this vehicle needs a tracker';
+
+  @override
+  String get owFollowNeedsSignal =>
+      'You can follow it live once the tracker sends a signal';
+
+  @override
+  String get owNotAllChecked => 'Could not check everything';
+
+  @override
+  String get owPickCompany => 'Choose company';
+
+  @override
+  String get owAllCompanies => 'All companies';
+
+  @override
+  String get owVehiclesNotLoaded => 'Could not load the vehicles';
+
+  @override
+  String get owNoVehiclesYet => 'No vehicles yet';
+
+  @override
+  String get owMapOfVehicles => 'Map with your vehicles';
+
+  @override
+  String get owSearchAll => 'Find a vehicle, driver or trip';
+
+  @override
+  String get owBookings => 'Bookings';
+
+  @override
+  String get owZones => 'Zones';
+
+  @override
+  String get owParking => 'Parking';
+
+  @override
+  String get owTheftProtection => 'Theft protection';
+
+  @override
+  String get owAlertsByKind => 'Alerts by kind';
+
+  @override
+  String get owEarnings => 'Earnings';
+
+  @override
+  String get owDriverPay => 'Driver pay';
+
+  @override
+  String get owAllReports => 'All reports';
+
+  @override
+  String get owKmDriven => 'Kilometres driven';
+
+  @override
+  String get owProfile => 'Profile';
+
+  @override
+  String get owSettings => 'Settings';
+
+  @override
+  String get owSettingsSub => 'Language, dark mode, sign out';
+
+  @override
+  String get owAlerts => 'Alerts';
+
+  @override
+  String get owMoreAlerts => 'There are more alerts than these';
+
+  @override
+  String get owChoose => 'Choose';
+
+  @override
+  String get owShowingSome => 'Showing only some alerts';
+
+  @override
+  String get owTypeTow => 'Towing';
+
+  @override
+  String get owTypePowerCut => 'Power cut';
+
+  @override
+  String get owTypeLowBattery => 'Low battery';
+
+  @override
+  String get owAlsoToday => 'Also today';
+
+  @override
+  String get owLicenceEndedOrSoon => 'Licence ended or ends soon';
+
+  @override
+  String get owChooseCompanyDrivers => 'Choose a company to see its drivers';
+
+  @override
+  String get owChooseCompanyButton => 'Choose company';
+
+  @override
+  String get owVehicles => 'Vehicles';
+
+  @override
+  String get owTrackerSignal => 'Tracker signal';
+
+  @override
+  String get owGood => 'Good';
+
+  @override
+  String get owWeak => 'Weak';
+
+  @override
+  String get owHasDriver => 'Has a driver';
+
+  @override
+  String get owHasAlert => 'Has an alert';
+
+  @override
+  String get owNoAlert => 'No alert';
+
+  @override
+  String get owNotOnMap => 'Not on the map, its place is not known';
+
+  @override
+  String owMoreTypePlate(int count) {
+    return '$count more. Type a plate or driver.';
+  }
+
+  @override
+  String get owSearch => 'Search';
+
+  @override
   String get statusStarted => 'Started';
 
   @override
