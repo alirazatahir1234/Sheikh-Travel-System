@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../../core/navigation/fleet_nav_config.dart';
+import '../../../features/alerts/presentation/owner_inbox_notifier.dart';
 import '../../../features/auth/data/auth_repository.dart';
 import '../../../features/notifications/presentation/notifications_notifier.dart';
 import '../../../features/ai/presentation/widgets/ai_assistant_fab.dart';
@@ -43,10 +44,12 @@ class AppShell extends ConsumerWidget {
     final hideBottomNav =
         RegExp(r'^/fleet/vehicles/\d+/history').hasMatch(loc) || aiChatOpen;
     final showAiFab = (session?.canSeeAiTab ?? false) &&
+        // Owners open it from Home and Menu; a bubble covers their buttons.
+        !(session?.isOwnerTracking ?? false) &&
         !loc.startsWith('/ai') &&
         !hideBottomNav;
 
-    return Scaffold(
+    final shell = Scaffold(
       body: Stack(
         children: [
           Column(
@@ -65,6 +68,37 @@ class AppShell extends ConsumerWidget {
           ? null
           : _ShellBottomBar(tabs: tabs, currentIndex: idx),
     );
+    if (!(session?.isOwnerTracking ?? false)) return shell;
+    return _BackGoesHome(enabled: loc != '/dashboard', child: shell);
+  }
+}
+
+/// Back on a bottom tab goes to Home first, and only from Home out of the app.
+/// The router asks this one only when the tab itself has nothing to close.
+class _BackGoesHome extends StatelessWidget {
+  const _BackGoesHome({required this.enabled, required this.child});
+
+  final bool enabled;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: !enabled,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) context.go('/dashboard');
+      },
+      // New Androids are told beforehand who handles Back. The tab says
+      // "nobody" when it has one page; without this the app would close.
+      child: NotificationListener<NavigationNotification>(
+        onNotification: (n) {
+          if (!enabled || n.canHandlePop) return false;
+          const NavigationNotification(canHandlePop: true).dispatch(context);
+          return true;
+        },
+        child: child,
+      ),
+    );
   }
 }
 
@@ -81,6 +115,18 @@ class _ShellBottomBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final unread = ref.watch(unreadNotificationsCountProvider).valueOrNull ?? 0;
+    final isOwner = ref.watch(
+      fleetSessionProvider.select((s) => s?.isOwnerTracking ?? false),
+    );
+    // The same number as the owner's Home and Alerts screens.
+    final toDo = isOwner && tabs.any((t) => t.id == 'alerts')
+        ? ref.watch(ownerInboxProvider.select((s) => s.count))
+        : 0;
+    int badge(FleetNavTab tab) => switch (tab.id) {
+          'notifications' => unread,
+          'alerts' => toDo,
+          _ => 0,
+        };
 
     final p = context.sg;
     return Container(
@@ -109,8 +155,8 @@ class _ShellBottomBar extends ConsumerWidget {
           items: [
             for (final tab in tabs)
               BottomNavigationBarItem(
-                icon: _TabIcon(tab: tab, unread: unread, active: false),
-                activeIcon: _TabIcon(tab: tab, unread: unread, active: true),
+                icon: _TabIcon(tab: tab, badge: badge(tab), active: false),
+                activeIcon: _TabIcon(tab: tab, badge: badge(tab), active: true),
                 label: trUi(context.l10n, tab.label),
               ),
           ],
@@ -123,12 +169,14 @@ class _ShellBottomBar extends ConsumerWidget {
 class _TabIcon extends StatelessWidget {
   const _TabIcon({
     required this.tab,
-    required this.unread,
+    required this.badge,
     required this.active,
   });
 
   final FleetNavTab tab;
-  final int unread;
+
+  /// Number on the icon; 0 shows none.
+  final int badge;
   final bool active;
 
   @override
@@ -136,7 +184,7 @@ class _TabIcon extends StatelessWidget {
     // Overview header already shows the unread bell — avoid a duplicate 99+
     // on More for fleet-management shells. Drivers with a Notifications tab
     // still get the badge there.
-    final showBadge = unread > 0 && tab.id == 'notifications';
+    final showBadge = badge > 0;
     final icon = Icon(
       active ? tab.activeIcon : tab.icon,
       size: 22,
@@ -146,9 +194,13 @@ class _TabIcon extends StatelessWidget {
     // Stack + Opacity (not Material Badge / conditional Positioned) — toggling
     // Badge widgets mid-frame dirties ParentData and loops
     // semantics.parentDataDirty assertions.
-    final isOverflowCount = unread > 99;
+    final isOverflowCount = badge > 99;
     return Semantics(
-      label: showBadge ? unreadSemanticsLabel(unread) : null,
+      label: !showBadge
+          ? null
+          : tab.id == 'alerts'
+              ? context.l10n.owToDoCount(isOverflowCount ? '99+' : '$badge')
+              : unreadSemanticsLabel(badge),
       child: SizedBox(
         width: 40,
         height: 32,
@@ -188,7 +240,7 @@ class _TabIcon extends StatelessWidget {
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
-                      isOverflowCount ? '99+' : '$unread',
+                      isOverflowCount ? '99+' : '$badge',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: Colors.white,

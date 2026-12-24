@@ -172,6 +172,24 @@ abstract final class FleetNavConfig {
     matchPaths: ['/alerts'],
   );
 
+  static const ownerHome = FleetNavTab(
+    id: 'dashboard',
+    label: 'Home',
+    icon: Icons.home_outlined,
+    activeIcon: Icons.home_rounded,
+    path: '/dashboard',
+  );
+
+  static const ownerMenu = FleetNavTab(
+    id: 'more',
+    label: 'Menu',
+    icon: Icons.menu_rounded,
+    activeIcon: Icons.menu_rounded,
+    path: '/more',
+    // Opened from Menu, though the paths look like the Vehicles tab.
+    matchPaths: ['/fleet/maintenance', '/fleet/assignments', '/gps/trips'],
+  );
+
   static const finance = FleetNavTab(
     id: 'finance',
     label: 'Finance',
@@ -647,11 +665,14 @@ abstract final class FleetNavConfig {
   /// Fleet-management shell: Overview | Map | Vehicles | Drivers | More.
   static const fleetManagementTabs = [dashboard, map, fleet, drivers, more];
 
+  /// Owner, Company Admin, Super Admin: Home | Vehicles | Alerts | Drivers |
+  /// Menu. The map opens from Home and Vehicles.
+  static const ownerTabs = [ownerHome, fleet, alertsTab, drivers, ownerMenu];
+
   static List<FleetNavTab> visibleTabs(FleetSession? session) {
     if (session == null) return const [];
-    // Owner / Company Admin — Fuel moved to More > Operations.
     final List<FleetNavTab> tabs = session.isOwnerTracking
-        ? fleetManagementTabs
+        ? ownerTabs
         : switch (session.primaryNavRole) {
             FleetRole.driver =>
               // Overview · My Trips · Attendance · Fuel · More
@@ -684,7 +705,11 @@ abstract final class FleetNavConfig {
     // `/more/drivers*` → `/more`, which felt like "driver tap opens More".
     return [
       for (final tab in tabs)
-        if (tab.id != 'drivers' || session.canSeeDriversTab) tab,
+        if ((tab.id != 'drivers' || session.canSeeDriversTab) &&
+            // Same trap: without GPS.View `/alerts` bounces to the inbox.
+            (tab.id != 'alerts' ||
+                session.hasPermission(FleetPermissions.gpsView)))
+          tab,
     ];
   }
 
@@ -747,6 +772,13 @@ abstract final class FleetNavConfig {
       final moreIdx = tabs.indexWhere((t) => t.id == 'more');
       if (moreIdx >= 0) return moreIdx;
     }
+
+    final menuIdx = tabs.indexWhere(
+      (t) =>
+          t.id == 'more' &&
+          t.matchPaths.any((p) => loc == p || loc.startsWith('$p/')),
+    );
+    if (menuIdx >= 0) return menuIdx;
 
     // GPS trip history/playback lives under /fleet/vehicles/:id/history.
     // Never highlight Live Map (/fleet/map) for that path — Owner Tracking's

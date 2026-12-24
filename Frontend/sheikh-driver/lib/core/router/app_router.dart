@@ -5,12 +5,14 @@ import '../../features/auth/data/auth_repository.dart';
 import '../../features/auth/domain/auth_models.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import 'not_found_screen.dart';
+import 'owner_entry.dart';
 import '../security/secure_screen.dart';
 import '../../features/auth/presentation/splash_screen.dart';
 import '../../features/auth/presentation/session_expired_screen.dart';
 import '../../features/auth/presentation/forgot_password_screen.dart';
 import '../../features/auth/presentation/reset_password_screen.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
+import '../../features/dashboard/presentation/owner_home_screen.dart';
 import '../../features/dashboard/presentation/activities_screen.dart';
 import '../../features/gps_operator/presentation/gps_trips_screen.dart';
 import '../../features/gps_operator/presentation/gps_fuel_dashboard_screen.dart';
@@ -50,13 +52,19 @@ import '../../features/payments/presentation/collect_payment_screen.dart';
 import '../../features/fleet/presentation/fleet_hub_screen.dart';
 import '../../features/fleet/presentation/fleet_assignments_screen.dart';
 import '../../features/fleet/presentation/fleet_live_map_screen.dart';
+import '../../features/fleet/domain/vehicle_group.dart';
+import '../../features/fleet/presentation/owner/owner_map_screen.dart';
+import '../../features/fleet/presentation/owner/owner_vehicle_screen.dart';
+import '../../features/fleet/presentation/owner/owner_vehicles_screen.dart';
 import '../../features/fleet/presentation/vehicle_detail_screen.dart';
 import '../../features/fleet/presentation/vehicle_history_screen.dart';
 import '../../features/fleet/presentation/vehicle_live_tracking_screen.dart';
 import '../../features/ai/presentation/ai_assistant_chat_screen.dart';
 import '../../features/ai/presentation/ai_assistant_home_screen.dart';
 import '../../features/more/presentation/more_screen.dart';
+import '../../features/more/presentation/owner_menu_screen.dart';
 import '../../features/drivers/presentation/drivers_list_screen.dart';
+import '../../features/drivers/presentation/owner_drivers_screen.dart';
 import '../../features/drivers/presentation/driver_detail_screen.dart';
 import '../../features/drivers/presentation/driver_form_screen.dart';
 import '../../features/ops_trips/presentation/trips_entry_screen.dart';
@@ -64,6 +72,7 @@ import '../../features/ops_trips/presentation/trip_detail_entry_screen.dart';
 import '../../features/bookings/presentation/bookings_queue_screen.dart';
 import '../../features/bookings/presentation/booking_detail_screen.dart';
 import '../../features/alerts/presentation/alerts_screen.dart';
+import '../../features/alerts/presentation/owner_alerts_screen.dart';
 import '../../features/anomalies/presentation/anomalies_screen.dart';
 import '../../features/fuel_management/presentation/fuel_history_screen.dart';
 import '../../features/fuel_management/presentation/fuel_level_screen.dart';
@@ -359,15 +368,31 @@ final routerProvider = Provider<GoRouter>((ref) {
         routes: [
           GoRoute(
             path: '/dashboard',
-            builder: (_, __) => const DashboardScreen(),
+            builder: (_, __) => const OwnerEntry(
+              owner: OwnerHomeScreen(),
+              others: DashboardScreen(),
+            ),
           ),
           GoRoute(
             path: '/fleet',
-            builder: (_, __) => const FleetHubScreen(),
+            builder: (_, state) => OwnerEntry(
+              owner: OwnerVehiclesScreen(
+                group:
+                    vehicleGroupFromStatus(state.uri.queryParameters['status']),
+              ),
+              others: const FleetHubScreen(),
+            ),
             routes: [
               GoRoute(
                 path: 'map',
-                builder: (_, __) => const FleetLiveMapScreen(),
+                builder: (_, state) => OwnerEntry(
+                  owner: OwnerMapScreen(
+                    vehicleId: int.tryParse(
+                      state.uri.queryParameters['vehicleId'] ?? '',
+                    ),
+                  ),
+                  others: const FleetLiveMapScreen(),
+                ),
               ),
               GoRoute(
                 path: 'assignments',
@@ -410,10 +435,18 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
               GoRoute(
                 path: 'vehicles/:id',
-                builder: (_, state) => VehicleDetailScreen(
-                  vehicleId: _idParam(state),
+                builder: (_, state) => OwnerEntry(
+                  owner: OwnerVehicleScreen(vehicleId: _idParam(state)),
+                  others: VehicleDetailScreen(vehicleId: _idParam(state)),
                 ),
                 routes: [
+                  // "More details" on the owner's simple vehicle page.
+                  GoRoute(
+                    path: 'details',
+                    builder: (_, state) => VehicleDetailScreen(
+                      vehicleId: _idParam(state),
+                    ),
+                  ),
                   GoRoute(
                     path: 'device',
                     builder: (_, state) => DeviceHealthScreen(
@@ -518,7 +551,13 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (_, state) {
               final raw = state.uri.queryParameters['vehicleId'];
               final vehicleId = raw == null ? null : int.tryParse(raw);
-              return AlertsScreen(vehicleId: vehicleId);
+              return OwnerEntry(
+                owner: OwnerAlertsScreen(
+                  vehicleId: vehicleId,
+                  type: state.uri.queryParameters['type'],
+                ),
+                others: AlertsScreen(vehicleId: vehicleId),
+              );
             },
             routes: [
               // Before ':id', or they are read as an alert id.
@@ -543,7 +582,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           // iOS ShellRoute transitions — same class of bug as vehicle history.
           GoRoute(
             path: '/more/drivers',
-            builder: (_, __) => const DriversListScreen(),
+            builder: (_, __) => const OwnerEntry(
+              owner: OwnerDriversScreen(),
+              others: DriversListScreen(),
+            ),
             routes: [
               GoRoute(
                 path: 'new',
@@ -568,7 +610,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/more',
-            builder: (_, __) => const MoreScreen(),
+            builder: (_, __) => const OwnerEntry(
+              owner: OwnerMenuScreen(),
+              others: MoreScreen(),
+            ),
             routes: [
               // Driver-only read-only upcoming maintenance screen.
               GoRoute(

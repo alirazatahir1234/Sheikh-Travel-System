@@ -296,7 +296,7 @@ void main() {
       );
     });
 
-    test('owner tracking shell — Overview|Map|Vehicles|Drivers|More', () {
+    test('owner tracking shell — Home|Vehicles|Alerts|Drivers|Menu', () {
       final tabs = FleetNavConfig.visibleTabs(
         _session(
           roles: const [FleetRole.owner],
@@ -313,14 +313,14 @@ void main() {
       );
       expect(
         tabs.map((t) => t.id).toList(),
-        ['dashboard', 'map', 'fleet', 'drivers', 'more'],
+        ['dashboard', 'fleet', 'alerts', 'drivers', 'more'],
       );
       expect(tabs.map((t) => t.label).toList(), [
-        'Overview',
-        'Map',
+        'Home',
         'Vehicles',
+        'Alerts',
         'Drivers',
-        'More',
+        'Menu',
       ]);
     });
 
@@ -392,7 +392,7 @@ void main() {
       );
       expect(
         tabs.map((t) => t.id).toList(),
-        ['dashboard', 'map', 'fleet', 'drivers', 'more'],
+        ['dashboard', 'fleet', 'alerts', 'drivers', 'more'],
       );
     });
 
@@ -462,6 +462,52 @@ void main() {
       expect(tabs[detailIdx].id, isNot('more'));
       final listIdx = FleetNavConfig.indexForLocation(tabs, '/more/drivers');
       expect(tabs[listIdx].id, 'drivers');
+    });
+
+    test('alerts tab hidden without GPS.View', () {
+      final tabs = FleetNavConfig.visibleTabs(
+        _session(
+          roles: const [FleetRole.owner],
+          permissions: const [FleetPermissions.driverView],
+          authMode: AuthMode.staff,
+          driverId: null,
+        ),
+      );
+      expect(
+        tabs.map((t) => t.id).toList(),
+        ['dashboard', 'fleet', 'drivers', 'more'],
+      );
+    });
+
+    test('screens opened from the owner menu keep Menu highlighted', () {
+      final tabs = FleetNavConfig.visibleTabs(
+        _session(
+          roles: const [FleetRole.owner],
+          permissions: const [
+            FleetPermissions.gpsView,
+            FleetPermissions.driverView,
+          ],
+          authMode: AuthMode.staff,
+          driverId: null,
+        ),
+      );
+      String tabOf(String loc) =>
+          tabs[FleetNavConfig.indexForLocation(tabs, loc)].id;
+      for (final loc in [
+        '/more',
+        '/fleet/maintenance',
+        '/fleet/maintenance/work-orders/4',
+        '/fleet/assignments',
+        '/gps/trips',
+        '/gps/fuel',
+        '/documents',
+      ]) {
+        expect(tabOf(loc), 'more', reason: loc);
+      }
+      expect(tabOf('/fleet/map'), 'fleet');
+      expect(tabOf('/fleet/vehicles/3/details'), 'fleet');
+      expect(tabOf('/alerts/sos'), 'alerts');
+      expect(tabOf('/more/drivers/3'), 'drivers');
     });
 
     test('drivers tab hidden without Driver.View', () {
