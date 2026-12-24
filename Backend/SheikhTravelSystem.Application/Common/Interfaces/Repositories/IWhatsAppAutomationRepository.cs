@@ -64,6 +64,15 @@ public interface IWhatsAppAutomationRepository
 
     Task IncrementTrackingViewAsync(long linkId, CancellationToken ct = default);
 
+    /// <summary>
+    /// The vehicle's stored last position with the time of the GPS fix behind it. Null when the vehicle
+    /// is not this company's, or the company has no recorded fix for it.
+    /// </summary>
+    Task<TrackingPositionDto?> GetLastVehiclePositionAsync(int tenantId, int vehicleId, CancellationToken ct = default);
+
+    /// <summary>The company's name and its own phone (Settings → General); the phone is null when none is saved.</summary>
+    Task<TrackingBrandDto?> GetTrackingBrandAsync(int tenantId, CancellationToken ct = default);
+
     Task<IReadOnlyList<TripTrackingLinkListRow>> ListTrackingLinksAsync(
         int tenantId, int take, int? tripId, bool activeOnly, CancellationToken ct = default);
 

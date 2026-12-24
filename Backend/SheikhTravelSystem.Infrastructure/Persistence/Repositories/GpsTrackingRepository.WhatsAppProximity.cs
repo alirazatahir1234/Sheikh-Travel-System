@@ -10,6 +10,7 @@ namespace SheikhTravelSystem.Infrastructure.Persistence.Repositories;
 public sealed partial class GpsTrackingRepository
 {
     private async Task EvaluateWhatsAppTripProximityAsync(
+        int tenantId,
         IngestPositionDto dto,
         DateTime recordedAt,
         CancellationToken cancellationToken)
@@ -17,7 +18,7 @@ public sealed partial class GpsTrackingRepository
         try
         {
             var speedKmh = (double)dto.Speed;
-            TrackingPositionCache.Set(dto.VehicleId, new TrackingPositionDto(
+            TrackingPositionCache.Set(tenantId, dto.VehicleId, new TrackingPositionDto(
                 dto.Latitude,
                 dto.Longitude,
                 dto.Heading,

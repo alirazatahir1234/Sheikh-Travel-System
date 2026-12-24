@@ -2684,7 +2684,7 @@ public sealed partial class GpsTrackingRepository(
                 logger.LogWarning(ex, "Fleet anomaly evaluation failed for vehicle {VehicleId}", dto.VehicleId);
             }
 
-            await EvaluateWhatsAppTripProximityAsync(ingestDto, recordedAt, cancellationToken);
+            await EvaluateWhatsAppTripProximityAsync(tenantId, ingestDto, recordedAt, cancellationToken);
         }
 
         // Hardware & tamper alarms fire even when coordinates are degraded/frozen (e.g. jamming or power cut inside a garage).

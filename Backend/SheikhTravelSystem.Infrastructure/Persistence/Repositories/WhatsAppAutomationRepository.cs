@@ -2,6 +2,8 @@ using System.Data;
 using Dapper;
 using SheikhTravelSystem.Application.Common.Interfaces;
 using SheikhTravelSystem.Application.Common.Interfaces.Repositories;
+using SheikhTravelSystem.Application.Features.GpsTracking.Services;
+using SheikhTravelSystem.Application.Features.Tenants;
 using SheikhTravelSystem.Application.Features.WhatsApp.Automation;
 using SheikhTravelSystem.Application.Features.WhatsApp.DTOs;
 using SheikhTravelSystem.Domain.Enums;
@@ -389,6 +391,58 @@ public sealed class WhatsAppAutomationRepository(IDbConnectionFactory dbFactory)
             SET ViewCount = ViewCount + 1, LastViewedAt = SYSUTCDATETIME()
             WHERE Id = @Id
             """, new { Id = linkId }, cancellationToken: ct));
+    }
+
+    /// <summary>
+    /// The coordinates come from <c>VehicleCurrentLocation</c> (no TenantId of its own, so the company is
+    /// checked through <c>Vehicles</c>). Its <c>LastUpdate</c> is the last contact, which keep-alives move
+    /// forward while the coordinates stay old, so the time comes from the company's newest recorded fix.
+    /// A fix refused as an impossible jump never moved the vehicle and does not count.
+    /// </summary>
+    public async Task<TrackingPositionDto?> GetLastVehiclePositionAsync(
+        int tenantId, int vehicleId, CancellationToken ct = default)
+    {
+        using var connection = dbFactory.CreateConnection();
+        var position = await connection.QuerySingleOrDefaultAsync<TrackingPositionDto>(new CommandDefinition("""
+            SELECT vcl.Latitude AS Lat, vcl.Longitude AS Lng, vcl.Heading AS HeadingDeg,
+                   CAST(vcl.Speed AS FLOAT) AS SpeedKmh, fix.RecordedAt AS FixTime
+            FROM VehicleCurrentLocation vcl
+            INNER JOIN Vehicles v ON v.Id = vcl.VehicleId AND v.TenantId = @TenantId AND v.IsDeleted = 0
+            CROSS APPLY (
+                SELECT TOP 1 gp.RecordedAt
+                FROM GpsPositions gp
+                WHERE gp.VehicleId = vcl.VehicleId AND gp.TenantId = @TenantId
+                  AND gp.RecordedAt <= vcl.LastUpdate
+                  AND ISNULL(gp.GpsQualityCode, N'') <> @RefusedJump
+                ORDER BY gp.RecordedAt DESC
+            ) fix
+            WHERE vcl.VehicleId = @VehicleId
+            """, new
+            {
+                TenantId = tenantId,
+                VehicleId = vehicleId,
+                RefusedJump = GpsPositionQualityEvaluator.QualityImpossibleTeleport
+            }, cancellationToken: ct));
+
+        return position is null ? null : position with { FixTime = GpsUtcDateTime.AsUtc(position.FixTime) };
+    }
+
+    public async Task<TrackingBrandDto?> GetTrackingBrandAsync(int tenantId, CancellationToken ct = default)
+    {
+        using var connection = dbFactory.CreateConnection();
+        return await connection.QuerySingleOrDefaultAsync<TrackingBrandDto>(new CommandDefinition("""
+            SELECT t.Name,
+                   (SELECT TOP 1 NULLIF(LTRIM(RTRIM(ps.Value)), N'')
+                    FROM PlatformSettings ps
+                    WHERE ps.TenantId = t.Id AND ps.Category = @PhoneCategory AND ps.[Key] = @PhoneKey) AS SupportPhone
+            FROM Tenants t
+            WHERE t.Id = @TenantId
+            """, new
+            {
+                TenantId = tenantId,
+                PhoneCategory = TenantCompanyRecord.PhoneSettingCategory,
+                PhoneKey = TenantCompanyRecord.PhoneSettingKey
+            }, cancellationToken: ct));
     }
 
     public async Task<IReadOnlyList<TripTrackingLinkListRow>> ListTrackingLinksAsync(

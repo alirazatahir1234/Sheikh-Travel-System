@@ -9,21 +9,24 @@ using SheikhTravelSystem.Domain.Enums;
 
 namespace SheikhTravelSystem.Application.Features.WhatsApp.Automation;
 
-/// <summary>In-memory latest vehicle position for public tracking (3s TTL).</summary>
+/// <summary>
+/// In-memory latest vehicle position for public tracking (3s TTL). Keyed by company as well as vehicle:
+/// a link only ever sees a position recorded while the vehicle belonged to the link's company.
+/// </summary>
 public static class TrackingPositionCache
 {
-    private static readonly ConcurrentDictionary<int, (TrackingPositionDto Pos, DateTime Expires)> Store = new();
+    private static readonly ConcurrentDictionary<(int TenantId, int VehicleId), (TrackingPositionDto Pos, DateTime Expires)> Store = new();
 
-    public static void Set(int vehicleId, TrackingPositionDto position)
-        => Store[vehicleId] = (position, DateTime.UtcNow.AddSeconds(3));
+    public static void Set(int tenantId, int vehicleId, TrackingPositionDto position)
+        => Store[(tenantId, vehicleId)] = (position, DateTime.UtcNow.AddSeconds(3));
 
-    public static TrackingPositionDto? Get(int vehicleId)
+    public static TrackingPositionDto? Get(int tenantId, int vehicleId)
     {
-        if (!Store.TryGetValue(vehicleId, out var entry))
+        if (!Store.TryGetValue((tenantId, vehicleId), out var entry))
             return null;
         if (entry.Expires < DateTime.UtcNow)
         {
-            Store.TryRemove(vehicleId, out _);
+            Store.TryRemove((tenantId, vehicleId), out _);
             return null;
         }
         return entry.Pos;
@@ -38,7 +41,7 @@ public class GetPublicTrackingQueryHandler(
     IGoogleRoutesService routesService)
     : IRequestHandler<GetPublicTrackingQuery, ApiResponse<TrackingViewDto>>
 {
-    private static readonly TrackingBrandDto Brand = new("SheikhGo", "+92 42 000 0000");
+    private static readonly TrackingBrandDto DefaultBrand = new("SheikhGo", null);
 
     public async Task<ApiResponse<TrackingViewDto>> Handle(
         GetPublicTrackingQuery request, CancellationToken cancellationToken)
@@ -85,7 +88,12 @@ public class GetPublicTrackingQueryHandler(
 
         if (state is "EnRoute" or "Arriving" or "Arrived" or "InProgress")
         {
-            position = trip.VehicleId is > 0 ? TrackingPositionCache.Get(trip.VehicleId.Value) : null;
+            // The cache only holds a fix for 3 seconds; between two reports the stored last position answers.
+            if (trip.VehicleId is int vehicleId and > 0)
+            {
+                position = TrackingPositionCache.Get(link.TenantId, vehicleId)
+                    ?? await repository.GetLastVehiclePositionAsync(link.TenantId, vehicleId, cancellationToken);
+            }
             if (position is not null)
             {
                 var toDrop = TrafficRouteHelper.ShouldNavigateToDropoff(tripStatus);
@@ -122,6 +130,8 @@ public class GetPublicTrackingQueryHandler(
         if (state is "Completed" or "Cancelled" or "Assigned")
             position = null;
 
+        var brand = await repository.GetTrackingBrandAsync(link.TenantId, cancellationToken) ?? DefaultBrand;
+
         return ApiResponse<TrackingViewDto>.SuccessResponse(new TrackingViewDto(
             state,
             booking?.BookingNumber ?? trip.TripNumber,
@@ -132,7 +142,7 @@ public class GetPublicTrackingQueryHandler(
             position,
             eta,
             5,
-            Brand,
+            brand,
             etaSource,
             trafficDelayMinutes,
             trafficLevel,

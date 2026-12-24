@@ -151,12 +151,21 @@ public class PublicTrackingPageController : ControllerBase
             const api = '/api/public/tracking/' + encodeURIComponent(token);
             const app = document.getElementById('app');
             let shown = null, shownAt = 0;
+            // An older position stays on the map; the page says how old it is.
+            const RECENT_SECONDS = 120;
+            function ageText(s){
+              if(s<60) return s+'s ago';
+              if(s<3600) return Math.floor(s/60)+' min ago';
+              if(s<86400) return Math.floor(s/3600)+' h ago';
+              const days = Math.floor(s/86400);
+              return days+(days===1?' day ago':' days ago');
+            }
             // The frame reloads when it is moved, so move it only after ~30 m and at most every 15 s.
-            function showOnMap(pos){
+            function showOnMap(pos, underway){
               const frame = document.getElementById('mapframe');
               const note = document.getElementById('mapnote');
               frame.hidden = !pos; note.hidden = !!pos;
-              if(!pos){ note.textContent = 'Position available once driver is en route'; shown = null; return; }
+              if(!pos){ note.textContent = underway ? 'No position received from the vehicle yet' : 'Position available once driver is en route'; shown = null; return; }
               const moved = !shown || Math.abs(shown.lat-pos.lat)>0.0003 || Math.abs(shown.lng-pos.lng)>0.0003;
               if(frame.src && (!moved || Date.now()-shownAt<15000)) return;
               shown = pos; shownAt = Date.now();
@@ -174,8 +183,11 @@ public class PublicTrackingPageController : ControllerBase
                   return;
                 }
                 const pos = d.position;
-                const updated = pos ? new Date(pos.fixTime) : null;
-                const ago = updated ? Math.round((Date.now()-updated.getTime())/1000) : null;
+                const ago = pos ? Math.max(0, Math.round((Date.now()-new Date(pos.fixTime).getTime())/1000)) : null;
+                const old = ago!=null && ago>RECENT_SECONDS;
+                const brand = d.brand||{};
+                const brandName = brand.name||'SheikhGo';
+                const phone = (brand.supportPhone||'').replace(/[^\d+]/g,'');
                 const trafficNote = d.trafficLevel && d.etaSource==='GoogleRoutes'
                   ? (' · '+d.trafficLevel+' traffic'+(d.trafficDelayMinutes>0?(' (+'+d.trafficDelayMinutes+' min)'):''))
                   : (d.etaSource==='HaversineEstimate'?' · estimated':'');
@@ -191,14 +203,18 @@ public class PublicTrackingPageController : ControllerBase
                   <a class="btn" id="support">Call SheikhGo support</a>`;
                 // textContent only: names and addresses are typed by people.
                 const set = (id, text) => { document.getElementById(id).textContent = text; };
-                set('title', 'SheikhGo · ' + (d.state||''));
-                set('eta', d.etaMinutes!=null ? ('ETA ~ '+d.etaMinutes+' min'+trafficNote) : (d.state==='Arrived'?'Your driver is here':''));
+                document.title = brandName+' Live Track';
+                set('title', brandName+' · ' + (d.state||''));
+                set('eta', d.state==='Arrived' ? 'Your driver is here'
+                  : d.etaMinutes!=null ? ('ETA ~ '+d.etaMinutes+' min'+(old?' · from the last known position':trafficNote)) : '');
                 set('driver', d.driverFirstName||'Driver');
                 set('vehicle', '· '+(d.vehicle?.description||'')+' ('+(d.vehicle?.plate||'')+')');
                 set('pickup', 'Pickup: '+(d.pickup?.address||'—'));
-                set('updated', ago!=null ? ((pos.speedKmh||0).toFixed(0)+' km/h · Last updated '+ago+'s ago') : '');
-                document.getElementById('support').href = 'tel:'+((d.brand&&d.brand.supportPhone)||'+92420000000');
-                showOnMap(pos);
+                set('updated', ago==null ? '' : old ? ('Last known position · '+ageText(ago))
+                  : ((pos.speedKmh||0).toFixed(0)+' km/h · Last updated '+ageText(ago)));
+                set('support', 'Call '+(phone ? brandName : 'SheikhGo support'));
+                document.getElementById('support').href = 'tel:'+(phone||'+92420000000');
+                showOnMap(pos, ['EnRoute','Arriving','Arrived','InProgress'].includes(d.state));
               }catch(e){
                 document.getElementById('app').innerHTML='<div class="err"><h2>This link is no longer active</h2></div>';
               }
