@@ -110,6 +110,9 @@ class _Admin extends AdminCrossTenantApi {
   _Admin() : super(Dio());
   bool fail = false;
 
+  /// Vehicles on the server; null gives one per company.
+  int? total;
+
   @override
   Future<List<FleetVehicleLocation>> getVehicles({
     int? companyId,
@@ -117,7 +120,11 @@ class _Admin extends AdminCrossTenantApi {
     int pageSize = 200,
   }) async {
     if (fail) throw DioException(requestOptions: RequestOptions());
-    return [car(companyId ?? 99)];
+    if (total == null) return [car(companyId ?? 99)];
+    final from = (page - 1) * pageSize;
+    return [
+      for (var i = from; i < from + pageSize && i < total!; i++) car(i + 1),
+    ];
   }
 }
 
@@ -174,6 +181,20 @@ void main() {
     await start(ownerSession());
     expect(state().loading, isFalse);
     expect(state().allWell, isTrue);
+  });
+
+  test('who may not see alerts is never told that all is well', () async {
+    await start(
+      ownerSession(
+        permissions: [
+          for (final p in ownerPermissions)
+            if (p != FleetPermissions.gpsAlertView) p,
+        ],
+      ),
+    );
+    expect(state().loading, isFalse);
+    expect(state().cards, isEmpty);
+    expect(state().allWell, isFalse);
   });
 
   test('a part that fails is named and never reads as all is well', () async {
@@ -277,6 +298,13 @@ void main() {
       expect(state().needsCompany, isTrue);
       expect(state().allWell, isFalse);
       expect(alerts.calls, 0);
+    });
+
+    test('a company with more than 200 vehicles is loaded whole', () async {
+      admin.total = 430;
+      await start(adminSession);
+      final hub = await box.read(fleetHubProvider.future);
+      expect(hub.locations, hasLength(430));
     });
 
     test('a late answer of the old company is thrown away', () async {

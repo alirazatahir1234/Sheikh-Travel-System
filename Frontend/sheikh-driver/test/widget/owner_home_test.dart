@@ -246,8 +246,9 @@ void main() {
     expect(find.text('5 things need you'), findsOneWidget);
     expect(find.text('See all 5'), findsOneWidget);
     expect(find.text('$_driver pressed SOS'), findsOneWidget);
-    expect(find.text('No signal for 3 hours'), findsOneWidget);
-    expect(find.text('Too fast: 131 km/h, 12 times'), findsOneWidget);
+    expect(find.text('No signal for 3\u00a0hours'), findsOneWidget);
+    expect(find.text('Too fast: 131\u00a0km/\u2060h, 12\u00a0times'),
+        findsOneWidget);
     expect(find.text('Service is late'), findsNothing);
     expect(
       tester.getTopLeft(find.textContaining('pressed SOS')).dy,

@@ -53,7 +53,7 @@ void main() {
             children: [
               OwnerRow(
                 title: 'Papers',
-                value: 'Permit ends in 15 days',
+                value: 'Permit ends in 15\u00a0days',
                 valueTone: OwnerTone.warn,
                 onTap: () {},
               ),

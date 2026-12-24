@@ -525,7 +525,8 @@ void main() {
         phone: _tall,
         overrides: _overrides(inbox: FakeInbox(_state([_speed, _braking]))),
       );
-      await tester.tap(find.text('Too fast: 128 km/h, 3 times'));
+      await tester
+          .tap(find.text('Too fast: 128\u00a0km/\u2060h, 3\u00a0times'));
       await tester.pumpAndSettle();
       expect(opened, isEmpty);
       await tester.tap(find.text('Hard braking'));
@@ -702,7 +703,7 @@ void main() {
       expect(find.text('Marked as done'), findsOneWidget);
       expect(cards(), findsNWidgets(2));
       expect(api.acknowledged, isEmpty);
-      await tester.pump(const Duration(seconds: 5));
+      await tester.pump(const Duration(seconds: 6));
       await tester.pumpAndSettle();
       expect(api.acknowledged, hasLength(1));
       expect(find.text('Marked as done'), findsNothing);
@@ -738,7 +739,7 @@ void main() {
       await pump(tester);
       await done(tester);
       api.fail = true;
-      await tester.pump(const Duration(seconds: 5));
+      await tester.pump(const Duration(seconds: 6));
       await tester.pumpAndSettle();
       expect(find.text('Could not save. Try again.'), findsOneWidget);
       expect(cards(), findsNWidgets(3));
@@ -750,7 +751,7 @@ void main() {
       await done(tester);
       unawaited(tester.element(cards().first).push('/elsewhere'));
       await tester.pumpAndSettle();
-      await tester.pump(const Duration(seconds: 5));
+      await tester.pump(const Duration(seconds: 6));
       expect(tester.takeException(), isNull);
       expect(api.acknowledged, hasLength(1));
     });
@@ -877,7 +878,7 @@ void main() {
           engine: [for (var i = 1; i <= 7; i++) _engine(i)],
         ),
       );
-      expect(find.text('Engine on and off, 14 times'), findsNWidgets(5));
+      expect(find.text('Engine on and off, 14\u00a0times'), findsNWidgets(5));
       expect(
         tester.getTopLeft(find.text('Also today')).dy,
         greaterThan(tester.getBottomLeft(_card('power:1')).dy),
@@ -886,7 +887,7 @@ void main() {
       expect(_button('Done'), findsOneWidget);
       await tester.tap(find.text('Show all'));
       await tester.pump();
-      expect(find.text('Engine on and off, 14 times'), findsNWidgets(7));
+      expect(find.text('Engine on and off, 14\u00a0times'), findsNWidgets(7));
       await tester.tap(_in('engine:2', 'See times'));
       await tester.pumpAndSettle();
       expect(opened, ['/fleet/vehicles/2/history?preset=today']);
@@ -919,7 +920,7 @@ void main() {
           ),
         ),
       );
-      expect(find.text('Engine on and off, 14 times'), findsOneWidget);
+      expect(find.text('Engine on and off, 14\u00a0times'), findsOneWidget);
       expect(_button('See times'), findsNothing);
     });
   });
@@ -938,7 +939,7 @@ void main() {
       );
       await _openDone(tester);
       expect(find.byType(InboxCardView), findsNWidgets(2));
-      expect(find.textContaining('2 hours ago'), findsOneWidget);
+      expect(find.textContaining('2\u00a0hours ago'), findsOneWidget);
       expect(find.byType(OwnerButton), findsNothing);
       expect(find.text('Also today'), findsNothing);
     });

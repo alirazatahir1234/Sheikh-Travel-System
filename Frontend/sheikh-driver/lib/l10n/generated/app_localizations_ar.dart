@@ -101,78 +101,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get owJustNow => 'الآن';
 
   @override
-  String owSecondsAgo(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'قبل $count ثانية',
-      one: 'قبل ثانية',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String owMinutesAgo(int count) {
-    return 'قبل $count دقيقة';
-  }
-
-  @override
-  String owHoursAgo(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'قبل $count ساعة',
-      one: 'قبل ساعة',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String owDaysAgo(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'قبل $count يومًا',
-      one: 'قبل يوم',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String owSpanMinutes(int count) {
-    return '$count دقيقة';
-  }
-
-  @override
-  String owSpanHours(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count ساعة',
-      one: 'ساعة واحدة',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String owSpanDays(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count يومًا',
-      one: 'يوم واحد',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String owLastSeenAt(String place) {
     return 'آخر ظهور في $place';
-  }
-
-  @override
-  String owSpeed(String speed) {
-    return '$speed كم/س';
   }
 
   @override
@@ -241,54 +171,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get owNextService => 'الصيانة التالية';
 
   @override
-  String owInKm(String km) {
-    return 'بعد $km كم';
-  }
-
-  @override
-  String owLateByKm(String km) {
-    return 'متأخرة $km كم';
-  }
-
-  @override
-  String owInDays(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'خلال $count يومًا',
-      one: 'خلال يوم',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String owDaysLate(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'متأخرة $count يومًا',
-      one: 'متأخرة يومًا',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String get owNotSet => 'غير محدد';
 
   @override
   String get owPapers => 'الأوراق';
-
-  @override
-  String owPaperEndsIn(int count, String name) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$name ينتهي خلال $count يومًا',
-      one: '$name ينتهي خلال يوم',
-      zero: '$name ينتهي اليوم',
-    );
-    return '$_temp0';
-  }
 
   @override
   String owPaperEnded(String name) {
@@ -344,17 +230,7 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String owTooFast(String speed) {
-    return 'سرعة زائدة: $speed كم/س';
-  }
-
-  @override
   String get owTooFastPlain => 'سرعة زائدة';
-
-  @override
-  String owLimit(String speed) {
-    return 'الحد $speed';
-  }
 
   @override
   String get owHardBraking => 'فرملة قوية';
@@ -378,17 +254,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get owVehicleAlert => 'تنبيه مركبة';
-
-  @override
-  String owTitleTimes(int count, String title) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$title، $count مرات',
-      one: '$title',
-    );
-    return '$_temp0';
-  }
 
   @override
   String get owServiceLate => 'الصيانة متأخرة';
@@ -422,17 +287,6 @@ class AppLocalizationsAr extends AppLocalizations {
       locale: localeName,
       other: '$count أوراق تنتهي قريبًا',
       one: 'ورقة واحدة تنتهي قريبًا',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String owEngineTimes(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'المحرك عمل وتوقف $count مرات',
-      one: 'المحرك عمل أو توقف مرة',
     );
     return '$_temp0';
   }
@@ -798,6 +652,152 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get owSearch => 'بحث';
+
+  @override
+  String owSecondsAgo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'قبل $count ثانية',
+      one: 'قبل ثانية',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String owMinutesAgo(int count) {
+    return 'قبل $count دقيقة';
+  }
+
+  @override
+  String owHoursAgo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'قبل $count ساعة',
+      one: 'قبل ساعة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String owDaysAgo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'قبل $count يومًا',
+      one: 'قبل يوم',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String owSpanMinutes(int count) {
+    return '$count دقيقة';
+  }
+
+  @override
+  String owSpanHours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ساعة',
+      one: 'ساعة واحدة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String owSpanDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count يومًا',
+      one: 'يوم واحد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String owSpeed(String speed) {
+    return '$speed كم/⁠س';
+  }
+
+  @override
+  String owInKm(String km) {
+    return 'بعد $km كم';
+  }
+
+  @override
+  String owLateByKm(String km) {
+    return 'متأخرة $km كم';
+  }
+
+  @override
+  String owInDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'خلال $count يومًا',
+      one: 'خلال يوم',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String owDaysLate(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'متأخرة $count يومًا',
+      one: 'متأخرة يومًا',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String owTooFast(String speed) {
+    return 'سرعة زائدة: $speed كم/⁠س';
+  }
+
+  @override
+  String owLimit(String speed) {
+    return 'الحد $speed';
+  }
+
+  @override
+  String owTitleTimes(int count, String title) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$title، $count مرات',
+      one: '$title',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String owPaperEndsIn(int count, String name) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$name ينتهي خلال $count يومًا',
+      one: '$name ينتهي خلال يوم',
+      zero: '$name ينتهي اليوم',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String owEngineTimes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'المحرك عمل وتوقف $count مرات',
+      one: 'المحرك عمل أو توقف مرة',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get statusStarted => 'Started';

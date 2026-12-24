@@ -256,59 +256,11 @@ abstract class AppLocalizations {
   /// **'just now'**
   String get owJustNow;
 
-  /// No description provided for @owSecondsAgo.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 second ago} other{{count} seconds ago}}'**
-  String owSecondsAgo(int count);
-
-  /// No description provided for @owMinutesAgo.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} min ago'**
-  String owMinutesAgo(int count);
-
-  /// No description provided for @owHoursAgo.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 hour ago} other{{count} hours ago}}'**
-  String owHoursAgo(int count);
-
-  /// No description provided for @owDaysAgo.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 day ago} other{{count} days ago}}'**
-  String owDaysAgo(int count);
-
-  /// No description provided for @owSpanMinutes.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} min'**
-  String owSpanMinutes(int count);
-
-  /// No description provided for @owSpanHours.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 hour} other{{count} hours}}'**
-  String owSpanHours(int count);
-
-  /// No description provided for @owSpanDays.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 day} other{{count} days}}'**
-  String owSpanDays(int count);
-
   /// No description provided for @owLastSeenAt.
   ///
   /// In en, this message translates to:
   /// **'Last seen at {place}'**
   String owLastSeenAt(String place);
-
-  /// No description provided for @owSpeed.
-  ///
-  /// In en, this message translates to:
-  /// **'{speed} km/h'**
-  String owSpeed(String speed);
 
   /// No description provided for @owEngineOnStanding.
   ///
@@ -436,30 +388,6 @@ abstract class AppLocalizations {
   /// **'Next service'**
   String get owNextService;
 
-  /// No description provided for @owInKm.
-  ///
-  /// In en, this message translates to:
-  /// **'In {km} km'**
-  String owInKm(String km);
-
-  /// No description provided for @owLateByKm.
-  ///
-  /// In en, this message translates to:
-  /// **'Late by {km} km'**
-  String owLateByKm(String km);
-
-  /// No description provided for @owInDays.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{In 1 day} other{In {count} days}}'**
-  String owInDays(int count);
-
-  /// No description provided for @owDaysLate.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 day late} other{{count} days late}}'**
-  String owDaysLate(int count);
-
   /// No description provided for @owNotSet.
   ///
   /// In en, this message translates to:
@@ -471,12 +399,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Papers'**
   String get owPapers;
-
-  /// No description provided for @owPaperEndsIn.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =0{{name} ends today} =1{{name} ends in 1 day} other{{name} ends in {count} days}}'**
-  String owPaperEndsIn(int count, String name);
 
   /// No description provided for @owPaperEnded.
   ///
@@ -556,23 +478,11 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 vehicle has no signal} other{{count} vehicles have no signal}}'**
   String owVehiclesNoSignal(int count);
 
-  /// No description provided for @owTooFast.
-  ///
-  /// In en, this message translates to:
-  /// **'Too fast: {speed} km/h'**
-  String owTooFast(String speed);
-
   /// No description provided for @owTooFastPlain.
   ///
   /// In en, this message translates to:
   /// **'Too fast'**
   String get owTooFastPlain;
-
-  /// No description provided for @owLimit.
-  ///
-  /// In en, this message translates to:
-  /// **'limit {speed}'**
-  String owLimit(String speed);
 
   /// No description provided for @owHardBraking.
   ///
@@ -616,12 +526,6 @@ abstract class AppLocalizations {
   /// **'Vehicle alert'**
   String get owVehicleAlert;
 
-  /// No description provided for @owTitleTimes.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{{title}} other{{title}, {count} times}}'**
-  String owTitleTimes(int count, String title);
-
   /// No description provided for @owServiceLate.
   ///
   /// In en, this message translates to:
@@ -645,12 +549,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 paper ends soon} other{{count} papers end soon}}'**
   String owPapersEndSoon(int count);
-
-  /// No description provided for @owEngineTimes.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{Engine on or off, 1 time} other{Engine on and off, {count} times}}'**
-  String owEngineTimes(int count);
 
   /// No description provided for @owToday.
   ///
@@ -1347,6 +1245,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Search'**
   String get owSearch;
+
+  /// No description provided for @owSecondsAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 second ago} other{{count} seconds ago}}'**
+  String owSecondsAgo(int count);
+
+  /// No description provided for @owMinutesAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} min ago'**
+  String owMinutesAgo(int count);
+
+  /// No description provided for @owHoursAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 hour ago} other{{count} hours ago}}'**
+  String owHoursAgo(int count);
+
+  /// No description provided for @owDaysAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 day ago} other{{count} days ago}}'**
+  String owDaysAgo(int count);
+
+  /// No description provided for @owSpanMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} min'**
+  String owSpanMinutes(int count);
+
+  /// No description provided for @owSpanHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 hour} other{{count} hours}}'**
+  String owSpanHours(int count);
+
+  /// No description provided for @owSpanDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 day} other{{count} days}}'**
+  String owSpanDays(int count);
+
+  /// No description provided for @owSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'{speed} km/⁠h'**
+  String owSpeed(String speed);
+
+  /// No description provided for @owInKm.
+  ///
+  /// In en, this message translates to:
+  /// **'In {km} km'**
+  String owInKm(String km);
+
+  /// No description provided for @owLateByKm.
+  ///
+  /// In en, this message translates to:
+  /// **'Late by {km} km'**
+  String owLateByKm(String km);
+
+  /// No description provided for @owInDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{In 1 day} other{In {count} days}}'**
+  String owInDays(int count);
+
+  /// No description provided for @owDaysLate.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 day late} other{{count} days late}}'**
+  String owDaysLate(int count);
+
+  /// No description provided for @owTooFast.
+  ///
+  /// In en, this message translates to:
+  /// **'Too fast: {speed} km/⁠h'**
+  String owTooFast(String speed);
+
+  /// No description provided for @owLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'limit {speed}'**
+  String owLimit(String speed);
+
+  /// No description provided for @owTitleTimes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{title}} other{{title}, {count} times}}'**
+  String owTitleTimes(int count, String title);
+
+  /// No description provided for @owPaperEndsIn.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{{name} ends today} =1{{name} ends in 1 day} other{{name} ends in {count} days}}'**
+  String owPaperEndsIn(int count, String name);
+
+  /// No description provided for @owEngineTimes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Engine on or off, 1 time} other{Engine on and off, {count} times}}'**
+  String owEngineTimes(int count);
 
   /// No description provided for @statusStarted.
   ///

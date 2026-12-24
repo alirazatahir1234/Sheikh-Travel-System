@@ -527,7 +527,7 @@ class _FindVehicleState extends ConsumerState<_FindVehicle> {
       leading: OwnerWell(icon: words.icon, tone: words.tone),
       title: vehiclePlate(v),
       sub: vehicleWho(l10n, v, withCompany: watchAllCompanies(ref)),
-      value: vehicleState(words),
+      value: words.state,
       valueTone: words.tone,
       last: last,
       onTap: () => Navigator.of(context).pop(v.vehicleId),

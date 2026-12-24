@@ -210,7 +210,7 @@ void main() {
     final map = _PhoneMap(tester);
     await pump(tester, vehicleId: 5);
     expect(plateOnCard(tester), 'TST-105');
-    expect(find.text('No signal 3 hours'), findsOneWidget);
+    expect(find.text('No signal 3\u00a0hours'), findsOneWidget);
     expect(find.text('Call'), findsNothing); // no phone number
     final camera = map.start['initialCameraPosition']! as Map<Object?, Object?>;
     expect(camera['zoom'], 15.0);
@@ -271,7 +271,7 @@ void main() {
         car(1, speed: 62, ignition: true, age: const Duration(minutes: 5)),
       ]),
     );
-    expect(find.text('Moving, 5 min ago'), findsOneWidget);
+    expect(find.text('Moving, 5\u00a0min ago'), findsOneWidget);
     expect(find.textContaining('km/'), findsNothing);
   });
 

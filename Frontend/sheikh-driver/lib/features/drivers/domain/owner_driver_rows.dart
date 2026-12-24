@@ -52,6 +52,8 @@ class OwnerDriverRow {
 
   String? get vehicle => assignedVehicleLabel(driver);
 
+  bool get verified => _code(driver.verificationStatus) == 'verified';
+
   bool get notVerified => const {'pending', 'underreview', 'rejected'}
       .contains(_code(driver.verificationStatus));
 

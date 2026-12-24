@@ -202,7 +202,7 @@ void main() {
     await pump(tester);
     expect(find.text('No tracker'), findsOneWidget);
     expect(find.text('Never sent a signal'), findsOneWidget);
-    expect(find.text('No signal 3 hours'), findsOneWidget);
+    expect(find.text('No signal 3\u00a0hours'), findsOneWidget);
     expect(find.text('Engine on, standing'), findsOneWidget);
     expect(find.text('No driver, Test Van'), findsOneWidget);
     expect(find.text('Last seen at Main Road, Test City'), findsOneWidget);
@@ -237,8 +237,8 @@ void main() {
         car(1, speed: 62, ignition: true, age: const Duration(minutes: 5)),
       ]),
     );
-    expect(find.text('Moving, 5 min ago'), findsOneWidget);
-    expect(find.textContaining('km/h'), findsNothing);
+    expect(find.text('Moving, 5\u00a0min ago'), findsOneWidget);
+    expect(find.textContaining('km/\u2060h'), findsNothing);
   });
 
   testWidgets('the group of a link is chosen, and followed when it changes',

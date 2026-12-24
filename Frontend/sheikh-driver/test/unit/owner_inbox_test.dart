@@ -109,10 +109,11 @@ void main() {
         InboxRows(
           alerts: [
             alertRow(1, 'speed_exceeded',
-                speed: 90, message: 'limit 80', at: now),
+                speed: 90, message: 'limit\u00a080', at: now),
             alertRow(2, 'overspeed',
                 speed: 96,
-                message: 'Speed 96 km/h, limit 80 km/h',
+                message:
+                    'Speed 96\u00a0km/\u2060h, limit\u00a080\u00a0km/\u2060h',
                 at: now.subtract(const Duration(hours: 2))),
             alertRow(3, 'speed_exceeded',
                 speed: 100, at: now.subtract(const Duration(days: 1))),
@@ -237,7 +238,7 @@ void main() {
       );
       expect(cards.single.vehicleId, 1);
       final w = InboxWords.of(en, cards.single, now: now);
-      expect(w.sub, 'TST-1, 12 days late');
+      expect(w.sub, 'TST-1, 12\u00a0days late');
       expect(w.title, '2 services are late');
     });
 
@@ -356,16 +357,16 @@ void main() {
     test('words match the group and old speeds are never shown', () {
       String state(FleetVehicleLocation v) =>
           VehicleWords.of(en, v, now: now).state;
-      expect(state(fleet[0]), '40 km/h');
+      expect(state(fleet[0]), '40\u00a0km/\u2060h');
       expect(state(fleet[1]), 'Engine on, standing');
       expect(state(fleet[2]), 'Parked');
-      expect(state(fleet[4]), 'No signal 5 hours');
+      expect(state(fleet[4]), 'No signal 5\u00a0hours');
       expect(state(fleet[5]), 'Never sent a signal');
       expect(state(fleet[6]), 'No tracker');
-      expect(state(fleet[7]), 'Pressed SOS, 30 km/h');
+      expect(state(fleet[7]), 'Pressed SOS, 30\u00a0km/\u2060h');
       final stale = car(1,
           speed: 60, ignition: true, age: const Duration(minutes: 6), now: now);
-      expect(state(stale), 'Moving, 6 min ago');
+      expect(state(stale), 'Moving, 6\u00a0min ago');
     });
 
     test('old links open the right group', () {

@@ -285,9 +285,9 @@ void main() {
       );
       expect(find.text('TST-1'), findsOneWidget);
       expect(find.text('Test Van, Toyota Hiace'), findsOneWidget);
-      expect(find.text('62 km/h'), findsOneWidget);
+      expect(find.text('62\u00a0km/\u2060h'), findsOneWidget);
       expect(
-        find.text('Main Road, Test City, 20 seconds ago'),
+        find.text('Main Road, Test City, 20\u00a0seconds ago'),
         findsOneWidget,
       );
       expect(find.text('On'), findsOneWidget);
@@ -310,8 +310,8 @@ void main() {
           ),
         ],
       );
-      expect(find.textContaining('km/h'), findsNothing);
-      expect(find.text('Moving, 5 min ago'), findsOneWidget);
+      expect(find.textContaining('km/\u2060h'), findsNothing);
+      expect(find.text('Moving, 5\u00a0min ago'), findsOneWidget);
       // The age is said once.
       expect(find.text('Main Road, Test City'), findsOneWidget);
       expect(find.text('On, last known'), findsOneWidget);
@@ -325,8 +325,8 @@ void main() {
           car(1, speed: 62, ignition: true, age: const Duration(hours: 3)),
         ],
       );
-      expect(find.textContaining('km/h'), findsNothing);
-      expect(find.text('No signal 3 hours'), findsOneWidget);
+      expect(find.textContaining('km/\u2060h'), findsNothing);
+      expect(find.text('No signal 3\u00a0hours'), findsOneWidget);
       expect(
         find.text('Last seen at Main Road, Test City'),
         findsOneWidget,
@@ -384,7 +384,7 @@ void main() {
     testWidgets('bare coordinates are never shown as a place', (tester) async {
       await open(tester, cars: [car(1, address: '31.5100, 74.3100')]);
       expect(find.textContaining('31.5'), findsNothing);
-      expect(find.text('20 seconds ago'), findsOneWidget);
+      expect(find.text('20\u00a0seconds ago'), findsOneWidget);
     });
 
     testWidgets('open SOS on top, opens its alerts', (tester) async {
@@ -433,12 +433,12 @@ void main() {
         _plan(due: _inDays(12)),
         _plan(due: _inDays(2), vehicle: 9),
       ];
-      await expectService(tester, 'In 12 days');
+      await expectService(tester, 'In 12\u00a0days');
     });
 
     testWidgets('late', (tester) async {
       service.rows = [_plan(due: _inDays(-12))];
-      await expectService(tester, '12 days late');
+      await expectService(tester, '12\u00a0days late');
     });
 
     testWidgets('nothing planned', (tester) async {
@@ -461,7 +461,7 @@ void main() {
       await tester.tap(find.text(l10n.owTryAgain));
       await tester.pump();
       await tester.pump();
-      expect(find.text('In 3 days'), findsOneWidget);
+      expect(find.text('In 3\u00a0days'), findsOneWidget);
       expect(find.text(l10n.owCouldNotLoad), findsNothing);
     });
 
@@ -704,7 +704,7 @@ void main() {
         nextServiceDue: _inDays(9),
       );
       await open(tester, cars: [car(1)], session: session);
-      expect(find.text('In 9 days'), findsOneWidget);
+      expect(find.text('In 9\u00a0days'), findsOneWidget);
       expect(
         tester
             .widget<OwnerRow>(

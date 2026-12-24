@@ -146,15 +146,15 @@ class _OwnerDriversScreenState extends ConsumerState<OwnerDriversScreen> {
     OwnerDriversState list,
     OwnerInboxState inbox,
   ) {
-    final rows = findDrivers(
-      buildDriverRows(
-        list.drivers,
-        duty: list.duty ?? const {},
-        inbox: inbox.cards,
-      ),
-      query: _query,
-      filter: _filter,
+    final all = buildDriverRows(
+      list.drivers,
+      duty: list.duty ?? const {},
+      inbox: inbox.cards,
     );
+    final rows = findDrivers(all, query: _query, filter: _filter);
+    // Every new driver starts unverified: a company that never verifies
+    // anyone would read it on each card.
+    final verifies = all.any((r) => r.verified);
     final loading = !list.complete && !list.failed;
     return [
       // Always the second child: a notice above it would restart it while
@@ -189,6 +189,7 @@ class _OwnerDriversScreenState extends ConsumerState<OwnerDriversScreen> {
         _DriverCard(
           key: ValueKey(r.driver.id),
           row: r,
+          showNotVerified: verifies,
           onOpen: () => _open('/more/drivers/${r.driver.id}'),
         ),
       if (loading)
@@ -248,9 +249,15 @@ String? _silence(
 }
 
 class _DriverCard extends ConsumerWidget {
-  const _DriverCard({super.key, required this.row, required this.onOpen});
+  const _DriverCard({
+    super.key,
+    required this.row,
+    required this.showNotVerified,
+    required this.onOpen,
+  });
 
   final OwnerDriverRow row;
+  final bool showNotVerified;
   final VoidCallback onOpen;
 
   static const _gap = 12.0;
@@ -295,7 +302,8 @@ class _DriverCard extends ConsumerWidget {
         (l10n.owLicenceEndsSoon, toned(warning, OwnerTone.warn)),
       if (row.state == OwnerDriverState.suspended && vehicle != null)
         (l10n.owSuspendedHasVehicle(vehicle), toned(warning, OwnerTone.warn)),
-      if (row.notVerified) (l10n.owNotVerified, toned(warning, OwnerTone.warn)),
+      if (showNotVerified && row.notVerified)
+        (l10n.owNotVerified, toned(warning, OwnerTone.warn)),
     ];
     final words = Column(
       crossAxisAlignment: CrossAxisAlignment.start,

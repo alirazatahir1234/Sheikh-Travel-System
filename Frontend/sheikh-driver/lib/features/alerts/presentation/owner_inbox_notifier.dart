@@ -32,6 +32,7 @@ class OwnerInboxState {
     this.failed = const {},
     this.more = false,
     this.needsCompany = false,
+    this.seesAlerts = true,
   });
 
   final List<InboxCard> cards;
@@ -48,12 +49,20 @@ class OwnerInboxState {
   /// Platform admin looking at all companies together.
   final bool needsCompany;
 
+  /// This account may see alerts and SOS at all.
+  final bool seesAlerts;
+
   int get count => cards.length;
   String get countLabel => more ? '$count+' : '$count';
 
   /// Only when every part was checked and nothing is waiting.
   bool get allWell =>
-      !loading && !needsCompany && failed.isEmpty && cards.isEmpty;
+      !loading &&
+      !needsCompany &&
+      seesAlerts &&
+      !more &&
+      failed.isEmpty &&
+      cards.isEmpty;
 }
 
 enum DoneResult { saved, undone, failed }
@@ -68,6 +77,10 @@ final ownerInboxProvider =
 class OwnerInboxNotifier extends AutoDisposeNotifier<OwnerInboxState> {
   static const _tick = Duration(seconds: 25);
   static const undoTime = Duration(seconds: 5);
+
+  /// Saved a moment later than Undo goes away: the bar needs time to slide in
+  /// and out, and a tap on it must never come too late.
+  static const _saveAfter = Duration(seconds: 6);
 
   /// Service and papers change by the day, not by the second.
   static const _slowEvery = Duration(minutes: 10);
@@ -229,6 +242,7 @@ class OwnerInboxNotifier extends AutoDisposeNotifier<OwnerInboxState> {
       loading: !_checked,
       failed: _failed.values.toSet(),
       more: _fullLists.isNotEmpty,
+      seesAlerts: _can(FleetPermissions.gpsAlertView),
     );
   }
 
@@ -473,7 +487,7 @@ class OwnerInboxNotifier extends AutoDisposeNotifier<OwnerInboxState> {
     return ok;
   }
 
-  /// Hides [card] now and saves it after [undoTime]. Completes when saved,
+  /// Hides [card] now and saves it when [undoTime] is over. Completes when saved,
   /// undone or failed (the card is back then).
   Future<DoneResult> acknowledge(InboxCard card) {
     if (_key == null || !canFinish(card)) {
@@ -486,7 +500,7 @@ class OwnerInboxNotifier extends AutoDisposeNotifier<OwnerInboxState> {
     _pending[id] = pending;
     _closedAlerts.addAll(card.alertIds);
     state = _snapshot();
-    pending.timer = Timer(undoTime, pending.commit);
+    pending.timer = Timer(_saveAfter, pending.commit);
     return pending.result.future;
   }
 

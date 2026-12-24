@@ -299,9 +299,20 @@ class FleetHubNotifier extends AutoDisposeAsyncNotifier<FleetHubState> {
           if (session?.canCrossTenantVehicles == true) {
             // Platform Super Admin: cross-company admin vehicles API.
             final companyId = ref.read(platformCompanyFilterProvider);
-            locations = await ref
-                .read(adminCrossTenantApiProvider)
-                .getVehicles(companyId: companyId);
+            final admin = ref.read(adminCrossTenantApiProvider);
+            // One answer holds at most 200 vehicles.
+            const pageSize = 200;
+            final rows = <FleetVehicleLocation>[];
+            for (var page = 1; page <= 20; page++) {
+              final next = await admin.getVehicles(
+                companyId: companyId,
+                page: page,
+                pageSize: pageSize,
+              );
+              rows.addAll(next);
+              if (next.length < pageSize) break;
+            }
+            locations = rows;
           } else {
             // Prefer /gps/live/fleet (GPS.View + data-scope) over Vehicles+live merge.
             locations = await api.getLiveFleet();

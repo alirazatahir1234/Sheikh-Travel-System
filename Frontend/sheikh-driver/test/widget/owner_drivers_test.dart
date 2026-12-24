@@ -331,7 +331,7 @@ void main() {
           ],
         ),
       );
-      expect(find.text('TST-9, No signal 3 hours'), findsOne);
+      expect(find.text('TST-9, No signal 3\u00a0hours'), findsOne);
       expect(find.text('TST-8'), findsOne);
       // The SOS belongs on the state line only.
       expect(find.text('TST-7, No signal'), findsOne);
@@ -365,6 +365,17 @@ void main() {
       expect(inCard('Stopped', 'Suspended, but still has TST-9'), findsOne);
       expect(inCard('New', 'Not verified yet'), findsOne);
       expect(find.text('Not verified yet'), findsOne);
+    });
+
+    testWidgets('a company that verifies nobody is not told on each card',
+        (tester) async {
+      api.rows = [
+        _driver(1, name: 'One', verification: 'Pending'),
+        _driver(2, name: 'Two', verification: 'Pending'),
+      ];
+      await open(tester);
+      expect(find.text('Two'), findsOne);
+      expect(find.text('Not verified yet'), findsNothing);
     });
   });
 

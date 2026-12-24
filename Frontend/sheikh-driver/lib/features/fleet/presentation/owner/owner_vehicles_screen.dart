@@ -37,10 +37,6 @@ bool watchAllCompanies(WidgetRef ref) =>
     (ref.watch(fleetSessionProvider)?.canCrossTenantVehicles ?? false) &&
     ref.watch(platformCompanyFilterProvider) == null;
 
-/// The state with "48 km/h" kept on one line; it would break after the slash.
-String vehicleState(VehicleWords words) =>
-    words.state.replaceAll(' km/h', '\u00A0km/\u2060h');
-
 /// "Company, driver, vehicle name", without what is empty or said already.
 String vehicleWho(
   AppLocalizations l10n,
@@ -85,7 +81,7 @@ class VehicleLines extends StatelessWidget {
                   OwnerText.head(context).copyWith(fontWeight: FontWeight.w800),
             ),
             Text(
-              vehicleState(words),
+              words.state,
               style: OwnerText.state(context)
                   .copyWith(color: ownerToneText(context, words.tone)),
             ),
