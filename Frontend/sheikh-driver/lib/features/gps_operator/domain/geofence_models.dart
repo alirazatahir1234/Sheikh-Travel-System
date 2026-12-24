@@ -1,6 +1,3 @@
-import 'dart:math' as math;
-import '../../../core/format/format.dart';
-
 DateTime? _date(dynamic v) => v is String
     ? DateTime.tryParse(v.endsWith('Z') ? v : '${v}Z')?.toUtc()
     : null;
@@ -10,10 +7,6 @@ T? _pick<T>(Map<String, dynamic> json, String camel) {
   final v = json[camel] ?? json[pascal];
   return v is T ? v : null;
 }
-
-/// "just now" / "5 min ago" / "3 h ago" / "2 d ago" for position freshness.
-String formatFreshness(DateTime? utc, {DateTime? now}) =>
-    utc == null ? 'no position' : formatRelativeTime(utc, now: now);
 
 /// Positions older than this are shown as stale.
 const geofenceStaleAfter = Duration(minutes: 15);
@@ -39,6 +32,12 @@ class GeofenceVehicleState {
   final DateTime? sinceUtc;
   final DateTime? lastEvaluatedUtc;
   final DateTime? lastPositionUtc;
+
+  /// The plate, or the vehicle's name when it has none.
+  String get plate => [registrationNumber, vehicleName].firstWhere(
+        (t) => t != null && t.trim().isNotEmpty,
+        orElse: () => 'Vehicle #$vehicleId',
+      )!;
 
   String get vehicleLabel {
     final reg = registrationNumber?.trim() ?? '';
@@ -161,31 +160,30 @@ class GeofenceDraft {
 const geofenceMinRadiusMeters = 50.0;
 const geofenceMaxRadiusMeters = 50000.0;
 
-/// The radius slider runs 0..1 on a log scale. On a linear 50 m – 50 km scale
-/// one step is ~250 m, so a 100 m yard could not be drawn at all.
-double geofenceRadiusToSlider(double radiusMeters) {
-  final r = radiusMeters.clamp(
-    geofenceMinRadiusMeters,
-    geofenceMaxRadiusMeters,
-  );
-  return math.log(r / geofenceMinRadiusMeters) /
-      math.log(geofenceMaxRadiusMeters / geofenceMinRadiusMeters);
-}
-
-/// Radius for a slider position, rounded to a step that suits its size:
-/// 10 m below 1 km, 100 m below 10 km, 500 m above.
-double geofenceSliderToRadius(double t) {
-  final raw = geofenceMinRadiusMeters *
-      math.pow(
-        geofenceMaxRadiusMeters / geofenceMinRadiusMeters,
-        t.clamp(0.0, 1.0),
-      );
-  final step = raw < 1000
+/// A dragged radius, rounded to a step that suits its size: 10 m below 1 km,
+/// 100 m below 10 km, 500 m above.
+double geofenceRoundRadius(double meters) {
+  final step = meters < 1000
       ? 10
-      : raw < 10000
+      : meters < 10000
           ? 100
           : 500;
-  return ((raw / step).round() * step)
+  return ((meters / step).round() * step)
+      .toDouble()
+      .clamp(geofenceMinRadiusMeters, geofenceMaxRadiusMeters);
+}
+
+/// One tap on + or −: 50 m up to 1 km, 500 m up to 10 km, 5 km above.
+double geofenceStepRadius(double meters, {required bool up}) {
+  bool within(double limit) => up ? meters < limit : meters <= limit;
+  final step = within(1000)
+      ? 50
+      : within(10000)
+          ? 500
+          : 5000;
+  final steps =
+      up ? (meters / step).floor() + 1 : (meters / step).ceil() - 1;
+  return (steps * step)
       .toDouble()
       .clamp(geofenceMinRadiusMeters, geofenceMaxRadiusMeters);
 }

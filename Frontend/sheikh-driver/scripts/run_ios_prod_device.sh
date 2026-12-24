@@ -60,6 +60,14 @@ fi
 if [[ -n "${GOOGLE_MAPS_KEY:-${GOOGLE_MAPS_API_KEY:-}}" ]]; then
   DEFINES+=("--dart-define=GOOGLE_MAPS_KEY=${GOOGLE_MAPS_KEY:-${GOOGLE_MAPS_API_KEY}}")
 fi
+# Geoapify key for the geofence place search (env or android/maps.properties).
+GEOAPIFY_KEY="${GEOAPIFY_KEY:-}"
+if [[ -z "$GEOAPIFY_KEY" && -f android/maps.properties ]]; then
+  GEOAPIFY_KEY="$(grep -E '^GEOAPIFY_KEY=' android/maps.properties | cut -d= -f2- | tr -d '\r' || true)"
+fi
+if [[ -n "$GEOAPIFY_KEY" ]]; then
+  DEFINES+=("--dart-define=GEOAPIFY_KEY=${GEOAPIFY_KEY}")
+fi
 
 echo "==> SheikhGo Tracking iOS RELEASE → ${API_BASE_URL}"
 echo "    ENV=${ENV_NAME} version=${APP_VERSION_LABEL}"

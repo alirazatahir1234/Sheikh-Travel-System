@@ -136,12 +136,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get user => 'User';
 
   @override
-  String get allShapes => 'All shapes';
-
-  @override
-  String get anyStatus => 'Any status';
-
-  @override
   String get noVehiclesFound2 => 'No Vehicles Found';
 
   @override
@@ -308,9 +302,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get rectangle => 'Rectangle';
-
-  @override
-  String get outsideStale => 'Outside · stale';
 
   @override
   String get cost => 'Cost';
@@ -518,50 +509,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Estimated (settlements allocated by trip gross)';
 
   @override
-  String circleMRadius(Object p0) {
-    return 'Circle · $p0 m radius';
-  }
-
-  @override
-  String get noVehicleStateYetAppearsAfter =>
-      'No vehicle state yet — appears after the next position.';
-
-  @override
-  String get notAssignedToAnyVehicleBranch =>
-      'Not assigned to any vehicle, branch, or department.';
-
-  @override
-  String get noEnterExitEventsInLast =>
-      'No enter/exit events in the last 7 days.';
-
-  @override
-  String get tapMapToPlaceCentre => 'Tap the map to place the centre.';
-
-  @override
-  String get dragPinToMoveSliderSets =>
-      'Drag the pin to move · slider sets radius.';
-
-  @override
-  String tapToAddPoints3Minimum(Object p0) {
-    return 'Tap to add points ($p0/3 minimum).';
-  }
-
-  @override
-  String shapeClosedPointsDragPointsTo(Object p0) {
-    return 'Shape closed · $p0 points. Drag points to adjust.';
-  }
-
-  @override
-  String get tapOppositeCorner => 'Tap the opposite corner.';
-
-  @override
-  String get tapOneCornerThenOppositeCorner =>
-      'Tap one corner, then the opposite corner.';
-
-  @override
-  String get dragCornerToResize => 'Drag a corner to resize.';
-
-  @override
   String get showAllVehiclesOfflineMoreThan =>
       'Show all vehicles offline more than 15 minutes';
 
@@ -577,11 +524,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get listGeofenceViolationsToday => 'List geofence violations today';
-
-  @override
-  String circleM(Object p0) {
-    return 'Circle · $p0 m';
-  }
 
   @override
   String get imeiUniqueId => 'IMEI / Unique ID';
@@ -859,22 +801,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get noGpsData => 'No GPS data';
-
-  @override
-  String get vehiclesInThisZone => 'Vehicles in this zone';
-
-  @override
-  String get recentEvents7Days => 'Recent events (7 days)';
-
-  @override
-  String notInsideAnyZone(Object p0) {
-    return 'Not inside any zone · $p0';
-  }
-
-  @override
-  String notInsideAnyZoneNearestCircle(Object p0, Object p1, Object p2) {
-    return 'Not inside any zone · nearest circle $p0 ($p1 m) · $p2';
-  }
 
   @override
   String get whyIsThisRequestRejected => 'Why is this request rejected?';
@@ -1434,22 +1360,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get enterLiters => 'Enter liters';
 
   @override
-  String alerts2(Object p0) {
-    return 'Alerts: $p0';
-  }
-
-  @override
-  String get alertsOffEditZoneToEnable =>
-      'Alerts off — edit the zone to enable enter/exit alerts.';
-
-  @override
   String get inside => 'Inside';
 
   @override
   String get outside => 'Outside';
-
-  @override
-  String get zoneNameIsRequired => 'Zone name is required.';
 
   @override
   String get noneSelectedZoneWillNotBe =>
@@ -1462,20 +1376,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get selectAll => 'Select all';
-
-  @override
-  String get mapView => 'Map view';
-
-  @override
-  String get listView => 'List view';
-
-  @override
-  String get adjustFiltersOrTapNewZone =>
-      'Adjust the filters or tap \"New zone\" to draw one.';
-
-  @override
-  String get adjustFiltersOrAskAdminTo =>
-      'Adjust the filters, or ask an admin to create zones.';
 
   @override
   String get inspectionSavedOfflineWillSyncWhen =>
@@ -3197,14 +3097,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deviceCommands => 'Device commands';
 
   @override
-  String get editZone => 'Edit zone';
-
-  @override
-  String sincePosition(Object p0, Object p1, Object p2) {
-    return '$p0 since $p1 · position $p2';
-  }
-
-  @override
   String get deleteZone => 'Delete zone?';
 
   @override
@@ -3225,33 +3117,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get polygon => 'Polygon';
 
   @override
-  String get rect => 'Rect';
-
-  @override
-  String radiusM(Object p0) {
-    return 'Radius: $p0 m';
-  }
-
-  @override
-  String get undoPoint => 'Undo point';
-
-  @override
-  String get clearShape => 'Clear shape';
-
-  @override
   String get zoneName => 'Zone name';
 
   @override
   String get category => 'Category';
-
-  @override
-  String get vehiclesToWatch => 'Vehicles to watch';
-
-  @override
-  String get alertOnEnter => 'Alert on enter';
-
-  @override
-  String get alertOnExit => 'Alert on exit';
 
   @override
   String get inactiveZonesAreNotMonitored =>
@@ -3259,11 +3128,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get descriptionOptional => 'Description (optional)';
-
-  @override
-  String vehicles6(Object p0) {
-    return 'Vehicles ($p0)';
-  }
 
   @override
   String get done => 'Done';
@@ -3282,16 +3146,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get checkAgain => 'Check again';
-
-  @override
-  String get searchZones => 'Search zones';
-
-  @override
-  String get noGeofencesMatch => 'No geofences match';
-
-  @override
-  String get noGeofencesMatchCurrentFilters =>
-      'No geofences match the current filters.';
 
   @override
   String get gpsCommands2 => 'GPS Commands';
@@ -5234,4 +5088,385 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get couldNotOpenMaps => 'Couldn\'t open the map';
+
+  @override
+  String get searchPlace => 'Search a place or address';
+
+  @override
+  String get placeSearchHint =>
+      'Type at least 3 letters of a place or address.';
+
+  @override
+  String get noPlacesFound => 'No places found';
+
+  @override
+  String get placeSearchNotSetUp =>
+      'Place search is not set up in this version of the app. Move the map by hand instead.';
+
+  @override
+  String get placeSearchRefused =>
+      'Place search was refused. Contact your administrator.';
+
+  @override
+  String get placeSearchLimit =>
+      'Place search has reached its usage limit. Try again later.';
+
+  @override
+  String get placeSearchNotResponding =>
+      'Place search is not responding. Check your connection and try again.';
+
+  @override
+  String get placeSearchCredit =>
+      '© OpenStreetMap contributors | Powered by Geoapify';
+
+  @override
+  String zoneStep(Object p0, Object p1) {
+    return 'Step $p0 of $p1';
+  }
+
+  @override
+  String get zoneWhere => 'Where is the zone?';
+
+  @override
+  String get zoneWhereIAm => 'Where I am';
+
+  @override
+  String get zoneAtVehicle => 'At a vehicle';
+
+  @override
+  String get zonePutAtPin => 'Put the zone at the pin';
+
+  @override
+  String get zoneLocationFailed =>
+      'Could not get your location. Check that location is on and allowed for this app.';
+
+  @override
+  String get zoneHowBig => 'How big is the zone?';
+
+  @override
+  String get zoneDraw => 'Draw the zone';
+
+  @override
+  String get zoneFitBox => 'Fit the box';
+
+  @override
+  String get zoneFree => 'Free';
+
+  @override
+  String get zoneBox => 'Box';
+
+  @override
+  String zoneMetres(Object p0) {
+    return '$p0 m';
+  }
+
+  @override
+  String get zoneAroundCentre => 'around the centre';
+
+  @override
+  String get zoneSmaller => 'Smaller';
+
+  @override
+  String get zoneBigger => 'Bigger';
+
+  @override
+  String get zoneSizeBuilding => 'Building';
+
+  @override
+  String get zoneSizeStreet => 'Street';
+
+  @override
+  String get zoneSizeArea => 'Area';
+
+  @override
+  String get zoneSizeCity => 'City';
+
+  @override
+  String get zoneDragDot => 'Drag the white dot to resize';
+
+  @override
+  String get zoneDragEdge => 'Zone edge. Drag to resize.';
+
+  @override
+  String zoneCorner(Object p0) {
+    return 'Corner $p0';
+  }
+
+  @override
+  String get zoneTapCorners => 'Tap the map at each corner of your area.';
+
+  @override
+  String zoneMoreCorners(Object p0) {
+    return 'Good. Corners still needed: $p0';
+  }
+
+  @override
+  String zoneCornersMarked(Object p0) {
+    return 'Corners marked: $p0. Drag a dot to move it, or tap to add more.';
+  }
+
+  @override
+  String get zoneBoxHelp =>
+      'Drag a white dot on the map until the box covers the area you want.';
+
+  @override
+  String get zoneUndo => 'Undo';
+
+  @override
+  String get zoneStartAgain => 'Start again';
+
+  @override
+  String get zoneNext => 'Next';
+
+  @override
+  String get zoneChange => 'Change';
+
+  @override
+  String get zoneChangeShape => 'Change size or shape';
+
+  @override
+  String get zoneTellMe => 'Tell me when a vehicle…';
+
+  @override
+  String get zoneComesIn => 'Comes in';
+
+  @override
+  String get zoneGoesOut => 'Goes out';
+
+  @override
+  String get zoneAlertsOff =>
+      'Alerts are off. The zone will only show on the map.';
+
+  @override
+  String get zoneWhichVehicles => 'Which vehicles?';
+
+  @override
+  String zoneAllVehicles(Object p0) {
+    return 'All vehicles ($p0)';
+  }
+
+  @override
+  String zoneSomeVehicles(Object p0) {
+    return 'Vehicles chosen: $p0';
+  }
+
+  @override
+  String zoneUseVehicles(Object p0) {
+    return 'Use these ($p0)';
+  }
+
+  @override
+  String get zoneVehiclesNotLoaded => 'Could not load. Tap to try again.';
+
+  @override
+  String get zoneTypeAndNote => 'Type and note (optional)';
+
+  @override
+  String get zoneAddNote => 'Add a note';
+
+  @override
+  String get zoneNameFirst => 'Give the zone a name';
+
+  @override
+  String get zoneSave => 'Save zone';
+
+  @override
+  String get zoneIsOn => 'Your zone is on';
+
+  @override
+  String get zoneSaved => 'Zone saved';
+
+  @override
+  String zoneTellBoth(Object p0) {
+    return 'We will tell you when a vehicle comes into or goes out of $p0.';
+  }
+
+  @override
+  String zoneTellIn(Object p0) {
+    return 'We will tell you when a vehicle comes into $p0.';
+  }
+
+  @override
+  String zoneTellOut(Object p0) {
+    return 'We will tell you when a vehicle goes out of $p0.';
+  }
+
+  @override
+  String get zoneAddAnother => 'Add another zone';
+
+  @override
+  String get zonePlaces => 'Places';
+
+  @override
+  String get zoneMyVehicles => 'My vehicles';
+
+  @override
+  String zoneNearVehicle(Object p0) {
+    return 'Near $p0';
+  }
+
+  @override
+  String get zonesTitle => 'My zones';
+
+  @override
+  String zonesCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n zones',
+      one: '1 zone',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String zonesInside(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n vehicles inside now',
+      one: '1 vehicle inside now',
+      zero: 'no vehicle inside now',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String zonesSummary(Object p0, Object p1) {
+    return '$p0, $p1';
+  }
+
+  @override
+  String get zonesFind => 'Find a zone or vehicle';
+
+  @override
+  String get zonesNothing =>
+      'Nothing found. A vehicle shows here only while it is inside a zone.';
+
+  @override
+  String get zonesAdd => 'Add a zone';
+
+  @override
+  String get zonesNone => 'No zones yet';
+
+  @override
+  String get zonesNoneHint =>
+      'Mark a place on the map. We tell you when a vehicle comes in or goes out.';
+
+  @override
+  String get zonesNoneAskAdmin =>
+      'Ask your admin to add a zone. Then you see here which vehicles are inside.';
+
+  @override
+  String get zonesAddFirst => 'Add your first zone';
+
+  @override
+  String get zoneAlertsBoth => 'Alerts: in and out';
+
+  @override
+  String get zoneAlertsIn => 'Alerts: in only';
+
+  @override
+  String get zoneAlertsOut => 'Alerts: out only';
+
+  @override
+  String get zoneAlertsNone => 'No alerts';
+
+  @override
+  String get zoneTurnedOff => 'Turned off';
+
+  @override
+  String get zoneInsideWord => 'inside';
+
+  @override
+  String get zoneOffWord => 'off';
+
+  @override
+  String zoneInsideCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n vehicles inside now',
+      one: '1 vehicle inside now',
+      zero: 'No vehicle inside now',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zoneInsideNow => 'Inside now';
+
+  @override
+  String get zoneInAndOut => 'In and out';
+
+  @override
+  String zoneInsideFor(Object p0) {
+    return 'Inside for $p0';
+  }
+
+  @override
+  String zoneOutsideFor(Object p0) {
+    return 'Outside for $p0';
+  }
+
+  @override
+  String zoneMinutes(int n) {
+    return '$n min';
+  }
+
+  @override
+  String zoneHours(int n) {
+    return '$n h';
+  }
+
+  @override
+  String zoneDays(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n days',
+      one: '1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String zoneLastSeen(Object p0) {
+    return 'Last seen $p0';
+  }
+
+  @override
+  String get zoneNoPosition => 'No position yet';
+
+  @override
+  String zoneCameIn(Object p0) {
+    return '$p0 came in';
+  }
+
+  @override
+  String zoneWentOut(Object p0) {
+    return '$p0 went out';
+  }
+
+  @override
+  String get zoneBranch => 'Branch';
+
+  @override
+  String get zoneNoVehicles =>
+      'No vehicle here yet. Vehicles show after they send their next position.';
+
+  @override
+  String get zoneNotWatched =>
+      'This zone is turned off, so vehicles are not watched.';
+
+  @override
+  String get zoneNoActivity =>
+      'No vehicle came in or went out in the last 7 days.';
+
+  @override
+  String get zoneNoActivityAlertsOff =>
+      'Alerts are off for this zone, so coming in and going out is not recorded.';
+
+  @override
+  String get zoneOpen => 'Open';
 }

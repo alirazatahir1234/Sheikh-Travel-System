@@ -17,6 +17,11 @@ GOOGLE_MAPS_KEY="${GOOGLE_MAPS_KEY:-}"
 if [[ -z "$GOOGLE_MAPS_KEY" && -f android/maps.properties ]]; then
   GOOGLE_MAPS_KEY="$(grep -E '^GOOGLE_MAPS_API_KEY=' android/maps.properties | cut -d= -f2- | tr -d '\r')"
 fi
+# Geoapify key for the geofence place search (env or android/maps.properties).
+GEOAPIFY_KEY="${GEOAPIFY_KEY:-}"
+if [[ -z "$GEOAPIFY_KEY" && -f android/maps.properties ]]; then
+  GEOAPIFY_KEY="$(grep -E '^GEOAPIFY_KEY=' android/maps.properties | cut -d= -f2- | tr -d '\r' || true)"
+fi
 
 if ! adb devices | grep -qE 'emulator-[0-9]+[[:space:]]+device'; then
   echo "Starting Android emulator Medium_Phone_API_36.1..."
@@ -47,6 +52,9 @@ DEFINES=(
 )
 if [[ -n "$GOOGLE_MAPS_KEY" ]]; then
   DEFINES+=(--dart-define=GOOGLE_MAPS_KEY="$GOOGLE_MAPS_KEY")
+fi
+if [[ -n "$GEOAPIFY_KEY" ]]; then
+  DEFINES+=(--dart-define=GEOAPIFY_KEY="$GEOAPIFY_KEY")
 fi
 flutter build apk --debug "${DEFINES[@]}"
 

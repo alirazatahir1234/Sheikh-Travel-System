@@ -352,18 +352,6 @@ abstract class AppLocalizations {
   /// **'User'**
   String get user;
 
-  /// No description provided for @allShapes.
-  ///
-  /// In en, this message translates to:
-  /// **'All shapes'**
-  String get allShapes;
-
-  /// No description provided for @anyStatus.
-  ///
-  /// In en, this message translates to:
-  /// **'Any status'**
-  String get anyStatus;
-
   /// No description provided for @noVehiclesFound2.
   ///
   /// In en, this message translates to:
@@ -687,12 +675,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Rectangle'**
   String get rectangle;
-
-  /// No description provided for @outsideStale.
-  ///
-  /// In en, this message translates to:
-  /// **'Outside · stale'**
-  String get outsideStale;
 
   /// No description provided for @cost.
   ///
@@ -1066,72 +1048,6 @@ abstract class AppLocalizations {
   /// **'Estimated (settlements allocated by trip gross)'**
   String get estimatedSettlementsAllocatedByTripGross;
 
-  /// No description provided for @circleMRadius.
-  ///
-  /// In en, this message translates to:
-  /// **'Circle · {p0} m radius'**
-  String circleMRadius(Object p0);
-
-  /// No description provided for @noVehicleStateYetAppearsAfter.
-  ///
-  /// In en, this message translates to:
-  /// **'No vehicle state yet — appears after the next position.'**
-  String get noVehicleStateYetAppearsAfter;
-
-  /// No description provided for @notAssignedToAnyVehicleBranch.
-  ///
-  /// In en, this message translates to:
-  /// **'Not assigned to any vehicle, branch, or department.'**
-  String get notAssignedToAnyVehicleBranch;
-
-  /// No description provided for @noEnterExitEventsInLast.
-  ///
-  /// In en, this message translates to:
-  /// **'No enter/exit events in the last 7 days.'**
-  String get noEnterExitEventsInLast;
-
-  /// No description provided for @tapMapToPlaceCentre.
-  ///
-  /// In en, this message translates to:
-  /// **'Tap the map to place the centre.'**
-  String get tapMapToPlaceCentre;
-
-  /// No description provided for @dragPinToMoveSliderSets.
-  ///
-  /// In en, this message translates to:
-  /// **'Drag the pin to move · slider sets radius.'**
-  String get dragPinToMoveSliderSets;
-
-  /// No description provided for @tapToAddPoints3Minimum.
-  ///
-  /// In en, this message translates to:
-  /// **'Tap to add points ({p0}/3 minimum).'**
-  String tapToAddPoints3Minimum(Object p0);
-
-  /// No description provided for @shapeClosedPointsDragPointsTo.
-  ///
-  /// In en, this message translates to:
-  /// **'Shape closed · {p0} points. Drag points to adjust.'**
-  String shapeClosedPointsDragPointsTo(Object p0);
-
-  /// No description provided for @tapOppositeCorner.
-  ///
-  /// In en, this message translates to:
-  /// **'Tap the opposite corner.'**
-  String get tapOppositeCorner;
-
-  /// No description provided for @tapOneCornerThenOppositeCorner.
-  ///
-  /// In en, this message translates to:
-  /// **'Tap one corner, then the opposite corner.'**
-  String get tapOneCornerThenOppositeCorner;
-
-  /// No description provided for @dragCornerToResize.
-  ///
-  /// In en, this message translates to:
-  /// **'Drag a corner to resize.'**
-  String get dragCornerToResize;
-
   /// No description provided for @showAllVehiclesOfflineMoreThan.
   ///
   /// In en, this message translates to:
@@ -1161,12 +1077,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'List geofence violations today'**
   String get listGeofenceViolationsToday;
-
-  /// No description provided for @circleM.
-  ///
-  /// In en, this message translates to:
-  /// **'Circle · {p0} m'**
-  String circleM(Object p0);
 
   /// No description provided for @imeiUniqueId.
   ///
@@ -1671,30 +1581,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No GPS data'**
   String get noGpsData;
-
-  /// No description provided for @vehiclesInThisZone.
-  ///
-  /// In en, this message translates to:
-  /// **'Vehicles in this zone'**
-  String get vehiclesInThisZone;
-
-  /// No description provided for @recentEvents7Days.
-  ///
-  /// In en, this message translates to:
-  /// **'Recent events (7 days)'**
-  String get recentEvents7Days;
-
-  /// No description provided for @notInsideAnyZone.
-  ///
-  /// In en, this message translates to:
-  /// **'Not inside any zone · {p0}'**
-  String notInsideAnyZone(Object p0);
-
-  /// No description provided for @notInsideAnyZoneNearestCircle.
-  ///
-  /// In en, this message translates to:
-  /// **'Not inside any zone · nearest circle {p0} ({p1} m) · {p2}'**
-  String notInsideAnyZoneNearestCircle(Object p0, Object p1, Object p2);
 
   /// No description provided for @whyIsThisRequestRejected.
   ///
@@ -2698,18 +2584,6 @@ abstract class AppLocalizations {
   /// **'Enter liters'**
   String get enterLiters;
 
-  /// No description provided for @alerts2.
-  ///
-  /// In en, this message translates to:
-  /// **'Alerts: {p0}'**
-  String alerts2(Object p0);
-
-  /// No description provided for @alertsOffEditZoneToEnable.
-  ///
-  /// In en, this message translates to:
-  /// **'Alerts off — edit the zone to enable enter/exit alerts.'**
-  String get alertsOffEditZoneToEnable;
-
   /// No description provided for @inside.
   ///
   /// In en, this message translates to:
@@ -2721,12 +2595,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Outside'**
   String get outside;
-
-  /// No description provided for @zoneNameIsRequired.
-  ///
-  /// In en, this message translates to:
-  /// **'Zone name is required.'**
-  String get zoneNameIsRequired;
 
   /// No description provided for @noneSelectedZoneWillNotBe.
   ///
@@ -2745,30 +2613,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Select all'**
   String get selectAll;
-
-  /// No description provided for @mapView.
-  ///
-  /// In en, this message translates to:
-  /// **'Map view'**
-  String get mapView;
-
-  /// No description provided for @listView.
-  ///
-  /// In en, this message translates to:
-  /// **'List view'**
-  String get listView;
-
-  /// No description provided for @adjustFiltersOrTapNewZone.
-  ///
-  /// In en, this message translates to:
-  /// **'Adjust the filters or tap \"New zone\" to draw one.'**
-  String get adjustFiltersOrTapNewZone;
-
-  /// No description provided for @adjustFiltersOrAskAdminTo.
-  ///
-  /// In en, this message translates to:
-  /// **'Adjust the filters, or ask an admin to create zones.'**
-  String get adjustFiltersOrAskAdminTo;
 
   /// No description provided for @inspectionSavedOfflineWillSyncWhen.
   ///
@@ -5866,18 +5710,6 @@ abstract class AppLocalizations {
   /// **'Device commands'**
   String get deviceCommands;
 
-  /// No description provided for @editZone.
-  ///
-  /// In en, this message translates to:
-  /// **'Edit zone'**
-  String get editZone;
-
-  /// No description provided for @sincePosition.
-  ///
-  /// In en, this message translates to:
-  /// **'{p0} since {p1} · position {p2}'**
-  String sincePosition(Object p0, Object p1, Object p2);
-
   /// No description provided for @deleteZone.
   ///
   /// In en, this message translates to:
@@ -5914,30 +5746,6 @@ abstract class AppLocalizations {
   /// **'Polygon'**
   String get polygon;
 
-  /// No description provided for @rect.
-  ///
-  /// In en, this message translates to:
-  /// **'Rect'**
-  String get rect;
-
-  /// No description provided for @radiusM.
-  ///
-  /// In en, this message translates to:
-  /// **'Radius: {p0} m'**
-  String radiusM(Object p0);
-
-  /// No description provided for @undoPoint.
-  ///
-  /// In en, this message translates to:
-  /// **'Undo point'**
-  String get undoPoint;
-
-  /// No description provided for @clearShape.
-  ///
-  /// In en, this message translates to:
-  /// **'Clear shape'**
-  String get clearShape;
-
   /// No description provided for @zoneName.
   ///
   /// In en, this message translates to:
@@ -5950,24 +5758,6 @@ abstract class AppLocalizations {
   /// **'Category'**
   String get category;
 
-  /// No description provided for @vehiclesToWatch.
-  ///
-  /// In en, this message translates to:
-  /// **'Vehicles to watch'**
-  String get vehiclesToWatch;
-
-  /// No description provided for @alertOnEnter.
-  ///
-  /// In en, this message translates to:
-  /// **'Alert on enter'**
-  String get alertOnEnter;
-
-  /// No description provided for @alertOnExit.
-  ///
-  /// In en, this message translates to:
-  /// **'Alert on exit'**
-  String get alertOnExit;
-
   /// No description provided for @inactiveZonesAreNotMonitored.
   ///
   /// In en, this message translates to:
@@ -5979,12 +5769,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Description (optional)'**
   String get descriptionOptional;
-
-  /// No description provided for @vehicles6.
-  ///
-  /// In en, this message translates to:
-  /// **'Vehicles ({p0})'**
-  String vehicles6(Object p0);
 
   /// No description provided for @done.
   ///
@@ -6021,24 +5805,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Check again'**
   String get checkAgain;
-
-  /// No description provided for @searchZones.
-  ///
-  /// In en, this message translates to:
-  /// **'Search zones'**
-  String get searchZones;
-
-  /// No description provided for @noGeofencesMatch.
-  ///
-  /// In en, this message translates to:
-  /// **'No geofences match'**
-  String get noGeofencesMatch;
-
-  /// No description provided for @noGeofencesMatchCurrentFilters.
-  ///
-  /// In en, this message translates to:
-  /// **'No geofences match the current filters.'**
-  String get noGeofencesMatchCurrentFilters;
 
   /// No description provided for @gpsCommands2.
   ///
@@ -9424,6 +9190,588 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t open the map'**
   String get couldNotOpenMaps;
+
+  /// No description provided for @searchPlace.
+  ///
+  /// In en, this message translates to:
+  /// **'Search a place or address'**
+  String get searchPlace;
+
+  /// No description provided for @placeSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Type at least 3 letters of a place or address.'**
+  String get placeSearchHint;
+
+  /// No description provided for @noPlacesFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No places found'**
+  String get noPlacesFound;
+
+  /// No description provided for @placeSearchNotSetUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Place search is not set up in this version of the app. Move the map by hand instead.'**
+  String get placeSearchNotSetUp;
+
+  /// No description provided for @placeSearchRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'Place search was refused. Contact your administrator.'**
+  String get placeSearchRefused;
+
+  /// No description provided for @placeSearchLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Place search has reached its usage limit. Try again later.'**
+  String get placeSearchLimit;
+
+  /// No description provided for @placeSearchNotResponding.
+  ///
+  /// In en, this message translates to:
+  /// **'Place search is not responding. Check your connection and try again.'**
+  String get placeSearchNotResponding;
+
+  /// No description provided for @placeSearchCredit.
+  ///
+  /// In en, this message translates to:
+  /// **'© OpenStreetMap contributors | Powered by Geoapify'**
+  String get placeSearchCredit;
+
+  /// No description provided for @zoneStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Step {p0} of {p1}'**
+  String zoneStep(Object p0, Object p1);
+
+  /// No description provided for @zoneWhere.
+  ///
+  /// In en, this message translates to:
+  /// **'Where is the zone?'**
+  String get zoneWhere;
+
+  /// No description provided for @zoneWhereIAm.
+  ///
+  /// In en, this message translates to:
+  /// **'Where I am'**
+  String get zoneWhereIAm;
+
+  /// No description provided for @zoneAtVehicle.
+  ///
+  /// In en, this message translates to:
+  /// **'At a vehicle'**
+  String get zoneAtVehicle;
+
+  /// No description provided for @zonePutAtPin.
+  ///
+  /// In en, this message translates to:
+  /// **'Put the zone at the pin'**
+  String get zonePutAtPin;
+
+  /// No description provided for @zoneLocationFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not get your location. Check that location is on and allowed for this app.'**
+  String get zoneLocationFailed;
+
+  /// No description provided for @zoneHowBig.
+  ///
+  /// In en, this message translates to:
+  /// **'How big is the zone?'**
+  String get zoneHowBig;
+
+  /// No description provided for @zoneDraw.
+  ///
+  /// In en, this message translates to:
+  /// **'Draw the zone'**
+  String get zoneDraw;
+
+  /// No description provided for @zoneFitBox.
+  ///
+  /// In en, this message translates to:
+  /// **'Fit the box'**
+  String get zoneFitBox;
+
+  /// No description provided for @zoneFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Free'**
+  String get zoneFree;
+
+  /// No description provided for @zoneBox.
+  ///
+  /// In en, this message translates to:
+  /// **'Box'**
+  String get zoneBox;
+
+  /// No description provided for @zoneMetres.
+  ///
+  /// In en, this message translates to:
+  /// **'{p0} m'**
+  String zoneMetres(Object p0);
+
+  /// No description provided for @zoneAroundCentre.
+  ///
+  /// In en, this message translates to:
+  /// **'around the centre'**
+  String get zoneAroundCentre;
+
+  /// No description provided for @zoneSmaller.
+  ///
+  /// In en, this message translates to:
+  /// **'Smaller'**
+  String get zoneSmaller;
+
+  /// No description provided for @zoneBigger.
+  ///
+  /// In en, this message translates to:
+  /// **'Bigger'**
+  String get zoneBigger;
+
+  /// No description provided for @zoneSizeBuilding.
+  ///
+  /// In en, this message translates to:
+  /// **'Building'**
+  String get zoneSizeBuilding;
+
+  /// No description provided for @zoneSizeStreet.
+  ///
+  /// In en, this message translates to:
+  /// **'Street'**
+  String get zoneSizeStreet;
+
+  /// No description provided for @zoneSizeArea.
+  ///
+  /// In en, this message translates to:
+  /// **'Area'**
+  String get zoneSizeArea;
+
+  /// No description provided for @zoneSizeCity.
+  ///
+  /// In en, this message translates to:
+  /// **'City'**
+  String get zoneSizeCity;
+
+  /// No description provided for @zoneDragDot.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag the white dot to resize'**
+  String get zoneDragDot;
+
+  /// No description provided for @zoneDragEdge.
+  ///
+  /// In en, this message translates to:
+  /// **'Zone edge. Drag to resize.'**
+  String get zoneDragEdge;
+
+  /// No description provided for @zoneCorner.
+  ///
+  /// In en, this message translates to:
+  /// **'Corner {p0}'**
+  String zoneCorner(Object p0);
+
+  /// No description provided for @zoneTapCorners.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the map at each corner of your area.'**
+  String get zoneTapCorners;
+
+  /// No description provided for @zoneMoreCorners.
+  ///
+  /// In en, this message translates to:
+  /// **'Good. Corners still needed: {p0}'**
+  String zoneMoreCorners(Object p0);
+
+  /// No description provided for @zoneCornersMarked.
+  ///
+  /// In en, this message translates to:
+  /// **'Corners marked: {p0}. Drag a dot to move it, or tap to add more.'**
+  String zoneCornersMarked(Object p0);
+
+  /// No description provided for @zoneBoxHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag a white dot on the map until the box covers the area you want.'**
+  String get zoneBoxHelp;
+
+  /// No description provided for @zoneUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get zoneUndo;
+
+  /// No description provided for @zoneStartAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Start again'**
+  String get zoneStartAgain;
+
+  /// No description provided for @zoneNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get zoneNext;
+
+  /// No description provided for @zoneChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get zoneChange;
+
+  /// No description provided for @zoneChangeShape.
+  ///
+  /// In en, this message translates to:
+  /// **'Change size or shape'**
+  String get zoneChangeShape;
+
+  /// No description provided for @zoneTellMe.
+  ///
+  /// In en, this message translates to:
+  /// **'Tell me when a vehicle…'**
+  String get zoneTellMe;
+
+  /// No description provided for @zoneComesIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Comes in'**
+  String get zoneComesIn;
+
+  /// No description provided for @zoneGoesOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Goes out'**
+  String get zoneGoesOut;
+
+  /// No description provided for @zoneAlertsOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts are off. The zone will only show on the map.'**
+  String get zoneAlertsOff;
+
+  /// No description provided for @zoneWhichVehicles.
+  ///
+  /// In en, this message translates to:
+  /// **'Which vehicles?'**
+  String get zoneWhichVehicles;
+
+  /// No description provided for @zoneAllVehicles.
+  ///
+  /// In en, this message translates to:
+  /// **'All vehicles ({p0})'**
+  String zoneAllVehicles(Object p0);
+
+  /// No description provided for @zoneSomeVehicles.
+  ///
+  /// In en, this message translates to:
+  /// **'Vehicles chosen: {p0}'**
+  String zoneSomeVehicles(Object p0);
+
+  /// No description provided for @zoneUseVehicles.
+  ///
+  /// In en, this message translates to:
+  /// **'Use these ({p0})'**
+  String zoneUseVehicles(Object p0);
+
+  /// No description provided for @zoneVehiclesNotLoaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load. Tap to try again.'**
+  String get zoneVehiclesNotLoaded;
+
+  /// No description provided for @zoneTypeAndNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Type and note (optional)'**
+  String get zoneTypeAndNote;
+
+  /// No description provided for @zoneAddNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a note'**
+  String get zoneAddNote;
+
+  /// No description provided for @zoneNameFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Give the zone a name'**
+  String get zoneNameFirst;
+
+  /// No description provided for @zoneSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save zone'**
+  String get zoneSave;
+
+  /// No description provided for @zoneIsOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Your zone is on'**
+  String get zoneIsOn;
+
+  /// No description provided for @zoneSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Zone saved'**
+  String get zoneSaved;
+
+  /// No description provided for @zoneTellBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'We will tell you when a vehicle comes into or goes out of {p0}.'**
+  String zoneTellBoth(Object p0);
+
+  /// No description provided for @zoneTellIn.
+  ///
+  /// In en, this message translates to:
+  /// **'We will tell you when a vehicle comes into {p0}.'**
+  String zoneTellIn(Object p0);
+
+  /// No description provided for @zoneTellOut.
+  ///
+  /// In en, this message translates to:
+  /// **'We will tell you when a vehicle goes out of {p0}.'**
+  String zoneTellOut(Object p0);
+
+  /// No description provided for @zoneAddAnother.
+  ///
+  /// In en, this message translates to:
+  /// **'Add another zone'**
+  String get zoneAddAnother;
+
+  /// No description provided for @zonePlaces.
+  ///
+  /// In en, this message translates to:
+  /// **'Places'**
+  String get zonePlaces;
+
+  /// No description provided for @zoneMyVehicles.
+  ///
+  /// In en, this message translates to:
+  /// **'My vehicles'**
+  String get zoneMyVehicles;
+
+  /// No description provided for @zoneNearVehicle.
+  ///
+  /// In en, this message translates to:
+  /// **'Near {p0}'**
+  String zoneNearVehicle(Object p0);
+
+  /// No description provided for @zonesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'My zones'**
+  String get zonesTitle;
+
+  /// No description provided for @zonesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 zone} other{{n} zones}}'**
+  String zonesCount(int n);
+
+  /// No description provided for @zonesInside.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =0{no vehicle inside now} =1{1 vehicle inside now} other{{n} vehicles inside now}}'**
+  String zonesInside(int n);
+
+  /// No description provided for @zonesSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{p0}, {p1}'**
+  String zonesSummary(Object p0, Object p1);
+
+  /// No description provided for @zonesFind.
+  ///
+  /// In en, this message translates to:
+  /// **'Find a zone or vehicle'**
+  String get zonesFind;
+
+  /// No description provided for @zonesNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing found. A vehicle shows here only while it is inside a zone.'**
+  String get zonesNothing;
+
+  /// No description provided for @zonesAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a zone'**
+  String get zonesAdd;
+
+  /// No description provided for @zonesNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No zones yet'**
+  String get zonesNone;
+
+  /// No description provided for @zonesNoneHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark a place on the map. We tell you when a vehicle comes in or goes out.'**
+  String get zonesNoneHint;
+
+  /// No description provided for @zonesNoneAskAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask your admin to add a zone. Then you see here which vehicles are inside.'**
+  String get zonesNoneAskAdmin;
+
+  /// No description provided for @zonesAddFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Add your first zone'**
+  String get zonesAddFirst;
+
+  /// No description provided for @zoneAlertsBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts: in and out'**
+  String get zoneAlertsBoth;
+
+  /// No description provided for @zoneAlertsIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts: in only'**
+  String get zoneAlertsIn;
+
+  /// No description provided for @zoneAlertsOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts: out only'**
+  String get zoneAlertsOut;
+
+  /// No description provided for @zoneAlertsNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No alerts'**
+  String get zoneAlertsNone;
+
+  /// No description provided for @zoneTurnedOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Turned off'**
+  String get zoneTurnedOff;
+
+  /// No description provided for @zoneInsideWord.
+  ///
+  /// In en, this message translates to:
+  /// **'inside'**
+  String get zoneInsideWord;
+
+  /// No description provided for @zoneOffWord.
+  ///
+  /// In en, this message translates to:
+  /// **'off'**
+  String get zoneOffWord;
+
+  /// No description provided for @zoneInsideCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =0{No vehicle inside now} =1{1 vehicle inside now} other{{n} vehicles inside now}}'**
+  String zoneInsideCount(int n);
+
+  /// No description provided for @zoneInsideNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Inside now'**
+  String get zoneInsideNow;
+
+  /// No description provided for @zoneInAndOut.
+  ///
+  /// In en, this message translates to:
+  /// **'In and out'**
+  String get zoneInAndOut;
+
+  /// No description provided for @zoneInsideFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Inside for {p0}'**
+  String zoneInsideFor(Object p0);
+
+  /// No description provided for @zoneOutsideFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Outside for {p0}'**
+  String zoneOutsideFor(Object p0);
+
+  /// No description provided for @zoneMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} min'**
+  String zoneMinutes(int n);
+
+  /// No description provided for @zoneHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} h'**
+  String zoneHours(int n);
+
+  /// No description provided for @zoneDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 day} other{{n} days}}'**
+  String zoneDays(int n);
+
+  /// No description provided for @zoneLastSeen.
+  ///
+  /// In en, this message translates to:
+  /// **'Last seen {p0}'**
+  String zoneLastSeen(Object p0);
+
+  /// No description provided for @zoneNoPosition.
+  ///
+  /// In en, this message translates to:
+  /// **'No position yet'**
+  String get zoneNoPosition;
+
+  /// No description provided for @zoneCameIn.
+  ///
+  /// In en, this message translates to:
+  /// **'{p0} came in'**
+  String zoneCameIn(Object p0);
+
+  /// No description provided for @zoneWentOut.
+  ///
+  /// In en, this message translates to:
+  /// **'{p0} went out'**
+  String zoneWentOut(Object p0);
+
+  /// No description provided for @zoneBranch.
+  ///
+  /// In en, this message translates to:
+  /// **'Branch'**
+  String get zoneBranch;
+
+  /// No description provided for @zoneNoVehicles.
+  ///
+  /// In en, this message translates to:
+  /// **'No vehicle here yet. Vehicles show after they send their next position.'**
+  String get zoneNoVehicles;
+
+  /// No description provided for @zoneNotWatched.
+  ///
+  /// In en, this message translates to:
+  /// **'This zone is turned off, so vehicles are not watched.'**
+  String get zoneNotWatched;
+
+  /// No description provided for @zoneNoActivity.
+  ///
+  /// In en, this message translates to:
+  /// **'No vehicle came in or went out in the last 7 days.'**
+  String get zoneNoActivity;
+
+  /// No description provided for @zoneNoActivityAlertsOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts are off for this zone, so coming in and going out is not recorded.'**
+  String get zoneNoActivityAlertsOff;
+
+  /// No description provided for @zoneOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get zoneOpen;
 }
 
 class _AppLocalizationsDelegate

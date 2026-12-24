@@ -52,33 +52,6 @@ String geofenceRingToGeoJson(List<({double lat, double lng})> ring) {
   });
 }
 
-bool _insideRing(
-    double lat, double lng, List<({double lat, double lng})> ring) {
-  var inside = false;
-  for (var i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    final yi = ring[i].lat, xi = ring[i].lng;
-    final yj = ring[j].lat, xj = ring[j].lng;
-    if ((yi > lat) != (yj > lat) &&
-        lng < (xj - xi) * (lat - yi) / ((yj - yi) + 1e-300) + xi) {
-      inside = !inside;
-    }
-  }
-  return inside;
-}
-
-/// Client-side inside check for every zone shape. Null when the zone's
-/// geometry is unusable (circle without radius, polygon < 3 points).
-bool? isInsideGeofence(double lat, double lng, GpsGeofenceItem g) {
-  if (g.isCircle) {
-    if (g.radiusMeters <= 0) return null;
-    return _haversineMeters(lat, lng, g.centerLat, g.centerLng) <=
-        g.radiusMeters;
-  }
-  final ring = parseGeofenceRing(g.geoJson);
-  if (ring.length < 3) return null;
-  return _insideRing(lat, lng, ring);
-}
-
 double _haversineMeters(double lat1, double lon1, double lat2, double lon2) {
   const r = 6371000;
   final dLat = _deg2rad(lat2 - lat1);

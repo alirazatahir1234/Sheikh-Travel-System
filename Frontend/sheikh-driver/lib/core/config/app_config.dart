@@ -250,6 +250,13 @@ class AppConfig {
     defaultValue: '',
   );
 
+  /// Geoapify key for the geofence editor's place search. Empty turns the
+  /// search off and the search screen says so.
+  static const String geoapifyApiKey = String.fromEnvironment(
+    'GEOAPIFY_KEY',
+    defaultValue: '',
+  );
+
   /// Public HTTPS URLs for store compliance (Settings → Legal).
   static const String privacyPolicyUrl = String.fromEnvironment(
     'PRIVACY_URL',
