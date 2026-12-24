@@ -78,7 +78,7 @@ public interface ICustomerPortalRepository
 
     Task InsertBookingSeatAsync(int bookingId, string seatLabel, CancellationToken cancellationToken = default);
 
-    Task<(int Status, int? VehicleId)?> GetBookingStatusVehicleAsync(
+    Task<(int Status, int? VehicleId, DateTime PickupTime)?> GetBookingStatusVehicleAsync(
         int tenantId, int bookingId, CancellationToken cancellationToken = default);
 
     /// <summary>

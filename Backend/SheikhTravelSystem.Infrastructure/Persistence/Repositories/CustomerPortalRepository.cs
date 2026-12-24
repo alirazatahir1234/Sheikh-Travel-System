@@ -499,17 +499,17 @@ public sealed class CustomerPortalRepository(IDbConnectionFactory dbFactory) : I
                 cancellationToken: cancellationToken));
     }
 
-    public async Task<(int Status, int? VehicleId)?> GetBookingStatusVehicleAsync(
+    public async Task<(int Status, int? VehicleId, DateTime PickupTime)?> GetBookingStatusVehicleAsync(
         int tenantId, int bookingId, CancellationToken cancellationToken = default)
     {
         using var connection = dbFactory.CreateConnection();
         // Dapper maps a nullable tuple to null even when the row exists, so the Id says whether there is one.
-        var head = await connection.QuerySingleOrDefaultAsync<(int Id, int Status, int? VehicleId)>(
+        var head = await connection.QuerySingleOrDefaultAsync<(int Id, int Status, int? VehicleId, DateTime PickupTime)>(
             new CommandDefinition(
-                "SELECT Id, Status, VehicleId FROM Bookings WHERE Id = @Id AND IsDeleted = 0 AND TenantId = @TenantId",
+                "SELECT Id, Status, VehicleId, PickupTime FROM Bookings WHERE Id = @Id AND IsDeleted = 0 AND TenantId = @TenantId",
                 new { Id = bookingId, TenantId = tenantId },
                 cancellationToken: cancellationToken));
-        return head.Id == 0 ? null : (head.Status, head.VehicleId);
+        return head.Id == 0 ? null : (head.Status, head.VehicleId, head.PickupTime);
     }
 
     /// <summary>

@@ -131,14 +131,15 @@ public sealed class PortalBookingLookupLiveSqlTests : IAsyncLifetime
     }
 
     [TravelLiveSqlFact]
-    public async Task Status_and_vehicle_come_back_for_the_companys_own_booking_only()
+    public async Task Status_vehicle_and_pickup_come_back_for_the_companys_own_booking_only()
     {
-        await BookingAsync(5, MyTenant, BookingStatus.Confirmed, vehicleId: 10);
-        await BookingAsync(6, MyTenant, BookingStatus.Pending, vehicleId: null);
-        await BookingAsync(8, OtherTenant, BookingStatus.Started, vehicleId: 20);
+        var pickup = new DateTime(2026, 12, 30, 9, 30, 0);
+        await BookingAsync(5, MyTenant, BookingStatus.Confirmed, vehicleId: 10, pickup);
+        await BookingAsync(6, MyTenant, BookingStatus.Pending, vehicleId: null, pickup);
+        await BookingAsync(8, OtherTenant, BookingStatus.Started, vehicleId: 20, pickup);
 
-        (await _repository.GetBookingStatusVehicleAsync(MyTenant, 5)).Should().Be(((int)BookingStatus.Confirmed, (int?)10));
-        (await _repository.GetBookingStatusVehicleAsync(MyTenant, 6)).Should().Be(((int)BookingStatus.Pending, (int?)null));
+        (await _repository.GetBookingStatusVehicleAsync(MyTenant, 5)).Should().Be(((int)BookingStatus.Confirmed, (int?)10, pickup));
+        (await _repository.GetBookingStatusVehicleAsync(MyTenant, 6)).Should().Be(((int)BookingStatus.Pending, (int?)null, pickup));
         (await _repository.GetBookingStatusVehicleAsync(MyTenant, 8)).Should().BeNull("it is another company's booking");
         (await _repository.GetBookingStatusVehicleAsync(MyTenant, 999)).Should().BeNull();
     }
