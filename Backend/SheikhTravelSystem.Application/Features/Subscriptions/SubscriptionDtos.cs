@@ -278,7 +278,22 @@ public sealed record EntitlementsPageDto(
     IReadOnlyList<EntitlementModuleDto> Modules,
     IReadOnlyList<UsageLimitDto> Limits,
     IReadOnlyList<OverrideDto> Overrides,
-    string RowVersion);
+    string RowVersion)
+{
+    /// <summary>Modules the company pays for next to its plan.</summary>
+    public IReadOnlyList<PaidModuleDto> PaidModules { get; init; } = [];
+
+    /// <summary>Modules the company could add for a price on its present plan.</summary>
+    public IReadOnlyList<PaidModuleOfferDto> PaidModuleOffers { get; init; } = [];
+}
+
+/// <summary>A paid module on a subscription. <paramref name="PeriodAmount"/> is per billing cycle.</summary>
+public sealed record PaidModuleDto(
+    string ModuleCode, string Name, decimal PeriodAmount, BillingCycle BillingCycle, string CurrencyCode,
+    DateOnly StartsOn, DateOnly? EndsOn);
+
+public sealed record PaidModuleOfferDto(
+    string ModuleCode, string Name, decimal PeriodAmount, BillingCycle BillingCycle, string CurrencyCode, bool PriceIsPlaceholder);
 
 // ── S6 · Device licences ────────────────────────────────────────────────────────────────────
 
@@ -377,6 +392,11 @@ public sealed record ConsequencePreviewDto(string Title, IReadOnlyList<PreviewLi
 
 public sealed record PlanLimitDto(string Key, string Label, int? Value, bool IsHard, string? Note);
 
+/// <summary>Price of a module sold next to a plan, per company, in the plan version's currency.</summary>
+/// <param name="PriceYearly">Exact price of a whole year; null = monthly × 12 less the plan's yearly discount.</param>
+/// <param name="PriceIsPlaceholder">A dummy price: shown as such to staff until someone sets the real one.</param>
+public sealed record AddOnPriceDto(string ModuleCode, decimal PriceMonthly, decimal? PriceYearly = null, bool PriceIsPlaceholder = false);
+
 public sealed record PlanVersionDto(
     int Id,
     string PlanCode,
@@ -418,6 +438,12 @@ public sealed record PlanVersionDto(
 {
     /// <summary>Exact yearly price per unit (per company for a flat plan); null = monthly × 12 less the yearly discount.</summary>
     public decimal? PriceYearly { get; init; }
+
+    /// <summary>Prices of the add-on modules. A module in <see cref="AddOnModules"/> without a price here is not sold on its own.</summary>
+    public IReadOnlyList<AddOnPriceDto> AddOnPrices { get; init; } = [];
+
+    /// <summary>The plan's price is a dummy one, not agreed yet.</summary>
+    public bool PriceIsPlaceholder { get; init; }
 
     /// <summary>What one year costs per unit on this version, whichever way it is priced.</summary>
     public decimal YearlyUnitPrice => PriceYearly is > 0m

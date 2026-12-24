@@ -84,6 +84,9 @@ public sealed class AddSubscriptionOverrideCommandHandler(ISubscriptionRepositor
             var inPlan = data!.PlanModules.Any(m => !m.IsAddOn && string.Equals(m.ModuleCode, key, StringComparison.OrdinalIgnoreCase));
             if (request.Kind == OverrideRecord.KindAddModule && inPlan)
                 throw new SubscriptionRuleException($"{SubscriptionLabels.Module(key)} is already part of the plan.");
+            if (request.Kind == OverrideRecord.KindAddModule
+                && data.State.AddOns.Any(a => string.Equals(a.ModuleCode, key, StringComparison.OrdinalIgnoreCase)))
+                throw new SubscriptionRuleException($"{SubscriptionLabels.Module(key)} is already a paid module of this company.");
             if (request.Kind == OverrideRecord.KindRemoveModule && !inPlan)
                 throw new SubscriptionRuleException($"{SubscriptionLabels.Module(key)} is not part of the plan, so there is nothing to remove.");
         }

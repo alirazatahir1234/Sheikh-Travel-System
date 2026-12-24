@@ -28,6 +28,14 @@ describe('isNavGroupNotInPlan', () => {
     expect(isNavGroupNotInPlan({ items: [] }, nothing)).toBeFalse();
   });
 
+  it('marks GPS and fleet groups of a company that bought only TravelNexus', () => {
+    const travelOnly = companyHas('DASHBOARD', 'TRAVEL_AGENCY');
+
+    expect(isNavGroupNotInPlan({ items: [item('GPS')] }, travelOnly)).toBeTrue();
+    expect(isNavGroupNotInPlan({ items: [item('FLEET'), item('GPS')] }, travelOnly)).toBeTrue();
+    expect(isNavGroupNotInPlan({ items: [item('TRAVEL_AGENCY')] }, travelOnly)).toBeFalse();
+  });
+
   it('does not mark a mixed group: some of its links still open', () => {
     expect(isNavGroupNotInPlan({ items: [item('TRAVEL_AGENCY'), item('bookings')] }, companyHas())).toBeFalse();
   });

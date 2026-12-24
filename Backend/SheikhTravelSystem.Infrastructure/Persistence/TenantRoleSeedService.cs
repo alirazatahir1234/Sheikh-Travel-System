@@ -33,4 +33,12 @@ public class TenantRoleSeedService(IDbConnectionFactory dbFactory) : ITenantRole
         using var connection = dbFactory.CreateConnection();
         await TenantRolePermissionSeeder.GrantModulePermissionsForTenantAsync(connection, tenantId, moduleCodes, cancellationToken);
     }
+
+    public async Task<int> RevokePermissionsAsync(int tenantId, IReadOnlyCollection<string> permissionCodes, CancellationToken cancellationToken = default)
+    {
+        if (permissionCodes.Count == 0) return 0;
+
+        using var connection = dbFactory.CreateConnection();
+        return await TenantRolePermissionSeeder.RevokePermissionsForTenantAsync(connection, tenantId, permissionCodes, cancellationToken);
+    }
 }

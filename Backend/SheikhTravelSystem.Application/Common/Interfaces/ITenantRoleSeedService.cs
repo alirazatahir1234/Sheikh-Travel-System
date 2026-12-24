@@ -12,4 +12,10 @@ public interface ITenantRoleSeedService
     /// administrator roles. Idempotent; modules without a grant are ignored.
     /// </summary>
     Task GrantModulePermissionsAsync(int tenantId, IReadOnlyCollection<string> moduleCodes, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Takes the given permission codes away from every role of the tenant (never the platform tenant).
+    /// Returns how many role grants were removed.
+    /// </summary>
+    Task<int> RevokePermissionsAsync(int tenantId, IReadOnlyCollection<string> permissionCodes, CancellationToken cancellationToken = default);
 }

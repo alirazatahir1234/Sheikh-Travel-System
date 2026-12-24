@@ -8,6 +8,7 @@ using SheikhTravelSystem.Application.Features.FuelLogs.Queries;
 namespace SheikhTravelSystem.API.Controllers;
 
 [Authorize]
+[RequireProduct(TenantModuleCatalog.FleetModuleCode)]
 [RequirePermission(FinancePermissions.FuelView)]
 /// <summary>
 /// Manages fuel log operations.

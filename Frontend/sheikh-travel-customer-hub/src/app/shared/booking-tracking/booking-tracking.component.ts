@@ -129,7 +129,7 @@ export class BookingTrackingComponent implements OnInit {
   private applyTracking(t: PortalBookingTrackingDto): void {
     this.tracking.set(t);
     if (t.trackingAvailable && t.vehicleId) {
-      void this.realtime.connectAndSubscribeBooking(this.bookingId, t.vehicleId);
+      void this.realtime.connectAndSubscribeBooking(this.bookingId);
       this.realtime.locationUpdates$
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe((u) => {

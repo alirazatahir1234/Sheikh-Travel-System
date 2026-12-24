@@ -6,6 +6,12 @@ public static class PortalUserContext
 {
     public const string PortalRole = "PortalCustomer";
 
+    /// <summary>
+    /// True for a customer portal token. It carries the company's tenant_id like a staff token does, so a
+    /// company check alone does not keep a customer out of staff data.
+    /// </summary>
+    public static bool IsPortalCustomer(ClaimsPrincipal? user) => user?.IsInRole(PortalRole) == true;
+
     public static string? GetPhone(ClaimsPrincipal? user)
     {
         if (user?.Identity?.IsAuthenticated != true)

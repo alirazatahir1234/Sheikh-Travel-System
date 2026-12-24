@@ -17,9 +17,12 @@ using Moq;
 using SheikhTravelSystem.API.Controllers;
 using SheikhTravelSystem.API.Middleware;
 using SheikhTravelSystem.Application.Common;
+using SheikhTravelSystem.Application.Common.Interfaces;
 using SheikhTravelSystem.Application.Features.FuelManagement.Commands;
 using SheikhTravelSystem.Application.Features.FuelManagement.DTOs;
 using SheikhTravelSystem.Application.Features.FuelManagement.Queries;
+using SheikhTravelSystem.Application.Features.Subscriptions;
+using SheikhTravelSystem.Application.Features.Subscriptions.Rules;
 using SheikhTravelSystem.Infrastructure.Authentication;
 
 namespace SheikhTravelSystem.Tests.FuelManagement;
@@ -79,6 +82,16 @@ public class FuelEndpointAccessTests
         (await api.SendAsync(method, path, signedIn: false)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
+    [Fact]
+    public async Task Answers_402_when_the_company_did_not_buy_fleet()
+    {
+        var sender = new Mock<ISender>(MockBehavior.Strict);
+        await using var api = await FuelApiHost.StartAsync(sender.Object, TenantModuleCatalog.CargoClearanceModuleCode);
+
+        (await api.SendAsync("GET", "/api/fuel/dashboard", "Fuel.View")).StatusCode.Should().Be(HttpStatusCode.PaymentRequired);
+        sender.VerifyNoOtherCalls();
+    }
+
     private static ISender AnsweringSender()
     {
         var config = new FuelConfigDto(1, 1, 5m, 300, 5m, false, 2m, 90, 3, DateTime.UtcNow, null);
@@ -114,7 +127,8 @@ public class FuelEndpointAccessTests
 
 /// <summary>
 /// A small API on a free local port with the real controllers, policies and exception middleware. The caller
-/// chooses what answers MediatR requests; sign-in is a test header that carries the permission claims.
+/// chooses what answers MediatR requests; sign-in is a test header that carries the permission claims, and the
+/// company of the caller has bought <c>licensedModule</c>.
 /// </summary>
 internal sealed class FuelApiHost : IAsyncDisposable
 {
@@ -129,7 +143,7 @@ internal sealed class FuelApiHost : IAsyncDisposable
         _client = new HttpClient(new SocketsHttpHandler { UseProxy = false }) { BaseAddress = new Uri(app.Urls.Single()) };
     }
 
-    public static async Task<FuelApiHost> StartAsync(ISender sender)
+    public static async Task<FuelApiHost> StartAsync(ISender sender, string licensedModule = TenantModuleCatalog.FleetModuleCode)
     {
         // Empty builder: reads no appsettings file, so no real connection string can be picked up.
         var builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions());
@@ -144,6 +158,17 @@ internal sealed class FuelApiHost : IAsyncDisposable
         builder.Services.AddAuthorization(PermissionPolicyRegistration.AddPermissionPolicies);
         builder.Services.AddSingleton<IAuthorizationHandler, PermissionAuthorizationHandler>();
         builder.Services.AddSingleton(sender);
+
+        // RequireProduct on the controller asks for the caller's company and what it has bought.
+        var modules = TenantModuleCatalog.WithProductRules([licensedModule]);
+        var tenant = new Mock<ITenantContext>();
+        tenant.SetupGet(t => t.TenantId).Returns(1);
+        var entitlements = new Mock<IEntitlementService>();
+        entitlements.Setup(e => e.GetAsync(1, It.IsAny<CancellationToken>())).ReturnsAsync(new Entitlements(
+            1, SubscriptionStatus.Active, AccessLevel.Full, modules, modules, new Dictionary<string, LimitUsage>(),
+            null, null, true, "Test plan", 1, "v"));
+        builder.Services.AddSingleton(tenant.Object);
+        builder.Services.AddSingleton(entitlements.Object);
 
         var app = builder.Build();
         app.UseMiddleware<GlobalExceptionMiddleware>();

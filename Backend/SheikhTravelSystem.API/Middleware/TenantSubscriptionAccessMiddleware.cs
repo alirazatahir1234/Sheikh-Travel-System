@@ -84,7 +84,8 @@ public sealed class TenantSubscriptionAccessMiddleware(RequestDelegate next)
             ? (SubscriptionBlockCodes.Suspended, "This company's account is closed", "Contact SheikhGo billing.")
             : isBillingUser
                 ? (SubscriptionBlockCodes.BillingScopeOnly, "Your company's account is paused",
-                    "Only billing is available until the account is restored. Your vehicles are still being tracked.")
+                    "Only billing is available until the account is restored."
+                    + (entitlement.IsLicensed(TenantModuleCatalog.GpsModuleCode) ? " Your vehicles are still being tracked." : string.Empty))
                 : (SubscriptionBlockCodes.Suspended, "Your company's account is paused",
                     "Ask your administrator to contact SheikhGo billing.");
         await SubscriptionProblem.WriteAsync(context, code, title, entitlement.Status, entitlement.SuspendsOn, detail);

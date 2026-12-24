@@ -11,6 +11,7 @@ using SheikhTravelSystem.Application.Features.Vehicles.Queries.GetVehicleSummary
 namespace SheikhTravelSystem.API.Controllers;
 
 [Authorize]
+[RequireProduct(TenantModuleCatalog.FleetModuleCode)]
 [RequirePermission(FleetPermissions.VehicleView)]
 /// <summary>
 /// Manages vehicle operations.

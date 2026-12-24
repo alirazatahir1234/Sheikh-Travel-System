@@ -64,6 +64,7 @@ public static class PermissionRegistrySeed
             .Concat(SmartOpsPermissions.All)
             .Concat(RentalPermissions.All)
             .Concat(TravelPermissions.All)
+            .Concat(CargoClearancePermissions.All)
             .Concat(WebsitePermissions.All)
             .Concat(WhatsAppPermissions.All)
             .Concat(GuardianPermissions.AllPolicies)
@@ -138,6 +139,8 @@ public static class PermissionRegistrySeed
             return ("Fleet", "RENTAL", null);
         if (code.StartsWith("Travel.", StringComparison.OrdinalIgnoreCase))
             return ("Travel Agency", TenantModuleCatalog.TravelAgencyModuleCode, null);
+        if (code.StartsWith("Cargo.", StringComparison.OrdinalIgnoreCase))
+            return ("Cargo & Customs", TenantModuleCatalog.CargoClearanceModuleCode, null);
         if (code.StartsWith("Payment.", StringComparison.OrdinalIgnoreCase)
             || code.StartsWith("Invoice.", StringComparison.OrdinalIgnoreCase)
             || code.StartsWith("Settlement.", StringComparison.OrdinalIgnoreCase))

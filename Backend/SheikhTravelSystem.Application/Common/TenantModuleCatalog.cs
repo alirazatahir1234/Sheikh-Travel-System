@@ -43,13 +43,41 @@ public static class TenantModuleCatalog
     /// </summary>
     public const string RoadSpeedAlertsModuleCode = "ROAD_SPEED_ALERTS";
 
-    /// <summary>Core platform module — always-on; not an opt-in subscription toggle.</summary>
+    /// <summary>GPS &amp; Fleet tracking. A product a company buys, like TravelNexus and Cargo; needs <see cref="FleetModuleCode"/>.</summary>
     public const string GpsModuleCode = "GPS";
 
+    /// <summary>Vehicles, drivers, fuel and maintenance. Comes with GPS and with Rental.</summary>
+    public const string FleetModuleCode = "FLEET";
+
+    public const string DashboardModuleCode = "DASHBOARD";
+
+    public const string AccessModuleCode = "ACCESS";
+
     /// <summary>
-    /// Always-on core modules. Forced on every <c>SetTenantModules</c> and shown as non-toggleable in admin UI.
+    /// The foundation every company has whatever it buys: home, users and roles, branches, settings,
+    /// notifications and billing. Always on and shown as non-toggleable in the admin UI.
+    /// No product is in here: GPS, TravelNexus and Cargo are sold separately.
     /// </summary>
-    public static IReadOnlyList<string> CoreModuleCodes { get; } = [GpsModuleCode];
+    public static IReadOnlyList<string> CoreModuleCodes { get; } = [DashboardModuleCode, AccessModuleCode];
+
+    /// <summary>
+    /// What a company's licensed modules come to once the products' own needs are applied: the foundation
+    /// is always there, GPS and Rental bring Fleet, and Fleet Alerts mean nothing without GPS.
+    /// </summary>
+    public static HashSet<string> WithProductRules(IEnumerable<string> moduleCodes)
+    {
+        var modules = new HashSet<string>(moduleCodes, StringComparer.OrdinalIgnoreCase);
+        modules.UnionWith(CoreModuleCodes);
+        if (modules.Contains(GpsModuleCode) || modules.Contains(RentalModuleCode))
+            modules.Add(FleetModuleCode);
+        if (!modules.Contains(GpsModuleCode))
+            modules.RemoveWhere(IsAlertModule);
+        return modules;
+    }
+
+    private static bool IsAlertModule(string code)
+        => string.Equals(code, AlertsModuleCode, StringComparison.OrdinalIgnoreCase)
+           || code.StartsWith("ALERT_", StringComparison.OrdinalIgnoreCase);
 
     public static bool IsCore(string? moduleCode)
         => !string.IsNullOrWhiteSpace(moduleCode)
@@ -104,7 +132,7 @@ public static class TenantModuleCatalog
     /// Does <b>not</b> include <see cref="AiAssistantModuleCode"/>, <see cref="BookingsModuleCode"/>,
     /// <see cref="TripsModuleCode"/>, GPS feature add-ons (geofencing / speed-alerts / route-playback),
     /// or premium alert modules (ALERT_GPS_LOST, ALERT_LOW_FUEL).
-    /// Includes <see cref="GpsModuleCode"/> (core), <see cref="TravelRoutesModuleCode"/>, and basic
+    /// Includes <see cref="GpsModuleCode"/>, <see cref="TravelRoutesModuleCode"/>, and basic
     /// fleet alert types (online/offline, ignition, battery, power cut, SOS).
     /// </summary>
     public static IReadOnlyList<string> DefaultModuleCodes { get; } =

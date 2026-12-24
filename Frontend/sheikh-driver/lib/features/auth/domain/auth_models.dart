@@ -583,6 +583,23 @@ class CompanyContext {
   String? get theme => currentUser?.theme;
   String? get language => currentUser?.language;
 
+  bool _hasModuleKey(String key) =>
+      enabledModuleKeys.any((k) => k.toLowerCase() == key);
+
+  /// What the company bought besides GPS & Fleet, as the products are called.
+  List<String> get productNames => [
+        if (_hasModuleKey('travel-agency')) 'TravelNexus',
+        if (_hasModuleKey('cargo-clearance')) 'Cargo & Customs',
+      ];
+
+  /// The company bought TravelNexus or Cargo and no GPS & Fleet, which is all
+  /// this app works with. False while its modules are not known.
+  bool get isWithoutFleet =>
+      productNames.isNotEmpty &&
+      !_hasModuleKey('gps-tracking') &&
+      !_hasModuleKey('vehicles') &&
+      !_hasModuleKey('drivers');
+
   /// Display label for the resolved workspace (Stage 10).
   String? get effectiveWorkspace =>
       workspace?.displayName ??

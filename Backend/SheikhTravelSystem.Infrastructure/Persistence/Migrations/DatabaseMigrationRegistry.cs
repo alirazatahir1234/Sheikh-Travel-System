@@ -245,6 +245,10 @@ public static class DatabaseMigrationRegistry
             M("TenantSoftDeleteMigration", TenantSoftDeleteMigration.ApplyAsync),
             M("TenantPurgeMigration", TenantPurgeMigration.ApplyAsync),
             M("GeofencePhase2Migration", GeofencePhase2Migration.ApplyAsync),
+            // Cargo leaves the plans; opt-in module permissions only where the module is assigned.
+            M("ModuleAssignmentPermissionCleanupMigration", ModuleAssignmentPermissionCleanupMigration.ApplyAsync),
+            // Pins GPS to every existing company, then GPS stops being forced on everyone (modules sold separately).
+            M("ModuleSeparationMigration", ModuleSeparationMigration.ApplyAsync),
             M("FuelPermissionGrantsMigration", FuelPermissionGrantsMigration.ApplyAsync),
             // After every schema migration: closes assignments left open twice / on deleted vehicles (fleet-v2 QA).
             M("FleetAssignmentRepairMigration", FleetAssignmentRepairMigration.ApplyAsync),

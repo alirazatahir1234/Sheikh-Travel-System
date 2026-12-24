@@ -152,4 +152,93 @@ public class MenuBuilderQueriesTests
         syncIndex.Should().BeGreaterThanOrEqualTo(0);
         repairIndex.Should().BeGreaterThan(syncIndex);
     }
+
+    // ── Products sold without GPS ───────────────────────────────────────────────────────────
+
+    private static readonly List<MenuBuilderQueries.ModuleRow> ProductModules =
+    [
+        new(1, "Dashboard", "dashboard", "dashboard", 1, false, null, null, true),
+        new(2, "Fleet", "fleet", "local_shipping", 10, true, null, null, true),
+        new(3, "Fleet Tracking", "gps_tracking", "my_location", 20, true, null, null, true),
+        new(4, "TravelNexus", "travel-nexus", "flight_takeoff", 30, true, null, null, true),
+        new(5, "Cargo", "cargo-clearance", "inventory_2", 40, true, null, null, true),
+        new(6, "Access Control", "access_control", "admin_panel_settings", 50, true, null, null, true)
+    ];
+
+    private static readonly List<MenuBuilderQueries.MenuRow> ProductMenus =
+    [
+        Row(1, 1, "Dashboard", "/dashboard", "Platform.Dashboard.View", "DASHBOARD"),
+        Row(2, 2, "Vehicles", "/vehicles", "Vehicle.View", "FLEET"),
+        Row(3, 3, "Live Map", "/gps-tracking/live", "GPS.View", "GPS"),
+        Row(4, 4, "Invoices & Payments", "/travel/finance", "Travel.Finance.View", "TRAVEL_AGENCY"),
+        Row(5, 5, "Shipments", "/cargo-clearance/shipments", "Cargo.View", "CARGO_CLEARANCE"),
+        Row(6, 6, "Users", "/users", "Platform.Users.View", "ACCESS"),
+        Row(7, 6, "Allowance Rules", "/driver-allowance-rules", "Platform.Roles.Manage", "ACCESS")
+    ];
+
+    private static MenuBuilderQueries.MenuRow Row(int id, int moduleId, string name, string route, string permission, string moduleKey)
+        => new(id, moduleId, null, name, route, "circle", permission, id, true, null, null, null, true, null, moduleKey, false);
+
+    /// <summary>The menu as GetUserMenuQuery builds it for an operational user: workspace focus, then the role's domain.</summary>
+    private static List<string> RoutesFor(string role, string[] permissions, string[] enabled, string[] workspaceKeys)
+    {
+        var menu = MenuBuilderQueries.BuildUserMenu(ProductModules, ProductMenus,
+            permissions.ToHashSet(StringComparer.OrdinalIgnoreCase), enabled, new Dictionary<string, bool>(), workspaceKeys);
+        return MenuBuilderQueries.FilterByPrimaryRole(menu, role).SelectMany(m => m.Items).Select(i => i.Route).ToList();
+    }
+
+    [Theory]
+    [InlineData("ACCOUNTANT")]
+    [InlineData("DISPATCHER")]
+    [InlineData("FLEET_MANAGER")]
+    [InlineData("TENANT_ADMIN")]
+    public void A_travel_company_sees_TravelNexus_and_no_fleet_whatever_the_role_is_called(string role)
+    {
+        var routes = RoutesFor(role, ["Travel.Finance.View", "GPS.View", "Vehicle.View", "Cargo.View"],
+            ["dashboard", "users", "travel-agency"], ["finance", "analytics", "dashboard"]);
+
+        routes.Should().Equal("/travel/finance");
+    }
+
+    [Fact]
+    public void A_cargo_company_sees_Cargo_only()
+        => RoutesFor("DISPATCHER", ["Cargo.View", "Travel.Finance.View", "GPS.View"],
+                ["dashboard", "users", "cargo-clearance"], ["operations", "fleet", "dashboard", "customers"])
+            .Should().Equal("/cargo-clearance/shipments");
+
+    [Fact]
+    public void A_GPS_company_sees_neither_TravelNexus_nor_Cargo()
+        => RoutesFor("TENANT_ADMIN", ["Cargo.View", "Travel.Finance.View", "GPS.View", "Vehicle.View"],
+                ["dashboard", "users", "vehicles", "drivers", "gps-tracking"], [])
+            .Should().BeEquivalentTo("/vehicles", "/gps-tracking/live");
+
+    [Theory]
+    [InlineData("travel-agency", false)]
+    [InlineData("cargo-clearance", false)]
+    [InlineData("vehicles", true)]
+    public void Driver_allowance_rules_are_offered_only_with_fleet(string enabledKey, bool offered)
+    {
+        var routes = RoutesFor("TENANT_ADMIN", ["Platform.Users.View", "Platform.Roles.Manage"],
+            ["dashboard", "users", "driver-allowance-rules", enabledKey], []);
+
+        routes.Should().Contain("/users");
+        routes.Contains("/driver-allowance-rules").Should().Be(offered);
+    }
+
+    [Fact]
+    public void TravelNexus_still_needs_its_permission()
+        => RoutesFor("ACCOUNTANT", ["Payment.View"], ["dashboard", "users", "travel-agency"], ["finance"])
+            .Should().BeEmpty();
+
+    [Theory]
+    [InlineData("travel-agency", "/dashboard")]
+    [InlineData("cargo-clearance", "/dashboard")]
+    [InlineData("gps-tracking", "/payments")]
+    [InlineData("vehicles", "/payments")]
+    public void Only_a_company_with_fleet_starts_on_the_workspace_home(string enabledKey, string expected)
+    {
+        var finance = new ResolvedWorkspaceDto("finance", "Finance", "/payments", null, null, "role", ["finance"]);
+
+        WorkspaceBuilderQueries.WithCompanyHome(finance, ["dashboard", "users", enabledKey]).HomeRoute.Should().Be(expected);
+    }
 }

@@ -4,6 +4,7 @@ import { ShellComponent } from './layout/shell/shell.component';
 import { authGuard } from './core/guards/auth.guard';
 import { driverOnlyGuard, driverWorkspaceGuard } from './core/guards/driver-workspace.guard';
 import { permissionGuard } from './core/guards/permission.guard';
+import { productHomeGuard } from './core/guards/product-home.guard';
 import { mcpConsoleGuard } from './core/guards/mcp-console.guard';
 import { guestCanMatch } from './core/guards/guest.guard';
 import { subscriptionAccessGuard } from './core/subscription/subscription-access.guard';
@@ -312,13 +313,16 @@ const routes: Routes = [
     canActivate: [authGuard],
     // subscriptionAccessGuard: a company with billing-only access reaches only the billing pages.
     canActivateChild: [driverWorkspaceGuard, subscriptionAccessGuard],
+    // data.subscriptionModule: GPS and FLEET are sold as a product; without it the locked-module page opens
+    // (the API refuses these modules too, see [RequireProduct]).
     children: [
       // Signed-in `/` → dashboard (marketing shell is skipped via guestCanMatch)
       { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
       { path: 'my-trips', loadChildren: () => import('./modules/driver-workspace/driver-workspace.module').then(m => m.DriverWorkspaceModule) },
       {
         path: 'dashboard',
-        canActivate: [permissionGuard],
+        // A company without GPS & Fleet has its home in TravelNexus or Cargo.
+        canActivate: [productHomeGuard, permissionGuard],
         data: { permissions: ['Platform.Dashboard.View'] },
         loadChildren: () => import('./modules/dashboard/dashboard.module').then(m => m.DashboardModule)
       },
@@ -326,25 +330,25 @@ const routes: Routes = [
         // Before 'fleet', so the fleet screens' Assignments wins over the rest of fleet management.
         path: 'fleet/assignments',
         canActivate: [permissionGuard],
-        data: { permissions: ['Vehicle.View'] },
+        data: { permissions: ['Vehicle.View'], subscriptionModule: 'FLEET' },
         loadChildren: () => import('./features/fleet-v2/fleet.routes').then(m => m.ASSIGNMENT_ROUTES)
       },
       {
         path: 'fleet',
         canActivate: [permissionGuard],
-        data: { permissions: ['Vehicle.View'] },
+        data: { permissions: ['Vehicle.View'], subscriptionModule: 'FLEET' },
         loadChildren: () => import('./modules/fleet-management/fleet-management.module').then(m => m.FleetManagementModule)
       },
       {
         path: 'vehicles',
         canActivate: [permissionGuard],
-        data: { permissions: ['Vehicle.View'] },
+        data: { permissions: ['Vehicle.View'], subscriptionModule: 'FLEET' },
         loadChildren: () => import('./features/fleet-v2/fleet.routes').then(m => m.VEHICLE_ROUTES)
       },
       {
         path: 'drivers',
         canActivate: [permissionGuard],
-        data: { permissions: ['Driver.View'] },
+        data: { permissions: ['Driver.View'], subscriptionModule: 'FLEET' },
         loadChildren: () => import('./features/fleet-v2/fleet.routes').then(m => m.DRIVER_ROUTES)
       },
       {
@@ -410,7 +414,7 @@ const routes: Routes = [
       {
         path: 'driver-wallets',
         canActivate: [permissionGuard],
-        data: { permissions: ['DriverWallet.View'] },
+        data: { permissions: ['DriverWallet.View'], subscriptionModule: 'FLEET' },
         loadChildren: () => import('./modules/driver-wallets/driver-wallets.module').then(m => m.DriverWalletsModule)
       },
       {
@@ -428,13 +432,13 @@ const routes: Routes = [
         path: 'gps-tracking',
         canActivate: [permissionGuard],
         // GPS.View for live map/devices; Gps.AlertView for Alerts menu (/gps-tracking/alerts)
-        data: { permissions: ['GPS.View', 'Gps.AlertView'] },
+        data: { permissions: ['GPS.View', 'Gps.AlertView'], subscriptionModule: 'GPS' },
         loadChildren: () => import('./modules/gps-tracking/gps-tracking.module').then(m => m.GpsTrackingModule)
       },
       {
         path: 'guardian-ai',
         canActivate: [permissionGuard],
-        data: { permissions: ['Guardian.View'] },
+        data: { permissions: ['Guardian.View'], subscriptionModule: 'GPS' },
         loadComponent: () => import('./features/guardian-ai/guardian-ai-dashboard.component').then(m => m.GuardianAiDashboardComponent),
         title: 'SheikhGo Guardian AI'
       },
@@ -442,7 +446,7 @@ const routes: Routes = [
       {
         path: 'driver-allowance-rules',
         canActivate: [permissionGuard],
-        data: { permissions: ['Driver.Manage'] },
+        data: { permissions: ['Driver.Manage'], subscriptionModule: 'FLEET' },
         loadChildren: () => import('./modules/driver-allowance-rules/driver-allowance-rules.module').then(m => m.DriverAllowanceRulesModule)
       },
       {
@@ -498,20 +502,20 @@ const routes: Routes = [
       {
         path: 'fuel-logs',
         canActivate: [permissionGuard],
-        data: { permissions: ['Fuel.View'] },
+        data: { permissions: ['Fuel.View'], subscriptionModule: 'FLEET' },
         loadChildren: () => import('./modules/fuel-logs/fuel-logs.module').then(m => m.FuelLogsModule)
       },
       {
         path: 'fuel-management',
         canActivate: [permissionGuard],
-        data: { permissions: ['Fuel.View'] },
+        data: { permissions: ['Fuel.View'], subscriptionModule: 'FLEET' },
         loadChildren: () => import('./modules/fuel-management/fuel-management.module').then(m => m.FuelManagementModule)
       },
       { path: 'maintenance', redirectTo: 'fleet/maintenance', pathMatch: 'full' },
       {
         path: 'maintenance/service-records',
         canActivate: [permissionGuard],
-        data: { permissions: ['Maintenance.View'] },
+        data: { permissions: ['Maintenance.View'], subscriptionModule: 'FLEET' },
         loadChildren: () => import('./modules/maintenance/maintenance.module').then(m => m.MaintenanceModule)
       },
       {

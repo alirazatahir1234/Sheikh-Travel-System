@@ -15,13 +15,13 @@ public class GpsAddOnFeatureCatalogTests
     }
 
     [Fact]
-    public void Gps_IsCoreAlwaysOn_NotToggleable()
+    public void Gps_IsAProductLikeAnyOther_NotForcedOnACompany()
     {
-        TenantModuleCatalog.IsCore("GPS").Should().BeTrue();
-        TenantModuleCatalog.CoreModuleCodes.Should().Contain("GPS");
+        TenantModuleCatalog.IsCore("GPS").Should().BeFalse();
+        TenantModuleCatalog.CoreModuleCodes.Should().BeEquivalentTo("DASHBOARD", "ACCESS");
         ModuleRegistrySeed.IsEnableable("GPS").Should().BeTrue();
         var gps = ModuleRegistrySeed.All.Should().ContainSingle(e => e.Code == "GPS").Subject;
-        ModuleRegistrySeed.IsToggleable(gps).Should().BeFalse();
+        ModuleRegistrySeed.IsToggleable(gps).Should().BeTrue();
     }
 
     [Fact]

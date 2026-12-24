@@ -62,6 +62,12 @@ public sealed class SavePlanVersionCommandValidator : AbstractValidator<SavePlan
             RuleForEach(x => x.Draft!.AddOnModules)
                 .Must(code => SubscriptionLabels.AssignableModules.Contains(code, StringComparer.OrdinalIgnoreCase))
                 .WithMessage("'{PropertyValue}' is not a module a company can have.");
+            RuleForEach(x => x.Draft!.AddOnPrices)
+                .Must((command, price) => command.Draft!.AddOnModules.Contains(price.ModuleCode, StringComparer.OrdinalIgnoreCase))
+                .WithMessage("A price can only be set for an add-on module of this plan.")
+                .Must((_, price) => price.PriceMonthly is >= 0 and < 1_000_000_000m && price.PriceYearly is null or >= 0 and < 1_000_000_000m)
+                .WithMessage("An add-on price is zero or more.")
+                .When(x => x.Draft!.AddOnPrices is not null);
             RuleForEach(x => x.Draft!.Limits)
                 .Must(l => l.Value is null or >= 0).WithMessage("A limit is zero or more, or empty for unlimited.");
         });
@@ -76,15 +82,13 @@ public sealed class SavePlanVersionCommandHandler(ISubscriptionRepository reposi
         var context = operations.Context;
         context.Require(SubscriptionPermissions.PlansManage);
 
-        // Core modules are part of every plan; the editor cannot leave them out.
+        // The foundation is part of every plan, and GPS and Rental bring Fleet: the editor cannot leave those out.
         var draft = request.Draft is null
             ? null
             : request.Draft with
             {
-                Modules = request.Draft.Modules
-                    .Concat(TenantModuleCatalog.CoreModuleCodes)
-                    .Select(m => m.Trim().ToUpperInvariant())
-                    .Distinct().ToList()
+                Modules = TenantModuleCatalog.WithProductRules(request.Draft.Modules.Select(m => m.Trim().ToUpperInvariant()))
+                    .ToList()
             };
 
         if (request.PlanVersionId is { } versionId)

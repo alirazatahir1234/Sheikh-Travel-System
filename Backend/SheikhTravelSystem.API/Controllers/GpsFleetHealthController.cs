@@ -11,6 +11,7 @@ namespace SheikhTravelSystem.API.Controllers;
 /// Dedicated controller so GpsTrackingController stays untouched for Maps/health work.
 /// </summary>
 [Authorize]
+[RequireProduct(TenantModuleCatalog.GpsModuleCode)]
 [RequirePermission(AnalyticsPermissions.GpsView)]
 [Route("api/gps")]
 public sealed class GpsFleetHealthController : BaseApiController

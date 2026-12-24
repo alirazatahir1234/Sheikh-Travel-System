@@ -1,4 +1,4 @@
-import { groupContainingRoute, resolveMenu } from './menu-config';
+import { groupContainingRoute, isRouteAllowedForPrimaryRole, resolveMenu } from './menu-config';
 import { TenantType } from './tenant-type';
 import { NavGroup, ResolvedMenu } from './nav-models';
 
@@ -28,6 +28,21 @@ describe('resolveMenu Fleet Operations (travel)', () => {
 
     const fleetOps = menu.groups.find(g => g.id === 'travel-fleet-operations');
     expect(fleetOps?.items.map(i => i.id)).toContain('ev-fleet');
+  });
+});
+
+describe('isRouteAllowedForPrimaryRole', () => {
+  it('leaves TravelNexus and Cargo to their own permissions, whatever the role is called', () => {
+    for (const role of ['ACCOUNTANT', 'DISPATCHER', 'FLEET_MANAGER', 'TENANT_ADMIN']) {
+      expect(isRouteAllowedForPrimaryRole('/travel', role)).withContext(role).toBeTrue();
+      expect(isRouteAllowedForPrimaryRole('/travel/finance?tab=due', role)).withContext(role).toBeTrue();
+      expect(isRouteAllowedForPrimaryRole('/cargo-clearance/shipments/5', role)).withContext(role).toBeTrue();
+    }
+  });
+
+  it('does not widen fleet screens for a role that has none', () => {
+    expect(isRouteAllowedForPrimaryRole('/vehicles', 'ACCOUNTANT')).toBeFalse();
+    expect(isRouteAllowedForPrimaryRole('/travel-something', 'ACCOUNTANT')).toBeFalse();
   });
 });
 

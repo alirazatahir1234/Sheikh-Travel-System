@@ -130,21 +130,14 @@ public class PermissionEngine(
     {
         if (permissionCodes.Count == 0) return [];
 
-        HashSet<string> enabledModules;
-        try
-        {
-            enabledModules = (await connection.QueryAsync<string>(new CommandDefinition("""
-                SELECT m.ModuleCode
-                FROM TenantModules tm
-                INNER JOIN Modules m ON m.Id = tm.ModuleId
-                WHERE tm.TenantId = @TenantId
-                """, new { TenantId = tenantId }, cancellationToken: cancellationToken)))
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        }
-        catch
-        {
-            enabledModules = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        }
+        // Not caught: a module list that cannot be read must fail the sign-in, not open or close modules.
+        var enabledModules = (await connection.QueryAsync<string>(new CommandDefinition("""
+            SELECT m.ModuleCode
+            FROM TenantModules tm
+            INNER JOIN Modules m ON m.Id = tm.ModuleId
+            WHERE tm.TenantId = @TenantId
+            """, new { TenantId = tenantId }, cancellationToken: cancellationToken)))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         HashSet<string> enabledFeatures;
         try
@@ -216,14 +209,10 @@ public class PermissionEngine(
     {
         if (permissionCodes.Count == 0) return [];
 
-        // Effective enabled modules include direct TenantModules rows plus any catalog module
-        // implied by an enabled TenantFeatures legacy key (e.g. "bookings" -> BOOKINGS, "rental" -> RENTAL).
+        // TenantModules is the only source: a feature switch does not open a module, and a company
+        // without any row has the foundation and nothing else (never "everything").
         var effectiveModules = new HashSet<string>(enabledModules, StringComparer.OrdinalIgnoreCase);
-        if (effectiveModules.Count > 0 && enabledFeatures.Count > 0)
-        {
-            foreach (var derivedModule in TenantModuleCatalog.CodesFromLegacyKeys(enabledFeatures))
-                effectiveModules.Add(derivedModule);
-        }
+        effectiveModules.UnionWith(TenantModuleCatalog.CoreModuleCodes);
 
         var kept = new List<string>(permissionCodes.Count);
         var stripped = new List<StrippedPermissionDiagnostic>();
@@ -247,7 +236,6 @@ public class PermissionEngine(
             // Only enforce TenantModules for codes in the enableable catalog.
             // Beta/orphan ModuleKeys (e.g. NOTIFICATIONS) must not wipe JWT claims.
             if (!string.IsNullOrWhiteSpace(moduleKey)
-                && effectiveModules.Count > 0
                 && !IsModuleEntitled(code, moduleKey, effectiveModules)
                 && IsEnableableModuleCode(moduleKey))
             {

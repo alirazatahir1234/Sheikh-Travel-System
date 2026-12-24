@@ -96,9 +96,7 @@ public class PermissionEngineTests
             [NotificationPermissions.View] = ("NOTIFICATIONS", null),
         };
 
-        var enabledModules = singleEnabledFeature == "bookings"
-            ? new[] { "DASHBOARD", "FLEET", "GPS", "TRAVEL" } // BOOKINGS implied via TenantFeatures "bookings"
-            : new[] { "DASHBOARD", "FLEET", "GPS", "TRAVEL", "BOOKINGS", "RENTAL" };
+        string[] enabledModules = ["DASHBOARD", "FLEET", "GPS", "TRAVEL", "BOOKINGS", "RENTAL"];
 
         var dbFactory = CreateDbFactory(
             roleCodes: ["OWNER"],
@@ -118,6 +116,54 @@ public class PermissionEngineTests
             OperationsPermissions.TripView,
             OperationsPermissions.BookingView,
         ]);
+    }
+
+    [Fact]
+    public async Task A_feature_switch_does_not_open_a_module_the_company_does_not_have()
+    {
+        var engine = new PermissionEngine(CreateDbFactory(
+            roleCodes: ["OWNER"], enabledModules: ["DASHBOARD", "FLEET", "GPS"], enabledFeatures: ["bookings", "customers"]));
+
+        var result = await engine.EvaluateAsync(userId: 15, tenantId: 3);
+
+        result.PermissionCodes.Should().Contain(AnalyticsPermissions.GpsView)
+            .And.NotContain([OperationsPermissions.BookingView, AnalyticsPermissions.CustomerView]);
+    }
+
+    /// <summary>The three products, each bought alone: the owner's role holds every permission, the company decides which count.</summary>
+    [Theory]
+    [InlineData("CARGO_CLEARANCE", "Cargo.")]
+    [InlineData("TRAVEL_AGENCY", "Travel.")]
+    [InlineData("GPS", "Gps.")]
+    public async Task A_company_that_bought_one_product_gets_no_permission_of_another(string product, string ownPrefix)
+    {
+        var modules = TenantModuleCatalog.WithProductRules([product]).ToArray();
+        var engine = new PermissionEngine(CreateDbFactory(
+            roleCodes: ["TENANT_ADMIN"],
+            rolePermissions: [..TenantRolePermissionTemplates.TenantAdmin, ..TravelPermissions.All, ..CargoClearancePermissions.All],
+            enabledModules: modules, enabledFeatures: []));
+
+        var codes = (await engine.EvaluateAsync(userId: 20, tenantId: 4)).PermissionCodes;
+
+        codes.Should().Contain(c => c.StartsWith(ownPrefix, StringComparison.OrdinalIgnoreCase));
+        codes.Should().Contain([PlatformPermissions.DashboardView, NotificationPermissions.View]);
+        foreach (var other in new[] { "Cargo.", "Travel.", "Gps." }.Where(p => p != ownPrefix))
+            codes.Should().NotContain(c => c.StartsWith(other, StringComparison.OrdinalIgnoreCase));
+        if (product != "GPS")
+            codes.Should().NotContain(c => c.StartsWith("Vehicle.") || c.StartsWith("Driver.") || c.StartsWith("Trip.")
+                                           || c.StartsWith("Guardian.") || c.StartsWith("Fuel.") || c.StartsWith("Maintenance."));
+    }
+
+    [Fact]
+    public async Task A_company_without_any_module_row_has_the_foundation_and_no_product()
+    {
+        var engine = new PermissionEngine(CreateDbFactory(
+            roleCodes: ["TENANT_ADMIN"], rolePermissions: TenantRolePermissionTemplates.TenantAdmin, enabledModules: [], enabledFeatures: []));
+
+        var codes = (await engine.EvaluateAsync(userId: 20, tenantId: 4)).PermissionCodes;
+
+        codes.Should().Contain([PlatformPermissions.DashboardView, PlatformPermissions.UsersView]);
+        codes.Should().NotContain([AnalyticsPermissions.GpsView, FleetPermissions.VehicleView, FinancePermissions.PaymentView]);
     }
 
     [Fact]
@@ -336,8 +382,7 @@ public class PermissionEngineTests
                 for (var i = 0; i < roleCodes.Count; i++)
                     table.Rows.Add(roleCodes[i], i + 1);
             }
-            else if (sql.Contains("FROM Roles r", StringComparison.OrdinalIgnoreCase)
-                     && sql.Contains("INNER JOIN RolePermissions rp", StringComparison.OrdinalIgnoreCase))
+            else if (sql.Contains("INNER JOIN RolePermissions rp", StringComparison.OrdinalIgnoreCase))
             {
                 table.Columns.Add("PermissionCode", typeof(string));
                 table.Columns.Add("RoleCode", typeof(string));

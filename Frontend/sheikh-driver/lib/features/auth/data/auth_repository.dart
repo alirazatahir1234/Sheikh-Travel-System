@@ -332,11 +332,15 @@ class AuthRepository extends ChangeNotifier {
     unawaited(TenantTime.loadCompanyTimeZone(_dio));
   }
 
-  Future<void> _hydrateCompanyContext() async {
+  /// Reads the company's modules and branding again, e.g. after its plan
+  /// changed. False when the API did not answer; what is known then stays.
+  Future<bool> refreshCompanyContext() => _hydrateCompanyContext();
+
+  Future<bool> _hydrateCompanyContext() async {
     final current = _session;
-    if (current == null) return;
+    if (current == null) return false;
     final context = await _api.fetchCompanyContext();
-    if (context == null || _session?.userId != current.userId) return;
+    if (context == null || _session?.userId != current.userId) return false;
     final enriched = current.copyWith(companyContext: context);
     // Only the session JSON changes here. The token keys may have been rotated
     // by the refresh interceptor since this session was restored, so leave
@@ -345,6 +349,7 @@ class AuthRepository extends ChangeNotifier {
     await _persist(enriched, persistTokens: false);
     _session = enriched;
     notifyListeners();
+    return true;
   }
 
   /// Manual sign-out. Also deletes this account's on-device offline data

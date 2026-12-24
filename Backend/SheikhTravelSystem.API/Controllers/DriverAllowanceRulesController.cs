@@ -8,6 +8,7 @@ using SheikhTravelSystem.Application.Features.DriverAllowance.Queries;
 namespace SheikhTravelSystem.API.Controllers;
 
 [Authorize]
+[RequireProduct(TenantModuleCatalog.FleetModuleCode)]
 [RequirePermission(DriverPermissions.DriverManage)]
 /// <summary>
 /// Admin CRUD for driver allowance rules plus the rule evaluator endpoint.
