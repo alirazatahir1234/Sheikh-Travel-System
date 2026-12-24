@@ -8,6 +8,7 @@ import { PlatformService } from '../../../core/services/platform.service';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
 import { TENANT_SWITCHED_OFF_MESSAGE } from '../../../core/models/platform.model';
 import { authErrorMessage } from '../auth-error-message';
+import { takeReturn } from '../../../core/utils/return-after-sign-in.util';
 
 @Component({
   standalone: false,
@@ -97,7 +98,9 @@ export class LoginComponent implements OnInit, OnDestroy {
         if (rememberEmail) {
           this.auth.setRememberedEmail(email);
         }
-        this.router.navigate([this.auth.getHomeRoute()]);
+        const scanned = takeReturn();
+        if (scanned) void this.router.navigateByUrl(scanned);
+        else this.router.navigate([this.auth.getHomeRoute()]);
       },
       error: err => {
         this.loading = false;

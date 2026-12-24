@@ -409,6 +409,10 @@ export function isRouteAllowedForPrimaryRole(urlOrRoute: string, primaryRoleCode
     return true;
   }
 
+  // Bilties: any role an administrator gives Cargo.Consignments.View. The customs pages
+  // (/cargo-clearance) stay under the role rules below.
+  if (path === '/cargo' || path.startsWith('/cargo/')) return true;
+
   // Platform finance and support work in the Commercial section; what they may do there is
   // decided by their Platform.* permissions, which only a platform token can hold.
   if (role === 'PLATFORM_FINANCE' || role === 'PLATFORM_SUPPORT') {

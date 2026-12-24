@@ -1,0 +1,4 @@
+/* Urdu on the printed papers. Self-hosted, and only fetched when one of these pages shows Urdu letters. */
+@font-face { font-family: 'Noto Nastaliq Urdu'; font-weight: 400; font-display: swap; src: url('/assets/fonts/noto-nastaliq-urdu/noto-nastaliq-urdu-arabic-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Noto Nastaliq Urdu'; font-weight: 700; font-display: swap; src: url('/assets/fonts/noto-nastaliq-urdu/noto-nastaliq-urdu-arabic-700-normal.woff2') format('woff2'); }
+[lang='ur'] { font-family: 'Noto Nastaliq Urdu', 'Geeza Pro', serif; }

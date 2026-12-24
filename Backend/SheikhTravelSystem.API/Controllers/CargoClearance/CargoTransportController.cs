@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SheikhTravelSystem.API.Authorization;
 using SheikhTravelSystem.Application.Common;
+using SheikhTravelSystem.Application.Features.CargoClearance.Queries;
 using SheikhTravelSystem.Application.Features.CargoTransport.Commands;
 using SheikhTravelSystem.Application.Features.CargoTransport.DTOs;
 using SheikhTravelSystem.Application.Features.CargoTransport.Queries;
@@ -24,6 +25,11 @@ public sealed class CargoTransportController : BaseApiController
     [HttpPost("parties")]
     public async Task<IActionResult> CreateParty([FromBody] CreateCargoPartyCommand command, CancellationToken ct)
         => StatusCode(StatusCodes.Status201Created, await Mediator.Send(command, ct));
+
+    /// <summary>The company's country and currency, for the freight fields of a new bilty.</summary>
+    [HttpGet("company")]
+    public async Task<IActionResult> GetCompany(CancellationToken ct)
+        => Ok(await Mediator.Send(new GetCargoCompanyDefaultsQuery(), ct));
 
     [HttpGet("places")]
     public async Task<IActionResult> GetPlaces(CancellationToken ct)

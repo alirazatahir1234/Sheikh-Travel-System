@@ -139,8 +139,11 @@ public static class MenuBuilderQueries
                 && !IsNavModuleEnabled(module.ModuleKey, enabledModules))
                 continue;
             // Soft workspace focus: hide modules outside the workspace ModuleKeys when list is non-empty.
+            // Cargo is bought on top of the plan and no built-in workspace lists it, so it would be hidden from
+            // the owners and dispatchers it is for; the module switch and the permissions still decide.
             if (softFocus && !focusKeys!.Contains(module.ModuleKey, StringComparer.OrdinalIgnoreCase)
-                && !string.Equals(module.ModuleKey, "platform", StringComparison.OrdinalIgnoreCase))
+                && !string.Equals(module.ModuleKey, "platform", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(module.ModuleKey, "cargo-clearance", StringComparison.OrdinalIgnoreCase))
                 continue;
 
             var items = menus
@@ -222,6 +225,11 @@ public static class MenuBuilderQueries
         {
             var path = (route ?? string.Empty).Split('?')[0].Trim();
             if (string.IsNullOrEmpty(path)) return false;
+
+            // Bilties: any role an administrator gives Cargo.Consignments.View (items are already filtered by it).
+            if (path.Equals("/cargo", StringComparison.OrdinalIgnoreCase)
+                || path.StartsWith("/cargo/", StringComparison.OrdinalIgnoreCase))
+                return true;
 
             // SuperAdmin-only routes
             if (path.StartsWith("/gps-tracking/commands", StringComparison.OrdinalIgnoreCase)

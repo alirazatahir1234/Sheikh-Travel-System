@@ -354,6 +354,7 @@ class VehicleDetail {
     this.vehicleType,
     this.seatingCapacity,
     this.currentMileage,
+    this.payloadKg,
     this.driverName,
     this.driverId,
     this.driverPhone,
@@ -384,6 +385,9 @@ class VehicleDetail {
   final String? vehicleType;
   final int? seatingCapacity;
   final double? currentMileage;
+
+  /// Most weight it may carry, in kg; null when nobody has entered it.
+  final double? payloadKg;
   final String? driverName;
   final int? driverId;
   final String? driverPhone;
@@ -416,6 +420,7 @@ class VehicleDetail {
       vehicleType: json['vehicleType'] as String?,
       seatingCapacity: json['seatingCapacity'] as int?,
       currentMileage: (json['currentMileage'] as num?)?.toDouble(),
+      payloadKg: (json['payloadKg'] as num?)?.toDouble(),
       driverName: json['driverName'] as String?,
       driverId: json['driverId'] as int?,
       driverPhone: json['driverPhone'] as String?,

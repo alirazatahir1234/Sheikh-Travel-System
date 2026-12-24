@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Configuration;
+using SheikhTravelSystem.API.Authorization;
 using SheikhTravelSystem.Application.Common;
 using SheikhTravelSystem.Domain.Entities;
 using SheikhTravelSystem.Domain.Enums;
@@ -82,6 +83,27 @@ public class AccessManagementPermissionCatalogTests
         {
             options.GetPolicy(code).Should().NotBeNull($"policy missing for {code}");
         }
+    }
+
+    /// <summary>An endpoint whose permission has no policy answers every request with a 500, and no other test sees it.</summary>
+    [Fact]
+    public void Every_permission_an_endpoint_asks_for_has_a_policy()
+    {
+        var options = new AuthorizationOptions();
+        PermissionPolicyRegistration.AddPermissionPolicies(options);
+
+        var asked = typeof(RequirePermissionAttribute).Assembly.GetTypes()
+            .SelectMany(type => type.GetCustomAttributes(typeof(RequirePermissionAttribute), true)
+                .Concat(type.GetMethods().SelectMany(m => m.GetCustomAttributes(typeof(RequirePermissionAttribute), true))))
+            .Select(a => ((RequirePermissionAttribute)a).Policy!)
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        // Missing before this test was written, and not part of the cargo work. Remove a code here when it is registered.
+        string[] knownMissing = ["FuelSensor.View", "FuelSensor.Manage", "FuelConfig.Manage"];
+
+        asked.Should().Contain("Cargo.Consignments.View");
+        asked.Where(code => options.GetPolicy(code) is null).Except(knownMissing).Should().BeEmpty();
     }
 
     [Fact]

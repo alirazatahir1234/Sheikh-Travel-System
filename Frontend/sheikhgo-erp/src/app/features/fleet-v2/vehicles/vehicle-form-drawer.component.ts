@@ -39,11 +39,13 @@ const VIN_ALPHABET = /^[A-HJ-NPR-Z0-9]{17}$/i;
 /** The odometer column is DECIMAL(12,2). */
 export const MAX_ODOMETER_KM = 9_999_999_999.99;
 export const MAX_SERVICE_INTERVAL_KM = 100_000;
+/** The API's VehicleFieldLimits.MaxPayloadKg. */
+export const MAX_PAYLOAD_KG = 200_000;
 
 /** The form's inputs that have a rule, by their `name`, in the order they appear. */
 export type VehicleField =
   | 'plate' | 'vname' | 'code' | 'make' | 'model' | 'year' | 'color' | 'fuel' | 'seats'
-  | 'vin' | 'chassis' | 'engine' | 'odo' | 'avg' | 'price' | 'imei' | 'sim' | 'devname' | 'svc';
+  | 'vin' | 'chassis' | 'engine' | 'odo' | 'avg' | 'payload' | 'price' | 'imei' | 'sim' | 'devname' | 'svc';
 export type VehicleFieldErrors = Partial<Record<VehicleField, string>>;
 
 const MARKUP_OR_CONTROL = /[<>\p{Cc}]/u;
@@ -133,6 +135,7 @@ export function vehicleFieldErrors(m: CreateVehicleData, opts: { edit: boolean; 
   put('avg', m.fuelAverage != null
     ? (m.fuelAverage < 0 ? 'Fuel average cannot be negative.' : complete && m.fuelAverage === 0 && 'Fuel average must be more than 0.')
     : complete && 'Fuel average is required (km per litre).');
+  put('payload', m.payloadKg != null && (m.payloadKg <= 0 || m.payloadKg > MAX_PAYLOAD_KG) && 'Payload must be more than 0 and at most 200,000 kg.');
   put('price', m.purchasePrice != null && m.purchasePrice < 0 && 'Purchase price cannot be negative.');
   if (typesTracker) {
     put('imei', !!m.imei && !/^\d{15}$/.test(m.imei.trim()) && 'IMEI must be exactly 15 digits.');
@@ -206,6 +209,9 @@ export function conflictField(message: string): VehicleField | null {
             @if (shown('odo'); as e) { <span class="err" id="vf-err-odo">{{ e }}</span> }
             <span class="muted" style="font-size:12px">Goes up by itself with the tracker's distance.</span></label>
           <label class="field">Fuel average (km/l)<input name="avg" type="number" inputmode="decimal" min="0" step="0.1" [(ngModel)]="m.fuelAverage" [attr.aria-invalid]="shown('avg') ? 'true' : null" [attr.aria-describedby]="shown('avg') ? 'vf-err-avg' : null" />@if (shown('avg'); as e) { <span class="err" id="vf-err-avg">{{ e }}</span> }</label>
+          <label class="field">Payload (kg)<input name="payload" type="number" inputmode="decimal" min="0" [max]="maxPayload" step="any" [(ngModel)]="m.payloadKg" [attr.aria-invalid]="shown('payload') ? 'true' : null" [attr.aria-describedby]="shown('payload') ? 'vf-err-payload' : null" />
+            @if (shown('payload'); as e) { <span class="err" id="vf-err-payload">{{ e }}</span> }
+            <span class="muted" style="font-size:12px">Most weight it may carry. Used when loading cargo.</span></label>
         </div>
 
         <div class="eyebrow">Expiry dates</div>
@@ -288,6 +294,7 @@ export class VehicleFormDrawerComponent implements OnInit {
   readonly maxYear = new Date().getFullYear() + 1;
   readonly limits = VEHICLE_LIMITS;
   readonly maxOdometer = MAX_ODOMETER_KM;
+  readonly maxPayload = MAX_PAYLOAD_KG;
   readonly maxServiceInterval = MAX_SERVICE_INTERVAL_KM;
   types = signal<string[]>(VEHICLE_TYPES);
   saving = signal(false);

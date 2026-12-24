@@ -377,7 +377,7 @@ export class FleetApi {
       name: v.name ?? null, registrationNo: v.registrationNumber, vehicleCode: v.vehicleCode ?? null, vin: v.vin ?? null, make: v.make ?? null, model: v.model ?? null,
       year: v.year ?? null, color: v.color ?? null, vehicleType: v.vehicleType ?? null, fuelType: FuelType[normalizeFuelType(v.fuelType)] ?? null,
       seats: v.seatingCapacity ?? null, branchId: v.branchId ?? null, fleetGroupId: v.departmentId ?? null,
-      fuelAverage: v.fuelAverage ?? null, currentMileage: v.currentMileage ?? null, chassisNo: v.chassisNo ?? null, engineNo: v.engineNo ?? null,
+      fuelAverage: v.fuelAverage ?? null, currentMileage: v.currentMileage ?? null, payloadKg: v.payloadKg ?? null, chassisNo: v.chassisNo ?? null, engineNo: v.engineNo ?? null,
       purchaseDate: v.purchaseDate?.slice(0, 10) ?? null, purchasePrice: v.purchasePrice ?? null, purchaseCurrencyCode: v.purchaseCurrencyCode ?? null,
       insuranceExpiryDate: v.insuranceExpiryDate?.slice(0, 10) ?? null, status: normalizeVehicleStatus(v.status),
       imei: v.gpsImei ?? null, sim: v.gpsSim ?? null, deviceModel: v.trackerModel ?? null, serviceIntervalKm: v.nextDueMileage ?? null,
@@ -1034,6 +1034,6 @@ export function vehicleFields(d: M.CreateVehicleData) {
     // Money: a price only counts with its currency (never assume one).
     purchasePrice: price != null && d.purchaseCurrencyCode ? price : null,
     purchaseCurrencyCode: price != null && d.purchaseCurrencyCode ? d.purchaseCurrencyCode : null,
-    branchId: d.branchId ?? null, departmentId: d.fleetGroupId ?? null,
+    branchId: d.branchId ?? null, departmentId: d.fleetGroupId ?? null, payloadKg: d.payloadKg ?? null,
   };
 }
