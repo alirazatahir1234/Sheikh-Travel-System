@@ -8,6 +8,7 @@ import '../../../core/format/format.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import '../../alerts/presentation/alerts_notifier.dart';
+import '../../alerts/presentation/owner_inbox_notifier.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../auth/domain/auth_models.dart';
 import '../domain/notification_feed.dart';
@@ -95,10 +96,16 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     final canSeeAlerts = canSeeAlertsFor(session);
     // Only staff with the Alerts screen load alert stats (drivers can't).
     // One "needs attention" number for the Alerts badge and the banner:
-    // the open alerts (the Active tab's count), not the all-time stat.
-    final alertsWaiting = canSeeAlerts
-        ? ref.watch(alertsProvider).valueOrNull?.openAlertsCount ?? 0
-        : 0;
+    // the open alerts (the Active tab's count), not the all-time stat. Owners
+    // have their own to-do list and its number, the same as on Home.
+    final inbox = canSeeAlerts && (session?.isOwnerTracking ?? false)
+        ? ref.watch(ownerInboxProvider)
+        : null;
+    final alertsWaiting = !canSeeAlerts
+        ? 0
+        : inbox == null
+            ? ref.watch(alertsProvider).valueOrNull?.openAlertsCount ?? 0
+            : (inbox.loading ? 0 : inbox.count);
     // Notifications badge = visible unread rows, so it matches the Unread chip.
     final notifUnread = feedAsync.valueOrNull?.unreadCount ?? 0;
     final company = session?.companyName?.trim();
@@ -132,6 +139,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                     filter: _filter,
                     archived: archived,
                     alertsWaiting: alertsWaiting,
+                    ownerCountLabel: inbox?.countLabel,
                     showAlertBanner: canSeeAlerts && !archived,
                     onFilter: (f) => setState(() => _filter = f),
                     onMarkAllRead: _markAllRead,
@@ -296,6 +304,7 @@ class _FeedBody extends StatelessWidget {
     required this.filter,
     required this.archived,
     required this.alertsWaiting,
+    required this.ownerCountLabel,
     required this.showAlertBanner,
     required this.onFilter,
     required this.onMarkAllRead,
@@ -308,6 +317,9 @@ class _FeedBody extends StatelessWidget {
   final _Filter filter;
   final bool archived;
   final int alertsWaiting;
+
+  /// "12" or "1000+" for owners; null for everyone else.
+  final String? ownerCountLabel;
   final bool showAlertBanner;
   final ValueChanged<_Filter> onFilter;
   final Future<void> Function() onMarkAllRead;
@@ -333,7 +345,14 @@ class _FeedBody extends StatelessWidget {
       ),
       const SizedBox(height: 12),
       if (showAlertBanner && alertsWaiting > 0) ...[
-        _AlertsBanner(count: alertsWaiting, onView: onViewAlerts),
+        _AlertsBanner(
+          title: ownerCountLabel == null
+              ? l10n.ncAlertsBanner(alertsWaiting)
+              : l10n.owNeedsYou(alertsWaiting, ownerCountLabel!),
+          // About acknowledging, which owners do not see by that name.
+          body: ownerCountLabel == null ? l10n.ncAlertsBannerBody : null,
+          onView: onViewAlerts,
+        ),
         const SizedBox(height: 12),
       ],
     ];
@@ -476,9 +495,14 @@ class _Chip extends StatelessWidget {
 }
 
 class _AlertsBanner extends StatelessWidget {
-  const _AlertsBanner({required this.count, required this.onView});
+  const _AlertsBanner({
+    required this.title,
+    required this.body,
+    required this.onView,
+  });
 
-  final int count;
+  final String title;
+  final String? body;
   final Future<void> Function() onView;
 
   static const _red = Color(0xFFD92D20);
@@ -510,21 +534,23 @@ class _AlertsBanner extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  context.l10n.ncAlertsBanner(count),
+                  title,
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
                     color: context.sg.textPrimary,
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  context.l10n.ncAlertsBannerBody,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: context.sg.textSecondary,
+                if (body != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    body!,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: context.sg.textSecondary,
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ),

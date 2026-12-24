@@ -4,13 +4,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sheikh_go_driver/features/alerts/domain/gps_alert_models.dart';
+import 'package:sheikh_go_driver/features/alerts/domain/owner_inbox.dart';
 import 'package:sheikh_go_driver/features/alerts/presentation/alerts_notifier.dart';
+import 'package:sheikh_go_driver/features/alerts/presentation/owner_inbox_notifier.dart';
 import 'package:sheikh_go_driver/features/auth/data/auth_repository.dart';
 import 'package:sheikh_go_driver/features/auth/domain/auth_models.dart';
 import 'package:sheikh_go_driver/features/notifications/domain/notification_models.dart';
 import 'package:sheikh_go_driver/features/notifications/presentation/notifications_notifier.dart';
 import 'package:sheikh_go_driver/features/notifications/presentation/notifications_screen.dart';
 import 'package:sheikh_go_driver/l10n/generated/app_localizations.dart';
+
+import '../helpers/owner_fakes.dart';
 
 const _company = CompanyContext(
   companyId: 7,
@@ -58,10 +62,13 @@ GpsAlertEvent _openAlert(int id, int vehicleId) => GpsAlertEvent(
     );
 
 class _FakeAlerts extends AlertsNotifier {
+  static int loads = 0;
+
   @override
-  Future<AlertsState> build() async => AlertsState(
-        events: [_openAlert(101, 1), _openAlert(102, 2)],
-      );
+  Future<AlertsState> build() async {
+    loads++;
+    return AlertsState(events: [_openAlert(101, 1), _openAlert(102, 2)]);
+  }
 }
 
 List<AppNotification> _inbox() {
@@ -95,7 +102,7 @@ List<AppNotification> _inbox() {
   ];
 }
 
-Widget _app(FleetSession session) {
+Widget _app(FleetSession session, {OwnerInboxState? inbox}) {
   final router = GoRouter(
     initialLocation: '/notifications',
     routes: [
@@ -115,6 +122,8 @@ Widget _app(FleetSession session) {
       notificationsListProvider.overrideWith((ref) async => _inbox()),
       unreadNotificationsCountProvider.overrideWith((ref) async => 5),
       alertsProvider.overrideWith(_FakeAlerts.new),
+      if (inbox != null)
+        ownerInboxProvider.overrideWith(() => FakeInbox(inbox)),
     ],
     child: MaterialApp.router(
       routerConfig: router,
@@ -177,5 +186,42 @@ void main() {
     // Harsh braking stays inline for a driver, styled as a warning.
     expect(find.text('Harsh braking'), findsOneWidget);
     expect(find.text('WARNING'), findsWidgets);
+  });
+
+  group('owner', () {
+    final cards = [
+      for (var i = 0; i < 3; i++)
+        InboxCard(key: '$i', kind: InboxKind.powerCut, vehicleIds: {i}),
+    ];
+    final banner = find.byKey(const ValueKey('nc-alerts-banner'));
+
+    Future<void> pump(WidgetTester tester, OwnerInboxState inbox) async {
+      _FakeAlerts.loads = 0;
+      await tester.pumpWidget(_app(ownerSession(), inbox: inbox));
+      await tester.pumpAndSettle();
+      expect(find.text('Trip #1042 completed'), findsOneWidget);
+      expect(_FakeAlerts.loads, 0, reason: 'the other alerts list is not read');
+    }
+
+    testWidgets('the number is the one of the to-do list', (tester) async {
+      await pump(tester, OwnerInboxState(cards: cards));
+      expect(find.text('3 things need you'), findsOneWidget);
+      // The badge on the Alerts side.
+      expect(find.text('3'), findsOneWidget);
+      expect(find.textContaining('Acknowledge'), findsNothing);
+    });
+
+    testWidgets('a plus when there are more', (tester) async {
+      await pump(tester, OwnerInboxState(cards: cards, more: true));
+      expect(find.text('3+ things need you'), findsOneWidget);
+    });
+
+    testWidgets('no card while loading or with nothing to do', (tester) async {
+      await pump(tester, OwnerInboxState(cards: cards, loading: true));
+      expect(banner, findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await pump(tester, const OwnerInboxState());
+      expect(banner, findsNothing);
+    });
   });
 }

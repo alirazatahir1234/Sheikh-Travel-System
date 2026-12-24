@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../alerts/presentation/alerts_notifier.dart';
+import '../../auth/data/auth_repository.dart';
 import '../../../core/l10n/l10n.dart';
 
 List<(String, String)> get _incidentTypes => [
@@ -38,6 +39,12 @@ class IncidentCenterScreen extends ConsumerWidget {
                 title: Text(t.$1),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () {
+                  // The owner's Alerts screen has its own list to filter.
+                  if (ref.read(fleetSessionProvider)?.isOwnerTracking ??
+                      false) {
+                    unawaited(context.push('/alerts?type=${t.$2}'));
+                    return;
+                  }
                   unawaited(
                       ref.read(alertsProvider.notifier).setEventType(t.$2));
                   unawaited(context.push('/alerts'));
