@@ -99,8 +99,8 @@
           <mat-card>
             @if (current?.status === 'NoSensor') {
               <ui-empty-state icon="local_gas_station" title="No fuel sensor on this vehicle"
-                description="Register a fuel sensor to see the fuel level here.">
-                @if (canOpenSensors) { <a mat-flat-button color="primary" routerLink="/fuel-management/sensors">Open sensors</a> }
+                [description]="canSetUpSensors ? 'Register a fuel sensor to see the fuel level here.' : 'Ask your company admin to register one.'">
+                @if (canSetUpSensors) { <a mat-flat-button color="primary" routerLink="/fuel-management/sensors">Open sensors</a> }
               </ui-empty-state>
             } @else {
               <ui-empty-state icon="local_gas_station" title="No fuel readings in these dates"
@@ -127,8 +127,13 @@
 
           @if (notCalibrated) {
             <div class="note" role="status">
-              <span>The sensor sends values, but they are not turned into litres yet. Set the calibration for this sensor.</span>
-              @if (canOpenSensors) { <a mat-stroked-button routerLink="/fuel-management/sensors">Open sensors</a> }
+              <span>
+                The sensor sends values, but they are not turned into litres yet.
+                {{ canSetUpSensors
+                  ? 'Register the sensor again with its empty and full voltage.'
+                  : 'Ask your company admin to set the empty and full voltage.' }}
+              </span>
+              @if (canSetUpSensors) { <a mat-stroked-button routerLink="/fuel-management/sensors">Open sensors</a> }
             </div>
           }
 

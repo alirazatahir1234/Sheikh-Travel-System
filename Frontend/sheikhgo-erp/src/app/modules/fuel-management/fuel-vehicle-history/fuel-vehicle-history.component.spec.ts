@@ -38,7 +38,7 @@ describe('Fuel history page', () => {
 
   beforeEach(async () => {
     setActiveTimeZone('Asia/Karachi');
-    permissions = ['Fuel.View', 'FuelSensor.View'];
+    permissions = ['Fuel.View', 'FuelSensor.View', 'FuelSensor.Manage'];
     allCompanies = false;
     TestBed.configureTestingModule({
       providers: [
@@ -188,17 +188,24 @@ describe('Fuel history page', () => {
     expect(text()).not.toContain('Show last 30 days');
   });
 
-  it('says when the vehicle has no sensor, with the link only for those who may open it', async () => {
-    permissions = ['Fuel.View'];
+  it('offers the sensors page to those who can register a sensor', async () => {
+    await open([], vehicle({ status: 'NoSensor', currentFuelLiters: null, fuelPercentage: null, lastFuelUpdate: null }));
+    expect(text()).toContain('Register a fuel sensor');
+    expect(text()).toContain('Open sensors');
+  });
+
+  it('sends those who can only look at sensors to their company admin', async () => {
+    permissions = ['Fuel.View', 'FuelSensor.View'];
     await open([], vehicle({ status: 'NoSensor', currentFuelLiters: null, fuelPercentage: null, lastFuelUpdate: null }));
     expect(text()).toContain('No fuel sensor on this vehicle');
+    expect(text()).toContain('Ask your company admin');
     expect(text()).not.toContain('Open sensors');
   });
 
   it('shows the readings without a chart when the sensor is not calibrated', async () => {
     await open(readings(3, 1, { calibratedLiters: null, fuelPercentage: null }), vehicle({ status: 'NoData', currentFuelLiters: null, fuelPercentage: null }));
     expect(text()).toContain('No level yet');
-    expect(text()).toContain('not turned into litres yet');
+    expect(text()).toContain('Register the sensor again with its empty and full voltage.');
     expect(harness.routeNativeElement!.querySelector('canvas')).toBeNull();
     expect(harness.routeNativeElement!.querySelectorAll('tr[mat-row]').length).toBe(3);
   });

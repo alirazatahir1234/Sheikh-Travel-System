@@ -36,6 +36,7 @@ interface HistoryRequest {
 })
 export class FuelVehicleHistoryComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
+  private readonly auth = inject(AuthService);
   private readonly fuel = inject(FuelManagementService);
   private readonly tenantContext = inject(TenantContextService);
   private readonly tenantTime = inject(TenantTimeService);
@@ -46,7 +47,8 @@ export class FuelVehicleHistoryComponent implements OnInit {
     { id: '7d', label: 'Last 7 days' },
     { id: '30d', label: 'Last 30 days' }
   ];
-  readonly canOpenSensors = inject(AuthService).hasPermission('FuelSensor.View');
+  /** The sensors page needs View to open and Manage to register; without both, its button would lead nowhere useful. */
+  readonly canSetUpSensors = ['FuelSensor.View', 'FuelSensor.Manage'].every(p => this.auth.hasPermission(p));
   readonly displayedColumns = ['time', 'litres', 'percent', 'ignition', 'raw'];
   readonly dataSource = new MatTableDataSource<FuelReading>([]);
 
