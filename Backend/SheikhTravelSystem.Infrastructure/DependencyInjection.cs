@@ -175,6 +175,9 @@ public static class DependencyInjection
         services.AddScoped<ICargoCustomsRepository, Persistence.Repositories.CargoClearance.CargoCustomsRepository>();
         services.AddScoped<ICargoFinanceRepository, Persistence.Repositories.CargoClearance.CargoFinanceRepository>();
         services.AddScoped<ICargoOperationsRepository, Persistence.Repositories.CargoClearance.CargoOperationsRepository>();
+        services.AddScoped<SheikhTravelSystem.Application.Features.CargoTransport.ICargoTransportRepository,
+            Persistence.Repositories.CargoClearance.CargoTransportRepository>();
+        services.AddScoped<SheikhTravelSystem.Application.Features.CargoTransport.ICargoArrivalService, CargoArrivalService>();
         services.AddScoped<ITravelConfigRepository, Persistence.Repositories.TravelNexus.TravelConfigRepository>();
         services.AddScoped<ITravelCustomerRepository, Persistence.Repositories.TravelNexus.TravelCustomerRepository>();
         services.AddScoped<ITravelTravelerRepository, Persistence.Repositories.TravelNexus.TravelTravelerRepository>();
@@ -494,6 +497,7 @@ public static class DependencyInjection
         services.AddHostedService<SheikhTravelSystem.Infrastructure.Services.Subscriptions.SubscriptionOutboxDispatcher>();
         services.AddHostedService<ComplianceReminderHostedService>();
         services.AddHostedService<AssignmentActivationHostedService>();
+        services.AddHostedService<CargoMovementHostedService>();
         services.AddHostedService<MaintenanceAlertHostedService>();
         services.AddHostedService<PredictiveMaintenanceDriverNotifyHostedService>();
         services.Configure<SheikhTravelSystem.Application.Common.DriverVerificationOptions>(

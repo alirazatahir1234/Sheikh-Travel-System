@@ -84,4 +84,31 @@ internal static class CargoNumberAllocator
 
         return $"{prefix}-{year}-{next:D6}";
     }
+
+    /// <summary>
+    /// Next bilty number of the company: <c>BL-1001</c>, <c>BL-1002</c>, … It never restarts, because drivers and
+    /// customers say it on the phone. Holds the company's sequence row until the transaction ends.
+    /// </summary>
+    public static async Task<string> NextBiltyNoAsync(
+        IDbConnection connection, IDbTransaction transaction, int tenantId, CancellationToken ct)
+    {
+        var next = await connection.ExecuteScalarAsync<int>(new CommandDefinition("""
+            DECLARE @Value INT;
+            UPDATE Cargo.NumberSequences WITH (UPDLOCK, HOLDLOCK)
+            SET @Value = NextValue, NextValue = NextValue + 1
+            WHERE TenantId = @TenantId AND SequenceKey = N'BL';
+
+            IF @@ROWCOUNT = 0
+            BEGIN
+                SET @Value = 1 + COALESCE((
+                    SELECT MAX(TRY_CAST(SUBSTRING(BiltyNo, 4, 17) AS INT))
+                    FROM Cargo.Consignments WITH (UPDLOCK, HOLDLOCK)
+                    WHERE TenantId = @TenantId AND BiltyNo LIKE N'BL-%'), 1000);
+                INSERT INTO Cargo.NumberSequences (TenantId, SequenceKey, NextValue) VALUES (@TenantId, N'BL', @Value + 1);
+            END
+
+            SELECT @Value;
+            """, new { TenantId = tenantId }, transaction, cancellationToken: ct));
+        return $"BL-{next}";
+    }
 }

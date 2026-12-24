@@ -47,7 +47,7 @@ internal static class TenantRolePermissionSeeder
 
     /// <summary>
     /// Grants the permissions of the opt-in modules in <paramref name="moduleCodes"/> (per
-    /// <see cref="Application.Common.ModulePermissionGrants"/>) to the tenant's administrator roles. Idempotent.
+    /// <see cref="Application.Common.ModulePermissionGrants"/>) to the tenant's roles. Idempotent.
     /// </summary>
     public static async Task GrantModulePermissionsForTenantAsync(
         System.Data.IDbConnection connection,
@@ -56,10 +56,7 @@ internal static class TenantRolePermissionSeeder
         CancellationToken ct,
         System.Data.IDbTransaction? transaction = null)
     {
-        var codes = Application.Common.ModulePermissionGrants.CodesFor(moduleCodes);
-        if (codes.Count == 0) return;
-
-        foreach (var roleCode in Application.Common.ModulePermissionGrants.Roles)
+        foreach (var (roleCode, codes) in Application.Common.ModulePermissionGrants.GrantsFor(moduleCodes))
         {
             await AssignRolePermissionsForTenantAsync(connection, tenantId, roleCode, codes, ct, transaction);
         }

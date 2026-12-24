@@ -64,6 +64,7 @@ public sealed class VehicleDetailRow
     public DateTime? NextServiceDue { get; set; }
     public decimal? NextDueMileage { get; set; }
     public string? ServiceAlert { get; set; }
+    public decimal? PayloadKg { get; set; }
 }
 
 public static class VehicleDetailMapper
@@ -124,5 +125,6 @@ public static class VehicleDetailMapper
             NextDueMileage: row.NextDueMileage,
             ServiceAlert: row.ServiceAlert,
             CompanyId: row.CompanyId,
-            CompanyName: row.CompanyName);
+            CompanyName: row.CompanyName,
+            PayloadKg: row.PayloadKg);
 }

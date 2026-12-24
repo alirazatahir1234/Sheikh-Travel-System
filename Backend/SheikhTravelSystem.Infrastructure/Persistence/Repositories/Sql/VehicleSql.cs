@@ -107,7 +107,8 @@ internal static class VehicleSql
         gd.InstallationDate AS TrackerInstallationDate,
         svc.NextDueDate AS NextServiceDue,
         svc.NextDueMileage AS NextDueMileage,
-        svc.ServiceAlert AS ServiceAlert
+        svc.ServiceAlert AS ServiceAlert,
+        v.PayloadKg
         """;
 
     internal const string DetailFrom = """

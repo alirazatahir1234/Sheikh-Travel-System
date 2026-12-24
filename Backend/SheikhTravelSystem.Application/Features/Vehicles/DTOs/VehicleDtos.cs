@@ -62,7 +62,7 @@ public record VehicleDto(
     string? ImageUrl = null, string? TrackerName = null, string? TrackerModel = null,
     string? TrackerBrand = null, DateTime? TrackerInstallationDate = null,
     DateTime? NextServiceDue = null, decimal? NextDueMileage = null, string? ServiceAlert = null,
-    int? CompanyId = null, string? CompanyName = null);
+    int? CompanyId = null, string? CompanyName = null, decimal? PayloadKg = null);
 
 public record CreateVehicleDto(
     string Name, string RegistrationNumber, string? Model, int? Year,
@@ -72,7 +72,7 @@ public record CreateVehicleDto(
     string? Color = null, string? VehicleType = null,
     string? EngineNo = null, string? ChassisNo = null,
     DateTime? PurchaseDate = null, decimal? PurchasePrice = null, string? PurchaseCurrencyCode = null,
-    int? BranchId = null, int? DepartmentId = null);
+    int? BranchId = null, int? DepartmentId = null, decimal? PayloadKg = null);
 
 public record UpdateVehicleDto(
     string Name, string RegistrationNumber, string? Model, int? Year,
@@ -84,7 +84,9 @@ public record UpdateVehicleDto(
     DateTime? PurchaseDate = null, decimal? PurchasePrice = null, string? PurchaseCurrencyCode = null,
     int? BranchId = null, int? DepartmentId = null,
     /// <summary>Super Admin may move the vehicle to another company (TenantId).</summary>
-    int? CompanyId = null);
+    int? CompanyId = null,
+    /// <summary>How many kg the vehicle can carry. Empty leaves the stored value as it is.</summary>
+    decimal? PayloadKg = null);
 
 public record VehicleMaintenanceDto(
     int Id, int VehicleId, string Description, decimal Cost,

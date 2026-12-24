@@ -16,7 +16,13 @@ public static class ModulePermissionGrants
     {
         [TenantModuleCatalog.TravelAgencyModuleCode] = TravelPermissions.All,
         [TenantModuleCatalog.RentalModuleCode] = RentalPermissions.All,
-        [TenantModuleCatalog.CargoClearanceModuleCode] = CargoClearancePermissions.All,
+        [TenantModuleCatalog.CargoClearanceModuleCode] = [.. CargoClearancePermissions.All, .. CargoTransportPermissions.All],
+    };
+
+    /// <summary>Other system roles that receive only a part of a module's permissions.</summary>
+    private static readonly Dictionary<string, (string Role, string[] Codes)[]> PartMap = new(StringComparer.OrdinalIgnoreCase)
+    {
+        [TenantModuleCatalog.CargoClearanceModuleCode] = [("DISPATCHER", CargoTransportPermissions.All)],
     };
 
     /// <summary>Module codes that carry a grant.</summary>
@@ -24,6 +30,20 @@ public static class ModulePermissionGrants
 
     public static IReadOnlyList<string> PermissionsFor(string moduleCode)
         => Map.TryGetValue(moduleCode, out var codes) ? codes : [];
+
+    /// <summary>What each system role receives when the modules are enabled: administrators everything, others their part.</summary>
+    public static IReadOnlyList<(string Role, IReadOnlyList<string> Codes)> GrantsFor(IEnumerable<string> moduleCodes)
+    {
+        var modules = moduleCodes.ToList();
+        var everything = CodesFor(modules);
+        if (everything.Count == 0) return [];
+
+        return
+        [
+            .. Roles.Select(role => (role, everything)),
+            .. modules.Where(PartMap.ContainsKey).SelectMany(m => PartMap[m]).Select(p => (p.Role, (IReadOnlyList<string>)p.Codes))
+        ];
+    }
 
     /// <summary>Distinct permission codes for every module in <paramref name="moduleCodes"/> that carries a grant.</summary>
     public static IReadOnlyList<string> CodesFor(IEnumerable<string> moduleCodes)

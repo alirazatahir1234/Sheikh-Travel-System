@@ -33,6 +33,15 @@ public class CargoControllerAuthorizationTests
     }
 
     [Fact]
+    public void TransportController_RequiresAuthorizationModuleAndItsOwnViewPermission()
+    {
+        var controller = typeof(CargoTransportController);
+        Assert.NotEmpty(controller.GetCustomAttributes<Microsoft.AspNetCore.Authorization.AuthorizeAttribute>());
+        Assert.Contains(controller.GetCustomAttributes<RequireModuleAttribute>(), a => a.ModuleCode == TenantModuleCatalog.CargoClearanceModuleCode);
+        Assert.Equal([CargoTransportPermissions.View], controller.GetCustomAttributes<RequirePermissionAttribute>().Select(a => a.Policy));
+    }
+
+    [Fact]
     public void WriteActions_RequireAnActionLevelPermission()
     {
         var writeVerbs = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -43,7 +52,7 @@ public class CargoControllerAuthorizationTests
             "DELETE"
         };
 
-        var actions = Controllers
+        var actions = Controllers.Append(typeof(CargoTransportController))
             .SelectMany(controller => controller.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly))
             .Where(method => method.GetCustomAttributes<HttpMethodAttribute>()
                 .Any(attribute => attribute.HttpMethods.Any(writeVerbs.Contains)))

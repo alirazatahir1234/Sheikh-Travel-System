@@ -65,6 +65,7 @@ public static class PermissionRegistrySeed
             .Concat(RentalPermissions.All)
             .Concat(TravelPermissions.All)
             .Concat(CargoClearancePermissions.All)
+            .Concat(CargoTransportPermissions.All)
             .Concat(WebsitePermissions.All)
             .Concat(WhatsAppPermissions.All)
             .Concat(GuardianPermissions.AllPolicies)

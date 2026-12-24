@@ -27,6 +27,9 @@ public static class VehicleFieldLimits
 
     /// <summary>CurrentMileage is DECIMAL(12,2): ten digits before the point.</summary>
     public const decimal MaxMileage = 9_999_999_999.99m;
+
+    /// <summary>200 tonnes: above any road vehicle, below a slip of the finger.</summary>
+    public const decimal MaxPayloadKg = 200_000m;
 }
 
 /// <summary>
@@ -76,6 +79,11 @@ internal static class VehicleFieldRules
         => $"{label} can only contain letters, digits, spaces and - / .";
 
     internal const string MileageMessage = "Odometer must be between 0 and 9,999,999,999.99 km.";
+
+    internal const string PayloadMessage = "Payload must be more than 0 and at most 200,000 kg.";
+
+    /// <summary>Empty is allowed: it means "not known", and the first loading asks for it.</summary>
+    internal static bool IsPayload(decimal? kg) => kg is null or (> 0m and <= VehicleFieldLimits.MaxPayloadKg);
 
     internal static IRuleBuilderOptions<T, string?> VehicleLength<T>(
         this IRuleBuilder<T, string?> rule, string label, int maxLength)

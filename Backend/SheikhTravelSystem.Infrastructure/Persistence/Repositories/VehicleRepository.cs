@@ -250,11 +250,11 @@ public sealed class VehicleRepository(IDbConnectionFactory dbFactory) : IVehicle
                     @"INSERT INTO Vehicles (TenantId, Name, RegistrationNumber, VehicleCode, VIN, Make, Model, Year,
                       Color, VehicleType, SeatingCapacity, FuelAverage, FuelType, EngineNo, ChassisNo,
                       CurrentMileage, InsuranceExpiryDate, PurchaseDate, PurchasePrice, PurchaseCurrencyCode, BranchId, DepartmentId,
-                      Status, CreatedAt, IsDeleted)
+                      PayloadKg, Status, CreatedAt, IsDeleted)
                       VALUES (@TenantId, @Name, @RegistrationNumber, @VehicleCode, @VIN, @Make, @Model, @Year,
                       @Color, @VehicleType, @SeatingCapacity, @FuelAverage, @FuelType, @EngineNo, @ChassisNo,
                       @CurrentMileage, @InsuranceExpiryDate, @PurchaseDate, @PurchasePrice, @PurchaseCurrencyCode, @BranchId, @DepartmentId,
-                      @Status, @CreatedAt, 0);
+                      @PayloadKg, @Status, @CreatedAt, 0);
                       SELECT SCOPE_IDENTITY();",
                     new
                     {
@@ -268,7 +268,7 @@ public sealed class VehicleRepository(IDbConnectionFactory dbFactory) : IVehicle
                         FuelType = (int)dto.FuelType, dto.EngineNo, dto.ChassisNo,
                         dto.CurrentMileage, dto.InsuranceExpiryDate, dto.PurchaseDate, dto.PurchasePrice,
                         PurchaseCurrencyCode = NormalizeCurrencyCode(dto.PurchaseCurrencyCode),
-                        dto.BranchId, dto.DepartmentId,
+                        dto.BranchId, dto.DepartmentId, dto.PayloadKg,
                         Status = (int)status,
                         CreatedAt = DateTime.UtcNow
                     },
@@ -356,9 +356,13 @@ public sealed class VehicleRepository(IDbConnectionFactory dbFactory) : IVehicle
                       PurchaseDate = @PurchaseDate, PurchasePrice = @PurchasePrice,
                       PurchaseCurrencyCode = @PurchaseCurrencyCode,
                       BranchId = @BranchId, DepartmentId = @DepartmentId, Status = @Status,
+                      PayloadKg = COALESCE(@PayloadKg, PayloadKg),
                       TenantId = @TargetTenantId,
                       UpdatedAt = @UpdatedAt
-                      WHERE Id = @Id AND TenantId = @CurrentTenantId AND IsDeleted = 0",
+                      WHERE Id = @Id AND TenantId = @CurrentTenantId AND IsDeleted = 0
+                        AND (@TargetTenantId = @CurrentTenantId OR NOT EXISTS (
+                            SELECT 1 FROM Cargo.Loads l WITH (UPDLOCK, HOLDLOCK)
+                            WHERE l.TenantId = @CurrentTenantId AND l.VehicleId = @Id AND l.Status = N'Open'))",
                     new
                     {
                         dto.Name,
@@ -370,7 +374,7 @@ public sealed class VehicleRepository(IDbConnectionFactory dbFactory) : IVehicle
                         PurchaseCurrencyCode = string.IsNullOrWhiteSpace(dto.PurchaseCurrencyCode)
                             ? null
                             : dto.PurchaseCurrencyCode.Trim().ToUpperInvariant(),
-                        dto.BranchId, dto.DepartmentId, Status = (int)dto.Status,
+                        dto.BranchId, dto.DepartmentId, Status = (int)dto.Status, dto.PayloadKg,
                         UpdatedAt = DateTime.UtcNow, Id = id,
                         CurrentTenantId = currentTenantId,
                         TargetTenantId = targetTenantId
@@ -383,7 +387,11 @@ public sealed class VehicleRepository(IDbConnectionFactory dbFactory) : IVehicle
         }
 
         if (rows == 0)
+        {
+            if (companyChanged && await CargoClearance.CargoTransportRepository.CarriesGoodsAsync(connection, null, currentTenantId, id, cancellationToken))
+                throw new ConflictException("This vehicle is carrying goods. Take them off before moving it to another company.");
             throw new NotFoundException("Vehicle", id);
+        }
 
         if (!companyChanged)
             return;
@@ -442,6 +450,13 @@ public sealed class VehicleRepository(IDbConnectionFactory dbFactory) : IVehicle
 
         DriverAssignmentOps.OpenConnection(connection);
         using var transaction = connection.BeginTransaction();
+
+        // Loading locks the same vehicle row first, so goods cannot be put on it while it is being deleted.
+        await connection.ExecuteAsync(new CommandDefinition(
+            "SELECT Id FROM Vehicles WITH (UPDLOCK, HOLDLOCK, ROWLOCK) WHERE Id = @Id AND TenantId = @TenantId",
+            new { Id = id, TenantId = tenantId }, transaction, cancellationToken: cancellationToken));
+        if (await CargoClearance.CargoTransportRepository.CarriesGoodsAsync(connection, transaction, tenantId, id, cancellationToken))
+            throw new ConflictException("This vehicle is carrying goods. Take them off before deleting it.");
 
         await DriverAssignmentOps.CloseOpenAssignmentsForVehicleAsync(
             connection, tenantId, id, "Vehicle deleted", transaction, cancellationToken);

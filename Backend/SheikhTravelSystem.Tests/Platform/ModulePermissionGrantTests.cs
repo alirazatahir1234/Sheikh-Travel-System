@@ -42,7 +42,8 @@ public class ModulePermissionGrantTests
             [TenantModuleCatalog.TravelAgencyModuleCode, TenantModuleCatalog.RentalModuleCode, TenantModuleCatalog.CargoClearanceModuleCode]);
         ModulePermissionGrants.PermissionsFor(TenantModuleCatalog.TravelAgencyModuleCode).Should().BeEquivalentTo(TravelPermissions.All);
         ModulePermissionGrants.PermissionsFor(TenantModuleCatalog.RentalModuleCode).Should().BeEquivalentTo(RentalPermissions.All);
-        ModulePermissionGrants.PermissionsFor(TenantModuleCatalog.CargoClearanceModuleCode).Should().BeEquivalentTo(CargoClearancePermissions.All);
+        ModulePermissionGrants.PermissionsFor(TenantModuleCatalog.CargoClearanceModuleCode).Should()
+            .BeEquivalentTo([.. CargoClearancePermissions.All, .. CargoTransportPermissions.All]);
         ModulePermissionGrants.PermissionsFor("FLEET").Should().BeEmpty();
         ModulePermissionGrants.Roles.Should().BeEquivalentTo(["TENANT_ADMIN", "OWNER"]);
     }
