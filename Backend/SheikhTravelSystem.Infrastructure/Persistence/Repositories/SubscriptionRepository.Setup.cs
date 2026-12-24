@@ -47,8 +47,10 @@ public sealed partial class SubscriptionRepository
         if (tenant.PlanVersionId is not null)
             return; // Someone else initialised it in the meantime.
 
-        var planCode = SubscriptionPlanCatalog.ToSubscriptionCode(
-            setup.PlanCode ?? tenant.SubscriptionCode ?? tenant.PlanName ?? tenant.TenantPlan);
+        // A plan that was chosen is used as it is, or refused below when it has no published version.
+        var planCode = !string.IsNullOrWhiteSpace(setup.PlanCode)
+            ? SubscriptionPlanCatalog.CodeOrAsGiven(setup.PlanCode)
+            : SubscriptionPlanCatalog.ToSubscriptionCode(tenant.SubscriptionCode ?? tenant.PlanName ?? tenant.TenantPlan);
         var preferredCurrency = SubscriptionPlanPricing.ResolveBillingCurrency(tenant.Country, tenant.BrandCurrency);
         var version = await LoadPublishedVersionAsync(connection, tx, planCode, preferredCurrency, ct)
                       ?? await LoadPublishedVersionAsync(connection, tx, planCode, null, ct)
@@ -134,16 +136,22 @@ public sealed partial class SubscriptionRepository
                 """, values, transaction: tx, cancellationToken: ct));
         }
 
-        await WriteModuleChoiceAsync(connection, tx, tenantId, version.Id, setup, start, actor, ct);
+        await WriteModuleChoiceAsync(connection, tx, tenantId, version, setup, start, actor, utcNow, ct);
 
         var state = await LoadStateAsync(connection, tx, tenantId, false, utcNow, ct)
                     ?? throw new NotFoundException("Subscription", tenantId);
+        if (state.AddOns.Count > 0)
+        {
+            await connection.ExecuteAsync(new CommandDefinition(
+                "UPDATE TenantSubscriptions SET MonthlyAmount = @Amount WHERE TenantId = @TenantId",
+                new { Amount = state.MonthlyRecurring, TenantId = tenantId }, transaction: tx, cancellationToken: ct));
+        }
 
         var created = new SubscriptionEventDraft("Created", SubscriptionEventDraft.CategoryStatus,
-            $"Subscription created on {version.PlanName} v{version.Version} ({units} units, {cycle}{cycleNote}) as {status.Display()}",
+            $"Subscription created on {version.PlanName} v{version.Version} ({version.TermsText(units, cycle)}{cycleNote}) as {status.Display()}",
             setup.Mode == SubscriptionSetupMode.Lazy ? "Company had no managed subscription" : "Company provisioned",
             To: status,
-            Data: new { plan = version.PlanCode, planVersion = version.Version, units, cycle = cycle.ToString(), recurring, version.CurrencyCode });
+            Data: new { plan = version.PlanCode, planVersion = version.Version, units, cycle = cycle.ToString(), recurring = state.RecurringAmount, version.CurrencyCode });
         await InsertEventAsync(connection, tx, tenantId, state.Id, created, actor, utcNow, ct);
 
         // A new paying company gets the invoice for its first period straight away.
@@ -175,12 +183,13 @@ public sealed partial class SubscriptionRepository
     }
 
     /// <summary>
-    /// Records, as overrides, where the company's modules differ from its plan: a module it has
-    /// but the plan does not include, and a plan module it was given without.
+    /// Records where the company's modules differ from its plan: a module the plan sells for its own
+    /// price becomes a paid module, any other module outside the plan an "add" override, and a plan
+    /// module the company was given without a "remove" override.
     /// </summary>
     private static async Task WriteModuleChoiceAsync(
-        System.Data.IDbConnection connection, System.Data.IDbTransaction tx, int tenantId, int planVersionId,
-        SubscriptionSetup setup, DateOnly today, SubscriptionActor actor, CancellationToken ct)
+        System.Data.IDbConnection connection, System.Data.IDbTransaction tx, int tenantId, PlanVersionInfo version,
+        SubscriptionSetup setup, DateOnly today, SubscriptionActor actor, DateTimeOffset utcNow, CancellationToken ct)
     {
         IReadOnlyList<string>? chosen = setup.ModuleCodes;
         var reason = setup.ModuleReason
@@ -200,10 +209,8 @@ public sealed partial class SubscriptionRepository
         if (chosen is null) return;
 
         var enableable = SubscriptionLabels.AssignableModules.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var plan = (await connection.QueryAsync<string>(new CommandDefinition(
-            "SELECT ModuleCode FROM SubscriptionPlanVersionModules WHERE PlanVersionId = @Id AND IsAddOn = 0",
-            new { Id = planVersionId }, transaction: tx, cancellationToken: ct))).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var have = chosen.Where(enableable.Contains).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var plan = version.Modules.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var have = TenantModuleCatalog.WithProductRules(chosen.Where(enableable.Contains));
 
         async Task AddAsync(string kind, string code)
         {
@@ -229,7 +236,18 @@ public sealed partial class SubscriptionRepository
         }
 
         foreach (var code in have.Except(plan, StringComparer.OrdinalIgnoreCase).OrderBy(c => c))
-            await AddAsync(OverrideRecord.KindAddModule, code);
+        {
+            if (TenantModuleCatalog.IsCore(code)) continue;
+
+            // Only a company being created buys modules here. One found without a managed subscription
+            // keeps what it has as it is: nobody agreed to a price for it.
+            if (setup.Mode != SubscriptionSetupMode.Lazy && version.AddOnPrice(code) is { } price)
+                await UpsertAddOnAsync(connection, tx, tenantId,
+                    new SubscriptionAddOn(code.ToUpperInvariant(), price.PriceMonthly, price.PriceYearly, today),
+                    version.CurrencyCode, actor, utcNow, ct);
+            else
+                await AddAsync(OverrideRecord.KindAddModule, code);
+        }
 
         foreach (var code in plan.Where(enableable.Contains).Except(have, StringComparer.OrdinalIgnoreCase).OrderBy(c => c))
         {

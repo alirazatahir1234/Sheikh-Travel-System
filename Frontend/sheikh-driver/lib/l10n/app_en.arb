@@ -1614,5 +1614,9 @@
   "smsAlertsCouldNotSave": "Could not save. Try again.",
   "setNewPasswordToSignIn": "Set a new password to finish signing in",
   "passwordChangeRequired": "Password change required",
-  "newPasswordMustBeDifferent": "New password must be different from the current password"
+  "newPasswordMustBeDifferent": "New password must be different from the current password",
+  "noGpsTitle": "Your company does not have GPS tracking",
+  "noGpsBody": "This app works with GPS & Fleet. Your company has {products}: open it in a web browser.",
+  "@noGpsBody": { "placeholders": { "products": { "type": "String" } } },
+  "noGpsStill": "Still no GPS tracking. To add it, ask your administrator."
 }

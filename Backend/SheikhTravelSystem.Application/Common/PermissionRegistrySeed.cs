@@ -139,7 +139,7 @@ public static class PermissionRegistrySeed
         if (code.StartsWith("Travel.", StringComparison.OrdinalIgnoreCase))
             return ("Travel Agency", TenantModuleCatalog.TravelAgencyModuleCode, null);
         if (code.StartsWith("Cargo.", StringComparison.OrdinalIgnoreCase))
-            return ("Cargo", TenantModuleCatalog.CargoClearanceModuleCode, null);
+            return ("Cargo & Customs", TenantModuleCatalog.CargoClearanceModuleCode, null);
         if (code.StartsWith("Payment.", StringComparison.OrdinalIgnoreCase)
             || code.StartsWith("Invoice.", StringComparison.OrdinalIgnoreCase)
             || code.StartsWith("Settlement.", StringComparison.OrdinalIgnoreCase))

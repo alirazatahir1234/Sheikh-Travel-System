@@ -101,9 +101,10 @@ public class TenantProvisioningService(
         CancellationToken cancellationToken)
     {
         var slug = request.Slug.Trim().ToLowerInvariant();
+        // No modules chosen = exactly the plan's modules. No product is assumed.
         var moduleCodes = request.ModuleCodes is { Count: > 0 }
-            ? request.ModuleCodes
-            : TenantModuleCatalog.DefaultModuleCodes;
+            ? TenantModuleCatalog.WithProductRules(request.ModuleCodes).ToList()
+            : await PlanModuleCodesAsync(connection, transaction, request, cancellationToken);
         var legacyJson = TenantModuleCatalog.SerializeLegacyKeys(
             TenantModuleCatalog.LegacyKeysFromCodes(moduleCodes));
 
@@ -309,6 +310,20 @@ public class TenantProvisioningService(
             FailPolicy: AuditFailPolicy.FailClosed), connection, transaction, cancellationToken);
 
         return tenantId;
+    }
+
+    private static async Task<List<string>> PlanModuleCodesAsync(
+        IDbConnection connection, IDbTransaction transaction, ProvisionTenantCommand request, CancellationToken ct)
+    {
+        var planCode = SubscriptionPlanCatalog.CodeOrAsGiven(
+            string.IsNullOrWhiteSpace(request.PlanCode) ? request.PlanName : request.PlanCode);
+        var codes = await connection.QueryAsync<string>(new CommandDefinition("""
+            SELECT DISTINCT m.ModuleCode
+            FROM SubscriptionPlanVersionModules m
+            INNER JOIN SubscriptionPlanVersions v ON v.Id = m.PlanVersionId
+            WHERE v.PlanCode = @PlanCode AND v.Status = N'Published' AND m.IsAddOn = 0
+            """, new { PlanCode = planCode }, transaction: transaction, cancellationToken: ct));
+        return TenantModuleCatalog.WithProductRules(codes).ToList();
     }
 
     private static async Task SeedDefaultGeneralSettingsAsync(

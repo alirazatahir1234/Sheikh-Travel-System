@@ -13,6 +13,7 @@ namespace SheikhTravelSystem.API.Controllers;
 /// Separate from FuelLogsController which handles manual fuel entries.
 /// </summary>
 [Authorize]
+[RequireProduct(TenantModuleCatalog.FleetModuleCode)]
 [Route("api/fuel")]
 public sealed class FuelManagementController : BaseApiController
 {

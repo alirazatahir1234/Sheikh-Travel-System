@@ -64,7 +64,7 @@ import 'app_localizations_ur.dart';
 /// property.
 abstract class AppLocalizations {
   AppLocalizations(String locale)
-    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+      : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -87,17 +87,17 @@ abstract class AppLocalizations {
   /// of delegates is preferred or required.
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
-        delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-      ];
+    delegate,
+    GlobalMaterialLocalizations.delegate,
+    GlobalCupertinoLocalizations.delegate,
+    GlobalWidgetsLocalizations.delegate,
+  ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
     Locale('ar'),
     Locale('en'),
-    Locale('ur'),
+    Locale('ur')
   ];
 
   /// No description provided for @appTitle.
@@ -8451,6 +8451,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not save. Try again.'**
   String get smsAlertsCouldNotSave;
+
+  /// No description provided for @setNewPasswordToSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Set a new password to finish signing in'**
+  String get setNewPasswordToSignIn;
+
+  /// No description provided for @passwordChangeRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Password change required'**
+  String get passwordChangeRequired;
+
+  /// No description provided for @newPasswordMustBeDifferent.
+  ///
+  /// In en, this message translates to:
+  /// **'New password must be different from the current password'**
+  String get newPasswordMustBeDifferent;
+
+  /// No description provided for @noGpsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your company does not have GPS tracking'**
+  String get noGpsTitle;
+
+  /// No description provided for @noGpsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This app works with GPS & Fleet. Your company has {products}: open it in a web browser.'**
+  String noGpsBody(String products);
+
+  /// No description provided for @noGpsStill.
+  ///
+  /// In en, this message translates to:
+  /// **'Still no GPS tracking. To add it, ask your administrator.'**
+  String get noGpsStill;
 }
 
 class _AppLocalizationsDelegate
@@ -8482,9 +8518,8 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
   }
 
   throw FlutterError(
-    'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
-    'an issue with the localizations generation tool. Please file an issue '
-    'on GitHub with a reproducible sample app and the gen-l10n configuration '
-    'that was used.',
-  );
+      'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+      'an issue with the localizations generation tool. Please file an issue '
+      'on GitHub with a reproducible sample app and the gen-l10n configuration '
+      'that was used.');
 }

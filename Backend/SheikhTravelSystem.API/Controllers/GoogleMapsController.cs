@@ -13,6 +13,7 @@ namespace SheikhTravelSystem.API.Controllers;
 /// Kept as a dedicated controller so Maps changes do not inflate GpsTrackingController blast radius.
 /// </summary>
 [Authorize]
+[RequireProduct(TenantModuleCatalog.GpsModuleCode)]
 [RequirePermission(AnalyticsPermissions.GpsView)]
 [Route("api/gps/maps")]
 public sealed class GoogleMapsController : BaseApiController

@@ -235,6 +235,18 @@ public static class WorkspaceBuilderQueries
             selected.IsMobileSupported);
     }
 
+    /// <summary>
+    /// The workspaces' homes (/drivers, /bookings, /payments) are screens of GPS &amp; Fleet. A company that bought
+    /// only TravelNexus or Cargo starts on /dashboard, which opens the home of the product it has.
+    /// </summary>
+    public static ResolvedWorkspaceDto WithCompanyHome(ResolvedWorkspaceDto resolved, IReadOnlyList<string> enabledLegacyKeys)
+    {
+        var withoutFleet = enabledLegacyKeys.Count > 0
+                           && !TenantModuleCatalog.IsEntitled(TenantModuleCatalog.GpsModuleCode, enabledLegacyKeys)
+                           && !TenantModuleCatalog.IsEntitled(TenantModuleCatalog.FleetModuleCode, enabledLegacyKeys);
+        return withoutFleet ? resolved with { HomeRoute = "/dashboard" } : resolved;
+    }
+
     public static WorkspaceDefinitionDto ToDefinitionDto(WorkspaceRow row, bool isEnabled = true)
         => new(
             row.WorkspaceKey,
@@ -307,7 +319,8 @@ public class GetCompanyWorkspacesQueryHandler(
 public class GetMyWorkspaceQueryHandler(
     IPlatformRepository platformRepository,
     ITenantContext tenantContext,
-    ICurrentUserService currentUser)
+    ICurrentUserService currentUser,
+    ITenantModuleService tenantModuleService)
     : IRequestHandler<GetMyWorkspaceQuery, ApiResponse<ResolvedWorkspaceDto>>
 {
     public async Task<ApiResponse<ResolvedWorkspaceDto>> Handle(
@@ -330,8 +343,10 @@ public class GetMyWorkspaceQueryHandler(
             profile?.DefaultWorkspaceKey,
             profile?.HomeRoute,
             roleHint);
+        var enabledModules = await tenantModuleService.GetLegacyModuleKeysAsync(tenantId, cancellationToken);
 
-        return ApiResponse<ResolvedWorkspaceDto>.SuccessResponse(resolved);
+        return ApiResponse<ResolvedWorkspaceDto>.SuccessResponse(
+            WorkspaceBuilderQueries.WithCompanyHome(resolved, enabledModules));
     }
 }
 

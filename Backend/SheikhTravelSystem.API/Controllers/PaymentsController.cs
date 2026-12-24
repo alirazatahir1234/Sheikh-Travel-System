@@ -8,6 +8,7 @@ using SheikhTravelSystem.Application.Features.Payments.Queries;
 namespace SheikhTravelSystem.API.Controllers;
 
 [Authorize]
+[RequireProduct("FINANCE", LogFirst = true)]
 [RequirePermission(FinancePermissions.PaymentView)]
 /// <summary>
 /// Manages payment operations and reporting endpoints.

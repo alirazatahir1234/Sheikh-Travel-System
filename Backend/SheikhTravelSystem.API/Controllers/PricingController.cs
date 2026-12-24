@@ -8,6 +8,7 @@ using SheikhTravelSystem.Application.Features.Pricing.DTOs;
 namespace SheikhTravelSystem.API.Controllers;
 
 [Authorize]
+[RequireProduct(TenantModuleCatalog.BookingsModuleCode, LogFirst = true)]
 [RequirePermission(OperationsPermissions.BookingView)]
 /// <summary>
 /// Provides pricing and fare calculation endpoints.

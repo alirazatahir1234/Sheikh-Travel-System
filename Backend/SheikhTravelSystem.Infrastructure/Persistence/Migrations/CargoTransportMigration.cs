@@ -241,6 +241,12 @@ public static class CargoTransportMigration
                 """, new { Code = code, Desc = desc });
         }
 
+        // Same soft mapping the other cargo permissions have, so the role editor shows them with the module.
+        await Run("""
+            IF COL_LENGTH(N'dbo.Permissions', N'ModuleKey') IS NOT NULL
+                UPDATE Permissions SET ModuleKey = @Module WHERE PermissionCode IN @Codes AND (ModuleKey IS NULL OR ModuleKey = N'');
+            """, new { Module = TenantModuleCatalog.CargoClearanceModuleCode, Codes = CargoTransportPermissions.All });
+
         await TenantRolePermissionSeeder.AssignRolePermissionsForAllTenantsAsync(
             connection, "SUPER_ADMIN", CargoTransportPermissions.All, cancellationToken);
 

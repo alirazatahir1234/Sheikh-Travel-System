@@ -62,6 +62,30 @@ internal static class TenantRolePermissionSeeder
         }
     }
 
+    /// <summary>
+    /// Removes <paramref name="permissionCodes"/> from every role of <paramref name="tenantId"/>.
+    /// The platform tenant is never touched. Returns the number of role grants removed.
+    /// </summary>
+    public static async Task<int> RevokePermissionsForTenantAsync(
+        System.Data.IDbConnection connection,
+        int tenantId,
+        IReadOnlyCollection<string> permissionCodes,
+        CancellationToken ct,
+        System.Data.IDbTransaction? transaction = null)
+    {
+        if (tenantId == Application.Common.PlatformTenant.Id || permissionCodes.Count == 0) return 0;
+
+        return await connection.ExecuteAsync(new CommandDefinition("""
+            DELETE rp
+            FROM RolePermissions rp
+            INNER JOIN Roles r ON r.Id = rp.RoleId
+            INNER JOIN Permissions p ON p.Id = rp.PermissionId
+            WHERE r.TenantId = @TenantId AND p.PermissionCode IN @Codes;
+            """, new { TenantId = tenantId, Codes = permissionCodes },
+            transaction: transaction,
+            cancellationToken: ct));
+    }
+
     public static async Task AssignRolePermissionsForAllTenantsAsync(
         System.Data.IDbConnection connection,
         string roleCode,

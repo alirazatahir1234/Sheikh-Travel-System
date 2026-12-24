@@ -207,10 +207,9 @@ describe('cargo pages', () => {
     expect(q.path).toMatch(/^M4 4h7v1h-7z/);
   });
 
-  it('lets any role with the permission open the bilties, but not a dispatcher the customs pages', () => {
+  it('lets any role with the permission open the bilties', () => {
     for (const role of ['DISPATCHER', 'OWNER', 'ACCOUNTANT', 'GPS_OPERATOR'])
       for (const url of ['/cargo', '/cargo/new', '/cargo/12', '/cargo?status=Waiting']) expect(isRouteAllowedForPrimaryRole(url, role)).withContext(role + url).toBeTrue();
-    for (const url of ['/cargo-clearance', '/cargo-clearance/shipments']) expect(isRouteAllowedForPrimaryRole(url, 'DISPATCHER')).withContext(url).toBeFalse();
   });
 
   it('sends an empty payload as empty, so the API keeps the stored one', () => {

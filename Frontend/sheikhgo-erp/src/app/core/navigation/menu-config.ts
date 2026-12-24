@@ -409,8 +409,7 @@ export function isRouteAllowedForPrimaryRole(urlOrRoute: string, primaryRoleCode
     return true;
   }
 
-  // Bilties: any role an administrator gives Cargo.Consignments.View. The customs pages
-  // (/cargo-clearance) stay under the role rules below.
+  // Bilties: any role an administrator gives Cargo.Consignments.View.
   if (path === '/cargo' || path.startsWith('/cargo/')) return true;
 
   // Platform finance and support work in the Commercial section; what they may do there is
@@ -424,6 +423,14 @@ export function isRouteAllowedForPrimaryRole(urlOrRoute: string, primaryRoleCode
       path.startsWith('/notifications') ||
       path.startsWith('/profile')
     );
+  }
+
+  // TravelNexus and Cargo & Customs are products of their own: the lists below name fleet screens only.
+  // Each of their routes asks for its own permission (Travel.*, Cargo.*), and that decides. Drivers and
+  // GPS operators keep their own few screens.
+  if (!['DRIVER', 'GPS_OPERATOR'].includes(role)
+    && ['/travel', '/cargo-clearance'].some(root => path === root || path.startsWith(`${root}/`))) {
+    return true;
   }
 
   // SuperAdmin-only routes (never accessible to tenant roles, including TENANT_ADMIN / OWNER)

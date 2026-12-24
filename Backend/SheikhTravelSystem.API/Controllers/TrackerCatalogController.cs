@@ -10,6 +10,7 @@ namespace SheikhTravelSystem.API.Controllers;
 /// GPS tracker hardware catalog — brands and models used during registration.
 /// </summary>
 [Authorize]
+[RequireProduct(TenantModuleCatalog.GpsModuleCode)]
 [RequirePermission(AnalyticsPermissions.GpsView)]
 [Route("api")]
 public class TrackerCatalogController : BaseApiController

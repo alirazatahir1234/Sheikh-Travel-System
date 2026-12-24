@@ -8,6 +8,7 @@ using SheikhTravelSystem.Application.Features.Settlements.Queries;
 namespace SheikhTravelSystem.API.Controllers;
 
 [Authorize]
+[RequireProduct("FINANCE", LogFirst = true)]
 [RequirePermission(FinancePermissions.SettlementView)]
 public class SettlementsController : BaseApiController
 {

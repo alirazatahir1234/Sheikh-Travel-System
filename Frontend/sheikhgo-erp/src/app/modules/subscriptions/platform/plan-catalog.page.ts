@@ -84,7 +84,7 @@ export class PlanCatalogPage implements OnInit {
   }
 
   priceNote(v: PlanVersion): string {
-    const parts = [`min. ${v.minUnits} vehicle${v.minUnits === 1 ? '' : 's'}`];
+    const parts = [v.pricingModel === 'Flat' ? 'per company' : `min. ${v.minUnits} vehicle${v.minUnits === 1 ? '' : 's'}`];
     const exactYearly = v.offerYearly && (v.priceYearly ?? 0) > 0;
     if (v.offerYearly && !exactYearly) {
       const yearly = v.unitPriceMonthly * 12 * (1 - v.yearlyDiscountPct / 100);

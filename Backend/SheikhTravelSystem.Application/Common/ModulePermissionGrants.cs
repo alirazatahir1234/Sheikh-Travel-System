@@ -5,7 +5,8 @@ namespace SheikhTravelSystem.Application.Common;
 /// Core modules are covered by <see cref="TenantRolePermissionTemplates"/> at provisioning time; the opt-in
 /// modules listed here are deliberately kept out of the templates (the permission engine would otherwise warn
 /// about non-entitled grants), so without this map a company enabled later would have no way into the module
-/// until an admin edits roles by hand. Grants are additive and idempotent; disabling a module never revokes.
+/// until an admin edits roles by hand. Grants are idempotent. Disabling a module revokes its permissions from
+/// every role of that company, so a company only ever holds the modules the platform assigned to it.
 /// </summary>
 public static class ModulePermissionGrants
 {
@@ -54,5 +55,19 @@ public static class ModulePermissionGrants
     {
         var had = before.ToHashSet(StringComparer.OrdinalIgnoreCase);
         return after.Where(c => !had.Contains(c) && Map.ContainsKey(c)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// <summary>Modules in <paramref name="before"/> that are not in <paramref name="after"/> and carry a grant.</summary>
+    public static IReadOnlyList<string> NewlyDisabled(IEnumerable<string> before, IEnumerable<string> after)
+        => NewlyEnabled(after, before);
+
+    /// <summary>
+    /// Permission codes of <paramref name="disabledModules"/> to take back, leaving out any code that a module in
+    /// <paramref name="enabledModules"/> still grants.
+    /// </summary>
+    public static IReadOnlyList<string> CodesToRevoke(IEnumerable<string> disabledModules, IEnumerable<string> enabledModules)
+    {
+        var kept = CodesFor(enabledModules).ToHashSet(StringComparer.Ordinal);
+        return CodesFor(disabledModules).Where(c => !kept.Contains(c)).ToList();
     }
 }

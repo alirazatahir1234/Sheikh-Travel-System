@@ -6,6 +6,8 @@ import { formatDay } from './subscription.util';
 
 /** The names the product uses for these modules; any other code is turned into readable words. */
 const MODULE_NAMES: Record<string, string> = {
+  GPS: 'GPS tracking',
+  FLEET: 'Fleet management',
   TRAVEL_AGENCY: 'TravelNexus',
   CARGO_CLEARANCE: 'Cargo & Customs'
 };

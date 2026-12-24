@@ -7,6 +7,7 @@ using SheikhTravelSystem.Application.Features.Fleet.EvAnomaly;
 namespace SheikhTravelSystem.API.Controllers;
 
 [Authorize]
+[RequireProduct(TenantModuleCatalog.FleetModuleCode)]
 [RequirePermission(FleetPermissions.VehicleView)]
 [Route("api/fleet")]
 public class FleetEvAnomalyController : BaseApiController

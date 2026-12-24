@@ -171,6 +171,24 @@
           <span class="section-badge">2</span>
           <h3>Plan &amp; Module Selection</h3>
         </div>
+        <p class="section-label" id="products-label">What is this company buying? <span class="req" aria-hidden="true">*</span></p>
+        <div class="product-cards" role="group" aria-labelledby="products-label">
+          <button type="button" class="product-card" *ngFor="let product of products"
+            role="checkbox"
+            [attr.data-product]="product.code"
+            [attr.aria-checked]="isProductSelected(product.code)"
+            [class.selected]="isProductSelected(product.code)"
+            (click)="toggleProduct(product.code)">
+            <mat-icon class="product-card__icon" aria-hidden="true">{{ moduleIcon(product.code) }}</mat-icon>
+            <span class="product-card__text">
+              <strong>{{ product.name }}</strong>
+              <span>{{ product.description }}</span>
+            </span>
+            <mat-icon class="product-card__check" aria-hidden="true">{{ isProductSelected(product.code) ? 'check_box' : 'check_box_outline_blank' }}</mat-icon>
+          </button>
+        </div>
+        <span class="stb-error" *ngIf="!selectedProducts.length">Choose at least one product.</span>
+        <span class="stb-hint" *ngIf="selectedProducts.length">The company gets only what is chosen here. Another product can be added later.</span>
         <div class="stb-field stb-field--full plan-select">
           <label for="tenant-plan">Subscription Plan <span class="req" aria-hidden="true">*</span></label>
           <div class="plan-load-error" *ngIf="plansLoadFailed">
@@ -185,17 +203,21 @@
             [attr.disabled]="plansLoadFailed ? '' : null"
             (change)="onPlanChange($any($event.target).value)">
             <option value="" disabled>Select a plan</option>
-            <option *ngFor="let plan of publishedPlans" [value]="plan.planCode">{{ plan.planName }}</option>
+            <option *ngFor="let plan of offeredPlans" [value]="plan.planCode">{{ plan.planName }}</option>
           </select>
+          <span class="stb-error" *ngIf="publishedPlans.length && selectedProducts.length && !offeredPlans.length">
+            No published plan sells these products together. Set the price of the second product in the plan catalog, or choose one product.
+          </span>
           <span class="stb-hint">Changing the plan updates license limits and module selection</span>
           <p class="plan-quota-hint" *ngIf="selectedPlan as sp">
             {{ sp.planName }}
             <span class="plan-price-hint" *ngIf="quote as q">
-              · <ng-container *ngIf="q.yearlyExact; else monthlyHint">{{ money(q.yearly / (q.flat ? 1 : q.billedUnits), q.currencyCode) }} {{ q.flat ? 'flat' : 'per vehicle' }} / year</ng-container>
-              <ng-template #monthlyHint>{{ money(q.unitPriceMonthly, q.currencyCode) }} {{ q.flat ? 'flat' : 'per vehicle' }} / month</ng-template>
+              · <ng-container *ngIf="q.yearlyExact; else monthlyHint">{{ money(q.planYearly / (q.flat ? 1 : q.billedUnits), q.currencyCode) }} {{ q.flat ? 'per company' : 'per vehicle' }} / year</ng-container>
+              <ng-template #monthlyHint>{{ money(q.unitPriceMonthly, q.currencyCode) }} {{ q.flat ? 'per company' : 'per vehicle' }} / month</ng-template>
               <ng-container *ngIf="!q.flat && q.minUnits > 1">· minimum {{ q.minUnits }} vehicles</ng-container>
               · {{ q.trialDays > 0 ? q.trialDays + '-day trial' : 'no trial' }}
             </span>
+            <span class="dummy-chip" *ngIf="quote?.priceIsPlaceholder">Dummy price, not agreed yet</span>
           </p>
         </div>
         <p class="section-label">Subscription Period</p>
@@ -235,7 +257,11 @@
               (plan minimum; {{ licensedDevices }} licensed)
             </ng-container>
           </span>
-          <span class="price-summary__calc" *ngIf="q.flat">Flat price, whatever the number of vehicles</span>
+          <span class="price-summary__calc" *ngIf="q.flat">{{ hasGps ? 'Flat price, whatever the number of vehicles' : 'One price for the whole company' }}</span>
+          <ul class="price-summary__lines" *ngIf="q.addOns.length">
+            <li><span>{{ summaryPlanLabel }}</span><span>{{ money(isYearly ? q.planYearly : q.planMonthly, q.currencyCode) }}</span></li>
+            <li *ngFor="let addOn of q.addOns"><span>+ {{ addOn.name }}</span><span>{{ money(isYearly ? addOn.yearly : addOn.monthly, q.currencyCode) }}</span></li>
+          </ul>
           <ng-container *ngIf="isYearly; else monthlyTotal">
             <strong class="price-summary__total">{{ money(q.yearly, q.currencyCode) }} / year</strong>
             <span class="price-summary__calc">
@@ -260,8 +286,10 @@
             </span>
           </div>
         </ng-template>
-        <p class="section-label">Select Modules <span class="req" aria-hidden="true">*</span></p>
+        <ng-container *ngIf="hasGps">
+        <p class="section-label">Optional Modules</p>
         <p class="stb-hint">
+          GPS tracking, vehicles, drivers, fuel and maintenance come with <strong>GPS &amp; Fleet</strong>.
           <strong>Bookings &amp; Trips</strong> and <strong>SheikhGo AI Assistant (AI)</strong> are opt-in — leave them unchecked unless this company should receive those resources.
           <strong>Routes</strong> covers roads/route catalog only. SheikhGo AI Assistant is never included in plan defaults.
         </p>
@@ -276,13 +304,10 @@
             [class.selected]="isModuleSelected(mod.code)"
             [class.premium]="mod.code === 'AI'"
             [class.opt-in]="mod.code === 'BOOKINGS' || mod.code === 'AI'"
-            [disabled]="isCoreModule(mod.code)"
-            [attr.title]="isCoreModule(mod.code) ? 'Core module — always on' : null"
             (click)="toggleModule(mod.code)">
             <mat-icon>{{ moduleIcon(mod.code) }}</mat-icon>
             <span>{{ mod.displayName || mod.name }}</span>
             <span class="premium-chip" *ngIf="mod.code === 'AI'">Premium</span>
-            <span class="opt-in-chip" *ngIf="isCoreModule(mod.code)">Core</span>
             <span class="opt-in-chip" *ngIf="mod.code === 'BOOKINGS'">Opt-in</span>
             <mat-icon class="check-icon" *ngIf="isModuleSelected(mod.code)">check_circle</mat-icon>
           </button>
@@ -320,29 +345,31 @@
             </button>
           </div>
         </div>
+        </ng-container>
         <p class="section-label">License Limits</p>
-        <p class="stb-hint limits-hint">
+        <p class="stb-hint limits-hint" *ngIf="!hasGps">Leave blank to use the plan's limits.</p>
+        <p class="stb-hint limits-hint" *ngIf="hasGps">
           Leave blank for unlimited. Licensed GPS Devices is required: each licensed device is one billed vehicle
           (the plan's minimum applies). It sets the price above and caps how many trackers the company can register.
         </p>
         <div class="limits-row">
           <div class="stb-field">
             <label for="limit-users">Max Users</label>
-            <input id="limit-users" class="stb-input" type="text" inputmode="numeric" formControlName="maxUsers" appPositiveInteger placeholder="Unlimited" />
+            <input id="limit-users" class="stb-input" type="text" inputmode="numeric" formControlName="maxUsers" appPositiveInteger [placeholder]="blankLimitLabel" />
           </div>
-          <div class="stb-field">
+          <div class="stb-field" *ngIf="hasGps">
             <label for="limit-vehicles">Max Vehicles</label>
             <input id="limit-vehicles" class="stb-input" type="text" inputmode="numeric" formControlName="maxVehicles" appPositiveInteger placeholder="Unlimited" />
           </div>
-          <div class="stb-field">
+          <div class="stb-field" *ngIf="hasGps">
             <label for="limit-drivers">Max Drivers</label>
             <input id="limit-drivers" class="stb-input" type="text" inputmode="numeric" formControlName="maxDrivers" appPositiveInteger placeholder="Unlimited" />
           </div>
           <div class="stb-field">
             <label for="limit-branches">Max Branches</label>
-            <input id="limit-branches" class="stb-input" type="text" inputmode="numeric" formControlName="maxBranches" appPositiveInteger placeholder="Unlimited" />
+            <input id="limit-branches" class="stb-input" type="text" inputmode="numeric" formControlName="maxBranches" appPositiveInteger [placeholder]="blankLimitLabel" />
           </div>
-          <div class="stb-field">
+          <div class="stb-field" *ngIf="hasGps">
             <label for="limit-gps">Licensed GPS Devices <span class="req" aria-hidden="true">*</span></label>
             <input id="limit-gps" class="stb-input" type="text" inputmode="numeric" formControlName="maxGpsDevices" appPositiveInteger placeholder="1" />
           </div>
@@ -623,6 +650,7 @@
           </div>
 
           <ui-select
+            *ngIf="hasGps"
             class="profile-select profile-select--full"
             label="Default Hardware Provider (GPS)"
             formControlName="gpsProviderName"
@@ -644,9 +672,9 @@
         </div>
         <dl class="summary-stats">
           <div><dt>Active Modules</dt><dd>{{ activeModuleCount }}</dd></div>
-          <div *ngIf="alertTypeModules.length"><dt>Alert Types</dt><dd>{{ selectedAlertTypeCount }} of {{ alertTypeModules.length }}</dd></div>
+          <div *ngIf="hasGps && alertTypeModules.length"><dt>Alert Types</dt><dd>{{ selectedAlertTypeCount }} of {{ alertTypeModules.length }}</dd></div>
           <div><dt>User Quota</dt><dd>{{ summaryUserQuota }}</dd></div>
-          <div><dt>Licensed GPS Devices</dt><dd>{{ licensedDevices }}</dd></div>
+          <div *ngIf="hasGps"><dt>Licensed GPS Devices</dt><dd>{{ licensedDevices }}</dd></div>
           <ng-container *ngIf="quote as q; else summaryPriceUnavailable">
             <div *ngIf="!q.flat"><dt>Billed Vehicles</dt><dd>{{ q.billedUnits }}</dd></div>
             <div><dt>Billing</dt><dd>{{ billingCycle }}</dd></div>

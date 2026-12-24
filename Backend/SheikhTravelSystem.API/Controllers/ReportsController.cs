@@ -7,6 +7,7 @@ using SheikhTravelSystem.Application.Features.Reports.Queries;
 namespace SheikhTravelSystem.API.Controllers;
 
 [Authorize]
+[RequireProduct("ANALYTICS", LogFirst = true)]
 [RequirePermission(AnalyticsPermissions.ReportView)]
 /// <summary>
 /// Provides analytical reporting endpoints.

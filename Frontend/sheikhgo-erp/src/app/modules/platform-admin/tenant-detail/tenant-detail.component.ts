@@ -37,9 +37,12 @@ import {
   RoleSummary,
   MenuCatalog,
   applyPlanDefaults,
+  isAlertModule,
+  isFleetIncluded,
   isValidCompanyPhone,
   tenantDisplayCode,
   tenantPlanMeta,
+  withProductRules,
   AuditEventListItem,
   PLATFORM_TENANT_ID,
   TenantAdminPasswordResetMode,
@@ -353,11 +356,27 @@ export class TenantDetailComponent implements OnInit {
 
   isModuleLocked(code: string): boolean {
     if (this.isCoreModule(code)) return true;
+    const upper = (code || '').toUpperCase();
+    // Fleet comes with GPS and with Rental; alerts mean nothing without GPS.
+    if (upper === 'FLEET' && isFleetIncluded(this.form.controls.moduleCodes.value ?? [])) return true;
+    if (isAlertModule(code) && !this.isModuleSelected('GPS')) return true;
     if (this.isAlertChild(code) && !this.isModuleSelected('ALERTS')) return true;
     if (this.isModulePlanLocked(code)) return true;
     // ALERTS is locked when an alert add-on child is on (unticking would cascade-remove it, server refuses).
-    if ((code || '').toUpperCase() === 'ALERTS' && this.isAlertsLockedByAddOn()) return true;
+    if (upper === 'ALERTS' && this.isAlertsLockedByAddOn()) return true;
     return false;
+  }
+
+  /** Why a module cannot be ticked or unticked here; null when it can. */
+  moduleLockReason(code: string): string | null {
+    if (!this.isModuleLocked(code)) return null;
+    const upper = (code || '').toUpperCase();
+    if (this.isCoreModule(code)) return 'Core module — always on';
+    if (upper === 'FLEET' && isFleetIncluded(this.form.controls.moduleCodes.value ?? [])) return 'Included with GPS and Rental';
+    if (isAlertModule(code) && !this.isModuleSelected('GPS')) return 'Alerts need GPS';
+    if (this.isModulePlanLocked(code)) return `${this.modulePlanBadge(code)} — manage on Subscriptions > Entitlements`;
+    if (upper === 'ALERTS') return 'An alert add-on is on. End it on Subscriptions first.';
+    return 'Enable Fleet Alerts first';
   }
 
   get kpiFeatures(): number | null {
@@ -544,11 +563,7 @@ export class TenantDetailComponent implements OnInit {
   }
 
   private withAlwaysOn(codes: string[]): string[] {
-    const next = [...codes];
-    for (const c of ALWAYS_ON_MODULE_CODES) {
-      if (!next.some(x => x.toUpperCase() === c)) next.push(c);
-    }
-    return next;
+    return withProductRules(codes);
   }
 
   toggleModule(code: string): void {

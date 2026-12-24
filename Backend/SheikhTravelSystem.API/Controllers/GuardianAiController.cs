@@ -17,6 +17,7 @@ namespace SheikhTravelSystem.API.Controllers;
 /// and protection/immobilization/SOC).
 /// </summary>
 [Authorize]
+[RequireProduct(TenantModuleCatalog.GpsModuleCode)]
 [ApiController]
 [Route("api/guardian-ai")]
 public partial class GuardianAiController(

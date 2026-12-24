@@ -102,6 +102,30 @@ public static class MenuBuilderQueries
             _ => true
         };
 
+    /// <summary>
+    /// TravelNexus and Cargo &amp; Customs are products of their own. Whoever holds their permissions sees them:
+    /// neither the fleet workspace of the company nor the role-domain lists below know these screens.
+    /// </summary>
+    private static bool IsStandaloneProductNav(string moduleKey) =>
+        moduleKey.Equals("travel-nexus", StringComparison.OrdinalIgnoreCase)
+        || moduleKey.Equals("cargo-clearance", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Allowance rules sit under Access Control, which every company has, but they are about drivers:
+    /// the API refuses them without FLEET, so the link is not offered either.
+    /// </summary>
+    private static bool HasFleetForRoute(string? route, IReadOnlyList<string> enabled) =>
+        enabled.Count == 0
+        || !IsUnder((route ?? string.Empty).Split('?')[0].Trim(), "/driver-allowance-rules")
+        || TenantModuleCatalog.IsEntitled(TenantModuleCatalog.FleetModuleCode, enabled);
+
+    private static bool IsStandaloneProductRoute(string path) =>
+        IsUnder(path, "/travel") || IsUnder(path, "/cargo-clearance");
+
+    private static bool IsUnder(string path, string root) =>
+        path.Equals(root, StringComparison.OrdinalIgnoreCase)
+        || path.StartsWith(root + "/", StringComparison.OrdinalIgnoreCase);
+
     public static string Slugify(string value) =>
         value.Trim().ToLowerInvariant().Replace(' ', '-').Replace('&', '-');
 
@@ -139,16 +163,15 @@ public static class MenuBuilderQueries
                 && !IsNavModuleEnabled(module.ModuleKey, enabledModules))
                 continue;
             // Soft workspace focus: hide modules outside the workspace ModuleKeys when list is non-empty.
-            // Cargo is bought on top of the plan and no built-in workspace lists it, so it would be hidden from
-            // the owners and dispatchers it is for; the module switch and the permissions still decide.
             if (softFocus && !focusKeys!.Contains(module.ModuleKey, StringComparer.OrdinalIgnoreCase)
                 && !string.Equals(module.ModuleKey, "platform", StringComparison.OrdinalIgnoreCase)
-                && !string.Equals(module.ModuleKey, "cargo-clearance", StringComparison.OrdinalIgnoreCase))
+                && !IsStandaloneProductNav(module.ModuleKey))
                 continue;
 
             var items = menus
                 .Where(m => m.ModuleId == module.Id && m.IsActive && m.Visible)
                 .Where(m => !IsAlertsSidebarRoute(m.Route))
+                .Where(m => grantFullCatalog || HasFleetForRoute(m.Route, enabledModules))
                 .Where(m => grantFullCatalog
                     || string.IsNullOrEmpty(m.PermissionCode)
                     || permissionSet.Contains(m.PermissionCode))
@@ -244,6 +267,10 @@ public static class MenuBuilderQueries
             {
                 return false;
             }
+
+            // The item is only here because the user holds its permission (see BuildUserMenu). Drivers and
+            // GPS operators keep their own few screens, as in the ERP (isRouteAllowedForPrimaryRole).
+            if (IsStandaloneProductRoute(path) && roleCode is not ("DRIVER" or "GPS_OPERATOR")) return true;
 
             return roleCode switch
             {
