@@ -81,7 +81,11 @@ export class UnloadDialog implements OnInit {
     this.api.load(b.vehicle!.loadId).pipe(catchError(() => of(null)), takeUntilDestroyed(this.destroy)).subscribe((l) => {
       if (l) this.goods.set([b, ...onBoard(l).filter((x) => x.id !== b.id)]); else this.partial.set(true);
     });
-    this.api.places().pipe(catchError(() => of([])), takeUntilDestroyed(this.destroy)).subscribe((list) => this.places.set(list.slice(0, 3)));
+    this.api.places().pipe(catchError(() => of([])), takeUntilDestroyed(this.destroy)).subscribe((list) => {
+      this.places.set(list.slice(0, 3));
+      // With nothing else to choose from, only the name is asked.
+      if (!list.length && !this.position() && !this.at()) this.at.set('other');
+    });
   }
 
   seen(p: CargoPosition): string { const near = shortAddress(p.address), ago = agoWords(p.fixAt, this.now()); return near ? `Near ${near}, ${ago}` : capital(ago); }

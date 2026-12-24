@@ -132,7 +132,7 @@ export function loadSums(chosen: Pick<BiltyListItem, 'weightKg' | 'packageCount'
     .gauge { height: 14px; margin: 10px 0; border-radius: 7px; background: var(--sg-line-3); overflow: hidden; }
     .gauge div { height: 100%; background: var(--sg-primary); } .gauge div.over { background: #B42318; }
     .side dl { margin: 6px 0; display: flex; flex-direction: column; gap: 12px; }
-    .side dl div { display: flex; justify-content: space-between; gap: 12px; } .side dt { color: var(--sg-muted); } .side dd { margin: 0; font-weight: 600; text-align: right; }
+    .side dl div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; } .side dt { color: var(--sg-muted); } .side dd { margin: 0; font-weight: 600; text-align: right; }
     .change { min-height: 32px; margin-left: 10px; padding: 0; border: 0; background: transparent; color: var(--sg-primary); font: inherit; text-decoration: underline; cursor: pointer; }
     .go { min-height: 52px; font-size: 15px; margin-top: 6px; }
     .go:disabled { background: var(--sg-line-2); border-color: var(--sg-line-2); color: var(--sg-ink-2); opacity: 1; }

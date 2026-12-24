@@ -17,7 +17,7 @@ import { VehicleDialog } from './vehicle.dialog';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink, IconComponent, CargoHeaderComponent, VehicleDialog],
   template: `
-    <cg-header title="Vehicles" [sub]="sub()">
+    <cg-header title="Vehicles" [sub]="sub()" [beside]="true">
       @if (canChange && vehicles()?.length) { <button type="button" class="btn primary" (click)="open(null)"><sg-icon name="plus" [size]="16" />Add a vehicle</button> }
     </cg-header>
     <main class="page-body">
@@ -88,7 +88,7 @@ import { VehicleDialog } from './vehicle.dialog';
       tbody th, td { display: block; padding: 0 !important; border: 0 !important; background: transparent !important; }
       .wide { display: none; } .phone { display: inline; } .plate { font-size: 18px; }
       /* The state sits beside the number, its line under the weight: the cell itself takes no box of its own. */
-      .c-now { display: contents; } .c-now .pill { grid-area: 1 / 2; align-self: center; } .c-now .s { grid-area: 3 / 1 / auto / -1; margin: 2px 0 10px; font-size: 14px; }
+      .c-now { display: contents; } .c-now .pill { grid-area: 1 / 2; place-self: center end; } .c-now .s { grid-area: 3 / 1 / auto / -1; margin: 2px 0 10px; font-size: 14px; }
       .c-plate { grid-area: 1 / 1; } .c-carry { grid-area: 2 / 1 / auto / -1; margin-top: 8px; color: var(--sg-muted); } .c-carry .b { font-weight: 400; }
       .c-driver { grid-area: 4 / 1; padding: 8px 0 !important; border-top: 1px solid var(--sg-line) !important; display: flex; align-items: center; } .c-do { grid-area: 4 / 2; border-top: 1px solid var(--sg-line) !important; padding: 4px 0 !important; }
       .c-do sg-icon { display: none; }

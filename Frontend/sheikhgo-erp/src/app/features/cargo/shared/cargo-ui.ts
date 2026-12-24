@@ -17,7 +17,7 @@ import { BILTY_STATUS, BiltyStatus } from '../core/cargo.models';
           <h1>{{ title() }}</h1>
           @if (sub()) { <div class="muted">{{ sub() }}</div> }
         </div>
-        <div class="actions"><ng-content /></div>
+        <div class="actions" [class.beside]="beside()"><ng-content /></div>
       </div>
       <nav class="tabs" aria-label="Cargo sections">
         <a routerLink="/cargo" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page">Bilties</a>
@@ -25,11 +25,14 @@ import { BILTY_STATUS, BiltyStatus } from '../core/cargo.models';
         @if (products.tracked()) { <a routerLink="/cargo/live" routerLinkActive="active" ariaCurrentWhenActive="page">Live map</a> }
       </nav>
     </div>`,
+  styles: ['@media (max-width: 640px) { .page-head .actions.beside { width: auto; } }'],
 })
 export class CargoHeaderComponent {
   readonly products = cargoProducts();
   title = input.required<string>();
   sub = input('');
+  /** One short button: on a phone it stays beside the title. */
+  beside = input(false);
 }
 
 /** The thin bar of the step-by-step pages: what is being done, and Close. */

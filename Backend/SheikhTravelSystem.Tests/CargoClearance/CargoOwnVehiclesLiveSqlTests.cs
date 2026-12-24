@@ -164,7 +164,7 @@ public sealed class CargoOwnVehiclesLiveSqlTests(TravelNexusLiveDbFixture fixtur
             (await RefusedAsync(write)).Code.Should().Be("vehicles_in_fleet");
         (await CountAsync("SELECT COUNT(1) FROM Vehicles WHERE TenantId = @TenantId", new { company.TenantId })).Should().Be(0);
 
-        // A company that wrote its driver down first and bought GPS later: the driver assigned after that is the driver.
+        // A company that wrote its driver down first and bought GPS later: the driver assigned after that is the driver, also from an earlier date.
         var tenant = company.TenantId;
         var id = await Repository.CreateVehicleAsync(tenant, null, null, new SaveCargoVehicleRequest(Plate(), "Truck", 5_000m, new CargoDriver("Written Down", "0300 0000003")));
         (await Repository.GetVehiclesAsync(tenant, null)).Single().DriverName.Should().Be("Written Down");
@@ -175,7 +175,7 @@ public sealed class CargoOwnVehiclesLiveSqlTests(TravelNexusLiveDbFixture fixtur
             VALUES (@tenant, N'Assigned Driver', N'0300 0000004', N'LIC-OWN-1', '2030-01-01', 1, 1, SYSUTCDATETIME(), 0);
             SET @driver = SCOPE_IDENTITY();
             INSERT INTO AssignmentHistory (TenantId, VehicleId, DriverId, AssignmentType, Status, StartAt, CreatedAt, IsDeleted)
-            VALUES (@tenant, @id, @driver, N'Permanent', N'Active', DATEADD(SECOND, 1, SYSUTCDATETIME()), SYSUTCDATETIME(), 0);
+            VALUES (@tenant, @id, @driver, N'Permanent', N'Active', DATEADD(DAY, -10, SYSUTCDATETIME()), SYSUTCDATETIME(), 0);
             """, new { tenant, id });
         var now = (await Repository.GetVehiclesAsync(tenant, null)).Single();
         (now.DriverName, now.DriverPhone).Should().Be(("Assigned Driver", "0300 0000004"));

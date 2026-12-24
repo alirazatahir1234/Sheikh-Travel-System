@@ -71,6 +71,16 @@ describe('cargo forms', () => {
     expect(closed).toBe(1);
   });
 
+  it('asks only for the name of the place when there is no tracker and no earlier place', () => {
+    api.places.and.returnValue(of([]));
+    const f = open(UnloadDialog, { bilty: bilty({}, null) });
+    f.detectChanges();
+    expect(f.componentInstance.at()).toBe('other');
+    expect(text(f)).toContain('Name of the place');
+    api.places.and.returnValue(of([{ place: 'Multan depot', latitude: null, longitude: null }]));
+    expect(open(UnloadDialog, { bilty: bilty({}, null) }).componentInstance.at()).withContext('there is a choice').toBeNull();
+  });
+
   it('saves a new customer with a name and a city, and a wrong phone stops it', () => {
     const f = open(NewCustomerDialog, { startName: ' Rehman ' }), c = f.componentInstance;
     const got: CargoParty[] = [];

@@ -56,7 +56,7 @@ public sealed partial class CargoTransportRepository(IDbConnectionFactory dbFact
     /// </summary>
     private const string DriverSql = """
         OUTER APPLY (
-            SELECT TOP 1 a.DriverId, a.StartAt
+            SELECT TOP 1 a.DriverId, a.CreatedAt
             FROM AssignmentHistory a
             WHERE a.VehicleId = v.Id AND a.TenantId = @TenantId AND a.IsDeleted = 0
               AND a.Status IN (N'Active', N'Scheduled') AND a.DriverId IS NOT NULL
@@ -65,7 +65,7 @@ public sealed partial class CargoTransportRepository(IDbConnectionFactory dbFact
         OUTER APPLY (SELECT TOP 1 x.DriverId FROM VehicleCurrentLocation x WHERE x.VehicleId = v.Id) tracker
         LEFT JOIN Drivers dr ON dr.Id = COALESCE(assigned.DriverId, tracker.DriverId) AND dr.TenantId = @TenantId AND dr.IsDeleted = 0
         LEFT JOIN Cargo.VehicleDrivers own ON own.VehicleId = v.Id AND own.TenantId = @TenantId
-            AND (dr.Id IS NULL OR assigned.StartAt IS NULL OR own.UpdatedAt > assigned.StartAt)
+            AND (dr.Id IS NULL OR assigned.CreatedAt IS NULL OR own.UpdatedAt > assigned.CreatedAt)
         """;
 
     private const string DriverColumns = """
