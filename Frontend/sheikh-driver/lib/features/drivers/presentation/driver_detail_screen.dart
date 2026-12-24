@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,19 +7,35 @@ import 'package:intl/intl.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../../core/errors/error_handler.dart';
 import '../../../features/auth/data/auth_repository.dart';
+import '../../../features/auth/data/session_scope.dart';
 import '../../../features/auth/domain/auth_models.dart';
 import '../../../core/security/pii_mask.dart';
 import '../../../features/bookings/presentation/dispatch_pickers.dart';
 import '../../../features/fleet/presentation/fleet_hub_notifier.dart';
+import '../../../features/fleet/presentation/platform_company_filter.dart';
+import '../../../features/fleet/presentation/widgets/vehicle_comms_buttons.dart';
+import '../../../shared/widgets/owner_ui.dart';
 import '../../../shared/widgets/sg_ui.dart';
 import '../data/drivers_api.dart';
 import '../domain/driver_models.dart';
+import '../domain/driver_roster_view.dart';
 import 'drivers_notifier.dart';
 import '../../../core/l10n/l10n.dart';
 
 final driverAssignmentsProvider =
     FutureProvider.autoDispose.family<List<DriverAssignment>, int>((ref, id) {
   return ref.watch(driversApiProvider).assignments(id);
+});
+
+/// Scores for the owner's line on this page. Kept longer than the driver
+/// itself: the server takes long to rank everybody.
+final _driverRanksProvider =
+    FutureProvider.autoDispose<Map<int, DriverRankItem>>((ref) async {
+  if (ref.keepAliveForSessionFor(const Duration(minutes: 10)) == null) {
+    return const {};
+  }
+  ref.watch(platformCompanyFilterProvider);
+  return rankByDriverId(await ref.read(driversApiProvider).ranking());
 });
 
 class DriverDetailScreen extends ConsumerStatefulWidget {
@@ -288,6 +306,7 @@ class _DriverDetailScreenState extends ConsumerState<DriverDetailScreen> {
                 28 + MediaQuery.of(context).padding.bottom,
               ),
               children: [
+                if (session?.isOwnerTracking ?? false) _OwnerTop(driver: d),
                 SgCard(
                   padding: const EdgeInsets.all(18),
                   child: Column(
@@ -594,6 +613,45 @@ class _DriverDetailScreenState extends ConsumerState<DriverDetailScreen> {
           );
         },
       ),
+    );
+  }
+}
+
+/// Call button and safety score, above the page for owners.
+class _OwnerTop extends ConsumerWidget {
+  const _OwnerTop({required this.driver});
+  final DriverDetail driver;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final session = ref.watch(fleetSessionProvider);
+    // The ranking is a GPS report, so the server asks for GPS.View too.
+    final canSeeScore = session != null &&
+        session.hasPermission(FleetPermissions.driverViewPerformance) &&
+        session.hasPermission(FleetPermissions.gpsView);
+    final ranks =
+        canSeeScore ? ref.watch(_driverRanksProvider).valueOrNull : null;
+    final score = ranks?[driver.id]?.safetyScore;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (telUri(driver.phone) != null) ...[
+          OwnerButton(
+            label: context.l10n.owCallName(driver.fullName),
+            icon: Icons.call_rounded,
+            big: true,
+            onPressed: () => unawaited(ownerCall(context, driver.phone)),
+          ),
+          const SizedBox(height: 12),
+        ],
+        if (score != null) ...[
+          Text(
+            '${context.l10n.owSafetyScore}: $score',
+            style: OwnerText.body(context),
+          ),
+          const SizedBox(height: 12),
+        ],
+      ],
     );
   }
 }
