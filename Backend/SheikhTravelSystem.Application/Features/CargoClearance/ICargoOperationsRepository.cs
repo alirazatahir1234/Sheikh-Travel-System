@@ -23,6 +23,9 @@ public interface ICargoOperationsRepository
     Task<IReadOnlyList<CargoChargeCategoryDto>> GetChargeCategoriesAsync(int tenantId, CancellationToken ct = default);
     Task<int> CreateChargeCategoryAsync(int tenantId, CreateCargoChargeCategoryRequest request, CancellationToken ct = default);
 
+    /// <summary>The company's own country and currency, to start a form with. Either is null when not set.</summary>
+    Task<CargoCompanyDefaultsDto> GetCompanyDefaultsAsync(int tenantId, CancellationToken ct = default);
+
     // Analytics & Reports
     Task<IReadOnlyList<CargoShipmentReportRowDto>> GetShipmentRegisterReportAsync(
         int tenantId, DateTime? fromDate, DateTime? toDate, string? status, string? transportMode, bool includeFinancials, CancellationToken ct = default);

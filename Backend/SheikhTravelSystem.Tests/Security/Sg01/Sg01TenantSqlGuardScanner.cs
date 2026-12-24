@@ -42,6 +42,12 @@ public static class Sg01TenantSqlGuardScanner
         "TravelReminderRules", "TravelReminders"
     ];
 
+    /// <summary>
+    /// Every table in these schemas carries TenantId, so any of them counts as tenant-owned without being listed:
+    /// a new cargo table is guarded from the day it is added.
+    /// </summary>
+    public static readonly IReadOnlyList<string> TenantOwnedSchemas = ["Cargo", "Customs"];
+
     private static readonly Regex SqlTableTouch = BuildTableTouchRegex();
 
     private static readonly Regex MethodSignature = new(
@@ -251,8 +257,9 @@ public static class Sg01TenantSqlGuardScanner
     {
         // Case-sensitive PascalCase table names to avoid matching locals like `bookings`.
         var alternation = string.Join("|", TenantOwnedTables.Select(Regex.Escape));
+        var schemas = string.Join("|", TenantOwnedSchemas.Select(Regex.Escape));
         return new Regex(
-            $@"(?:\bFROM|\bJOIN|\bUPDATE|\bINTO|\bDELETE\s+FROM)\s+(?:\[?dbo\]?\.)?\[?(?<table>{alternation})\]?\b",
+            $@"(?:\bFROM|\bJOIN|\bUPDATE|\bINTO|\bMERGE|\bDELETE\s+FROM)\s+(?:(?:\[?dbo\]?\.)?\[?(?<table>{alternation})\]?\b|(?<table>\[?(?:{schemas})\]?\.\[?\w+\]?))",
             RegexOptions.Compiled);
     }
 

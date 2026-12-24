@@ -23,7 +23,7 @@ import {
       <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
         <div>
           <h4 class="mb-1 fw-bold">Freight Partners, Settlements &amp; Demurrage</h4>
-          <p class="text-muted mb-0 small">UAE Freight Forwarders, Clearing Partners, Vendor Bills &amp; Port Delay Alerts</p>
+          <p class="text-muted mb-0 small">Freight Forwarders, Clearing Partners, Vendor Bills &amp; Port Delay Alerts</p>
         </div>
         <div class="d-flex gap-2">
           <a routerLink="/cargo-clearance" class="btn btn-outline-secondary btn-sm">Dashboard</a>
@@ -70,6 +70,12 @@ import {
               </div>
               <div class="col-md-2">
                 <input class="form-control form-control-sm" [(ngModel)]="partnerForm.city" placeholder="City" />
+              </div>
+              <div class="col-md-3">
+                <input class="form-control form-control-sm" aria-label="Country" [(ngModel)]="partnerForm.country" placeholder="Country" />
+              </div>
+              <div class="col-md-2">
+                <input class="form-control form-control-sm" aria-label="Currency" maxlength="3" [(ngModel)]="partnerForm.currencyCode" placeholder="Currency (e.g. AED) *" />
               </div>
               <div class="col-md-2">
                 <button class="btn btn-success btn-sm w-100" (click)="savePartner()" [disabled]="savingPartner">
@@ -254,8 +260,8 @@ export class CargoPartnersComponent implements OnInit {
     name: '',
     partnerType: 'DubaiFreightForwarder',
     city: '',
-    country: 'UAE',
-    currencyCode: 'AED',
+    country: '',
+    currencyCode: '',
   };
 
   demurrageForm = {
@@ -264,12 +270,24 @@ export class CargoPartnersComponent implements OnInit {
     freeDays: 5,
     arrivedAt: new Date().toISOString().slice(0, 10),
     dailyRate: 0,
-    currencyCode: 'PKR',
+    currencyCode: '',
     remarks: '',
   };
 
   ngOnInit(): void {
     this.load();
+    this.cargoService
+      .getCompanyDefaults()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: d => {
+          this.partnerForm.country ||= d.country ?? '';
+          this.partnerForm.currencyCode ||= d.currencyCode ?? '';
+          this.demurrageForm.currencyCode ||= d.currencyCode ?? '';
+        },
+        // The forms still work: the user types the currency.
+        error: () => undefined,
+      });
   }
 
   load(): void {
@@ -305,6 +323,10 @@ export class CargoPartnersComponent implements OnInit {
       this.errorMessage = 'Partner Code and Partner Name are required.';
       return;
     }
+    if (!/^[A-Za-z]{3}$/.test(this.partnerForm.currencyCode.trim())) {
+      this.errorMessage = 'Enter the partner currency as a 3-letter code, for example AED.';
+      return;
+    }
     this.savingPartner = true;
     this.cargoService
       .createPartner(this.partnerForm)
@@ -331,6 +353,10 @@ export class CargoPartnersComponent implements OnInit {
       this.errorMessage = 'Please select a shipment and enter the port or airport.';
       return;
     }
+    if (!/^[A-Za-z]{3}$/.test(this.demurrageForm.currencyCode.trim())) {
+      this.errorMessage = 'Enter the currency as a 3-letter code, for example PKR.';
+      return;
+    }
     if (this.demurrageForm.freeDays < 0 || this.demurrageForm.dailyRate < 0) {
       this.errorMessage = 'Free days and daily rate must be zero or greater.';
       return;
@@ -352,7 +378,7 @@ export class CargoPartnersComponent implements OnInit {
             freeDays: 5,
             arrivedAt: new Date().toISOString().slice(0, 10),
             dailyRate: 0,
-            currencyCode: 'PKR',
+            currencyCode: this.demurrageForm.currencyCode,
             remarks: '',
           };
           this.load();

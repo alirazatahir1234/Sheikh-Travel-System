@@ -69,6 +69,10 @@ import {
                 <input class="form-control form-control-sm" [(ngModel)]="form.originCity" placeholder="Dubai / Sharjah" />
               </div>
               <div class="col-md-3">
+                <label class="form-label small">Origin Country</label>
+                <input class="form-control form-control-sm" [(ngModel)]="form.originCountry" placeholder="UAE / China" />
+              </div>
+              <div class="col-md-3">
                 <label class="form-label small">Destination City *</label>
                 <input class="form-control form-control-sm" [(ngModel)]="form.destinationCity" placeholder="Karachi / Lahore / Sialkot" />
               </div>
@@ -194,16 +198,16 @@ export class CargoShipmentsComponent implements OnInit {
   form: CreateCargoShipmentRequest = {
     importerId: 0,
     transportMode: 'Air' as CargoTransportMode,
-    originCountry: 'UAE',
-    originCity: 'Dubai',
-    destinationCity: 'Karachi',
+    originCountry: '',
+    originCity: '',
+    destinationCity: '',
     awbNumber: '',
     blNumber: '',
     roadConsignmentNo: '',
     packageCount: 1,
     grossWeight: 0,
     bookingDate: new Date().toISOString().slice(0, 10),
-    currencyCode: 'PKR',
+    currencyCode: '',
     cargoDescription: '',
   };
 
@@ -212,6 +216,14 @@ export class CargoShipmentsComponent implements OnInit {
       this.showForm = true;
     }
     this.load();
+    this.cargoService
+      .getCompanyDefaults()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: d => (this.form.currencyCode ||= d.currencyCode ?? ''),
+        // The form still works: the user types the currency.
+        error: () => undefined,
+      });
     this.cargoService
       .getImporters(undefined, true)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -252,6 +264,10 @@ export class CargoShipmentsComponent implements OnInit {
     }
     if (this.form.transportMode === 'Road' && !this.form.roadConsignmentNo?.trim()) {
       this.errorMessage = 'Road Consignment No is required for Road shipments.';
+      return;
+    }
+    if (!/^[A-Za-z]{3}$/.test((this.form.currencyCode ?? '').trim())) {
+      this.errorMessage = 'Enter the currency as a 3-letter code, for example PKR.';
       return;
     }
     if ((this.form.packageCount ?? 0) < 1) {

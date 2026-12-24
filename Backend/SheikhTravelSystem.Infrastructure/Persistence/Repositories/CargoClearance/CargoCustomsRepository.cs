@@ -1,3 +1,4 @@
+using System.Data;
 using Dapper;
 using SheikhTravelSystem.Application.Common.Exceptions;
 using SheikhTravelSystem.Application.Common.Interfaces;
@@ -404,10 +405,51 @@ public sealed class CargoCustomsRepository(IDbConnectionFactory dbFactory) : ICa
             await conn.ExecuteAsync(new CommandDefinition(
                 "UPDATE Customs.Assessments SET Status = @Status WHERE TenantId = @TenantId AND Id = @AssessmentId;",
                 new { TenantId = tenantId, request.AssessmentId, Status = assessStatus }, tx, cancellationToken: ct));
+
+            if (assessStatus == "Paid")
+                await MoveOnAfterDutyPaidAsync(conn, tx, tenantId, assessment.Value.DeclarationId, userId, ct);
         }
 
         tx.Commit();
         return paymentId;
+    }
+
+    /// <summary>
+    /// Duty paid in full: the shipment leaves DutyPending. Green channel goods, and goods already examined, are
+    /// approved; the rest wait for their examination. Another unpaid assessment on the shipment keeps it pending.
+    /// </summary>
+    private static async Task MoveOnAfterDutyPaidAsync(
+        IDbConnection conn, IDbTransaction tx, int tenantId, int declarationId, int? userId, CancellationToken ct)
+    {
+        await conn.ExecuteAsync(new CommandDefinition("""
+            DECLARE @ShipmentId INT, @NewStatus NVARCHAR(30);
+
+            SELECT @ShipmentId = d.ShipmentId,
+                   @NewStatus = CASE
+                       WHEN d.CustomsChannel = N'Green' OR EXISTS (
+                           SELECT 1 FROM Customs.Examinations e
+                           WHERE e.TenantId = d.TenantId AND e.DeclarationId = d.Id AND e.Status = N'Completed')
+                       THEN N'CustomsApproved' ELSE N'Examination' END
+            FROM Customs.Declarations d
+            WHERE d.TenantId = @TenantId AND d.Id = @DeclarationId AND d.IsDeleted = 0;
+
+            IF NOT EXISTS (
+                SELECT 1 FROM Customs.Assessments a
+                INNER JOIN Customs.Declarations d ON d.Id = a.DeclarationId AND d.TenantId = a.TenantId
+                WHERE a.TenantId = @TenantId AND d.ShipmentId = @ShipmentId
+                  AND d.IsDeleted = 0 AND d.Status <> N'Cancelled'
+                  AND a.IsEstimated = 0 AND a.Status IN (N'Assessed', N'PartiallyPaid') AND a.TotalAssessedAmount > 0)
+            BEGIN
+                UPDATE Cargo.Shipments
+                SET Status = @NewStatus, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
+                WHERE TenantId = @TenantId AND Id = @ShipmentId AND IsDeleted = 0 AND Status = N'DutyPending';
+
+                IF @@ROWCOUNT > 0
+                    INSERT INTO Cargo.ShipmentTracking (TenantId, ShipmentId, PreviousStatus, NewStatus, Remarks, Source, UpdatedBy)
+                    VALUES (@TenantId, @ShipmentId, N'DutyPending', @NewStatus, N'Duty paid in full', N'System', @UserId);
+            END
+            """,
+            new { TenantId = tenantId, DeclarationId = declarationId, UserId = userId }, tx, cancellationToken: ct));
     }
 
     public async Task<int> RecordExaminationAsync(
@@ -506,6 +548,8 @@ public sealed class CargoCustomsRepository(IDbConnectionFactory dbFactory) : ICa
 
             if (string.Equals(prevShipmentStatus, "Cancelled", StringComparison.OrdinalIgnoreCase))
                 throw new ConflictException("Cannot release a cancelled shipment.");
+
+            await CargoSql.EnsureNoUnpaidDutyAsync(conn, tx, tenantId, decl.Value.ShipmentId, ct);
 
             const string insertRel = """
                 INSERT INTO Customs.Releases (TenantId, DeclarationId, ShipmentId, ReleaseReference, GatePassNo, ReleaseDate, Remarks, CreatedBy)

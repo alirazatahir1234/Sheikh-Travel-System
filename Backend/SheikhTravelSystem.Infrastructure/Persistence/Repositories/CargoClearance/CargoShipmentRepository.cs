@@ -509,11 +509,32 @@ public sealed class CargoShipmentRepository(IDbConnectionFactory dbFactory) : IC
             new { TenantId = tenantId, Id = shipmentId }, tx, cancellationToken: ct));
 
         if (currentStatus is null) return false;
-        if (string.Equals(currentStatus, "Cancelled", StringComparison.OrdinalIgnoreCase)
-            && request.NewStatus != CargoShipmentStatus.Cancelled)
-        {
+
+        var current = Enum.Parse<CargoShipmentStatus>(currentStatus, ignoreCase: true);
+        if (current == CargoShipmentStatus.Cancelled)
             throw new ConflictException("Cannot update status of a cancelled shipment.");
+        if (current == CargoShipmentStatus.Delivered)
+            throw new ConflictException("This shipment is already delivered.");
+
+        // A hold must not be a way around the order: judge the move from the status before the hold.
+        if (current == CargoShipmentStatus.OnHold)
+        {
+            var beforeHold = await conn.QueryFirstOrDefaultAsync<string?>(new CommandDefinition("""
+                SELECT TOP 1 PreviousStatus FROM Cargo.ShipmentTracking
+                WHERE TenantId = @TenantId AND ShipmentId = @Id AND NewStatus = N'OnHold'
+                  AND PreviousStatus IS NOT NULL AND PreviousStatus <> N'OnHold'
+                ORDER BY Id DESC;
+                """,
+                new { TenantId = tenantId, Id = shipmentId }, tx, cancellationToken: ct));
+            if (request.NewStatus != CargoShipmentStatus.OnHold
+                && Enum.TryParse<CargoShipmentStatus>(beforeHold, ignoreCase: true, out var earlier))
+                current = earlier;
         }
+
+        if (!CargoShipmentStatusRules.CanMove(current, request.NewStatus))
+            throw new ConflictException($"A shipment cannot go from {current} to {request.NewStatus}.");
+        if (CargoShipmentStatusRules.NeedsRelease(request.NewStatus))
+            await CargoSql.EnsureNoUnpaidDutyAsync(conn, tx, tenantId, shipmentId, ct);
 
         var newStatus = request.NewStatus.ToString();
 

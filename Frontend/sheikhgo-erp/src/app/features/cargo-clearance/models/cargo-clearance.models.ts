@@ -396,6 +396,12 @@ export interface CargoNotificationRule {
   templateText?: string | null;
 }
 
+/** The company's own country and currency; null when the company has not set it. */
+export interface CargoCompanyDefaults {
+  country: string | null;
+  currencyCode: string | null;
+}
+
 export interface CargoPartner {
   id: number;
   partnerCode: string;

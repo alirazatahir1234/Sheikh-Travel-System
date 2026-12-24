@@ -73,7 +73,7 @@ import {
                 <label class="form-label small">Priority</label>
                 <select class="form-select form-select-sm" [(ngModel)]="form.priority">
                   <option value="Low">Low</option>
-                  <option value="Normal">Normal</option>
+                  <option value="Medium">Medium</option>
                   <option value="High">High</option>
                   <option value="Urgent">Urgent</option>
                 </select>
@@ -179,7 +179,7 @@ export class CargoFollowUpsComponent implements OnInit {
     shipmentId: 0,
     taskTitle: '',
     targetParty: 'Importer',
-    priority: 'Normal' as CargoTaskPriority,
+    priority: 'Medium' as CargoTaskPriority,
     dueDate: new Date().toISOString().slice(0, 10),
     remarks: '',
   };
@@ -236,7 +236,7 @@ export class CargoFollowUpsComponent implements OnInit {
             shipmentId: 0,
             taskTitle: '',
             targetParty: 'Importer',
-            priority: 'Normal' as CargoTaskPriority,
+            priority: 'Medium' as CargoTaskPriority,
             dueDate: new Date().toISOString().slice(0, 10),
             remarks: '',
           };

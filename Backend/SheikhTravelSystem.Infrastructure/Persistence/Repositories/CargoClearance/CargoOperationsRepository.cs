@@ -1,3 +1,4 @@
+using System.Data;
 using Dapper;
 using SheikhTravelSystem.Application.Common.Exceptions;
 using SheikhTravelSystem.Application.Common.Interfaces;
@@ -137,7 +138,9 @@ public sealed class CargoOperationsRepository(IDbConnectionFactory dbFactory) : 
             UserId = userId
         }, tx, cancellationToken: ct));
 
-        if (!string.Equals(prevStatus, "Delivered", StringComparison.OrdinalIgnoreCase))
+        // A truck may be booked before customs lets the goods go; the shipment itself waits for the release.
+        if (!string.Equals(prevStatus, "Delivered", StringComparison.OrdinalIgnoreCase)
+            && await IsReleasedAsync(conn, tx, tenantId, request.ShipmentId, ct))
         {
             await conn.ExecuteAsync(new CommandDefinition("""
                 UPDATE Cargo.Shipments SET Status = N'DeliveryPending', UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UserId
@@ -154,6 +157,23 @@ public sealed class CargoOperationsRepository(IDbConnectionFactory dbFactory) : 
         return id;
     }
 
+    /// <summary>True when no customs declaration on the shipment is still waiting for its release.</summary>
+    private static async Task<bool> IsReleasedAsync(
+        IDbConnection conn, IDbTransaction tx, int tenantId, int shipmentId, CancellationToken ct)
+        => await conn.ExecuteScalarAsync<int>(new CommandDefinition("""
+            SELECT COUNT(1) FROM Customs.Declarations
+            WHERE TenantId = @TenantId AND ShipmentId = @ShipmentId AND IsDeleted = 0
+              AND Status NOT IN (N'Released', N'Cancelled');
+            """,
+            new { TenantId = tenantId, ShipmentId = shipmentId }, tx, cancellationToken: ct)) == 0;
+
+    private static async Task EnsureReleasedAsync(
+        IDbConnection conn, IDbTransaction tx, int tenantId, int shipmentId, CancellationToken ct)
+    {
+        if (!await IsReleasedAsync(conn, tx, tenantId, shipmentId, ct))
+            throw new ConflictException("Customs has not released this shipment yet.");
+    }
+
     public async Task<bool> CompleteDeliveryAsync(
         int tenantId, int deliveryId, int? userId, CompleteCargoDeliveryRequest request, CancellationToken ct = default)
     {
@@ -166,10 +186,18 @@ public sealed class CargoOperationsRepository(IDbConnectionFactory dbFactory) : 
             new { TenantId = tenantId, DeliveryId = deliveryId }, tx, cancellationToken: ct));
 
         if (delivery is null) return false;
+        if (string.Equals(delivery.Value.Status, "Delivered", StringComparison.OrdinalIgnoreCase))
+            throw new ConflictException("This delivery is already completed.");
 
         var prevShipmentStatus = await conn.QueryFirstOrDefaultAsync<string?>(new CommandDefinition(
             "SELECT Status FROM Cargo.Shipments WITH (UPDLOCK, HOLDLOCK) WHERE TenantId = @TenantId AND Id = @ShipmentId AND IsDeleted = 0;",
             new { TenantId = tenantId, ShipmentId = delivery.Value.ShipmentId }, tx, cancellationToken: ct));
+
+        if (prevShipmentStatus is null)
+            throw new NotFoundException("Shipment", delivery.Value.ShipmentId);
+        if (string.Equals(prevShipmentStatus, "Cancelled", StringComparison.OrdinalIgnoreCase))
+            throw new ConflictException("Cannot deliver a cancelled shipment.");
+        await EnsureReleasedAsync(conn, tx, tenantId, delivery.Value.ShipmentId, ct);
 
         await conn.ExecuteAsync(new CommandDefinition("""
             UPDATE Cargo.Deliveries
@@ -203,6 +231,17 @@ public sealed class CargoOperationsRepository(IDbConnectionFactory dbFactory) : 
 
         tx.Commit();
         return true;
+    }
+
+    public async Task<CargoCompanyDefaultsDto> GetCompanyDefaultsAsync(int tenantId, CancellationToken ct = default)
+    {
+        using var conn = dbFactory.CreateConnection();
+        return await conn.QuerySingleOrDefaultAsync<CargoCompanyDefaultsDto>(new CommandDefinition("""
+            SELECT NULLIF(LTRIM(RTRIM(Country)), N'') AS Country,
+                   UPPER(NULLIF(LTRIM(RTRIM(CurrencyCode)), N'')) AS CurrencyCode
+            FROM dbo.TenantBranding
+            WHERE TenantId = @TenantId;
+            """, new { TenantId = tenantId }, cancellationToken: ct)) ?? new CargoCompanyDefaultsDto();
     }
 
     public async Task<IReadOnlyList<CargoNotificationRuleDto>> GetNotificationRulesAsync(

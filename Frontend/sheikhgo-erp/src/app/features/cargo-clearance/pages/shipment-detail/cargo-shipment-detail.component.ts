@@ -34,6 +34,19 @@ import { getCargoShipmentTabs } from '../../models/cargo-shipment-tabs';
         }
       </div>
 
+      @if (errorMessage) {
+        <div class="alert alert-danger py-2 px-3 small d-flex justify-content-between align-items-center mb-3" role="alert">
+          <span>{{ errorMessage }}</span>
+          @if (detail) {
+            <button type="button" class="btn-close btn-sm" aria-label="Close message" (click)="errorMessage = ''"></button>
+          } @else if (shipmentId) {
+            <button type="button" class="btn btn-outline-danger btn-sm" (click)="load(shipmentId)">Try again</button>
+          }
+        </div>
+      } @else if (loading && !detail) {
+        <p class="text-muted small" role="status">Loading shipment...</p>
+      }
+
       @if (detail) {
         <ul class="nav nav-tabs mb-3">
           @for (tab of tabs; track tab.key) {
@@ -432,6 +445,10 @@ export class CargoShipmentDetailComponent implements OnInit {
   profitability: CargoShipmentProfitability | null = null;
   deliveries: CargoDelivery[] = [];
 
+  shipmentId = 0;
+  loading = false;
+  errorMessage = '';
+
   activeTab = 'overview';
   newStatus: CargoShipmentStatus = 'InTransit';
   trackingLocation = '';
@@ -479,37 +496,53 @@ export class CargoShipmentDetailComponent implements OnInit {
   ];
 
   ngOnInit(): void {
-    const id = Number(this.route.snapshot.paramMap.get('id'));
-    if (id) this.load(id);
+    this.shipmentId = Number(this.route.snapshot.paramMap.get('id')) || 0;
+    if (this.shipmentId) this.load(this.shipmentId);
+    else this.errorMessage = 'This shipment address is not valid. Go back to the list and open it again.';
   }
 
   load(id: number): void {
+    this.loading = true;
+    const failed = this.fail('Some details of this shipment could not be loaded. Refresh the page to try again.');
+
     this.cargoService
       .getShipmentById(id)
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(res => (this.detail = res));
+      .subscribe({
+        next: res => {
+          this.loading = false;
+          this.detail = res;
+        },
+        error: err => {
+          this.loading = false;
+          this.errorMessage =
+            (err as { status?: number })?.status === 404
+              ? 'This shipment was not found. It may belong to another company.'
+              : this.extractError(err, 'The shipment could not be loaded. Check your connection and try again.');
+        },
+      });
 
     this.cargoService
       .getCustomsByShipment(id)
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(list => (this.declarations = list));
+      .subscribe({ next: list => (this.declarations = list), error: failed });
 
     if (this.auth.hasPermission(CARGO_PERMISSIONS.financeView)) {
       this.cargoService
         .getInvoicesByShipment(id)
         .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe(list => (this.invoices = list));
+        .subscribe({ next: list => (this.invoices = list), error: failed });
 
       this.cargoService
         .getProfitability(id)
         .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe(res => (this.profitability = res));
+        .subscribe({ next: res => (this.profitability = res), error: failed });
     }
 
     this.cargoService
       .getDeliveriesByShipment(id)
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(list => (this.deliveries = list));
+      .subscribe({ next: list => (this.deliveries = list), error: failed });
   }
 
   addTracking(): void {
@@ -522,9 +555,12 @@ export class CargoShipmentDetailComponent implements OnInit {
         remarks: this.trackingRemarks || undefined,
       })
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
-        this.trackingRemarks = '';
-        this.load(id);
+      .subscribe({
+        next: () => {
+          this.trackingRemarks = '';
+          this.load(id);
+        },
+        error: this.fail('The status could not be changed.'),
       });
   }
 
@@ -534,9 +570,12 @@ export class CargoShipmentDetailComponent implements OnInit {
     this.cargoService
       .createDeclaration({ shipmentId: id, ...this.gdForm })
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
-        this.gdForm.gdNumber = '';
-        this.load(id);
+      .subscribe({
+        next: () => {
+          this.gdForm.gdNumber = '';
+          this.load(id);
+        },
+        error: this.fail('The declaration could not be filed.'),
       });
   }
 
@@ -551,10 +590,13 @@ export class CargoShipmentDetailComponent implements OnInit {
         releaseDate: new Date().toISOString(),
       })
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
-        this.releaseRef = '';
-        this.gatePassNo = '';
-        this.load(id);
+      .subscribe({
+        next: () => {
+          this.releaseRef = '';
+          this.gatePassNo = '';
+          this.load(id);
+        },
+        error: this.fail('The release could not be recorded.'),
       });
   }
 
@@ -564,7 +606,7 @@ export class CargoShipmentDetailComponent implements OnInit {
     this.cargoService
       .verifyDocument(docId, status)
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.load(id));
+      .subscribe({ next: () => this.load(id), error: this.fail('The document could not be updated.') });
   }
 
   scheduleDelivery(): void {
@@ -573,9 +615,12 @@ export class CargoShipmentDetailComponent implements OnInit {
     this.cargoService
       .scheduleDelivery({ shipmentId: id, ...this.delForm })
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
-        this.delForm.deliveryAddress = '';
-        this.load(id);
+      .subscribe({
+        next: () => {
+          this.delForm.deliveryAddress = '';
+          this.load(id);
+        },
+        error: this.fail('The delivery could not be scheduled.'),
       });
   }
 
@@ -585,9 +630,27 @@ export class CargoShipmentDetailComponent implements OnInit {
     this.cargoService
       .completeDelivery(deliveryId, { receivedBy: this.receivedBy })
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
-        this.receivedBy = '';
-        this.load(id);
+      .subscribe({
+        next: () => {
+          this.receivedBy = '';
+          this.load(id);
+        },
+        error: this.fail('The delivery could not be completed.'),
       });
+  }
+
+  /** Clears the last message, then shows why the API refused, for example "Duty on this shipment is not fully paid yet." */
+  private fail(fallback: string): (err: unknown) => void {
+    this.errorMessage = '';
+    return err => (this.errorMessage ||= this.extractError(err, fallback));
+  }
+
+  private extractError(err: unknown, fallback: string): string {
+    const e = err as { error?: { detail?: string; title?: string; message?: string; errors?: Record<string, string[]> } };
+    if (e?.error?.errors) {
+      const first = Object.values(e.error.errors).flat()[0];
+      if (first) return first;
+    }
+    return e?.error?.detail || e?.error?.message || e?.error?.title || fallback;
   }
 }
