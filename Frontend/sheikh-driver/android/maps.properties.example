@@ -9,3 +9,7 @@
 # upload keystore SHA-1 (used by local debug when android/key.properties exists),
 # debug keystore SHA-1, and Play App Signing SHA-1.
 GOOGLE_MAPS_API_KEY=YOUR_GOOGLE_MAPS_API_KEY
+
+# Geoapify key for the geofence editor's place search (same key as the ERP).
+# scripts/*.sh → --dart-define=GEOAPIFY_KEY. Leave out to turn the search off.
+GEOAPIFY_KEY=YOUR_GEOAPIFY_KEY

@@ -461,6 +461,7 @@ class FleetVehicleLocation {
     this.serviceAlert,
     this.isGpsValid = true,
     this.gpsQualityCode,
+    this.tenantId,
   });
 
   final int vehicleId;
@@ -487,6 +488,9 @@ class FleetVehicleLocation {
   final String? serviceAlert;
   final bool isGpsValid;
   final String? gpsQualityCode;
+
+  /// Owning company, set only on Super Admin cross-tenant rows.
+  final int? tenantId;
 
   /// True when the vehicle has a last-known map position.
   /// Online/offline/never-seen status must not hide pins — style differs by status.
@@ -537,6 +541,7 @@ class FleetVehicleLocation {
       serviceAlert: serviceAlert,
       isGpsValid: isGpsValid ?? this.isGpsValid,
       gpsQualityCode: gpsQualityCode ?? this.gpsQualityCode,
+      tenantId: tenantId,
     );
   }
 }

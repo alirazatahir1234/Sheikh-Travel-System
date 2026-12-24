@@ -4683,4 +4683,390 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get noGpsStill =>
       'ابھی بھی GPS ٹریکنگ نہیں ہے۔ شامل کرنے کے لیے اپنے ایڈمن سے کہیں۔';
+
+  @override
+  String get searchPlace => 'جگہ یا پتہ تلاش کریں';
+
+  @override
+  String get placeSearchHint => 'جگہ یا پتے کے کم از کم 3 حروف لکھیں۔';
+
+  @override
+  String get noPlacesFound => 'کوئی جگہ نہیں ملی';
+
+  @override
+  String get placeSearchNotSetUp =>
+      'ایپ کے اس ورژن میں جگہ کی تلاش سیٹ نہیں ہے۔ نقشہ خود ہلا کر جگہ ڈھونڈیں۔';
+
+  @override
+  String get placeSearchRefused =>
+      'جگہ کی تلاش کی اجازت نہیں ملی۔ اپنے ایڈمنسٹریٹر سے رابطہ کریں۔';
+
+  @override
+  String get placeSearchLimit =>
+      'جگہ کی تلاش کی حد پوری ہو گئی ہے۔ بعد میں دوبارہ کوشش کریں۔';
+
+  @override
+  String get placeSearchNotResponding =>
+      'جگہ کی تلاش جواب نہیں دے رہی۔ اپنا کنکشن دیکھیں اور دوبارہ کوشش کریں۔';
+
+  @override
+  String get placeSearchCredit =>
+      '© OpenStreetMap contributors | بذریعہ Geoapify';
+
+  @override
+  String zoneStep(Object p0, Object p1) {
+    return 'مرحلہ $p0 از $p1';
+  }
+
+  @override
+  String get zoneWhere => 'زون کہاں ہے؟';
+
+  @override
+  String get zoneWhereIAm => 'جہاں میں ہوں';
+
+  @override
+  String get zoneAtVehicle => 'گاڑی کے پاس';
+
+  @override
+  String get zonePutAtPin => 'زون پن کی جگہ پر رکھیں';
+
+  @override
+  String get zoneLocationFailed =>
+      'آپ کی لوکیشن نہیں مل سکی۔ دیکھیں کہ لوکیشن آن ہے اور اس ایپ کو اجازت ہے۔';
+
+  @override
+  String get zoneHowBig => 'زون کتنا بڑا ہو؟';
+
+  @override
+  String get zoneDraw => 'زون بنائیں';
+
+  @override
+  String get zoneFitBox => 'ڈبہ سیٹ کریں';
+
+  @override
+  String get zoneFree => 'خود بنائیں';
+
+  @override
+  String get zoneBox => 'ڈبہ';
+
+  @override
+  String zoneMetres(Object p0) {
+    return '$p0 میٹر';
+  }
+
+  @override
+  String get zoneAroundCentre => 'مرکز کے چاروں طرف';
+
+  @override
+  String get zoneSmaller => 'چھوٹا';
+
+  @override
+  String get zoneBigger => 'بڑا';
+
+  @override
+  String get zoneSizeBuilding => 'عمارت';
+
+  @override
+  String get zoneSizeStreet => 'گلی';
+
+  @override
+  String get zoneSizeArea => 'علاقہ';
+
+  @override
+  String get zoneSizeCity => 'شہر';
+
+  @override
+  String get zoneDragDot => 'سائز بدلنے کے لیے سفید نقطہ کھینچیں';
+
+  @override
+  String get zoneDragEdge => 'زون کا کنارہ۔ سائز بدلنے کے لیے کھینچیں۔';
+
+  @override
+  String zoneCorner(Object p0) {
+    return 'کونا $p0';
+  }
+
+  @override
+  String get zoneTapCorners => 'نقشے پر اپنے علاقے کے ہر کونے کو دبائیں۔';
+
+  @override
+  String zoneMoreCorners(Object p0) {
+    return 'ٹھیک ہے۔ ابھی کونے باقی ہیں: $p0';
+  }
+
+  @override
+  String zoneCornersMarked(Object p0) {
+    return 'کونے لگ گئے: $p0۔ ہلانے کے لیے نقطہ کھینچیں، یا مزید کے لیے دبائیں۔';
+  }
+
+  @override
+  String get zoneBoxHelp =>
+      'نقشے پر سفید نقطہ کھینچیں، یہاں تک کہ ڈبہ آپ کا علاقہ ڈھانپ لے۔';
+
+  @override
+  String get zoneUndo => 'پچھلا ہٹائیں';
+
+  @override
+  String get zoneStartAgain => 'دوبارہ شروع کریں';
+
+  @override
+  String get zoneNext => 'آگے';
+
+  @override
+  String get zoneChange => 'بدلیں';
+
+  @override
+  String get zoneChangeShape => 'سائز یا شکل بدلیں';
+
+  @override
+  String get zoneTellMe => 'مجھے بتائیں جب گاڑی…';
+
+  @override
+  String get zoneComesIn => 'اندر آئے';
+
+  @override
+  String get zoneGoesOut => 'باہر جائے';
+
+  @override
+  String get zoneAlertsOff => 'الرٹ بند ہیں۔ زون صرف نقشے پر نظر آئے گا۔';
+
+  @override
+  String get zoneWhichVehicles => 'کون سی گاڑیاں؟';
+
+  @override
+  String zoneAllVehicles(Object p0) {
+    return 'تمام گاڑیاں ($p0)';
+  }
+
+  @override
+  String zoneSomeVehicles(Object p0) {
+    return 'منتخب گاڑیاں: $p0';
+  }
+
+  @override
+  String zoneUseVehicles(Object p0) {
+    return 'یہی رکھیں ($p0)';
+  }
+
+  @override
+  String get zoneVehiclesNotLoaded =>
+      'لوڈ نہیں ہو سکا۔ دوبارہ کوشش کے لیے دبائیں۔';
+
+  @override
+  String get zoneTypeAndNote => 'قسم اور نوٹ (اختیاری)';
+
+  @override
+  String get zoneAddNote => 'نوٹ لکھیں';
+
+  @override
+  String get zoneNameFirst => 'زون کا نام لکھیں';
+
+  @override
+  String get zoneSave => 'زون محفوظ کریں';
+
+  @override
+  String get zoneIsOn => 'آپ کا زون چالو ہے';
+
+  @override
+  String get zoneSaved => 'زون محفوظ ہو گیا';
+
+  @override
+  String zoneTellBoth(Object p0) {
+    return 'جب کوئی گاڑی $p0 میں آئے گی یا وہاں سے جائے گی، ہم آپ کو بتائیں گے۔';
+  }
+
+  @override
+  String zoneTellIn(Object p0) {
+    return 'جب کوئی گاڑی $p0 میں آئے گی، ہم آپ کو بتائیں گے۔';
+  }
+
+  @override
+  String zoneTellOut(Object p0) {
+    return 'جب کوئی گاڑی $p0 سے باہر جائے گی، ہم آپ کو بتائیں گے۔';
+  }
+
+  @override
+  String get zoneAddAnother => 'ایک اور زون بنائیں';
+
+  @override
+  String get zonePlaces => 'جگہیں';
+
+  @override
+  String get zoneMyVehicles => 'میری گاڑیاں';
+
+  @override
+  String zoneNearVehicle(Object p0) {
+    return '$p0 کے پاس';
+  }
+
+  @override
+  String get zonesTitle => 'میرے زون';
+
+  @override
+  String zonesCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n زون',
+      one: '1 زون',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String zonesInside(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'ابھی $n گاڑیاں اندر',
+      one: 'ابھی 1 گاڑی اندر',
+      zero: 'ابھی کوئی گاڑی اندر نہیں',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String zonesSummary(Object p0, Object p1) {
+    return '$p0، $p1';
+  }
+
+  @override
+  String get zonesFind => 'زون یا گاڑی تلاش کریں';
+
+  @override
+  String get zonesNothing =>
+      'کچھ نہیں ملا۔ گاڑی یہاں صرف تب نظر آتی ہے جب وہ کسی زون کے اندر ہو۔';
+
+  @override
+  String get zonesAdd => 'زون بنائیں';
+
+  @override
+  String get zonesNone => 'ابھی کوئی زون نہیں';
+
+  @override
+  String get zonesNoneHint =>
+      'نقشے پر جگہ لگائیں۔ گاڑی اندر آئے یا باہر جائے تو ہم آپ کو بتائیں گے۔';
+
+  @override
+  String get zonesNoneAskAdmin =>
+      'اپنے ایڈمن سے زون بنانے کو کہیں۔ پھر آپ یہاں دیکھیں گے کہ کون سی گاڑیاں اندر ہیں۔';
+
+  @override
+  String get zonesAddFirst => 'اپنا پہلا زون بنائیں';
+
+  @override
+  String get zoneAlertsBoth => 'الرٹ: اندر اور باہر';
+
+  @override
+  String get zoneAlertsIn => 'الرٹ: صرف اندر آنے پر';
+
+  @override
+  String get zoneAlertsOut => 'الرٹ: صرف باہر جانے پر';
+
+  @override
+  String get zoneAlertsNone => 'کوئی الرٹ نہیں';
+
+  @override
+  String get zoneTurnedOff => 'بند ہے';
+
+  @override
+  String get zoneInsideWord => 'اندر';
+
+  @override
+  String get zoneOffWord => 'بند';
+
+  @override
+  String zoneInsideCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'ابھی $n گاڑیاں اندر',
+      one: 'ابھی 1 گاڑی اندر',
+      zero: 'ابھی کوئی گاڑی اندر نہیں',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zoneInsideNow => 'ابھی اندر';
+
+  @override
+  String get zoneInAndOut => 'آنا جانا';
+
+  @override
+  String zoneInsideFor(Object p0) {
+    return '$p0 سے اندر';
+  }
+
+  @override
+  String zoneOutsideFor(Object p0) {
+    return '$p0 سے باہر';
+  }
+
+  @override
+  String zoneMinutes(int n) {
+    return '$n منٹ';
+  }
+
+  @override
+  String zoneHours(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n گھنٹوں',
+      one: '1 گھنٹے',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String zoneDays(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n دنوں',
+      one: '1 دن',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String zoneLastSeen(Object p0) {
+    return 'آخری بار $p0 نظر آئی';
+  }
+
+  @override
+  String get zoneNoPosition => 'ابھی لوکیشن نہیں ملی';
+
+  @override
+  String zoneCameIn(Object p0) {
+    return '$p0 اندر آئی';
+  }
+
+  @override
+  String zoneWentOut(Object p0) {
+    return '$p0 باہر گئی';
+  }
+
+  @override
+  String get zoneBranch => 'برانچ';
+
+  @override
+  String get zoneNoVehicles =>
+      'ابھی یہاں کوئی گاڑی نہیں۔ گاڑیاں اگلی لوکیشن بھیجنے کے بعد نظر آئیں گی۔';
+
+  @override
+  String get zoneNotWatched =>
+      'یہ زون بند ہے، اس لیے گاڑیوں پر نظر نہیں رکھی جا رہی۔';
+
+  @override
+  String get zoneNoActivity =>
+      'پچھلے 7 دنوں میں کوئی گاڑی اندر نہیں آئی اور نہ باہر گئی۔';
+
+  @override
+  String get zoneNoActivityAlertsOff =>
+      'اس زون کے الرٹ بند ہیں، اس لیے آنے جانے کا ریکارڈ نہیں بنتا۔';
+
+  @override
+  String get zoneOpen => 'کھولیں';
 }

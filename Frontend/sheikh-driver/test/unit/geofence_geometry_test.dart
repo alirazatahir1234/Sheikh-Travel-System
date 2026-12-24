@@ -55,6 +55,11 @@ void main() {
     expect(isInsideGeofence(31.56, 74.35, c), isFalse);
   });
 
+  test('GeoJSON that cannot be read is an empty ring', () {
+    expect(parseGeofenceRing('{bad'), isEmpty);
+    expect(parseGeofenceRing(null), isEmpty);
+  });
+
   test('ring → GeoJSON round-trips and closes the ring', () {
     final ring = [
       (lat: 31.5, lng: 74.3),
@@ -113,10 +118,40 @@ void main() {
     expect(s.geofenceId, 3);
     expect(s.isInside, isTrue);
     expect(s.vehicleLabel, 'LEA-123');
+    expect(s.plate, 'LEA-123');
+    expect(s.lastPositionUtc, DateTime.utc(2026, 11, 3, 6));
     expect(
       formatFreshness(s.lastPositionUtc, now: DateTime.utc(2026, 11, 3, 6, 7)),
       '7 min ago',
     );
     expect(formatFreshness(null), 'no position');
+  });
+
+  group('radius', () {
+    test('a dragged radius lands on a step that suits its size', () {
+      expect(geofenceRoundRadius(104), 100);
+      expect(geofenceRoundRadius(2340), 2300);
+      expect(geofenceRoundRadius(15240), 15000);
+      expect(geofenceRoundRadius(3), 50);
+      expect(geofenceRoundRadius(90000), 50000);
+    });
+
+    test('+ and - give round sizes and undo each other', () {
+      expect(geofenceStepRadius(500, up: true), 550);
+      expect(geofenceStepRadius(550, up: false), 500);
+      expect(geofenceStepRadius(1000, up: true), 1500);
+      expect(geofenceStepRadius(1500, up: false), 1000);
+      expect(geofenceStepRadius(1000, up: false), 950);
+      expect(geofenceStepRadius(10000, up: true), 15000);
+      expect(geofenceStepRadius(15000, up: false), 10000);
+      // A size set in the ERP goes to the next round one.
+      expect(geofenceStepRadius(325, up: true), 350);
+      expect(geofenceStepRadius(325, up: false), 300);
+    });
+
+    test('+ and - stop at 50 m and 50 km', () {
+      expect(geofenceStepRadius(50, up: false), 50);
+      expect(geofenceStepRadius(50000, up: true), 50000);
+    });
   });
 }

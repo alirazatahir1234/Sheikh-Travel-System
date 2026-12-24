@@ -4686,4 +4686,407 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get noGpsStill =>
       'لا يوجد تتبع GPS حتى الآن. لإضافته، اطلب ذلك من المسؤول.';
+
+  @override
+  String get searchPlace => 'ابحث عن مكان أو عنوان';
+
+  @override
+  String get placeSearchHint =>
+      'اكتب 3 أحرف على الأقل من اسم المكان أو العنوان.';
+
+  @override
+  String get noPlacesFound => 'لم يتم العثور على أماكن';
+
+  @override
+  String get placeSearchNotSetUp =>
+      'البحث عن الأماكن غير مُعدّ في هذا الإصدار من التطبيق. حرّك الخريطة يدويًا.';
+
+  @override
+  String get placeSearchRefused => 'تم رفض البحث عن الأماكن. تواصل مع المسؤول.';
+
+  @override
+  String get placeSearchLimit =>
+      'بلغ البحث عن الأماكن حد الاستخدام. حاول لاحقًا.';
+
+  @override
+  String get placeSearchNotResponding =>
+      'البحث عن الأماكن لا يستجيب. تحقق من اتصالك وحاول مرة أخرى.';
+
+  @override
+  String get placeSearchCredit =>
+      '© OpenStreetMap contributors | مدعوم من Geoapify';
+
+  @override
+  String zoneStep(Object p0, Object p1) {
+    return 'الخطوة $p0 من $p1';
+  }
+
+  @override
+  String get zoneWhere => 'أين المنطقة؟';
+
+  @override
+  String get zoneWhereIAm => 'حيث أنا';
+
+  @override
+  String get zoneAtVehicle => 'عند مركبة';
+
+  @override
+  String get zonePutAtPin => 'ضع المنطقة عند الدبوس';
+
+  @override
+  String get zoneLocationFailed =>
+      'تعذر تحديد موقعك. تأكد من تشغيل الموقع والسماح به لهذا التطبيق.';
+
+  @override
+  String get zoneHowBig => 'ما حجم المنطقة؟';
+
+  @override
+  String get zoneDraw => 'ارسم المنطقة';
+
+  @override
+  String get zoneFitBox => 'اضبط المربع';
+
+  @override
+  String get zoneFree => 'حر';
+
+  @override
+  String get zoneBox => 'مربع';
+
+  @override
+  String zoneMetres(Object p0) {
+    return '$p0 م';
+  }
+
+  @override
+  String get zoneAroundCentre => 'حول المركز';
+
+  @override
+  String get zoneSmaller => 'أصغر';
+
+  @override
+  String get zoneBigger => 'أكبر';
+
+  @override
+  String get zoneSizeBuilding => 'مبنى';
+
+  @override
+  String get zoneSizeStreet => 'شارع';
+
+  @override
+  String get zoneSizeArea => 'حي';
+
+  @override
+  String get zoneSizeCity => 'مدينة';
+
+  @override
+  String get zoneDragDot => 'اسحب النقطة البيضاء لتغيير الحجم';
+
+  @override
+  String get zoneDragEdge => 'حافة المنطقة. اسحب لتغيير الحجم.';
+
+  @override
+  String zoneCorner(Object p0) {
+    return 'الزاوية $p0';
+  }
+
+  @override
+  String get zoneTapCorners => 'اضغط على الخريطة عند كل زاوية من منطقتك.';
+
+  @override
+  String zoneMoreCorners(Object p0) {
+    return 'جيد. الزوايا المتبقية: $p0';
+  }
+
+  @override
+  String zoneCornersMarked(Object p0) {
+    return 'الزوايا المحددة: $p0. اسحب نقطة لتحريكها، أو اضغط لإضافة المزيد.';
+  }
+
+  @override
+  String get zoneBoxHelp =>
+      'اسحب نقطة بيضاء على الخريطة حتى يغطي المربع المنطقة التي تريدها.';
+
+  @override
+  String get zoneUndo => 'تراجع';
+
+  @override
+  String get zoneStartAgain => 'ابدأ من جديد';
+
+  @override
+  String get zoneNext => 'التالي';
+
+  @override
+  String get zoneChange => 'تغيير';
+
+  @override
+  String get zoneChangeShape => 'تغيير الحجم أو الشكل';
+
+  @override
+  String get zoneTellMe => 'أخبرني عندما…';
+
+  @override
+  String get zoneComesIn => 'تدخل مركبة';
+
+  @override
+  String get zoneGoesOut => 'تخرج مركبة';
+
+  @override
+  String get zoneAlertsOff =>
+      'التنبيهات متوقفة. ستظهر المنطقة على الخريطة فقط.';
+
+  @override
+  String get zoneWhichVehicles => 'أي مركبات؟';
+
+  @override
+  String zoneAllVehicles(Object p0) {
+    return 'كل المركبات ($p0)';
+  }
+
+  @override
+  String zoneSomeVehicles(Object p0) {
+    return 'المركبات المختارة: $p0';
+  }
+
+  @override
+  String zoneUseVehicles(Object p0) {
+    return 'استخدم هذه ($p0)';
+  }
+
+  @override
+  String get zoneVehiclesNotLoaded => 'تعذر التحميل. اضغط للمحاولة مرة أخرى.';
+
+  @override
+  String get zoneTypeAndNote => 'النوع والملاحظة (اختياري)';
+
+  @override
+  String get zoneAddNote => 'أضف ملاحظة';
+
+  @override
+  String get zoneNameFirst => 'اكتب اسم المنطقة';
+
+  @override
+  String get zoneSave => 'حفظ المنطقة';
+
+  @override
+  String get zoneIsOn => 'منطقتك تعمل';
+
+  @override
+  String get zoneSaved => 'تم حفظ المنطقة';
+
+  @override
+  String zoneTellBoth(Object p0) {
+    return 'سنخبرك عندما تدخل مركبة إلى $p0 أو تخرج منها.';
+  }
+
+  @override
+  String zoneTellIn(Object p0) {
+    return 'سنخبرك عندما تدخل مركبة إلى $p0.';
+  }
+
+  @override
+  String zoneTellOut(Object p0) {
+    return 'سنخبرك عندما تخرج مركبة من $p0.';
+  }
+
+  @override
+  String get zoneAddAnother => 'إضافة منطقة أخرى';
+
+  @override
+  String get zonePlaces => 'أماكن';
+
+  @override
+  String get zoneMyVehicles => 'مركباتي';
+
+  @override
+  String zoneNearVehicle(Object p0) {
+    return 'بالقرب من $p0';
+  }
+
+  @override
+  String get zonesTitle => 'مناطقي';
+
+  @override
+  String zonesCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n منطقة',
+      few: '$n مناطق',
+      two: 'منطقتان',
+      one: 'منطقة واحدة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String zonesInside(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n مركبة بالداخل الآن',
+      few: '$n مركبات بالداخل الآن',
+      two: 'مركبتان بالداخل الآن',
+      one: 'مركبة واحدة بالداخل الآن',
+      zero: 'لا مركبة بالداخل الآن',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String zonesSummary(Object p0, Object p1) {
+    return '$p0، $p1';
+  }
+
+  @override
+  String get zonesFind => 'ابحث عن منطقة أو مركبة';
+
+  @override
+  String get zonesNothing =>
+      'لم يتم العثور على شيء. تظهر المركبة هنا فقط عندما تكون داخل منطقة.';
+
+  @override
+  String get zonesAdd => 'إضافة منطقة';
+
+  @override
+  String get zonesNone => 'لا توجد مناطق بعد';
+
+  @override
+  String get zonesNoneHint =>
+      'حدد مكانًا على الخريطة. سنخبرك عندما تدخل مركبة أو تخرج.';
+
+  @override
+  String get zonesNoneAskAdmin =>
+      'اطلب من المسؤول إضافة منطقة. بعدها سترى هنا المركبات الموجودة بالداخل.';
+
+  @override
+  String get zonesAddFirst => 'أضف منطقتك الأولى';
+
+  @override
+  String get zoneAlertsBoth => 'التنبيهات: دخول وخروج';
+
+  @override
+  String get zoneAlertsIn => 'التنبيهات: الدخول فقط';
+
+  @override
+  String get zoneAlertsOut => 'التنبيهات: الخروج فقط';
+
+  @override
+  String get zoneAlertsNone => 'بدون تنبيهات';
+
+  @override
+  String get zoneTurnedOff => 'متوقفة';
+
+  @override
+  String get zoneInsideWord => 'بالداخل';
+
+  @override
+  String get zoneOffWord => 'متوقفة';
+
+  @override
+  String zoneInsideCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n مركبة بالداخل الآن',
+      few: '$n مركبات بالداخل الآن',
+      two: 'مركبتان بالداخل الآن',
+      one: 'مركبة واحدة بالداخل الآن',
+      zero: 'لا مركبة بالداخل الآن',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zoneInsideNow => 'بالداخل الآن';
+
+  @override
+  String get zoneInAndOut => 'الدخول والخروج';
+
+  @override
+  String zoneInsideFor(Object p0) {
+    return 'بالداخل منذ $p0';
+  }
+
+  @override
+  String zoneOutsideFor(Object p0) {
+    return 'بالخارج منذ $p0';
+  }
+
+  @override
+  String zoneMinutes(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n دقيقة',
+      few: '$n دقائق',
+      two: 'دقيقتين',
+      one: 'دقيقة واحدة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String zoneHours(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n ساعة',
+      few: '$n ساعات',
+      two: 'ساعتين',
+      one: 'ساعة واحدة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String zoneDays(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n يومًا',
+      few: '$n أيام',
+      two: 'يومين',
+      one: 'يوم واحد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String zoneLastSeen(Object p0) {
+    return 'آخر ظهور $p0';
+  }
+
+  @override
+  String get zoneNoPosition => 'لا يوجد موقع بعد';
+
+  @override
+  String zoneCameIn(Object p0) {
+    return 'دخلت $p0';
+  }
+
+  @override
+  String zoneWentOut(Object p0) {
+    return 'خرجت $p0';
+  }
+
+  @override
+  String get zoneBranch => 'الفرع';
+
+  @override
+  String get zoneNoVehicles =>
+      'لا توجد مركبات هنا بعد. تظهر المركبات بعد إرسال موقعها التالي.';
+
+  @override
+  String get zoneNotWatched =>
+      'هذه المنطقة متوقفة، لذلك لا تتم مراقبة المركبات.';
+
+  @override
+  String get zoneNoActivity => 'لم تدخل أو تخرج أي مركبة خلال آخر 7 أيام.';
+
+  @override
+  String get zoneNoActivityAlertsOff =>
+      'التنبيهات متوقفة لهذه المنطقة، لذلك لا يتم تسجيل الدخول والخروج.';
+
+  @override
+  String get zoneOpen => 'فتح';
 }

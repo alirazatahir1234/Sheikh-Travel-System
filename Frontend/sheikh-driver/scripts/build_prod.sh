@@ -57,6 +57,12 @@ if [[ -z "$GOOGLE_MAPS_KEY" && -f android/local.properties ]]; then
   GOOGLE_MAPS_KEY="$(grep -E '^GOOGLE_MAPS_API_KEY=' android/local.properties | cut -d= -f2- | tr -d '\r' || true)"
 fi
 
+# Geoapify key for the geofence place search (env or android/maps.properties).
+GEOAPIFY_KEY="${GEOAPIFY_KEY:-}"
+if [[ -z "$GEOAPIFY_KEY" && -f android/maps.properties ]]; then
+  GEOAPIFY_KEY="$(grep -E '^GEOAPIFY_KEY=' android/maps.properties | cut -d= -f2- | tr -d '\r' || true)"
+fi
+
 # Keep in-app footer / User-Agent in sync with pubspec (x.y.z+build).
 APP_VERSION_NAME="$(grep -E '^version:' pubspec.yaml | head -1 | awk '{print $2}' | cut -d+ -f1)"
 APP_VERSION_CODE="$(grep -E '^version:' pubspec.yaml | head -1 | awk '{print $2}' | cut -d+ -f2)"
@@ -90,6 +96,12 @@ else
   echo "WARNING: No Google Maps key found."
   echo "  Blank maps in release — set GOOGLE_MAPS_API_KEY or create android/maps.properties"
   echo "  (see android/maps.properties.example)."
+fi
+if [[ -n "$GEOAPIFY_KEY" ]]; then
+  DEFINES+=("--dart-define=GEOAPIFY_KEY=${GEOAPIFY_KEY}")
+else
+  echo "WARNING: No Geoapify key — place search in the geofence editor will be off."
+  echo "  Set GEOAPIFY_KEY or add it to android/maps.properties."
 fi
 if [[ -n "${PRIVACY_URL:-}" ]]; then
   DEFINES+=("--dart-define=PRIVACY_URL=${PRIVACY_URL}")
@@ -132,6 +144,7 @@ echo "==> SheikhGo Tracking ${ENV_NAME} build (${TARGET})"
 echo "    version=${APP_VERSION_LABEL}"
 echo "    API_BASE_URL=${API_BASE_URL}"
 echo "    GOOGLE_MAPS_KEY=$([ -n "${GOOGLE_MAPS_KEY}" ] && echo set || echo missing)"
+echo "    GEOAPIFY_KEY=$([ -n "${GEOAPIFY_KEY}" ] && echo set || echo missing)"
 flutter pub get
 
 case "$TARGET" in

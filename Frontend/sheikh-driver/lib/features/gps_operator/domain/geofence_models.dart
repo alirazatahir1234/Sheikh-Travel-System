@@ -131,6 +131,12 @@ class GeofenceVehicleState {
   final DateTime? lastEvaluatedUtc;
   final DateTime? lastPositionUtc;
 
+  /// The plate, or the vehicle's name when it has none.
+  String get plate => [registrationNumber, vehicleName].firstWhere(
+        (t) => t != null && t.trim().isNotEmpty,
+        orElse: () => 'Vehicle #$vehicleId',
+      )!;
+
   String get vehicleLabel {
     final reg = registrationNumber?.trim() ?? '';
     final name = vehicleName?.trim() ?? '';
@@ -258,6 +264,34 @@ class GeofenceDraft {
 /// Client-side mirror of the server geometry rules (GpsGeoHelper).
 const geofenceMinRadiusMeters = 50.0;
 const geofenceMaxRadiusMeters = 50000.0;
+
+/// A dragged radius, rounded to a step that suits its size: 10 m below 1 km,
+/// 100 m below 10 km, 500 m above.
+double geofenceRoundRadius(double meters) {
+  final step = meters < 1000
+      ? 10
+      : meters < 10000
+          ? 100
+          : 500;
+  return ((meters / step).round() * step)
+      .toDouble()
+      .clamp(geofenceMinRadiusMeters, geofenceMaxRadiusMeters);
+}
+
+/// One tap on + or −: 50 m up to 1 km, 500 m up to 10 km, 5 km above.
+double geofenceStepRadius(double meters, {required bool up}) {
+  bool within(double limit) => up ? meters < limit : meters <= limit;
+  final step = within(1000)
+      ? 50
+      : within(10000)
+          ? 500
+          : 5000;
+  final steps =
+      up ? (meters / step).floor() + 1 : (meters / step).ceil() - 1;
+  return (steps * step)
+      .toDouble()
+      .clamp(geofenceMinRadiusMeters, geofenceMaxRadiusMeters);
+}
 
 String? validateGeofenceGeometry({
   required bool circle,

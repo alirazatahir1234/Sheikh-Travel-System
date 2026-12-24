@@ -140,6 +140,7 @@ class AdminCrossTenantApi {
       vehicleType: json['vehicleType'] as String?,
       isGpsValid: isGpsValid,
       gpsQualityCode: gpsQualityCode,
+      tenantId: json['companyId'] as int?,
     );
   }
 }

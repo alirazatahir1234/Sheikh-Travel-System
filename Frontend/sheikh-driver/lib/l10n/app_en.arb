@@ -1623,5 +1623,236 @@
   "noGpsTitle": "Your company does not have GPS tracking",
   "noGpsBody": "This app works with GPS & Fleet. Your company has {products}: open it in a web browser.",
   "@noGpsBody": { "placeholders": { "products": { "type": "String" } } },
-  "noGpsStill": "Still no GPS tracking. To add it, ask your administrator."
+  "noGpsStill": "Still no GPS tracking. To add it, ask your administrator.",
+  "searchPlace": "Search a place or address",
+  "placeSearchHint": "Type at least 3 letters of a place or address.",
+  "noPlacesFound": "No places found",
+  "placeSearchNotSetUp": "Place search is not set up in this version of the app. Move the map by hand instead.",
+  "placeSearchRefused": "Place search was refused. Contact your administrator.",
+  "placeSearchLimit": "Place search has reached its usage limit. Try again later.",
+  "placeSearchNotResponding": "Place search is not responding. Check your connection and try again.",
+  "placeSearchCredit": "© OpenStreetMap contributors | Powered by Geoapify",
+  "zoneStep": "Step {p0} of {p1}",
+  "@zoneStep": {
+    "placeholders": {
+      "p0": {},
+      "p1": {}
+    }
+  },
+  "zoneWhere": "Where is the zone?",
+  "zoneWhereIAm": "Where I am",
+  "zoneAtVehicle": "At a vehicle",
+  "zonePutAtPin": "Put the zone at the pin",
+  "zoneLocationFailed": "Could not get your location. Check that location is on and allowed for this app.",
+  "zoneHowBig": "How big is the zone?",
+  "zoneDraw": "Draw the zone",
+  "zoneFitBox": "Fit the box",
+  "zoneFree": "Free",
+  "zoneBox": "Box",
+  "zoneMetres": "{p0} m",
+  "@zoneMetres": {
+    "placeholders": {
+      "p0": {}
+    }
+  },
+  "zoneAroundCentre": "around the centre",
+  "zoneSmaller": "Smaller",
+  "zoneBigger": "Bigger",
+  "zoneSizeBuilding": "Building",
+  "zoneSizeStreet": "Street",
+  "zoneSizeArea": "Area",
+  "zoneSizeCity": "City",
+  "zoneDragDot": "Drag the white dot to resize",
+  "zoneDragEdge": "Zone edge. Drag to resize.",
+  "zoneCorner": "Corner {p0}",
+  "@zoneCorner": {
+    "placeholders": {
+      "p0": {}
+    }
+  },
+  "zoneTapCorners": "Tap the map at each corner of your area.",
+  "zoneMoreCorners": "Good. Corners still needed: {p0}",
+  "@zoneMoreCorners": {
+    "placeholders": {
+      "p0": {}
+    }
+  },
+  "zoneCornersMarked": "Corners marked: {p0}. Drag a dot to move it, or tap to add more.",
+  "@zoneCornersMarked": {
+    "placeholders": {
+      "p0": {}
+    }
+  },
+  "zoneBoxHelp": "Drag a white dot on the map until the box covers the area you want.",
+  "zoneUndo": "Undo",
+  "zoneStartAgain": "Start again",
+  "zoneNext": "Next",
+  "zoneChange": "Change",
+  "zoneChangeShape": "Change size or shape",
+  "zoneTellMe": "Tell me when a vehicle…",
+  "zoneComesIn": "Comes in",
+  "zoneGoesOut": "Goes out",
+  "zoneAlertsOff": "Alerts are off. The zone will only show on the map.",
+  "zoneWhichVehicles": "Which vehicles?",
+  "zoneAllVehicles": "All vehicles ({p0})",
+  "@zoneAllVehicles": {
+    "placeholders": {
+      "p0": {}
+    }
+  },
+  "zoneSomeVehicles": "Vehicles chosen: {p0}",
+  "@zoneSomeVehicles": {
+    "placeholders": {
+      "p0": {}
+    }
+  },
+  "zoneUseVehicles": "Use these ({p0})",
+  "@zoneUseVehicles": {
+    "placeholders": {
+      "p0": {}
+    }
+  },
+  "zoneVehiclesNotLoaded": "Could not load. Tap to try again.",
+  "zoneTypeAndNote": "Type and note (optional)",
+  "zoneAddNote": "Add a note",
+  "zoneNameFirst": "Give the zone a name",
+  "zoneSave": "Save zone",
+  "zoneIsOn": "Your zone is on",
+  "zoneSaved": "Zone saved",
+  "zoneTellBoth": "We will tell you when a vehicle comes into or goes out of {p0}.",
+  "@zoneTellBoth": {
+    "placeholders": {
+      "p0": {}
+    }
+  },
+  "zoneTellIn": "We will tell you when a vehicle comes into {p0}.",
+  "@zoneTellIn": {
+    "placeholders": {
+      "p0": {}
+    }
+  },
+  "zoneTellOut": "We will tell you when a vehicle goes out of {p0}.",
+  "@zoneTellOut": {
+    "placeholders": {
+      "p0": {}
+    }
+  },
+  "zoneAddAnother": "Add another zone",
+  "zonePlaces": "Places",
+  "zoneMyVehicles": "My vehicles",
+  "zoneNearVehicle": "Near {p0}",
+  "@zoneNearVehicle": {
+    "placeholders": {
+      "p0": {}
+    }
+  },
+  "zonesTitle": "My zones",
+  "zonesCount": "{n, plural, =1{1 zone} other{{n} zones}}",
+  "@zonesCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "zonesInside": "{n, plural, =0{no vehicle inside now} =1{1 vehicle inside now} other{{n} vehicles inside now}}",
+  "@zonesInside": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "zonesSummary": "{p0}, {p1}",
+  "@zonesSummary": {
+    "placeholders": {
+      "p0": {},
+      "p1": {}
+    }
+  },
+  "zonesFind": "Find a zone or vehicle",
+  "zonesNothing": "Nothing found. A vehicle shows here only while it is inside a zone.",
+  "zonesAdd": "Add a zone",
+  "zonesNone": "No zones yet",
+  "zonesNoneHint": "Mark a place on the map. We tell you when a vehicle comes in or goes out.",
+  "zonesNoneAskAdmin": "Ask your admin to add a zone. Then you see here which vehicles are inside.",
+  "zonesAddFirst": "Add your first zone",
+  "zoneAlertsBoth": "Alerts: in and out",
+  "zoneAlertsIn": "Alerts: in only",
+  "zoneAlertsOut": "Alerts: out only",
+  "zoneAlertsNone": "No alerts",
+  "zoneTurnedOff": "Turned off",
+  "zoneInsideWord": "inside",
+  "zoneOffWord": "off",
+  "zoneInsideCount": "{n, plural, =0{No vehicle inside now} =1{1 vehicle inside now} other{{n} vehicles inside now}}",
+  "@zoneInsideCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "zoneInsideNow": "Inside now",
+  "zoneInAndOut": "In and out",
+  "zoneInsideFor": "Inside for {p0}",
+  "@zoneInsideFor": {
+    "placeholders": {
+      "p0": {}
+    }
+  },
+  "zoneOutsideFor": "Outside for {p0}",
+  "@zoneOutsideFor": {
+    "placeholders": {
+      "p0": {}
+    }
+  },
+  "zoneMinutes": "{n} min",
+  "@zoneMinutes": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "zoneHours": "{n} h",
+  "@zoneHours": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "zoneDays": "{n, plural, =1{1 day} other{{n} days}}",
+  "@zoneDays": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "zoneLastSeen": "Last seen {p0}",
+  "@zoneLastSeen": {
+    "placeholders": {
+      "p0": {}
+    }
+  },
+  "zoneNoPosition": "No position yet",
+  "zoneCameIn": "{p0} came in",
+  "@zoneCameIn": {
+    "placeholders": {
+      "p0": {}
+    }
+  },
+  "zoneWentOut": "{p0} went out",
+  "@zoneWentOut": {
+    "placeholders": {
+      "p0": {}
+    }
+  },
+  "zoneBranch": "Branch",
+  "zoneNoVehicles": "No vehicle here yet. Vehicles show after they send their next position.",
+  "zoneNotWatched": "This zone is turned off, so vehicles are not watched.",
+  "zoneNoActivity": "No vehicle came in or went out in the last 7 days.",
+  "zoneNoActivityAlertsOff": "Alerts are off for this zone, so coming in and going out is not recorded.",
+  "zoneOpen": "Open"
 }

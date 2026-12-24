@@ -1,24 +1,26 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
 import '../../../core/constants/app_theme.dart';
 import '../../../core/errors/error_handler.dart';
+import '../../../core/l10n/l10n.dart';
 import '../../../shared/widgets/sg_ui.dart';
+import '../../ai/presentation/widgets/ai_assistant_fab.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../auth/domain/auth_models.dart';
-import '../../fleet/domain/fleet_models.dart';
 import '../../fleet/presentation/fleet_hub_notifier.dart';
 import '../../fleet/presentation/platform_company_filter.dart';
-import '../../fleet/presentation/widgets/geofence_distance.dart';
 import '../data/geofence_api.dart';
 import '../domain/geofence_models.dart';
-import 'geofence_detail_sheet.dart';
 import 'geofence_editor_screen.dart';
-import '../../../core/l10n/l10n.dart';
+import 'zone_details_screen.dart';
+import 'zone_editor_parts.dart';
+import 'zone_view_parts.dart';
+import 'zones_map.dart';
 
-enum _ZoneView { list, map }
-
+/// "My zones": every zone with how many vehicles are inside, as a list or on
+/// one map.
 class GeofenceOperatorScreen extends ConsumerStatefulWidget {
   const GeofenceOperatorScreen({super.key});
 
@@ -29,17 +31,21 @@ class GeofenceOperatorScreen extends ConsumerStatefulWidget {
 
 class _GeofenceOperatorScreenState
     extends ConsumerState<GeofenceOperatorScreen> {
-  List<GpsGeofenceItem> _rows = const [];
-  List<GeofenceVehicleState> _states = const [];
-  bool _loading = true;
+  /// Null until the zones have loaded once.
+  List<ZoneShape>? _zones;
+
+  /// Who is inside which zone; null when the server did not say.
+  Map<int, List<GeofenceVehicleState>>? _inside;
   String? _error;
   String? _disabledMessage;
-  int? _vehicleId;
-  String? _areaType;
-  bool? _isActive;
-  _ZoneView _view = _ZoneView.list;
+
+  /// Set while the map shows: the phone's back button then goes to the list.
+  /// This is the only page above the bottom menu, so the router asks it only
+  /// when there is such an entry, and Android only when a PopScope says no.
+  LocalHistoryEntry? _onMap;
   final _search = TextEditingController();
-  GoogleMapController? _map;
+  late final StateController<bool> _assistantHidden =
+      ref.read(aiFabSuppressedProvider.notifier);
 
   @override
   void initState() {
@@ -48,45 +54,67 @@ class _GeofenceOperatorScreenState
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The assistant button would lie on "Add a zone" and "Open".
+    _hideAssistant(ModalRoute.isCurrentOf(context) ?? true);
+  }
+
+  @override
+  void deactivate() {
+    _hideAssistant(false);
+    super.deactivate();
+  }
+
+  @override
   void dispose() {
     _search.dispose();
-    // The GoogleMap widget disposes its own controller; just drop ours.
-    _map = null;
     super.dispose();
   }
 
+  /// Later, since a provider must not change while the screen is being built.
+  void _hideAssistant(bool hide) {
+    final hidden = _assistantHidden;
+    unawaited(Future.microtask(() {
+      if (hidden.mounted) hidden.state = hide;
+    }));
+  }
+
   Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
     final api = ref.read(geofenceApiProvider);
+    if (_error != null || _disabledMessage != null) {
+      setState(() => _error = _disabledMessage = null);
+    }
+    // The zones are worth showing without the counts.
+    final later = api
+        .states()
+        .then<List<GeofenceVehicleState>?>((s) => s)
+        .catchError((Object _) => null);
     try {
-      final rows = await api.list(
-        search: _search.text,
-        areaType: _areaType,
-        isActive: _isActive,
-        vehicleId: _vehicleId,
-      );
-      List<GeofenceVehicleState> states = const [];
-      try {
-        states = await api.states(vehicleId: _vehicleId);
-      } catch (_) {
-        // Status falls back to client-side geometry when state is unavailable.
-      }
+      final zones = await api.list();
+      final states = await later;
       if (!mounted) return;
       setState(() {
-        _rows = rows;
-        _states = states;
-        _disabledMessage = null;
+        _zones = [for (final z in zones) ZoneShape(z)];
+        _inside = states == null ? null : {};
+        for (final s in states ?? const <GeofenceVehicleState>[]) {
+          if (s.isInside) (_inside![s.geofenceId] ??= []).add(s);
+        }
       });
-      _fitMap();
+      if (zones.isEmpty) _showList();
     } on GeofencingDisabledException catch (e) {
-      if (mounted) setState(() => _disabledMessage = e.message);
+      if (!mounted) return;
+      setState(() => _disabledMessage = e.message);
+      _showList();
     } catch (e) {
-      if (mounted) setState(() => _error = ErrorHandler.message(e));
-    } finally {
-      if (mounted) setState(() => _loading = false);
+      if (!mounted) return;
+      if (_zones == null) {
+        setState(() => _error = ErrorHandler.message(e));
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(ErrorHandler.message(e))),
+        );
+      }
     }
   }
 
@@ -105,480 +133,507 @@ class _GeofenceOperatorScreenState
         ref.watch(platformCompanyFilterProvider) == null;
   }
 
-  /// Server state first (all shapes, debounced); client geometry as fallback.
-  _ZoneStatus? _statusFor(GpsGeofenceItem g, FleetVehicleLocation? v) {
-    if (_vehicleId == null) return null;
-    final server = _states
-        .where((s) => s.geofenceId == g.id && s.vehicleId == _vehicleId)
-        .firstOrNull;
-    if (server != null) {
-      return _ZoneStatus(server.isInside, server.lastPositionUtc);
-    }
-    if (v == null || !v.hasMapCoords) return null;
-    final inside = isInsideGeofence(v.latitude!, v.longitude!, g);
-    return inside == null ? null : _ZoneStatus(inside, v.lastUpdated);
+  Widget _addButton(String label) => _allCompaniesMode
+      ? ZoneMainButton(
+          label: context.l10n.geofencePickCompanyFirst,
+          onPressed: null,
+        )
+      : ZoneMainButton(label: label, onPressed: _addZone);
+
+  /// Vehicles inside [s] now; null when it is off or not known.
+  int? _insideOf(ZoneShape s) => !s.zone.isActive || _inside == null
+      ? null
+      : _inside![s.zone.id]?.length ?? 0;
+
+  bool _matches(ZoneShape s, String query) => [
+        s.zone.name,
+        s.zone.category,
+        s.zone.description,
+        if (_insideOf(s) != null)
+          for (final v in _inside![s.zone.id] ?? const <GeofenceVehicleState>[])
+            v.vehicleLabel,
+      ].any((text) => text != null && text.toLowerCase().contains(query));
+
+  void _showMap() {
+    FocusScope.of(context).unfocus();
+    final onMap = LocalHistoryEntry(
+      onRemove: () {
+        if (mounted) setState(() => _onMap = null);
+      },
+    );
+    ModalRoute.of(context)?.addLocalHistoryEntry(onMap);
+    setState(() => _onMap = onMap);
   }
 
-  Future<void> _openEditor([GpsGeofenceItem? existing]) async {
-    final saved = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => GeofenceEditorScreen(existing: existing)),
+  void _showList() => _onMap?.remove();
+
+  Future<void> _addZone() async {
+    // Over the bottom menu and the assistant button: the map needs the room.
+    final saved = await Navigator.of(context, rootNavigator: true).push<bool>(
+      MaterialPageRoute(builder: (_) => const GeofenceEditorScreen()),
     );
     if (saved == true) unawaited(_load());
   }
 
-  void _openDetails(GpsGeofenceItem g) {
-    unawaited(showGeofenceDetailSheet(
-      context,
-      zone: g,
-      canManage: _canManage,
-      onEdit: () => _openEditor(g),
-    ));
-  }
-
-  void _fitMap() {
-    final map = _map;
-    if (map == null || _rows.isEmpty) return;
-    double? minLat, maxLat, minLng, maxLng;
-    void add(double lat, double lng) {
-      minLat = minLat == null || lat < minLat! ? lat : minLat;
-      maxLat = maxLat == null || lat > maxLat! ? lat : maxLat;
-      minLng = minLng == null || lng < minLng! ? lng : minLng;
-      maxLng = maxLng == null || lng > maxLng! ? lng : maxLng;
+  Future<void> _open(ZoneShape s) async {
+    FocusScope.of(context).unfocus();
+    final page = MaterialPageRoute<void>(
+      builder: (_) => ZoneDetailsScreen(
+        zone: s.zone,
+        canManage: _canManage,
+        onChanged: _load,
+      ),
+    );
+    await Navigator.of(context, rootNavigator: true).push(page);
+    // Vehicles came and went in the meantime.
+    if (mounted) unawaited(_load());
+    // Once gone, the page has told Android that there is nothing to go back
+    // to; from the map there is.
+    await page.completed;
+    await WidgetsBinding.instance.endOfFrame;
+    if (mounted && _onMap != null) {
+      const NavigationNotification(canHandlePop: true).dispatch(context);
     }
-
-    for (final g in _rows) {
-      if (g.isCircle) {
-        final pad = g.radiusMeters / 111000;
-        add(g.centerLat - pad, g.centerLng - pad);
-        add(g.centerLat + pad, g.centerLng + pad);
-      } else {
-        for (final p in geofenceShapePoints(g.geoJson)) {
-          add(p.lat, p.lng);
-        }
-      }
-    }
-    if (minLat == null) return;
-    // A controller from a map that has since been switched away from throws;
-    // the error is harmless, the camera simply is not moved.
-    unawaited(map
-        .animateCamera(
-          CameraUpdate.newLatLngBounds(
-            LatLngBounds(
-              southwest: LatLng(minLat!, minLng!),
-              northeast: LatLng(maxLat! + 1e-5, maxLng! + 1e-5),
-            ),
-            48,
-          ),
-        )
-        .catchError((Object _) {}));
   }
 
   @override
   Widget build(BuildContext context) {
-    final hub = ref.watch(fleetHubProvider).valueOrNull;
-    final vehicles = hub?.locations ?? const <FleetVehicleLocation>[];
-    final selected = _vehicleId == null
-        ? null
-        : vehicles.where((v) => v.vehicleId == _vehicleId).firstOrNull;
-
-    return Scaffold(
-      backgroundColor: context.sg.surface,
-      appBar: AppBar(
-        title: Text(context.l10n.geofences),
-        actions: [
-          if (_disabledMessage == null)
-            IconButton(
-              tooltip: _view == _ZoneView.list ? context.l10n.mapView : context.l10n.listView,
-              onPressed: () => setState(() {
-                // Leaving the map disposes its controller; never reuse it.
-                if (_view == _ZoneView.map) _map = null;
-                _view =
-                    _view == _ZoneView.list ? _ZoneView.map : _ZoneView.list;
-              }),
-              icon: Icon(
-                _view == _ZoneView.list
-                    ? Icons.map_outlined
-                    : Icons.view_list_rounded,
-              ),
-            ),
-          IconButton(
-            tooltip: context.l10n.refresh,
-            onPressed: _load,
-            icon: const Icon(Icons.refresh_rounded),
-          ),
-        ],
-      ),
-      floatingActionButton: _disabledMessage == null && _canManage
-          ? (_allCompaniesMode
-              ? FloatingActionButton.extended(
-                  onPressed: null,
-                  backgroundColor: context.sg.divider,
-                  foregroundColor: context.sg.textMuted,
-                  icon: const Icon(Icons.apartment_rounded),
-                  label: Text(context.l10n.geofencePickCompanyFirst),
-                )
-              : FloatingActionButton.extended(
-                  onPressed: () => _openEditor(),
-                  icon: const Icon(Icons.add_location_alt_outlined),
-                  label: Text(context.l10n.newZone),
-                ))
-          : null,
-      body: _disabledMessage != null
-          ? SgEmptyState(
-              icon: Icons.lock_outline_rounded,
-              title: context.l10n.geofencingAddOnNotEnabled,
-              subtitle: _disabledMessage,
-              actionLabel: context.l10n.checkAgain,
-              onAction: _load,
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _filters(vehicles),
-                if (selected != null && selected.hasMapCoords)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                    child: SgCard(
-                      child: Text(
-                        _vehicleSummary(selected),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: context.sg.textSecondary,
-                        ),
-                      ),
-                    ),
+    // Keeps the vehicles loaded for the zone screens.
+    ref.listen(fleetHubProvider, (_, __) {});
+    final zones = _zones;
+    return PopScope(
+      canPop: _onMap == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _showList();
+      },
+      child: Scaffold(
+        backgroundColor: context.sg.surface,
+        body: _onMap != null && zones != null
+            ? ZonesMap(
+                shapes: zones,
+                insideOf: _insideOf,
+                onBack: _showList,
+                onOpen: _open,
+              )
+            : AnnotatedRegion<SystemUiOverlayStyle>(
+                value: Theme.of(context).brightness == Brightness.dark
+                    ? SystemUiOverlayStyle.light
+                    : SystemUiOverlayStyle.dark,
+                child: SafeArea(
+                  bottom: false,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _header(zones ?? const []),
+                      Expanded(child: _body(zones)),
+                    ],
                   ),
-                Expanded(child: _body(selected)),
-              ],
-            ),
+                ),
+              ),
+      ),
     );
   }
 
-  Widget _filters(List<FleetVehicleLocation> vehicles) {
-    Widget chip<T>(String label, T value, T current, ValueChanged<T> set) {
-      return Padding(
-        padding: const EdgeInsetsDirectional.only(end: 8),
-        child: ChoiceChip(
-          label: Text(label),
-          selected: value == current,
-          onSelected: (_) {
-            set(value);
-            unawaited(_load());
-          },
-        ),
-      );
-    }
-
+  Widget _header(List<ZoneShape> zones) {
+    final p = context.sg;
+    final l10n = context.l10n;
+    final show = zones.isNotEmpty && _disabledMessage == null;
+    // A vehicle can be inside two zones at once.
+    final inside = {
+      for (final z in zones)
+        if (_insideOf(z) != null)
+          for (final v in _inside![z.zone.id] ?? const <GeofenceVehicleState>[])
+            v.vehicleId,
+    }.length;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              Expanded(
-                child: TextField(
-                  controller: _search,
-                  textInputAction: TextInputAction.search,
-                  onSubmitted: (_) => _load(),
-                  decoration: InputDecoration(
-                    isDense: true,
-                    hintText: context.l10n.searchZones,
-                    prefixIcon: const Icon(Icons.search_rounded),
-                    border: const OutlineInputBorder(),
-                    suffixIcon: _search.text.isEmpty
-                        ? null
-                        : IconButton(
-                            icon: const Icon(Icons.close_rounded),
-                            onPressed: () {
-                              _search.clear();
-                              unawaited(_load());
-                            },
-                          ),
-                  ),
+              if (Navigator.of(context).canPop())
+                IconButton(
+                  // The arrow lines up with the text below it.
+                  padding: const EdgeInsetsDirectional.only(end: 16),
+                  alignment: AlignmentDirectional.centerStart,
+                  tooltip: l10n.back,
+                  onPressed: () => Navigator.of(context).maybePop(),
+                  icon: Icon(Icons.arrow_back_rounded, color: p.textPrimary),
                 ),
-              ),
-              const SizedBox(width: 8),
               Expanded(
-                child: DropdownButtonFormField<int?>(
-                  initialValue: _vehicleId,
-                  isExpanded: true,
-                  decoration: InputDecoration(
-                    isDense: true,
-                    labelText: context.l10n.vehicleIdLabel,
-                    border: const OutlineInputBorder(),
-                  ),
-                  items: [
-                    DropdownMenuItem(value: null, child: Text(context.l10n.all)),
-                    ...vehicles.map(
-                      (v) => DropdownMenuItem(
-                        value: v.vehicleId,
-                        child: Text(
-                          '${v.vehicleName} · ${v.registrationNumber}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    l10n.zonesTitle,
+                    style: TextStyle(
+                      fontSize: 28,
+                      height: 1.25,
+                      fontWeight: FontWeight.w800,
+                      color: p.textPrimary,
                     ),
-                  ],
-                  onChanged: (v) {
-                    setState(() => _vehicleId = v);
-                    unawaited(_load());
-                  },
+                  ),
                 ),
               ),
+              if (show) ...[
+                const SizedBox(width: 12),
+                ZonePillButton(
+                  icon: Icons.map_outlined,
+                  label: l10n.map,
+                  onPressed: _showMap,
+                ),
+              ],
             ],
           ),
-          const SizedBox(height: 8),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                chip<String?>(context.l10n.allShapes, null, _areaType, (v) => _areaType = v),
-                chip<String?>(context.l10n.circle, 'circle', _areaType, (v) => _areaType = v),
-                chip<String?>(context.l10n.polygon, 'polygon', _areaType, (v) => _areaType = v),
-                chip<String?>(context.l10n.rectangle, 'rectangle', _areaType, (v) => _areaType = v),
-                const SizedBox(width: 8),
-                chip<bool?>(context.l10n.anyStatus, null, _isActive, (v) => _isActive = v),
-                chip<bool?>(context.l10n.active, true, _isActive, (v) => _isActive = v),
-                chip<bool?>(context.l10n.inactive, false, _isActive, (v) => _isActive = v),
-              ],
+          if (show)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                _inside == null
+                    ? l10n.zonesCount(zones.length)
+                    : l10n.zonesSummary(
+                        l10n.zonesCount(zones.length),
+                        l10n.zonesInside(inside),
+                      ),
+                style: TextStyle(
+                  fontSize: 15,
+                  height: 1.4,
+                  color: p.textSecondary,
+                ),
+              ),
             ),
-          ),
         ],
       ),
     );
   }
 
-  Widget _body(FleetVehicleLocation? selected) {
-    if (_loading && _rows.isEmpty) return const Center(child: SgBrandLoader());
-    if (_error != null) return SgErrorView(message: _error!, onRetry: _load);
-    if (_view == _ZoneView.map) return _mapView(selected);
-    if (_rows.isEmpty) {
+  Widget _body(List<ZoneShape>? zones) {
+    if (_disabledMessage != null) {
       return SgEmptyState(
-        icon: Icons.fence_outlined,
-        title: context.l10n.noGeofencesMatch,
-        subtitle: _canManage
-            ? context.l10n.adjustFiltersOrTapNewZone
-            : context.l10n.adjustFiltersOrAskAdminTo,
+        icon: Icons.lock_outline_rounded,
+        title: context.l10n.geofencingAddOnNotEnabled,
+        subtitle: _disabledMessage,
+        actionLabel: context.l10n.checkAgain,
+        onAction: _load,
       );
     }
-    return RefreshIndicator(
-      onRefresh: _load,
-      child: ListView.builder(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.fromLTRB(
-          16,
-          12,
-          16,
-          88 + MediaQuery.paddingOf(context).bottom,
-        ),
-        itemCount: _rows.length,
-        itemBuilder: (_, i) => _zoneTile(_rows[i], selected),
-      ),
-    );
-  }
+    if (_error != null) return SgErrorView(message: _error!, onRetry: _load);
+    if (zones == null) return const Center(child: SgBrandLoader());
+    if (zones.isEmpty) return _noZones();
 
-  Widget _zoneTile(GpsGeofenceItem g, FleetVehicleLocation? selected) {
-    final p = context.sg;
-    final status = _statusFor(g, selected);
-    final insideCount =
-        _states.where((s) => s.geofenceId == g.id && s.isInside).length;
-    final l10n = context.l10n;
-    final shape = geofenceShapeLabel(g, l10n);
-    final subtitle = [
-      shape,
-      if ((g.category ?? '').isNotEmpty) g.category!,
-      if (_vehicleId == null) l10n.geofenceInsideCount(insideCount),
-      if (status != null)
-        l10n.geofencePositionAge(
-          formatFreshness(status.positionUtc, l10n: l10n),
-        ),
-    ].join(' · ');
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      child: ListTile(
-        onTap: () => _openDetails(g),
-        leading: Icon(
-          g.isCircle
-              ? Icons.radio_button_unchecked
-              : (g.isCorridor ? Icons.route_outlined : Icons.pentagon_outlined),
-          color: g.isActive ? AppColors.primary : p.textMuted,
-        ),
-        title: Text(
-          g.name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(color: g.isActive ? p.textPrimary : p.textMuted),
-        ),
-        subtitle: Text(
-          subtitle,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(color: p.textSecondary),
-        ),
-        trailing: !g.isActive
-            ? StatusBadge(context.l10n.inactive, color: p.textMuted)
-            : status == null
-                ? Icon(Icons.chevron_right_rounded, color: p.textMuted)
-                : StatusBadge(
-                    status.label,
-                    color: status.stale
-                        ? AppColors.warning
-                        : (status.inside ? AppColors.success : p.textMuted),
-                  ),
-      ),
-    );
-  }
-
-  Widget _mapView(FleetVehicleLocation? selected) {
-    final circles = <Circle>{};
-    final polygons = <Polygon>{};
-    final polylines = <Polyline>{};
-    for (final g in _rows) {
-      final color = g.isActive ? AppColors.primary : context.sg.textMuted;
-      if (g.isCorridor) {
-        polylines.addAll(geofenceCorridorPolylines(
-          id: 'gfl${g.id}',
-          line: [
-            for (final p in parseGeofenceLine(g.geoJson)) LatLng(p.lat, p.lng),
-          ],
-          color: color,
-          onTap: () => _openDetails(g),
-        ));
-      } else if (g.isCircle) {
-        if (g.radiusMeters <= 0) continue;
-        circles.add(
-          Circle(
-            circleId: CircleId('gf${g.id}'),
-            center: LatLng(g.centerLat, g.centerLng),
-            radius: g.radiusMeters,
-            fillColor: color.withValues(alpha: 0.14),
-            strokeColor: color.withValues(alpha: 0.7),
-            strokeWidth: 2,
-            consumeTapEvents: true,
-            onTap: () => _openDetails(g),
-          ),
-        );
-      } else {
-        final ring = parseGeofenceRing(g.geoJson);
-        if (ring.length < 3) continue;
-        polygons.add(
-          Polygon(
-            polygonId: PolygonId('gfp${g.id}'),
-            points: [for (final p in ring) LatLng(p.lat, p.lng)],
-            fillColor: color.withValues(alpha: 0.14),
-            strokeColor: color.withValues(alpha: 0.7),
-            strokeWidth: 2,
-            consumeTapEvents: true,
-            onTap: () => _openDetails(g),
-          ),
-        );
-      }
-    }
-
-    final vehicles =
-        ref.read(fleetHubProvider).valueOrNull?.locations ?? const [];
-    final markers = <Marker>{
-      for (final v in vehicles.where((v) => v.hasMapCoords))
-        Marker(
-          markerId: MarkerId('v${v.vehicleId}'),
-          position: LatLng(v.latitude!, v.longitude!),
-          icon: BitmapDescriptor.defaultMarkerWithHue(
-            v.vehicleId == selected?.vehicleId
-                ? BitmapDescriptor.hueAzure
-                : BitmapDescriptor.hueRed,
-          ),
-          zIndexInt: v.vehicleId == selected?.vehicleId ? 2 : 1,
-          infoWindow: InfoWindow(
-            title: v.registrationNumber,
-            snippet: context.l10n.geofenceUpdatedAge(
-              formatFreshness(v.lastUpdated, l10n: context.l10n),
-            ),
-          ),
-        ),
-    };
-
-    final first = _rows.firstOrNull;
+    final query = _search.text.trim().toLowerCase();
+    final found = [
+      for (final z in zones)
+        if (query.isEmpty || _matches(z, query)) z,
+    ];
     return Stack(
       children: [
-        GoogleMap(
-          initialCameraPosition: CameraPosition(
-            target: first != null
-                ? LatLng(first.centerLat, first.centerLng)
-                : const LatLng(31.5204, 74.3587),
-            zoom: 11,
-          ),
-          circles: circles,
-          polygons: polygons,
-          polylines: polylines,
-          markers: markers,
-          myLocationButtonEnabled: false,
-          mapToolbarEnabled: false,
-          onMapCreated: (c) {
-            _map = c;
-            _fitMap();
-          },
-        ),
-        if (_loading)
-          const Positioned(
-            top: 12,
-            left: 0,
-            right: 0,
-            child: Center(child: SgBrandLoader()),
-          ),
-        if (_rows.isEmpty && !_loading)
-          Positioned(
-            left: 16,
-            right: 16,
-            top: 12,
-            child: SgCard(
-              child: Text(
-                context.l10n.noGeofencesMatchCurrentFilters,
-                style: TextStyle(color: context.sg.textSecondary),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
+              child: _searchField(),
+            ),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: _load,
+                child: ListView.separated(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding:
+                      EdgeInsets.fromLTRB(20, 12, 20, _canManage ? 104 : 24),
+                  itemCount: found.isEmpty ? 1 : found.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 12),
+                  itemBuilder: (_, i) =>
+                      found.isEmpty ? _nothingFound() : _zoneCard(found[i]),
+                ),
               ),
+            ),
+          ],
+        ),
+        if (_canManage)
+          Positioned(
+            left: 20,
+            right: 20,
+            bottom: 16,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(18),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x470A2E33),
+                    blurRadius: 24,
+                    offset: Offset(0, 8),
+                  ),
+                ],
+              ),
+              child: _addButton(context.l10n.zonesAdd),
             ),
           ),
       ],
     );
   }
 
-  String _vehicleSummary(FleetVehicleLocation v) {
-    final inside = _rows
-        .where((g) => g.isActive && _statusFor(g, v)?.inside == true)
-        .map((g) => g.name)
-        .toList();
+  Widget _searchField() {
+    final p = context.sg;
+    OutlineInputBorder edge(Color color, double width) => OutlineInputBorder(
+          borderRadius: BorderRadius.circular(18),
+          borderSide: BorderSide(color: color, width: width),
+        );
+    return TextField(
+      controller: _search,
+      textInputAction: TextInputAction.search,
+      onChanged: (_) => setState(() {}),
+      decoration: InputDecoration(
+        fillColor: p.card,
+        hintText: context.l10n.zonesFind,
+        prefixIcon: Icon(Icons.search_rounded, color: p.heroWash),
+        border: edge(p.border, 1),
+        enabledBorder: edge(p.border, 1),
+        focusedBorder: edge(p.heroWash, 1.6),
+        suffixIcon: _search.text.isEmpty
+            ? null
+            : IconButton(
+                tooltip: context.l10n.clear,
+                icon: const Icon(Icons.close_rounded),
+                onPressed: () => setState(_search.clear),
+              ),
+      ),
+    );
+  }
+
+  Widget _nothingFound() => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
+        child: Text(
+          context.l10n.zonesNothing,
+          style: TextStyle(
+            fontSize: 16,
+            height: 1.5,
+            color: context.sg.textSecondary,
+          ),
+        ),
+      );
+
+  Widget _zoneCard(ZoneShape s) {
+    final p = context.sg;
     final l10n = context.l10n;
-    final fresh = l10n.geofencePositionFull(
-      formatFreshness(v.lastUpdated, l10n: l10n),
+    final inside = _insideOf(s);
+    final countInk = (inside ?? 0) > 0 ? p.heroWash : p.textMuted;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0F0A2E33),
+            blurRadius: 12,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Material(
+        color: p.card,
+        borderRadius: BorderRadius.circular(22),
+        clipBehavior: Clip.antiAlias,
+        child: Semantics(
+          button: true,
+          child: InkWell(
+            onTap: () => _open(s),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  if (!zoneBigText(context)) ...[
+                    ZoneTile(s),
+                    const SizedBox(width: 14),
+                  ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          s.zone.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 17,
+                            height: 1.35,
+                            fontWeight: FontWeight.w700,
+                            color: p.textPrimary,
+                          ),
+                        ),
+                        const ZoneLineGap(),
+                        Text(
+                          zoneAlertsLine(l10n, s.zone),
+                          style: TextStyle(
+                            fontSize: 14,
+                            height: 1.45,
+                            color: p.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minWidth: 58),
+                    child: Column(
+                      children: [
+                        Text(
+                          '${inside ?? '–'}',
+                          style: TextStyle(
+                            fontSize: 20,
+                            height: 1.2,
+                            fontWeight: FontWeight.w800,
+                            color: countInk,
+                          ),
+                        ),
+                        Text(
+                          s.zone.isActive
+                              ? l10n.zoneInsideWord
+                              : l10n.zoneOffWord,
+                          style: TextStyle(
+                            fontSize: 12,
+                            height: 1.35,
+                            fontWeight: FontWeight.w600,
+                            color: countInk,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
-    if (inside.isNotEmpty) {
-      return l10n.geofenceInsideZones(inside.join(', '), fresh);
-    }
-    final nearest = nearestCircleGeofence(
-      lat: v.latitude!,
-      lng: v.longitude!,
-      fences: _rows.where((g) => g.isActive).toList(),
+  }
+
+  Widget _noZones() {
+    final p = context.sg;
+    return LayoutBuilder(
+      builder: (context, box) => RefreshIndicator(
+        onRefresh: _load,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: box.maxHeight - 32),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox.shrink(),
+                Column(
+                  children: [
+                    CustomPaint(
+                      size: const Size(260, 190),
+                      painter: _RoadPainter(p.card),
+                    ),
+                    const SizedBox(height: 24),
+                    Text(
+                      context.l10n.zonesNone,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 22,
+                        height: 1.3,
+                        fontWeight: FontWeight.w800,
+                        color: p.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 300),
+                      child: Text(
+                        _canManage
+                            ? context.l10n.zonesNoneHint
+                            : context.l10n.zonesNoneAskAdmin,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 16,
+                          height: 1.5,
+                          color: p.textSecondary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                  ],
+                ),
+                if (_canManage)
+                  _addButton(context.l10n.zonesAddFirst)
+                else
+                  const SizedBox.shrink(),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
-    if (nearest == null) return context.l10n.notInsideAnyZone(fresh);
-    return context.l10n.notInsideAnyZoneNearestCircle(nearest.name, nearest.distanceMeters.toStringAsFixed(0), fresh);
   }
 }
 
-class _ZoneStatus {
-  const _ZoneStatus(this.inside, this.positionUtc);
-  final bool inside;
-  final DateTime? positionUtc;
+/// A car on a road that runs through a zone.
+class _RoadPainter extends CustomPainter {
+  const _RoadPainter(this.road);
 
-  bool get stale =>
-      positionUtc == null ||
-      DateTime.now().toUtc().difference(positionUtc!.toUtc()) >
-          geofenceStaleAfter;
+  final Color road;
 
-  String get label => stale
-      ? (inside ? L10n.current.geofenceInsideStale : L10n.current.outsideStale)
-      : (inside ? L10n.current.inside : L10n.current.outside);
+  @override
+  void paint(Canvas canvas, Size size) {
+    const zone = Offset(150, 95), car = Offset(108, 95);
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+    canvas
+      ..drawCircle(
+        zone,
+        84,
+        Paint()..color = AppColors.accent.withValues(alpha: 0.24),
+      )
+      ..drawCircle(
+        zone,
+        84,
+        line
+          ..color = AppColors.primary
+          ..strokeWidth = 3,
+      )
+      ..drawLine(
+        const Offset(6, 95),
+        const Offset(238, 95),
+        line
+          ..color = road
+          ..strokeWidth = 26,
+      );
+    line
+      ..color = AppColors.textMuted.withValues(alpha: 0.4)
+      ..strokeWidth = 3;
+    for (final x in const [14.0, 30.0, 46.0, 178.0, 194.0, 210.0, 226.0]) {
+      canvas.drawLine(Offset(x, 95), Offset(x + 7, 95), line);
+    }
+    canvas
+      ..drawCircle(car, 33, Paint()..color = Colors.white)
+      ..drawCircle(car, 29, Paint()..color = AppColors.primary);
+    const icon = Icons.directions_car_filled_rounded;
+    final glyph = TextPainter(
+      text: TextSpan(
+        text: String.fromCharCode(icon.codePoint),
+        style: TextStyle(
+          fontFamily: icon.fontFamily,
+          package: icon.fontPackage,
+          fontSize: 32,
+          color: Colors.white,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    glyph
+      ..paint(canvas, car - glyph.size.center(Offset.zero))
+      ..dispose();
+  }
+
+  @override
+  bool shouldRepaint(_RoadPainter old) => old.road != road;
 }
