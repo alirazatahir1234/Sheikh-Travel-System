@@ -32,16 +32,16 @@ public class GetFuelConsumptionReportQueryHandler(
         var sql = """
             SELECT
                 cr.Id, cr.VehicleId,
-                COALESCE(v.VehicleName, v.RegistrationNumber) AS VehicleName,
+                COALESCE(v.Name, v.RegistrationNumber) AS VehicleName,
                 v.RegistrationNumber AS VehicleRegistration,
-                cr.DriverId, d.Name AS DriverName,
+                cr.DriverId, d.FullName AS DriverName,
                 cr.TripId, cr.PeriodType, cr.PeriodStart, cr.PeriodEnd,
                 cr.StartLevelLiters, cr.EndLevelLiters, cr.FuelConsumedLiters,
                 cr.DistanceKm, cr.KmPerLiter, cr.LitersPer100Km,
                 cr.FuelAddedDuringPeriod, cr.CalculationMethod
             FROM FuelConsumptionRecords cr
-            INNER JOIN Vehicles v ON v.Id = cr.VehicleId
-            LEFT JOIN Drivers d ON d.Id = cr.DriverId
+            INNER JOIN Vehicles v ON v.Id = cr.VehicleId AND v.TenantId = cr.TenantId
+            LEFT JOIN Drivers d ON d.Id = cr.DriverId AND d.TenantId = cr.TenantId
             WHERE cr.TenantId = @TenantId AND cr.IsDeleted = 0
               AND cr.PeriodType = @PeriodType
               AND cr.PeriodStart >= @From AND cr.PeriodEnd <= @To

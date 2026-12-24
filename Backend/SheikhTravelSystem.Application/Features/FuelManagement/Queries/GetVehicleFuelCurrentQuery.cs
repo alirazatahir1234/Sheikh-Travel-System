@@ -20,14 +20,14 @@ public class GetVehicleFuelCurrentQueryHandler(
         var result = await connection.QueryFirstOrDefaultAsync<VehicleFuelStatusDto>(new CommandDefinition("""
             SELECT
                 v.Id AS VehicleId,
-                COALESCE(v.VehicleName, v.RegistrationNumber) AS VehicleName,
+                COALESCE(v.Name, v.RegistrationNumber) AS VehicleName,
                 v.RegistrationNumber AS VehicleRegistration,
-                vcl.DriverId,
-                d.Name AS DriverName,
+                d.Id AS DriverId,
+                d.FullName AS DriverName,
                 vcl.CalibratedFuelLiters AS CurrentFuelLiters,
                 vcl.FuelPercentage,
-                ISNULL(fs.TankCapacityLiters, v.TankCapacityLiters) AS TankCapacityLiters,
-                NULL AS EstimatedRangeKm,
+                ISNULL(fs.TankCapacityLiters, ISNULL(v.TankCapacityLiters, 0)) AS TankCapacityLiters,
+                CAST(NULL AS DECIMAL(10,2)) AS EstimatedRangeKm,
                 vcl.LastFuelReadingAt AS LastFuelUpdate,
                 vcl.Latitude,
                 vcl.Longitude,
@@ -40,8 +40,8 @@ public class GetVehicleFuelCurrentQueryHandler(
                 END AS Status
             FROM Vehicles v
             LEFT JOIN VehicleCurrentLocation vcl ON vcl.VehicleId = v.Id
-            LEFT JOIN FuelSensors fs ON fs.VehicleId = v.Id AND fs.IsActive = 1 AND fs.IsDeleted = 0
-            LEFT JOIN Drivers d ON d.Id = vcl.DriverId
+            LEFT JOIN FuelSensors fs ON fs.VehicleId = v.Id AND fs.TenantId = v.TenantId AND fs.IsActive = 1 AND fs.IsDeleted = 0
+            LEFT JOIN Drivers d ON d.Id = vcl.DriverId AND d.TenantId = v.TenantId
             WHERE v.Id = @VehicleId AND v.TenantId = @TenantId AND v.IsDeleted = 0
             """, new { query.VehicleId, TenantId = tenantId }, cancellationToken: ct));
 

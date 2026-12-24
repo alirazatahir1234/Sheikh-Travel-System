@@ -25,8 +25,8 @@ using SheikhTravelSystem.Infrastructure.Authentication;
 namespace SheikhTravelSystem.Tests.FuelManagement;
 
 /// <summary>
-/// The fuel sensor and fuel config endpoints over HTTP: the real controller, the real permission policies and the
-/// real exception middleware. They used to answer 500 to everybody because their permissions had no policy.
+/// The fuel endpoints over HTTP: the real controller, the real permission policies and the real exception
+/// middleware. Sensors and config used to answer 500 to everybody because their permissions had no policy.
 /// </summary>
 public class FuelEndpointAccessTests
 {
@@ -37,6 +37,13 @@ public class FuelEndpointAccessTests
         { "PUT", "/api/fuel/sensors/7", "FuelSensor.Manage" },
         { "GET", "/api/fuel/config", "FuelConfig.Manage" },
         { "PUT", "/api/fuel/config", "FuelConfig.Manage" },
+        { "GET", "/api/fuel/dashboard", "Fuel.View" },
+        { "GET", "/api/fuel/fleet-status", "Fuel.View" },
+        { "GET", "/api/fuel/vehicles/7/current", "Fuel.View" },
+        { "GET", "/api/fuel/vehicles/7/history", "Fuel.View" },
+        { "GET", "/api/fuel/refill-events", "Fuel.View" },
+        { "GET", "/api/fuel/alerts", "Fuel.View" },
+        { "GET", "/api/fuel/reports/consumption", "Fuel.View" },
     };
 
     [Theory]
@@ -86,6 +93,21 @@ public class FuelEndpointAccessTests
             .ReturnsAsync(ApiResponse<FuelConfigDto>.SuccessResponse(config));
         sender.Setup(s => s.Send(It.IsAny<UpdateFuelConfigCommand>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(ApiResponse<FuelConfigDto>.SuccessResponse(config));
+        sender.Setup(s => s.Send(It.IsAny<GetFuelDashboardQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ApiResponse<FuelDashboardDto>.SuccessResponse(new FuelDashboardDto(0, 0, 0, 0, 0, null, 0, 0)));
+        sender.Setup(s => s.Send(It.IsAny<GetFleetFuelStatusQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ApiResponse<IReadOnlyList<VehicleFuelStatusDto>>.SuccessResponse([]));
+        sender.Setup(s => s.Send(It.Is<GetVehicleFuelCurrentQuery>(q => q.VehicleId == 7), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ApiResponse<VehicleFuelStatusDto>.SuccessResponse(
+                new VehicleFuelStatusDto(7, "Van", null, null, null, null, null, 0, null, null, null, null, null, "NoSensor")));
+        sender.Setup(s => s.Send(It.Is<GetVehicleFuelHistoryQuery>(q => q.VehicleId == 7), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ApiResponse<IReadOnlyList<FuelReadingDto>>.SuccessResponse([]));
+        sender.Setup(s => s.Send(It.IsAny<GetFuelRefillEventsQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ApiResponse<IReadOnlyList<FuelRefillEventDto>>.SuccessResponse([]));
+        sender.Setup(s => s.Send(It.IsAny<GetFuelTheftAlertsQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ApiResponse<IReadOnlyList<FuelTheftAlertDto>>.SuccessResponse([]));
+        sender.Setup(s => s.Send(It.IsAny<GetFuelConsumptionReportQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ApiResponse<IReadOnlyList<FuelConsumptionRecordDto>>.SuccessResponse([]));
         return sender.Object;
     }
 }

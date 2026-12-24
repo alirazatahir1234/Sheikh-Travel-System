@@ -31,7 +31,7 @@ public class GetVehicleFuelHistoryQueryHandler(
             SELECT
                 fr.Id,
                 fr.VehicleId,
-                COALESCE(v.VehicleName, v.RegistrationNumber) AS VehicleName,
+                COALESCE(v.Name, v.RegistrationNumber) AS VehicleName,
                 fr.RawValue,
                 fr.CalibratedLiters,
                 fr.FuelPercentage,
@@ -41,7 +41,7 @@ public class GetVehicleFuelHistoryQueryHandler(
                 fr.ReadingSource,
                 fr.DeviceTimestamp
             FROM FuelReadings fr
-            INNER JOIN Vehicles v ON v.Id = fr.VehicleId
+            INNER JOIN Vehicles v ON v.Id = fr.VehicleId AND v.TenantId = fr.TenantId
             WHERE fr.TenantId = @TenantId
               AND fr.VehicleId = @VehicleId
               AND fr.IsDeleted = 0
