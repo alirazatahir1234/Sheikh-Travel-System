@@ -133,4 +133,31 @@ public class PublicTrackingPositionTests
 
         (await OpenLinkAsync(TripStatus.Started)).Brand.SupportPhone.Should().BeNull();
     }
+
+    /// <summary>
+    /// The trip behind the link has a main and a reduced query; both may only name the company's own
+    /// vehicle and driver. The main one also runs in <see cref="PublicTrackingPositionLiveSqlTests"/>.
+    /// </summary>
+    [Fact]
+    public void Every_trip_query_takes_the_vehicle_and_driver_from_the_trips_own_company()
+    {
+        var joins = File.ReadLines(RepositorySource())
+            .Select(line => line.Trim())
+            .Where(line => line.Contains("JOIN Vehicles v ON v.Id = t.VehicleId") || line.Contains("JOIN Drivers d ON d.Id = t.DriverId"))
+            .ToList();
+
+        joins.Should().HaveCount(4, "the main and reduced trip query, and the link list");
+        joins.Should().OnlyContain(line => line.Contains(".TenantId = t.TenantId") || line.Contains(".TenantId = l.TenantId"));
+    }
+
+    private static string RepositorySource()
+    {
+        const string file = "SheikhTravelSystem.Infrastructure/Persistence/Repositories/WhatsAppAutomationRepository.cs";
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        {
+            var path = Path.Combine(dir.FullName, file);
+            if (File.Exists(path)) return path;
+        }
+        throw new InvalidOperationException($"Could not locate {file}.");
+    }
 }

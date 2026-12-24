@@ -10,7 +10,7 @@ using SheikhTravelSystem.Tests.TravelNexus.LiveSql;
 namespace SheikhTravelSystem.Tests.WhatsApp;
 
 /// <summary>
-/// The two queries behind the customer tracking link on a real SQL Server. Makes its own throwaway
+/// The queries behind the customer tracking link on a real SQL Server. Makes its own throwaway
 /// database holding only the columns they read (no application migration runs) and drops it afterwards.
 /// Without SHEIKHGO_TRAVELNEXUS_SQL_CONNECTION these are SKIPPED.
 /// </summary>
@@ -43,7 +43,21 @@ public sealed class PublicTrackingPositionLiveSqlTests : IAsyncLifetime
             CREATE TABLE PlatformSettings (
                 Id INT IDENTITY(1,1) PRIMARY KEY, TenantId INT NOT NULL, Category NVARCHAR(64) NOT NULL,
                 [Key] NVARCHAR(128) NOT NULL, Value NVARCHAR(MAX) NULL);
-            CREATE TABLE Vehicles (Id INT PRIMARY KEY, TenantId INT NOT NULL, IsDeleted BIT NOT NULL DEFAULT 0);
+            CREATE TABLE Vehicles (
+                Id INT PRIMARY KEY, TenantId INT NOT NULL, Name NVARCHAR(200) NOT NULL, Make NVARCHAR(100) NULL,
+                Model NVARCHAR(100) NULL, RegistrationNumber NVARCHAR(50) NOT NULL, IsDeleted BIT NOT NULL DEFAULT 0);
+            CREATE TABLE Drivers (Id INT PRIMARY KEY, TenantId INT NOT NULL, FullName NVARCHAR(200) NOT NULL);
+            CREATE TABLE Routes (Id INT PRIMARY KEY, TenantId INT NOT NULL, BasePrice DECIMAL(18,2) NOT NULL);
+            CREATE TABLE Bookings (
+                Id INT PRIMARY KEY, TenantId INT NOT NULL, RouteId INT NULL, TotalAmount DECIMAL(18,2) NOT NULL,
+                IsDeleted BIT NOT NULL DEFAULT 0);
+            CREATE TABLE Trips (
+                Id INT PRIMARY KEY, TenantId INT NOT NULL, TripNumber NVARCHAR(30) NOT NULL, BookingId INT NULL,
+                RouteId INT NULL, TripType INT NOT NULL DEFAULT 2, PickupAddress NVARCHAR(500) NULL,
+                PickupLatitude FLOAT NULL, PickupLongitude FLOAT NULL, DestinationAddress NVARCHAR(500) NULL,
+                DestinationLatitude FLOAT NULL, DestinationLongitude FLOAT NULL, PlannedStart DATETIME2 NOT NULL,
+                DriverId INT NULL, VehicleId INT NULL, Status INT NOT NULL, PlannedDistanceKm DECIMAL(18,2) NULL,
+                ActualDistanceKm DECIMAL(18,2) NULL, IsDeleted BIT NOT NULL DEFAULT 0);
             CREATE TABLE VehicleCurrentLocation (
                 VehicleId INT PRIMARY KEY, Latitude FLOAT NOT NULL, Longitude FLOAT NOT NULL,
                 Speed DECIMAL(10,2) NULL, Heading FLOAT NULL, LastUpdate DATETIME2 NOT NULL);
@@ -52,7 +66,12 @@ public sealed class PublicTrackingPositionLiveSqlTests : IAsyncLifetime
                 RecordedAt DATETIME2 NOT NULL, GpsQualityCode NVARCHAR(32) NULL);
 
             INSERT INTO Tenants (Id, Name) VALUES (1, N'Sample Transport'), (2, N'Other Transport');
-            INSERT INTO Vehicles (Id, TenantId) VALUES (10, 1), (20, 2);
+            INSERT INTO Vehicles (Id, TenantId, Name, Make, Model, RegistrationNumber) VALUES
+                (10, 1, N'Own van', N'Own', N'Van', N'OWN-001'), (20, 2, N'Other van', N'Other', N'Van', N'OTHER-002');
+            INSERT INTO Drivers (Id, TenantId, FullName) VALUES (30, 1, N'Own Driver'), (40, 2, N'Foreign Driver');
+            INSERT INTO Trips (Id, TenantId, TripNumber, DriverId, VehicleId, Status, PlannedStart) VALUES
+                (77, 1, N'TRP-77', 30, 10, 5, '2026-12-24T08:00:00'),
+                (78, 1, N'TRP-78', 40, 20, 5, '2026-12-24T08:00:00');
             """);
         _repository = new WhatsAppAutomationRepository(new Factory(ConnectionString));
     }
@@ -149,6 +168,28 @@ public sealed class PublicTrackingPositionLiveSqlTests : IAsyncLifetime
         await FixAsync(MyTenant, 10, T0.AddYears(3));
 
         (await _repository.GetLastVehiclePositionAsync(MyTenant, 10))!.FixTime.Should().Be(T0);
+    }
+
+    [TravelLiveSqlFact]
+    public async Task A_trip_shows_its_own_companys_vehicle_and_driver()
+    {
+        var trip = await _repository.GetTripSnapshotAsync(MyTenant, 77);
+
+        trip!.PlateNumber.Should().Be("OWN-001");
+        trip.VehicleDescription.Should().Be("Own Van");
+        trip.DriverFirstName.Should().Be("Own");
+    }
+
+    [TravelLiveSqlFact]
+    public async Task A_trip_pointing_at_another_companys_vehicle_and_driver_shows_neither()
+    {
+        var trip = await _repository.GetTripSnapshotAsync(MyTenant, 78);
+
+        trip.Should().NotBeNull("the trip itself is this company's");
+        trip!.TripNumber.Should().Be("TRP-78");
+        trip.PlateNumber.Should().BeNull();
+        trip.VehicleDescription.Should().BeNullOrEmpty();
+        trip.DriverFirstName.Should().BeNull();
     }
 
     [TravelLiveSqlFact]

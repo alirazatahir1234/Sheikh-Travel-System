@@ -613,8 +613,8 @@ public sealed class WhatsAppAutomationRepository(IDbConnectionFactory dbFactory)
                        N'PKR' AS Currency,
                        ISNULL(t.TripType, 2) AS TripType
                 FROM Trips t
-                LEFT JOIN Drivers d ON d.Id = t.DriverId
-                LEFT JOIN Vehicles v ON v.Id = t.VehicleId
+                LEFT JOIN Drivers d ON d.Id = t.DriverId AND d.TenantId = t.TenantId
+                LEFT JOIN Vehicles v ON v.Id = t.VehicleId AND v.TenantId = t.TenantId
                 LEFT JOIN Bookings b ON b.Id = t.BookingId AND b.TenantId = t.TenantId AND b.IsDeleted = 0
                 LEFT JOIN Routes r ON r.Id = COALESCE(t.RouteId, b.RouteId) AND r.TenantId = t.TenantId
                 WHERE t.Id = @TripId AND t.TenantId = @TenantId AND t.IsDeleted = 0
@@ -644,7 +644,7 @@ public sealed class WhatsAppAutomationRepository(IDbConnectionFactory dbFactory)
                            N'PKR' AS Currency,
                            ISNULL(t.TripType, 2) AS TripType
                     FROM Trips t
-                    LEFT JOIN Vehicles v ON v.Id = t.VehicleId
+                    LEFT JOIN Vehicles v ON v.Id = t.VehicleId AND v.TenantId = t.TenantId
                     WHERE t.Id = @TripId AND t.TenantId = @TenantId AND t.IsDeleted = 0
                     """, new { TenantId = tenantId, TripId = tripId }, cancellationToken: ct));
             }
