@@ -201,10 +201,30 @@ class FleetHubNotifier extends AutoDisposeAsyncNotifier<FleetHubState> {
     // Rebuild roster when Super Admin company filter changes.
     ref.listen<int?>(platformCompanyFilterProvider, (prev, next) {
       if (prev == next) return;
+      // Drop the old company's vehicles at once: refresh() keeps the rows on
+      // screen when a load fails, and those must never be another company's.
+      final current = state.valueOrNull;
+      _pendingLive.clear();
+      if (current != null) {
+        state = AsyncData(
+          FleetHubState(
+            filters: current.filters,
+            sort: current.sort,
+            search: current.search,
+            realtimeStatus: current.realtimeStatus,
+          ),
+        );
+      }
       unawaited(refresh());
     });
-    final hub = await _load();
-    if (scope != _scope) return const FleetHubState();
+    int? company;
+    FleetHubState hub;
+    do {
+      // The company can change while the first load runs: load again then.
+      company = ref.read(platformCompanyFilterProvider);
+      hub = await _load();
+      if (scope != _scope) return const FleetHubState();
+    } while (company != ref.read(platformCompanyFilterProvider));
     _startRealtime();
     // SignalR-first: HTTP poll starts only if hub is not connected after connect attempt.
     _syncPollWithRealtime(FleetRealtimeService.instance.currentStatus);
@@ -372,33 +392,52 @@ class FleetHubNotifier extends AutoDisposeAsyncNotifier<FleetHubState> {
     });
   }
 
+  /// [hub] with the list settings already chosen on screen. When the vehicles
+  /// could not be loaded, the ones on screen stay (with their real ages)
+  /// instead of the list going empty on one lost request.
+  FleetHubState _applied(FleetHubState hub, FleetHubState? current) {
+    final keepRows = hub.loadError != null &&
+        current != null &&
+        current.locations.isNotEmpty;
+    final rows = keepRows ? rederiveStatuses(current.locations) : hub.locations;
+    return hub.copyWith(
+      locations: rows,
+      kpis: keepRows
+          ? deriveFleetKpisFromLocations(
+              rows,
+              alertsToday: current.kpis.alertsToday,
+            )
+          : null,
+      lastFleetRefreshAt: keepRows ? current.lastFleetRefreshAt : null,
+      lastGpsAt: keepRows ? current.lastGpsAt : null,
+      filters: current?.filters,
+      sort: current?.sort,
+      search: current?.search,
+      isRefreshing: false,
+      realtimeStatus: FleetRealtimeService.instance.currentStatus,
+    );
+  }
+
+  /// True when the company was switched after a load for [company] started.
+  /// The switch starts its own load, so the older answer is thrown away.
+  bool _companyChanged(int? company) =>
+      ref.read(platformCompanyFilterProvider) != company;
+
   Future<void> refresh() async {
     final scope = _scope;
     if (scope == null) return;
+    final company = ref.read(platformCompanyFilterProvider);
     final previous = state.valueOrNull;
     if (previous != null) {
       state = AsyncData(previous.copyWith(isRefreshing: true));
     }
     try {
       final hub = await _load();
-      if (scope != _scope) return;
-      final current = state.valueOrNull;
-      state = AsyncData(
-        hub.copyWith(
-          filters: current?.filters,
-          sort: current?.sort,
-          search: current?.search,
-          isRefreshing: false,
-          realtimeStatus: FleetRealtimeService.instance.currentStatus,
-          clearLoadError: hub.loadError == null,
-          loadError: hub.loadError,
-          clearLiveFeedWarning: hub.liveFeedWarning == null,
-          liveFeedWarning: hub.liveFeedWarning,
-        ),
-      );
+      if (scope != _scope || _companyChanged(company)) return;
+      state = AsyncData(_applied(hub, state.valueOrNull));
       _startRealtime();
     } catch (e, st) {
-      if (scope != _scope) return;
+      if (scope != _scope || _companyChanged(company)) return;
       if (previous != null) {
         state = AsyncData(previous.copyWith(isRefreshing: false));
       } else {
@@ -410,23 +449,11 @@ class FleetHubNotifier extends AutoDisposeAsyncNotifier<FleetHubState> {
   Future<void> refreshQuiet() async {
     final scope = _scope;
     if (scope == null) return;
+    final company = ref.read(platformCompanyFilterProvider);
     try {
       final hub = await _load();
-      if (scope != _scope) return;
-      final current = state.valueOrNull;
-      state = AsyncData(
-        hub.copyWith(
-          filters: current?.filters,
-          sort: current?.sort,
-          search: current?.search,
-          isRefreshing: false,
-          realtimeStatus: FleetRealtimeService.instance.currentStatus,
-          clearLoadError: hub.loadError == null,
-          loadError: hub.loadError,
-          clearLiveFeedWarning: hub.liveFeedWarning == null,
-          liveFeedWarning: hub.liveFeedWarning,
-        ),
-      );
+      if (scope != _scope || _companyChanged(company)) return;
+      state = AsyncData(_applied(hub, state.valueOrNull));
     } catch (_) {}
   }
 

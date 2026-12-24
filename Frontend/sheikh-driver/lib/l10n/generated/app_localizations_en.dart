@@ -22,6 +22,656 @@ class AppLocalizationsEn extends AppLocalizations {
   String get goToDashboard => 'Go to dashboard';
 
   @override
+  String get owHome => 'Home';
+
+  @override
+  String get owMenu => 'Menu';
+
+  @override
+  String owSeeAll(String count) {
+    return 'See all $count';
+  }
+
+  @override
+  String get owAllWell => 'All is well';
+
+  @override
+  String owNeedsYou(int count, String label) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$label things need you',
+      one: '1 thing needs you',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get owChooseCompany => 'Choose a company to see what needs you';
+
+  @override
+  String owCouldNotCheck(String what) {
+    return 'Could not check: $what';
+  }
+
+  @override
+  String get owSourceSos => 'SOS';
+
+  @override
+  String get owSourceAlerts => 'alerts';
+
+  @override
+  String get owSourceSecurity => 'security';
+
+  @override
+  String get owSourceVehicles => 'vehicles';
+
+  @override
+  String get owSourceService => 'service';
+
+  @override
+  String get owSourcePapers => 'papers';
+
+  @override
+  String get owAskAi => 'Ask AI';
+
+  @override
+  String get owMoving => 'Moving';
+
+  @override
+  String get owParked => 'Parked';
+
+  @override
+  String get owNoSignal => 'No signal';
+
+  @override
+  String get owAll => 'All';
+
+  @override
+  String get owNoTracker => 'No tracker';
+
+  @override
+  String get owNeverSent => 'Never sent a signal';
+
+  @override
+  String owNoSignalSince(String time) {
+    return 'No signal $time';
+  }
+
+  @override
+  String get owJustNow => 'just now';
+
+  @override
+  String owSecondsAgo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count seconds ago',
+      one: '1 second ago',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String owMinutesAgo(int count) {
+    return '$count min ago';
+  }
+
+  @override
+  String owHoursAgo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count hours ago',
+      one: '1 hour ago',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String owDaysAgo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days ago',
+      one: '1 day ago',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String owSpanMinutes(int count) {
+    return '$count min';
+  }
+
+  @override
+  String owSpanHours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count hours',
+      one: '1 hour',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String owSpanDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      one: '1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String owLastSeenAt(String place) {
+    return 'Last seen at $place';
+  }
+
+  @override
+  String owSpeed(String speed) {
+    return '$speed km/h';
+  }
+
+  @override
+  String get owEngineOnStanding => 'Engine on, standing';
+
+  @override
+  String get owPressedSosState => 'Pressed SOS';
+
+  @override
+  String get owPlateOrDriver => 'Plate or driver';
+
+  @override
+  String get owMap => 'Map';
+
+  @override
+  String get owList => 'List';
+
+  @override
+  String get owFindVehicle => 'Find a vehicle';
+
+  @override
+  String get owNoVehicleHere => 'No vehicle here.';
+
+  @override
+  String get owNoDriver => 'No driver';
+
+  @override
+  String get owFilters => 'Filters';
+
+  @override
+  String get owOpen => 'Open';
+
+  @override
+  String get owFollowLive => 'Follow live';
+
+  @override
+  String get owPastTrips => 'Past trips';
+
+  @override
+  String get owMoreDetails => 'More details';
+
+  @override
+  String get owDriver => 'Driver';
+
+  @override
+  String get owEngine => 'Engine';
+
+  @override
+  String get owOn => 'On';
+
+  @override
+  String get owOff => 'Off';
+
+  @override
+  String get owNotReported => 'Not reported';
+
+  @override
+  String owLastKnown(String value) {
+    return '$value, last known';
+  }
+
+  @override
+  String get owTrackerBattery => 'Tracker battery';
+
+  @override
+  String get owNextService => 'Next service';
+
+  @override
+  String owInKm(String km) {
+    return 'In $km km';
+  }
+
+  @override
+  String owLateByKm(String km) {
+    return 'Late by $km km';
+  }
+
+  @override
+  String owInDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'In $count days',
+      one: 'In 1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String owDaysLate(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days late',
+      one: '1 day late',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get owNotSet => 'Not set';
+
+  @override
+  String get owPapers => 'Papers';
+
+  @override
+  String owPaperEndsIn(int count, String name) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$name ends in $count days',
+      one: '$name ends in 1 day',
+      zero: '$name ends today',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String owPaperEnded(String name) {
+    return '$name is out of date';
+  }
+
+  @override
+  String get owPapersInDate => 'All in date';
+
+  @override
+  String get owLockStopEngine => 'Lock, stop engine';
+
+  @override
+  String get owToDo => 'To do';
+
+  @override
+  String get owDone => 'Done';
+
+  @override
+  String owPressedSos(String name) {
+    return '$name pressed SOS';
+  }
+
+  @override
+  String get owSosButton => 'SOS button pressed';
+
+  @override
+  String get owPowerCut => 'Tracker power was cut';
+
+  @override
+  String get owTow => 'The vehicle is being towed';
+
+  @override
+  String get owUrgentAlert => 'Urgent alert';
+
+  @override
+  String get owPossibleTheft => 'Possible theft';
+
+  @override
+  String owNoSignalFor(String time) {
+    return 'No signal for $time';
+  }
+
+  @override
+  String owVehiclesNoSignal(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count vehicles have no signal',
+      one: '1 vehicle has no signal',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String owTooFast(String speed) {
+    return 'Too fast: $speed km/h';
+  }
+
+  @override
+  String get owTooFastPlain => 'Too fast';
+
+  @override
+  String owLimit(String speed) {
+    return 'limit $speed';
+  }
+
+  @override
+  String get owHardBraking => 'Hard braking';
+
+  @override
+  String get owHardAcceleration => 'Hard acceleration';
+
+  @override
+  String owLeftZone(String zone) {
+    return 'Left $zone';
+  }
+
+  @override
+  String get owLeftZonePlain => 'Left its zone';
+
+  @override
+  String get owZoneAlert => 'Zone alert';
+
+  @override
+  String get owLowBattery => 'Tracker battery is low';
+
+  @override
+  String get owVehicleAlert => 'Vehicle alert';
+
+  @override
+  String owTitleTimes(int count, String title) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$title, $count times',
+      one: '$title',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get owServiceLate => 'Service is late';
+
+  @override
+  String owServicesLate(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count services are late',
+      one: '1 service is late',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String owPapersEnded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count papers are out of date',
+      one: '1 paper is out of date',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String owPapersEndSoon(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count papers end soon',
+      one: '1 paper ends soon',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String owEngineTimes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Engine on and off, $count times',
+      one: 'Engine on or off, 1 time',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get owToday => 'today';
+
+  @override
+  String owCallName(String name) {
+    return 'Call $name';
+  }
+
+  @override
+  String get owCallDriver => 'Call driver';
+
+  @override
+  String get owCall => 'Call';
+
+  @override
+  String get owSeeOnMap => 'See on map';
+
+  @override
+  String get owSeeList => 'See list';
+
+  @override
+  String get owSeeService => 'See service';
+
+  @override
+  String get owSeePapers => 'See papers';
+
+  @override
+  String get owSeeVehicle => 'See vehicle';
+
+  @override
+  String get owSeeTimes => 'See times';
+
+  @override
+  String get owOpenSecurity => 'Open security';
+
+  @override
+  String get owUndo => 'Undo';
+
+  @override
+  String get owMarkedDone => 'Marked as done';
+
+  @override
+  String get owCouldNotSave => 'Could not save. Try again.';
+
+  @override
+  String get owSosOverQuestion => 'Is this SOS over?';
+
+  @override
+  String get owSortedQuestion => 'Is this sorted out?';
+
+  @override
+  String get owMovesToDone =>
+      'It will move to Done for everyone in your company.';
+
+  @override
+  String get owYesDone => 'Yes, done';
+
+  @override
+  String get owNotYet => 'Not yet';
+
+  @override
+  String get owNothingToDo => 'Nothing to do';
+
+  @override
+  String get owNothingHereYet => 'Nothing here yet';
+
+  @override
+  String get owClosesItself => 'Closes by itself when the signal returns';
+
+  @override
+  String get owAllSosCalls => 'All SOS calls';
+
+  @override
+  String get owDrivingEvents => 'Driving events';
+
+  @override
+  String owShowingOnly(String name) {
+    return 'Showing only $name';
+  }
+
+  @override
+  String get owShowAll => 'Show all';
+
+  @override
+  String get owOnTrip => 'On a trip';
+
+  @override
+  String get owOnDuty => 'On duty';
+
+  @override
+  String get owOffDuty => 'Off duty';
+
+  @override
+  String get owOnLeave => 'On leave';
+
+  @override
+  String get owSuspended => 'Suspended';
+
+  @override
+  String get owNotActive => 'Not active';
+
+  @override
+  String get owNoVehicle => 'No vehicle';
+
+  @override
+  String get owAdd => 'Add';
+
+  @override
+  String get owNameOrPlate => 'Name or plate';
+
+  @override
+  String get owLicenceEnded => 'Licence is out of date';
+
+  @override
+  String get owLicenceEndsSoon => 'Licence ends soon';
+
+  @override
+  String owSuspendedHasVehicle(String plate) {
+    return 'Suspended, but still has $plate';
+  }
+
+  @override
+  String get owNotVerified => 'Not verified yet';
+
+  @override
+  String get owNoDriversYet => 'No drivers yet';
+
+  @override
+  String get owNoDriverHere => 'No driver here.';
+
+  @override
+  String get owSosCheckFailed => 'Could not check SOS';
+
+  @override
+  String get owSafetyScore => 'Safety score';
+
+  @override
+  String get owNoPhone => 'No phone number';
+
+  @override
+  String get owCouldNotCall => 'Could not open the phone app';
+
+  @override
+  String get owWork => 'Work';
+
+  @override
+  String get owMoneyPapers => 'Money and papers';
+
+  @override
+  String get owYou => 'You';
+
+  @override
+  String get owTripsBookings => 'Trips and bookings';
+
+  @override
+  String get owWhoDrivesWhat => 'Who drives what';
+
+  @override
+  String get owServiceRepair => 'Service and repair';
+
+  @override
+  String get owZonesParking => 'Zones and parking';
+
+  @override
+  String get owLockTheft => 'Lock and theft';
+
+  @override
+  String get owFuel => 'Fuel';
+
+  @override
+  String get owEarningsPay => 'Earnings and driver pay';
+
+  @override
+  String get owReports => 'Reports';
+
+  @override
+  String get owNotifications => 'Notifications';
+
+  @override
+  String get owProfileSettings => 'Profile and settings';
+
+  @override
+  String get owHelp => 'Help';
+
+  @override
+  String get owRecentActivity => 'Recent activity';
+
+  @override
+  String get owCouldNotLoad => 'Could not load';
+
+  @override
+  String get owTryAgain => 'Try again';
+
+  @override
+  String get owBack => 'Back';
+
+  @override
+  String get owClear => 'Clear';
+
+  @override
+  String get owClose => 'Close';
+
+  @override
+  String owToDoCount(String count) {
+    return '$count to do';
+  }
+
+  @override
+  String get owVehicleGone => 'This vehicle is not in your list';
+
+  @override
+  String get owDueToday => 'Due today';
+
+  @override
+  String get owTamper => 'The tracker was tampered with';
+
+  @override
+  String get owNotArrived => 'Did not arrive on time';
+
+  @override
+  String get owStayedTooLong => 'Stayed too long';
+
+  @override
+  String get owEngineOnInZone => 'Engine on while standing';
+
+  @override
+  String owMovingAgo(String time) {
+    return 'Moving, $time';
+  }
+
+  @override
+  String get owVehicleName => 'Vehicle';
+
+  @override
   String get statusStarted => 'Started';
 
   @override

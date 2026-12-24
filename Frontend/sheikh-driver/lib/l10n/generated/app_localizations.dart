@@ -124,6 +124,978 @@ abstract class AppLocalizations {
   /// **'Go to dashboard'**
   String get goToDashboard;
 
+  /// No description provided for @owHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get owHome;
+
+  /// No description provided for @owMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Menu'**
+  String get owMenu;
+
+  /// No description provided for @owSeeAll.
+  ///
+  /// In en, this message translates to:
+  /// **'See all {count}'**
+  String owSeeAll(String count);
+
+  /// No description provided for @owAllWell.
+  ///
+  /// In en, this message translates to:
+  /// **'All is well'**
+  String get owAllWell;
+
+  /// No description provided for @owNeedsYou.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 thing needs you} other{{label} things need you}}'**
+  String owNeedsYou(int count, String label);
+
+  /// No description provided for @owChooseCompany.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a company to see what needs you'**
+  String get owChooseCompany;
+
+  /// No description provided for @owCouldNotCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not check: {what}'**
+  String owCouldNotCheck(String what);
+
+  /// No description provided for @owSourceSos.
+  ///
+  /// In en, this message translates to:
+  /// **'SOS'**
+  String get owSourceSos;
+
+  /// No description provided for @owSourceAlerts.
+  ///
+  /// In en, this message translates to:
+  /// **'alerts'**
+  String get owSourceAlerts;
+
+  /// No description provided for @owSourceSecurity.
+  ///
+  /// In en, this message translates to:
+  /// **'security'**
+  String get owSourceSecurity;
+
+  /// No description provided for @owSourceVehicles.
+  ///
+  /// In en, this message translates to:
+  /// **'vehicles'**
+  String get owSourceVehicles;
+
+  /// No description provided for @owSourceService.
+  ///
+  /// In en, this message translates to:
+  /// **'service'**
+  String get owSourceService;
+
+  /// No description provided for @owSourcePapers.
+  ///
+  /// In en, this message translates to:
+  /// **'papers'**
+  String get owSourcePapers;
+
+  /// No description provided for @owAskAi.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask AI'**
+  String get owAskAi;
+
+  /// No description provided for @owMoving.
+  ///
+  /// In en, this message translates to:
+  /// **'Moving'**
+  String get owMoving;
+
+  /// No description provided for @owParked.
+  ///
+  /// In en, this message translates to:
+  /// **'Parked'**
+  String get owParked;
+
+  /// No description provided for @owNoSignal.
+  ///
+  /// In en, this message translates to:
+  /// **'No signal'**
+  String get owNoSignal;
+
+  /// No description provided for @owAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get owAll;
+
+  /// No description provided for @owNoTracker.
+  ///
+  /// In en, this message translates to:
+  /// **'No tracker'**
+  String get owNoTracker;
+
+  /// No description provided for @owNeverSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Never sent a signal'**
+  String get owNeverSent;
+
+  /// No description provided for @owNoSignalSince.
+  ///
+  /// In en, this message translates to:
+  /// **'No signal {time}'**
+  String owNoSignalSince(String time);
+
+  /// No description provided for @owJustNow.
+  ///
+  /// In en, this message translates to:
+  /// **'just now'**
+  String get owJustNow;
+
+  /// No description provided for @owSecondsAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 second ago} other{{count} seconds ago}}'**
+  String owSecondsAgo(int count);
+
+  /// No description provided for @owMinutesAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} min ago'**
+  String owMinutesAgo(int count);
+
+  /// No description provided for @owHoursAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 hour ago} other{{count} hours ago}}'**
+  String owHoursAgo(int count);
+
+  /// No description provided for @owDaysAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 day ago} other{{count} days ago}}'**
+  String owDaysAgo(int count);
+
+  /// No description provided for @owSpanMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} min'**
+  String owSpanMinutes(int count);
+
+  /// No description provided for @owSpanHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 hour} other{{count} hours}}'**
+  String owSpanHours(int count);
+
+  /// No description provided for @owSpanDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 day} other{{count} days}}'**
+  String owSpanDays(int count);
+
+  /// No description provided for @owLastSeenAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Last seen at {place}'**
+  String owLastSeenAt(String place);
+
+  /// No description provided for @owSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'{speed} km/h'**
+  String owSpeed(String speed);
+
+  /// No description provided for @owEngineOnStanding.
+  ///
+  /// In en, this message translates to:
+  /// **'Engine on, standing'**
+  String get owEngineOnStanding;
+
+  /// No description provided for @owPressedSosState.
+  ///
+  /// In en, this message translates to:
+  /// **'Pressed SOS'**
+  String get owPressedSosState;
+
+  /// No description provided for @owPlateOrDriver.
+  ///
+  /// In en, this message translates to:
+  /// **'Plate or driver'**
+  String get owPlateOrDriver;
+
+  /// No description provided for @owMap.
+  ///
+  /// In en, this message translates to:
+  /// **'Map'**
+  String get owMap;
+
+  /// No description provided for @owList.
+  ///
+  /// In en, this message translates to:
+  /// **'List'**
+  String get owList;
+
+  /// No description provided for @owFindVehicle.
+  ///
+  /// In en, this message translates to:
+  /// **'Find a vehicle'**
+  String get owFindVehicle;
+
+  /// No description provided for @owNoVehicleHere.
+  ///
+  /// In en, this message translates to:
+  /// **'No vehicle here.'**
+  String get owNoVehicleHere;
+
+  /// No description provided for @owNoDriver.
+  ///
+  /// In en, this message translates to:
+  /// **'No driver'**
+  String get owNoDriver;
+
+  /// No description provided for @owFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Filters'**
+  String get owFilters;
+
+  /// No description provided for @owOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get owOpen;
+
+  /// No description provided for @owFollowLive.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow live'**
+  String get owFollowLive;
+
+  /// No description provided for @owPastTrips.
+  ///
+  /// In en, this message translates to:
+  /// **'Past trips'**
+  String get owPastTrips;
+
+  /// No description provided for @owMoreDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'More details'**
+  String get owMoreDetails;
+
+  /// No description provided for @owDriver.
+  ///
+  /// In en, this message translates to:
+  /// **'Driver'**
+  String get owDriver;
+
+  /// No description provided for @owEngine.
+  ///
+  /// In en, this message translates to:
+  /// **'Engine'**
+  String get owEngine;
+
+  /// No description provided for @owOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get owOn;
+
+  /// No description provided for @owOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get owOff;
+
+  /// No description provided for @owNotReported.
+  ///
+  /// In en, this message translates to:
+  /// **'Not reported'**
+  String get owNotReported;
+
+  /// No description provided for @owLastKnown.
+  ///
+  /// In en, this message translates to:
+  /// **'{value}, last known'**
+  String owLastKnown(String value);
+
+  /// No description provided for @owTrackerBattery.
+  ///
+  /// In en, this message translates to:
+  /// **'Tracker battery'**
+  String get owTrackerBattery;
+
+  /// No description provided for @owNextService.
+  ///
+  /// In en, this message translates to:
+  /// **'Next service'**
+  String get owNextService;
+
+  /// No description provided for @owInKm.
+  ///
+  /// In en, this message translates to:
+  /// **'In {km} km'**
+  String owInKm(String km);
+
+  /// No description provided for @owLateByKm.
+  ///
+  /// In en, this message translates to:
+  /// **'Late by {km} km'**
+  String owLateByKm(String km);
+
+  /// No description provided for @owInDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{In 1 day} other{In {count} days}}'**
+  String owInDays(int count);
+
+  /// No description provided for @owDaysLate.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 day late} other{{count} days late}}'**
+  String owDaysLate(int count);
+
+  /// No description provided for @owNotSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set'**
+  String get owNotSet;
+
+  /// No description provided for @owPapers.
+  ///
+  /// In en, this message translates to:
+  /// **'Papers'**
+  String get owPapers;
+
+  /// No description provided for @owPaperEndsIn.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{{name} ends today} =1{{name} ends in 1 day} other{{name} ends in {count} days}}'**
+  String owPaperEndsIn(int count, String name);
+
+  /// No description provided for @owPaperEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is out of date'**
+  String owPaperEnded(String name);
+
+  /// No description provided for @owPapersInDate.
+  ///
+  /// In en, this message translates to:
+  /// **'All in date'**
+  String get owPapersInDate;
+
+  /// No description provided for @owLockStopEngine.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock, stop engine'**
+  String get owLockStopEngine;
+
+  /// No description provided for @owToDo.
+  ///
+  /// In en, this message translates to:
+  /// **'To do'**
+  String get owToDo;
+
+  /// No description provided for @owDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get owDone;
+
+  /// No description provided for @owPressedSos.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} pressed SOS'**
+  String owPressedSos(String name);
+
+  /// No description provided for @owSosButton.
+  ///
+  /// In en, this message translates to:
+  /// **'SOS button pressed'**
+  String get owSosButton;
+
+  /// No description provided for @owPowerCut.
+  ///
+  /// In en, this message translates to:
+  /// **'Tracker power was cut'**
+  String get owPowerCut;
+
+  /// No description provided for @owTow.
+  ///
+  /// In en, this message translates to:
+  /// **'The vehicle is being towed'**
+  String get owTow;
+
+  /// No description provided for @owUrgentAlert.
+  ///
+  /// In en, this message translates to:
+  /// **'Urgent alert'**
+  String get owUrgentAlert;
+
+  /// No description provided for @owPossibleTheft.
+  ///
+  /// In en, this message translates to:
+  /// **'Possible theft'**
+  String get owPossibleTheft;
+
+  /// No description provided for @owNoSignalFor.
+  ///
+  /// In en, this message translates to:
+  /// **'No signal for {time}'**
+  String owNoSignalFor(String time);
+
+  /// No description provided for @owVehiclesNoSignal.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 vehicle has no signal} other{{count} vehicles have no signal}}'**
+  String owVehiclesNoSignal(int count);
+
+  /// No description provided for @owTooFast.
+  ///
+  /// In en, this message translates to:
+  /// **'Too fast: {speed} km/h'**
+  String owTooFast(String speed);
+
+  /// No description provided for @owTooFastPlain.
+  ///
+  /// In en, this message translates to:
+  /// **'Too fast'**
+  String get owTooFastPlain;
+
+  /// No description provided for @owLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'limit {speed}'**
+  String owLimit(String speed);
+
+  /// No description provided for @owHardBraking.
+  ///
+  /// In en, this message translates to:
+  /// **'Hard braking'**
+  String get owHardBraking;
+
+  /// No description provided for @owHardAcceleration.
+  ///
+  /// In en, this message translates to:
+  /// **'Hard acceleration'**
+  String get owHardAcceleration;
+
+  /// No description provided for @owLeftZone.
+  ///
+  /// In en, this message translates to:
+  /// **'Left {zone}'**
+  String owLeftZone(String zone);
+
+  /// No description provided for @owLeftZonePlain.
+  ///
+  /// In en, this message translates to:
+  /// **'Left its zone'**
+  String get owLeftZonePlain;
+
+  /// No description provided for @owZoneAlert.
+  ///
+  /// In en, this message translates to:
+  /// **'Zone alert'**
+  String get owZoneAlert;
+
+  /// No description provided for @owLowBattery.
+  ///
+  /// In en, this message translates to:
+  /// **'Tracker battery is low'**
+  String get owLowBattery;
+
+  /// No description provided for @owVehicleAlert.
+  ///
+  /// In en, this message translates to:
+  /// **'Vehicle alert'**
+  String get owVehicleAlert;
+
+  /// No description provided for @owTitleTimes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{title}} other{{title}, {count} times}}'**
+  String owTitleTimes(int count, String title);
+
+  /// No description provided for @owServiceLate.
+  ///
+  /// In en, this message translates to:
+  /// **'Service is late'**
+  String get owServiceLate;
+
+  /// No description provided for @owServicesLate.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 service is late} other{{count} services are late}}'**
+  String owServicesLate(int count);
+
+  /// No description provided for @owPapersEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 paper is out of date} other{{count} papers are out of date}}'**
+  String owPapersEnded(int count);
+
+  /// No description provided for @owPapersEndSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 paper ends soon} other{{count} papers end soon}}'**
+  String owPapersEndSoon(int count);
+
+  /// No description provided for @owEngineTimes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Engine on or off, 1 time} other{Engine on and off, {count} times}}'**
+  String owEngineTimes(int count);
+
+  /// No description provided for @owToday.
+  ///
+  /// In en, this message translates to:
+  /// **'today'**
+  String get owToday;
+
+  /// No description provided for @owCallName.
+  ///
+  /// In en, this message translates to:
+  /// **'Call {name}'**
+  String owCallName(String name);
+
+  /// No description provided for @owCallDriver.
+  ///
+  /// In en, this message translates to:
+  /// **'Call driver'**
+  String get owCallDriver;
+
+  /// No description provided for @owCall.
+  ///
+  /// In en, this message translates to:
+  /// **'Call'**
+  String get owCall;
+
+  /// No description provided for @owSeeOnMap.
+  ///
+  /// In en, this message translates to:
+  /// **'See on map'**
+  String get owSeeOnMap;
+
+  /// No description provided for @owSeeList.
+  ///
+  /// In en, this message translates to:
+  /// **'See list'**
+  String get owSeeList;
+
+  /// No description provided for @owSeeService.
+  ///
+  /// In en, this message translates to:
+  /// **'See service'**
+  String get owSeeService;
+
+  /// No description provided for @owSeePapers.
+  ///
+  /// In en, this message translates to:
+  /// **'See papers'**
+  String get owSeePapers;
+
+  /// No description provided for @owSeeVehicle.
+  ///
+  /// In en, this message translates to:
+  /// **'See vehicle'**
+  String get owSeeVehicle;
+
+  /// No description provided for @owSeeTimes.
+  ///
+  /// In en, this message translates to:
+  /// **'See times'**
+  String get owSeeTimes;
+
+  /// No description provided for @owOpenSecurity.
+  ///
+  /// In en, this message translates to:
+  /// **'Open security'**
+  String get owOpenSecurity;
+
+  /// No description provided for @owUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get owUndo;
+
+  /// No description provided for @owMarkedDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Marked as done'**
+  String get owMarkedDone;
+
+  /// No description provided for @owCouldNotSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save. Try again.'**
+  String get owCouldNotSave;
+
+  /// No description provided for @owSosOverQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Is this SOS over?'**
+  String get owSosOverQuestion;
+
+  /// No description provided for @owSortedQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Is this sorted out?'**
+  String get owSortedQuestion;
+
+  /// No description provided for @owMovesToDone.
+  ///
+  /// In en, this message translates to:
+  /// **'It will move to Done for everyone in your company.'**
+  String get owMovesToDone;
+
+  /// No description provided for @owYesDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes, done'**
+  String get owYesDone;
+
+  /// No description provided for @owNotYet.
+  ///
+  /// In en, this message translates to:
+  /// **'Not yet'**
+  String get owNotYet;
+
+  /// No description provided for @owNothingToDo.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to do'**
+  String get owNothingToDo;
+
+  /// No description provided for @owNothingHereYet.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing here yet'**
+  String get owNothingHereYet;
+
+  /// No description provided for @owClosesItself.
+  ///
+  /// In en, this message translates to:
+  /// **'Closes by itself when the signal returns'**
+  String get owClosesItself;
+
+  /// No description provided for @owAllSosCalls.
+  ///
+  /// In en, this message translates to:
+  /// **'All SOS calls'**
+  String get owAllSosCalls;
+
+  /// No description provided for @owDrivingEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'Driving events'**
+  String get owDrivingEvents;
+
+  /// No description provided for @owShowingOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing only {name}'**
+  String owShowingOnly(String name);
+
+  /// No description provided for @owShowAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all'**
+  String get owShowAll;
+
+  /// No description provided for @owOnTrip.
+  ///
+  /// In en, this message translates to:
+  /// **'On a trip'**
+  String get owOnTrip;
+
+  /// No description provided for @owOnDuty.
+  ///
+  /// In en, this message translates to:
+  /// **'On duty'**
+  String get owOnDuty;
+
+  /// No description provided for @owOffDuty.
+  ///
+  /// In en, this message translates to:
+  /// **'Off duty'**
+  String get owOffDuty;
+
+  /// No description provided for @owOnLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'On leave'**
+  String get owOnLeave;
+
+  /// No description provided for @owSuspended.
+  ///
+  /// In en, this message translates to:
+  /// **'Suspended'**
+  String get owSuspended;
+
+  /// No description provided for @owNotActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Not active'**
+  String get owNotActive;
+
+  /// No description provided for @owNoVehicle.
+  ///
+  /// In en, this message translates to:
+  /// **'No vehicle'**
+  String get owNoVehicle;
+
+  /// No description provided for @owAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get owAdd;
+
+  /// No description provided for @owNameOrPlate.
+  ///
+  /// In en, this message translates to:
+  /// **'Name or plate'**
+  String get owNameOrPlate;
+
+  /// No description provided for @owLicenceEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'Licence is out of date'**
+  String get owLicenceEnded;
+
+  /// No description provided for @owLicenceEndsSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Licence ends soon'**
+  String get owLicenceEndsSoon;
+
+  /// No description provided for @owSuspendedHasVehicle.
+  ///
+  /// In en, this message translates to:
+  /// **'Suspended, but still has {plate}'**
+  String owSuspendedHasVehicle(String plate);
+
+  /// No description provided for @owNotVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Not verified yet'**
+  String get owNotVerified;
+
+  /// No description provided for @owNoDriversYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No drivers yet'**
+  String get owNoDriversYet;
+
+  /// No description provided for @owNoDriverHere.
+  ///
+  /// In en, this message translates to:
+  /// **'No driver here.'**
+  String get owNoDriverHere;
+
+  /// No description provided for @owSosCheckFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not check SOS'**
+  String get owSosCheckFailed;
+
+  /// No description provided for @owSafetyScore.
+  ///
+  /// In en, this message translates to:
+  /// **'Safety score'**
+  String get owSafetyScore;
+
+  /// No description provided for @owNoPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'No phone number'**
+  String get owNoPhone;
+
+  /// No description provided for @owCouldNotCall.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the phone app'**
+  String get owCouldNotCall;
+
+  /// No description provided for @owWork.
+  ///
+  /// In en, this message translates to:
+  /// **'Work'**
+  String get owWork;
+
+  /// No description provided for @owMoneyPapers.
+  ///
+  /// In en, this message translates to:
+  /// **'Money and papers'**
+  String get owMoneyPapers;
+
+  /// No description provided for @owYou.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get owYou;
+
+  /// No description provided for @owTripsBookings.
+  ///
+  /// In en, this message translates to:
+  /// **'Trips and bookings'**
+  String get owTripsBookings;
+
+  /// No description provided for @owWhoDrivesWhat.
+  ///
+  /// In en, this message translates to:
+  /// **'Who drives what'**
+  String get owWhoDrivesWhat;
+
+  /// No description provided for @owServiceRepair.
+  ///
+  /// In en, this message translates to:
+  /// **'Service and repair'**
+  String get owServiceRepair;
+
+  /// No description provided for @owZonesParking.
+  ///
+  /// In en, this message translates to:
+  /// **'Zones and parking'**
+  String get owZonesParking;
+
+  /// No description provided for @owLockTheft.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock and theft'**
+  String get owLockTheft;
+
+  /// No description provided for @owFuel.
+  ///
+  /// In en, this message translates to:
+  /// **'Fuel'**
+  String get owFuel;
+
+  /// No description provided for @owEarningsPay.
+  ///
+  /// In en, this message translates to:
+  /// **'Earnings and driver pay'**
+  String get owEarningsPay;
+
+  /// No description provided for @owReports.
+  ///
+  /// In en, this message translates to:
+  /// **'Reports'**
+  String get owReports;
+
+  /// No description provided for @owNotifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get owNotifications;
+
+  /// No description provided for @owProfileSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile and settings'**
+  String get owProfileSettings;
+
+  /// No description provided for @owHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Help'**
+  String get owHelp;
+
+  /// No description provided for @owRecentActivity.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent activity'**
+  String get owRecentActivity;
+
+  /// No description provided for @owCouldNotLoad.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load'**
+  String get owCouldNotLoad;
+
+  /// No description provided for @owTryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get owTryAgain;
+
+  /// No description provided for @owBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get owBack;
+
+  /// No description provided for @owClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get owClear;
+
+  /// No description provided for @owClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get owClose;
+
+  /// No description provided for @owToDoCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} to do'**
+  String owToDoCount(String count);
+
+  /// No description provided for @owVehicleGone.
+  ///
+  /// In en, this message translates to:
+  /// **'This vehicle is not in your list'**
+  String get owVehicleGone;
+
+  /// No description provided for @owDueToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Due today'**
+  String get owDueToday;
+
+  /// No description provided for @owTamper.
+  ///
+  /// In en, this message translates to:
+  /// **'The tracker was tampered with'**
+  String get owTamper;
+
+  /// No description provided for @owNotArrived.
+  ///
+  /// In en, this message translates to:
+  /// **'Did not arrive on time'**
+  String get owNotArrived;
+
+  /// No description provided for @owStayedTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Stayed too long'**
+  String get owStayedTooLong;
+
+  /// No description provided for @owEngineOnInZone.
+  ///
+  /// In en, this message translates to:
+  /// **'Engine on while standing'**
+  String get owEngineOnInZone;
+
+  /// No description provided for @owMovingAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'Moving, {time}'**
+  String owMovingAgo(String time);
+
+  /// No description provided for @owVehicleName.
+  ///
+  /// In en, this message translates to:
+  /// **'Vehicle'**
+  String get owVehicleName;
+
   /// No description provided for @statusStarted.
   ///
   /// In en, this message translates to:

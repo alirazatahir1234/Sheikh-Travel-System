@@ -37,11 +37,16 @@ final trackerSosProvider =
     final timer = Timer(_sosRefresh, ref.invalidateSelf);
     ref.onDispose(timer.cancel);
   }
-  return ref.watch(gpsAlertsApiProvider).listEvents(
-        eventType: 'sos',
-        status: open ? 'open' : 'resolved',
-        pageSize: 50,
-      );
+  final api = ref.watch(gpsAlertsApiProvider);
+  if (!open) {
+    return api.listEvents(eventType: 'sos', status: 'resolved', pageSize: 50);
+  }
+  // No status sent: servers without the "open" filter answer it with an empty
+  // list, which hid every open tracker SOS. Open ones are picked out here, so
+  // an SOS somebody has only acknowledged stays on the list too.
+  return api
+      .listEvents(eventType: 'sos', pageSize: 200)
+      .then((rows) => rows.where((e) => e.isOpen).toList());
 });
 
 /// Office view of every SOS: who, where, call the driver, resolve.

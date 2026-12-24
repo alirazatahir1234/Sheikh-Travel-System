@@ -7,6 +7,7 @@ class SosEvent {
     required this.createdAt,
     required this.status,
     required this.driverName,
+    this.driverId,
     this.driverPhone,
     this.vehicleId,
     this.latitude,
@@ -20,6 +21,7 @@ class SosEvent {
   final DateTime createdAt;
   final String status;
   final String driverName;
+  final int? driverId;
   final String? driverPhone;
   final int? vehicleId;
   final double? latitude;
@@ -36,6 +38,7 @@ class SosEvent {
             DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
         status: json['status'] as String? ?? '',
         driverName: json['driverName'] as String? ?? '',
+        driverId: (json['driverId'] as num?)?.toInt(),
         driverPhone: json['driverPhone'] as String?,
         vehicleId: (json['vehicleId'] as num?)?.toInt(),
         latitude: (json['latitude'] as num?)?.toDouble(),

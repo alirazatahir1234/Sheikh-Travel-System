@@ -21,6 +21,655 @@ class AppLocalizationsUr extends AppLocalizations {
   String get goToDashboard => 'ڈیش بورڈ پر جائیں';
 
   @override
+  String get owHome => 'ہوم';
+
+  @override
+  String get owMenu => 'مینو';
+
+  @override
+  String owSeeAll(String count) {
+    return 'تمام $count دیکھیں';
+  }
+
+  @override
+  String get owAllWell => 'سب ٹھیک ہے';
+
+  @override
+  String owNeedsYou(int count, String label) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$label کام آپ کے منتظر ہیں',
+      one: '1 کام آپ کا منتظر ہے',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get owChooseCompany => 'کمپنی چنیں تاکہ ضروری کام نظر آئیں';
+
+  @override
+  String owCouldNotCheck(String what) {
+    return 'چیک نہیں ہو سکا: $what';
+  }
+
+  @override
+  String get owSourceSos => 'ایس او ایس';
+
+  @override
+  String get owSourceAlerts => 'الرٹس';
+
+  @override
+  String get owSourceSecurity => 'سیکیورٹی';
+
+  @override
+  String get owSourceVehicles => 'گاڑیاں';
+
+  @override
+  String get owSourceService => 'سروس';
+
+  @override
+  String get owSourcePapers => 'کاغذات';
+
+  @override
+  String get owAskAi => 'اے آئی سے پوچھیں';
+
+  @override
+  String get owMoving => 'چل رہی';
+
+  @override
+  String get owParked => 'کھڑی';
+
+  @override
+  String get owNoSignal => 'سگنل نہیں';
+
+  @override
+  String get owAll => 'تمام';
+
+  @override
+  String get owNoTracker => 'ٹریکر نہیں';
+
+  @override
+  String get owNeverSent => 'کبھی سگنل نہیں آیا';
+
+  @override
+  String owNoSignalSince(String time) {
+    return 'سگنل نہیں $time';
+  }
+
+  @override
+  String get owJustNow => 'ابھی';
+
+  @override
+  String owSecondsAgo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count سیکنڈ پہلے',
+      one: '1 سیکنڈ پہلے',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String owMinutesAgo(int count) {
+    return '$count منٹ پہلے';
+  }
+
+  @override
+  String owHoursAgo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count گھنٹے پہلے',
+      one: '1 گھنٹہ پہلے',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String owDaysAgo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count دن پہلے',
+      one: '1 دن پہلے',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String owSpanMinutes(int count) {
+    return '$count منٹ';
+  }
+
+  @override
+  String owSpanHours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count گھنٹے',
+      one: '1 گھنٹہ',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String owSpanDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count دن',
+      one: '1 دن',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String owLastSeenAt(String place) {
+    return 'آخری بار $place پر';
+  }
+
+  @override
+  String owSpeed(String speed) {
+    return '$speed کلومیٹر فی گھنٹہ';
+  }
+
+  @override
+  String get owEngineOnStanding => 'انجن چالو، گاڑی کھڑی';
+
+  @override
+  String get owPressedSosState => 'ایس او ایس دبایا';
+
+  @override
+  String get owPlateOrDriver => 'پلیٹ یا ڈرائیور';
+
+  @override
+  String get owMap => 'نقشہ';
+
+  @override
+  String get owList => 'فہرست';
+
+  @override
+  String get owFindVehicle => 'گاڑی تلاش کریں';
+
+  @override
+  String get owNoVehicleHere => 'یہاں کوئی گاڑی نہیں۔';
+
+  @override
+  String get owNoDriver => 'ڈرائیور نہیں';
+
+  @override
+  String get owFilters => 'فلٹر';
+
+  @override
+  String get owOpen => 'کھولیں';
+
+  @override
+  String get owFollowLive => 'لائیو دیکھیں';
+
+  @override
+  String get owPastTrips => 'پچھلے سفر';
+
+  @override
+  String get owMoreDetails => 'مزید تفصیل';
+
+  @override
+  String get owDriver => 'ڈرائیور';
+
+  @override
+  String get owEngine => 'انجن';
+
+  @override
+  String get owOn => 'چالو';
+
+  @override
+  String get owOff => 'بند';
+
+  @override
+  String get owNotReported => 'معلوم نہیں';
+
+  @override
+  String owLastKnown(String value) {
+    return '$value، آخری اطلاع';
+  }
+
+  @override
+  String get owTrackerBattery => 'ٹریکر کی بیٹری';
+
+  @override
+  String get owNextService => 'اگلی سروس';
+
+  @override
+  String owInKm(String km) {
+    return '$km کلومیٹر بعد';
+  }
+
+  @override
+  String owLateByKm(String km) {
+    return '$km کلومیٹر دیر';
+  }
+
+  @override
+  String owInDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count دن میں',
+      one: '1 دن میں',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String owDaysLate(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count دن دیر',
+      one: '1 دن دیر',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get owNotSet => 'درج نہیں';
+
+  @override
+  String get owPapers => 'کاغذات';
+
+  @override
+  String owPaperEndsIn(int count, String name) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$name $count دن میں ختم',
+      one: '$name 1 دن میں ختم',
+      zero: '$name آج ختم',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String owPaperEnded(String name) {
+    return '$name کی تاریخ ختم ہو گئی';
+  }
+
+  @override
+  String get owPapersInDate => 'سب درست';
+
+  @override
+  String get owLockStopEngine => 'لاک، انجن بند';
+
+  @override
+  String get owToDo => 'باقی کام';
+
+  @override
+  String get owDone => 'مکمل';
+
+  @override
+  String owPressedSos(String name) {
+    return '$name نے ایس او ایس دبایا';
+  }
+
+  @override
+  String get owSosButton => 'ایس او ایس کا بٹن دبا';
+
+  @override
+  String get owPowerCut => 'ٹریکر کی بجلی کٹ گئی';
+
+  @override
+  String get owTow => 'گاڑی کھینچی جا رہی ہے';
+
+  @override
+  String get owUrgentAlert => 'فوری الرٹ';
+
+  @override
+  String get owPossibleTheft => 'چوری کا خدشہ';
+
+  @override
+  String owNoSignalFor(String time) {
+    return '$time سے سگنل نہیں';
+  }
+
+  @override
+  String owVehiclesNoSignal(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count گاڑیوں کا سگنل نہیں',
+      one: '1 گاڑی کا سگنل نہیں',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String owTooFast(String speed) {
+    return 'تیز رفتار: $speed کلومیٹر';
+  }
+
+  @override
+  String get owTooFastPlain => 'تیز رفتار';
+
+  @override
+  String owLimit(String speed) {
+    return 'حد $speed';
+  }
+
+  @override
+  String get owHardBraking => 'سخت بریک';
+
+  @override
+  String get owHardAcceleration => 'تیزی سے رفتار بڑھائی';
+
+  @override
+  String owLeftZone(String zone) {
+    return '$zone سے نکل گئی';
+  }
+
+  @override
+  String get owLeftZonePlain => 'زون سے نکل گئی';
+
+  @override
+  String get owZoneAlert => 'زون کا الرٹ';
+
+  @override
+  String get owLowBattery => 'ٹریکر کی بیٹری کم ہے';
+
+  @override
+  String get owVehicleAlert => 'گاڑی کا الرٹ';
+
+  @override
+  String owTitleTimes(int count, String title) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$title، $count بار',
+      one: '$title',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get owServiceLate => 'سروس میں دیر ہو گئی';
+
+  @override
+  String owServicesLate(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count سروسز میں دیر',
+      one: '1 سروس میں دیر',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String owPapersEnded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count کاغذات کی تاریخ ختم',
+      one: '1 کاغذ کی تاریخ ختم',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String owPapersEndSoon(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count کاغذات جلد ختم',
+      one: '1 کاغذ جلد ختم',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String owEngineTimes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'انجن $count بار چالو اور بند',
+      one: 'انجن 1 بار چالو یا بند',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get owToday => 'آج';
+
+  @override
+  String owCallName(String name) {
+    return '$name کو کال';
+  }
+
+  @override
+  String get owCallDriver => 'ڈرائیور کو کال';
+
+  @override
+  String get owCall => 'کال';
+
+  @override
+  String get owSeeOnMap => 'نقشے پر دیکھیں';
+
+  @override
+  String get owSeeList => 'فہرست دیکھیں';
+
+  @override
+  String get owSeeService => 'سروس دیکھیں';
+
+  @override
+  String get owSeePapers => 'کاغذات دیکھیں';
+
+  @override
+  String get owSeeVehicle => 'گاڑی دیکھیں';
+
+  @override
+  String get owSeeTimes => 'اوقات دیکھیں';
+
+  @override
+  String get owOpenSecurity => 'سیکیورٹی کھولیں';
+
+  @override
+  String get owUndo => 'واپس';
+
+  @override
+  String get owMarkedDone => 'مکمل ہو گیا';
+
+  @override
+  String get owCouldNotSave => 'محفوظ نہیں ہوا۔ دوبارہ کوشش کریں۔';
+
+  @override
+  String get owSosOverQuestion => 'کیا یہ ایس او ایس ختم ہو گیا؟';
+
+  @override
+  String get owSortedQuestion => 'کیا یہ مسئلہ حل ہو گیا؟';
+
+  @override
+  String get owMovesToDone => 'یہ آپ کی کمپنی میں سب کے لیے مکمل ہو جائے گا۔';
+
+  @override
+  String get owYesDone => 'جی، مکمل';
+
+  @override
+  String get owNotYet => 'ابھی نہیں';
+
+  @override
+  String get owNothingToDo => 'کوئی کام باقی نہیں';
+
+  @override
+  String get owNothingHereYet => 'ابھی یہاں کچھ نہیں';
+
+  @override
+  String get owClosesItself => 'سگنل آنے پر خود بند ہو جائے گا';
+
+  @override
+  String get owAllSosCalls => 'تمام ایس او ایس';
+
+  @override
+  String get owDrivingEvents => 'ڈرائیونگ کے واقعات';
+
+  @override
+  String owShowingOnly(String name) {
+    return 'صرف $name';
+  }
+
+  @override
+  String get owShowAll => 'سب دکھائیں';
+
+  @override
+  String get owOnTrip => 'سفر پر';
+
+  @override
+  String get owOnDuty => 'ڈیوٹی پر';
+
+  @override
+  String get owOffDuty => 'ڈیوٹی ختم';
+
+  @override
+  String get owOnLeave => 'چھٹی پر';
+
+  @override
+  String get owSuspended => 'معطل';
+
+  @override
+  String get owNotActive => 'فعال نہیں';
+
+  @override
+  String get owNoVehicle => 'گاڑی نہیں';
+
+  @override
+  String get owAdd => 'شامل کریں';
+
+  @override
+  String get owNameOrPlate => 'نام یا پلیٹ';
+
+  @override
+  String get owLicenceEnded => 'لائسنس کی تاریخ ختم';
+
+  @override
+  String get owLicenceEndsSoon => 'لائسنس جلد ختم';
+
+  @override
+  String owSuspendedHasVehicle(String plate) {
+    return 'معطل ہے، مگر $plate اس کے پاس ہے';
+  }
+
+  @override
+  String get owNotVerified => 'ابھی تصدیق نہیں ہوئی';
+
+  @override
+  String get owNoDriversYet => 'ابھی کوئی ڈرائیور نہیں';
+
+  @override
+  String get owNoDriverHere => 'یہاں کوئی ڈرائیور نہیں۔';
+
+  @override
+  String get owSosCheckFailed => 'ایس او ایس چیک نہیں ہو سکا';
+
+  @override
+  String get owSafetyScore => 'سیفٹی اسکور';
+
+  @override
+  String get owNoPhone => 'فون نمبر نہیں';
+
+  @override
+  String get owCouldNotCall => 'فون ایپ نہیں کھلی';
+
+  @override
+  String get owWork => 'کام';
+
+  @override
+  String get owMoneyPapers => 'پیسے اور کاغذات';
+
+  @override
+  String get owYou => 'آپ';
+
+  @override
+  String get owTripsBookings => 'سفر اور بکنگ';
+
+  @override
+  String get owWhoDrivesWhat => 'کون سی گاڑی کس کے پاس';
+
+  @override
+  String get owServiceRepair => 'سروس اور مرمت';
+
+  @override
+  String get owZonesParking => 'زون اور پارکنگ';
+
+  @override
+  String get owLockTheft => 'لاک اور چوری';
+
+  @override
+  String get owFuel => 'ایندھن';
+
+  @override
+  String get owEarningsPay => 'کمائی اور ڈرائیور کی ادائیگی';
+
+  @override
+  String get owReports => 'رپورٹس';
+
+  @override
+  String get owNotifications => 'اطلاعات';
+
+  @override
+  String get owProfileSettings => 'پروفائل اور سیٹنگز';
+
+  @override
+  String get owHelp => 'مدد';
+
+  @override
+  String get owRecentActivity => 'حالیہ سرگرمی';
+
+  @override
+  String get owCouldNotLoad => 'لوڈ نہیں ہو سکا';
+
+  @override
+  String get owTryAgain => 'دوبارہ کوشش کریں';
+
+  @override
+  String get owBack => 'واپس';
+
+  @override
+  String get owClear => 'صاف کریں';
+
+  @override
+  String get owClose => 'بند کریں';
+
+  @override
+  String owToDoCount(String count) {
+    return '$count باقی';
+  }
+
+  @override
+  String get owVehicleGone => 'یہ گاڑی آپ کی فہرست میں نہیں';
+
+  @override
+  String get owDueToday => 'آج ہونی ہے';
+
+  @override
+  String get owTamper => 'ٹریکر سے چھیڑ چھاڑ ہوئی';
+
+  @override
+  String get owNotArrived => 'وقت پر نہیں پہنچی';
+
+  @override
+  String get owStayedTooLong => 'بہت دیر رکی رہی';
+
+  @override
+  String get owEngineOnInZone => 'کھڑی گاڑی کا انجن چالو';
+
+  @override
+  String owMovingAgo(String time) {
+    return 'چل رہی تھی، $time';
+  }
+
+  @override
+  String get owVehicleName => 'گاڑی';
+
+  @override
   String get statusStarted => 'شروع ہو گیا';
 
   @override

@@ -21,6 +21,655 @@ class AppLocalizationsAr extends AppLocalizations {
   String get goToDashboard => 'الذهاب إلى لوحة التحكم';
 
   @override
+  String get owHome => 'الرئيسية';
+
+  @override
+  String get owMenu => 'القائمة';
+
+  @override
+  String owSeeAll(String count) {
+    return 'عرض الكل $count';
+  }
+
+  @override
+  String get owAllWell => 'كل شيء على ما يرام';
+
+  @override
+  String owNeedsYou(int count, String label) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$label أمور تحتاجك',
+      one: 'أمر واحد يحتاجك',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get owChooseCompany => 'اختر شركة لترى ما يحتاجك';
+
+  @override
+  String owCouldNotCheck(String what) {
+    return 'تعذر التحقق من: $what';
+  }
+
+  @override
+  String get owSourceSos => 'نداء الطوارئ';
+
+  @override
+  String get owSourceAlerts => 'التنبيهات';
+
+  @override
+  String get owSourceSecurity => 'الأمان';
+
+  @override
+  String get owSourceVehicles => 'المركبات';
+
+  @override
+  String get owSourceService => 'الصيانة';
+
+  @override
+  String get owSourcePapers => 'الأوراق';
+
+  @override
+  String get owAskAi => 'اسأل الذكاء الاصطناعي';
+
+  @override
+  String get owMoving => 'تتحرك';
+
+  @override
+  String get owParked => 'متوقفة';
+
+  @override
+  String get owNoSignal => 'لا إشارة';
+
+  @override
+  String get owAll => 'الكل';
+
+  @override
+  String get owNoTracker => 'لا يوجد جهاز تتبع';
+
+  @override
+  String get owNeverSent => 'لم ترسل إشارة أبدًا';
+
+  @override
+  String owNoSignalSince(String time) {
+    return 'لا إشارة منذ $time';
+  }
+
+  @override
+  String get owJustNow => 'الآن';
+
+  @override
+  String owSecondsAgo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'قبل $count ثانية',
+      one: 'قبل ثانية',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String owMinutesAgo(int count) {
+    return 'قبل $count دقيقة';
+  }
+
+  @override
+  String owHoursAgo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'قبل $count ساعة',
+      one: 'قبل ساعة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String owDaysAgo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'قبل $count يومًا',
+      one: 'قبل يوم',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String owSpanMinutes(int count) {
+    return '$count دقيقة';
+  }
+
+  @override
+  String owSpanHours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ساعة',
+      one: 'ساعة واحدة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String owSpanDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count يومًا',
+      one: 'يوم واحد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String owLastSeenAt(String place) {
+    return 'آخر ظهور في $place';
+  }
+
+  @override
+  String owSpeed(String speed) {
+    return '$speed كم/س';
+  }
+
+  @override
+  String get owEngineOnStanding => 'المحرك يعمل، متوقفة';
+
+  @override
+  String get owPressedSosState => 'ضغط زر الطوارئ';
+
+  @override
+  String get owPlateOrDriver => 'اللوحة أو السائق';
+
+  @override
+  String get owMap => 'الخريطة';
+
+  @override
+  String get owList => 'القائمة';
+
+  @override
+  String get owFindVehicle => 'ابحث عن مركبة';
+
+  @override
+  String get owNoVehicleHere => 'لا توجد مركبة هنا.';
+
+  @override
+  String get owNoDriver => 'بلا سائق';
+
+  @override
+  String get owFilters => 'عوامل التصفية';
+
+  @override
+  String get owOpen => 'فتح';
+
+  @override
+  String get owFollowLive => 'تابع مباشرة';
+
+  @override
+  String get owPastTrips => 'الرحلات السابقة';
+
+  @override
+  String get owMoreDetails => 'مزيد من التفاصيل';
+
+  @override
+  String get owDriver => 'السائق';
+
+  @override
+  String get owEngine => 'المحرك';
+
+  @override
+  String get owOn => 'يعمل';
+
+  @override
+  String get owOff => 'مطفأ';
+
+  @override
+  String get owNotReported => 'غير معروف';
+
+  @override
+  String owLastKnown(String value) {
+    return '$value، آخر معلومة';
+  }
+
+  @override
+  String get owTrackerBattery => 'بطارية جهاز التتبع';
+
+  @override
+  String get owNextService => 'الصيانة التالية';
+
+  @override
+  String owInKm(String km) {
+    return 'بعد $km كم';
+  }
+
+  @override
+  String owLateByKm(String km) {
+    return 'متأخرة $km كم';
+  }
+
+  @override
+  String owInDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'خلال $count يومًا',
+      one: 'خلال يوم',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String owDaysLate(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'متأخرة $count يومًا',
+      one: 'متأخرة يومًا',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get owNotSet => 'غير محدد';
+
+  @override
+  String get owPapers => 'الأوراق';
+
+  @override
+  String owPaperEndsIn(int count, String name) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$name ينتهي خلال $count يومًا',
+      one: '$name ينتهي خلال يوم',
+      zero: '$name ينتهي اليوم',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String owPaperEnded(String name) {
+    return 'انتهت صلاحية $name';
+  }
+
+  @override
+  String get owPapersInDate => 'كلها سارية';
+
+  @override
+  String get owLockStopEngine => 'القفل وإيقاف المحرك';
+
+  @override
+  String get owToDo => 'المطلوب';
+
+  @override
+  String get owDone => 'تم';
+
+  @override
+  String owPressedSos(String name) {
+    return '$name ضغط زر الطوارئ';
+  }
+
+  @override
+  String get owSosButton => 'ضُغط زر الطوارئ';
+
+  @override
+  String get owPowerCut => 'انقطعت طاقة جهاز التتبع';
+
+  @override
+  String get owTow => 'المركبة تُسحب';
+
+  @override
+  String get owUrgentAlert => 'تنبيه عاجل';
+
+  @override
+  String get owPossibleTheft => 'احتمال سرقة';
+
+  @override
+  String owNoSignalFor(String time) {
+    return 'لا إشارة منذ $time';
+  }
+
+  @override
+  String owVehiclesNoSignal(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count مركبة بلا إشارة',
+      one: 'مركبة واحدة بلا إشارة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String owTooFast(String speed) {
+    return 'سرعة زائدة: $speed كم/س';
+  }
+
+  @override
+  String get owTooFastPlain => 'سرعة زائدة';
+
+  @override
+  String owLimit(String speed) {
+    return 'الحد $speed';
+  }
+
+  @override
+  String get owHardBraking => 'فرملة قوية';
+
+  @override
+  String get owHardAcceleration => 'تسارع قوي';
+
+  @override
+  String owLeftZone(String zone) {
+    return 'غادرت $zone';
+  }
+
+  @override
+  String get owLeftZonePlain => 'غادرت المنطقة';
+
+  @override
+  String get owZoneAlert => 'تنبيه منطقة';
+
+  @override
+  String get owLowBattery => 'بطارية جهاز التتبع منخفضة';
+
+  @override
+  String get owVehicleAlert => 'تنبيه مركبة';
+
+  @override
+  String owTitleTimes(int count, String title) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$title، $count مرات',
+      one: '$title',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get owServiceLate => 'الصيانة متأخرة';
+
+  @override
+  String owServicesLate(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count صيانات متأخرة',
+      one: 'صيانة واحدة متأخرة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String owPapersEnded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count أوراق منتهية',
+      one: 'ورقة واحدة منتهية',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String owPapersEndSoon(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count أوراق تنتهي قريبًا',
+      one: 'ورقة واحدة تنتهي قريبًا',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String owEngineTimes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'المحرك عمل وتوقف $count مرات',
+      one: 'المحرك عمل أو توقف مرة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get owToday => 'اليوم';
+
+  @override
+  String owCallName(String name) {
+    return 'اتصل بـ $name';
+  }
+
+  @override
+  String get owCallDriver => 'اتصل بالسائق';
+
+  @override
+  String get owCall => 'اتصال';
+
+  @override
+  String get owSeeOnMap => 'عرض على الخريطة';
+
+  @override
+  String get owSeeList => 'عرض القائمة';
+
+  @override
+  String get owSeeService => 'عرض الصيانة';
+
+  @override
+  String get owSeePapers => 'عرض الأوراق';
+
+  @override
+  String get owSeeVehicle => 'عرض المركبة';
+
+  @override
+  String get owSeeTimes => 'عرض الأوقات';
+
+  @override
+  String get owOpenSecurity => 'فتح الأمان';
+
+  @override
+  String get owUndo => 'تراجع';
+
+  @override
+  String get owMarkedDone => 'تم وضع علامة منجز';
+
+  @override
+  String get owCouldNotSave => 'تعذر الحفظ. حاول مجددًا.';
+
+  @override
+  String get owSosOverQuestion => 'هل انتهى نداء الطوارئ؟';
+
+  @override
+  String get owSortedQuestion => 'هل حُلّت المشكلة؟';
+
+  @override
+  String get owMovesToDone => 'سينتقل إلى تم لجميع من في شركتك.';
+
+  @override
+  String get owYesDone => 'نعم، تم';
+
+  @override
+  String get owNotYet => 'ليس بعد';
+
+  @override
+  String get owNothingToDo => 'لا شيء مطلوب';
+
+  @override
+  String get owNothingHereYet => 'لا شيء هنا بعد';
+
+  @override
+  String get owClosesItself => 'يُغلق تلقائيًا عند عودة الإشارة';
+
+  @override
+  String get owAllSosCalls => 'كل نداءات الطوارئ';
+
+  @override
+  String get owDrivingEvents => 'أحداث القيادة';
+
+  @override
+  String owShowingOnly(String name) {
+    return 'عرض $name فقط';
+  }
+
+  @override
+  String get owShowAll => 'عرض الكل';
+
+  @override
+  String get owOnTrip => 'في رحلة';
+
+  @override
+  String get owOnDuty => 'في الخدمة';
+
+  @override
+  String get owOffDuty => 'خارج الخدمة';
+
+  @override
+  String get owOnLeave => 'في إجازة';
+
+  @override
+  String get owSuspended => 'موقوف';
+
+  @override
+  String get owNotActive => 'غير نشط';
+
+  @override
+  String get owNoVehicle => 'بلا مركبة';
+
+  @override
+  String get owAdd => 'إضافة';
+
+  @override
+  String get owNameOrPlate => 'الاسم أو اللوحة';
+
+  @override
+  String get owLicenceEnded => 'انتهت صلاحية الرخصة';
+
+  @override
+  String get owLicenceEndsSoon => 'الرخصة تنتهي قريبًا';
+
+  @override
+  String owSuspendedHasVehicle(String plate) {
+    return 'موقوف لكن لديه $plate';
+  }
+
+  @override
+  String get owNotVerified => 'لم يتم التحقق بعد';
+
+  @override
+  String get owNoDriversYet => 'لا يوجد سائقون بعد';
+
+  @override
+  String get owNoDriverHere => 'لا يوجد سائق هنا.';
+
+  @override
+  String get owSosCheckFailed => 'تعذر التحقق من الطوارئ';
+
+  @override
+  String get owSafetyScore => 'درجة السلامة';
+
+  @override
+  String get owNoPhone => 'لا يوجد رقم هاتف';
+
+  @override
+  String get owCouldNotCall => 'تعذر فتح تطبيق الهاتف';
+
+  @override
+  String get owWork => 'العمل';
+
+  @override
+  String get owMoneyPapers => 'المال والأوراق';
+
+  @override
+  String get owYou => 'أنت';
+
+  @override
+  String get owTripsBookings => 'الرحلات والحجوزات';
+
+  @override
+  String get owWhoDrivesWhat => 'من يقود ماذا';
+
+  @override
+  String get owServiceRepair => 'الصيانة والإصلاح';
+
+  @override
+  String get owZonesParking => 'المناطق والمواقف';
+
+  @override
+  String get owLockTheft => 'القفل والسرقة';
+
+  @override
+  String get owFuel => 'الوقود';
+
+  @override
+  String get owEarningsPay => 'الأرباح وأجور السائقين';
+
+  @override
+  String get owReports => 'التقارير';
+
+  @override
+  String get owNotifications => 'الإشعارات';
+
+  @override
+  String get owProfileSettings => 'الملف والإعدادات';
+
+  @override
+  String get owHelp => 'المساعدة';
+
+  @override
+  String get owRecentActivity => 'النشاط الأخير';
+
+  @override
+  String get owCouldNotLoad => 'تعذر التحميل';
+
+  @override
+  String get owTryAgain => 'حاول مجددًا';
+
+  @override
+  String get owBack => 'رجوع';
+
+  @override
+  String get owClear => 'مسح';
+
+  @override
+  String get owClose => 'إغلاق';
+
+  @override
+  String owToDoCount(String count) {
+    return '$count مطلوب';
+  }
+
+  @override
+  String get owVehicleGone => 'هذه المركبة ليست في قائمتك';
+
+  @override
+  String get owDueToday => 'مستحقة اليوم';
+
+  @override
+  String get owTamper => 'تم العبث بجهاز التتبع';
+
+  @override
+  String get owNotArrived => 'لم تصل في الموعد';
+
+  @override
+  String get owStayedTooLong => 'بقيت مدة طويلة';
+
+  @override
+  String get owEngineOnInZone => 'المحرك يعمل وهي متوقفة';
+
+  @override
+  String owMovingAgo(String time) {
+    return 'كانت تتحرك، $time';
+  }
+
+  @override
+  String get owVehicleName => 'مركبة';
+
+  @override
   String get statusStarted => 'Started';
 
   @override
