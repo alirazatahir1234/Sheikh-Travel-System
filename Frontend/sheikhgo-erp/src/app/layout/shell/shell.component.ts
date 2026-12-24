@@ -76,9 +76,11 @@ export class ShellComponent implements OnInit, OnDestroy {
   /** Unread inbox + new Smart Ops alerts for the top-bar bell badge. */
   bellBadgeCount$!: Observable<number>;
   notifPanelOpen = false;
-  /** WhatsApp-style SheikhGo AI Assistant slide-over from the floating bubble. */
+  /** WhatsApp-style SheikhGo AI Assistant floating panel from the FAB. */
   aiChatOpen = false;
-  aiFabExpanded = false;
+  /** Last user-chosen panel position, restored across opens; null → default bottom-right. */
+  aiPanelPosition: { x: number; y: number } = { x: 0, y: 0 };
+  private readonly aiPanelPositionKey = 'stb_ai_panel_pos';
   private aiDockSub?: Subscription;
   aiAssistantAllowed = false;
   expandedNotifId: number | null = null;
@@ -625,12 +627,8 @@ export class ShellComponent implements OnInit, OnDestroy {
 
   openAiChat(event?: Event): void {
     event?.stopPropagation();
+    this.restoreAiPanelPosition();
     this.aiDock.open();
-  }
-
-  toggleAiFab(event: Event): void {
-    event.stopPropagation();
-    this.aiFabExpanded = !this.aiFabExpanded;
   }
 
   closeAiChat(): void {
@@ -643,26 +641,40 @@ export class ShellComponent implements OnInit, OnDestroy {
     void this.router.navigate(['/ai']);
   }
 
-  /** Header chip: visible wherever the docked assistant is allowed (not on /ai, which hosts it). */
-  get showAiAssistantChip(): boolean {
-    return this.aiAssistantAllowed && !this.isDriverUser && !this.isAiRoute(this.router.url);
+  /** CdkDrag end: remember where the user dropped the panel so the next open reopens there. */
+  onAiPanelDragEnded(event: { source: { getFreeDragPosition: () => { x: number; y: number } } }): void {
+    const pos = event.source.getFreeDragPosition();
+    this.aiPanelPosition = { x: pos.x, y: pos.y };
+    try {
+      localStorage.setItem(this.aiPanelPositionKey, JSON.stringify(this.aiPanelPosition));
+    } catch {
+      /* ignore */
+    }
   }
 
-  /** ⌘J / Ctrl+J toggles the docked assistant from anywhere in the ERP. */
+  private restoreAiPanelPosition(): void {
+    try {
+      const raw = localStorage.getItem(this.aiPanelPositionKey);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as { x?: number; y?: number };
+      if (typeof parsed.x === 'number' && typeof parsed.y === 'number') {
+        this.aiPanelPosition = { x: parsed.x, y: parsed.y };
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+
+  /** ⌘J / Ctrl+J toggles the AI panel from anywhere in the ERP. */
   @HostListener('document:keydown', ['$event'])
   onAiShortcut(event: KeyboardEvent): void {
     if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
     if ((event.key || '').toLowerCase() !== 'j') return;
-    if (!this.showAiAssistantChip) return;
+    if (!this.aiAssistantAllowed || this.isDriverUser) return;
+    if (this.isAiRoute(this.router.url)) return;
     event.preventDefault();
     if (this.aiChatOpen) this.closeAiChat();
-    else this.aiDock.open();
-  }
-
-  get aiShortcutLabel(): string {
-    return typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
-      ? '⌘ J'
-      : 'Ctrl J';
+    else this.openAiChat();
   }
 
   private refreshAiAssistantGate(enabledModules: string[]): void {

@@ -1,0 +1,76 @@
+.vehicle-switcher {
+  display: inline-flex;
+  align-items: center;
+
+  &--disabled .vehicle-switcher__control {
+    opacity: 0.6;
+  }
+}
+
+.vehicle-switcher__control {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid #e2e7e5;
+  border-radius: 10px;
+  background: #ffffff;
+  min-width: 220px;
+  max-width: 280px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+
+  &:focus-within {
+    border-color: #0F766E;
+    box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.15);
+  }
+}
+
+.vehicle-switcher__icon {
+  color: #0F766E;
+  width: 20px;
+  height: 20px;
+  font-size: 20px;
+}
+
+.vehicle-switcher__input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: 500 14px/1.2 Inter, system-ui, sans-serif;
+  color: #0f2e2a;
+
+  &::placeholder { color: #94a3a0; font-weight: 400; }
+  &:disabled { cursor: not-allowed; }
+}
+
+.vehicle-switcher__spinner {
+  flex: 0 0 auto;
+}
+
+.vehicle-switcher__option {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.2;
+  padding: 2px 0;
+}
+
+.vehicle-switcher__option-label {
+  font-weight: 600;
+  color: #0f2e2a;
+}
+
+.vehicle-switcher__option-sub {
+  font-size: 12px;
+  color: #56655f;
+}
+
+@media (max-width: 900px) {
+  .vehicle-switcher__control {
+    min-width: 160px;
+    max-width: 200px;
+  }
+}

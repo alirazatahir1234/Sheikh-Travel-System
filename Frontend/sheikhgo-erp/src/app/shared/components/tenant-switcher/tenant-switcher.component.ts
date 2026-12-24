@@ -1,10 +1,24 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
-import { Subject, takeUntil } from 'rxjs';
+import { FormControl } from '@angular/forms';
+import { Observable, Subject, combineLatest } from 'rxjs';
+import { map, startWith, takeUntil } from 'rxjs/operators';
 import { PlatformService } from '../../../core/services/platform.service';
 import { TenantContextService } from '../../../core/services/tenant-context.service';
 import { SwitchableTenant } from '../../../core/models/platform.model';
 
 const ALL_VALUE = '__all__';
+
+interface CompanyOption {
+  id: number | string | null;
+  label: string;
+  sub: string;
+  isAll?: boolean;
+  isClear?: boolean;
+  status?: string;
+}
+
+const CLEAR_OPTION: CompanyOption = { id: null, label: 'Pick a company', sub: '', isClear: true };
+const ALL_OPTION: CompanyOption = { id: ALL_VALUE, label: 'All companies', sub: 'Read-only across the fleet', isAll: true };
 
 @Component({
   standalone: false,
@@ -14,6 +28,7 @@ const ALL_VALUE = '__all__';
 })
 export class TenantSwitcherComponent implements OnInit, OnDestroy {
   readonly allValue = ALL_VALUE;
+  readonly searchCtl = new FormControl<string>('', { nonNullable: true });
 
   visible = false;
   loading = true;
@@ -23,7 +38,10 @@ export class TenantSwitcherComponent implements OnInit, OnDestroy {
   /** Selected mat-option value: tenant id, ALL_VALUE, or null (unset). */
   selectedValue: number | string | null = null;
   label = 'Pick a company';
+  filteredOptions$!: Observable<CompanyOption[]>;
 
+  private readonly options$ = new Subject<CompanyOption[]>();
+  private allOptions: CompanyOption[] = [CLEAR_OPTION, ALL_OPTION];
   private destroy$ = new Subject<void>();
 
   constructor(
@@ -34,6 +52,13 @@ export class TenantSwitcherComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.visible = this.tenantContext.canUseSwitcher;
     if (!this.visible) return;
+
+    this.filteredOptions$ = combineLatest([
+      this.options$.pipe(startWith(this.allOptions)),
+      this.searchCtl.valueChanges.pipe(startWith(this.searchCtl.value))
+    ]).pipe(
+      map(([options, search]) => this.filterOptions(options, search ?? ''))
+    );
 
     this.syncFromContext();
     this.tenantContext.tenantId$.pipe(takeUntil(this.destroy$)).subscribe(() => this.syncFromContext());
@@ -48,33 +73,46 @@ export class TenantSwitcherComponent implements OnInit, OnDestroy {
     this.destroy$.complete();
   }
 
-  onSelectionChange(value: number | string | null): void {
-    if (value === ALL_VALUE) {
-      this.tenantContext.selectAll();
-      return;
-    }
-    if (value == null || value === '') {
+  displayFn = (option: CompanyOption | string | null): string => {
+    if (!option) return '';
+    if (typeof option === 'string') return option;
+    if (option.isClear) return '';
+    return option.label;
+  };
+
+  onOptionSelected(option: CompanyOption): void {
+    if (option.isClear) {
       this.tenantContext.clear();
       return;
     }
-    const id = typeof value === 'number' ? value : parseInt(String(value), 10);
+    if (option.isAll) {
+      this.tenantContext.selectAll();
+      return;
+    }
+    const id = typeof option.id === 'number' ? option.id : parseInt(String(option.id), 10);
     if (!Number.isFinite(id)) return;
     const row = this.tenants.find(t => t.id === id);
-    if (row) {
-      this.tenantContext.selectSwitchable(row);
-    } else {
-      this.tenantContext.selectTenantById(id);
-    }
+    if (row) this.tenantContext.selectSwitchable(row);
+    else this.tenantContext.selectTenantById(id);
+  }
+
+  onFocus(): void {
+    // Open the full list by clearing the typed filter without changing the active selection.
+    this.searchCtl.setValue('', { emitEvent: true });
+  }
+
+  onBlur(): void {
+    // Snap the input text back to the active selection if the user typed and bailed.
+    this.applyInputFromSelection();
   }
 
   retry(): void {
     this.loadTenants();
   }
 
-  optionLabel(tenant: SwitchableTenant): string {
-    const base = tenant.name;
-    if (!tenant.status || tenant.status === 'Active') return base;
-    return `${base} — ${tenant.status}`;
+  statusChip(option: CompanyOption): string | null {
+    if (!option.status || option.status === 'Active') return null;
+    return option.status;
   }
 
   private loadTenants(): void {
@@ -85,6 +123,7 @@ export class TenantSwitcherComponent implements OnInit, OnDestroy {
         this.tenants = [...(list ?? [])].sort((a, b) => a.name.localeCompare(b.name));
         this.loading = false;
         this.hydrateDetails();
+        this.rebuildOptions();
         this.syncFromContext();
       },
       error: () => {
@@ -93,6 +132,27 @@ export class TenantSwitcherComponent implements OnInit, OnDestroy {
         this.label = "Couldn't load companies – Retry";
       }
     });
+  }
+
+  private rebuildOptions(): void {
+    const rows: CompanyOption[] = this.tenants.map(t => ({
+      id: t.id,
+      label: t.name,
+      sub: [t.code, t.slug].filter(Boolean).join(' · '),
+      status: t.status
+    }));
+    this.allOptions = [CLEAR_OPTION, ALL_OPTION, ...rows];
+    this.options$.next(this.allOptions);
+  }
+
+  private filterOptions(options: CompanyOption[], search: string): CompanyOption[] {
+    const needle = search.trim().toLowerCase();
+    if (!needle || needle === this.label.toLowerCase()) return options;
+    return options.filter(o =>
+      o.isAll || o.isClear ||
+      o.label.toLowerCase().includes(needle) ||
+      (o.sub && o.sub.toLowerCase().includes(needle))
+    );
   }
 
   private hydrateDetails(): void {
@@ -120,17 +180,22 @@ export class TenantSwitcherComponent implements OnInit, OnDestroy {
     if (this.tenantContext.isAllCompanies) {
       this.selectedValue = ALL_VALUE;
       this.label = 'All companies';
-      return;
+    } else {
+      const id = this.tenantContext.currentTenantId;
+      if (id == null) {
+        this.selectedValue = null;
+        this.label = 'Pick a company';
+      } else {
+        this.selectedValue = id;
+        const name = this.tenantContext.currentTenant?.name
+          ?? this.tenants.find(t => t.id === id)?.name;
+        this.label = name ?? `Company #${id}`;
+      }
     }
-    const id = this.tenantContext.currentTenantId;
-    if (id == null) {
-      this.selectedValue = null;
-      this.label = 'Pick a company';
-      return;
-    }
-    this.selectedValue = id;
-    const name = this.tenantContext.currentTenant?.name
-      ?? this.tenants.find(t => t.id === id)?.name;
-    this.label = name ?? `Company #${id}`;
+    this.applyInputFromSelection();
+  }
+
+  private applyInputFromSelection(): void {
+    this.searchCtl.setValue(this.label, { emitEvent: false });
   }
 }

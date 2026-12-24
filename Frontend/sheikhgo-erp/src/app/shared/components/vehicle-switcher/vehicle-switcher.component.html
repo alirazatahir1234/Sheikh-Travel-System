@@ -1,0 +1,30 @@
+<div class="vehicle-switcher" *ngIf="!hidden" [class.vehicle-switcher--disabled]="disabled">
+  <div class="vehicle-switcher__control">
+    <mat-icon class="vehicle-switcher__icon" aria-hidden="true">local_shipping</mat-icon>
+    <input
+      type="text"
+      class="vehicle-switcher__input"
+      [formControl]="searchCtl"
+      [matAutocomplete]="auto"
+      [disabled]="disabled"
+      [placeholder]="disabled ? 'Pick a company first' : 'Vehicle'"
+      (focus)="onFocus()"
+      (blur)="onBlur()"
+      aria-label="Switch vehicle"
+      autocomplete="off" />
+    <mat-spinner *ngIf="vehiclesLoading$ | async" diameter="16" class="vehicle-switcher__spinner"></mat-spinner>
+    <mat-autocomplete
+      #auto="matAutocomplete"
+      [displayWith]="displayFn"
+      panelWidth="320px"
+      panelClass="vehicle-switcher-panel"
+      (optionSelected)="onOptionSelected($event.option.value)">
+      <mat-option *ngFor="let opt of filteredOptions$ | async" [value]="opt">
+        <div class="vehicle-switcher__option">
+          <span class="vehicle-switcher__option-label">{{ opt.label }}</span>
+          <span class="vehicle-switcher__option-sub" *ngIf="opt.sub">{{ opt.sub }}</span>
+        </div>
+      </mat-option>
+    </mat-autocomplete>
+  </div>
+</div>

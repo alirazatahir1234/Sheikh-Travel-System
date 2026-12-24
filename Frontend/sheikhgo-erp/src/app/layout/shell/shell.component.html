@@ -173,7 +173,7 @@
   </aside>
 
   <!-- Main area -->
-  <section class="stb-main" [class.stb-main--ai-docked]="aiChatOpen">
+  <section class="stb-main">
     <header class="stb-topbar">
       <button mat-icon-button
               type="button"
@@ -226,18 +226,8 @@
       </div>
 
       <div class="stb-topbar-actions">
-        <button *ngIf="showAiAssistantChip"
-                type="button"
-                class="stb-ai-chip"
-                [class.is-open]="aiChatOpen"
-                [attr.aria-expanded]="aiChatOpen"
-                aria-controls="sg-ai-dock"
-                (click)="aiChatOpen ? closeAiChat() : openAiChat($event)">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9l-4.7 1.8L12 15.5l-1.8-4.7L5.5 9l4.7-1.3z"/></svg>
-          <span class="stb-ai-chip__label">SheikhGo AI</span>
-          <kbd class="stb-ai-chip__kbd">{{ aiShortcutLabel }}</kbd>
-        </button>
         <app-tenant-switcher></app-tenant-switcher>
+        <app-vehicle-switcher></app-vehicle-switcher>
         <button mat-icon-button class="stb-icon-btn stb-topbar-help" matTooltip="Help" aria-label="Help" (click)="openHelp()">
           <mat-icon>help_outline</mat-icon>
         </button>
@@ -256,16 +246,20 @@
           <mat-icon>notifications_none</mat-icon>
         </button>
 
+        <span class="stb-topbar-divider" aria-hidden="true"></span>
+
         <ng-container *ngIf="currentUser$ | async as user; else guestBtn">
           <button mat-button [matMenuTriggerFor]="userMenu" class="stb-user-chip">
-            <div class="avatar">{{ initials(user.fullName) }}</div>
-            <div class="user-meta">
-              <div class="name" [matTooltip]="user.fullName" matTooltipShowDelay="300">{{ user.fullName }}</div>
-              <div class="role" [matTooltip]="(user.roles && user.roles[0]) || 'Member'" matTooltipShowDelay="300">
-                {{ (user.roles && user.roles[0]) || 'Member' }}
-              </div>
-            </div>
-            <mat-icon>expand_more</mat-icon>
+            <span class="stb-user-chip__inner">
+              <span class="avatar">{{ initials(user.fullName) }}</span>
+              <span class="user-meta">
+                <span class="name" [matTooltip]="user.fullName" matTooltipShowDelay="300">{{ user.fullName }}</span>
+                <span class="role" [matTooltip]="(user.roles && user.roles[0]) || 'Member'" matTooltipShowDelay="300">
+                  {{ (user.roles && user.roles[0]) || 'Member' }}
+                </span>
+              </span>
+              <mat-icon class="stb-user-chip__chevron" aria-hidden="true">expand_more</mat-icon>
+            </span>
           </button>
           <mat-menu #userMenu="matMenu" xPosition="before">
             <button mat-menu-item (click)="goToProfile()"><mat-icon>account_circle</mat-icon><span>Profile</span></button>
@@ -289,37 +283,34 @@
     </main>
   </section>
 
-  <!-- GoFleet Premium AI Assistant launcher (opens existing slide-over chat) -->
-  <div *ngIf="showAiAssistantFab" class="stb-ai-fab-wrap" [class.is-expanded]="aiFabExpanded">
+  <!-- SheikhGo AI launcher: compact circular FAB in the bottom-right. -->
+  <div *ngIf="showAiAssistantFab" class="stb-ai-fab-wrap">
     <button
       type="button"
-      class="stb-ai-fab"
-      [class.is-compact]="!aiFabExpanded"
+      class="stb-ai-fab is-compact"
       aria-label="Ask SheikhGo AI"
       aria-haspopup="dialog"
       (click)="openAiChat($event)">
       <app-sg-ai-robot [size]="40"></app-sg-ai-robot>
-      <span class="stb-ai-fab__label" *ngIf="aiFabExpanded">Ask SheikhGo AI</span>
-    </button>
-    <button
-      type="button"
-      class="stb-ai-fab__toggle"
-      [attr.aria-label]="aiFabExpanded ? 'Collapse SheikhGo AI launcher' : 'Expand SheikhGo AI launcher'"
-      [attr.aria-expanded]="aiFabExpanded"
-      [matTooltip]="aiFabExpanded ? 'Collapse assistant launcher' : 'Expand assistant launcher'"
-      (click)="toggleAiFab($event)">
-      <mat-icon>{{ aiFabExpanded ? 'close_fullscreen' : 'open_in_full' }}</mat-icon>
     </button>
   </div>
 
-  <!-- Docked SheikhGo AI (design canvas screen 1): sits beside the page on wide screens, full screen on phones. -->
-  <div class="stb-ai-dock-backdrop" *ngIf="aiChatOpen" (click)="closeAiChat()" aria-hidden="true"></div>
+  <!-- Draggable floating SheikhGo AI panel. Grab the header to move anywhere; full-screen on phones. -->
   <aside
     id="sg-ai-dock"
-    class="stb-ai-dock"
+    class="stb-ai-panel"
     *ngIf="aiChatOpen"
+    cdkDrag
+    cdkDragBoundary="body"
+    cdkDragRootElement=".stb-ai-panel"
+    [cdkDragFreeDragPosition]="aiPanelPosition"
+    (cdkDragEnded)="onAiPanelDragEnded($event)"
     aria-label="SheikhGo AI"
     (click)="$event.stopPropagation()">
+    <div class="stb-ai-panel__drag-handle" cdkDragHandle aria-hidden="true">
+      <span class="stb-ai-panel__grip"></span>
+      <span class="stb-ai-panel__drag-hint">Drag to move</span>
+    </div>
     <app-ai-dock
       variant="dock"
       (closeDock)="closeAiChat()"

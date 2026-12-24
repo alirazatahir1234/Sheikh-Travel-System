@@ -586,6 +586,11 @@
 }
 
 @container stbtop (max-width: 1059px) {
+  .stb-user-chip {
+    padding: 3px 6px 3px 3px !important;
+    max-width: none;
+  }
+
   .stb-user-chip .user-meta {
     display: none;
   }
@@ -847,8 +852,16 @@
   display: flex;
   align-items: center;
   align-self: center;
-  height: 42px;
+  height: 40px;
   gap: 6px;
+}
+
+.stb-topbar-divider {
+  width: 1px;
+  height: 22px;
+  flex: 0 0 auto;
+  margin: 0 4px;
+  background: var(--stb-border, #e2e8f0);
 }
 
 .stb-icon-btn {
@@ -857,33 +870,63 @@
   width: 38px !important;
   height: 38px !important;
   padding: 0 !important;
+  border-radius: 50% !important;
   overflow: visible;
+  transition: color 0.15s ease, background 0.15s ease;
 
-  &:hover {
+  mat-icon {
+    font-size: 21px;
+    width: 21px;
+    height: 21px;
+    line-height: 21px;
+  }
+
+  &:hover,
+  &.is-open {
     color: var(--stb-text);
+    background: var(--stb-surface-alt, #f1f5f9);
   }
 }
 
 .stb-notif-bell {
-  margin-right: 6px;
+  margin-right: 2px;
 }
 
 .stb-user-chip {
   display: inline-flex !important;
   align-items: center;
   align-self: center;
-  gap: 8px;
-  padding: 3px 8px 3px 4px !important;
-  height: 42px;
-  min-height: 42px;
-  max-width: 185px;
+  padding: 3px 10px 3px 4px !important;
+  height: 40px;
+  min-height: 40px;
+  max-width: 232px;
   min-width: 0 !important;
   flex: 0 0 auto;
   border-radius: 999px !important;
+  border: 1px solid var(--stb-border, #e2e8f0) !important;
+  background: var(--stb-surface, #fff) !important;
   line-height: 1.15;
   box-sizing: border-box;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+
+  &:hover,
+  &[aria-expanded="true"] {
+    background: var(--stb-surface-alt, #f8fafc) !important;
+    border-color: #cbd5e1 !important;
+  }
+
+  &[aria-expanded="true"] .stb-user-chip__chevron {
+    transform: rotate(180deg);
+  }
 
   ::ng-deep .mdc-button__label {
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .stb-user-chip__inner {
     display: inline-flex;
     align-items: center;
     gap: 8px;
@@ -892,23 +935,28 @@
   }
 
   .avatar {
-    width: 36px;
-    height: 36px;
+    width: 32px;
+    height: 32px;
     flex: 0 0 auto;
     border-radius: 50%;
     background: linear-gradient(135deg, var(--stb-primary) 0%, #34B0A4 100%);
     color: #fff;
-    font-weight: 600;
-    font-size: 0.8rem;
-    display: flex;
+    font-weight: 700;
+    font-size: 0.78rem;
+    letter-spacing: 0.02em;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
+    box-shadow: 0 1px 2px rgba(15, 118, 110, 0.22);
   }
 
   .user-meta {
+    display: flex;
+    flex-direction: column;
     text-align: left;
     min-width: 0;
     flex: 1 1 auto;
+    gap: 1px;
 
     .name,
     .role {
@@ -920,26 +968,30 @@
     }
 
     .name {
-      font-size: 0.8rem;
+      font-size: 0.8125rem;
       font-weight: 600;
       color: var(--stb-text);
+      line-height: 1.2;
     }
 
     .role {
-      font-size: 0.7rem;
+      font-size: 0.65rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
       color: var(--stb-text-muted);
-      margin-top: 1px;
+      line-height: 1.15;
     }
   }
 
-  > mat-icon:last-of-type {
+  .stb-user-chip__chevron {
     flex: 0 0 auto;
-    width: 20px;
-    height: 20px;
-    font-size: 20px;
-    line-height: 20px;
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+    line-height: 18px;
     color: var(--stb-text-muted);
-    margin-right: 2px;
+    margin: 0;
+    transition: transform 0.18s ease;
   }
 }
 
@@ -1083,16 +1135,16 @@
   .stb-search input {
     font-size: 0.875rem;
   }
-  .stb-topbar-actions .stb-topbar-help {
+  .stb-topbar-actions .stb-topbar-help,
+  .stb-topbar-divider {
     display: none;
   }
-  .stb-user-chip > mat-icon:last-of-type {
+  .stb-user-chip .stb-user-chip__chevron {
     display: none;
   }
   .stb-user-chip {
-    min-height: 44px;
-    padding-left: 4px;
-    padding-right: 4px;
+    min-height: 40px;
+    padding: 3px !important;
   }
   .stb-content {
     padding: 8px 10px 18px;
@@ -1140,27 +1192,6 @@
   width: 56px;
   padding: 0 8px;
   justify-content: center;
-}
-
-.stb-ai-fab__toggle {
-  width: 32px;
-  height: 32px;
-  border: 1px solid rgba(255, 255, 255, 0.72);
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  background: #5b3db5;
-  color: #fff;
-  cursor: pointer;
-  box-shadow: 0 4px 12px rgba(15, 27, 25, 0.2);
-
-  mat-icon { width: 18px; height: 18px; font-size: 18px; }
-  &:focus-visible { outline: 3px solid #5b3db5; outline-offset: 3px; }
-}
-
-.stb-ai-fab__label {
-  white-space: nowrap;
 }
 
 @media (max-width: 600px) {
@@ -1314,19 +1345,19 @@
   position: relative;
 
   ::ng-deep .mat-badge-content {
-    top: -4px !important;
-    right: -5px !important;
+    top: 2px !important;
+    right: -2px !important;
     box-sizing: border-box;
-    min-width: 19px;
+    min-width: 18px;
     width: auto;
-    height: 19px;
-    line-height: 16px;
-    padding: 0 5px;
+    height: 18px;
+    line-height: 15px;
+    padding: 0 4.5px;
     border-radius: 999px;
     border: 1.5px solid #fff;
     background: #e5484d;
     color: #fff;
-    font-size: 10.5px;
+    font-size: 10px;
     font-weight: 700;
     letter-spacing: 0;
     white-space: nowrap;
@@ -1334,11 +1365,11 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 1px 3px rgba(190, 18, 60, 0.35);
+    box-shadow: 0 1px 3px rgba(190, 18, 60, 0.32);
   }
 
   &.has-unread ::ng-deep .mat-badge-content {
-    animation: nc-badge-pulse 1.8s ease-in-out infinite;
+    animation: nc-badge-pulse 2.2s ease-in-out infinite;
   }
 }
 
@@ -1348,96 +1379,93 @@
     transform: scale(1);
   }
   50% {
-    transform: scale(1.12);
+    transform: scale(1.06);
   }
 }
 
-// ── Docked SheikhGo AI (design canvas screen 1) ─────────────────────────────
-$sg-ai-dock-width: 440px;
+// ── Draggable floating SheikhGo AI panel ─────────────────────────────────────
+$sg-ai-panel-width: 380px;
+$sg-ai-panel-height: 560px;
 
-.stb-ai-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 36px;
-  padding: 0 12px;
-  border-radius: 999px;
-  border: 1px solid #d9cff5;
-  background: #faf8ff;
-  color: #5b3db5;
-  font: 600 13px Inter, system-ui, sans-serif;
-  cursor: pointer;
-  white-space: nowrap;
-
-  &:hover { background: #f2eefc; }
-  &:focus-visible { outline: 2px solid #5b3db5; outline-offset: 2px; }
-  &.is-open { background: #5b3db5; border-color: #5b3db5; color: #fff; }
-  &.is-open .stb-ai-chip__kbd { color: #fff; border-color: rgba(255, 255, 255, 0.5); }
-}
-
-.stb-ai-chip__kbd {
-  font: 600 11px Inter, system-ui, sans-serif;
-  color: #56655f;
-  border: 1px solid #d9cff5;
-  border-radius: 5px;
-  padding: 1px 5px;
-}
-
-.stb-ai-dock {
+.stb-ai-panel {
   position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: $sg-ai-dock-width;
-  max-width: 100vw;
+  right: 22px;
+  bottom: 96px;                 // sits above the FAB when first opened
+  width: $sg-ai-panel-width;
+  max-width: calc(100vw - 32px);
+  height: $sg-ai-panel-height;
+  max-height: calc(100vh - 120px);
   z-index: 180;
   background: #fff;
-  border-left: 1px solid #e2e7e5;
-  box-shadow: -8px 0 24px rgba(15, 46, 42, 0.08);
+  border: 1px solid #e2e7e5;
+  border-radius: 14px;
+  box-shadow: 0 18px 44px rgba(15, 46, 42, 0.18);
   display: flex;
   flex-direction: column;
-  animation: stb-ai-dock-in 0.2s ease-out;
+  overflow: hidden;
+  animation: stb-ai-panel-in 0.18s ease-out;
 
   app-ai-dock { flex: 1; min-height: 0; }
 }
 
-// Wide screens: the page shrinks to make room, so the dock never covers what it talks about.
-.stb-main.stb-main--ai-docked {
-  @media (min-width: 1200px) {
-    margin-right: $sg-ai-dock-width;
-    transition: margin-right 0.2s ease-out;
-  }
+.stb-ai-panel__drag-handle {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 22px;
+  background: #f5f7f7;
+  border-bottom: 1px solid #eef1ef;
+  cursor: grab;
+  user-select: none;
+  color: #778880;
+  font: 500 11px Inter, system-ui, sans-serif;
+
+  &:active { cursor: grabbing; }
 }
 
-.stb-ai-dock-backdrop {
-  display: none;
-  @media (max-width: 1199.98px) {
-    display: block;
-    position: fixed;
-    inset: 0;
-    z-index: 170;
-    background: rgba(15, 23, 42, 0.4);
-  }
+.stb-ai-panel__grip {
+  display: inline-block;
+  width: 36px;
+  height: 4px;
+  border-radius: 2px;
+  background: #cbd5d1;
 }
 
-@media (max-width: 599.98px) {
-  .stb-ai-dock {
-    width: 100vw;
-    border-left: 0;
-    padding-bottom: env(safe-area-inset-bottom);
-  }
-  .stb-ai-chip__label,
-  .stb-ai-chip__kbd { display: none; }
+.stb-ai-panel__drag-hint {
+  letter-spacing: 0.02em;
 }
 
-@keyframes stb-ai-dock-in {
-  from { opacity: 0; transform: translateX(24px); }
+@keyframes stb-ai-panel-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
   to { opacity: 1; transform: none; }
 }
 
+// Phone: pin the panel full-screen and disable drag so a thumb can't tear it off the edge.
+@media (max-width: 599.98px) {
+  .stb-ai-panel {
+    right: 0;
+    bottom: 0;
+    width: 100vw;
+    max-width: 100vw;
+    height: 100vh;
+    max-height: 100vh;
+    border-radius: 0;
+    border-left: 0;
+    border-right: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    // CDK writes transforms during drag; force the panel to stay anchored on small screens.
+    transform: none !important;
+  }
+
+  .stb-ai-panel__drag-handle {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .stb-ai-dock { animation: none; }
-  .stb-main.stb-main--ai-docked { transition: none; }
+  .stb-ai-panel { animation: none; }
 }
 
 /* Company switch: thin progress bar while the re-created page loads the new company's data. */

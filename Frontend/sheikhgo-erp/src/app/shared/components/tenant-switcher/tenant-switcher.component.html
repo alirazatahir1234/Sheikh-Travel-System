@@ -1,19 +1,39 @@
 <div class="tenant-switcher" *ngIf="visible" [matTooltip]="label" matTooltipShowDelay="400">
-  <mat-form-field appearance="outline" class="tenant-switcher__field" subscriptSizing="dynamic">
-    <mat-label>{{ loadError ? "Couldn't load companies" : 'Company' }}</mat-label>
-    <mat-select
-      [value]="selectedValue"
+  <div
+    class="tenant-switcher__control"
+    [class.tenant-switcher__control--active]="selectedValue !== null"
+    [class.tenant-switcher__control--error]="loadError"
+    [class.tenant-switcher__control--disabled]="loading">
+    <mat-icon class="tenant-switcher__icon" aria-hidden="true">business</mat-icon>
+    <input
+      type="text"
+      class="tenant-switcher__input"
+      [formControl]="searchCtl"
+      [matAutocomplete]="auto"
       [disabled]="loading"
-      (selectionChange)="onSelectionChange($event.value)"
+      [placeholder]="loadError ? 'Couldn\'t load companies' : 'Company'"
+      (focus)="onFocus()"
+      (blur)="onBlur()"
+      autocomplete="off"
+      aria-label="Switch company" />
+    <mat-spinner *ngIf="loading" diameter="16" class="tenant-switcher__spinner"></mat-spinner>
+    <mat-autocomplete
+      #auto="matAutocomplete"
+      [displayWith]="displayFn"
+      panelWidth="340px"
       panelClass="tenant-switcher-panel"
-      aria-label="Switch company">
-      <mat-option [value]="null">Pick a company</mat-option>
-      <mat-option [value]="allValue">All companies (read-only)</mat-option>
-      <mat-option *ngFor="let t of tenants" [value]="t.id">
-        {{ optionLabel(t) }}
+      (optionSelected)="onOptionSelected($event.option.value)">
+      <mat-option *ngFor="let opt of filteredOptions$ | async" [value]="opt"
+                  [class.tenant-switcher__option--all]="opt.isAll"
+                  [class.tenant-switcher__option--clear]="opt.isClear">
+        <div class="tenant-switcher__option">
+          <span class="tenant-switcher__option-label">{{ opt.label }}</span>
+          <span class="tenant-switcher__option-sub" *ngIf="opt.sub">{{ opt.sub }}</span>
+          <span class="tenant-switcher__option-status" *ngIf="statusChip(opt) as chip">{{ chip }}</span>
+        </div>
       </mat-option>
-    </mat-select>
-  </mat-form-field>
+    </mat-autocomplete>
+  </div>
   <button
     type="button"
     mat-icon-button
