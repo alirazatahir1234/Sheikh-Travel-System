@@ -6,7 +6,8 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 /// Everything that decides how a pin is drawn. Pins with an equal look share
 /// one picture, so state, selection, dark mode, screen and text size are all
-/// part of it (the first three through [ink] and [fill]).
+/// part of it (the first three through [ink] and [fill]). Without a [plate]
+/// the pin is a small round one.
 typedef PinLook = ({
   String plate,
   IconData icon,
@@ -82,6 +83,7 @@ class PlatePinIcons {
       maxLines: 2,
       ellipsis: '…',
     )..layout(maxWidth: _maxText);
+    final small = look.plate.isEmpty;
     final icon = TextPainter(
       text: TextSpan(
         text: String.fromCharCode(look.icon.codePoint),
@@ -98,10 +100,12 @@ class PlatePinIcons {
 
     // 44 dp high, so with its edge the pin is easy to touch.
     final pill = const Offset(_edge, _edge) &
-        Size(
-          _side + icon.width + _gap + text.width + _side,
-          math.max(44, text.height + 10),
-        );
+        (small
+            ? Size.square(icon.height + 11)
+            : Size(
+                _side + icon.width + _gap + text.width + _side,
+                math.max(44, text.height + 10),
+              ));
     final shape = RRect.fromRectAndRadius(pill, const Radius.circular(22));
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder)
@@ -123,14 +127,14 @@ class PlatePinIcons {
       );
     }
     final middle = pill.center.dy;
-    icon.paint(canvas, Offset(pill.left + _side, middle - icon.height / 2));
-    text.paint(
-      canvas,
-      Offset(
-        pill.left + _side + icon.width + _gap,
-        middle - text.height / 2,
-      ),
-    );
+    final left = small ? pill.center.dx - icon.width / 2 : pill.left + _side;
+    icon.paint(canvas, Offset(left, middle - icon.height / 2));
+    if (!small) {
+      text.paint(
+        canvas,
+        Offset(left + icon.width + _gap, middle - text.height / 2),
+      );
+    }
     text.dispose();
     icon.dispose();
 

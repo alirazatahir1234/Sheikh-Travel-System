@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sheikh_go_driver/core/constants/app_theme.dart';
 import 'package:sheikh_go_driver/core/l10n/l10n.dart';
+import 'package:sheikh_go_driver/core/offline/connectivity_provider.dart';
 import 'package:sheikh_go_driver/core/router/owner_entry.dart';
 import 'package:sheikh_go_driver/features/ai/presentation/widgets/ai_assistant_fab.dart';
 import 'package:sheikh_go_driver/features/alerts/domain/owner_inbox.dart';
@@ -22,6 +23,7 @@ Future<GoRouter> _pump(
   WidgetTester tester, {
   FleetSession? session,
   int cards = 0,
+  bool online = true,
   PhoneCase phone = const PhoneCase('360', Size(360, 640), 1, Locale('en')),
 }) async {
   tester.view.devicePixelRatio = 1;
@@ -43,7 +45,7 @@ Future<GoRouter> _pump(
             GoRoute(
               path: path,
               builder: (_, __) => OwnerEntry(
-                owner: Text('new $path'),
+                owner: SafeArea(child: Text('new $path')),
                 others: Text('old $path'),
               ),
             ),
@@ -60,6 +62,7 @@ Future<GoRouter> _pump(
     ProviderScope(
       overrides: [
         fleetSessionProvider.overrideWithValue(session ?? ownerSession()),
+        isOnlineProvider.overrideWithValue(online),
         ownerInboxProvider.overrideWith(
           () => FakeInbox(
             OwnerInboxState(
@@ -119,6 +122,21 @@ void main() {
     expect(find.text('Home'), findsWidgets);
     expect(find.text('Menu'), findsWidgets);
     expect(find.text('Map'), findsNothing);
+  });
+
+  testWidgets('the offline strip is below the clock, the page right below it',
+      (tester) async {
+    await _pump(tester, online: false);
+    final strip = tester.getRect(find.textContaining('offline'));
+    expect(strip.top, greaterThanOrEqualTo(24));
+    final page = tester.getTopLeft(find.text('new /dashboard')).dy;
+    expect(page - strip.bottom, inInclusiveRange(0, 16));
+  });
+
+  testWidgets('without the strip the page itself keeps clear of the clock',
+      (tester) async {
+    await _pump(tester);
+    expect(tester.getTopLeft(find.text('new /dashboard')).dy, 24);
   });
 
   testWidgets('no AI bubble over the owner screens', (tester) async {

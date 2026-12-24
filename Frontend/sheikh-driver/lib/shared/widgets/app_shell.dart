@@ -54,12 +54,7 @@ class AppShell extends ConsumerWidget {
     final shell = Scaffold(
       body: Stack(
         children: [
-          Column(
-            children: [
-              const OfflineStatusBanner(),
-              Expanded(child: child),
-            ],
-          ),
+          OfflineStatusFrame(child: child),
           // Draggable: the user parks it left / right, at any height, so it
           // never has to sit on top of the content they are using.
           if (showAiFab)

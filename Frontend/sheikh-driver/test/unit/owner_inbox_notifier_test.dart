@@ -7,6 +7,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:sheikh_go_driver/core/api/dio_client.dart';
+import 'package:sheikh_go_driver/core/offline/connectivity_provider.dart';
 import 'package:sheikh_go_driver/core/providers/app_lifecycle_provider.dart';
 import 'package:sheikh_go_driver/features/alerts/data/gps_alerts_api.dart';
 import 'package:sheikh_go_driver/features/alerts/domain/owner_inbox.dart';
@@ -135,6 +136,8 @@ class _Admin extends AdminCrossTenantApi {
   }
 }
 
+final _online = StateProvider<bool>((ref) => true);
+
 void _phone(AppLifecycleState state) =>
     TestWidgetsFlutterBinding.ensureInitialized()
         .handleAppLifecycleStateChanged(state);
@@ -165,6 +168,7 @@ void main() {
         complianceApiProvider.overrideWithValue(_Papers()),
         fleetApiProvider.overrideWithValue(fleet),
         adminCrossTenantApiProvider.overrideWithValue(admin),
+        isOnlineProvider.overrideWith((ref) => ref.watch(_online)),
       ],
     );
     addTearDown(box.dispose);
@@ -230,6 +234,20 @@ void main() {
     await actions().refresh();
     expect(state().count, 1);
     expect(state().failed, {InboxSource.sos, InboxSource.alerts});
+  });
+
+  test('checks everything as soon as the internet is back', () async {
+    alerts.fail = service.fail = true;
+    await start(ownerSession());
+    expect(state().failed, isNotEmpty);
+    box.read(_online.notifier).state = false;
+    await _settle();
+    alerts.fail = service.fail = false;
+    alerts.rows = [alertRow(1, 'harsh_braking')];
+    box.read(_online.notifier).state = true;
+    await _settle();
+    expect(state().failed, isEmpty);
+    expect(state().count, 1);
   });
 
   test('a company without Guardian AI is not a failed check', () async {

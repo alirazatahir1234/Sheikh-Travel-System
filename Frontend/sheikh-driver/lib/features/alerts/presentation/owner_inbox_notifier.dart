@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/errors/app_exception.dart';
 import '../../../core/errors/error_handler.dart';
+import '../../../core/offline/connectivity_provider.dart';
 import '../../../core/providers/app_lifecycle_provider.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../auth/data/session_scope.dart';
@@ -186,6 +187,13 @@ class OwnerInboxNotifier extends AutoDisposeNotifier<OwnerInboxState> {
         state = _snapshot();
       }
       unawaited(_load(medium: true));
+    });
+    ref.listen<bool>(isOnlineProvider, (prev, next) {
+      if (!next || prev != false) return;
+      unawaited(refresh());
+      if (_can(FleetPermissions.gpsView)) {
+        unawaited(ref.read(fleetHubProvider.notifier).refreshQuiet());
+      }
     });
     // Leaving the app ends the Undo time: save now, or the tap is lost. Only
     // when the app is really gone: a look at the phone's notifications leaves
@@ -372,8 +380,11 @@ class OwnerInboxNotifier extends AutoDisposeNotifier<OwnerInboxState> {
     final key = _key!;
     final alertsApi = ref.read(gpsAlertsApiProvider);
     final now = DateTime.now();
-    final slowDue =
-        slow || _slowAt == null || now.difference(_slowAt!) >= _slowEvery;
+    // What has failed is not left alone until its next turn.
+    final slowDue = slow ||
+        (medium && _failed.isNotEmpty) ||
+        _slowAt == null ||
+        now.difference(_slowAt!) >= _slowEvery;
     if (slowDue) _slowAt = now;
 
     /// Runs one call; writes its result only if the account and company are

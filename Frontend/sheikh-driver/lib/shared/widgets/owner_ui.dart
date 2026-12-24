@@ -895,7 +895,7 @@ class OwnerNotice extends StatelessWidget {
                           minHeight: 48,
                           minWidth: 48,
                         ),
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        padding: const EdgeInsetsDirectional.only(end: 8),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           mainAxisAlignment: MainAxisAlignment.center,

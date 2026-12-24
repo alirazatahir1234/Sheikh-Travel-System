@@ -10,6 +10,33 @@ import '../../gps/presentation/gps_backlog_provider.dart';
 import '../../gps/services/background_gps_tracker.dart';
 import '../../../core/l10n/l10n.dart';
 
+/// The strip above [child]. While it is there it takes the room behind the
+/// phone's clock; without it [child] does.
+class OfflineStatusFrame extends ConsumerWidget {
+  const OfflineStatusFrame({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final shown = !ref.watch(isOnlineProvider) ||
+        ref.watch(offlinePendingCountProvider.select((n) => n > 0)) ||
+        ref.watch(gpsBacklogCountProvider.select((n) => n > 0));
+    return Column(
+      children: [
+        const OfflineStatusBanner(),
+        Expanded(
+          child: MediaQuery.removePadding(
+            context: context,
+            removeTop: shown,
+            child: child,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// Compact status strip: offline warning and/or pending sync count.
 class OfflineStatusBanner extends ConsumerWidget {
   const OfflineStatusBanner({super.key});
@@ -43,7 +70,8 @@ class OfflineStatusBanner extends ConsumerWidget {
       child: InkWell(
         onTap: () => context.push('/offline-queue'),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8) +
+              EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
           child: Row(
             children: [
               Icon(

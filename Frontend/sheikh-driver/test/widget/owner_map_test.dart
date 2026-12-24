@@ -65,7 +65,7 @@ class _PhoneMap {
           .decodeMessage(ByteData.sublistView(params)) as Map<Object?, Object?>;
       _messages.setMockMethodCallHandler(_channel, (call) async {
         sent.add(call);
-        return null;
+        return call.method == 'map#getZoomLevel' ? _zoom : null;
       });
       return _id;
     });
@@ -78,6 +78,7 @@ class _PhoneMap {
   Map<Object?, Object?> start = const {};
   int maps = 0;
   int _id = 0;
+  double _zoom = 11;
 
   TestDefaultBinaryMessenger get _messages =>
       tester.binding.defaultBinaryMessenger;
@@ -86,12 +87,19 @@ class _PhoneMap {
 
   int count(String method) => sent.where((c) => c.method == method).length;
 
-  Future<void> tapPin(int vehicleId) async {
+  Future<void> tapPin(int vehicleId) =>
+      _tell(MethodCall('marker#onTap', {'markerId': 'v$vehicleId'}));
+
+  /// The user has zoomed and lets go.
+  Future<void> zoomTo(double zoom) {
+    _zoom = zoom;
+    return _tell(const MethodCall('camera#onIdle', <String, Object?>{}));
+  }
+
+  Future<void> _tell(MethodCall call) async {
     await _messages.handlePlatformMessage(
       _channel.name,
-      _channel.codec.encodeMethodCall(
-        MethodCall('marker#onTap', {'markerId': 'v$vehicleId'}),
-      ),
+      _channel.codec.encodeMethodCall(call),
       (_) {},
     );
     await tester.pump();
@@ -334,12 +342,41 @@ void main() {
     expect(map.maps, 1);
   });
 
+  testWidgets('far away small pins, close by plates', (tester) async {
+    final map = _PhoneMap(tester);
+    await pump(
+      tester,
+      hub: _Hub([
+        for (var i = 1; i <= 30; i++) car(i),
+        car(31, alarm: 'sos'),
+      ]),
+    );
+    await _drawPins(tester, 31);
+    Map<String, BitmapDescriptor> icons() =>
+        {for (final m in _pins(tester)) m.markerId.value: m.icon};
+    // The SOS is chosen first; all parked ones share one small picture.
+    final far = icons();
+    expect({for (var i = 1; i <= 30; i++) far['v$i']}, hasLength(1));
+    expect(far['v31'], isNot(same(far['v1'])));
+
+    await map.zoomTo(17);
+    await _drawUntil(tester, () => icons().values.toSet().length == 31);
+    await map.zoomTo(7);
+    await _drawUntil(tester, () => identical(icons()['v1'], far['v1']));
+  });
+
   testWidgets('more vehicles than kept pictures: all shown, then it rests',
       (tester) async {
-    _PhoneMap(tester);
+    final map = _PhoneMap(tester);
     final many = PlatePinIcons.shared.limit + 20;
     await pump(tester, hub: _Hub([for (var i = 1; i <= many; i++) car(i)]));
     await _drawPins(tester, many);
+    final small = _pins(tester).last.icon;
+    await map.zoomTo(17); // a plate for each
+    await _drawUntil(
+      tester,
+      () => !_pins(tester).any((m) => identical(m.icon, small)),
+    );
     final set = _pins(tester);
     for (var i = 0; i < 20; i++) {
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));
@@ -457,6 +494,18 @@ void main() {
   });
 
   group('cameraForAll', () {
+    test('a plate only where it hides nothing', () {
+      FleetVehicleLocation at(int id, double lng) =>
+          car(id).copyWith(latitude: 31.5, longitude: lng);
+      // At zoom 11 one degree is about 1456 dp.
+      final near = [at(1, 74.30), at(2, 74.32), at(3, 74.60)];
+      expect(pinsWithPlate(near, 11), {3});
+      expect(pinsWithPlate(near, 11, always: {2}), {2, 3});
+      expect(pinsWithPlate(near, 15), {1, 2, 3});
+      // Two in one place never hide each other.
+      expect(pinsWithPlate([at(1, 74.3), at(2, 74.3)], 20), isEmpty);
+    });
+
     test('one place is not closer than street level', () {
       final c = cameraForAll(const [LatLng(31.5, 74.3)], const Size(200, 300));
       expect(c.zoom, 14);
@@ -511,6 +560,12 @@ void main() {
       expect(icons.length, 3);
       expect(icons.ready(look('A')), isNotNull);
       expect(icons.ready(look('B')), isNull);
+    });
+
+    test('without a plate: small and round', () async {
+      final size = await sizeOf(await PlatePinIcons().draw(look('')));
+      expect(size.width, size.height);
+      expect(size.width, inInclusiveRange(34, 44));
     });
 
     test('easy to touch, and never huge', () async {

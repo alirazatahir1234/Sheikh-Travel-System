@@ -24,12 +24,6 @@ import 'vehicle_words.dart';
 /// Camera that shows all [points] in a free area of [size] dp. Worked out here
 /// and not with `newLatLngBounds`, which throws when the area is small.
 CameraPosition cameraForAll(List<LatLng> points, Size size) {
-  // Place on the world map, 0 to 1; the world is 256 dp wide at zoom 0.
-  double down(double lat) {
-    final s = math.sin(lat * math.pi / 180).clamp(-0.9999, 0.9999);
-    return 0.5 - math.log((1 + s) / (1 - s)) / (4 * math.pi);
-  }
-
   final lats = points.map((p) => p.latitude);
   final lngs = points.map((p) => p.longitude);
   final south = lats.reduce(math.min), north = lats.reduce(math.max);
@@ -58,6 +52,66 @@ class OwnerMapScreen extends ConsumerStatefulWidget {
   ConsumerState<OwnerMapScreen> createState() => _OwnerMapScreenState();
 }
 
+/// Place from north to south on the world map, 0 to 1; the world is 256 dp
+/// wide at zoom 0.
+double down(double lat) {
+  final s = math.sin(lat * math.pi / 180).clamp(-0.9999, 0.9999);
+  return 0.5 - math.log((1 + s) / (1 - s)) / (4 * math.pi);
+}
+
+/// The vehicles with room for a plate at [zoom]: no other vehicle stands
+/// under it and no other plate is in the way. In a crowd plates only hide
+/// each other. Those in [always] have one in any case, and go first.
+Set<int> pinsWithPlate(
+  Iterable<FleetVehicleLocation> vehicles,
+  double zoom, {
+  double textScale = 1,
+  Set<int> always = const {},
+}) {
+  const tallest = 56.0, widest = 190.0, dot = 30.0;
+  final world = 256 * math.pow(2, zoom);
+  final pins = [
+    for (final v in vehicles)
+      (
+        id: v.vehicleId,
+        x: (v.longitude! + 180) / 360 * world,
+        y: down(v.latitude!) * world,
+        // About what a pin is wide: icon, sides and letters.
+        half:
+            (46 + math.min(120, vehiclePlate(v).length * 8.5 * textScale)) / 2,
+      ),
+  ];
+  // Only pins in the same or a neighbour field can touch each other.
+  final fields = <(int, int), List<int>>{};
+  (int, int) field(int i) => (pins[i].x ~/ widest, pins[i].y ~/ tallest);
+  for (var i = 0; i < pins.length; i++) {
+    (fields[field(i)] ??= []).add(i);
+  }
+  final named = <int>{
+    for (final p in pins)
+      if (always.contains(p.id)) p.id
+  };
+  for (var i = 0; i < pins.length; i++) {
+    final a = pins[i];
+    if (named.contains(a.id)) continue;
+    final (fx, fy) = field(i);
+    var free = true;
+    for (var x = fx - 1; free && x <= fx + 1; x++) {
+      for (var y = fy - 1; free && y <= fy + 1; y++) {
+        free = !(fields[(x, y)] ?? const []).any((j) {
+          if (j == i) return false;
+          final b = pins[j];
+          final other = named.contains(b.id) ? b.half : dot / 2;
+          return (a.x - b.x).abs() < a.half + other &&
+              (a.y - b.y).abs() < (named.contains(b.id) ? 48 : 40);
+        });
+      }
+    }
+    if (free) named.add(a.id);
+  }
+  return named;
+}
+
 /// One pin. [vehicle] is null while its new picture is being drawn, so that
 /// the next round looks at it again.
 typedef _Pin = ({FleetVehicleLocation? vehicle, PinLook look, Marker marker});
@@ -68,6 +122,9 @@ class _OwnerMapScreenState extends ConsumerState<OwnerMapScreen> {
 
   late int? _id = widget.vehicleId;
   GoogleMapController? _map;
+
+  /// How close the map is; decides which pins have room for a plate.
+  double? _zoom;
 
   final _icons = PlatePinIcons.shared;
   final _pins = <int, _Pin>{};
@@ -150,13 +207,17 @@ class _OwnerMapScreenState extends ConsumerState<OwnerMapScreen> {
         ?.vehicleId;
   }
 
-  PinLook _look(FleetVehicleLocation v, VehicleWords words) {
+  double get _pinTextScale =>
+      MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3).scale(13) /
+      13;
+
+  PinLook _look(FleetVehicleLocation v, VehicleWords words, bool plate) {
     final tone = ownerToneColors(context, words.tone);
     final dark = Theme.of(context).brightness == Brightness.dark;
     final on = v.vehicleId == _id;
     final hot = words.tone == OwnerTone.hot;
     return (
-      plate: vehiclePlate(v),
+      plate: plate ? vehiclePlate(v) : '',
       icon: words.icon,
       ink: on && !hot
           ? (dark ? const Color(0xFF062A2E) : Colors.white)
@@ -168,10 +229,7 @@ class _OwnerMapScreenState extends ConsumerState<OwnerMapScreen> {
               : context.sg.card,
       selected: on,
       pixelRatio: MediaQuery.devicePixelRatioOf(context),
-      textScale: MediaQuery.textScalerOf(context)
-              .clamp(maxScaleFactor: 1.3)
-              .scale(13) /
-          13,
+      textScale: _pinTextScale,
     );
   }
 
@@ -187,18 +245,33 @@ class _OwnerMapScreenState extends ConsumerState<OwnerMapScreen> {
     _pins.removeWhere((id, _) => !onMap.containsKey(id));
     var changed = _pins.length != before;
     final wanted = <PinLook>[];
+    final zoom = _zoom;
+    final named = zoom == null
+        ? const <int>{}
+        : pinsWithPlate(
+            onMap.values,
+            zoom,
+            textScale: _pinTextScale,
+            always: {
+              for (final v in onMap.values)
+                if (v.vehicleId == _id || v.status == FleetTrackStatus.sos)
+                  v.vehicleId,
+            },
+          );
 
     for (final MapEntry(key: id, value: v) in onMap.entries) {
       final old = _pins[id];
       final on = id == _id;
+      final plate = on || named.contains(id);
       if (!all &&
           old != null &&
           identical(old.vehicle, v) &&
-          old.look.selected == on) {
+          old.look.selected == on &&
+          old.look.plate.isNotEmpty == plate) {
         continue;
       }
       final words = VehicleWords.of(context.l10n, v);
-      final look = _look(v, words);
+      final look = _look(v, words, plate);
       final icon = old != null && old.look == look
           ? old.marker.icon
           : _icons.ready(look);
@@ -227,6 +300,18 @@ class _OwnerMapScreenState extends ConsumerState<OwnerMapScreen> {
     }
     if (changed) _shown.value = {for (final p in _pins.values) p.marker};
     if (wanted.isNotEmpty) unawaited(_draw(wanted));
+  }
+
+  /// Zoomed in or out: more or fewer plates have room now.
+  Future<void> _onIdle() async {
+    try {
+      final zoom = await _map?.getZoomLevel();
+      if (!mounted || zoom == null || zoom == _zoom) return;
+      _zoom = zoom;
+      _syncPins();
+    } catch (_) {
+      // The map was closed in the meantime.
+    }
   }
 
   /// Draws a few pins at a time, so that a big fleet fills the map step by
@@ -280,7 +365,14 @@ class _OwnerMapScreenState extends ConsumerState<OwnerMapScreen> {
               box.maxHeight - _topHeight - bottom - 60,
             );
             final start = _start(free);
+            if (_zoom == null) {
+              _zoom = start.zoom;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) _syncPins();
+              });
+            }
             return GoogleMap(
+              onCameraIdle: _onIdle,
               initialCameraPosition: start,
               markers: _shown.value,
               padding: EdgeInsets.only(top: _topHeight, bottom: bottom),
