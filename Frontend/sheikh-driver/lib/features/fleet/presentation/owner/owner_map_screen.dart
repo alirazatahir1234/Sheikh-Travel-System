@@ -541,8 +541,8 @@ class _VehicleOnMap extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           VehicleLines(
-            // Room for the map; the full address is on the vehicle's page.
-            placeLines: 4,
+            // On a small phone the map needs the room, and shows the place.
+            withPlace: !ownerTight(context) || !v.hasMapCoords,
             vehicle: v,
             words: VehicleWords.of(l10n, v),
             withCompany: watchAllCompanies(ref),

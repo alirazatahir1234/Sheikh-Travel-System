@@ -60,15 +60,14 @@ class VehicleLines extends StatelessWidget {
     required this.vehicle,
     required this.words,
     required this.withCompany,
-    this.placeLines,
+    this.withPlace = true,
   });
 
   final FleetVehicleLocation vehicle;
   final VehicleWords words;
   final bool withCompany;
 
-  /// Most lines for the address; null shows all of it.
-  final int? placeLines;
+  final bool withPlace;
 
   @override
   Widget build(BuildContext context) {
@@ -96,11 +95,9 @@ class VehicleLines extends StatelessWidget {
           vehicleWho(context.l10n, vehicle, withCompany: withCompany),
           style: OwnerText.sub(context),
         ),
-        if (words.place.isNotEmpty)
+        if (withPlace && words.place.isNotEmpty)
           Text(
             words.place,
-            maxLines: placeLines,
-            overflow: placeLines == null ? null : TextOverflow.ellipsis,
             style: OwnerText.sub(context),
           ),
       ],

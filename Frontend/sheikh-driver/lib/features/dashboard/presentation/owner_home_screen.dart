@@ -23,6 +23,7 @@ import '../../fleet/presentation/fleet_hub_notifier.dart';
 import '../../fleet/presentation/fleet_hub_screen.dart'
     show showCompanyFilterSheet;
 import '../../fleet/presentation/owner/owner_fleet.dart';
+import '../../fleet/presentation/owner/owner_map_screen.dart' show cameraForAll;
 import '../../fleet/presentation/platform_company_filter.dart';
 
 /// First tab of owners: what needs them, then where the vehicles are.
@@ -412,15 +413,13 @@ class _OwnerHomeMapState extends State<OwnerHomeMap> {
   /// would only cost battery.
   static const _every = Duration(seconds: 20);
 
-  /// So a single vehicle is not zoomed in to the doorstep.
-  static const _margin = 0.005;
-
   static const _moving = Color(0xFF0E4B52);
   static const _parked = Color(0xFF5C7779);
   static const _trouble = Color(0xFFC62828);
   static final Map<(Color, double), BitmapDescriptor> _dots = {};
 
   GoogleMapController? _map;
+  Size _size = const Size(300, 150);
   Timer? _next;
   late List<FleetVehicleLocation> _shown = _onMap();
   Map<Color, BitmapDescriptor> _icons = const {};
@@ -499,17 +498,25 @@ class _OwnerHomeMapState extends State<OwnerHomeMap> {
     );
   }
 
+  static bool get _lite => defaultTargetPlatform == TargetPlatform.android;
+
+  /// All vehicles, with room for half a dot at each side. The light map knows
+  /// whole zoom steps only and would round up, over the edge.
+  CameraPosition _camera() {
+    final all = cameraForAll(
+      [for (final v in _shown) LatLng(v.latitude!, v.longitude!)],
+      Size(_size.width - 40, _size.height - 40),
+    );
+    return _lite
+        ? CameraPosition(target: all.target, zoom: all.zoom.floorToDouble())
+        : all;
+  }
+
   Future<void> _fit() async {
     final map = _map;
     if (map == null || _shown.isEmpty) return;
-    final lat = [for (final v in _shown) v.latitude!]..sort();
-    final lng = [for (final v in _shown) v.longitude!]..sort();
-    final all = LatLngBounds(
-      southwest: LatLng(lat.first - _margin, lng.first - _margin),
-      northeast: LatLng(lat.last + _margin, lng.last + _margin),
-    );
     try {
-      await map.moveCamera(CameraUpdate.newLatLngBounds(all, 24));
+      await map.moveCamera(CameraUpdate.newCameraPosition(_camera()));
     } catch (_) {
       // The map was closed or not laid out yet; the picture stays as it is.
     }
@@ -526,34 +533,31 @@ class _OwnerHomeMapState extends State<OwnerHomeMap> {
         children: [
           ExcludeSemantics(
             child: IgnorePointer(
-              child: GoogleMap(
-                initialCameraPosition: CameraPosition(
-                  target:
-                      LatLng(_shown.first.latitude!, _shown.first.longitude!),
-                  zoom: 11,
-                ),
-                liteModeEnabled:
-                    defaultTargetPlatform == TargetPlatform.android,
-                myLocationButtonEnabled: false,
-                zoomControlsEnabled: false,
-                mapToolbarEnabled: false,
-                scrollGesturesEnabled: false,
-                zoomGesturesEnabled: false,
-                tiltGesturesEnabled: false,
-                rotateGesturesEnabled: false,
-                markers: {
-                  for (final v in _shown)
-                    if (_icons[_colorOf(v)] case final icon?)
-                      Marker(
-                        markerId: MarkerId('${v.vehicleId}'),
-                        position: LatLng(v.latitude!, v.longitude!),
-                        anchor: const Offset(0.5, 0.5),
-                        icon: icon,
-                      ),
-                },
-                onMapCreated: (map) {
-                  _map = map;
-                  unawaited(_fit());
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  _size = box.biggest;
+                  return GoogleMap(
+                    initialCameraPosition: _camera(),
+                    liteModeEnabled: _lite,
+                    myLocationButtonEnabled: false,
+                    zoomControlsEnabled: false,
+                    mapToolbarEnabled: false,
+                    scrollGesturesEnabled: false,
+                    zoomGesturesEnabled: false,
+                    tiltGesturesEnabled: false,
+                    rotateGesturesEnabled: false,
+                    markers: {
+                      for (final v in _shown)
+                        if (_icons[_colorOf(v)] case final icon?)
+                          Marker(
+                            markerId: MarkerId('${v.vehicleId}'),
+                            position: LatLng(v.latitude!, v.longitude!),
+                            anchor: const Offset(0.5, 0.5),
+                            icon: icon,
+                          ),
+                    },
+                    onMapCreated: (map) => _map = map,
+                  );
                 },
               ),
             ),

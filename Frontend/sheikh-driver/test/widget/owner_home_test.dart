@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -459,6 +460,21 @@ void main() {
     expect(find.text('Moving'), findsOneWidget);
   });
 
+  testWidgets('map: whole zoom step on Android, so no vehicle is cut off',
+      (tester) async {
+    await _Home(hub: () => FakeFleetHub([for (var i = 1; i < 30; i++) car(i)]))
+        .pump(tester);
+    final camera =
+        tester.widget<GoogleMap>(find.byType(GoogleMap)).initialCameraPosition;
+    expect(camera.zoom, camera.zoom.floorToDouble());
+    // All 28 steps of 0.01 degrees are inside, with room for a dot.
+    final world = 256 * math.pow(2, camera.zoom);
+    final map = tester.getSize(find.byType(GoogleMap));
+    expect(0.28 / 360 * world, lessThan(map.width - 24));
+    expect(0.28 / 360 * world / 0.85, lessThan(map.height - 24));
+    expect(camera.target.latitude, closeTo(31.65, 0.001));
+  });
+
   testWidgets('map: other vehicles at once, moves of the same ones later',
       (tester) async {
     Set<String> ids() => {
@@ -468,8 +484,9 @@ void main() {
         };
     double firstLat() => tester
         .widget<GoogleMap>(find.byType(GoogleMap))
-        .initialCameraPosition
-        .target
+        .markers
+        .firstWhere((m) => m.markerId.value == '8')
+        .position
         .latitude;
     Future<void> show(List<FleetVehicleLocation> v) => tester.pumpWidget(
           MaterialApp(
