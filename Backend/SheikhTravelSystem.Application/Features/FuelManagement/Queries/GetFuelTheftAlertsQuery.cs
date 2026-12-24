@@ -31,14 +31,14 @@ public class GetFuelTheftAlertsQueryHandler(
         var sql = """
             SELECT
                 ta.Id, ta.TenantId, ta.VehicleId,
-                COALESCE(v.VehicleName, v.RegistrationNumber) AS VehicleName,
+                COALESCE(v.Name, v.RegistrationNumber) AS VehicleName,
                 v.RegistrationNumber AS VehicleRegistration,
                 ta.PreviousLevelLiters, ta.CurrentLevelLiters, ta.FuelLostLiters,
                 ta.Latitude, ta.Longitude, ta.IgnitionAtEvent, ta.VehicleMoving,
                 ta.Severity, ta.AlertStatus, ta.GpsAlertEventId,
                 ta.EventTime, ta.ResolvedAt, ta.ResolvedBy, ta.Notes, ta.CreatedAt
             FROM FuelTheftAlerts ta
-            INNER JOIN Vehicles v ON v.Id = ta.VehicleId
+            INNER JOIN Vehicles v ON v.Id = ta.VehicleId AND v.TenantId = ta.TenantId
             WHERE ta.TenantId = @TenantId AND ta.IsDeleted = 0
               AND ta.EventTime BETWEEN @From AND @To
             """;

@@ -22,14 +22,14 @@ public class GetFleetFuelStatusQueryHandler(
         var vehicles = await connection.QueryAsync<VehicleFuelStatusDto>(new CommandDefinition("""
             SELECT
                 v.Id AS VehicleId,
-                COALESCE(v.VehicleName, v.RegistrationNumber) AS VehicleName,
+                COALESCE(v.Name, v.RegistrationNumber) AS VehicleName,
                 v.RegistrationNumber AS VehicleRegistration,
-                vcl.DriverId,
-                d.Name AS DriverName,
+                d.Id AS DriverId,
+                d.FullName AS DriverName,
                 vcl.CalibratedFuelLiters AS CurrentFuelLiters,
                 vcl.FuelPercentage,
                 ISNULL(fs.TankCapacityLiters, ISNULL(v.TankCapacityLiters, 0)) AS TankCapacityLiters,
-                NULL AS EstimatedRangeKm,
+                CAST(NULL AS DECIMAL(10,2)) AS EstimatedRangeKm,
                 vcl.LastFuelReadingAt AS LastFuelUpdate,
                 vcl.Latitude,
                 vcl.Longitude,
@@ -42,12 +42,12 @@ public class GetFleetFuelStatusQueryHandler(
                 END AS Status
             FROM Vehicles v
             LEFT JOIN VehicleCurrentLocation vcl ON vcl.VehicleId = v.Id
-            LEFT JOIN FuelSensors fs ON fs.VehicleId = v.Id AND fs.IsActive = 1 AND fs.IsDeleted = 0
-            LEFT JOIN Drivers d ON d.Id = vcl.DriverId
+            LEFT JOIN FuelSensors fs ON fs.VehicleId = v.Id AND fs.TenantId = v.TenantId AND fs.IsActive = 1 AND fs.IsDeleted = 0
+            LEFT JOIN Drivers d ON d.Id = vcl.DriverId AND d.TenantId = v.TenantId
             WHERE v.TenantId = @TenantId AND v.IsDeleted = 0
             ORDER BY
                 CASE WHEN vcl.FuelPercentage < 15 THEN 0 ELSE 1 END, -- Low fuel first
-                v.VehicleName
+                v.Name
             """, new { TenantId = tenantId }, cancellationToken: ct));
 
         return ApiResponse<IReadOnlyList<VehicleFuelStatusDto>>.SuccessResponse(vehicles.AsList());

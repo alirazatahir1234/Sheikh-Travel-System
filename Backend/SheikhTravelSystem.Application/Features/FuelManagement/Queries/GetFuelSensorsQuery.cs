@@ -21,7 +21,7 @@ public class GetFuelSensorsQueryHandler(
         var sql = """
             SELECT
                 fs.Id, fs.TenantId, fs.VehicleId,
-                v.VehicleName, v.RegistrationNumber AS VehicleRegistration,
+                v.Name AS VehicleName, v.RegistrationNumber AS VehicleRegistration,
                 fs.SensorType, fs.SensorModel, fs.TankCapacityLiters,
                 fs.CalibrationJson, fs.MinVoltage, fs.MaxVoltage,
                 fs.IsActive, fs.InstalledAt, fs.CreatedAt, fs.UpdatedAt,
@@ -29,11 +29,11 @@ public class GetFuelSensorsQueryHandler(
                 lr.FuelPercentage   AS LatestFuelPercentage,
                 lr.DeviceTimestamp  AS LatestReadingAt
             FROM FuelSensors fs
-            INNER JOIN Vehicles v ON v.Id = fs.VehicleId
+            INNER JOIN Vehicles v ON v.Id = fs.VehicleId AND v.TenantId = fs.TenantId
             LEFT JOIN (
                 SELECT VehicleId, CalibratedLiters, FuelPercentage, DeviceTimestamp,
                        ROW_NUMBER() OVER (PARTITION BY VehicleId ORDER BY DeviceTimestamp DESC) AS rn
-                FROM FuelReadings WHERE IsDeleted = 0
+                FROM FuelReadings WHERE TenantId = @TenantId AND IsDeleted = 0
             ) lr ON lr.VehicleId = fs.VehicleId AND lr.rn = 1
             WHERE fs.TenantId = @TenantId AND fs.IsDeleted = 0
             """;
@@ -43,7 +43,7 @@ public class GetFuelSensorsQueryHandler(
         if (query.ActiveOnly == true)
             sql += " AND fs.IsActive = 1";
 
-        sql += " ORDER BY v.VehicleName";
+        sql += " ORDER BY v.Name";
 
         var sensors = await connection.QueryAsync<FuelSensorDto>(new CommandDefinition(
             sql,

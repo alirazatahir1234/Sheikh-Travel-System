@@ -46,18 +46,27 @@ public class GetFuelDashboardQueryHandler(
                       AND CAST(fl.FuelDate AS DATE) = @Today
                 ), 0) AS TodayFuelExpensesPkr,
 
-                -- Refueling events this week (from FuelRefillEvents if exists, else 0)
-                0 AS RefuelingEventsThisWeek,
+                -- Refueling events in the last 7 days
+                (SELECT COUNT(*)
+                 FROM FuelRefillEvents re
+                 INNER JOIN Vehicles v ON v.Id = re.VehicleId AND v.TenantId = re.TenantId
+                 WHERE re.TenantId = @TenantId AND re.IsDeleted = 0 AND re.EventTime >= @WeekAgo
+                ) AS RefuelingEventsThisWeek,
 
-                -- Open theft alerts
-                0 AS OpenTheftAlerts,
+                -- Theft alerts nobody has closed yet
+                (SELECT COUNT(*)
+                 FROM FuelTheftAlerts ta
+                 INNER JOIN Vehicles v ON v.Id = ta.VehicleId AND v.TenantId = ta.TenantId
+                 WHERE ta.TenantId = @TenantId AND ta.IsDeleted = 0 AND ta.AlertStatus IN (N'Open', N'Investigating')
+                ) AS OpenTheftAlerts,
 
                 -- Average KM/Litre (from fuel logs + trip data)
-                NULL AS AverageKmPerLiter,
+                CAST(NULL AS DECIMAL(10,2)) AS AverageKmPerLiter,
 
                 -- Vehicles with active sensors
                 (SELECT COUNT(DISTINCT fs.VehicleId)
                  FROM FuelSensors fs
+                 INNER JOIN Vehicles v ON v.Id = fs.VehicleId AND v.TenantId = fs.TenantId AND v.IsDeleted = 0
                  WHERE fs.TenantId = @TenantId AND fs.IsActive = 1 AND fs.IsDeleted = 0
                 ) AS VehiclesWithSensors,
 

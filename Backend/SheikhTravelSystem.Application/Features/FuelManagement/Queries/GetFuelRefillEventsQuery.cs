@@ -30,16 +30,16 @@ public class GetFuelRefillEventsQueryHandler(
         var sql = """
             SELECT
                 re.Id, re.TenantId, re.VehicleId,
-                COALESCE(v.VehicleName, v.RegistrationNumber) AS VehicleName,
+                COALESCE(v.Name, v.RegistrationNumber) AS VehicleName,
                 v.RegistrationNumber AS VehicleRegistration,
-                re.DriverId, d.Name AS DriverName,
+                re.DriverId, d.FullName AS DriverName,
                 re.PreviousLevelLiters, re.NewLevelLiters, re.FuelAddedLiters,
                 re.Latitude, re.Longitude, re.LocationAddress,
                 re.DetectionMethod, re.SensorReadingId, re.FuelTransactionId,
                 re.VerificationStatus, re.EventTime, re.CreatedAt
             FROM FuelRefillEvents re
-            INNER JOIN Vehicles v ON v.Id = re.VehicleId
-            LEFT JOIN Drivers d ON d.Id = re.DriverId
+            INNER JOIN Vehicles v ON v.Id = re.VehicleId AND v.TenantId = re.TenantId
+            LEFT JOIN Drivers d ON d.Id = re.DriverId AND d.TenantId = re.TenantId
             WHERE re.TenantId = @TenantId AND re.IsDeleted = 0
               AND re.EventTime BETWEEN @From AND @To
             """;
