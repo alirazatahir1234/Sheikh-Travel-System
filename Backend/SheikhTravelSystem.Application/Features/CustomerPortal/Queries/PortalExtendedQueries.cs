@@ -42,7 +42,8 @@ public class GetPortalBookingTrackingQueryHandler(ICustomerPortalRepository port
             return ApiResponse<PortalBookingTrackingDto>.FailResponse("Booking not found.");
 
         var status = (BookingStatus)head.Value.Status;
-        var trackable = status is BookingStatus.Confirmed or BookingStatus.Started && head.Value.VehicleId.HasValue;
+        var trackable = head.Value.VehicleId.HasValue
+            && PortalTrackingWindow.IsOpen(status, head.Value.PickupTime, DateTime.UtcNow);
 
         if (!trackable)
         {

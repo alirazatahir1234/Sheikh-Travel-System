@@ -46,7 +46,6 @@ public static class Sg01TenantSqlGuardAllowlist
         new("CustomerPortalRepository.cs", "GetSavedAddressesAsync", "LEAK", "CustomerSavedAddresses"),
         new("CustomerPortalRepository.cs", "GetStartedBookingDriverPhoneAsync", "LEAK", "Bookings/Drivers"),
         new("CustomerPortalRepository.cs", "GetVehicleLabelAsync", "LEAK", "Vehicles by Id"),
-        new("CustomerPortalRepository.cs", "GetVehicleLiveLocationAsync", "LEAK", "VehicleCurrentLocation"),
         new("CustomerPortalRepository.cs", "GetVehicleSeatLayoutsAsync", "LEAK", "VehicleSeatLayouts"),
         new("CustomerPortalRepository.cs", "GetVehicleSeatingCapacityAsync", "LEAK", "Vehicles by Id"),
         new("CustomerPortalRepository.cs", "GetVehiclesAsync", "LEAK", "Vehicles unscoped"),
