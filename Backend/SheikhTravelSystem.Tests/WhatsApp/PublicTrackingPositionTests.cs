@@ -135,19 +135,19 @@ public class PublicTrackingPositionTests
     }
 
     /// <summary>
-    /// The trip behind the link has a main and a reduced query; both may only name the company's own
-    /// vehicle and driver. The main one also runs in <see cref="PublicTrackingPositionLiveSqlTests"/>.
+    /// The trip and booking behind the link and the messages each have a main and a reduced query; none may
+    /// name another company's records. They also run in <see cref="PublicTrackingPositionLiveSqlTests"/>.
     /// </summary>
     [Fact]
-    public void Every_trip_query_takes_the_vehicle_and_driver_from_the_trips_own_company()
+    public void Every_joined_customer_route_vehicle_and_driver_is_matched_on_the_company()
     {
         var joins = File.ReadLines(RepositorySource())
             .Select(line => line.Trim())
-            .Where(line => line.Contains("JOIN Vehicles v ON v.Id = t.VehicleId") || line.Contains("JOIN Drivers d ON d.Id = t.DriverId"))
+            .Where(line => System.Text.RegularExpressions.Regex.IsMatch(line, @"\bJOIN (Customers|Routes|Vehicles|Drivers) "))
             .ToList();
 
-        joins.Should().HaveCount(4, "the main and reduced trip query, and the link list");
-        joins.Should().OnlyContain(line => line.Contains(".TenantId = t.TenantId") || line.Contains(".TenantId = l.TenantId"));
+        joins.Should().HaveCountGreaterThan(9);
+        joins.Should().OnlyContain(line => line.Contains(".TenantId = "));
     }
 
     private static string RepositorySource()

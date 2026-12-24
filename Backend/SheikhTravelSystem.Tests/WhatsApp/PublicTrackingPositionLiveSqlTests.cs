@@ -10,7 +10,7 @@ using SheikhTravelSystem.Tests.TravelNexus.LiveSql;
 namespace SheikhTravelSystem.Tests.WhatsApp;
 
 /// <summary>
-/// The queries behind the customer tracking link on a real SQL Server. Makes its own throwaway
+/// The queries behind the customer tracking link and the WhatsApp trip messages on a real SQL Server. Makes its own throwaway
 /// database holding only the columns they read (no application migration runs) and drops it afterwards.
 /// Without SHEIKHGO_TRAVELNEXUS_SQL_CONNECTION these are SKIPPED.
 /// </summary>
@@ -47,10 +47,15 @@ public sealed class PublicTrackingPositionLiveSqlTests : IAsyncLifetime
                 Id INT PRIMARY KEY, TenantId INT NOT NULL, Name NVARCHAR(200) NOT NULL, Make NVARCHAR(100) NULL,
                 Model NVARCHAR(100) NULL, RegistrationNumber NVARCHAR(50) NOT NULL, IsDeleted BIT NOT NULL DEFAULT 0);
             CREATE TABLE Drivers (Id INT PRIMARY KEY, TenantId INT NOT NULL, FullName NVARCHAR(200) NOT NULL);
-            CREATE TABLE Routes (Id INT PRIMARY KEY, TenantId INT NOT NULL, BasePrice DECIMAL(18,2) NOT NULL);
+            CREATE TABLE Customers (
+                Id INT PRIMARY KEY, TenantId INT NOT NULL, FullName NVARCHAR(200) NOT NULL, Phone NVARCHAR(20) NOT NULL,
+                PreferredLanguage NVARCHAR(8) NULL);
+            CREATE TABLE Routes (
+                Id INT PRIMARY KEY, TenantId INT NOT NULL, Source NVARCHAR(200) NOT NULL, BasePrice DECIMAL(18,2) NOT NULL);
             CREATE TABLE Bookings (
-                Id INT PRIMARY KEY, TenantId INT NOT NULL, RouteId INT NULL, TotalAmount DECIMAL(18,2) NOT NULL,
-                IsDeleted BIT NOT NULL DEFAULT 0);
+                Id INT PRIMARY KEY, TenantId INT NOT NULL, BookingNumber NVARCHAR(20) NOT NULL, CustomerId INT NOT NULL,
+                RouteId INT NULL, VehicleId INT NULL, DriverId INT NULL, PickupTime DATETIME2 NOT NULL,
+                TotalAmount DECIMAL(18,2) NOT NULL DEFAULT 0, Status INT NOT NULL, IsDeleted BIT NOT NULL DEFAULT 0);
             CREATE TABLE Trips (
                 Id INT PRIMARY KEY, TenantId INT NOT NULL, TripNumber NVARCHAR(30) NOT NULL, BookingId INT NULL,
                 RouteId INT NULL, TripType INT NOT NULL DEFAULT 2, PickupAddress NVARCHAR(500) NULL,
@@ -72,6 +77,12 @@ public sealed class PublicTrackingPositionLiveSqlTests : IAsyncLifetime
             INSERT INTO Trips (Id, TenantId, TripNumber, DriverId, VehicleId, Status, PlannedStart) VALUES
                 (77, 1, N'TRP-77', 30, 10, 5, '2026-12-24T08:00:00'),
                 (78, 1, N'TRP-78', 40, 20, 5, '2026-12-24T08:00:00');
+            INSERT INTO Customers (Id, TenantId, FullName, Phone, PreferredLanguage) VALUES
+                (50, 1, N'Own Customer', N'0420000050', N'ur'), (51, 2, N'Foreign Customer', N'0420000051', N'ar');
+            INSERT INTO Routes (Id, TenantId, Source, BasePrice) VALUES (60, 1, N'Own stop', 1000), (61, 2, N'Foreign stop', 2000);
+            INSERT INTO Bookings (Id, TenantId, BookingNumber, CustomerId, RouteId, VehicleId, DriverId, PickupTime, Status) VALUES
+                (90, 1, N'BK-90', 50, 60, 10, 30, '2026-12-24T08:00:00', 2),
+                (91, 1, N'BK-91', 51, 61, 20, 40, '2026-12-24T08:00:00', 2);
             """);
         _repository = new WhatsAppAutomationRepository(new Factory(ConnectionString));
     }
@@ -190,6 +201,58 @@ public sealed class PublicTrackingPositionLiveSqlTests : IAsyncLifetime
         trip.PlateNumber.Should().BeNull();
         trip.VehicleDescription.Should().BeNullOrEmpty();
         trip.DriverFirstName.Should().BeNull();
+    }
+
+    [TravelLiveSqlFact]
+    public async Task The_reduced_trip_query_answers_and_keeps_to_the_company()
+    {
+        // Without Routes the first query fails and the reduced one answers.
+        await ExecuteAsync("DROP TABLE Routes");
+
+        (await _repository.GetTripSnapshotAsync(MyTenant, 77))!.PlateNumber.Should().Be("OWN-001");
+        (await _repository.GetTripSnapshotAsync(MyTenant, 78))!.PlateNumber.Should().BeNull();
+    }
+
+    [TravelLiveSqlFact]
+    public async Task A_booking_shows_its_own_companys_customer_route_vehicle_and_driver()
+    {
+        var booking = await _repository.GetBookingSnapshotAsync(MyTenant, 90);
+
+        booking!.BookingNumber.Should().Be("BK-90");
+        booking.CustomerName.Should().Be("Own Customer");
+        booking.CustomerPhone.Should().Be("0420000050");
+        booking.PreferredLanguage.Should().Be("ur");
+        booking.PickupAddress.Should().Be("Own stop");
+        booking.PlateNumber.Should().Be("OWN-001");
+        booking.DriverFirstName.Should().Be("Own");
+    }
+
+    [TravelLiveSqlFact]
+    public async Task A_booking_pointing_at_another_companys_records_names_none_of_them()
+    {
+        var booking = await _repository.GetBookingSnapshotAsync(MyTenant, 91);
+
+        booking.Should().NotBeNull("the booking itself is this company's");
+        booking!.BookingNumber.Should().Be("BK-91");
+        booking.CustomerPhone.Should().BeNull("a message must never go to another company's customer");
+        booking.CustomerName.Should().BeNull();
+        booking.PreferredLanguage.Should().BeNull();
+        booking.PickupAddress.Should().BeNullOrEmpty();
+        booking.PlateNumber.Should().BeNull();
+        booking.VehicleDescription.Should().BeNullOrEmpty();
+        booking.DriverFirstName.Should().BeNull();
+
+        (await _repository.GetBookingSnapshotAsync(OtherTenant, 91)).Should().BeNull();
+    }
+
+    [TravelLiveSqlFact]
+    public async Task The_reduced_booking_query_answers_and_keeps_to_the_company()
+    {
+        // Without this column the first query fails and the reduced one answers.
+        await ExecuteAsync("ALTER TABLE Customers DROP COLUMN PreferredLanguage");
+
+        (await _repository.GetBookingSnapshotAsync(MyTenant, 90))!.CustomerPhone.Should().Be("0420000050");
+        (await _repository.GetBookingSnapshotAsync(MyTenant, 91))!.CustomerPhone.Should().BeNull();
     }
 
     [TravelLiveSqlFact]

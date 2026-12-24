@@ -533,6 +533,7 @@ public sealed class WhatsAppAutomationRepository(IDbConnectionFactory dbFactory)
     public async Task<AutomationBookingSnapshot?> GetBookingSnapshotAsync(
         int tenantId, int bookingId, CancellationToken ct = default)
     {
+        // An untyped NULL column is an INT to SQL Server and Dapper then refuses the whole row, so each is cast.
         using var connection = dbFactory.CreateConnection();
         try
         {
@@ -551,12 +552,12 @@ public sealed class WhatsAppAutomationRepository(IDbConnectionFactory dbFactory)
                        b.VehicleId,
                        COALESCE(v.Make + N' ' + v.Model, v.Name, N'') AS VehicleDescription,
                        v.RegistrationNumber AS PlateNumber,
-                       NULL AS BookerPhone
+                       CAST(NULL AS NVARCHAR(20)) AS BookerPhone
                 FROM Bookings b
-                LEFT JOIN Customers c ON c.Id = b.CustomerId
-                LEFT JOIN Routes r ON r.Id = b.RouteId
-                LEFT JOIN Drivers d ON d.Id = b.DriverId
-                LEFT JOIN Vehicles v ON v.Id = b.VehicleId
+                LEFT JOIN Customers c ON c.Id = b.CustomerId AND c.TenantId = b.TenantId
+                LEFT JOIN Routes r ON r.Id = b.RouteId AND r.TenantId = b.TenantId
+                LEFT JOIN Drivers d ON d.Id = b.DriverId AND d.TenantId = b.TenantId
+                LEFT JOIN Vehicles v ON v.Id = b.VehicleId AND v.TenantId = b.TenantId
                 WHERE b.Id = @BookingId AND b.TenantId = @TenantId AND b.IsDeleted = 0
                 """, new { TenantId = tenantId, BookingId = bookingId }, cancellationToken: ct));
         }
@@ -571,13 +572,13 @@ public sealed class WhatsAppAutomationRepository(IDbConnectionFactory dbFactory)
                        c.Phone AS CustomerPhone,
                        CAST(NULL AS NVARCHAR(8)) AS PreferredLanguage,
                        b.DriverId,
-                       NULL AS DriverFirstName,
+                       CAST(NULL AS NVARCHAR(200)) AS DriverFirstName,
                        b.VehicleId,
                        N'' AS VehicleDescription,
-                       NULL AS PlateNumber,
-                       NULL AS BookerPhone
+                       CAST(NULL AS NVARCHAR(50)) AS PlateNumber,
+                       CAST(NULL AS NVARCHAR(20)) AS BookerPhone
                 FROM Bookings b
-                LEFT JOIN Customers c ON c.Id = b.CustomerId
+                LEFT JOIN Customers c ON c.Id = b.CustomerId AND c.TenantId = b.TenantId
                 WHERE b.Id = @BookingId AND b.TenantId = @TenantId AND b.IsDeleted = 0
                 """, new { TenantId = tenantId, BookingId = bookingId }, cancellationToken: ct));
         }
@@ -628,7 +629,7 @@ public sealed class WhatsAppAutomationRepository(IDbConnectionFactory dbFactory)
                 return await connection.QuerySingleOrDefaultAsync<AutomationTripSnapshot>(new CommandDefinition("""
                     SELECT t.Id, t.TripNumber, t.Status, t.BookingId,
                            t.DriverId,
-                           NULL AS DriverFirstName,
+                           CAST(NULL AS NVARCHAR(200)) AS DriverFirstName,
                            t.VehicleId,
                            COALESCE(v.Name, N'') AS VehicleDescription,
                            v.RegistrationNumber AS PlateNumber,
