@@ -86,6 +86,9 @@
               </span>
             </div>
           }
+          <label class="sgs-check" style="margin-bottom:12px">
+            <input type="checkbox" [(ngModel)]="form.priceIsPlaceholder" (ngModelChange)="touch()" /> Dummy price, not agreed yet
+          </label>
           <div class="sgs-table-wrap">
             <table class="sgs-table">
               <thead>
@@ -115,7 +118,7 @@
             </table>
           </div>
           <div class="sgs-field-row" style="margin-top:12px;max-width:520px">
-            <div class="sgs-field">
+            <div class="sgs-field" [hidden]="form.pricingModel === 'Flat'">
               <label for="sgs-plan-min">Minimum billable vehicles</label>
               <input id="sgs-plan-min" class="sgs-input" type="number" min="1" [(ngModel)]="form.minUnits" (ngModelChange)="touch()" />
             </div>
@@ -147,6 +150,31 @@
               }
             </div>
           }
+
+          @if (addOnOptions.length) {
+            <div class="sgs-caption" style="text-transform:uppercase;font-weight:600;margin:16px 0 4px">Add-on prices {{ '({c})' | currencyText: form.currencyCode }}</div>
+            <div class="sgs-table-wrap">
+              <table class="sgs-table">
+                <thead><tr><th>Module</th><th>Per month</th><th>Per year</th><th>Dummy price</th></tr></thead>
+                <tbody>
+                  @for (option of addOnOptions; track option.code) {
+                    <tr>
+                      <td>{{ option.name }}</td>
+                      <td><input class="sgs-input num" type="number" min="0" step="any" placeholder="not sold" [attr.aria-label]="option.name + ' price per month'"
+                                 [(ngModel)]="addOnPrice[option.code].monthly" (ngModelChange)="touch()" [ngModelOptions]="{ standalone: true }" /></td>
+                      <td><input class="sgs-input num" type="number" min="0" step="any" placeholder="× 12" [attr.aria-label]="option.name + ' price per year'"
+                                 [(ngModel)]="addOnPrice[option.code].yearly" (ngModelChange)="touch()" [ngModelOptions]="{ standalone: true }" /></td>
+                      <td><input type="checkbox" [attr.aria-label]="option.name + ' price is a dummy'"
+                                 [(ngModel)]="addOnPrice[option.code].dummy" (ngModelChange)="touch()" [ngModelOptions]="{ standalone: true }" /></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <p class="sgs-caption" style="margin:6px 0 0">
+              Per company, next to the plan. Empty per month: the module is not sold with this plan. Empty per year: 12 months less the yearly discount.
+            </p>
+          }
         </section>
 
         <section class="sgs-card" id="sgs-plan-limits">
@@ -175,9 +203,9 @@
                 }
                 <tr>
                   <td>Vehicles · GPS devices</td>
-                  <td class="sgs-muted">= licensed units</td>
+                  <td class="sgs-muted">{{ includesGps ? '= licensed units' : 'none' }}</td>
                   <td>Hard</td>
-                  <td class="sgs-muted">set on the subscription</td>
+                  <td class="sgs-muted">{{ includesGps ? 'set on the subscription' : 'no GPS in this plan' }}</td>
                 </tr>
               </tbody>
             </table>

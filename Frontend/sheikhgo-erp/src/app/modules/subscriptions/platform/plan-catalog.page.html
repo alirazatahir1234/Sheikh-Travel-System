@@ -35,6 +35,7 @@
                 <h2 class="sgs-section-title">{{ card.planName }}</h2>
                 <span class="sgs-tag good">v{{ v.version }} · Published</span>
                 @if (card.draftVersion) { <span class="sgs-tag warn">v{{ card.draftVersion }} draft</span> }
+                @if (v.priceIsPlaceholder) { <span class="sgs-tag warn">Dummy price</span> }
               </div>
             </div>
             <div class="sgs-strong" style="font-size:14px">{{ price(v) }}</div>

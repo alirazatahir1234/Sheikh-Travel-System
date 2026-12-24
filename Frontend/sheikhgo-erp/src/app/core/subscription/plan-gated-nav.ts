@@ -2,11 +2,11 @@ import { NavGroup } from '../navigation/nav-models';
 
 /**
  * Product modules whose whole API answers 402 MODULE_NOT_LICENSED when the company's plan does
- * not include them ([RequireModule] on every controller), and whose menu rows carry the module
+ * not include them ([RequireModule] or [RequireProduct] on every controller), and whose menu rows carry the module
  * code. Kept to the codes that are known to match: a menu row's `moduleKey` can also be a legacy
  * key or a permission prefix, and those must never read as "not in the plan".
  */
-export const PLAN_GATED_MODULE_CODES: readonly string[] = ['TRAVEL_AGENCY', 'CARGO_CLEARANCE'];
+export const PLAN_GATED_MODULE_CODES: readonly string[] = ['GPS', 'FLEET', 'TRAVEL_AGENCY', 'CARGO_CLEARANCE'];
 
 /** What the sidebar says, and reads aloud, on a module group the selected company has no plan for. */
 export const NOT_IN_COMPANY_PLAN_LABEL = "Not in this company's plan";

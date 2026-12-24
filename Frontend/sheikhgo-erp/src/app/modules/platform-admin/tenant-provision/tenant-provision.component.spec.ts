@@ -235,8 +235,8 @@ describe('TenantProvisionComponent', () => {
       expect(marked(`label[for="${id}"]`)).withContext(id).toBeTrue();
     }
     const sectionLabels = Array.from(fixture.nativeElement.querySelectorAll('.section-label')) as HTMLElement[];
-    const modules = sectionLabels.find(l => l.textContent?.includes('Select Modules'));
-    expect(modules?.querySelector('.req')).withContext('Select Modules').toBeTruthy();
+    const products = sectionLabels.find(l => l.textContent?.includes('What is this company buying?'));
+    expect(products?.querySelector('.req')).withContext('What is this company buying?').toBeTruthy();
 
     for (const id of ['admin-mobile', 'tenant-code', 'limit-users']) {
       expect(marked(`label[for="${id}"]`)).withContext(id).toBeFalse();
@@ -502,7 +502,7 @@ describe('TenantProvisionComponent', () => {
     beforeEach(() => setup(workingLookup(), of(pkrPlans()), MODULES));
 
     it('shows the alert types as one group, folded, apart from the other modules', () => {
-      expect(names('.module-cards:not(.alert-group__types) > .module-card')).toEqual(['GPS Tracking', 'Finance']);
+      expect(names('.module-cards:not(.alert-group__types) > .module-card')).toEqual(['Finance']);
       expect(parent().textContent).toContain('Fleet Alerts');
       expect(fixture.nativeElement.querySelector('#alert-types')).toBeNull();
       // The plan's default alert types that this company can have: SOS and Power Cut, not the premium one.
@@ -552,6 +552,146 @@ describe('TenantProvisionComponent', () => {
 
       expect(component.activeModuleCount).toBe(before - 1);
       expect(component.selectedAlertTypeCount).toBe(0);
+    });
+  });
+
+  describe('products', () => {
+    const TRAVEL_MODULES = ['DASHBOARD', 'ACCESS', 'TRAVEL_AGENCY'];
+
+    /** The plans as the API sends them once the products are sold on their own; TravelNexus Pro has no price for Cargo. */
+    function productPlans(): PublishedPlan[] {
+      const cargoNextTo = [{ moduleCode: 'CARGO_CLEARANCE', priceMonthly: 8_000, priceIsPlaceholder: true }];
+      return [
+        ...pkrPlans().map(p => ({
+          ...p, addOnPrices: [{ moduleCode: 'TRAVEL_AGENCY', priceMonthly: 6_000, priceIsPlaceholder: true }, ...cargoNextTo]
+        })),
+        plan('TRAVEL_STARTER', 'TravelNexus Starter', {
+          pricingModel: 'Flat', unitPriceMonthly: 8_000, priceYearly: 80_000, yearlyDiscountPct: 0, trialDays: 14,
+          defaultModuleCodes: TRAVEL_MODULES, priceIsPlaceholder: true, addOnPrices: cargoNextTo
+        }),
+        plan('TRAVEL_PRO', 'TravelNexus Pro', {
+          pricingModel: 'Flat', unitPriceMonthly: 20_000, defaultModuleCodes: TRAVEL_MODULES, priceIsPlaceholder: true
+        }),
+        plan('CARGO_STARTER', 'Cargo Starter', {
+          pricingModel: 'Flat', unitPriceMonthly: 10_000, priceYearly: 100_000,
+          defaultModuleCodes: ['DASHBOARD', 'ACCESS', 'CARGO_CLEARANCE'], priceIsPlaceholder: true
+        })
+      ];
+    }
+
+    const text = (selector: string): string =>
+      (fixture.nativeElement.querySelector(selector)?.textContent ?? '').replace(/\s+/g, ' ').trim();
+    const card = (code: string): HTMLButtonElement => fixture.nativeElement.querySelector(`[data-product="${code}"]`);
+    const planNames = (): string[] =>
+      (Array.from(fixture.nativeElement.querySelectorAll('#tenant-plan option:not([disabled])')) as HTMLOptionElement[])
+        .map(o => o.textContent?.trim() ?? '');
+    const modules = (): string[] => component.planGroup.get('moduleCodes')?.value as string[];
+    const exists = (selector: string): boolean => !!fixture.nativeElement.querySelector(selector);
+
+    function click(code: string): void {
+      card(code).click();
+      fixture.detectChanges();
+    }
+
+    function submit(): Record<string, unknown> {
+      component.profileGroup.patchValue({ name: 'Nexus Travels', slug: 'nexus-travels' });
+      component.adminGroup.patchValue({ adminFullName: 'Jane Admin', adminEmail: 'jane@nexus.example' });
+      fixture.detectChanges();
+      component.submit();
+      expect(provisionTenant).toHaveBeenCalledTimes(1);
+      return provisionTenant.calls.mostRecent().args[0];
+    }
+
+    beforeEach(() => setup(workingLookup(), of(productPlans())));
+
+    it('starts with GPS & Fleet and offers its plans only', () => {
+      expect(card('GPS').getAttribute('aria-checked')).toBe('true');
+      expect(card('TRAVEL_AGENCY').getAttribute('aria-checked')).toBe('false');
+      expect(planNames()).toEqual(['Starter', 'Pro', 'Enterprise']);
+      expect(modules()).toContain('GPS');
+      expect(modules()).not.toContain('TRAVEL_AGENCY');
+      expect(modules()).not.toContain('CARGO_CLEARANCE');
+    });
+
+    it('sells TravelNexus alone: its plans, its flat price, no GPS module and nothing about vehicles', () => {
+      click('TRAVEL_AGENCY');
+      click('GPS');
+
+      expect(planNames()).toEqual(['TravelNexus Starter', 'TravelNexus Pro']);
+      expect([...modules()].sort()).toEqual([...TRAVEL_MODULES].sort());
+      expect(text('.price-summary__total')).toBe('Rs. 80,000 / year');
+      expect(text('.price-summary')).not.toContain('vehicle');
+      expect(text('.dummy-chip')).toBe('Dummy price, not agreed yet');
+      for (const hidden of ['#limit-gps', '#limit-vehicles', '#limit-drivers', '.alert-group', '.module-cards']) {
+        expect(exists(hidden)).withContext(hidden).toBeFalse();
+      }
+      expect(exists('#limit-users')).toBeTrue();
+    });
+
+    it('creates a TravelNexus company without a single GPS value', () => {
+      click('TRAVEL_AGENCY');
+      click('GPS');
+
+      const payload = submit();
+
+      expect(payload['planCode']).toBe('TRAVEL_STARTER');
+      expect((payload['moduleCodes'] as string[]).filter(c => /GPS|FLEET|ALERT|CARGO/.test(c))).toEqual([]);
+      for (const key of ['maxGpsDevices', 'maxVehicles', 'maxDrivers', 'gpsProviderName']) {
+        expect(payload[key]).withContext(key).toBeUndefined();
+      }
+    });
+
+    it('sells Cargo alone', () => {
+      click('CARGO_CLEARANCE');
+      click('GPS');
+
+      expect(planNames()).toEqual(['Cargo Starter']);
+      expect([...modules()].sort()).toEqual(['ACCESS', 'CARGO_CLEARANCE', 'DASHBOARD']);
+      expect(text('.price-summary__total')).toBe('Rs. 100,000 / year');
+      // The plan has its own user limit, so an empty field is not "Unlimited".
+      const users: HTMLInputElement = fixture.nativeElement.querySelector('#limit-users');
+      expect(users.placeholder).toBe('Plan limit');
+      expect(component.summaryUserQuota).toBe('Plan limit');
+    });
+
+    it('adds a second product to the plan for its own price', () => {
+      click('TRAVEL_AGENCY');
+
+      // Starter: 5 vehicles × 1,500 × 12 less 15% = 76,500; TravelNexus: 6,000 × 12 less 15% = 61,200.
+      expect(planNames()).toEqual(['Starter', 'Pro', 'Enterprise']);
+      expect(modules()).toContain('TRAVEL_AGENCY');
+      expect(text('.price-summary__lines')).toBe('StarterRs. 76,500+ TravelNexusRs. 61,200');
+      expect(text('.price-summary__total')).toBe('Rs. 137,700 / year');
+      expect(exists('.dummy-chip')).toBeTrue();
+    });
+
+    it('does not offer a plan that has no price for the second product', () => {
+      click('TRAVEL_AGENCY');
+      click('GPS');
+      click('CARGO_CLEARANCE');
+
+      expect(planNames()).toEqual(['TravelNexus Starter']);
+    });
+
+    it('asks for at least one product before the company can be created', () => {
+      component.profileGroup.patchValue({ name: 'Nexus Travels', slug: 'nexus-travels' });
+      component.adminGroup.patchValue({ adminFullName: 'Jane Admin', adminEmail: 'jane@nexus.example' });
+      click('GPS');
+      component.submit();
+
+      expect(fixture.nativeElement.textContent).toContain('Choose at least one product.');
+      expect(planNames()).toEqual([]);
+      expect(provisionTenant).not.toHaveBeenCalled();
+    });
+
+    it('brings the device count back when GPS is chosen again', () => {
+      click('GPS');
+      click('GPS');
+
+      expect(component.planGroup.get('maxGpsDevices')?.enabled).toBeTrue();
+      expect(planNames()).toEqual(['Starter', 'Pro', 'Enterprise']);
+      expect(modules()).toContain('ALERT_SOS');
+      expect(submit()['maxGpsDevices']).toBe(1);
     });
   });
 

@@ -7,7 +7,8 @@ import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { SmartAlertService } from '../../core/services/smart-alert.service';
 import { GlobalSearchService, SearchResult } from '../../core/services/global-search.service';
-import { EntitlementStore } from '../../core/subscription/entitlement.store';
+import { EntitlementStore, MODULE_LOCKED_ROUTE, isOpenWhileBlocked } from '../../core/subscription/entitlement.store';
+import { moduleOf } from '../../core/subscription/subscription-access.guard';
 import { NOT_IN_COMPANY_PLAN_LABEL, isNavGroupNotInPlan } from '../../core/subscription/plan-gated-nav';
 import {
   Notification,
@@ -24,6 +25,7 @@ import { TenantContextService } from '../../core/services/tenant-context.service
 import { MenuService } from '../../core/services/menu.service';
 import { LoginResponse } from '../../core/models/auth.model';
 import { NavGroup, NavItem, ResolvedMenu } from '../../core/navigation/nav-models';
+import { productHome } from '../../core/navigation/product-home';
 import {
   defaultExpandedGroupIds,
   groupContainingRoute,
@@ -223,15 +225,18 @@ export class ShellComponent implements OnInit, OnDestroy {
         this.localTime.setCompanyTimeZone(b?.timeZone);
         this.tenantTime.setCompanyTimeZone(b?.effectiveTimeZone ?? b?.timeZone);
       });
+      this.leavePageOfMissingProduct();
     });
 
     this.sessionSub = this.auth.currentUser$.subscribe(user => {
       if (user && this.auth.isLoggedIn()) {
-        this.entitlements.refresh().subscribe();
+        // Operations alerts are fleet alerts: a company without Fleet has none, and the API refuses the call.
+        this.entitlements.refresh().subscribe(() => {
+          if (this.entitlements.companyHasModule('FLEET')) this.smartAlertService.refresh();
+        });
         queueMicrotask(() => {
           this.notificationService.startPolling(120000);
           void this.notificationService.requestBrowserPermission();
-          this.smartAlertService.refresh();
           this.loadUserTimeZonePreference();
           this.refreshAiAssistantGate(this.enabledModules$.value);
         });
@@ -288,6 +293,26 @@ export class ShellComponent implements OnInit, OnDestroy {
     this.menuSub?.unsubscribe();
     this.entitlementSub?.unsubscribe();
     this.notificationService.reset();
+  }
+
+  /**
+   * The open page is kept on a company switch and its guards do not run again. When the new company does not
+   * have the product the page belongs to, it gets that company's home, or the locked-module page.
+   */
+  private leavePageOfMissingProduct(): void {
+    this.entitlements.ensureLoaded().pipe(take(1)).subscribe(entitlements => {
+      if (!entitlements || this.isDriverUser) return;
+      const url = this.router.url;
+      if (url.split(/[?#]/)[0] === '/dashboard') {
+        const home = productHome(entitlements.modules, code => this.auth.hasPermission(code));
+        if (home) void this.router.navigateByUrl(home);
+        return;
+      }
+      const module = moduleOf(this.router.routerState.snapshot.root);
+      if (module && !this.entitlements.companyHasModule(module) && !isOpenWhileBlocked(url)) {
+        void this.router.navigate([MODULE_LOCKED_ROUTE], { queryParams: { module, from: url } });
+      }
+    });
   }
 
   private ensureActiveGroupExpanded(menu: ResolvedMenu): void {
